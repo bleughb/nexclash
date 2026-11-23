@@ -526,6 +526,12 @@ def make_nxc(a, z80, tapes, out, name, say):
     nxc.ZX0_DIR = nxcout.zx0_dir()
     dst = os.path.join(out, name + '.nxc')
     path = lambda tag: os.path.join(out, '%s_nxc_%s.nex' % (name, tag))     # the builds WITHOUT the 5.2 s loading hold: the loader shows the tape's screen from ENTER (build_screen)
+    from . import z80tonex as zt
+    for n in sorted(os.listdir(out)):         # auto's finish_outputs runs after this returns: the builds the .nxc holds get the
+        if n.startswith(name + '_nxc_') and n.endswith('.nex'):     # automap-off start here (docs/NXC_PATCHES.md; Winter Sports 1.0)
+            f = os.path.join(out, n)
+            b = open(f, 'rb').read()
+            open(f, 'wb').write(zt.automap_off(b))
     argv = ['make', path('sprites'), tapes[0], '--start', z80, '-o', dst, '--title', 'Winter Sports', '--patch-version', '1.0',
             '--colours', 'Enhanced=' + path('enhanced'), '--toggle', 'Original pace=' + path('origpace')]
     who, _where = nxcout.patch_by(a)
