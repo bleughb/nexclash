@@ -9,9 +9,10 @@
  "verified_json": false,
  "inputs": {
   "snapshot": {
-   "name": "Darkman (1991)(Ocean)[128K].z80",
-   "path": "darkman/Darkman (1991)(Ocean)[128K].z80",
-   "md5": "1d778f5a9691fcf4dbec960078a76d91"
+   "name": "darkman_tape_start.z80",
+   "path": "darkman/darkman_tape_start.z80",
+   "md5": "5b736ef022a435976edf069b5cd4e736",
+   "note": "Zero-filled 128K start with the relocated BOOT bytes from the original Ocean tape, produced by darkman.tape_start."
   },
   "recordings": [
    {
@@ -34,6 +35,18 @@
     "path": "darkman/level3_reset_contact.rzx",
     "md5": "25ecf5ef3635beb4e6aae6a0733cd499"
    }
+  ],
+  "tapes": [
+   {
+    "set": "ocean_128k",
+    "files": [
+     {
+      "name": "Darkman (1991)(Ocean)[128K].tzx",
+      "path": "darkman/Darkman (1991)(Ocean)[128K].tzx",
+      "md5": "df83ed0c07669720b9a98ec73e0ca2fd"
+     }
+    ]
+   }
   ]
  },
  "paired_starts": {
@@ -50,9 +63,9 @@
  },
  "diagnostic_inputs": [
   {
-   "name": "Darkman (1991)(Ocean)[128K].tzx",
-   "path": "darkman/Darkman (1991)(Ocean)[128K].tzx",
-   "md5": "df83ed0c07669720b9a98ec73e0ca2fd"
+   "name": "Darkman (1991)(Ocean)[128K].z80",
+   "path": "darkman/Darkman (1991)(Ocean)[128K].z80",
+   "md5": "1d778f5a9691fcf4dbec960078a76d91"
   },
   {
    "name": "Darkman (1991)(Ocean Software)(128k).pok",
@@ -63,54 +76,70 @@
    "name": "Darkman.scr",
    "path": "darkman/Darkman.scr",
    "md5": "41362d2840e91c42a1440549fea3ce4e"
+  },
+  {
+   "name": "darkman_type10.rzx",
+   "path": "darkman/darkman_type10.rzx",
+   "md5": "e29e3ff3489e08f6af0a98d806d38092",
+   "note": "Level 5 directed type-10 figure recording. Sprite experiment only."
   }
  ],
  "modules": [
-  "z80tonex",
-  "nextboot"
+  "darkman",
+  "darkman_verify"
  ],
- "own_modules": [],
- "data": [],
+ "own_modules": [
+  "darkman",
+  "darkman_verify"
+ ],
+ "data": [
+  "docs/profiles/darkman.json",
+  "asm/darkman_hooks.asm"
+ ],
  "rebuild": {
-  "cmd": "convert",
-  "args": [
-   "--tail",
-   "0xba00"
-  ],
+  "args": [],
   "rzx": []
  },
- "verify": null,
+ "verify": {
+  "args": [],
+  "rzx": [],
+  "auto_record": false,
+  "minutes": 1,
+  "note": "Memory loader only. Both loads against native TZX pulse reads and a corrupt-payload control."
+ },
  "outputs": {
   "plain": {
-   "file": "darkman_plain.nex",
-   "md5": "60f01242d6da53e5f0ce34067dc5d2bc"
+   "file": "darkman_memory_loader.nex",
+   "md5": "d17768d88cd5f9cd42d7c1cce8f0746a"
   }
  },
  "repro": [],
- "checks": [],
- "excluded": "Stage 1. The automated recipe rebuilds the plain target conversion. A whole-game release renderer and verifier are pending.",
+ "checks": [
+  "asm2profile:darkman"
+ ],
+ "excluded": "Original-graphics loader diagnostic. Full-game sprite coverage and pace are incomplete.",
  "status": {
   "engine_col": "New engine (darkman.md)",
-  "build": "Original graphics trainer diagnostic. Sprite design in progress.",
-  "software": "76,678 archive frames. Seven diagnostic choices, 128 selections. OverSpec menu to play.",
+  "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
+  "software": "28 tape reads, 128 trainer selections. OverSpec street to warehouse.",
   "hardware": "Untested",
-  "next": "Verify the original multiload, per-screen figure lifetime and late foreground masking.",
+  "next": "Reduce the level 5 sprite cost and implement per-screen figure retention on the Next.",
   "evidence": {
    "functional": {
     "level": "host",
-    "scope": "SkoolKit event pairs, release level 2 contact and level 3 reset. See games/darkman.md."
+    "scope": "Both load handoffs against the original tape signal. All eleven archive labels included."
    },
    "display": {
     "level": "host",
-    "scope": "Physical screen traces and masked overlay models in levels 1, 2, 4 and 5. Hardware sprite pixels unverified."
+    "scope": "Level 5 port output compared with native actor masks after foreground clipping. Level 2 page history checked on the host."
    },
    "integration": {
     "level": "integrated",
-    "scope": "Trainer-only NXC on the TOSEC snapshot, boot model and OverSpec desktop menu to play. No sprite build."
+    "scope": "OverSpec NXC menu through the photo round to level 2. Loader and trainer diagnostic."
    },
    "timing": {
     "level": "host",
-    "scope": "111 unpatched level 1 update intervals. No patched hook timing."
+    "scope": "JNext, 120 busy level 5 updates. The foreground-clipped sprite prototype took 7.65% longer."
    }
   }
  },
@@ -119,32 +148,66 @@
    "evidence": [
     "games/darkman.md#feasibility"
    ],
-   "coverage": "DARKMAN1 frames after bookmark 5200, 350 recorded frames",
-   "result": "111 complete updates. Two accepted interrupts each. Median 206245 T per update."
+   "coverage": "JNext 120 updates from the original level 5 busy checkpoint.",
+   "result": "Original 4.86 s, sprite build 5.23 s. Longest interrupt gap 40.5 ms and 60.8 ms respectively."
   },
   "dependencies": {
    "evidence": [
     "games/darkman.md#feasibility"
    ],
-   "coverage": "Page-select events on two screens and one level 5 render pass.",
-   "result": "3006 visible pixel differences on four level 2 page changes without page reuse. 408 conflicting pixels in 68 level 5 renders without foreground masking."
+   "coverage": "659 level 2 display-bank changes and a directed level 5 type-10 recording.",
+   "result": "Host page retention had zero visible mismatches. The level 5 figure prototype matched 11,105 opaque actor pixels across 66 batches after foreground clipping."
   },
-  "decision": "Keep stage 1 open. Release code differs from recording code and later game paths require separate composition and replay coverage.",
-  "next_experiment": "Capture the original tape transition into the second load. Replay the page-specific and depth models against all original-release figure call sites."
+  "decision": "Deliver the loader diagnostic. The level 5 display prototype misses the original pace.",
+  "next_experiment": "Cache decoded shapes and repeat the 120-update level 5 comparison with the native foreground mask."
  },
  "checked": {
   "deps": {
+   "asm/darkman_hooks.asm": "b5276fecb85b7f7a",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "docs/profiles/darkman.json": "f197b77db34056ac",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/darkman.py": "79ab634505d8d657",
+   "nexclash/darkman_verify.py": "6b7f05e0ce0c1a3b",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/engines.py": "a1c2aee6cba909db",
    "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "569c6496e9624078",
+   "recipe": "8a70ae3f523bf243",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "shared_data": [
+  "asm/lib/hlib_commit.asm"
+ ],
+ "verified": {
+  "deps": {
+   "asm/darkman_hooks.asm": "b5276fecb85b7f7a",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "docs/profiles/darkman.json": "f197b77db34056ac",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/darkman.py": "79ab634505d8d657",
+   "nexclash/darkman_verify.py": "6b7f05e0ce0c1a3b",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "a1c2aee6cba909db",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "8a70ae3f523bf243",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"

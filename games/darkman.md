@@ -2,11 +2,33 @@
 
 ## Next session
 
-Stage 1 remains open on branch `add-darkman` at `e759250f`. The owner's design decisions are complete. The local test copy contains a trainer diagnostic with the original graphics. The evidence record rebuilds the plain TOSEC conversion only.
+The original-graphics memory loader and trainers are verified. The level 5 sprite prototype exceeds the pace limit. Start from the busy level 5 checkpoint used by `busy_pace.py l5_600 120` in the pilot. Cache the actor masks or decoded shapes, then repeat the port-pixel differential and the complete update timing run before extending the renderer to other levels. The owner has already specified the palette, black lines, timing and trainer defaults.
 
-Start with the level 2 screen changes and level 5 foreground test below. Use the original TOSEC snapshot for the first load and the TOSEC tape for the second. Capture the actual load boundary and the original later-level code. Exercise or rule out the level 5 type-10 figure. Run the page and foreground models on those inputs before installing hooks. The pilot evidence folder is `pilot/runs/darkman/to-test`. The reference folder is `darkman/`.
+## Round 2 memory loader and display experiment
 
-## Source and recordings
+The player's input is the original Ocean 128K TZX, MD5 `df83ed0c07669720b9a98ec73e0ca2fd`. Darkman's BOOT relocates a custom turbo loader to $BA00. The diagnostic reconstructs a 128K start at $BF2F using 1,488 bytes from BOOT. It leaves the loader in place, uses $BD00 for the 53-byte startup tail, and redirects the read at $BA82 into alternate ROM. The requested filename selects the original header and data from Next banks 25 through 41. Ocean still compares the filename, checks both CRCs, unpacks data and selects the destination bank. After each side passes its checks, a hook installs the selected trainer bytes in the loaded banks. The early snapshot diagnostic used $BA00 for its tail and is suitable for first-half tests only.
+
+Build the tape-targeted diagnostic with `python -m nexclash.darkman "Darkman (1991)(Ocean)[128K].tzx" "Darkman memory loader.nxc"`. Run `python -m nexclash.darkman_verify "Darkman (1991)(Ocean)[128K].tzx" --package "Darkman memory loader.nxc"` to compare its default build with Ocean reading the TZX pulses. The registry and record use the reproducible `darkman_tape_start.z80` plus the same tape. The verified checksum applies to the original-graphics diagnostic. The release list excludes this experiment.
+
+| Test | Observation |
+|---|---|
+| Loader oracle | One modeled Next boot, 14 files, 28 header or payload returns and two game handoffs. All 29 CPU fields other than elapsed time, 7FFD, MMU mapping and all eight game banks compared at each point. RAM exceptions cover the three patched jumps, startup tail and popped loader stack. A one-bit change in TITLE reached Ocean's checksum rejection. |
+| Second-side entry | A directed stage selection in the TOSEC snapshot reached the real tape prompt in 78 frames. Fire ran the native 16-byte settings copy and jump to $BF70. The continuous differential enters this same copy at $6496 after the first load to avoid replaying three chapters. |
+| Menu and trainers | All 128 selections applied to the NXC. Each ran both assembled post-CRC hooks against loaded game banks. Separate all-off and all-on continuous boots passed both loads, including the retained photo timer in bank 4. The seven switches cover all 11 archive labels plus the first-level skip. |
+| Later events | In paired original-release runs, the photo decrements after levels 3 and 5 held 0, level 4 energy held 31, and level 5 lives held 3. With the mask and bomb activated through their native state flags, the mask held 9 on levels 4 and 6 and the bomb held 38 on level 4. A directed call to level 6's damage routine held 31. The archive separately supplied a level 6 damage event in play. |
+| Level 2 | In 2,000 original-release frames, reusing each physical screen's previous figures produced zero visible errors on 659 display changes. Reconstructing from only the latest figure batch failed on four switches, up to 716 visible bits on one switch. This is a host-side model. |
+| Level 5 | The directed recording changes the type byte of one live object from 6 to 10. The game dispatched $CFF7 in 67 of 200 input frames. A private clone replays the actor writes against the complement of the finished ULA. Complementing both sides of each foreground operation in the clone removes actor opacity where the later painter owns a pixel. The game keeps the native ULA and screen reads. |
+| Sprite ports | Across 66 directed batches, the foreground-clipped mask matched 11,105 visible opaque actor pixels. A separate busy sample matched 281,631 over 202 batches. There were zero differing sprite pixels, compared game RAM bytes or CPU fields except elapsed time. Pixels came from decoded pattern and attribute port writes. |
+| Pace | The full-area prototype took 100.20% longer over 90 updates. Restricting work to occupied tiles brought that short run to +0.13%, but a busy run took 22.77% longer. With foreground ownership corrected, 120 busy updates took 5.23 s against 4.86 s, +7.65%. All 120 game states agreed. The longest interrupt gap rose from 40.5 to 60.8 ms. The limit is 2%. |
+| Desktop | OverSpec loaded the shipped NXC from its menu, displayed the original loading picture, and reached the street, photo round and level 2 warehouse in one run. The earlier trainer diagnostic remains beside it. |
+
+The release still needs an affordable level 5 path, assembled level 2 page retention, complete coverage of the moving figures, effects, pickups and foreground player, and a whole-game differential. The type-10 natural trigger, uninterrupted six-level playthrough and physical Next run are open. The recorded diagnostic stamp does not cover the sprite prototype.
+
+## Stage 1 evidence
+
+The following measurements describe the earlier snapshot diagnostic and the inputs for its feasibility work.
+
+### Source and recordings
 
 The target is `Darkman (1991)(Ocean)[128K].z80`, 82,352 bytes, MD5 `1d778f5a9691fcf4dbec960078a76d91`. It starts at PC $D4D7, SP $7FF8, IM 2, interrupts enabled, 7FFD $14. The first archive recording starts at PC $D4D9 with 7FFD $11. Its bank 4 is identical to target bank 1 across all 16,384 bytes. Its bank 1 matches 16,293 bytes of target bank 4. The recording's menu is at a different point in the game's bank exchanges.
 
@@ -88,3 +110,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 ## Stage log
 
 2026-11-28. One session, about 25 minutes, zero owner rounds. Reviewed intake, compared release code, tested rendering feasibility and delivered the original-graphics trainer diagnostic. Stage 1 remains open.
+
+2026-11-28, round 2. Delivered the verified tape loader and seven grouped trainer switches. A level 5 masked sprite component passed its pixel comparison. The busy update timing blocked a release build.
