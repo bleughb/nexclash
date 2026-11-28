@@ -105,7 +105,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "Compare original and patched hook states, all scenery attributes and HALT budgets across five recordings. Independent 2,000-update JNext check requires NEXCLASH_JNEXT_CARD."
+  "note": "Compare hook states, all scenery attributes and HALT budgets across five recordings. At each of 2,000 independent updates compare the screen, sampled game state, hardware IRQ acknowledgements and mine handler entries. Requires NEXCLASH_JNEXT_CARD."
  },
  "outputs": {
   "plain": {
@@ -128,7 +128,7 @@
   "build": "Development sprite overlay, five optional trainers",
   "software": "0/29,261 recorded intervals over budget. All five scenery digests match. Independent crusher counter differs at update 3.",
   "hardware": "untested",
-  "next": "Match the interrupt-driven state and screen for 2,000 consecutive independent game updates.",
+  "next": "Make the raster-paced prototype fit the recorded HALT budgets while preserving both independent 2,000-update comparisons.",
   "evidence": {
    "functional": {
     "level": "assembled",

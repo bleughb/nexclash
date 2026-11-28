@@ -848,9 +848,21 @@ def independent_play(z80, recording, say):
         pass
 
     script = """var u = 0
+var armed = 0
+var acks = 0
+var mine = 0
+on execute 0x943c once do
+  set armed = 1
+end
+on interrupt when armed == 1 do
+  set acks = acks + 1
+end
+on execute 0x8f9f when armed == 1 do
+  set mine = mine + 1
+end
 on execute 0x943d do
   set u = u + 1
-  log "UPDATE U=${u}"
+  log "UPDATE U=${u} ACK=${acks} MINE=${mine}"
   dump_mem 0x4000 4096
   dump_mem 0x5000 2816
   dump_mem 0xc500 288
@@ -864,13 +876,14 @@ end
 """
     def samples(path):
         line_bytes = re.compile(r'\] (?:0x)?([\da-fA-F]{4}): ((?:[\da-fA-F]{2}(?: |$))+)')
+        update = re.compile(r'\] UPDATE U=(\d+) ACK=(\d+) MINE=(\d+)')
         result = []
         with path.open() as log:
             for line in log:
-                if '] UPDATE U=' in line:
-                    result.append(bytearray())
+                if found := update.search(line):
+                    result.append((tuple(map(int, found.groups())), bytearray()))
                 elif result and (found := line_bytes.search(line)):
-                    result[-1].extend(bytes.fromhex(found[2]))
+                    result[-1][1].extend(bytes.fromhex(found[2]))
         return result
 
     with tempfile.TemporaryDirectory() as td:
@@ -901,12 +914,19 @@ end
             say('Independent play failed to run both NEX files.')
             return False
         original, patched = (samples(folder / name / 'run.log') for name in ('control', 'sprites'))
-        if any(len(run) != 2000 or any(len(s) != 7232 for s in run) for run in (original, patched)):
-            say('Independent play returned incomplete screen or state samples.')
-            return False
+        for run in (original, patched):
+            if (len(run) != 2000 or run[0][0][1:] != (1, 1) or
+                    any(seq != n or len(data) != 7232
+                        for n, ((seq, _, _), data) in enumerate(run, 1))):
+                say('Independent play returned incomplete update, interrupt, screen or state samples.')
+                return False
         unequal = [n for n, (a, b) in enumerate(zip(original, patched), 1) if a != b]
-        say('Independent play: %d/2000 updates matched screen and state. First difference: %s.' %
+        say('Independent play: %d/2000 updates matched screen, state and interrupt counts. First difference: %s.' %
             (2000-len(unequal), unequal[0] if unequal else 'none'))
+        for name, run in [('original', original), ('build', patched)]:
+            _, acks, mine = run[-1][0]
+            say('%s after 2000 updates: %d interrupt acknowledgements, %d mine handler entries.' %
+                (name, acks, mine))
         return not unequal
 
 

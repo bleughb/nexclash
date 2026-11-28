@@ -2,9 +2,13 @@
 
 ## Next session
 
-Round 3 is an unstamped development build. The room 19 correction passes on both completion recordings and all three scripted recordings. All 29,261 modelled updates fit. Independent JNext play still differs. At update 3 the crusher delay is 69 in the original and 70 in the build. At update 38 the crusher Y is 167 and 171. Investigate when the game interrupt runs during the original draw and beeper windows.
+The owner has the round 3 development build. It fits all 29,261 recorded timing budgets. From the common indoor HALT this build first diverges at update 3. The original reaches a third interrupt while completing the preceding update. The accelerated renderer reaches HALT one interrupt earlier. Both machines acknowledged each frame interrupt during that interval.
 
-To reproduce, stage the record inputs, set `NEXCLASH_JNEXT_CARD` to a NextZXOS card image and run `python selftest.py --game wanted_monty_mole --verify --stamp`. The independent check takes the same indoor HALT after archive frame 2600 for both NEX files. It supplies the original 48K ROM for the control and checks all 6,912 logical display bytes and 320 game-state bytes on 2,000 consecutive game updates.
+The round 4 raster-paced prototype matched all 6,912 screen bytes, all 320 sampled state bytes and both interrupt counts at every one of 2,000 independent indoor updates. Both machines acknowledged 4,003 interrupts and entered the mine handler 4,003 times. A second pair ran from the title with movement, a jump, a death and a restart. All 2,000 comparisons passed there too, with 4,306 acknowledgements and 4,306 mine entries on each machine. The interruptible screen copy before 0xF7D6 preserves the last ROM frame-counter byte. The original death screen copy, interrupt register stack and paced death plots preserve the eight beeper calls and the return at mine interrupt 409.
+
+Build an experimental image with `python tools/prototypes/wanted_monty_mole_pace.py input_sprites.nex output.nex`. The same overlay applies to either seed. Its first timed interval in fall.rzx exceeds the budget by 5,168.875 base T-states. Interval 4 in wanted.rzx exceeds it by 700.375. Resume at the wait before the main HALT. Check the hook's added time against the original HALT slack as well as both independent runs. This prototype has no release stamp.
+
+For the retained build, set `NEXCLASH_JNEXT_CARD` to a NextZXOS card image and run `python selftest.py --game wanted_monty_mole --verify --stamp` with the reference inputs staged. The verifier starts both NEX files at the same indoor HALT after archive frame 2600. It supplies the original 48K ROM for the control. At each of 2,000 updates it compares screen and sampled state bytes, hardware acknowledgements and entries to the mine handler at 0x8F9F.
 
 ## Sprite design
 
@@ -138,6 +142,9 @@ In the older recording the crusher interrupted 500 active plots. Of 6,972 crushe
 
 ## Lessons
 
+- [kb lesson.interrupts-taken-is-a-pace: compare hardware and game counts] At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next HALT earlier. Compare the interrupted PC and the frames elapsed since the previous game update before introducing pending interrupt credits.
+- [local: title frame counter] The screen copy returning to 0xF7D6 runs while the ROM interrupt still increments FRAMES. Its duration changes the state carried into gameplay.
+
 - [local: Monty's point collision] The collision routine reads the visible bitmap and the room copy. In the older completion, eleven tested bits depend on that difference.
 - [local: Monty's overlap order] A later three-byte row can erase pixels from a different actor. The two short overlap samples provide a regression case.
 
@@ -168,3 +175,5 @@ In the older recording the crusher interrupted 500 active plots. Of 6,972 crushe
 - 2026-11-28. Stage 1 selected the retained ULA and a figure overlay. Stage 2 produced the engine, verifier and owner menu package. The resumed build passed the 2,000-frame quick comparison. Full release verification failed on scenery and timing. No release stamp.
 
 - 2026-11-28. Round 3 corrected room 19, identified shared Monty poses, met the recorded budgets and replaced the development copy. Independent gameplay timing still prevents the release stamp.
+
+- 2026-11-28. Round 4 traced the interrupt phase at update 3 and strengthened the release check. A raster-paced prototype passed both 2,000-update independent tests, including the title, death and restart. Its recorded timing still blocks packaging.
