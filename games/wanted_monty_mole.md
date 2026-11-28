@@ -2,13 +2,13 @@
 
 ## Next session
 
-The owner has the round 3 development build. It fits all 29,261 recorded timing budgets. From the common indoor HALT this build first diverges at update 3. The original reaches a third interrupt while completing the preceding update. The accelerated renderer reaches HALT one interrupt earlier. Both machines acknowledged each frame interrupt during that interval.
+The owner has the round 3 development NXC. It fits all 29,261 recorded budgets but diverges at indoor update 3. The round 5 experiment is a separate build. Run `python tools/prototypes/wanted_monty_mole_pace.py --ctc input_sprites.nex output.nex` to reproduce either round 5 seed. Omit `--ctc` to reproduce the round 4 raster experiment.
 
-The round 4 raster-paced prototype matched all 6,912 screen bytes, all 320 sampled state bytes and both interrupt counts at every one of 2,000 independent indoor updates. Both machines acknowledged 4,003 interrupts and entered the mine handler 4,003 times. A second pair ran from the title with movement, a jump, a death and a restart. All 2,000 comparisons passed there too, with 4,306 acknowledgements and 4,306 mine entries on each machine. The interruptible screen copy before 0xF7D6 preserves the last ROM frame-counter byte. The original death screen copy, interrupt register stack and paced death plots preserve the eight beeper calls and the return at mine interrupt 409.
+The round 5 build matches all 6,912 screen bytes, 320 sampled state bytes and both cumulative interrupt counts at each update in both 2,000-update independent runs. The indoor pair ends at 4,003 acknowledgements and mine entries. The title, movement, jump, death and restart pair ends at 4,306 of each. The experiment uses cascaded CTC channels, samples contended stack accesses during plots, runs the mine flag scan at turbo except for the native portion before a crusher tone, and prepares the display before resuming gameplay snapshots. Rooms with three or more live pickups at setup use a word clear for the 768 markers. The moving-floor dispatch measures the time spent rotating strips and painting rows. All 29,261 measured intervals in 79,244 recorded frames fit. In fall.rzx at frame 4 the margin is 1,163.75 base T-states. In wanted.rzx at frame 1,019 it is 5,116. The smallest margin is 75.625 at wantedold.rzx frame 11,484.
 
-Build an experimental image with `python tools/prototypes/wanted_monty_mole_pace.py input_sprites.nex output.nex`. The same overlay applies to either seed. Its first timed interval in fall.rzx exceeds the budget by 5,168.875 base T-states. Interval 4 in wanted.rzx exceeds it by 700.375. Resume at the wait before the main HALT. Check the hook's added time against the original HALT slack as well as both independent runs. This prototype has no release stamp.
+The first arrival at the game's HALT still differs. Before indoor update 2 the control takes 1,235,544 master ticks from the preceding waking interrupt. The prototype takes 1,220,280. It is 1,908 base T-states early. Both machines then wake on the same interrupt and agree on all sampled bytes. The game verifier now checks 1,999 such intervals after the common HALT. Two fresh original controls match all 1,999 intervals from each start. In that interval the call from 0x944C to 0x89D4 begins 7,300.25 T-states late and returns 4,720.125 early. The wait at 0x946B repays 2,812.125 of that lead. Trace the draws and interrupts inside this call against the native instruction times. The raw timing ledgers, reference runs and debugger scripts are in the pilot's round5 folder.
 
-For the retained build, set `NEXCLASH_JNEXT_CARD` to a NextZXOS card image and run `python selftest.py --game wanted_monty_mole --verify --stamp` with the reference inputs staged. The verifier starts both NEX files at the same indoor HALT after archive frame 2600. It supplies the original 48K ROM for the control. At each of 2,000 updates it compares screen and sampled state bytes, hardware acknowledgements and entries to the mine handler at 0x8F9F.
+Set `NEXCLASH_JNEXT_CARD` to a NextZXOS card image for the release check. It compares both machines from the common indoor HALT after archive frame 2600, then runs the title input script on both. The control uses the original 48K ROM.
 
 ## Sprite design
 
@@ -142,6 +142,9 @@ In the older recording the crusher interrupted 500 active plots. Of 6,972 crushe
 
 ## Lessons
 
+- [local: first arrival at HALT] Capture the first execution of 0x943C and the interrupt that woke the preceding HALT. Counting interrupts at 0x943D cannot distinguish two arrivals inside the same interrupt period. Two original controls provide a positive test of the clock comparison.
+- [local: recorded vs free interrupt phase] From the fall seed the original RZX advances two interrupts to the next update. Free-running JNext with the original ROM, the same state and the same Kempston byte advances three. Preserve both time measurements when changing a hook.
+
 - [kb lesson.interrupts-taken-is-a-pace: compare hardware and game counts] At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next HALT earlier. Compare the interrupted PC and the frames elapsed since the previous game update before introducing pending interrupt credits.
 - [local: title frame counter] The screen copy returning to 0xF7D6 runs while the ROM interrupt still increments FRAMES. Its duration changes the state carried into gameplay.
 
@@ -177,3 +180,5 @@ In the older recording the crusher interrupted 500 active plots. Of 6,972 crushe
 - 2026-11-28. Round 3 corrected room 19, identified shared Monty poses, met the recorded budgets and replaced the development copy. Independent gameplay timing still prevents the release stamp.
 
 - 2026-11-28. Round 4 traced the interrupt phase at update 3 and strengthened the release check. A raster-paced prototype passed both 2,000-update independent tests, including the title, death and restart. Its recorded timing still blocks packaging.
+
+- 2026-11-28. Round 5. The same CTC prototype met all 29,261 recorded budgets and passed both independent screen, state and interrupt-count comparisons. Direct HALT timing still prevents release. The new release check rejects the prototype at the first measurable indoor interval.

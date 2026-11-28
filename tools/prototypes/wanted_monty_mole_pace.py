@@ -1,6 +1,6 @@
 """Build the unstamped timing experiment from a normal Wanted sprite NEX.
 
-Usage: python tools/prototypes/wanted_monty_mole_pace.py INPUT.nex OUTPUT.nex
+Usage: python tools/prototypes/wanted_monty_mole_pace.py [--ctc] INPUT.nex OUTPUT.nex
 The same overlay applies to the title and indoor snapshot builds.
 """
 import argparse
@@ -13,10 +13,36 @@ from nexclash import recolour
 from tools import asm2profile
 
 
-def build(source):
+def install_ctc_start(image, banks, symbols, offset):
+    # Match the compact 48K boot tail, bounded to the loader's code. Its
+    # preceding JP contains the run address of the relocated tail.
+    prefix = bytes.fromhex('01fd1f3e04ed7901fd7f3e30ed79ed910800ed910393ed918c80ed91511831')
+    stub = banks[10]
+    tail = image.find(prefix, stub, stub + 4096)
+    if tail < stub + 14:
+        raise ValueError('Missing compact 48K register-restore tail')
+    if image[tail-3] != 0xc3 or image[tail-14] != 0x11 or image[tail-6] != 0x32:
+        raise ValueError('Unrecognized compact loader tail')
+    destination = image[tail-2:tail]
+    if image[tail-13:tail-11] != destination:
+        raise ValueError('Loader copy and jump addresses differ')
+    stack_operand = tail + len(prefix)
+    resume = int.from_bytes(destination, 'little') + len(prefix) + 2
+    stack_word = image[stack_operand:stack_operand+2]
+    if image[stack_operand+2:stack_operand+5] != bytes.fromhex('c1d1e1'):
+        raise ValueError('Missing register restore after the stack load')
+    stack_slot = offset(symbols['boot_sp'])
+    return_slot = offset(symbols['trampoline'] + 1)
+    image[stack_slot:stack_slot+2] = stack_word
+    image[return_slot:return_slot+2] = resume.to_bytes(2, 'little')
+    image[stack_operand-1:stack_operand+2] = b'\xc3' + symbols['boot_measure'].to_bytes(2, 'little')
+
+
+def build(source, *, ctc=False):
     image = bytearray(source)
     banks = recolour.nex_offsets(image)
-    if any(bank not in banks for bank in (0, 2, 5, 12, 13)):
+    required_banks = (0, 2, 5, 10, 12, 13) if ctc else (0, 2, 5, 12, 13)
+    if any(bank not in banks for bank in required_banks):
         raise ValueError('expected a Wanted! Monty Mole development sprite NEX')
     for bank, expected in [
         (12, '6f21c3ca7a960a968d08c6c6f1ad6915bc8a5104bbcccd9ffecdc331abf55f79'),
@@ -26,8 +52,10 @@ def build(source):
         if hashlib.sha256(image[start:start+16384]).hexdigest() != expected:
             raise ValueError(f'Unexpected development renderer in bank {bank}')
 
-    blocks, symbols = asm2profile.assemble(str(Path(__file__).resolve().with_suffix('.asm')),
-                                           asm2profile.sjasm.find())
+    assembly = Path(__file__).resolve().with_suffix('.asm')
+    if ctc:
+        assembly = assembly.with_name('wanted_monty_mole_ctc.asm')
+    blocks, symbols = asm2profile.assemble(str(assembly), asm2profile.sjasm.find())
 
     def offset(address):
         if address < 0x4000:
@@ -74,18 +102,34 @@ def build(source):
         (0x8d94, 'cd54d2', 'copy'), (0x8f00, 'cde0eb', 'plot'), (0x8f2b, 'cde0eb', 'plot'),
     ]:
         redirect(address, bytes.fromhex(original), b'\xcd' + symbols[target].to_bytes(2, 'little'))
+    if ctc:
+        i = offset(0x2b00)
+        if i + len(blocks['extra']) > offset(0x386e):
+            raise ValueError('CTC overlay overlaps the base renderer')
+        image[i:i+len(blocks['extra'])] = blocks['extra']
+        for address, original, target in [
+            (0xf64d, 'af214c96', 'scan_flags'),
+            (0x3926, 'ed57ea', 'plot_setup_rest'),
+            (0xec1b, 'c3ab3a', 'sampled_pixels'),
+        ]:
+            redirect(address, bytes.fromhex(original), jump_to(target))
+        # The two bytes following CALL dispatch name its action.
+        redirect(0x3a15, bytes.fromhex('4362'), symbols['timed_strip'].to_bytes(2, 'little'))
+        redirect(0x3a1d, bytes.fromhex('8d62'), symbols['timed_floor'].to_bytes(2, 'little'))
+        install_ctc_start(image, banks, symbols, offset)
     return image
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ctc', action='store_true', help='build the round 5 pickup and timing experiment')
     parser.add_argument('input', type=Path)
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     if args.input.resolve() == args.output.resolve():
         parser.error('choose a separate output file for the prototype')
     try:
-        result = build(args.input.read_bytes())
+        result = build(args.input.read_bytes(), ctc=args.ctc)
         args.output.write_bytes(result)
     except (OSError, ValueError) as error:
         parser.exit(1, f'{parser.prog}: {error}\n')

@@ -851,18 +851,29 @@ def independent_play(z80, recording, say):
 var armed = 0
 var acks = 0
 var mine = 0
+var seen_halt = 0
+var first_halt = 0
+var last_ack = 0
+var previous_wake = 0
+on execute 0x943c when seen_halt == 0 do
+  set seen_halt = 1
+  set first_halt = CYCLE
+end
 on execute 0x943c once do
   set armed = 1
 end
 on interrupt when armed == 1 do
   set acks = acks + 1
+  set last_ack = CYCLE
 end
 on execute 0x8f9f when armed == 1 do
   set mine = mine + 1
 end
 on execute 0x943d do
   set u = u + 1
-  log "UPDATE U=${u} ACK=${acks} MINE=${mine}"
+  log "UPDATE U=${u} ACK=${acks} MINE=${mine} HALT=${seen_halt} ELAPSED=${first_halt-previous_wake}"
+  set previous_wake = last_ack
+  set seen_halt = 0
   dump_mem 0x4000 4096
   dump_mem 0x5000 2816
   dump_mem 0xc500 288
@@ -876,7 +887,7 @@ end
 """
     def samples(path):
         line_bytes = re.compile(r'\] (?:0x)?([\da-fA-F]{4}): ((?:[\da-fA-F]{2}(?: |$))+)')
-        update = re.compile(r'\] UPDATE U=(\d+) ACK=(\d+) MINE=(\d+)')
+        update = re.compile(r'\] UPDATE U=(\d+) ACK=(\d+) MINE=(\d+) HALT=(\d+) ELAPSED=(-?\d+)')
         result = []
         with path.open() as log:
             for line in log:
@@ -885,6 +896,57 @@ end
                 elif result and (found := line_bytes.search(line)):
                     result[-1][1].extend(bytes.fromhex(found[2]))
         return result
+
+    def compare_pair(folder, seed, commands, label):
+        folder.mkdir()
+        say('Independent start: '+label)
+        jobs = []
+        for name, patch in [('control', OriginalROM()), ('sprites', Patch())]:
+            nex = folder / (name + '.nex')
+            zt.convert(str(seed), str(nex), None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+            nex.write_bytes(zt.automap_off(nex.read_bytes()))
+            jobs.append((str(nex), commands, str(folder / name), 10500, jnext.card(), str(folder / (name + '-home'))))
+        if jnext.run_all(jobs) != [0, 0]:
+            say('Independent play failed to run both NEX files.')
+            return False
+        original, patched = (samples(folder / name / 'run.log') for name in ('control', 'sprites'))
+        for run in (original, patched):
+            if (len(run) != 2000 or run[0][0][1:3] != (1, 1) or
+                    any(seq != n or seen != 1 or len(data) != 7232
+                        for n, ((seq, _, _, seen, _), data) in enumerate(run, 1))):
+                say('Independent play returned incomplete update, interrupt, screen or state samples.')
+                return False
+        unequal = [n for n, ((a, x), (b, y)) in enumerate(zip(original, patched), 1)
+                   if a[:3] != b[:3] or x != y]
+        say('Independent play: %d/2000 updates matched screen, state and interrupt counts. First difference: %s.' %
+            (2000-len(unequal), unequal[0] if unequal else 'none'))
+        for name, run in [('original', original), ('build', patched)]:
+            _, acks, mine, _, _ = run[-1][0]
+            say('%s after 2000 updates: %d interrupt acknowledgements, %d mine handler entries.' %
+                (name, acks, mine))
+        # The seed is already at HALT. Its initial absolute CYCLE includes the
+        # loader. From update 2 both clocks start at the previous waking IRQ.
+        phase = [(a[0], a[4], b[4]) for (a, _), (b, _) in zip(original[1:], patched[1:])
+                 if a[4] != b[4]]
+        say('HALT arrival: %d/1999 intervals matched the original in 28 MHz ticks.' % (1999-len(phase)))
+        if phase:
+            n, expected, actual = phase[0]
+            say('First HALT timing difference before update %d: original %d, build %d ticks.' %
+                (n, expected, actual))
+        return not unequal and not phase
+
+    # Select keyboard controls and start from the title. Once gameplay starts,
+    # key edges follow game updates so both machines see the same input.
+    title_commands = []
+    for frame, action, key in (
+        (750, 'press', '1'), (762, 'release', '1'), (780, 'press', '0'), (792, 'release', '0'),
+        (850, 'press', '1'), (862, 'release', '1'), (870, 'press', '0'), (882, 'release', '0'),
+        (960, 'press', 'p'), (1060, 'release', 'p'), (1120, 'press', 'p'), (1240, 'release', 'p'),
+    ):
+        title_commands.append(f'on frame {frame} when u == 0 do\n  {action} "{key}"\nend')
+    for update, action, key in ((1, 'release', 'p'), (15, 'press', 'p'), (23, 'release', 'p'),
+                                (50, 'press', 'space'), (56, 'release', 'space')):
+        title_commands.append(f'on execute 0x943d when u == {update} do\n  {action} "{key}"\nend')
 
     with tempfile.TemporaryDirectory() as td:
         folder = Path(td)
@@ -904,30 +966,9 @@ end
         if not seed.exists():
             say('Independent play could not locate the indoor HALT.')
             return False
-        jobs = []
-        for name, patch in [('control', OriginalROM()), ('sprites', Patch())]:
-            nex = folder / (name + '.nex')
-            zt.convert(str(seed), str(nex), None, True, quiet=True, patch=patch, keep_printer_buffer=True)
-            nex.write_bytes(zt.automap_off(nex.read_bytes()))
-            jobs.append((str(nex), script, str(folder / name), 10500, jnext.card(), str(folder / (name + '-home'))))
-        if jnext.run_all(jobs) != [0, 0]:
-            say('Independent play failed to run both NEX files.')
-            return False
-        original, patched = (samples(folder / name / 'run.log') for name in ('control', 'sprites'))
-        for run in (original, patched):
-            if (len(run) != 2000 or run[0][0][1:] != (1, 1) or
-                    any(seq != n or len(data) != 7232
-                        for n, ((seq, _, _), data) in enumerate(run, 1))):
-                say('Independent play returned incomplete update, interrupt, screen or state samples.')
-                return False
-        unequal = [n for n, (a, b) in enumerate(zip(original, patched), 1) if a != b]
-        say('Independent play: %d/2000 updates matched screen, state and interrupt counts. First difference: %s.' %
-            (2000-len(unequal), unequal[0] if unequal else 'none'))
-        for name, run in [('original', original), ('build', patched)]:
-            _, acks, mine = run[-1][0]
-            say('%s after 2000 updates: %d interrupt acknowledgements, %d mine handler entries.' %
-                (name, acks, mine))
-        return not unequal
+        indoor_ok = compare_pair(folder / 'indoor', seed, script, 'indoor HALT')
+        title_ok = compare_pair(folder / 'title', z80, script + '\n'.join(title_commands) + '\n', 'title')
+        return indoor_ok and title_ok
 
 
 def auto(a, z80, name, out, say):
