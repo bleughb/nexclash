@@ -1,0 +1,232 @@
+{
+ "name": "double_dragon",
+ "order": 280,
+ "game": "Double Dragon",
+ "doc": "double_dragon.md",
+ "engine": "double_dragon",
+ "representative": true,
+ "reference": "double_dragon",
+ "inputs": {
+  "snapshot": {
+   "name": "double_dragon_start.z80",
+   "path": "double_dragon/double_dragon_start.z80",
+   "md5": "4d0e210215d820b31a5d9f4d2809585f"
+  },
+  "recordings": [
+   {
+    "name": "doubledragon.rzx",
+    "path": "double_dragon/doubledragon.rzx",
+    "md5": "21993330c5b800a068d06c6cda185ef3"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "Mastertronic Plus TAP",
+    "files": [
+     {
+      "name": "Double Dragon (1988)(Mastertronic Plus).tap",
+      "path": "double_dragon/Double Dragon (1988)(Mastertronic Plus).tap",
+      "md5": "11bdbca5dedd65688699b1a646ccd36c"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "double_dragon",
+  "double_dragon_verify"
+ ],
+ "own_modules": [
+  "double_dragon",
+  "double_dragon_verify"
+ ],
+ "data": [
+  "asm/double_dragon_hooks.asm",
+  "docs/profiles/double_dragon.json",
+  "tools/double_dragon/verify.c"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_commit.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "doubledragon.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 45,
+  "note": "Seven independent 128K mission starts. Native differential requires cc, zlib and the OverSpec classic sources (NEXCLASH_OVERSPEC_CORE)."
+ },
+ "outputs": {
+  "plain": {
+   "file": "double_dragon_start.nex",
+   "md5": "34cba67385395864db8818e020f18d97"
+  },
+  "sprites": {
+   "file": "double_dragon_start_sprites.nex",
+   "md5": "db4bc831a4bf171efbf59ba1801775f7"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:double_dragon"
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "The original 128K BASIC ROM contains 6E 38. The beeper reads bit four at $E389. The shared comparison substitutes the 48K keypad-call operands BF 02 at these two addresses. The build restores the actual 128K bytes."
+  }
+ ],
+ "status": {
+  "title": "Double Dragon",
+  "engine_col": "double_dragon (double_dragon.md)",
+  "build": "db4bc831",
+  "software": "Seven-mission native sprite, CPU, raster and interval comparisons. See game notes for release status.",
+  "hardware": "untested",
+  "next": "Test on Spectrum Next after verification.",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "Original masked figure writes compared with native sprites in seven missions."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "Original TAP reconstructs the NEX. Six native overlay loads with all eight trainer combinations."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "Classic 128K and Next cores, 9,810 complete gameplay intervals, with local two-player stress cases."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "OverSpec menu and native beam comparisons of all 160 playfield rows."
+   },
+   "hardware": {
+    "level": "not assessed"
+   }
+  }
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/double_dragon.md#round-2-verification"
+   ],
+   "coverage": "All seven recorded mission starts and two-player stress runs on OverSpec.",
+   "result": "Post-HALT rendering and a raster-timed return to the original copier preserve update intervals."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/double_dragon.md#round-2-verification"
+   ],
+   "coverage": "Masked plot, depth sorting, reverse restore, ULA and overlay handover.",
+   "result": "Keep every game-owned ULA byte and native save. Use the masked draw to obtain opacity."
+  },
+  "decision": "Fixed cyan and opaque black for figures. Original ULA for scenery and text.",
+  "next_experiment": "Hardware play and capture with both players in a crowded fight."
+ },
+ "checked": {
+  "deps": {
+   "asm/double_dragon_hooks.asm": "623524453e3adafa",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/double_dragon.json": "159109631af929fd",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/double_dragon.py": "d564f4c5a47b6372",
+   "nexclash/double_dragon_verify.py": "7518aa0477c09f41",
+   "nexclash/engines.py": "e51492928470e814",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/double_dragon/verify.c": "7ef1caaa11acc7ec",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "b3d3119ed0d419b4",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/double_dragon_hooks.asm": "623524453e3adafa",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/double_dragon.json": "159109631af929fd",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/double_dragon.py": "d564f4c5a47b6372",
+   "nexclash/double_dragon_verify.py": "7518aa0477c09f41",
+   "nexclash/engines.py": "e51492928470e814",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/double_dragon/verify.c": "7ef1caaa11acc7ec",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "b3d3119ed0d419b4",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}
