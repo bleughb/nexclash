@@ -26,9 +26,16 @@
         ENDM
 
 plot_start:
+        IFDEF HB_TIMING
+        push af                   ; same first stack cycle as native PUSH HL
+        nextreg $56,30
+        jp plot_latch
+plot_latched:
+        ELSE
         ENTER_WORK
         pop af
         ld (game_speed),a
+        ENDIF
         call pace_begin
         nextreg $56,0
         pop ix
@@ -110,8 +117,10 @@ irq:
         ld a,(tone_open)
         or a
         jr nz,.keys_fast
-        ENDIF
+        call irq_non_tone
+        ELSE
         nextreg 7,0
+        ENDIF
 .keys_fast:
         push hl
         ld hl,($5c78)
@@ -150,9 +159,7 @@ irq:
 tone_start:
         push af
         nextreg $56,30
-        ld a,1
-        ld (tone_open),a
-        call quiet_irq
+        call open_tone
         nextreg $56,0
         pop af
         ld de,tone_end
@@ -160,23 +167,23 @@ tone_start:
         ld de,$1e28
         jp $e7fa
 tone_end:
-        nextreg $8c,$90
         push af
         nextreg $56,30
-        xor a
-        ld (tone_open),a
+        call finish_tone
         nextreg $56,0
+        nextreg $8c,$90
         pop af
         ret
 
 ; The compiled 1..400 loop has no I/O. Preserve its stores, final flags
 ; and every original instruction boundary while opening a second pace window.
 delay_in:
-        ENTER_WORK
-        pop af
-        ld (game_speed),a
+        push af                   ; LD HL,1 / PUSH HL has the same bus timing
+        nextreg $56,30
+        jp delay_latch
+delay_latched:
         call pace_account
-        call hlib_pace_open
+        call delay_window_open
         nextreg $56,0
         pop ix
         pop hl
@@ -195,7 +202,7 @@ delay_out:
         nextreg $56,30
         ld hl,2492              ; 34,893 T at 224 T per line, in sixteenths
         ld a,(game_speed)
-        call hlib_pace_wait
+        call delay_window_wait
         xor a
         ld (plot_active),a
         ld a,(game_speed)
@@ -291,6 +298,9 @@ restore_gate:
         MACRO PRINT_GATE name, ownerbase, original
 name:   push af
         nextreg $56,30
+        IFDEF HB_TIMING
+        call enter_print
+        ENDIF
         IF ownerbase == 4
         ld a,4
         ELSE
@@ -306,6 +316,10 @@ name:   push af
         nextreg $56,30
         xor a
         ld (print_id),a
+        IFDEF HB_TIMING
+        ld a,(print_speed)
+        nextreg 7,a
+        ENDIF
         nextreg $56,0
         pop af
         ret
@@ -375,7 +389,11 @@ char_gate:
         push bc
         push de
         push hl
+        IFDEF HB_TIMING
+        call glyph_debt_open
+        ELSE
         call hlib_debt_open
+        ENDIF
         pop hl
         pop de
         pop bc
@@ -383,7 +401,11 @@ char_gate:
         call print_glyph
         IFDEF HB_PRESENT
         ld a,22                  ; work entry/exit at the caller's clock
+        IFDEF HB_TIMING
+        call glyph_debt_close
+        ELSE
         call hlib_debt_close
+        ENDIF
         ENDIF
         EXIT_WORK
 .resume:
@@ -913,6 +935,16 @@ print_glyph:
         ld de,glyph
         ld bc,8
         ldir
+        IFDEF HB_TIMING
+        ld a,(colour_mode)
+        dec a
+        jr nz,.generic
+        ld hl,(keep)
+        ld a,h
+        or l
+        jp z,aligned_figure
+.generic:
+        ENDIF
         ld hl,glyph
         ld (imageptr),hl
         ld a,8
@@ -1093,6 +1125,11 @@ publish_tile:
         add hl,de
         ld (hl),c
         IFDEF HB_PRESENT
+        IFDEF HB_TIMING
+        push de
+        call stage_pattern
+        pop de
+        ENDIF
         ld hl,pending
         add hl,de
         IFDEF HB_TIMING
@@ -1110,6 +1147,9 @@ publish_tile:
         ENDIF
         ret
 
+        IFDEF HB_TIMING
+show_tile EQU commit_binding
+        ELSE
 show_tile:
         ld (tile_id),a
         ld h,a
@@ -1123,6 +1163,8 @@ show_tile:
         ld c,(hl)
         nextreg $34,a
         ENDIF
+        ENDIF
+        IFNDEF HB_TIMING
         ld a,c
         or a
         jr nz,.upload
@@ -1135,13 +1177,7 @@ show_tile:
         ld bc,$303b
         out (c),a
         ld hl,(upload_addr)
-        IFDEF HB_TIMING
-        ld (pattern_source),hl
-        ld hl,pattern_dma
-        ld bc,(pattern_end-pattern_dma)*256+$6b
-        ELSE
         ld bc,$805b
-        ENDIF
         otir
         ld a,(tile_id)
         nextreg $34,a
@@ -1170,6 +1206,7 @@ show_tile:
         or $80
         nextreg $39,a
         ret
+        ENDIF
         IFDEF HB_TIMING
 pace_account:
         ELSE
@@ -1302,6 +1339,17 @@ present_commit:
         ld (refresh),a
 .copy:  nextreg $55,14
         IFDEF HB_TIMING
+        ld a,(tone_cells_ready)
+        or a
+        jr z,.ordinary
+        call tone_stores
+        xor a
+        ld (cell_count),a
+        ld (full_copy),a
+        inc a
+        ld (tone_committed),a
+        jr .done
+.ordinary:
         call copy_cells
         jr nc,.tiles
         ld hl,screen_dma
@@ -1384,9 +1432,94 @@ screen_dma:
         db $82,$cf,$87
 screen_dma_end:
         ENDIF
+        IFDEF HB_TIMING
+        ASSERT $ <= $d100
+        ; The dirty queues occupy the first half of $d2xx and $d3xx.
+        ; Bindings use the gaps between those queues on the same work page.
+        ds $d110-$
+binding:
+        DUP 128, tile
+        db tile
+        EDUP
+; The low address gives a hint into the current queue. Verify both
+; bytes and the live count before using it, also after a queue reset.
+cell_hint EQU $df00
+queue_cell:
+        push bc
+        ld a,h
+        and $f8
+        ld h,a
+        ld e,l
+        ld d,high cell_hint
+        ld a,(de)
+        ld c,a
+        ld a,(cell_count)
+        add a,a
+        ld b,a
+        ld a,c
+        cp b
+        jr nc,.append
+        ld d,high cell_list
+        ld e,c
+        ld a,(de)
+        cp l
+        jr nz,.append
+        inc e
+        ld a,(de)
+        cp h
+        jr z,.done
+.append:
+        ld a,b
+        cp 128
+        jr nc,.done
+        ld d,high cell_hint
+        ld e,l
+        ld (de),a
+        ld e,b
+        ld d,high cell_list
+        ld a,l
+        ld (de),a
+        inc e
+        ld a,h
+        ld (de),a
+        ld hl,cell_count
+        inc (hl)
+.done:  pop bc
+        ret
+
+        ASSERT $ <= cell_list
+        ds $d280-$
+visible_pattern: ds 128,$ff
+        ds $d380-$
+references: ds 128,0
+        INCLUDE "heartbroken_tone.asm"
+        INCLUDE "heartbroken_patterns.asm"
+        INCLUDE "heartbroken_glyph.asm"
+        INCLUDE "heartbroken_irq_time.asm"
+        ; Keep the first native stack access at its original phase. Further
+        ; slow pushes in bank 5 can merge distinct native return deadlines.
+plot_latch:
+        ld (latch_bc),bc
+        ld bc,plot_latched
+        jr enter_latched_clock
+delay_latch:
+        ld (latch_bc),bc
+        ld bc,delay_latched
+enter_latched_clock:
+        ld (latched_return+1),bc
+        HLIB_SPEED_IN_ABC game_speed
+        ld bc,(latch_bc)
+        push bc
+        push de
+        push hl
+        push ix
+latched_return: jp 0
+latch_bc: dw 0
+        ENDIF
 work_end:
         IFDEF HB_TIMING
-        ASSERT work_end <= $d100
+        ASSERT work_end <= tone_stores
+        ASSERT cell_hint+256 <= $e000
         ELSE
         ASSERT work_end <= $d000
         ENDIF
@@ -1448,6 +1581,21 @@ setup:
         nextreg $4b,0
         xor a
 .hide:  nextreg $34,a
+        IFDEF HB_TIMING
+        ld c,a
+        and 15
+        swapnib
+        add a,32
+        nextreg $35,a
+        ld a,0
+        adc a,0
+        nextreg $37,a
+        ld a,c
+        and $70
+        add a,32
+        nextreg $36,a
+        ld a,c
+        ENDIF
         nextreg $38,0
         inc a
         cp 128

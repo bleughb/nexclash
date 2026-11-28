@@ -7,23 +7,6 @@ glyph_open EQU $d104
 glyph_speed EQU $d105
 transfer_speed EQU $d106
 cell_list EQU $d200
-queue_cell:
-        ld a,(cell_count)
-        cp 64
-        ret nc
-        add a,a
-        ld e,a
-        ld d,high cell_list
-        ld a,l
-        ld (de),a
-        inc e
-        ld a,h
-        and $f8
-        ld (de),a
-        ld hl,cell_count
-        inc (hl)
-        ret
-
 ; For a direct writer, an interrupted scenery glyph, or a long list,
 ; use the existing whole-screen DMA. For a short list copy exactly
 ; eight bitmap bytes and the attribute of each written character cell.

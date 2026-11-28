@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. The 48K timing candidate passes both display replays. At archive frame 3017 a pending picture lengthens a ringing beeper interval by 600.875 T. The per-update and per-edge gates remain open. Start with the 18 queued screen cells and one sprite in that interrupt. The pilot's round 3 report includes the paired clocks and the control with both waits disabled. The owner test copy is the round 2 border diagnostic.
+Stage 2. Both display replays pass. The frame 3017 beeper gap now matches. At frame 2395 five changed bytes still trigger a full 6,912-byte DMA. Capture those direct writes before the border, then match individual player return times. The owner test copy is the round 2 border diagnostic.
 
 ## Inputs and start
 
@@ -73,6 +73,14 @@ Archive and death display checks passed again with 55,163 and 980 decoded pictur
 
 At frame 3017 both machines accepted IM 1 at $E809. The original handler took 882 T. The trial serviced 18 queued cells and one pattern and took 1,482.875 T. The EAR gap grew from 1,534 to 2,134.875 T. Disabling both raster waits produced the same gap, although it left at least 12,550.25 T spare in every full player interval. The present must fit before this edge. A later wait cannot correct it. With natural interrupts from frame 4800, both machines accepted 1,174 of 1,199 fully observed pulses. All 25 missed pulses in each landed with interrupts disabled in the original sound code. The 1,200-frame branch made 364 and 383 player entries. Physical Next testing and sprite release verification remain open.
 
+## Round 4 timing
+
+The timing candidate stages sprite bytes in unreferenced hardware patterns while the producer lock holds. Visible slots keep their bindings until the border. Short ULA and sprite-attribute changes can be prepared during the compiled delay or before the foreground tone. At frame 3017 only seven shadow bytes differ. The complete IM 1 body takes 882 T and the surrounding EAR gap takes 1,534 T, both exact. All 1,179 scheduled interrupts during this tone routine match the original handler duration. MD5 `ada2e0101fd3ba349d508dca3c93d601`.
+
+The matched-path runner now applies the delayed contention-register transition after boot. On this clock the original archive median is 204,881 T. All 5,439 player intervals differ in the candidate, whose median is 180,923.625 T. Of 140,351 EAR gaps, 1,622 differ by more than 224 T. Independently, normal OverSpec frame interrupts reproduced all 5,440 archive update screens and all 2,558,126 even-port writes in order. That route took 24,894 fields originally and 23,738 in the candidate. All player intervals differ there and 3,919 EAR gaps exceed tolerance.
+
+Both display checks passed with 55,163 archive and 980 completed death pictures. The archive and death runs matched 935,561 and 15,627 logical screen reads. In frame 2394 the store at $DE5A cleared attributes $5842 through $5846. The next border published those five bytes at frame 2395. The 6,912-byte DMA alone took 5,184.75 T against a total original handler budget of 882 T. At frame 5482, even the deduplicated list of 36 cells took the handler to 2,920.5 T. Capture the direct writes and prepare both transfer paths earlier. A separate DMA probe distinguished all 224 starting T offsets within a line. The runtime still needs native return times for the different plot, delay and interrupt paths.
+
 ## Cheats
 
 The game's archive POK file has two entries. The separate `heartbroken-checked.pok` records expected original bytes for all three candidates. Its MD5 is `a8ab6b29593c5079bd0cfd6620ad8a13`.
@@ -132,3 +140,5 @@ For a future release build, check that selecting the original TAP displays its l
 2026-11-28. Stage 2, round 2. Tested the bank 7 border present, gallery and ROM colours, whole-archive sound and pace, and the packaged trainer branches. Display checks pass. Original timing remains the release gate.
 
 2026-11-28. Stage 2, round 3. Built the 48K timing trial and checked both displays, all archive intervals, interrupt acceptance and the no-wait control. The pending tone interrupt blocks release.
+
+2026-11-28. Stage 2, round 4. The frame 3017 sound fix and both display replays passed. The scheduled and free-running timing gates failed. The round 2 test package remains installed.
