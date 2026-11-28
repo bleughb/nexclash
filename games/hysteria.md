@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2, 2026-11-28. The sprite diagnostic passes the recorded ownership and screen-read checks. It misses the original game pace and sound timing. Only the plain rebuild has a check stamp. The release palette and a board test are open.
+Stage 2, round 3. The test copy is `Hysteria.nxc`. Its completed sprites match native cell colours and ownership over the whole recording. The release gate is still the physical update, interrupt and beeper timing.
 
-Resume on `add-hysteria`. Start with the first three-field update on the retail diagnostic. Measure the work between the end of the native beeper wait at $8EC2, the last current-picture write at $8EE7 and the next EI at $AA5A. Budget the bank 7 and attribute transfer against the same physical interrupt and sound edges. The success criteria are every native update and interrupt field interval, every sound gap within one scanline and the current pose still visible. Private traces, loader tests and captures are under `pilot/runs/hysteria/to-test`. The original game and recording live under `hysteria/` in the reference tree.
+Resume on `add-hysteria`. Start with the scroll timing probe at $A2B0 and the picture at $8EC2. A solution needs to retain the completed picture before $8EC3 changes the ground and reduce the time to prepare sprites. The isolated DMA probe already preserves both directions' original scroll return times and refresh counts. Private source, clocks and menu captures are under `pilot/runs/hysteria/to-test`. The retail file and recording are under `hysteria/` in the reference tree.
 
 ## Target and startup
 
@@ -40,13 +40,13 @@ The main loop calls $AA5A. It enables interrupts, clears bit 7 of R and waits fo
 
 Keep the original draw order, colours, black linework, screen reads and pace. The first release calls for hardware sprites for every moving figure, including pickups and effects, with the 128-sprite setup and DivMMC automap off. Both trainers default off. Enhanced colours are a later round.
 
-On a board, check a figure behind the foreground, the later actor in the same band, the screen-sampled effect, pickups, HUD, stage changes and returns to the title. Compare the original colours, black lines, update cadence and beeper. Check loader progress, DivMMC startup and the two trainer switches. The emulator checks below cover the recorded route. Hardware and original figure colours remain open.
+On a board, check a figure behind the foreground, the later actor in the same band, the screen-sampled effect, pickups, HUD, stage changes and returns to the title. Compare the original colours, black lines, update cadence and beeper. Check loader progress, DivMMC startup and the two trainer switches. The emulator checks below cover the recorded route. Board testing and scenes outside the recording remain open.
 
 ## Ownership and border publication
 
-Fifteen guarded hooks cover the plotters, projectile, foreground, glyphs, erases and presentation. The native game draws to its own bank 5 and reads back those bytes. The companion records which bits belong to figures. For a masked plot, graphic bits claim pixels even when the preserve mask is set. Scenery clears the affected ownership bits. Expansion reads ink and paper from the final native bitmap, including the sampled-screen contribution. The diagnostic uses opaque black ink and yellow paper for all figures, with a separate transparent index. Distinct owner colours still need to be carried to the hardware palette. The compressed one-bit assembly path is specific to this diagnostic. The independent verifier uses the shared OwnerPlane, sprite_tiles and sprite_changes with the native row events.
+Fifteen guarded hooks cover the plotters, projectile, foreground, glyphs, erases and presentation. The native game draws to its own bank 5 and reads back those bytes. The companion records which bits belong to figures. For a masked plot, graphic bits claim pixels even when the preserve mask is set. Scenery clears the affected ownership bits. Expansion reads ink and paper from the final native bitmap, including the sampled-screen contribution. The renderer applies the original 8x8 cell's ink, paper and brightness to each owned bit. Index zero is transparent and both ULA blacks map to opaque sprite index one. Four extra banks contain colour lookups generated from the Spectrum palette. Graphics and masks still come from the player's file. The independent verifier uses the shared OwnerPlane, sprite_tiles and sprite_changes with the native row events.
 
-All 128 slots are hidden at startup. Two banks of 64 pattern numbers let the game prepare the next picture while the preceding patterns are visible. Maximum use was 57. In OverSpec, all 8,545 transfers began at raster line 257 and had completed by line 281. Bank 7 matched the 6,912 native bitmap and attribute bytes every time. Comparison of all hardware patterns and positions at those boundaries found zero wrong pixels, zero stale visible slots and zero ownership mask errors across 40,699,616 covered pixels. The independent reference consumed 5,355,841 native row events, with 112,227 tile pattern changes and 12,179 removals. This checks completed pictures in the recording. The final physical scanout, original colours and scenes outside this route remain unverified.
+All 128 slots are hidden at startup. Two banks of 64 pattern numbers let the game prepare the next picture while the preceding patterns are visible. Maximum use was 57. In OverSpec, all 8,545 transfers began at raster line 257 and had completed by line 281. Bank 7 matched the 6,912 native bitmap and attribute bytes every time. Comparison of all hardware patterns and positions at those boundaries found zero wrong pixels, zero stale visible slots and zero ownership mask errors across 40,699,616 covered pixels. The independent reference consumed 5,355,841 native row events, with 106,874 coloured tile pattern changes and 12,179 removals. This checks completed pictures in the recording. The decoded sprite palette also matched the native RGB333 colour at all owned pixels. The route contained ten visible colours, zero white ink samples and zero flashing figure cells. Physical scanout and other routes remain open.
 
 Across 18,952 input frames, the two cores matched their game PC, SP, IFF, R and screen CRC at all recording boundaries. The native and diagnostic game made the same 3,230,684 bitmap and attribute reads in the same order, including each address, caller and value. Both made 35,942,121 writes. All 16,224 sampled-effect reads and 11,914 sample-only bits matched. All four boots from the retail and recording starts passed, both with and without the NEXLOAD printer write. The retail diagnostic regenerates the original row table at startup.
 
@@ -56,9 +56,19 @@ The original waits at $AA5A with interrupts enabled and can make beeper writes i
 
 Under real interrupt delivery in the OverSpec core, the same keys over 1,200 fields on the retail input produced 443 updates, 746 interrupts and 5,343 beeper transitions on the original. The border diagnostic produced 386, 684 and 6,843. All 442 original update intervals lasted two fields. Of 385 diagnostic intervals, 272 lasted two fields and 113 lasted three. An earlier version without the raster rendezvous ran 486 updates, including 87 one-field intervals. A separate attempt to publish after the native beeper left 395,565 wrong sprite pixels across the first 639 completed pictures checked. Neither schedule passed.
 
+### Round 3 measurements
+
+In gameplay the original beeper runs at $AA84/$AA8D or $AA9D/$AAA7 in the EI wait. IM 2 enters $ADC2, sets R and returns. Each of 443 retail gameplay handler bodies took 440 ticks at 28 MHz. Inserting a 512-byte DMA read of raster register $1F raised that to 3,417 ticks. Over 1,200 fields this still gave 443 updates and 746 interrupts, but changed the beeper from 5,343 to 5,624 transitions.
+
+The isolated scroll probe moves the DMA read into the stationary delay or the first row of the native rotate. With P and O held in separate 1,200-field runs, each matched all 442 update intervals, all 745 IRQ intervals, the EI/DI timestamps and all 443 completed scroll exit R values. All 5,342 P-route and 6,602 O-route beeper gaps matched to the tick. The test used the retail clock at 3.5 MHz and included all three scroll branches. This probe has no sprite renderer.
+
+On the recorded route, the first ground pass and intervening game work changed 6,443 of the 8,545 native screens between $8EC2 and $A2B0. Sixty had changed ownership masks. Even with the mask ready, producing the sprite patterns and staging their attributes took 79,963 to 506,315 ticks, median 355,447. In 8,209 pictures that exceeded 266,160 ticks, the larger of the two complete scroll times in the P-key retail test. This excludes waiting for the border and the final transfer.
+
+The delivered colour diagnostic ran 411 updates and accepted 708 interrupts over the same 1,200 fields. Its first elapsed update interval was 1,049,271 ticks against the original's 1,247,040. Its first three-field interval was update 239 to 240. The original stayed at two fields. The recorded comparison found 4,880 beeper gaps outside one 128K scanline. Only the plain rebuild has a check stamp.
+
 ## Patch menu
 
-The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 138,496-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
+The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 204,032-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
 
 ## Cheats
 
@@ -79,6 +89,8 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 
 - [local: Hysteria foreground order] The two calls to $A38A bracket different actor sets. The second hides earlier figure pixels and plots a later actor in the same band.
 - [local: Hysteria effect at $A181] Sampling screen bits changes the effect even when its graphic and mask are held fixed.
+
+- [local: Hysteria scroll time] The three scroll branches can fund a phase sample with equal final R and elapsed time. The earlier ground pass changes the picture before this point.
 
 ## Technique use
 
@@ -102,3 +114,6 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 2026-11-28. Stages 0 and 1. About 10 minutes, roughly 50 tool calls, zero design questions. Stage 2 is gated on the shared renderer.
 
 2026-11-28. Stage 2. Built and tested the ownership, border and deferred-publication variants. The border variant reaches the diagnostic test folder. The checked stamp covers the plain conversion. Timing, original colours and board verification are open.
+
+
+2026-11-28. Stage 2, round 3. Verified native colours on all recorded pictures, tested the interrupt and scroll timing probes, and replaced the owner's diagnostic. The full sprite timing gate and board test remain open.

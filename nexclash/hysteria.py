@@ -67,19 +67,30 @@ class HysteriaPatch:
                 if not (x % 2 or y % 16):
                     offset = syms["addresses"] - 0x6000 + 2 * index
                     work[offset : offset + 2] = addr.to_bytes(2, "little")
-        for i in range(256):
-            cover, bits = divmod(i, 16)
-            colours = [
-                0 if not cover & mask else 1 if bits & mask else 2
-                for mask in (8, 4, 2, 1)
-            ]
-            for name, k in (("left_pair", 0), ("right_pair", 2)):
-                work[syms[name] - 0x6000 + i] = colours[k] * 16 + colours[k + 1]
         self.extra_banks = {
             12: self.page + bytes(8192),
             15: bytes(work),
             16: bytes(8192) + bytes(lookup),
         }
+        # Pages 34..41 hold the 128 possible ULA ink/paper/brightness pairs.
+        # Each high nibble of coverage and image bits expands to four pixels.
+        tables = bytearray()
+        for attr in range(128):
+            ink, paper = attr & 7, (attr >> 3) & 7
+            bright = bool(attr & 64)
+            ink += 8 if ink and bright else 1
+            paper += 8 if paper and bright else 1
+            for pair in ((8, 4), (2, 1)):
+                for key in range(256):
+                    cover, bits = divmod(key, 16)
+                    left, right = (
+                        (ink if bits & mask else paper) if cover & mask else 0
+                        for mask in pair
+                    )
+                    tables.append(16 * left + right)
+        for bank in range(4):
+            start = bank * 16384
+            self.extra_banks[17 + bank] = bytes(tables[start : start + 16384])
         calls = {"finish", "print1", "print8", "begin", "normal"}
         self.sites = []
         for addr, old, name in SITES:

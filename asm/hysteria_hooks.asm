@@ -1,6 +1,6 @@
 ; Hysteria gameplay diagnostic. Keep the machine's native screen and replay
-; the art stencils into a one-bit plane. Every surviving figure in this
-; diagnostic shares an ink/paper pair; opaque black has its own palette index.
+; the art stencils into a one-bit plane. At publication, each owned bit
+; uses its native cell's ink or paper. Sprite index zero is transparent.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
         ORG $386e
@@ -477,29 +477,20 @@ make_tile:
         ld d,(hl)
         ex de,hl
         ld ix,pattern
-        ld a,16
-        ld (rows),a
         xor a
         ld (nonempty),a
-.row:   call expand
-        inc l
-        call expand
-        dec l
-        inc h
-        ld a,h
-        and 7
-        jr nz,.next
+        call cell_band
+        ; Advance eight bitmap rows from the upper left 8x8 cell.
         ld a,l
         add a,32
         ld l,a
-        jr c,.next
+        jr nc,.bottom
         ld a,h
-        sub 8
+        add a,8
         ld h,a
-.next:  ld a,(rows)
-        dec a
-        ld (rows),a
-        jr nz,.row
+.bottom:
+        ld ix,pattern+64
+        call cell_band
         ld a,(nonempty)
         or a
         ret z
@@ -557,21 +548,45 @@ make_tile:
         ld (slots),a
         ld a,1
         ret
-expand:
-        ld a,(hl)
-        or a
-        jr nz,.occupied
-        ld (ix+0),a
-        ld (ix+1),a
-        ld (ix+2),a
-        ld (ix+3),a
+cell_band:
+        call expand_cell
+        inc l
         ld de,4
         add ix,de
+        call expand_cell
+        dec l
         ret
-.occupied:
+
+; There are sixteen attributes per MMU page. Each selects a pair of
+; 256-byte tables for the left and right two pixels of a four-pixel group.
+; Bind the cell's ink/paper once for all eight rows.
+expand_cell:
+        push hl
+        ld a,h
+        and $18
+        rrca
+        rrca
+        rrca
+        add a,$58
+        ld h,a
+        ld a,(hl)
+        ld d,a
+        swapnib
+        and 7
+        add a,34
+        nextreg $55,a
+        ld a,d
+        and 15
+        add a,a
+        add a,$a0
+        ld d,a
+        pop hl
+        push hl
+        DUP 8, row
+        ld a,(hl)
+        or a
+        jr z,1F
         ld b,a
-        ld a,(nonempty)
-        or b
         ld (nonempty),a
         set 6,h
         ld c,(hl)
@@ -584,12 +599,11 @@ expand:
         and $f0
         or e
         ld e,a
-        ld d,high left_pair
         ld a,(de)
-        ld (ix+0),a
+        ld (ix+row*8),a
         inc d
         ld a,(de)
-        ld (ix+1),a
+        ld (ix+row*8+1),a
         ld a,b
         swapnib
         and $f0
@@ -599,12 +613,18 @@ expand:
         or b
         ld e,a
         ld a,(de)
-        ld (ix+3),a
+        ld (ix+row*8+3),a
         dec d
         ld a,(de)
-        ld (ix+2),a
-        ld de,4
-        add ix,de
+        ld (ix+row*8+2),a
+        jr 2F
+1:  ld (ix+row*8),a
+        ld (ix+row*8+1),a
+        ld (ix+row*8+2),a
+        ld (ix+row*8+3),a
+2:      inc h
+        EDUP
+        pop hl
         ret
 hide_all:
         xor a
@@ -644,21 +664,21 @@ attributes:
         db 0,0,0,$40,$80
         EDUP
 nonempty: db 0
-rows: db 0
 pattern: ds 128
         ALIGN 256
 active: ds 256
 addresses: ds 384
-        ALIGN 256
-left_pair: ds 256
-right_pair: ds 256
 work_end:
         ASSERT work_end <= $8000
         ORG $d000
 setup:  nextreg $43,$20
         nextreg $40,1
-        nextreg $41,0
-        nextreg $41,$fc        ; native yellow paper, black ink
+        ld hl,palette
+        ld b,15
+.colour:ld a,(hl)
+        nextreg $41,a
+        inc hl
+        djnz .colour
         nextreg $4b,0
         xor a
 .loop:  nextreg $34,a
@@ -668,8 +688,11 @@ setup:  nextreg $43,$20
         jr nz,.loop
         nextreg $15,1
         ret
-; The retail 48K snapshot uses this 256-byte table as row addresses.
-; Regenerate it after NEXLOAD without embedding the player's RAM in the stub.
+; RGB332 encodes the ULA's two brightness levels exactly. Bright magenta
+; uses the Next's non-keyed shade. Both black attributes use opaque index 1.
+palette: db $00,$02,$a0,$a2,$14,$16,$b4,$b6
+         db $03,$e0,$e7,$1c,$1f,$fc,$ff
+; Regenerate the retail row-address table after NEXLOAD.
 setup_retail:
         ld hl,$5b00
 .row:   ld a,l

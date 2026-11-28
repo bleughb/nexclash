@@ -77,15 +77,15 @@
  "excluded": "Stage 2. Only the plain conversion can be stamped. The sprite diagnostic misses update, interrupt and beeper timing.",
  "status": {
   "build": "Plain rebuild and sprite diagnostic",
-  "software": "8,545 sprite pictures match pixel ownership. 4,880 beeper gaps exceed one scanline.",
+  "software": "8,545 pictures match native figure colours and ownership. 4,880 beeper gaps exceed one scanline.",
   "hardware": "Untested",
-  "next": "Match the original field and beeper intervals and restore the original figure colours."
+  "next": "Retain the completed picture before the first ground pass and meet the native EI and sound deadlines."
  },
  "diagnostic": {
   "command": "python -m nexclash.hysteria INPUT.z80 OUTPUT.nex",
-  "retail_nex_md5": "1547d02c96c467c413a39bf30b80bda3",
-  "archive_nex_md5": "91bdf230749ba49d139134055807e72f",
-  "nxc_md5": "13dd0601b1af846c7091412e5e11332f",
+  "retail_nex_md5": "841b3021fe974f1057e62b88abf82288",
+  "archive_nex_md5": "4ff7d37a2d95b8d61324b44adffdb130",
+  "nxc_md5": "d3d90bdcc69f57a4748924b4f8bb7bdd",
   "build_screen": "nex",
   "trainers": [
    "Infinite energy",
@@ -94,17 +94,17 @@
  },
  "feasibility": {
   "decision": "Keep the sprite build diagnostic. The plain conversion is the rebuild target.",
-  "next_experiment": "Measure the native drawing deadline at $8EC2 and first beeper transition after $AA5A. Publish the current image in time for both.",
+  "next_experiment": "Latch the completed bitmap and figure state before the first ground pass. Reduce the cost of colour pattern updates and prove the scroll return phase with the renderer active.",
   "pacing": {
    "coverage": "18,952 recording frames. Separate 1,200-field retail runs with real interrupt delivery.",
-   "result": "443 updates and 746 IRQs on the original, 386 and 684 on the diagnostic.",
+   "result": "Retail original 443 updates and 746 IRQs, sprite diagnostic 411 and 708. A separate raster-only probe matches every update, interrupt and beeper gap on both movement routes.",
    "evidence": [
     "games/hysteria.md#timing"
    ]
   },
   "dependencies": {
    "coverage": "3,230,684 ordered screen reads and 8,545 completed gameplay pictures.",
-   "result": "Zero read, sprite occupancy, empty-slot or bank 7 mirror differences. Figure colours remain diagnostic.",
+   "result": "Zero RGB333, ownership, stale-slot, ordered screen-read or mirror differences. At scroll entry 6,443 of 8,545 native screens have already changed since the wait.",
    "evidence": [
     "games/hysteria.md#ownership-and-border-publication"
    ]
@@ -112,9 +112,9 @@
  },
  "checked": {
   "deps": {
-   "asm/hysteria_hooks.asm": "c78bc84cdc3f6d3c",
+   "asm/hysteria_hooks.asm": "b34564c89fd32313",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/hysteria.json": "a14d314c1145d470",
+   "docs/profiles/hysteria.json": "03a6bbd09450d4a2",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -126,7 +126,7 @@
    "nexclash/engines.py": "3036aa3001429b18",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "240767c0d9ee0c04",
+   "nexclash/hysteria.py": "6833ddcc6f142ab6",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
