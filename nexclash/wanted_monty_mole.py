@@ -10,14 +10,22 @@ from . import hooklib, nextboot, z80tonex as zt
 RECORD = 'wanted_monty_mole'
 ROM = 0x386E
 SITES = {
+    0xfc18: ('7ccb3f', 'e_attr_start'),
+    0x8116: ('112000', 'e_text_attr'),
+    0xd254: ('210040', 'e_room_save'),
+    0x93ca: ('77ed434796', 'e_key_attr'),
+    0x9603: ('77e11154cf', 'e_coal_attr'),
+    0xf712: ('fd7e00', 'e_column_attr'),
+    0x8ec7: ('cbf623', 'e_crusher_light'),
+    0x8ed4: ('cbf623', 'e_crusher_bright'),
     0x8f9f: ('f5c5d5', 'irq_mine'),
     0xcdef: ('f5c5d5', 'irq_outside'),
     0x9048: ('fde1dde1', 'irq_end_mine'),
     0xce0f: ('fde1dde1', 'irq_end_outside'),
-    0xEC29: ('0603eb', 'e_pixels'),
+    0xEC1B: ('2ae2ec', 'e_pixels'),
     0xEC41: ('3adfec', 'e_end'),
-    0xEC90: ('c521e4ec', 'e_right'),
-    0xECCA: ('c52113ed', 'e_left'),
+    0xEC6F: ('32dcec', 'e_prepare'),
+    0xECA2: ('32dcec', 'e_prepare'),
     0xEC15: ('11e4ec', 'e_plot'),
     0x8456: ('1160ea', 'e_erase_start'),
     0x9630: ('fd2137c5', 'e_pickup_start'),
@@ -25,7 +33,7 @@ SITES = {
     0x847d: ('772313', 'e_rows'),
     0x8483: ('772a9984', 'e_last_row'),
     0xC62A: ('2154cf', 'e_clear'),
-    0x9092: ('cda390', 'e_floor'),
+    0x908a: ('216092', 'e_floor'),
     0x90A8: ('0d0603', 'e_strip'),
     0xCAD1: ('210040', 'e_title'),
     0xF818: ('210040', 'e_title'),
@@ -33,9 +41,25 @@ SITES = {
     0x8E2C: ('fd2127c5', 'e_crusher'),
     0x963b: ('121424', 'e_coal'),
 }
-SHIFT_END = {0xec90: 0xeca1, 0xecca: 0xecdb}
-HOOK_END = {0xec29: 0xec36, **SHIFT_END}
+# The scanline table can extend past its nominal end into EBE0 when a
+# figure straddles the screen. Leave those original instruction bytes readable.
+PREPARE = {0xec6f, 0xeca2}
+HOOK_END = {
+    0x8116: 0x8121, 0x8e2c: 0x8e76, 0x8ec7: 0x8ecf, 0x8ed4: 0x8edc,
+    0x908a: 0x909a, 0x90a8: 0x90bc, 0xc62a: 0xc640, 0xd254: 0xd25f,
+    0xec1b: 0xec3f, 0xf712: 0xf719,
+}
 
+
+# SHA-256 of all displayed scanline attributes, concatenated in update order.
+# Reference runs observed every original memory store and omitted enemy ink writes.
+SCENERY_SHA256 = {
+    '71a93947aa283ed2d48dcd24c2f25624': '48b3751c92fdfe372f6c7ad7da4df0c14ef35810788a88384c4b1cb07e11f2a2',
+    '68d471680d3ff5514e80c6f956568d99': '6deabb08e2e942c164ecee0df08ffdc87a77995f59a779db7c5ab84d19d8b1c8',
+    '99b61ddd5d9e5a2acf8f903c1f662d59': '2c0f88edc7b5ea831d52c22df61553a165c1440d47b15b1c462babb277849b5a',
+    'ce1d095fb60fe61819b4954a49a9e3a2': 'e810cb204a05bcfe55a0ae51bc7d681c9f99de72392082ce320226b2e3fd7c16',
+    'b000db958867bcd4b873b6cbc18701d1': '3058c2948b29dc5dde5c5f2ee38b12e1c4595b809e33534ecc1f23a5823ea902',
+}
 
 INTERIORS = {a + i for a, (old, _) in SITES.items() for i in range(1, len(bytes.fromhex(old)))}
 CMP = hooklib.CMP                         # no LD A,R in this release's RAM
@@ -83,7 +107,7 @@ class Patch:
         self.sites = []
         for a, (old, sym) in SITES.items():
             original = bytes.fromhex(old)
-            self.sites.append((a, original, ((b'\xcd' if sym in ('e_title', 'e_floor', 'e_rows') else b'\xc3') + self.syms[sym].to_bytes(2, 'little')).ljust(len(original), b'\0')))
+            self.sites.append((a, original, ((b'\xcd' if sym in ('e_title', 'e_rows') else b'\xc3') + self.syms[sym].to_bytes(2, 'little')).ljust(len(original), b'\0')))
 
     def apply(self, snap):
         if snap.is128:
@@ -135,6 +159,8 @@ class Hardware:
         self.cursor = patch.syms['last_src']
         self.pages = {bank*2+i: bytearray(data[i*8192:(i+1)*8192])
                       for bank, data in patch.extra_banks.items() for i in range(2)}
+        self.display_mode = 0
+        self.pages.update({11: bytearray(8192), 36: bytearray(8192)})
         self.default = {0: 255, 2: 10, 3: 11, 4: 4, 5: 5, 6: 0}
         self.mapping = self.default.copy()
         self.attrs = [bytearray(5) for _ in range(128)]
@@ -154,8 +180,15 @@ class Hardware:
                 self.backup[slot] = self.mem[section]
             else:
                 self.pages[self.mapping[slot]][:] = self.mem[section]
+            if slot == 4 and v == 11 and self.default[3] == 11:
+                self.pages[11][:] = self.backup[3]
+            if slot == 3 and v == 36 and self.default[3] == 11:
+                self.default[3] = 36
+                self.backup[3] = self.pages[36][:]
             self.mapping[slot] = v
             self.mem[section] = (self.backup[slot] if v == self.default[slot] else self.pages[v])
+        elif reg == 0x69:
+            self.display_mode = v
         elif reg == 7:
             self.clock()
             self.speed = v
@@ -225,7 +258,7 @@ class Hardware:
         r = self.sim.registers
         r[:] = regs
         r[25] = 0
-        end = HOOK_END.get(addr, addr + len(bytes.fromhex(SITES[addr][0])))
+        end = word(orig, regs[12]) if addr in PREPARE else HOOK_END.get(addr, addr + len(bytes.fromhex(SITES[addr][0])))
         steps = 0
         while r[24] != end:
             if observe:
@@ -310,14 +343,33 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     pc_now = [0]
     expected_interiors = Counter()
-    room19_recording = hashlib.md5(Path(rzx_path).read_bytes()).hexdigest() == 'b000db958867bcd4b873b6cbc18701d1'
+    recording_md5 = hashlib.md5(Path(rzx_path).read_bytes()).hexdigest()
+    room19_recording = recording_md5 == 'b000db958867bcd4b873b6cbc18701d1'
+    scenery_hash = hashlib.sha256()
+    # Keep the colour under each enemy-painted attribute. Full scenery stores
+    # replace it. Crusher bit operations update only BRIGHT on that colour.
+    paint = {0xfbf1, 0xfbf3, 0xfbf8, 0xfbfa, 0xfc02, 0xfc04, 0xfc0f, 0xfc11, 0xfc13}
+    colour_store = {0x8119, 0x811b, 0x93ca, 0x9603, 0xf715}
+    bright_set = {0x8ec7, 0x8ed4, 0x8ed7, 0x8eda}
+    bright_clear = {0x8eca, 0x8ecd}
+    under = {}
     row_samples = set()
-    shifting = set()
     shift_costs = {}
 
     def hit(pc, sim):
         nonlocal in_update, idle, extra, transfer
         pc_now[0] = pc
+        if pc in paint | colour_store | bright_set | bright_clear:
+            addr = sim.registers[6]*256 + sim.registers[7]
+            if 0x5800 <= addr < 0x5b00:
+                if pc in paint:
+                    under.setdefault(addr, sim.memory[addr])
+                elif pc in colour_store:
+                    under.pop(addr, None)
+                elif addr in under:
+                    under[addr] = (under[addr] | 64) if pc in bright_set else (under[addr] & 191)
+        if pc in (0xc62a, 0xf804, 0xf818, 0xcad1):
+            under.clear()
         if pc == 0x943c:
             idle += 4
             return
@@ -331,6 +383,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     c['deficits even with free transfers'] += 1
             in_update, idle, extra, transfer = True, 0, 0, 0
             oracle.check(hw, c, fail)
+            colours = bytearray(sim.memory[0x5800:0x5b00])
+            for address, attr in under.items():
+                colours[address-0x5800] = attr
+            def expand(colours):
+                return b''.join(colours[i:i+256]*8 for i in (0,256,512))
+            expected = expand(colours)
+            visible = hw.pages[11][:6144] if hw.display_mode == 2 else expand(sim.memory[0x5800:0x5b00])
+            c['scenery scanline bytes checked'] += len(expected)
+            scenery_hash.update(visible)
+            if expected != visible:
+                bad = next(i for i, value in enumerate(expected) if value != visible[i])
+                fail('display attribute plane differs', (sim.tracer.context.frame_count, hex(bad), expected[bad], visible[bad]))
             if room19_recording and sim.tracer.context.frame_count == 26433:
                 # The original enemy at x=118 ends at x=133. The scenery pixel
                 # immediately to its right was white before FC13 painted the cell.
@@ -338,6 +402,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if m[0x9649] != 19 or not m[0x43d0] & m[0xd630] & 2:
                     fail('room 19 witness input differs', m[0x9649])
                 ink = m[0x58d0] & 7 | (m[0x58d0] >> 3 & 8)
+                if hw.display_mode == 2:
+                    at = hw.pages[11][0x3d0]
+                    ink = at & 7 | (at >> 3 & 8)
                 for slot in range(128):
                     tile = hw.tile(slot)
                     if tile and tile[0] == (8, 3):
@@ -356,12 +423,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             expected_interiors[pc+2] += 1
         elif pc in (0x9048, 0xce0f):
             expected_interiors[pc+2] += 1
-        if pc in SHIFT_END:
-            expected_interiors[pc+1] += 1
-        if pc == 0xec29:
-            expected_interiors[0xec2b] += 3  # the original 3-byte loop
-        elif pc == 0x90a8:
+        if pc == 0x90a8:
             expected_interiors[0x90a9] += 1  # fall-through after DEC C
+        if pc in (0xfc18, 0x8ec7, 0x8ed4):
+            expected_interiors[pc+(1 if pc==0xfc18 else 2)] += 1
+        if pc in (0x93ca,0x9603):
+            expected_interiors[pc+1] += 1
+            if pc==0x9603:
+                expected_interiors[pc+2] += 1
         if pc in INTERIORS:
             if expected_interiors[pc]:
                 expected_interiors[pc] -= 1
@@ -371,24 +440,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             addr = r[4]*256+r[5]
             c['point tests'] += 1
             c['figure dependent'] += bool((m[addr] ^ m[(addr+0x9260) & 65535]) & r[2])
-        if pc == 0xec29:
+        if pc == 0xec1b:
             # A fixed-length path. Test complete rows against the original subroutine.
             # Original cost is input-independent. Reconcile the measured saving on every row.
-            addr = r[6]*256+r[7]
+            addr = (word(m, word(m, 0xece2)) + word(m, 0xed14)) & 65535
             key = (addr & 255, m[addr], r[26]) if 0x4000 <= addr < 0x5800 else (addr,)
             if key in row_samples and 'row saving T' in c:
                 extra -= c['row saving T']
                 c['row calls'] += 1
                 return
             row_samples.add(key)
-        if pc in SHIFT_END.values():
-            shifting.discard(pc)
-        if pc in SHIFT_END:
-            end = SHIFT_END[pc]
-            if end in shifting:
-                return
-            shifting.add(end)
-            shift_key = (pc, r[2])
+        if pc in PREPARE:
+            shift_key = (pc, r[0], word(m, 0xece0))
             if shift_key in shift_costs:
                 extra += shift_costs[shift_key]
                 c['shift calls'] += 1
@@ -403,7 +466,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 states[pc].append((orig, list(r)))
             cursor_before = bytes(hw.alt[hw.cursor:hw.cursor+2])
             ticks = hw.event(pc, orig, list(r))
-            if pc == 0xec29:
+            if pc == 0xec1b:
                 dest = r[4]*256+r[5]+2
                 if hw.publications != [dest-2, dest-1, dest]:
                     fail('shifted source cursor differs', dest)
@@ -411,19 +474,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 # stores at their individual visible writes below.
                 hw.alt[hw.cursor:hw.cursor+2] = cursor_before
             so = simpool.machine(Simulator, bytearray(orig), list(r), slot='wanted-original', copy=True)
-            end = HOOK_END.get(pc, pc + len(bytes.fromhex(old)))
+            end = word(orig, r[12]) if pc in PREPARE else HOOK_END.get(pc, pc + len(bytes.fromhex(old)))
             while so.registers[24] != end:
                 so.opcodes[so.memory[so.registers[24]]]()
             delta = ticks - (so.registers[25]-r[25])
             if ticks >= 69888 and hw.sim.registers[14] == 0xc7 and r[26]:
                 fail('mapped hook exceeds interrupt period', (pc, ticks))
-            if pc in SHIFT_END:
+            if pc in PREPARE:
                 shift_costs[shift_key] = delta
                 c['shift calls'] += 1
             extra += delta
             transfer += hw.uploads*128*16/8
             c['pattern uploads'] += hw.uploads
-            if pc == 0xec29:
+            if pc == 0xec1b:
                 if 'row saving T' in c and c['row saving T'] != -delta:
                     fail('row cost differs', delta)
                 c['row saving T'] = -delta
@@ -439,9 +502,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             for a, old_bytes, _ in patch.sites:
                 hw.mem[a:a+len(old_bytes)] = orig[a:a+len(old_bytes)]
             sp = r[12]
-            depth = 10 if label in ('e_title', 'e_floor') else 8
+            depth = 10 if label == 'e_attr_start' or label in ('e_title', 'e_floor') else 8
             if label in ('irq_mine', 'irq_outside'):
                 depth = 20  # saved interrupt pairs, queue dispatch and its private-stack switch
+            elif label == 'e_prepare':
+                depth = 8
             elif label in ('e_coal', 'e_last_row', 'e_rows'):
                 depth = 12
             live_sp = min(sp, so.registers[12])
@@ -455,6 +520,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 ret = word(m, sp)
                 ix = r[8]*256+r[9]
                 ink = (10 if m[0xece1] == 0x62 else 8) if m[0x9649] == 44 else 15
+                if ret == 0x8b8f:
+                    ink = 15
                 if ret == 0x8843 and m[ix] == 0 and m[0x9649] != 44:
                     v = m[ix+9]
                     ink = (v & 7 | ((v >> 3) & 8)) if v & 7 else 8
@@ -498,7 +565,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if pc == 0xec41 and active:
             active.pop()
 
-    c['frames'], err = rzx.trace(str(rzx_path), SITES.keys() | set(SHIFT_END.values()) | stores | ends | INTERIORS | {0x9254, 0x943c, 0x943d}, hit, stop=stop)
+    c['frames'], err = rzx.trace(str(rzx_path), SITES.keys() | paint | colour_store | bright_set | bright_clear | stores | ends | INTERIORS | {0x9254, 0x943c, 0x943d}, hit, stop=stop)
+    if not stop and recording_md5 in SCENERY_SHA256:
+        if scenery_hash.hexdigest() != SCENERY_SHA256[recording_md5]:
+            fail('scenery recording digest differs', scenery_hash.hexdigest())
+        else:
+            c['original scenery digest matched'] += 1
     if err:
         fail('recording desync', err)
     return (c, ex, states) if collect else (c, ex)
@@ -554,7 +626,7 @@ def interrupt_row_tests(patch, sample):
                 if state.mem[pc:pc+3] == bytes((0x77, 0xed, 0x43)):
                     next_source += 1
                 c['row interrupt boundaries'] += 1
-            hw.event(0xec29, m, r, observe=interrupt)
+            hw.event(0xec1b, m, r, observe=interrupt)
             if hw.speed != speed or word(hw.alt, hw.cursor) != original_cursor+3:
                 c['completed interrupted row differs!'] += 1
     return c
@@ -726,8 +798,8 @@ def unit_tests(patch, states):
 
     c.update(secondary_interrupt_tests(patch, states))
     c.update(deferred_interrupt_tests(patch, states[0xec15][0]))
-    if states.get(0xec29):
-        c.update(interrupt_row_tests(patch, states[0xec29][0]))
+    if states.get(0xec1b):
+        c.update(interrupt_row_tests(patch, states[0xec1b][0]))
 
     # Break the actual port-writing code in the candidate's own hook bank.
     # Keep the broken code between events. Only the captured game's state is loaded.
@@ -747,6 +819,97 @@ def unit_tests(patch, states):
     return c
 
 
+def independent_play(z80, recording, say):
+    """Compare two free-running CPUs, including interrupt-driven state, at each update."""
+    import os
+    import re
+    import tempfile
+    from . import jnext, rzx
+    from .machine import Machine
+
+    if not os.environ.get('NEXCLASH_JNEXT_CARD'):
+        say('Independent play requires a NextZXOS card in NEXCLASH_JNEXT_CARD.')
+        return False
+
+    class OriginalROM:
+        # Supply the original upper 48K ROM for BEEPER in the control NEX.
+        uses_printer_buffer = keep_printer_buffer = ram_slot1_after_alt = True
+        hook_page_data = stub_extra = b''
+        setup_call = None
+        page = zt.rom48()[8192:]
+        extra_banks = {12: page + bytes(8192)}
+        slot1 = (24, ROM)
+        altrom = (ROM, ROM + 20)
+
+        def apply(self, snap):
+            pass
+
+    class FoundHalt(Exception):
+        pass
+
+    script = """var u = 0
+on execute 0x943d do
+  set u = u + 1
+  log "UPDATE U=${u}"
+  dump_mem 0x4000 4096
+  dump_mem 0x5000 2816
+  dump_mem 0xc500 288
+  dump_mem 0x8d50 16
+  dump_mem 0x9647 8
+  dump_mem 0x5c76 8
+end
+on execute 0x943d when u == 2000 do
+  exit 0
+end
+"""
+    def samples(path):
+        line_bytes = re.compile(r'\] (?:0x)?([\da-fA-F]{4}): ((?:[\da-fA-F]{2}(?: |$))+)')
+        result = []
+        with path.open() as log:
+            for line in log:
+                if '] UPDATE U=' in line:
+                    result.append(bytearray())
+                elif result and (found := line_bytes.search(line)):
+                    result[-1].extend(bytes.fromhex(found[2]))
+        return result
+
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td)
+        seed = folder / 'halt.z80'
+
+        def capture(pc, sim):
+            if sim.tracer.context.frame_count >= 2600:
+                machine = Machine(z80)
+                machine.load((bytes(sim.memory), list(sim.registers), 0))
+                seed.write_bytes(machine.z80_bytes())
+                raise FoundHalt
+
+        try:
+            rzx.trace(str(recording), {0x943c}, capture)
+        except FoundHalt:
+            pass
+        if not seed.exists():
+            say('Independent play could not locate the indoor HALT.')
+            return False
+        jobs = []
+        for name, patch in [('control', OriginalROM()), ('sprites', Patch())]:
+            nex = folder / (name + '.nex')
+            zt.convert(str(seed), str(nex), None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+            nex.write_bytes(zt.automap_off(nex.read_bytes()))
+            jobs.append((str(nex), script, str(folder / name), 10500, jnext.card(), str(folder / (name + '-home'))))
+        if jnext.run_all(jobs) != [0, 0]:
+            say('Independent play failed to run both NEX files.')
+            return False
+        original, patched = (samples(folder / name / 'run.log') for name in ('control', 'sprites'))
+        if any(len(run) != 2000 or any(len(s) != 7232 for s in run) for run in (original, patched)):
+            say('Independent play returned incomplete screen or state samples.')
+            return False
+        unequal = [n for n, (a, b) in enumerate(zip(original, patched), 1) if a != b]
+        say('Independent play: %d/2000 updates matched screen and state. First difference: %s.' %
+            (2000-len(unequal), unequal[0] if unequal else 'none'))
+        return not unequal
+
+
 def auto(a, z80, name, out, say):
     say('Engine    : wanted_monty_mole (original ULA and a sparse hardware sprite overlay)')
     ok, patch = build(z80, out, name, say)
@@ -756,6 +919,11 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s %s %s' % (Path(recording).name, dict(c), ex))
         say('Unit      : %s' % dict(u))
         ok &= bool(c['layer checks']) and not any(k.endswith('!') for k in c.keys() | u.keys())
+    if not getattr(a, 'quick', None):
+        for recording in a.rzx or []:
+            if hashlib.md5(Path(recording).read_bytes()).hexdigest() == 'ce1d095fb60fe61819b4954a49a9e3a2':
+                ok &= independent_play(z80, recording, say)
+                break
     result = 'PASSED' if a.rzx else 'diagnostic rebuild only'
     say('Result    : %s' % (result if ok else 'FAILED'))
     return ok

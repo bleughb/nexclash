@@ -54,7 +54,10 @@
         pop bc
         ld sp,(saved_sp)
         ld a,(speed)
-        nextreg $53,11
+        ld (saved_clock),a
+        ld a,(game_data_page)
+        nextreg $53,a
+        ld a,(saved_clock)
         nextreg 7,a
         pop af
         jp po,.disabled
@@ -126,6 +129,11 @@ e_plot: push af
         ld e,(hl)
         inc hl
         ld d,(hl)
+        ld hl,$8b8f
+        or a
+        sbc hl,de
+        ld a,15
+        jr z,.ink
         ld a,($9649)
         cp $2c               ; outside, the game draws silhouettes in black
         jr nz,.mine
@@ -201,17 +209,15 @@ publish_last:
         ld hl,($8499)
         jp $8487
 e_clear: call dispatch
-        dw reset_overlay
-        ld hl,$cf54
-        jp $c62d
+        dw restore_room
+        jp $c640
 e_title: call dispatch
         dw reset_overlay
         ld hl,$4000
         ret
 e_crusher: call dispatch
         dw draw_crusher
-        ld iy,$c527
-        jp $8e30
+        jp $8e76
 e_coal: ld (de),a
 publish_coal:
         ld (small_cursor),de
@@ -221,67 +227,106 @@ publish_coal:
         jp $963e
 e_strip: call dispatch
         dw strip_entry
-        dec c
-        ld b,3
-        jp $90ab
-e_floor: push af
-        ld a,($90a4)
-        cp $2f
-        jr z,.erase
-        pop af
-        jp $90a3
-.erase: ld a,(pending)
-        or a
-        jr nz,.work
-        ; This AND clears one ULA bit. Peek at the same bit in the ownership
-        ; cache before paying for a full tile flush. Restore MMU2 before POP.
-        HLIB_IFF_DI
-        push af
-        nextreg $52,32
-        ld a,(hl)
-        and c
-        nextreg $52,10
-        jr z,.empty
-        pop af
-        HLIB_IFF_EI
-.work:  pop af
+        jp $90bc
+e_floor:
         call dispatch
-        dw floor_entry
-        jp $90a3
-.empty: pop af
-        HLIB_IFF_EI
-        pop af
-        jp $90a3
+        dw floor_rows
+        jp $909a
 
-; The original shifts all 48 bytes through carry. INC/DEC HL, LD and DJNZ
-; preserve carry, so the original PUSH AF / POP AF pair is unnecessary.
-        MACRO SHIFT_BUFFER address, rotate, advance
-.loop:  push bc
-        ld hl,address
-        ld b,6
-.group: DUP 8
-        ld a,(hl)
-        rotate
-        ld (hl),a
-        advance hl
-        EDUP
-        djnz .group
+; Both paths prepare the same 48-byte scratch area. Run the game's
+; original copy and carry chain with its source page still mapped.
+e_prepare:
+        push af
+        push bc
+        HLIB_SPEED_IN_ABC game_speed
+prep_fast:
         pop bc
-        djnz .loop
-        ENDM
-e_right:
-        SHIFT_BUFFER $ece4,rra,inc
-        jp $eca1
-e_left:
-        SHIFT_BUFFER $ed13,rla,dec
-        jp $ecdb
+        pop af
+        cp 4
+        jr nc,.left
+        cp 0                    ; RRA preserves the parity flag from CP
+        jr z,.left
+        ld ($ecdc),a
+        ld hl,$ece4
+        ld de,($ece0)
+        ld b,16
+.right_copy:
+        call .pair
+        ld (hl),0
+        inc hl
+        djnz .right_copy
+        ld a,($ecdc)
+        ld b,a
+.right_pass:
+        push bc
+        ld hl,$ece4
+        ld b,48
+.right_bit:
+        ld a,(hl)
+        rra
+        ld (hl),a
+        inc hl
+        djnz .right_bit
+        pop bc
+        djnz .right_pass
+        jr .done
+.pair:  DUP 2
+        ld a,(de)
+        ld (hl),a
+        inc hl
+        inc de
+        EDUP
+        ret
+.left:  ld ($ecdc),a
+        ld hl,$ece4
+        ld de,($ece0)
+        ld b,16
+.left_copy:
+        ld (hl),0
+        inc hl
+        call .pair
+        djnz .left_copy
+        ld a,($ecdc)
+        ld b,a
+        cp 0
+        jr z,.done
+        ld a,8
+        sub b
+        ld b,a
+.left_pass:
+        push bc
+        ld hl,$ed13
+        ld b,48
+.left_bit:
+        ld a,(hl)
+        rla
+        ld (hl),a
+        dec hl
+        djnz .left_bit
+        pop bc
+        djnz .left_pass
+.done:  push af
+        ld a,(game_speed)
+        nextreg 7,a
+prep_normal:
+        pop af
+        ret
 
-; EC29..EC35. Keep both visible stores and the intervening room-copy read.
+; EC1B..EC3E. Keep both visible stores and the intervening room-copy read.
 ; BC advances over the source, DE over the room copy, HL over the ULA.
 ; The row runs at 28 MHz. The game can still take its interrupt here.
 e_pixels:
         nextreg 7,3
 row_fast:
+        ld hl,($ece2)
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push de
+        ld de,($ed14)
+        add hl,de
+        pop de
         push bc
         ld b,d
         ld c,e
@@ -305,13 +350,17 @@ row_fast:
         ld d,b
         ld e,c
         pop bc
-        ld b,0
+        ld hl,($ece2)
+        dec hl
+        dec hl
+        ld ($ece2),hl
         push af
         ld a,(game_speed)
         nextreg 7,a
 row_normal:
         pop af
-        jp $ec36
+        pop bc
+        jp $ec3f
 
 ; Both interrupt handlers save AF,BC,DE first and restore IY,IX first.
 ; Run the game's interrupt at its own clock. The interrupted return PC
@@ -379,7 +428,24 @@ irq_end_mine:
         IRQ_LEAVE $904c
 irq_end_outside:
         IRQ_LEAVE $ce13
-row_pc: ld hl,row_fast
+row_pc: ; Only these two private code ranges run game-visible work at turbo.
+        ld a,d
+        cp high prep_fast
+        jr z,.prep
+        cp high row_normal
+        jr nz,.outside
+.prep:  ld hl,prep_normal
+        or a
+        sbc hl,de
+        jr z,.outside
+        jr c,.row
+        ld hl,prep_fast
+        or a
+        sbc hl,de
+        jr z,.inside
+        jr nc,.outside
+        jr .inside
+.row:   ld hl,row_fast
         or a
         sbc hl,de
         jr z,.inside
@@ -411,6 +477,9 @@ plot_col: dw 0
 plot_ink: db 0
 submitted: db 0
 pending: db 0
+game_data_page: db 11
+saved_clock: db 0
+display_on: db 0
         ASSERT $ <= $3bff
         ORG $3bff
 private_vector: dw deferred_irq
@@ -463,6 +532,65 @@ interrupt_queue:
         ret
 small_busy: db 0
 small_cursor: dw 0
+e_room_save:
+        call dispatch
+        dw save_room
+        jp $d25f
+e_attr_start:
+        push af
+        ld a,(display_on)
+        or a
+        jr nz,.ready
+        call dispatch
+        dw init_display
+.ready: pop af
+        ld a,h
+        srl a
+        jp $fc1b
+
+e_text_attr:
+        call dispatch
+        dw text_attr
+        jp $8121
+e_key_attr:
+        call dispatch
+        dw one_attr
+        ld (hl),a
+        ld ($9647),bc
+        jp $93cf
+e_coal_attr:
+        call dispatch
+        dw one_attr
+        ld (hl),a
+        pop hl
+        ld de,$cf54
+        jp $9608
+e_column_attr:
+        ld a,(iy+0)
+.loop:  call dispatch
+        dw one_attr
+        ld (hl),a
+        add hl,de
+        djnz .loop
+        jp $f719
+e_crusher_light:
+        call dispatch
+        dw light_top
+        set 6,(hl)
+        inc hl
+        res 6,(hl)
+        inc hl
+        res 6,(hl)
+        jp $8ecf
+e_crusher_bright:
+        call dispatch
+        dw light_bottom
+        set 6,(hl)
+        inc hl
+        set 6,(hl)
+        inc hl
+        set 6,(hl)
+        jp $8edc
 rom_end:
         ASSERT rom_end+20 < $3d00
 
@@ -661,14 +789,81 @@ submit_small:
         ld (small_next),ix
         jp flush
 
+ ; Store the displaced routine's surviving registers in the dispatch frame.
+; The original AF sits just above the saved IFF on the caller's stack.
+result_regs:
+        ld ($7ffc),bc
+        ld ($7ffa),de
+        ld ($7ff8),hl
+        push af
+        pop bc
+        ld hl,(saved_sp)
+        inc hl
+        inc hl
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        ret
+load_flags:
+        ld hl,(saved_sp)
+        inc hl
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        push bc
+        pop af
+        ld bc,($7ffc)
+        ld hl,($7ff8)
+        ret
+restore_room:
+        ; The original copies the saved attributes and bitmap in this order.
+        ; Neither source touches the private page at 6000.
+        call load_flags
+        ld hl,$cf54
+        ld de,$5800
+        ld bc,768
+        ldir
+        ld hl,$d260
+        ld de,$4000
+        ld bc,6144
+        ldir
+        call result_regs
 reset_overlay:
+        nextreg $69,0
+        xor a
+        ld (display_on),a
         xor a
         ld (pending),a
         WORK
         jp clear_tiles
 
 strip_entry:
+        call load_flags
+        dec c
+        ld b,3
+.copy:  push bc
+        ld b,0
+        push hl
+        ld a,(hl)
+        rlca
+        ld (hl),a
+        ld d,h
+        ld e,l
+        inc de
+        ldir
+        pop hl
+        inc h
+        pop bc
+        djnz .copy
+        ld (strip_result),hl
+        ld hl,($7ff8)
+        ld (strip_start),hl
+        ld hl,(strip_result)
+        call result_regs
+        ld hl,(strip_start)
         ld a,($7ffc)
+        inc a
         push hl
         push af
         WORK
@@ -677,21 +872,56 @@ strip_entry:
         pop hl
         ld (width_),a
         jp erase_strip
-floor_entry:
-        push de
-        push hl
+floor_rows:
+        ; Both original stores call the game's live, self-modified AND/OR
+        ; routine. The moving floor runs inside the game's interrupt.
+        ld (floor_start),de
+        ld hl,$9260
+        add hl,de
+.rows:  call $90a3
+        ex de,hl
+        call $90a3
+        ex de,hl
+        inc h
+        inc d
+        djnz .rows
+        call result_regs
+        ld a,($90a4)
+        cp $2f
+        ret nz
         WORK
         call sync_plot
-        pop hl
-        pop de
+        ld de,(floor_start)
         ld a,($7ffc)
+        ld c,a
+        ; Skip three empty bytes without entering the tile painter.
+        ld a,(de)
+        inc d
+        ld b,a
+        ld a,(de)
+        inc d
+        or b
+        ld b,a
+        ld a,(de)
+        or b
+        and c
+        ret z
+        dec d
+        dec d
+        ld a,c
         cpl
-        ld (floor_mask),a    ; survivor bits
-        ex de,hl
+        ld (floor_mask),a
         ld a,1
         ld (mask_only),a
+        ld b,3
+.clear: push bc
+        push de
         ld a,(floor_mask)
         call paint_byte
+        pop de
+        pop bc
+        inc d
+        djnz .clear
         xor a
         ld (mask_only),a
         jp flush
@@ -699,6 +929,51 @@ floor_entry:
 ; The conveyor copies its rotated source byte across each of three pixel rows.
 ; At this writer the whole destination belongs to the scenery again.
 draw_crusher:
+        ; A snapshot can begin in the middle of gameplay, before a room save.
+        ld a,(game_data_page)
+        cp 11
+        call z,init_display
+        nextreg $54,4
+        nextreg $55,5
+        call load_flags
+        ld iy,$c527
+        ld l,(iy+1)
+        ld h,0
+        add hl,hl
+        ld de,$ea60
+        add hl,de
+        push hl
+        pop ix
+        ld b,9
+        bit 0,(iy+4)
+        ld iy,$8e80
+        jr z,.rows
+        ld iy,$8e7a
+.rows:  push bc
+        ld e,(ix+0)
+        ld d,(ix+1)
+        dec ix
+        dec ix
+        ld h,0
+        ld a,($c527)
+        ld l,a
+        add hl,de
+        ex de,hl
+        ld hl,$9260
+        add hl,de
+        DUP 3
+        ld a,(iy+0)
+        ld (hl),a
+        ld (de),a
+        inc iy
+        inc hl
+        inc de
+        EDUP
+        pop bc
+        djnz .rows
+        ld ($7ff6),ix
+        ld ($7ff4),iy
+        call result_regs
         ld a,($c527)
         ld (erasecol),a
         ld a,($c528)
@@ -733,6 +1008,26 @@ draw_crusher:
         jp rectangle
 
 erase_strip:
+        push hl
+        ld c,3
+.test_row:
+        push hl
+        ld a,(width_)
+        ld b,a
+        xor a
+.test_byte:
+        or (hl)
+        inc hl
+        djnz .test_byte
+        pop hl
+        or a
+        jr nz,.touch
+        inc h
+        dec c
+        jr nz,.test_row
+        pop hl
+        ret
+.touch: pop hl
         ld b,3
 .row:   push bc
         push hl
@@ -752,6 +1047,168 @@ erase_strip:
         pop bc
         djnz .row
         jp flush
+
+ ; Game reads and writes its normal 6912 bytes. Timex mode 2 reads the same
+; bitmap but a private attribute byte for each eight pixels on a scanline.
+; Preserve the game's 6000..7fff underneath the private dispatcher first.
+save_room:
+        call load_flags
+        ld hl,$4000
+        ld de,$d260
+        ld bc,6144
+        ldir
+        call result_regs
+        ld a,($9649)
+        cp $2c
+        ret z
+        ld a,(display_on)
+        or a
+        ret nz
+init_display:
+        nextreg $54,11
+        ld a,(game_data_page)
+        cp 11
+        jr nz,.expand
+        nextreg $55,36
+        ld hl,$8000
+        ld de,$a000
+        ld bc,8192
+        ldir
+        ld a,36
+        ld (game_data_page),a
+.expand:
+        ld hl,$5800
+        ld de,$8000
+.third: ld a,8
+.repeat:push hl
+        ld bc,256
+        ldir
+        pop hl
+        dec a
+        jr nz,.repeat
+        inc h
+        ld a,h
+        cp $5b
+        jr nz,.third
+        ld a,1
+        ld (display_on),a
+        nextreg $69,2
+        ret
+
+; Ordinary painters still change the visible colour. The enemy's attribute
+; writer only changes the logical screen. Bit-only crusher stores preserve
+; the other seven bits of the independently retained scenery attribute.
+text_attr:
+        ; One dispatch for both rows of a whole text field.
+        call load_flags
+        ld de,32
+.copy:  ld (hl),a
+        add hl,de
+        ld (hl),c
+        sbc hl,de
+        inc hl
+        djnz .copy
+        push hl
+        ld hl,($7ff8)
+        ld (text_start),hl
+        ld hl,($7ffc)
+        ld (text_count),hl
+        pop hl
+        call result_regs
+        ld a,(display_on)
+        or a
+        ret z
+        nextreg $54,11
+        ld bc,(text_count)
+        ld hl,(text_start)
+        ld de,(saved_sp)
+        inc de
+        inc de
+        inc de
+        ld a,(de)
+.cell:  push af
+        push hl
+        ld d,a
+        call attr_address
+        ld a,d
+        call c,eight_lines
+        pop hl
+        push hl
+        ld de,32
+        add hl,de
+        call attr_address
+        ld a,c
+        call c,eight_lines
+        pop hl
+        inc hl
+        pop af
+        djnz .cell
+        ret
+one_attr:
+        ld a,(display_on)
+        or a
+        ret z
+        ld de,(saved_sp)
+        inc de
+        inc de
+        inc de
+        ld a,(de)           ; original A, above IFF and original F on the game stack
+attr_byte:
+        ld b,a
+        ld a,(display_on)
+        or a
+        ret z
+        nextreg $54,11
+        call attr_address
+        ret nc
+        ld a,b
+        jp eight_lines
+attr_address:
+        ld a,h
+        sub $58
+        cp 3
+        ret nc
+        rlca
+        rlca
+        rlca
+        or $80
+        ld h,a
+        scf
+        ret
+eight_lines:
+        cp (hl)
+        ret z
+        DUP 7
+        ld (hl),a
+        inc h
+        EDUP
+        ld (hl),a
+        ret
+light_top:
+        ld b,1
+        jr light
+light_bottom:
+        ld b,7
+light:  ld a,(display_on)
+        or a
+        ret z
+        nextreg $54,11
+        ld c,3
+.loop:  push hl
+        call attr_address
+        jr nc,.next
+        ld a,(hl)
+        and $bf
+        bit 0,b
+        jr z,.write
+        or $40
+.write: call eight_lines
+.next:  pop hl
+        inc hl
+        srl b
+        dec c
+        jr nz,.loop
+        ret
 
 ; Two read-only MMU pages hold four packed-pair lookups for each ink.
 ; Select the ink once per shape or partial submission.
@@ -1189,10 +1646,15 @@ erasecol: dw 0
 nrows:  db 0
 width_: db 0
 src:    dw 0
+text_count: dw 0
+text_start: dw 0
+strip_start: dw 0
+strip_result: dw 0
 zeros:  ds 48,0
 crusher: ds 27
 mask_only: db 0
 floor_mask: db 0
+floor_start: dw 0
 small_list: ds 24
 small_next: dw 0
 small_seen: dw 0

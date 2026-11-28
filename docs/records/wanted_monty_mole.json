@@ -58,9 +58,9 @@
     "role": "Archive trainer list used in the original-game tests."
    },
    {
-    "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).Tap",
+    "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap",
     "md5": "b0e0ce98a04c2372e679698f25fd56e1",
-    "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).Tap",
+    "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap",
     "role": "Original Gremlin player tape. CRC32 a50a88cc. Loading screen at offset 258."
    },
    {
@@ -105,7 +105,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "Execute the actual overlay on recorded game states. Check ULA and live RAM, sprite coverage and erasure at writer exits, room 19 scenery, interrupt delivery and HALT budgets."
+  "note": "Compare original and patched hook states, all scenery attributes and HALT budgets across five recordings. Independent 2,000-update JNext check requires NEXCLASH_JNEXT_CARD."
  },
  "outputs": {
   "plain": {
@@ -114,25 +114,25 @@
   },
   "sprites": {
    "file": "wanted_monty_mole_sprites.nex",
-   "md5": "f4b20f24da434409ae3c9a36b72a3d27"
+   "md5": "89f7970dfca8f9a9d7b84dc44b2fdafd"
   }
  },
  "repro": [],
  "checks": [
   "asm2profile:wanted_monty_mole"
  ],
- "excluded": "Development build. A reproducible off-figure scenery colour change prevents release verification.",
+ "excluded": "Development build. Independent play diverges in the interrupt-driven crusher counter.",
  "status": {
   "title": "Wanted! Monty Mole",
   "engine_col": "wanted_monty_mole (wanted_monty_mole.md)",
   "build": "Development sprite overlay, five optional trainers",
-  "software": "1,093,053 ULA checks. 0/249,911 figure differences. 137/29,261 intervals over budget. Room 19 scenery differs.",
+  "software": "0/29,261 recorded intervals over budget. All five scenery digests match. Independent crusher counter differs at update 3.",
   "hardware": "untested",
-  "next": "Resolve scenery outside the figure, remaining frame deficits and the independent crusher timing difference.",
+  "next": "Match the interrupt-driven state and screen for 2,000 consecutive independent game updates.",
   "evidence": {
    "functional": {
     "level": "assembled",
-    "scope": "249,911 figure comparisons and 1,093,053 ULA comparisons across five recordings. Synthetic coverage of all 30 callers."
+    "scope": "1,107,392 ULA checks and 249,911 figure checks across five recordings. All 30 callers exercised in synthetic tests."
    },
    "integration": {
     "level": "integrated",
@@ -140,11 +140,11 @@
    },
    "timing": {
     "level": "integrated",
-    "scope": "137/29,261 modelled intervals over budget. JNext crusher Y diverged at update 38."
+    "scope": "0/29,261 modelled intervals over budget. Independent JNext screen first differs at update 38."
    },
    "display": {
     "level": "integrated",
-    "scope": "OverSpec outside and mine captures. The replay proves one settled wrong scenery pixel in room 19."
+    "scope": "All 29,266 displayed scenery planes match the original-writer oracle. The room 19 pixel stays bright white."
    },
    "hardware": {
     "level": "not assessed",
@@ -226,21 +226,21 @@
    "status": "pass",
    "check": "Final hardware pattern and visibility checks at writer and update exits",
    "scope": "wanted.rzx, first 2,000 frames",
-   "evidence": "All 29,504 ULA and 6,285 figure comparisons matched. Zero over-budget intervals in 459."
+   "evidence": "The 2,000-frame check exercises 459 intervals. The full check also hashes the complete visible scenery attribute plane at each update."
   },
   {
    "application": "overlay",
-   "status": "fail",
+   "status": "pass",
    "check": "Original scenery ink at a settled pixel outside the enemy",
    "scope": "wantedold.rzx, room 19 frame 26,433",
-   "evidence": "Pixel (134,51) has transparent sprite ink. The enemy changes the underlying attribute from 0x47 to 0x43. 486 cell/update observations in this recording survive until an update."
+   "evidence": "The enemy painter stores 0x43. The adjacent pixel at (134,51) keeps bright white on the separate display plane. All five full-recording SHA-256 values match the independent original-write trace."
   },
   {
    "application": "pace",
    "status": "fail",
    "check": "Paired JNext execution from the same indoor start",
-   "scope": "35 comparable play updates from the first indoor HALT",
-   "evidence": "1.456849 s original and 1.435597 s patched. Crusher Y first differed at update 38. Longest IRQ gaps 19.97 and 39.94 ms."
+   "scope": "2,000 consecutive updates from the first indoor HALT after frame 2600",
+   "evidence": "2/2,000 updates matched both ULA and sampled state. Crusher delay first differed at update 3 (69 versus 70). At update 38 the crusher Y was 167 versus 171."
   },
   {
    "application": "iff",
@@ -261,14 +261,14 @@
    "status": "pass",
    "check": "Hardware sprite patterns, ULA and live state from original recording inputs",
    "scope": "All five replays, 79,244 frames",
-   "evidence": "1,093,053 ULA checks. 0 of 249,911 figure checks differed. Each recording detected a corrupted upload."
+   "evidence": "All 249,911 figure checks agree. A corrupted upload is detected separately on every recording."
   },
   {
    "application": "pace",
-   "status": "fail",
+   "status": "pass",
    "check": "Hook time versus original HALT slack",
    "scope": "29,261 measured update intervals across all five recordings",
-   "evidence": "137 intervals over budget. 60 still missed after deducting all transfer time."
+   "evidence": "All 29,261 intervals fit. Minimum margin 68.75 base T-states."
   }
  ],
  "feasibility": {
@@ -276,8 +276,8 @@
    "evidence": [
     "games/wanted_monty_mole.md#feasibility"
    ],
-   "coverage": "Original 2,000-frame benchmark and paired JNext runs from one indoor state.",
-   "result": "The quick run meets 459/459 budgets. Full model exceeds 137/29,261. In independent play the crusher position first differs at update 38."
+   "coverage": "All five recordings and 2,000 independent JNext updates from one common indoor HALT.",
+   "result": "The recorded budgets and the independently running crusher use different checks. Interrupt-driven state diverges in independent play."
   },
   "dependencies": {
    "evidence": [
@@ -286,7 +286,7 @@
    "coverage": "Two completions and three scripted recordings reach 20/30 main caller sites. All 30 sites execute the shared hook in synthetic contexts.",
    "result": "Replacing the visible screen by scenery changes 11 point tests. Skipping the actor update changes live RAM in 459/459 comparisons."
   },
-  "decision": "Keep original ULA bitmap and attributes. Colour hardware patterns from plot data. Enemy paint also affects scenery outside the figure.",
-  "next_experiment": "Resolve display correction outside figures. Check the room 19 witness and remaining timing deficits. Re-run live timing from the same indoor HALT before release."
+  "decision": "Keep the original bitmap and game-readable attributes. Draw background colours from a separate Timex attribute plane. Use bright white for the matching Monty masks.",
+  "next_experiment": "Measure interrupt phase and restore the original timing of each interrupt-visible drawing window."
  }
 }

@@ -2,11 +2,9 @@
 
 ## Next session
 
-Stage 2 development build on branch `add-wanted-monty-mole`, resumed from WIP 22fb626c. The owner copy opens from the NXC menu. Full verification found 0 figure mismatches in 249,911 comparisons and 137 updates over budget. Room 19 still fails the scenery check. Release verification and physical testing remain open.
+Round 3 is an unstamped development build. The room 19 correction passes on both completion recordings and all three scripted recordings. All 29,261 modelled updates fit. Independent JNext play still differs. At update 3 the crusher delay is 69 in the original and 70 in the build. At update 38 the crusher Y is 167 and 171. Investigate when the game interrupt runs during the original draw and beeper windows.
 
-At frame 26,433 of wantedold.rzx in room 19, the enemy ends at X 133. The adjacent scenery pixel (134,51) has a set bit in both the visible byte at 0x43D0 and the saved byte at 0xD630. Each byte is 0x1E. The painter at 0xFC13 changes attribute 0x58D0 from 0x47 to 0x43. The scenery changes from bright white to bright magenta. The hardware sprite nibble here is zero. The older recording contains 486 cell/update observations where off-figure scenery keeps a changed colour through the next game update. Correcting those pixels requires a display change outside the figure while preserving the underlying ULA bytes.
-
-A separate timing test reached the same game state for 35 comparable updates. At update 38 the crusher's Y coordinate was 167 in the original and 169 in the patch. Compare accepted interrupts and the position at each update when testing a revision. To reproduce the full check, stage the record inputs and run `python selftest.py --game wanted_monty_mole --verify --stamp`.
+To reproduce, stage the record inputs, set `NEXCLASH_JNEXT_CARD` to a NextZXOS card image and run `python selftest.py --game wanted_monty_mole --verify --stamp`. The independent check takes the same indoor HALT after archive frame 2600 for both NEX files. It supplies the original 48K ROM for the control and checks all 6,912 logical display bytes and 320 game-state bytes on 2,000 consecutive game updates.
 
 ## Sprite design
 
@@ -15,6 +13,40 @@ All 30 plotter CALLs target 0xEBE0. Both shift paths converge at 0xEBF5 and pass
 The hooks preserve both ULA stores and the intervening background read. The main row publishes each source byte as it is written. Interrupt-side scenery writers synchronize the completed portion of the plot. The six-byte eraser and eight-row coal writer publish their destinations in the same way. Interrupt handlers restore the game's incoming speed during a 28 MHz row burst. A private IM 2 vector defers a gameplay interrupt received during mapped work and delivers it to the game after the mapping is restored. Code and small mutable state occupy a writable copy of the upper half of the original ROM in MMU slot 1.
 
 The occupied tiles use the two Spectrum brightness levels, the outside silhouettes and the enemy record ink. Palette entry 8 provides visible black. Transparent zero leaves the ULA visible. No outline is drawn. Startup hides all 128 hardware sprites and disables DivMMC automap. Enhanced colours are deferred.
+
+## Round 3 display and timing
+
+At frame 26,433 in wantedold.rzx, the enemy ends at X 133. Its painter at 0xFC13 changes the cell from 0x47 to 0x43. Pixel (134,51) belongs to the white scenery. The gameplay bitmap stays in place. The game reads its original magenta attribute and the Timex Hi-Colour plane displays white. Text, coal, key, column and crusher attribute writers maintain that plane. At gameplay setup the original contents of physical page 11 move to page 36 so game addresses 0x6000 through 0x7FFF retain their contents. Title and playfield transitions reset the display selection.
+
+An independent original-only run observed every attribute store, excluded the enemy ink writers, and applied each crusher BRIGHT bit operation. For each of five recordings, SHA-256 of all 6,144 displayed attribute bytes at every game update matches that oracle. The figure comparison checks the overlaid sprite patterns separately.
+
+Figure preparation at 0xEC6F and 0xECA2, the row at 0xEC1B and several recurring scenery writers run at 28 MHz. The hooks restore the game clock. The first two bytes at 0xEBE0 also serve as a scanline lookup at the edge of the screen in wantedold frame 25,676. They must remain readable as game data.
+
+| Recording | Frames | Timed intervals | Minimum margin in base T-states | ULA checks | Sprite checks | Scenery planes |
+|---|---:|---:|---:|---:|---:|---:|
+| wanted.rzx | 32,965 | 14,011 | 2,458.5 | 528,866 | 119,700 | 14,012 |
+| wantedold.rzx | 32,088 | 13,792 | 68.75 | 530,438 | 118,982 | 13,793 |
+| scripted.rzx | 2,870 | 552 | 31,670.375 | 20,354 | 5,617 | 553 |
+| options.rzx | 10,969 | 778 | 31,670.375 | 21,081 | 4,516 | 779 |
+| fall.rzx | 352 | 128 | 22,098.625 | 6,653 | 1,096 | 129 |
+| **Total** | 79,244 | 29,261 | 68.75 | 1,107,392 | 249,911 | 29,266 |
+
+The smallest modelled margin is 68.75 base T-states. All five suites exercised 30 caller contexts, eight speed/IFF cases, 480 row interrupt boundaries, 30 secondary-writer interrupt boundaries and three deferred interrupts. Each detected a deliberately corrupted upload. The independent check found 1,169 equal logical screens and two equal state samples in 2,000 updates. The first screen difference covers 25 bytes. A second pair started from the title and ran 2,000 updates with movement and jump inputs. The installed patch and original first differed in crusher Y at update 4 (157 versus 155). No hardware test has been performed.
+
+### Shared Monty graphics
+
+Compare the whole foreground including holes, first at its original coordinates, then translated and horizontally reflected. Of 202 observed nonblank Wanted bitmaps, 14 Monty poses matched Monty on the Run. The other 188 had no match in the four comparison sets. No observed enemy, coal or crusher mask matched. The recordings reached 20 of 30 main plot callers.
+
+| Reference | Distinct comparison bitmaps | Equal at the same origin | Matching translated pairs | Matching reflected pairs |
+|---|---:|---:|---:|---:|
+| Monty on the Run | 4,038 | 0 | 52 | 8 |
+| Auf Wiedersehen Monty | 244 | 0 | 9 | 3 |
+| Monty Is Innocent | 79 | 0 | 6 | 2 |
+| Moley Christmas | 108 | 0 | 9 | 2 |
+
+Pair counts include different shifts of the same pose and symmetric images that also match on reflection. Wanted reuses the matching bits from its own tape at their original coordinates. Monty's foreground uses Monty on the Run's bright white, including outdoors. Moley Christmas also uses bright white and adds opaque black to enclosed holes. Auf Wiedersehen Monty and Monty Is Innocent use normal white for their Monty. Wanted follows Run's bright foreground and transparent holes. The comparison covers the recorded buffers for Run and Innocent, the frame-address range used by the Auf decoder, and the Moley frame bank and four pickups. The ten callers seen only in synthetic tests still have no natural appearance evidence.
+
+The development NXC is 23,053 bytes, MD5 `d3d48756d1a09fb52a17b5fdd6527ae5`. Its exact target is `Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap`, MD5 `b0e0ce98a04c2372e679698f25fd56e1`. The rebuilt sprite NEX is 180,736 bytes, MD5 `89f7970dfca8f9a9d7b84dc44b2fdafd`. The five trainer settings and keys are described below.
 
 ## Inputs and coverage
 
@@ -51,7 +83,7 @@ Techniques: `detect.gameplay-screen-readers`, `detect.pacing-structure`, `detect
 - The point test at 0x9228 compares a masked screen bit with the saved bitmap. In wantedold, replacing the visible bit with scenery changes 11 of 84,604 reads at 0x9254. One of the resulting contacts costs a life. The crusher uses a separate three-byte screen comparison at 0x9168 and writes both bitmaps at 0x8E6B/0x8E6C. The 2,000-frame survey also counted 4,922 and 4,497 attribute reads at 0x8D15/0x8D34 and 2,570 bitmap reads at 0x8C02. Suppressing the painter needs a separate check on the values these readers consume.
 - The main update calls the six-actor routine at 0x943D. Skipping that call gave **0/459 equal gameplay RAM comparisons**, zero runaways or input mismatches. Keep movement and collision state intact.
 - The main loop waits at HALT 0x943C. Of 459 intervals, 404 used two interrupts, 52 used three and 3 used eight. The minimum / median / maximum slack was 456 / 19,716 / 63,796 uncontended T-states. The beeper changed output in 65 intervals. The survey saw 1,771 interrupts accepted and up to 24 bytes of ISR stack. These are measurements of the original.
-- A CPU path is needed to shift bits, combine graphics and translate them into sprite pixels. Standard DMA could upload completed patterns. Core 3.03.00 DDMA can copy or fill byte rectangles but cannot implement the OR or the bit ownership rules. The verifier subtracts the full OUTI upload time in a second timing estimate. The full check counts 60 deficits at zero transfer cost. No DMA speed-up was assumed.
+- In stage 2 a CPU path was needed to shift bits, combine graphics and translate them into sprite pixels. Standard DMA could upload completed patterns. Core 3.03.00 DDMA can copy or fill byte rectangles but cannot implement the OR or the bit ownership rules. The verifier subtracts the full OUTI upload time in a second timing estimate. The stage 2 full check counted 60 deficits at zero transfer cost. No DMA speed-up was assumed.
 
 ## Design decisions
 
@@ -73,7 +105,7 @@ The first four are the distinct effects from the two archive POKE files. Three d
 
 All 64 original archive-event checks passed. Five 1,000-frame follow-ups covered the original fatal encounter, lives and immunity. All 160 captured-event checks using the packaged opcodes passed. Each of the 32 combinations also ran for 150 frames on the moving floor and 350 frames on the cliff. All 16 with each relevant trainer gave its expected effect and all 16 without it followed the original behaviour.
 
-## Diagnostic and hardware checklist
+## Stage 2 diagnostic and hardware checklist
 
 Both NEXLOAD starts restore the printer buffer. The sprite build matched every ROM byte used by each recording (244, 233, 227, 282 and 66 distinct bytes respectively). Neither boot tail was read before the game wrote it. The plain NEX uses the Next's ROM3, where six executed or read bytes differed in the first four recordings and four differed in the fall recording. Plain is 66,048 bytes, MD5 0d8d704da79d5220664fa54ff19cc1b4, tail 0x5F85+79. Sprites is 180,736 bytes, MD5 f4b20f24da434409ae3c9a36b72a3d27, tail 0x5F9B+57. The pinned sjasmplus 1.24.0 matches all three blocks and 37 exported symbols.
 
@@ -81,7 +113,7 @@ The owner NXC is 22,411 bytes, MD5 a80b9bdd15e51ff5d822cc60a9b2083a. Seven copie
 
 Physical Next and NextTang checks are open. Try loading from the menu, keyboard and joystick, the outdoor silhouettes, room 19, overlapping enemies, coal, floor movement, crushers, the cliff fall, game over and completion. Compare movement, beeper pace and flicker against the original. Check all trainers with the fix on and off.
 
-## Verification results
+## Stage 2 verification results
 
 The 2,000-frame quick run matched all 29,504 hook-exit ULA checks, all 6,285 figure checks and all 459 timing budgets. It covered 3,708 plots, 59,328 rows, 220,443 original bitmap stores, 4,740 collision tests and 8,595 pattern uploads, with a peak of 24 sprites. The measured three-byte row saved 386.875 base T-states. The original minimum, median and maximum HALT slack in this sample was 456, 19,716 and 63,796 T.
 
@@ -134,3 +166,5 @@ In the older recording the crusher interrupted 500 active plots. Of 6,972 crushe
 
 - 2026-11-28. Stage 0 established the original OR plot, screen-reader dependency, shared entry and HALT budget from two completions and three scripted recordings.
 - 2026-11-28. Stage 1 selected the retained ULA and a figure overlay. Stage 2 produced the engine, verifier and owner menu package. The resumed build passed the 2,000-frame quick comparison. Full release verification failed on scenery and timing. No release stamp.
+
+- 2026-11-28. Round 3 corrected room 19, identified shared Monty poses, met the recorded budgets and replaced the development copy. Independent gameplay timing still prevents the release stamp.
