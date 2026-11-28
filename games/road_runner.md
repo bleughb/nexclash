@@ -2,9 +2,11 @@
 
 ## Next session
 
-Stage 1, target decision pending. The named TOSEC snapshot is a playable two-scene demo. The supplied recording finishes the eight-scene game. Selecting the full tape changes the player file specified in the brief. No extra recording is needed to establish this difference.
+The 128K build uses the original Hi-Tec full-game tape and the start of `roadrunner.rzx`. Test on a physical Next from the NXC menu. Try a scenery boundary, an overlap, a capture, the end-of-scene film and a restart. Compare music and movement with the untrained 128K original. A native 48K edition requires its own tape start, build and recording. The 48K loader skips the bank 3 music block and sets the sound flag differently.
 
-Branch `add-road-runner`, base `e759250f9b9cefa084dae213ea4c6e4fd4c9a1ea`. Reference inputs are under `road_runner/`. The private run directory is `NextTang-evidence/2026-11-02-nexclash/pilot/runs/road_runner/to-test/`. It contains the input checks, two ending captures, trainer checks and both surveys. Resume by selecting the target by checksum, then read PLAYBOOK stage 1. All visual defaults have already been answered.
+Branch `add-road-runner`. Reference files are under `road_runner/`. The private test evidence is under `pilot/runs/road_runner/to-test/`. Build with `nexclash.py auto rzx-start-128.z80 --tape FULL.tzx --no-record`. The engine verifies the tape checksum. Its package contains four independently selectable trainers and reads the loading screen at offset 430.
+
+Techniques: `detect.buffer-layout-producer`, `detect.pacing-structure`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.restore-speed`.
 
 ## Stage 0. Identify the release
 
@@ -24,19 +26,27 @@ Holding H, E, L and P at the demo title set the game's own flag at 5B36. From th
 
 Turning the named .z80 into the supplied plain 128K NEX would replace 27,866 bytes in their three common banks. The 1,413 changed runs need a 34,933-byte site table. The loader limit is 24,576 bytes. This also leaves the 128K music to supply. The demo tape against the 128K start leaves 12,513 residual bytes, above the 8,192-byte tape limit. An undifferentiated patch would carry game content.
 
-The full tape against the 128K start supplied 43,725 bytes in 19 copy runs. Its 112 residual runs carry 1,958 bytes. Reconstructing the table reproduced all eight RAM banks. The extra music block matched all 3,774 bytes in bank 3. Before a full-tape build, audit or eliminate residual game bytes. The loader jumps to F040 after loading. A clean post-load start built from the player's tape is a candidate. No post-load hook or release package has been tested.
+The player supplies 43,739 bytes in 20 tape-copy runs. The remaining 1,944 bytes in 113 runs reproduce the recording's start. Bank 5 contributes 1,519 bytes of screen, flag and stack state. Bank 7 contributes 206 bytes of residual RAM. Bank 0 contributes 219 bytes of modified operands and high RAM, including the gameplay backbuffer. Fourteen original instruction bytes between modified operands at EA2A and EA39 come from the main tape block. All eight reconstructed banks match. Startup expands the 117 pose descriptions into 55,680 bytes of private sprite patterns from the player's own game.
 
-Block 5 of both tapes has valid XOR checksum and the same 6,912-byte loading screen. Its first pixel byte is at file offset 347 in the demo and 430 in the full tape. `loading.scr` has MD5 `6550bfb1c1ff3974f350224c04abd375`. A snapshot build needs this staged screen. A full-tape build can read offset 430 for `build_screen`.
+The tape's 6,912-byte loading screen begins at offset 430. Its MD5 is `6550bfb1c1ff3974f350224c04abd375`. The demo has the same screen at offset 347.
 
 ## Stage 1. Feasibility
 
 The 128K update calls DF80 to rebuild scenery, dispatches masked figures through E53B, waits at E37B (EI / HALT / DI), then copies the playfield at E3D2. The copy uses SP first for source POPs and then for display PUSHes. In two 22-frame clips starting at frames 1,875 and 7,500, 14 complete updates each wrote 3,584 distinct display bytes. The source predicted 50,176 of 50,176 bytes. Swapping each source pair caused 30,610 mismatches. A separate scene-ending routine writes figures directly to display memory at E1C4 and E1D1. Both sites ran in 124 frames of the original recording. The main blit alone would miss them.
 
-Preserve the original pace, reads, black lines and colours. Convert every moving figure, including effects and pickups. Keep the HUD and scenery on the ULA, start with DivMMC automap off and use 128 sprites. Enhanced colours are deferred. The clean scenery pass is a candidate source for the background. Figure order, opaque paper pixels, overlap, clipping, direct-draw scenes and interrupt slack still need measurement. A shared pixel-ownership renderer has neither been required nor ruled out by these samples. DMA could upload prepared patterns. DDMA cannot do the source's bit-mask composition. Hook costs, fallback and hardware timing are unmeasured.
+## Design
+
+The original authors drew each figure as a mask and ink pair. The hardware sprite preserves the mask holes, the ink strokes and the opaque paper. One sample from the figure's centre supplies its original ink and paper for the whole figure. In this recording the four centre attributes were 38, 68, 70 and 78 hex. All four have black ink. Mirrored figures retain the game's byte wrap on both axes. Pattern data uses the inactive half of sprite memory until the display is ready.
+
+DF80 rebuilds the scenery. D629 saves that scenery before actors enter the logical backbuffer. Under DI, E3D2 performs the original copy into a private bitmap. The visible ULA receives 28 clean bytes on each of 128 rows once the beam clears row 135. The new sprite attributes are installed in that same interval. At the three exits to the sound and fade code, the previous composite is restored for game reads. The film uses a separate 80 by 80 panel and has both tile and picture backdrops. The last iteration exits through E19E and needs its own presentation.
+
+A paired replay with only the original actor stores disabled found 14,265 residual scenery bytes in 871 updates. Every one was in the blacked-out right border. The model reconstructed all 37,015,552 gameplay bytes and 1,916,928 end-scene bytes on the original recording. An initial flat clipping model missed 1,432 visible pixels on 18 updates. The 8-bit wrap fixed them. Collision code uses object bounds.
+
+Each upload uses 128 bytes of packed pixels. OTIR writes to the existing sprite port. The original blit changes source and destination stacks, and the visible copy has one source and destination per row. CPU copies fit the measured beam interval and work on cores without a blitter. DMA and DDMA transfer timings were not benchmarked.
 
 ## Trainer checks
 
-The archive contains three labels and five writes. All five raw addresses belong to the full edition. Their current bytes in archive order are 03, 3D, 3D, C2, C8 in the full start and 40, 73, 2C, 73, ED in the demo. Every relocated demo site below was checked against the original instruction. These are host-side candidates, with zero trainers released.
+The archive contains three labels and five writes. All five raw addresses belong to the full edition. Their current bytes in archive order are 03, 3D, 3D, C2, C8 in the full start and 40, 73, 2C, 73, ED in the demo. Every relocated demo site below was checked against the original instruction. The package exposes four switches, all off by default.
 
 | Candidate | Full / demo sites (hex) | Result |
 |---|---|---|
@@ -51,17 +61,27 @@ The normal death and capture branches were run from their sound calls with 1, 3 
 
 ## Verification and hardware
 
-Release verification is pending target selection and a sprite implementation. No release record, engine, profile, verification stamp, OverSpec menu run or owner test copy exists. The ending captures show original game output. Hardware checks for a future build cover cold boot, the patch-time loading screen, colour at scenery boundaries, black lines, effects, capture and restart, the end-scene animation, pace and music against the chosen edition.
+The differential checker executes the assembled hooks at the recorded inputs. For gameplay it executes the entire piecewise blit. For film updates it follows the backdrop, nested figure draws and return or exit. The checker compares registers including R, changed game memory, the logical bitmap, the physical scenery and the pixels decoded from sprite patterns, palette and attributes. Four synthetic caller speeds cover directory hits, live decoding and deliberately damaged patterns. Cold and NEXLOAD starts compare all eight banks and the boot-generated pattern atlas. The generic ROM audit checks execution and data access, including reads of the startup tail.
+
+The software replay checked all 37,413 frames and 10,644 presentations. It matched 37,268,352 clean scenery bytes and 16,519,478 opaque pixels. The longest commit occupied 46 video lines. The 124 original visits to E1BC followed the displaced one-byte `LD SP,HL` at E1BB with the expected six T-states, stack and refresh count. No unexpected jump into an overwritten instruction was found.
+
+The real OverSpec menu showed four trainers off and the colour fix on. The original picture appeared while patching, followed by the title and gameplay. Captures are in the owner's test folder. JNext confirmed positional movement and measured −0.05% time over 120 gameplay updates. Both builds produced 550 AY writes per second. All 16 packaged trainer combinations reached their expected life-loss or zero-energy outcome. Another 96 isolated cases checked the normal and capture branches on the package. Physical hardware and the native 48K edition remain untested.
 
 ## Lessons
 
 - [local: the Road Runner media have two distinct endings] Identical title and loading art occur on both releases. The scene-limit instruction and ending distinguish them.
 - [local: the capture branch uses this game's sound flags] Replacing the second decrement with NOP leaves the zero flag from the sound routine live at JR Z.
 
+- [local: the blit spans a frame boundary] Keeping the old sprites visible over the original progressive copy briefly exposes parts of two updates. Saving the logical screen and presenting clean scenery with the new sprite list removes this gap.
+
 ## Technique use
 
 - detect.buffer-layout-producer: helped distinguish the scenery rebuild, masked actors and final stack copy.
 - detect.pacing-structure: helped identify the gameplay HALT separately from the title and three-HALT ending loop.
+
+- patch.display-atomic-switch: used the inactive pattern half and published its attributes after the clean screen copy.
+- patch.preserve-r: used the original continuation registers to calibrate the displaced refresh count.
+- patch.restore-speed: used a private stack to preserve the caller clock around each hook.
 
 ## Friction
 
@@ -74,3 +94,7 @@ Release verification is pending target selection and a sprite implementation. No
 ## Stage log
 
 - 2026-11-28. Stages 0 and 1, intake and feasibility. Compared two editions, played both endings and exercised original trainer code. About 20 minutes, roughly 90 tool calls, one target decision requested.
+
+- 2026-11-28. Stage 2. Built and assembled the new engine. Compared logical and visible displays, tested the real tape package, and drove OverSpec from its menu.
+
+- 2026-11-28. Stage 3. The maintainer selftest rebuilt both NEX files, replayed all 37,413 frames and wrote the verification stamp. The ROM audit found 256 ROM bytes in use. Neither startup tail was read before being written. The owner test kit includes the full tape, NXC, controls, six OverSpec captures and the pose reference sheet.

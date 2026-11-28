@@ -1,0 +1,239 @@
+{
+ "name": "road_runner",
+ "order": 280,
+ "game": "Road Runner and Wile E. Coyote (128K)",
+ "doc": "road_runner.md",
+ "engine": "road_runner",
+ "representative": true,
+ "reference": "road_runner",
+ "inputs": {
+  "snapshot": {
+   "name": "rzx-start-128.z80",
+   "path": "road_runner/rzx-start-128.z80",
+   "md5": "bda2300cc779e088be051c2f51f63500"
+  },
+  "recordings": [
+   {
+    "name": "roadrunner.rzx",
+    "path": "road_runner/roadrunner.rzx",
+    "md5": "1bf2616b97949464c54be40a989b929c"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "full",
+    "files": [
+     {
+      "name": "Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)[48-128K].tzx",
+      "path": "road_runner/Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)[48-128K].tzx",
+      "md5": "06239d172b509dce5c78598a7c63ccd6"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "road_runner"
+ ],
+ "own_modules": [
+  "road_runner"
+ ],
+ "data": [
+  "asm/road_runner_hooks.asm",
+  "docs/profiles/road_runner.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "roadrunner.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "Full game from the title through eight scenes. Compare registers including R, logical game writes, scenery, and hardware pixels at each presentation. Run the setup against both loaders."
+ },
+ "outputs": {
+  "plain": {
+   "file": "rzx-start-128.nex",
+   "md5": "0b1500112af17ef8c1bc490cdde1bff2"
+  },
+  "sprites": {
+   "file": "rzx-start-128_sprites.nex",
+   "md5": "41946de3d125e1ebc1f817383a1a1565"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:road_runner"
+ ],
+ "techniques": [
+  {
+   "application": "road_runner.buffer",
+   "id": "detect.buffer-layout-producer",
+   "revision": 3,
+   "target": "the F000 scenery rebuild",
+   "phases": []
+  },
+  {
+   "application": "road_runner.halts",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "the gameplay and film HALTs",
+   "phases": []
+  },
+  {
+   "application": "road_runner.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the clean ULA bitmap and sprite attributes",
+   "phases": []
+  },
+  {
+   "application": "road_runner.refresh",
+   "id": "patch.preserve-r",
+   "revision": 2,
+   "target": "all plot and present continuations",
+   "phases": []
+  },
+  {
+   "application": "road_runner.clock",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the temporary fast copy and private hook stack",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/road_runner.md#verification-and-hardware"
+   ],
+   "coverage": "One 50 Hz HALT per gameplay update and three per ending update.",
+   "result": "Publish after the beam leaves the field."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/road_runner.md#design"
+   ],
+   "coverage": "Eight scenes.",
+   "result": "The fade consumes the composite bitmap. The logical mirror retains it."
+  },
+  "decision": "Use the original full game tape and the 128K recording start.",
+  "next_experiment": "Check on a physical Spectrum Next."
+ },
+ "status": {
+  "title": "Road Runner and Wile E. Coyote (128K)",
+  "engine_col": "road_runner (road_runner.md)",
+  "build": "Hardware sprites, black lines and original paper colours.",
+  "software": "37,413 recorded frames, 10,644 presentations, 16,519,478 opaque pixels. All 16 trainer combinations played. JNext pace \u22120.05% over 120 matched updates. OverSpec menu, patching screen and play captured.",
+  "hardware": "untested",
+  "next": "Test on a physical Next. Native 48K requires its own build."
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/road_runner_hooks.asm": "3d8ce77c10e0e17c",
+   "docs/profiles/road_runner.json": "1c5dca4ff1bba098",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "cf7e9c2826e807ba",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/road_runner.py": "5735e8c763d5cd1b",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "035db0b7663c9849",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/road_runner_hooks.asm": "3d8ce77c10e0e17c",
+   "docs/profiles/road_runner.json": "1c5dca4ff1bba098",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "cf7e9c2826e807ba",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/road_runner.py": "5735e8c763d5cd1b",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "035db0b7663c9849",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}
