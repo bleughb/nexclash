@@ -1615,6 +1615,21 @@ def recording_results(jobs):
         return list(pool.map(_recording, jobs))
 
 
+def loading_screen(tape):
+    """Decode the bitmap and attributes from the original Activision Speedlock tape."""
+    from . import nxc
+    data = tape.read_bytes()
+    if hashlib.md5(data).hexdigest() != 'f0aea482013194f4ec6d3f6ce24a2aa8':
+        raise ValueError('Expected the original Altered Beast Activision TZX')
+    blocks = nxc.tape_blocks(data, nxc.KIND_TZX, limit=5)
+    # The fourth and fifth data blocks are the encoded 6144-byte bitmap and 768 attributes.
+    screen = bytes(((byte ^ 0x41) - 0x6F) & 255 for offset, size in blocks[3:5]
+                   for byte in data[offset:offset + size])
+    if hashlib.md5(screen).hexdigest() != '195b046ddbffa8a48832f0e11b7dad89':
+        raise ValueError('Altered Beast tape picture differs')
+    return screen
+
+
 def scroll_outputs(a, z80, out, name, builds, say):
     from pathlib import Path
     from . import z80tonex as zt
@@ -1622,6 +1637,12 @@ def scroll_outputs(a, z80, out, name, builds, say):
         return Path(out) / (name + suffix)
     manifest = dict(default=name + '_sprites.nex', plain=name + '.nex', colours={})
     toggle = dict(logic=True, what='Smooth scroll, changes the game logic pace to 5/6/6 frames', colours={})
+    from .hard_drivin import with_screen
+    tapes = getattr(a, 'tape', None) or []
+    if len(tapes) > 1:
+        raise ValueError('Altered Beast takes one loading-screen tape')
+    tape = Path(tapes[0]) if tapes else Path(z80).with_name('Altered Beast (1988)(Activision).tzx')
+    screen = loading_screen(tape) if tapes or tape.is_file() else None
     checks = []
     for edition, old in list(builds):
         enhanced = old.banked
@@ -1637,6 +1658,17 @@ def scroll_outputs(a, z80, out, name, builds, say):
             toggle['colours']['Enhanced'] = dict(default=file.name)
         else:
             toggle['default'] = file.name
+        if screen is not None:
+            regular = manifest['colours']['Enhanced'] if enhanced else manifest
+            smooth = toggle['colours']['Enhanced'] if enhanced else toggle
+            for entry, variant in ((regular, old), (smooth, patch)):
+                src = Path(out, entry['default'])
+                dst = src.with_stem(src.stem + '_loading')
+                with_screen(src, dst, screen)
+                bad = boot_check(str(dst), z80, variant)
+                say('Loading   : %s boot %s' % (dst.name, bad[:3] if bad else 'OK'))
+                checks.append(not bad)
+                entry['loading'] = dst.name
         builds.append((edition + ' smooth', patch))
     manifest['toggles'] = {'Smooth scroll': toggle}
     path('_outputs.json').write_text(json.dumps(manifest, indent=1))

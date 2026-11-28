@@ -59,7 +59,11 @@
     "sprites": "8e80296872c6605582742099f5abe4c3",
     "enhanced": "6bd81a4396eb37e0a73f48779b4fa16d",
     "smooth": "08bc442d7dbf0fddadb85daeab12c253",
-    "enhanced_smooth": "d4e5be69790599be0f8c84c19f13b39b"
+    "enhanced_smooth": "d4e5be69790599be0f8c84c19f13b39b",
+    "loading": "2325a6c38110d7d179112979aad04a18",
+    "smooth_loading": "3d3b51aec6c75ef3c21e0fdb18117f0b",
+    "enhanced_loading": "ac6e6430999025c19cc5ec2ea0cf293b",
+    "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
    },
    "proof": "differential",
    "variants": [
@@ -74,7 +78,11 @@
       "sprites": "8e80296872c6605582742099f5abe4c3",
       "enhanced": "6bd81a4396eb37e0a73f48779b4fa16d",
       "smooth": "08bc442d7dbf0fddadb85daeab12c253",
-      "enhanced_smooth": "d4e5be69790599be0f8c84c19f13b39b"
+      "enhanced_smooth": "d4e5be69790599be0f8c84c19f13b39b",
+      "loading": "2325a6c38110d7d179112979aad04a18",
+      "smooth_loading": "3d3b51aec6c75ef3c21e0fdb18117f0b",
+      "enhanced_loading": "ac6e6430999025c19cc5ec2ea0cf293b",
+      "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
      }
     }
    ]

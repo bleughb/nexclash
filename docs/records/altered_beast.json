@@ -33,6 +33,18 @@
     "md5": "1f0c421180e88a59f8d65f00a79508ee",
     "path": "altered_beast/ab_2p.rzx"
    }
+  ],
+  "tapes": [
+   {
+    "set": "Activision",
+    "files": [
+     {
+      "name": "Altered Beast (1988)(Activision).tzx",
+      "path": "altered_beast/Altered Beast (1988)(Activision).tzx",
+      "md5": "f0aea482013194f4ec6d3f6ce24a2aa8"
+     }
+    ]
+   }
   ]
  },
  "modules": [
@@ -91,6 +103,22 @@
   "enhanced_smooth": {
    "file": "altered_beast_enhanced_smooth.nex",
    "md5": "d4e5be69790599be0f8c84c19f13b39b"
+  },
+  "loading": {
+   "file": "altered_beast_sprites_loading.nex",
+   "md5": "2325a6c38110d7d179112979aad04a18"
+  },
+  "smooth_loading": {
+   "file": "altered_beast_smooth_loading.nex",
+   "md5": "3d3b51aec6c75ef3c21e0fdb18117f0b"
+  },
+  "enhanced_loading": {
+   "file": "altered_beast_enhanced_loading.nex",
+   "md5": "ac6e6430999025c19cc5ec2ea0cf293b"
+  },
+  "enhanced_smooth_loading": {
+   "file": "altered_beast_enhanced_smooth_loading.nex",
+   "md5": "77059c197f8882b8f40cec9933d3dd2b"
   }
  },
  "repro": [],
@@ -125,7 +153,7 @@
    "docs/profiles/altered_beast.json": "e54f58758a883cac",
    "docs/profiles/altered_beast_enhanced.json": "13d91a293a7605ee",
    "nexclash.py": "2ac99cf4fa2917e5",
-   "nexclash/altered_beast.py": "c8dbcb16b4593174",
+   "nexclash/altered_beast.py": "b2c5aff931602da5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
@@ -134,6 +162,7 @@
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -157,7 +186,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "2f81131222fd28e0",
+   "recipe": "e1d6827c071aab2b",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
@@ -171,7 +200,7 @@
    "docs/profiles/altered_beast.json": "e54f58758a883cac",
    "docs/profiles/altered_beast_enhanced.json": "13d91a293a7605ee",
    "nexclash.py": "2ac99cf4fa2917e5",
-   "nexclash/altered_beast.py": "c8dbcb16b4593174",
+   "nexclash/altered_beast.py": "b2c5aff931602da5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
@@ -180,6 +209,7 @@
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -203,7 +233,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "2f81131222fd28e0",
+   "recipe": "e1d6827c071aab2b",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
