@@ -258,7 +258,29 @@ before EQU $9000
         SAVEBIN "trantor_work.bin",$8000,work_end-$8000
 
         ORG $d000
-setup:  nextreg $54,30
+setup:  ; The dissolve reads above the visible top of the screen, into
+        ; Sinclair ROM. Give it a read-only copy without hooks or boot data.
+        nextreg $8c,$d0
+        nextreg $54,25
+        ld hl,$8000
+        ld de,0
+        ld bc,$2000
+        ldir
+        nextreg $54,24
+        ld hl,$8000
+        ld de,$2000
+        ld bc,$2000
+        ldir
+        ld hl,$386e
+        ld bc,rom_end-$386e
+.fill:  ld (hl),$ff
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.fill
+        nextreg $8c,0
+        nextreg $54,30
         call hide_all
         nextreg $54,4
         nextreg $43,$20
@@ -291,3 +313,9 @@ setup:  nextreg $54,30
 palette: db 0,0,$02,$a0,$a2,$14,$16,$b4,$b6,$03,$e0,$e7,$1c,$1f,$fc,$ff
 printer_runs:
         SAVEBIN "trantor_setup.bin",setup,$-setup
+
+
+        ORG $8000
+        INCLUDE "trantor_ship.asm"
+        ASSERT $ <= $a000
+        SAVEBIN "trantor_ship.bin",$8000,$-$8000

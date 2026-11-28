@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2. The border diagnostic boots from the original Go! snapshot. Saved backgrounds and the ending wipe pass at playfield copier returns. Direct HUD writes and update and beeper timing still fail. The test package is **Trantor border test.nxc**. Only the plain conversion has a checked release recipe.
+Stage 2. The panel and opening ship pass their pixel checks. The playfield still matches at all 3,206 paired copier returns. The diagnostic makes 420 player updates in the original's 468. Sound and continuous screen reads also differ. The owner's current package is **Trantor panel and ship test.nxc**. The checked recipe builds the plain conversion.
 
-Worktree add-trantor, base 87ea8a18. Inputs live under reference-local/trantor. Emulator probes, machine-readable comparisons and the package recipe live under runs/trantor/to-test. See the border diagnostic below for the three recording starts and the limits of each test.
+Worktree add-trantor. Inputs live under reference-local/trantor. The round 3 comparison scripts, recordings of observations, captures and package recipe live under runs/trantor/to-test.
 
 ## Inputs and boot
 
@@ -47,11 +47,23 @@ These are comparisons at routine returns. Game RAM and CPU state are supplied ag
 
 The immediate publisher sometimes exposed new sprites over the old bitmap. In a 600-physical-frame test the first such pixel was white at (60,121), between black and red endpoint pictures. The border path prepares patterns first, then waits for line 192, transfers the 6,912 screen bytes by ordinary DMA, restores scenery attributes and publishes prepared sprite changes. On the same start the DMA trial had zero impossible colours in 82 publication windows. The CPU-copy fallback passed 80 windows. The native sprite-port writes use the CPU. A core-gated DDMA pattern-upload comparison is still open.
 
-Two release checks fail. At archive frame 4,121 the game had changed HUD byte 0x408E from 0 to 15 since the last copy to bank 7. Of 16,387 eligible frame ends with the copier idle and bank 7 selected, 5,183 had a different HUD from the last publication. Those differences affect at least 609,612 pixel observations in either FLASH phase. A separate 3,000-frame free run of the actual build found wrong HUD colours at 558 of 2,992 bank-7 frame ends. The low-memory opening ship also still uses the ULA plotter.
+Two round 2 release checks failed. At archive frame 4,121 the game had changed HUD byte 0x408E from 0 to 15 since the last copy to bank 7. Of 16,387 eligible frame ends with the copier idle and bank 7 selected, 5,183 had a different HUD from the last publication. Those differences affect at least 609,612 pixel observations in either FLASH phase. A separate 3,000-frame free run of the actual build found wrong HUD colours at 558 of 2,992 bank-7 frame ends. The low-memory opening ship also still uses the ULA plotter.
 
 With the same 3,000 free-running physical frames and released controls, the original produced 468 player updates and 1,823 EAR changes. The border diagnostic produced 408 and 1,535. All 407 comparable player intervals and 381 of 1,534 EAR intervals differed. Median player interval grew from 411,837 to 509,478.25 T. Median EAR interval stayed at 1,573 T despite the unequal gaps. The scalar owner loop and an accelerated immediate publisher also missed pace. In the border build the original death loop was still pending when the control had already executed 60 death entries. Separate original control runs produced the same 5,858 timed events.
 
 The diagnostic uses a 54-byte tail at 0x758F and starts with DivMMC automap off. Its 180 address/length runs reconstruct the 256 printer-buffer bytes from the player's original game RAM. Normal and NEXLOAD boot passed. Rebuild with `python -m nexclash.trantor SNAPSHOT OUTPUT.nex`. The bare diagnostic has MD5 84dc617ed8b3aeb557ed6e7887bca544. The private NXC adds the original tape loading picture and the six options below. Its MD5 is f18cdb004d3110c8280a865a06eb7c9e.
+
+## Panel, ship and timing
+
+The Copper selects bank 5 for rows 0 through 63, where Trantor writes its panel. It selects the shadow playfield after the last HUD pixel. In both FLASH phases the installed list gave zero wrong colours on all 16,387 eligible archive frame ends. Deliberately breaking its HUD switch reproduced 609,612 bad pixel samples across the 5,183 stale inputs. A separate 3,000-field run checked 49,152,000 live HUD colours with zero differences from the game's current ULA bank.
+
+During the opening, 60 reserved sprite positions cover the ship window over a clipped black Layer 2. Up to 48 positions were occupied. The original plot, flame, XOR and erase routines still update the game's logical bitmap. The ULA takes priority while those writes and the tile upload run. All 226 completed poses matched the archive bitmap CRC. The sprite audit checked 3,471,360 pixels, and a beam comparison checked 32,609,280 ship-window pixels with zero errors. The control completed the opening in 1,987 physical fields and the diagnostic in 2,123. Off-screen erase reads can sample the Sinclair ROM before deciding whether to advance the random sequence. Initialization preserves those ROM bytes in a separate read-only image.
+
+Five-byte pose rows and batched ownership saves reduce preparation time. IM 2 enters the original game handler directly at game speed outside turbo windows. Inside one it first restores the game's clock through a RAM thunk. The transfer starts on line 257. Over 3,000 physical fields the original made 468 player updates and the candidate made 420. All 419 common gaps differed. Both produced 1,823 EAR edges. Of 1,822 common gaps, 450 differed and 25 exceeded 224 T of error. The original entered IM 2 2,978 times and the candidate 2,939 times.
+
+North Star uses a delay after the beeper to absorb new work. Trantor normally takes only 149 T from its handler entry to the final RET instruction. A separate 512-byte DMA raster probe resolved all 155 observed entry offsets and cost 327.375 T by itself. The display DMA holds the CPU for 4,321.25 T. In 57 original copies every available line-257 transfer would overlap an original sound edge. Copy 3 already has edges 434 and 2,679 T after line 257 in field 15, and 340 and 2,489 T after it in field 16. Median candidate tile preparation took 135,215.5 T. The entire original copy took a median 103,420 T. Transfer scheduling and preparation both need changes.
+
+The continuous comparison started from the packed archive snapshot. It supplied recorded port values and the two recorded refresh inputs, with no later state reload. The plain OverSpec control consumed all 522,400 inputs and matched 2,518 of 2,570 original screen CRCs. The candidate diverged at input index 426,828. Its first 564,807 ordered screen reads matched the control. The next read was PC 0xDD01 at 0x4048 in the control and PC 0xD78D at 0x4800 in the candidate. Even the plain control needs closer alignment for an archive-exact continuous proof.
 
 ## Trainers
 
@@ -74,7 +86,7 @@ The round 2 border NXC passed all 64 byte-for-byte applications and cold boots i
 
 The owner's design keeps original colours and black lines, includes moving actors, pickups and effects, and adds no white outline. HUD and menus keep their original display. Enhanced colours are deferred. DivMMC automap is off. The intended sprite setup is 128 slots. Gameplay memory, original pace, interrupts and sound are acceptance criteria.
 
-The border diagnostic uses build_screen=nex with the tape artwork. Release still needs direct HUD publication, opening ship coverage, continuous display and screen-read comparisons and matching physical update and sound intervals. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and both DMA routes on a Next.
+The panel and ship diagnostic uses build_screen=nex with the tape artwork. All 64 selections booted through the menu into gameplay for 3,350 physical fields each. Release still needs matching physical update and sound intervals and continuous screen-read equivalence over the archive. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and both DMA routes on a Next.
 
 ## Lessons
 
@@ -102,3 +114,5 @@ The border diagnostic uses build_screen=nex with the tape artwork. Release still
 2026-11-28. Stage 0 survey reviewed. Stage 1 boot, trainer and rendering feasibility measured. Two natural-input continuations and a trainer diagnostic retained. One session, about 15 minutes, zero user rounds.
 
 2026-11-28. Stage 2. Assembled the renderer, compared three recording routes, measured three publication and clock variants, tested the trainer package and reproduced the HUD and timing blockers. Physical Next testing is outstanding.
+
+2026-11-28. Round 3, stage 2. Captured the live HUD, opening ship and both display routes. A full-screen DMA crosses original beeper edges, and the uninterrupted run diverges. The six-trainer package remains a diagnostic.

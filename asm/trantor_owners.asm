@@ -1,13 +1,68 @@
 ; Included by trantor_hooks. All entry gates execute in the alternate ROM.
 ; At work entry IX addresses the saved speed, IX, HL, DE, BC and AF on the
 ; game stack. The caller-supplied word following CALL identifies the work.
+; A turbo window redirects the JP at the live IM 2 vector. The small
+; RAM thunk restores the game's clock before calling its original handler.
+; Game code outside the window takes its interrupts directly. Nested work
+; inherits the outer vector. I and the indexed NextReg selection stay live.
+irq_thunk EQU $fe20
+irq_speed EQU irq_thunk+3
+irq_call EQU irq_thunk+5
+        MACRO TURBO_IN
+        push hl
+        ld hl,($feff)
+        ld a,h
+        cp high irq_thunk
+        jr nz,1f
+        ld a,l
+        cp low irq_thunk
+        jr nz,1f
+        ld de,$0300              ; nested: already at turbo
+        jr 2f
+1:      ld bc,$243b
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld d,a
+        ld e,1
+        ld (irq_speed),a
+        ld (irq_call),hl
+        ld hl,irq_thunk
+        ld ($feff),hl
+        nextreg 7,3
+2:      pop hl
+        ENDM
+        MACRO TURBO_OUT
+        ld a,e
+        or a
+        jr z,3f
+        push hl
+        ld hl,(irq_call)
+        ld a,i
+        di
+        jp po,1f
+        ld ($feff),hl
+        ld a,d
+        ei
+        nextreg 7,a
+        jr 2f
+1:      ld ($feff),hl
+        ld a,d
+        nextreg 7,a
+2:      pop hl
+3:
+        ENDM
+
 native:
         push af
         push bc
         push de
         push hl
         push ix
-        HLIB_SPEED_IN_SP
+        TURBO_IN
+        push de
         nextreg $54,30
         ld ix,0
         add ix,sp
@@ -32,7 +87,8 @@ native:
         ret
 .done:  nextreg $50,$ff
         nextreg $54,4
-        HLIB_SPEED_OUT_SP
+        pop de
+        TURBO_OUT
         pop ix
         pop hl
         pop de
@@ -45,29 +101,36 @@ native:
         dw fn
         ENDM
 
-        MACRO DIRECT_GATE label,offset
-label:  push af
-        ld a,(ix+offset)
-        NATIVE masked_byte
-        pop af
-        or (ix+offset)
-        ret
+; At the row entry the five pose bytes can live in any game bank, including
+; slot 4. Fetch them before paging in the owner code. Each word on the
+; stack holds two adjacent bytes with the first in its high half.
+        MACRO POSE_ROW label,worker,reverse
+label:  push bc
+        ld b,(ix+0)
+        ld c,(ix+1)
+        push bc
+        ld b,(ix+2)
+        ld c,(ix+3)
+        push bc
+        ld b,(ix+4)
+        push bc
+        NATIVE worker
+        pop bc
+        pop bc
+        pop bc
+        pop bc
+        push bc
+        push hl
+        IF reverse
+        ld e,(ix+0)
+        jp $d2ae
+        ELSE
+        ld c,(ix+0)
+        jp $d251
+        ENDIF
         ENDM
-        DIRECT_GATE direct0,0
-        DIRECT_GATE direct1,1
-        DIRECT_GATE direct2,2
-        DIRECT_GATE direct3,3
-        DIRECT_GATE direct4,4
-
-mirror_gate:
-        push af
-        ld a,c
-        NATIVE masked_byte
-        pop af
-        and (hl)
-        or c
-        ld (hl),a
-        ret
+        POSE_ROW right_row,paint_right,0
+        POSE_ROW left_row,paint_left,1
 
 large_right:
         NATIVE large_begin
@@ -168,63 +231,87 @@ fast_wipe:
 fast_start:
         push af
         push bc
-        ld bc,$243b
-        ld a,7
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
+        push de
+        TURBO_IN
         nextreg $54,30
-        ld (game_clock),a
+        ld (outer_state),de
         nextreg $54,4
-        nextreg 7,3
+        pop de
         pop bc
         pop af
         ret
 
 fast_end:
         push af
+        push de
         nextreg $54,30
-        ld a,(game_clock)
+        ld de,(outer_state)
         nextreg $54,4
-        nextreg 7,a
+        TURBO_OUT
+        pop de
         pop af
         ret
 
-irq_gate:
-        di
+        ; While the ship or an overlapping effect changes the logical bitmap,
+        ; the opaque ULA has priority. Once its tiles are ready, switch the
+        ; sprites and black Layer 2 background above the ULA in one write.
+intro_ship:
+        nextreg $15,$11
+        call .original
+        jp intro_show
+.original:
+        ld de,($7348)
+        jp $6d69
+intro_flame:
+        nextreg $15,$11
+        call .original
+        jp intro_show
+.original:
+        ld hl,($734a)
+        jp $6dae
+intro_erase:
+        nextreg $15,$11
+        nextreg $54,40
+        call ship_erase_native
+        nextreg $54,4
+        jp intro_show
+intro_xor:
+        nextreg $15,$11
+        call .original
+        jp intro_show
+.original:
+        push hl
+        push af
+        ld hl,$7396
+        jp $703b
+
+intro_show:
         push af
         push bc
-        ld bc,$243b
-        in a,(c)
-        push af                  ; NextReg selected by the interrupted instruction
-        ld a,7
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        push af
-        dec b
-        ld a,$54
-        out (c),a
-        inc b
-        in a,(c)
-        ld c,a
-        nextreg $54,30
-        ld a,(game_clock)
-        nextreg 7,a
-        ld a,c
-        nextreg $54,a
-        jp $dd2c
-
-irq_exit:
-        pop ix
-        pop af
-        nextreg 7,a
-        pop af
-        ld bc,$243b
-        out (c),a
+        push hl
+        push de
+        TURBO_IN
+        push de
+        nextreg $54,40
+        call ship_tiles
+        nextreg $54,4
+        pop de
+        TURBO_OUT
+        pop de
+        pop hl
         pop bc
         pop af
-        ei
+        nextreg $15,1
         ret
+
+intro_retire:
+        nextreg $15,$11
+        nextreg $69,0
+        push af
+        nextreg $54,30
+        call hide_all
+        nextreg $54,4
+        pop af
+        nextreg $15,1
+        ld hl,$5000
+        jp $6bc7

@@ -88,15 +88,49 @@ object_number:
         ld a,(hl)
         ret
 
-masked_byte:
-        ld e,a
+        MACRO POSE_BYTE offset,table,reverse
+        ld c,(ix+offset)
+        IF reverse
+        ld b,$60
+        ld a,(bc)
+        ld c,a
+        ENDIF
+        ld b,table
         ld a,(bc)
         cpl
-        or e
+        or c
+        call nz,paint_pose_byte
+        IF reverse
+        dec hl
+        ELSE
+        inc hl
+        ENDIF
+        ENDM
+
+paint_right:
+        POSE_BYTE 19,$ae,0
+        POSE_BYTE 18,$ae,0
+        POSE_BYTE 17,$af,0
+        POSE_BYTE 16,$af,0
+        POSE_BYTE 15,$af,0
+        ret
+paint_left:
+        POSE_BYTE 19,$af,1
+        POSE_BYTE 18,$af,1
+        POSE_BYTE 17,$af,1
+        POSE_BYTE 16,$ae,1
+        POSE_BYTE 15,$ae,1
+        ret
+paint_pose_byte:
+        push hl
+        push ix
+        ld b,c
         ld c,a
-        ld b,e
         ld a,(mask_owner)
-        jr write_mask
+        call write_mask
+        pop ix
+        pop hl
+        ret
 
 shield_byte:
         ld c,a
@@ -116,9 +150,19 @@ write_mask:
         ret z
         call mark_row
         call map_row
-        ld d,h
-        ld e,l
-        jp owner_byte
+        ; Slot 0 now points at the live samples. Uncovered bits already
+        ; hold the right owner. No save surface or change flag is needed.
+        ld d,ixh
+        DUP 8
+        rlc b
+        ld a,d
+        adc a,0
+        rlc c
+        jr nc,1f
+        ld (hl),a
+1:      inc hl
+        EDUP
+        ret
 
 toggle_object:
         or a
@@ -206,7 +250,42 @@ transfer:
         ld (copy_dst),de
         ld b,64
 .row:   push bc
-        ld b,5
+        ; Five adjacent bitmap bytes have forty owner samples. Map them
+        ; once on ordinary rows. A row straddling an 8K window uses the
+        ; individual byte path, so no access falls through into slot 1.
+        ld hl,(copy_src)
+        call crosses_page
+        jr c,.split
+        ld hl,(copy_dst)
+        call crosses_page
+        jr c,.split
+        call mark_row
+        inc hl
+        inc hl
+        call mark_row
+        inc hl
+        inc hl
+        call mark_row
+        inc hl
+        push hl
+        ld hl,(copy_src)
+        push hl
+        call map_row
+        ld de,samples
+        call forty_samples
+        ld hl,(copy_dst)
+        call map_row
+        ex de,hl
+        ld hl,samples
+        call forty_samples
+        pop hl
+        ld de,5
+        add hl,de
+        ld (copy_src),hl
+        pop hl
+        ld (copy_dst),hl
+        jr .advance
+.split: ld b,5
 .byte:  push bc
         ld hl,(copy_src)
         inc hl
@@ -228,6 +307,7 @@ transfer:
         ldir
         pop bc
         djnz .byte
+.advance:
         ld hl,(copy_src)
         ld de,(src_skip)
         add hl,de
@@ -237,7 +317,24 @@ transfer:
         add hl,de
         ld (copy_dst),hl
         pop bc
-        djnz .row
+        dec b
+        jp nz,.row
+        ret
+
+; Carry if the last four bytes would be in the following owner page.
+crosses_page:
+        ld a,h
+        and 3
+        cp 3
+        ccf
+        ret nc
+        ld a,$fb
+        cp l
+        ret
+forty_samples:
+        DUP 40
+        ldi
+        EDUP
         ret
 
 scene_attrs:
@@ -265,8 +362,37 @@ restore_attrs:
         ldir
         xor a
         ld (use_scenery),a
-.screen:nextreg $69,$40
+.screen:ld a,(border_mode)
+        or a
+        jr nz,enable_panel_split
+        nextreg $69,$40
         ret
+
+; The Copper changes the ULA screen in the right border. Rows 0..63
+; always read the game bitmap AND attributes, including mid-frame stores.
+; The five instructions repeat from line zero. Start with bank 5 selected.
+enable_panel_split:
+        ld a,(panel_split)
+        or a
+        ret nz
+        inc a
+        ld (panel_split),a
+        nextreg $62,0
+        nextreg $61,0
+        ld hl,panel_program
+        ld b,panel_end-panel_program
+.load:  ld a,(hl)
+        nextreg $63,a
+        inc hl
+        djnz .load
+        nextreg $62,$c0
+        ret
+panel_program:
+        db $d0,63, $69,$40       ; after row 63 select the finished playfield
+        db $d0,191,$69,0        ; after row 191 return to the live panel
+        db $ff,$ff
+panel_end:
+panel_split: db 0
 
 show_owners:
         ld a,(border_mode)
@@ -392,6 +518,9 @@ finish_screen:
         ld a,(border_mode)
         or a
         call nz,wait_border
+        nextreg $62,0
+        xor a
+        ld (panel_split),a
         nextreg $69,0
         call hide_all
         ld a,32
@@ -406,7 +535,6 @@ finish_screen:
         jr nz,.page
         ret
 
-        INCLUDE "lib/hlib_pixel_ownership.asm"
 mapped: db 0
 under_page: db 0
 prev_owner: db 0
@@ -416,7 +544,7 @@ copy_src: dw 0
 copy_dst: dw 0
 src_skip: dw 0
 dst_skip: dw 0
-samples: ds 8
+samples: ds 40
 object_numbers:
         db 4
         ds 13
@@ -436,7 +564,7 @@ scenery_attrs: ds 512
         ALIGN 256
 owner_colours:
         db 0,0,1,15,1,15,1,15,1,15,1,15,1,15,1,15,1,15
-game_clock: db 0
+outer_state: dw 0
 
 border_mode: db 0               ; 1=ordinary DMA, 2=CPU screen copy, 0=immediate trial
 pending: ds 128
@@ -472,32 +600,42 @@ stage_tile:
         ldir
         ret
 
-; $1f=192 occurs just once per frame in the target's 50 Hz timing.
+; Line 257 is in the vertical border. Compare both parts of the raster.
 ; The loop leaves interrupts enabled when the original caller enabled them.
 wait_border:
         ld bc,$243b
-        ld a,$1f
+.wait:  ld a,$1f
         out (c),a
         inc b
-.wait:  in a,(c)
-        cp 192
+        in a,(c)
+        dec b
+        cp 1
         jr nz,.wait
+        ld a,$1e
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        and 1
+        jr z,.wait
         ret
 
 publish_border:
         ld a,(border_mode)
         or a
         ret z
-        call wait_border
-        ld a,(border_mode)
         cp 2
         jr nz,.dma
+        call wait_border
         call copy_screen_cpu
         jr .upload
 .dma:   nextreg $50,14
         ld hl,screen_dma
         ld bc,(dma_end-screen_dma)*256+$6b
         otir
+        call wait_border
+        ld a,$87
+        out ($6b),a
         call restore_attrs
 .upload:ld hl,pending
         ld b,128
@@ -526,7 +664,7 @@ publish_border:
 screen_dma:
         db $83,$c3,$7d
         dw $4000,6912
-        db $14,$10,$ad
+        db $54,2,$50,2,$ad
         dw 0
-        db $82,$cf,$87
+        db $82,$cf
 dma_end:

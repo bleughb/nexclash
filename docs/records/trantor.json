@@ -78,7 +78,8 @@
   "docs/profiles/trantor.json",
   "asm/trantor_hooks.asm",
   "asm/trantor_owners.asm",
-  "asm/trantor_draw.asm"
+  "asm/trantor_draw.asm",
+  "asm/trantor_ship.asm"
  ],
  "rebuild": {
   "cmd": "convert",
@@ -98,38 +99,38 @@
  ],
  "status": {
   "engine_col": "New engine (trantor.md)",
-  "build": "Stage 2 sprite diagnostic with six trainers.",
-  "software": "Playfield matches at 3,206 copier returns. HUD, update and beeper timing fail.",
+  "build": "Stage 2 panel and ship diagnostic with six trainers.",
+  "software": "Playfield, panel and ship pixel checks pass. Update pace, beeper gaps and continuous screen reads differ.",
   "hardware": "Untested",
-  "next": "Publish direct HUD writes, cover the intro and recover the original update and sound intervals."
+  "next": "Reduce tile preparation and split the display DMA around native sound edges. Repeat the continuous comparison."
  },
- "excluded": "Stage 2 diagnostic. The HUD can lag and free-running update and EAR intervals differ. The checked build is the plain conversion.",
+ "excluded": "Stage 2 diagnostic. Physical update intervals, beeper gaps and continuous game screen reads differ. Only the plain conversion is checked.",
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/trantor.md#playfield-ownership-and-border-diagnostic"
+    "games/trantor.md#panel-ship-and-timing"
    ],
-   "coverage": "3,000 physical frames from the idle recording checkpoint, two identical original controls",
-   "result": "407 of 407 player intervals and 381 of 1,534 EAR intervals differ. Median player interval rises from 411,837 to 509,478.25 T."
+   "coverage": "3,000 physical frames from the idle checkpoint. All 529 original playfield copies inspected.",
+   "result": "420 player updates against 468. All 419 comparable intervals differ. Of 1,822 beeper gaps, 25 exceed one scanline of error. A full display DMA crosses original EAR edges at every eligible line 257 in 57 copies."
   },
   "dependencies": {
    "evidence": [
-    "games/trantor.md#playfield-ownership-and-border-diagnostic"
+    "games/trantor.md#panel-ship-and-timing"
    ],
-   "coverage": "24,840 archive frames and 2,700 idle and 456 contact continuation frames",
-   "result": "Playfield ownership survives save-under and the ending wipe. Grouped death particles peak at 57 slots. Direct HUD writes changed the logical screen between publications on 5,183 eligible archive frames."
+   "coverage": "24,840 archive frames, two continuations, 226 opening poses, and a separate uninterrupted input-stream comparison.",
+   "result": "3,206 paired playfield pictures pass. No HUD pixel errors on 16,387 eligible archive inputs in either FLASH phase. The first 564,807 continuous game screen reads agree, then the reader and address differ."
   },
-  "decision": "Stop at stage 2. The diagnostic is available for testing.",
-  "next_experiment": "Trace direct HUD stores and the low-memory intro plot. Reduce painting and publication cost, then compare physical interrupt, player and EAR intervals."
+  "decision": "Retain the round 3 diagnostic. Release verification remains open.",
+  "next_experiment": "Fit preparation inside the original copy budget and preserve interrupt service during display transfers. Recheck physical timing and full ordered reads."
  },
  "checked": {
   "deps": {
-   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/trantor_draw.asm": "58d71599ef11c433",
-   "asm/trantor_hooks.asm": "0ae63b8cd8161576",
-   "asm/trantor_owners.asm": "3130b459db6716b7",
-   "docs/profiles/trantor.json": "491296a52d46390e",
+   "asm/trantor_draw.asm": "f2e154fcd723591e",
+   "asm/trantor_hooks.asm": "34062f4ddce4a25b",
+   "asm/trantor_owners.asm": "2714dd2e3752bb36",
+   "asm/trantor_ship.asm": "479f33815e0049bd",
+   "docs/profiles/trantor.json": "0e49d9a749790219",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
@@ -139,22 +140,21 @@
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/trantor.py": "2bed961b9493967e",
+   "nexclash/trantor.py": "6f97a302902861ad",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "8a1392d4bbac1820",
+   "recipe": "b8caa66539e7aa28",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
  },
  "shared_data": [
-  "asm/lib/hlib_pixel_ownership.asm",
   "asm/lib/hlib_speed.asm"
  ],
  "diagnostic": {
-  "command": "python -m nexclash.trantor \"Trantor - The Last Stormtrooper (1987)(Go!).z80\" trantor-border.nex",
-  "nex_md5": "84dc617ed8b3aeb557ed6e7887bca544",
-  "package_md5": "f18cdb004d3110c8280a865a06eb7c9e",
+  "command": "python -m nexclash.trantor \"Trantor - The Last Stormtrooper (1987)(Go!).z80\" trantor-panel-ship.nex",
+  "nex_md5": "a2e1f4eaa251a78edcbb9e0ecbe89074",
+  "package_md5": "e0263df76feee02ad0604c9f55f9be67",
   "build_screen": "nex",
   "trainers": [
    "Infinite energy",

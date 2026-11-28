@@ -108,6 +108,7 @@ class ParticlePatch:
         if rom[start:end] != bytes([255]) * len(code):
             raise ValueError('unexpected Sinclair ROM hook space')
         rom[start:end] = code
+        self.ship_page = bytes.fromhex(hooks['ship'])
         self.setup = bytes.fromhex(hooks['setup'])
         self.stub_extra = self.setup
         self.slot1 = (24, end)
@@ -132,6 +133,15 @@ class ParticlePatch:
         # The installed patch contains only source addresses and lengths for
         # NEXLOAD's printer-buffer repair. Both source windows are mapped at setup.
         printer = bytes(snap.banks[5][0x1b00:0x1c00])
+        banks = {i: bytearray(snap.banks[i]) for i in (0, 5)}
+        for addr, old, new in self.sites:
+            bank = banks[0 if addr >= 0xc000 else 5]
+            pos = addr & 0x3fff
+            if bank[pos:pos+len(old)] != old:
+                raise ValueError(f'unexpected Trantor instruction at {addr:04x}')
+            bank[pos:pos+len(old)] = new
+        for index, bank in banks.items():
+            snap.banks[index] = bytes(bank)
         windows = ((0x8000, bytes(snap.banks[2])), (0x6000, bytes(snap.banks[5][0x2000:0x3400])))
         runs = bytearray()
         offset = 0
@@ -150,13 +160,6 @@ class ParticlePatch:
             runs.append(size)
             offset += size
         self.stub_extra = self.setup + runs + bytes(3)
-        bank = bytearray(snap.banks[0])
-        for addr, old, new in self.sites:
-            pos = addr-0xc000
-            if bank[pos:pos+len(old)] != old:
-                raise ValueError(f'unexpected Trantor instruction at {addr:04x}')
-            bank[pos:pos+len(old)] = new
-        snap.banks[0] = bytes(bank)
 
 
 class OwnershipPatch(ParticlePatch):
@@ -171,6 +174,10 @@ class OwnershipPatch(ParticlePatch):
         work[self.symbols['border_mode'] - 0x8000] = border
         self.extra_banks[15] = bytes(work)
         self.extra_banks[19] = bytes(16384)
+        self.extra_banks[20] = self.ship_page.ljust(16384, bytes(1))
+        # Layer 2 is clipped to the first 96 rows (the first 24 KiB).
+        for bank in (40, 41):
+            self.extra_banks[bank] = bytes(16384)
         self.sites = []
         # Work surfaces for live samples and the per-painter reversible XORs.
         for bank in [*range(16, 19), *range(22, 40)]:
@@ -179,10 +186,15 @@ class OwnershipPatch(ParticlePatch):
             old = bytes.fromhex(old)
             new = bytes([op]) + self.symbols[target].to_bytes(2, 'little')
             self.sites.append((pc, old, new.ljust(len(old), b'\0')))
-        for i, pc in enumerate((0xd255,0xd261,0xd26d,0xd279,0xd285)):
-            hook(pc, f'ddb6{i:02x}', f'direct{i}')
-        for pc in (0xd2b5,0xd2c3,0xd2d1,0xd2df,0xd2ed):
-            hook(pc, 'a6b177', 'mirror_gate')
+        for pc, old, target in (
+                (0x6d65, 'ed5b4873', 'intro_ship'),
+                (0x6dab, '2a4a73', 'intro_flame'),
+                (0x6de0, '2a4873', 'intro_erase'),
+                (0x7036, 'e5f5219673', 'intro_xor'),
+                (0x6bc4, '210050', 'intro_retire')):
+            hook(pc, old, target, 0xc3)
+        hook(0xd24c, 'c5e5dd4e00', 'right_row', 0xc3)
+        hook(0xd2a9, 'c5e5dd5e00', 'left_row', 0xc3)
         for pc in (0xea77,0xe28b,0xe2b6,0xe630,0xd604):
             hook(pc, 'cd3ad5', 'copy_gate')
         for pc, old, target, op in (
@@ -213,14 +225,16 @@ class OwnershipPatch(ParticlePatch):
                     (0xe633, 'cde8dd', 'fast_undots', 0xcd),
                     (0xe2b9, 'cde8dd', 'fast_undots', 0xcd),
                     (0xd5a1, 'cddad5', 'fast_wipe', 0xcd),
-                    (0xd5b3, 'cddad5', 'fast_wipe', 0xcd),
-                    (0xdd29, 'f3f5c5', 'irq_gate', 0xc3),
-                    (0xdd7b, 'dde1c1', 'irq_exit', 0xc3)):
+                    (0xd5b3, 'cddad5', 'fast_wipe', 0xcd)):
                 hook(pc,old,target,op)
+        # In a turbo window the RAM thunk runs NEXTREG 7,game_clock,
+        # CALL original_ISR, NEXTREG 7,3, RET. It needs writable operands.
+        irq_entry = bytes.fromhex('ed910700cd0000ed910703c9')
+        self.sites.append((0xfe20, bytes(len(irq_entry)), irq_entry))
 
 
 def build_diagnostic(snapshot, output):
-    """Build the border diagnostic from its tested Go! release and verify both boot modes."""
+    """Build the panel and ship diagnostic from its tested Go! release and verify both boot modes."""
     from hashlib import md5
     from pathlib import Path
     from . import nextboot, z80tonex
@@ -244,7 +258,7 @@ def build_diagnostic(snapshot, output):
 if __name__ == '__main__':
     import argparse
 
-    parser = argparse.ArgumentParser(description='Build the Trantor border diagnostic')
+    parser = argparse.ArgumentParser(description='Build the Trantor panel and ship diagnostic')
     parser.add_argument('snapshot')
     parser.add_argument('output')
     args = parser.parse_args()
