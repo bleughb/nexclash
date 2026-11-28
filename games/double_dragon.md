@@ -1,0 +1,93 @@
+# Double Dragon
+
+## Next session
+
+Stage 1, 2026-11-28. Tape boot, original renderer and trainers measured. The fixed fill for figures needs a decision.
+Branch `add-double-dragon`, source `e759250f9b9cefa084dae213ea4c6e4fd4c9a1ea`. Reference folder `double_dragon/`.
+Start with the private `colour-study.png` and `REPORT.md` in the Double Dragon pilot run. Read this handoff before building.
+Once the fill is settled, implement the masked figure pass at the mission-specific addresses, measure a whole update and prove the mission handovers on the integrated build.
+
+## Target and start
+
+The specified TOSEC TAP is 172,027 bytes, MD5 `11bdbca5dedd65688699b1a646ccd36c`. Its 20 blocks include a 6,912-byte display at file offset 4,128, MD5 `260999cf3f031e93c6fe722f435f7143`. Block 5 has extra trailing bytes. The game asks for exactly 6,912. Use `build_screen=4128`.
+
+The RZX is `21993330c5b800a068d06c6cda185ef3`. The start has PC $EF40, SP $5B4E, 7FFD $10 and IM 2 with I=$E2. The original TAP loader and the first graphics block match the recorded RAM in all 4,000 and 13,552 bytes. Of 20,726 main block bytes, 20,725 match. The loader writes the difference itself at $EACD ($D718 goes from $E6 to $66). The seven main blocks each match their recording at 20,725 of 20,726 bytes. In missions 2 through 7 the one differing byte is the immediate operand of the HUD mode switch ($01 on tape, $00 in RAM). Each overlay has six stores to that operand. Each archive life site holds the tape's original DEC A.
+
+The first recorded start needs 66,264 literal bytes in the stock tape table, above the 8,192-byte limit. Four unused 16K banks account for 65,536. A fresh simulated 128K tape load reaches $EA9C after the three data loads. Its unmodified stock table needs 499 literal bytes. The diagnostic uses that machine's v2 register header and seven named copies into zeroed RAM. These supply the screen, both game blocks, the loader and the two-byte IM 2 handler at $5B5B. The handler comes from block 4 at the loader's own source address $EADA. Total 45,192 bytes from tape, zero literal bytes, 133-byte TAP1. The normalized start is `double_dragon_start.z80`, MD5 `4d0e210215d820b31a5d9f4d2809585f`.
+
+At the same v2 frame phase, the normalized start and the full tape-loaded state agreed at 300 consecutive presentations on the entire ULA, all simulator registers and $9056-$E14B. An initial comparison using the v3 frame phase on one side diverged. The v2 format carries no v3 frame phase. The 79-byte startup tail at $AE80-$AECE was write-first in 79/79 bytes in the first 1,501 recorded frames.
+
+## Feasibility
+
+Keep all seven snapshots. Each starts a different mission. Each input segment completes independently. Stripping the later snapshots loses the tape-load transitions at the first boundary. The survey's 15,001 frames reached all counted CALL sites to its top screen writers. Those sites include HUD rendering. The figure producer is upstream of the large screen copy.
+
+| Mission | Frames | Updates | Figure draws | Draws with visible ink in multiple hues | Peak visible figures | Peak 16x16 tiles per update, separate owners |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 15,309 | 2,246 | 7,114 | 3,288 | 6 | 42 |
+| 2 | 9,141 | 1,274 | 5,149 | 2,467 | 7 | 43 |
+| 3 | 9,419 | 1,373 | 5,512 | 1,672 | 6 | 33 |
+| 4 | 11,455 | 1,691 | 5,161 | 2,654 | 6 | 35 |
+| 5 | 7,888 | 1,183 | 3,580 | 2,183 | 5 | 38 |
+| 6 | 4,764 | 671 | 1,501 | 302 | 4 | 33 |
+| 7 | 11,127 | 1,379 | 5,185 | 1,399 | 5 | 40 |
+| Total or peak | 69,103 | 9,817 | 33,202 | 13,965 | 7 | 43 |
+
+Mission 1 sorts figure records at $BB19, saves rectangles at $BBD2 and applies masked bytes at $BD09 or $BD19. The figure draw has two image parts, optional mirroring, half-byte shifts and an inverse mode. The 256 by 160 linear bitmap starts at $EC00, with its 32 by 20 attributes at $E980. At $E612 the game waits, then copies to ULA rows 16 through 175. The reverse-order restore at $BD1F removes the figures from the work buffer.
+
+Across all seven segments, 4,146,128 masked byte operations included 2,804,525 opaque pixel writes over a previous figure. Every one of the 1,570,720 copied rows matched its source. All 9,817 restores recovered the complete pre-figure bitmap. Zero figure passes changed the attribute buffer. In the sampled masks, paper was always black. The opacity mask distinguishes opaque black from transparency.
+
+The game supplies the figure shape and black detail. Its lit pixels inherit the scenery ink. Of 1,169 mission-specific seven-byte image descriptors, 925 occurred over multiple attribute values. In mission 1 update 436, 1,424 final opaque pixels occur in the figures. Their lit pixels use green, cyan and yellow. The private comparison shows the original and two fixed fills from that scene. The tape supplies no choice between those fills. Enhanced artwork and any added outline are outside this round.
+
+**Pace.** The survey saw 2,262 interrupts in 15,001 frames. In the 2,401-frame mission-one census, all 335 complete updates executed EI / HALT / DI at $E612 and accepted one interrupt. The remaining work spans multiple video frames. The median update was 336,022 uncontended T-states, range 202,491 to 1,442,582. HALT slack was 156 T minimum, 8,332 T at the tenth percentile and 41,620 T median. Adding 1, 5 or 10 ms would miss the measured deadline on 7.16%, 23.88% or 44.18% of updates. The beeper at $E38C made 6,320 writes and changed output on 19 updates. Preserve its timing.
+
+**Renderer design.** Keep all the game's writes and reads. Derive the visible sprite bits from the actual mask and image in sorted draw order, including inverse draws. Keep opaque black and retire slots on menu and load paths. A plain sprite per draw that ignores later writes has no proof of overlap correctness. The shared pixel-ownership method can track ownership within the pass. Its persistent save/restore planes solve a different lifetime here, since every traced restore returns the bitmap to the original scenery before the next update. No branch merge was needed to establish this. Compare 3.03.00-gated DDMA and CPU or existing DMA with complete hooks, including pattern transfer and slot publication. Slot occupancy is a host count. Pace, raster safety and freshness on a 128-sprite setup still need measurement.
+
+## Trainers and mission loads
+
+The archive lists seven Infinite Lives addresses for seven overlays. At the matching address each replaces DEC A with NOP before the write through IX. None of the other 42 address/mission pairs contains that instruction. Put the enabled change into each matching overlay as it loads. Applying seven POKEs to the opening RAM would damage other instructions. Retain all seven as a single player-facing Infinite Lives choice.
+
+| Archive part | Lives | Infinite Credits | Freeze Timer |
+|---|---|---|---|
+| 1 | $933D | $9356 | $B923 |
+| 2 | $93B7 | $93D0 | $B9F2 |
+| 3a | $93B5 | $93CE | $B999 |
+| 3b | $93A2 | $93BB | $B87D |
+| 4 | $93C0 | $93D9 | $B9F1 |
+| 5a | $93BA | $93D3 | $BB82 |
+| 5b | $945B | $9474 | $B67D |
+
+Infinite Credits skips DEC (HL) on the shared pool at $5B08. Freeze Timer skips DEC A on the displayed seconds at $5B15 and lets the fractional counter run. Both are additional to the supplied POK file. The published archive entry lists the seven lives POKEs. Publication elsewhere is unknown. [Hackers Anonymous](https://worldofspectrum.org/hackersanon/ha3/d02.htm)
+
+The untouched recordings reached 192 timer decrements and zero lives or credit decrements. Forking each mission at recorded frame 1,500 and letting a stationary player take damage or time out reached all three events. In those states all eight switch combinations were checked through the next display call in every mission, 168 comparisons. Life stayed at 1 or fell to 0. Credits stayed at 5 or fell to 4. Time held or fell by 1. These are event-branch checks in the original game. Each combination still needs testing as packaged choices across the mission loader.
+
+The first six unmodified RZX segments end inside the ROM tape reader. The stage stub loads to $EA60 and the next 20,726-byte overlay to $9056. Mission 7 also requests 1,360 bytes at $EE48. From the six genuine ROM entry states, the stock ROM fast-load model consumed all 13 expected TAP blocks. All six original stubs reached $9056 with the next mission number. Install hooks after the original stub has loaded the overlay, at its handover to $9056. Supply each block from banks populated from the player's tape. The last stub must run its original nine relocations.
+
+## Boot diagnostic and hardware checklist
+
+The private mission-one diagnostic uses the toolkit stub with DivMMC automap off. Its bare NEX is `339615d9326a6690169d5b8d6d1db631`. All eight host NXC trainer combinations rebuilt the expected bytes. Fix off reconstructed the start snapshot exactly. OverSpec opened the NXC menu with all three cheats off, showed the original tape picture and reached playable mission one. Two captures differed at 1,336 of 40,960 playfield pixels after movement. The diagnostic uses the original ULA display.
+
+For the eventual release, check cold boot on a real Next, tape picture, every mission and the ending, two-player overlap, weapons and pickups, pause and game-over cleanup, opaque black details, no outline, scrolling, audio pitch and original pace. Check the IM 2 RETI at $5B5B and the graphics at $5B5E after NextZXOS loads bank 5. The plain OverSpec diagnostic does not exercise a physical NEXLOAD printer-buffer overwrite. Back up that region from the player’s tape in a separate page before restoring it. Verify slots and freshness during the busiest fight. The full sprite engine, record, profile, stamp and hardware round are pending.
+
+## Lessons
+
+- [local: Double Dragon mission boundaries] The seven start snapshots contain seven overlays. Keeping each snapshot recovers all the recorded play and identifies all seven trainer sites.
+- [local: Double Dragon figure colours] A complete cycle of sort, save, draw, display and reverse restore exposes both overlap and inherited scenery ink. A final screen alone cannot identify a fixed figure colour.
+- [local: Double Dragon loader] The short IM 2 handler has an exact source on the tape. An explicit two-byte copy preserves that origin below the automatic matcher's minimum run length.
+
+## Technique use
+
+- detect.pacing-structure: helped. The HALT at the screen copy supplies one accepted interrupt per measured update.
+- detect.buffer-layout-producer: helped. The complete copy and restore were checked for every recorded update.
+- tools/probes/pacing_census.py: used. The slack distribution distinguishes accepted interrupts from elapsed video frames.
+
+## Friction
+
+- reuse: [local: Double Dragon tape] The shared tape table and ROM fast loader suffice for a host diagnostic.
+- retries: [local: Double Dragon boot comparison] Use the same snapshot frame phase on both sides of a timing comparison.
+- environment: [none: the pinned simulator, converter and OverSpec ran locally]
+- hand-rolled: [local: Double Dragon colour evidence] Trace the two byte plotters before composition to count overwritten and visible samples.
+- scratch: [local: private game inputs] Probes, JSON, UI scripts and captures remain in the private pilot run.
+
+## Stage log
+
+2026-11-28. Stages 0 and 1, about 20 minutes, one outstanding figure-fill decision. Original-tape boot, all seven mission recordings, overlap and trainer checks completed. The owner's test folder is reserved for the verified clash fix.
