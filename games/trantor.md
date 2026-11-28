@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1, feasibility. The original Go! 48K snapshot and a local trainer diagnostic boot. Two ways of obtaining clean scenery failed the pixel comparison. The release needs a Trantor-specific renderer.
+Stage 2. The border diagnostic boots from the original Go! snapshot. Saved backgrounds and the ending wipe pass at playfield copier returns. Direct HUD writes and update and beeper timing still fail. The test package is **Trantor border test.nxc**. Only the plain conversion has a checked release recipe.
 
-Branch add-trantor, base e759250f9b9cefa084dae213ea4c6e4fd4c9a1ea. Inputs live under reference-local/trantor. The pilot run directory is runs/trantor/to-test. No design answers are pending. Start with background_probe.py there and the five callers of 0xD53A. Review the two failing comparisons below before writing a hook.
+Worktree add-trantor, base 87ea8a18. Inputs live under reference-local/trantor. Emulator probes, machine-readable comparisons and the package recipe live under runs/trantor/to-test. See the border diagnostic below for the three recording starts and the limits of each test.
 
 ## Inputs and boot
 
@@ -35,6 +35,24 @@ These measurements are host comparisons of original gameplay. The zero-error cri
 
 The original took 23,126 interrupts in 24,840 frames. The IM 2 handler updates the timer and drives the beeper. In a 501-frame gameplay slice the player draw returned 84 times, median 41,220 T. The screen copier returned 84 times at 84,467 T each, excluding interrupt work. These are original costs. The 24.13 ms copier spans more than one 50 Hz frame. A DMA transfer spanning the copy must account for interrupt and sound timing. For grouped sprite uploads, benchmark the CPU fallback against a core-gated DDMA implementation including setup, bank selection and waits. An available upload budget has yet to be measured.
 
+## Playfield ownership and border diagnostic
+
+The renderer keeps game reads and writes in their original banks. It records a separate owner and bitmap bit for each painted sample. The gates cover the masked player in both facings, five object records, the larger masked poses, the shield OR and particle XOR. A second XOR by the same painter recovers the previous owner. The player and large-object save areas preserve ownership along with the bitmap. The ending wipe clears both. Ten player draws start above the playfield, six at 0x620E and four at 0x630E. Their writes still affect the original addresses. Publication clips to the visible playfield.
+
+The player uses bright white, the most frequent original ink on blank scenery in every one of its 16 poses. Black mask pixels stay opaque and no outline is added. Object inks come from the game, including byte five of the pose entry for frames 28 through 31. Particles use the result of the original XOR and the current ink or paper. Each occupied 16 by 16 square gets one 4-bit sprite pattern. The fixed grid has exactly 128 squares. The idle death peaked at 57 occupied squares, the contact death at 54 and the archive title effect at 55. No scanline in these traces used more than 13 slots.
+
+The host replay compared each original bitmap store with an independently maintained owner plane. The archive restored 28,437 figure bits through saves and ran 20,128 wipe stores. The assembled hooks ran separately in OverSpec on matched recording states. The checks decoded all 128 physical slots, their pattern RAM and bank 7's bitmap and scenery attributes. The archive passed at 2,570 copier returns (2,442 normal, 116 ending and 12 title). The idle and contact continuations passed at 517 and 119 respectively. The idle recording ends inside its next copy. Both continuations first replay their archive prefix, through frame 6,000 or 9,540.
+
+These are comparisons at routine returns. Game RAM and CPU state are supplied again at segment entry while the native renderer's state persists. The trace compares ordered screen reads and register results with interrupts excluded inside each pair. It does not establish continuous CPU, collision or screen-read equivalence.
+
+The immediate publisher sometimes exposed new sprites over the old bitmap. In a 600-physical-frame test the first such pixel was white at (60,121), between black and red endpoint pictures. The border path prepares patterns first, then waits for line 192, transfers the 6,912 screen bytes by ordinary DMA, restores scenery attributes and publishes prepared sprite changes. On the same start the DMA trial had zero impossible colours in 82 publication windows. The CPU-copy fallback passed 80 windows. The native sprite-port writes use the CPU. A core-gated DDMA pattern-upload comparison is still open.
+
+Two release checks fail. At archive frame 4,121 the game had changed HUD byte 0x408E from 0 to 15 since the last copy to bank 7. Of 16,387 eligible frame ends with the copier idle and bank 7 selected, 5,183 had a different HUD from the last publication. Those differences affect at least 609,612 pixel observations in either FLASH phase. A separate 3,000-frame free run of the actual build found wrong HUD colours at 558 of 2,992 bank-7 frame ends. The low-memory opening ship also still uses the ULA plotter.
+
+With the same 3,000 free-running physical frames and released controls, the original produced 468 player updates and 1,823 EAR changes. The border diagnostic produced 408 and 1,535. All 407 comparable player intervals and 381 of 1,534 EAR intervals differed. Median player interval grew from 411,837 to 509,478.25 T. Median EAR interval stayed at 1,573 T despite the unequal gaps. The scalar owner loop and an accelerated immediate publisher also missed pace. In the border build the original death loop was still pending when the control had already executed 60 death entries. Separate original control runs produced the same 5,858 timed events.
+
+The diagnostic uses a 54-byte tail at 0x758F and starts with DivMMC automap off. Its 180 address/length runs reconstruct the 256 printer-buffer bytes from the player's original game RAM. Normal and NEXLOAD boot passed. Rebuild with `python -m nexclash.trantor SNAPSHOT OUTPUT.nex`. The bare diagnostic has MD5 84dc617ed8b3aeb557ed6e7887bca544. The private NXC adds the original tape loading picture and the six options below. Its MD5 is f18cdb004d3110c8280a865a06eb7c9e.
+
 ## Trainers
 
 All six options start off. The first five are from the archive. Two menu labels describe their measured scope. The sixth came from tracing the shield pickup and countdown.
@@ -48,13 +66,15 @@ All six options start off. The first five are from the archive. Two menu labels 
 | Block lethal contact (archive name Immunity) | 0xEE50, LD A,(0xFB6B) to RET at the first byte | Over 456 frames, one class-14 contact reached game over with the cheat off. With it on, 30 contact frames returned and none reached game over. Ordinary damage has a separate path. |
 | Keep collected shield | 0xEAF1, DEC A to NOP, decimal POKE 60145,0 | After a real pickup, shield status was nonzero for 826 of 2,400 control frames and all 2,400 cheat frames. Final counter 0 off and 128 on. The timer can still end the game. |
 
-All 64 selections rebuilt every expected NEX bank and preserved the loading screen. Each ran for 350 frames from the same gameplay checkpoint, reached the gameplay loop and used the same input schedule. These runs cover 22,400 diagnostic frames. Separate paired tests above check effects that do not occur in a short combination run. No archive POKE was dropped. Priority for the shield discovery beyond the supplied archive is unknown.
+In the stage 1 plain diagnostic, all 64 selections rebuilt every expected NEX bank and preserved the loading screen. Each ran for 350 frames from the same gameplay checkpoint, reached the gameplay loop and used the same input schedule. These runs cover 22,400 diagnostic frames. Separate paired tests above check effects that do not occur in a short combination run. No archive POKE was dropped. Priority for the shield discovery beyond the supplied archive is unknown.
+
+The round 2 border NXC passed all 64 byte-for-byte applications and cold boots into play, 3,350 physical frames each. On the packaged candidate the three counter checks gave the same values as above. In 1,000 frames the spawn routine ran 45 times off and once on. In 520 contact frames the control died after one contact, while the trainer survived 16 contacts. After a pickup the shield stayed active for 1,064 of 2,400 frames off and all 2,400 on. The installed NXC ran through the OverSpec trainer menu, displayed the tape picture while applying and reached play.
 
 ## Release design and hardware checklist
 
 The owner's design keeps original colours and black lines, includes moving actors, pickups and effects, and adds no white outline. HUD and menus keep their original display. Enhanced colours are deferred. DivMMC automap is off. The intended sprite setup is 128 slots. Gameplay memory, original pace, interrupts and sound are acceptance criteria.
 
-The local trainer-menu diagnostic exercises build_screen=nex with the tape artwork. The release still needs an integrated sprite profile, original-versus-patched replay, collision and screen-read checks, pixel comparisons and a measured pace comparison. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and both DMA routes on a Next.
+The border diagnostic uses build_screen=nex with the tape artwork. Release still needs direct HUD publication, opening ship coverage, continuous display and screen-read comparisons and matching physical update and sound intervals. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and both DMA routes on a Next.
 
 ## Lessons
 
@@ -67,6 +87,8 @@ The local trainer-menu diagnostic exercises build_screen=nex with the tape artwo
 - detect.routine-removal: helped: informed the save-under and background-latch comparisons.
 - detect.pacing-structure: helped: identified the interrupt-driven timer and beeper alongside an update lasting several frames.
 
+- patch.pixel-ownership: used: the shared owner plane, grouped tiles, saved samples and masked assembly stores carry paint through overlapping draws and the ending wipe.
+
 ## Friction
 
 - reuse: [local: the final LDI sequence matches the published games]
@@ -78,3 +100,5 @@ The local trainer-menu diagnostic exercises build_screen=nex with the tape artwo
 ## Stage log
 
 2026-11-28. Stage 0 survey reviewed. Stage 1 boot, trainer and rendering feasibility measured. Two natural-input continuations and a trainer diagnostic retained. One session, about 15 minutes, zero user rounds.
+
+2026-11-28. Stage 2. Assembled the renderer, compared three recording routes, measured three publication and clock variants, tested the trainer package and reproduced the HUD and timing blockers. Physical Next testing is outstanding.

@@ -67,10 +67,19 @@
  ],
  "modules": [
   "z80tonex",
-  "nextboot"
+  "nextboot",
+  "trantor",
+  "pixel_ownership"
  ],
- "own_modules": [],
- "data": [],
+ "own_modules": [
+  "trantor"
+ ],
+ "data": [
+  "docs/profiles/trantor.json",
+  "asm/trantor_hooks.asm",
+  "asm/trantor_owners.asm",
+  "asm/trantor_draw.asm"
+ ],
  "rebuild": {
   "cmd": "convert",
   "args": [],
@@ -84,48 +93,76 @@
   }
  },
  "repro": [],
- "checks": [],
+ "checks": [
+  "asm2profile:trantor"
+ ],
  "status": {
   "engine_col": "New engine (trantor.md)",
-  "build": "Plain conversion only. Sprite renderer at feasibility.",
-  "software": "24,840 archive frames. Two gameplay continuations. Six trainers tested on the plain diagnostic.",
+  "build": "Stage 2 sprite diagnostic with six trainers.",
+  "software": "Playfield matches at 3,206 copier returns. HUD, update and beeper timing fail.",
   "hardware": "Untested",
-  "next": "Resolve background changes during the ending wipe and group death particles."
+  "next": "Publish direct HUD writes, cover the intro and recover the original update and sound intervals."
  },
- "excluded": "Stage 1 feasibility. Only the plain target conversion has a rebuild recipe. No release sprite engine or verifier.",
+ "excluded": "Stage 2 diagnostic. The HUD can lag and free-running update and EAR intervals differ. The checked build is the plain conversion.",
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/trantor.md#feasibility"
+    "games/trantor.md#playfield-ownership-and-border-diagnostic"
    ],
-   "coverage": "501 gameplay frames and 24,840 archive frames",
-   "result": "84 copier returns at 84,467 T each. The game takes IM 2 interrupts and drives the beeper."
+   "coverage": "3,000 physical frames from the idle recording checkpoint, two identical original controls",
+   "result": "407 of 407 player intervals and 381 of 1,534 EAR intervals differ. Median player interval rises from 411,837 to 509,478.25 T."
   },
   "dependencies": {
    "evidence": [
-    "games/trantor.md#feasibility"
+    "games/trantor.md#playfield-ownership-and-border-diagnostic"
    ],
-   "coverage": "2,432 in-bounds normal copies, 116 ending wipes and 49 death particle copies",
-   "result": "Player save-under leaves figure pixels. A gameplay background capture goes stale during the ending. The death effect peaks at 172 distinct particle positions."
+   "coverage": "24,840 archive frames and 2,700 idle and 456 contact continuation frames",
+   "result": "Playfield ownership survives save-under and the ending wipe. Grouped death particles peak at 57 slots. Direct HUD writes changed the logical screen between publications on 5,183 eligible archive frames."
   },
-  "decision": "Stop at stage 1 for a game-specific compositor design.",
-  "next_experiment": "Compare site-specific scenery and grouped particle masks at all five 0xD53A call sites."
+  "decision": "Stop at stage 2. The diagnostic is available for testing.",
+  "next_experiment": "Trace direct HUD stores and the low-memory intro plot. Reduce painting and publication cost, then compare physical interrupt, player and EAR intervals."
  },
  "checked": {
   "deps": {
+   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/trantor_draw.asm": "58d71599ef11c433",
+   "asm/trantor_hooks.asm": "0ae63b8cd8161576",
+   "asm/trantor_owners.asm": "3130b459db6716b7",
+   "docs/profiles/trantor.json": "491296a52d46390e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
    "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/trantor.py": "2bed961b9493967e",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "6ed5e11dd7bbbdd8",
+   "recipe": "8a1392d4bbac1820",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
+ },
+ "shared_data": [
+  "asm/lib/hlib_pixel_ownership.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "diagnostic": {
+  "command": "python -m nexclash.trantor \"Trantor - The Last Stormtrooper (1987)(Go!).z80\" trantor-border.nex",
+  "nex_md5": "84dc617ed8b3aeb557ed6e7887bca544",
+  "package_md5": "f18cdb004d3110c8280a865a06eb7c9e",
+  "build_screen": "nex",
+  "trainers": [
+   "Infinite energy",
+   "Infinite time",
+   "Infinite ammo",
+   "Stop enemy respawns",
+   "Block lethal contact",
+   "Keep collected shield"
+  ]
  }
 }
