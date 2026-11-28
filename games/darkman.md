@@ -2,7 +2,22 @@
 
 ## Next session
 
-The original-graphics memory loader and trainers are verified. The level 5 sprite prototype exceeds the pace limit. Start from the busy level 5 checkpoint used by `busy_pace.py l5_600 120` in the pilot. Cache the actor masks or decoded shapes, then repeat the port-pixel differential and the complete update timing run before extending the renderer to other levels. The owner has already specified the palette, black lines, timing and trainer defaults.
+Stage 2 remains open. The checkpoint renderer passes the old level 5 busy case. Level 6 is the pace blocker. From the first figure draw, all 360 sampled game states match, but 60 updates take one extra video frame. The last 15 each take four frames against Ocean's three. The pilot's `warehouse_pace.py 6 l6-first 360` reproduces it. The game still needs the photo rounds and installation, cleanup and verification across stage changes.
+
+## Round 3 sprite checkpoints
+
+The separate `nexclash.darkman_sprites` module builds from original-release gameplay checkpoints. Its five assembly profiles leave Ocean's bitmap writes in place. The hooks switch to 28 MHz and restore the programmed caller speed before game code resumes. For the rope scene the boot code decodes 116 tiles from Ocean's graphics tables. A one-time transfer of 14,848 bytes uses 58 DMA jobs, or the CPU fallback. The helicopter draws after the actors. The walking scenes and the road keep separate sprite attributes and pattern slots for the two ULA screens. The road masks sprite pixels under the dashboard and clears each screen's sprites when Ocean clears that screen.
+
+| Level | Sampled sprite output | Measured pace |
+|---|---|---|
+| 1, street | 537 display changes, 971,532 opaque pixel observations, zero differences | With paired refresh reads, +0.21% over 120 updates. The natural run agrees for 17 updates. |
+| 2, warehouse | 659 changes, 581,230 opaque observations, zero differences, including the four reselected pages that lost figures before | +0.01% over 360 updates. |
+| 3, road | 556 changes, 551,799 opaque observations, zero differences. The directed finish matched 4,837 more across 13 changes. | +0.03% over 360 updates. The original finish condition to the next-stage entry took 0.834 s against 0.823 s. |
+| 4 | 528 changes, 871,950 opaque observations, zero differences | Within 0.01% over 360 updates. |
+| 5, rope | 202 busy batches, 66 type-10 batches and 67 batches with all ten object types. Zero differences with the foreground included. | Busy checkpoint 4.85 s against 4.86 s over 120 updates, −0.17%. The largest gap between interrupts was 40.5 ms on both runs. |
+| 6 | 635 changes, 858,399 opaque observations, zero differences | 23.22 s against 22.00 s over 360 updates, +5.52%. The quiet and busy windows were +4.44% and +7.92%. The worst 15 updates were +33.33%. |
+
+The pixel counts compare emulated sprite port output with native transparent, paper and ink masks at completed draws or page changes. The six chapters have separate starts. These counts exclude the photo rounds and do not establish complete coverage of moves, effects, pickups, transitions or hardware scanout. The stamped NXC still contains the original graphics and seven grouped switches.
 
 ## Round 2 memory loader and display experiment
 
@@ -22,7 +37,7 @@ Build the tape-targeted diagnostic with `python -m nexclash.darkman "Darkman (19
 | Pace | The full-area prototype took 100.20% longer over 90 updates. Restricting work to occupied tiles brought that short run to +0.13%, but a busy run took 22.77% longer. With foreground ownership corrected, 120 busy updates took 5.23 s against 4.86 s, +7.65%. All 120 game states agreed. The longest interrupt gap rose from 40.5 to 60.8 ms. The limit is 2%. |
 | Desktop | OverSpec loaded the shipped NXC from its menu, displayed the original loading picture, and reached the street, photo round and level 2 warehouse in one run. The earlier trainer diagnostic remains beside it. |
 
-The release still needs an affordable level 5 path, assembled level 2 page retention, complete coverage of the moving figures, effects, pickups and foreground player, and a whole-game differential. The type-10 natural trigger, uninterrupted six-level playthrough and physical Next run are open. The recorded diagnostic stamp does not cover the sprite prototype.
+At the end of round 2 the release still needed an affordable level 5 path, assembled level 2 page retention, complete coverage of the moving figures, effects, pickups and foreground player, and a whole-game differential. The type-10 natural trigger, uninterrupted six-level playthrough and physical Next run are open. The recorded diagnostic stamp does not cover the sprite prototype.
 
 ## Stage 1 evidence
 
@@ -90,10 +105,15 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 
 ## Lessons
 
+- [local: Darkman] A 120-update timing cut concealed a sustained miss in level 6. Start at the first figure and retain the per-update video frame counts at least through update 360.
+- [local: Darkman] The road dashboard at $AA25 replaces the figure pixels under its 40 by 24 rectangle. The restart clears two physical bitmaps separately at $5D30 and $5D51. The sprite lists have to follow those clears.
 - [local: Darkman] A screen-page change without a draw can redisplay an entire earlier pose. Attribute equality distinguishes hidden residue from visible loss.
 - [local: Darkman] The archive POKEs can be correct on the tape even when the recordings execute different operands. Follow each stored level image through its bank exchange.
 
 ## Technique use
+
+- patch.preserve-r: helped separate a difference in the street refresh-register input from differences in the enemy update. Pairing all 48 reads reproduced the sampled state.
+- patch.restore-speed: helped retain the caller clock on all four speed settings. The DMA and CPU fallback produced the same level 5 atlas.
 
 - patch.xor-overlay-keep-ula: helped: identified when an ink-only overlay is ineligible. The observed figures use masks. Keeping the native ULA is useful when the overlay also respects publication and later foreground masks.
 - detect.pacing-structure: helped locate two HALT waits and count accepted interrupts per update.
@@ -112,3 +132,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 2026-11-28. One session, about 25 minutes, zero owner rounds. Reviewed intake, compared release code, tested rendering feasibility and delivered the original-graphics trainer diagnostic. Stage 1 remains open.
 
 2026-11-28, round 2. Delivered the verified tape loader and seven grouped trainer switches. A level 5 masked sprite component passed its pixel comparison. The busy update timing blocked a release build.
+
+2026-11-28, round 3. Built and tested sprite checkpoints in all six chapters. The road finish and warehouse page retention passed. Extended level 6 timing blocked release verification.

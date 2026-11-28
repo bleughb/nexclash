@@ -123,7 +123,7 @@
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
   "software": "28 tape reads, 128 trainer selections. OverSpec street to warehouse.",
   "hardware": "Untested",
-  "next": "Reduce the level 5 sprite cost and implement per-screen figure retention on the Next.",
+  "next": "Recover the level 6 frame time, cover the photo rounds and integrate the checkpoint sprites through stage changes.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -131,7 +131,7 @@
    },
    "display": {
     "level": "host",
-    "scope": "Level 5 port output compared with native actor masks after foreground clipping. Level 2 page history checked on the host."
+    "scope": "Assembled sprite port output matched native masks on all six sampled chapters, including 659 warehouse switches, the road dashboard and the rope helicopter."
    },
    "integration": {
     "level": "integrated",
@@ -139,27 +139,27 @@
    },
    "timing": {
     "level": "host",
-    "scope": "JNext, 120 busy level 5 updates. The foreground-clipped sprite prototype took 7.65% longer."
+    "scope": "JNext. Level 5 busy 120 updates took 4.85 s versus 4.86 s. Level 6 took 23.22 s versus 22.00 s across 360 updates."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/darkman.md#feasibility"
+    "games/darkman.md#round-3-sprite-checkpoints"
    ],
-   "coverage": "JNext 120 updates from the original level 5 busy checkpoint.",
-   "result": "Original 4.86 s, sprite build 5.23 s. Longest interrupt gap 40.5 ms and 60.8 ms respectively."
+   "coverage": "Input keyed to updates on all six chapters. Level 1 required paired refresh-register reads for the timing comparison.",
+   "result": "The rope checkpoint passed. Level 6 missed one video frame on 60 of 360 updates and exceeded the 2% pace limit."
   },
   "dependencies": {
    "evidence": [
-    "games/darkman.md#feasibility"
+    "games/darkman.md#round-3-sprite-checkpoints"
    ],
-   "coverage": "659 level 2 display-bank changes and a directed level 5 type-10 recording.",
-   "result": "Host page retention had zero visible mismatches. The level 5 figure prototype matched 11,105 opaque actor pixels across 66 batches after foreground clipping."
+   "coverage": "Recorded walking page swaps, road dashboard and restart clears, road finish, rope foreground and all ten rope dispatch entries.",
+   "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
   },
-  "decision": "Deliver the loader diagnostic. The level 5 display prototype misses the original pace.",
-  "next_experiment": "Cache decoded shapes and repeat the 120-update level 5 comparison with the native foreground mask."
+  "decision": "Keep the original-graphics loader diagnostic as the stamped build. The checkpoint renderers have no release stamp.",
+  "next_experiment": "Repeat the level 6 first-draw checkpoint through update 360. Reduce the time between figure entry and native resume so the last 15 updates again take three video frames each."
  },
  "checked": {
   "deps": {
