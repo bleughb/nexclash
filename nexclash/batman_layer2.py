@@ -24,9 +24,10 @@ class Layer2Patch(PlainPatch):
     name = 'Batman painted Layer 2 experiment'
     tail_addr = 0x7BFF
 
-    def __init__(self, art, rooms, lifted=None):
+    def __init__(self, art, rooms, lifted=None, *, hooks=None):
         super().__init__()
-        hooks = batman.load_profile()['hooks']
+        if hooks is None:
+            hooks = batman.load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
         page = bytearray(self.page)
         code = bytes.fromhex(hooks['colour'])
@@ -108,7 +109,7 @@ class Layer2Patch(PlainPatch):
             self.extra_banks[bank] = self.pages.get(2*bank, bytes(8192)) + self.pages.get(2*bank+1, bytes(8192))
 
 
-def build(source, output, painted=None, layout=None):
+def build(source, output, painted=None, layout=None, *, patch_factory=None):
     from hashlib import md5
     if md5(Path(source).read_bytes()).hexdigest() not in batman.SUPPORTED_STARTS:
         raise ValueError('Unsupported Batman snapshot')
@@ -121,7 +122,9 @@ def build(source, output, painted=None, layout=None):
         # Carry the owner's paint through on every unanimated pixel.
         lifted = [bytes(c if c != b else p for c, b, p in zip(alt, orig, paint))
                   for alt, orig, paint in zip(lifted, base, art[0x17])]
-    patch = Layer2Patch(art, batman_art.room_palettes(memory), lifted)
+    if patch_factory is None:
+        patch_factory = Layer2Patch
+    patch = patch_factory(art, batman_art.room_palettes(memory), lifted)
     Z.convert(str(source), str(output), patch=patch, quiet=True)
     output = Path(output)
     output.write_bytes(Z.automap_off(output.read_bytes()))

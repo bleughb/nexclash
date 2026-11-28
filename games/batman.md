@@ -2,7 +2,7 @@
 
 ## Next session
 
-The owner confirmed the 1.0 original picture on KS3. The test copy takes the TOSEC Ocean tape. Enhanced matches all 584 intervals and all 585 positions in the 4,500-frame JNext walk. In the archive run with fixed-time input, Enhanced first moves differently at update 1,440 in room 0x4940. Resolve the timer-reload phase before stamping Enhanced.
+The owner confirmed the original picture on KS3. The NXC in the 1.1 test folder identifies itself as 1.0, labels the fix Next compatibility and has no colour set. The checkout Enhanced build matches all 584 intervals of the player walk. A separate pacing prototype keeps all 23,115 recorded pictures and fixes the interrupt order at update 494. Its first different archive interval ends at update 950 in room 0x8740. It also misses 15 of the 584 player-walk intervals. Batman 1.2 still needs one build that passes both timing tests.
 
 ## Intake and build target
 
@@ -84,6 +84,12 @@ The renderer installs the IM 2 vector before increasing CPU speed. The full-room
 
 The archive start exercises a different route. After update 494, the original and Enhanced reach the four-tick poll on opposite sides of an interrupt. On the next pass they reach it with counter values one and zero. The first different interval ends at update 496. Joystick read 102,254 at PC 0x688C arrives before the scheduled change in Enhanced and after it in the original. At update 1,440 the original position is (46, 11, 186), against (47, 11, 186) in Enhanced. With input supplied on each recorded port read, all 23,115 native screens still match. With deliberate waits bypassed, 1,054 of 63,620 drawing calls and four complete update workloads exceed the original rendering time. The largest workload excess is 388,572 master ticks. Keep the original stamp and owner package until the archive passes with input driven by elapsed time.
 
+The round 4 prototype runs the normal room wall at stock speed, fences the HUD copy and retries a timer read if a game interrupt ran between its samples. Build it with `python tools/prototypes/batman_pace.py SOURCE.z80 OUTPUT.nex`. The optional `--painted` and `--layout` arguments use the normal owner-art pipeline. The released profile and the default Enhanced build still use the round 3 hook.
+
+For the elapsed-time test, the stock machine dates controller transitions at the midpoint between the last old sample and first new sample on each row. A second stock run and each candidate receive only these timed device changes. Accumulate the actual length of each completed video frame and timestamp each IN at its bus read. The initial video mode change makes multiplying the frame index by the current length skip 47,104 master ticks. Run through the final stock IN at 61,281,068,024 ticks. The stock control reproduces all 818,087 recorded controller samples and all 23,115 positions.
+
+In the pacing prototype, the interrupt in frame 2,818 sees the old counter before the reload, as on stock. After update 949 the prototype reaches the poll 7,947 master ticks early. Both machines store four before the interrupt in frame 4,928. Stock takes it before entering update 950, the prototype afterwards. The first full keyboard-port difference is the EAR bit at sample 92,841. The first changed controller level is joystick sample 163,202 in room 0x1130. The first changed position is update 8,216. Every one of the 23,115 update-entry pictures still matches with recorded read order.
+
 ```sh
 python tools/asm2profile.py batman
 python -m nexclash.batman_layer2 Batman.z80 trial.nex --sheet artwork
@@ -130,3 +136,5 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 - 2026-11-28, live boot animation and render timing. Checked the full recorded route, staged the eight menu combinations and reproduced the fixed-time input divergence at update 644. The owner test copy retains the stamped original-display package.
 
 - 2026-11-28, interrupt and paint timing. Reproduced the 50 earlier differences, matched all 584 walk intervals twice, and traced the first archive timing and controller discrepancies. The Enhanced stamp and owner installation remain pending.
+
+- 2026-11-28, elapsed-time input and pacing. Rebuilt the controller timeline through the final native port read, checked the prototype against the full picture oracle and traced the first archive interval failure. The Enhanced release is held at the timing check.
