@@ -37,6 +37,18 @@
     "md5": "27dd03cde109598268e0698aae17d789",
     "path": "gryzor/n3.rzx"
    }
+  ],
+  "tapes": [
+   {
+    "set": "Ocean",
+    "files": [
+     {
+      "name": "Gryzor (1987)(Ocean)[128K].tap",
+      "path": "gryzor/Gryzor (1987)(Ocean)[128K].tap",
+      "md5": "e106c1e64aaf60efbcfec40e35617f21"
+     }
+    ]
+   }
   ]
  },
  "modules": [
@@ -95,6 +107,10 @@
   "outline": {
    "file": "gryzor_sprites_outline.nex",
    "md5": "33c0296d5b725560557e3ae52551df31"
+  },
+  "loading": {
+   "file": "gryzor_sprites_outline_loading.nex",
+   "md5": "cfb3414faf1c998fbe4727dda1b177b7"
   }
  },
  "repro": [],
@@ -134,6 +150,10 @@
     "cpc": {
      "file": "gryzor_sprites_cpc.nex",
      "md5": "c233f392e9c8822235cd18c42a0d7f2b"
+    },
+    "cpc_loading": {
+     "file": "gryzor_sprites_cpc_loading.nex",
+     "md5": "7af8711407b579d12312fdb497e21dea"
     }
    },
    "note": "Optional local build from the player's section 1 Amstrad CPC disk graphics."
@@ -236,10 +256,11 @@
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/gryzor.py": "8169d03a902312db",
+   "nexclash/gryzor.py": "b4bdc80d8ecde030",
    "nexclash/gryzor_cpc.py": "7b5bad7fa8f2df85",
    "nexclash/gryzor_cpc_units.py": "f89c1344c56f1ac2",
    "nexclash/gryzor_cpc_verify.py": "7972ecc1b14a0001",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -262,8 +283,8 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "9165dc7c1e42ff20",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "f73d34d1ac62c744",
+   "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
  },
@@ -286,10 +307,11 @@
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/gryzor.py": "8169d03a902312db",
+   "nexclash/gryzor.py": "b4bdc80d8ecde030",
    "nexclash/gryzor_cpc.py": "7b5bad7fa8f2df85",
    "nexclash/gryzor_cpc_units.py": "f89c1344c56f1ac2",
    "nexclash/gryzor_cpc_verify.py": "7972ecc1b14a0001",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -312,8 +334,8 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "9165dc7c1e42ff20",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "f73d34d1ac62c744",
+   "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
  }

@@ -18,6 +18,7 @@ import collections
 import hashlib
 import json
 import os
+from pathlib import Path
 import zlib
 
 PAGE = 24                   # hook page, mapped at MMU slot 1 inside a hook (bank 12, first half)
@@ -1552,6 +1553,29 @@ def outline_check(nex, onex, cmap):
     return bad[:10], n
 
 
+def loading_screen(tape):
+    """BASIC line 20 loads the fourth TAP block into display RAM with LOAD SCREEN$."""
+    from . import nxc
+    data = tape.read_bytes()
+    if hashlib.md5(data).hexdigest() != 'e106c1e64aaf60efbcfec40e35617f21':
+        raise ValueError('Expected the original Gryzor Ocean 128K TAP')
+    offset, size = nxc.tape_blocks(data, nxc.KIND_TAP, limit=4)[3]
+    screen = data[offset + 1:offset + size - 1]
+    if hashlib.md5(screen).hexdigest() != '0c50a8e7eba81f5068008a2b59ebadf7':
+        raise ValueError('Gryzor tape picture differs')
+    return screen
+
+
+def loading_output(src, screen):
+    from .hard_drivin import with_screen
+    from .nextboot import load_nex
+    dst = src.with_stem(src.stem + '_loading')
+    with_screen(src, dst, screen)
+    if load_nex(src) != load_nex(dst) or dst.read_bytes()[512:7424] != screen:
+        raise ValueError(f'{dst.name}: loading build differs from the original banks, SP, PC or tape picture')
+    return dst.name
+
+
 def auto(a, z80, name, out, say):
     from . import z80tonex as zt
     from .nextboot import check
@@ -1582,16 +1606,31 @@ def auto(a, z80, name, out, say):
         ok = ok and back and not prob
         say('Outline   : %s  %s  black outline (owner, 2026-11-05); %d nibbles 0 -> 1 in plane and store banks only; back to '
             'the default byte-exact: %s %s' % (os.path.basename(opath), md5(opath), n, back, prob or ''))
+        tapes = getattr(a, 'tape', None) or []
+        if len(tapes) > 1:
+            raise ValueError('Gryzor takes one loading-screen tape')
+        tape = Path(tapes[0]) if tapes else Path(z80).with_name('Gryzor (1987)(Ocean)[128K].tap')
+        screen = loading_screen(tape) if tapes or tape.is_file() else None
+        manifest_path = Path(out, name + '_outputs.json')
+        if screen is not None:
+            manifest = dict(default=Path(opath).name, loading=loading_output(Path(opath), screen),
+                            plain=Path(plain).name, colours={})
+            manifest_path.write_text(json.dumps(manifest, indent=1))
+            say('Loading   : %s, outline banks checked' % manifest['loading'])
         disk_path = os.environ.get('NEXCLASH_GRYZOR_CPC_DISK')
         cpc_rework = os.environ.get('NEXCLASH_REWORK') == 'gryzor_cpc'
         if disk_path or cpc_rework:
-            from pathlib import Path
             from . import gryzor_cpc as cpc
             disk = Path(disk_path or Path(z80).with_name(cpc.DISK_NAME)).read_bytes()
             default = zt.automap_off(onex)
             enhanced = Path(out, name + '_sprites_cpc.nex')
             result = cpc.enhance(default, disk)
             enhanced.write_bytes(result)
+            if screen is not None:
+                loading = loading_output(enhanced, screen)
+                manifest['colours']['Enhanced'] = dict(default=enhanced.name, loading=loading)
+                manifest_path.write_text(json.dumps(manifest, indent=1))
+                say('Loading   : %s, Enhanced banks checked' % loading)
             say('CPC       : %s  %s  jungle figures from owner disk' % (enhanced.name, md5(enhanced)))
             if a.rzx:
                 from . import gryzor_cpc_verify as cv, gryzor_cpc_units as cu

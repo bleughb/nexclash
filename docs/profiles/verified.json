@@ -1101,7 +1101,8 @@
    "nex": {
     "plain": "23dcc64340b83477b1a289d1d01fd547",
     "sprites": "f956832d10fa5592423bfaf563beaaf2",
-    "outline": "33c0296d5b725560557e3ae52551df31"
+    "outline": "33c0296d5b725560557e3ae52551df31",
+    "loading": "cfb3414faf1c998fbe4727dda1b177b7"
    },
    "proof": "differential",
    "variants": [
@@ -1114,7 +1115,8 @@
      "nex": {
       "plain": "23dcc64340b83477b1a289d1d01fd547",
       "sprites": "f956832d10fa5592423bfaf563beaaf2",
-      "outline": "33c0296d5b725560557e3ae52551df31"
+      "outline": "33c0296d5b725560557e3ae52551df31",
+      "loading": "cfb3414faf1c998fbe4727dda1b177b7"
      }
     },
     {
@@ -1124,7 +1126,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "cpc": "c233f392e9c8822235cd18c42a0d7f2b"
+      "cpc": "c233f392e9c8822235cd18c42a0d7f2b",
+      "cpc_loading": "7af8711407b579d12312fdb497e21dea"
      },
      "rework": true,
      "env": {
