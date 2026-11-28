@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2 has a private attribute-shadow diagnostic. Read the Round 4 measurements below and the pilot's REPORT.md. The original update clock and game-readable interrupt stack still differ over complete runs.
+Stage 2 is parked with a private attribute-shadow diagnostic. The first 2,094 archive update frames and all 138 held-title masks match. The next update is one frame late. The full count is 5,977 of 7,344 updates in 32,428 interrupts. Five end screens produce 7,022 frames in long gaps. The pilot report gives the frame budget.
 
-Start at the held-key title wipe in frame 429. Both interrupts reach E028 with SP $603A. The saved HL and BC differ because the two loops have processed different numbers of bytes. The next pickup counterexample is the D6DB rejoin in frame 206. Preserve the original TOSEC target and both default-off trainers.
+The remaining gameplay boundary is interrupt 9,625. The original is at HALT and the diagnostic is in D3FB. For attract, check the raster phase at E89D. Preserve the original TOSEC target and both default-off trainers.
 
 ## Inputs and plain boot
 
@@ -115,13 +115,21 @@ All four private trainer NEX files booted. Default, life only, heartbeat only an
 
 ## Round 4
 
-A controlled switch isolates the first cause of the round 3 archive shortfall. Both CPUs enter E010 at the same clock tick in frame 97. The original reaches E013 in 18 baseline T-states. The per-cell hook takes 293.375. Enabling the old hooks at E010 gives 17 updates in 1,050 frames and enters the end screen in frame 803. Allowing the original to finish just this first fill before enabling the same hooks gives 73 updates and avoids that death. The original completes 69 updates in this prefix. The first strict cumulative deficit is frame 827. The single missed interrupt was at EC38 in the game's interrupt-disabled IM2 setup.
+At E010 in frame 97 the original fill took 18 T-states per cell and the round 3 hook took 293.375. Enabling the hooks there gave 17 updates in 1,050 frames and an end screen at 803. Waiting for the original fill gave 73 updates. The original gave 69. An interrupt was missed at EC38 during IM2 setup.
 
-DD2C and F20C now update both colour files by sweep. E00A keeps the original fill and uses the native mask loop where the two views agree. Page 28 supplies pristine ROM. Patched code ranges use original-byte lookup. The primary wheel uses the original 256 rotations. D142 runs the original room decoder. It commits the fresh colour range before drawing or printing. The cold TOSEC starts inside an interrupt. The private boot probe restores its PC, SP, R and high ROM. The playable diagnostic still starts after that wipe at E75C.
+DD2C and F20C updated both colour files by sweep. E00A used the original fill and a guarded native mask loop. Page 28 supplied pristine ROM. The wheel kept its original 256 rotations. D142 committed the drawn room before the next consumer. The TOSEC boot probe restored PC, SP, R and high ROM. The private playable start was E75C.
 
-The final private build reached 4,175 of 7,344 archive updates (43.15% below the original) and accepted 32,428 interrupts. The first cumulative deficit moved to frame 3,477. The 10 between-update gaps of at least 1,000 frames account for 13,969 frames.
+Round 4 reached 4,175 of 7,344 archive updates. All 32,428 interrupts arrived. The first cumulative deficit was frame 3,477. Ten gaps of at least 1,000 frames consumed 13,969 frames. The cold opening matched 1,192 rows and 30 interrupts. Later attract wipes differed on 110 of 1,656 stack reads. The title differed on six of 138. Pickup first differed by 12 stack bytes at D6DB in frame 206. Contact, rising and wizard exit matched every measured stack window. All four trainer NEX files passed simulated NEXLOAD.
 
-The opening attract wipe matches for 1,192 complete rows and 30 interrupt entries, including exit 47. Across 12 attract wipes, 110 of the 1,656 stack mask reads differ. The first consumes $DB versus $76 from $602E in frames 190/189. The title wipe returns six different stack bytes in 138 reads. At frame 429 the original returns $B7 and the diagnostic $D3 from $602E. Both apply the mask to a zero byte. Pickup first differs by 12 stack bytes at D6DB in frame 206. Contact, rising and wizard exit match every measured stack window and interrupt PC, SP and speed. The held-key title and four gameplay scenes match the original gameplay update frames. Simulated NEXLOAD passes for all four trainer settings.
+## Round 5
+
+E00A restores the checked instructions before its mask reads the game, ROM and stack. Four passes run in place. The fifth reads its own loop and executes on page 26. Nine more use pristine high ROM. The room, wheel and title fills prepare 106, 32 and 80 cells at turbo. A snapshot already inside the room wipe uses a guarded reader.
+
+E794 leaves the original printer and placement reader active for the eight title strings. D6DB commits all 93 caption cells with the room. Gameplay starts on the original frame 759 with the original game clock.
+
+Ordinary graphics sources return to the original clock after one row and a further 48.25 baseline T-states. Other sources retain guarded reads. Five-cell heartbeat rows update visible and logical colours separately. These changes move the first timing difference to update 2,095, frame 9,629 versus 9,628. The original reached HALT 509 T-states before interrupt 9,625.
+
+The held-key title reproduces 138 of 138 stack masks. The cold attract run reproduces 1,601 of 1,656. Its first wrong mask is C0 versus DB at 602E in frame 190. Moving only the fractional time at E89D in a simulator control reproduces all 1,656 reads. A separate physically assembled raster-register delay left 94 wrong masks.
 
 ## Trainers
 
@@ -164,6 +172,8 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - [local: title wipe] The wipe reads all potential low RAM tail locations. Advancing to its return preserved the whole game block and supplied 80 write-first bytes.
 - [local: two independent health meters] The archive byte left life force at zero from the title. Blocking just the decrement path let it fill to 31. A separate death still ended all four mid-game runs.
 
+- [local: attract timing] The same wipe-entry frame can give different masks. Matching the fractional frame at E89D reproduced all 1,656 operands.
+
 ## Friction
 
 - reuse: [tool nexclash.survey] The coverage fix and cache revision apply to other 48K surveys.
@@ -181,3 +191,5 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - 2026-11-28. Round 3 on 4dd6f601. Private hook stack and banked speed windows tested. Independent interrupts still leave different game-readable bytes. Sprite integration and the player release are blocked.
 
 - 2026-11-28. Round 4. A controlled execution split identified the first pace regression. Native room and wipe paths repaired the opening stack trace. Later title and pickup stack counterexamples still block sprite integration.
+
+- 2026-11-28. Round 5. Stage 2 timing round parked. The pilot report accounts for the archive update deficit and the remaining attract stack reads.

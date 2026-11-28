@@ -6,6 +6,10 @@ from .build import rom48
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/metabolis.json'
 # Site, complete displaced instructions, hook entry and fixed rejoin (if any).
 SITES = {
+    0xd01d: ('232304', 'row_clock_cf', 0xd020),
+    0xe339: ('232304', 'row_clock_e2', 0xe33c),
+    0xcfe6: ('cd76cf', 'entry_clock', 0xcfe9),
+    0xe2dc: ('cd76cf', 'entry_clock', 0xe2df),
     0xcfbb: ('d92afcff', 'figure_begin', 0xcfbf),
     0xd02c: ('c1e1d1', 'figure_end', 0xd02f),
     0xe2b1: ('d92afcff', 'overlap_begin', 0xe2b5),
@@ -22,13 +26,13 @@ SITES = {
     0xd1f6: ('772377', 'platform', 0xd1f9),
     0xd4f5: ('7efe07', 'place', 0xd4f8),
     0xd521: ('7ee603', 'random_direction', 0xd524),
-    0xd5d7: ('7eee4277', 'heart', 0xd5db),
+    0xd5d7: ('7eee42772310f9', 'heart', 0xd5de),
     0xd9f4: ('7e3de6075f7ee6f8b377', 'cycle_down', 0xd9fe),
     0xdd2c: ('7eee5577231b7ab320f6', 'flash', 0xdd36),
     0xdd6c: ('360723', 'final_fill', 0xdd6f),
     0xe00a: ('210058010003', 'start_fill', 0xe018),
-    0xe021: ('010018', 'wipe_begin', 0xe024),
-    0xe032: ('c110e8', 'wipe_end', None),
+    0xe021: ('010018', None, 0xe024),
+    0xe032: ('c110e8', None, None),
     0xe024: ('1ad557', 'wipe_de', 0xe027),
     0xe099: ('210058', 'wheel_fill', 0xe0c8),
     0xe002: ('cdade0', 'cycle_up', 0xe005),
@@ -36,8 +40,9 @@ SITES = {
     0xe184: ('12d179', 'text', 0xe187),
     0xe30f: ('56235e', 'row_de', 0xe312),
     0xe345: ('7e2356', 'row_ad', 0xe348),
-    0xe356: ('7ecb7720057ee6f8b277', 'paint', 0xe360),
-    0xe890: ('3647230b78b120f8', 'title_fill', 0xe898),
+    0xe351: ('cd9acf', 'paint', 0xe354),
+    0xe36b: ('c943fa', 'finish_paint', None),
+    0xe88a: ('210058018002', 'title_fill', 0xe890),
     0xe898: ('2100003e08', 'title_pass', 0xe89d),
     0xeb89: ('722310fc', 'hud_left', 0xeb8d),
     0xeb91: ('722310fc', 'hud_right', 0xeb95),
@@ -90,8 +95,13 @@ class AttributePatch:
         map_hook_rom_and_jump = bytes.fromhex('ed9151ffc3')  # NEXTREG $51,$FF / JP nn
         self.sites = []
         for pc, (old, name, _) in SITES.items():
-            opcode = 0xcd if pc == 0xe002 else 0xc3
-            jump = bytes((opcode,)) + self.symbols[name].to_bytes(2, 'little')
+            original = bytes.fromhex(old)
+            opcode = 0xcd if pc in (0xe002, 0xe351) else 0xc3
+            if name is None or pc in (0xd01d, 0xe339, 0xcfe6, 0xe2dc):
+                # These are checked and saved for temporary runtime edits.
+                jump = original
+            else:
+                jump = bytes((opcode,)) + self.symbols[name].to_bytes(2, 'little')
             if pc == 0xcc11:
                 for dest in ('tile_text', 'tile'):
                     jump += map_hook_rom_and_jump + self.symbols[dest].to_bytes(2, 'little')
@@ -100,46 +110,44 @@ class AttributePatch:
             elif pc == 0xd6db:
                 jump = bytes.fromhex('c31bcc')  # may still have pristine ROM mapped
             elif pc == 0xdd2c:
-                jump += map_hook_rom_and_jump + self.symbols['wipe_end'].to_bytes(2, 'little')
-            elif pc == 0xe032:
-                jump = bytes.fromhex('c32fdd')  # Exit the pass from either ROM view
-            elif pc == 0xe356:
-                jump += bytes.fromhex('ed9151ffc324e0')  # E359: select view, JP E024
+                # Restore the complete checked flash loop on a wipe.
+                jump += original[len(jump):]
             elif pc == 0xf20c:
                 jump += bytes.fromhex('ed9251c39be8')  # F20F: select view, LD A,8
             elif pc == 0xd9f4:
                 # Resume the TOSEC snapshot's suspended ROM interrupt with
                 # the same visible high ROM as a wipe entered during play.
                 jump += bytes.fromhex('ed91511cc33800')  # D9F7: map 28, JP 0038
-            original = bytes.fromhex(old)
             if len(jump) > len(original):
                 raise ValueError(f'bridge exceeds the checked instructions at {pc:04X}')
             self.sites.append((pc, original[:len(jump)], jump))
 
-        # At E021, BC will be 6144. The native pass starts at E=0 and
-        # advances by $1800. The assembler guards other alignments. A zero entry
-        # permits the original LD/PUSH loop at the original clock without touching the shadow or hook ROM.
-        # DD2F is the live pass-exit bridge. Other lower game sites are
-        # restored while E00A runs, then reinstalled on the original exit.
-        suspended = [(pc, old, new) for pc, old, new in self.sites
-                     if 0xc000 <= pc < 0xe000 and pc != 0xdd2c]
-        table = [(pc+i, x, y) for pc, old, new in suspended
-                 for i, (x, y) in enumerate(zip(old, new)) if x != y]
+        # The room wipe reads its own executable bytes. Save both complete
+        # images, including bytes changed dynamically by the title/room paths.
+        table = [(pc + i, old_byte, new_byte)
+                 for pc, old, new in self.sites
+                 for i, (old_byte, new_byte) in enumerate(zip(old, new))]
+        table.extend((0xe8a7 + i, byte, byte)
+                     for i, byte in enumerate(bytes.fromhex('1aa612')))
         if not 0 < len(table) < 170:
             raise ValueError('wipe site table exceeds its page allocation')
         for offset, which in ((0x900, 1), (0xb00, 2)):
             triples = b''.join(row[0].to_bytes(2, 'little') + bytes((row[which],)) for row in table)
             work[offset:offset+1+len(triples)] = bytes((len(table),)) + triples
-        sites = {pc+i for pc, old, _ in self.sites if pc >= 0xe000 or pc == 0xdd2c
-                 for i in range(len(old))}
-        sites.update((0xe8a7, 0xe8a8, 0xe8a9))
-        ranges = (sites, range(self.origin, self.regblock+20), range(0x5800, 0x5b00))
-        for high in range(256):
-            kinds = [kind for kind, addresses in enumerate(ranges, 1)
-                     if any((a - (high << 8)) % 65536 < 6144 for a in addresses)]
-            # 0 = native, 1 = virtual, 2 = pristine ROM, 3 = compare attributes.
-            # A mixed range always takes the virtual path.
-            work[0x800+high] = kinds[0] if len(kinds) == 1 else int(bool(kinds))
+        # CF9A maps (y, x) to one of 24 rows of 32 attributes.
+        # The painter uses the page-27 alias, then returns a game address.
+        for value in range(256):
+            row = (191-value)//8
+            work[0xd00+value] = 0x98+(row>>3) if row>=0 else 0
+            work[0xe00+value] = (row*32)&255 if row>=0 else 0
+            work[0xf00+value] = value>>3
+            work[0x1000+value] = value-0x40 if 0x98<=value<=0x9b else value
+        # The normal painter is already on page 26. A resume from game ROM
+        # must select that page first. Both entries share the final jump.
+        offset = self.symbols['finish_paint'] - 0x2000
+        if work[offset:offset+5] != bytes.fromhex('ed91511ac3'):
+            raise ValueError('unexpected painter return gateway')
+        work[offset:offset+3] = work[offset+4:offset+7]
         self.work_page = bytes(work)
 
     def shadow_page(self, attrs):
@@ -179,6 +187,8 @@ class AttributePatch:
         snap.pc, snap.r = self.resume_registers(snap.pc, snap.r, return_address)
         if ram[0xe8a7-0x4000:0xe8aa-0x4000] != bytes.fromhex('1aa612'):
             raise ValueError('unexpected title mask instructions at E8A7')
+        if ram[0xe035-0x4000:0xe043-0x4000] != bytes.fromhex('c9e5c511003c6f260029292919cd'):
+            raise ValueError('unexpected wipe return and following routine')
         for strip in range(1, 6):
             index = 0xd6bd + 4 * strip - 0x4000
             if int.from_bytes(ram[index:index+2], 'little') != 0x5a80 - 128 * strip:
