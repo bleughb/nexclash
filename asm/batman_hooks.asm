@@ -1,5 +1,6 @@
-; Batman painted dirty rectangle. MMU1 holds code and the six-byte-stride
-; companion. MMU0 is temporary artwork or display RAM. Its ROM is restored.
+; MMU1 holds the painter and its 48-pixel-stride companion to the game's
+; six-byte-stride bitmap. MMU0 maps artwork, lookup tables or the UI surface.
+; MMU2 receives scene rows and maps the original RAM during an interrupt.
         DEVICE ZXSPECTRUMNEXT
         ORG $2800
 start:
@@ -7,75 +8,57 @@ TRANSPARENT EQU 255
 L2_PAGE EQU 84
 MMU_ROM EQU 255
 scene_begin:
-        nextreg $51,24
+        ; Install the private vector before turbo can affect the real ISR.
         push hl
         ld hl,irq
         ld ($39ff),hl
+        nextreg 7,2
         pop hl
-        nextreg 7,3
         push af
         push bc
         push de
         push hl
         call gate_open
+        nextreg 7,2
         call stock_start
         pop hl
         pop de
         pop bc
         pop af
-        nextreg 7,1
         call $883d
-        nextreg 7,3
         push af
         push bc
         push de
         push hl
         call stock_stop
+        nextreg 7,3
         call geometry
         call palette_room
-        ld hl,$a000
-        ld (mono_row),hl
-        ld hl,$2000
-        ld (comp_row),hl
-        nextreg $50,26
-.bg_row:
-        ld hl,(mono_row)
-        ld de,(comp_row)
+        call transfer_path
         ld a,(columns)
-        ld b,a
-.bg_byte:
-        push bc
-        push hl
-        ld l,(hl)
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        DUP 8
-        ldi
-        EDUP
-        pop hl
+        ld (rect_columns),a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        neg
+        add a,low blank_end
+        ld (wall_blank+1),a
+        xor a
+        ld hl,row_tags
+        DUP 43
+        ld (hl),a
         inc l
-        pop bc
-        djnz .bg_byte
-        ld hl,(mono_row)
-        ld a,6
-        add a,l
-        ld l,a
-        ld (mono_row),hl
-        call advance_comp
-        ld hl,rows
-        dec (hl)
-        jr nz,.bg_row
-        nextreg $50,MMU_ROM
+        EDUP
+        nextreg 7,2
         call stock_start
         pop hl
         pop de
         pop bc
         pop af
-        nextreg 7,1
         ret
 
+; Decode the rectangle dimensions and the first ULA screen position.
 geometry:
         ld hl,($8cd1)
         ld a,l
@@ -100,6 +83,7 @@ geometry:
         ret
 advance_comp:
         ld hl,(comp_row)
+        ; Allow for reaching the transfer after sampling the clock.
         ld bc,48
         add hl,bc
         res 3,h
@@ -113,26 +97,23 @@ palette_room:
         ret z
         ld hl,($658b)
         ld (last_room),hl
-        ; Five bytes per original room: ID and three material shades.
-        ex de,hl
-        ld hl,room_colours
-        ld b,(hl)
-        inc hl
-.find:
+        ; Look up the material record directly by floor and room coordinates.
+        ld a,l
+        swapnib
+        and 15
+        add a,$10
+        ld l,h
+        ld h,a
+        nextreg $50,26
         ld a,(hl)
-        inc hl
-        cp e
-        jr nz,.next
-        ld a,(hl)
-        cp d
-        jr z,.found
-.next:  inc hl
-        inc hl
-        inc hl
-        inc hl
-        djnz .find
-        ret
-.found: inc hl
+        nextreg $50,MMU_ROM
+        cp 255
+        ret z
+        ld e,a
+        ld d,5
+        mul d,e
+        ld hl,room_colours+3
+        add hl,de
         nextreg $43,$10
         nextreg $40,29
         ld b,3
@@ -155,16 +136,19 @@ save_crop:
         ret
 
 plot:
-        nextreg 7,3
         push af
         push bc
         push de
         push hl
         push hl
         call stock_stop
+        nextreg 7,3
         ld hl,(overhead)
-        ld de,19
-        add hl,de
+        ld a,(cost_fraction)
+        add a,192
+        ld (cost_fraction),a
+        ld de,47
+        adc hl,de
         ld (overhead),hl
         pop hl
         exx
@@ -172,6 +156,11 @@ plot:
         ld (keep_row),hl
         ld a,c
         exx
+        push af
+        push hl
+        call cover_rows
+        pop hl
+        pop af
         ld e,a
         ld d,0
         ex de,hl
@@ -265,83 +254,109 @@ crop:   ld bc,0
         add a,e
         ld e,a
         ex de,hl
-        ld (art_row),hl
-plot_row: ld hl,(art_row)
         ld de,(comp_row)
-        xor a                 ; LDIX skips holes, writes opaque black too
+        ld a,(rows)
+        ld b,a
+plot_row:
+        push bc
+        push hl
+        push de
+        xor a
 copy_ink:
         call copy_ink_end
-        ld hl,(art_row)
+        pop de
+        pop hl
         ld bc,64
         add hl,bc
-        ld (art_row),hl
-        call advance_comp
-        ld hl,rows
-        dec (hl)
-        jr nz,plot_row
+        ld a,48
+        add a,e
+        ld e,a
+        adc a,d
+        sub e
+        and $27
+        ld d,a
+        pop bc
+        djnz plot_row
 plot_done:
         nextreg $50,MMU_ROM
+        nextreg 7,2
         call stock_start
         pop hl
         pop de
         pop bc
         pop af
-        nextreg 7,1
         ld a,($8cd6)
         jp $8e1c
 
 ; Constructed door pillars have no fixed artwork. Use both original planes.
 generated:
-        ld hl,(bits_row)
-        ld (gen_bits+1),hl
-        ld hl,(keep_row)
-        ld (gen_keep+1),hl
-gen_row:
-        ld hl,(comp_row)
-        ld a,(columns)
+        ; Expand the two live door planes a nibble at a time, including
+        ; opaque black. The lookup page is shared with the wall expander.
+        nextreg $50,26
+        push ix
+        push iy
+        ld ix,(bits_row)
+        ld iy,(keep_row)
+        ld de,(comp_row)
+        ld a,(rows)
         ld b,a
-        ld c,0
-gen_byte: push bc
-        ld b,0
-        push hl
-gen_bits: ld hl,0
-        add hl,bc
-        ld d,(hl)
-gen_keep: ld hl,0
-        add hl,bc
-        ld e,(hl)
-        pop hl
-        ld b,8
-.bit:   sla e
-        ld a,1
-        jr nc,.opaque
-        xor a
-.opaque:
-        sla d
-        jr nc,.paper
-        ld a,30
-.paper: or a
-        jr z,.skip
-        ld (hl),a
-.skip:  inc hl
-        djnz .bit
-        pop bc
-        inc c
-        djnz gen_byte
+.row:   push bc
+        push de
+        push ix
+        push iy
+        ld a,(columns)
+.byte:  push af
+        ld a,(ix+0)
+        and $f0
+        ld c,a
+        ld a,(iy+0)
+        swapnib
+        and 15
+        or c
+        call gen_four
+        ld a,(ix+0)
+        swapnib
+        and $f0
+        ld c,a
+        ld a,(iy+0)
+        and 15
+        or c
+        call gen_four
+        inc ix
+        inc iy
+        pop af
+        dec a
+        jr nz,.byte
+        pop iy
+        pop ix
         ld a,($9691)
+        ld c,a
+        ld b,0
+        add ix,bc
+        add iy,bc
+        pop de
+        ld a,48
+        add a,e
         ld e,a
-        ld d,0
-        ld hl,(gen_bits+1)
-        add hl,de
-        ld (gen_bits+1),hl
-        ld hl,(gen_keep+1)
-        add hl,de
-        ld (gen_keep+1),hl
-        call advance_comp
-        ld hl,rows
-        dec (hl)
-        jr nz,gen_row
-        jr plot_done
+        adc a,d
+        sub e
+        and $27
+        ld d,a
+        pop bc
+        djnz .row
+        pop iy
+        pop ix
+        jp plot_done
+gen_four:
+        ld l,a
+        ld h,2
+        add hl,hl
+        add hl,hl
+        xor a
+        DUP 4
+        ldix
+        EDUP
+        ret
 
 scene_copy:
         push af
@@ -350,12 +365,11 @@ scene_copy:
         pop af
         jp $82ea
 display:
-        nextreg $51,24
         push hl
         ld hl,irq
         ld ($39ff),hl
+        nextreg 7,2
         pop hl
-        nextreg 7,3
         push af
         push bc
         push de
@@ -363,11 +377,29 @@ display:
         ld a,(scene)
         and a
         call nz,stock_stop
+        nextreg 7,3
         ld a,(scene)
         and a
         call z,gate_open
         call geometry
+        ld a,(scene)
+        or a
+        jr z,.ui_budget
+        ; Account for the MMU1 write removed from the measured scene path.
+        ld hl,2
+        ld (mono_ticks),hl
+        jr .budget_ready
+.ui_budget:
+        ld hl,38
+        ld (overhead),hl
         call copy_budget
+.budget_ready:
+        ld a,(scene)
+        or a
+        jr z,.standard
+        call surface_rows
+        jp display_finish
+.standard:
         ld hl,$2000
         ld (comp_row),hl
         ld a,(columns)
@@ -377,9 +409,7 @@ display:
         ld (span),a
         add a,a
         neg
-        add a,low copy_screen_end
-        ld (copy_screen+1),a
-        add a,(low ui_end - low copy_screen_end) & 255
+        add a,low ui_end
         ld (ui_copy+1),a
 .row:   ld a,(screen_y)
         ld d,a
@@ -394,14 +424,6 @@ display:
         nextreg $50,a
         ld a,(screen_x)
         ld l,a
-        ld a,(scene)
-        and a
-        jr z,display_ui
-        ex de,hl
-        ld hl,(comp_row)
-copy_screen:
-        call copy_screen_end
-        jr display_next
 display_ui:
         ld a,TRANSPARENT
 ui_copy: call ui_end
@@ -411,9 +433,54 @@ display_next: call advance_comp
         ld hl,rows
         dec (hl)
         jr nz,display.row
+display_finish:
+        nextreg $50,MMU_ROM
+        ld a,(scene)
+        or a
+        jr z,.ui_finish
         xor a
         ld (scene),a
-        nextreg $50,MMU_ROM
+        call gate_plan
+        call clock
+        ld de,(deadline)
+        ld bc,48
+        add hl,bc
+        or a
+        sbc hl,de
+        bit 7,h
+copy_branch: jr z,display_finish.use_copy_time
+display_finish.stock_copy:
+        call gate_until
+        pop hl
+        pop de
+        pop bc
+        pop af
+        nextreg 7,0
+        push hl
+        ld hl,$ffff
+        ld ($39ff),hl
+        pop hl
+        ld hl,($8cd1)
+        jp $82ed
+display_finish.use_copy_time:
+        ; Finish an expensive paint inside the existing bitmap copy's budget.
+        call geometry
+        call copy_budget
+        ld de,(deadline)
+        add hl,de
+        ld (deadline),hl
+        pop hl
+        pop de
+        pop bc
+        pop af
+        call mono_copy
+        push af
+        push bc
+        push de
+        push hl
+        call gate_until
+        jr display_return
+display_finish.ui_finish:
         pop hl
         pop de
         pop bc
@@ -424,6 +491,7 @@ display_next: call advance_comp
         push de
         push hl
         call gate_wait
+display_return:
         pop hl
         pop de
         pop bc
@@ -434,12 +502,82 @@ display_next: call advance_comp
         ld ($39ff),hl
         pop hl
         ret
+; MMU0 supplies the wall lookup while MMU2 receives Layer 2 pixels.
+; Each line is written only once, after all five original lists have run.
+surface_rows:
+        push ix
+        ld ix,row_tags
+        nextreg $50,26
+        ld hl,$a000
+        ld (mono_row),hl
+        ld hl,$2000
+        ld (comp_row),hl
+        ld a,(rect_columns)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        neg
+        add a,low copy_screen_end
+        ld (surface_copy+1),a
+        ld a,(screen_y)
+        ld d,a
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,L2_PAGE
+        ld (surface_page),a
+        nextreg $52,a
+        ld a,d
+        and 31
+        or $40
+        ld d,a
+        ld a,(screen_x)
+        ld e,a
+.row:   push de
+        ld a,(ix+0)
+        or a
+        jr z,surface_wall
+        ld hl,(comp_row)
+surface_copy:
+        call copy_screen_end
+        jr surface_next
+surface_wall:
+        ld hl,(mono_row)
+        ld a,(rect_columns)
+        call wall_bytes
+surface_next:
+        ld hl,(mono_row)
+        ld a,6
+        add a,l
+        ld l,a
+        ld (mono_row),hl
+        call advance_comp
+        inc ix
+        pop de
+        ld hl,rows
+        dec (hl)
+        jr z,.done
+        inc d
+        bit 5,d
+        jr z,surface_rows.row
+        ld d,$40
+        ld a,(surface_page)
+        inc a
+        ld (surface_page),a
+        nextreg $52,a
+        jr surface_rows.row
+.done:  ld a,10
+        ld (surface_page),a
+        nextreg $52,a
+        pop ix
+        ret
 mono_copy:
         ld hl,($8cd1)
         jp $82ed
 
 clear_screen:
-        nextreg $51,24
         push hl
         ld hl,irq
         ld ($39ff),hl
@@ -464,6 +602,8 @@ clear_screen:
         cp L2_PAGE + 6
         jr nz,.page
         nextreg $50,MMU_ROM
+        ld hl,28
+        ld (overhead),hl
         ld hl,29957
         ld (mono_ticks),hl
         pop hl
@@ -499,20 +639,39 @@ irq:
         inc b
         in a,(c)
         push af
-        nextreg 7,3
-        call raw_clock
+        nextreg 7,2
+        call raw_fine
         push hl
+        nextreg $52,10
         nextreg 7,0
         call $66f3
         di
-        nextreg 7,3
-        call raw_clock
+        nextreg 7,2
+        call raw_fine
         pop bc
         or a
         sbc hl,bc
+        push hl
+        ; Convert to nominal game IRQ time in coarse units.
+        ; Remove private entry/exit work from the nominal 3.5 MHz interrupt.
+        ld bc,-22
+        add hl,bc
+        srl h
+        rr l
+        srl h
+        rr l
         ld bc,(irq_elapsed)
         add hl,bc
         ld (irq_elapsed),hl
+        pop hl
+        ; The work stopwatch excludes the entire bridge as well as the ISR.
+        ld bc,74
+        add hl,bc
+        ld bc,(irq_fine)
+        add hl,bc
+        ld (irq_fine),hl
+        ld a,(surface_page)
+        nextreg $52,a
         pop af
         nextreg 7,a
         pop hl
@@ -520,7 +679,7 @@ irq:
         pop af
         ei
         ret
-; CTC0 divides the master clock by 64. CTC1 and CTC2 count its pulses. No CTC interrupts enabled.
+; CTC0 divides the master clock by 16. CTC1 and CTC2 cascade without interrupts.
 ; Convert the down counter to increasing time, leaving out time in the game ISR.
 gate_open:
         ld a,(clock_ready)
@@ -539,38 +698,98 @@ gate_open:
         dec b
         ld a,$07
         out (c),a
-        ld a,4
+        xor a
         out (c),a
+        inc a
         ld (clock_ready),a
-.ready: ld a,($658e)         ; 82B3 alternates the dirty-list generation each update
+.ready: call clock
+        ld (opened),hl
+        ld a,(subtick)
+        ld (open_subtick),a
+        ld a,($658e)
         ld hl,last_phase
         cp (hl)
         jr z,.same
         ld (hl),a
         ld hl,0
         ld (debt),hl
-.same:  call clock
-        ld (opened),hl
+.same:
         ld hl,0
         ld (stock),hl
-        ld hl,55
+        ; Remove the fixed entry cost in 64-master-tick units. Carry the
+        ; fractional part across gates so short rectangles do not round alike.
+        ld a,(cost_fraction)
+        add a,40
+        ld (cost_fraction),a
+        ld hl,117
+        jr nc,.rounded
+        inc hl
+.rounded:
         ld (overhead),hl
         ret
-raw_clock:
-        ld bc,$1a3b
-.retry: in h,(c)
+raw_fine:
+        ; Either high read can straddle the reload. At low values 1..128
+        ; take the earlier high byte, at 129..255 or zero take the later one.
+        ; Both paths cost the same number of uncontended 14 MHz T-states.
+        ld bc,$193b
+        in h,(c)
         dec b
         in l,(c)
         inc b
         in a,(c)
-        cp h
-        jr nz,.retry
+        ld b,a
+        ld a,l
+        dec a
+        rlca
+        sbc a,a
+        ld c,a
         ld a,h
-        cpl
+        xor b
+        and c
+        xor h
+        neg
         ld h,a
-        xor a                 ; CTC reads 0 for 256 on the reload tick
+        xor a
         sub l
         ld l,a
+        ret
+; The three down-counters form a 24-bit clock in units of 16 master ticks.
+; Divide by four for deadlines, retaining the two wraps of the fine clock.
+raw_clock:
+        ld bc,$1a3b
+        in a,(c)
+        push af
+        call raw_fine
+        ld bc,$1a3b
+        in a,(c)
+        ld b,a
+        pop af
+        cp b
+        jr nz,raw_clock
+        ld b,a
+        ld a,l
+        and 3
+        ld (subtick),a
+        ld a,b
+        neg
+        rra
+        rr h
+        rr l
+        rra
+        rr h
+        rr l
+        ret
+work_clock:
+        ld de,(irq_fine)
+        call raw_fine
+        ld bc,(irq_fine)
+        ex de,hl
+        or a
+        sbc hl,bc
+        jr nz,work_clock
+        ex de,hl
+        or a
+        sbc hl,bc
         ret
 clock:
         ld de,(irq_elapsed)
@@ -584,16 +803,18 @@ clock:
         or a
         sbc hl,bc
         ret
+; A 16-master-tick sample of game code at 14 MHz represents 64 master
+; ticks at 3.5 MHz. Its numeric delta can be added to the coarse deadline.
 stock_start:
-        call clock
+        call work_clock
         ld (stock_at),hl
         ret
 stock_stop:
         ld hl,(overhead)
-        ld de,12
+        ld de,23
         add hl,de
         ld (overhead),hl
-        call clock
+        call work_clock
         ld de,(stock_at)
         or a
         sbc hl,de
@@ -602,8 +823,10 @@ stock_stop:
         ld (stock),hl
         ret
 gate_wait:
+        call gate_plan
+        jp gate_until
+gate_plan:
         ld hl,(stock)
-        add hl,hl
         ld de,(mono_ticks)
         add hl,de
         ld de,(overhead)
@@ -618,26 +841,59 @@ gate_wait:
         or a
         sbc hl,de
         ld (deadline),hl
-        ld hl,$ffff
-        ld (polls),hl
+        ret
+gate_until:
+        ; Stay in the long comparison until the deadline is within half
+        ; a revolution of CTC0. The final loop samples only that channel.
+        nextreg 7,2
 .wait:  call clock
         ld de,(deadline)
         or a
         sbc hl,de
         bit 7,h
         jr z,.done
-        ld hl,(polls)
-        dec hl
-        ld (polls),hl
         ld a,h
-        or l
+        inc a
         jr nz,.wait
-        ld hl,0
-.done:  ld a,h
+        ld a,l
+        cp 230
+        jr c,.wait
+        ld hl,(irq_elapsed)
+        ld (irq_before),hl
+        add hl,de
+        ld a,l
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(open_subtick)
+        add a,c
+        ld c,a
+        ld a,(late_subtick)
+        sub c
+        ld d,a
+        ld bc,$183b
+.tight: in a,(c)
+        sub d
+        jr z,.check
+        jp p,.tight
+.check: neg
+        ld e,a
+        ld hl,(irq_before)
+        ld bc,(irq_elapsed)
+        or a
+        sbc hl,bc
+        jr nz,.wait
+        ld a,e
+        ld (late_subtick),a
+        jr .store
+.done:  xor a
+        ld (late_subtick),a
+        ld a,h
         cp $20
         jr c,.store
         ld hl,$2000
 .store: ld (debt),hl
+        nextreg 7,3
         ret
 ; Original copier T-states: setup and return 329, 77/93/109/125/140
 ; per row, and 43 extra on each 8-line Spectrum bitmap boundary.
@@ -677,9 +933,15 @@ copy_budget:
         ld (mono_ticks),hl
         ret
 mono_ticks: dw 0
+surface_page: db 10
+rect_columns: db 0
 last_phase: db 0
 debt: dw 0
-polls: dw 0
+cost_fraction: db 0
+irq_before: dw 0
+subtick: db 0
+open_subtick: db 0
+late_subtick: db 0
 clock_ready: db 0
 opened: dw 0
 stock_at: dw 0
@@ -687,6 +949,7 @@ stock: dw 0
 overhead: dw 0
 deadline: dw 0
         ds 2
+irq_fine: dw 0
 irq_elapsed: dw 0
         ds 1
 unshifted: dw 0
@@ -712,9 +975,33 @@ copy_ink_end: ret
         EDUP
 copy_screen_end: ret
 
-; Delay all painting setup until the first room so the title keyboard loop
-; makes the same number of RNG calls as the original. Restore the displaced
-; instruction and install the hooks after the stock bootstrap has finished.
+        ASSERT $ < $3000
+        ORG $3000
+widths: ds 256
+metadata: ds 512
+room_colours: ds 1 + 5*151
+        ALIGN 256
+        DUP 40
+        ld (hl),a
+        inc l
+        EDUP
+ui_end: ret
+clear_line:
+        DUP 256
+        ld (hl),a
+        inc l
+        EDUP
+        ret
+        ALIGN 256
+row_tags: ds 43
+        DUP 40
+        ld (hl),a
+        inc hl
+        EDUP
+blank_end: ret
+        ASSERT $ < $39ff
+        ORG $3a20
+; Install the hooks on the first room draw, after the title stops polling input.
 activate:
         push af
         push hl
@@ -755,22 +1042,106 @@ layer_init: ds 196             ; filled from the painting palette at build time
         pop af
         ld ($8cd3),de
         jp scene_begin
-        ASSERT $ < $3000
-        ORG $3000
-widths: ds 256
-metadata: ds 512
-room_colours: ds 1 + 5*151
-        ALIGN 256
-        DUP 40
-        ld (hl),a
+; Expand A original wall bytes from HL to colour pixels at DE.
+wall_bytes:
+        push hl
+        ld b,a
+        xor a
+.check: or (hl)
         inc l
+        djnz .check
+        pop hl
+        jr nz,wall_mixed
+        inc a
+        ex de,hl
+wall_blank:
+        jp blank_end
+wall_mixed:
+        ld a,(rect_columns)
+.byte:  push af
+        push hl
+        ld l,(hl)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        DUP 8
+        ldi
         EDUP
-ui_end: ret
-clear_line:
-        DUP 256
-        ld (hl),a
+        pop hl
         inc l
-        EDUP
+        pop af
+        dec a
+        jr nz,.byte
         ret
-        ASSERT $ < $39ff
+
+; Expand just the rows about to receive their first masked plot. Until that
+; plot runs, the original six-byte row at A000 still holds its wall bitmap.
+cover_rows:
+        nextreg $50,26
+        push ix
+        ld e,a
+        ld d,171
+        mul d,e
+        srl d
+        srl d
+        ld l,d
+        ld h,0
+        ld bc,row_tags
+        add hl,bc
+        push hl
+        pop ix
+        ld a,d
+        add a,a
+        add a,d
+        add a,a
+        ld l,a
+        ld h,$a0
+        ld a,($8cd6)
+.row:   push af
+        ld a,(ix+0)
+        or a
+        jr nz,.next
+        inc (ix+0)
+        push hl
+        ld e,l
+        ld d,4
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl
+        ld a,(rect_columns)
+        call wall_bytes
+        pop hl
+.next:  inc ix
+        ld a,6
+        add a,l
+        ld l,a
+        pop af
+        dec a
+        jr nz,.row
+        pop ix
+        ret
+
+; The full-room sweep calls 8D17 at 671F, returning to 6722. Keep each of
+; its bitmap transfers at stock speed so that real video contention applies.
+; Four saved register pairs and two later return words put the game caller
+; at SP+12. A zero JR displacement selects the following stock-copy path.
+transfer_path:
+        ld hl,12
+        add hl,sp
+        ld a,(hl)
+        cp $22
+        jr nz,.normal
+        inc hl
+        ld a,(hl)
+        cp $67
+        jr nz,.normal
+        xor a
+        jr .apply
+.normal: ld a,display_finish.use_copy_time-copy_branch-2
+.apply: ld (copy_branch+1),a
+        ret
+        ASSERT $ < $3d00
         SAVEBIN "batman_colour.bin",start,$-start

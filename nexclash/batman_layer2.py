@@ -56,13 +56,22 @@ class Layer2Patch(PlainPatch):
             raise ValueError('Painted graphics overlap Layer 2')
         materials = self.syms['room_colours'] - 8192
         page[materials] = len(rooms)
+        lookup = bytearray(8192)
+        # An aligned room address supplies a 12-bit key. Unmapped rooms
+        # retain the painter's fallback palette.
+        lookup[4096:] = bytes([255]) * 4096
         for i, (room, tones) in enumerate(rooms.items()):
+            lookup[4096 + (room & 0xF0) * 16 + (room >> 8)] = i
             at = materials + 1 + 5*i
             page[at:at+5] = room.to_bytes(2, 'little') + bytes(tones)
-        self.pages[26] = bytearray(8192)
         for value in range(256):
             for x in range(8):
-                self.pages[26][value*8+x] = (29 if value & (0x100 >> x) else 31) if value & (128 >> x) else 1
+                lookup[value*8+x] = (29 if value & (0x100 >> x) else 31) if value & (128 >> x) else 1
+            # High nibble is pillar ink, low nibble is the mask.
+            for x in range(4):
+                bit = 8 >> x
+                lookup[2048 + value*4 + x] = 30 if (value >> 4) & bit else 0 if value & bit else 1
+        self.pages[26] = lookup
         for p in range(2*L2_BANK, 2*L2_BANK + 6):
             self.pages[p] = bytes([255]) * 8192
         init = [(0x69, 0), (0x12, L2_BANK), (0x70, 0), (0x16, 0), (0x17, 0),
