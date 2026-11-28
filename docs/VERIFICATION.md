@@ -47,7 +47,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Target Renegade (128K) (target_renegade): `target_renegade.nex` 452e75d8ba20171f9a4a3dc6f7b451d6, `target_renegade_sprites.nex` d8e3e19f2d92cad896b4931fa0c9162a; verified 2026-11-20
 - Jetpac (jetpac): `jetpac.nex` abbbaae6b77a27b8b89d272d33d32327, `jetpac_sprites.nex` cd416e6392e44423646e2f78ce849269; verified 2026-11-22
 - Lode Runner (lode_runner): `lode_runner.nex` 96b073771a9f712f37f3ff97f2dafb44, `lode_runner_sprites.nex` 49a1719bdf70d5db3da4eaf4c0d66b34; verified 2026-11-20
-- Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-11-05
+- Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-11-29
 - Cyclone (cyclone): `cyclone.nex` 0497202d81162430984beb99d2903794, `cyclone_sprites.nex` 75110dbddf06df41baad6f8d3ca81905; verified 2026-11-29
 - The Incredible Shrinking Fireman (incredible_shrinking_fireman-add-OPUS): `incredible_shrinking_fireman-add-OPUS.nex` 9acfda921f6bd72387f1bca61caec186, `incredible_shrinking_fireman-add-OPUS_sprites.nex` f0d136e446f1091be16b51b5de1a9cf9; verified 2026-11-29
 - Atic Atac (atic_atac): `Atic_Atac_1983_Ultimate_Play_The_Game_a.nex` 3a10ced8b127d09de3c68b411f8283da, `Atic_Atac_1983_Ultimate_Play_The_Game_a_sprites.nex` 5ec3d88fb2a28ab604aa9f0bdf42d667; verified never
@@ -64,7 +64,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Green Beret (green_beret): `green_beret.nex` 283484a93a6eda05a4ecc5c7a9d1447b, `green_beret_sprites.nex` dd0badb0eb4a2d81fbc51fec7e6c7a19, `green_beret_sprites_loading.nex` b65abbdf8cb470307ee527b69a2f0205; verified 2026-11-27
 - Nightshade (nightshade): `nightshade.nex` c2555ad8f43e1ebda5f07094a48bd041, `nightshade_sprites.nex` 37a5c792172120f2c5f5406e476e83bf, `nightshade_enhanced.nex` a09286f6c193f4f911a87a2a2317ebb8; verified 2026-11-29
 - Knight Tyme (128K) (knight_tyme): `knight_tyme.nex` ec43a9c6bd1ac6631ab7c8dde3ee36dd, `knight_tyme_sprites.nex` 8baef8197af76204c12356931837daf5; verified 2026-11-04
-- Spellbound (128K, Magic Knight 2) (spellbound_magic_knight): `spellbound_magic_knight.nex` a3a71c4bc642afb58842e368ebf64682, `spellbound_magic_knight_sprites.nex` 9e1cf675b59a4c1f555b0870d414818b, `spellbound_magic_knight_enhanced.nex` 1fa636cdb0c2c2a1f36a2a29eb880b42; verified 2026-11-20
+- Spellbound (128K, Magic Knight 2) (spellbound_magic_knight): `spellbound_magic_knight.nex` a3a71c4bc642afb58842e368ebf64682, `spellbound_magic_knight_sprites.nex` 9e1cf675b59a4c1f555b0870d414818b, `spellbound_magic_knight_enhanced.nex` 1fa636cdb0c2c2a1f36a2a29eb880b42; verified 2026-11-29
 - Rambo (rambo): `rambo.nex` 415bec0fff4c750e7e9847a3e42fbf9c, `rambo_sprites.nex` f2dcfb9dc70a9f334402faf098509032, `rambo_enhanced.nex` 42c234ddd73912b69e8954315ed1a422; verified 2026-11-29
 - Ikari Warriors (48K form) (ikari_warriors): `ikari_warriors.nex` ac6de2c937b824f92167616d3aad6960, `ikari_warriors_sprites.nex` 3a063dfb187e60010525ea2528dd0985, `ikari_warriors_enhanced.nex` def27c350118aaee48b4216a3418d6da; verified 2026-11-29
 - Renegade (128K) (renegade): `renegade.nex` 59c50d991f292728f95a59170196959c, `renegade_sprites.nex` 10070d06abbc98f25160b119e2f9cc80, `renegade_sprites_nooutline.nex` 99f6d3abbb8f34ff8d6c1d28e6497b53, `renegade_sprites_blackoutline.nex` 4e9b74e76a5467ce4556bc04cb7366c2, `renegade_enhanced.nex` d032ec5d0286ad68d32fef2f96b4018f; verified 2026-11-12
@@ -138,7 +138,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` ba99b0cb1058987d0ab4549eac9ce46e; verified 2026-11-22
 - Monty on the Run (monty_on_the_run): `monty_on_the_run.nex` 86c30493dbd683b5076dfa43098180bb, `monty_on_the_run_sprites.nex` 7fdb25d99b58c4413042f4b7a7f919c8; verified 2026-11-22
 - Auf Wiedersehen Monty (auf_wiedersehen_monty): `auf_wiedersehen_monty.nex` a29cf9b873dec7c71238c90004b8df9c, `auf_wiedersehen_monty_sprites.nex` ad20fe1d69ccc920798b6c1dc5ba89d9; verified 2026-11-22
-- Elite (elite): `elite.nex` e611573d6c45159be56936fc09dfd84d, `elite_sprites.nex` 93c35409631f7682e8e505dcd0284139; verified never
+- Elite (elite): `elite.nex` e611573d6c45159be56936fc09dfd84d, `elite_sprites.nex` 93c35409631f7682e8e505dcd0284139; verified 2026-11-29
 - Hard Drivin' (hard_drivin): `hard_drivin.nex` d74f75e6995eb0f54eaec2122a5164d0, `hard_drivin_smooth.nex` e78f5999a362dcf7b3b3ef88bb05c3f4, `hard_drivin_steps.nex` 9cc6f829055ca1f17c491609de22b016, `hard_drivin_steps_loading.nex` 9d1a130d7e723c9395cca8266181da4b, `hard_drivin_smooth_loading.nex` f1e39222cf7c0ed3921f2e5c813d8f62; verified 2026-11-29
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
