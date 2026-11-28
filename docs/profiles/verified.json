@@ -1867,6 +1867,30 @@
     }
    ]
   },
+  "d3b9ee33a44caecfdbd50334b7d3bfda": {
+   "game": "North Star",
+   "doc": "north_star.md",
+   "nex": {
+    "plain": "a0c2e0d9be915208303046c30d80ed43",
+    "sprites": "cdbec73ced1545d678d849a508bdbf35",
+    "loading": "650eddff57431785a87e4d6bfb04eb2d"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "north_star",
+     "game": "North Star",
+     "doc": "north_star.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a0c2e0d9be915208303046c30d80ed43",
+      "sprites": "cdbec73ced1545d678d849a508bdbf35",
+      "loading": "650eddff57431785a87e4d6bfb04eb2d"
+     }
+    }
+   ]
+  },
   "5967a2ea00bd0ff5cea81778fb72eb0e": {
    "game": "Olli and Lissa: The Ghost of Shilmoore Castle",
    "doc": "olli_and_lissa.md",

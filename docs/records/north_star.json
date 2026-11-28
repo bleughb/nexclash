@@ -1,0 +1,294 @@
+{
+ "name": "north_star",
+ "order": 280,
+ "game": "North Star",
+ "doc": "north_star.md",
+ "engine": "north_star",
+ "representative": true,
+ "reference": "north_star",
+ "inputs": {
+  "snapshot": {
+   "name": "north_star.z80",
+   "md5": "d3b9ee33a44caecfdbd50334b7d3bfda",
+   "path": "north_star/North Star (1988)(Gremlin Graphics Software).z80"
+  },
+  "recordings": [
+   {
+    "name": "northstar.rzx",
+    "md5": "d5bed9b4f4539833ef2d5c110601d94d",
+    "path": "north_star/northstar.rzx",
+    "role": "Full archive recording, from its embedded start."
+   },
+   {
+    "name": "northstar-idle.rzx",
+    "md5": "c700f851d66d880adeb6874f3c3c5dd1",
+    "path": "north_star/northstar-idle.rzx",
+    "role": "600-frame native idle supplement from its own start."
+   },
+   {
+    "name": "northstar-idle-start.z80",
+    "md5": "ef68ab378bdbbb7ff454ac006355f60e",
+    "path": "north_star/northstar-idle-start.z80",
+    "role": "Idle snapshot for the unforced run and trainer cases."
+   },
+   {
+    "name": "north_star.scr",
+    "md5": "c65a36e6de854e30e0f454e1723cacda",
+    "path": "north_star/north_star.scr",
+    "role": "Original tape loading screen, 6912 bytes."
+   },
+   {
+    "name": "overspec-classic.zip",
+    "md5": "5adea428b827b5caaea31e498a64571b",
+    "path": "north_star/overspec-classic.zip",
+    "role": "Pinned OverSpec C emulator compiler inputs for the differential verifier, including private ROM headers."
+   }
+  ]
+ },
+ "modules": [
+  "north_star",
+  "rzx",
+  "machine",
+  "simrun",
+  "nxc"
+ ],
+ "own_modules": [
+  "north_star"
+ ],
+ "data": [
+  "asm/north_star_hooks.asm",
+  "docs/profiles/north_star.json",
+  "tools/north_star/verify.py",
+  "tools/north_star/check.inc"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_commit.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "northstar.rzx",
+   "northstar-idle.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "Boot checks, original ROM paths, paired OverSpec runs from native replay, CPU, live RAM, screen reads, sprites, wipe scanout, interrupt fields, beeper gaps, unforced deaths and trainers."
+ },
+ "outputs": {
+  "plain": {
+   "file": "north_star.nex",
+   "md5": "a0c2e0d9be915208303046c30d80ed43"
+  },
+  "sprites": {
+   "file": "north_star_sprites.nex",
+   "md5": "cdbec73ced1545d678d849a508bdbf35"
+  },
+  "loading": {
+   "file": "north_star_sprites_loading.nex",
+   "md5": "650eddff57431785a87e4d6bfb04eb2d"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:north_star"
+ ],
+ "status": {
+  "title": "North Star",
+  "engine_col": "north_star (north_star.md)",
+  "build": "1.0, original colours and three optional trainers",
+  "software": "OverSpec, 10,817 archive copies, 10,816 matching update intervals; 418,152 beeper gaps within three 28 MHz ticks",
+  "hardware": "untested",
+  "next": "Play on a Spectrum Next. Check the wipe, sound, movement and trainers.",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "OverSpec register, memory and ULA read comparison with the unmodified game.",
+    "artifact": "games/north_star.md#round-3-verification"
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "TOSEC boot, menu, loading screen and level 1.",
+    "artifact": "games/north_star.md#round-3-verification"
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "48K PAL archive at 3.5 MHz, paired beeper edges and interrupt fields.",
+    "artifact": "games/north_star.md#round-3-verification"
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "Native foreground, screen mirror, actual composed wipe scanout.",
+    "artifact": "games/north_star.md#round-3-verification"
+   },
+   "hardware": {
+    "level": "not assessed",
+    "scope": "No physical Spectrum Next run."
+   }
+  }
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/north_star.md#round-3-verification"
+   ],
+   "coverage": "48K PAL, archive play through name entry, plus unrestricted idle deaths.",
+   "result": "The ISR owns the beeper and copier. Use its dummy delay after sound, return at the native contended copier phase."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/north_star.md#round-3-verification"
+   ],
+   "coverage": "Original mover, masked actor and lance drawing, save-under restoration and ULA reads.",
+   "result": "Keep these routines and the physical ULA. Use the native bitmap as a stencil during the wipe."
+  },
+  "decision": "Keep the game colours, black detail, controls and 48K clock. Present the mirror and sprite attributes in the border.",
+  "next_experiment": "On hardware, compare death colours and check audio and pace at the normal 48K clock."
+ },
+ "results": [
+  {
+   "check": "Original gameplay compared with OverSpec scanout",
+   "status": "pass",
+   "scope": "Full archive, independent moving-figure and wipe oracle, including actual beeper edge intervals.",
+   "evidence": "games/north_star.md#round-3-verification",
+   "application": "north-star-display-atomic-switch"
+  }
+ ],
+ "techniques": [
+  {
+   "application": "north-star-buffer-layout-producer",
+   "id": "detect.buffer-layout-producer",
+   "revision": 3,
+   "target": "North Star IM2 presentation",
+   "phases": []
+  },
+  {
+   "application": "north-star-pacing-structure",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "North Star IM2 presentation",
+   "phases": []
+  },
+  {
+   "application": "north-star-routine-removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "North Star IM2 presentation",
+   "phases": []
+  },
+  {
+   "application": "north-star-display-atomic-switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "North Star IM2 presentation",
+   "phases": []
+  },
+  {
+   "application": "north-star-restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "North Star IM2 presentation",
+   "phases": []
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/north_star_hooks.asm": "a578fc4c592df11c",
+   "docs/profiles/north_star.json": "63a0e494eb78b7a7",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "a868f46085fac778",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/north_star.py": "6d13a711cc4f85d8",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/north_star/check.inc": "0e10144e71123a36",
+   "tools/north_star/verify.py": "1b647e53942fc4e3",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "d459feaaa6defd5f",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/north_star_hooks.asm": "a578fc4c592df11c",
+   "docs/profiles/north_star.json": "63a0e494eb78b7a7",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "a868f46085fac778",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/north_star.py": "6d13a711cc4f85d8",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/north_star/check.inc": "0e10144e71123a36",
+   "tools/north_star/verify.py": "1b647e53942fc4e3",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "d459feaaa6defd5f",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}

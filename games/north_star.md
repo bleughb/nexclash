@@ -1,10 +1,10 @@
 # North Star (Gremlin Graphics Software, 1988, 48K)
 
-## Next session
+Techniques: `detect.buffer-layout-producer`, `detect.pacing-structure`, `detect.routine-removal`, `patch.display-atomic-switch`, `patch.restore-speed`
 
-Stage 2 diagnostic build. The original partial-copy fault passed the integrated check. Two release checks remain open. The death wipe drops the sprite colours too early, and the game sometimes accepts its interrupt one TV frame earlier or later. Branch `add-north-star`, stage 1 base `719b8141`. No owner decision is pending.
+## Current build
 
-From the pilot's `runs/north_star/to-test` folder, set the environment from BRIEF.md, put this checkout on PYTHONPATH, and run `sh run_archive.sh`. This rebuilds the native control and prototype and writes `full-check.log`. Run `python check_boot.py` then `tmp/monitor tmp/boot-idle.nex 810` for the separate death-wipe counterexample. Search the output for `wipe-entry` and `wipe-scanout`. The stage 1 partial-copy reproducer is retained in `check_publication.py`.
+North Star 1.0 targets the original 1988 Gremlin TOSEC snapshot. The native game draws the scenery, actors and HUD. The Next displays the moving figures in the game's bright white ink with opaque black detail. The original tape picture appears while the loader patches the snapshot. All three trainers default to off. The physical Spectrum Next checklist is below.
 
 ## Inputs and decisions
 
@@ -57,11 +57,34 @@ The archive POKEs and the two new candidates were checked on native Spectrum cod
 | Drop Infinite Ammo | $AAA0, $35 to $00 | Freezes horizontal lance retraction. From length 3 it stayed active for 120/120 frames, versus 0/120 unpatched. The active bit prevents starting the next normal strike. |
 | Drop No Enemies | $AD91, $3D to $00 | The NOP preserves NZ from the occupied-slot test and skips every selected actor, including pickups. The archive drew 963 type-4 pickups and took the pickup-contact branch 87 times. |
 
-`northstar-candidates.pok` contains the three retained native trainers with original-byte guards. The pilot's `check_trainers.py` exercised all eight selections for 600 frames each. Separate tests covered all 16 selections of the archive trio plus a preliminary oxygen POKE against captured states. That prototype also intercepted the level-bonus drain and was superseded by the play-loop-only change. All eight selections also passed in the patched diagnostic NEX for 600 frames each. Lives and contact produced the expected life count, and the oxygen gauge was checked at frame 120. The release loader menu remains untested. [Published archive list](https://worldofspectrum.org/hackersanon/ha3/n01.htm)
+`northstar-candidates.pok` contains the three retained native trainers with original-byte guards. The pilot's `check_trainers.py` exercised all eight selections for 600 frames each. Separate tests covered all 16 selections of the archive trio plus a preliminary oxygen POKE against captured states. That prototype also intercepted the level-bonus drain and was superseded by the play-loop-only change. All eight selections also passed in the patched diagnostic NEX for 600 frames each. Lives and contact produced the expected life count, and the oxygen gauge was checked at frame 120. In round 3 the release loader produced the expected NEX in all eight selections and displayed the original tape picture while patching. [Published archive list](https://worldofspectrum.org/hackersanon/ha3/n01.htm)
 
-## Open and hardware checklist
+## Round 3 verification
 
-Retain the last published figure pixels through the direct death wipe, tracking which bits its writes erase. Check actual rendered colours as well as the 24,960 reads. Rework the time returned to the game after the border copy, comparing interrupt acceptance just before the first divergent update against the native control. Repeat both probes before release verification. CPU fallback, other speeds, complete register/state verification, unrestricted random play and hardware are unverified. Registry, release record, stamp, loader with tape artwork, all eight loader selections, desktop menu captures and the owner test copy are pending.
+The first missed interrupt in round 2 moved across the original EI. The main-loop and per-actor hooks spent the game's time before that EI. The fixed build latches the player's pose during seven unrolled save-under rows at the original instruction-fetch count and clock cost. Inside IM 2, the game plays its beeper first. The hook uses the following dummy ROM delay for mask preparation. The first 96 copier rows use DMA into the mirror. The 6,912-byte screen transfer starts on line 257 and attributes commit in the border.
+
+A DMA read of the raster register measures interrupt phase within a scanline. The return table covers the 20 native sound paths, including six low-oxygen tones. An independent sweep of 20 sound paths and 58 entry offsets on each of two machines reproduced all 5,120 phase selections without using recorded timings. The hook restores the refresh count as well as CPU speed. The verification target is the converter's normal 3.5 MHz game clock and 48K PAL timing.
+
+During each update the ISR prepares one sixth of a Layer 2 plane holding the cell ink colours. During the centre-out wipe, alternate ULA ink is transparent and native paper is opaque. Remaining set bits show the native sprite or its background ink. Cleared bits show native paper immediately. Work on the plane no longer postpones the first erase. Peeling the first mask iteration and five bytes of the following delay preserves the native wipe time and refresh count.
+
+| Check | Evidence |
+|---|---|
+| Full archive | 48,857 native frames from the recording's own start, 1,000,613 port values and 285 sampled RNG reads. Both OverSpec machines produced the archive's 10,817 backing-screen CRCs. All 10,816 update intervals and 11,181 accepted-interrupt intervals matched. Both traversed 47,786 fields between the first and last copy. |
+| Beeper | 418,153 transitions matched by instruction and polarity. All 418,152 gaps were within three 28 MHz ticks. One scanline is 1,792 ticks. |
+| Presentation | All 10,817 screen DMAs started on line 257. All commits finished on lines 276 through 307. Peak 30 tiles. The finished physical ULA and the independent plot model reported zero extra, missing or wrongly coloured pixels. |
+| Machine state | All 49,991 paired CPU observations matched, including alternate registers and R. All 20,359 live-RAM checks matched. The eight patch sites and unused stack bytes below SP within the top page are excluded. All 356,570 physical ULA reads matched in PC, address, order and value. |
+| Death wipes | The archive's final wipe and all four deaths in a separate 6,500-field, unforced run had zero wrong RGB samples. At the exact round 2 regression ($48F3, attribute $05), all 60 surviving figure bits stayed white in each of fields 425 through 428. Each wipe involved 104 strips and 24,960 native bitmap writes. The 600-frame idle RZX separately supplied one recorded death. The independent scanout check applies each native AND operand to the remaining figure bits. |
+| Free play | No forced RNG or port inputs in the 6,500-field idle comparison. 1,330 copies, 19,286 matching beeper edges, maximum gap error three ticks. Four complete deaths. |
+| Negative control and trainers | Reversing the actual patch's ink/paper lookup produced 68,291 wrong-colour samples. Fourteen distinct guard-edge corruptions were rejected. All eight trainer selections passed 600 frames of play. |
+| Boot and ROM | TOSEC, archive and idle starts, with and without NEXLOAD. All six passed with the 53-byte tail at $5B00. The complete recordings used 9,896 and 4,008 ROM bytes respectively. The ROM audit found no execution faults or early tail reads. |
+
+Rebuild with `python nexclash.py auto` on the TOSEC file. For the loading variant, put the extracted `north_star.scr` beside the snapshot. The full record verification also needs both recordings, the idle start and the pinned OverSpec source archive named in the record. Run `python selftest.py --game north_star --verify --stamp` in the maintainer environment. The C checker compiles against those private emulator inputs. It compares native and patched executions, replays the input streams, and independently decodes draw masks and checks scanout.
+
+Direct diagnostic cuts taken inside an already active interrupt can start the first transfer on line 258. The saved-state phase differs from an interrupt entered normally during play. Those cuts are separate from the retail boot and the paired full-play measurements. On the name-entry cut, 106 completed copies passed. On the late finale cut, 111,502 beeper transitions matched in order.
+
+## Hardware checklist
+
+On a physical Spectrum Next at the normal 48K PAL speed, open the patch with the named original beside it. Check the three menu defaults, the loading picture and entry into level 1. Walk past coloured scenery, extend the lance in both directions, collect an item and watch an enemy-contact death. Compare the first and last wipe strips, the tone spacing and the pace. Then try each trainer on its own. Alternate video timings and user-selected CPU speeds have not been measured.
 
 ## Lessons
 
@@ -87,3 +110,5 @@ Retain the last published figure pixels through the direct death wipe, tracking 
 - 2026-11-28, stage 1 feasibility, one owner brief, no design-question round. Reassessed after two publication times failed the visible-pixel check. Maintainer review can start from the saved reproducer. Git remained read-only as requested.
 
 - 2026-11-28, stage 2 prototype. Compared the Altered Beast 1.3 border upload with North Star’s interrupt and direct wipe paths. Reassessed after both timing schedules missed native intervals. The mirror and sprite alignment passed, with two independent release failures recorded above. No shared engine code or published record changed.
+
+- Round 3. Moved pre-EI work into the native ISR delay, matched the wipe and transition fetch counts, verified all 20 sound paths, and exercised the delivered menu and trainers. The field and scanout measurements are in the round 3 verification table.
