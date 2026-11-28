@@ -56,7 +56,8 @@
   ],
   "auto_record": false,
   "minutes": 90,
-  "note": "auto: differential verify of both recordings (56k frames) at every hook event - registers, game memory, screen writes, sprite pixels vs each figure's own XOR footprint on the original screen, depth order, the dive lock, per-instruction interrupt safety - + unit tests (every frame / upper body, edge walks, guards, full palette banks) with 2 negative controls"
+  "note": "auto: differential verify of both recordings (56k frames) at every hook event - registers, game memory, screen writes, sprite pixels vs each figure's own XOR footprint on the original screen, depth order, the dive lock, per-instruction interrupt safety - + unit tests (every frame / upper body, edge walks, guards, full palette banks) with 2 negative controls",
+  "superseded": "rework v21 (the published .nxc 2.2)"
  },
  "outputs": {
   "plain": {
@@ -105,7 +106,8 @@
     "rzx": [
      "match_day.rzx",
      "match_day_spectrumcomputing.rzx"
-    ]
+    ],
+    "superseded": "rework v21 (the published .nxc 2.2)"
    },
    "outputs": {
     "plain": {
@@ -174,7 +176,7 @@
  "status": {
   "title": "Match Day",
   "engine_col": "matchday (match_day.md)",
-  "build": "match_day_sprites.nex f0aecd13 + opt-in rework v2 (`--altrom-fill whole`; trophy screen fix): sprites ec0706e9",
+  "build": "rework v21 (`--altrom-fill whole` + NEXCLASH_REWORK=matchday_v21; the published .nxc 2.2): sprites c2af178d. Superseded, rebuilt only: match_day_sprites.nex f7a8e6ad (1.0), rework v2 fc855f72 (2.0)",
   "software": "RZX IDENTICAL (2 recordings), unit PASS",
   "hardware": "round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
   "next": "hardware round 2"

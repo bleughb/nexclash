@@ -424,6 +424,9 @@ def reverify(rec, d, lines, human=False):
             rec['name'], rec['inputs']['tapes'][0]['set']))         # marked the run incomplete): no base verification
         rec.setdefault('_incomplete', []).append('verification without the primary tape set')
         return _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
+    if v.get('superseded'):                     # a build another one replaced: rebuilt (its MD5s), not replayed
+        lines.append('SKIP %s verification: superseded by %s (record); its reworks run' % (rec['name'], v['superseded']))
+        return _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
     bad = _run(cmd + ['-o', out], env, lines)
     bad += _check_outputs(rec, out, lines, stage_='verify') + _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
@@ -456,6 +459,10 @@ def _reverify_reworks(rec, d, lines, z80, name, env):
     for x in rec.get('rework', []):
         if x.get('_missing'):
             continue                            # said by rebuild()
+        if (x.get('verify') or {}).get('superseded'):
+            lines.append('SKIP %s rework %s verification: superseded by %s (record)' % (
+                rec['name'], x['name'], x['verify']['superseded']))
+            continue
         ro = os.path.join(d, 'verify_rework_' + x['name'])
         bad += _run(_rework_cmd(z80, x, 'verify', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name'])
@@ -702,6 +709,27 @@ def tape_stage_check():
                 runs = sorted(os.path.basename(c) for c in calls)
                 if runs != ['rebuild_rework_x', 'verify_rework_x'] or not r.get('_incomplete'):
                     bad.append('primary set missing: ran %s, incomplete %s' % (runs, r.get('_incomplete')))
+        finally:
+            g['_run'] = real
+        # superseded builds (verify "superseded"): never replayed, and not counted as a skipped verification (the
+        # run may be stamped); the build that replaced them is replayed
+        r = rec()
+        r['inputs'].pop('tapes')
+        r.update(rebuild={'args': []}, verify={'rzx': [], 'superseded': 'rework y'}, outputs={},
+                 rework=[{'name': 'x', 'args': [], 'outputs': {}, 'verify': {'superseded': 'rework y'}},
+                         {'name': 'y', 'args': [], 'outputs': {}}])
+        d, why = stage(r, src, os.path.join(t, 'w6'))
+        calls = []
+        real, g['_run'] = g['_run'], lambda cmd, env=None, lines=None: calls.append(cmd[-1]) or 0
+        try:
+            if d is None:
+                bad.append('superseded: not staged (%s)' % why)
+            else:
+                lines = []
+                reverify(r, d, lines)
+                runs = sorted(os.path.basename(c) for c in calls)
+                if runs != ['verify_rework_y'] or r.get('_vskip') or                         sum(x.startswith('SKIP') and 'superseded by rework y' in x for x in lines) != 2:
+                    bad.append('superseded: ran %s, lines %s' % (runs, lines))
         finally:
             g['_run'] = real
     return bad

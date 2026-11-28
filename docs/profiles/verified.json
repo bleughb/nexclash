@@ -173,14 +173,14 @@
     "plain": "3a10ced8b127d09de3c68b411f8283da",
     "sprites": "5ec3d88fb2a28ab604aa9f0bdf42d667"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v14 (the published .nxc 1.7))",
    "variants": [
     {
      "record": "atic_atac",
      "game": "Atic Atac",
      "doc": "atic_atac.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v14 (the published .nxc 1.7))",
      "nex": {
       "plain": "3a10ced8b127d09de3c68b411f8283da",
       "sprites": "5ec3d88fb2a28ab604aa9f0bdf42d667"
@@ -191,7 +191,7 @@
      "game": "Atic Atac",
      "doc": "atic_atac.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v14 (the published .nxc 1.7))",
      "nex": {
       "sprites": "976d48b6d6849e2ae0a57248cbca422f",
       "enhanced": "a02f6018ebd1aad58023b56d80cd99b2",
@@ -717,14 +717,14 @@
     "plain": "772dc3336f75dc8ba1f28ac62871cb18",
     "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.2 default))",
    "variants": [
     {
      "record": "dynamite_dan",
      "game": "Dynamite Dan",
      "doc": "dynamite_dan.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.2 default))",
      "nex": {
       "plain": "772dc3336f75dc8ba1f28ac62871cb18",
       "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
@@ -1411,14 +1411,14 @@
     "plain": "abbbaae6b77a27b8b89d272d33d32327",
     "sprites": "cd416e6392e44423646e2f78ce849269"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.4))",
    "variants": [
     {
      "record": "jetpac",
      "game": "Jetpac",
      "doc": "jetpac.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.4))",
      "nex": {
       "plain": "abbbaae6b77a27b8b89d272d33d32327",
       "sprites": "cd416e6392e44423646e2f78ce849269"
@@ -1643,14 +1643,14 @@
     "plain": "7241054fac66f2752c4f7375de91a874",
     "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v21 (the published .nxc 2.2))",
    "variants": [
     {
      "record": "match_day",
      "game": "Match Day",
      "doc": "match_day.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v21 (the published .nxc 2.2))",
      "nex": {
       "plain": "7241054fac66f2752c4f7375de91a874",
       "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
@@ -1664,7 +1664,7 @@
       "--altrom-fill",
       "whole"
      ],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v21 (the published .nxc 2.2))",
      "nex": {
       "plain": "d6d9e6252c3b69215b7b984bd49a776c",
       "sprites": "fc855f723d7106527481698c762fbf6c"
@@ -2595,14 +2595,14 @@
     "plain": "452e75d8ba20171f9a4a3dc6f7b451d6",
     "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v12 (the published .nxc 1.3))",
    "variants": [
     {
      "record": "target_renegade",
      "game": "Target Renegade (128K)",
      "doc": "target_renegade.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v12 (the published .nxc 1.3))",
      "nex": {
       "plain": "452e75d8ba20171f9a4a3dc6f7b451d6",
       "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
