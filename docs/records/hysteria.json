@@ -1,0 +1,155 @@
+{
+ "name": "hysteria",
+ "order": 281,
+ "game": "Hysteria",
+ "doc": "hysteria.md",
+ "engine": "hysteria",
+ "representative": false,
+ "reference": "hysteria",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "hysteria.z80",
+   "md5": "744a9304515fb959cc2cc2abdef7eb80",
+   "path": "hysteria/Hysteria (1987)(Software Projects).z80"
+  },
+  "recordings": [
+   {
+    "name": "hysteria.rzx",
+    "md5": "25be58fa3a156f510777efab7cfddba2",
+    "path": "hysteria/hysteria.rzx"
+   }
+  ]
+ },
+ "paired_starts": {
+  "hysteria.rzx": {
+   "name": "hysteria-start.z80",
+   "md5": "d498c9919a8350d1f47d7034c0b829fc",
+   "path": "hysteria/hysteria-start.z80"
+  }
+ },
+ "diagnostic_inputs": [
+  {
+   "name": "Hysteria (1987)(Software Projects).tap",
+   "md5": "7356a290783e96a906d0b6df9e1880bb",
+   "path": "hysteria/Hysteria (1987)(Software Projects).tap"
+  },
+  {
+   "name": "Hysteria (1987)(Software Projects).pok",
+   "md5": "e2ba5d1340766664a68088062ae3a08f",
+   "path": "hysteria/Hysteria (1987)(Software Projects).pok"
+  },
+  {
+   "name": "hysteria-loading.scr",
+   "md5": "4bb503bcb4a1c1f5ee5b2492524fd7e8",
+   "path": "hysteria/hysteria-loading.scr"
+  }
+ ],
+ "modules": [
+  "hysteria",
+  "pixel_ownership"
+ ],
+ "own_modules": [
+  "hysteria"
+ ],
+ "data": [
+  "asm/hysteria_hooks.asm",
+  "docs/profiles/hysteria.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "verify": null,
+ "outputs": {
+  "plain": {
+   "file": "hysteria.nex",
+   "md5": "b436dd5cdfd05500ea312e5da0c11274"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:hysteria"
+ ],
+ "excluded": "Stage 2. Only the plain conversion can be stamped. The sprite diagnostic misses update, interrupt and beeper timing.",
+ "status": {
+  "build": "Plain rebuild and sprite diagnostic",
+  "software": "8,545 sprite pictures match pixel ownership. 4,880 beeper gaps exceed one scanline.",
+  "hardware": "Untested",
+  "next": "Match the original field and beeper intervals and restore the original figure colours."
+ },
+ "diagnostic": {
+  "command": "python -m nexclash.hysteria INPUT.z80 OUTPUT.nex",
+  "retail_nex_md5": "1547d02c96c467c413a39bf30b80bda3",
+  "archive_nex_md5": "91bdf230749ba49d139134055807e72f",
+  "nxc_md5": "13dd0601b1af846c7091412e5e11332f",
+  "build_screen": "nex",
+  "trainers": [
+   "Infinite energy",
+   "Move after contact"
+  ]
+ },
+ "feasibility": {
+  "decision": "Keep the sprite build diagnostic. The plain conversion is the rebuild target.",
+  "next_experiment": "Measure the native drawing deadline at $8EC2 and first beeper transition after $AA5A. Publish the current image in time for both.",
+  "pacing": {
+   "coverage": "18,952 recording frames. Separate 1,200-field retail runs with real interrupt delivery.",
+   "result": "443 updates and 746 IRQs on the original, 386 and 684 on the diagnostic.",
+   "evidence": [
+    "games/hysteria.md#timing"
+   ]
+  },
+  "dependencies": {
+   "coverage": "3,230,684 ordered screen reads and 8,545 completed gameplay pictures.",
+   "result": "Zero read, sprite occupancy, empty-slot or bank 7 mirror differences. Figure colours remain diagnostic.",
+   "evidence": [
+    "games/hysteria.md#ownership-and-border-publication"
+   ]
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/hysteria_hooks.asm": "c78bc84cdc3f6d3c",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/hysteria.json": "a14d314c1145d470",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "3036aa3001429b18",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/hysteria.py": "240767c0d9ee0c04",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "02343338cef858e1",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}

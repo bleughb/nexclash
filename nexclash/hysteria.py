@@ -1,0 +1,196 @@
+"""Hysteria's sparse sprite diagnostic. Build from either native starting snapshot."""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from . import nextboot, z80tonex
+from .hooklib import CMP_R as CMP
+
+PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria.json"
+SITES = (
+    (0xA0F9, "ed73baaa", "regular"),
+    (0x9995, "ed73baaa", "giant"),
+    (0xA184, "ed73baaa", "effect"),
+    (0xA232, "ed73baaa", "raw"),
+    (0xA3E3, "21ba88", "ground"),
+    (0xA794, "ed7bbaaa", "sky"),
+    (0xA2AB, "ed7bbaaa", "middle"),
+    (0xA47E, "ed7bbaaa", "low_band"),
+    (0xA7DD, "fdcb0e56", "bolt"),
+    (0xAB66, "cd86ab", "print8"),
+    (0xAB7B, "cd3fad", "print1"),
+    (0x8EC3, "cd8aa3", "begin"),
+    (0x8EEA, "cd9f91", "normal"),
+    (0x8EE7, "cd3fa5", "finish"),
+    (0xAC34, "01ff17", "reset"),
+)
+
+
+def bitmap(x_byte, y):
+    return (y & 192) * 32 + (y & 7) * 256 + (y & 56) * 4 + x_byte
+
+
+def load_profile():
+    return json.loads(PROFILE.read_text())
+
+
+class HysteriaPatch:
+    name = "Hysteria ownership diagnostic"
+    setup_call = 0xD000
+    hook_page_data = b""
+    uses_printer_buffer = False
+    keep_printer_buffer = True
+    tail_addr = 0x8708
+    max_tail = 80
+
+    def __init__(self):
+        hooks = load_profile()["hooks"]
+        syms = {name: int(addr, 16) for name, addr in hooks["syms"].items()}
+        self.retail_setup = syms["setup_retail"]
+        start = 0x386E
+        rom = bytes.fromhex(hooks["rom"])
+        self.slot1 = (24, start + len(rom))
+        self.altrom = (start, self.slot1[1] + 20)
+        self.stub_extra = bytes.fromhex(hooks["setup"])
+        page = bytearray(8192)
+        page[start - 8192 : start - 8192 + len(rom)] = rom
+        self.page = bytes(page)
+        work = bytearray(16384)
+        code = bytes.fromhex(hooks["work"])
+        work[: len(code)] = code
+        lookup = bytearray([255]) * 8192
+        for y in range(192):
+            for x in range(32):
+                index = (y // 16) * 16 + x // 2
+                addr = bitmap(x, y)
+                lookup[addr] = index
+                if not (x % 2 or y % 16):
+                    offset = syms["addresses"] - 0x6000 + 2 * index
+                    work[offset : offset + 2] = addr.to_bytes(2, "little")
+        for i in range(256):
+            cover, bits = divmod(i, 16)
+            colours = [
+                0 if not cover & mask else 1 if bits & mask else 2
+                for mask in (8, 4, 2, 1)
+            ]
+            for name, k in (("left_pair", 0), ("right_pair", 2)):
+                work[syms[name] - 0x6000 + i] = colours[k] * 16 + colours[k + 1]
+        self.extra_banks = {
+            12: self.page + bytes(8192),
+            15: bytes(work),
+            16: bytes(8192) + bytes(lookup),
+        }
+        calls = {"finish", "print1", "print8", "begin", "normal"}
+        self.sites = []
+        for addr, old, name in SITES:
+            opcode = 0xCD if name in calls else 0xC3
+            jump = bytes([opcode]) + syms[name].to_bytes(2, "little")
+            self.sites.append((addr, bytes.fromhex(old), jump))
+
+    def apply(self, snap):
+        bank_numbers = (5, 2, snap.port7ffd & 7 if snap.is128 else 0)
+        changes = {}
+        for addr, old, new in self.sites:
+            bank = bank_numbers[(addr - 0x4000) // 16384]
+            pos = addr % 16384
+            if snap.banks[bank][pos : pos + len(old)] != old:
+                raise ValueError(f"unexpected Hysteria instruction at {addr:04x}")
+            changes.setdefault(bank, []).append((pos, new))
+        if not snap.is128:
+            table = bytes((4 * i & 224) if i < 192 else 0 for i in range(256))
+            if snap.banks[5][0x1B00:0x1C00] != table:
+                raise ValueError("unrecognised retail row-address table")
+        self.setup_call = 0xD000 if snap.is128 else self.retail_setup
+        self.keep_printer_buffer = snap.is128
+        for bank, sites in changes.items():
+            data = bytearray(snap.banks[bank])
+            for pos, new in sites:
+                data[pos : pos + len(new)] = new
+            snap.banks[bank] = bytes(data)
+
+
+def build(source, output):
+    path = Path(output)
+    patch = HysteriaPatch()
+    result = z80tonex.convert(str(source), str(path), patch=patch, quiet=True)
+    path.write_bytes(z80tonex.automap_off(path.read_bytes()))
+    return result
+
+
+def is_hysteria(snap):
+    if snap.machine not in ("48K", "128K"):
+        return False
+    return all(
+        bytes(snap.memory[addr : addr + len(old) // 2]).hex() == old
+        for addr, old, _ in SITES
+    )
+
+
+def verify(nex, source, region):
+    """Compare the plain baseline after both supported loader starts."""
+    return [
+        (nexload, problem)
+        for nexload in (False, True)
+        for problem in nextboot.check(
+            str(nex), str(source), tail=region, nexload=nexload
+        )
+    ]
+
+
+def negative_printer_test(source):
+    """Losing the printer table must be detected on the NEXLOAD path."""
+    with TemporaryDirectory() as work:
+        broken = Path(work) / "missing-table.nex"
+        _, start, tail, _ = z80tonex.convert(
+            str(source), str(broken), tail_req=0x8708, quiet=True
+        )
+        problems = nextboot.check(
+            str(broken), str(source), tail=(start, start + len(tail)), nexload=True
+        )
+        return any(
+            p[0] == "RAM differs" and all(0x5B00 <= a < 0x5C00 for a in p[2])
+            for p in problems
+        )
+
+
+def unit_tests(source):
+    original = z80tonex.Z80Snapshot(str(source))
+    for addr, old, _ in SITES:
+        if bytes(
+            original.read(addr + i) for i in range(len(old) // 2)
+        ) != bytes.fromhex(old):
+            return False
+    return negative_printer_test(source)
+
+
+def auto(a, z80, name, out, say):
+    """Rebuild the proven plain conversion. The colour diagnostic has its own entry point."""
+    if a.rzx or getattr(a, "tape", None):
+        say(
+            "Result    : FAILED. Sprite timing remains open. See games/hysteria.md for the differential replay."
+        )
+        return False
+    dest = Path(out) / (name + ".nex")
+    _, start, tail, _ = z80tonex.convert(
+        z80, str(dest), tail_req=0x8708, quiet=True, keep_printer_buffer=True
+    )
+    dest.write_bytes(z80tonex.automap_off(dest.read_bytes()))
+    issues = verify(dest, z80, (start, start + len(tail)))
+    units = unit_tests(z80)
+    say(f"Plain     : {dest.name}, tail at 0x{start:04x}")
+    say(f"Boot      : {issues or 'matched with and without NEXLOAD'}")
+    say(
+        f"Unit      : site guards and lost printer table {'passed' if units else 'failed'}"
+    )
+    ok = not issues and units
+    say(
+        "Result    : "
+        + ("plain rebuild passed. Sprite verification is pending." if ok else "FAILED")
+    )
+    return ok
+
+
+if __name__ == "__main__":
+    import sys
+
+    build(*sys.argv[1:])

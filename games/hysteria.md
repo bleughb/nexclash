@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1 feasibility, stopped at the owner's pixel-ownership gate on 2026-11-28. Branch `add-hysteria`, source `e759250f9b9c`. The standing design decisions cover all figures. No owner decision is pending.
+Stage 2, 2026-11-28. The sprite diagnostic passes the recorded ownership and screen-read checks. It misses the original game pace and sound timing. Only the plain rebuild has a check stamp. The release palette and a board test are open.
 
-Resume when the shared renderer can represent a foreground erasure followed by another actor and can sample the original screen during a masked effect. Start with update 2, then run the full foreground probe. Require zero wrongly visible figure bits, exact screen reads and correct late actors. The private evidence folder is `pilot/runs/hysteria/to-test`. It holds `foreground_probe.py`, `trainer_probe.py`, captures, the original survey and two plain diagnostic builds. The reference folder is `hysteria/` under `NEXCLASH_REFERENCE`.
+Resume on `add-hysteria`. Start with the first three-field update on the retail diagnostic. Measure the work between the end of the native beeper wait at $8EC2, the last current-picture write at $8EE7 and the next EI at $AA5A. Budget the bank 7 and attribute transfer against the same physical interrupt and sound edges. The success criteria are every native update and interrupt field interval, every sound gap within one scanline and the current pose still visible. Private traces, loader tests and captures are under `pilot/runs/hysteria/to-test`. The original game and recording live under `hysteria/` in the reference tree.
 
 ## Target and startup
 
@@ -40,9 +40,25 @@ The main loop calls $AA5A. It enables interrupts, clears bit 7 of R and waits fo
 
 Keep the original draw order, colours, black linework, screen reads and pace. The first release calls for hardware sprites for every moving figure, including pickups and effects, with the 128-sprite setup and DivMMC automap off. Both trainers default off. Enhanced colours are a later round.
 
-The missing part is a per-pixel record of which figure remains visible across the foreground redraw, late actor and screen-sampled effect. Mirroring the band copies can reproduce their bytes but still needs that ownership information. IRQ pacing, screen-derived pixels and erasures must all survive conversion. DMA or core-gated DDMA could move completed patterns. Neither supplies the missing visibility mask. No transfer budget has been assigned.
+On a board, check a figure behind the foreground, the later actor in the same band, the screen-sampled effect, pickups, HUD, stage changes and returns to the title. Compare the original colours, black lines, update cadence and beeper. Check loader progress, DivMMC startup and the two trainer switches. The emulator checks below cover the recorded route. Hardware and original figure colours remain open.
 
-After integration, check both emulator and board at the ground edge, during the screen-sampled effect, on pickups, on the HUD and through a stage change. Compare update rate, music and interrupt counts against the baseline. Check original black lines, dirty sprite slots, DivMMC boot, loading-screen display at ENTER and the four cheat selections. Packaging, patch-menu play, the full stamp and hardware remain pending.
+## Ownership and border publication
+
+Fifteen guarded hooks cover the plotters, projectile, foreground, glyphs, erases and presentation. The native game draws to its own bank 5 and reads back those bytes. The companion records which bits belong to figures. For a masked plot, graphic bits claim pixels even when the preserve mask is set. Scenery clears the affected ownership bits. Expansion reads ink and paper from the final native bitmap, including the sampled-screen contribution. The diagnostic uses opaque black ink and yellow paper for all figures, with a separate transparent index. Distinct owner colours still need to be carried to the hardware palette. The compressed one-bit assembly path is specific to this diagnostic. The independent verifier uses the shared OwnerPlane, sprite_tiles and sprite_changes with the native row events.
+
+All 128 slots are hidden at startup. Two banks of 64 pattern numbers let the game prepare the next picture while the preceding patterns are visible. Maximum use was 57. In OverSpec, all 8,545 transfers began at raster line 257 and had completed by line 281. Bank 7 matched the 6,912 native bitmap and attribute bytes every time. Comparison of all hardware patterns and positions at those boundaries found zero wrong pixels, zero stale visible slots and zero ownership mask errors across 40,699,616 covered pixels. The independent reference consumed 5,355,841 native row events, with 112,227 tile pattern changes and 12,179 removals. This checks completed pictures in the recording. The final physical scanout, original colours and scenes outside this route remain unverified.
+
+Across 18,952 input frames, the two cores matched their game PC, SP, IFF, R and screen CRC at all recording boundaries. The native and diagnostic game made the same 3,230,684 bitmap and attribute reads in the same order, including each address, caller and value. Both made 35,942,121 writes. All 16,224 sampled-effect reads and 11,914 sample-only bits matched. All four boots from the retail and recording starts passed, both with and without the NEXLOAD printer write. The retail diagnostic regenerates the original row table at startup.
+
+## Timing
+
+The original waits at $AA5A with interrupts enabled and can make beeper writes inside that wait. The diagnostic restores the original clock before sound, but preparing and publishing a picture inside the previous DI window changes when the code reaches EI. The recording-driven comparison fixes interrupt acceptance at the archived fetch boundaries to compare game behaviour. Its 10,363 accepted interrupts therefore cannot establish the physical interrupt pace. With that schedule, 4,880 of 79,857 measured beeper intervals differ by more than one 128K scanline (1,824 ticks at 28 MHz).
+
+Under real interrupt delivery in the OverSpec core, the same keys over 1,200 fields on the retail input produced 443 updates, 746 interrupts and 5,343 beeper transitions on the original. The border diagnostic produced 386, 684 and 6,843. All 442 original update intervals lasted two fields. Of 385 diagnostic intervals, 272 lasted two fields and 113 lasted three. An earlier version without the raster rendezvous ran 486 updates, including 87 one-field intervals. A separate attempt to publish after the native beeper left 395,565 wrong sprite pixels across the first 639 completed pictures checked. Neither schedule passed.
+
+## Patch menu
+
+The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 138,496-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
 
 ## Cheats
 
@@ -57,7 +73,7 @@ At update 225 the contact routine sets ten pending damage ticks. Four branches r
 | Off | On | 9 | 4 | 0 | Yes |
 | On | On | 10 | 0 | 0 | Yes |
 
-All four passed this hit. Whole-game trainer play and the loader's four combinations remain unverified. No archive entry was dropped. Omit the separately published 44527,201 alternative. It returns from $ADEF before both the damage path and the distinct branch at $AE09. [1994 cheat listing](https://zxpress.ru/en/books/chapter/2190)
+All four passed this hit and the separate retail contact above. Behaviour beyond the two tested encounters remains unverified. No archive entry was dropped. Omit the separately published 44527,201 alternative. It returns from $ADEF before both the damage path and the distinct branch at $AE09. [1994 cheat listing](https://zxpress.ru/en/books/chapter/2190)
 
 ## Lessons
 
@@ -65,6 +81,8 @@ All four passed this hit. Whole-game trainer play and the loader's four combinat
 - [local: Hysteria effect at $A181] Sampling screen bits changes the effect even when its graphic and mask are held fixed.
 
 ## Technique use
+
+- patch.pixel-ownership: used the shared reference with the assembled sprite slots at every completed gameplay picture.
 
 - detect.pacing-structure: used the wait entry and beeper calls to measure the original pace.
 - tools/probes/pacing_census.py: used with update $8EBF and limiter $AA5A for the first 1,800 frames.
@@ -82,3 +100,5 @@ All four passed this hit. Whole-game trainer play and the loader's four combinat
 ## Stage log
 
 2026-11-28. Stages 0 and 1. About 10 minutes, roughly 50 tool calls, zero design questions. Stage 2 is gated on the shared renderer.
+
+2026-11-28. Stage 2. Built and tested the ownership, border and deferred-publication variants. The border variant reaches the diagnostic test folder. The checked stamp covers the plain conversion. Timing, original colours and board verification are open.
