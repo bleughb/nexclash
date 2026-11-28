@@ -16,6 +16,95 @@ SUPPORTED_STARTS = {
     'af9f1a6fb79c47bdf9a3ac15a5fef9c7',  # Ocean archive snapshot
     '9730b0dd1ac81ed2aa18545e921547cf',  # batman1.rzx start
 }
+TAPE_NAME = 'Batman (1986)(Ocean)[48-128K].tap'
+TAPE_MD5 = '371a3d3745f88359e7ac2d712837b591'
+
+
+def tape_bytes(path):
+    tape = Path(path).read_bytes()
+    if hashlib.md5(tape).hexdigest() != TAPE_MD5:
+        raise ValueError('Expected the original 48-128K Ocean Batman TAP')
+    return tape
+
+
+def tape_patch(tape_path, start, built, output, development=None):
+    """Keep even the saved menu and workspace out of TAP1 literal sites."""
+    from . import nxc, nxcout
+    tape = tape_bytes(tape_path)
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    base = Path(built).read_bytes()
+    if hashlib.md5(base).hexdigest() != 'b09d9c7fa45c4a25df8102c73dbbc780':
+        raise ValueError('Expected the verified Batman original-display loading build')
+    target = dict(file=TAPE_NAME, title='Batman')
+    info = dict(version='1.0', publisher='Ocean, 1986', patch_by='Jon Attree',
+                fix_label='Next compatibility', build_screen='111', build='Batman original display')
+    sets = {}
+    if development:
+        sets['Enhanced'] = str(development)
+        info.update(version='1.1', notes='Development test. Enhanced timing and pixel proof in progress.')
+    patch, _ = nxc.make(str(tape_path), str(built), target, info, start=str(start), rom=2, colours=sets)
+    opened = nxc.check_key(patch, tape)
+    st, blocks = opened[:2]
+    extents = nxc.tape_blocks(tape, nxc.KIND_TAP)
+    payloads = [tape[a:a+n] for a, n in extents]
+    result = []
+    for tag, body in blocks:
+        if tag == nxc.TAPE_TAG:
+            entry = nxc.parse_tap1(body)
+            table = nxc.parse_tape_table(nxc.tape_table_of(st, entry), extents)
+            copies = table['copies']
+            # Short matches in the live menu, stack and lookup table fall below
+            # the general packager's 16-byte threshold. Zero-filled gaps are free.
+            for bank, offset, data in table['sites']:
+                i = 0
+                while i < len(data):
+                    if not data[i]:
+                        i += 1
+                        continue
+                    size = 1
+                    match = None
+                    while i + size <= len(data):
+                        key = data[i:i + size]
+                        found = next(((k, p.index(key)) for k, p in enumerate(payloads) if key in p), None)
+                        if found is None:
+                            break
+                        match = (*found, size, bank, offset + i)
+                        size += 1
+                    if match is None:
+                        raise ValueError('Saved state cannot be reconstructed from the tape')
+                    copies.append(match)
+                    i += match[2]
+            copies.sort(key=lambda c: (nxc.ORDER.index(c[3]), c[4]))
+            raw = nxc.tape_table(table['header'], table['crc'], copies, [])
+            if len(raw) > nxc.TAPE_TABLE_MAX:
+                raise ValueError('Batman tape table exceeds loader memory')
+            body = body[:len(body)-len(entry['data'])] + st.block(tag, entry['stream'])(nxc.zx0(raw))
+        result.append((tag, body))
+    patch = nxc.seal(patch[:nxc.CHECK_AT], result, st)
+    trainers = load_profile()['trainers']
+    patch = nxc.import_pok(patch, tape, trainer_pok(start, trainers))
+    original = nxc.original_with_pokes(patch, tape, [])
+    snapshot = Path(start).read_bytes()
+    if original != nxc.start_snapshot(nxc.start_header(snapshot), nxc.snapshot_of(snapshot, nxc.KIND_Z80).banks):
+        raise ValueError('TAP1 did not reproduce the complete start')
+    if nxc.patched_bytes(patch, tape).keys() & {0, 2, 5}:
+        raise ValueError('Unexpected game RAM construction sites')
+    for look, reference in [(None, base)] + ([('Enhanced', Path(development).read_bytes())] if development else []):
+        for flags in product((False, True), repeat=2):
+            chosen = [str(i) for i, enabled in enumerate(flags, 1) if enabled]
+            candidate = nxc.apply(patch, game=tape, colours=look, chosen=chosen, ram_top=nxc.NEXT_1MB)
+            expected = bytearray(reference)
+            bank_offset = 512 + len(nxc.nex_screen(reference)) + list(nxc.nex_banks(reference)).index(2) * 16384
+            for enabled, trainer in zip(flags, trainers):
+                if enabled:
+                    expected[bank_offset + trainer['address'] - 0x8000] = trainer['value']
+            if candidate != expected:
+                raise ValueError(f'Tape patch failed for {look} with trainers {chosen}')
+    Path(output).write_bytes(patch)
+    print(f'TAP1: {len(copies)} copies, {sum(c[2] for c in copies)} bytes from tape, '
+          f'zero literal sites, {len(raw)} table bytes, {8 if development else 4} builds checked')
+
+
 CMP = hooklib.CMP_R + [24]  # include the current PC at each RZX boundary
 
 
@@ -275,8 +364,11 @@ def auto(a, z80, name, out, say):
     say(f'Plain     : {plain.name}  {hashlib.md5(plain.read_bytes()).hexdigest()}  boot OK')
     screen = source.with_name('batman.scr')
     loading = None
-    if screen.is_file():
-        data = screen.read_bytes()
+    tapes = getattr(a, 'tape', None) or []
+    if len(tapes) > 1:
+        raise ValueError('Batman takes one Ocean tape')
+    if tapes or screen.is_file():
+        data = tape_bytes(tapes[0])[111:7023] if tapes else screen.read_bytes()
         if hashlib.md5(data).hexdigest() != '8605b0815d9a3378997df5df8ba843e5':
             raise ValueError('Expected the Ocean Batman loading screen in batman.scr')
         loading = out / (name + '_loading.nex')
@@ -325,8 +417,12 @@ if __name__ == '__main__':
     action.add_argument('--plain', nargs=2, metavar=('SNAPSHOT', 'OUTPUT'),
                         help='build the original-display NEX')
     action.add_argument('--check-plots', metavar='RZX', help='measure original plots and player clipping')
+    action.add_argument('--tape-patch', nargs=4, metavar=('TAP', 'START', 'LOADING_NEX', 'OUT'))
+    parser.add_argument('--development-colours', metavar='NEX', help='also package the experimental loading NEX')
     args = parser.parse_args()
-    if args.plain:
+    if args.tape_patch:
+        tape_patch(*args.tape_patch, development=args.development_colours)
+    elif args.plain:
         build_plain(*args.plain)
     else:
         result = check_plots(args.check_plots)

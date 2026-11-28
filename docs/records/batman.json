@@ -24,12 +24,18 @@
     "path": "batman/batman1.rzx",
     "md5": "68b2492b14d871ea925ba989d2a88bcd",
     "role": "Archive play from its embedded 48K start"
-   },
+   }
+  ],
+  "tapes": [
    {
-    "name": "batman.scr",
-    "path": "batman/batman.scr",
-    "md5": "8605b0815d9a3378997df5df8ba843e5",
-    "role": "Original loading screen extracted from the Ocean TAP at byte 111"
+    "set": "Ocean",
+    "files": [
+     {
+      "name": "Batman (1986)(Ocean)[48-128K].tap",
+      "path": "batman/Batman (1986)(Ocean Software Ltd).Tap",
+      "md5": "371a3d3745f88359e7ac2d712837b591"
+     }
+    ]
    }
   ]
  },
@@ -42,7 +48,8 @@
   "batman"
  ],
  "data": [
-  "docs/profiles/batman.json"
+  "docs/profiles/batman.json",
+  "asm/batman_hooks.asm"
  ],
  "shared_data": [],
  "rebuild": {
@@ -89,7 +96,7 @@
    "application": "batman.screen",
    "id": "patch.loader-screen-from-game-file",
    "revision": 1,
-   "target": "SCR1 loading picture while patching the Ocean snapshot",
+   "target": "Loading picture at offset 111 in the Ocean TAP",
    "phases": [
     "setup"
    ]
@@ -119,10 +126,10 @@
  "status": {
   "title": "Batman",
   "engine_col": "batman (batman.md)",
-  "build": "1.0 original ULA picture, Ocean loading screen and two optional trainers",
-  "software": "Two 48K recordings, 110800 frames. Game RAM and 27 register fields match at 110802 boundaries. All four trainer combinations checked at a collision.",
-  "hardware": "untested",
-  "next": "owner play on a physical Next, then Enhanced colour design"
+  "build": "Original ULA picture, TOSEC Ocean tape target and two optional trainers",
+  "software": "Original display: two recordings, 110800 frames. TOSEC tape reproduces all four trainer builds. Enhanced is experimental.",
+  "hardware": "1.0 confirmed by owner on KS3",
+  "next": "Enhanced colour and timing proof"
  },
  "results": [
   {
@@ -145,8 +152,8 @@
    "application": "batman.screen",
    "check": "loading",
    "status": "pass",
-   "scope": "All four trainer combinations from the installed NXC in OverSpec",
-   "note": "All four menu launches showed the 6912-byte tape picture while patching and reached first-room movement. The Next compatibility option is on by default.",
+   "scope": "TOSEC tape and the 1.0 default",
+   "note": "The default builds from the six-block original TAP with zero TAP1 literal sites. The Ocean screen starts at offset 111. The loader options retain Next compatibility and both trainers.",
    "evidence": "games/batman.md#cheats-and-package"
   }
  ],
@@ -167,7 +174,7 @@
    "result": "Room and figure share ink and opacity. The masked blitters paint scenery over the player. Empty object links read byte 2 of the Sinclair ROM."
   },
   "decision": "Keep the original ULA presentation, ROM and RAM. Supply the loading picture and two individually selectable cheats.",
-  "next_experiment": "Physical Next menu, movement, pace and sound checks. For Enhanced, require zero incorrect visible pixels and zero stale figures over room changes before timing uploads."
+  "next_experiment": "Close native busy-room cadence and game-state differences before offering Enhanced for play."
  },
  "trainers": {
   "source": "Batman (1986)(Ocean Software)(48-128k).pok",
@@ -182,10 +189,11 @@
  },
  "checked": {
   "deps": {
-   "docs/profiles/batman.json": "9ab1923a0f3a0308",
+   "asm/batman_hooks.asm": "7a25e51ea85ceec5",
+   "docs/profiles/batman.json": "f05ecdf513abfbfc",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/batman.py": "c56faea9110a233a",
+   "nexclash/batman.py": "6aba72d4b6db3a38",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
@@ -218,17 +226,18 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "03bfee61a4972937",
+   "recipe": "d04cbe73e4cbed2a",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
  },
  "verified": {
   "deps": {
-   "docs/profiles/batman.json": "9ab1923a0f3a0308",
+   "asm/batman_hooks.asm": "7a25e51ea85ceec5",
+   "docs/profiles/batman.json": "f05ecdf513abfbfc",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/batman.py": "c56faea9110a233a",
+   "nexclash/batman.py": "6aba72d4b6db3a38",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
@@ -261,7 +270,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "03bfee61a4972937",
+   "recipe": "d04cbe73e4cbed2a",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"

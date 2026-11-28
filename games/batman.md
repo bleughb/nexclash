@@ -2,16 +2,14 @@
 
 ## Next session
 
-Batman 1.0 keeps the Spectrum picture. Next, run the hardware checklist below on the owner's test copy. The maintainer owns commits on `add-batman`. Private inputs are under `$NEXCLASH_REFERENCE/batman/`. The pilot work directory is `pilot/runs/batman/to-test/` in the 2026-11-02 evidence tree.
-
-For the later Enhanced round, start with `python -m nexclash.batman --check-plots "$NEXCLASH_REFERENCE/batman/batman1.rzx"`. Trace creation, removal and reassignment through the five draw lists. Verify ownership for enemies, effects, pickups and both player nodes before implementing hardware sprites. Require zero incorrect visible pixels and zero stale sprites through room changes, then measure the complete upload against the four-tick pace.
+The owner confirmed the 1.0 original picture on KS3. The playable test copy now takes the TOSEC Ocean tape. The Enhanced experiment paints Layer 2 and has passed a four-room pixel check. Its native pace and recorded contact timing differ. Resume at update 181 of the update-keyed walk and at the archive contact. Trace the first diverging game state before changing the clock policy. The maintainer owns commits on `add-batman`. Evidence and diagnostic builds are in `pilot/runs/batman/enhanced/`.
 
 ## Intake and build target
 
 - The Ocean archive snapshot starts at the joystick selection screen, PC 0xFFFF, SP 0xFFE8, IM 2, interrupts disabled. Its MD5 is `af9f1a6fb79c47bdf9a3ac15a5fef9c7`. On Sinclair hardware the ROM bytes at 0x39FF and 0x3A00 are FF, yielding vector 0xFFFF.
 - `batman1.rzx` is the isometric game. Its 48K start has MD5 `9730b0dd1ac81ed2aa18545e921547cf`. All 109,603 frames replay. The recorded start and player target differ in 540 RAM bytes, BC' and R. Substituting the target under the archive inputs desynchronises at frame 34,729 with 9 unused port reads. Keep each recording paired with its own start.
 - The 128K `batman.rzx` replays 50,443 frames and shows a side-scrolling game. The survey accepts its 128K start and analyses 401 frame boundaries. `BATMANPUAJ.RZX` replays 10,021 frames and identifies itself as the 1989 PUAJ Edition. Neither has the three Ocean routine signatures at the sampled addresses. A fresh 1,197-frame scripted recording from the Ocean target reached 154 redraws and 130 player updates.
-- The patch takes the Ocean archive snapshot directly. The Ocean TAP has six blocks with valid XOR checksums. Its 6,912-byte loading screen starts at offset 111, MD5 `8605b0815d9a3378997df5df8ba843e5`. SCR1 and `build_screen=nex` display it while patching. Pressing Enter adds no timed screen hold.
+- The 1.0 snapshot package took the Ocean archive snapshot directly. The Ocean TAP has six blocks with valid XOR checksums. Its 6,912-byte loading screen starts at offset 111, MD5 `8605b0815d9a3378997df5df8ba843e5`. SCR1 and `build_screen=nex` display it while patching. Pressing Enter adds no timed screen hold.
 
 ## Display decisions
 
@@ -57,9 +55,34 @@ All four combinations ran from the same recorded collision for 200 frames each. 
 
 The second Infinite Lives entry at 36797 changes an opcode and consumes later instructions as an operand. The alternate immunity at 39915 still enters the sound path. Startup resets the proposed inventory, bonus counters and life count. Five display cheats change the picture. The remaining movement, bonus, interaction and sound entries need their own event tests. The pilot report lists all 34 dispositions.
 
-To reproduce the package, stage the record's Ocean snapshot as `Batman.z80` with `batman.scr` beside it, then run `python nexclash.py patch Batman.z80 --nex -o build`. The package selects the plain output with its tape picture. The owner needs only `Batman.nxc` and `Batman.z80` to play. With the cheats off the bare NEX is 105,728 bytes, MD5 `b09d9c7fa45c4a25df8102c73dbbc780`. Adding Immunity, Infinite lives or both changes exactly 1, 1 or 2 bytes respectively.
+The original snapshot NXC was 22,564 bytes, MD5 `fee8e3c65d2e5296dd86357616042f62`. The new tape NXC keeps the same 105,728-byte default NEX, MD5 `b09d9c7fa45c4a25df8102c73dbbc780`. The four trainer combinations change 0, 1, 1 or 2 bytes. The highest bank is 47.
 
-The owner's NXC is 22,564 bytes, MD5 `fee8e3c65d2e5296dd86357616042f62`. OverSpec launched that package from its menu four times. All four combinations showed the selected cheats, the Ocean loading picture and movement in the first room. In each run, 2,618 room pixels changed after holding Q and P. The bare builds use at most bank 47 and carry no construction sites for the three game RAM banks.
+### Tape test copy
+
+The player supplies `Batman (1986)(Ocean)[48-128K].tap`, MD5 `371a3d3745f88359e7ac2d712837b591`. TAP1 has 1,382 copies taking 44,976 bytes from six blocks. The rest of the 49,152-byte game RAM starts as zero. There are zero TAP1 literal sites and zero NEX construction sites in game banks 5, 2 and 0. The loader displays bytes 111 through 7022 of the tape on Enter. The owner's 27,224-byte NXC has MD5 `09aa45e822f96c4d3de15aaa569559e7`. The packager varies its key and nonce on each run.
+
+Build with the record's snapshot staged under the name `Batman.z80`. Use the pinned Python and ZX0 environment.
+
+```sh
+python nexclash.py auto Batman.z80 --tape "$TAPE" --no-record --no-nxc -o build
+python -m nexclash.batman --tape-patch "$TAPE" Batman.z80 build/Batman_loading.nex build/Batman.nxc
+```
+
+### Enhanced experiment
+
+The four source tables hold 90 whole graphics. The painter undoes their stored orientation, keeps mask holes clear and gives opaque black its own index. Batman's two draw nodes use the two halves of one painted frame. The 151 rooms have distinct sets of three material shades. The 336 by 348 painting sheet has 31 top-row swatches and 45,680 editable pixels. Reading back an untouched sheet reproduces the development NEX exactly. Changing one ink pixel changes two bytes in bank 21, one per orientation.
+
+At each dirty rectangle the hook expands the game's wall buffer into colour. It follows all five lists through the dispatch at 0x8E1D. The source row, crop, shift and mirror select paint from the atlas. LDIX skips holes and writes every opaque pixel in list order. Generated pillars use both live game planes. The final copy takes the rectangle to Layer 2. UI copies clear their rectangles to transparency. The bitmap clear also clears Layer 2. While MMU0 holds paint, the private IM 2 vector points directly to 0xFFF4 because the displacement of the game's JR at 0xFFFF normally comes from ROM byte zero.
+
+The native walk covers rooms 8A40, 8940, 8840 and 8740. An independent model used the original background, blitter rows, ink, masks and ULA destination addresses. It checked 916 rectangles, 3,379 plots and 56,911 rows. It found zero wrong pixels in 928,064 room samples and 46,536 UI samples. Eight full-screen comparisons found zero stale or incorrect pixels across three transitions. Dropping opaque black overwrites produced 71,517 wrong pixels. This native route reached 21 graphic IDs. A separate source comparison covered all 109,603 frames of the archive recording, 118 rooms and 90 graphic IDs. It compared 82,690,648 static source pixels and counted 5,835 generated plots. Opacity matched throughout. All 3,804 source ink differences came from three rows of graphic 0x17, Batman's boot. The first mismatch occurred at frame 3,124. Routine 0x67B3 toggles the boot at runtime. The static atlas needs the animated boot before the full picture can be verified.
+
+In JNext, the original and Enhanced builds reached room 8740 at updates 398 and 270 under the same update-keyed input. Position first differed at update 181. In the Enhanced run, 34 of 711 same-room update intervals exceeded four video frames. Across a 200-frame native contact the timer was active for 125 frames in the original and 85 in Enhanced. In 4,500 video frames the two builds ran 585 and 715 updates. Enhanced took up to 26 video frames between same-room updates. Both looks honoured the selected cheats. The paced release remains open. The test folder contains the original-display tape patch plus both looks' OverSpec captures and the sheets.
+
+```sh
+python tools/asm2profile.py batman
+python -m nexclash.batman_layer2 Batman.z80 trial.nex --sheet artwork
+python -m nexclash.batman_layer2 Batman.z80 corrected.nex --painted returned.png --layout artwork/Batman_PAINTING_SPRITES_layout.json
+```
 
 ## Hardware checklist and open work
 
@@ -80,6 +103,8 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 - [local: Batman drawing order] A black pixel can belong to the player or to a later object. Colour equality lost the distinction 841,229 times.
 - [local: Batman object lists] The two player links can be drawn when absent from the scheduled-update list. Room art and pickups also reuse graphic IDs.
 - [local: Batman empty object link] A null link leads the geometry routine to byte 2 of the Sinclair ROM. Restoring all RAM at entry alone did not reproduce play.
+- [local: Batman paint paging] IM 2 reads a pointer through 0x39FF. A JR at 0xFFFF then fetches its displacement from 0x0000. Both reads matter while paging artwork.
+- [local: Batman moving boot] Routine 0x67B3 toggles three bitmap bytes starting at 0xCAC5. Recheck the live source after the start when painting animated graphics.
 
 ## Friction
 
@@ -93,3 +118,5 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 
 - 2026-11-28, stages 0 and 1, about 23 minutes, roughly 90 tool calls, no owner rounds. Investigated the Head Over Heels code for its display target, geometry and boot restoration. Recorded the feasibility blocker and delivered the separately labelled plain diagnostic.
 - 2026-11-28, stages 2 and 3. The maintainer chose the original presentation for 1.0. Both full recordings passed. The 371-second ROM audit found all four used ROM bytes correct on both outputs for each recording. The rebuild and verification were stamped. Delivered the NXC, target, player instructions and four captures for hardware review.
+
+- 2026-11-28, tape target and Enhanced experiment. Verified original-display reconstruction, painted all four graphic tables and measured native room changes and contact. Held Enhanced at the timing check.
