@@ -66,7 +66,7 @@
   ],
   "auto_record": false,
   "minutes": 45,
-  "note": "Seven independent 128K mission starts. Native differential requires cc, zlib and the OverSpec classic sources (NEXCLASH_OVERSPEC_CORE)."
+  "note": "Seven independent 128K mission starts. Menu tests boot all eight plain trainer selections through the six tape handovers. Native differential requires cc, zlib and OverSpec classic (NEXCLASH_OVERSPEC_CORE)."
  },
  "outputs": {
   "plain": {
@@ -104,7 +104,7 @@
    },
    "integration": {
     "level": "integrated",
-    "scope": "Original TAP reconstructs the NEX. Six native overlay loads with all eight trainer combinations."
+    "scope": "Six tape and six native handovers for each of eight trainer selections. Lives, credits and seconds checked in all seven missions with either colour setting."
    },
    "timing": {
     "level": "integrated",
@@ -139,11 +139,11 @@
  },
  "checked": {
   "deps": {
-   "asm/double_dragon_hooks.asm": "623524453e3adafa",
+   "asm/double_dragon_hooks.asm": "0fd13b9824a2407f",
    "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/double_dragon.json": "159109631af929fd",
+   "docs/profiles/double_dragon.json": "f629336e0ac18df3",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -152,8 +152,8 @@
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/double_dragon.py": "d564f4c5a47b6372",
-   "nexclash/double_dragon_verify.py": "7518aa0477c09f41",
+   "nexclash/double_dragon.py": "70fbca43681da489",
+   "nexclash/double_dragon_verify.py": "cd72ecb35148a915",
    "nexclash/engines.py": "e51492928470e814",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
@@ -185,11 +185,11 @@
  },
  "verified": {
   "deps": {
-   "asm/double_dragon_hooks.asm": "623524453e3adafa",
+   "asm/double_dragon_hooks.asm": "0fd13b9824a2407f",
    "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/double_dragon.json": "159109631af929fd",
+   "docs/profiles/double_dragon.json": "f629336e0ac18df3",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -198,8 +198,8 @@
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/double_dragon.py": "d564f4c5a47b6372",
-   "nexclash/double_dragon_verify.py": "7518aa0477c09f41",
+   "nexclash/double_dragon.py": "70fbca43681da489",
+   "nexclash/double_dragon_verify.py": "cd72ecb35148a915",
    "nexclash/engines.py": "e51492928470e814",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",

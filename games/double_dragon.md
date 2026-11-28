@@ -83,16 +83,25 @@ The stamped run checked 9,873 post-HALT calls including 56 transition calls, all
 
 The recording's fetch-count indices disagree with the natural classic 128K interval in 58 gameplay pairs. The native Next and original classic agree in all 58. Each mission uses its own recorded start. The per-update comparisons restore original recorded states. The two-player forks run forward with fresh inputs. A separate continuous 12,000-field mission-one fork matched all 1,886 update frames and compared state. Both players were active for 1,884 updates. One crowded fight initially took 25 fields for its third update instead of the original 24. Computing opacity before mirroring and shifting restored that deadline. Peak recorded occupancy was 35 of 64 slots per displayed set.
 
-The loader reconstructs its start and extra banks from the player's tape. It restores the IM 2 handler and printer-buffer graphics at boot, runs each game's own relocation stub, and preserves the options through game over and the ending. The final part loads its extra 1,360 bytes. With the colour fix off, the menu reconstructs the original opening snapshot and applies the selected POKEs there. Later tape-loaded overlays restore their original instructions in that mode.
+The loader reconstructs its start and extra banks from the player's tape. It restores the IM 2 handler and printer-buffer graphics at boot, runs each game's own relocation stub, and preserves the options through game over and the ending. The final part loads its extra 1,360 bytes. Round 3 added trainer persistence to the original tape path. See the checks below.
 
 For the verifier set `NEXCLASH_OVERSPEC_CORE` to OverSpec's `classic/` directory. A C compiler and zlib are required. This run used the local working copy based on OverSpec commit `00f286f`. The exact compiled core source set is identified in the pilot report. Run `python selftest.py --game double_dragon --verify --stamp` with the reference folder, Next ROM and ZX0 environment from the project playbook. To make the menu file from a verified sprite NEX, run `python -m nexclash.double_dragon START.z80 GAME.tap SPRITES.nex "Double Dragon.nxc"`. The Stage 1 screen comparison and Round 2 OverSpec menu, loading, movement and same-frame captures are in the pilot evidence folder.
 
 **Hardware round.** Cold boot from NextZXOS with the default options. Check the tape picture, both players joining, dense overlaps on a scroll, weapons and pickups crossing coloured scenery, and disappearance of sprites on game over. Listen to the beeper and compare pace through a busy fight. Check the top and bottom of the field for tearing. Finish the six handovers, final ending and restart with trainers selected. Record the core version and mission with any failure.
 
+## Round 3 trainer persistence
+
+With Cyan fighters off, the 128K snapshot still reads the player's original tape. The menu puts the trainer routine in unmapped RAM bank 1. All eight selections retain the original startup register header. With no trainer selected the entire visible 48K is byte-identical to the original start. With a trainer selected, the first IM 2 interrupt restores its original handler and the adjoining graphics from the player's tape. The native NEX already repairs this part of the printer buffer on boot.
+
+The original code checks the next stub's mission number. Only the successful branch and the rewind handoffs enter the trainer. It arms the actual relocation stub's final jump and applies the three chosen instruction values after the overlay arrives. The final stub gets to load and relocate its ending data first. Two jumps use seven bytes above the game's stack and the eight-byte gap between the graphics and the overlay. Bank 1 keeps a copy of the original IM 2 vectors during paging. The temporary worker saves and restores its bank-2 workspace. Each callback restores the original Z80 refresh seed used for enemies and sound. Gameplay, screen copying and input polling use their original instructions.
+
+The release unit test boots each colour-off menu selection and executes all six cassette handovers. The pilot also checks the three actual event branches on every installed mission in both colour modes. Event checkpoints fork the game at a death, credit spend or timer tick with the installed trainer opcodes retained. The original tape and both standalone NEX hashes are unchanged. On hardware, try Infinite lives alone with Cyan fighters off, pass two tape loads, and rewind after a later mission. Verify that credits and seconds still decrease.
+
 ## Lessons
 
 - [local: Double Dragon mission boundaries] The seven start snapshots contain seven overlays. Keeping each snapshot recovers all the recorded play and identifies all seven trainer sites.
 - [local: Double Dragon figure colours] A complete cycle of sort, save, draw, display and reverse restore exposes both overlap and inherited scenery ink. A final screen alone cannot identify a fixed figure colour.
+- [local: Double Dragon trainers] Test the firmware's colour-off snapshot across real tape handovers. Opening snapshot POKEs alone disappear when the tape replaces an overlay.
 - [local: Double Dragon loader] The short IM 2 handler has an exact source on the tape. An explicit two-byte copy preserves that origin below the automatic matcher's minimum run length.
 
 - [local: Double Dragon timing] Exercise two-player input from the busiest original draws. Recording-only interval equality missed a one-field stall after player two joined.
@@ -119,3 +128,5 @@ For the verifier set `NEXCLASH_OVERSPEC_CORE` to OverSpec's `classic/` directory
 2026-11-28. Stages 0 and 1, about 20 minutes, one outstanding figure-fill decision. Original-tape boot, all seven mission recordings, overlap and trainer checks completed. The owner's test folder is reserved for the verified clash fix.
 
 2026-11-28. Stages 2 and 3, about 70 minutes. The owner selected cyan at the start of the round. The full seven-mission verification stamped the uncommitted build on base `8c0f1b87`. The local main reference was `e759250f`. The brief reserves Git writes for the maintainer. The owner's test copy contains the original tape, menu patch, instructions and seven captures. Next is the physical hardware round.
+
+2026-11-28. Round 3, Stage 3. Added original-tape trainer persistence and repeated the seven-mission checks. The maintainer owns the commit.

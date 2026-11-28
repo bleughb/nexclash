@@ -27,7 +27,7 @@
   "tail": "FAILED: could not find a place for the start-up tail; use --tail ADDR",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "Round 2. Cyan and black native figures passed seven-mission pixel and interval checks. Physical Spectrum Next testing remains open.",
+ "outcome": "Cyan and black native figures passed seven-mission pixel and interval checks. All three trainers survive original tape and native mission loads. Physical Spectrum Next testing remains open.",
  "routines": [
   {
    "routine": 47785,

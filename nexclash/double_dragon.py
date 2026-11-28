@@ -220,12 +220,46 @@ class DragonPatch:
         from skoolkit import ROM128
 
         basic = Path(ROM128[1]).read_bytes()
+        for addr, code in ((0x0554, 'f1c9'), (0x0CF6, 'c1c9'), (0x1E7D, 'ed79c9')):
+            _expect(basic, addr, bytes.fromhex(code))
         low = basic[:8192]
         page[0x1D00:] = basic[0x3D00:]
         self.altrom_low = (25, low)
         self.extra_banks[12] = bytes(8192) + low
         self.hook_page_data = bytes(page)
         self.page = self.hook_page_data
+
+    def plain_support(self):
+        """Bank 1 is unmapped during play. The first selected trainer arms the IM 2 entry."""
+        page = bytearray.fromhex(self.hooks['plain'])
+        offset = self.sym['plain_image'] - 0xC000 - self.sym['plain_work']
+        gates = offset + self.sym['plain_gates']
+        page[gates : gates + 15] = bytes.fromhex(self.hooks['gate'] + self.hooks['portal'])
+        table = offset + self.sym['plain_levels']
+        for i, block in enumerate((6, 9, 11, 13, 15, 17, 19)):
+            main = self.blocks[block - 1][1:20727]
+            forward = 0
+            if i < 6:
+                forward = 0x9056 + _unique(main, '3cbeca61ea') + 2
+                stub = self.blocks[7 + 2 * i][1:151]
+                _expect(stub, (0x66 if i == 5 else 0x40), bytes.fromhex('c35690'))
+            rewind = bytes.fromhex('dd214ce111a00f3eff37cd5605c360ea')
+            returns = [0x9056 + j + len(rewind) - 3 for j in range(len(main)) if main.startswith(rewind, j)]
+            if len(returns) != (0 if i == 0 else 2 if i == 1 else 1):
+                raise ValueError('unexpected rewind sites in mission %d' % (i + 1))
+            sites = [self.layouts[i][k] for k in CONFIG[-3:]] + [forward] + returns
+            struct.pack_into('<6H', page, table + i * 12, *(sites + [0] * (6 - len(sites))))
+        _expect(self.blocks[3], 1 + 0xEAD7 - 0xE14C, bytes.fromhex('c35690ed4d'))
+        # Recover the first IRQ's temporarily borrowed bytes from their TAP origins.
+        saved = offset + self.sym['plain_original']
+        length = len(bytes.fromhex(self.hooks['arm']))
+        # Interrupts can be enabled after a real ROM cassette read. Keep
+        # the original IM 2 vectors valid while bank 1 is paged in.
+        vector = 1 + 0xE200 - 0xE14C
+        _expect(self.blocks[3], vector, bytes([0x5B]) * 257)
+        copies = [(3, 1 + 0xEADA - 0xE14C, 2, 1, saved), (6, 1, length - 3, 1, saved + 3), (3, vector, 257, 1, 0x2200)]
+        sites = [(1, 0, bytes(page[:saved])), (1, saved + length, bytes(page[saved + length :]))]
+        return copies, sites
 
     def package(self, src, bare, dest):
         fields = dict(file=self.tape.name, title='Double Dragon', zxdb_entry='1456')
@@ -236,9 +270,9 @@ class DragonPatch:
             build_screen='4128',
             trainers_played='Lives, credits and seconds are held independently.',
         )
+        arm = [(5, 0x1B5B + j, v) for j, v in enumerate(bytes.fromhex(self.hooks['arm']))]
         trainers = [
-            nxc.trn1(label, [(2, self.layouts[0][key] - 0x8000, 0)])
-            for key, label in zip(CONFIG[-3:], TRAINERS)
+            nxc.trn1(label, [(2, self.layouts[0][key] - 0x8000, 0), *arm]) for key, label in zip(CONFIG[-3:], TRAINERS)
         ]
         # Give the stock encoder original (unpatched) tape banks for its
         # source map. Added native CALLs and jumps belong in SIT1.
@@ -250,8 +284,23 @@ class DragonPatch:
             if b in (28, 29, 30)
         ]
         copies += self.extra_origins
+        support, literals = self.plain_support()
+        copies.extend(support)
+        original = nxc.snapshot_of(start, nxc.KIND_Z80)
+        plain_banks = dict(original.banks)
+        spare = bytearray(plain_banks[1])
+        _expect(spare, 0, bytes(len(spare)))
+        _expect(original.banks[2], 0x104E, bytes(8))
+        _expect(original.banks[5], 0x1B54, bytes(7))
+        for k, pos, n, _, dst in support:
+            spare[dst : dst + n] = self.blocks[k][pos : pos + n]
+        for _, dst, data in literals:
+            spare[dst : dst + len(data)] = data
+        plain_banks[1] = spare
+        header = nxc.start_header(start)
+        plain_start = nxc.start_snapshot(header, plain_banks)
         copies.sort(key=lambda x: (nxc.ORDER.index(x[3]), x[4]))
-        table = nxc.tape_table(nxc.start_header(start), zlib.crc32(start), copies, [])
+        table = nxc.tape_table(header, zlib.crc32(plain_start), copies, literals)
         native = Path(bare).read_bytes()
         # nxc.make derives both its bank sources and changed sites from the
         # table. Its standard matcher is allowed to choose short literals.
@@ -296,7 +345,7 @@ class DragonPatch:
                 data = st.block(tag)(nxc.zx0(sites))
             blocks.append((tag, data))
         f = nxc.seal(f[: nxc.CHECK_AT], blocks, st)
-        if nxc.apply(f, game=self.raw) != native or nxc.original_with_pokes(f, self.raw, []) != start:
+        if nxc.apply(f, game=self.raw) != native or nxc.original_with_pokes(f, self.raw, []) != plain_start:
             raise ValueError('packaged NEX or original differs')
         Path(dest).write_bytes(f)
         return f
@@ -338,6 +387,8 @@ def unit_tests(patch, src, dest):
     """Every tool-menu selection, with and without the fix, against independent expected bytes."""
     from collections import Counter
 
+    from .double_dragon_verify import plain_handovers
+
     checks = Counter()
     blob = patch.package(src, patch.output, dest)
     tape, original = patch.raw, Path(src).read_bytes()
@@ -355,6 +406,9 @@ def unit_tests(patch, src, dest):
                 for index in selected:
                     addr = patch.layouts[0][CONFIG[-3:][index - 1]]
                     expected[addr - 0x8000] = 0
+            if bank == 5 and selected:
+                arm = bytes.fromhex(patch.hooks['arm'])
+                expected[0x1B5B : 0x1B5B + len(arm)] = arm
             if banks[bank] != expected:
                 checks['trainer banks!'] += 1
         off = nxc.original_with_pokes(blob, tape, selected)
@@ -364,8 +418,18 @@ def unit_tests(patch, src, dest):
         for index in selected:
             address = patch.layouts[0][CONFIG[-3:][index - 1]]
             base.banks[2][address - 0x8000] = 0
-        if result.banks != base.banks:
+        if selected:
+            bank = bytearray(base.banks[5])
+            arm = bytes.fromhex(patch.hooks['arm'])
+            bank[0x1B5B : 0x1B5B + len(arm)] = arm
+            base.banks[5] = bank
+        if (
+            result.banks[1] == base.banks[1]
+            or any(result.banks[b] != expected for b, expected in base.banks.items() if b != 1)
+            or nxc.start_header(off) != nxc.start_header(original)
+        ):
             checks['original trainers!'] += 1
+        checks['plain tape handovers'] += plain_handovers(off, patch, selected)
         checks['menu combinations'] += 2
     return checks
 
@@ -402,8 +466,12 @@ def auto(a, z80, name, out, say):
         failures = [key for key in options if key.endswith('!')]
         errors.extend(failures)
         say(
-            'Unit      : %d menu selections, %s'
-            % (options['menu combinations'], 'FAILED ' + repr(failures) if failures else 'PASSED')
+            'Unit      : %d menu selections, %d plain tape handovers, %s'
+            % (
+                options['menu combinations'],
+                options['plain tape handovers'],
+                'FAILED ' + repr(failures) if failures else 'PASSED',
+            )
         )
         totals = Counter()
         for recording in a.rzx or []:

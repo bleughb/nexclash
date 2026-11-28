@@ -689,3 +689,263 @@ setup:  nextreg $50,56
         nextreg $15,1
         ret
         SAVEBIN "dd_setup.bin",setup,$-setup
+
+; Original 128K tape path. NXC's colour-off output is a .z80. Only a
+; selected trainer installs this one-shot IM 2 entry. The native NEX
+; restores these printer-buffer bytes before entering the game.
+        ORG $5b5b
+plain_arm:
+        push af
+        push bc
+        ld a,$11
+        ld bc,$7ffd
+        out (c),a
+        jp plain_first
+plain_arm_end:
+        SAVEBIN "dd_arm.bin",plain_arm,plain_arm_end-plain_arm
+
+; Seven bytes immediately above the game's empty stack. The other
+; eight are the gap between the graphics block and the main overlay.
+        ORG $5b54
+plain_gate:
+        push af
+        push bc
+        ld a,$11
+        jp plain_page
+        ASSERT $ == $5b5b
+        SAVEBIN "dd_gate.bin",plain_gate,$-plain_gate
+        ORG $904e
+plain_page:
+        ld bc,$7ffd
+        out (c),a
+        jp plain_enter
+        ASSERT $ == $9056
+        SAVEBIN "dd_portal.bin",plain_page,$-plain_page
+
+; Executed from spare 128K bank 1. Keep the game's graphics intact:
+; lend the worker a small piece of bank 2 only while the game is
+; stopped, restore it before returning. No code runs per frame.
+        ORG $c000
+plain_enter:
+        ld a,r                   ; eight gate fetches and this two-fetch LD
+        ld b,0
+        ld c,10+9
+        jr plain_save
+plain_first:
+        ld a,r                   ; seven instead of eight on the first IRQ
+        ld b,1
+        ld c,9+9
+plain_save:
+        ; Restore the game's refresh seed on leaving the callback. The game
+        ; reads R for enemies and sound. Bit 7 does not count M1 fetches.
+        bit 7,a
+        jr nz,.high_r
+        sub c
+        and $7f
+        jr .keep_r
+.high_r:
+        sub c
+        or $80
+.keep_r:
+        ld (plain_return_r),a
+        ld a,b
+        push hl
+        push de
+        push ix
+        ld (plain_sp),sp
+        ld sp,$ff00
+        ld (plain_initial),a
+        or a
+        jr z,.copy
+        ld a,($933d)
+        ld (plain_image+plain_choices-plain_work),a
+        ld a,($9356)
+        ld (plain_image+plain_choices-plain_work+1),a
+        ld a,($b923)
+        ld (plain_image+plain_choices-plain_work+2),a
+.copy:  ld hl,plain_work
+        ld de,$d000
+        ld bc,plain_size
+        ldir
+        ld hl,plain_image
+        ld de,plain_work
+        ld bc,plain_size
+        ldir
+        ld hl,(plain_sp)
+        ld (plain_stack),hl
+        ld a,(plain_initial)
+        ld (plain_boot),a
+        jp plain_work
+plain_back:
+        ld sp,$ff00
+        ld hl,$d000
+        ld de,plain_work
+        ld bc,plain_size
+        ldir
+        ld sp,(plain_sp)
+        pop ix
+        pop de
+        pop hl
+        pop bc
+        ld a,(plain_initial)
+        or a
+        jr z,.normal
+        pop af
+        ld (plain_hl),hl
+        ld hl,plain_arm
+        push hl
+        jr .return
+.normal:
+        pop af
+        ld (plain_hl),hl
+        ; The ROM's normal OUT (C),A / RET changes back to bank 0.
+        ; Its POP BC / RET and POP AF / RET tails restore both registers
+        ; on the original stack before the selected continuation.
+.return: push af
+        ld hl,$0554
+        push hl
+        push bc
+        ld hl,$0cf6
+        push hl
+        ld hl,(plain_hl)
+        ld bc,$7ffd
+        ld a,(plain_return_r)
+        ld r,a                   ; nine more fetches through the ROM tails
+        ld a,$10
+        jp $1e7d
+plain_return_r: db 0
+plain_initial: db 0
+plain_sp: dw 0
+plain_hl: dw 0
+
+plain_image:
+        DISP $8000
+plain_work:
+        ld sp,(plain_stack)       ; original stack, with saved registers
+        ld ix,0
+        add ix,sp
+        ld sp,plain_work_end
+        ld a,$10
+        ld bc,$7ffd
+        out (c),a
+        ld a,(plain_boot)
+        or a
+        jr z,.dispatch
+        ; Restore the original IM 2 handler and following graphics.
+        ld hl,plain_original
+        ld de,plain_arm
+        ld bc,plain_arm_end-plain_arm
+        ldir
+        ld hl,plain_gates
+        ld de,plain_gate
+        ld bc,7
+        ldir
+        ld de,plain_page
+        ld bc,8
+        ldir
+        ld a,1
+        jr .install
+.dispatch:
+        ld l,(ix+10)              ; return address of replacement CALL
+        ld h,(ix+11)
+        ld a,h
+        cp $ea
+        jr z,.loaded
+        cp $c0
+        ld hl,$ead7               ; rewind: opening loader's final JP
+        ld de,$ea60
+        jr nc,.arm_stub
+        ld hl,$eaa0               ; next stage's actual relocation stub
+        ld a,($5b13)
+        cp 6
+        jr nz,.forward
+        ld hl,$eac6               ; last stub loads and relocates the ending
+.forward:
+        ld de,$ea61
+.arm_stub:
+        ld (hl),$cd
+        inc hl
+        ld (hl),LOW plain_gate
+        inc hl
+        ld (hl),HIGH plain_gate
+        jr .resume
+.loaded:
+        ; Put back the stub's own JP after it has executed our CALL.
+        dec hl
+        ld (hl),$90
+        dec hl
+        ld (hl),$56
+        dec hl
+        ld (hl),$c3
+        ld de,$9056
+        ld (ix+10),e
+        ld (ix+11),d
+        ld a,($5b13)
+.install:
+        dec a
+        add a,a
+        ld e,a
+        add a,a
+        add a,e
+        add a,a                   ; twelve bytes per mission
+        ld e,a
+        ld d,0
+        ld hl,plain_levels
+        add hl,de
+        ld de,plain_choices
+        ld b,3
+.trainer:
+        ld a,(de)
+        inc de
+        ld c,(hl)
+        inc hl
+        push hl
+        ld h,(hl)
+        ld l,c
+        ld (hl),a
+        pop hl
+        inc hl
+        djnz .trainer
+        ld b,3                    ; forward, rewind, optional second rewind
+        ld a,$cc                  ; CALL Z
+.hook:
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ex de,hl
+        ld e,a
+        ld a,h
+        or l
+        jr z,.skip
+        ld (hl),e
+        inc hl
+        ld (hl),LOW plain_gate
+        inc hl
+        ld (hl),HIGH plain_gate
+.skip:
+        pop hl
+        ld a,$cd
+        djnz .hook
+        jr .done
+.resume:
+        ld (ix+10),e
+        ld (ix+11),d
+.done:
+        ld a,$11
+        ld bc,$7ffd
+        out (c),a
+        jp plain_back
+plain_stack: dw 0
+plain_boot: db 0
+plain_choices: db $3d,$35,$3d
+plain_original: ds plain_arm_end-plain_arm
+plain_gates: ds 15
+plain_levels: ds 7*12
+        ; Private stack for the worker, also backed up and restored.
+        ds 32
+plain_work_end:
+        ENT
+plain_size EQU plain_work_end-plain_work
+        SAVEBIN "dd_plain.bin",$c000,$-$c000
