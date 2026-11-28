@@ -389,6 +389,7 @@
  "title": "Metabolis",
  "notes": [
   "Archive plus five supplemental recordings, 35752 total frames. 25/29 direct CFBB calls and all 14 D79A calls reached. The four remaining literal calls are outside the original engine dispatch and return closure (3,218 PCs).",
-  "Over 3200 frames, keeping player paint changed ink beyond the figure on 419 stores. Suppressing figure paint changed the exact-value placement predicate on 15 reads. The assembled shadow passed all 5,110 placement reads. The continuous wipe reads altered stack scratch at frame 715, and the diagnostic takes 74 updates to the original's 105 in 429 interrupts. See games/metabolis.md."
+  "Over 3200 frames, keeping player paint changed ink beyond the figure on 419 stores. Suppressing figure paint changed the exact-value placement predicate on 15 reads. The assembled shadow passed all 5,110 placement reads. The continuous wipe reads altered stack scratch at frame 715, and the diagnostic takes 74 updates to the original's 105 in 429 interrupts. See games/metabolis.md.",
+  "Round 3 moved hook scratch to page 26 and recovered 105/105 pickup updates. At the same attract hook exit both machines had taken one interrupt and had SP $6038. Five bytes below SP differed. A title wipe returned 21 different masks in 138 stack-area reads. With 48K contention, the original and diagnostic completed 7,344 and 3,297 archive updates and disagreed on 19 of 138 title stack masks. The private diagnostic is blocked before sprite integration."
  ]
 }

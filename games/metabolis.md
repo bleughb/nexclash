@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2 has a private attribute-shadow diagnostic. The six recording checks and original dispatch review are complete. The continuous stack test and free-running pace test block sprite integration and delivery.
+Stage 2 has a private diagnostic with the original attribute shadow, a private hook stack and 28 MHz plot and wipe windows. The game reads stale interrupt-stack bytes as picture data. Independent clocks give different mask bytes even when both runs reach the same hook with the same SP.
 
-Resume at the stack read in “Round 2”. Use the title-start diagnostic and the pickup continuation to check both memory and timing before adding hardware sprites. Keep the original TOSEC target and both trainers default off.
+Resume at the attract and pickup interrupt comparisons in Round 3. A fix must preserve the original interrupt's game-stack effects and timing during screen transitions. Keep the original TOSEC target and both trainers default off.
 
 ## Inputs and plain boot
 
@@ -95,6 +95,32 @@ With natural instruction timing, the pickup start and its 184-frame O hold produ
 
 All four diagnostic trainer builds booted, with byte differences of 0, 1, 1 and 2 from the default. At 600 frames after the first life update the gauges were 21, 31, 21 and 31. The heartbeat interval was 16 in all four of these runs. The stage 1 heartbeat and lethal-tick tests below distinguish the trainer. The loading SCR remains staged. The release engine, stamp, menu package, OverSpec capture and player test copy are pending.
 
+## Round 3
+
+### Private stack and interrupt timing
+
+The 34 patch sites enter 1,119 bytes of ROM gateways. Page 26 contains the same gateways, 819 bytes of code and state, and the private stack at $2180. A gateway saves SP before any temporary call or push. It restores the original SP before executing displaced game stack operations. The wipe's PUSH DE belongs to the original game. Page 27 still holds the game-readable attributes. Page 28 supplies pristine high ROM when the game reads the active hook page as picture data. The two-byte jump at E8A7 preserves E8A9, the saved interrupt return in the TOSEC target. Simulated NEXLOAD passed for the 54-byte tail at $4000. Diagnostic MD5 `87a0441893a949a977562b72665ef693`.
+
+The boundary test compares every ordinary RAM store and the stack from at least SP minus 256 through the game stack top. It counts interrupts inside displaced instructions separately. A balanced PUSH BC / POP BC at E345 failed at $601B in wizard exit.
+
+Independent free-running clocks give a counterexample even at the same video frame, hook exit and SP. At attract exit 47 both runs had taken one interrupt and reached E8AE with SP $6038. The original interrupt landed at E8AA on the game stack. The diagnostic interrupt landed at $2283 with private SP $217E at 28 MHz. Five game-stack bytes differed, including $602E ($0A original, $73 diagnostic). In pickup frame 201 both interrupts ran at the caller's speed on the game stack. They landed at D113 and D134 respectively. Fourteen bytes differed at the same D118 rejoin with SP $6020. Moving only the interrupt handler to another stack would leave these two cases unresolved.
+
+The title wipe read 138 bytes in $5FC0 through $6049. The two runs returned different masks on 21 reads. At $601C the original returned $DB and the diagnostic returned $07. Both masked zero at $4B1C. None of the 21 differing masks changed an output for the same input pixel byte.
+
+### Pace and patterns
+
+The standard speed macros latch and restore the programmed speed. The paired plotters and the 6,144-byte wipe passes keep 28 MHz across their original inner loops. The title mask processes a scanline per hook. The colour wheel processes a 640-cell sweep and spaces the updates across the original loop time. An initial per-cell version used about 307 original-clock T-states per CFF3 fetch and made 73 updates in 429 pickup interrupts. A complete-figure clock window brought this fetch down to about 85 T-states. In 16 pickup frames, 38 complete plot windows restored the caller's clock at each of the four incoming speeds.
+
+In free play the original and revised diagnostic each completed 105 updates in pickup, 31 in contact, 150 in rising and 19 in wizard exit. The pickup room transition still took 12 interrupts against the original's 10. Attract made 768 E706 iterations and finished 13 wipes on each side in 2,089 frames. The original and patched first wipe finishes were frames 29 and 23. With key 1 held at the title, both completed 214 updates in 1,300 interrupts. The first update moved from frame 447 to 444. On the revised title test, 281 interrupts entered at 28 MHz. These measurements use a fractional-clock SkoolKit model, without ULA contention.
+
+The six recorded-state runs checked 3,739,477 hook exits, 4,124,378 attribute accesses and 5,110 placement reads. There were zero attribute or placement mismatches. Temporary hook instructions left no scratch in game RAM. The wipe's original 258,048 pushes accounted for all 516,096 bytes written below entry SP. The original interrupt ran inside 867 reference spans. Omitting the interrupt in the isolated branch produced a different stack window on all 867. The 449-frame regression read $DB again at $6010. Both bytes of a graphics word were also checked at all 65,536 possible HL values, including the wrap at $FFFF.
+
+The archive RZX executed 7,344 DB04 entries. Holding the last observed port values gave 4,097 original and 2,360 patched updates without ULA contention. With 48K contention at the base clock, the original matched all 7,344 update entries in the recording (7,341 distinct frames with updates), and the diagnostic reached 3,297 in 32,428 interrupts (55.11% difference). The same model gave 154 versus 212 updates from the held-key title, with first updates at frames 473 and 455. In attract mode both counts were 768 and both sides completed 12 wipes. At the same 47th exit, 14 game-stack bytes differed. The title wipe read different values on 19 of 138 stack-area mask reads. All four shorter gameplay clips retained their original update totals.
+
+The offline pattern check traced 1,917,074 source rows. Packing the target snapshot's 378 observed row-address sequences produced 358 distinct four-bit tiles occupying 45,824 bytes. Ten keys differed from their target data and five showed multiple live images. The packed ink masks need a live fallback and a verified opacity mask for black detail.
+
+All four private trainer NEX files booted. Default, life only, heartbeat only and both differed from default by 0, 1, 1 and 2 bytes. The life readings 600 frames after the first life update were 15, 31, 15 and 31. Heartbeat was 16 throughout this title check. At +300 frames from archive frame 1,000 the four diagnostic life/heart readings were 29/14, 30/14, 29/15 and 30/15. The loading picture is staged. Sprite output, composition proof, release record, stamp, NXC and test copy are pending.
+
 ## Trainers
 
 There is one archive POKE. Its original-byte field is 0. The original TOSEC and RZX code at 55202 (D7A2) is C0, RET NZ. Replacing it with C9, RET, bypasses periodic life-force updates. The archive calls it Immunity. In mid-game it held life force at 30. Enabled before starting from the original TOSEC title, it also suppressed the initial fill. At 600 frames after the first D7A2 hit, the gauge was 0, against 14 in the control. Drop this POKE.
@@ -126,6 +152,8 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 
 ## Lessons
 
+- [local: interrupt-stack masks] Returning SP and matching update totals still allowed 21 wrong title wipe masks. Compare corresponding exits on independent clocks, including the actual interrupt return PC, stack and speed.
+
 - [local: screen mask reads old stack] A graphics hook left $69 at $6010. The later wipe read it in place of $DB. Preserve scratch between events when checking this title.
 
 - [tool nexclash.survey] A fixed-memory limit hid every proximity flag above BFFF in a 48K game. The full instruction map exposed three flagged figure calls.
@@ -145,3 +173,5 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - 2026-11-28. Intake rechecked on base e759250. Original-release comparison, full caller census, two trainer controls and plain boot completed. Five supplemental recordings, two failed rendering experiments, one user brief. Coverage and stage 1 feasibility remain open.
 
 - 2026-11-28. Round 2 on c8223230. Attribute boundary checks and dispatch review complete. The private NEX failed continuous stack and natural pace checks. No release stamp.
+
+- 2026-11-28. Round 3 on 4dd6f601. Private hook stack and banked speed windows tested. Independent interrupts still leave different game-readable bytes. Sprite integration and the player release are blocked.
