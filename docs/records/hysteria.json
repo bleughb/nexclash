@@ -47,10 +47,12 @@
  ],
  "modules": [
   "hysteria",
-  "pixel_ownership"
+  "pixel_ownership",
+  "hysteria_atlas"
  ],
  "own_modules": [
-  "hysteria"
+  "hysteria",
+  "hysteria_atlas"
  ],
  "data": [
   "asm/hysteria_hooks.asm",
@@ -74,47 +76,48 @@
  "checks": [
   "asm2profile:hysteria"
  ],
- "excluded": "Stage 2. Only the plain conversion can be stamped. The sprite diagnostic misses update, interrupt and beeper timing.",
+ "excluded": "Stage 2. The plain conversion passes its stamp. The sprite diagnostic misses update, interrupt and beeper intervals on the recording and both retail routes.",
  "status": {
   "build": "Plain rebuild and sprite diagnostic",
-  "software": "8,545 pictures match native figure colours and ownership. 4,880 beeper gaps exceed one scanline.",
+  "software": "8,545 wait-exit pictures match. Retail totals match on two routes. Recorded beeper timing misses one scanline in 4,784 gaps.",
   "hardware": "Untested",
-  "next": "Retain the completed picture before the first ground pass and meet the native EI and sound deadlines."
+  "next": "Restore the first wait entry and subsequent EI phase with sprite preparation active."
  },
  "diagnostic": {
   "command": "python -m nexclash.hysteria INPUT.z80 OUTPUT.nex",
-  "retail_nex_md5": "841b3021fe974f1057e62b88abf82288",
-  "archive_nex_md5": "4ff7d37a2d95b8d61324b44adffdb130",
-  "nxc_md5": "d3d90bdcc69f57a4748924b4f8bb7bdd",
+  "retail_nex_md5": "2260043e0c273d7f53990eccac608e83",
+  "archive_nex_md5": "4aedb653432b15f1a2f170773e6c5bbc",
+  "nxc_md5": "b073172675d455882d44900f125eac68",
   "build_screen": "nex",
   "trainers": [
    "Infinite energy",
    "Move after contact"
-  ]
+  ],
+  "required_next_memory_mb": 2
  },
  "feasibility": {
   "decision": "Keep the sprite build diagnostic. The plain conversion is the rebuild target.",
-  "next_experiment": "Latch the completed bitmap and figure state before the first ground pass. Reduce the cost of colour pattern updates and prove the scroll return phase with the renderer active.",
+  "next_experiment": "Measure the work up to the first retail wait at $8EBF and through entry to $AA5A. Move or shorten the variable work before EI while preserving the wait-exit DMA and the three measured scroll durations.",
   "pacing": {
    "coverage": "18,952 recording frames. Separate 1,200-field retail runs with real interrupt delivery.",
-   "result": "Retail original 443 updates and 746 IRQs, sprite diagnostic 411 and 708. A separate raster-only probe matches every update, interrupt and beeper gap on both movement routes.",
+   "result": "Integrated raster DMA preserves all 8,545 recorded scroll durations. Both retail routes reach 443 updates and 746 IRQs. Only 2 of 442 update intervals match per route. In the recording, 4,784 beeper gaps exceed one scanline.",
    "evidence": [
-    "games/hysteria.md#timing"
+    "games/hysteria.md#round-4-measurements"
    ]
   },
   "dependencies": {
    "coverage": "3,230,684 ordered screen reads and 8,545 completed gameplay pictures.",
-   "result": "Zero RGB333, ownership, stale-slot, ordered screen-read or mirror differences. At scroll entry 6,443 of 8,545 native screens have already changed since the wait.",
+   "result": "All 8,545 completed wait-exit screens and ownership masks match the recording. Zero sprite RGB333, ownership, stale-slot or ordered screen-read differences. On the two free-running retail routes 349 and 381 pictures differ from the corresponding original update.",
    "evidence": [
-    "games/hysteria.md#ownership-and-border-publication"
+    "games/hysteria.md#round-4-measurements"
    ]
   }
  },
  "checked": {
   "deps": {
-   "asm/hysteria_hooks.asm": "b34564c89fd32313",
+   "asm/hysteria_hooks.asm": "dd21d0b4d6bdc567",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/hysteria.json": "03a6bbd09450d4a2",
+   "docs/profiles/hysteria.json": "6e10f8e143c175fe",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -126,7 +129,8 @@
    "nexclash/engines.py": "3036aa3001429b18",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "6833ddcc6f142ab6",
+   "nexclash/hysteria.py": "596d330b48d96486",
+   "nexclash/hysteria_atlas.py": "ef98f161ac2bc5d7",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
@@ -147,7 +151,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "02343338cef858e1",
+   "recipe": "ba2c38d7369a7a73",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"

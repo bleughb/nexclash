@@ -1,12 +1,20 @@
 """Hysteria's sparse sprite diagnostic. Build from either native starting snapshot."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from . import nextboot, z80tonex
-from .hooklib import CMP_R as CMP
+
+from . import hysteria_atlas, nextboot, z80tonex
+from .hooklib import CMP_R as CMP  # noqa: F401 - exported engine contract
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria.json"
+GATES = 0x6208
+GATE_DIGESTS = {
+    "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
+    "fed6bfd65ee5da66fc0e409ea35bb6aa8096684702c5f059a84c2775f1fb683f",
+}
+LATE_SITES = {"ground", "sky", "middle", "low_band", "print8", "print1", "reset"}
 SITES = (
     (0xA0F9, "ed73baaa", "regular"),
     (0x9995, "ed73baaa", "giant"),
@@ -21,7 +29,8 @@ SITES = (
     (0xAB7B, "cd3fad", "print1"),
     (0x8EC3, "cd8aa3", "begin"),
     (0x8EEA, "cd9f91", "normal"),
-    (0x8EE7, "cd3fa5", "finish"),
+    (0x8EBF, "cd5aaa", "finish"),
+    (0x8ECC, "cdb0a2", "scroll"),
     (0xAC34, "01ff17", "reset"),
 )
 
@@ -47,14 +56,8 @@ class HysteriaPatch:
         hooks = load_profile()["hooks"]
         syms = {name: int(addr, 16) for name, addr in hooks["syms"].items()}
         self.retail_setup = syms["setup_retail"]
-        start = 0x386E
-        rom = bytes.fromhex(hooks["rom"])
-        self.slot1 = (24, start + len(rom))
-        self.altrom = (start, self.slot1[1] + 20)
+        self.gates = bytes.fromhex(hooks["rom"])
         self.stub_extra = bytes.fromhex(hooks["setup"])
-        page = bytearray(8192)
-        page[start - 8192 : start - 8192 + len(rom)] = rom
-        self.page = bytes(page)
         work = bytearray(16384)
         code = bytes.fromhex(hooks["work"])
         work[: len(code)] = code
@@ -67,11 +70,10 @@ class HysteriaPatch:
                 if not (x % 2 or y % 16):
                     offset = syms["addresses"] - 0x6000 + 2 * index
                     work[offset : offset + 2] = addr.to_bytes(2, "little")
-        self.extra_banks = {
-            12: self.page + bytes(8192),
-            15: bytes(work),
-            16: bytes(8192) + bytes(lookup),
-        }
+        groups = syms["colour_groups"] - 0x6000
+        for group, attr in enumerate(hysteria_atlas.ATTRIBUTES, 1):
+            work[groups + attr] = group << 4
+        self.extra_banks = {16: bytes(8192) + bytes(lookup)}
         # Pages 34..41 hold the 128 possible ULA ink/paper/brightness pairs.
         # Each high nibble of coverage and image bits expands to four pixels.
         tables = bytearray()
@@ -91,28 +93,39 @@ class HysteriaPatch:
         for bank in range(4):
             start = bank * 16384
             self.extra_banks[17 + bank] = bytes(tables[start : start + 16384])
-        calls = {"finish", "print1", "print8", "begin", "normal"}
+        calls = {"scroll", "finish", "print1", "print8", "begin", "normal"}
+        late = syms["late_sites"] - 0x6000
         self.sites = []
         for addr, old, name in SITES:
             opcode = 0xCD if name in calls else 0xC3
             jump = bytes([opcode]) + syms[name].to_bytes(2, "little")
-            self.sites.append((addr, bytes.fromhex(old), jump))
+            if name in LATE_SITES:
+                work[late : late + 5] = addr.to_bytes(2, "little") + jump
+                late += 5
+            self.sites.append((addr, bytes.fromhex(old), jump, name))
+        self.extra_banks[15] = bytes(work)
 
     def apply(self, snap):
         bank_numbers = (5, 2, snap.port7ffd & 7 if snap.is128 else 0)
         changes = {}
-        for addr, old, new in self.sites:
+        for addr, old, new, name in self.sites:
             bank = bank_numbers[(addr - 0x4000) // 16384]
             pos = addr % 16384
             if snap.banks[bank][pos : pos + len(old)] != old:
                 raise ValueError(f"unexpected Hysteria instruction at {addr:04x}")
-            changes.setdefault(bank, []).append((pos, new))
+            if name not in LATE_SITES:
+                changes.setdefault(bank, []).append((pos, new))
         if not snap.is128:
             table = bytes((4 * i & 224) if i < 192 else 0 for i in range(256))
             if snap.banks[5][0x1B00:0x1C00] != table:
                 raise ValueError("unrecognised retail row-address table")
         self.setup_call = 0xD000 if snap.is128 else self.retail_setup
         self.keep_printer_buffer = snap.is128
+        start = GATES - 0x4000
+        if sha256(snap.banks[5][start:0x2300]).hexdigest() not in GATE_DIGESTS:
+            raise ValueError("unexpected Hysteria gate area at 6208")
+        changes.setdefault(5, []).append((start, self.gates))
+        self.extra_banks.update(hysteria_atlas.build(snap.read))
         for bank, sites in changes.items():
             data = bytearray(snap.banks[bank])
             for pos, new in sites:
@@ -124,12 +137,16 @@ def build(source, output):
     path = Path(output)
     patch = HysteriaPatch()
     result = z80tonex.convert(str(source), str(path), patch=patch, quiet=True)
-    path.write_bytes(z80tonex.automap_off(path.read_bytes()))
+    image = bytearray(z80tonex.automap_off(path.read_bytes()))
+    image[8] = 1  # Coloured atlas pages require an expanded-memory Next.
+    path.write_bytes(image)
     return result
 
 
 def is_hysteria(snap):
     if snap.machine not in ("48K", "128K"):
+        return False
+    if sha256(bytes(snap.memory[GATES:0x6300])).hexdigest() not in GATE_DIGESTS:
         return False
     return all(
         bytes(snap.memory[addr : addr + len(old) // 2]).hex() == old
