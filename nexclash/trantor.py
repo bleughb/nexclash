@@ -193,8 +193,8 @@ class OwnershipPatch(ParticlePatch):
                 (0x7036, 'e5f5219673', 'intro_xor'),
                 (0x6bc4, '210050', 'intro_retire')):
             hook(pc, old, target, 0xc3)
-        hook(0xd24c, 'c5e5dd4e00', 'right_row', 0xc3)
-        hook(0xd2a9, 'c5e5dd5e00', 'left_row', 0xc3)
+        hook(0xd246, 'dd2a82fb', 'right_row', 0xc3)
+        hook(0xd2a3, 'dd2a82fb', 'left_row', 0xc3)
         for pc in (0xea77,0xe28b,0xe2b6,0xe630,0xd604):
             hook(pc, 'cd3ad5', 'copy_gate')
         for pc, old, target, op in (
@@ -207,7 +207,7 @@ class OwnershipPatch(ParticlePatch):
                 (0xebcc, 'cd28d3', 'restore_gate', 0xcd),
                 (0xebb1, 'cd4ad2', 'large_right', 0xcd),
                 (0xebbd, 'cda7d2', 'large_left', 0xcd),
-                (0xec19, '1aae77', 'object_gate', 0xcd),
+                (0xec0e, '1101ff', 'shift_end' if accelerated else 'object_gate', 0xcd),
                 (0xde1a, '1aae77', 'dot_gate', 0xcd),
                 (0xeb11, 'b67723', 'shield_gate', 0xcd),
                 (0xd5f5, '7ea277', 'wipe_gate', 0xcd),
@@ -219,6 +219,8 @@ class OwnershipPatch(ParticlePatch):
             hook(pc,old,target,op)
         if accelerated:
             for pc, old, target, op in (
+                    (0xebd2, 'e5f5dd7e0d', 'shift_begin', 0xc3),
+                    (0xebf1, 'f1e607', 'rotate_begin', 0xc3),
                     (0xeaeb, '3a6bfb', 'fast_done', 0xc3),
                     (0xe62d, 'cde8dd', 'fast_dots', 0xcd),
                     (0xe2b3, 'cde8dd', 'fast_dots', 0xcd),
@@ -232,9 +234,15 @@ class OwnershipPatch(ParticlePatch):
         irq_entry = bytes.fromhex('ed910700cd0000ed910703c9')
         self.sites.append((0xfe20, bytes(len(irq_entry)), irq_entry))
 
+    def apply(self, snap):
+        from .trantor_atlas import build
+        if self.extra_banks[15][self.symbols['border_mode'] - 0x8000]:
+            self.extra_banks.update(build(snap.read))
+        super().apply(snap)
+
 
 def build_diagnostic(snapshot, output):
-    """Build the panel and ship diagnostic from its tested Go! release and verify both boot modes."""
+    """Build the sprite timing diagnostic from the Go! release and verify both boot modes."""
     from hashlib import md5
     from pathlib import Path
     from . import nextboot, z80tonex
@@ -258,7 +266,7 @@ def build_diagnostic(snapshot, output):
 if __name__ == '__main__':
     import argparse
 
-    parser = argparse.ArgumentParser(description='Build the Trantor panel and ship diagnostic')
+    parser = argparse.ArgumentParser(description='Build the Trantor sprite timing diagnostic')
     parser.add_argument('snapshot')
     parser.add_argument('output')
     args = parser.parse_args()

@@ -69,10 +69,12 @@
   "z80tonex",
   "nextboot",
   "trantor",
-  "pixel_ownership"
+  "pixel_ownership",
+  "trantor_atlas"
  ],
  "own_modules": [
-  "trantor"
+  "trantor",
+  "trantor_atlas"
  ],
  "data": [
   "docs/profiles/trantor.json",
@@ -99,38 +101,38 @@
  ],
  "status": {
   "engine_col": "New engine (trantor.md)",
-  "build": "Stage 2 panel and ship diagnostic with six trainers.",
-  "software": "Playfield, panel and ship pixel checks pass. Update pace, beeper gaps and continuous screen reads differ.",
+  "build": "Stage 2 sprite timing diagnostic with six optional trainers.",
+  "software": "All 3,206 paired pictures pass. 468/468 updates, 467 different intervals, 21 beeper gaps exceed one scanline.",
   "hardware": "Untested",
-  "next": "Reduce tile preparation and split the display DMA around native sound edges. Repeat the continuous comparison."
+  "next": "Reduce the worst-case owner and pattern work, then restore the native interrupt and update phase."
  },
- "excluded": "Stage 2 diagnostic. Physical update intervals, beeper gaps and continuous game screen reads differ. Only the plain conversion is checked.",
+ "excluded": "Stage 2 diagnostic. Physical update times, sound gaps and uninterrupted screen reads differ. The checked recipe builds the plain conversion.",
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/trantor.md#panel-ship-and-timing"
+    "games/trantor.md#atlas-shadow-screen-and-physical-timing"
    ],
-   "coverage": "3,000 physical frames from the idle checkpoint. All 529 original playfield copies inspected.",
-   "result": "420 player updates against 468. All 419 comparable intervals differ. Of 1,822 beeper gaps, 25 exceed one scanline of error. A full display DMA crosses original EAR edges at every eligible line 257 in 57 copies."
+   "coverage": "3,000 physical fields and 2,442 archive composer calls at a common starting phase.",
+   "result": "468/468 updates. All 467 intervals differ. 1,802/1,823 sound gaps fall within 224 T. 492 composer calls exceed budget even with the raster wait removed."
   },
   "dependencies": {
    "evidence": [
-    "games/trantor.md#panel-ship-and-timing"
+    "games/trantor.md#atlas-shadow-screen-and-physical-timing"
    ],
-   "coverage": "24,840 archive frames, two continuations, 226 opening poses, and a separate uninterrupted input-stream comparison.",
-   "result": "3,206 paired playfield pictures pass. No HUD pixel errors on 16,387 eligible archive inputs in either FLASH phase. The first 564,807 continuous game screen reads agree, then the reader and address differ."
+   "coverage": "24,840 archive frames, paired continuations, physical idle and packed-start screen-read comparisons.",
+   "result": "3,206 paired playfield pictures and 226 opening poses pass. Physical stream agrees for 615,276 reads. Recorded-interrupt replay agrees on all 702,972 reads and 2,570 screen CRCs."
   },
-  "decision": "Retain the round 3 diagnostic. Release verification remains open.",
-  "next_experiment": "Fit preparation inside the original copy budget and preserve interrupt service during display transfers. Recheck physical timing and full ordered reads."
+  "decision": "Keep the sprite package as a timing diagnostic. Stamp the plain recipe as checked.",
+  "next_experiment": "Shorten the over-budget compositor paths and schedule the foreground return against the native variable-cost path. Re-run the physical sound and screen-read checks."
  },
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/trantor_draw.asm": "f2e154fcd723591e",
-   "asm/trantor_hooks.asm": "34062f4ddce4a25b",
-   "asm/trantor_owners.asm": "2714dd2e3752bb36",
+   "asm/trantor_draw.asm": "56b2c1a742463d29",
+   "asm/trantor_hooks.asm": "cd949f17392f3c15",
+   "asm/trantor_owners.asm": "407f0d9ba32736d4",
    "asm/trantor_ship.asm": "479f33815e0049bd",
-   "docs/profiles/trantor.json": "0e49d9a749790219",
+   "docs/profiles/trantor.json": "86e21a680c7c1107",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
@@ -140,10 +142,11 @@
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/trantor.py": "6f97a302902861ad",
+   "nexclash/trantor.py": "ec5aae34af901ea3",
+   "nexclash/trantor_atlas.py": "ff02c91b4d3eb074",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "b8caa66539e7aa28",
+   "recipe": "8e886d627d2afdfa",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
@@ -152,9 +155,9 @@
   "asm/lib/hlib_speed.asm"
  ],
  "diagnostic": {
-  "command": "python -m nexclash.trantor \"Trantor - The Last Stormtrooper (1987)(Go!).z80\" trantor-panel-ship.nex",
-  "nex_md5": "a2e1f4eaa251a78edcbb9e0ecbe89074",
-  "package_md5": "e0263df76feee02ad0604c9f55f9be67",
+  "command": "python -m nexclash.trantor \"Trantor - The Last Stormtrooper (1987)(Go!).z80\" trantor-diagnostic.nex",
+  "nex_md5": "9ff473c194826d520b5ecbfd51265ed7",
+  "package_md5": "84d04ccbcc20816f40a3db85d6beb6c9",
   "build_screen": "nex",
   "trainers": [
    "Infinite energy",

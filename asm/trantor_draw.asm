@@ -107,19 +107,40 @@ object_number:
         ENDIF
         ENDM
 
+pose_bytes EQU $9b00
 paint_right:
-        POSE_BYTE 19,$ae,0
-        POSE_BYTE 18,$ae,0
-        POSE_BYTE 17,$af,0
-        POSE_BYTE 16,$af,0
-        POSE_BYTE 15,$af,0
-        ret
+        ld de,paint_right_row
+        jr paint_pose
 paint_left:
-        POSE_BYTE 19,$af,1
-        POSE_BYTE 18,$af,1
-        POSE_BYTE 17,$af,1
-        POSE_BYTE 16,$ae,1
-        POSE_BYTE 15,$ae,1
+        ld de,paint_left_row
+paint_pose:
+        ld (.row+1),de
+        call stage_pose
+        ld b,64
+.loop:  push bc
+        push hl
+.row:   call paint_right_row
+        pop hl
+        ld de,32
+        add hl,de
+        ld de,5
+        add ix,de
+        pop bc
+        djnz .loop
+        ret
+paint_right_row:
+        POSE_BYTE 0,$ae,0
+        POSE_BYTE 1,$ae,0
+        POSE_BYTE 2,$af,0
+        POSE_BYTE 3,$af,0
+        POSE_BYTE 4,$af,0
+        ret
+paint_left_row:
+        POSE_BYTE 0,$af,1
+        POSE_BYTE 1,$af,1
+        POSE_BYTE 2,$af,1
+        POSE_BYTE 3,$ae,1
+        POSE_BYTE 4,$ae,1
         ret
 paint_pose_byte:
         push hl
@@ -133,10 +154,15 @@ paint_pose_byte:
         ret
 
 shield_byte:
-        ld c,a
-        ld b,a
-        ld a,16
-        jr write_mask
+        push de
+        call mark_row
+        call map_row
+        pop de
+        ld a,e
+        sub 2
+        add hl,a
+        ld (hl),17
+        ret
 wipe_byte:
         ld a,d
         cpl
@@ -164,11 +190,10 @@ write_mask:
         EDUP
         ret
 
-toggle_object:
-        or a
-        ret z
+paint_object:
+        ; $ff01 holds the game's fully shifted object. Each row of this
+        ; native XOR rectangle visits a different set of bitmap bytes.
         push hl
-        push af
         ld a,(ix+2)
         call object_number
         ld (xor_owner),a
@@ -181,58 +206,94 @@ toggle_object:
         ld d,high ink_table
         ld a,(de)
         ld (hl),a
-        pop af
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,11
+        add hl,de
+        ld a,(hl)
+        inc a
+        ld (.width+1),a
+        inc hl
+        ld c,(hl)
         pop hl
-        jr toggle
+        ld de,$ff01
+.width: ld b,0
+        push hl
+.byte:  ld a,(de)
+        or a
+        jr z,.skip
+        push bc
+        push de
+        push hl
+        call toggle
+        pop hl
+        pop de
+        pop bc
+.skip:  inc de
+        inc hl
+        djnz .byte
+        pop hl
+        push de
+        ld de,32
+        add hl,de
+        pop de
+        dec c
+        jr nz,.width
+        ret
+
 toggle_particle:
-        push af
+        ; The native mask address is $f302 + x%8. One bit changes.
+        ld b,a
+        xor (hl)
+        and b
+        ld c,a
+        push de
+        call mark_row
+        call map_row
+        pop de
+        ld a,e
+        sub 2
+        add hl,a
+        ld e,(hl)
+        ld a,(mapped)
+        ld d,a
+        ld a,e
+        and $fe
+        ld b,a
+        ld a,d
+        add a,42
+        nextreg $50,a
+        ld a,b
+        cp 14
+        jr z,.undo
+        ld (hl),e
+        ld a,c
+        neg
         ld a,14
-        ld (xor_owner),a
-        pop af
+        adc a,0
+        jr .write
+.undo:  ld a,(hl)
+.write: ld e,a
+        ld a,d
+        nextreg $50,a
+        ld (hl),e
+        ret
 toggle: ld b,a
         xor (hl)
         ld c,a
         call mark_row
         call map_row
         ld a,(xor_owner)
-        ; Six 8K pages for each object's underlying pixels.
+        ; The underlay uses six pages per painter. Access both pages
+        ; together for the whole byte, including partially covered rows.
+        ld ixl,a
         ld e,a
         add a,a
         add a,e
         ld e,a
         ld a,(mapped)
         add a,e
-        ld (under_page),a
-        ld d,8
-.bit:   rlc c
-        rlc b
-        jr nc,.next
-        ld e,(hl)
-        ld a,e
-        and $fe
-        ld (prev_owner),a
-        ld a,(xor_owner)
-        ld ixl,a
-        ld a,(prev_owner)
-        cp ixl
-        ld a,(under_page)
-        nextreg $50,a
-        jr z,.undo
-        ld (hl),e
-        ld a,c
-        and 1
-        or ixl
-        ld e,a
-        jr .write
-.undo:  ld e,(hl)
-.write: ld a,(mapped)
-        nextreg $50,a
-        ld (hl),e
-.next:  inc hl
-        dec d
-        jr nz,.bit
-        ret
-
+        jp xor_pair
 restore_rows:
         ; HL=save, DE=bitmap. The packed save advances five, bitmap 32.
         ld bc,0
@@ -400,6 +461,7 @@ show_owners:
         call z,copy_screen_cpu
         xor a
         ld (tile_id),a
+        ld (send_count),a
         ld hl,$6400
 .tile:  ld (owner_base),hl
         ld a,(tile_id)
@@ -411,7 +473,8 @@ show_owners:
         or a
         jr z,.next
         ld (hl),0
-        call pack_owners
+        call atlas_lookup
+        call nc,pack_owners
 .next:  ld hl,(owner_base)
         inc hl
         inc hl
@@ -427,45 +490,40 @@ show_owners:
         jr .tile
 
 pack_owners:
-        xor a
-        ld (used),a
-        ld de,packed
+        ; A grid tile lies wholly inside one 8K ownership page. Each row
+        ; begins 256 samples after the last. Its colours change at row 8.
+        ld hl,owner_colours
+        ld de,right_colours
+        ld bc,18
+        ldir
         ld hl,(owner_base)
-        ld b,16
-.row:   push bc
-        push hl
-        push de
-        ; hl = bitmap byte. h-$64 is the attribute row.
         ld a,l
         and 31
-        ld c,a
+        ld e,a
         ld a,h
         sub $64
-        ld h,0
-        ld l,a
-        DUP 5
-        add hl,hl
-        EDUP
-        ld b,0
-        add hl,bc
-        ld bc,$6100
-        add hl,bc
-        ld (attr_ptr),hl
-        pop de
-        pop hl
+        ld d,32
         push hl
-        call owner_col_byte
-        inc hl
-        call owner_col_byte
+        ld l,e
+        ld h,0
+        ld e,a
+        mul d,e
+        add hl,de
+        ld de,$6100
+        add hl,de
+        ld (attr_ptr),hl
         pop hl
-        ld bc,32
-        add hl,bc
-        pop bc
-        djnz .row
+        call map_row
+        ld de,packed
+        ld ixh,0
+        call pack_half
+        call pack_half
+        ld a,ixh
+        ld (used),a
         ld a,(border_mode)
         or a
         jp nz,stage_tile
-        ld a,(used)
+        ld a,ixh
         or a
         jp nz,publish
         ld a,(tile_id)
@@ -473,48 +531,73 @@ pack_owners:
         nextreg $38,0
         ret
 
-owner_col_byte:
+right_colours EQU $9900
+pack_half:
         push hl
         push de
         ld hl,(attr_ptr)
-        ld a,(hl)
+        ld c,(hl)
         inc hl
+        ld a,(hl)
+        ld b,high ink_table
+        ld hl,owner_colours+15
+        ld d,a
+        ld a,(bc)
+        ld (hl),a
+        inc b
+        ld a,(bc)
+        dec hl
+        ld (hl),a
+        ld c,d
+        ld a,(bc)
+        ld (right_colours+14),a
+        dec b
+        ld a,(bc)
+        ld (right_colours+15),a
+        ld hl,(attr_ptr)
+        ld de,32
+        add hl,de
         ld (attr_ptr),hl
-        ld l,a
-        ld h,high ink_table
-        ld a,(hl)
-        ld (owner_colours+15),a
-        inc h
-        ld a,(hl)
-        ld (owner_colours+14),a
         pop de
         pop hl
+        ld a,8
+.row:   push af
         push hl
-        push de
-        call map_row
-        pop de
+        ld b,high owner_colours
+        DUP 2, half
+        IF half
+        ld b,high right_colours
+        ENDIF
         DUP 4
         ld c,(hl)
-        inc hl
-        ld b,high owner_colours
+        inc l
         ld a,(bc)
         swapnib
-        ld ixh,a
+        ld ixl,a
         ld c,(hl)
-        inc hl
+        inc l
         ld a,(bc)
-        or ixh
+        or ixl
         ld (de),a
         inc de
-        ld c,a
-        ld a,(used)
-        or c
-        ld (used),a
+        or ixh
+        ld ixh,a
+        EDUP
         EDUP
         pop hl
+        inc h
+        pop af
+        dec a
+        jp nz,.row
         ret
 
 finish_screen:
+        ld hl,shown_kind
+        ld de,shown_kind+1
+        xor a
+        ld (hl),a
+        ld bc,127
+        ldir
         ld a,(border_mode)
         or a
         call nz,wait_border
@@ -536,8 +619,6 @@ finish_screen:
         ret
 
 mapped: db 0
-under_page: db 0
-prev_owner: db 0
 xor_owner: db 0
 mask_owner: db 2
 copy_src: dw 0
@@ -560,13 +641,13 @@ owner_base: dw 0
 attr_ptr: dw 0
 used: db 0
 dirty: ds 128
-scenery_attrs: ds 512
+scenery_attrs EQU $9000          ; border renderer, disjoint in use from particle trial
         ALIGN 256
 owner_colours:
         db 0,0,1,15,1,15,1,15,1,15,1,15,1,15,1,15,1,15
 outer_state: dw 0
 
-border_mode: db 0               ; 1=ordinary DMA, 2=CPU screen copy, 0=immediate trial
+border_mode: db 0               ; 1=inactive shadow, 2=legacy CPU copy, 0=immediate trial
 pending: ds 128
 cache_address:
         ld a,(tile_id)
@@ -583,22 +664,54 @@ cache_address:
         rr l
         ret
 stage_tile:
+        ld a,(used)
+        or a
+        jp z,stage_hide
+        call cache_address
+        push hl
         ld a,(tile_id)
         ld e,a
         ld d,0
-        ld hl,pending
+        ld hl,shown_kind
         add hl,de
-        ld (hl),1
-        ld a,(used)
-        or a
-        ret z
-        inc (hl)
-        call cache_address
-        ex de,hl
+        ld a,(hl)
+        ld (hl),2
+        pop hl
+        cp 2
+        jr nz,.write
+        push hl
+        ld de,packed
+        ld b,128
+.compare:
+        ld a,(de)
+        cp (hl)
+        jr nz,.changed
+        inc hl
+        inc de
+        djnz .compare
+        pop hl
+        ret
+.changed:
+        pop hl
+.write: ex de,hl
         ld hl,packed
         ld bc,128
         ldir
-        ret
+        ld a,2
+        jp stage_send
+
+stage_hide:
+        ld a,(tile_id)
+        ld e,a
+        ld d,0
+        ld hl,shown_kind
+        add hl,de
+        ld a,(hl)
+        ld (hl),0
+        or a
+        ret z
+        ld a,1
+        jp atlas_mark
 
 ; Line 257 is in the vertical border. Compare both parts of the raster.
 ; The loop leaves interrupts enabled when the original caller enabled them.
@@ -625,18 +738,13 @@ publish_border:
         or a
         ret z
         cp 2
-        jr nz,.dma
+        jr nz,.flip
         call wait_border
         call copy_screen_cpu
         jr .upload
-.dma:   nextreg $50,14
-        ld hl,screen_dma
-        ld bc,(dma_end-screen_dma)*256+$6b
-        otir
-        call wait_border
-        ld a,$87
-        out ($6b),a
-        call restore_attrs
+.flip:  call wait_hidden
+        call prepare_shadow
+        call enable_panel_split
 .upload:ld hl,pending
         ld b,128
 .scan:  ld a,(hl)
@@ -654,17 +762,265 @@ publish_border:
         jr .next
 .send:  push hl
         push bc
+        dec c
+        jr nz,.atlas
         call cache_address
+        jr .publish
+.atlas: ld a,(tile_id)
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        ld de,atlas_pending
+        add hl,de
+        ld a,(hl)
+        nextreg $50,a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ex de,hl
+.publish:
         call publish_from
         pop bc
         pop hl
 .next:  inc hl
         djnz .scan
         ret
-screen_dma:
-        db $83,$c3,$7d
-        dw $4000,6912
-        db $54,2,$50,2,$ad
-        dw 0
-        db $82,$cf
-dma_end:
+publish_end:
+
+; A player tile may contain an enemy, shield, particle, or wipe. Select
+; the prepared window only when the live ownership plane matches exactly.
+atlas_lookup:
+        ld a,(border_mode)
+        or a
+        ret z
+        ld hl,(owner_base)
+        call map_row
+        ld (atlas_live),hl
+        ; Empty dirty tiles include restored rectangles and transparent pose margins.
+        ld b,16
+.blank: push hl
+        xor a
+        DUP 16
+        or (hl)
+        inc l
+        EDUP
+        pop hl
+        or a
+        jr nz,.paint
+        inc h
+        djnz .blank
+        call stage_hide
+        scf
+        ret
+.paint: ld a,($fba8)
+        cp 18
+        jp nc,atlas_miss
+        add a,a
+        add a,a
+        add a,88
+        ld c,a
+        ld a,($fb4c)
+        or a
+        jr z,.face
+        inc c
+        inc c
+.face:  ld hl,($fb80)
+        ld a,l
+        and 31
+        ld b,a
+        ld hl,(owner_base)
+        ld a,l
+        and 31
+        sub b
+        inc a
+        cp 6
+        jp nc,atlas_miss
+        cp 3
+        jr c,.half
+        sub 3
+        inc c
+.half:  ld b,10
+        ld d,b
+        ld e,a
+        mul d,e
+        ld a,e
+        ld (atlas_strip+1),a
+        ld a,c
+        ld (atlas_page),a
+        ld de,($fb80)
+        or a
+        sbc hl,de
+        ld de,528
+        add hl,de
+        ld a,h
+        cp 10
+        jp nc,atlas_miss
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld l,h
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld (atlas_pixel_offset),hl
+        add hl,hl
+        ld de,(atlas_strip)
+        add hl,de
+        ex de,hl
+        ld hl,(atlas_live)
+        ld a,(mapped)
+        ld c,a
+        ld a,(atlas_page)
+        call atlas_compare
+        jr nz,atlas_miss
+        ld a,(tile_id)
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        ld de,atlas_pending
+        add hl,de
+        ld bc,(atlas_strip)
+        push hl
+        ld hl,(atlas_pixel_offset)
+        add hl,bc
+        ld bc,$600
+        add hl,bc
+        ex de,hl                  ; DE = packed pattern address
+        pop hl
+        ld a,(atlas_page)
+        cp (hl)
+        ld (hl),a
+        inc hl
+        jr nz,.changed
+        ld a,(hl)
+        cp e
+        jr nz,.changed
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp d
+        jr nz,.changed
+        push hl
+        ld a,(tile_id)
+        ld l,a
+        ld h,high shown_kind
+        ld a,(hl)
+        pop hl
+        cp 3
+        scf
+        ret z
+.changed:
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld a,(tile_id)
+        ld l,a
+        ld h,high shown_kind
+        ld (hl),3
+        ld a,3
+stage_send:
+        ld hl,send_count
+        inc (hl)
+atlas_mark:
+        ld hl,pending
+        ld e,a
+        ld a,(tile_id)
+        add a,l
+        ld l,a
+        jr nc,.store
+        inc h
+.store: ld (hl),e
+        scf
+        ret
+atlas_miss:
+        or a
+        ret
+atlas_end:
+shown_kind EQU $9800
+atlas_live: dw 0
+atlas_page: db 0
+atlas_strip: dw 0
+atlas_pixel_offset: dw 0
+atlas_pending EQU $a000-384     ; unused upper end of work page, border modes only
+
+; The Copper returns to bank 5 after the last playfield pixel. Fill bank 7
+; while it is inactive; LDI groups let the native beeper interrupt each byte.
+prepare_shadow:
+        nextreg $50,14
+        ld hl,$4800
+        ld de,$0800
+        ld a,128
+        call copy_groups
+        ld hl,$5900
+        ld a,(use_scenery)
+        or a
+        jr z,.attrs
+        xor a
+        ld (use_scenery),a
+        ld hl,scenery_attrs
+.attrs: ld de,$1900
+        ld a,16
+copy_groups:
+        DUP 32
+        ldi
+        EDUP
+        dec a
+        jr nz,copy_groups
+        ret
+prepare_end:
+
+; The Copper selects the complete surface in the right border of row 63.
+; Issue the sprite-port writes while the playfield is hidden. Reserve two
+; scanlines per upload, plus the normal interrupt's beeper and slot scan.
+send_count: db 0
+wait_hidden:
+        ld a,(send_count)
+        cp 38
+        jr c,.calculate
+        ld a,37
+.calculate:
+        add a,a
+        ld e,a
+        ld a,78
+        sub e
+        ld e,a                    ; latest offset from row 192
+        ld bc,$243b
+.poll:  ld a,$1e
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        and 1
+        ld h,a
+        ld a,$1f
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        ld l,a
+        ld a,$1e
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        and 1
+        cp h
+        jr nz,.poll
+        or a
+        ld a,l
+        jr nz,.high
+        sub 192
+        jr c,.poll
+        jr .check
+.high:  add a,64
+.check: cp e
+        jr nc,.poll
+        ret

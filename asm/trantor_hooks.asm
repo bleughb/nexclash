@@ -54,6 +54,49 @@ death_exit:
         jp $e33a
 
         INCLUDE "trantor_owners.asm"
+; Run the native mirror and bit shifts at the caller clock. Raw copies and
+; ownership work use the surrounding fast window. The IRQ thunk ends at $fe2b.
+shift_suspended EQU $fe2c
+shift_begin:
+        push af
+        xor a
+        ld (shift_suspended),a
+        bit 0,(ix+13)
+        call nz,suspend
+        pop af
+        push hl
+        push af
+        ld a,(ix+13)
+        jp $ebd7
+rotate_begin:
+        ld a,(shift_suspended)
+        or a
+        call z,suspend
+        pop af
+        and 7
+        jp $ebf4
+suspend:
+        push hl
+        ld hl,($feff)
+        ld a,h
+        cp $fe
+        jr nz,.done
+        ld a,l
+        cp $20
+        jr nz,.done
+        call fast_end
+        ld a,1
+        ld (shift_suspended),a
+.done:  pop hl
+        ret
+shift_end:
+        push af
+        ld a,(shift_suspended)
+        or a
+        call nz,fast_start
+        pop af
+        jp object_gate
+
 rom_end:
         ASSERT rom_end < $3d00
         SAVEBIN "trantor_rom.bin",$386e,rom_end-$386e

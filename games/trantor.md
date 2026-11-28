@@ -2,9 +2,19 @@
 
 ## Next session
 
-Stage 2. The panel and opening ship pass their pixel checks. The playfield still matches at all 3,206 paired copier returns. The diagnostic makes 420 player updates in the original's 468. Sound and continuous screen reads also differ. The owner's current package is **Trantor panel and ship test.nxc**. The checked recipe builds the plain conversion.
+Stage 2. The owner's **Trantor.nxc** is a sprite timing diagnostic. It reaches all 468 player updates, although all 467 intervals differ. The registered recipe and checked stamp cover the plain conversion. The branch is add-trantor. Inputs are under reference-local/trantor. The round 4 probes and their results are in runs/trantor/to-test.
 
-Worktree add-trantor. Inputs live under reference-local/trantor. The round 3 comparison scripts, recordings of observations, captures and package recipe live under runs/trantor/to-test.
+## Atlas, shadow screen and physical timing
+
+The diagnostic builds 36 banks of validated player strips from the player's Go! dump. Each of the 18 poses has two facings. Six strips per facing cover byte alignment, and vertical padding permits a 16-row window across either end. An exact comparison of 256 owner samples guards each lookup. Mixed tiles use the live packer. Both paths retain the original black mask. Actor, particle and shield hooks write ownership in batches. The native object mirror and shifts run at the calling clock. All 32 phase/clock trials preserved the caller clock and IRQ vector. The native HUD routine from DI to EI retained its original cost and R value in all 32 tests.
+
+The game keeps its original bank 5 bitmap, backing stores and stack. Copper selects bank 7 after the HUD and selects bank 5 again after the playfield. During this inactive period interruptible LDI instructions prepare the next bank 7 playfield. The sprite upload uses the same hidden interval. In 3,000 physical fields the detector saw no screen DMA and no bad publication windows. Across 514 completed publications, 30,192,808 during-publication samples and 67,763,174 stable samples passed. The archive, idle and contact recordings passed 2,570, 517 and 119 paired playfield checks. All 226 opening poses passed, and the panel retained its original colours in both FLASH phases.
+
+The normal gameplay loop runs freely. Its HALTs occur in special sequences. Matching the number of updates leaves the timing open. The original and diagnostic median intervals were 411,837 and 419,143.75 T. Both produced 1,823 beeper edges. Including the first edge, 21 gaps exceeded a 224 T scanline. The largest error was 1,327,863 T. Even with instant raster scheduling, 492 of 2,442 ordinary archive composers returned late, by up to 60,007.250 T. The worst case was archive frame 10637. Any pacing scheme must first fit these over-budget paths.
+
+Round 3's first different read followed a premature timeout. At update index 853 the original timer had 21 left and the diagnostic entered death with zero. Both four-byte random generators still agreed. Only two native instructions sampled R in the archive, and both received their recorded values. At read 564,808 the original ammo routine read 0x40 at 0x4048 from PC 0xDD01. The diagnostic cleared the window and read zero at 0x4800 from PC 0xD78D. In the new build 615,276 consecutive physical reads match. The physical packed-start replay has 1,541 different screen CRCs. Supplying the archive's 5,233 foreground timer reads gives all 702,972 ordered reads and 2,570 matching copier CRCs. Replaying all 23,126 accepted archive interrupts at their recorded native instruction boundaries also reproduces every read and copier CRC, with the unmodified timer handler executing. The independent 48K replay produced the same ordered-read SHA-256. Physical pacing remains open.
+
+All six trainers start off. The original Go! tape supplies the patching picture. The game-specific reference inputs, individual trainer effects and on-board checklist appear below. The current package MD5 is 84d04ccbcc20816f40a3db85d6beb6c9. Hardware remains untested.
 
 ## Inputs and boot
 
@@ -86,7 +96,7 @@ The round 2 border NXC passed all 64 byte-for-byte applications and cold boots i
 
 The owner's design keeps original colours and black lines, includes moving actors, pickups and effects, and adds no white outline. HUD and menus keep their original display. Enhanced colours are deferred. DivMMC automap is off. The intended sprite setup is 128 slots. Gameplay memory, original pace, interrupts and sound are acceptance criteria.
 
-The panel and ship diagnostic uses build_screen=nex with the tape artwork. All 64 selections booted through the menu into gameplay for 3,350 physical fields each. Release still needs matching physical update and sound intervals and continuous screen-read equivalence over the archive. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and both DMA routes on a Next.
+The current sprite timing diagnostic uses build_screen=nex with the tape artwork. All 64 selections booted through the menu into gameplay for 3,350 physical fields each. Release still needs matching physical update and sound intervals and continuous screen-read equivalence over the archive. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and the bank 5 to bank 7 raster split on a Next with the atlas banks available.
 
 ## Lessons
 
@@ -116,3 +126,5 @@ The panel and ship diagnostic uses build_screen=nex with the tape artwork. All 6
 2026-11-28. Stage 2. Assembled the renderer, compared three recording routes, measured three publication and clock variants, tested the trainer package and reproduced the HUD and timing blockers. Physical Next testing is outstanding.
 
 2026-11-28. Round 3, stage 2. Captured the live HUD, opening ship and both display routes. A full-screen DMA crosses original beeper edges, and the uninterrupted run diverges. The six-trainer package remains a diagnostic.
+
+2026-11-28. Round 4, stage 2. Prepared the player atlas, replaced the display DMA, measured the remaining over-budget updates, and reproduced all archive reads under recorded interrupts. Installed the six-trainer diagnostic and checked the plain recipe.

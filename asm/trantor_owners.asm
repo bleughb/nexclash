@@ -101,53 +101,52 @@ native:
         dw fn
         ENDM
 
-; At the row entry the five pose bytes can live in any game bank, including
-; slot 4. Fetch them before paging in the owner code. Each word on the
-; stack holds two adjacent bytes with the first in its high half.
-        MACRO POSE_ROW label,worker,reverse
-label:  push bc
-        ld b,(ix+0)
-        ld c,(ix+1)
-        push bc
-        ld b,(ix+2)
-        ld c,(ix+3)
-        push bc
-        ld b,(ix+4)
-        push bc
-        NATIVE worker
-        pop bc
-        pop bc
-        pop bc
-        pop bc
-        push bc
+; Read the complete pose through the original game mapping, including
+; poses crossing $9fff. The work page is accessible at $0000 and $8000.
+stage_pose:
         push hl
-        IF reverse
-        ld e,(ix+0)
-        jp $d2ae
-        ELSE
-        ld c,(ix+0)
-        jp $d251
-        ENDIF
-        ENDM
-        POSE_ROW right_row,paint_right,0
-        POSE_ROW left_row,paint_left,1
+        ld l,(ix+2)
+        ld h,(ix+3)
+        nextreg $50,30
+        nextreg $54,4
+        ld de,pose_bytes-$8000
+        ld bc,320
+        ldir
+        nextreg $54,30
+        pop hl
+        ld ix,pose_bytes
+        ret
+right_row:
+        ld ix,($fb82)
+        call track_right
+        jp $d24a
+left_row:
+        ld ix,($fb82)
+        call track_left
+        jp $d2a7
+track_right:
+        NATIVE paint_right
+        ret
+track_left:
+        NATIVE paint_left
+        ret
 
 large_right:
         NATIVE large_begin
+        call track_right
         call $d24a
         NATIVE large_end
         ret
 large_left:
         NATIVE large_begin
+        call track_left
         call $d2a7
         NATIVE large_end
         ret
 
 object_gate:
-        ld a,(de)
-        NATIVE toggle_object
-        xor (hl)
-        ld (hl),a
+        NATIVE paint_object
+        ld de,$ff01
         ret
 
 dot_gate:
@@ -315,3 +314,59 @@ intro_retire:
         nextreg $15,1
         ld hl,$5000
         jp $6bc7
+
+; Compare a candidate atlas tile with all live ownership tags. Slot 4 is
+; safe across IM 2. Restore the work mapping before returning to its code.
+atlas_compare:
+        nextreg $50,a
+        ld a,c
+        nextreg $54,a
+        set 7,h
+        ld b,16
+.row:   push hl
+        DUP 16
+        ld a,(de)
+        cp (hl)
+        jr nz,.miss
+        inc de
+        inc l
+        EDUP
+        pop hl
+        inc h
+        djnz .row
+        xor a
+        nextreg $54,30
+        ret
+.miss:  pop hl
+        nextreg $54,30
+        ret
+
+; HL traverses live tags in slot 0 and DE their underlay in slot 4.
+; The surveyed IM 2 handlers use neither slot during these byte stores.
+xor_pair:
+        nextreg $54,a
+        ld d,h
+        set 7,d
+        ld e,l
+        ld ixh,8
+.bit:   rlc c
+        rlc b
+        jr nc,.next
+        ld a,(hl)
+        and $fe
+        cp ixl
+        jr z,.undo
+        ld a,(hl)
+        ld (de),a
+        ld a,c
+        and 1
+        or ixl
+        jr .store
+.undo:  ld a,(de)
+.store: ld (hl),a
+.next:  inc hl
+        inc de
+        dec ixh
+        jr nz,.bit
+        nextreg $54,30
+        ret
