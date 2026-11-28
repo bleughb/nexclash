@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2 has a private diagnostic with the original attribute shadow, a private hook stack and 28 MHz plot and wipe windows. The game reads stale interrupt-stack bytes as picture data. Independent clocks give different mask bytes even when both runs reach the same hook with the same SP.
+Stage 2 has a private attribute-shadow diagnostic. Read the Round 4 measurements below and the pilot's REPORT.md. The original update clock and game-readable interrupt stack still differ over complete runs.
 
-Resume at the attract and pickup interrupt comparisons in Round 3. A fix must preserve the original interrupt's game-stack effects and timing during screen transitions. Keep the original TOSEC target and both trainers default off.
+Start at the held-key title wipe in frame 429. Both interrupts reach E028 with SP $603A. The saved HL and BC differ because the two loops have processed different numbers of bytes. The next pickup counterexample is the D6DB rejoin in frame 206. Preserve the original TOSEC target and both default-off trainers.
 
 ## Inputs and plain boot
 
@@ -26,9 +26,7 @@ The staged 15,001-frame analysis reported zero coverage gaps because its proximi
 | D10E, tile writer | 2 of 2 | 148,482 entries. |
 | E086, screen transition | 2 of 3 | The proximity flag at E143 concerns a transition. |
 
-Three of the original four flags were figure calls. At D9DB the wizard is erased as he leaves the player's room. Nine initial continuations missed it. A closer start in room 55 and ordinary Q+O reached it in 76 frames. The pointed-hat figure can also be seen in room 40 at archive frame 3,167 (wizard-room-original.png).
-
-Five new recordings in the Metabolis reference folder supplement the archive. No game state was poked to reach these paths. Each was independently replayed and its embedded start checked byte for byte. The attract recording starts from the original TOSEC file. The others start from the specified archive state.
+Nine initial continuations missed wizard erase at D9DB. Room 55 with Q+O reached it in 76 frames. The wizard is visible in room 40 at archive frame 3,167. Each supplemental recording below replayed from its own checked start without pokes.
 
 | Recording | Start | Frames | New evidence |
 |---|---|---:|---|
@@ -38,7 +36,7 @@ Five new recordings in the Metabolis reference folder supplement the archive. No
 | metabolis-rising.rzx | Archive frame 20,714, no input | 605 | F19F drew once with a modified row count. |
 | metabolis-pickup.rzx | Archive frame 17,944, O for 184 frames then release | 429 | C9D9 drew 50 times and C9EF painted 50 times in room 60. CA0D, the refill on contact, had zero calls. |
 
-Across 35,752 frames including shared prefixes and continuations, 25 of 29 literal CALLs to CFBB and all 14 literal CALLs to D79A ran. D2C4, D68B, E37D and E3BB had zero hits. D2C4 and E37D still trip the survey's proximity rule. D2C8 begins a different routine. E36B ends the attribute painter with RET. The four look like remnants of the active D265, F19F, DC55 and DC90 paths respectively. Following direct control flow from every observed upper-game instruction and all eight room-handler table entries visited 3,186 instructions and found no route to the four calls. This check uses the unmodified snapshot bytes. Round 1 left self-modified branches and computed returns open. The round 2 review below covers both.
+Across 35,752 frames, 25 of 29 literal CFBB calls and all 14 D79A calls ran. D2C4, D68B, E37D and E3BB had zero hits. Two still trigger proximity warnings. Round 2 checked computed branches and returns for all four.
 
 ## Design and verification boundary
 
@@ -51,9 +49,9 @@ CFBB alternates old and new drawing registers with EXX. E290 interleaves old and
 1. Keep the original attribute paint. In 3,200 recorded frames the player painter made 20,173 stores and changed 1,295 attributes. Of those, 419 changed the ink of set pixels outside the player's 16-by-16 box. There were 5,459 such pixel changes counting repeated stores. A sprite confined to the player cannot hide those changes.
 2. Suppress the figure paint. A shadow of cells tracked the value before E35F and discarded it on any other write. At D4F5, the original and clean values gave opposite answers to the exact test for 7 on 15 reads. The first was cell 5957 at frame 266, original 5, clean 7. At D0BA, 3,204 differing bytes left the bright-bit result intact. Over the full archive, 3,451 of 4,648 original D4F5 reads equalled 7 and 1,197 did not.
 
-The missing component is a renderer that keeps the painted values for game logic while presenting clean scenery and hardware figures. A second attribute map or a separate display bank must account for tile writes, room wipes, attribute read-modify-write loops, partial XOR figures and their erasure. The probes above are counterexamples to the two simpler versions. Neither measures a finished split-display implementation. A diagnostic must return the original value for every gameplay read and show zero paint spill, then compare timing and sprite freshness at the player HALT at D3D1. The initial survey counted 15,000 interrupts. The room-60 pickup recording gave 104 complete DB04 updates. Of these, 103 took four interrupts and one took ten. From the first D3D1 wait in an update to the next interrupt, measured slack was 23,836 to 54,712 T-states (median 29,088). This budget applies to that wait in those updates. DDMA cannot expand one-bit figures or perform XOR. Any upload acceleration still needs an end-to-end timing comparison and a fallback.
+The game needs its painted attributes for logic and clean scenery for display. At the D3D1 wait in 104 complete pickup updates, the next interrupt was 23,836 to 54,712 T-states away (median 29,088). DDMA cannot expand one-bit figures or perform XOR. Measure any accelerated upload end to end and retain a fallback.
 
-Sprite integration and the release record are pending. On hardware, cold boot from the NXC menu, observe the loading picture, compare busy-room speed and sound, and watch the wizard cross a room boundary for a stale sprite. Check black detail on figures against bright and dark scenery.
+On hardware check NXC menu boot, the loading picture, busy-room pace and sound, wizard erasure at a room boundary, and black detail against bright and dark scenery.
 
 ## Round 2
 
@@ -87,13 +85,9 @@ The check covered 3,218 instruction addresses, 158,316 instruction and stack sta
 
 ### Continuous memory and pace
 
-The room wipe at E024 reads the game's old stack as a bitmap mask. Earlier versions also read inserted jumps and overwrote a mask byte before fetching it. Restoring the original instruction bytes and fetching stack operands before a temporary push fixed the isolated events.
+E024 reads game code and old stack as picture data. Read-through and fetching before a temporary push fixed isolated events. Keeping old stack writes between events exposed E345 leaving $69 at $6010 in frame 266. At frame 715 the original read $DB there with SP $602E. Both masked a zero at $4B10. Ten E024 returns differed over 1,500 frames.
 
-Keeping scratch bytes between events exposed a remaining error. In archive frame 266 the E345 graphics hook left $69 at $6010. In frame 715 E024 read it with SP at $602E. The original read $DB. The first masked pixel byte at $4B10 was zero in both runs. The first 1,500 frames produced ten wrong register returns at E024, with no changed masked output detected by that test. A release must preserve this game-readable stack history, including across interrupts.
-
-With natural instruction timing, the pickup start and its 184-frame O hold produced 105 original updates and 74 diagnostic updates in 429 interrupts. The original intervals were 103 of four interrupts and one of ten. The diagnostic had four of four, 16 of five, 52 of six and one of thirteen. Starting at the title with key 1 held, the first update moved from frame 447 to 978. An optimistic model running hook instructions at eight times speed with zero switching cost recovered all 105 pickup updates and their sampled game state. It reached the first title update at frame 425 and diverged in sampled state on the 41st title update. This model has no assembled speed governor or interrupt-speed restoration.
-
-All four diagnostic trainer builds booted, with byte differences of 0, 1, 1 and 2 from the default. At 600 frames after the first life update the gauges were 21, 31, 21 and 31. The heartbeat interval was 16 in all four of these runs. The stage 1 heartbeat and lethal-tick tests below distinguish the trainer. The loading SCR remains staged. The release engine, stamp, menu package, OverSpec capture and player test copy are pending.
+With natural clocks, pickup completed 74 against 105 original updates in 429 interrupts. From the held-key title the first update moved from frame 447 to 978. An ideal eight-times hook clock recovered all 105 pickup updates, reached the first title update at frame 425 and diverged at title update 41. Four trainer combinations booted with 0, 1, 1 and 2 differing bytes. At +600 title frames life read 21/31/21/31, heartbeat 16 throughout.
 
 ## Round 3
 
@@ -109,9 +103,7 @@ The title wipe read 138 bytes in $5FC0 through $6049. The two runs returned diff
 
 ### Pace and patterns
 
-The standard speed macros latch and restore the programmed speed. The paired plotters and the 6,144-byte wipe passes keep 28 MHz across their original inner loops. The title mask processes a scanline per hook. The colour wheel processes a 640-cell sweep and spaces the updates across the original loop time. An initial per-cell version used about 307 original-clock T-states per CFF3 fetch and made 73 updates in 429 pickup interrupts. A complete-figure clock window brought this fetch down to about 85 T-states. In 16 pickup frames, 38 complete plot windows restored the caller's clock at each of the four incoming speeds.
-
-In free play the original and revised diagnostic each completed 105 updates in pickup, 31 in contact, 150 in rising and 19 in wizard exit. The pickup room transition still took 12 interrupts against the original's 10. Attract made 768 E706 iterations and finished 13 wipes on each side in 2,089 frames. The original and patched first wipe finishes were frames 29 and 23. With key 1 held at the title, both completed 214 updates in 1,300 interrupts. The first update moved from frame 447 to 444. On the revised title test, 281 interrupts entered at 28 MHz. These measurements use a fractional-clock SkoolKit model, without ULA contention.
+Batching the plotter reduced a CFF3 fetch from 307 to 85 baseline T-states. All 38 plot windows restored each of four caller clocks. Without ULA contention, pickup/contact/rising/wizard exit had 105/31/150/19 updates on both sides. The pickup transition took 12 against 10 interrupts. Both attract runs made 768 iterations and 13 wipes. Their first wipe ended at frame 29 original, 23 diagnostic. Both title runs made 214 updates, starting at frame 447 original, 444 diagnostic. The diagnostic entered 281 interrupts at 28 MHz.
 
 The six recorded-state runs checked 3,739,477 hook exits, 4,124,378 attribute accesses and 5,110 placement reads. There were zero attribute or placement mismatches. Temporary hook instructions left no scratch in game RAM. The wipe's original 258,048 pushes accounted for all 516,096 bytes written below entry SP. The original interrupt ran inside 867 reference spans. Omitting the interrupt in the isolated branch produced a different stack window on all 867. The 449-frame regression read $DB again at $6010. Both bytes of a graphics word were also checked at all 65,536 possible HL values, including the wrap at $FFFF.
 
@@ -120,6 +112,16 @@ The archive RZX executed 7,344 DB04 entries. Holding the last observed port valu
 The offline pattern check traced 1,917,074 source rows. Packing the target snapshot's 378 observed row-address sequences produced 358 distinct four-bit tiles occupying 45,824 bytes. Ten keys differed from their target data and five showed multiple live images. The packed ink masks need a live fallback and a verified opacity mask for black detail.
 
 All four private trainer NEX files booted. Default, life only, heartbeat only and both differed from default by 0, 1, 1 and 2 bytes. The life readings 600 frames after the first life update were 15, 31, 15 and 31. Heartbeat was 16 throughout this title check. At +300 frames from archive frame 1,000 the four diagnostic life/heart readings were 29/14, 30/14, 29/15 and 30/15. The loading picture is staged. Sprite output, composition proof, release record, stamp, NXC and test copy are pending.
+
+## Round 4
+
+A controlled switch isolates the first cause of the round 3 archive shortfall. Both CPUs enter E010 at the same clock tick in frame 97. The original reaches E013 in 18 baseline T-states. The per-cell hook takes 293.375. Enabling the old hooks at E010 gives 17 updates in 1,050 frames and enters the end screen in frame 803. Allowing the original to finish just this first fill before enabling the same hooks gives 73 updates and avoids that death. The original completes 69 updates in this prefix. The first strict cumulative deficit is frame 827. The single missed interrupt was at EC38 in the game's interrupt-disabled IM2 setup.
+
+DD2C and F20C now update both colour files by sweep. E00A keeps the original fill and uses the native mask loop where the two views agree. Page 28 supplies pristine ROM. Patched code ranges use original-byte lookup. The primary wheel uses the original 256 rotations. D142 runs the original room decoder. It commits the fresh colour range before drawing or printing. The cold TOSEC starts inside an interrupt. The private boot probe restores its PC, SP, R and high ROM. The playable diagnostic still starts after that wipe at E75C.
+
+The final private build reached 4,175 of 7,344 archive updates (43.15% below the original) and accepted 32,428 interrupts. The first cumulative deficit moved to frame 3,477. The 10 between-update gaps of at least 1,000 frames account for 13,969 frames.
+
+The opening attract wipe matches for 1,192 complete rows and 30 interrupt entries, including exit 47. Across 12 attract wipes, 110 of the 1,656 stack mask reads differ. The first consumes $DB versus $76 from $602E in frames 190/189. The title wipe returns six different stack bytes in 138 reads. At frame 429 the original returns $B7 and the diagnostic $D3 from $602E. Both apply the mask to a zero byte. Pickup first differs by 12 stack bytes at D6DB in frame 206. Contact, rising and wizard exit match every measured stack window and interrupt PC, SP and speed. The held-key title and four gameplay scenes match the original gameplay update frames. Simulated NEXLOAD passes for all four trainer settings.
 
 ## Trainers
 
@@ -152,6 +154,8 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 
 ## Lessons
 
+- [local: whole-recording timing] Enabling the same hooks on either side of the first 768-cell fill changed whether the game died. Compare gameplay decisions and the first cumulative shortfall before assigning lost time to an end-screen effect.
+
 - [local: interrupt-stack masks] Returning SP and matching update totals still allowed 21 wrong title wipe masks. Compare corresponding exits on independent clocks, including the actual interrupt return PC, stack and speed.
 
 - [local: screen mask reads old stack] A graphics hook left $69 at $6010. The later wipe read it in place of $DB. Preserve scratch between events when checking this title.
@@ -175,3 +179,5 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - 2026-11-28. Round 2 on c8223230. Attribute boundary checks and dispatch review complete. The private NEX failed continuous stack and natural pace checks. No release stamp.
 
 - 2026-11-28. Round 3 on 4dd6f601. Private hook stack and banked speed windows tested. Independent interrupts still leave different game-readable bytes. Sprite integration and the player release are blocked.
+
+- 2026-11-28. Round 4. A controlled execution split identified the first pace regression. Native room and wipe paths repaired the opening stack trace. Later title and pickup stack counterexamples still block sprite integration.

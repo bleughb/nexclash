@@ -28,9 +28,34 @@ gfx_ad:
 bright:
     gateway work_bright
     jp $d0bd
+; Room drawing itself and the first placement attempts run at their native
+; PCs and speed. Successful title placement is followed by a full redraw.
+; Commit at its consumer, before foreground drawing, text, or the next room.
 tile:
-    gateway work_tile
-    jp $d118
+    nextreg $51,26
+    jp commit_before_draw
+draw_resume:
+    nextreg $51,$ff
+    ld a,$c3
+    ld ($fffb),a
+    jp $d6e0
+tile_text:
+    nextreg $51,26
+    jp commit_before_text
+text_resume:
+    nextreg $51,$ff
+    jp $e150
+tile_sequence:
+    nextreg $51,26
+    jp commit_before_sequence
+sequence_resume:
+    nextreg $51,$ff
+    pop hl
+    pop bc
+    djnz .more
+    jp $de0d
+.more:
+    jp $de01
 random_xor:
     gateway work_random_xor
     jp $d1a2
@@ -50,25 +75,42 @@ cycle_down:
     gateway work_cycle_down
     jp $d9fe
 flash:
-    gateway work_flash
-    jp $dd30
+    nextreg $51,26
+    jp enter_flash
+flash_resume:
+    nextreg $51,$ff
+    jp $dd36
 final_fill:
     gateway work_final_fill
     jp $dd6f
 start_fill:
     gateway work_start_fill
-    jp $e013
+    ld hl,$5800
+    ld bc,768
+    jp $e010
 wipe_de:
     gateway work_wipe_de
     push de
     ld d,a
     jp $e027
+; The normal transition writes all 640 colours, then rotates each of
+; their low three bits 256 times. ULA RAM is the game's live colour file
+; during these two loops. Both arrays agree again at the original RET.
 wheel_fill:
     gateway work_wheel_fill
-    jp $e0a4
+    ld hl,$5800
+    jp $e09c
+; E002 can enter the wheel without the initial fill. Its two colour
+; files can be different, so rotate them separately in this case.
 cycle_up:
+    ld d,0
+.sweep:
+    ld bc,640
+    ld hl,$5800
     gateway work_cycle_up
-    jp $e0c5
+    dec d
+    jr nz,.sweep
+    ret
 hud_copy:
     gateway work_hud_copy
     ret
@@ -88,10 +130,7 @@ paint:
     jp $e360
 title_fill:
     gateway work_title_fill
-    dec bc
-    ld a,b
-    or c
-    jp $e896
+    jp $e898
 wipe_hl:
     gateway work_wipe_hl
     jp $e8ae
@@ -105,17 +144,20 @@ random_rise:
     gateway work_random_rise
     jp $f16d
 end_colour:
-    gateway work_end_colour
-    jp $f214
+    nextreg $51,26
+    jp enter_end_colour
+end_colour_resume:
+    nextreg $51,$ff
+    jp $f219
 
 ; The paired plotters process a whole figure before returning. Keep their
 ; original stack operations and self-modified branches at the original PCs.
 ; Open the clock window after E290's possible tail jump to CFBB.
-    MACRO clock_begin latch
+    MACRO clock_begin procedure
     nextreg $51,26
     ld (game_sp),sp
     ld sp,HSTK
-    HLIB_SPEED_IN latch
+    call procedure
     ld sp,(game_sp)
     nextreg $51,$ff
     ENDM
@@ -130,7 +172,7 @@ end_colour:
     ENDM
 
     MACRO plot_begin resume
-    clock_begin plot_speed
+    clock_begin enter_plot
     exx
     ld hl,($fffc)
     jp resume
@@ -155,16 +197,27 @@ overlap_end:
 ; Each wipe pass masks 6,144 bytes. Its original PUSH/POP DE still executes
 ; on the game's stack. The 14 passes each hand back the incoming clock.
 wipe_begin:
-    clock_begin wipe_speed
+    nextreg $51,26
+    ld (game_sp),sp
+    ld sp,HSTK
+    call enter_wipe
+    call select_wipe_path
+    ld sp,(game_sp)
+    nextreg $51,$ff
     ld bc,6144
-    jp $e024
+    jp $e359                    ; game RAM selects the source ROM view
 wipe_end:
     clock_end wipe_speed
     pop bc
     djnz .again
+    gateway enable_strip_sites
     jp $e035
 .again:
     jp $e01d
+title_pass:
+    gateway work_title_view
+    ld hl,0
+    jp $f20f                    ; NEXTREG $51,A / JP $e89b in game RAM
 finish:
     ASSERT finish+20 < $3d00
     SAVEBIN "metabolis_rom.bin",start,finish-start
@@ -178,6 +231,12 @@ wipe_speed: db 0
     ; Space for nested subroutine calls and the game's interrupt handler.
     ds 123,0
 HSTK:
+enter_plot:
+    HLIB_SPEED_IN plot_speed
+    ret
+enter_wipe:
+    HLIB_SPEED_IN wipe_speed
+    ret
 speed_in:
     HLIB_SPEED_IN caller_speed
     ret
@@ -197,6 +256,7 @@ speed_out:
 
 ; Reads in the plotter and wipes may use ANY address, including ROM.
 ; Preserve flags for LD r,(HL). The effective address selects the data source.
+FIRST_HOOK_PAGE = $cb          ; CB99 is the lowest patched game address
 read_hl:
     push de
     push af
@@ -224,7 +284,7 @@ read_hl:
     pop hl
     jr .done
 .upper:
-    cp $cc
+    cp FIRST_HOOK_PAGE
     jr c,.plain
 .lookup:
     ; Recover displaced game code bytes from the sparse lookup.
@@ -323,13 +383,66 @@ work_platform:
     call write_shadow
     ret
 
+    MACRO banked_call routine, continuation
+    ld (game_sp),sp
+    ld sp,HSTK
+    call speed_in
+    call routine
+    call speed_out
+    ld sp,(game_sp)
+    jp continuation
+    ENDM
+commit_before_draw:
+    banked_call work_tile, draw_resume
+commit_before_text:
+    banked_call work_tile, text_resume
+commit_before_sequence:
+    banked_call work_tile, sequence_resume
+enter_flash:
+    banked_call work_flash, flash_resume
+enter_end_colour:
+    banked_call work_end_colour, end_colour_resume
 work_tile:
     push af
-    ld a,e
-    call write_both
+    push bc
+    push de
+    push hl
+    ld a,$c3
+    ld ($d4f5),a
+    ld hl,place
+    ld ($d4f6),hl
+    ; Each of the five strips draws at least 128 tiles. The earlier strips
+    ; each draw at most 255 for the release's room data. Their union ends
+    ; at the final strip's live pointer, including any spill into the HUD.
+    ld de,$5800
+    ld hl,($fff8)
+    ; A strip may overrun the attribute file into ordinary RAM. Its
+    ; native writes there already happened. Only mirror through $5AFF.
+    ld a,h
+    cp $5b
+    jr c,.bounded
+    ld hl,$5b00
+.bounded:
+    or a
+    sbc hl,de
+    jr c,.done
+    ld b,h
+    ld c,l
+    ld a,b
+    or c
+    jr z,.done
+    ld h,d
+    ld l,e
+    set 7,d
+    res 6,d
+    nextreg $54,27
+    ldir
+    nextreg $54,4
+.done:
+    pop hl
+    pop de
+    pop bc
     pop af
-    inc hl
-    ld ($fff8),hl
     ret
 work_text:
     ex de,hl
@@ -338,13 +451,74 @@ work_text:
     ret
 ; The wipe can read the game stack. Its original PUSH DE runs in the gateway
 ; after this fetch and after restoring the game stack pointer.
+; One byte per source high byte, generated from actual patched ranges.
+; If this pass cannot see substituted data, leave the native loop and
+; interrupt clock intact for all 6144 iterations.
+select_wipe_path:
+    push af
+    push hl
+    ld a,$ff
+    ld ($e35c),a
+    ld a,e
+    or a
+    jr nz,.guard               ; use virtual reads for an unaligned source
+    ld h,$28
+    ld l,d
+    ld a,(hl)
+    cp 1
+    jr z,.guard
+    cp 2
+    jr nz,.test_attr
+    ld a,28
+    ld ($e35c),a
+    jr .direct
+.test_attr:
+    cp 3
+    jr nz,.direct
+    push bc
+    push de
+    nextreg $54,27
+    ld hl,$5800
+    ld de,$9800
+    ld bc,768
+.compare:
+    ld a,(de)
+    cp (hl)
+    jr nz,.compared
+    inc de
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jr nz,.compare
+.compared:
+    nextreg $54,4
+    pop de
+    pop bc
+    jr nz,.guard
+.direct:
+    ld hl,$d51a
+    ld ($e024),hl
+    ld a,$57
+    ld ($e026),a
+    HLIB_SPEED_OUT wipe_speed
+    jr .done
+.guard:
+    ld a,$c3
+    ld ($e024),a
+    ld hl,wipe_de
+    ld ($e025),hl
+.done:
+    pop hl
+    pop af
+    ret
 work_wipe_de:
     ld a,(de)
     push af
     ld a,d
     cp $5b
     jr c,.lookup
-    cp $cc
+    cp FIRST_HOOK_PAGE
     jr nc,.lookup
     pop af
     jr .done
@@ -355,6 +529,53 @@ work_wipe_de:
     ex de,hl
 .done:
     ret
+; E890 has filled the top 640 colours in both arrays. Compare the HUD
+; before exposing the native mask loop. If the two HUDs differ, use the
+; guarded row for this wipe. Otherwise every source in $0000-$9fff can
+; be read at its real address with pristine high ROM mapped.
+work_title_view:
+    ; E779 tests placement immediately after D142 wiped the room. The
+    ; ULA itself holds the real cells until D6D8 redraws it a second time.
+    ; The alternate title branch reaches the same commit before its text.
+    ld hl,$fe7e
+    ld ($d4f5),hl
+    ld a,7
+    ld ($d4f7),a
+    push de
+    push bc
+    push hl
+    push af
+    nextreg $54,27
+    ld hl,$5a80
+    ld de,$9a80
+    ld b,128
+.check:
+    ld a,(de)
+    cp (hl)
+    jr nz,.different
+    inc de
+    inc hl
+    djnz .check
+    ld hl,$a61a                 ; LD A,(DE) / AND (HL)
+    ld ($e8a7),hl
+    ld a,$12
+    ld ($e8a9),a
+    ld b,28
+    jr .done
+.different:
+    ld a,$c3
+    ld ($e8a7),a
+    ld hl,wipe_hl
+    ld ($e8a8),hl
+    ld b,$ff
+.done:
+    nextreg $54,4
+    pop af
+    ld a,b
+    pop hl
+    pop bc
+    pop de
+    ret
 work_wipe_hl:
 .loop:
     ld a,(de)
@@ -363,7 +584,7 @@ work_wipe_hl:
     ld a,h
     cp $5b
     jr c,.lookup
-    cp $cc
+    cp FIRST_HOOK_PAGE
     jr nc,.lookup
     pop af
     jr .done
@@ -391,15 +612,85 @@ work_wipe_hl:
     ret
     ENDM
 work_title_fill:
-    fill_cell $47
-work_start_fill:
-    fill_cell $47
-work_wheel_fill:
-    ld (hl),d
-    ld a,d
-    call write_shadow
+.loop:
+    ld (hl),$47
+    shadow_hl
+    ld (hl),$47
+    game_hl
     inc hl
+    dec bc
+    ld a,b
+    or c
+    jr nz,.loop
     ret
+; E00A always fills all 768 cells before the next game-side read.
+; Prepare the shadow once, then let the original fill run at E010 with
+; native contention, branches, and stack. No per-cell gateway.
+; The wipe never calls the slot-6 game routines. Its interrupt
+; handlers use ROM, the clock and sound/scroll code. Expose the real
+; bytes in slot 6 for all mask passes. Install the checked jumps again
+; before the wipe returns. The DD2F exit bridge remains in place.
+disable_strip_sites:
+    ld hl,$2900
+    jr copy_site_bytes
+enable_strip_sites:
+    push hl
+    push de
+    push bc
+    push af
+    ld hl,$2b00
+    call copy_site_bytes
+    pop af
+    pop bc
+    pop de
+    pop hl
+    ret
+copy_site_bytes:
+    ld b,(hl)
+    inc hl
+.loop:
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    djnz .loop
+    ret
+work_start_fill:
+    push af
+    push de
+    call disable_strip_sites
+    nextreg $54,27
+    ld hl,$9800
+    ld de,$9801
+    ld (hl),$47
+    ld bc,767
+    ldir
+    pop de
+    nextreg $54,4
+    pop af
+    ret
+work_wheel_fill:
+    push af
+    push bc
+    push de
+    nextreg $54,27
+    ld hl,.inks
+    ld de,$9800
+    ld bc,8
+    ldir
+    ld hl,$9800
+    ld bc,632
+    ldir
+    nextreg $54,4
+    pop de
+    pop bc
+    pop af
+    ret
+.inks:
+    db 0,1,2,3,4,5,6,7
 
 ; Pure scenery effects operate independently on each file, shadow pass last.
     MACRO cycle_ink direction
@@ -466,8 +757,24 @@ work_cycle_up:
     ENDM
 work_heart:
     xor_cell $42
+; DD2A / DD2B wait twice before each 640-cell flash. Both colour files
+; rotate from their own previous bytes. Return before the original DJNZ.
 work_flash:
-    xor_cell $55
+.loop:
+    ld a,(hl)
+    xor $55
+    ld (hl),a
+    shadow_hl
+    ld a,(hl)
+    xor $55
+    ld (hl),a
+    game_hl
+    inc hl
+    dec de
+    ld a,d
+    or e
+    jr nz,.loop
+    ret
 
 ; Known fixed HUD destinations. The original source of the LDIR is in slot 5.
 work_hud_copy:
@@ -519,10 +826,23 @@ work_hud_clear:
     add hl,de
     hud_zero
     ret
+; F205 waits for an interrupt before the sweep. Restore slot 4 before
+; every source read: the scrolling window at DE crosses $8000.
 work_end_colour:
-    call write_both
+.loop:
+    ld a,(de)
+    and $47
+    or 4
+    ld (hl),a
+    shadow_hl
+    ld (hl),a
+    game_hl
     inc hl
     inc de
+    dec bc
+    ld a,b
+    or c
+    jr nz,.loop
     ret
 ; A frame counter can index any 48K memory, even when a recording does not
 ; happen to sample $5800-$5aff. Use the same virtual read for those callers.
@@ -563,5 +883,5 @@ work_row_ad:
 work_final_fill:
     fill_cell 7
 private_end:
-    ASSERT private_end < start
+    ASSERT private_end <= $2800
     SAVEBIN "metabolis_work.bin",private_start,private_end-private_start
