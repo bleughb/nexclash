@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. The border and colour diagnostic passes both recorded display paths. Sound and player-update timing block the sprite release. Start at the interval between the first two player entries, archive frames 2371 to 2374. Compare the cost of border publication, glyph work and the masked wait on that path. The pilot's `archive-round2-timing.json` records every beeper edge. Build the candidate with `python -m nexclash.heartbroken --present heartbroken.z80 heartbroken-border-test.nex`. The original tape, paired starts and recordings are in `reference-local/heartbroken/`. The test copy is labelled Heartbroken border test.
+Stage 2. The 48K timing candidate passes both display replays. At archive frame 3017 a pending picture lengthens a ringing beeper interval by 600.875 T. The per-update and per-edge gates remain open. Start with the 18 queued screen cells and one sprite in that interrupt. The pilot's round 3 report includes the paired clocks and the control with both waits disabled. The owner test copy is the round 2 border diagnostic.
 
 ## Inputs and start
 
@@ -65,6 +65,14 @@ Both NEX files followed all 24,894 archive frames, consumed the recorded port in
 
 The source is on branch `pixel-ownership`. The pinned profiles reproduce the round 1 diagnostic and this candidate separately. Candidate NEX MD5 `c78a54b6f3f86f2ad547165c7a3c377a`. The 17,058-byte diagnostic NXC targets the original Atlantis tape, displays its loading picture, and passed all eight trainer selections in both gameplay encounters. The all-off menu run, captures and tested package replaced the prior diagnostic in the owner test folder. The release verifier and sprite stamp remain open.
 
+## 48K timing experiment
+
+Build the experimental NEX with `python -m nexclash.heartbroken --timing heartbroken.z80 heartbroken-timing-test.nex`. MD5 `93c8a5b09e79fd33143f7938636441e0`. The opening runs the original Sinclair ROM and live ULA. The first figure producer or save selects the prepared ROM and shadow screen. Empty mask bytes copy the saved owners and packed colours. Fully covered bytes take the actor and image bits directly. Short queued cell lists copy the bitmap and attributes in the border. Long lists and direct screens use the full DMA path. Only queued hardware tiles are visited. Visible tiles use ordinary DMA to the pattern port. The two raster windows include the original masked draw and the 400-iteration compiled delay at $C89D. The speed returns passed at all four settings for nine foreground calls and two IRQ cases.
+
+Archive and death display checks passed again with 55,163 and 980 decoded pictures. The archive made 11,027 sprite-mode commits. The death segment made 585. The earlier reference NEX used OverSpec's stand-in ROM and its matched-path runner kept the boot video geometry. Round 3 uses the Sinclair 48K ROM on both sides and 312 lines of 224 T. All 4,235 complete opening beeper gaps matched exactly. Across the archive, 1,799 of 140,351 gaps exceeded one line. All 5,439 player intervals differed. The medians were 194,987 T in the original and 175,177.125 T in the trial.
+
+At frame 3017 both machines accepted IM 1 at $E809. The original handler took 882 T. The trial serviced 18 queued cells and one pattern and took 1,482.875 T. The EAR gap grew from 1,534 to 2,134.875 T. Disabling both raster waits produced the same gap, although it left at least 12,550.25 T spare in every full player interval. The present must fit before this edge. A later wait cannot correct it. With natural interrupts from frame 4800, both machines accepted 1,174 of 1,199 fully observed pulses. All 25 missed pulses in each landed with interrupts disabled in the original sound code. The 1,200-frame branch made 364 and 383 player entries. Physical Next testing and sprite release verification remain open.
+
 ## Cheats
 
 The game's archive POK file has two entries. The separate `heartbroken-checked.pok` records expected original bytes for all three candidates. Its MD5 is `a8ab6b29593c5079bd0cfd6620ad8a13`.
@@ -82,6 +90,8 @@ All eight on/off combinations were tested from **before** contact and **before**
 For a future release build, check that selecting the original TAP displays its loading picture, the game starts with clean sprite slots, and the all-off run keeps its original pace and sound. Check the firebolt crossing an enemy, the death effect, pickups, room changes and the rescue scene. Look for missing black lines, stale pieces and visible sprite updates. Try the three trainers separately and together. The owner test folder contains the round 2 border diagnostic, the original tape and six menu-to-play captures. Physical hardware and release verification are pending.
 
 ## Lessons
+
+- [local: beeper deadline] Match the Sinclair ROM and settled 48K timing first. Charge a dirty IM 1 to the two surrounding EAR transitions. A faster whole player interval can still contain a late transition.
 
 - [card patch.pixel-ownership §Verification] Save identity and colour through partial plots. Compare hardware slots inside the draw as well as at its return.
 - [local: masked ink] Gallery BRIGHT commands supply source-relative shading. The pose at $8720 exactly matches the gallery hero. The room attribute can change inside one figure.
@@ -120,3 +130,5 @@ For a future release build, check that selecting the original TAP displays its l
 2026-11-28. Stage 2. Assembled the ownership diagnostic and measured archive, death, pace and trainer cases. The firebolt crossing is the release gate. Reproduce it with `crossing_check.py` in the pixel-ownership pilot run.
 
 2026-11-28. Stage 2, round 2. Tested the bank 7 border present, gallery and ROM colours, whole-archive sound and pace, and the packaged trainer branches. Display checks pass. Original timing remains the release gate.
+
+2026-11-28. Stage 2, round 3. Built the 48K timing trial and checked both displays, all archive intervals, interrupt acceptance and the no-wait control. The pending tone interrupt blocks release.

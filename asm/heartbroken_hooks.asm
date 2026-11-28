@@ -54,12 +54,18 @@ plot_end:
         ld (refresh),a
         ENDIF
         ld a,(game_speed)
+        IFNDEF HB_TIMING
         nextreg 7,a
+        ENDIF
         ld hl,(pace_target)
         call hlib_pace_wait
         IFDEF HB_PRESENT
         xor a
         ld (plot_active),a
+        IFDEF HB_TIMING
+        ld a,(game_speed)
+        nextreg 7,a
+        ENDIF
         ENDIF
         nextreg $56,0
         pop hl
@@ -68,8 +74,7 @@ plot_end:
         pop af
         ret
 
-; Keep the original 48K keyboard/FRAMES handler at game speed even while
-; the foreground borrows turbo. No page switches inside the interrupt.
+; Service the 48K keyboard and FRAMES on IM 1. Preserve the interrupted speed.
 irq:
         push af
         push bc
@@ -86,9 +91,28 @@ irq:
         push af
         IFDEF HB_PRESENT
         nextreg 7,3
+        IFDEF HB_TIMING
+        push hl
+        push de
+        ld bc,$243b
+        ld a,$56
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        nextreg $56,30
+        call hlib_pace_hold
+        ELSE
         call irq_present
         ENDIF
+        ENDIF
+        IFDEF HB_TIMING
+        ld a,(tone_open)
+        or a
+        jr nz,.keys_fast
+        ENDIF
         nextreg 7,0
+.keys_fast:
         push hl
         ld hl,($5c78)
         inc hl
@@ -101,6 +125,15 @@ irq:
         call $02bf
         pop de
         pop hl
+        IFDEF HB_TIMING
+        nextreg 7,3
+        call hlib_pace_resume
+        call irq_present
+        pop af
+        nextreg $56,a
+        pop de
+        pop hl
+        ENDIF
         pop af
         nextreg 7,a
         IFDEF HB_PRESENT
@@ -113,6 +146,68 @@ irq:
         ei
         ret
 
+        IFDEF HB_TIMING
+tone_start:
+        push af
+        nextreg $56,30
+        ld a,1
+        ld (tone_open),a
+        call quiet_irq
+        nextreg $56,0
+        pop af
+        ld de,tone_end
+        push de
+        ld de,$1e28
+        jp $e7fa
+tone_end:
+        nextreg $8c,$90
+        push af
+        nextreg $56,30
+        xor a
+        ld (tone_open),a
+        nextreg $56,0
+        pop af
+        ret
+
+; The compiled 1..400 loop has no I/O. Preserve its stores, final flags
+; and every original instruction boundary while opening a second pace window.
+delay_in:
+        ENTER_WORK
+        pop af
+        ld (game_speed),a
+        call pace_account
+        call hlib_pace_open
+        nextreg $56,0
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld hl,delay_out
+        push hl
+        ld hl,1
+        jp $c8a0
+delay_out:
+        push af
+        push bc
+        push de
+        push hl
+        nextreg $56,30
+        ld hl,2492              ; 34,893 T at 224 T per line, in sixteenths
+        ld a,(game_speed)
+        call hlib_pace_wait
+        xor a
+        ld (plot_active),a
+        ld a,(game_speed)
+        nextreg $56,0
+        nextreg 7,a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+        ENDIF
 masked_gate:
         ENTER_WORK
         ld hl,18                ; 12 saved + exit trampoline + parent at original SP+4
@@ -130,6 +225,44 @@ masked_gate:
         ld ix,$5b00             ; displaced LD IX,nn
         jp $e750
 
+        IFDEF HB_TIMING
+        MACRO TRANSFER_GATE name, routine_name, game, source, is_restore
+name:   ENTER_WORK
+        pop af
+        ld (transfer_speed),a
+        IF is_restore
+        ld a,1
+        ld (locked),a
+        ld (full_copy),a
+        ENDIF
+        call routine_name
+        nextreg $54,4
+        nextreg $55,5
+        nextreg $56,0
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld hl,source
+        call game
+        push af
+        nextreg $56,30
+        IF is_restore
+        xor a
+        ld (locked),a
+        inc a
+        ld (refresh),a
+        ENDIF
+        ld a,(transfer_speed)
+        nextreg $56,0
+        nextreg 7,a
+        pop af
+        ret
+        ENDM
+        TRANSFER_GATE save_gate,save_map,$e783,$4000,0
+        TRANSFER_GATE restore_gate,restore_map,$e790,$9500,1
+        ELSE
 save_gate:
         ENTER_WORK
         call save_map
@@ -150,6 +283,7 @@ restore_gate:
         jp unlock
         ELSE
         jp $e790
+        ENDIF
         ENDIF
 
 ; Called at a game CALL, once for the whole character/string. Preserve A
@@ -184,6 +318,18 @@ name:   push af
 ; Each aligned character occupies one tile. Most scenery prints touch
 ; a tile with no owned samples and can go straight to the original ROM.
 char_gate:
+        IFDEF HB_TIMING
+        push bc
+        HLIB_SPEED_IN_SP
+        pop af
+        nextreg $56,30
+        ld (glyph_speed),a
+        pop bc
+        ld (current_cell),hl
+        ld a,1
+        ld (glyph_open),a
+        nextreg $56,0
+        ENDIF
         ld a,h
         cp $50
         jr nc,.resume
@@ -250,6 +396,17 @@ char_gate:
 char_end:
         push af
         nextreg $56,30
+        IFDEF HB_TIMING
+        call finish_glyph
+.counted:
+        nextreg $56,0
+        nextreg 7,a
+        pop af
+        pop hl
+        pop bc
+        dec c
+        jp $0bd1
+        ELSE
         push hl
         ld hl,print_count
         inc (hl)
@@ -278,6 +435,7 @@ unlock: push af
         pop af
         ret
 
+        ENDIF
 ; Title strip, direct attribute fills, and room attribute copy can
 ; span interrupts. Refresh every frame until the next producer completes.
 refresh_strip:
@@ -299,7 +457,14 @@ refresh_attrs:
 direct_refresh:
         push af
         nextreg $56,30
+        IFDEF HB_TIMING
+        xor a
+        ld (sparse_ok),a
         ld a,2
+        ld (full_copy),a
+        ELSE
+        ld a,2
+        ENDIF
         ld (refresh),a
         nextreg $56,0
         pop af
@@ -332,6 +497,56 @@ irq_present:
         pop de
         pop hl
         ret
+        ENDIF
+        IFDEF HB_TIMING
+        MACRO WAKE name, target
+name:   call enable_owners
+        jp target
+        ENDM
+        WAKE wake_plot,plot_start
+        WAKE wake_save,save_gate
+        WAKE wake_restore,restore_gate
+        WAKE wake_anim,anim_gate
+        WAKE wake_pickup,pickup_gate
+        WAKE wake_bolt,bolt_gate
+enable_owners:
+        push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        nextreg $55,14
+        ld hl,$4000
+        ld de,$a000
+        ld bc,6912
+        ldir
+        nextreg $55,5
+        ; Both ULA banks now contain the same complete picture.
+        nextreg $69,$40
+        ld hl,direct_sites
+.loop:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,.ready
+        ld a,$c3
+        ld (de),a
+        inc de
+        ldi
+        ldi
+        jr .loop
+.ready: nextreg $8c,$90
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+direct_sites:
+        dw $e6a8,refresh_strip,$de17,refresh_room_clear,$ff23,refresh_attrs
+        dw $c89d,delay_in,$e7f7,tone_start,0
         ENDIF
 rom_end:
         ASSERT rom_end+20 < $3d00
@@ -372,6 +587,11 @@ masked: ld de,$c685
 .id:    ld (actor),a
         IFDEF HB_PRESENT
         xor a
+        IFDEF HB_TIMING
+        inc a
+        ld (sparse_ok),a
+        xor a
+        ENDIF
         ld (colour_mode),a      ; masked: holes take saved paint
         ld a,($e72e)
         and 7
@@ -403,6 +623,38 @@ masked: ld de,$c685
         ld (xpos),a
         ld a,($e759)
         ld (cols_left),a
+        IFDEF HB_TIMING
+        ld a,($e752)
+        ld hl,rows_left
+        cp (hl)
+        jr z,.queue
+        ld a,(ypos)
+        and 7
+        jr nz,.col
+.queue: ld a,(ypos)
+        ld h,a
+        and $38
+        add a,a
+        add a,a
+        ld l,a
+        ld a,(first_x)
+        or l
+        ld l,a
+        ld a,h
+        and $c0
+        rrca
+        rrca
+        rrca
+        or $40
+        ld h,a
+        ld a,(cols_left)
+        ld b,a
+.qbyte: push hl
+        call queue_cell
+        pop hl
+        inc l
+        djnz .qbyte
+        ENDIF
 .col:   ld hl,(imageptr)
         ld b,(hl)
         inc hl
@@ -465,6 +717,35 @@ row_address:
         ret
 
 write_row:
+        IFDEF HB_TIMING
+        ld a,c
+        or a
+        jr nz,.covered
+        ; Eight holes take the eight source IDs, including restored owners.
+        push bc
+        ld bc,8
+        DUP 8
+        ldi
+        EDUP
+        pop bc
+        jp paint_row
+.covered:
+        inc a
+        jr nz,.partial
+        ; Eight covered pixels need no old ID reads. The paint pass decides
+        ; independently whether any visible nibble in this tile changed.
+        ld a,(actor)
+        ld ixh,a
+        DUP 8
+        rlc b
+        ld a,ixh
+        adc a,0
+        ld (de),a
+        inc de
+        EDUP
+        jp paint_row
+.partial:
+        ENDIF
         ld a,(actor)
         ld ixh,a
         ld ixl,0
@@ -663,7 +944,19 @@ print_glyph:
         ld hl,rows_left
         dec (hl)
         jr nz,.loop
+        IFDEF HB_TIMING
+        ld a,(paint_tile)
+        ld e,a
+        ld d,0
+        ld hl,dirty
+        add hl,de
+        bit 0,(hl)
+        ret z
+        ld (hl),0
+        jp publish_tile
+        ELSE
         jp publish
+        ENDIF
 
 save_map:
         xor a
@@ -802,7 +1095,19 @@ publish_tile:
         IFDEF HB_PRESENT
         ld hl,pending
         add hl,de
+        IFDEF HB_TIMING
+        bit 0,(hl)
+        ret nz
         ld (hl),1
+        ld a,(pending_count)
+        ld l,a
+        ld h,high pending_tiles
+        ld (hl),e
+        inc a
+        ld (pending_count),a
+        ELSE
+        ld (hl),1
+        ENDIF
         ret
 
 show_tile:
@@ -830,7 +1135,13 @@ show_tile:
         ld bc,$303b
         out (c),a
         ld hl,(upload_addr)
+        IFDEF HB_TIMING
+        ld (pattern_source),hl
+        ld hl,pattern_dma
+        ld bc,(pattern_end-pattern_dma)*256+$6b
+        ELSE
         ld bc,$805b
+        ENDIF
         otir
         ld a,(tile_id)
         nextreg $34,a
@@ -859,7 +1170,11 @@ show_tile:
         or $80
         nextreg $39,a
         ret
+        IFDEF HB_TIMING
+pace_account:
+        ELSE
 pace_begin:
+        ENDIF
         IFDEF HB_PRESENT
         ld a,1
         ld (plot_active),a
@@ -874,7 +1189,8 @@ pace_begin:
         ld hl,(print_count)
         ld de,0
         ld (print_count),de
-        ; Measured fast PO-CHAR gate, epilogue and dirty flag, 32/16 lines.
+        ; Round 2 estimated 32/16 lines per character. Timing trials also measure
+        ; the individual gaps, since this estimate can make a later update early.
         ld a,h
         or a
         jr nz,.cap
@@ -885,9 +1201,17 @@ pace_begin:
         add hl,hl
         jr .repay
 .cap:   ld hl,$2000
+        IFDEF HB_TIMING
+.repay: jp hlib_debt_add
+        ELSE
 .repay: call hlib_debt_add
         ENDIF
-        ; Targets in 1/16 of a 228-T video line (standard NEX timing).
+        ENDIF
+        IFDEF HB_TIMING
+pace_begin:
+        call pace_account
+        ENDIF
+        ; Targets in sixteenths of a video line for this build.
         ; Both draw shapes include the original shifted-image preparation.
         ld a,($e72e)
         and 7
@@ -907,14 +1231,25 @@ pace_begin:
         jp hlib_pace_open
 
 pace_large:
+        IFDEF HB_TIMING
+        dw 2792, 3301, 3812, 4322, 4832, 5342, 5853, 6363
+pace_small:
+        dw 926, 1013, 1100, 1188, 1274, 1362, 1449, 1537
+        ELSE
         dw 2743, 3243, 3745, 4246, 4747, 5248, 5750, 6251
 pace_small:
         dw 910, 995, 1081, 1167, 1252, 1338, 1424, 1510
+        ENDIF
 game_speed: db 0
 pace_target: dw 0
 HLIB_V_PACE: ds 26
+        IFDEF HB_TIMING
+HLIB_PACE_NL EQU 312
+; include the original IRQ time accounting
+        ELSE
 HLIB_PACE_NL EQU 311
         DEFINE HLIB_PACE_LEAN
+        ENDIF
         INCLUDE "lib/hlib_pace.asm"
 
 actor: db 0
@@ -966,6 +1301,37 @@ present_commit:
         jr nz,.copy
         ld (refresh),a
 .copy:  nextreg $55,14
+        IFDEF HB_TIMING
+        call copy_cells
+        jr nc,.tiles
+        ld hl,screen_dma
+        ld bc,(screen_dma_end-screen_dma)*256+$6b
+        otir
+.tiles: xor a
+        ld (cell_count),a
+        ld (full_copy),a
+        ld a,(pending_count)
+        or a
+        jr z,.done
+        ld b,a
+        ld hl,pending_tiles
+.next:  ld e,(hl)
+        inc l
+        push hl
+        push bc
+        ld d,0
+        ld hl,pending
+        add hl,de
+        ld (hl),0
+        ld a,e
+        call show_tile
+        pop bc
+        pop hl
+        djnz .next
+        xor a
+        ld (pending_count),a
+.done:
+        ELSE
         ld hl,screen_dma
         ld bc,(screen_dma_end-screen_dma)*256+$6b
         otir
@@ -984,8 +1350,14 @@ present_commit:
         pop hl
 .next:  inc hl
         djnz .scan
+        ENDIF
         nextreg $69,$40         ; the 48K startup tail resets 7FFD after setup
 present_done:
+        IFDEF HB_TIMING
+        ld a,(tone_open)
+        or a
+        call nz,quiet_irq
+        ENDIF
         ld a,(plot_active)
         or a
         ret nz                   ; the raster wait already includes this copy
@@ -1001,6 +1373,9 @@ present_done:
         add hl,de
         ld (irq_total),hl
         ret
+        IFDEF HB_TIMING
+        INCLUDE "heartbroken_timing_present.asm"
+        ENDIF
 screen_dma:
         db $83,$c3,$7d
         dw $4000,6912
@@ -1010,14 +1385,40 @@ screen_dma:
 screen_dma_end:
         ENDIF
 work_end:
+        IFDEF HB_TIMING
+        ASSERT work_end <= $d100
+        ELSE
         ASSERT work_end <= $d000
+        ENDIF
         IFNDEF HB_PRESENT
         SAVEBIN "hb_work.bin",$c000,work_end-$c000
         ENDIF
 
+        IFDEF HB_TIMING
+        ORG $e000
+        DISP $d000
+        ELSE
         ORG $d000
+        ENDIF
 setup:
         IFDEF HB_PRESENT
+        IFDEF HB_TIMING
+        ; Prepare read-only alternate image 0. The stub later fills image
+        ; 1 with the untouched IRQ and printer. The 48K game starts there.
+        nextreg $8c,$d0
+        nextreg $55,44
+        ld hl,$a000
+        ld de,0
+        ld bc,$2000
+        ldir
+        nextreg $55,45
+        ld hl,$a000
+        ld de,$2000
+        ld bc,$2000
+        ldir
+        nextreg $55,5
+        nextreg $8c,0
+        ELSE
         ; Prime the display before selecting the second ULA screen.
         nextreg $55,14
         ld hl,$4000
@@ -1026,6 +1427,7 @@ setup:
         ldir
         nextreg $55,5
         nextreg $69,$40
+        ENDIF
         ENDIF
         nextreg $43,$20
         IFDEF HB_PRESENT
@@ -1056,6 +1458,9 @@ setup:
 ula_inks: db 0,$02,$a0,$a2,$14,$16,$b4,$b6,0,$03,$e0,$e7,$1c,$1f,$fc,$ff
         ENDIF
 setup_end:
+        IFDEF HB_TIMING
+        ENT
+        ENDIF
         IFNDEF HB_PRESENT
         SAVEBIN "hb_setup.bin",setup,setup_end-setup
         ENDIF

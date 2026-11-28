@@ -93,10 +93,12 @@ class Drawing:
                 raise ValueError("unclassified ROM printer mode")
 
 
-def load_profile(present=False):
+def load_profile(present=False, *, timing=False):
     import json
     from pathlib import Path
     name = 'heartbroken_present.json' if present else 'heartbroken.json'
+    if timing:
+        name = 'heartbroken_timing.json'
     return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles' / name).read_text())
 
 
@@ -110,9 +112,10 @@ class Patch:
     hook_page_data = b''
     altrom = (0x2000, 0x4000)
 
-    def __init__(self, present=False):
+    def __init__(self, present=False, *, timing=False):
         from .build import rom48
-        hooks = load_profile(present)['hooks']
+        present = present or timing
+        hooks = load_profile(present, timing=timing)['hooks']
         self.symbols = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.stub_extra = bytes.fromhex(hooks['setup'])
         self.work = bytes.fromhex(hooks['work'])
@@ -140,16 +143,47 @@ class Patch:
                       (0xe74c, bytes.fromhex('dd21005b'), self.jump('masked_gate') + b'\0'),
                       (0xe780, bytes.fromhex('210040'), self.jump('save_gate')),
                       (0xe78d, bytes.fromhex('210095'), self.jump('restore_gate'))]
+        self.deferred_sites = []
         if present:
             for pc, old, gate in ((0xe6a8, '11e05b', 'refresh_strip'),
                                   (0x95f6, '210200', 'refresh_title_clear'),
                                   (0xde17, '210200', 'refresh_room_clear'),
                                   (0xff23, '2175eb', 'refresh_attrs')):
-                self.sites.append((pc, bytes.fromhex(old), self.jump(gate)))
+                # The first save overwrites this title code. The timing
+                # build shows it directly on the ULA before the handoff.
+                if timing and pc == 0x95f6:
+                    continue
+                sites = self.deferred_sites if timing else self.sites
+                sites.append((pc, bytes.fromhex(old), self.jump(gate)))
         for pc in PRINT_CALLS:
             dest = 0xf073 if pc == BOLT else 0xfa59
             label = 'bolt_gate' if pc == BOLT else 'anim_gate' if pc in ANIMATED else 'pickup_gate'
             self.sites.append((pc, b'\xcd' + dest.to_bytes(2, 'little'), self.jump(label, 0xcd)))
+
+        if timing:
+            self.deferred_sites.extend([
+                (0xc89d, bytes.fromhex('210100'), self.jump('delay_in')),
+                (0xe7f7, bytes.fromhex('11281e'), self.jump('tone_start')),
+            ])
+            # The ROM installs these guarded JPs only when an owner producer
+            # first runs. Check the assembled address table against the recipe.
+            start = self.symbols['direct_sites'] - org
+            table = b''.join(pc.to_bytes(2, 'little') + new[1:]
+                             for pc, _, new in self.deferred_sites) + bytes(2)
+            if code[start:start + len(table)] != table:
+                raise ValueError("deferred site table differs from the assembled ROM")
+            # Setup fills alt image 0 with the working IRQ and printer. The
+            # normal boot tail selects image 1 with the original low ROM.
+            self.extra_banks[22] = self.altrom_low[1] + self.page
+            passive = bytearray(self.page)
+            for gate, wake in [('plot_start', 'wake_plot'), ('save_gate', 'wake_save'),
+                               ('restore_gate', 'wake_restore'), ('anim_gate', 'wake_anim'),
+                               ('pickup_gate', 'wake_pickup'), ('bolt_gate', 'wake_bolt')]:
+                offset = self.symbols[gate] - 0x2000
+                passive[offset:offset + 3] = self.jump(wake)
+            self.page = bytes(passive)
+            self.altrom_low = (25, bytes(rom48()[:0x2000]))
+            self.extra_banks[12] = self.page + self.altrom_low[1]
 
     def jump(self, label, op=0xc3):
         return bytes([op]) + self.symbols[label].to_bytes(2, 'little')
@@ -159,20 +193,23 @@ class Patch:
             raise ValueError("48K snapshot required")
         bank = bytearray(snap.banks[0])
         middle = bytearray(snap.banks[2])
-        for site, old, new in self.sites:
+        for site, old, _ in self.sites + self.deferred_sites:
             data = bank if site >= 0xc000 else middle
             pos = site & 0x3fff
             if data[pos:pos+len(old)] != old:
                 raise ValueError(f"unexpected game code at {site:04x}")
+        for site, old, new in self.sites:
+            data = bank if site >= 0xc000 else middle
+            pos = site & 0x3fff
             data[pos:pos+len(old)] = new
         snap.banks[0], snap.banks[2] = bytes(bank), bytes(middle)
 
 
-def build_diagnostic(snapshot, output, present=False):
+def build_diagnostic(snapshot, output, present=False, *, timing=False):
     """Convert a matching start and check both Next boot paths before returning."""
     from pathlib import Path
     from . import nextboot, z80tonex
-    patch = Patch(present)
+    patch = Patch(present, timing=timing)
     _, tail, body, _ = z80tonex.convert(str(snapshot), str(output), quiet=True, patch=patch)
     path = Path(output)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
@@ -190,6 +227,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Build the Heartbroken pixel ownership diagnostic NEX")
     parser.add_argument('snapshot')
     parser.add_argument('output')
-    parser.add_argument('--present', action='store_true', help='build the border-presentation candidate')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--timing', action='store_true', help='build the experimental 48K timing candidate')
+    mode.add_argument('--present', action='store_true', help='build the border-presentation candidate')
     args = parser.parse_args()
-    build_diagnostic(args.snapshot, args.output, args.present)
+    build_diagnostic(args.snapshot, args.output, args.present, timing=args.timing)

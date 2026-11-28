@@ -64,7 +64,10 @@
   "asm/heartbroken_hooks.asm",
   "docs/profiles/heartbroken_present.json",
   "asm/heartbroken_present.asm",
-  "asm/heartbroken_paint.asm"
+  "asm/heartbroken_paint.asm",
+  "docs/profiles/heartbroken_timing.json",
+  "asm/heartbroken_timing.asm",
+  "asm/heartbroken_timing_present.asm"
  ],
  "shared_data": [
   "asm/lib/hlib_pixel_ownership.asm",
@@ -100,23 +103,24 @@
  "repro": [],
  "checks": [
   "asm2profile:heartbroken",
-  "asm2profile:heartbroken_present"
+  "asm2profile:heartbroken_present",
+  "asm2profile:heartbroken_timing"
  ],
  "status": {
   "engine_col": "heartbroken (heartbroken.md)",
-  "build": "Border and figure-colour diagnostic",
-  "software": "Both display replays pass. 2,810 beeper intervals differ on the archive route.",
+  "build": "Experimental 48K timing build",
+  "software": "Both display replays pass. 1,799 beeper gaps exceed a scanline and all 5,439 update intervals differ.",
   "hardware": "Untested",
-  "next": "Match the original sound gaps and player-update intervals."
+  "next": "Move the pending picture out of the ringing tone and close each update at its original time."
  },
- "excluded": "Stage 2. The sprite candidate fails sound and update timing. The checked output is the plain conversion.",
+ "excluded": "Stage 2. The timing build fails the sound and player interval gates. The checked release record covers the plain rebuild.",
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/heartbroken.md#border-and-colour-diagnostic"
+    "games/heartbroken.md#48k-timing-experiment"
    ],
-   "coverage": "24,894 archive frames, 5,439 update intervals and 140,351 EAR intervals",
-   "result": "Median update 195,251 T original and 201,567.625 T candidate. 2,810 sound intervals differ."
+   "coverage": "24,894 frames against the Sinclair 48K ROM, 140,351 EAR gaps and 5,439 player intervals. A separate 1,200-frame run used physical interrupts.",
+   "result": "1,799 EAR gaps exceed 224 T. Median player interval is 175,177.125 T versus 194,987 T in the original. Frame 3017 adds 600.875 T inside a tone."
   },
   "dependencies": {
    "evidence": [
@@ -125,24 +129,27 @@
    "coverage": "24,894 archive frames and 950 death frames after a 4,800-frame archive prefix",
    "result": "Bank 7 and hardware sprite publication match at every measured crossing. Native code preserves the screen reads."
   },
-  "decision": "Delivered the border and colour test. Only the plain rebuild is stamped.",
-  "next_experiment": "Measure the first divergent sound gap and the first two player draws with natural interrupts. Repay costs within the interval that incurred them."
+  "decision": "Retained the timing build for diagnosis. Release verification stops at the failed timing gate.",
+  "next_experiment": "Prestage the 18 queued cells and one sprite at frame 3017 within the preceding draw budget. Check the next EAR edge before repaying any later delay."
  },
  "checked": {
   "deps": {
-   "asm/heartbroken_hooks.asm": "70dbb72c60360d8f",
-   "asm/heartbroken_paint.asm": "4f88857f9005f6d9",
+   "asm/heartbroken_hooks.asm": "e029b857a271e214",
+   "asm/heartbroken_paint.asm": "d0ea2f6eaefac666",
    "asm/heartbroken_present.asm": "7b063cd2c668db40",
+   "asm/heartbroken_timing.asm": "3500d06c65e85e0b",
+   "asm/heartbroken_timing_present.asm": "9ae2aa83c3bf633d",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/heartbroken.json": "e695a93bf380dbec",
    "docs/profiles/heartbroken_present.json": "9c1f028eba9c972d",
+   "docs/profiles/heartbroken_timing.json": "311ece750e8f39d5",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/heartbroken.py": "0640b2ef421fa8a3",
+   "nexclash/heartbroken.py": "d67117cc863c1768",
    "nexclash/nextboot.py": "f67deed5c0603d2a",
    "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
    "nexclash/rzx.py": "90008c9ca09c51bc",
@@ -150,7 +157,7 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "65ea41f7e8203e76",
+   "recipe": "ff62885e61d56fa5",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
@@ -176,5 +183,19 @@
    "ear_intervals_different": 2810,
    "update_intervals": 5439
   }
+ },
+ "timing_diagnostic": {
+  "command": "python -m nexclash.heartbroken --timing heartbroken.z80 heartbroken-timing-test.nex",
+  "nex_md5": "93c8a5b09e79fd33143f7938636441e0",
+  "archive_frames": 24894,
+  "death_frames": 950,
+  "edge_tolerance_T": 224,
+  "edge_intervals": 140351,
+  "outside_tolerance": 1799,
+  "player_intervals": 5439,
+  "equal_player_intervals": 0,
+  "display_errors": 0,
+  "tested_speed_handoffs": 44,
+  "released": false
  }
 }
