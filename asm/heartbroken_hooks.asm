@@ -55,6 +55,9 @@ plot_end:
         push hl
         nextreg $56,30
         IFDEF HB_PRESENT
+        IFDEF HB_TIMING
+        call stage_plot
+        ENDIF
         xor a                   ; every game store in this masked call is complete
         ld (locked),a
         inc a
@@ -138,6 +141,7 @@ irq:
         nextreg 7,3
         call hlib_pace_resume
         call irq_present
+dirty_irq_exit:
         pop af
         nextreg $56,a
         pop de
@@ -227,6 +231,9 @@ masked_gate:
         ld a,1
         ld (locked),a
         ENDIF
+        IFDEF HB_TIMING
+        call reconcile_packet
+        ENDIF
         call masked
         EXIT_WORK
         ld ix,$5b00             ; displaced LD IX,nn
@@ -240,7 +247,9 @@ name:   ENTER_WORK
         IF is_restore
         ld a,1
         ld (locked),a
-        ld (full_copy),a
+        call reconcile_packet
+        ld a,1
+        ld (noncell_changes),a
         ENDIF
         call routine_name
         nextreg $54,4
@@ -256,6 +265,7 @@ name:   ENTER_WORK
         push af
         nextreg $56,30
         IF is_restore
+        call stage_restore
         xor a
         ld (locked),a
         inc a
@@ -312,21 +322,33 @@ name:   push af
         nextreg $56,0
         pop af
         call original
+        IFDEF HB_TIMING
+        jp print_return
+        ELSE
         push af
         nextreg $56,30
         xor a
         ld (print_id),a
-        IFDEF HB_TIMING
-        ld a,(print_speed)
-        nextreg 7,a
-        ENDIF
         nextreg $56,0
         pop af
         ret
+        ENDIF
         ENDM
         PRINT_GATE anim_gate,64,$fa59
         PRINT_GATE pickup_gate,96,$fa59
         PRINT_GATE bolt_gate,4,$f073
+        IFDEF HB_TIMING
+print_return:
+        push af
+        nextreg $56,30
+        xor a
+        ld (print_id),a
+        ld a,(print_speed)
+        nextreg 7,a
+        nextreg $56,0
+        pop af
+        ret
+        ENDIF
 
 ; PO-CHAR before LD A,8 / AND A. Its inner loop branches to $0BB7.
 ; Each aligned character occupies one tile. Most scenery prints touch
@@ -342,6 +364,7 @@ char_gate:
         ld (current_cell),hl
         ld a,1
         ld (glyph_open),a
+        call sync_if_live
         nextreg $56,0
         ENDIF
         ld a,h
@@ -390,6 +413,7 @@ char_gate:
         push de
         push hl
         IFDEF HB_TIMING
+        call reconcile_packet
         call glyph_debt_open
         ELSE
         call hlib_debt_open
@@ -469,17 +493,42 @@ refresh_title_clear:
         ld hl,2
         jp $95f9
 refresh_room_clear:
+        IFDEF HB_TIMING
+        nextreg $56,30
+        call start_clear
+        nextreg $56,0
+        ELSE
         call direct_refresh
+        ENDIF
         ld hl,2
         jp $de1a
 refresh_attrs:
+        IFDEF HB_TIMING
+        nextreg $56,30
+        call start_attrs
+        nextreg $56,0
+        ld hl,$eb75
+        call $ff26
+        nextreg $56,30
+        call close_attrs
+        nextreg $56,0
+        ret
+clear_cursor:
+        nextreg $56,30
+        ld (attr_end),hl
+        nextreg $56,0
+        ld hl,0
+        jp $de58
+        ELSE
         call direct_refresh
         ld hl,$eb75
         jp $ff26
+        ENDIF
 direct_refresh:
         push af
         nextreg $56,30
         IFDEF HB_TIMING
+        call sync_if_live
         xor a
         ld (sparse_ok),a
         ld a,2
@@ -568,7 +617,7 @@ enable_owners:
         ret
 direct_sites:
         dw $e6a8,refresh_strip,$de17,refresh_room_clear,$ff23,refresh_attrs
-        dw $c89d,delay_in,$e7f7,tone_start,0
+        dw $c89d,delay_in,$e7f7,tone_start,$de55,clear_cursor,0
         ENDIF
 rom_end:
         ASSERT rom_end+20 < $3d00
@@ -1350,6 +1399,14 @@ present_commit:
         ld (tone_committed),a
         jr .done
 .ordinary:
+        call packet_commit
+        jr c,.fallback
+        nextreg $69,a
+.ordinary_done:
+        ret
+.fallback:
+        ld hl,packet_words
+        ld (packet_tail),hl
         call copy_cells
         jr nc,.tiles
         ld hl,screen_dma
@@ -1399,6 +1456,9 @@ present_commit:
 .next:  inc hl
         djnz .scan
         ENDIF
+        IFDEF HB_TIMING
+tone_bank:
+        ENDIF
         nextreg $69,$40         ; the 48K startup tail resets 7FFD after setup
 present_done:
         IFDEF HB_TIMING
@@ -1443,8 +1503,8 @@ binding:
         EDUP
 ; The low address gives a hint into the current queue. Verify both
 ; bytes and the live count before using it, also after a queue reset.
-cell_hint EQU $df00
 queue_cell:
+        nextreg $54,31
         push bc
         ld a,h
         and $f8
@@ -1484,7 +1544,8 @@ queue_cell:
         ld (de),a
         ld hl,cell_count
         inc (hl)
-.done:  pop bc
+.done:  nextreg $54,4
+        pop bc
         ret
 
         ASSERT $ <= cell_list
@@ -1516,10 +1577,13 @@ enter_latched_clock:
 latched_return: jp 0
 latch_bc: dw 0
         ENDIF
+        IFDEF HB_TIMING
+        INCLUDE "heartbroken_packet_gates.asm"
+        ENDIF
 work_end:
         IFDEF HB_TIMING
         ASSERT work_end <= tone_stores
-        ASSERT cell_hint+256 <= $e000
+        ASSERT cell_hint+256 <= packet_registers
         ELSE
         ASSERT work_end <= $d000
         ENDIF

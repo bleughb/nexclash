@@ -161,9 +161,12 @@ class Patch:
             self.sites.append((pc, b'\xcd' + dest.to_bytes(2, 'little'), self.jump(label, 0xcd)))
 
         if timing:
+            self.extra_banks[23] = bytes(16384)  # dirty-word address index in page 46
+            self.extra_banks[15] = self.work.ljust(8192, b'\0') + bytes.fromhex(hooks['packet']).ljust(8192, b'\0')
             self.deferred_sites.extend([
                 (0xc89d, bytes.fromhex('210100'), self.jump('delay_in')),
                 (0xe7f7, bytes.fromhex('11281e'), self.jump('tone_start')),
+                (0xde55, bytes.fromhex('210000'), self.jump('clear_cursor')),
             ])
             # The ROM installs these guarded JPs only when an owner producer
             # first runs. Check the assembled address table against the recipe.

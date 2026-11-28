@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. Both display replays pass. The frame 3017 beeper gap now matches. At frame 2395 five changed bytes still trigger a full 6,912-byte DMA. Capture those direct writes before the border, then match individual player return times. The owner test copy is the round 2 border diagnostic.
+Stage 2. Both display replays and the matched archive interrupt budget pass. With normal OverSpec interrupts, four handlers exceed the native cost and all player intervals differ. The first wait in interval 302 is late even with both raster waits removed. The owner test copy is the round 2 border diagnostic.
 
 ## Inputs and start
 
@@ -81,6 +81,14 @@ The matched-path runner now applies the delayed contention-register transition a
 
 Both display checks passed with 55,163 archive and 980 completed death pictures. The archive and death runs matched 935,561 and 15,627 logical screen reads. In frame 2394 the store at $DE5A cleared attributes $5842 through $5846. The next border published those five bytes at frame 2395. The 6,912-byte DMA alone took 5,184.75 T against a total original handler budget of 882 T. At frame 5482, even the deduplicated list of 36 cells took the handler to 2,920.5 T. Capture the direct writes and prepare both transfer paths earlier. A separate DMA probe distinguished all 224 starting T offsets within a line. The runtime still needs native return times for the different plot, delay and interrupt paths.
 
+## Round 5 timing
+
+The experimental NEX has MD5 `e39285f76c0def75b3ccf0adc616b26d`. The hooks queue changed words and sprite bindings while the original writes proceed. An interrupt can publish the complete logical screen in bank 5. Before the next foreground screen store, the renderer updates hidden bank 7 and returns the ULA to it. An interrupted room clear or LDIR publishes the part already written. Both recordings had zero wrong pixels, zero stale slots and matching native screen reads.
+
+All 22,710 completed archive interrupts took between 0 and 191.75 T less than the original, including acknowledge where present. Frame 2395 published five changed attributes in 749.625 T and frame 5482 published 236 changed bytes and 14 sprite bindings in 753.375 T. Both original handler bodies took 882 T. The frame 3017 beeper gap stayed at 1,534 T. OverSpec's free-running replay reproduced all 5,440 update screens and 2,558,126 even-port writes. Four of its 19,972 gameplay handlers exceeded the original 895 T including acknowledge. The longest took 1,023.375 T inside the room attribute LDIR.
+
+All 5,439 player intervals differ on both clocks. Of 140,351 beeper gaps, 1,619 exceed 224 T on the archive schedule and 3,957 in free-running OverSpec. Disabling the two raster waits leaves every scheduled player interval early, yet 421 first wait arrivals are still late on the physical clock. At interval 302 the original reaches $C89D after 80,861 T and the no-wait build takes 91,225.75 T. Another 131 player intervals never call $C89D. The next timing change must address the foreground paths leading to these deadlines and the sound edges between them. The round 2 diagnostic remains in the test folder.
+
 ## Cheats
 
 The game's archive POK file has two entries. The separate `heartbroken-checked.pok` records expected original bytes for all three candidates. Its MD5 is `a8ab6b29593c5079bd0cfd6620ad8a13`.
@@ -142,3 +150,5 @@ For a future release build, check that selecting the original TAP displays its l
 2026-11-28. Stage 2, round 3. Built the 48K timing trial and checked both displays, all archive intervals, interrupt acceptance and the no-wait control. The pending tone interrupt blocks release.
 
 2026-11-28. Stage 2, round 4. The frame 3017 sound fix and both display replays passed. The scheduled and free-running timing gates failed. The round 2 test package remains installed.
+
+2026-11-28. Stage 2, round 5. Dirty screen and sprite publication passed both recordings and the matched interrupt budget. The physical player, beeper and slower-handler measurements still block release.

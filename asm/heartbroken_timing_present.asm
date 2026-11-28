@@ -7,9 +7,8 @@ glyph_open EQU $d104
 glyph_speed EQU $d105
 transfer_speed EQU $d106
 cell_list EQU $d200
-; For a direct writer, an interrupted scenery glyph, or a long list,
-; use the existing whole-screen DMA. For a short list copy exactly
-; eight bitmap bytes and the attribute of each written character cell.
+; Fallback when the foreground packet cannot be built. A short cell list
+; copies eight bitmap bytes and the attribute. Carry requests full DMA.
 sparse_ok: db 0
 copy_cells:
         ld a,(sparse_ok)
@@ -75,6 +74,10 @@ quiet_irq:
         nextreg $8c,$80
         ret
 finish_glyph:
+        ld a,1
+        ld (locked),a
+        call reconcile_packet
+        call stage_glyph
         push hl
         push de
         ld hl,(current_cell)

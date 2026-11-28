@@ -2,10 +2,13 @@
 ; bank-7 change list while bank 5 is complete and before the first OUT.
 ; No visible state changes until the IRQ executes the finished list.
 tone_cells_ready: db 0
-tone_stores EQU $d940
+tone_stores EQU $db80
 tone_committed: db 0
 tone_pad: db 0
 open_tone:
+        ld a,1
+        ld (locked),a
+        call reconcile_packet
         push bc
         push de
         push hl
@@ -23,6 +26,8 @@ open_tone:
         pop bc
         ld a,1
         ld (tone_open),a
+        xor a
+        ld (locked),a
         call quiet_irq
         ret
 
@@ -32,6 +37,13 @@ prepare_tone_cells:
         ld a,(refresh)
         cp 1
         ret nz
+        ld a,(noncell_changes)
+        or a
+        ret nz
+        ld hl,(attr_start)
+        ld a,h
+        or a
+        ret nz
         ld a,(sparse_ok)
         or a
         ret z
@@ -40,14 +52,21 @@ prepare_tone_cells:
         ret nz
         ld a,(cell_count)
         cp 31
-        ret nc
+        jp nc,.large
+        ld a,(pending_count)
+        cp 9
+        jp nc,.large
+        ld a,(cell_count)
         ld b,a
         nextreg $55,14
         ld de,tone_stores
         ld hl,cell_list
         or a
         jr z,.finish
-.cell:  ld a,(hl)
+.cell:  ld a,d
+        cp $df                  ; space for one glyph, eight bindings and padding
+        ret nc
+        ld a,(hl)
         inc l
         ld c,(hl)
         inc l
@@ -71,7 +90,7 @@ prepare_tone_cells:
         djnz .cell
 .finish:
         ld a,(pending_count)
-        cp 9
+        cp 33
         ret nc
         or a
         jr z,.seal
@@ -191,6 +210,25 @@ prepare_tone_cells:
         pop bc
         ret
 
+; A large completed picture already exists in bank 5. Publish its
+; bindings and switch the ULA in the same calibrated interrupt. The
+; generated store marks the hidden bank for catch-up at the next writer.
+.large: ld de,tone_stores
+        ld hl,.mark_live
+        ld bc,5
+        ldir
+        ld ix,1
+        call .finish
+        ld a,(tone_cells_ready)
+        or a
+        ret z
+        xor a
+        ld (tone_bank+3),a
+        ret
+.mark_live:
+        ld a,1
+        ld (live_screen),a
+
 emit_nextreg:
         inc ix
         push af
@@ -211,6 +249,11 @@ emit_nextreg:
 ; The original handler owns the interrupt through the rest of the tone.
 ; Reconcile the visible bindings before the next producer can allocate.
 finish_tone:
+        ld a,(locked)
+        push af
+        ld a,1
+        ld (locked),a
+        call sync_if_live
         ld a,(tone_committed)
         or a
         jr z,.closed
@@ -238,6 +281,8 @@ finish_tone:
 .clean: xor a
         ld (pending_count),a
         ld (tone_committed),a
+        ld hl,packet_words
+        ld (packet_tail),hl
         HLIB_SPEED_OUT_SP
         pop hl
         pop de
@@ -246,6 +291,10 @@ finish_tone:
         xor a
         ld (tone_open),a
         ld (tone_cells_ready),a
+        ld a,$40
+        ld (tone_bank+3),a
+        pop af
+        ld (locked),a
         ret
 
 ; The generated loop is 32 clocks per turn. LD B,n and INC HL pay
@@ -286,21 +335,13 @@ tone_byte:
         sub $60
         ld h,a
         ret
-        ASSERT tone_stores+30*9*5+8*12+17 <= cell_hint
+        ASSERT $deff+9*5+8*12+17 < $e000
 
 
 ; The 400-iteration native delay leaves the logical picture still. Use
 ; its existing turbo window to prepare an immediate border handoff.
 delay_window_open:
-        call hlib_pace_open
-        push ix
-        ld ix,0
-        xor a
-        ld (tone_pad),a
-        call prepare_tone_cells
-        nextreg $55,5
-        pop ix
-        ret
+        jp hlib_pace_open
 delay_window_wait:
         call hlib_pace_wait
         jp finish_tone

@@ -8,7 +8,7 @@ irq_non_tone:
         jr nz,.pad
         ld a,(refresh)
         or a
-        ret nz
+        jp nz,dirty_irq
         ld de,irq_clean_pad
 .pad:   ld hl,9                  ; AF saved by irq before mapping the work bank
         add hl,sp
@@ -44,11 +44,11 @@ irq_locked_pad:
         db 170
         dw irq_pad_end-9
 irq_clean_pad:
-        db 111
-        dw irq_pad_end-21
-        db 143
-        dw irq_pad_end-6
-        db 157
-        dw irq_pad_end-13
-        db 166
-        dw irq_pad_end-2
+        db 110
+        dw irq_pad_end-27
+        db 142
+        dw irq_pad_end-12
+        db 156
+        dw irq_pad_end-19
+        db 165
+        dw irq_pad_end-8
