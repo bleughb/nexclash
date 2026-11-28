@@ -1,0 +1,151 @@
+{
+ "name": "heartbroken",
+ "order": 280,
+ "game": "Heartbroken",
+ "doc": "heartbroken.md",
+ "engine": "heartbroken",
+ "representative": false,
+ "reference": "heartbroken",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "heartbroken.z80",
+   "md5": "eabd89a2fd007bccfd3dddb7aecf558b",
+   "path": "heartbroken/heartbroken.z80"
+  },
+  "recordings": [
+   {
+    "name": "heartbroken.rzx",
+    "md5": "f211b806481ce52d8acc31d99ea8fb2c",
+    "path": "heartbroken/heartbroken.rzx"
+   },
+   {
+    "name": "contact.rzx",
+    "md5": "3770ffc116a7d2a5a63e04277e2036cc",
+    "path": "heartbroken/contact.rzx"
+   }
+  ]
+ },
+ "paired_starts": {
+  "heartbroken.rzx": {
+   "name": "heartbroken.z80",
+   "md5": "eabd89a2fd007bccfd3dddb7aecf558b",
+   "path": "heartbroken/heartbroken.z80"
+  },
+  "contact.rzx": {
+   "name": "contact-start.z80",
+   "md5": "5f07db198d052f30a94915e96872125d",
+   "path": "heartbroken/contact-start.z80"
+  }
+ },
+ "diagnostic_inputs": [
+  {
+   "name": "Heartbroken (1989)(Atlantis Software).tap",
+   "md5": "7d3b5f6c8fefaa84eba29cfb6b1cc2b5",
+   "path": "heartbroken/Heartbroken (1989)(Atlantis Software).tap"
+  },
+  {
+   "name": "heartbroken-checked.pok",
+   "md5": "a8ab6b29593c5079bd0cfd6620ad8a13",
+   "path": "heartbroken/heartbroken-checked.pok"
+  }
+ ],
+ "modules": [
+  "z80tonex",
+  "nextboot",
+  "heartbroken",
+  "pixel_ownership"
+ ],
+ "own_modules": [
+  "heartbroken"
+ ],
+ "data": [
+  "docs/profiles/heartbroken.json",
+  "asm/heartbroken_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pixel_ownership.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "cmd": "convert",
+  "args": [
+   "--tail",
+   "0x5f00"
+  ],
+  "rzx": []
+ },
+ "verify": null,
+ "outputs": {
+  "plain": {
+   "file": "heartbroken-plain.nex",
+   "md5": "f1f45ff465b2236c0da1bc7073d8ee45"
+  }
+ },
+ "diagnostic": {
+  "command": "python -m nexclash.heartbroken heartbroken.z80 heartbroken-diagnostic.nex",
+  "nex_md5": "97089ba63c412925118cd900fd47e0b1",
+  "package_md5": "cf9804510d0efc6a3c68cfd344d22cfd",
+  "build_screen": 383,
+  "trainers": [
+   "Infinite lives",
+   "Immunity",
+   "One-hit firebolt"
+  ]
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:heartbroken"
+ ],
+ "status": {
+  "engine_col": "heartbroken (heartbroken.md)",
+  "build": "Assembled pixel ownership diagnostic",
+  "software": "55,163 archive and 980 death presentation boundaries match. A firebolt erase exposes 21 wrong colours mid-draw.",
+  "hardware": "Untested",
+  "next": "Synchronise pattern changes with ULA writes and test at scanout."
+ },
+ "excluded": "Stage 2 diagnostic. Publication inside the plot fails. The automated checksum recipe covers the plain conversion only.",
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/heartbroken.md#ownership-diagnostic"
+   ],
+   "coverage": "1,900 continuous video frames per build",
+   "result": "352 original player entries and 353 diagnostic entries. Median intervals were 226,522 and 224,498 T."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/heartbroken.md#ownership-diagnostic"
+   ],
+   "coverage": "24,894 archive frames and 950 death frames with the archive prefix",
+   "result": "Live and saved owners match at routine exits. At $E750, 40 pixels have already lost their owner before the original first store."
+  },
+  "decision": "Retain the playable diagnostic. The renderer has no release verification stamp.",
+  "next_experiment": "Check scanline-aware publication at the partial erase, then restores and pickup paints."
+ },
+ "checked": {
+  "deps": {
+   "asm/heartbroken_hooks.asm": "d5315086f9eea1c4",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/heartbroken.json": "e695a93bf380dbec",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/heartbroken.py": "fb3000741c800a1d",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "c846e146d9e40ed5",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}
