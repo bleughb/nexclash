@@ -2,9 +2,9 @@
 
 ## Next session
 
-Intake rechecked. Stage 1 feasibility is incomplete. Branch `add-metabolis`, base `e759250f9b9cefa084dae213ea4c6e4fd4c9a1ea`. The owner's design choices are settled.
+Stage 2 has a private attribute-shadow diagnostic. The six recording checks and original dispatch review are complete. The continuous stack test and free-running pace test block sprite integration and delivery.
 
-Start with the two counterexamples below. Review the four apparent leftover calls in the original release against self-modified dispatch and returns. The pilot run contains the original PC maps, measurements and probes. Use each of the six recordings with its own embedded start. The wizard and moving pickup now have normal play recordings.
+Resume at the stack read in “Round 2”. Use the title-start diagnostic and the pickup continuation to check both memory and timing before adding hardware sprites. Keep the original TOSEC target and both trainers default off.
 
 ## Inputs and plain boot
 
@@ -38,7 +38,7 @@ Five new recordings in the Metabolis reference folder supplement the archive. No
 | metabolis-rising.rzx | Archive frame 20,714, no input | 605 | F19F drew once with a modified row count. |
 | metabolis-pickup.rzx | Archive frame 17,944, O for 184 frames then release | 429 | C9D9 drew 50 times and C9EF painted 50 times in room 60. CA0D, the refill on contact, had zero calls. |
 
-Across 35,752 frames including shared prefixes and continuations, 25 of 29 literal CALLs to CFBB and all 14 literal CALLs to D79A ran. D2C4, D68B, E37D and E3BB had zero hits. D2C4 and E37D still trip the survey's proximity rule. D2C8 begins a different routine. E36B ends the attribute painter with RET. The four look like remnants of the active D265, F19F, DC55 and DC90 paths respectively. Following direct control flow from every observed upper-game instruction and all eight room-handler table entries visited 3,186 instructions and found no route to the four calls. This check uses the unmodified snapshot bytes. Self-modified branches and computed returns still need an exclusion proof before labelling these dead. Another untargeted playthrough would not settle that question.
+Across 35,752 frames including shared prefixes and continuations, 25 of 29 literal CALLs to CFBB and all 14 literal CALLs to D79A ran. D2C4, D68B, E37D and E3BB had zero hits. D2C4 and E37D still trip the survey's proximity rule. D2C8 begins a different routine. E36B ends the attribute painter with RET. The four look like remnants of the active D265, F19F, DC55 and DC90 paths respectively. Following direct control flow from every observed upper-game instruction and all eight room-handler table entries visited 3,186 instructions and found no route to the four calls. This check uses the unmodified snapshot bytes. Round 1 left self-modified branches and computed returns open. The round 2 review below covers both.
 
 ## Design and verification boundary
 
@@ -54,6 +54,46 @@ CFBB alternates old and new drawing registers with EXX. E290 interleaves old and
 The missing component is a renderer that keeps the painted values for game logic while presenting clean scenery and hardware figures. A second attribute map or a separate display bank must account for tile writes, room wipes, attribute read-modify-write loops, partial XOR figures and their erasure. The probes above are counterexamples to the two simpler versions. Neither measures a finished split-display implementation. A diagnostic must return the original value for every gameplay read and show zero paint spill, then compare timing and sprite freshness at the player HALT at D3D1. The initial survey counted 15,000 interrupts. The room-60 pickup recording gave 104 complete DB04 updates. Of these, 103 took four interrupts and one took ten. From the first D3D1 wait in an update to the next interrupt, measured slack was 23,836 to 54,712 T-states (median 29,088). This budget applies to that wait in those updates. DDMA cannot expand one-bit figures or perform XOR. Any upload acceleration still needs an end-to-end timing comparison and a fallback.
 
 Sprite integration and the release record are pending. On hardware, cold boot from the NXC menu, observe the loading picture, compare busy-room speed and sound, and watch the wizard cross a room boundary for a stale sprite. Check black detail on figures against bright and dark scenery.
+
+## Round 2
+
+### Attribute-shadow diagnostic
+
+The 28 checked RAM sites in nexclash/metabolis.py enter 665 bytes of assembled hooks in the 48K alternate ROM. Page 27 at MMU slot 4 holds the 768 game-readable attributes at $9800. The hooks restore page 4 before rejoining. Figure paint at E35F and the two platform stores at D1F6 and D1F8 update the shadow only. HUD operations, room tiles, flashes and colour rotations update both files from their respective previous values. The plotters still XOR the original ULA bitmap. Sprite output is pending.
+
+The graphics fetches and screen wipes can use attributes as source data. The wipes can also read the hook instructions as data. The page carries a sparse lookup of displaced game bytes and the original ROM fill. Frame-counter-indexed reads at D19F, D521 and F16A also use this lookup. The diagnostic boots from the checked original title wipe return. Its MD5 is `f14dc49208837c1a0d4e12f17dd0df94`. NEXLOAD simulation reported zero mismatches. The tail is 54 bytes at $4000. DivMMC automap starts off.
+
+Each replay started from its paired snapshot. At each hooked instruction sequence, the verifier ran the assembled jump to its rejoin. It compared all 768 shadow bytes with the original and all 768 ULA colours with an independent scenery model at both boundaries. Every observed original attribute access was joined to a live hook span by PC, effective address, registers and frame. Four additional checks initialized the continuation scenery from its archive prefix. Wizard, contact, pickup and rising inherited 21, 84, 32 and 22 differing colours respectively.
+
+| Recording | Frames | Completed hook spans | Attribute reads and writes | Placement reads |
+|---|---:|---:|---:|---:|
+| Archive | 32,428 | 3,705,403 | 3,930,430 | 4,648 |
+| Attract | 2,089 | 638,104 | 87,807 | 356 |
+| Contact | 125 | 13,775 | 12,332 | 0 |
+| Pickup | 429 | 45,636 | 39,891 | 20 |
+| Rising | 605 | 48,295 | 46,899 | 86 |
+| Wizard exit | 76 | 7,954 | 7,019 | 0 |
+| Total | 35,752 | 4,459,167 | 4,124,378 | 5,110 |
+
+Zero shadow or visible-attribute mismatches. Zero escaped accesses across 2,515,900 reads and 1,608,478 writes. All 5,110 placement reads returned the original byte. Reading the visible colour would reverse 204 predicates, including all 15 identified in the first 3,200 archive frames. Frame 266 still returns 5 from $5957 while the visible ULA holds 7. There were 54 directed edge cases, two detected assembly mutations and three detected model mutations. The boundary verifier supplies recorded game state, including R and the interrupt schedule. Its scratch-stack exclusion is tested separately below.
+
+### Four figure calls
+
+D2C4, D68B, E37D and E3BB are unreachable through the original game's dispatch and returns. The analysis starts at the two BASIC USRs and the IM 2 handler. It follows both outcomes of conditional branches, calls and returns. It tracks pushed data separately from return words, follows the explicit SP reset at DF84 and treats Sinclair's IM 1 service as returning to its caller.
+
+D740 indexes the handler table at C868. Every high-bit selector among all 256 byte-sized room indices names one of eight handlers. Collection sets bit 6 only on the separate item path. DB10 can be three NOPs or a CALL. DB4E copies the same target. D2C8 has three control-method targets and ECF6 has two interrupt targets. The six variable JR displacements stay in their plotter's shift or address-adjustment sequence. The plot calls supply D of 5, 6 or 7, including the sound wrapper at E6DA. The enclosure allows all values from 0 through 7. The other displacements use a masked two-bit index or an even offset from 0 through 12.
+
+The check covered 3,218 instruction addresses, 158,316 instruction and stack states, 475 return edges and 21 dynamic call edges. It included every observed upper-game PC. No return consumed an opaque data word. Review covered 95 indirect store instructions, including 26 indexed actor stores. The room decoder has 184 strip selectors across all 256 room indices and emits at most 255 tiles per strip. Direct stores can modify 21 instruction bytes. Only the three bytes at DB10 can replace opcodes. Fifteen control-transfer bytes have direct writers and 13 changed in the recordings. A negative control inserted all four suspect addresses into dispatch and reached all four. The four exclusions apply to the original release's normal engine and ROM service.
+
+### Continuous memory and pace
+
+The room wipe at E024 reads the game's old stack as a bitmap mask. Earlier versions also read inserted jumps and overwrote a mask byte before fetching it. Restoring the original instruction bytes and fetching stack operands before a temporary push fixed the isolated events.
+
+Keeping scratch bytes between events exposed a remaining error. In archive frame 266 the E345 graphics hook left $69 at $6010. In frame 715 E024 read it with SP at $602E. The original read $DB. The first masked pixel byte at $4B10 was zero in both runs. The first 1,500 frames produced ten wrong register returns at E024, with no changed masked output detected by that test. A release must preserve this game-readable stack history, including across interrupts.
+
+With natural instruction timing, the pickup start and its 184-frame O hold produced 105 original updates and 74 diagnostic updates in 429 interrupts. The original intervals were 103 of four interrupts and one of ten. The diagnostic had four of four, 16 of five, 52 of six and one of thirteen. Starting at the title with key 1 held, the first update moved from frame 447 to 978. An optimistic model running hook instructions at eight times speed with zero switching cost recovered all 105 pickup updates and their sampled game state. It reached the first title update at frame 425 and diverged in sampled state on the 41st title update. This model has no assembled speed governor or interrupt-speed restoration.
+
+All four diagnostic trainer builds booted, with byte differences of 0, 1, 1 and 2 from the default. At 600 frames after the first life update the gauges were 21, 31, 21 and 31. The heartbeat interval was 16 in all four of these runs. The stage 1 heartbeat and lethal-tick tests below distinguish the trainer. The loading SCR remains staged. The release engine, stamp, menu package, OverSpec capture and player test copy are pending.
 
 ## Trainers
 
@@ -80,10 +120,13 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - detect.gameplay-screen-readers: helped: identified the exact-value placement test and the bright-bit reader.
 - tools/probes/pacing_census.py: used: measured 104 complete game updates in room 60.
 - detect.pacing-structure: helped: separated the observed HALT before the player plot from the unmeasured hook budget.
-- patch.attribute-shadow: helped: identified the need for separate original and visible attribute values. Transitions and full hook costs need proof.
+- patch.attribute-shadow: used: both attribute files checked at every hook boundary in all six recordings.
+- patch.xor-overlay-keep-ula: used: original bitmap operations retained. Figure publication, erasure and pace still need proof.
 - detect.routine-removal: helped: the attribute painter has gameplay consumers to investigate before removing writes.
 
 ## Lessons
+
+- [local: screen mask reads old stack] A graphics hook left $69 at $6010. The later wipe read it in place of $DB. Preserve scratch between events when checking this title.
 
 - [tool nexclash.survey] A fixed-memory limit hid every proximity flag above BFFF in a 48K game. The full instruction map exposed three flagged figure calls.
 - [local: title wipe] The wipe reads all potential low RAM tail locations. Advancing to its return preserved the whole game block and supplied 80 write-first bytes.
@@ -100,3 +143,5 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 ## Stage log
 
 - 2026-11-28. Intake rechecked on base e759250. Original-release comparison, full caller census, two trainer controls and plain boot completed. Five supplemental recordings, two failed rendering experiments, one user brief. Coverage and stage 1 feasibility remain open.
+
+- 2026-11-28. Round 2 on c8223230. Attribute boundary checks and dispatch review complete. The private NEX failed continuous stack and natural pace checks. No release stamp.
