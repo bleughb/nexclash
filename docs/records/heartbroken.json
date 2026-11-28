@@ -61,7 +61,10 @@
  ],
  "data": [
   "docs/profiles/heartbroken.json",
-  "asm/heartbroken_hooks.asm"
+  "asm/heartbroken_hooks.asm",
+  "docs/profiles/heartbroken_present.json",
+  "asm/heartbroken_present.asm",
+  "asm/heartbroken_paint.asm"
  ],
  "shared_data": [
   "asm/lib/hlib_pixel_ownership.asm",
@@ -96,46 +99,50 @@
  },
  "repro": [],
  "checks": [
-  "asm2profile:heartbroken"
+  "asm2profile:heartbroken",
+  "asm2profile:heartbroken_present"
  ],
  "status": {
   "engine_col": "heartbroken (heartbroken.md)",
-  "build": "Assembled pixel ownership diagnostic",
-  "software": "55,163 archive and 980 death presentation boundaries match. A firebolt erase exposes 21 wrong colours mid-draw.",
+  "build": "Border and figure-colour diagnostic",
+  "software": "Both display replays pass. 2,810 beeper intervals differ on the archive route.",
   "hardware": "Untested",
-  "next": "Synchronise pattern changes with ULA writes and test at scanout."
+  "next": "Match the original sound gaps and player-update intervals."
  },
- "excluded": "Stage 2 diagnostic. Publication inside the plot fails. The automated checksum recipe covers the plain conversion only.",
+ "excluded": "Stage 2. The sprite candidate fails sound and update timing. The checked output is the plain conversion.",
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/heartbroken.md#ownership-diagnostic"
+    "games/heartbroken.md#border-and-colour-diagnostic"
    ],
-   "coverage": "1,900 continuous video frames per build",
-   "result": "352 original player entries and 353 diagnostic entries. Median intervals were 226,522 and 224,498 T."
+   "coverage": "24,894 archive frames, 5,439 update intervals and 140,351 EAR intervals",
+   "result": "Median update 195,251 T original and 201,567.625 T candidate. 2,810 sound intervals differ."
   },
   "dependencies": {
    "evidence": [
-    "games/heartbroken.md#ownership-diagnostic"
+    "games/heartbroken.md#border-and-colour-diagnostic"
    ],
-   "coverage": "24,894 archive frames and 950 death frames with the archive prefix",
-   "result": "Live and saved owners match at routine exits. At $E750, 40 pixels have already lost their owner before the original first store."
+   "coverage": "24,894 archive frames and 950 death frames after a 4,800-frame archive prefix",
+   "result": "Bank 7 and hardware sprite publication match at every measured crossing. Native code preserves the screen reads."
   },
-  "decision": "Retain the playable diagnostic. The renderer has no release verification stamp.",
-  "next_experiment": "Check scanline-aware publication at the partial erase, then restores and pickup paints."
+  "decision": "Delivered the border and colour test. Only the plain rebuild is stamped.",
+  "next_experiment": "Measure the first divergent sound gap and the first two player draws with natural interrupts. Repay costs within the interval that incurred them."
  },
  "checked": {
   "deps": {
-   "asm/heartbroken_hooks.asm": "d5315086f9eea1c4",
+   "asm/heartbroken_hooks.asm": "70dbb72c60360d8f",
+   "asm/heartbroken_paint.asm": "4f88857f9005f6d9",
+   "asm/heartbroken_present.asm": "7b063cd2c668db40",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/heartbroken.json": "e695a93bf380dbec",
+   "docs/profiles/heartbroken_present.json": "9c1f028eba9c972d",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/heartbroken.py": "fb3000741c800a1d",
+   "nexclash/heartbroken.py": "0640b2ef421fa8a3",
    "nexclash/nextboot.py": "f67deed5c0603d2a",
    "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
    "nexclash/rzx.py": "90008c9ca09c51bc",
@@ -143,9 +150,31 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "c846e146d9e40ed5",
+   "recipe": "65ea41f7e8203e76",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
+ },
+ "border_diagnostic": {
+  "command": "python -m nexclash.heartbroken --present heartbroken.z80 heartbroken-border-test.nex",
+  "nex_md5": "c78a54b6f3f86f2ad547165c7a3c377a",
+  "package_md5": "562c2ac3d27abd302b1c5cefe7334903",
+  "build_screen": 383,
+  "trainers": [
+   "Infinite lives",
+   "Immunity",
+   "One-hit firebolt"
+  ],
+  "coverage": {
+   "archive_frames": 24894,
+   "death_frames": 950,
+   "archive_commits": 11630,
+   "death_commits": 585,
+   "wrong_sprite_samples": 0,
+   "stale_slots": 0,
+   "matched_ear_writes": 2558126,
+   "ear_intervals_different": 2810,
+   "update_intervals": 5439
+  }
  }
 }

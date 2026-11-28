@@ -93,10 +93,11 @@ class Drawing:
                 raise ValueError("unclassified ROM printer mode")
 
 
-def load_profile():
+def load_profile(present=False):
     import json
     from pathlib import Path
-    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles/heartbroken.json').read_text())
+    name = 'heartbroken_present.json' if present else 'heartbroken.json'
+    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles' / name).read_text())
 
 
 class Patch:
@@ -109,9 +110,9 @@ class Patch:
     hook_page_data = b''
     altrom = (0x2000, 0x4000)
 
-    def __init__(self):
+    def __init__(self, present=False):
         from .build import rom48
-        hooks = load_profile()['hooks']
+        hooks = load_profile(present)['hooks']
         self.symbols = {k: int(v, 16) for k, v in hooks['syms'].items()}
         self.stub_extra = bytes.fromhex(hooks['setup'])
         self.work = bytes.fromhex(hooks['work'])
@@ -124,17 +125,27 @@ class Patch:
             raise ValueError("unexpected Sinclair ROM at hook site")
         if rom[0x38:0x53] != bytes.fromhex('f5e52a785c2322785c7cb52003fd3440c5d5cdbf02d1c1e1f1fbc9'):
             raise ValueError("unexpected IM 1 handler")
+        if present:
+            if rom[0xbce:0xbd1] != bytes.fromhex('e1c10d'):
+                raise ValueError("unexpected ROM glyph epilogue")
+            rom[0xbce:0xbd1] = self.jump('char_end')
         rom[0x38:0x3b] = self.jump('irq')
         rom[org:org + len(code)] = code
         rom[0xba8:0xbab] = self.jump('char_gate')
         self.page = bytes(rom[0x2000:])
         self.altrom_low = (25, bytes(rom[:0x2000]))
         self.extra_banks = {12: self.page + self.altrom_low[1], 15: self.work.ljust(16384, b'\0')}
-        self.extra_banks.update((bank, bytes(16384)) for bank in range(16, 21))
+        self.extra_banks.update((bank, bytes(16384)) for bank in range(16, 22 if present else 21))
         self.sites = [(0xe700, bytes.fromhex('21005b'), self.jump('plot_start')),
                       (0xe74c, bytes.fromhex('dd21005b'), self.jump('masked_gate') + b'\0'),
                       (0xe780, bytes.fromhex('210040'), self.jump('save_gate')),
                       (0xe78d, bytes.fromhex('210095'), self.jump('restore_gate'))]
+        if present:
+            for pc, old, gate in ((0xe6a8, '11e05b', 'refresh_strip'),
+                                  (0x95f6, '210200', 'refresh_title_clear'),
+                                  (0xde17, '210200', 'refresh_room_clear'),
+                                  (0xff23, '2175eb', 'refresh_attrs')):
+                self.sites.append((pc, bytes.fromhex(old), self.jump(gate)))
         for pc in PRINT_CALLS:
             dest = 0xf073 if pc == BOLT else 0xfa59
             label = 'bolt_gate' if pc == BOLT else 'anim_gate' if pc in ANIMATED else 'pickup_gate'
@@ -157,11 +168,11 @@ class Patch:
         snap.banks[0], snap.banks[2] = bytes(bank), bytes(middle)
 
 
-def build_diagnostic(snapshot, output):
+def build_diagnostic(snapshot, output, present=False):
     """Convert a matching start and check both Next boot paths before returning."""
     from pathlib import Path
     from . import nextboot, z80tonex
-    patch = Patch()
+    patch = Patch(present)
     _, tail, body, _ = z80tonex.convert(str(snapshot), str(output), quiet=True, patch=patch)
     path = Path(output)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
@@ -179,5 +190,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Build the Heartbroken pixel ownership diagnostic NEX")
     parser.add_argument('snapshot')
     parser.add_argument('output')
+    parser.add_argument('--present', action='store_true', help='build the border-presentation candidate')
     args = parser.parse_args()
-    build_diagnostic(args.snapshot, args.output)
+    build_diagnostic(args.snapshot, args.output, args.present)

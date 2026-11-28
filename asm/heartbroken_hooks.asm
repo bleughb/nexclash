@@ -47,10 +47,20 @@ plot_end:
         push de
         push hl
         nextreg $56,30
+        IFDEF HB_PRESENT
+        xor a                   ; every game store in this masked call is complete
+        ld (locked),a
+        inc a
+        ld (refresh),a
+        ENDIF
         ld a,(game_speed)
         nextreg 7,a
         ld hl,(pace_target)
         call hlib_pace_wait
+        IFDEF HB_PRESENT
+        xor a
+        ld (plot_active),a
+        ENDIF
         nextreg $56,0
         pop hl
         pop de
@@ -64,12 +74,20 @@ irq:
         push af
         push bc
         ld bc,$243b
+        IFDEF HB_PRESENT
+        in a,(c)
+        push af                 ; resume an interrupted NextReg read at its own index
+        ENDIF
         ld a,7
         out (c),a
         inc b
         in a,(c)
         and 3
         push af
+        IFDEF HB_PRESENT
+        nextreg 7,3
+        call irq_present
+        ENDIF
         nextreg 7,0
         push hl
         ld hl,($5c78)
@@ -85,6 +103,11 @@ irq:
         pop hl
         pop af
         nextreg 7,a
+        IFDEF HB_PRESENT
+        pop af
+        ld bc,$243b
+        out (c),a
+        ENDIF
         pop bc
         pop af
         ei
@@ -98,6 +121,10 @@ masked_gate:
         inc hl
         ld h,(hl)
         ld l,a
+        IFDEF HB_PRESENT
+        ld a,1
+        ld (locked),a
+        ENDIF
         call masked
         EXIT_WORK
         ld ix,$5b00             ; displaced LD IX,nn
@@ -111,10 +138,19 @@ save_gate:
         jp $e783
 restore_gate:
         ENTER_WORK
+        IFDEF HB_PRESENT
+        ld a,1
+        ld (locked),a
+        ENDIF
         call restore_map
         EXIT_WORK
         ld hl,$9500
+        IFDEF HB_PRESENT
+        call $e790
+        jp unlock
+        ELSE
         jp $e790
+        ENDIF
 
 ; Called at a game CALL, once for the whole character/string. Preserve A
 ; (the character) and the registers expected at the original print entry.
@@ -185,16 +221,123 @@ char_gate:
         nextreg $56,0
         jr .resume
 .work:  ENTER_WORK
+        IFDEF HB_PRESENT
+        ld a,1
+        ld (locked),a
+        ENDIF
+        IFDEF HB_PRESENT
+        push bc
+        push de
+        push hl
+        call hlib_debt_open
+        pop hl
+        pop de
+        pop bc
+        ENDIF
         call print_glyph
+        IFDEF HB_PRESENT
+        ld a,22                  ; work entry/exit at the caller's clock
+        call hlib_debt_close
+        ENDIF
         EXIT_WORK
 .resume:
         ld a,8
         and a
         jp $0bab
 
+        IFDEF HB_PRESENT
+; The ROM finishes its attribute store (if any) before unwinding PO-CHAR.
+char_end:
+        push af
+        nextreg $56,30
+        push hl
+        ld hl,print_count
+        inc (hl)
+        jr nz,.counted
+        inc hl
+        inc (hl)
+.counted:
+        pop hl
+        xor a
+        ld (locked),a
+        inc a
+        ld (refresh),a
+        nextreg $56,0
+        pop af
+        pop hl
+        pop bc
+        dec c
+        jp $0bd1
+unlock: push af
+        nextreg $56,30
+        xor a
+        ld (locked),a
+        inc a
+        ld (refresh),a
+        nextreg $56,0
+        pop af
+        ret
+
+; Title strip, direct attribute fills, and room attribute copy can
+; span interrupts. Refresh every frame until the next producer completes.
+refresh_strip:
+        call direct_refresh
+        ld de,$5be0
+        jp $e6ab
+refresh_title_clear:
+        call direct_refresh
+        ld hl,2
+        jp $95f9
+refresh_room_clear:
+        call direct_refresh
+        ld hl,2
+        jp $de1a
+refresh_attrs:
+        call direct_refresh
+        ld hl,$eb75
+        jp $ff26
+direct_refresh:
+        push af
+        nextreg $56,30
+        ld a,2
+        ld (refresh),a
+        nextreg $56,0
+        pop af
+        ret
+
+irq_present:
+        push hl
+        push de
+        ld bc,$243b
+        ld a,$56
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        nextreg $56,30
+        ld a,(locked)
+        or a
+        jr nz,.out
+        dec b
+        ld a,$55
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        call present
+        pop af
+        nextreg $55,a
+.out:   pop af
+        nextreg $56,a
+        pop de
+        pop hl
+        ret
+        ENDIF
 rom_end:
         ASSERT rom_end+20 < $3d00
+        IFNDEF HB_PRESENT
         SAVEBIN "hb_rom.bin",$386e,rom_end-$386e
+        ENDIF
 
 ; Page 30 holds code and temporary state. Pages 32..35 hold the top 128
 ; scanlines as 128 contiguous 16x16 tiles. Pages 36..39 are the game save.
@@ -227,6 +370,19 @@ masked: ld de,$c685
         jr z,.id
         ld a,6                  ; explosion or zero-coverage eraser
 .id:    ld (actor),a
+        IFDEF HB_PRESENT
+        xor a
+        ld (colour_mode),a      ; masked: holes take saved paint
+        ld a,($e72e)
+        and 7
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,gallery_bands
+        add hl,de
+        ld (band+1),hl
+        ENDIF
         ld hl,$5b00
         ld (imageptr),hl
         ld a,($e75e)
@@ -313,6 +469,11 @@ write_row:
         ld ixh,a
         ld ixl,0
         call owner_byte
+        IFDEF HB_PRESENT
+        ; IDs are retained even for identical colours. Packed colours have
+        ; their own saved copy, since the same figure can have several inks.
+        jp paint_row
+        ELSE
         ld a,ixl
         or a
         ret z
@@ -345,6 +506,8 @@ write_row:
         call pack_pair
         EDUP
         ret
+
+        ENDIF
 
 ; A=tile. Select its packed page and return its base in DE. Keep HL.
 cache_address:
@@ -402,6 +565,46 @@ print_glyph:
         pop hl
         ld a,(print_id)
         ld (actor),a
+        IFDEF HB_PRESENT
+        push bc
+        push de
+        push hl
+        or a
+        ld a,2                  ; scenery: holes use the old live colour
+        jr z,.mode
+        ; Read the original attribute through an alias. PO-ATTR applies
+        ; ATTR-T and MASK-T after the glyph rows are written.
+        ld a,h
+        rrca
+        rrca
+        rrca
+        and 3
+        or $b8
+        ld h,a
+        nextreg $55,10
+        ld de,($5c8f)
+        ld a,(hl)
+        xor e
+        and d
+        xor e
+        ld e,a
+        and $40
+        rrca
+        rrca
+        rrca
+        ld d,a
+        ld a,e
+        and 7
+        or d
+        jr nz,.ink
+        ld a,8
+.ink:   ld (ink_low+1),a
+        ld a,1                  ; figure glyph: holes are transparent
+.mode:  ld (colour_mode),a
+        pop hl
+        pop de
+        pop bc
+        ENDIF
         ld a,b
         ld (keep),a
         ld a,c
@@ -508,9 +711,32 @@ transfer_map:
         ex de,hl
 .copy:  ld bc,256
         ldir
+        IFDEF HB_PRESENT
+        ; Copy the packed colours in the same direction as the identity plane.
+        ld a,(tile_id)
+        ld h,a
+        call cache_address
+        ld a,(tile_id)
+        rlca
+        rlca
+        and 1
+        add a,42
+        nextreg $54,a
+        ld h,d
+        ld l,e
+        res 5,h
+        ld a,(restoring)
+        or a
+        jr nz,.copy_colour
+        ex de,hl
+.copy_colour:
+        ld bc,128
+        ldir
+        ENDIF
         ld a,(restoring)
         or a
         jr z,.next
+        IFNDEF HB_PRESENT
         ld a,(tile_id)
         and 31
         or $80
@@ -521,6 +747,7 @@ transfer_map:
         ld b,128
 .pack:  call pack_pair
         djnz .pack
+        ENDIF
         ld a,(tile_id)
         call publish_tile
 .next:  ld a,(tile_id)
@@ -564,12 +791,33 @@ publish_tile:
 .visible:
         ld c,a
         ld a,(tile_id)
+        IFNDEF HB_PRESENT
         nextreg $34,a
+        ENDIF
         ld e,a
         ld d,0
         ld hl,active_tiles
         add hl,de
         ld (hl),c
+        IFDEF HB_PRESENT
+        ld hl,pending
+        add hl,de
+        ld (hl),1
+        ret
+
+show_tile:
+        ld (tile_id),a
+        ld h,a
+        call cache_address
+        ld (upload_addr),de
+        ld a,(tile_id)
+        ld e,a
+        ld d,0
+        ld hl,active_tiles
+        add hl,de
+        ld c,(hl)
+        nextreg $34,a
+        ENDIF
         ld a,c
         or a
         jr nz,.upload
@@ -612,6 +860,33 @@ publish_tile:
         nextreg $39,a
         ret
 pace_begin:
+        IFDEF HB_PRESENT
+        ld a,1
+        ld (plot_active),a
+        ; IRQ writes only its cumulative counter. The foreground can read
+        ; it atomically without disabling a game interrupt.
+        ld hl,(irq_total)
+        ld de,(irq_accounted)
+        ld (irq_accounted),hl
+        or a
+        sbc hl,de
+        call hlib_debt_add
+        ld hl,(print_count)
+        ld de,0
+        ld (print_count),de
+        ; Measured fast PO-CHAR gate, epilogue and dirty flag, 32/16 lines.
+        ld a,h
+        or a
+        jr nz,.cap
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        jr .repay
+.cap:   ld hl,$2000
+.repay: call hlib_debt_add
+        ENDIF
         ; Targets in 1/16 of a 228-T video line (standard NEX timing).
         ; Both draw shapes include the original shifted-image preparation.
         ld a,($e72e)
@@ -660,16 +935,114 @@ dirty: ds 128
 saved_tiles: ds 128
 restoring: db 0
 upload_addr: dw 0
+        IFDEF HB_PRESENT
+        INCLUDE "heartbroken_paint.asm"
+locked: db 0
+refresh: db 2
+plot_active: db 0
+irq_start: dw 0
+irq_total: dw 0
+irq_accounted: dw 0
+print_count: dw 0
+pending: ds 128
+; Heartbroken uses its normal logical screen at $4000. The ULA shows bank 7.
+; During IM 1 no foreground store can run. Gate on a border line and copy
+; the complete logical screen before publishing the pending hardware tiles.
+present:
+        ld a,(refresh)
+        or a
+        ret z
+        call hlib_line
+        ld a,h
+        or a
+        ret nz
+        ld a,l
+        cp 192
+        ret c
+present_commit:
+        ld (irq_start),hl
+        ld a,(refresh)
+        dec a
+        jr nz,.copy
+        ld (refresh),a
+.copy:  nextreg $55,14
+        ld hl,screen_dma
+        ld bc,(screen_dma_end-screen_dma)*256+$6b
+        otir
+        ld hl,pending
+        ld b,128
+.scan:  ld a,(hl)
+        or a
+        jr z,.next
+        ld (hl),0
+        push hl
+        push bc
+        ld a,128
+        sub b
+        call show_tile
+        pop bc
+        pop hl
+.next:  inc hl
+        djnz .scan
+        nextreg $69,$40         ; the 48K startup tail resets 7FFD after setup
+present_done:
+        ld a,(plot_active)
+        or a
+        ret nz                   ; the raster wait already includes this copy
+        call hlib_line
+        ld de,(irq_start)
+        or a
+        sbc hl,de
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,(irq_total)
+        add hl,de
+        ld (irq_total),hl
+        ret
+screen_dma:
+        db $83,$c3,$7d
+        dw $4000,6912
+        db $14,$10,$ad
+        dw $a000
+        db $82,$cf,$87
+screen_dma_end:
+        ENDIF
 work_end:
-        ASSERT work_end < $e000
+        ASSERT work_end <= $d000
+        IFNDEF HB_PRESENT
         SAVEBIN "hb_work.bin",$c000,work_end-$c000
+        ENDIF
 
         ORG $d000
-setup:  nextreg $43,$20
+setup:
+        IFDEF HB_PRESENT
+        ; Prime the display before selecting the second ULA screen.
+        nextreg $55,14
+        ld hl,$4000
+        ld de,$a000
+        ld bc,6912
+        ldir
+        nextreg $55,5
+        nextreg $69,$40
+        ENDIF
+        nextreg $43,$20
+        IFDEF HB_PRESENT
+        nextreg $40,0
+        ld hl,ula_inks
+        ld b,16
+.palette:
+        ld a,(hl)
+        nextreg $41,a
+        inc hl
+        djnz .palette
+        ELSE
         nextreg $40,1
         nextreg $41,0
         nextreg $40,2
         nextreg $41,$ff
+        ENDIF
         nextreg $4b,0
         xor a
 .hide:  nextreg $34,a
@@ -679,4 +1052,10 @@ setup:  nextreg $43,$20
         jr nz,.hide
         nextreg $15,1
         ret
-        SAVEBIN "hb_setup.bin",setup,$-setup
+        IFDEF HB_PRESENT
+ula_inks: db 0,$02,$a0,$a2,$14,$16,$b4,$b6,0,$03,$e0,$e7,$1c,$1f,$fc,$ff
+        ENDIF
+setup_end:
+        IFNDEF HB_PRESENT
+        SAVEBIN "hb_setup.bin",setup,setup_end-setup
+        ENDIF

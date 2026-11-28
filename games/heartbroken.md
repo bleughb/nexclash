@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2 ownership diagnostic on branch `pixel-ownership`. Start with the firebolt crossing at archive frames 3013 and 3014. The native slots already dropped 40 enemy pixels at $E750. The bitmap still contains the original enemy. Synchronise the scenery and pattern updates, then test what the raster sees. Keep the paired starts in `reference-local/heartbroken/`. The pilot evidence is in `runs/pixel-ownership/`.
+Stage 2. The border and colour diagnostic passes both recorded display paths. Sound and player-update timing block the sprite release. Start at the interval between the first two player entries, archive frames 2371 to 2374. Compare the cost of border publication, glyph work and the masked wait on that path. The pilot's `archive-round2-timing.json` records every beeper edge. Build the candidate with `python -m nexclash.heartbroken --present heartbroken.z80 heartbroken-border-test.nex`. The original tape, paired starts and recordings are in `reference-local/heartbroken/`. The test copy is labelled Heartbroken border test.
 
 ## Inputs and start
 
@@ -41,6 +41,8 @@ The supplementary death recording independently reproduces both failures. Its 95
 
 ## Ownership diagnostic
 
+Round 1, retained for comparison.
+
 The adapter hooks the aligned mask and the ROM character printer. Player, indexed enemies, rescue, explosion, bolt and indexed printed objects have distinct owner IDs. Each native playfield sample stores its owner and its ink/paper bit. Mask holes take the label from the actual $9500 backup. A save copies live labels to the paired save plane. A restore copies them back. The game continues to read and write its original bitmap and attributes. Aligned 16 by 16 tiles pack the surviving samples of every owner into 4-bit hardware patterns. Transparent samples and opaque black use different indices. The startup hides all 128 slots. Empty tiles are hidden on update.
 
 Build with `python -m nexclash.heartbroken heartbroken.z80 heartbroken-diagnostic.nex`. The 13 game sites and the replacement ROM entries are guarded. The work page is 30. The live, saved and packed pages are 32 through 35, 36 through 39 and 40 through 41. The diagnostic uses bright white from the game's empty tile plus opaque black. The masked routine supplies a stencil and image but no independent colour. The instruction gallery contains normal and bright white. Release colours for these figures remain open.
@@ -50,6 +52,18 @@ The archive model matched 818,688 destination bytes in 9,333 masked draws. It ca
 A separate 1,900-frame run used physical-frame interrupts and the same keys in each NEX. The original reached player drawing 352 times, the diagnostic 353. Median player intervals were 226,522 and 224,498 T. The third sampled sound routine ran 94 and 90 times respectively. The 28 MHz masked hook repays time by geometry and horizontal shift. The CPU uploads 128 bytes per dirty tile. DMA and core-gated DDMA upload costs remain unmeasured.
 
 The interim check failed at $E750 before the first original bitmap store. The erase had already removed 40 enemy samples from native sprites. On the still-live ULA bitmap, 21 samples resolve to bright red instead of the diagnostic white. Holding the previous slots through the final store gives 26 wrong colours in a separate counterfactual. Exact scanout visibility needs a raster trace. A separate archive census found 20 pickup paints that changed cell ink or brightness in 1,240 writes. At those writes, all 721 unowned sample colours agreed. Their later appearance until repaint remains open. Animated characters inherited bright red or bright yellow on all 4,960 original prints. The bolt also inherited the cell ink. Pickups explicitly used bright white. The stage record excludes this renderer from release verification.
+
+## Border and colour diagnostic
+
+The game owns the logical screen in bank 5. Bank 7 supplies the displayed ULA screen. Masked writes, figure and scenery glyphs that touch a live tile, and full restores lock publication until their bitmap and ownership changes are complete. At IM 1 the next eligible border copies 6,912 bytes with ordinary DMA and uploads the dirty sprite patterns at 28 MHz. An interrupt during a locked draw retains the preceding picture. A clean frame reuses it. Title strips and direct colour fills request refresh across interrupts. The title code at $95F6 is overwritten by the first playfield save, as in the original. Slot paging, speed and the selected NextReg are restored on interrupt return. DDMA is unnecessary for this linear transfer.
+
+The instruction gallery routine at $A332 prints the upper left four cells of a 24 by 24 pose in bright white and the remaining five in normal white. The hero, princess, warlock, demon, ogre and guard each have a gallery pose that matches a gameplay source bit for bit. The candidate applies this source-relative lighting to the other large poses, including explosions. These additional poses have no separately established brightness map. Masked paper keeps the game's black lines. ROM figure glyphs use the ink selected by PO-ATTR, with clear holes. Two extra pages, 42 and 43, retain packed colours across saves. A check from all 20 changed pickup paints through later bitmap and attribute writes found zero wrong colours in 66,297 unowned sample observations.
+
+The 40-pixel erase passed before the first bitmap store and through the last. Forcing the two layers apart reintroduced 21 and 26 wrong colours. OverSpec decoded 55,163 archive and 980 death pictures at drawing boundaries. Sprite colours, live and saved owners and empty slots matched every time. The extended ROM check includes the attribute write. The paired calls agreed on 935,561 archive and 15,627 death screen reads. In a separate continuous run with interrupts at the original RZX instruction boundaries, 11,630 archive and 585 death border commits completed before active paper. The archive also reused 8,446 clean pictures and held 2,634 locked interrupts. The death counts were 178 and 161. The longest observed archive copy and sprite upload took 11,322.25 T.
+
+Both NEX files followed all 24,894 archive frames, consumed the recorded port inputs in order and matched the logical screen at every frame boundary. The six sound sites made 2,558,126 port writes and 140,352 EAR transitions in the same sequence. Of 140,351 edge intervals, 2,810 differed. Over 5,439 player intervals, the original median was 195,251 T and the candidate median was 201,567.625 T. On the recorded instruction path, cumulative time between the first and last player entries increased by 5.72 percent. Charging glyph and border work to later masked waits improved the interval median from 223,338.875 T. In 1,900 uninterrupted frames under the same scripted keys the original reached 352 player entries and the candidate 361. These measures still fail the timing requirement.
+
+The source is on branch `pixel-ownership`. The pinned profiles reproduce the round 1 diagnostic and this candidate separately. Candidate NEX MD5 `c78a54b6f3f86f2ad547165c7a3c377a`. The 17,058-byte diagnostic NXC targets the original Atlantis tape, displays its loading picture, and passed all eight trainer selections in both gameplay encounters. The all-off menu run, captures and tested package replaced the prior diagnostic in the owner test folder. The release verifier and sprite stamp remain open.
 
 ## Cheats
 
@@ -65,12 +79,14 @@ All eight on/off combinations were tested from **before** contact and **before**
 
 ## Hardware checklist
 
-For a future release build, check that selecting the original TAP displays its loading picture, the game starts with clean sprite slots, and the all-off run keeps its original pace and sound. Check the firebolt crossing an enemy, the death effect, pickups, room changes and the rescue scene. Look for missing black lines, stale pieces and visible sprite updates. Try the three trainers separately and together. The owner test folder contains a sprite diagnostic, the original tape and six menu-to-play captures. Physical hardware and release verification are pending.
+For a future release build, check that selecting the original TAP displays its loading picture, the game starts with clean sprite slots, and the all-off run keeps its original pace and sound. Check the firebolt crossing an enemy, the death effect, pickups, room changes and the rescue scene. Look for missing black lines, stale pieces and visible sprite updates. Try the three trainers separately and together. The owner test folder contains the round 2 border diagnostic, the original tape and six menu-to-play captures. Physical hardware and release verification are pending.
 
 ## Lessons
 
 - [card patch.pixel-ownership §Verification] Save identity and colour through partial plots. Compare hardware slots inside the draw as well as at its return.
-- [local: masked ink] The masked source supplies black and ink bits. The room attribute can change inside a single figure.
+- [local: masked ink] Gallery BRIGHT commands supply source-relative shading. The pose at $8720 exactly matches the gallery hero. The room attribute can change inside one figure.
+- [local: sound coverage] Trace every even-port write at the latch. The three sites sampled in round 1 missed 2,436,240 writes in title music.
+- [local: border and timing] An old complete picture survives an interrupted erase. Repaying a border copy at the next masked call still leaves measurable gaps between sound edges.
 
 - [local: compiled USR dispatch] The $F8DD call count combines unrelated operations. Reconstructing the $E700 output predicted all 818,688 destination bytes.
 - [local: rescue-scene save order] An empty $FF58 firebolt-erasure mask restores a whole rectangle. A saved screen can also contain the rescue figure.
@@ -102,3 +118,5 @@ For a future release build, check that selecting the original TAP displays its l
 2026-11-28. Intake confirmed and Stage 1 feasibility investigated, one session, about 10 minutes of machine wall time, roughly 60 tool calls, no user rounds. The maintainer owns Git writes. The review point is the pair of failed depth experiments above.
 
 2026-11-28. Stage 2. Assembled the ownership diagnostic and measured archive, death, pace and trainer cases. The firebolt crossing is the release gate. Reproduce it with `crossing_check.py` in the pixel-ownership pilot run.
+
+2026-11-28. Stage 2, round 2. Tested the bank 7 border present, gallery and ROM colours, whole-archive sound and pace, and the packaged trainer branches. Display checks pass. Original timing remains the release gate.
