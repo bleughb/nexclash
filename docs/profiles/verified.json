@@ -1000,8 +1000,8 @@
    "doc": "gauntlet.md",
    "nex": {
     "plain": "24d0b7b932ccfef4119beb8d686d5283",
-    "sprites": "c5220a48c8c9f888999e5c988fd01fd3",
-    "steady": "a99e3846f997d6a086ee74d2da03e1a5"
+    "sprites": "f53ba7424f6366cab9898b733fa0a77c",
+    "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
    },
    "proof": "differential",
    "variants": [
@@ -1013,8 +1013,8 @@
      "proof": "differential",
      "nex": {
       "plain": "24d0b7b932ccfef4119beb8d686d5283",
-      "sprites": "c5220a48c8c9f888999e5c988fd01fd3",
-      "steady": "a99e3846f997d6a086ee74d2da03e1a5"
+      "sprites": "f53ba7424f6366cab9898b733fa0a77c",
+      "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
      }
     }
    ]
@@ -1023,8 +1023,8 @@
    "game": "Gauntlet",
    "doc": "gauntlet.md",
    "nex": {
-    "sprites": "fe63f488250165387f446f2ae8f9ba34",
-    "steady": "8bfed38a9458c8b2c6e2417b9e3cc613"
+    "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
+    "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
    },
    "proof": "differential",
    "variants": [
@@ -1035,8 +1035,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "fe63f488250165387f446f2ae8f9ba34",
-      "steady": "8bfed38a9458c8b2c6e2417b9e3cc613"
+      "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
+      "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
      }
     }
    ]

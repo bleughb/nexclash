@@ -47,12 +47,14 @@ SHOTPAGE EQU 58                 ; scratch, mapped only with interrupts off
 SHOTMASK EQU 0x1B00             ; 18 records of 32 packed bitmap bytes
 SHOTFLAGS EQU 0x1D40            ; one flag per playfield cell
 DIRTY   EQU 0x0600              ; up to 72 saved bitmap addresses
+SHOTSTYLE EQU 0x0740             ; one material template selector per live shot
 SHOTATTR EQU 0x06A0             ; 18 four-byte Next sprite descriptors
 V_SHOTS EQU 0x0115
 V_DIRTY EQU 0x0116
 V_HALF  EQU 0x0117
 V_SHOWN EQU 0x0118
 V_SMALL EQU 0x0119
+V_SHOTFRAME EQU 0x011A           ; read the mobile record before slot 2 changes
 V_DEST  EQU 0x011B
 TBUF    EQU 0x0120              ; 32 bytes: a definition on its way between pages
 PBUF    EQU 0x0800              ; 8 x 256: the panel's rows as the screen has them (bytes 0x80-0xFF of each line)
@@ -258,6 +260,8 @@ e_load: nextreg 0x50,WORK
 ; slot 2, and the jump. The main game's bytes in the pages already carry this build's own CALLs.
 ; The loader's stack is in slot 2 (0x5Bxx), so nothing here uses the stack; interrupts off while slot 2 is away.
 e_main: di
+        nextreg 0x69,0
+        nextreg 0x12,9
         ld ix,MAINT
 .l:     ld a,(ix+0)
         or a
@@ -359,6 +363,24 @@ tilepass:
 .vn:    inc hl
         inc e
         djnz .vis
+        ld a,(0x842E)
+        or a
+        jr z,.p2cursor
+        ld a,(0x8439)
+        cp 3
+        jr nc,.p2cursor
+        add a,0x86
+        call .cursor
+.p2cursor:
+        ld a,(0x844E)
+        or a
+        jr z,.cursor_done
+        ld a,(0x8459)
+        cp 3
+        jr nc,.cursor_done
+        add a,0x97
+        call .cursor
+.cursor_done:
         nextreg 0x53,EPAGE
         nextreg 0x54,EPAGE + 1
         nextreg 0x55,EPAGE + 2
@@ -443,6 +465,17 @@ tilepass:
 
 ; The panel on Layer 2: each of its 128 cells that changed since the last pass is looked up by its bytes alone
 ; (the game cycles the logo's colours) and its 64 painted pixels, or 64 clear ones, go to Layer 2's last page.
+; A zero source cell clears the cached Layer 2 glyph so the live ULA
+; selection and its changing paper are visible in either player's panel.
+.cursor: ld e,a
+        ld d,high PBUF
+        ld b,8
+        xor a
+.loop:  ld (de),a
+        inc d
+        djnz .loop
+        ret
+
 panel:  ld hl,PBUF + 0x80
         ld c,4
 .prow:  ld b,32
@@ -740,6 +773,8 @@ e_kind: push af
         ld a,small
         ld (V_SMALL),a
         HLIB_SPEED_IN_ABC V_SPEED
+        ld a,(ix+2)
+        ld (V_SHOTFRAME),a
         nextreg 0x52,SHOTPAGE
         call save_shot
         ; Reclaim the two extra hooks' measured cost from the copy waits.
@@ -838,6 +873,17 @@ save_shot:
         rlca
         or b
         ld (hl),a
+        push hl
+        rrca
+        and 0x38                ; kind * 8
+        ld b,a
+        ld a,(V_SHOTS)
+        dec a
+        add a,low SHOTSTYLE
+        ld l,a
+        ld h,high SHOTSTYLE
+        ld (hl),b
+        pop hl
         inc hl
         ld a,(V_SHOTS)
         dec a
@@ -858,6 +904,36 @@ save_shot:
         add hl,de
         ex de,hl
         pop hl
+        push de
+        push hl
+        ld a,(V_SHOTS)
+        dec a
+        add a,low SHOTSTYLE
+        ld e,a
+        ld d,high SHOTSTYLE
+        ld a,l
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        and 3
+        bit 0,h
+        jr z,.direction
+        or 4
+.direction:
+        ld b,a
+        ld a,(de)
+        or b
+        ld b,a
+        ld a,(V_SHOTFRAME)
+        cp 0x20
+        ld a,b
+        jr nz,.style
+        ld a,48
+.style: ld (de),a
+        pop hl
+        pop de
         ld a,(V_SMALL)
         or a
         jr nz,.small
@@ -1042,24 +1118,47 @@ shotpass:
         ld a,(V_HALF)
         ld bc,0x303B
         out (c),a
+        push ix
+        ld ix,SHOTSTYLE
         ld hl,0xC000+SHOTMASK
         ld a,(V_SHOTS)
 .pattern:
         push af
+        ld a,(ix+0)
+        inc ix
+        ld e,60
+        bit 5,a
+        jr z,.stylepage
+        inc e
+.stylepage: and 31
+        add a,0x40
+        push hl
+        ld h,a
+        ld l,0
+        ld a,e
+        nextreg 0x52,a
+        ex de,hl
+        pop hl
         ld b,32
-.byte:  ld d,(hl)
+.byte:  push bc
+        ld b,(hl)
         inc hl
         ld c,0x5B
         REPT 8
-        rlc d
+        rlc b
         sbc a,a
-        and 1
+        ex de,hl
+        and (hl)
+        inc l
+        ex de,hl
         out (c),a
         ENDR
+        pop bc
         djnz .byte
         pop af
         dec a
         jr nz,.pattern
+        pop ix
         nextreg 0x56,0
 .commit:
         ld a,(V_SHOTS)
@@ -1116,6 +1215,145 @@ MAINT:  DS 8 * 7 + 1            ; the main game's pieces: page (0 ends), from, t
 T_C1:   DW 0
 T_C2:   DW 0
 T_C3:   DW 0
+; Only the verified title snapshot installs these calls. A screen switch
+; changes two display registers and replays the displaced instruction.
+front_clear:
+        nextreg 0x69,0
+        ld hl,0x4000
+        jp 0xCE41
+front_text_start:
+        nextreg 0x69,0
+        ld de,24
+        jp 0xC83F
+front_text_done:
+        push af
+        ld a,ixh                ; IX now points just beyond the page's last attribute
+        cp 0xD1
+        jr z,.credits
+        cp 0xD4
+        jr z,.instructions
+        nextreg 0x12,44         ; controls
+        jr .on
+.credits: nextreg 0x12,35
+        jr .on
+.instructions: nextreg 0x12,38
+.on:    nextreg 0x69,0x80
+        pop af
+        ld a,(0xC905)
+        ret
+front_players:
+        nextreg 0x12,41
+        nextreg 0x69,0x80
+        jp 0xC5C9
+front_second:
+        call front_prompt
+        jp 0xC642
+front_heroes:
+        call front_medallion
+        jp 0xC721
+; The game has already enabled interrupts at these text transitions.
+; The keyboard ISR lives in the top 16K and the game's stack stays at 5Bxx.
+front_prompt:
+        push af
+        xor a
+        jr front_centre
+front_medallion:
+        push af
+        ld a,1
+front_centre:
+        push bc
+        push de
+        push hl
+        di
+        nextreg 0x53,62
+        nextreg 0x54,84
+        nextreg 0x55,85
+        ld hl,0x6000
+        ld de,0x8050
+        ld b,48
+.row:   push bc
+        push de
+        or a
+        jr z,.erase
+        ld bc,96
+        ldir
+        jr .next
+.erase: ld b,96
+.clear: ld (de),a
+        inc de
+        djnz .clear
+.next:  pop de
+        inc d
+        pop bc
+        djnz .row
+        nextreg 0x53,11
+        nextreg 0x54,4
+        nextreg 0x55,5
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ei
+        ret
+; C79C has written the cycling colour to the four cursor cells. At C7BB
+; the game hides the pointer by setting ink equal to paper. Restore the
+; opaque painting there before the game can select a different portrait.
+front_pointer:
+        push af
+        ld a,4
+        call front_pointer_copy
+        pop af
+        jp 0xCC4E
+front_unpoint:
+        push af
+        xor a
+        call front_pointer_copy
+        pop af
+        ld ix,0xC8FB
+        jp 0xC7BF
+front_pointer_copy:
+        push bc
+        push de
+        push hl
+        ld b,a
+        ld a,(0xC7FD)
+        and 3
+        ld c,a
+        add a,b
+        add a,0x60
+        ld d,a
+        ld e,0
+        ld b,0
+        ld hl,.dest
+        add hl,bc
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ex de,hl
+        di
+        nextreg 0x53,63
+        nextreg 0x54,84
+        nextreg 0x55,85
+        ld b,16
+.row:   push bc
+        push de
+        ld bc,16
+        ldir
+        pop de
+        inc d
+        pop bc
+        djnz .row
+        nextreg 0x53,11
+        nextreg 0x54,4
+        nextreg 0x55,5
+        pop hl
+        pop de
+        pop bc
+        ei
+        ret
+.dest:  dw 0x8840,0xA840,0xA8A8,0x88B0
 CODE_END:
 ROM_END:
         SAVEBIN "gauntlet_rom.bin",0x2800,ROM_END-0x2800
@@ -1177,6 +1415,14 @@ setup:  ld hl,pbuf              ; the printer buffer as the snapshot has it (the
         ld a,(hl)
         inc hl
         nextreg 0x44,a
+        REPT 7
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        ENDR
         ld a,c
         add a,16
         ld c,a
@@ -1190,9 +1436,11 @@ setup:  ld hl,pbuf              ; the printer buffer as the snapshot has it (the
         inc a
         djnz .hide
         nextreg 0x15,0x01       ; S L U: Layer 2 over the ULA and the tile layer (shown by the first tile pass)
+front_setup: nextreg 0x12,9
+        nextreg 0x69,0          ; title build sets bank 32 and turns Layer 2 on
 speed:  nextreg 0x07,0        ; speed: start-up (once, before the game) - (the steady-speed build: 3 = 28 MHz)
         ret
-shotpal: DS 12
+shotpal: DS 96
 pal9:   DS 512
 pal2:   DS 512
 pbuf:   DS 256                  ; the snapshot's 0x5B00-0x5BFF (the build fills it in)
