@@ -1,6 +1,14 @@
-        ORG $2600
-room_rom:
+        IFDEF TAPE_WAREHOUSE
+ROOM_ORIGIN EQU $3600
+ATLAS_PAGE EQU 108
+work_page EQU 122
+        ELSE
+ROOM_ORIGIN EQU $2600
+ATLAS_PAGE EQU 96
 work_page EQU 26
+        ENDIF
+        ORG ROOM_ORIGIN
+room_rom:
 saved_sp EQU $400
 speed EQU $402
 refresh EQU $403
@@ -53,7 +61,7 @@ room_big:
         rrca
         rrca
         and 31
-        add a,96
+        add a,ATLAS_PAGE
         ld b,a
         ld a,(short_pose)
         xor 1
@@ -78,7 +86,7 @@ room_small:
         xor a
         ld (short_pose),a
         ld a,(ix+2)
-        ld b,106
+        ld b,ATLAS_PAGE+10
         bit 5,a
         jr z,.page
         inc b
@@ -137,7 +145,7 @@ road_car:
         rrca
         rrca
         and 3
-        add a,96
+        add a,ATLAS_PAGE
         ld b,a
         pop af
         and 7
@@ -590,7 +598,9 @@ dma_size EQU $-dma_code
 
         ORG $d000
 setup:
+        IFNDEF TAPE_ATLAS
         HLIB_SPEED_IN_ABC setup_speed
+        ENDIF
         ; Decode the two warehouse shape tables from game RAM. All graphic
         ; addresses in those tables point into bank 0.
         nextreg $50,0
@@ -598,7 +608,7 @@ setup:
         IF FAMILY == 3
         ld hl,$92a7
         ld ix,large_geometry
-        ld a,96
+        ld a,ATLAS_PAGE
 .car_page:
         nextreg $52,a
         push hl
@@ -633,7 +643,7 @@ setup:
         call poses
         ELSE
         ld hl,BIG_TABLE
-        ld a,96
+        ld a,ATLAS_PAGE
         ld ix,large_geometry
 .large_page:
         nextreg $52,a
@@ -643,7 +653,7 @@ setup:
         pop hl
         ld de,$4000
         ld b,8
-        cp 105
+        cp ATLAS_PAGE+9
         jr nz,.large
         ld b,BIG_COUNT-72
 .large:
@@ -660,19 +670,21 @@ setup:
         call poses
         pop af
         inc a
-        cp 106
+        cp ATLAS_PAGE+10
         jr c,.large_page
         IF FAMILY == 1
         nextreg $50,10
         nextreg $51,11
         ; NEXLOAD uses the printer buffer. Decode these street poses from the
         ; same saved bytes the boot stub will restore before the game resumes.
+        IFNDEF TAPE_ATLAS
         ld hl,(printer_source)
         ld de,$1b00
         ld bc,256
         ldir
         ENDIF
-        nextreg $52,106
+        ENDIF
+        nextreg $52,ATLAS_PAGE+10
         call clear_page
         ld de,$4000
         ld hl,SMALL_TABLE
@@ -680,7 +692,7 @@ setup:
         ld b,MIN_SMALL_COUNT
         call poses
         IF SMALL_COUNT > 32
-        nextreg $52,107
+        nextreg $52,ATLAS_PAGE+11
         push hl
         call clear_page
         pop hl
@@ -691,10 +703,17 @@ setup:
         ENDIF
         nextreg $52,10
         nextreg $51,255
+        IFNDEF TAPE_ATLAS
         nextreg $50,work_page
         ld a,1
         call hlib_dma_init
+        ENDIF
         nextreg $50,255
+        IFDEF TAPE_ATLAS
+        IF FAMILY == 2
+        ret                     ; palette and sprites belong to the street first
+        ENDIF
+        ENDIF
         nextreg $43,$20
         nextreg $40,0
         nextreg $44,0
@@ -736,7 +755,9 @@ setup:
         nextreg $19,0
         nextreg $19,143
         nextreg $15,1
+        IFNDEF TAPE_ATLAS
         HLIB_SPEED_OUT_A setup_speed
+        ENDIF
         ret
 clear_page:
         ld hl,$4000

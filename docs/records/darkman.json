@@ -123,7 +123,7 @@
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
   "software": "28 tape reads, 128 trainer selections. OverSpec street to warehouse.",
   "hardware": "Untested",
-  "next": "Preserve the tape-start refresh phase, implement photo sprites and verify all stage changes in one run.",
+  "next": "Preserve warehouse R across its screen changes, then integrate levels 3 through 6 and compare the uninterrupted tape run.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -131,26 +131,27 @@
    },
    "display": {
     "level": "host",
-    "scope": "Assembled sprite port output matched native masks on all six sampled chapters, including 659 warehouse switches, the road dashboard and the rope helicopter."
+    "scope": "Zero differing sprite pixels on 1,145 face draws and 440 cursor holds and erases per background, and on 359 tape-start warehouse changes. Prior checkpoint samples cover six chapters."
    },
    "integration": {
     "level": "integrated",
-    "scope": "OverSpec NXC menu through the photo round to level 2. Loader and trainer diagnostic."
+    "scope": "OverSpec desktop from the NXC menu through the first photo round into the warehouse. Other photo backgrounds used directed entry. Later chapters use separate checkpoints."
    },
    "timing": {
     "level": "host",
-    "scope": "JNext. All 360 level 6 intervals matched in 22.001739 s. The street checkpoint matched 116 natural refresh reads. Tape-start refresh diverges."
+    "scope": "Tape pilot on two OverSpec cores. All 222 street and 18 photo refresh reads matched. Warehouse pace matched across 359 intervals. Its first random read differed."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
+    "games/darkman.md#round-5-tape-and-photo-verification",
     "games/darkman.md#round-4-timing-and-stage-changes",
     "games/darkman.md#round-3-sprite-checkpoints"
    ],
-   "coverage": "Separate checkpoints for all six chapters. Round 4 rechecked the street and levels 4 and 6.",
-   "result": "Levels 4 and 6 matched every one of 360 update intervals. The street checkpoint matched all 360 intervals and 116 natural random reads after startup phase alignment."
+   "coverage": "Tape start through the first warehouse updates. Two additional photo backgrounds used directed starts. Separate checkpoints cover six chapters.",
+   "result": "All tested street and photo refresh reads matched. The warehouse matched 360 update frame numbers but diverged at its first read of R. Level 4 and level 6 previously matched all 360 sampled update intervals."
   },
   "dependencies": {
    "evidence": [
@@ -160,7 +161,7 @@
    "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
   },
   "decision": "Keep the original-graphics loader diagnostic as the stamped build. The checkpoint renderers have no release stamp.",
-  "next_experiment": "Compare the first tape handoff and live atlas setup against the original-graphics loader at the same raster phase. Verify natural R through the first photo round before extending the stage installers."
+  "next_experiment": "Trace the live warehouse paging and drawing work across its native interrupt waits from the matched $8608 entry. Compare each natural R read before extending the tape installers."
  },
  "checked": {
   "deps": {

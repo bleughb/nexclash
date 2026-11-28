@@ -1,9 +1,9 @@
-"""Resident sprite-pattern experiment on original Ocean gameplay checkpoints."""
+"""Darkman sprite renderers for original Ocean checkpoints and the tape-start pilot."""
 import json
 import struct
 from pathlib import Path
 
-from . import darkman, z80tonex
+from . import darkman, darkman_photo, z80tonex
 
 
 class CheckpointPatch(darkman.LoadPatch):
@@ -135,4 +135,113 @@ def build(start, tape, dest, engine=RopePatch):
         patch.bind_printer_copy(start, Path(dest))
         z80tonex.convert(str(start), str(dest), quiet=True, patch=patch)
     Path(dest).write_bytes(z80tonex.automap_off(Path(dest).read_bytes()))
+    return patch
+
+
+class TapeStreetPatch(TimedStreetPatch):
+    """Install the street, photo and warehouse renderers after Ocean verifies the data."""
+    targets = ()
+
+    def __init__(self, blocks):
+        super().__init__(blocks)
+        street = json.loads(darkman.PROFILE.with_name('darkman_tape_street.json').read_text())['hooks']
+        warehouse = json.loads(darkman.PROFILE.with_name('darkman_tape_warehouse.json').read_text())['hooks']
+        labels = {k: int(v, 16) for k, v in street['syms'].items()}
+        room = {k: int(v, 16) for k, v in warehouse['syms'].items()}
+        self.entry = labels['load_street']
+        self.setup_call = None
+        self.stub_extra = bytes.fromhex(street['setup'])
+        supervisor = bytearray.fromhex(street['supervisor'])
+        table = labels['warehouse_sites'] - self.entry
+        for pc, old, symbol in WarehousePatch.targets:
+            self.check_tape(blocks, 36, pc - 0x5B00, old)
+            struct.pack_into('<HH', supervisor, table, pc, room[symbol])
+            table += 4
+        for block, offset, old in ((42, 0xEB, 'cd2590'), (42, 0x2CCD, '3a2990'),
+                                   (36, 0x8608-0x5B00, 'cd265d'),
+                                   (36, 0x9f35-0x5b00, 'cd265d'), (36, 0x9bf1-0x5b00, 'cd265d')):
+            self.check_tape(blocks, block, offset, old)
+        photo = json.loads(darkman.PROFILE.with_name('darkman_photo.json').read_text())['hooks']
+        symbols = {k: int(v, 16) for k, v in photo['syms'].items()}
+        table = labels['photo_sites'] - self.entry
+        for pc, old, op, key in ((0xc605, '2128c8', 0xc3, 'gate_enter'),
+                                 (0xd022, 'ed73a9d0', 0xc3, 'gate_face'),
+                                 (0xc6cf, 'cd08c2', 0xcd, 'flash_off'),
+                                 (0xc6e5, 'cd08c2', 0xcd, 'flash_on'),
+                                 (0xc753, 'c408c2', 0xc4, 'flash_off'),
+                                 (0xc756, '210000', 0xc3, 'gate_leave'),
+                                 (0xc4d6, '21c805', 0xc3, 'gate_cursor')):
+            self.check_tape(blocks, 40, pc-0xc000, old)
+            struct.pack_into('<HBH', supervisor, table, pc, op, symbols[key])
+            table += 5
+        code = bytearray.fromhex(photo['code'])
+        start = symbols['cursor_lookup']
+        code[start:start+2048] = darkman_photo.cursor_lookup()
+        colours = [0]*32
+        for bright in (0,1):
+            level = 7 if bright else 5
+            for ink in range(8):
+                r,g,b = [level if ink & bit else 0 for bit in (2,4,1)]
+                colours[darkman_photo.colour(ink, bright)] = r*64 + g*8 + b
+        colours[31] = 511
+        at = symbols['palette']
+        code[at:at+64] = bytes(v for rgb in colours for v in (rgb>>1, rgb&1))
+        self.extra_banks[63] = bytes(code).ljust(16384, b'\0')
+        for scene in range(3):
+            rows, packets = darkman_photo.window_bank(blocks[40][1:-1], scene)
+            self.extra_banks[64+2*scene] = rows.ljust(16384, b'\0')
+            for slot, packet in enumerate(packets):
+                page = 140+scene*5+slot
+                bank = bytearray(self.extra_banks.get(page//2, bytes(16384)))
+                offset = (page%2)*8192
+                bank[offset:offset+8192] = packet
+                self.extra_banks[page//2] = bytes(bank)
+        self.extensions = {
+            0x2600: self.page[0x600:self.altrom[1]-0x2000],
+            self.entry: supervisor,
+            room['room_rom']: bytes.fromhex(warehouse['room']),
+            symbols['gate_enter']: bytes.fromhex(photo['gates']),
+        }
+        # Add new code to the ROM sources that the startup stub already copies.
+        # Keep its two extra LDIR counts, and therefore its boot phase, identical.
+        self.altrom = self.altrom0 = (0x2000, self.slot1[1] + 20)
+        work = bytearray(16384)
+        data = bytes.fromhex(warehouse['dma'])
+        work[room['dma_code']:room['dma_code'] + len(data)] = data
+        self.extra_banks[61] = bytes(work)
+        self.extra_banks[62] = (bytes(0x1000) + bytes.fromhex(warehouse['setup'])).ljust(16384, b'\0')
+
+    @staticmethod
+    def check_tape(blocks, block, offset, original):
+        old = bytes.fromhex(original)
+        if blocks[block][1+offset:1+offset+len(old)] != old:
+            raise ValueError(f'unexpected Darkman tape bytes at {block}+{offset:04x}')
+
+    def apply(self, snap):
+        super().apply(snap)
+        bank = bytearray(snap.banks[2])
+        if bank[0x3f64:0x3f67] != bytes.fromhex('cd0cbf'):
+            raise ValueError('first bank-load CALL absent at $BF64')
+        bank[0x3f64:0x3f67] = struct.pack('<BH', 0xc3, self.entry)
+        snap.banks[2] = bytes(bank)
+
+
+def build_tape_pilot(start, tape, dest):
+    dest = Path(dest)
+    patch = TapeStreetPatch(darkman.tape_blocks(tape))
+    snap, *_ = z80tonex.convert(str(start), str(dest), quiet=True, patch=patch)
+    banks = darkman.nxc.nex_banks(dest.read_bytes())
+    for number in (z80tonex.ROM48_BANK, z80tonex.ROM128_0_BANK):
+        bank = bytearray(banks[number])
+        end = patch.altrom[1]
+        for address, code in sorted(patch.extensions.items()):
+            if not end <= address <= 0x4000-len(code):
+                raise ValueError('Darkman ROM extensions overlap or exceed the ROM')
+            bank[address:address+len(code)] = code
+            end = address + len(code)
+        banks[number] = bytes(bank)
+    z80tonex.write_nex(str(dest), snap, banks)
+    image = bytearray(z80tonex.automap_off(dest.read_bytes()))
+    image[8] = 1  # The photo tables use game RAM above 768K.
+    dest.write_bytes(image)
     return patch

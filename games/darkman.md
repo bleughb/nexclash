@@ -2,23 +2,28 @@
 
 ## Next session
 
-Stage 2 remains open. Level 6 now meets its frame budget. The first unproven boundary is the tape-start pilot's transfer into the street with Ocean's natural refresh sequence. The two machines reach $84A3 with the same R and different raster phases. Trace the startup and the post-CRC installer from the common loader entry. The later sprite installers, photo overlay and all-stage replay also remain open.
+Stage 2 reaches the warehouse from the tape menu. The first warehouse read of R at $8656 differs. Begin at $8608, where the machines still agree. Compare the two $5D26 clear-screen waits, the $8307 paging hook and the subsequent painter work across the gameplay waits. Preserve the native fetch count through variable work on both physical screens. A fixed adjustment at entry cannot account for the observed range of differences. The tape installers for levels 3 through 6 and the uninterrupted all-chapter comparison are still open.
+
+## Round 5 tape and photo verification
+
+The pilot builds directly from the original tape. Its loader decodes the street, warehouse and three photo atlases after Ocean's checksums, inside the first load. It preserves the live refresh register, its high bit and the original raster phase. Room changes retain the original screen writes and reads. Runs used OverSpec cores 3.02.05 and 3.03.03.
+
+| Stage or check | Observed result |
+|---|---|
+| Street from tape | The first random result was $0D. All 222 executed reads of R and their seeds and all 679 update entries matched up to the trained level exit. A separate all-off run matched all 253 reads and 1,536 update entries through game over at frame 6,181. A one-fetch change returned $0E at the same tick. |
+| Photo gameplay | All 18 random reads, 228 update wakeups and 440 cursor waits matched for each background tested. Each cursor wait took 284,240 master ticks. The normal route used the first background. Two additional runs selected the later scene argument at the original photo entry on both machines. |
+| Photo sprites | Per background, 1,145 face draws, 440 cursor holds and 440 completed erases had zero wrong pixels. The second background has two bright-blue ink cells. Switching the sprite palette during Ocean's flash preserves the timing of its attribute writes. |
+| Warehouse | All 357,783 opaque observations matched on 359 screen changes. All 360 update frame numbers and the five sampled state bytes matched. Each interval took three frames. |
+| First warehouse divergence | At frame 5,498 Ocean read $1E at $8656. The pilot read $1D on core 3.03.03 and $24 on 3.02.05. Restoring only the original warehouse entry CALL in the 3.03.03 pilot recovered the complete trace and all 360 reads. |
+| Package | The pilot reconstructs its NEX with 32 tape copies and zero residual or individual game patch sites. All seven switches default off. All 128 selections passed both post-load installers at eleven physical trainer sites. Both tape halves also ran from memory with all switches off and on. |
+
+The OverSpec desktop NXC menu displayed the original loading art and entered the street, photo round and warehouse in one session. The pilot has no sprite release stamp. The recorded verification and the owner's two diagnostic packages still cover their original builds.
 
 ## Round 4 timing and stage changes
 
-| Test | Original and sprite results |
-|---|---|
-| Level 6 | 360 updates in 22.001739 s each. All intervals matched, including all 15 in the final window. Both had 354 three-frame and six four-frame updates, 360 interrupts and 159 AY writes. A second 120-update sample matched 116 three-frame and four four-frame updates. |
-| Level 4 | 360 updates in 21.88018 s each. Every interval took three video frames. Both had 360 interrupts and 3,447 AY writes. |
-| Later-stage pixels | Over 2,000 recorded input frames per checkpoint, level 6 matched 858,399 opaque pixel observations across 635 screen changes. Level 4 matched 871,950 across 528 changes. The two runs used 58 and 50 pattern transfers. |
-| Regular street loop | The experimental `TimedStreetPatch` uploads a fixed batch at 14 MHz before Ocean's second interrupt wait. With a 3.5 MHz caller the extra work spans exactly 16,068 native HALT fetches. The hook adds that fetch count to the saved R, modulo 128 with bit 7 preserved, and restores the caller's registers and speed. The JNext original-release checkpoint with phase-aligned startup matched 116 natural random reads and all 360 frame intervals. The matched-start OverSpec core matched 112 reads and 396 wakeups. |
-| Street pixels | From the first complete draw, actual pattern and attribute writes matched all 1,017,723 opaque pixel observations across 552 screen changes. Peak live sprites were 26. |
-| Tape-start pilot | The seven-switch street-only package reconstructs its NEX with 32 tape copies and zero residual game-code bytes. The OverSpec menu showed Ocean's loading picture. The level 1 skip took the pilot through the first native photo round to level 2. |
-| First photo round | In an uninterrupted 1,621-frame original-release recording there were 405 cursor draws, waits and erases, 970 face draws and 18 natural photo random reads. The cursor saves 120 background bytes. The sprite pilot disables its street layer before Ocean's fade. The photo and warehouse in this pilot use Ocean's original graphics. |
+Level 6 matched all 360 updates in 22.001739 s, including 354 three-frame and six four-frame intervals, 360 interrupts and 159 AY writes. Level 4 matched all 360 three-frame intervals in 21.88018 s, with 360 interrupts and 3,447 AY writes. Level 6 retained pattern pairs while either screen used them and batched actors at $8965. Across 2,000 frames per checkpoint the sprite port output matched 858,399 opaque observations on 635 level 6 changes and 871,950 on 528 level 4 changes.
 
-The 60 late level 6 updates previously had 0.768 to 1.824 ms left before the interrupt. Repeated hooks and uploads added 1.779 to 2.367 ms. The current code batches the native actor list at $8965. A pattern pair stays resident while either screen uses it. The paging hook re-enables the separate damage path when necessary. The original ULA writes still execute.
-
-The street timing result starts from a gameplay checkpoint. Its startup delay was measured from elapsed time before resuming the game. The test supplies no refresh values. In a separate tape-start comparison on OverSpec 3.03.03, holding keyboard 1 with Fire released throughout, both builds reached $84A3 with R=$38. At the first street random read Ocean's loader diagnostic returned $0D and the pilot returned $70. The later gameplay hook alone cannot recover the lost launch phase. No full sprite build has a verification stamp or owner test copy. The existing stamp covers the memory loader.
+The street checkpoint put a fixed 14 MHz upload before Ocean's second interrupt wait. It accounted for 16,068 displaced HALT fetches, preserving R modulo 128 and keeping bit 7. JNext matched 360 update intervals and 116 natural random reads after phase alignment. OverSpec matched 396 wakeups and 112 reads. From the first complete draw, 1,017,723 opaque observations matched over 552 screen changes. The tape pilot's first read was still $70 against Ocean's $0D. Round 5 resolved that earlier divergence. The original first photo round supplied 405 cursor draw/wait/erase cycles, 970 face draws and 18 natural random reads across 1,621 input frames.
 
 ## Round 3 sprite checkpoints
 
