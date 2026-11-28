@@ -7,6 +7,8 @@ from . import darkman, z80tonex
 
 
 class CheckpointPatch(darkman.LoadPatch):
+    redirect = 0xC3  # JP
+
     def __init__(self, blocks):
         super().__init__(blocks)
         hooks = json.loads(darkman.PROFILE.with_name(self.profile).read_text())['hooks']
@@ -31,7 +33,7 @@ class CheckpointPatch(darkman.LoadPatch):
         self.sites = []
         for pc, expect, label in self.targets:
             old = bytes.fromhex(expect)
-            new = (b'\xc3' + struct.pack('<H', symbols[label])).ljust(len(old), b'\0')
+            new = struct.pack('<BH', self.redirect, symbols[label]).ljust(len(old), b'\0')
             self.sites.append((pc & 0x3FFF, old, new))
 
     def apply(self, snap):
@@ -98,9 +100,17 @@ class StreetPatch(WarehousePatch):
         self.stub_extra = bytes(setup)
 
 
+class TimedStreetPatch(StreetPatch):
+    """Render during Ocean's second regular interrupt wait at the 3.5 MHz game speed."""
+    block = 'wait'
+    redirect = 0xCD  # Keep the original CALL and its return address.
+    targets = ((0x86EB, 'cd2590', 'wait_rom'),)
+
+
 class LaterPatch(WarehousePatch):
     profile = 'darkman_later.json'
-    targets = walking_sites(0x8DFF, 0x90DA) + (
+    targets = (
+        (0x8965, 'dd21ef92', 'room_batch'),
         (0x9448, 'ed79218884', 'room_flip7'),
         (0xAD9A, 'ed79c9', 'room_damage'),
         (0x8307, 'ed79c1', 'room_bank'))

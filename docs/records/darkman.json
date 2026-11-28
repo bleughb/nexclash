@@ -123,7 +123,7 @@
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
   "software": "28 tape reads, 128 trainer selections. OverSpec street to warehouse.",
   "hardware": "Untested",
-  "next": "Recover the level 6 frame time, cover the photo rounds and integrate the checkpoint sprites through stage changes.",
+  "next": "Preserve the tape-start refresh phase, implement photo sprites and verify all stage changes in one run.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -139,17 +139,18 @@
    },
    "timing": {
     "level": "host",
-    "scope": "JNext. Level 5 busy 120 updates took 4.85 s versus 4.86 s. Level 6 took 23.22 s versus 22.00 s across 360 updates."
+    "scope": "JNext. All 360 level 6 intervals matched in 22.001739 s. The street checkpoint matched 116 natural refresh reads. Tape-start refresh diverges."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
+    "games/darkman.md#round-4-timing-and-stage-changes",
     "games/darkman.md#round-3-sprite-checkpoints"
    ],
-   "coverage": "Input keyed to updates on all six chapters. Level 1 required paired refresh-register reads for the timing comparison.",
-   "result": "The rope checkpoint passed. Level 6 missed one video frame on 60 of 360 updates and exceeded the 2% pace limit."
+   "coverage": "Separate checkpoints for all six chapters. Round 4 rechecked the street and levels 4 and 6.",
+   "result": "Levels 4 and 6 matched every one of 360 update intervals. The street checkpoint matched all 360 intervals and 116 natural random reads after startup phase alignment."
   },
   "dependencies": {
    "evidence": [
@@ -159,7 +160,7 @@
    "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
   },
   "decision": "Keep the original-graphics loader diagnostic as the stamped build. The checkpoint renderers have no release stamp.",
-  "next_experiment": "Repeat the level 6 first-draw checkpoint through update 360. Reduce the time between figure entry and native resume so the last 15 updates again take three video frames each."
+  "next_experiment": "Compare the first tape handoff and live atlas setup against the original-graphics loader at the same raster phase. Verify natural R through the first photo round before extending the stage installers."
  },
  "checked": {
   "deps": {

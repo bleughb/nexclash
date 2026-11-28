@@ -15,3 +15,11 @@ MIN_SMALL_COUNT EQU 15
         SAVEBIN "walk_room.bin",room_rom,room_size
         SAVEBIN "walk_dma.bin",dma_code,dma_size
         SAVEBIN "walk_setup.bin",setup,setup_size
+
+; Alternative street checkpoint. It takes the place of the regular wait CALL.
+        ORG $2600
+wait_rom:
+        MODULE timed_street
+        INCLUDE "darkman_street_wait.inc"
+        ENDMODULE
+        SAVEBIN "walk_wait.bin",wait_rom,$-wait_rom

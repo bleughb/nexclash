@@ -27,7 +27,9 @@ page5_attrs EQU $600
 page7_attrs EQU $800
         INCLUDE "darkman_cpu.inc"
 
-        IF FAMILY != 3
+        IF FAMILY == 4
+        INCLUDE "darkman_later_batch.inc"
+        ELSEIF FAMILY != 3
 room_big:
         enter_draw
         ld a,2
@@ -221,6 +223,7 @@ road_wide:
         ENDIF
 
 ; B = atlas MMU page, HL = pose, A = number of tile rows.
+        IF FAMILY != 4
 prepare:
         ld (src),hl
         ld (rows_left),a
@@ -351,6 +354,8 @@ prepare:
 .done:  nextreg $53,11
         ret
 
+        ENDIF
+
         IF FAMILY == 3
 clip_column:
         ld e,a
@@ -418,7 +423,28 @@ begin_page:
         ld de,page7_attrs
 .init:  ld (slot),a
         ld (hl),0
+        IF FAMILY == 4
+        ld (page_count_ptr),hl
+        ENDIF
         ld (list_p),de
+        IF FAMILY == 4
+        ; Drop just the references held by the physical page being rebuilt.
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        add a,HIGH used5
+        ld (mark_page),a
+        ld h,a
+        ld l,0
+        ld d,h
+        ld e,1
+        ld bc,63
+        ld (hl),0
+        ldir
+        ENDIF
         ret
 
 attributes:
@@ -468,7 +494,7 @@ attributes:
 
 ; All three sites execute the native OUT with intact registers. 7FFD maps
 ; ROM into the low slots, so map the workspace only after that write.
-        MACRO flip adjustment
+        MACRO flip adjustment, paging_site
         out (c),a
         enter_draw
         ; Original A lives on the private stack and enter_draw saved it first.
@@ -489,10 +515,35 @@ attributes:
         xor a
         ld (pending),a
 .unchanged:
+        IF FAMILY == 4
+        IF paging_site == 1
+        ld hl,(saved_sp)
+        inc hl                   ; above the BC saved at $8303
+        inc hl
+        ld a,(hl)
+        cp LOW $942c
+        jr nz,.arm
+        inc hl
+        ld a,(hl)
+        cp HIGH $942c
+        jr z,.ordinary
+.arm:   ld a,$c3
+        ld hl,room_damage
+        jr .site
+.ordinary:
+        ENDIF
+        ; Both regular flips set $8848 to their own screen after returning.
+        ; Damage's OUT can run verbatim until some other paging caller
+        ; intervenes. Its first OUT then publishes and disarms itself.
+        ld a,$ed
+        ld hl,$c979
+.site:  ld ($ad9a),a
+        ld ($ad9b),hl
+        ENDIF
         leave_draw adjustment
         ENDM
 room_flip5:
-        flip 18
+        flip 18,0
         IF FAMILY == 1
         ld a,16
         jp $9043
@@ -504,7 +555,7 @@ room_flip5:
         jp $b940
         ENDIF
 room_flip7:
-        flip 18
+        flip 18,0
         IF FAMILY == 1
         ld a,24
         jp $9077
@@ -519,12 +570,12 @@ room_flip7:
         jp $b95e
         ENDIF
 room_bank:
-        flip 17
+        flip 17,1
         pop bc
         ret
         IF FAMILY == 4
 room_damage:
-        flip 17
+        flip 17,0
         ret
         ENDIF
         INCLUDE "lib/hlib_commit.asm"
