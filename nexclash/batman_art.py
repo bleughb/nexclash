@@ -75,6 +75,20 @@ def images(memory):
     return result
 
 
+def lifted_boot(rows):
+    """Alternate canonical frame of graphic 17, from the XORs at 67D2."""
+    result = rows.copy()
+    for y, toggle in enumerate((0x08, 0x40, 0x18), 28):
+        row = bytearray(rows[y])
+        for bit in range(8):
+            if toggle & (128 >> bit):
+                x = 8 + bit
+                row[x] = (1 if row[x] > 1 else
+                          ink_colour(0x17, x, y, row[x-1] > 1, result[y-1][x] > 1))
+        result[y] = bytes(row)
+    return result
+
+
 def identity(art):
     return dict(schema=1, game='batman', engine='batman', keys='canonical-graphic:row:byte/v1',
                 inputs={'art': md5(b''.join(row for rows in art.values() for row in rows)).hexdigest()},

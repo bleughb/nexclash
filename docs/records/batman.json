@@ -129,7 +129,7 @@
   "build": "Original ULA picture, TOSEC Ocean tape target and two optional trainers",
   "software": "Original display: two recordings, 110800 frames. TOSEC tape reproduces all four trainer builds. Enhanced is experimental.",
   "hardware": "1.0 confirmed by owner on KS3",
-  "next": "Enhanced colour and timing proof"
+  "next": "Fit Enhanced drawing within the original update intervals"
  },
  "results": [
   {
@@ -174,7 +174,7 @@
    "result": "Room and figure share ink and opacity. The masked blitters paint scenery over the player. Empty object links read byte 2 of the Sinclair ROM."
   },
   "decision": "Keep the original ULA presentation, ROM and RAM. Supply the loading picture and two individually selectable cheats.",
-  "next_experiment": "Close native busy-room cadence and game-state differences before offering Enhanced for play."
+  "next_experiment": "Reduce rectangle work that already exceeds the original duration before the wait. Repeat the fixed-time archive replay from the first different interval at update 250 and the first position difference at update 644."
  },
  "trainers": {
   "source": "Batman (1986)(Ocean Software)(48-128k).pok",
@@ -189,8 +189,8 @@
  },
  "checked": {
   "deps": {
-   "asm/batman_hooks.asm": "7a25e51ea85ceec5",
-   "docs/profiles/batman.json": "f05ecdf513abfbfc",
+   "asm/batman_hooks.asm": "604b9133ae439625",
+   "docs/profiles/batman.json": "8b70acce9c94713f",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/batman.py": "6aba72d4b6db3a38",
@@ -233,8 +233,8 @@
  },
  "verified": {
   "deps": {
-   "asm/batman_hooks.asm": "7a25e51ea85ceec5",
-   "docs/profiles/batman.json": "f05ecdf513abfbfc",
+   "asm/batman_hooks.asm": "604b9133ae439625",
+   "docs/profiles/batman.json": "8b70acce9c94713f",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/batman.py": "6aba72d4b6db3a38",

@@ -16,8 +16,6 @@ SITES = (
     (0x8D9A, 'c3ea82', 'scene_copy', 0xC3),
     (0x82EA, '2ad18c', 'display', 0xC3),
     (0x83E3, '210040', 'clear_screen', 0xC3),
-    (0x66F3, 'f5c5e5', 'irq', 0xC3),
-    (0x670F, 'f1fbc9', 'irq_done', 0xC3),
 )
 L2_BANK = 42
 
@@ -25,9 +23,8 @@ L2_BANK = 42
 class Layer2Patch(PlainPatch):
     name = 'Batman painted Layer 2 experiment'
     tail_addr = 0x7BFF
-    setup_call = 0xD000
 
-    def __init__(self, art, rooms):
+    def __init__(self, art, rooms, lifted=None):
         super().__init__()
         hooks = batman.load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
@@ -39,7 +36,11 @@ class Layer2Patch(PlainPatch):
             page[widths + (addr & 255)] = width
         self.pages = {}
         p, used = 27, 8192
-        for g, (address, w, h) in batman_art.graphics().items():
+        graphics = batman_art.graphics()
+        graphics[0x0e] = graphics[0x17]
+        art = dict(art)
+        art[0x0e] = lifted if lifted is not None else batman_art.lifted_boot(art[0x17])
+        for g, (address, w, h) in graphics.items():
             allocated = ((h + 3) // 4) * 256
             if used + 2 * allocated > 8192:
                 p, used = p + 1, 0
@@ -58,7 +59,6 @@ class Layer2Patch(PlainPatch):
         for i, (room, tones) in enumerate(rooms.items()):
             at = materials + 1 + 5*i
             page[at:at+5] = room.to_bytes(2, 'little') + bytes(tones)
-        self.page = bytes(page)
         self.pages[26] = bytearray(8192)
         for value in range(256):
             for x in range(8):
@@ -70,26 +70,29 @@ class Layer2Patch(PlainPatch):
                 (0x43, 0x10), (0x40, 0)]
         init += [(0x41, rgb) for rgb in batman_art.PALETTE]
         init += [(0x40, 255), (0x41, 0xE3), (0x14, 0xE3), (0x69, 0x80)]
-        self.stub_extra = b''.join(Z.nextreg(r, v) for r, v in init) + b'\xc9'
+        address = self.syms['layer_init'] - 8192
+        setup = b''.join(Z.nextreg(r, v) for r, v in init)
+        page[address:address + len(setup)] = setup
+        self.page = bytes(page)
 
     def apply(self, snap):
-        self.sites = []
-        for addr, original, label, op in SITES:
-            old = bytes.fromhex(original)
-            if bytes(snap.read(addr+i) for i in range(3)) != old:
+        # The title advances the RNG while polling input. Use the stock boot
+        # path, then install the display hooks on the first room draw.
+        entry = 0x8D35
+        original = bytes.fromhex('ed53d38ccd3d88')
+        for addr, expected in [(entry, original)] + [
+                (addr, bytes.fromhex(old)) for addr, old, _, _ in SITES]:
+            if bytes(snap.read(addr+i) for i in range(len(expected))) != expected:
                 raise ValueError(f'Unexpected hook site at {addr:04x}')
-            new = bytes([op]) + self.syms[label].to_bytes(2, 'little')
-            bank = 2 if addr >= 0x8000 else 5
-            ram = bytearray(snap.banks[bank])
-            offset = addr & 16383
-            ram[offset:offset+3] = new
-            snap.banks[bank] = bytes(ram)
-            self.sites.append((addr, old, new))
+        new = Z.nextreg(0x51, 24) + b'\xcd' + self.syms['activate'].to_bytes(2, 'little')
+        self.sites = [(entry, original, new)]
+        ram = bytearray(snap.banks[2])
+        offset = entry & 16383
+        ram[offset:offset+len(new)] = new
+        snap.banks[2] = bytes(ram)
         restore_tail(self, snap)
-        self.altrom = self.altrom0 = (0x2000, 0x4000)
         private = bytearray(self.page)
-        # FFFF is a JR whose displacement is fetched at 0000. During a
-        # coloured row that address belongs to artwork or to Layer 2.
+        # Before activation IM 2 follows the stock trampoline.
         private[0x19FF:0x1A01] = (0xFFF4).to_bytes(2, 'little')
         self.pages[24] = bytes(private)
         for bank in {p // 2 for p in self.pages}:
@@ -102,9 +105,14 @@ def build(source, output, painted=None, layout=None):
         raise ValueError('Unsupported Batman snapshot')
     memory = get_snapshot(str(source))
     art = batman_art.images(memory)
+    base = art[0x17].copy()
+    lifted = batman_art.lifted_boot(base)
     if painted:
         batman_art.repaint(art, painted, layout)
-    patch = Layer2Patch(art, batman_art.room_palettes(memory))
+        # Carry the owner's paint through on every unanimated pixel.
+        lifted = [bytes(c if c != b else p for c, b, p in zip(alt, orig, paint))
+                  for alt, orig, paint in zip(lifted, base, art[0x17])]
+    patch = Layer2Patch(art, batman_art.room_palettes(memory), lifted)
     Z.convert(str(source), str(output), patch=patch, quiet=True)
     output = Path(output)
     output.write_bytes(Z.automap_off(output.read_bytes()))
