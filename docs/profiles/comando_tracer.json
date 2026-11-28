@@ -1,0 +1,16 @@
+{
+ "name": "comando_tracer",
+ "game": "Comando Tracer",
+ "stage": "Plain boot and trainer diagnostic",
+ "target_md5": "61c124653c2c389fe483992517441933",
+ "screen_md5": "d9b47a59cff1eadc95a76034464bd8a3",
+ "tail": "0xBAB5",
+ "hooks": {
+  "source": "asm/comando_tracer_hooks.asm",
+  "setup": "ED9155012197B311005B010001EDB0ED9155050680AFED9234ED9138003C10F6C9",
+  "syms": {
+   "setup": "0xD000"
+  },
+  "assembled_with": "sjasmplus 1.24.0"
+ }
+}

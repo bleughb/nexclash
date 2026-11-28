@@ -1,0 +1,173 @@
+{
+ "name": "comando_tracer",
+ "order": 280,
+ "game": "Comando Tracer",
+ "doc": "comando_tracer.md",
+ "engine": "comando_tracer",
+ "representative": false,
+ "reference": "comando_tracer",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "comando_tracer.z80",
+   "md5": "61c124653c2c389fe483992517441933",
+   "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es).z80"
+  },
+  "recordings": [
+   {
+    "name": "comtracer.rzx",
+    "md5": "7fc715a9e960892d5fbc90e01accaccf",
+    "path": "comando_tracer/comtracer.rzx"
+   },
+   {
+    "name": "target-play.rzx",
+    "md5": "1ea21e29f2c01eaf0b5f6dfcb74cc1af",
+    "path": "comando_tracer/target-play.rzx"
+   }
+  ]
+ },
+ "paired_starts": {
+  "comtracer.rzx": {
+   "name": "recording-start.z80",
+   "md5": "2c5f5b7c991fe2fb6b8db3c652216153",
+   "path": "comando_tracer/recording-start.z80"
+  },
+  "target-play.rzx": {
+   "name": "comando_tracer.z80",
+   "md5": "61c124653c2c389fe483992517441933",
+   "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es).z80"
+  }
+ },
+ "diagnostic_inputs": [
+  {
+   "name": "Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tap",
+   "md5": "e510b52d529c96dfd9ea2a79e7ab1162",
+   "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tap"
+  },
+  {
+   "name": "Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tzx",
+   "md5": "589028f15b3966805e5881d38c1a84cb",
+   "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tzx"
+  },
+  {
+   "name": "Comando Tracer (1989)(Dinamic Software)(es).pok",
+   "md5": "e16754a88d233332f1116c34178b9570",
+   "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es).pok"
+  },
+  {
+   "name": "loading.scr",
+   "md5": "d9b47a59cff1eadc95a76034464bd8a3",
+   "path": "comando_tracer/loading.scr"
+  }
+ ],
+ "modules": [
+  "comando_tracer",
+  "z80tonex",
+  "nextboot",
+  "nxc"
+ ],
+ "own_modules": [
+  "comando_tracer"
+ ],
+ "data": [
+  "asm/comando_tracer_hooks.asm",
+  "docs/profiles/comando_tracer.json"
+ ],
+ "rebuild": {
+  "cmd": "convert",
+  "args": [
+   "--tail",
+   "0xBAB5"
+  ],
+  "rzx": []
+ },
+ "verify": null,
+ "outputs": {
+  "plain": {
+   "file": "converter-control.nex",
+   "md5": "87f26f9e52144f4d59c3456615dc2df1"
+  }
+ },
+ "checks": [
+  "asm2profile:comando_tracer"
+ ],
+ "repro": [],
+ "excluded": "Stage 1 feasibility. The automated rebuild checks the plain converter control. The trainer diagnostic repairs the printer buffer. The sprite renderer has no release recipe.",
+ "diagnostic": {
+  "command": "python -m nexclash.comando_tracer ORIGINAL.z80 RELEASE.tap -o diagnostic.nxc",
+  "nex_md5": "1354e5bf1bd468eab9600610295b2b08",
+  "tested_nxc_md5": "86b1efd43ab9751eeac1cb91c0274dfc",
+  "build_screen": "nex",
+  "trainers": [
+   "Infinite lives",
+   "Ignore time limit",
+   "Infinite energy",
+   "Keep used colours",
+   "Use any colour",
+   "Hold to fire"
+  ]
+ },
+ "status": {
+  "build": "Original-graphics trainer diagnostic",
+  "software": "64 trainer combinations booted and played. Direct pixel ownership exceeds the update budget in 307 of 307 intervals.",
+  "hardware": "Untested",
+  "next": "Implement sparse masked actors, foreground clipping and palette changes before sprite verification.",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "64 combinations from diagnostic boot on the original dump. 800 gameplay frames each. Archive and controlled branch checks total 576."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "OverSpec desktop via the NXC menu, tape loading screen and Alfard gameplay. Original graphics."
+   },
+   "timing": {
+    "level": "assembled",
+    "scope": "Pinned shared owner_byte assembly cost against 307 measured original update intervals. No integrated sprite timing."
+   },
+   "display": {
+    "level": "host",
+    "scope": "6501 archive callbacks counted partial overwrites and palette changes. Original-graphics OverSpec screenshots only."
+   }
+  }
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/comando_tracer.md#feasibility"
+   ],
+   "coverage": "307 complete original play updates in 1801 callbacks",
+   "result": "HALT slack 4412 to 39096 T. The full scenery ownership pass alone needs at least 231040 T at ideal 8x."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/comando_tracer.md#feasibility"
+   ],
+   "coverage": "6501 callbacks; all five main CALL sites and three direct puzzle calls reached in the full archive",
+   "result": "Late foreground overwrote 96416 claimed bits. Attribute-only writes affected 11024 owned samples."
+  },
+  "decision": "Withhold the default sprite build. Deliver the original-graphics trainer diagnostic as a separate test copy.",
+  "next_experiment": "Measure the whole sparse render path after accelerating the scene copy, including late panel changes, sprite uploads, accepted interrupts and freshness."
+ },
+ "checked": {
+  "deps": {
+   "asm/comando_tracer_hooks.asm": "39918a7dbb55c7f4",
+   "docs/profiles/comando_tracer.json": "e08b4ff1f5e0350a",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/comando_tracer.py": "c9ccaf407aae2e29",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "a90231abfec4c8d1",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}
