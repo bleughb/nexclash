@@ -16,7 +16,7 @@ sub-palette).
 
 Scenery colours: paper regions of each 8x8 char are coloured by the char's collision type (0 background, 1 solid,
 2 water, 3/4 waterfall and cap, 7 spikes); enclosed paper gets the type's second colour. Figures: enclosed paper =
-body, small enclosed parts = second colour, ink black, 1-pixel outline outside the ink. All colours quantised to the
+body, small enclosed parts = second colour, ink black, clear outside the ink. All colours quantised to the
 Next's RGB333.
 """
 import os
@@ -115,7 +115,7 @@ def fig_rule(n,setname=None):
     for a,z,b,s,l in FIG_RULES:
         if a<=n<=z: return hexc(b),hexc(s),l
     return hexc('C0C0C0'),hexc('FFFFFF'),'?'
-def paint_figure(inkset,W,H,body,second,outline=True):
+def paint_figure(inkset,W,H,body,second,outline=False):
     """dict (x,y)->RGB over a box padded by 1 on all sides (coords may be -1..W)."""
     out={}
     paper=set((x,y) for y in range(-1,H+1) for x in range(-1,W+1) if (x,y) not in inkset)
@@ -347,7 +347,7 @@ def solid_kind(m,n,setname):
     if not W or not H: return None
     ink=bits(m,d,0); inside,_=silhouette(ink,W,H); s=sum(len(c) for c in inside)
     return 'auto' if ink and len(ink)/(len(ink)+s)>=SOLID_AUTO else None
-def figure_colours(m,n,setname,mirror,outline=True,clip_outline=False):
+def figure_colours(m,n,setname,mirror,outline=False,clip_outline=False):
     """{(x,y): RGB} over the frame box plus a 1-pixel margin: the colour rules (approved proposal,
     with the owner's item correction)."""
     d=desc(m,n); W=d['w']*8; H=d['h']
@@ -419,7 +419,7 @@ def palette_plan():
         for k,v in enumerate(sorted(sp)): pal[16*i+3+k]=v; index[(i,v)]=3+k
     _PLAN=(po,pal,index)
     return _PLAN
-def figure_indices(m,n,setname,mirror,outline=True,clip_outline=False):
+def figure_indices(m,n,setname,mirror,outline=False,clip_outline=False):
     """{(x,y): palette index} for the build's patterns, and the frame descriptor."""
     c,d=figure_colours(m,n,setname,mirror,outline,clip_outline)
     if not c: return None,d
@@ -438,7 +438,7 @@ def figures(neg=None):
     pats={}; plist=[]; progs={}
     for si,s,n in frame_list():
         m=mems[s]
-        idx,d=figure_indices(m,n,s,0,clip_outline=(neg=='NEG_OUTLINE'))   # unmirrored; mirror by the sprite's X mirror bit
+        idx,d=figure_indices(m,n,s,0,outline=(neg=='NEG_OUTLINE'))   # unmirrored; mirror by the sprite's X mirror bit
         for mir in (0,1):
             parts=[]
             if idx:

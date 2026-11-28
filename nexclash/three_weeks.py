@@ -178,7 +178,7 @@ def store_pages(colours):
     return bytes(st)
 
 
-def hook_page(code, colours=None, figs=None, pal=None, ori0=1, gb=None, outline=0):
+def hook_page(code, colours=None, figs=None, pal=None, ori0=1, gb=None, outline=2):
     p = bytearray(8192)
     p[0x200:0x200 + len(code)] = code
     if 0x200 + len(code) > CACHE:
@@ -226,7 +226,7 @@ def hook_page(code, colours=None, figs=None, pal=None, ori0=1, gb=None, outline=
 class ThreeWeeksPatch:
     name = 'Three Weeks in Paradise figures -> hardware sprites (alt ROM stubs, page 26 at slot 0, blit without figures)'
 
-    def __init__(self, prof=None, colours=None, code=None, rom_code=None, extra_sites=(), figs=None, pal=None, ori0=1, gb=None, outline=0, outline_colour=None):
+    def __init__(self, prof=None, colours=None, code=None, rom_code=None, extra_sites=(), figs=None, pal=None, ori0=1, gb=None, outline=2, outline_colour=None):
         # outline_colour (RGB332, as Lunar Jetman's): None the game's outline (outline= 0 / 2); 0x00 black (the "Black outline"
         # toggle). Another colour needs a free palette entry, and the 4-bit sprites have none (16 of 16 in use: an entry
         # written for it would recolour the white inks or the black fill), so it is refused, not faked.
@@ -430,7 +430,7 @@ def _parts(p, q):
     return (dy == 0 and dx in (16, 240)) or (dx == 0 and dy in (16, 240))
 
 
-def plot_pixels(get, p, colours=None, banks=None, ori0=None):
+def plot_pixels(get, p, colours=None, banks=None, ori0=None, outline=2):
     """Yield (x, y, nibble, code) over the box: code 1 ink, 2 the game's black mask pixel, 0 otherwise: a painted
     transparent, or the added fill and outline, which the game's buffer does not have."""
     K, g = p['K'], p['g']
@@ -441,6 +441,10 @@ def plot_pixels(get, p, colours=None, banks=None, ori0=None):
     cols, S, rows = SHAPE[K]
     masked = K & 1
     _, fill, ring, oc = figure_masks(rd, K, g, p['ink'][0])
+    if outline == 2:
+        oc = 0
+    elif outline == 1 and oc:
+        oc = CBLACK
     mirror = ori0 is not None and (get(ORIENT) != ori0 if p.get('wally') else
                                    K == 3 and 0xD680 <= g < 0xD800 and (get(NATDX) ^ NAT0) & 0x80)
     if p.get('wally') and get(SINK):
@@ -497,7 +501,7 @@ def plot_pixels(get, p, colours=None, banks=None, ori0=None):
                 yield p['x'] + gx, p['y'] + r, n, code
 
 
-def expected_layer(get, plots, colours=None, banks=None, ori0=None):
+def expected_layer(get, plots, colours=None, banks=None, ori0=None, outline=2):
     """Sprite layer {(x, y): palette line + nibble} and {(x, y): code} of the plots in plot order (later on top). A
     transparent pixel with no code leaves what is under it."""
     lay, code = {}, {}
@@ -508,7 +512,7 @@ def expected_layer(get, plots, colours=None, banks=None, ori0=None):
     for p in sorted(plots, key=lambda q: not q.get('item')):     # items (collectables) first: under every figure
         if p['y'] >= 128:
             continue
-        for x, y, n, k in plot_pixels(get, p, colours, banks, ori0):
+        for x, y, n, k in plot_pixels(get, p, colours, banks, ori0, outline):
             if 0 <= x < 256 and 0 <= y < 128:
                 if k:
                     own[(x, y)] = p
@@ -898,7 +902,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         st['gf'] += 1
         # the clean buffer the hook made; the original's buffer holds the figures
         pget = lambda a: p.ov.get(a, get(a))
-        exp, code = expected_layer(get, plots, patch.colours, st['mem'].banks, ori0)
+        exp, code = expected_layer(get, plots, patch.colours, st['mem'].banks, ori0, patch.outline)
         lay = ns.sprite_layer()
         c['sprite pixels compared'] += len(exp)
         if expected_layer.cuts:
@@ -912,8 +916,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             later = set()                    # what later figures draw: all of another figure, only the own pixels of a part
             for q2 in order[i + 1:]:
                 pt = _parts(q, q2)
-                later |= {(x, y) for x, y, n, k in plot_pixels(get, q2, patch.colours, st['mem'].banks, ori0) if k or (n and not pt)}
-            for x, y, n, k in plot_pixels(get, q, patch.colours, st['mem'].banks, ori0):
+                later |= {(x, y) for x, y, n, k in plot_pixels(get, q2, patch.colours, st['mem'].banks, ori0, patch.outline) if k or (n and not pt)}
+            for x, y, n, k in plot_pixels(get, q, patch.colours, st['mem'].banks, ori0, patch.outline):
                 if k == 1 and n and 0 <= x < 256 and 0 <= y < 128 and (x, y) not in later and lay.get((x, y)) != n | q.get('line', 0):
                     cut_ += 1
         if cut_:
@@ -936,8 +940,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         its_ = [q for q in plots if q.get('item') and q['y'] < 128]
         oth_ = [q for q in plots if not q.get('item') and q['y'] < 128]
         if its_ and oth_:
-            a_ = expected_layer(get, its_, patch.colours, st['mem'].banks, ori0)
-            b_ = expected_layer(get, oth_, patch.colours, st['mem'].banks, ori0)
+            a_ = expected_layer(get, its_, patch.colours, st['mem'].banks, ori0, patch.outline)
+            b_ = expected_layer(get, oth_, patch.colours, st['mem'].banks, ori0, patch.outline)
             under = (set(a_[0]) | set(a_[1])) & (set(b_[0]) | set(b_[1]))
             c['item pixels kept under a figure'] += len(under)
         for y in range(128):
@@ -1110,7 +1114,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h_ = 32 if q['K'] >= 2 else 16
             if not any((x_, y_) in gpx for x_ in range(q['x'] - 1, q['x'] + w_ + 1) for y_ in range(q['y'] - 1, q['y'] + h_ + 1)):
                 continue
-            px = expected_layer(get, [q], patch.colours, st['mem'].banks, ori0)[0]
+            px = expected_layer(get, [q], patch.colours, st['mem'].banks, ori0, patch.outline)[0]
             hid = sum(1 for k in px if k in gpx)
             if q['pc'] == P_WAL:
                 # the owner's words: 'at least his outline or most of him stays visible': the better of all his
@@ -1240,7 +1244,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if pc == P_AW:
             res = pair(pc, get, R)
             if res:
-                exp, code = expected_layer(get, st['plots'], patch.colours, st['mem'].banks, ori0)
+                exp, code = expected_layer(get, st['plots'], patch.colours, st['mem'].banks, ori0, patch.outline)
                 lay = ns.sprite_layer()
                 c['commits after a wipe'] += 1
                 c['sprite pixels compared'] += len(exp)
@@ -1379,7 +1383,7 @@ def unit_tests(patch, states, negatives=()):
                 for a in (0, 1):
                     item = case(patch, st, pc, a, x, y)
                     ns, plots, err, gt = run_commit(patch, st, [item])
-                    exp, _ = expected_layer(gt, plots, patch.colours, st['banks'], patch.ori0)
+                    exp, _ = expected_layer(gt, plots, patch.colours, st['banks'], patch.ori0, patch.outline)
                     lay = ns.sprite_layer()
                     c['cases'] += 1
                     if err:
@@ -1401,7 +1405,7 @@ def unit_tests(patch, states, negatives=()):
             items = [case(patch, st, P_M24, (round_ * 7 + i) & 7, 20 * i, 20) for i in range(5)] + \
                     [case(patch, st, P_OR16, (round_ * 11 + i) & 63, 8 * i, 8) for i in range(9)]
             ns, plots, err, gt = run_commit(patch, st, items, ns)
-            exp, _ = expected_layer(gt, plots, patch.colours, st['banks'], patch.ori0)
+            exp, _ = expected_layer(gt, plots, patch.colours, st['banks'], patch.ori0, patch.outline)
             c['pressure commits'] += 1
             if ns.sprite_layer() != exp:
                 c['pressure: layer differs!'] += 1
@@ -1427,7 +1431,7 @@ def unit_tests(patch, states, negatives=()):
         regs[0] = frm & 255
         item = case(pt2, st, pc, frm & 255, 40, 40)
         ns, plots, err, gt = run_commit(pt2, st, [item])
-        exp, _ = expected_layer(gt, plots, cmap, st['banks'], pt2.ori0)
+        exp, _ = expected_layer(gt, plots, cmap, st['banks'], pt2.ori0, pt2.outline)
         c['map cases'] += 1
         if err or ns.sprite_layer() != exp:
             c['map: layer differs!'] += 1
@@ -1560,11 +1564,11 @@ def negative_patches(patch):
     pos = code.index(bytes([0x21, 0x06, 0x1D]), k)        # LD HL,INKT+6
     c[pos + 1], c[pos + 2] = 0xF0, 0x1F                   # an empty table
     mk('fixed colours ignored', bytes(c))
-    # 13. no outline
+    # Ignore the mode byte, restoring the original white ring.
     c = bytearray(code)
-    k = sy['h_outl'] - 0x200
-    patch_at(c, [0x3E, 15], 1, 0, k)
-    mk('no outline', bytes(c))
+    k = code.index(bytes([0x3A, V_OCFG & 255, V_OCFG >> 8]), sy['h_outl'] - 0x200)
+    c[k:k + 3] = bytes([0xAF, 0, 0])
+    mk('white ring restored', bytes(c))
     # 14. no fill
     c = bytearray(code)
     k = sy['h_px'] - 0x200
@@ -1581,7 +1585,7 @@ def negative_patches(patch):
     k = sy['h_outl'] - 0x200
     pos = code.index(bytes([0x11, 0x00, 0x41]), k + 16)   # LD DE,OUTL in the ring
     c[pos + 1] = 4
-    mk('outline a row down', bytes(c))
+    out['outline a row down'] = ThreeWeeksPatch(prof, code=bytes(c), outline=1)
     # 16. the plot's palette line dropped
     c = bytearray(code)
     k = sy['h_spr'] - 0x200

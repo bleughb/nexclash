@@ -71,7 +71,7 @@
   ],
   "auto_record": false,
   "minutes": 12,
-  "note": "needs NEXCLASH_NEXT_ROM (NextZXOS's enNextZX.rom): the lockstep reads ROM 1 from alt image 1 as the Next fills it (NextZXOS's ROM3, then the build), and the previous-build negative needs it. auto: plain + sprite build, boot check, the loading stub run on a model; lockstep of the whole 128K machine per frame against the original on all four recordings (hook instructions counted as nothing; sprite layer and ULA against the model at stable frames, registers at every hook exit, crew layer on the Bridge), unit tests (figure cases, pool full, window pictures), 19 negatives (kt_cmds 1500 frames; the crew ones on kt_t1 1500 frames)"
+  "note": "Compare the machines on sb_walk, sb_rooms, sb_cmds and sb_cmds2. Check the ULA, sprite layer, hook register restores, boot, unit cases and 17 broken builds. The previous-build control uses NEXCLASH_NEXT_ROM."
  },
  "outputs": {
   "plain": {
@@ -80,15 +80,15 @@
   },
   "sprites": {
    "file": "stormbringer_sprites.nex",
-   "md5": "218f92e530c6c658f37e51d6c24ce641"
+   "md5": "bef017c0181431289b723a56e430325d"
   }
  },
  "repro": [],
  "status": {
   "title": "Stormbringer (128K)",
   "engine_col": "stormbringer (stormbringer.md)",
-  "build": "stormbringer_sprites.nex: Knight Tyme engine relocated by address map; no loading screen yet",
-  "software": "IDENTICAL on 4 recordings, unit PASS, 16/16 negatives",
+  "build": "Test build with no added white outline. Default and Enhanced keep their game masks.",
+  "software": "Four recordings matched over 62,450 frames. All 42 figure cases and 17 broken-build controls passed, including the restored white ring.",
   "hardware": "Tang board smoke before release"
  },
  "checks": [
@@ -116,54 +116,74 @@
  },
  "checked": {
   "deps": {
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/stormbringer_hooks.asm": "3fe8428331b52efa",
    "docs/profiles/stormbringer.json": "ce8f74ad82ba7f65",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "1da8aa07fe7b212c",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "0b8e6977cc51107e",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stormbringer.py": "f6c0fb2a553d4c2c",
+   "nexclash/stormbringer.py": "fe2bbb409e974644",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "daa6a2914fbb0841",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "994ba06ba55f5ad1",
+   "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-28"
  },
  "verified": {
   "deps": {
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/stormbringer_hooks.asm": "3fe8428331b52efa",
    "docs/profiles/stormbringer.json": "ce8f74ad82ba7f65",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "1da8aa07fe7b212c",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "0b8e6977cc51107e",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stormbringer.py": "f6c0fb2a553d4c2c",
+   "nexclash/stormbringer.py": "fe2bbb409e974644",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "daa6a2914fbb0841",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "994ba06ba55f5ad1",
+   "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-28"
  }
 }

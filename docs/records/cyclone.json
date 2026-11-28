@@ -63,7 +63,7 @@
    "engine": "cyclone",
    "strategy": "alt ROM stubs 0x386E + hook page 26 at slot 6 (render-time hooks)",
    "tail": "0x5D24 (0x5C78-0x5FDB untouched in the whole-game RZX); printer buffer put back (main loop at 0x5B00)",
-   "colours": "defaults (sprite palette 1 = black ink, 2 = white mask); no colours file yet"
+   "colours": "defaults (sprite palette 1 = black ink, 2 = enclosed white paper); no colours file yet"
   }
  },
  "verify": {
@@ -79,7 +79,7 @@
   ],
   "auto_record": false,
   "minutes": 10,
-  "note": "auto: differential verify at every hook site (registers, memory outside the screen and the hook page, interrupt safety per patched instruction: IY / I / IFF, SP and MMU6), every render: screen = the original renderer on the strip's scenery with aircraft tiles blank, sprite pixels = the Python model (helicopter ink + 4-neighbour mask with holes filled, shadows, aircraft + mask) - + unit tests (altitudes, flags, aircraft at the edges / partly hidden) with a negative control. RZXs: cyclone.rzx (the user's, 4700 frames) + 4 bookmarks of the whole-game recording (aircraft x2, crash, game over)"
+  "note": "auto: differential verify at every hook site (registers, memory outside the screen and the hook page, interrupt safety per patched instruction: IY / I / IFF, SP and MMU6), every render: screen = the original renderer on the strip's scenery with aircraft tiles blank, sprite pixels = the Python model (helicopter ink + enclosed paper, shadows, aircraft + mask) - + unit tests (altitudes, flags, aircraft at the edges / partly hidden) with a negative control. RZXs: cyclone.rzx (the user's, 4700 frames) + 4 bookmarks of the whole-game recording (aircraft x2, crash, game over)"
  },
  "outputs": {
   "plain": {
@@ -88,7 +88,7 @@
   },
   "sprites": {
    "file": "cyclone_sprites.nex",
-   "md5": "75110dbddf06df41baad6f8d3ca81905"
+   "md5": "3df74d9cf0af961091deac17c7cb2594"
   }
  },
  "repro": [],
@@ -99,8 +99,8 @@
  "status": {
   "title": "Cyclone",
   "engine_col": "cyclone (cyclone.md)",
-  "build": "cyclone_sprites.nex 49fb6d39 (2026-11-07: original pace - the renderer at 28 MHz in a lib/hlib_pace.asm game-routine window repays the hooks, JNext +0.30 / +0.02 / -0.93% on 3 seeds (main +16.6 / +20.6 / +16.6%); strip and sprites change in one frame (double-buffered patterns, the switch after the renderer): flicker 11 -> 0 out-of-step frames; was ba42f5ce, the caller's speed restored (lib/hlib_speed.asm), and 7db0bdd5; helicopter + aircraft = 4-bit sprites, black with a white 4-neighbour mask, behind scenery as the original; shadows dithered; strip shows its scenery; hooks: alt ROM stubs + page 26 at slot 6, 28 MHz inside hooks)",
-  "software": "RZX + 4 whole-game bookmarks IDENTICAL (registers, memory, interrupt safety, screen vs model, sprite pixels vs model), unit cases + negative control PASS",
+  "build": "Test build with no added white outline. The helicopter and aircraft keep their enclosed white paper.",
+  "software": "Five recordings matched across 9,851 frames. The hook checks passed 224 aircraft, 126 altitude and 42 flag cases.",
   "hardware": "25c1b1e0 loads, runs and plays for a few minutes (user, 2026-10-21; not fully tested)",
   "next": "full hardware pass (checklist: aircraft, map screen, crash, game over, speed); user paints the PAINTING_SPRITES sheet; per-pixel colour map + recolour"
  },
@@ -109,21 +109,21 @@
  ],
  "checked": {
   "deps": {
-   "asm/cyclone_hooks.asm": "8c99fe21dde8e10d",
+   "asm/cyclone_hooks.asm": "5d998ec330e841e6",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/cyclone.json": "5c2d01c71dea32e7",
+   "docs/profiles/cyclone.json": "144609ac96e839ee",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/cyclone.py": "7c58c4a9131d21de",
+   "nexclash/cyclone.py": "1d7cb818e7f7387d",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "0b8e6977cc51107e",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/recolour.py": "9c26165e33697acc",
@@ -140,28 +140,28 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "cb4363157afba5cf",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "b73b05fb7eda0aa1",
+   "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-28"
  },
  "verified": {
   "deps": {
-   "asm/cyclone_hooks.asm": "8c99fe21dde8e10d",
+   "asm/cyclone_hooks.asm": "5d998ec330e841e6",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/cyclone.json": "5c2d01c71dea32e7",
+   "docs/profiles/cyclone.json": "144609ac96e839ee",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/cyclone.py": "7c58c4a9131d21de",
+   "nexclash/cyclone.py": "1d7cb818e7f7387d",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "0b8e6977cc51107e",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/recolour.py": "9c26165e33697acc",
@@ -178,9 +178,9 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "cb4363157afba5cf",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "b73b05fb7eda0aa1",
+   "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-28"
  }
 }
