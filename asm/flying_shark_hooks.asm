@@ -348,7 +348,7 @@ blit_after:
 l2_publish:
         ld a,(V_BACK)
         nextreg 0x12,a
-        nextreg 0x69,0           ; show only the original bitmap
+        nextreg 0x69,0x80
         cp L2_BANK_A
         ld hl,(V_RECT)
         jr z,.a

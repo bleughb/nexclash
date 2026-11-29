@@ -1,7 +1,7 @@
-"""Flying Shark (Graftgold / Firebird, 1987, 48K): original figures on the ULA.
+"""Flying Shark (Graftgold / Firebird, 1987, 48K): a one-pixel outline on Layer 2.
 
 The play area is monochrome by design: no colour clash to fix, and the ULA bitmap and attributes stay the original's, every
-byte. The timed blit still prepares its two buffers. Layer 2 stays hidden so the ULA supplies the whole picture. See
+byte. Figures lost against the scenery get the standard outline, white, on a double-buffered Layer 2. See
 asm/flying_shark_hooks.asm. The snapshot stops at the loader's PAUSE 0 with the game packed: every site is in the packed
 stream, so the game unpacks with the hooks in place.
 """
@@ -29,9 +29,9 @@ PLAY_X0, PLAY_X1 = 56, 199
 Y_OFFSET = 24
 REV = 0x9A00
 INK, CLEAR = 15, 255
-DECISIONS = {'figures': 'the original bitmap on the ULA, every byte',
+DECISIONS = {'figures': 'the original bitmap on the ULA, every byte; a white one-pixel outline on Layer 2 in plot order',
              'scenery': 'the original', 'pace': 'original; the blit and the plot run whole at 28 MHz in their own time',
-             'outline': 'off', 'enhanced': 'waiting for the owner'}
+             'outline': 'white, one pixel, none on 8-line plots (bullets)', 'enhanced': 'waiting for the owner'}
 
 
 def _profile_path():
@@ -75,7 +75,7 @@ def is_flying_shark(snap):
 
 
 class Patch:
-    name = 'Flying Shark: original bitmap'
+    name = 'Flying Shark: a one-pixel outline on Layer 2'
     uses_printer_buffer = True
     hook_page_data = b''
     setup_call = 0xD000
@@ -431,8 +431,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 plotted[0] = False
             if plotted[0]:
                 c['publications'] += 1
-                if st.nr.get(0x69) != 0:
-                    fail('white outline layer visible', {})
+                if st.nr.get(0x69) != 0x80:
+                    fail('overlay not on after publish', {})
                 pic = front_picture(st)
                 want = ov.picture(ov.mem)
                 if pic != want:
@@ -565,7 +565,7 @@ def negative_patches(patch):
     mutate('MMU slot 0 left mapped', bytes.fromhex('ED9150FFED91520A'), bytes.fromhex('00000000ED91520A'))
     mutate('MMU slot 2 left mapped', bytes.fromhex('ED91520AED91530B'), bytes.fromhex('00000000ED91530B'))
     mutate('stale figures never cleared', bytes.fromhex('3EFF32'), bytes.fromhex('3E0F32'))
-    mutate('white ring restored', bytes.fromhex('ED9212ED916900'), bytes.fromhex('ED9212ED916980'))
+    mutate('overlay never published', bytes.fromhex('ED916980'), bytes.fromhex('ED916900'))
     mutate('overlay not hidden', bytes.fromhex('ED916900AF'), bytes.fromhex('ED916980AF'))
     mutate('bullets outlined', bytes.fromhex('FE08C8'), bytes.fromhex('FEFFC8'))
     return out
@@ -633,7 +633,7 @@ def _negative(z80, name, rzx, stop):
 
 
 def auto(a, z80, name, out, say):
-    """nexclash.py auto: the original-figure build (the snapshot holds the game's own loading screen), boot-checked
+    """nexclash.py auto: the outline build, as published (the snapshot holds the game's own loading screen), boot-checked
     with and without NEXLOAD. With --rzx the replay proof of each recording, the ABI cases and the broken builds. The
     pace, soak, flicker, beam and real loader proofs are the review run's (games/flying_shark.md "Evidence")."""
     import concurrent.futures, os
@@ -646,7 +646,8 @@ def auto(a, z80, name, out, say):
         trainers.write_text(TRAINERS)
         a.pok = str(trainers)
     say('Game      : Flying Shark (Graftgold / Firebird, 1987, 48K)')
-    say('Engine    : flying_shark; the original look (no clash to remove), figures on the original bitmap; original pace')
+    say('Engine    : flying_shark; the original look (no clash to remove), a white one-pixel outline on figures on '
+        'a double-buffered Layer 2; original pace')
     nex = out / (name + '_sprites.nex')
     zt.convert(str(z80), str(nex), patch=Patch(z80), quiet=True)
     bad = boot_check(nex, z80, Patch(z80))

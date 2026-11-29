@@ -938,7 +938,7 @@
    "game": "Flying Shark",
    "doc": "flying_shark.md",
    "nex": {
-    "sprites": "830bca4df4303592e3a68e19c73587bd"
+    "sprites": "62def398462731ce0e858bb73ab909b5"
    },
    "proof": "differential",
    "variants": [
@@ -949,7 +949,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "830bca4df4303592e3a68e19c73587bd"
+      "sprites": "62def398462731ce0e858bb73ab909b5"
      }
     }
    ]

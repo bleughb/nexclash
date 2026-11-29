@@ -104,7 +104,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Phantis / Game Over 2, part 1 (phantis): `phantis1_sprites.nex` 9bc7be780ee378c9d42bbd18f5e8829a, `phantis1_sprites_loading.nex` f54f7969be2f6aa68930dc165cbfb27a, `phantis1_enhanced.nex` 7b754be4bb97a99bff3429839c526853, `phantis1_enhanced_loading.nex` 873aa581572cd978c3ac7a6fb4947952; verified 2026-11-21
 - Phantis / Game Over 2, part 2 (phantis2): `phantis2_sprites.nex` 684bdadd06394e0409a3ae347335f7e2, `phantis2_sprites_loading.nex` fc07a3048883981f6f620730285ee4b6; verified 2026-11-20
 - Booty (booty): `booty.nex` 91f8b0c6a627bb3f93aa3a06b6f6848a, `booty_loading.nex` 5fa9ab15cd91d6041cc67521cd5cf6c5, `booty_enhanced.nex` 0ffd319cd2693cc607303f71ae376420, `booty_enhanced_loading.nex` 2982ad3b1e4ba850fcb1eeb03975ca29; verified 2026-11-20
-- Flying Shark (flying_shark): `flying_shark_sprites.nex` 830bca4df4303592e3a68e19c73587bd; verified 2026-11-28
+- Flying Shark (flying_shark): `flying_shark_sprites.nex` 62def398462731ce0e858bb73ab909b5; verified 2026-11-20
 - The Official Father Christmas Game (father_christmas): `father_christmas_sprites.nex` 0a9357198747b9db78648c36b8bb25a4; verified 2026-11-20
 - Comando Quatro (comando_quatro): `comando_quatro_sprites.nex` 4c043b47801164617477c423da9b9ff8, `comando_quatro_sprites_loading.nex` 4d5b233a4e42580fd2993ea5089ab1ca; verified 2026-11-20
 - Head Over Heels (head_over_heels): `head_over_heels.nex` b7ef0e9211c48e54c9d9c44ef229ae8e, `head_over_heels_enhanced.nex` c6153e289045627561496857738f3d75; verified 2026-11-21
