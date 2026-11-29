@@ -1,5 +1,5 @@
         IFDEF TAPE_WAREHOUSE
-ROOM_ORIGIN EQU $3600
+ROOM_ORIGIN EQU $3650
 ATLAS_PAGE EQU 108
 work_page EQU 122
         ELSE
@@ -33,6 +33,7 @@ HLIB_DB_SPR0 EQU 0
 HLIB_V_PACE EQU $420
 page5_attrs EQU $600
 page7_attrs EQU $800
+        IFNDEF TAPE_WAREHOUSE
         INCLUDE "darkman_cpu.inc"
 
         IF FAMILY == 4
@@ -595,6 +596,11 @@ dma_code:
         DEFINE HLIB_PC_OTIR
         INCLUDE "lib/hlib_dma.asm"
 dma_size EQU $-dma_code
+
+        ELSE
+        INCLUDE "darkman_tape_capture.inc"
+        INCLUDE "darkman_tape_publish.inc"
+        ENDIF
 
         ORG $d000
 setup:

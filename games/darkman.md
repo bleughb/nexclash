@@ -2,22 +2,19 @@
 
 ## Next session
 
-Stage 2 reaches the warehouse from the tape menu. The first warehouse read of R at $8656 differs. Begin at $8608, where the machines still agree. Compare the two $5D26 clear-screen waits, the $8307 paging hook and the subsequent painter work across the gameplay waits. Preserve the native fetch count through variable work on both physical screens. A fixed adjustment at entry cannot account for the observed range of differences. The tape installers for levels 3 through 6 and the uninterrupted all-chapter comparison are still open.
+Stage 2. Prepare the hidden warehouse sprites before Ocean temporarily displays screen 5 during damage. Check pixels, refresh and the interrupt boundary on both damage routes. Then install the chapter 3 through 6 checkpoint renderers at their tape transitions.
+
+## Round 6 warehouse and continuous menu runs
+
+From the NXC menu, energy, level 1 skip and Ocean's title code reached six chapters, photo scenes 0/1/2 and the ending at frame 23,574 on both OverSpec cores. Both tape halves ran from memory. Chapters 3 through 6 still used Ocean's graphics.
+
+The control kept the same menu and bank layout with original rendering. All 2,599 refresh reads on 3.02.05 and 2,609 on 3.03.03 matched its frames, ticks, addresses, seeds and results, including all 635 warehouse reads per core. The control itself entered at different phases and first returned $19 and $61 respectively. Four uncontended CRCs fund 112 whole frames of sprite preparation. Both builds returned to $BF67 with R=$58 at frame 416, tick 190548 or 124551 respectively.
+
+Without the title code, the previous route now returns the original $1E on both cores. Damage on frame 5,597 changes read 35 from $69 to $17. With different movement, damage on frame 6,293 changes read 267 from $2F to $72. Rebuilding the newly painted page on exposure consumes native HALT time. One wait had only 379 master ticks left. Zero wrong warehouse pixels in 360,700 opaque samples over 361 changes on 3.02.05 and 726,665 over 521 changes on 3.03.03.
 
 ## Round 5 tape and photo verification
 
-The pilot builds directly from the original tape. Its loader decodes the street, warehouse and three photo atlases after Ocean's checksums, inside the first load. It preserves the live refresh register, its high bit and the original raster phase. Room changes retain the original screen writes and reads. Runs used OverSpec cores 3.02.05 and 3.03.03.
-
-| Stage or check | Observed result |
-|---|---|
-| Street from tape | The first random result was $0D. All 222 executed reads of R and their seeds and all 679 update entries matched up to the trained level exit. A separate all-off run matched all 253 reads and 1,536 update entries through game over at frame 6,181. A one-fetch change returned $0E at the same tick. |
-| Photo gameplay | All 18 random reads, 228 update wakeups and 440 cursor waits matched for each background tested. Each cursor wait took 284,240 master ticks. The normal route used the first background. Two additional runs selected the later scene argument at the original photo entry on both machines. |
-| Photo sprites | Per background, 1,145 face draws, 440 cursor holds and 440 completed erases had zero wrong pixels. The second background has two bright-blue ink cells. Switching the sprite palette during Ocean's flash preserves the timing of its attribute writes. |
-| Warehouse | All 357,783 opaque observations matched on 359 screen changes. All 360 update frame numbers and the five sampled state bytes matched. Each interval took three frames. |
-| First warehouse divergence | At frame 5,498 Ocean read $1E at $8656. The pilot read $1D on core 3.03.03 and $24 on 3.02.05. Restoring only the original warehouse entry CALL in the 3.03.03 pilot recovered the complete trace and all 360 reads. |
-| Package | The pilot reconstructs its NEX with 32 tape copies and zero residual or individual game patch sites. All seven switches default off. All 128 selections passed both post-load installers at eleven physical trainer sites. Both tape halves also ran from memory with all switches off and on. |
-
-The OverSpec desktop NXC menu displayed the original loading art and entered the street, photo round and warehouse in one session. The pilot has no sprite release stamp. The recorded verification and the owner's two diagnostic packages still cover their original builds.
+Both cores matched 222 street reads and 679 updates to the trained exit. All-off matched 253 reads and 1,536 updates to game over at frame 6,181. Removing one fetch changed $0D to $0E at the same tick. Per photo background, 18 reads, 228 wakeups and 440 waits of 284,240 master ticks matched. Each had zero wrong pixels on 1,145 face draws, 440 cursor holds and 440 erases. The second background required a flash palette for two blue cells. Warehouse sprites matched 357,783 opaque samples over 359 screen changes. All 360 update frames and five state bytes matched. The first read on frame 5,498 returned the original $1E when Ocean's entry was restored.
 
 ## Round 4 timing and stage changes
 

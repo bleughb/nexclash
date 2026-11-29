@@ -121,9 +121,9 @@
  "status": {
   "engine_col": "New engine (darkman.md)",
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
-  "software": "28 tape reads, 128 trainer selections. OverSpec street to warehouse.",
+  "software": "28 tape reads, 128 trainer selections. Two OverSpec cores reached the ending from the NXC menu.",
   "hardware": "Untested",
-  "next": "Preserve warehouse R across its screen changes, then integrate levels 3 through 6 and compare the uninterrupted tape run.",
+  "next": "Preserve R across the temporary warehouse damage display. Integrate the chapter 3 through 6 sprite renderers into the tape run.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -131,27 +131,28 @@
    },
    "display": {
     "level": "host",
-    "scope": "Zero differing sprite pixels on 1,145 face draws and 440 cursor holds and erases per background, and on 359 tape-start warehouse changes. Prior checkpoint samples cover six chapters."
+    "scope": "No wrong warehouse sprite pixels on 361 ordinary-route and 521 movement-route screen changes. Photo and later-chapter checkpoint coverage is documented in the game note."
    },
    "integration": {
     "level": "integrated",
-    "scope": "OverSpec desktop from the NXC menu through the first photo round into the warehouse. Other photo backgrounds used directed entry. Later chapters use separate checkpoints."
+    "scope": "Continuous NXC menu run on two OverSpec cores through six chapters, all three photo rounds and the ending. Levels 3 through 6 use original graphics in the tape pilot."
    },
    "timing": {
     "level": "host",
-    "scope": "Tape pilot on two OverSpec cores. All 222 street and 18 photo refresh reads matched. Warehouse pace matched across 359 intervals. Its first random read differed."
+    "scope": "Matched all 2,599 and 2,609 refresh reads on the title-code route, including 635 in the warehouse on each core. Separate damage routes diverge at reads 35 and 267."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
+    "games/darkman.md#round-6-warehouse-and-continuous-menu-runs",
     "games/darkman.md#round-5-tape-and-photo-verification",
     "games/darkman.md#round-4-timing-and-stage-changes",
     "games/darkman.md#round-3-sprite-checkpoints"
    ],
-   "coverage": "Tape start through the first warehouse updates. Two additional photo backgrounds used directed starts. Separate checkpoints cover six chapters.",
-   "result": "All tested street and photo refresh reads matched. The warehouse matched 360 update frame numbers but diverged at its first read of R. Level 4 and level 6 previously matched all 360 sampled update intervals."
+   "coverage": "Six chapters and three photo rounds via the NXC menu and Ocean title code. Two separate warehouse damage routes, on both cores.",
+   "result": "All refresh reads matched each same-core original on the menu route. The round 5 warehouse entry now returns $1E on both cores. Damage still changes the subsequent refresh value."
   },
   "dependencies": {
    "evidence": [
@@ -161,7 +162,7 @@
    "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
   },
   "decision": "Keep the original-graphics loader diagnostic as the stamped build. The checkpoint renderers have no release stamp.",
-  "next_experiment": "Trace the live warehouse paging and drawing work across its native interrupt waits from the matched $8608 entry. Compare each natural R read before extending the tape installers."
+  "next_experiment": "Prepare the hidden warehouse sprite page before the damage code exposes it. Compare the actual refresh read, page pixels and interrupt boundary on both damage routes."
  },
  "checked": {
   "deps": {

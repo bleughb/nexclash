@@ -17,3 +17,5 @@ MIN_SMALL_COUNT EQU 15
         ORG $3400
         INCLUDE "darkman_load_street.inc"
         SAVEBIN "tape_supervisor.bin",load_street,$-load_street
+        INCLUDE "darkman_tape_crc.inc"
+        SAVEBIN "tape_crc.bin",crc_header,$-crc_header

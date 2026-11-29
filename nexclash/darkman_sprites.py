@@ -148,17 +148,40 @@ class TapeStreetPatch(TimedStreetPatch):
         warehouse = json.loads(darkman.PROFILE.with_name('darkman_tape_warehouse.json').read_text())['hooks']
         labels = {k: int(v, 16) for k, v in street['syms'].items()}
         room = {k: int(v, 16) for k, v in warehouse['syms'].items()}
+        # Redirect the private reader's successful header match. Its original
+        # JR joins the payload reader at $2053. Both boot ROMs copy this page.
+        header = 0x203D - 0x2000
+        expected = bytes.fromhex('5e2356237e320300237e320400d5fde11804fd2a0300')
+        page = bytearray(self.page)
+        if page[header:header + len(expected)] != expected:
+            raise ValueError("unexpected Darkman memory reader header code")
+        struct.pack_into('<BH', page, header, 0xC3, labels['crc_header'])
+        self.page = bytes(page)
+        self.extra_banks[12] = self.page + self.extra_banks[12][8192:]
         self.entry = labels['load_street']
         self.setup_call = None
         self.stub_extra = bytes.fromhex(street['setup'])
         supervisor = bytearray.fromhex(street['supervisor'])
         table = labels['warehouse_sites'] - self.entry
-        for pc, old, symbol in WarehousePatch.targets:
-            self.check_tape(blocks, 36, pc - 0x5B00, old)
-            struct.pack_into('<HH', supervisor, table, pc, room[symbol])
-            table += 4
+        captures = ((0xb360, 'big_even'), (0xb430, 'big_odd'),
+                    (0xb63b, 'small_even'), (0xb6ce, 'small_odd'))
+        for pc, op, symbol in ([(pc, 0xc3, label) for pc, label in captures] +
+                               [(pc, 0xcd, 'warehouse_wait') for pc in (0x86aa, 0x9be5, 0x9beb, 0x9f8a)]):
+            self.check_tape(blocks, 36, pc - 0x5b00, '6f2600' if op == 0xc3 else 'cd28b9')
+            struct.pack_into('<HBH', supervisor, table, pc, op, room[symbol])
+            table += 5
+        for pc, old, name in ((0xb93d, '2188aa', 'switch5'), (0xb95b, '2188a9', 'switch7')):
+            self.check_tape(blocks, 36, pc-0x5b00, old)
+            struct.pack_into('<HBH', supervisor, table, pc, 0xc3, room[name])
+            table += 5
+        for pc in (0x9f32, 0x9bee):
+            self.check_tape(blocks, 36, pc-0x5b00, 'cdd99f')
+            struct.pack_into('<HBH', supervisor, table, pc, 0xcd, room['warehouse_leave'])
+            table += 5
+        for pc, old in ((0xa183, 'cd2383'), (0xa1b5, 'cd2383'), (0xa063, 'c30383')):
+            self.check_tape(blocks, 36, pc-0x5b00, old)
         for block, offset, old in ((42, 0xEB, 'cd2590'), (42, 0x2CCD, '3a2990'),
-                                   (36, 0x8608-0x5B00, 'cd265d'),
+                                   (36, 0x9bfd-0x5B00, 'cd28b9'),
                                    (36, 0x9f35-0x5b00, 'cd265d'), (36, 0x9bf1-0x5b00, 'cd265d')):
             self.check_tape(blocks, block, offset, old)
         photo = json.loads(darkman.PROFILE.with_name('darkman_photo.json').read_text())['hooks']
@@ -199,6 +222,7 @@ class TapeStreetPatch(TimedStreetPatch):
         self.extensions = {
             0x2600: self.page[0x600:self.altrom[1]-0x2000],
             self.entry: supervisor,
+            labels['crc_header']: bytes.fromhex(street['crc']),
             room['room_rom']: bytes.fromhex(warehouse['room']),
             symbols['gate_enter']: bytes.fromhex(photo['gates']),
         }
@@ -208,6 +232,22 @@ class TapeStreetPatch(TimedStreetPatch):
         work = bytearray(16384)
         data = bytes.fromhex(warehouse['dma'])
         work[room['dma_code']:room['dma_code'] + len(data)] = data
+        # Low return-PC bytes of Ocean's figure CALLs. The split player
+        # uses two entries. The eight opponents and six effects follow it.
+        callers = ((0xada4, 0), (0xadbf, 1), (0xaddd, 0), (0xadf8, 1),
+                   (0xae22, 0), (0xae3d, 1), (0xae64, 0), (0xae7f, 1),
+                   (0xae8e, 0)) + tuple((0xae9a + 7*i, 2+i) for i in range(14))
+        for pc, slot in callers:
+            self.check_tape(blocks, 36, pc-0x5b00, 'cd4ab3' if slot < 10 else 'cd25b6')
+            work[room['caller_slots'] + ((pc + 3) & 255)] = 4*slot
+        for name, values in (('visibility', (128 if 9 <= y < 48 else 0 for y in range(256))),
+                             ('short_tail', (3 if h == 5 else 1 for h in range(256))),
+                             ('tall_visible', (128 if h == 10 else 0 for h in range(256)))):
+            at = room[name]
+            work[at:at+256] = bytes(values)
+        at = room['right_visible']
+        work[at:at+256] = bytes(128 if x < 240 else 0 for x in range(256))
+        struct.pack_into('<HH', work, room['damage_targets'], 0x8323, room['damage5'])
         self.extra_banks[61] = bytes(work)
         self.extra_banks[62] = (bytes(0x1000) + bytes.fromhex(warehouse['setup'])).ljust(16384, b'\0')
 
@@ -220,9 +260,9 @@ class TapeStreetPatch(TimedStreetPatch):
     def apply(self, snap):
         super().apply(snap)
         bank = bytearray(snap.banks[2])
-        if bank[0x3f64:0x3f67] != bytes.fromhex('cd0cbf'):
-            raise ValueError('first bank-load CALL absent at $BF64')
-        bank[0x3f64:0x3f67] = struct.pack('<BH', 0xc3, self.entry)
+        if bank[0x3f64:0x3f6a] != bytes.fromhex('cd0cbfafd3fe'):
+            raise ValueError('unexpected Darkman bank-load return at $BF67')
+        bank[0x3f67:0x3f6a] = struct.pack('<BH', 0xc3, self.entry)
         snap.banks[2] = bytes(bank)
 
 

@@ -13,9 +13,9 @@ MIN_SMALL_COUNT EQU 26
         DEFINE TAPE_ATLAS
         DEFINE TAPE_WAREHOUSE
         INCLUDE "lib/hlib_speed.asm"
+damage_targets EQU $1f00
         INCLUDE "darkman_walk.inc"
         ASSERT room_rom+room_size <= $39d0  ; start of photo gates
-        ASSERT hlib_dma_init == $1002       ; called by the street supervisor
         SAVEBIN "warehouse_room.bin",room_rom,room_size
         SAVEBIN "warehouse_setup.bin",setup,setup_size
         SAVEBIN "warehouse_dma.bin",dma_code,dma_size
