@@ -127,8 +127,8 @@
   "engine_col": "wanted_monty_mole (wanted_monty_mole.md)",
   "build": "1.0 sprite overlay and five optional trainers",
   "software": "29,261 recorded budgets met. All three reference routes match. Every 20-update Kempston window is within 0.121%.",
-  "hardware": "untested",
-  "next": "Test 1.0 on a physical Spectrum Next or NextTang.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Wanted! Monty Mole 1.0.",
   "evidence": {
    "functional": {
     "level": "assembled",
@@ -147,8 +147,8 @@
     "scope": "All 29,266 displayed scenery planes match the original-writer oracle. No flicker warnings in 300 video frames."
    },
    "hardware": {
-    "level": "not assessed",
-    "scope": "No physical Spectrum Next or NextTang run."
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
  },
