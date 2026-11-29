@@ -251,6 +251,44 @@ collect_shape:
         call draw
         pop ix
         ret
+restart_records:
+        nextreg $51,31
+        call restart_clean
+        nextreg $51,33
+        jp first_records
+; $9D55 tests the death flag and $8F58 decrements the countdown.
+; Arm only the last ground pass, leaving normal draw deadlines untouched.
+arm_game_over:
+        ld ($a0fb),a
+        ld a,($8ac7)
+        or a
+        ret z
+        ld a,($9e02)
+        dec a
+        ret nz
+        nextreg $51,31
+        call unhook_game
+        nextreg $51,33
+        ret
+
+game_over_wait:
+        nextreg $55,5
+        ld hl,$73ed
+        ld ($a0f9),hl
+        ld hl,$ba21
+        ld ($a3e3),hl
+        ld a,$ba
+        ld ($a0fb),a
+        ld a,$88
+        ld ($a3e5),a
+        ld hl,opening_xy
+        ld ($a0d2),hl
+        ld hl,bank_wait
+        ld (terminal_wait+1),hl
+        nextreg $69,0
+        nextreg $15,0
+        nextreg $55,14
+        jp bank_wait
         ASSERT $ <= $61af
 
         ORG $61af
@@ -417,6 +455,7 @@ ground_time:
         ld (bank_due),hl
         xor a
         ld (bank_due+2),a
+terminal_wait:
         call bank_wait
         nextreg $55,5
         pop de
@@ -857,8 +896,8 @@ prepare_frame:
         ld hl,$73ed
         ld ($a0f9),hl
         ld a,$ba
-        ld ($a0fb),a
-        ret
+        jp arm_game_over
+        ret                     ; retain subsequent gameplay hook addresses
 
 ; The scroll is entirely in uncontended bank 2. All three native branch
 ; times are fixed. Spend its 3.5 MHz allowance at 28 MHz, including the
@@ -1927,7 +1966,11 @@ setup:  nextreg 7,3
         or c
         jr nz,.phase
         inc hl
+        IFDEF HYSTERIA_128
+        inc hl                  ; two extra master ticks at the 128K title
+        ELSE
         nop
+        ENDIF
         nextreg 7,0
         ret
 ; RGB332 encodes the ULA's two brightness levels exactly. Bright magenta
@@ -2725,4 +2768,67 @@ level_capture_aux EQU $2000+($-$8000)
         ret
 
         INCLUDE "hysteria_pace.asm"
+
+unhook_game EQU $2000+($-$8000)
+        ; The final picture is staged. Restore native title and print
+        ; routines before entering the wait. Keep this picture visible
+        ; until its ground pass has completed.
+        ld hl,native_late
+        ld b,12
+.restore:
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push bc
+        ld bc,3
+        ldir
+        pop bc
+        djnz .restore
+        ld hl,records
+        ld (opening_xy+1),hl
+        ld de,records+1
+        ld bc,15
+        ld (hl),0
+        ldir
+        ld hl,restart_records
+        ld (start_records+1),hl
+        ld hl,init_patterns
+        ld (opening_init+1),hl
+        ld a,$cd
+        ld (opening_init),a
+        ld hl,game_over_wait
+        ld (terminal_wait+1),hl
+        ret
+
+native_late EQU $2000+($-$8000)
+        ds 12*5
+
+; The native opening has collected its figure descriptors in records.
+; Retire every tile of the old picture before replaying those descriptors.
+restart_clean EQU $2000+($-$8000)
+        ld hl,activate_tracking
+        ld (select_figure+1),hl
+        call hide_all
+        nextreg $15,1
+        xor a
+        ld (ready),a
+        ld (last_slots),a
+        ld hl,0
+        ld de,1
+        ld bc,6143
+        ld (hl),a
+        ldir
+        ld hl,active
+        ld de,active+1
+        ld bc,255
+        ld (hl),a
+        ldir
+        ld hl,cached_groups
+        ld de,cached_groups+1
+        ld bc,256+128-1
+        ld (hl),a
+        ldir
+        ret
+
 claim_end:

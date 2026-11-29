@@ -1251,6 +1251,30 @@
     }
    ]
   },
+  "744a9304515fb959cc2cc2abdef7eb80": {
+   "game": "Hysteria",
+   "doc": "hysteria.md",
+   "nex": {
+    "plain": "b436dd5cdfd05500ea312e5da0c11274",
+    "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
+    "loading": "9398796031ae499bf3c32e5dbe08e015"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "hysteria",
+     "game": "Hysteria",
+     "doc": "hysteria.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b436dd5cdfd05500ea312e5da0c11274",
+      "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
+      "loading": "9398796031ae499bf3c32e5dbe08e015"
+     }
+    }
+   ]
+  },
   "54ad66af6678df22a9d4443e3d04aadb": {
    "game": "Ikari Warriors (48K form)",
    "doc": "ikari_warriors.md",

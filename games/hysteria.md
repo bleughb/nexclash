@@ -1,10 +1,10 @@
 # Hysteria (Software Projects, 1987)
 
+Techniques: `patch.pixel-ownership`, `detect.pacing-structure`
+
 ## Next session
 
-Stage 2, round 7. The 2 MB diagnostic passes the stock JNext pace comparisons and the exact OverSpec routes and recording. A second game started from the title fails the sprite pixel check on its first picture. The checked target is the plain conversion. The owner's NXC is the round 5 diagnostic.
-
-Resume on `add-hysteria`. Compare the native and sprite game-over paths at $8F61 and $8F3B. Test a second keyboard game after the title returns. Check the first opening records, the ownership mask, the visible slots and the refresh register. The paired run and input schedules are in `pilot/runs/hysteria/to-test/tmp/round7`.
+Stage 3, Hysteria 1.0. The release targets the original retail snapshot, with the tape loading picture and two optional cheats. The next test is on a physical 2 MB Next. Start at normal speed with both cheats off, play through game over and start two more games. Check the opening picture, the title music, and scrolling behind the foreground. Repeat contact with each cheat.
 
 ## Target and startup
 
@@ -56,25 +56,11 @@ The original waits at $AA5A with interrupts enabled and can make beeper writes i
 
 Under real interrupt delivery in the OverSpec core, the same keys over 1,200 fields on the retail input produced 443 updates, 746 interrupts and 5,343 beeper transitions on the original. The border diagnostic produced 386, 684 and 6,843. All 442 original update intervals lasted two fields. Of 385 diagnostic intervals, 272 lasted two fields and 113 lasted three. An earlier version without the raster rendezvous ran 486 updates, including 87 one-field intervals. A separate attempt to publish after the native beeper left 395,565 wrong sprite pixels across the first 639 completed pictures checked. Neither schedule passed.
 
-### Round 3 measurements
+### Round 3 and 4 measurements
 
-In gameplay the original beeper runs at $AA84/$AA8D or $AA9D/$AAA7 in the EI wait. IM 2 enters $ADC2, sets R and returns. Each of 443 retail gameplay handler bodies took 440 ticks at 28 MHz. Inserting a 512-byte DMA read of raster register $1F raised that to 3,417 ticks. Over 1,200 fields this still gave 443 updates and 746 interrupts, but changed the beeper from 5,343 to 5,624 transitions.
+The retail ISR took 440 master ticks. A 512-byte DMA raster read inside it raised that to 3,417. Moving the read into the native scroll preserved all 442 retail update intervals in the isolated probe. Pattern preparation could take 506,315 ticks and needed its own window.
 
-The isolated scroll probe moves the DMA read into the stationary delay or the first row of the native rotate. With P and O held in separate 1,200-field runs, each matched all 442 update intervals, all 745 IRQ intervals, the EI/DI timestamps and all 443 completed scroll exit R values. All 5,342 P-route and 6,602 O-route beeper gaps matched to the tick. The test used the retail clock at 3.5 MHz and included all three scroll branches. This probe has no sprite renderer.
-
-On the recorded route, the first ground pass and intervening game work changed 6,443 of the 8,545 native screens between $8EC2 and $A2B0. Sixty had changed ownership masks. Even with the mask ready, producing the sprite patterns and staging their attributes took 79,963 to 506,315 ticks, median 355,447. In 8,209 pictures that exceeded 266,160 ticks, the larger of the two complete scroll times in the P-key retail test. This excludes waiting for the border and the final transfer.
-
-The delivered colour diagnostic ran 411 updates and accepted 708 interrupts over the same 1,200 fields. Its first elapsed update interval was 1,049,271 ticks against the original's 1,247,040. Its first three-field interval was update 239 to 240. The original stayed at two fields. The recorded comparison found 4,880 beeper gaps outside one 128K scanline. Only the plain rebuild has a check stamp.
-
-### Round 4 measurements
-
-The builder reads the game's source tables for regular masked graphics, giants, the screen-sampled effect, raw strips and bolts. It prepares 145 distinct specifications with the game's shifts and both raw polarities. A replay of all 67,496 draw calls exercised 123 specifications. Interleaved coverage and image bytes allow the hook to check an atlas strip against the finished tile. Packed full tiles can use a palette group. Mixed tiles can use precoloured 8 by 8 pieces. Remaining cells expand from their actual covered bitmap and native attributes. Unchanged patterns keep their hardware ID. Maximum occupancy on the recording was 57 slots.
-
-In the original, the bitmap and ownership mask stayed identical between the wait entry and exit on all 8,545 recorded updates and on 443 updates on each retail route. The hook stages attributes before EI, then copies the 6,912-byte bitmap and attributes to bank 7 at 28 MHz after DI at $8EC2. It publishes the hardware attributes and retains the 6,144-byte mask before the first ground call. All 8,545 wait-exit publications matched their independent native reference across 40,693,337 owned pixels. The ordered game screen reads also matched byte for byte. Preparation took 39,073 to 366,438 ticks, median 209,759. It exceeded the round 3 benchmark of 266,160 ticks in 958 pictures.
-
-The 512-byte raster read now runs inside the real scroll hook. Across all 8,545 calls, $8ECC to $8ECF lasted 254,208 ticks stationary, 259,616 on branch 1 and 266,296 on branch 2. Both free-running retail tests had the same three respective durations wherever those branches occurred. Whole-loop timing still differed. The recording matched 0 of 8,544 update intervals and 1,805 of 10,362 interrupt intervals. Of 79,857 beeper gaps, 4,784 exceeded 1,824 ticks of error.
-
-On P and O, each original and diagnostic ran 443 updates and accepted 746 interrupts over 1,200 fields. Only two update intervals on each route matched exactly. The diagnostic produced 6,304 and 6,012 beeper transitions against the original's 5,343 and 6,603. Local sprite colours and coverage matched all 443 pictures on each run. With the same keys, the finished screen or mask differed from the original at the corresponding update 349 times on P and 381 times on O. These figures preclude a release stamp.
+Round 4 built an atlas for 145 figure specifications. The recording exercised 123 across 67,496 draw calls. Full tiles and precoloured 8 by 8 pieces use the original palette. Mixed cells expand from native bitmap and attributes. Peak occupancy was 57 slots. The wait-exit bank 7 copy and sprite publication matched all 8,545 native wait pictures. Moving the raster read into the scroll preserved its three native durations of 254,208, 259,616 and 266,296 ticks. The integrated update and audio timing still failed in this build.
 
 ### Round 5 measurements
 
@@ -105,9 +91,27 @@ The game-over transition still changes timing. The native and sprite builds ente
 
 A fresh start after game over exposes incorrect sprite pixels in the checkout. With the 128K recording keys, the first is at update 2,016, byte $489E, pixel (240,96). The game owns no pixel there. Through 8,500 fields the checkout accumulates 133,329 wrong pixel observations, 12,857 wrong colours and 3,602 mask bit errors. Both builds reach a second game. The stamp still covers the plain conversion. Retail NEX MD5 is `6424cf9e3862f91951f71c7e1d9f106c`. Recording NEX MD5 is `2aee3031814e7bf72db1fd3b5c49133f`.
 
+## Round 8 release
+
+Game over leaves the update through $9D55 and $8F58, before the normal $8F1D publication path. Round 7 left the opening capture bypassed and the prior slot attributes enabled. On 128K update 2,016, slot 9 still displayed pattern 102 at (240,96). The new picture needed only nine slots, numbered 0 through 8. Its live mask at $489E was already zero. The hooked printer also spent 652,768 extra master ticks printing game over.
+
+The renderer tests the same death flag and countdown as the game. It restores the twelve deferred native instructions while the last picture is staged. After the original last ground pass it hands the ULA back to the game for native printing and music. The next opening captures its own figure descriptors. Within its existing draw allowance it retires old slots, clears the 6,144-byte live mask, invalidates cached tiles and patterns, then rebuilds the first picture. Normal level changes keep their existing path. A short final wait in on-chip RAM handles late counter samples to one master tick.
+
+Three independent free-running OverSpec comparisons ran for 24,000 video fields each. Each reached game over three times. All update, IRQ and beeper event timestamps, fields, PCs and values matched. All completed pictures matched the reference bitmap, ownership, native RGB and hardware slots. The displayed game-over and title fields matched both the framebuffer CRC and live ULA CRC.
+
+| Input | Pictures | IRQs | Beeper edges | Game-over and title fields |
+|---|---:|---:|---:|---:|
+| Retail P | 4,513 | 19,421 | 167,348 | 14,661 |
+| Retail O | 5,202 | 18,733 | 144,087 | 13,283 |
+| Free-running 128K | 7,388 | 16,545 | 110,839 | 8,707 |
+
+The full RZX has 18,952 input frames, 8,545 checked pictures, 10,363 accepted interrupts and 79,858 beeper edges. All 3,230,684 ordered screen reads matched. All three starts passed the stock JNext pace and flicker gates. Their 15-minute soaks found no freezes. The 128K JNext soak returned to title later with sprites and counted 245 distinct pictures against the original’s 172. The timing difference in that soak remains open. The final release needs a 2 MB Next. Physical display, sound and input remain to be checked.
+
+The release verifier uses the OverSpec classic core, a C compiler, SkoolKit and the recording's own embedded start. Set `NEXCLASH_OVERSPEC_CORE` to the classic source directory. Run `python -m nexclash.hysteria_verify /tmp/hysteria-probe` and set `NEXCLASH_HYSTERIA_PROBE=/tmp/hysteria-probe` for the maintainer selftest. The probe checks its identity against the current source and exported hook addresses. The stamp compares the original and sprite builds over the recording, then the actual 48K release over three retail games. For a normal rebuild, stage `hysteria-loading.scr` beside the player's snapshot.
+
 ## Patch menu
 
-The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 1,678,592-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
+The stamped Hysteria.nxc is 223,113 bytes, MD5 `e58c8fb71011b8f1909c657235395eea`. It targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 1,678,592-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
 
 ## Cheats
 
@@ -125,6 +129,8 @@ At update 225 the contact routine sets ten pending damage ticks. Four branches r
 All four passed this hit and the separate retail contact above. Behaviour beyond the two tested encounters remains unverified. No archive entry was dropped. Omit the separately published 44527,201 alternative. It returns from $ADEF before both the damage path and the distinct branch at $AE09. [1994 cheat listing](https://zxpress.ru/en/books/chapter/2190)
 
 ## Lessons
+
+- [local: Hysteria game over] The terminal branch skips the normal frame exit. Retire the staged slot list and rearm opening capture at the native game boundary. A zero live mask alone leaves a previously uploaded slot visible.
 
 - [local: Hysteria foreground order] The two calls to $A38A bracket different actor sets. The second hides earlier figure pixels and plots a later actor in the same band.
 - [local: Hysteria effect at $A181] Sampling screen bits changes the effect even when its graphic and mask are held fixed.
@@ -164,3 +170,5 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 2026-11-28. Stage 2, round 6. Retail contention passes both 1,200-field OverSpec routes. Release is blocked by the stock toolkit pace and interrupt results.
 
 2026-11-28. Stage 2, round 7. Both retail routes and the recording pass their exact comparisons. The staged 2 MB diagnostic boots from its NXC menu. Game-over timing and second-game sprite ownership block release.
+
+2026-11-28. Stage 3, round 8. Restored native game-over printing, verified three games per free-running route, and promoted the 2 MB sprite build. Physical Next testing is open.

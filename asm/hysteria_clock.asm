@@ -127,11 +127,7 @@ bank_wait:
         sbc hl,de
         ld a,(bank_due+2)
         sbc a,b
-        IFDEF HYSTERIA_128
         jr c,bank_short
-        ELSE
-        jr c,.done
-        ENDIF
         or a
         jr nz,.loop
         ld a,h
@@ -143,46 +139,48 @@ bank_sp:ld sp,0
         nextreg 7,2
         ret
 
-        IFDEF HYSTERIA_128
+; Complete a deadline when the last coarse sample falls inside its short tail.
 bank_short:
-        ENDIF
-; Sample the first changed raster line every 32 master ticks. On the next
-; five lines, test successive half-intervals to locate the edge to one tick.
-        IFDEF HYSTERIA_128
-        ld de,265-156
+        ; HL is deadline minus sampled time. The read and the return path
+        ; leave 265 ticks from this branch even when the sample is late.
+        ; Dispatch costs 106 ticks including the shortest tail and final JP.
+        ld de,159
         add hl,de
         jr nc,bank_sp
-        ld a,l
-        rrca
-        rrca
-        and 63
-        neg
-        add a,64
-        ld (.slide+1),a
-        ld a,l
-        and 3
-        add a,a
-        add a,a
-        ld hl,.tails
-        add hl,a
+        add hl,hl
+        ld de,.jumps
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
         scf
         jp (hl)
-.tails: nop
-        jp .slide
-        ret nc
-        jp .slide
-        inc de
-        jp .slide
-        ld e,(hl)
-        jp .slide
-.slide: jr $
-        DUP 64
+.jumps: DUP 159, ticks
+        dw .tail0+(ticks&3)*(.tail1-.tail0)-(ticks>>2)
+        EDUP
+        DUP 39
         nop
         EDUP
+.tail0: nop
         jp bank_sp
-        ELSE
-; The branch padding places the next IN at the chosen horizontal position.
-        ENDIF
+        DUP 39
+        nop
+        EDUP
+.tail1: ret nc
+        jp bank_sp
+        DUP 39
+        nop
+        EDUP
+        inc de
+        jp bank_sp
+        DUP 39
+        nop
+        EDUP
+        ld a,(hl)
+        jp bank_sp
+
+; Sample successive raster lines to locate the edge to one master tick.
 bank_scroll:
         ld (beam_sp+1),sp
         ld sp,$bfde

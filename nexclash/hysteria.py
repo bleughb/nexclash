@@ -1,4 +1,4 @@
-"""Hysteria's sparse sprite diagnostic. Build from either native starting snapshot."""
+"""Hysteria's sparse hardware sprite renderer for the retail and recording starts."""
 
 import json
 from hashlib import sha256
@@ -17,6 +17,14 @@ GATE_DIGESTS = {
     "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
     "fed6bfd65ee5da66fc0e409ea35bb6aa8096684702c5f059a84c2775f1fb683f",
 }
+# The terminal handover relies on these two native tests and their call order.
+GAME_OVER_TESTS = {
+    0x8EC6: bytes.fromhex("cd31a6cd559d"),
+    0x9D5E: bytes.fromhex("3ac78ab7c2588f"),
+    0x8F58: bytes.fromhex("3a029e3d32029e2030cd2aab"),
+}
+SCREEN_SHA256 = "62519cbff834478d3a87c963b3d5156b7a4fd3f0cd51c7ce9bf8da921e1b4ded"
+TRAINERS = (("Infinite Energy", 44588, 201, 200), ("Move after contact", 38412, 0, 3))
 LATE_SITES = {
     "ground", "sky", "middle", "low_band", "print8", "print1", "reset",
     "regular", "raw", "giant", "bolt", "effect",
@@ -55,7 +63,7 @@ def load_profile(retail=False):
 
 
 class HysteriaPatch:
-    name = "Hysteria ownership diagnostic"
+    name = "Hysteria hardware sprites"
     setup_call = 0xD000
     hook_page_data = b""
     uses_printer_buffer = False
@@ -125,6 +133,7 @@ class HysteriaPatch:
             self.extra_banks[17 + bank] = bytes(tables[start : start + 16384])
         calls = {"print1", "print8", "normal", "resume_turbo", "opening_xy", "boot_gate", "leave_gate"}
         late = syms["late_sites"] - 0x6000
+        native = 8192 + syms["native_late"] - 0x2000
         self.sites = []
         for addr, old, name in SITES:
             opcode = 0xCD if name in calls else 0xC3
@@ -132,10 +141,15 @@ class HysteriaPatch:
             if name in LATE_SITES:
                 work[late : late + 5] = addr.to_bytes(2, "little") + jump
                 late += 5
+                work[native : native + 5] = addr.to_bytes(2, "little") + bytes.fromhex(old)[:3]
+                native += 5
             self.sites.append((addr, bytes.fromhex(old), jump, name))
         self.extra_banks[15] = bytes(work)
 
     def apply(self, snap):
+        for addr, expected in GAME_OVER_TESTS.items():
+            if bytes(snap.read(addr + i) for i in range(len(expected))) != expected:
+                raise ValueError(f"unexpected Hysteria game-over test at {addr:04x}")
         self._prepare(retail=not snap.is128)
         bank_numbers = (5, 2, snap.port7ffd & 7 if snap.is128 else 0)
         pos = SCRATCH - 0x8000
@@ -199,6 +213,8 @@ def is_hysteria(snap):
         return False
     if sha256(bytes(snap.memory[0x8E79:0x8E99])).hexdigest() != MESSAGE_HASH:
         return False
+    if any(bytes(snap.memory[addr:addr + len(old)]) != old for addr, old in GAME_OVER_TESTS.items()):
+        return False
     return all(
         bytes(snap.memory[addr : addr + len(old) // 2]).hex() == old
         for addr, old, _ in SITES
@@ -243,30 +259,70 @@ def unit_tests(source):
 
 
 def auto(a, z80, name, out, say):
-    """Rebuild the proven plain conversion. The colour diagnostic has its own entry point."""
-    if a.rzx or getattr(a, "tape", None):
-        say(
-            "Result    : FAILED. Sprite timing remains open. See games/hysteria.md for the differential replay."
-        )
+    """Build both graphics modes and verify supplied recordings from their own start."""
+    from . import hysteria_verify, runchecks
+    from .phantis import loading_nex
+
+    if getattr(a, "tape", None):
+        say("Result    : FAILED. Hysteria uses the original snapshot as its patch target.")
         return False
-    dest = Path(out) / (name + ".nex")
+    out = Path(out)
+    source = Path(z80)
+    snap = z80tonex.Z80Snapshot(str(source))
+    plain = out / (name + ".nex")
     _, start, tail, _ = z80tonex.convert(
-        z80, str(dest), tail_req=0x8708, quiet=True, keep_printer_buffer=True
+        str(source), str(plain), tail_req=0x8708, quiet=True, keep_printer_buffer=True
     )
-    dest.write_bytes(z80tonex.automap_off(dest.read_bytes()))
-    issues = verify(dest, z80, (start, start + len(tail)))
-    units = unit_tests(z80)
-    say(f"Plain     : {dest.name}, tail at 0x{start:04x}")
-    say(f"Boot      : {issues or 'matched with and without NEXLOAD'}")
-    say(
-        f"Unit      : site guards and lost printer table {'passed' if units else 'failed'}"
-    )
-    ok = not issues and units
-    say(
-        "Result    : "
-        + ("plain rebuild passed. Sprite verification is pending." if ok else "FAILED")
-    )
-    return ok
+    plain.write_bytes(z80tonex.automap_off(plain.read_bytes()))
+    sprites = out / (name + "_sprites.nex")
+    _, sprite_start, sprite_tail, _ = build(source, sprites)
+    issues = verify(plain, source, (start, start + len(tail)))
+    for loader in (False, True):
+        issues.extend(nextboot.check(str(sprites), str(source), patch=HysteriaPatch(),
+                                     tail=(sprite_start, sprite_start + len(sprite_tail)), nexload=loader))
+    issues.extend(nextboot.automap_check(sprites))
+    say(f"Plain     : {plain.name}")
+    say(f"Sprites   : {sprites.name}")
+    say("Boot      : " + (f"MISMATCH {issues}" if issues else "simulated direct and NEXLOAD OK"))
+    if issues or not unit_tests(source):
+        say("Result    : FAILED boot or native byte checks")
+        return False
+    say("Unit      : native sites and lost printer-table control passed")
+
+    screen = source.with_name("hysteria-loading.scr")
+    if screen.is_file():
+        scr = screen.read_bytes()
+        if sha256(scr).hexdigest() != SCREEN_SHA256:
+            raise ValueError("Unexpected Hysteria loading picture")
+        (out / (name + "_sprites_loading.nex")).write_bytes(loading_nex(sprites.read_bytes(), scr))
+    elif not getattr(a, "no_nxc", False):
+        raise ValueError("Place the original hysteria-loading.scr beside the snapshot to package Hysteria")
+    if not getattr(a, "no_nxc", False) and not getattr(a, "pok", None):
+        pok = out / (name + "_trainers.pok")
+        lines = []
+        for label, addr, value, old in TRAINERS:
+            if snap.read(addr) != old:
+                raise ValueError(f"Unexpected trainer byte at {addr:04x}")
+            lines.extend([f"N{label}", f"Z 8 {addr} {value} {old}"])
+        pok.write_text("\n".join(lines + ["Y", ""]))
+        a.pok = str(pok)
+    if not a.rzx:
+        say("Result    : rebuilt plain and sprite outputs")
+        return True
+
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        binary = hysteria_verify.probe_binary(work)
+        for recording in a.rzx:
+            count, summary = hysteria_verify.recording_pair(binary, work, recording, a.quick)
+            say(f"Verify    : {Path(recording).name} {count} frames -> IDENTICAL ({summary})")
+            runchecks.measured(runchecks.RUN, "Hysteria recording", count, why=summary)
+        if not snap.is128:
+            summary = hysteria_verify.compare(binary, work, plain, sprites, "retail", 17500)
+            say(f"Verify    : retail game over and two restarts -> IDENTICAL ({summary})")
+            runchecks.measured(runchecks.RUN, "Hysteria retail restarts", 3, why=summary)
+    say("Result    : PASSED")
+    return True
 
 
 if __name__ == "__main__":
