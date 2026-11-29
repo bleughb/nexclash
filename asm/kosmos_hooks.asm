@@ -1,5 +1,8 @@
 ; Kosmos 48K. The live ULA bitmap stays native. Shot attributes have a
 ; logical shadow; 4bpp sprites carry ink and opaque black over the ULA.
+; Masked figures are bright white (ink 7, bright) with opaque black detail,
+; whatever the scenery under them (owner, 2026-11-29).
+FIGURE_INK EQU 7
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
         ORG $386e
@@ -933,6 +936,15 @@ timed_fragment:
         ld a,ixl
         or a
         call z,prepare_and_map
+dispatch_cut: jp fragment_commands
+at_cut:
+        ld a,ixl
+        or a
+        call z,hold_first
+        ld a,ixl
+cut_index: cp 96
+        call z,cross_scan
+fragment_commands:
         ld hl,(next_fragment)
         ld a,(hl)
         ld (paint_tile),a
@@ -956,10 +968,71 @@ timed_fragment:
         ld a,e
         call mark_fragment
 .count: call stage_bitmap
+dispatch_row: jp regular_commit
+scanned_row:
         ld a,ixl
 last_change: cp 0
+        jr nz,.row
+        call commit_clock
+        call flush_queue
+.row:   ld a,(row_bytes_left)
+        dec a
+        ld (row_bytes_left),a
+        ret nz
+        ld a,($e759)
+        ld (row_bytes_left),a
+        ld hl,(native_row)
+        ld de,8
+        add hl,de
+        ld (native_row),hl
+        ; Queue submission of already eligible rows in groups.
+        ld a,(row_parity)
+        inc a
+        and 3
+        ld (row_parity),a
+        ret nz
+        jp flush_queue
+hold_first:
+        ld a,(native_page)
+        or a
+        ret z
+        ld hl,(first_hold)
+        jp hold_after_scan
+cross_scan:
+        call flush_queue
+        ld hl,(top_scan)
+        ld de,24
+        add hl,de
+        jp hold_after_scan
+ordinary_clock:
+        ld hl,fragment_commands
+        ld (dispatch_cut+1),hl
+        ld hl,regular_commit
+        ld (dispatch_row+1),hl
+        nextreg $55,5
+        ret
+distant_commit:
+        ; All figure fetches are clear of this draw interval. Buffer until
+        ; the last visible change, then publish before the next top-row scan.
+        ld a,(last_change+1)
+        cp ixl
+        ret nz
+        call commit_clock
+        jp flush_queue
+distant_clock:
+        ld hl,fragment_commands
+        ld (dispatch_cut+1),hl
+        ld hl,distant_commit
+        ld (dispatch_row+1),hl
+        nextreg $55,5
+        ret
+regular_commit:
+        ld a,ixl
+        ld b,a
+        ld a,(last_change+1)
+        cp b
         jr nz,.more
-        call wait_for_row
+        call fixed_row
         call flush_queue
         ; The ordinary row end advances the deadline only once.
         ld a,1
@@ -972,7 +1045,7 @@ last_change: cp 0
         ld (row_bytes_left),a
         ld a,(waited)
         or a
-        call z,wait_for_row
+        call z,fixed_row
         xor a
         ld (waited),a
         ld a,(row_parity)
@@ -994,6 +1067,30 @@ last_change: cp 0
         jp flush_queue
 waited: db 0
 row_parity: db 0
+
+commit_clock:
+        ld a,(native_page)
+        or a
+        jp z,wait_for_row
+        nextreg $55,a
+        nextreg $54,31
+        ld a,ixl
+        call byte_time
+        nextreg $54,4
+        ld de,(HLIB_V_PACE+4)
+        or a
+        sbc hl,de
+        ret c
+        ; Staging the following row and transferring a tile take time.
+        ld de,96
+ or a
+        sbc hl,de
+        ret c
+        ld b,4
+.scale: srl h
+        rr l
+        djnz .scale
+        jp wait_for_row.elapsed
 
 prepare_and_map:
         call prepare_plot
@@ -1062,8 +1159,8 @@ compose_select: call compose_fragment
         pop ix
         ret
 
- ; Page 52 contains two consecutive pair tables per original ink. When the
- ; saved plane is empty the whole masked row comes directly from four lookups.
+ ; Page 52 contains two consecutive pair tables per ink. When the saved
+ ; plane is empty the whole masked row comes directly from four lookups.
  ; Until the first native store, the drained bitmap journal is scratch.
  ; Four consecutive columns select distinct entries even across a tile boundary.
 cell_info:
@@ -1085,24 +1182,7 @@ cell_info:
         ld b,a
         nextreg $55,46
 .cell:  push hl
-        ld a,h
-        cp $59
-        jr nz,.colour
-        ld h,high valid
-        ld a,(hl)
-        or a
-        ld h,$59
-        jr z,.colour
-        ld h,high logical
-.colour:
-        ld a,(hl)
-        ld e,a
-        and 7
-        add a,a
-        bit 6,e
-        jr z,.normal
-        or 16
-.normal: or $80
+        ld a,$80|16|(FIGURE_INK*2) ; the bright pair tables for the figure ink
         ld h,high bitmap_link
         ld (hl),a
         ld h,high row_tile
@@ -1231,39 +1311,11 @@ empty_finish:
         jp prefix_prepare
 
 compose_fragment:
-        ; The masked blitter has no colour argument. Its ink is the ink in
-        ; this ULA cell, including shot paint that gameplay sees in the shadow.
-        push hl
-        ld a,h
-        rrca
-        rrca
-        rrca
-        and 3
-        or $58
-        ld h,a
-        cp $59
-        jr nz,.ink
-        nextreg $55,46
-        ld h,high valid
-        ld a,(hl)
-        or a
-        ld h,$59
-        jr z,.ink
-        ld h,high logical
-.ink:   ld a,(hl)
-        ld e,a
-        and 7
-        add a,a
-        add a,a
-        or $80
+        ; The masked blitter has no colour argument. Every masked figure
+        ; takes the bright figure ink, not the ink of the cell under it.
+        ld a,$80|(FIGURE_INK*4)
         ld (atlas_base+1),a
-        ld a,e
-        and $40
-        rlca
-        rlca
-        add a,50
-        nextreg $54,a           ; eight 1 KiB tables per 8 KiB page
-        pop hl
+        nextreg $54,51          ; bright inks: eight 1 KiB tables per 8 KiB page
         call packed_address
         push hl
         ld hl,(write_fragment)
@@ -1630,6 +1682,7 @@ publish_prefix:
         ; A hidden pattern may contain stale bytes after a scenery erase.
         ; Zero its whole pattern before exposing a partial first upload.
         push de
+        nextreg $55,46
         ld hl,clear_pattern
         ld e,128
         call upload_prefix
@@ -1679,7 +1732,7 @@ upload_prefix:
 prefix_mode: db 0
 requested_length: ds 128
 requested_visible: ds 128
-clear_pattern: ds 128
+clear_pattern EQU $bf00
 dma_configured: db 0
 configure_pattern_dma:
         ld a,1
@@ -1816,6 +1869,20 @@ pace_begin:
         add hl,hl
         add hl,hl
         call hlib_debt_add
+        ld a,($e759)
+        cp 4
+        jr nz,.generic
+        ld a,(game_speed)
+        or a
+        jr nz,.generic
+        nextreg $54,31
+        call open_native_clock
+        nextreg $54,4
+        ret
+.generic:
+        xor a
+        ld (native_page),a
+        call ordinary_clock
         ; Targets in sixteenths of a video line for this build.
         ; Both draw shapes include the original shifted-image preparation.
         ld a,($e72e)
@@ -1857,6 +1924,27 @@ pace_begin:
 .start: ld (row_target),hl
         jp hlib_pace_open
 
+ ; The original shift and copy loops cross different active display
+ ; and border intervals on each call. Index by beam phase and X shift.
+hold_after_scan:
+        bit 7,h
+        ret nz
+        ld de,(HLIB_V_PACE+4)
+        ld b,4
+.debt:  srl d
+        rr e
+        djnz .debt
+        or a
+        sbc hl,de
+        ret c
+        jp wait_for_row.elapsed
+first_hold: dw 0
+table_start: dw 0
+top_scan: dw 0
+predicted_origin: dw 0
+native_page: db 0
+native_row: dw 0
+fixed_row:
 wait_for_row:
         ld hl,(row_target)
         ld a,(row_step)
@@ -1872,6 +1960,7 @@ wait_for_row:
 .scale: srl h
         rr l
         djnz .scale
+.elapsed:
         push hl
         call hlib_pace_tick
         pop de
@@ -1934,7 +2023,7 @@ atlas_base: add a,$80
         ret
 
         ALIGN 256
-restore_touch: ds 256
+restore_touch EQU bitmap_link
 row_low:
         DUP 256, x
         db (x & 2)*64 | (x & 32)*2 | (x & 1)*4
@@ -2390,6 +2479,306 @@ work_end:
         EDUP
         EDUP
         SAVEBIN "kosmos_atlas.bin",$8000,$4000
+
+        ORG $8000
+open_native_clock:
+        call hlib_pace_open
+        ld hl,(HLIB_V_PACE+4)
+        ld b,4
+.div:   srl h
+        rr l
+        djnz .div
+        ld de,3
+        add hl,de
+        ex de,hl
+        ld hl,(HLIB_V_PACE)
+        or a
+        sbc hl,de
+        ld de,312
+.wrap:  bit 7,h
+        jr z,.index
+        add hl,de
+        jr .wrap
+.index:
+        ld (predicted_origin),hl
+        ; Address a 64-byte timing record for this two-line interval.
+        inc hl
+        ld de,312
+        or a
+        sbc hl,de
+        jr nc,.rounded
+        add hl,de
+.rounded:
+        ld a,($e72e)
+        and 7
+        add a,a
+        add a,h
+        add a,54
+        push af
+        ld a,l
+        and $fe
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        pop af
+        ld (native_page),a
+        nextreg $55,a
+        set 7,h
+        set 5,h
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (native_row),hl
+        ld (table_start),hl
+        push hl
+        ex de,hl
+        ld de,84
+        or a
+        sbc hl,de
+        ld (pace_target),hl
+        ld hl,(pace_target)
+        ld de,25*60+128
+        or a
+        sbc hl,de
+        ld de,(HLIB_V_PACE+4)
+        or a
+        sbc hl,de
+        jr nc,.regular
+        ld hl,0
+.regular:
+        ld (row_target),hl
+        ld a,60
+        ld (row_step),a
+        pop hl
+        ; First scan of the top row relative to the entry clock, signed.
+        ld a,175
+        ld de,($e72e)
+        sub d
+        ld l,a
+        ld h,0
+        ld de,(predicted_origin)
+        or a
+        sbc hl,de
+        ld (top_scan),hl
+        ; Choose the first top-row scan AFTER the original first byte.
+        ; The next one may be two physical frame boundaries away.
+        ex de,hl
+        ld hl,(table_start)
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ex de,hl
+        push hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,0
+        add hl,de
+        or a
+        sbc hl,bc
+        pop hl
+        jp p,.interval
+        ld de,312
+        add hl,de
+        push hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,0
+        add hl,de
+        or a
+        sbc hl,bc
+        pop hl
+        jp p,.interval
+        ld de,312
+        add hl,de
+.interval:
+        ld (top_scan),hl
+        ; Lower bound on the first byte that lands after this scan.
+        ; The first byte is already before the chosen scan. For the
+        ; remaining 95 bytes the native routine advances by at most 98
+        ; lines, while the beam advances 23 figure rows. If the top-row
+        ; deadline is further away, no byte can cross it.
+        ld de,(table_start)
+        ex de,hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        or a
+        sbc hl,bc
+        ld de,1728
+        or a
+        sbc hl,de
+        jr c,.search_start
+        ld de,2752
+        or a
+        sbc hl,de
+        jp c,distant_clock
+.search_start:
+        ld bc,96                ; B=low, C=high (exclusive upper sentinel)
+.search:
+        ld a,b
+        cp c
+        jr nc,.found
+        add a,c
+        rra
+        push bc
+        push af
+        call after_fetch
+        jr c,.early
+        pop af
+        pop bc
+        ld c,a
+        jr .search
+.early: pop af
+        pop bc
+        inc a
+        ld b,a
+        jr .search
+.found: ld a,b
+        ld (cut_index+1),a
+        ld hl,at_cut
+        ld (dispatch_cut+1),hl
+        ld hl,scanned_row
+        ld (dispatch_row+1),hl
+        ; The first group's last missed fetch is in the preceding field.
+        ; A plot which spans a complete field can still have that fetch
+        ; ahead of the current beam; hold the first group through it.
+        ld hl,(top_scan)
+        ld de,312
+        or a
+        sbc hl,de
+        ld a,b
+        or a
+        jr z,.set_hold
+        dec a
+        srl a
+        srl a
+        inc a
+        ld e,a
+        ld d,0
+        add hl,de
+.set_hold: ld (first_hold),hl
+.ready: nextreg $55,5
+        ret
+after_fetch:
+        push af
+        call byte_time
+        ex de,hl
+        pop af
+        ld c,a
+        ; Evaluate at the byte's screen X. Raster polling gives a whole
+        ; line, so use the centre of its quantisation interval.
+        ld a,($e72e)
+        and $f8
+        ld b,a
+        ld a,c
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        add a,b
+        srl a
+        srl a
+        srl a
+        srl a
+        ld b,a
+        srl a
+        ; 1/16 of a 448-pixel line, with the paper's 12-pixel offset.
+        or a
+        ld l,a
+        ld h,0
+        ld a,c
+        srl a
+        srl a
+        ld c,a
+        ld b,0
+        push hl
+        ld hl,(top_scan)
+        add hl,bc
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        pop bc
+        add hl,bc
+        ld bc,-7
+        add hl,bc
+        ex de,hl
+        or a
+        sbc hl,de
+        ret
+ ; A is the native byte index. Return the measured elapsed time in HL.
+byte_time:
+        ld c,a
+        and 3
+        ld b,a
+        ld a,c
+        srl a
+        srl a
+        ld c,a
+        ld e,a
+        ld d,59
+        mul d,e
+        ld hl,(table_start)
+        ld a,(hl)
+        inc hl
+        push hl
+        ld h,(hl)
+        ld l,a
+        add hl,de
+        ex de,hl
+        pop hl
+        inc l
+        ld a,c
+        add a,a
+        add a,l
+        ld l,a
+        ld a,(hl)
+        inc l
+        ld c,(hl)
+        ld l,a
+        add a,a
+        sbc a,a
+        ld h,a
+        add hl,de
+        ld a,c
+        add a,b
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,column_times
+        add hl,de
+        ld e,(hl)
+        pop hl
+        add hl,de
+        ret
+column_times:
+        db 0,11,22,34,0,11,23,34,0,12,23,34,0,12,23,35
+        db 0,11,22,32,0,10,21,31,0,11,21,32,0,10,20,31
+        db 0,11,21,31,0,10,20,30,0,11,23,33,0,11,22,33
+        db 0,12,23,33,0,12,22,32,0,11,95,105,0,84,95,105
+        db 0,85,95,105,0,10,20,105,0,10,21,105,0,11,21,106
+        db 0,10,95,105,0,11,95,106,0,85,95,106,0,10,21,33
+        db 0,11,21,105,0,10,21,32,0,12,24,35,0,11,23,35
+        db 0,10,22,34,0,11,21,33,0,12,22,34,0,12,24,34
+        db 0,10,22,33,0,13,24,35,0,10,20,32,0,10,20,33
+        db 0,84,94,105,0,10,23,34,0,10,22,32,0,12,22,33
+        db 0,10,94,105
+clock_end:
+        SAVEBIN "kosmos_clock.bin",$8000,clock_end-$8000
 
         ORG $d000
 setup:

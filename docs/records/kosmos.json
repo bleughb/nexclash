@@ -78,30 +78,57 @@
     "md5": "233daab99713289f0edd132c36a74481",
     "path": "kosmos/Kosmos (1989)(Atlantis Software).tap",
     "role": "Original loading screen source"
+   },
+   {
+    "name": "overspec-classic.zip",
+    "path": "kosmos/overspec-classic.zip",
+    "md5": "a16c6d201023531d33164727edf8d80b",
+    "role": "Pinned OverSpec Next core and its 42 local C includes for the differential verifier."
    }
   ]
  },
  "modules": [
   "kosmos",
-  "comando_quatro"
+  "comando_quatro",
+  "kosmos_verify"
  ],
  "own_modules": [
-  "kosmos"
+  "kosmos",
+  "kosmos_verify"
  ],
  "data": [
   "asm/kosmos_hooks.asm",
-  "docs/profiles/kosmos.json"
+  "docs/profiles/kosmos.json",
+  "tools/probes/kosmos_replay.c",
+  "docs/profiles/kosmos_clock.zlib",
+  "tools/probes/kosmos_clock.c"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_pixel_ownership.asm",
   "asm/lib/hlib_pace.asm"
  ],
- "excluded": "Stage 2 diagnostic. Native scan-frame agreement fails.",
- "verified_json": false,
- "rebuild": null,
- "verify": null,
- "outputs": {},
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "kosmos.rzx",
+   "keyboard.rzx",
+   "flash.rzx"
+  ],
+  "note": "OverSpec executes the assembled renderer from the embedded start of each recording. SkoolKit supplies the original screen, sprite ownership, state, ATTR reads and interrupt boundaries."
+ },
+ "outputs": {
+  "sprites": {
+   "file": "Kosmos (1989)(Atlantis Software)_sprites.nex",
+   "md5": "10bf37df556fbdd53a92240681f75833"
+  }
+ },
  "repro": [],
  "checks": [
   "asm2profile:kosmos"
@@ -109,36 +136,36 @@
  "status": {
   "title": "Kosmos",
   "engine_col": "kosmos (kosmos.md)",
-  "build": "Stage 2 shadow-screen sprite trial on the TOSEC main dump",
-  "software": "621 of 634 changed plots on the original frame, three early and ten late. Zero scenery-first frames or vanished figures in 300. All pace thirds and 16 trainer menu boots passed.",
-  "hardware": "untested",
-  "next": "Match the native scan at (172, 105) and all 634 changed plots before release verification.",
+  "build": "Kosmos 1.0, sprite build 10bf37df on the TOSEC main dump",
+  "software": "Masked figures bright white with black detail over every scenery colour. All 55,747 archive fields match. Pace -0.53% (thirds -0.94%, -0.87%, +0.03%). 623 of 634 plots on the original frame. All 16 trainer combinations reach play.",
+  "hardware": "Untested",
+  "next": "Test the patch on a physical Spectrum Next.",
   "evidence": {
    "functional": {
     "level": "assembled",
-    "scope": "All 288 state bytes and 2,048 saved bitmap bytes agreed across 55,747 RZX fields. All 64 assembled trainer encounters passed. Four seeded flash pairs passed at four speeds."
+    "scope": "All 55,747 archive fields, 50 keyboard and 500 flash fields: zero wrong sprite samples, stale slots, logical screen, 288 state bytes or 2,048 saved bitmap bytes. All 58,086 ATTR reads agree. 64 assembled trainer encounters passed."
    },
    "integration": {
     "level": "integrated",
-    "scope": "All 16 selections reached the first room through the OverSpec NXC menu. Default reconstruction MD5 761ba0e53ce89c0074ae1ef590ce329d includes the tape picture. The 45,000-frame soak found zero freezes, loops or crashes."
+    "scope": "All 16 selections reached the first room through the OverSpec NXC menu with the tape picture shown while patching. The 15-minute soak found zero freezes, loops or crashes."
    },
    "timing": {
     "level": "integrated",
-    "scope": "240 keyed JNext updates. Every pace third within 0.69%. Maximum IRQ gaps 39.9 ms. 621 of 634 changed plots finished on the original frame."
+    "scope": "240 keyed JNext updates: -0.53% overall, every third within 0.94%, longest IRQ gap 39.9 ms on both. 623 of 634 changed plots finish on the original frame; the 11 others end within 1.76 ms of a frame edge in the original."
    },
    "display": {
     "level": "integrated",
-    "scope": "Zero vanished figures and zero scenery-first frames in 300. All 131 startup glyphs classified. Ten of 80 matching-phase OverSpec raster crops differed."
+    "scope": "Zero out-of-step frames, vanished figures or one-frame transients in 300 and 600 captured frames. 0 of 80 paired scanout crops differ. Figures over cyan, blue and white cells stay bright white."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/kosmos.md#round-4-renderer-and-checks"
+    "games/kosmos.md#release-10"
    ],
    "coverage": "55,747 original frames, 240 matched updates and 634 changed masked plots on two free-running JNext clocks.",
-   "result": "All pace thirds passed. Holding displayed bitmap bytes for their sprite corrected 28 of the original 33 misses. Eight previously matching plots crossed an edge. Paired scanout still differs."
+   "result": "Every pace third within 2%. The per-shift native clock puts 623 of 634 changed plots on the original frame. Each of the other 11 ends within 1.76 ms of a frame edge in the original."
   },
   "dependencies": {
    "evidence": [
@@ -147,8 +174,8 @@
    "coverage": "All 19 dispatcher callers across archive and two directed recordings. Full original blitter and playfield shot trace.",
    "result": "Saved figure ownership affects 49,315 plot stores. Suppressing shot attribute paint changes 12 original reads."
   },
-  "decision": "Retain the shadow display and partial tile uploads as a Stage 2 diagnostic. Exact native scan timing remains open.",
-  "next_experiment": "At equal starting phase, trace the elapsed native cycles before each affected store, including ROM prints, contention and interrupt entry. Recheck the early pixel at (172, 105) and both caller groups."
+  "decision": "Release 1.0: masked figures bright white with black detail (owner, 2026-11-29); ROM-printed figures keep their printer colour; the round 5 native clock schedules the commits.",
+  "next_experiment": "Physical Spectrum Next test. The 11 knife-edge plots would need sub-scanline commit timing."
  },
  "techniques": [
   {
@@ -213,80 +240,243 @@
    "application": "flicker",
    "id": "verify.frame-layer-capture",
    "revision": 1,
-   "target": "Video frames 80 through 379",
+   "target": "Video frames 80 through 379 and 80 through 679",
    "phases": []
   }
  ],
  "results": [
   {
-   "application": "check-pace",
-   "check": "pace",
-   "status": "pass",
-   "scope": "240 updates. Overall -0.19%, quiet -0.68%, middle -0.49%, busy +0.41%. Maximum IRQ gaps 39.9 ms.",
-   "evidence": "games/kosmos.md#round-4-renderer-and-checks",
-   "build": "f4898944"
-  },
-  {
-   "application": "rom",
-   "check": "boot",
-   "status": "pass",
-   "scope": "Normal and NEXLOAD startup with automap off. All 16 real OverSpec menu boots and first rooms passed.",
-   "evidence": "games/kosmos.md#round-4-renderer-and-checks",
-   "build": "761ba0e5"
-  },
-  {
-   "application": "flicker",
-   "check": "display.frame-layer-capture",
-   "status": "pass",
-   "scope": "Zero vanished or scenery-first frames in 300. Zero one-frame attribute and picture transients. Advisory: 4.39 picture changes per update against 4.16.",
-   "evidence": "games/kosmos.md#round-4-renderer-and-checks",
-   "build": "f4898944"
-  },
-  {
-   "application": "owners",
-   "check": "display.frame-agreement",
-   "status": "fail",
-   "scope": "621 on time, three early, ten late. 806 changed bytes outside the one-line margin across 120 plots. Ten of 80 paired raster crops differed.",
-   "evidence": "games/kosmos.md#round-4-renderer-and-checks",
-   "build": "f4898944"
-  },
-  {
    "application": "owners",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "abe944e6",
-   "scope": "All 55,747 RZX fields with the original IRQ schedule. Zero sprite, stale-slot, logical screen, variable or saved bitmap errors. All 15,314 displayed shadow fields agreed.",
-   "evidence": "games/kosmos.md#round-4-renderer-and-checks"
+   "build": "10bf37df",
+   "scope": "All 55,747 archive fields at the recorded IRQ boundaries, 50 keyboard and 500 flash fields. Zero wrong sprite samples or stale slots with bright white masked figures. Logical screen, 288 state bytes and 2,048 saved bitmap bytes agree. The cell-ink build fails the same check with 3,959 wrong samples in 49 of 50 fields.",
+   "evidence": "games/kosmos.md#release-10"
   },
   {
    "application": "shadow",
    "check": "state.logical-attributes",
    "status": "pass",
-   "build": "abe944e6",
+   "build": "10bf37df",
    "scope": "All 58,086 ATTR results and all displayed attributes agreed. The model predicted all 303 clean scenery differences.",
-   "evidence": "games/kosmos.md#round-4-renderer-and-checks"
+   "evidence": "games/kosmos.md#release-10"
+  },
+  {
+   "application": "check-pace",
+   "check": "pace",
+   "status": "pass",
+   "build": "98de5c2d",
+   "scope": "240 keyed updates. Overall -0.53%, quiet -0.94%, middle -0.87%, busy +0.03%, worst window +0.91%. Longest IRQ gap 39.9 ms on both. Five state bytes equal at every update.",
+   "evidence": "games/kosmos.md#release-10"
+  },
+  {
+   "application": "flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "98de5c2d",
+   "scope": "Frames 80-379 and 80-679: zero out-of-step frames, vanished figures, one-frame attribute changes or picture transients. Advisory: 4.35 picture changes per update against 4.16.",
+   "evidence": "games/kosmos.md#release-10"
+  },
+  {
+   "application": "owners",
+   "check": "display.frame-agreement",
+   "status": "partial",
+   "build": "98de5c2d",
+   "scope": "623 of 634 changed plots on the original frame, four early and seven late. Each of the 11 ends within 1.76 ms of a frame edge in the original; the build differs by 0.17 to 2.32 ms. 0 of 80 paired scanout crops differ.",
+   "evidence": "games/kosmos.md#release-10"
+  },
+  {
+   "application": "flicker",
+   "check": "display.figure-colour",
+   "status": "pass",
+   "build": "98de5c2d",
+   "scope": "600 captured frames, 1,751 figure samples, 629 over two or more cell inks. Every masked figure pixel is bright white or black over bright blue, cyan and white cells. The only other sprite colour is the ROM-printed yellow light.",
+   "evidence": "games/kosmos.md#release-10"
+  },
+  {
+   "application": "rom",
+   "check": "boot",
+   "status": "pass",
+   "build": "10bf37df",
+   "scope": "Normal and NEXLOAD startup with automap off. All 16 OverSpec menu selections reached the first room.",
+   "evidence": "games/kosmos.md#release-10"
   }
  ],
- "diagnostic_soak": {
-  "minutes": 15,
-  "seed": 1,
-  "frames_per_run": 45000,
-  "samples_per_run": 1801,
-  "build_distinct": 1462,
-  "original_distinct": 1444,
-  "build_freezes": 0,
-  "build_loops": 0,
-  "build_crashes": 0
- },
- "diagnostic": {
-  "command": "python -m nexclash.kosmos \"$NEXCLASH_REFERENCE/kosmos/Kosmos (1989)(Atlantis Software).z80\" kosmos-trial.nex --reference \"$NEXCLASH_REFERENCE/kosmos\" --package Kosmos.nxc",
-  "nex_md5": "761ba0e53ce89c0074ae1ef590ce329d",
-  "package_sha256": "24e2e9d7e645e69681b9f52b99e2ed274f9cea9c26197e0bd740eb2422fbfad7",
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0038",
+   "to": "0x003A",
+   "why": "Intentional three-byte jump to the IM 1 wrapper. The differential replay follows the replacement through the recorded original interrupt boundaries."
+  },
+  {
+   "image": 1,
+   "from": "0x0BA8",
+   "to": "0x0BAA",
+   "why": "Intentional three-byte jump to the character renderer. The differential replay follows the replacement through the recorded original interrupt boundaries."
+  },
+  {
+   "image": 1,
+   "from": "0x0BE4",
+   "to": "0x0BE6",
+   "why": "Intentional three-byte jump to attribute output. The differential replay follows the replacement through the recorded original interrupt boundaries."
+  },
+  {
+   "image": 1,
+   "from": "0x2303",
+   "to": "0x2305",
+   "why": "Intentional three-byte jump to the dot renderer. The differential replay follows the replacement through the recorded original interrupt boundaries."
+  },
+  {
+   "image": 1,
+   "from": "0x2592",
+   "to": "0x2594",
+   "why": "Intentional three-byte jump to the logical attribute reader. The differential replay follows the replacement through the recorded original interrupt boundaries."
+  }
+ ],
+ "release": {
+  "version": "1.0",
+  "file": "Kosmos.nxc",
+  "md5": "c9f511a9b37108469fb5a2039f1d09ae",
+  "input": {
+   "name": "Kosmos (1989)(Atlantis Software).z80",
+   "md5": "6a31ea3298d9bd29b14220e631e60811",
+   "path": "kosmos/Kosmos (1989)(Atlantis Software).z80"
+  },
+  "build_screen": "nex",
+  "build_screen_md5": "308453ff92b8636d8dd02730d8f364b0",
   "trainers": [
    "Infinite oxygen",
    "Infinite ammo",
    "Start with 1000 Kredit",
    "Keep purchase money"
-  ]
+  ],
+  "checked_pokes": {
+   "name": "checked-trainers.pok",
+   "md5": "ad23e174924d7c0a6996b6becef0c7c6",
+   "path": "kosmos/checked-trainers.pok"
+  },
+  "trainer_combinations": 16,
+  "checked_encounters": 64,
+  "pace_profile": "kosmos/kosmos-pace.json",
+  "soak_profile": "kosmos/kosmos-soak.json",
+  "bytes": 46866,
+  "physical_hardware": "untested",
+  "figure_colour": "bright white with opaque black detail (owner, 2026-11-29)",
+  "soak": {
+   "minutes_per_build": 15,
+   "seed": 1,
+   "build_distinct_pictures": 1457,
+   "original_distinct_pictures": 1444,
+   "samples_per_build": 1801,
+   "freezes": 0,
+   "loops": 0,
+   "crashes": 0
+  },
+  "frame_agreement": {
+   "changed_plots": 634,
+   "on_original_frame": 623,
+   "early": 4,
+   "late": 7,
+   "max_original_distance_to_edge_ms": 1.755
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/kosmos_hooks.asm": "efbfac344662ac3e",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/kosmos.json": "ad7d6f921803b590",
+   "docs/profiles/kosmos_clock.zlib": "459ec9c91f58ca1a",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/comando_quatro.py": "73da292d22f9089e",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "42e24774eb2bb587",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/kosmos.py": "7fbf624755439203",
+   "nexclash/kosmos_verify.py": "32c728a83fa459c7",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/kosmos_clock.c": "e4f2ae5431486070",
+   "tools/probes/kosmos_replay.c": "d0a10370c522c197",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "8b5c352387396779",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/kosmos_hooks.asm": "efbfac344662ac3e",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/kosmos.json": "ad7d6f921803b590",
+   "docs/profiles/kosmos_clock.zlib": "459ec9c91f58ca1a",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/comando_quatro.py": "73da292d22f9089e",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "42e24774eb2bb587",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/kosmos.py": "7fbf624755439203",
+   "nexclash/kosmos_verify.py": "32c728a83fa459c7",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/kosmos_clock.c": "e4f2ae5431486070",
+   "tools/probes/kosmos_replay.c": "d0a10370c522c197",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "8b5c352387396779",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
  }
 }
