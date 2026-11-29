@@ -1,0 +1,159 @@
+{
+ "name": "space_harrier",
+ "order": 280,
+ "game": "Space Harrier",
+ "doc": "space_harrier.md",
+ "engine": "space_harrier",
+ "representative": false,
+ "reference": "space_harrier",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "Space Harrier (1986)(Elite Systems).z80",
+   "md5": "016f0165b184de742cd25977efa06bfe",
+   "path": "space_harrier/Space Harrier (1986)(Elite Systems).z80"
+  },
+  "recordings": [
+   {
+    "name": "spaceharrier.rzx",
+    "md5": "fdea3c56426094b94c3d259a3c1c3421",
+    "path": "space_harrier/spaceharrier.rzx"
+   },
+   {
+    "name": "redefine.rzx",
+    "md5": "48bcc152959358489a55893b16238623",
+    "path": "space_harrier/redefine.rzx"
+   }
+  ],
+  "recording_start": {
+   "name": "space_harrier.z80",
+   "md5": "b4314905f2d391b4a9ffa965a543062d",
+   "path": "space_harrier/space_harrier.z80"
+  },
+  "tapes": [
+   {
+    "name": "Space Harrier (1986)(Elite Systems).tzx",
+    "md5": "ce9361970e6a05db043656a5baf34022",
+    "path": "space_harrier/Space Harrier (1986)(Elite Systems).tzx"
+   }
+  ],
+  "screen": {
+   "name": "loading.scr",
+   "md5": "61b6ff375cc648d4b36236437597ba1d",
+   "path": "space_harrier/loading.scr"
+  },
+  "pokes": {
+   "name": "Space Harrier (1986)(Elite Systems).pok",
+   "md5": "590387091d89c33f3c63b14c1761e574",
+   "path": "space_harrier/Space Harrier (1986)(Elite Systems).pok"
+  }
+ },
+ "modules": [
+  "z80tonex",
+  "nextboot",
+  "nxc",
+  "machine",
+  "rzx",
+  "simpool"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/space_harrier_boot.asm",
+  "docs/profiles/space_harrier.json"
+ ],
+ "rebuild": null,
+ "verify": null,
+ "outputs": {},
+ "repro": [],
+ "status": {
+  "title": "Space Harrier",
+  "engine_col": "Direct road and depth-ordered figures (space_harrier.md)",
+  "build": "Stage 1 feasibility. Original-target trainer diagnostic.",
+  "software": "60,098 frames. Host masks match all 298,516 plots. Stage 14 ownership and packing add 14.73 ms before EI. The limit is 5 ms.",
+  "hardware": "Untested",
+  "next": "Build a live atlas that clips glyph crossings and presents on time.",
+  "evidence": {
+   "functional": {
+    "level": "host",
+    "scope": "All 27,239 archive scenes and all 298,516 figure/effect leaf plots compared on their native bitmap. Five boss checks in 8 trainer combinations.",
+    "artifact": "visible-full.txt and bosses-all.txt in the pilot run"
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "Retail resume, loading SCR, 8 trainer menus and original gameplay only. OverSpec desktop.",
+    "artifact": "package.txt and menus.txt in the pilot run"
+   },
+   "timing": {
+    "level": "assembled",
+    "scope": "JNext 1.3.5 stage 14, frame 48497. Both native clocks and actual shared owner and packing calls. No release pace run.",
+    "artifact": "clock.txt and measured.txt in the pilot run"
+   },
+   "display": {
+    "level": "host",
+    "scope": "32 native scenes compared with decoded grouped sprite tiles and a mask oracle. No physical sprite scanout.",
+    "artifact": "ownership.txt and host-comparison.png in the pilot run"
+   }
+  }
+ },
+ "checks": [
+  "asm2profile:space_harrier"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/space_harrier.md#pacing-measurement"
+   ],
+   "coverage": "1,801-frame HALT census, 32 scene kernels, one busy JNext witness.",
+   "result": "Stock 956504 master ticks. Turbo native plus measured owner and pack calls 1368882 ticks before upload."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/space_harrier.md#dependency-investigation",
+    "games/space_harrier.md#feasibility"
+   ],
+   "coverage": "Full archive and 72-frame redefine recording. Retail free play covers death.",
+   "result": "Native stores and readback retained. 74758 covered samples superseded by text. 820 graphics job/level invalidations gave zero stale atlas hits."
+  },
+  "decision": "Stop the per-row runtime at stage 1. Keep projected effects, native black lines, opaque paper and depth. Preserve the logical display.",
+  "next_experiment": "Clip only glyph intersections in a job-invalidated live atlas. Check decoded slots at the first text overlap, first art reload and frame 48497, then measure whole and per-third pace within 2% and interrupt holdoff within 5 ms."
+ },
+ "techniques": [
+  {
+   "application": "space_harrier.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "The halt at $B994 and the $950E render interval before EI.",
+   "phases": []
+  },
+  {
+   "application": "space_harrier.removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "The renderer called from $BA76.",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "space_harrier.pacing",
+   "check": "time.component-budget",
+   "status": "fail",
+   "scope": "Pre-EI owner_byte plus pack_pair path, JNext stage-14 witness. Excess 412378 master ticks before display work.",
+   "evidence": "games/space_harrier.md#pacing-measurement"
+  },
+  {
+   "application": "space_harrier.removal",
+   "check": "state.rzx-differential",
+   "status": "partial",
+   "scope": "Skipping $950E gave zero matching results in 87 trials. Every trial reached the probe runaway/input limit.",
+   "evidence": "games/space_harrier.md#dependency-investigation"
+  }
+ ],
+ "diagnostic": {
+  "release": false,
+  "nxc_md5": "05b21b2d12e579d8bf8a019b553c70a8",
+  "bare_md5": "73e5c68a48e7e753b977993c6e785822",
+  "scope": "Trainer and loading-screen packaging. Original ULA renderer.",
+  "script": "probe_package.py in the pilot evidence folder"
+ }
+}
