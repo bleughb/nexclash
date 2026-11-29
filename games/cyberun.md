@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2, round 4, base `490aa710`. The private sprite build takes 50.24 s for 600 matched-input updates against 41.61 s in stock. It restores the cavern colours, clears retired objects and presents the death loop. The original-renderer trainer diagnostic is the player copy.
+Stage 2, round 5, base `8bb2867b`. The clash fix passes both 600-update averages. It misses the ±2% limit within individual 20-update windows. The player copy is the four-trainer diagnostic with the original renderer.
 
-Resume at [Integrated timing and display](#integrated-timing-and-display). Profile the source-colour queue and mask stores on updates 521 through 540. Preserve the original native reads, brightness, refresh count, caller clock and inactive-half publication while reducing the worst interval.
+Resume at [Round 5 timing and scanout](#round-5-timing-and-scanout). Seed 2 takes 0.66427 s for updates 521 to 540 even with the limiter returned immediately. The upper limit is 0.63732 s. Reduce the work during these updates and repeat both seeds, including the fast windows.
 
 ## Inputs and coverage
 
@@ -94,24 +94,32 @@ Round 3 matched 48,890 RAM bytes, 24 CPU fields and 2,723 native reads in the fo
 
 ## Integrated timing and display
 
-The reproducible private NEX is 246,272 bytes, MD5 `fd381c34229c7adbaa740401286ab05a`. The native rectangle LDIs run intact, with a mirror at the row end. The four AND/OR handlers retain new strokes until the figure completes its own paint. Uniform cells use a lookup table. Mixed cells retain per-pixel pens. Publication restores the scenery attribute under each witnessed figure paint. A strip overwrite, two field clears, the self-modifying terrain plot and the four-byte pickup erase all retire the geometry they overwrite. The terrain plot borrows a private stack because the native SP points into art.
+Round 4 kept native rectangle LDIs and mirrored each finished row. It bound new strokes after the game's paint, preserved per-pixel pens on overlaps and retired geometry on terrain, pickup and field clears. The terrain plot needs a private stack because the native SP points into art. The reproducible NEX was `fd381c34229c7adbaa740401286ab05a`.
 
-Round 3 spent 218,650 master ticks per update in the rectangle hook and 466,046 in publication over 40 updates. Round 4 spent 331,878 in the rectangle hook, now including source colour, and 421,997 in publication. The nonempty stroke bind took 75,597 ticks per update across callers. Timing the movement routines against their original bodies gave original/turbo ratios of 6.716 for actor collision, 4.561 for ship collision and 4.230 for terrain. The shared limiter charges publication time as debt. The 40-update measurement at the original input trigger fell from +30.85% to +19.37%. This comparison includes a controller sample mismatch in round 4.
+JNext schedules joystick changes at a field edge. The next hold is armed immediately after the native poll at $B182. On 600 intervals, 601 controller values, 690 mixed-memory samples, 30 refresh operands, 603 entry R values and all five state bytes matched. The build still ran 20.74% slow overall and 44.52% slow in the worst window. The m1 frame 3880 border wait consumed 241,822 master ticks. Removing both the limiter and border waits still cost +30.94% in the worst window.
 
-JNext applies input changes on the following video field. At the old $F46C trigger, the physical port first differed on poll 13 despite identical R there. At $B182, immediately after the actual input read, all 601 controller samples, 690 random memory operands and 30 random refresh operands matched. All 603 $F46C refresh samples and all five state bytes at all 601 boundaries matched. Across 600 intervals, pace was +20.74%. The fast, middle and slow thirds by stock window time were +28.55%, +26.52% and +16.41%. Updates 521 through 540 were +44.52%. Both runs had interrupts disabled and accepted zero during play.
+Seven cuts matched 194,049 source-attributed figure samples and 5,150,452 scenery samples. The original-renderer control and sprite build each completed 45,000 fields on JNext and OverSpec with zero 20-second stills. All 16 trainer options booted and played in the private NXC `fef37724cfca2050342a28e66fe95862`. The `round4_probe` entry retains the detailed measurements. [Cyberun record](../docs/records/cyberun.json)
 
-| Captured update | Stock ticks | Probe ticks | Border wait ticks | Ordered reads |
-|---|---:|---:|---:|---:|
-| m1 3880 | 3,017,184 | 2,792,849 | 241,822 | 1,021 |
-| jon1 2283 | 2,945,536 | 2,719,613 | 144,532 | 1,011 |
-| jon3 10012 | 1,874,784 | 1,701,515 | 171,557 | 302 |
-| jon3 10455 | 1,753,272 | 1,622,111 | 291,877 | 389 |
+## Round 5 timing and scanout
 
-Each matched 48,891 comparable RAM bytes, 24 CPU fields, the refresh count, the complete native screen and all ordered native screen reads. At the two cavern witnesses all 694 attributable figure pixels and 24,695 uncovered scenery samples matched, including the bright cyan figure and yellow rock. Seven route cuts, 571 complete updates, gave zero wrong pens in 194,049 source-attributed samples, zero wrong colours in 5,150,452 attributable nonflashing scenery samples, and zero geometry errors. These cuts start from recorded game state and carry the renderer's paint history between updates. None supplied a source-proven opaque black figure pixel. The fixture with test pens still passed all 11,460 masks, peaked at 47 slots and made 165,274 uploads without writing a displayed half.
+The private 262,656-byte NEX has MD5 `64b66655c05ab2605090ac0bd7995e72`. The renderer uploads changed 16×16 tiles to an inactive half. It commits each changed slot outside its old and new rows, with a two-line guard. Deferred slots are retried during useful shadow-screen copies. The last copy also drains the conservative frame-wrap case on 320-line timing. The original game loop runs with interrupts disabled and has no border wait.
 
-In free play from NEX boot, 3,600 OverSpec fields covered 912 updates and 675,357 owned samples with zero excess or missing pixels. The uncovered scenery had zero colour errors, including 30,114,602 black samples. The game has a separate death loop at $F49E. It now presents there and returns the display to the native bank for the message and ending. The 300-field JNext flicker test saw zero visible splits, vanishes, attribute reversals or transients. The checked build and stock each completed 45,000 fields in JNext and OverSpec with zero 20-second stills. JNext had 1,560/1,801 distinct candidate pictures and 1,505 in stock. OverSpec had 1,467 and 1,471.
+The compositor batches new ink by 8×8 cell within each original painter. It looks up the native pen once per cell and tracks individual pixels only where colours overlap. The scenery cache shadows the game's attribute writes. The native bitmap is still available for reads. CTC channel 3 and the raster measure the accelerated motion routines. The limiter charges publication time against the displaced work. A separate observer retires pixels at the terrain column erase.
 
-The private NXC is 31,329 bytes, MD5 `fef37724cfca2050342a28e66fe95862`. Each of 16 trainer selections rebuilt and booted to its expected 49,152 game bytes. OverSpec played 900 fields per selection, 2,628 updates in total, with zero capacity, geometry or uncovered scenery colour errors. The desktop menu showed the four toggles, the original tape picture during patching and gameplay on both the default and all-on paths. Release verification and a stamp await a passing engine.
+| 600 matched controller intervals | Seed 1 | Seed 2 |
+|---|---:|---:|
+| Stock / build seconds | 41.611 / 41.724 | 37.276 / 37.319 |
+| Whole-run penalty | +0.27% | +0.11% |
+| Fastest / middle / slowest third | +0.61 / +0.51 / +0.09% | −0.53 / +0.69 / +0.07% |
+| Minimum / maximum 20-update penalty | −1.06 / +2.53% | −14.19 / +9.87% |
+
+Five state bytes matched on all 601 boundaries in each run. Four captured updates matched all 2,723 ordered native screen reads, 24 CPU fields and all 6,912 native screen bytes. All four caller speeds were restored. The clock checks establish state and return speed. Per-window pace here is for the target snapshot's normal speed.
+
+Two stock executions of the same draw, over all-clear and all-set scratch bytes, identified the native fade forcing source bits to paper at $A4BD. Seven recorded cuts produced 2,589 source-attributed opaque black samples. Across 571 updates the build matched 196,638 figure and 5,149,783 scenery samples, with zero shape errors. In 3,600 OverSpec fields, 859 updates had 763,209 owned samples, 3,641 black figure and 28,258,814 black scenery samples. All matched. The original geometry fixture passed all 11,460 pictures and 165,274 pattern uploads. All 1,471 tested raster start phases across five timing shapes committed 64 simultaneous slot replacements safely.
+
+The primary 300-field flicker test saw zero splits, vanishes, transient cells or picture transients. At 11 seed 2 boundaries all 48,888 comparable RAM bytes and 16 register/interrupt fields matched. Disabling pattern expansion and upload in the unpaced control saved 78,849 ticks per update in the slowest window.
+
+The private menu package is 30,561 bytes, MD5 `22744cf8f406647e3f23a1e56e6fd259`. Each of the 16 choices rebuilt and booted to the expected 49,152 game bytes. The default and all-on choices showed the loading picture and reached flight through the OverSpec menu. The release remains at stage 2.
 
 ## Trainers
 
@@ -199,3 +207,5 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 2026-11-28, round 3. Replaced live piece searches with dirty cells and proved inactive-half publication. Integrated pace, ownership and colours block stage 3.
 
 2026-11-28, round 4. Seven captured routes passed the sampled ownership checks. Matched-input pace still misses the ±2% gate. See the integrated timing and display evidence above.
+
+2026-11-28, round 5. Confirmed the native opaque black fade and removed the border wait. Individual 20-update pace windows still block release. See the round 5 timing and scanout evidence above.

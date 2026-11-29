@@ -27,7 +27,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "Stage 2. Matched-input pace is 20.74% slow across 600 updates. See games/cyberun.md.",
+ "outcome": "Stage 2. Whole-run pace passes on two seeds. Twenty-update windows range from −14.19% to +9.87%. Opaque black fade and source colours verified on the recorded cuts. See games/cyberun.md.",
  "routines": [
   {
    "routine": 44315,

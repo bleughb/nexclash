@@ -1,8 +1,8 @@
 ; Cyberun feasibility publisher. HL points to a validated packet in a private
-; page outside slot 5. No game site calls this probe until the planner fits.
+; page outside slot 5. Game code uses the cell compositor at live_update.
 ; Uploads: count, then [pattern half (0..127), atlas page, byte offset / 128].
 ; Bindings: count, then [slot, x, y, palette/flags, visible/pattern, 4bpp half].
-; The caller must stage into unused pattern halves or publish within a border.
+; This packet harness takes prevalidated slots and pattern halves.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
         ; Add a signed correction modulo 128, preserving R bit 7.
@@ -55,7 +55,7 @@ publish:
         ld h,a
         ld bc,$805b
 .stream:
-        DUP 16
+        DUP 8
         outi
         EDUP
         jp nz,.stream
@@ -174,7 +174,7 @@ live_update:
         ; Bind the last draw after its own paint and before publication.
         call finish_strokes
         call live_frame
-        xor a
+        ld a,37
         call hlib_debt_close
         nextreg $50,$ff
         nextreg $55,5
@@ -305,6 +305,9 @@ random_sample:
 pickup_clear:
         nextreg $53,31
         jp pickup_rows
+terrain_column:
+        nextreg $53,31
+        jp retire_column
         ASSERT $ <= $3d00
         SAVEBIN "cyberun_rom.bin",publish,$-publish
 
@@ -324,9 +327,11 @@ attributes      EQU $9c00
 free_count      EQU $9d40
 cell_error      EQU $9d41
 scene_dirty     EQU $9d42
-cell_changes    EQU $9d43
 tile_number     EQU $9d44
 pattern_select  EQU $9d45
+pending_slots   EQU $9a40        ; indexed by slot, immediately after free list
+displayed_y     EQU $9b40        ; sprite Y, zero when hidden
+live_mode       EQU $9d46
 
 cells_init:
         ld hl,slot_for_tile
@@ -411,29 +416,53 @@ cell_occupied:
 ; preserve both pictures and all dirty flags for a subsequent smaller update.
 cells_present:
         xor a
-        ld (cell_changes),a
         ld (cell_error),a
-        ld c,a                   ; projected used count, accumulated by tile
-        ld l,a
+        ld (to_emit),a
+        ld (to_retire),a
+        ld a,(free_count)
+        neg
+        add a,64
+        ld c,a                  ; projected occupancy
+        ld l,0
 .count: ld h,high dirty
         ld a,(hl)
         or a
-        jr z,.old
-        ld a,1
-        ld (cell_changes),a
+        jr z,.next
         push hl
+        push bc
         ld a,l
         call cell_occupied
+        pop bc
         pop hl
-        ld (hl),1                ; dirty, retiring
-        jr z,.next
-        ld (hl),2                ; dirty, uploading
-        jr .used
-.old:   ld h,high slot_for_tile
+        ld h,high slot_for_tile
+        jr z,.empty
         ld a,(hl)
         inc a
-        jr z,.next
-.used:  inc c
+        jr nz,.emitting
+        inc c
+.emitting:
+        ld a,(to_emit)
+        ld e,a
+        inc a
+        ld (to_emit),a
+        ld d,high emit_list
+        ld a,l
+        ld (de),a
+        jr .next
+.empty: ld a,(hl)
+        inc a
+        jr nz,.retiring
+        jr .next                 ; leave every dirty byte intact until it fits
+.retiring:
+        dec c
+        ld a,(to_retire)
+        ld e,a
+        inc a
+        ld (to_retire),a
+        set 6,e
+        ld d,high retire_list
+        ld a,l
+        ld (de),a
 .next:  inc l
         ld a,l
         cp 192
@@ -443,20 +472,24 @@ cells_present:
         jr c,.fit
         ld (cell_error),a
         ret
-.fit:   ld l,0
-.retire:
-        ld h,high dirty
-        ld a,(hl)
-        dec a
-        jr nz,.keep
+.fit:   ld hl,dirty
+        ld de,dirty+1
         ld (hl),0
+        ld bc,191
+        ldir
+        ld a,(to_retire)
+        ld b,a
+        ld de,retire_list
+        or a
+        jr z,.emit
+.retire:ld a,(de)
+        inc e
+        push bc
+        push de
+        ld l,a
         ld h,high slot_for_tile
-        ld a,(hl)
-        cp $ff
-        jr z,.keep
+        ld c,(hl)
         ld (hl),$ff
-        push hl
-        ld c,a
         ld a,(free_count)
         ld l,a
         inc a
@@ -464,76 +497,245 @@ cells_present:
         ld h,high free_slots
         ld (hl),c
         ld a,c
+        call changed_slot
         call attr_address
         inc hl
         inc hl
         inc hl
         ld (hl),$40
-        pop hl
-.keep:  inc l
-        ld a,l
-        cp 192
-        jr nz,.retire
-        ld l,0
-.emit:  ld h,high dirty
-        ld a,(hl)
+        pop de
+        pop bc
+        djnz .retire
+.emit:  ld a,(to_emit)
+        ld b,a
+        ld de,emit_list
         or a
-        jr z,.skip
-        ld (hl),0
-        ld a,l
+        jr z,.prepared
+.emit_one:
+        ld a,(de)
+        inc e
+        ld l,a
         ld (tile_number),a
-        push hl
+        push bc
+        push de
         call emit_cell
-        pop hl
-.skip:  inc l
-        ld a,l
-        cp 192
-        jr nz,.emit
-        ld a,(scene_dirty)
-        ld hl,cell_changes
+.skip:  pop de
+        pop bc
+        djnz .emit_one
+.prepared:
+        ld a,(to_emit)
+        ld hl,to_retire
+        or (hl)
+        ld hl,scene_dirty
         or (hl)
         ret z
-        ; PAL: allow a 32-line margin for a 6912-byte DMA and 320
-        ; attributes. Run from the page staged by the producer. In the
-        ; live diagnostic the bitmap can come straight from game RAM:
-        ; the game stays inside this DI hook until the burst completes.
-.border:
-        call beam_line
-        ld a,h
+        ; Reconcile the ULA first. Commit slots next to the actual screen
+        ; transfer so a field edge cannot intervene during reconciliation.
+        ld a,(live_mode)
         or a
-        jr nz,.upper
-        ld a,l
-        cp 192
-        jr c,.border
-        jr .commit
-.upper: ld a,l
-        cp 24                   ; last permitted line 279 of 312
-        jr nc,.border
-.commit:
+        jr z,.screen
+        call stage_scenery
+        nextreg $54,30
+.screen:
+        call commit_slots
         ld a,(scene_dirty)
         or a
-        jr z,.sprites
+        jr nz,.transfer_scene
+        ld a,(deferred)
+        or a
+        ret z
+.transfer_scene:
         xor a
         ld (scene_dirty),a
-        ld a,($9d46)
+        ld (copied_bands),a
+        ; Each 2K copy advances at least 23 scanlines. A slot has two
+        ; possible occupied rows. The third band also covers the longer
+        ; conservative guard around frame wrap on 320-line timing.
+        call copy_if_deferred
+        call copy_final_bands
+        ld a,(copied_bands)
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld a,(live_mode)
+        ld (live_bank_copy),a
         or a
+        ld a,$80
+        jr z,.source
+        ld a,$40
+.source:add a,d
+        ld (bitmap_dma+4),a
+        ld a,$a0
+        add a,d
+        ld (bitmap_dma+13),a
+        ld a,24
+        sub d
+        ld (bitmap_dma+6),a
         nextreg $54,35
         nextreg $55,14
-        ld hl,staged_dma
-        jr z,.transfer
         ld hl,bitmap_dma
         call screen_transfer
+.attributes:
         ld hl,attr_dma
-.transfer:
-        call screen_transfer
+        ld a,(live_bank_copy)
+        or a
+        jr z,.attrs
+        nextreg $54,40
+        ld hl,clean_dma
+.attrs: call screen_transfer
         nextreg $54,30
         nextreg $69,$40
         nextreg $15,1
-.sprites:
-        ld bc,$303b
+        ret
+
+copy_final_bands:
+        ld a,(deferred)
+        or a
+        ret z
+        call copy_band
+        ld a,(deferred)
+        or a
+        ret z
+        call copy_band
+        ; All 6144 bytes are in the shadow bank. Skip the bitmap DMA
+        ; (a zero DMA length means 65536) and finish the attribute job.
+        pop de
+        ld a,(live_mode)
+        ld (live_bank_copy),a
+        nextreg $54,35
+        nextreg $55,14
+        jp cells_present.attributes
+
+copy_if_deferred:
+        ld a,(deferred)
+        or a
+        ret z
+copy_band:
+        ld a,(copied_bands)
+        inc a
+        ld (copied_bands),a
+        dec a
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld a,(live_mode)
+        or a
+        ld a,$80
+        jr z,.source
+        ld a,$40
+.source:add a,d
+        ld h,a
+        ld a,$a0
+        add a,d
+        ld d,a
+        ld l,0
+        ld e,l
+        ld bc,2048
+        nextreg $54,35
+        nextreg $55,14
+        ldir
+        nextreg $54,30
+        jp commit_slots
+
+changed_slot:
+        push hl
+        ld h,high pending_slots
+        ld l,a
+        set 6,l
+        ld (hl),1
+        pop hl
+        ret
+
+commit_slots:
         xor a
+        ld (deferred),a
+        ld hl,pending_slots
+.slot:  ld a,(hl)
+        or a
+        jr z,.next
+        push hl
+        ld a,l
+        and 63
+        push af
+        call attr_address
+        push hl
+        call hlib_line
+        ; At 28 MHz the five port writes finish within one video line.
+        ; Protect the following two lines as well (sprite fetch ahead).
+        ld a,h
+        or a
+        ld a,l
+        jr z,.paper
+        ; Guard the last four lines before PAL or NTSC frame wrap.
+        ; HLIB_PACE_NL is the PAL timing used by this 48K game.
+        cp 4
+        jr c,.outside
+        cp 8
+        jr c,.wrap
+        cp 52
+.outside:
+        ld a,220
+        jr c,.paper
+.wrap: xor a
+.paper: add a,34
+        ld e,a
+        pop hl
+        pop af
+        ld c,a
+        or $40
+        ld d,high displayed_y
+        push hl
+        ld l,a
+        ld h,d
+        ld a,(hl)
+        or a
+        jr z,.old_clear
+        ld a,e
+        sub (hl)
+        cp 18
+.old_clear:
+        pop hl
+        jr c,.later
+        inc hl
+        ld a,e
+        sub (hl)
+        cp 18
+        dec hl
+        jr c,.later
+        ld a,c
+        ld bc,$303b
         out (c),a
-        jp cells_attributes
+        or $40
+        ld e,a
+        inc hl
+        ld a,(hl)
+        inc hl
+        inc hl
+        bit 7,(hl)
+        jr nz,.visible
+        xor a
+.visible:
+        ld (de),a
+        dec hl
+        dec hl
+        dec hl
+        ld bc,$0557
+        otir
+        pop hl
+        ld (hl),0
+        jr .next
+.later: pop hl
+        ld a,1
+        ld (deferred),a
+.next:  inc l
+        bit 7,l
+        jr z,.slot
+        ret
+deferred: db 0
+copied_bands: db 0
+live_bank_copy: db 0
 
 screen_transfer:
         ld bc,(bitmap_dma-staged_dma)*256+$6b
@@ -550,10 +752,7 @@ screen_transfer:
 staged_dma: SCREEN_JOB $8000,6912,$a000
 bitmap_dma: SCREEN_JOB $4000,6144,$a000
 attr_dma:   SCREEN_JOB $9800,768,$b800
-
-beam_line:
-        ; Same stable high-low-high raster read as the shared pace limiter.
-        jp hlib_line
+clean_dma:  SCREEN_JOB $8000,768,$b800
 
 cells_attributes:
         ld hl,attributes
@@ -587,7 +786,8 @@ emit_cell:
         ld d,high free_slots
         ld a,(de)
         ld (hl),a
-.bound: ld l,a
+.bound: call changed_slot
+        ld l,a
         ld h,high slot_select
         ld a,(hl)
         and $80
@@ -677,9 +877,8 @@ emit_cell:
         ret
 
 
-; Diagnostic input driver. Sample the original ULA ink for each dirty
-; cell. This tests the cheap last-cell-colour policy against the owner trace.
-; native bitmap bits behind opaque sprite ink may be copied verbatim.
+; Set up the live palette once. Native bitmap bits behind opaque sprite
+; ink can be copied verbatim to the display bank.
 live_frame:
         ld a,($9d46)
         or a
@@ -707,8 +906,7 @@ live_frame:
         nextreg $44,a
         inc hl
         djnz .palette
-.ready: call stage_scenery
-        ld a,1
+.ready: ld a,1
         ld (scene_dirty),a
         jp cells_present
 
@@ -773,12 +971,15 @@ emit_live:
         add ix,de
         ld bc,(tile_inks+2)
         call .default
-.band:
-        push ix
-        push iy
-        DUP 8
-        DUP 2, col
-        ld l,(iy+col)
+        MACRO MIXED_BYTE col
+        ld a,(iy+col)
+        or a
+        jr nz,.partial
+        DUP 4
+        out ($5b),a
+        EDUP
+        jr .byte_done
+.partial: ld l,a
         ld h,high pair_mask
         IF col
         ld d,c
@@ -792,7 +993,14 @@ emit_live:
         out ($5b),a
         inc h
         EDUP
-        EDUP
+.byte_done:
+        ENDM
+.band:
+        push ix
+        push iy
+        DUP 8
+        MIXED_BYTE 0
+        MIXED_BYTE 1
         inc iyh
         ld de,1024
         add ix,de
@@ -890,8 +1098,8 @@ pen_rgb:
         db $03,1,$e0,0,$e7,1,$1c,0,$1f,1,$fc,0,$ff,1
 
 ; Preserve the latest scenery under a figure's attribute rectangle.
-; The three 768-byte arrays retain scenery, last figure paint and validity.
-; A native repaint with a different value supersedes a pending correction.
+; Keep clean scenery and expected native attributes in separate page 40
+; arrays. Reconcile later direct native paints before publishing the ULA.
 paint_core:
         push af
         ld a,r
@@ -953,7 +1161,25 @@ motion_open:
         pop af
         ld (motion_clock),a
         nextreg $54,30
+        ld hl,30
+        call hlib_debt_add
         call hlib_pace_open
+        ld bc,$1b3b
+        ld a,(ctc_started)
+        or a
+        jr nz,.counting
+        ld a,$27                ; no IRQ, auto-start, 256 master ticks per step
+        out (c),a
+        xor a                   ; 256 steps per counter revolution
+        out (c),a
+        inc a
+        ld (ctc_started),a
+.counting:
+        in a,(c)
+        ld (ctc_at_entry),a
+        xor a
+        ld (terrain_plots),a
+        ld (terrain_strips),a
         nextreg $54,4
         pop hl
         pop de
@@ -969,39 +1195,85 @@ landscape_close:
         sub 2
         rrca
         push af
-        ld a,68                 ; terrain: 4.2304 original ticks per turbo tick
+        ld a,2                  ; terrain
         jr motion_saved_r
 ship_close:
         push af
         ld a,r
         push af
-        ld a,73                 ; ship collision: 4.5613
+        ld a,1                  ; ship collision
         jr motion_saved_r
 motion_close:
         push af
         ld a,r
         push af
-        ld a,107                ; actor collision: 6.7163
+        xor a                   ; actor collision
 motion_saved_r:
         push hl
         push de
         push bc
         nextreg $54,30
         push af
+        ld bc,$1b3b
+        in c,(c)
+        ld a,(ctc_at_entry)
+        sub c
+        ld (ctc_elapsed),a
         call hlib_pace_tick
-        pop af
         ld hl,(HLIB_V_PACE+2)
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,(HLIB_V_PACE+2)
+        or a
+        sbc hl,de               ; nearest elapsed count from PAL raster
+        ld a,(ctc_elapsed)
+        sub l
+        ld e,a
+        rlca
+        sbc a,a
         ld d,a
-        ld e,h
+        ld a,e
+        xor d
+        cp 25                   ; missing CTC: retain the raster estimate
+        jr nc,.sample
+        add hl,de
+.sample:
+        pop af
+        ld c,61                 ; actor, 15.25 sixteenths per CTC step
+        or a
+        jr z,.actor
+        dec a
+        jr z,.ship
+        ld c,62                 ; terrain includes the extra plot observers
+        call .price
+        ld a,(terrain_plots)
+        ld e,a
+        ld d,167
         mul d,e
-        ld b,e
-        ld d,a
-        ld e,l
+        or a
+        sbc hl,de
+        jr c,.zero
+        ld a,(terrain_strips)
+        ld e,a
+        ld d,192
         mul d,e
-        ld a,b
-        add a,d
-        ld h,a
-        ld l,e
+        or a
+        sbc hl,de
+        jr c,.zero
+        ld de,46
+        jr .offset
+.actor: call .price
+        ld de,20
+        jr .offset
+.ship:  ld c,78
+        call .price
+        ld de,102
+.offset:or a
+        sbc hl,de
+        jr nc,.wait
+.zero:  ld hl,0
+.wait:
         ld a,(motion_clock)
         call hlib_pace_wait
         ld a,(motion_select)
@@ -1017,8 +1289,36 @@ motion_saved_r:
         RESTORE_R 11
         pop af
         ret
+; HL = elapsed CTC steps, C = four times the sixteenth-line rate.
+.price: ld d,h
+        ld e,c
+        mul d,e
+        ld b,d
+        ld a,e
+        ld d,c
+        ld e,l
+        mul d,e
+        add a,d
+        ld h,a
+        ld a,b
+        adc a,0
+        ld l,e
+        DUP 2
+        srl a
+        rr h
+        rr l
+        EDUP
+        or a
+        ret z
+        ld hl,$ffff
+        ret
 motion_select: db 0
 motion_clock: db 0
+ctc_started: db 0
+ctc_at_entry: db 0
+ctc_elapsed: db 0
+terrain_plots: db 0
+terrain_strips: db 0
 
 record_paint:
         push af
@@ -1057,26 +1357,22 @@ record_paint:
         sub $58
         cp 3
         jr nc,.next
-        or 8
+        or 4
         ld d,a
         ld e,l
         ld a,($1ffa)
         or a
-        jr nz,.own
-        ld (de),a
-        jr .next
-.own:   ld a,(de)
-        or a
-        ld a,1
-        ld (de),a
-        res 3,d
-        set 2,d
-        jr z,.save
+        jr z,.scenery
+        ; The game is about to write a figure attribute. Any native
+        ; difference since our last observation belongs to the scenery.
         ld a,(de)
         cp (hl)
         jr z,.last
-.save:  res 2,d
         ld a,(hl)
+        jr .save
+.scenery:
+        ld a,($1ffc)
+.save:  res 2,d
         ld (de),a
         set 2,d
 .last:  ld a,($1ffc)
@@ -1102,36 +1398,29 @@ finish_strokes:
         nextreg $51,$ff
         ret
 stage_scenery:
+        ; Page 40 holds clean attributes at $0000 and expected native
+        ; attributes at $0400. C991 maintains both on observed paints.
+        ; Reconcile direct native writes once, then DMA the clean bank.
         nextreg $50,40
-        nextreg $55,35
         ld hl,$5800
-        ld de,$b800
-        ld bc,768
-        ldir
-        ld hl,$0800
-        ld de,$b800
-        ld c,3
-.page:  ld b,0
-.byte:  ld a,(hl)
-        or a
-        jr z,.next
-        res 3,h
-        set 2,h
+        ld de,$0400
+        ld b,96
+.loop:
+        DUP 8
         ld a,(de)
         cp (hl)
-        res 2,h
-        jr nz,.stale
+        call nz,.native
+        inc hl
+        inc de
+        EDUP
+        djnz .loop
+        ret
+.native:
         ld a,(hl)
         ld (de),a
-        set 3,h
-        jr .next
-.stale: set 3,h
-        ld (hl),0
-.next:  inc hl
-        inc de
-        djnz .byte
-        dec c
-        jr nz,.page
+        res 2,d
+        ld (de),a
+        set 2,d
         ret
 
 terrain_replay:
@@ -1140,6 +1429,9 @@ terrain_replay:
         push af
         ld a,r
         push af
+        ld a,(terrain_plots)
+        inc a
+        ld (terrain_plots),a
         push bc
         push de
         push hl
@@ -1231,6 +1523,43 @@ pickup_rows:
         ld a,($5c20)
         jp leave_aux
 
+retire_column:
+        ld ($ce44),a
+        push af
+        ld a,r
+        push af
+        ld (column_count),bc
+        push bc
+        push de
+        push hl
+        ld bc,$243b
+        in a,(c)
+        push af
+        HLIB_SPEED_IN_SP
+        nextreg $50,30
+        ld bc,(column_count)
+.row:   push hl
+        res 6,h
+        call retire_strip.clear
+        dec h
+        call retire_strip.clear
+        pop hl
+        dec h
+        call $a1c3
+        djnz .row
+        nextreg $50,$ff
+        HLIB_SPEED_OUT_SP
+        pop af
+        ld bc,$243b
+        out (c),a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        RESTORE_R 12
+        pop af
+        jp leave_aux
+column_count: dw 0
 clear_mask_field:
         push af
         ld a,r
@@ -1278,6 +1607,9 @@ retire_strip:
         push af
         ld a,r
         push af
+        ld a,(terrain_strips)
+        inc a
+        ld (terrain_strips),a
         push bc
         ld bc,$243b
         in a,(c)
@@ -1383,6 +1715,13 @@ retire_strip:
         pop hl
         ret
 
+to_emit: db 0
+to_retire: db 0
+        ALIGN 256
+emit_list: ds 192
+        ALIGN 256
+        ds 64
+retire_list: ds 64
         ALIGN 256
 pair_mask:
         DUP 4, pair_index
@@ -1396,19 +1735,55 @@ pair_mask:
 ; Overlay active only inside the four native drawing routines. $2000 is the
 ; mask bitmap, $3e00 the scratch mask and $3800 the dirty tile directory.
         ORG $1000
-        MACRO START_PLOT entry_label, plot_routine
+        MACRO START_PLOT entry_label, plot_routine, plot_kind
 entry_label: push af
         ld a,r
         push af
         push bc
+        IF plot_kind == 3
+        ld a,b
+        ld (strip_width),a
+        ENDIF
         ld bc,$243b
         in a,(c)
         push af
         HLIB_SPEED_IN_SP
-        nextreg $51,30
         push de
         push hl
+        IF plot_kind == 2
+        ld hl,($5c1c)
+        ld (direct_heights),hl
+        ENDIF
+        IF plot_kind == 4
+        exx
+        ld a,b
+        ld (strip_width),a
+        exx
+        ENDIF
+        nextreg $54,30
+        ld a,(HLIB_V_PACE+10)
+        ld (rect_nested),a
+        or a
+        jr nz,.opened
+        ld hl,26
+        call hlib_debt_add
+        call hlib_pace_open
+.opened:
+        nextreg $54,4
+        nextreg $51,30
         call bind_strokes
+        IF plot_kind == 1
+        ld a,($a302)
+        ld (fade_active),a
+        or a
+        jr z,.no_fade
+        ld hl,$0d00
+        ld de,$0d01
+        ld bc,255
+        ld (hl),0
+        ldir
+.no_fade:
+        ENDIF
         pop hl
         pop de
         ; Restore the incoming AF/BC before lending the game its registers.
@@ -1425,6 +1800,50 @@ entry_label: push af
         ld a,r
         push af
         push bc
+        ld a,(rect_nested)
+        or a
+        jr nz,.already_priced
+        push hl
+        push de
+        IF plot_kind == 1
+        call rect_duration
+        ELSEIF plot_kind == 2
+        call direct_duration
+        ELSE
+        ld a,($a1d8)
+        ld d,13
+        IF plot_kind == 4
+        ld a,($a1d7)
+        ld d,14
+        ENDIF
+        ld c,a
+        ld a,(strip_width)
+        or a
+        ld hl,2
+        jr z,.target
+        ld e,a
+        mul d,e
+        ld a,e
+        add a,37
+        ld d,a
+        ld e,c
+        mul d,e
+        ex de,hl
+        srl h
+        rr l
+        srl h
+        rr l
+.target:
+        ENDIF
+        ld a,($3d47)
+        nextreg $51,$ff
+        nextreg $54,30
+        call hlib_pace_wait
+        nextreg $54,4
+        nextreg $51,30
+        pop de
+        pop hl
+.already_priced:
         ld a,($3d48)
         ld bc,$243b
         out (c),a
@@ -1437,10 +1856,169 @@ entry_label: push af
         pop af
         ret
         ENDM
-        START_PLOT rect_kernel, $a303
-        START_PLOT direct_kernel, $a59f
-        START_PLOT strip_kernel, $b336
-        START_PLOT erase_strip_kernel, $b356
+        START_PLOT rect_kernel, $a303, 1
+        START_PLOT direct_kernel, $a59f, 2
+        START_PLOT strip_kernel, $b336, 3
+        START_PLOT erase_strip_kernel, $b356, 4
+
+direct_heights: dw 0
+strip_width: db 0
+direct_duration:
+        ld h,$0e                ; native row costs at the IX/IY dispatch entries
+        ld a,iyl
+        ld l,a
+        ld d,(hl)
+        ld a,(direct_heights)
+        ld e,a
+        mul d,e
+        push de
+        ld a,ixl
+        ld l,a
+        ld d,(hl)
+        ld a,(direct_heights+1)
+        ld e,a
+        mul d,e
+        pop hl
+        add hl,de
+        ld de,76
+        ld a,(direct_heights)
+        or a
+        jr z,.entry
+        ld a,(direct_heights+1)
+        or a
+        jr z,.entry
+        ld e,34
+.entry: add hl,de
+        srl h
+        rr l
+        srl h
+        rr l
+        ret
+rect_nested: db 0
+; Price the displaced rectangle in quarter-sixteenths of a PAL line.
+; Two copy widths come from the DJNZ offsets installed by the game.
+; The erase, draw and fade rows have different native instruction runs.
+rect_duration:
+        ld hl,382               ; entry, geometry and row-loop setup
+        ld a,($a2fa)
+        or a
+        jr nz,.clipped
+        ld a,($a415)
+        ld b,a
+        ld a,($a553)
+        add a,b
+        neg
+        add a,34                ; 2*(load width + store width)
+        srl a
+        ld d,5                  ; LDI including ULA contention
+        ld e,a
+        mul d,e
+        jr .row
+.clipped:
+        ld a,($a3cb)
+        ld b,a
+        ld a,($a520)
+        add a,b
+        neg
+        add a,30
+        srl a
+        ld d,5
+        ld e,a
+        mul d,e
+        ld a,e
+        add a,10
+        ld e,a
+.row:   ld a,e
+        add a,35
+        ld d,a
+        ld a,($ce37)
+        dec a
+        ld e,a
+        mul d,e
+        add hl,de
+        ld a,($a1d7)
+        or a
+        jr z,.draw
+        ld de,62
+        add hl,de
+        push hl
+        push iy
+        pop hl
+        ld de,$a6e1
+        or a
+        sbc hl,de
+        ld d,10
+        jr c,.old
+        ld d,23
+.old:   ld a,($a2f8)
+        ld e,a
+        mul d,e
+        ld a,e
+        add a,14
+        ld d,a
+        ld a,($a1d7)
+        ld e,a
+        mul d,e
+        pop hl
+        add hl,de
+.draw:  ld a,($a1d8)
+        or a
+        jr z,.scale
+        ld de,62
+        add hl,de
+        push hl
+        push ix
+        pop hl
+        ld de,$a75c
+        or a
+        sbc hl,de
+        ld c,0
+        ld d,8
+        jr c,.new
+        inc c
+        ld d,20
+.new:   ld a,($a2f9)
+        ld e,a
+        mul d,e
+        ld a,e
+        add a,17
+        ld b,a
+        ld a,($a302)
+        or a
+        jr z,.height
+        ld a,($a2f9)
+        add a,c
+        ld e,a
+        ld d,12
+        mul d,e
+        ld a,e
+        add a,11
+        add a,b
+        ld b,a
+.height:ld a,($a1d8)
+        ld d,a
+        ld e,b
+        mul d,e
+        pop hl
+        add hl,de
+        ld a,($a1d7)
+        or a
+        jr z,.scale
+        ld a,($a1d3+1)
+        ld d,a
+        ld a,($a1d5+1)
+        sub d
+        jr nc,.gap
+        neg
+.gap:   ld d,13
+        ld e,a
+        mul d,e
+        add hl,de
+.scale: srl h
+        rr l
+        srl h
+        rr l
+        ret
 
 ; Recover the 16x16 tile from the native Spectrum row address. Only mark
 ; changes in the visible bitmap. The $1f00 table is filled at build time.
@@ -1463,7 +2041,6 @@ mark_tile:
 
         MACRO MASK_OP entry_label, operation, is_scratch, is_draw
 entry_label:  push af
-        push hl
         IF is_scratch
         ld h,$1e
         push af
@@ -1472,6 +2049,7 @@ entry_label:  push af
         pop af
         ld h,$3e
         ELSE
+        push hl
         res 6,h
         set 5,h
         ENDIF
@@ -1490,10 +2068,15 @@ entry_label:  push af
         IF !is_scratch
         call mark_tile
         ENDIF
-.same:  pop hl
+.same:
+        IF is_scratch
+        ld h,$f8
+        ELSE
+        pop hl
+        ENDIF
         ld a,r
         IF is_scratch
-        RESTORE_R 18
+        RESTORE_R 17
         ELSE
         IF is_draw
         RESTORE_R 20
@@ -1510,6 +2093,42 @@ entry_label:  push af
         MASK_OP scratch_or, or, 1, 1
         MASK_OP direct_and, and, 0, 0
         MASK_OP direct_or, or, 0, 1
+
+; The native fade AND clears even a previously lit background. Carry
+; only the cleared bits that belonged to this draw's raw source.
+fade_and:
+        push af
+        ld a,r
+        ld (fade_refresh),a
+        pop af
+        push af
+        cpl
+        ld h,$1e
+        and (hl)
+        ld h,$0d
+        ld (hl),a
+        pop af
+        push af
+        ld h,$1e
+        and (hl)
+        ld (hl),a
+        pop af
+        push af
+        ld h,$3e
+        and (hl)
+        ld h,$0d
+        or (hl)
+        ld h,$3e
+        ld (hl),a
+        ld h,$f8
+        ld a,(fade_refresh)
+        RESTORE_R 8
+        pop af
+        and (hl)
+        ld (hl),a
+        ret
+fade_refresh: db 0
+fade_active: db 0
 
 ; Leave each self-modifying native LDI row intact. At its end the
 ; saved ULA pointer and the advanced pointer give the exact width, even
@@ -1557,9 +2176,15 @@ entry_label:
         ld l,a
         ld h,$3e
         ex de,hl
+        nextreg $54,48
         ENDIF
         res 6,h
         set 5,h
+        IF !loading
+        ld a,(fade_active)
+        or a
+        call nz,collect_paper_row
+        ENDIF
 .copy:
         IF loading
         ld a,(hl)
@@ -1573,17 +2198,31 @@ entry_label:
         ld a,(de)
         ld d,$3e
         or a
-        call nz,queue_stroke
+        call nz,collect_byte
         ld a,(de)
         cp (hl)
         jr z,.same
         ld (hl),a
-        call mark_tile
+        push hl
+        ld a,h
+        and $18
+        rlca
+        rlca
+        rlca
+        ld h,$1f
+        or (hl)
+        ld l,a
+        ld h,$38
+        ld (hl),1
+        pop hl
 .same:
         ENDIF
         inc hl
         inc de
         djnz .copy
+        IF !loading
+        nextreg $54,4
+        ENDIF
 .done:
         pop hl
         pop de
@@ -1627,93 +2266,169 @@ queue_direct:
         ld ($3d50),a
         pop af
         or a
-        call nz,queue_stroke
-        ld a,($3d50)
+        jr z,.empty
+        nextreg $54,48
+        call collect_byte
+        nextreg $54,4
+.empty: ld a,($3d50)
         RESTORE_R 4
         ret
 
-queue_stroke:
+; Page 48 carries one pending mask byte per ULA byte and one list
+; entry per touched 8x8 screen cell. A plot ORs all its contributions
+; to each byte. Binding reads the final native attribute once per cell.
+; HL is the mask address in slot 1, A is nonzero. Keep BC/DE/HL.
+collect_paper_row:
         push bc
         push de
         push hl
-        ld c,a
-        ld de,($3d51)
-        ld a,d
+        ld d,$0d
+        nextreg $54,49
+.loop:  ld a,(de)
         or a
-        jr nz,.append
-        ld de,stroke_list
-.append:
-        ld a,h
-        ld (de),a
-        inc de
-        ld a,l
-        ld (de),a
-        inc de
-        ld a,c
-        ld (de),a
-        inc de
-        ld ($3d51),de
-        ld a,d
-        cp $1e
-        call nc,bind_strokes
+        call nz,collect_paper
+        inc e
+        inc hl
+        djnz .loop
+        nextreg $54,48
         pop hl
         pop de
         pop bc
         ret
-
-bind_strokes:
-        ld hl,($3d51)
-        ld a,h
-        or a
-        ret z
-        ld de,stroke_list
-        nextreg $54,45
-        xor a
-        ld ($3d52),a
-        ; Page the pen plane only on a crossing of a vertical screen third.
-        ld ($3d53),a
+        MACRO COLLECT_BYTE entry_label, end_ptr
+entry_label:
         push hl
-.event: ld a,(de)
-        inc de
-        ld h,a
-        ld a,(de)
-        inc de
-        ld l,a
-        ld a,(de)
-        inc de
-        push de
-        ld c,a
-        push hl
+        res 5,h
+        set 7,h
+        or (hl)
+        ld (hl),a
         ld a,h
         and $18
         rrca
         rrca
         rrca
-        ld b,a
-        add a,$58
+        or $98
         ld h,a
         ld a,(hl)
-        and 7
-        jr z,.normal
-        bit 6,(hl)
-        jr z,.normal
-        add a,7
-.normal:inc a
-        ld h,b
-        set 7,h
-        cp (hl)
-        jr z,.keep
-        ld b,a
-        ld a,(hl)
         or a
-        jr nz,.mixed
+        jr nz,.seen
+        inc (hl)
+        push de
+        ld de,(end_ptr)
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        inc de
+        ld (end_ptr),de
+        pop de
+.seen:  pop hl
+        ret
+        ENDM
+        COLLECT_BYTE collect_byte, cell_tail
+        COLLECT_BYTE collect_paper, paper_tail
+cell_list EQU $0100
+paper_list EQU $0700
+cell_tail: dw cell_list
+paper_tail: dw paper_list
+bind_end: dw 0
+bind_strokes:
+        ld hl,(cell_tail)
+        ld de,cell_list
+        or a
+        sbc hl,de
+        jr z,.paper
+        ld hl,(cell_tail)
+        ld (bind_end),hl
+        ld (cell_tail),de
+        ld a,$1d
+        ld (.pen_table+1),a
+        nextreg $54,48
+        nextreg $55,45
+        call .event
+.paper: ld hl,(paper_tail)
+        ld de,paper_list
+        or a
+        sbc hl,de
+        jr z,.done
+        ld hl,(paper_tail)
+        ld (bind_end),hl
+        ld (paper_tail),de
+        ld a,$0f
+        ld (.pen_table+1),a
+        nextreg $54,49
+        nextreg $55,45
+        call .event
+.done:  nextreg $55,5
+        nextreg $54,4
+        ret
+.event: ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        inc de
+        push de
+        ld (hl),0
+        xor $c0
+        ld h,a
+        ld a,(hl)
+        ld e,a
+.pen_table: ld d,$1d
+        ld a,(de)               ; normalized native ink, including bright black
+        ld b,a
+        ld a,h
+        xor $f8
+        ld h,a
+        ld a,(hl)               ; page 45, base pen and mixed flag
+        cp b
+        jr z,.uniform
+        or a
+        jr nz,.check_overlap
         ld (hl),b
-        jr .dirty
-.keep:  pop hl
-        jr .advance
-.mixed:
-        set 7,(hl)
+        call .dirty
+.uniform:
+        call .row_address
+        xor a
+        DUP 7
+        ld (hl),a
+        inc h
+        EDUP
+        ld (hl),a
+        jp .next
+.check_overlap:
+        ; A different pen needs per-pixel history only if some visible
+        ; bits of the previous owner survive this painter in the cell.
+        push hl
+        call .row_address
+        ld d,h
+        ld e,l
+        res 7,d
+        set 5,d
+        DUP 8, row
+        ld a,(hl)
+        cpl
+        ex de,hl
+        and (hl)
+        ex de,hl
+        jp nz,.overlap
+        IF row != 7
+        inc h
+        inc d
+        ENDIF
+        EDUP
         pop hl
+        bit 7,(hl)
+        call nz,.clear_pairs
+        ld (hl),b
+        call .dirty
+        jp .uniform
+.overlap:
+        pop hl
+        set 7,(hl)
+        call .dirty
+        call .row_address
         push hl
         ld a,h
         and $18
@@ -1721,26 +2436,34 @@ bind_strokes:
         rrca
         rrca
         add a,42
-        ld d,a
-        ld a,($3d53)
-        cp d
-        jr z,.mapped
-        ld a,d
-        nextreg $55,a
-        ld ($3d53),a
-.mapped:
+        nextreg $51,a
+        add hl,hl
+        add hl,hl
+        ld a,h
+        and 31
+        or $20
+        ld h,a
+        ex de,hl
+        pop hl
         ld a,b
         swapnib
+        ld c,a
+        MACRO MIX_ROW row
+        ld a,(hl)
+        or a
+        jr z,.skip_row
+        ld (hl),0
+        push hl
+        ex de,hl
         ld d,a
-        call .packed
         DUP 4
-        sla c
+        sla d
         jr nc,$+7
         ld a,(hl)
         and $0f
-        or d
+        or c
         ld (hl),a
-        sla c
+        sla d
         jr nc,$+7
         ld a,(hl)
         and $f0
@@ -1748,32 +2471,90 @@ bind_strokes:
         ld (hl),a
         inc hl
         EDUP
-.dirty: pop hl
-        call mark_tile
-.advance:
-        pop de
-        pop hl
-        ld a,h
-        cp d
-        jr nz,.more
         ld a,l
-        cp e
-        jr z,.done
-.more:  push hl
-        jp .event
-.done:  nextreg $55,5
-        nextreg $54,4
+        sub 4
+        ld l,a
+        jr nc,$+3
+        dec h
+        ex de,hl
+        pop hl
+.skip_row:
+        IF row != 7
+        inc h
+        inc d
+        inc d
+        inc d
+        inc d
+        ENDIF
+        ENDM
+        DUP 8, idx
+        MIX_ROW idx
+        EDUP
+        nextreg $51,30
+.next:  pop de
+        ld hl,(bind_end)
+        or a
+        sbc hl,de
+        jp nz,.event
         ret
-.packed:
+.clear_pairs:
+        push hl
+        call .row_address
+        ld a,h
+        and $18
+        rrca
+        rrca
+        rrca
+        add a,42
+        nextreg $51,a
         add hl,hl
         add hl,hl
         ld a,h
         and 31
-        or $a0
+        or $20
+        ld h,a
+        xor a
+        DUP 8, row
+        ld (hl),a
+        inc l
+        ld (hl),a
+        inc l
+        ld (hl),a
+        inc l
+        ld (hl),a
+        IF row != 7
+        dec l
+        dec l
+        dec l
+        inc h
+        inc h
+        inc h
+        inc h
+        ENDIF
+        EDUP
+        nextreg $51,30
+        pop hl
+        ret
+.row_address:
+        ld a,h
+        and 3
+        rlca
+        rlca
+        rlca
+        or $80
         ld h,a
         ret
-        ALIGN 256
-stroke_list:
-        ASSERT $ <= $1a00
-        ASSERT $ < $1f00
+.dirty: push hl
+        ld a,h
+        and 3
+        rrca
+        rrca
+        ld h,$1f
+        or (hl)
+        ld l,a
+        ld h,$38
+        ld (hl),1
+        pop hl
+        ret
+        ASSERT $ <= $1d00
         SAVEBIN "cyberun_collector.bin",rect_kernel,$-rect_kernel

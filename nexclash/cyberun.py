@@ -269,7 +269,7 @@ def cell_probe(snapshot, output):
     syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
     rom, cells, collector = (bytes.fromhex(hooks[k]) for k in ('rom', 'cells', 'collector'))
     vectors = (
-        ('scratch_and', 0xa6, (0xa4bd, 0xa6b4, 0xa6ba, 0xa6c0, 0xa6c6, 0xa6cc, 0xa6d2,
+        ('scratch_and', 0xa6, (0xa6b4, 0xa6ba, 0xa6c0, 0xa6c6, 0xa6cc, 0xa6d2,
                               0xa6e5, 0xa6ec, 0xa6f3, 0xa6f9, 0xa701, 0xa708, 0xa70f, 0xa716, 0xa71d, 0xa724)),
         ('scratch_or', 0xb6, (0xa734, 0xa739, 0xa73e, 0xa743, 0xa748, 0xa74d, 0xa75f,
                              0xa764, 0xa76b, 0xa770, 0xa777, 0xa77c, 0xa783, 0xa788, 0xa78f, 0xa794)),
@@ -281,12 +281,24 @@ def cell_probe(snapshot, output):
     sites = []
     low = bytearray(rom48()[:8192])
     low[0x1000:0x1000+len(collector)] = collector
+    for last, stride, row, byte_cost in (
+            (0xa647, 6, 120, 33), (0xa7cc, 8, 120, 45),
+            (0xa691, 5, 89, 32), (0xa7f9, 7, 89, 45)):
+        for width in range(1, 7):
+            entry = last - stride * (width - 1)
+            low[0xe00 + (entry & 255)] = round((row + width * byte_cost) / 3.5)
+    low[0x1d00:0x1e00] = bytes(1 + (v & 7) + 7 * bool((v & 7) and (v & 64)) for v in range(256))
+    low[0xf00:0x1000] = bytes(1 + ((v >> 3) & 7) + 7 * bool((v & 56) and (v & 64)) for v in range(256))
     low[0x1f00:] = bytes((i & 0xc0) >> 2 | (i & 31) >> 1 for i in range(256))
     for i, (symbol, op, addresses) in enumerate(vectors, 1):
         vector = i * 8
         low[vector:vector+3] = b'\xc3' + syms[symbol].to_bytes(2, 'little')
         for addr in addresses:
             sites.append((addr, bytes([op, 0x77]), bytes([0xc7 + vector, 0])))
+    low[0x30:0x33] = b'\xc3' + syms['fade_and'].to_bytes(2, 'little')
+    sites.append((0xa4bd, bytes.fromhex('a677'), bytes.fromhex('f700')))
+    sites.append((0xe45d, bytes.fromhex('3244ce'),
+                  b'\xcd' + syms['terrain_column'].to_bytes(2, 'little')))
     # The replay retains the five mutable JR displacements. POP DE and
     # INC SP only advance the native art stream. The geometry pass needs
     # addresses alone, so its one-byte stores call RST 28 on a private stack.
@@ -391,7 +403,7 @@ def cell_probe(snapshot, output):
             self.extra_banks = {12: self.page + bytes(8192), 15: bytes(8192) + live_cells.ljust(8192, b'\0'),
                                 16: bytes(16384), 17: bytes(16384), 18: bytes(low) + bytes(originals),
                                 19: pen_pairs.ljust(16384, b'\0'), 20: bytes(16384),
-                                21: bytes(16384), 22: bytes(16384), 23: solid_pairs}
+                                21: bytes(16384), 22: bytes(16384), 23: solid_pairs, 24: bytes(16384)}
 
     patch = Probe()
     patch.name = 'Cyberun cell timing diagnostic'

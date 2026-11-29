@@ -78,14 +78,14 @@
  },
  "repro": [],
  "checks": [],
- "excluded": "Stage 2 diagnostic. The integrated sprite build is 20.74% slow across 600 matched-input updates. The worst 20-update window is 44.52% slow. Source-attributed black figure detail is unproven.",
+ "excluded": "Stage 2 diagnostic. Two 600-update averages pass. Individual 20-update windows miss ±2%, reaching +2.53% on seed 1 and −14.19% to +9.87% on seed 2.",
  "status": {
   "title": "Cyberun",
   "engine_col": "Dirty rectangles and direct ULA plots (cyberun.md)",
   "build": "Stage 2 integrated sprite diagnostic. Four-trainer original-renderer diagnostic playable.",
-  "software": "600 updates in lockstep on matched input. Pace +20.74%, worst +44.52%. Sampled source colours and geometry pass.",
+  "software": "600 updates per seed. Whole run +0.27% and +0.11%. Worst absolute window 14.19%. Source colours, opaque black and geometry pass.",
   "hardware": "Untested",
-  "next": "Reduce the measured stroke and publication costs, then repeat the pace and black-detail checks."
+  "next": "Reduce publication and drawing time in seed 2 updates 521 to 540. Repeat the two-sided window gate and verify the release."
  },
  "feasibility": {
   "pacing": {
@@ -93,10 +93,11 @@
     "games/cyberun.md#state-and-pace",
     "games/cyberun.md#atlas-publication-and-timing",
     "games/cyberun.md#game-driven-cell-compositor",
-    "games/cyberun.md#integrated-timing-and-display"
+    "games/cyberun.md#integrated-timing-and-display",
+    "games/cyberun.md#round-5-timing-and-scanout"
    ],
-   "coverage": "195 original updates in 500 cavern frames.",
-   "result": "0 detected idle T, median 164416 T per update, 1163 AD1B calls."
+   "coverage": "Two 600-update matched-input runs, 30 nonoverlapping windows per seed.",
+   "result": "All thirds pass. Seed 2 has a +9.87% window followed by a −14.19% window. Returning immediately from the limiter still costs +6.31% in updates 521 to 540."
   },
   "dependencies": {
    "evidence": [
@@ -109,7 +110,7 @@
    "result": "Changed bits missed 2616 object source bits and using the blended byte added 27782 in the cavern cut. 92/137 object skip intervals diverged outside the screen/dead stack."
   },
   "decision": "Retain the 64-slot, double-buffered cell compositor as a diagnostic. The integrated build fails the release gates.",
-  "next_experiment": "Measure and reduce the source-colour queue, row mirroring and border cost in the worst 20-update windows. Repeat matched-input pace and identify a source-attributed black figure detail."
+  "next_experiment": "Reduce per-tile pattern expansion and scratch mirroring in seed 2 updates 521 to 540, then remeasure both timing extremes with the limiter enabled."
  },
  "techniques": [
   {
@@ -277,6 +278,27 @@
    "status": "pass",
    "scope": "Round 4. 45000 PAL fields each in JNext and OverSpec per binary. Zero 20-second stills in the build and stock. JNext reported zero loops or crashes.",
    "evidence": "games/cyberun.md#integrated-timing-and-display"
+  },
+  {
+   "application": "atlas",
+   "check": "matched-input pace on two seeds",
+   "status": "fail",
+   "scope": "Round 5. Whole runs +0.27% and +0.11%. The worst absolute 20-update penalties are 2.53% and 14.19%.",
+   "evidence": "games/cyberun.md#round-5-timing-and-scanout"
+  },
+  {
+   "application": "atlas",
+   "check": "beam-safe publication",
+   "status": "pass",
+   "scope": "Round 5. Full 64-slot replacements starting on every line of five timing shapes. No writes on occupied sprite rows or into a displayed pattern half.",
+   "evidence": "games/cyberun.md#round-5-timing-and-scanout"
+  },
+  {
+   "application": "atlas",
+   "check": "source-attributed opaque black",
+   "status": "pass",
+   "scope": "Round 5. Native two-background controls establish forced paper. 2,589 sampled black figure pixels match across seven captured routes.",
+   "evidence": "games/cyberun.md#round-5-timing-and-scanout"
   }
  ],
  "diagnostic": {
@@ -489,5 +511,105 @@
    0,
    0
   ]
+ },
+ "round5_probe": {
+  "base": "8bb2867b",
+  "nex_md5": "64b66655c05ab2605090ac0bd7995e72",
+  "nex_size": 262656,
+  "normal_speed_updates_per_seed": 600,
+  "pace_probe": "0xb182",
+  "seeds": [
+   {
+    "seed": 1,
+    "whole_pct": 0.272,
+    "thirds_pct": [
+     0.613,
+     0.507,
+     0.089
+    ],
+    "chronological_thirds_pct": [
+     0.388,
+     -0.183,
+     0.972
+    ],
+    "window_range_pct": [
+     -1.055,
+     2.529
+    ]
+   },
+   {
+    "seed": 2,
+    "whole_pct": 0.114,
+    "thirds_pct": [
+     -0.533,
+     0.693,
+     0.068
+    ],
+    "chronological_thirds_pct": [
+     0.137,
+     -0.115,
+     0.362
+    ],
+    "window_range_pct": [
+     -14.194,
+     9.874
+    ]
+   }
+  ],
+  "seed2_limiter_off_whole_pct": -13.76,
+  "seed2_limiter_off_worst_slow_window_pct": 6.31,
+  "recorded_pictures": 11460,
+  "pattern_uploads": 165274,
+  "capture_updates": 571,
+  "figure_samples": 196638,
+  "scenery_samples": 5149783,
+  "opaque_black_figure_samples": 2589,
+  "source_colour_errors": 0,
+  "geometry_errors": 0,
+  "beam_phases": 1471,
+  "free_play_fields": 3600,
+  "free_play_updates": 859,
+  "free_play_black_figures": 3641,
+  "free_play_black_scenery": 28258814,
+  "trainer_masks": 16,
+  "diagnostic_nxc_md5": "22744cf8f406647e3f23a1e56e6fd259",
+  "evidence": "games/cyberun.md#round-5-timing-and-scanout",
+  "dump_seed2_boundaries": 11,
+  "compared_ram_bytes_per_dump": 48888,
+  "register_fields_per_dump": 16,
+  "unsafe_attribute_writes": 0,
+  "shown_half_writes": 0,
+  "trainer_fields_per_mask": 900,
+  "trainer_updates": 3088,
+  "trainer_peak_slots": 41,
+  "trainer_owned_samples": 4202644,
+  "trainer_black_scenery_samples": 104637200,
+  "flicker_ranges": [
+   [
+    650,
+    949
+   ],
+   [
+    950,
+    1249
+   ]
+  ],
+  "visible_splits": [
+   0,
+   0
+  ],
+  "vanishes": [
+   0,
+   0
+  ],
+  "transient_attribute_cells": [
+   0,
+   0
+  ],
+  "picture_transients": [
+   0,
+   0
+  ],
+  "seed2_no_pattern_no_wait_521_540_pct": -2.7
  }
 }
