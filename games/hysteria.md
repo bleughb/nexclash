@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2, round 4. The diagnostic prepares a sprite atlas from the player's snapshot and retains the finished bitmap and mask at the wait exit. The retail and recording starts require a 2 MB Next for the atlas. All 8,545 pictures match in the recording. Physical timing and the resulting retail gameplay differences still block the sprite release.
+Stage 2, round 5. The 2 MB sprite diagnostic matches the full recording on every picture, screen read, update interval, interrupt interval and beeper gap. On both 1,200-field retail routes the game still updates every two fields, but only 7 of the 442 elapsed intervals are exact. The checked release target is the plain conversion.
 
-Resume on `add-hysteria`. On both retail routes the first $8EBF arrives 84,014 ticks after the original. The original spends another 136 ticks reaching $AA5A. The diagnostic spends 93,430. Compare this work before EI and the variable draw cost on the next iteration. The integrated scroll returns in the original elapsed time on all three branches. Private per-event clocks, source traces and menu captures are under `pilot/runs/hysteria/to-test`.
+Resume on `add-hysteria`. The original and diagnostic now reach the first wait and IRQ 304 together. At the second wait the diagnostic is 31,416 master ticks early. Measure the native 48K ULA stalls through the painters and the following game logic. Private clocks, bus traces and original-deadline control runs are under `pilot/runs/hysteria/to-test/tmp/round5`.
 
 ## Target and startup
 
@@ -76,6 +76,16 @@ The 512-byte raster read now runs inside the real scroll hook. Across all 8,545 
 
 On P and O, each original and diagnostic ran 443 updates and accepted 746 interrupts over 1,200 fields. Only two update intervals on each route matched exactly. The diagnostic produced 6,304 and 6,012 beeper transitions against the original's 5,343 and 6,603. Local sprite colours and coverage matched all 443 pictures on each run. With the same keys, the finished screen or mask differed from the original at the corresponding update 349 times on P and 381 times on O. These figures preclude a release stamp.
 
+### Round 5 measurements
+
+The original CALL at $8EBF enters $AA5A in 136 master ticks. The first ground pass funds the wait-exit beam sample, bitmap DMA and sprite attribute publication at 28 MHz. During the original scroll, the diagnostic retains the ownership mask and prepares the ground and three background bands. Each of the three branch durations still matches. The level-open hook records the initial figure arguments, runs 896 native XOR iterations at turbo and rejoins the original loop for the last 256. The game gets its original clock and refresh register back. Native text rendering resumes between levels.
+
+The Next CTC times the native drawing between ownership hooks at 28 MHz. The renderer uses that measured duration and the original 3.5 MHz clock ratio to return the saved time after preparing the next picture. It carries the same credit across a level transition. The recording reproduces all 8,544 update, 10,362 interrupt and 79,857 beeper intervals exactly, including both level restarts. All 8,545 completed pictures and 3,230,684 screen reads match the original. Maximum occupancy was 57 hardware sprites. The recording fixes interrupt delivery at the archived instruction boundaries.
+
+With free-running interrupts on the 48K retail snapshot, both 1,200-field routes reproduce the first $8EBF at tick 175,661,669 and IRQ 304 at $AAB8 on tick 176,117,789. Both count 443 updates and 746 accepted interrupts, with two fields per update throughout. The first complete interval is 1,215,624 master ticks against the original's 1,247,040. IRQ 305 lands at $AAA3, 48 ticks before the original at $AAAC. P and O match 7/442 update intervals each and 343/745 and 339/745 interrupt intervals respectively. P has 5,635 beeper edges against 5,343, O has 6,186 against 6,603. The corresponding native screens or masks differ on 349 and 381 pictures respectively.
+
+The original's 48K ULA stalls screen accesses at phases the accelerated instruction timer does not see. A separate control paced the same renderer at native wait times supplied by the test monitor. Both routes then matched every picture, update interval, IRQ interval and beeper gap. The diagnostic calculates its own timing from the game and carries no recorded deadlines. Physical Next play and scenes outside these runs are unverified.
+
 ## Patch menu
 
 The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 1,432,832-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
@@ -129,3 +139,5 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 2026-11-28. Stage 2, round 3. Verified native colours on all recorded pictures, tested the interrupt and scroll timing probes, and replaced the owner's diagnostic. The full sprite timing gate and board test remain open.
 
 2026-11-28. Stage 2, round 4. Delivered the atlas and wait-exit DMA diagnostic. The integrated scroll time passed. The sprite release awaits whole-loop timing and matching gameplay on both retail routes.
+
+2026-11-28. Stage 2, round 5. Full recording timing passed. Free-running retail timing remains the release blocker. Delivered the checked diagnostic and both optional trainers.

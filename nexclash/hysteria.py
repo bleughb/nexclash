@@ -10,11 +10,17 @@ from .hooklib import CMP_R as CMP  # noqa: F401 - exported engine contract
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria.json"
 GATES = 0x6208
+SCRATCH = 0xB900
+# The native transition script supplies the text coordinates, width and terminator.
+MESSAGE_HASH = "630bc18809ecd3d79dbd5c5c83f9b5a351a09912e93bc4acb6858c7be50edbaf"
 GATE_DIGESTS = {
     "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
     "fed6bfd65ee5da66fc0e409ea35bb6aa8096684702c5f059a84c2775f1fb683f",
 }
-LATE_SITES = {"ground", "sky", "middle", "low_band", "print8", "print1", "reset"}
+LATE_SITES = {
+    "ground", "sky", "middle", "low_band", "print8", "print1", "reset",
+    "regular", "raw", "giant", "bolt", "effect",
+}
 SITES = (
     (0xA0F9, "ed73baaa", "regular"),
     (0x9995, "ed73baaa", "giant"),
@@ -29,7 +35,11 @@ SITES = (
     (0xAB7B, "cd3fad", "print1"),
     (0x8EC3, "cd8aa3", "begin"),
     (0x8EEA, "cd9f91", "normal"),
-    (0x8EBF, "cd5aaa", "finish"),
+    (0x8F1D, "c3bf8e", "finish"),
+    (0x8ECF, "cd67a7", "resume_turbo"),
+    (0xA0D1, "cdf1ac", "opening_xy"),
+    (0x8CF1, "cd8e91", "boot_gate"),
+    (0x8CF7, "cd8e91", "leave_gate"),
     (0x8ECC, "cdb0a2", "scroll"),
     (0xAC34, "01ff17", "reset"),
 )
@@ -57,10 +67,14 @@ class HysteriaPatch:
         syms = {name: int(addr, 16) for name, addr in hooks["syms"].items()}
         self.retail_setup = syms["setup_retail"]
         self.gates = bytes.fromhex(hooks["rom"])
+        self.scratch = bytes.fromhex(hooks["scratch"])
         self.stub_extra = bytes.fromhex(hooks["setup"])
         work = bytearray(16384)
         code = bytes.fromhex(hooks["work"])
         work[: len(code)] = code
+        # MMU page 31 follows the main renderer in page 30.
+        aux = bytes.fromhex(hooks["aux"]) + bytes.fromhex(hooks["claim"])
+        work[8192 : 8192 + len(aux)] = aux
         lookup = bytearray([255]) * 8192
         for y in range(192):
             for x in range(32):
@@ -93,7 +107,7 @@ class HysteriaPatch:
         for bank in range(4):
             start = bank * 16384
             self.extra_banks[17 + bank] = bytes(tables[start : start + 16384])
-        calls = {"scroll", "finish", "print1", "print8", "begin", "normal"}
+        calls = {"print1", "print8", "normal", "resume_turbo", "opening_xy", "boot_gate", "leave_gate"}
         late = syms["late_sites"] - 0x6000
         self.sites = []
         for addr, old, name in SITES:
@@ -107,7 +121,12 @@ class HysteriaPatch:
 
     def apply(self, snap):
         bank_numbers = (5, 2, snap.port7ffd & 7 if snap.is128 else 0)
-        changes = {}
+        pos = SCRATCH - 0x8000
+        if any(snap.banks[2][pos : pos + len(self.scratch)]):
+            raise ValueError("unexpected Hysteria scratch area at b900")
+        if sha256(snap.banks[2][0xE79:0xE99]).hexdigest() != MESSAGE_HASH:
+            raise ValueError("unexpected Hysteria transition script at 8e79")
+        changes = {2: [(pos, self.scratch)]}
         for addr, old, new, name in self.sites:
             bank = bank_numbers[(addr - 0x4000) // 16384]
             pos = addr % 16384
@@ -147,6 +166,11 @@ def is_hysteria(snap):
     if snap.machine not in ("48K", "128K"):
         return False
     if sha256(bytes(snap.memory[GATES:0x6300])).hexdigest() not in GATE_DIGESTS:
+        return False
+    scratch_size = len(load_profile()["hooks"]["scratch"]) // 2
+    if any(snap.memory[SCRATCH : SCRATCH + scratch_size]):
+        return False
+    if sha256(bytes(snap.memory[0x8E79:0x8E99])).hexdigest() != MESSAGE_HASH:
         return False
     return all(
         bytes(snap.memory[addr : addr + len(old) // 2]).hex() == old

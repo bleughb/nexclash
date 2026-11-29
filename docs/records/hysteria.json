@@ -76,18 +76,18 @@
  "checks": [
   "asm2profile:hysteria"
  ],
- "excluded": "Stage 2. The plain conversion passes its stamp. The sprite diagnostic misses update, interrupt and beeper intervals on the recording and both retail routes.",
+ "excluded": "Stage 2. The plain conversion passes its stamp. Free-running retail sprite timing, pictures and beeper counts still differ on both routes.",
  "status": {
   "build": "Plain rebuild and sprite diagnostic",
-  "software": "8,545 wait-exit pictures match. Retail totals match on two routes. Recorded beeper timing misses one scanline in 4,784 gaps.",
+  "software": "Recording matches 8,545 pictures and every update, interrupt and beeper interval. Both retail routes keep two fields per update. Only 7 of 442 elapsed update intervals match on each.",
   "hardware": "Untested",
-  "next": "Restore the first wait entry and subsequent EI phase with sprite preparation active."
+  "next": "Account for 48K ULA stalls during accelerated drawing and the game logic that follows it."
  },
  "diagnostic": {
   "command": "python -m nexclash.hysteria INPUT.z80 OUTPUT.nex",
-  "retail_nex_md5": "2260043e0c273d7f53990eccac608e83",
-  "archive_nex_md5": "4aedb653432b15f1a2f170773e6c5bbc",
-  "nxc_md5": "b073172675d455882d44900f125eac68",
+  "retail_nex_md5": "a4a03216a4782ad26cf726b9ed407064",
+  "archive_nex_md5": "c297136ddcc74bb314890d4cf19a673f",
+  "nxc_md5": "ed97967284d68c58c6386db4c499747e",
   "build_screen": "nex",
   "trainers": [
    "Infinite energy",
@@ -97,27 +97,27 @@
  },
  "feasibility": {
   "decision": "Keep the sprite build diagnostic. The plain conversion is the rebuild target.",
-  "next_experiment": "Measure the work up to the first retail wait at $8EBF and through entry to $AA5A. Move or shorten the variable work before EI while preserving the wait-exit DMA and the three measured scroll durations.",
+  "next_experiment": "Recover the retail draw duration including the ULA bus holds at the original raster phase. The first full update returns 31,416 master ticks early. Compare $8ECF through $8EEA and the contention in the following native logic.",
   "pacing": {
    "coverage": "18,952 recording frames. Separate 1,200-field retail runs with real interrupt delivery.",
-   "result": "Integrated raster DMA preserves all 8,545 recorded scroll durations. Both retail routes reach 443 updates and 746 IRQs. Only 2 of 442 update intervals match per route. In the recording, 4,784 beeper gaps exceed one scanline.",
+   "result": "Recording matches all 8,544 update, 10,362 interrupt and 79,857 beeper intervals. The three scroll durations remain exact. Both retail routes match the first wait and IRQ 304. Only 7 of 442 update intervals and 343/339 of 745 interrupt intervals match on P/O.",
    "evidence": [
-    "games/hysteria.md#round-4-measurements"
+    "games/hysteria.md#round-5-measurements"
    ]
   },
   "dependencies": {
    "coverage": "3,230,684 ordered screen reads and 8,545 completed gameplay pictures.",
    "result": "All 8,545 completed wait-exit screens and ownership masks match the recording. Zero sprite RGB333, ownership, stale-slot or ordered screen-read differences. On the two free-running retail routes 349 and 381 pictures differ from the corresponding original update.",
    "evidence": [
-    "games/hysteria.md#round-4-measurements"
+    "games/hysteria.md#round-5-measurements"
    ]
   }
  },
  "checked": {
   "deps": {
-   "asm/hysteria_hooks.asm": "dd21d0b4d6bdc567",
+   "asm/hysteria_hooks.asm": "c628ed2838d9c458",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/hysteria.json": "6e10f8e143c175fe",
+   "docs/profiles/hysteria.json": "7e7b4578a7a73fd0",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -129,7 +129,7 @@
    "nexclash/engines.py": "3036aa3001429b18",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "596d330b48d96486",
+   "nexclash/hysteria.py": "f30a890ebcd78d83",
    "nexclash/hysteria_atlas.py": "ef98f161ac2bc5d7",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
