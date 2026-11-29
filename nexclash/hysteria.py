@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import hysteria_atlas, nextboot, z80tonex
+from . import hysteria_atlas, hysteria_pace, nextboot, z80tonex
 from .hooklib import CMP_R as CMP  # noqa: F401 - exported engine contract
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria.json"
@@ -49,8 +49,9 @@ def bitmap(x_byte, y):
     return (y & 192) * 32 + (y & 7) * 256 + (y & 56) * 4 + x_byte
 
 
-def load_profile():
-    return json.loads(PROFILE.read_text())
+def load_profile(retail=False):
+    profile = PROFILE.with_name("hysteria_retail.json") if retail else PROFILE
+    return json.loads(profile.read_text())
 
 
 class HysteriaPatch:
@@ -62,9 +63,11 @@ class HysteriaPatch:
     tail_addr = 0x8708
     max_tail = 80
 
-    def __init__(self):
-        hooks = load_profile()["hooks"]
+    def _prepare(self, retail):
+        hooks = load_profile(retail)["hooks"]
         syms = {name: int(addr, 16) for name, addr in hooks["syms"].items()}
+        if retail:
+            syms["finish"] = syms["finish_uc"]
         self.retail_setup = syms["setup_retail"]
         self.gates = bytes.fromhex(hooks["rom"])
         self.scratch = bytes.fromhex(hooks["scratch"])
@@ -87,7 +90,17 @@ class HysteriaPatch:
         groups = syms["colour_groups"] - 0x6000
         for group, attr in enumerate(hysteria_atlas.ATTRIBUTES, 1):
             work[groups + attr] = group << 4
-        self.extra_banks = {16: bytes(8192) + bytes(lookup)}
+        mask = bytearray(8192)
+        self.extra_banks = {}
+        if retail:
+            # Private sprite attributes follow the pattern buffer in MMU page 32.
+            mask[0x1B00:0x1C40] = bytes((0, 0, 0, 64, 128)) * 64
+            directories, banks = hysteria_pace.tables()
+            self.extra_banks.update(banks)
+            for name, indices in directories.items():
+                offset = 8192 + syms[name] - 0x8000
+                work[offset:offset + len(indices)] = indices
+        self.extra_banks[16] = bytes(mask) + bytes(lookup)
         # Pages 34..41 hold the 128 possible ULA ink/paper/brightness pairs.
         # Each high nibble of coverage and image bits expands to four pixels.
         tables = bytearray()
@@ -120,6 +133,7 @@ class HysteriaPatch:
         self.extra_banks[15] = bytes(work)
 
     def apply(self, snap):
+        self._prepare(retail=not snap.is128)
         bank_numbers = (5, 2, snap.port7ffd & 7 if snap.is128 else 0)
         pos = SCRATCH - 0x8000
         if any(snap.banks[2][pos : pos + len(self.scratch)]):
@@ -167,7 +181,7 @@ def is_hysteria(snap):
         return False
     if sha256(bytes(snap.memory[GATES:0x6300])).hexdigest() not in GATE_DIGESTS:
         return False
-    scratch_size = len(load_profile()["hooks"]["scratch"]) // 2
+    scratch_size = len(load_profile(retail=snap.machine == "48K")["hooks"]["scratch"]) // 2
     if any(snap.memory[SCRATCH : SCRATCH + scratch_size]):
         return False
     if sha256(bytes(snap.memory[0x8E79:0x8E99])).hexdigest() != MESSAGE_HASH:

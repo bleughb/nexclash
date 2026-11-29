@@ -48,15 +48,20 @@
  "modules": [
   "hysteria",
   "pixel_ownership",
-  "hysteria_atlas"
+  "hysteria_atlas",
+  "hysteria_pace"
  ],
  "own_modules": [
   "hysteria",
-  "hysteria_atlas"
+  "hysteria_atlas",
+  "hysteria_pace"
  ],
  "data": [
   "asm/hysteria_hooks.asm",
-  "docs/profiles/hysteria.json"
+  "docs/profiles/hysteria.json",
+  "asm/hysteria_retail.asm",
+  "asm/hysteria_pace.asm",
+  "docs/profiles/hysteria_retail.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm"
@@ -74,18 +79,19 @@
  },
  "repro": [],
  "checks": [
-  "asm2profile:hysteria"
+  "asm2profile:hysteria",
+  "asm2profile:hysteria_retail"
  ],
- "excluded": "Stage 2. The plain conversion passes its stamp. Free-running retail sprite timing, pictures and beeper counts still differ on both routes.",
+ "excluded": "Stage 2. The plain conversion passes. The diagnostic exceeds the toolkit interrupt-gap limit on both retail routes and the recording start.",
  "status": {
   "build": "Plain rebuild and sprite diagnostic",
-  "software": "Recording matches 8,545 pictures and every update, interrupt and beeper interval. Both retail routes keep two fields per update. Only 7 of 442 elapsed update intervals match on each.",
+  "software": "Full RZX replay and both 1,200-field OverSpec retail runs match every update, interrupt, beeper edge and completed picture. JNext loses game-state lockstep on all three comparisons.",
   "hardware": "Untested",
-  "next": "Account for 48K ULA stalls during accelerated drawing and the game logic that follows it."
+  "next": "Recover JNext lockstep on retail P/O and the recording start. The longest IRQ gaps exceed the originals by 20.0/20.0/20.3 ms."
  },
  "diagnostic": {
   "command": "python -m nexclash.hysteria INPUT.z80 OUTPUT.nex",
-  "retail_nex_md5": "a4a03216a4782ad26cf726b9ed407064",
+  "retail_nex_md5": "45a5d24be8239e79735b486f1835684e",
   "archive_nex_md5": "c297136ddcc74bb314890d4cf19a673f",
   "nxc_md5": "ed97967284d68c58c6386db4c499747e",
   "build_screen": "nex",
@@ -93,31 +99,35 @@
    "Infinite energy",
    "Move after contact"
   ],
-  "required_next_memory_mb": 2
+  "required_next_memory_mb": 2,
+  "nxc_note": "The test NXC is the round 5 diagnostic. Round 6 has no packaged NXC."
  },
  "feasibility": {
   "decision": "Keep the sprite build diagnostic. The plain conversion is the rebuild target.",
-  "next_experiment": "Recover the retail draw duration including the ULA bus holds at the original raster phase. The first full update returns 31,416 master ticks early. Compare $8ECF through $8EEA and the contention in the following native logic.",
+  "next_experiment": "Measure the DMA publication and timer-reading costs at the first stock JNext update. Compare $8EC3 to $8ECC and the draw accounting at $8EEA. Keep the retail text hooks away from the interrupt-vector pages.",
   "pacing": {
    "coverage": "18,952 recording frames. Separate 1,200-field retail runs with real interrupt delivery.",
-   "result": "Recording matches all 8,544 update, 10,362 interrupt and 79,857 beeper intervals. The three scroll durations remain exact. Both retail routes match the first wait and IRQ 304. Only 7 of 442 update intervals and 343/339 of 745 interrupt intervals match on P/O.",
+   "result": "All 8,544 recording update intervals and all 442 per retail route match in OverSpec. Stock JNext loses lockstep at P 119, O 113, recording 117. Candidate IRQ gaps reach 59.9/59.9/60.8 ms against 39.9/39.9/40.5.",
    "evidence": [
-    "games/hysteria.md#round-5-measurements"
+    "games/hysteria.md#round-6-measurements"
    ]
   },
   "dependencies": {
    "coverage": "3,230,684 ordered screen reads and 8,545 completed gameplay pictures.",
-   "result": "All 8,545 completed wait-exit screens and ownership masks match the recording. Zero sprite RGB333, ownership, stale-slot or ordered screen-read differences. On the two free-running retail routes 349 and 381 pictures differ from the corresponding original update.",
+   "result": "All 8,545 recorded and 886 retail pictures match native waits in OverSpec. Zero sprite colour, ownership, stale-slot or ordered recording screen-read differences.",
    "evidence": [
-    "games/hysteria.md#round-5-measurements"
+    "games/hysteria.md#round-6-measurements"
    ]
   }
  },
  "checked": {
   "deps": {
-   "asm/hysteria_hooks.asm": "c628ed2838d9c458",
+   "asm/hysteria_hooks.asm": "15dce3e2060efef7",
+   "asm/hysteria_pace.asm": "15385b546a53863a",
+   "asm/hysteria_retail.asm": "c8be7b6ec0f168e1",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/hysteria.json": "7e7b4578a7a73fd0",
+   "docs/profiles/hysteria_retail.json": "02ca68b32f02b13d",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -129,8 +139,9 @@
    "nexclash/engines.py": "3036aa3001429b18",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "f30a890ebcd78d83",
+   "nexclash/hysteria.py": "c3bf61e1142550fb",
    "nexclash/hysteria_atlas.py": "ef98f161ac2bc5d7",
+   "nexclash/hysteria_pace.py": "549a50a456dd1539",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
@@ -151,7 +162,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "ba2c38d7369a7a73",
+   "recipe": "d33e0bf12042df0d",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
