@@ -2571,7 +2571,7 @@
    "doc": "stormbringer.md",
    "nex": {
     "plain": "74f64c674eda981e940da907018aa9b2",
-    "sprites": "bef017c0181431289b723a56e430325d"
+    "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
    },
    "proof": "differential",
    "variants": [
@@ -2583,7 +2583,7 @@
      "proof": "differential",
      "nex": {
       "plain": "74f64c674eda981e940da907018aa9b2",
-      "sprites": "bef017c0181431289b723a56e430325d"
+      "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
      }
     }
    ]

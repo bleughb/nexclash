@@ -71,7 +71,7 @@
   ],
   "auto_record": false,
   "minutes": 12,
-  "note": "Compare the machines on sb_walk, sb_rooms, sb_cmds and sb_cmds2. Check the ULA, sprite layer, hook register restores, boot, unit cases and 17 broken builds. The previous-build control uses NEXCLASH_NEXT_ROM."
+  "note": "Compare the machines on sb_walk, sb_rooms, sb_cmds and sb_cmds2. The original runs in its own PLAYER ATTRIBUTE IGNORE mode, as the build holds it. Check the ULA, sprite layer, that no figure paints the scenery, hook register restores, boot, unit cases and 18 broken builds. The previous-build control uses NEXCLASH_NEXT_ROM."
  },
  "outputs": {
   "plain": {
@@ -80,15 +80,15 @@
   },
   "sprites": {
    "file": "stormbringer_sprites.nex",
-   "md5": "bef017c0181431289b723a56e430325d"
+   "md5": "7cc084bdf3aef293d7b85926fda3cf19"
   }
  },
  "repro": [],
  "status": {
   "title": "Stormbringer (128K)",
   "engine_col": "stormbringer (stormbringer.md)",
-  "build": "Test build with no added white outline. Default and Enhanced keep their game masks.",
-  "software": "Four recordings matched over 62,450 frames. All 42 figure cases and 17 broken-build controls passed, including the restored white ring.",
+  "build": "1.2b test build: PLAYER ATTRIBUTE held at IGNORE, so figures no longer paint their colour into the scenery (owner's report, 2026-11-29); no added white outline.",
+  "software": "Four recordings matched over 62,450 frames against the original in its own IGNORE mode; no figure reached a scenery painter. All 42 figure cases and 18 broken-build controls passed, including the 1.2 build that paints the scenery.",
   "hardware": "Tang board smoke before release"
  },
  "checks": [
@@ -109,7 +109,7 @@
     "games/stormbringer.md#port-how-the-engine-was-made"
    ],
    "coverage": "Every game address the engine names, mapped and checked; the flying things (0x8EC7 / 0xAE0A) and the lightning (ROM DRAW) traced; ROM paths on all four recordings.",
-   "result": "Game code changed only at the hook sites and two data sites, as in Knight Tyme; the flying things stay on the ULA (counted exceptions); no game routine reads a figure's pixels except their XOR (A' only)."
+   "result": "Game code changed only at the hook sites and three data sites, and the snapshot's PLAYER ATTRIBUTE value (IGNORE held; Knight Tyme starts there, Stormbringer starts in UPDATE); the flying things stay on the ULA (counted exceptions); no game routine reads a figure's pixels except their XOR (A' only)."
   },
   "decision": "Knight Tyme's engine relocated; the clash fix + checked cheats as 1.0; colours and a loading screen later.",
   "next_experiment": "Tang board: menu, play, rooms 21-26 with the flying things, no crash or leftovers."
@@ -117,7 +117,7 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/stormbringer_hooks.asm": "3fe8428331b52efa",
+   "asm/stormbringer_hooks.asm": "028790ce85f62d11",
    "docs/profiles/stormbringer.json": "ce8f74ad82ba7f65",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -138,22 +138,22 @@
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stormbringer.py": "fe2bbb409e974644",
+   "nexclash/stormbringer.py": "a8004cead692b771",
    "nexclash/userflow.py": "6779aabcf5d969cf",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "994ba06ba55f5ad1",
+   "recipe": "69646f709bdfe823",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/stormbringer_hooks.asm": "3fe8428331b52efa",
+   "asm/stormbringer_hooks.asm": "028790ce85f62d11",
    "docs/profiles/stormbringer.json": "ce8f74ad82ba7f65",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -174,16 +174,16 @@
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stormbringer.py": "fe2bbb409e974644",
+   "nexclash/stormbringer.py": "a8004cead692b771",
    "nexclash/userflow.py": "6779aabcf5d969cf",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "994ba06ba55f5ad1",
+   "recipe": "69646f709bdfe823",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  }
 }
