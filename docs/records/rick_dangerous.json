@@ -88,8 +88,14 @@
   "engine_col": "rick_dangerous (rick_dangerous.md)",
   "build": "Rick Dangerous 1.0 (TAP target), sprite build ed28d56e: every figure a 4-bit sprite in one colour (the scenery's ink at its centre), black lines, clipped at foreground and HUD cells as the game does",
   "software": "Lockstep replay of the whole recording (59,867 frames): registers, RAM and every picture; JNext pace +0.00% over 600 updates, soak and flicker clean; 11 negative controls detected; 5 trainers checked in play",
-  "hardware": "untested",
-  "next": "the owner's test of the test copy (~/nxc-test/Rick Dangerous 1.0 test); then colour sheets and recolour (Enhanced)"
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Rick Dangerous 1.0. Open: game over and lost-life paths unrecorded; colour sheets.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:rick_dangerous"
