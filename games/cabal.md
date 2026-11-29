@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1, renderer feasibility. On `add-cabal` at `b120e9f7`, the shared pixel-ownership code is present. Boss 2 passed the host display comparison. The original third-boss truck plot supplies a solid rectangle for each part. The remaining input is a source-backed truck/scenery boundary, or an explicit owner decision accepting six separately authored masks. The original 128K game and the four checked trainers are in the owner's Trainer diagnostic folder.
+Round 3 reached an early stage 2 diagnostic. The retail NEX publishes the masked player using hardware sprites. The boss 3 truck keeps its original look on the ULA under the owner's per-figure decision. Cabal 1.0 is unreleased. The latest street capture still has 11 extra sprite samples at one frame boundary, and the interrupt gap exceeds the limit. Raw artwork in bosses 4 and 5 needs an independently checked separation of figure and scenery. See “Round 3” below.
 
-Round 2 can be reproduced in the Cabal pilot work folder with this checkout on PYTHONPATH. Run `python boss2_depth_trial.py tmp/boss2-encounter.rzx`, `python truck_source_trial.py`, `python truck_source_trial.py resident`, `python truck_plot_trace.py` and `python masked_atlas_trial.py`. Each reads the original game or recording. The output is host evidence. Resuming release work requires resolving truck ownership, then building and testing the integrated renderer.
+Resume from the retail file and the four checked trainers. The diagnostic build entry is `nexclash.cabal.build(source, output, screen)`. In the Cabal pilot work folder, `round3_build.py` performs the boot checks, `player_atlas_trace.py` traces the full recording, and `player_readback.py` decodes JNext frame snapshots. Use `raw_boss_trial.py`, `raw_backing_trial.py`, `raw_boss_ownership.py` and `alternate_boss_masks.py` for the other raw figures. The round 2 submarine test is `boss2_depth_trial.py tmp/boss2-encounter.rzx`.
 
 ## Inputs and packaging
 
@@ -58,7 +58,35 @@ Across all 84,718 recording frames, the four mask/image plot paths ran 147,403 t
 
 For example, bit 7 of donor byte $E612 becomes bit 7 of live image byte $F312. It overwrites the background at $E846 on its way to $4A46. Labelling that bit scenery or truck gives identical stored bytes on both test backgrounds. The game supplies the overwrite value. Assigning the pale surround to scenery while retaining pale truck details needs another source for the boundary. Connected-colour inference would make that artistic decision.
 
-The owner's release choices are the original colours and black lines, every figure including effects and pickups, no white outline, cheats off, DivMMC automap off and 128-sprite setup. Enhanced colours come later. Scenery, text and the HUD retain the original depth. No exception was assumed to release a partial conversion.
+At the end of round 2 the owner had approved the original colours and black lines, all figures including effects and pickups, no white outline, cheats off, DivMMC automap off and 128-sprite setup. In round 3 the owner explicitly assigned the boss 3 truck to the ULA. Enhanced colours come later.
+
+### Round 3. Integrated player and truck routing
+
+The diagnostic builds from the original Ocean snapshot. Four guarded sites in bank 2 preserve the native draw, restore and XOR loops. The assembler installs the hooks in the alternate ROM. The setup hides 128 sprite slots and loads the packed atlas once. The renderer uses the retail player's preserve and image bytes, including covered pixels whose value already matches the background. The palette uses normal Spectrum white and opaque black, the colours of attribute $07, the most frequent player cell attribute (289,026 of 382,140 cell samples). Transparent pixels have their own index. This diagnostic picks one observed palette for the player.
+
+Across 84,718 original replay frames, all 19,107 masked player draws used bank 0. All 15 poses matched the retail source. Each pose uses six 16 by 16 patterns for a 32 by 40 figure, or 90 preloaded patterns in all. When a shot or explosion crosses the player, the hook compares only the intersecting rows with the actual game bitmap. Local pattern changes expose odd XOR parity and restore the texels when it cancels. The diagnostic still runs the original plots on their native RAM.
+
+The profile selects the ULA for `boss3_truck`. The build installs no truck hook and allocates no truck patterns. The host raw-row adapter can accept a supplied silhouette for a sprite route. A future native truck sprite publisher is still required to enable that mode on the machine. In 2,750 frames the original truck made 292,944 raw stores, and 295,114 tagged bytes reached the ULA (a byte can be presented more than once).
+
+### Round 3. Two more raw boss plotters
+
+The fourth boss draws three gun emplacements with four 48 by 24 images. The fifth draws a large gun and five smaller parts with seven images (72 by 8, 12, 20 or 24 and 24 by 8, 16 or 24). The artwork matches the retail bank 7 donor and both retail tape formats. Calls entered the actual native routines at $B3BF and $B3DD. Across 1,890 and 1,450 original frames respectively, all 98,784 and 152,256 stores matched their source byte. Calling each pose on $00 and $FF backing reproduced all 11 rectangles. Both native loops overwrite every bit inside their rectangles.
+
+A candidate that let scenery show through edge-connected pale pixels lost 40,538 original bit samples in 12,830 presented bytes in boss 4 and 3,932 in 2,119 bytes in boss 5. The checks track every intervening write to the strip. Retaining the original overwrite underneath the sprite fixes this bitmap error for either ownership decision. It still leaves a choice of colour at 16,509 and 35,098 presented margin samples where the native cell ink differed from normal white. For example, boss 4 byte $F38C became $FF at ULA $4F79 in a yellow cell ($46). Boss 5 byte $F542 became $FF at $489C in a green cell ($04).
+
+The pristine backing at $F600 is also insufficient to identify every owner. Comparing the same source bit at every draw left 954 bits of the four proposed boss 4 interiors and 1,599 bits of the seven boss 5 interiors always equal to their backing. The four regular interleaved-mask producers ran 147,403 times over the full recording and yielded 71 distinct graphics or modes. Searching both horizontal orientations and both solid backgrounds found zero whole-pose or embedded-figure matches against the eleven images. The two first-boss 64 by 24 masked poses also yielded zero matches. These searches cover the tested producers. The surviving question is which pale and scenery-texture pixels should take the figure palette when clash is removed, especially in the upper rows of the fifth boss's 72-pixel art. Finishing this part needs a source-backed boundary or owner-approved silhouettes. Boss 3 is the sole approved ULA exception.
+
+### Round 3. Diagnostic checks
+
+Retail NEX MD5 `6e4cefc1c9de176fb7978d95f8c1277f`. Normal and NEXLOAD boots matched the expected state. The retail startup tail is 54 bytes from $6500 and resumes at $DEA4. Both boot checks also passed for the street and fourth-boss bookmarks. DivMMC automap was off on all three. The NXC packed four sites and rebuilt all 16 trainer selections exactly, including the 6,912-byte retail loading picture. OverSpec reached the four-trainer menu, loading picture and live street play from the diagnostic NXC.
+
+JNext 1.1.104 ran the street bookmark using Sinclair joystick 2 input. The solid-atlas control hid 24 changed samples in three of 100 frame ends. Repairing whole intersecting tiles left four missing samples in one of 300 frame ends. Updating just the intersecting bytes left 11 extra samples, zero missing and zero wrong binary colours on the common coverage, across 300 frames and 167,957 displayed player samples. At frame 135 the original player was still drawing ($8F07, SP in the image). Hardware slots already showed rows it had yet to write. The native player samples black and white here. The readback compares actual hardware coverage against the retail mask and the logical bitmap at that frame boundary. This check does not establish other figures' palette or coverage.
+
+On the latest diagnostic, the pace tool ran 600 update intervals and first detected a state difference at update 71. The common prefix contained sixty updates in complete 20-update windows. Penalties were +0.33% overall, −0.02% in the quiet third, −0.25% in the busy third and +1.29% in the worst window. The longest interrupt gap across the run rose from 182.3 to 263.4 ms (+81.1 ms against a +5 ms limit). The earlier whole-tile repair had a +2.55% worst window. Flicker over 300 frames found zero visible out-of-step frames, zero vanished figures and one four-cell attribute transient versus zero in the control.
+
+All 16 trainer selections also ran on the player diagnostic in both the street and boss 3. All 32 play trials passed the life, inventory, throw and bullet-hit assertions. For the saved boss 3 start, the lives trial applied the bank-7 edit to its already-installed copy as well. The stock full-recording donor test covers that installation path.
+
+The 15-minute paired street soak reached frame 45,000 with zero emulator errors or build freeze, loop or crash findings. The build produced 430 distinct pictures from 451 captures and the original produced 424. The sheet shows play, the continue prompt, menus and restarted play. It also shows the gray player sprite over the high-score table at frames 6,000 and 36,000 and beside the title menu at 9,000. Those screens need an explicit sprite retirement path. In the pilot work folder, see `tmp/soak-continue/sheet.png` and `tmp/soak-continue/RESULT.txt`.
 
 ## Trainers and stock diagnostic
 
@@ -77,7 +105,7 @@ The stock NEX resumed at $DEA4 in both boot models. The tail occupied $6500 to $
 
 ## Release and hardware checklist
 
-The sprite build still needs the conversion recipe, source-guarded hooks, profile, engine registry entry, release NXC and full verify/stamp. Its gate requires pace within ±2% overall, in the reported thirds and in the worst window, interrupt-off extension at most 5 ms, soak and flicker checks. On hardware check shot/boss and shot/player crossings, truck margins against scenery, cursor colours after motion, pickups, level transitions, sound and trainer persistence. The owner's test folder contains only the stock trainer diagnostic.
+The owner's test folder contains the player sprite diagnostic, its matching retail snapshot, five OverSpec captures, the original trainer diagnostic and a README. The release needs the remaining street figures, pickups, shots and explosions on the sprite layer, the submarine XOR rule on the machine, and the other boss publishers. Check screen and strip reads, colours, retirement and publication over all 84,718 frames. A staged display update coordinated with the native renderer is needed to address the partially drawn player. Recheck pace, interrupt gaps, soak and flicker on the complete build before registering it, generating a release record and stamping it. On hardware check shots crossing figures, the original truck, cursor colours, level transitions, sound and trainers.
 
 ## Lessons
 
@@ -85,6 +113,9 @@ The sprite build still needs the conversion recipe, source-guarded hooks, profil
 - [local: boss source] Change all five bank-7 lives donors. A POKE at the live destination is overwritten when the level loads.
 - [local: boss compositing] Carry the firing ports and direct explosions through hull coverage with XOR parity. Transfer the parity along with the strip on each copy and restore.
 - [local: truck art] Trace the donor as well as the final store and run the plot on opposite backgrounds. All six raw truck images erase their full rectangle. Their internal colour ownership remains unspecified.
+
+- [local: Cabal player publication] Check the CPU PC and SP in a failing frame. A fully correct atlas can cover rows before the original SP-driven loop has drawn them.
+- [local: Cabal raw boss parts] Check the pristine backing as well as two solid fills. Matching the stored bit on every draw can still leave its figure palette undetermined.
 
 ## Technique use
 
@@ -105,3 +136,5 @@ The sprite build still needs the conversion recipe, source-guarded hooks, profil
 2026-11-28. Stages 0 and 1, intake complete and display feasibility open. About 20 minutes, roughly 60 tool batches, zero user rounds.
 
 2026-11-28. Round 2, stage 1. Replayed the submarine encounter, traced the truck donor and tested all six native plots on opposite backgrounds. Release blocked on the truck/scenery boundary.
+
+2026-11-28. Round 3, early stage 2. Built and measured the player diagnostic, retained the original third-boss truck and traced the two later raw producers. The player diagnostic failed the release gate.
