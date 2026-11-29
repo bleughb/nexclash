@@ -30,6 +30,7 @@ plot_start:
         pop af
         ld (game_speed),a
         call pace_begin
+        call open_shadow
         nextreg $56,0
         pop ix
         pop hl
@@ -48,6 +49,9 @@ plot_end:
         push hl
         nextreg $56,30
         call flush_queue
+        nextreg $69,0
+        xor a
+        ld (prefix_mode),a
         nextreg $55,5
         ld a,(game_speed)
         ld hl,(pace_target)
@@ -120,11 +124,12 @@ masked_store:
         push de
         push hl
         nextreg $56,30
+        ld (bitmap_value),a
+        ld (bitmap_address),hl
         ld a,1
         ld (display_busy),a
         call timed_fragment
         call fragment_done
-        nextreg $54,4
         nextreg $55,5
         nextreg $56,0
         pop hl
@@ -169,40 +174,41 @@ transfer_gate:
 .run:   jp (hl)
 ; Called at a game CALL, once for the whole character/string. Preserve A
 ; (the character) and the registers expected at the original print entry.
-        MACRO PRINT_GATE name, ownerbase, original
-name:   push af
-        nextreg $56,30
-        IF ownerbase == 4
-        ld a,4
-        ELSE
+pickup_gate:
+        push af
         ld a,($e36a)
-        add a,ownerbase
-        ENDIF
+        add a,96
         add a,a
-        ld (print_id),a
-        IF ownerbase == 4
+        jr print_gate
+bolt_gate:
+        push af
+        ld a,8
         nextreg $55,46
         ld (shot_print),a
         nextreg $55,5
-        ENDIF
+print_gate:
+        nextreg $56,30
+        ld (print_id),a
+        push bc
+        HLIB_SPEED_IN_SP
+        pop af
+        ld (print_speed),a
+        pop bc
         nextreg $56,0
         pop af
-        call original
+        call $fa59
         push af
         nextreg $56,30
         xor a
         ld (print_id),a
-        IF ownerbase == 4
         nextreg $55,46
         ld (shot_print),a
         nextreg $55,5
-        ENDIF
+        ld a,(print_speed)
+        nextreg 7,a
         nextreg $56,0
         pop af
         ret
-        ENDM
-        PRINT_GATE pickup_gate,96,$fa59
-        PRINT_GATE bolt_gate,4,$fa59
 
 ; PO-CHAR before LD A,8 / AND A. Its inner loop branches to $0BB7.
 ; Each aligned character occupies one tile. Most scenery prints touch
@@ -217,40 +223,7 @@ char_gate:
         ld a,(print_id)
         or a
         jr nz,.work
-        push hl
-        ld hl,print_count
-        inc (hl)
-        jr nz,.counted
-        inc hl
-        inc (hl)
-.counted:
-        pop hl
-        push hl
-        push bc
-        ld a,h
-        and 8
-        rlca
-        rlca
-        rlca
-        ld b,a
-        ld a,l
-        and $c0
-        rrca
-        rrca
-        or b
-        ld b,a
-        ld a,l
-        and 31
-        srl a
-        or b
-        ld c,a
-        ld b,0
-        ld hl,active_tiles
-        add hl,bc
-        ld a,(hl)
-        pop bc
-        pop hl
-        or a
+        call occupied_glyph_tile
         jr nz,.work
         nextreg $56,0
         jp .resume
@@ -348,6 +321,7 @@ next_logical    EQU $a900
 display_source  EQU $a500
 shot_print      EQU $a700
 any_split       EQU $a701
+attr_calls      EQU $a702
 
 attr_print:
         ld de,($5c8f)
@@ -399,6 +373,9 @@ attr_read:
         cp $59
         jr nz,.ordinary
         nextreg $55,46
+        ld a,(attr_calls)
+        inc a
+        ld (attr_calls),a
         ld h,high valid
         ld a,(hl)
         or a
@@ -526,6 +503,15 @@ room_paint:
         ld (hl),e
         nextreg $56,30
         jp forget_saved_colour
+update_clock:
+        push af
+        nextreg $56,30
+        call reset_plot_debt
+        nextreg $56,0
+        pop af
+        ld hl,15
+        jp $a7fa
+
 dot_gate:
         push hl
         push af
@@ -548,14 +534,75 @@ rom_end:
 
 ; Select the ink for the following eight rows before the native printer
 ; paints the attribute. The row hook receives each native glyph byte.
+reset_plot_debt:
+        xor a
+        ld (HLIB_V_PACE+4),a
+        ld (HLIB_V_PACE+5),a
+        ld (print_count),a
+        ld (print_count+1),a
+        nextreg $55,46
+        ld (attr_calls),a
+        nextreg $55,5
+        ret
+
+occupied_glyph_tile:
+        push hl
+        ld hl,print_count
+        inc (hl)
+        jr nz,.counted
+        inc hl
+        inc (hl)
+.counted:
+        pop hl
+        push hl
+        push bc
+        ld a,h
+        and 8
+        rlca
+        rlca
+        rlca
+        ld b,a
+        ld a,l
+        and $c0
+        rrca
+        rrca
+        or b
+        ld b,a
+        ld a,l
+        and 31
+        srl a
+        or b
+        ld c,a
+        ld b,0
+        ld hl,active_tiles
+        add hl,bc
+        ld a,(hl)
+        pop bc
+        pop hl
+        or a
+        ret
+
 print_glyph:
+        push hl
         ld a,(print_id)
         or a
-        ret z
+        ld a,15
+        jr z,.shade
         call merged_ink
-.store: add a,a
+.shade: add a,a
         add a,a
-        ld (glyph_bits+1),a
+        add a,a
+        add a,a
+        ld (glyph_shade+1),a
+        pop hl
+        call strip_address
+        ld (glyph_pointer),hl
+        ld (glyph_tile+1),a
+        rlca
+        rlca
+        and 1
+        add a,44
+        ld (glyph_page+3),a
         ret
 
 merged_ink:
@@ -614,74 +661,82 @@ glyph_row:
         ld c,a
         ld a,1
         ld (display_busy),a
+glyph_page: nextreg $54,44
+        ld de,(glyph_pointer)
         ld a,(print_id)
         or a
-        jr nz,.address
         ld a,c
+        jr nz,glyph_bits_ready
         cpl
         and b
-        ld c,a
-.address:
-        push bc
-        ex de,hl
-        call strip_address
-        ld (paint_tile),a
-        rlca
-        rlca
-        and 1
-        add a,44
-        nextreg $54,a
-        pop bc
-        ld e,l
-        ld d,h
-        ld h,high glyph_pairs
-        ld b,4
-        ld ixh,0
+glyph_bits_ready: ld c,a
+        and 15
+glyph_shade: or 0
+        ld l,a
+        ld h,high glyph_right
+        push hl
+        ld a,c
+        swapnib
+        xor l
+        and 15
+        xor l
+        ld l,a
+        ld b,0
         ld a,(print_id)
         or a
-        jr z,glyph_scenery
-figure_pair:
-        ld a,c
-        rlca
-        rlca
-        ld c,a
-        and 3
-glyph_bits: or 0
-        ld l,a
+        jr z,.keep
+        MACRO STORE_PAIR
         ld a,(de)
         xor (hl)
-        or ixh
-        ld ixh,a
+        or b
+        ld b,a
         ld a,(hl)
         ld (de),a
         inc de
-        djnz figure_pair
-        jr glyph_changed
-glyph_scenery:
-        ld a,c
-        rlca
-        rlca
-        ld c,a
-        and 3
-        or 60
-        ld l,a
+        ENDM
+        ; Each page supplies a pair of the current nibble, high pair first.
+        inc h
+        STORE_PAIR
+        dec h
+        STORE_PAIR
+        pop hl
+        inc h
+        STORE_PAIR
+        dec h
+        STORE_PAIR
+        jr .next
+.keep:
+        MACRO KEEP_PAIR
         ld a,(de)
         and (hl)
-        ld l,a
+        ld c,a
         ld a,(de)
-        xor l
-        or ixh
-        ld ixh,a
-        ld a,l
+        xor c
+        or b
+        ld b,a
+        ld a,c
         ld (de),a
         inc de
-        djnz glyph_scenery
-glyph_changed:
-        ld a,ixh
+        ENDM
+        inc h
+        KEEP_PAIR
+        dec h
+        KEEP_PAIR
+        pop hl
+        inc h
+        KEEP_PAIR
+        dec h
+        KEEP_PAIR
+.next:  ex de,hl
+        ld de,4
+        add hl,de
+        ld (glyph_pointer),hl
+        ld a,b
         or a
         ret z
-        ld a,(paint_tile)
+glyph_tile: ld a,0
         jp mark_fragment
+glyph_pointer: dw 0
 
  ; The two native CALL $22DF sites erase and redraw each travelling star.
  ; The energy bars also use PLOT. They stay on the ULA.
@@ -800,24 +855,30 @@ restore_game:
 restore_prepare:
         ; A saved or live figure can cover this byte. All eight ZX
         ; scanline pages use the same character row and column in L.
-        ld bc,0
-.loop:  ld l,c
-        ld h,high row_tile
-        ld a,(hl)
-        or 64
-        ld e,a
-        ld d,0
-        ld hl,active_tiles
-        add hl,de
-        ld a,(hl)
-        ld hl,saved_tiles
-        add hl,de
+        push ix
+        ld ix,restore_touch
+        ld hl,active_tiles+64
+        ld de,saved_tiles+64
+        ld c,4
+.band:  ld b,16
+.pair:  ld a,(de)
         or (hl)
-        ld l,c
-        ld h,high restore_touch
-        ld (hl),a
-        inc c
-        jr nz,.loop
+        ld (ix+0),a
+        ld (ix+1),a
+        ld (ix+32),a
+        ld (ix+33),a
+        inc hl
+        inc de
+        inc ix
+        inc ix
+        djnz .pair
+        push de
+        ld de,32
+        add ix,de
+        pop de
+        dec c
+        jr nz,.band
+        pop ix
         ret
 restore_native:
 .loop:  push af
@@ -871,50 +932,54 @@ timed_fragment:
         ; The native IX runs from $5B00 through 16 or 96 source bytes.
         ld a,ixl
         or a
-        call z,prepare_plot
-        ld a,($e759)
-        ld hl,row_bytes_left
-        cp (hl)
-        call z,wait_for_row
+        call z,prepare_and_map
         ld hl,(next_fragment)
         ld a,(hl)
         ld (paint_tile),a
+        ld e,a
+        ld d,0
         inc hl
-        rlca
-        rlca
-        and 1
-        add a,44
-        nextreg $55,a
-        ld e,(hl)
+        ld c,(hl)
         inc hl
-        ld d,(hl)
+        ld b,(hl)
         inc hl
-        set 5,d
-        ld c,0
-        DUP 4
-        ld a,(de)
-        xor (hl)
-        or c
-        ld c,a
-        ld a,(hl)
-        ld (de),a
-        inc hl
-        inc de
-        EDUP
         ld (next_fragment),hl
         ld a,c
         or a
         jr z,.count
-        ld a,(paint_tile)
+        ld hl,requested_length
+        add hl,de
+        ld (hl),c
+        ld hl,requested_visible
+        add hl,de
+        ld (hl),b
+        ld a,e
         call mark_fragment
-.count: ld a,(row_bytes_left)
+.count: call stage_bitmap
+        ld a,ixl
+last_change: cp 0
+        jr nz,.more
+        call wait_for_row
+        call flush_queue
+        ; The ordinary row end advances the deadline only once.
+        ld a,1
+        ld (waited),a
+.more:  ld a,(row_bytes_left)
         dec a
         ld (row_bytes_left),a
         ret nz
         ld a,($e759)
         ld (row_bytes_left),a
-        ; A dirty tile only needs uploading here if its rows are about to be
-        ; scanned. The plot return and the original IM 1 edge also drain it.
+        ld a,(waited)
+        or a
+        call z,wait_for_row
+        xor a
+        ld (waited),a
+        ld a,(row_parity)
+        inc a
+        and 3
+        ld (row_parity),a
+        jp z,flush_queue
         ld a,(HLIB_V_PACE+1)
         or a
         ret nz
@@ -923,38 +988,60 @@ timed_fragment:
         ld b,a
         ld a,(HLIB_V_PACE)
         sub b
-        add a,12
-        cp 30
+        add a,10
+        cp 28
         ret nc
         jp flush_queue
+waited: db 0
+row_parity: db 0
 
+prepare_and_map:
+        call prepare_plot
+        nextreg $54,4
+        ret
 prepare_plot:
+        xor a
+        ld (row_parity),a
+        ld (waited),a
+        ld (last_change+1),a
+        push hl
+        ld hl,saved_tiles+64
+        ld b,64
+        xor a
+.saved: or (hl)
+        inc hl
+        djnz .saved
+        ld hl,compose_fragment
+        jr nz,.known
+        ld hl,compose_empty
+        nextreg $54,52
+.known: ld (compose_select+1),hl
+        pop hl
         push ix
         ld de,fragments
         ld (next_fragment),de
         ld (write_fragment),de
+        ld a,($e75e)
+        ld (plot_mask+2),a
+        call cell_info
         ld a,($e752)
-.next_row:
+prepare_row:
         push af
         push hl
         ld a,($e759)
         ld (row_bytes_left),a
         ld b,a
-.next_byte:
+prepare_byte:
         push bc
         push hl
-        ld a,($e75e)
-        cp 16
-        ld c,(ix+16)
-        jr z,.small
-        ld c,(ix+96)
-.small: ld b,(ix+0)
-        call compose_fragment
+plot_mask: ld c,(ix+96)
+        ld b,(ix+0)
+compose_select: call compose_fragment
         inc ix
         pop hl
         inc hl
         pop bc
-        djnz .next_byte
+        djnz prepare_byte
         pop hl
         inc h
         ld a,h
@@ -963,16 +1050,185 @@ prepare_plot:
         ld a,l
         add a,32
         ld l,a
-        jr c,.advance
+        jr c,.band
         ld a,h
         sub 8
         ld h,a
+.band:  call cell_info
 .advance:
         pop af
         dec a
-        jr nz,.next_row
+        jr nz,prepare_row
         pop ix
         ret
+
+ ; Page 52 contains two consecutive pair tables per original ink. When the
+ ; saved plane is empty the whole masked row comes directly from four lookups.
+ ; Until the first native store, the drained bitmap journal is scratch.
+ ; Four consecutive columns select distinct entries even across a tile boundary.
+cell_info:
+        push hl
+        ld a,h
+        and $18
+        rlca
+        rlca
+        rlca
+        ld (cell_band+1),a
+        ld a,h
+        rrca
+        rrca
+        rrca
+        and 3
+        or $58
+        ld h,a
+        ld a,($e759)
+        ld b,a
+        nextreg $55,46
+.cell:  push hl
+        ld a,h
+        cp $59
+        jr nz,.colour
+        ld h,high valid
+        ld a,(hl)
+        or a
+        ld h,$59
+        jr z,.colour
+        ld h,high logical
+.colour:
+        ld a,(hl)
+        ld e,a
+        and 7
+        add a,a
+        bit 6,e
+        jr z,.normal
+        or 16
+.normal: or $80
+        ld h,high bitmap_link
+        ld (hl),a
+        ld h,high row_tile
+        ld a,(hl)
+cell_band: or 64
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,active_tiles
+        add hl,de
+        ld a,(hl)
+        pop hl
+        or a
+        ld a,e
+        jr z,cell_store
+        or $80
+cell_store:
+        ld h,high bitmap_link+1
+        ld (hl),a
+        pop hl
+        inc l
+        djnz cell_info.cell
+        pop hl
+        ret
+
+compose_empty:
+        ld a,h
+        ld h,high bitmap_link
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+        ld h,a
+        ld a,e
+        ld (empty_colour+1),a
+        ld a,d
+        ld (empty_tile+1),a
+        or c
+        ; For an inactive tile and an empty stencil the packed row remains zero.
+        bit 7,d
+        jr nz,.compose
+        ld a,c
+        or a
+        jr nz,.compose
+        ld hl,(write_fragment)
+        ld (hl),d
+        inc hl
+        ld (hl),a
+        inc hl
+        inc hl
+        ld (write_fragment),hl
+        ret
+.compose:
+        ld a,h
+        and 7
+        rlca
+        rlca
+        rlca
+        ld e,a
+        ld h,high row_low
+        ld a,(hl)
+        or e
+        ld e,a
+        inc h
+        ld d,(hl)
+empty_tile: ld a,0
+        and 127
+        ld hl,(write_fragment)
+        ld (hl),a
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        set 5,d
+        push de
+        rlca
+        rlca
+        and 1
+        add a,44
+        nextreg $55,a
+        inc hl
+        ld (hl),a
+        push hl
+        inc hl
+        ex de,hl
+        ld a,c
+        or a
+        jr nz,empty_ink
+        DUP 4
+        ld (de),a
+        inc de
+        EDUP
+        jr empty_finish
+empty_ink:
+        ld a,b
+        swapnib
+        xor c
+        and 15
+        xor c
+        ld l,a
+empty_colour: ld h,$80
+        ld a,(hl)
+        ld (de),a
+        inc de
+        inc h
+        ld a,(hl)
+        ld (de),a
+        inc de
+        ; The low nibble lookup needs mask in the high half, art in the low.
+        ld a,c
+        swapnib
+        xor b
+        and $f0
+        xor b
+        ld l,a
+        dec h
+        ld a,(hl)
+        ld (de),a
+        inc de
+        inc h
+        ld a,(hl)
+        ld (de),a
+        inc de
+empty_finish:
+        pop hl
+        pop de
+        jp prefix_prepare
 
 compose_fragment:
         ; The masked blitter has no colour argument. Its ink is the ink in
@@ -1018,6 +1274,7 @@ compose_fragment:
         inc hl
         ld (hl),d
         inc hl
+        inc hl
         ex de,hl
         pop hl
         ld a,c
@@ -1029,7 +1286,69 @@ compose_fragment:
         jr .ready
 .masked:
         call compose_masked
-.ready: ld (write_fragment),de
+.ready: ld hl,(write_fragment)
+        ld a,(hl)
+        rlca
+        rlca
+        and 1
+        add a,44
+        nextreg $55,a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        set 5,d
+        inc hl
+prefix_prepare:
+        ld (write_fragment),hl       ; only the first three command bytes survive
+        push hl
+        inc hl
+        ld bc,0
+        DUP 4
+        ld a,(de)
+        xor (hl)
+        or c
+        ld c,a
+        ld a,(hl)
+        ld (de),a
+        or b
+        ld b,a
+        inc de
+        inc hl
+        EDUP
+        pop hl
+        dec hl                     ; +2 visibility, +1 length (zero for no change)
+        ld a,c
+        or a
+        jr nz,.changed
+        dec hl
+        ld (hl),a
+        ret
+.changed:
+        ld a,ixl
+        ld (last_change+1),a
+        dec de
+        ld a,e
+        and 127
+        inc a
+        dec hl
+        ld (hl),a                   ; bytes eligible for hardware publication
+        inc hl
+        ld a,b
+        or a
+        jr nz,.used
+        ; Rows already visited contain new texels, later rows still contain
+        ; their old texels. Determine visibility at this exact command.
+        ld a,e
+        and 128
+        ld e,a
+        ld b,128
+.check: ld a,(de)
+        or a
+        jr nz,.used
+        inc de
+        djnz .check
+.used:  ld (hl),a
         ret
 
 ; Restore uses live and saved packed pixels at the native machine address.
@@ -1174,6 +1493,7 @@ flush_queue:
         ld (hl),0
         ld (tile_id),a
         call publish_live
+        call publish_bitmap
         ld hl,(queue_end)
         jr .loop
 .done: xor a
@@ -1197,6 +1517,10 @@ tile_address:
         ld e,a
         ret
 publish_live:
+        ld a,(prefix_mode)
+        or a
+        jp nz,publish_prefix
+        ld a,(tile_id)
         call tile_address
         ld a,(tile_id)
         rlca
@@ -1206,12 +1530,36 @@ publish_live:
         nextreg $55,a
         ex de,hl
         ld (upload_addr),hl
-        ld b,128
+        ld a,(tile_id)
+        ld e,a
+        ld d,0
+        ld hl,visible_byte
+        add hl,de
+        ld c,(hl)
+        push hl
+        ld hl,(upload_addr)
+        ld a,l
+        or c
+        ld l,a
+        ld a,(hl)
+        or a
+        jr nz,.known
+        ld hl,(upload_addr)
+        ld b,16
         xor a
-.used:  or (hl)
-        jr nz,.visible
+.scan:  DUP 8
+        or (hl)
+        jr nz,.found
         inc hl
-        djnz .used
+        EDUP
+        djnz .scan
+        jr .known
+.found: ld c,l
+        res 7,c
+        ex (sp),hl
+        ld (hl),c
+        ex (sp),hl
+.known: pop hl
 .visible:
         ld c,a
         ld a,(tile_id)
@@ -1224,46 +1572,121 @@ publish_live:
         nextreg $34,a
         ld a,c
         or a
-        jr nz,.upload
+        jr nz,publish_upload
         nextreg $38,0
+publish_off:
         ret
-.upload:
+publish_upload:
+        ld a,(dma_configured)
+        or a
+        call z,configure_pattern_dma
         ld a,(tile_id)
         ; OUT 303B selects the 256-byte pattern; bit 7 selects its upper half.
         rrca
         ld bc,$303b
         out (c),a
         ld hl,(upload_addr)
-        ld (pattern_dma_source),hl
-        ld hl,pattern_dma
-        ld bc,(pattern_dma_end-pattern_dma)*256+$6b
-        otir
+        ld bc,$006b
+        ld a,$7d
+        out (c),a
+        out (c),l
+        out (c),h
+        ld a,128
+        out (c),a
+        xor a
+        out (c),a
+        ld a,$cf
+        out (c),a
+        ld a,$87
+        out (c),a
         ld a,(tile_id)
         nextreg $34,a
-        and 15
-        rlca
-        rlca
-        rlca
-        rlca
-        add a,32
-        nextreg $35,a
-        ld a,0
-        adc a,0
-        nextreg $37,a
-        ld a,(tile_id)
-        and $70
-        add a,32
-        nextreg $36,a
-        ld a,(tile_id)
         srl a
         or $c0
         nextreg $38,a
+publish_on:
+        ret
+ ; The blitter walks each tile top to bottom and left to right. Earlier
+ ; texels can be resent, while later texels stay in the hardware pattern.
+publish_prefix:
         ld a,(tile_id)
+        ld e,a
+        ld d,0
+        ld hl,active_tiles
+        add hl,de
+        ld c,(hl)
+        push hl
+        ld hl,requested_visible
+        add hl,de
+        ld b,(hl)
+        pop hl
+        ld (hl),b
+        ld a,b
+        or a
+        jr z,.hide
+        ld a,c
+        or a
+        jr nz,.ready
+        ; A hidden pattern may contain stale bytes after a scenery erase.
+        ; Zero its whole pattern before exposing a partial first upload.
+        push de
+        ld hl,clear_pattern
+        ld e,128
+        call upload_prefix
+        pop de
+.ready: ld hl,requested_length
+        add hl,de
+        ld b,(hl)
+        ld a,e
+        call tile_address
+        ex de,hl
+        ld a,(tile_id)
+        rlca
+        rlca
         and 1
+        add a,44
+        nextreg $55,a
+        ld e,b
+        call upload_prefix
+        ld a,(tile_id)
+        nextreg $34,a
+        srl a
+        or $c0
+        nextreg $38,a
+        jp publish_on
+.hide:  ld a,(tile_id)
+        nextreg $34,a
+        nextreg $38,0
+        jp publish_off
+upload_prefix:
+        ld a,(tile_id)
         rrca
-        rrca
-        or $80
-        nextreg $39,a
+        ld bc,$303b
+        out (c),a
+        ld bc,$006b
+        ld a,$7d
+        out (c),a
+        out (c),l
+        out (c),h
+        out (c),e
+        xor a
+        out (c),a
+        ld a,$cf
+        out (c),a
+        ld a,$87
+        out (c),a
+        ret
+prefix_mode: db 0
+requested_length: ds 128
+requested_visible: ds 128
+clear_pattern: ds 128
+dma_configured: db 0
+configure_pattern_dma:
+        ld a,1
+        ld (dma_configured),a
+        ld hl,pattern_dma
+        ld bc,(pattern_dma_end-pattern_dma)*256+$6b
+        otir
         ret
 pattern_dma:
         db $83,$c3,$7d
@@ -1271,9 +1694,119 @@ pattern_dma_source:
         dw 0,128
         db $14,$28,$ad
         dw $005b
-        db $82,$cf,$87
+        db $82
 pattern_dma_end:
+ ; Seed a private copy of the displayed screen before the plot's first write.
+ ; Only the masked loop displays bank 7. The original store still writes bank 5.
+open_shadow:
+        ld a,1
+        ld (display_busy),a
+        nextreg $55,14
+        ld hl,screen_dma
+        ld bc,(screen_dma_end-screen_dma)*256+$6b
+        otir
+        call configure_pattern_dma
+        ld a,1
+        ld (prefix_mode),a
+        nextreg $69,$40
+        nextreg $55,5
+        jp fragment_done
+screen_dma:
+        db $83,$c3,$7d
+        dw $4000,6912
+        db $14,$10,$ad
+        dw $a000
+        db $82,$cf,$87
+screen_dma_end:
+
+ ; IXL is the index of this byte in the native plot (0..95). A byte occurs
+ ; only once in that plot. Link changed bitmap bytes to their sprite tile.
+stage_bitmap:
+        ld hl,(bitmap_address)
+        ld a,(bitmap_value)
+        cp (hl)
+        ret z
+        ld e,a
+        ld a,(paint_tile)
+        ld c,a
+        ld b,0
+        ld hl,dirty
+        add hl,bc
+        bit 0,(hl)
+        jr nz,.pending
+        ld hl,(bitmap_address)
+        set 7,h
+        res 6,h
+        set 5,h
+        nextreg $55,14
+        ld (hl),e
+        ret
+.pending:
+        ld hl,bitmap_head
+        add hl,bc
+        ld d,(hl)
+        ld a,ixl
+        inc a
+        ld (hl),a
+        ld l,a
+        ld h,high bitmap_link
+        ld (hl),d
+        set 7,l
+        ld (hl),e
+        ld de,(bitmap_address)
+        inc h
+        ld (hl),d
+        res 7,l
+        ld (hl),e
+        ret
+
+ ; Hardware has taken this tile. Apply exactly its queued bytes to the
+ ; displayed copy. Game state, including IRQ-time bank 5 reads, stays native.
+publish_bitmap:
+        ld a,(tile_id)
+        ld e,a
+        ld d,0
+        ld hl,bitmap_head
+        add hl,de
+        xor a
+        cp (hl)
+        ret z
+        ld c,(hl)
+        ld (hl),a
+        nextreg $55,14
+.loop:  ld l,c
+        ld h,high bitmap_link
+        ld c,(hl)
+        set 7,l
+        ld a,(hl)
+        inc h
+        ld d,(hl)
+        res 7,l
+        ld e,(hl)
+        set 7,d
+        res 6,d
+        set 5,d
+        ld (de),a
+        ld a,c
+        or a
+        jr nz,.loop
+        ret
+bitmap_address: dw 0
+bitmap_value: db 0
+bitmap_head: ds 128
+visible_byte: ds 128
+
 pace_begin:
+        nextreg $55,46
+        ld a,(attr_calls)
+        ld d,12                  ; 1/16 lines for the guarded ATTR read
+        ld e,a
+        mul d,e
+        xor a
+        ld (attr_calls),a
+        nextreg $55,5
+        ex de,hl
+        call hlib_debt_add
         ld hl,(print_count)
         ld de,0
         ld (print_count),de
@@ -1305,10 +1838,10 @@ pace_begin:
         ex de,hl
         ld a,($e759)
         cp 2
-        ld de,24*60
+        ld de,25*60+128
         ld a,60
         jr nz,.interval
-        ld de,8*36
+        ld de,9*36+48
         ld a,36
 .interval:
         ld (row_step),a
@@ -1362,7 +1895,7 @@ row_target: dw 0
 row_bytes_left: db 0
 next_fragment: dw fragments
 write_fragment: dw fragments
-fragments: ds 96*7
+fragments: ds 96*3+5
 
 pace_large:
         dw 2965, 3519, 4074, 4628, 5182, 5736, 6291, 6845
@@ -1375,6 +1908,7 @@ HLIB_PACE_NL EQU 312
         DEFINE HLIB_PACE_LEAN
         INCLUDE "lib/hlib_pace.asm"
 
+print_speed: db 0
 print_id: db 0
 keep: db 0
 inverse: db 0
@@ -1413,9 +1947,17 @@ row_tile:
         DUP 256, x
         db ((x & $c0) >> 2) | ((x & 31) >> 1)
         EDUP
-glyph_pairs:
+glyph_right:
         DUP 16, shade
-        db 0,shade,shade*16,shade*17
+        DUP 16, nib
+        db ((nib >> 1) & 1)*shade*16 | (nib & 1)*shade
+        EDUP
+        EDUP
+glyph_left:
+        DUP 16, shade
+        DUP 16, nib
+        db ((nib >> 3) & 1)*shade*16 | ((nib >> 2) & 1)*shade
+        EDUP
         EDUP
 print_count: dw 0
 remember_attrs:
@@ -1820,6 +2362,8 @@ forget_saved_colour:
         pop de
         pop af
         jp strip_back
+        ALIGN 256
+bitmap_link: ds 512
 work_end:
         ASSERT work_end <= $e000
 
@@ -1862,8 +2406,27 @@ setup:
         djnz .palette
         nextreg $4b,0
         xor a
-.hide:  nextreg $34,a
+.hide:  ld e,a
+        nextreg $34,a
         nextreg $38,0
+        and 15
+        swapnib
+        add a,32
+        nextreg $35,a
+        ld a,0
+        adc a,0
+        nextreg $37,a
+        ld a,e
+        and $70
+        add a,32
+        nextreg $36,a
+        ld a,e
+        and 1
+        rrca
+        rrca
+        or $80
+        nextreg $39,a
+        ld a,e
         inc a
         cp 128
         jr nz,.hide

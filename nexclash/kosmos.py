@@ -12,6 +12,7 @@ from .comando_quatro import loading_nex
 # Each guard covers the whole instruction replaced. Keep these Kosmos-specific,
 # since other Atlantis games share the large blitter and the ROM print veneer.
 GATES = (
+    (0xa7f7, '210f00', 'update_clock'),
     (0xe700, '21005b', 'plot_start'),
     (0xe76a, '7723dd23', 'masked_store'),
     (0xe780, '210048', 'save_gate'),
@@ -70,6 +71,11 @@ class Patch:
         self.altrom_low = (25, bytes(rom[:8192]))
         self.extra_banks = {12: self.page + self.altrom_low[1], 15: work.ljust(16384, b'\0')}
         self.extra_banks[25] = bytes.fromhex(hooks['atlas'])
+        atlas = self.extra_banks[25]
+        # The empty-background composer addresses each colour byte by page and nibble key.
+        pairs = bytes(atlas[ink * 1024 + key * 4 + 2 + pair]
+                      for ink in range(16) for pair in range(2) for key in range(256))
+        self.extra_banks[26] = pairs.ljust(16384, b'\0')
         self.extra_banks.update((bank, bytes(16384)) for bank in range(20, 25))
 
     def branch(self, label, opcode=0xc3):

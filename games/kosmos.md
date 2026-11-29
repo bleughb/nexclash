@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2 renderer trial. Masked figures take the original ink in each cell. The launch stars use hardware sprites. In 240 keyed updates, 33 of 634 visibly changed plots still finished on a different video frame after aligning the updates to the original beam. The 300-frame check found zero vanished figures and two out-of-step frames. The first row at $48B5 provides a reproducible missed deadline. Release verification and physical hardware testing remain open.
+Stage 2 renderer trial. In 240 keyed updates, 621 of 634 changed plots finished on the original video frame. Three were early and ten late. The 300-frame check found zero scenery-first frames and zero one-frame figure losses. At pixel (172, 105), the sprite and displayed bitmap changed together within 0.011 ms, about 0.75 ms before the original. Release verification and physical hardware testing remain open.
 
 The private evidence directory is `2026-11-02-nexclash/pilot/runs/kosmos/to-test`. It contains the two free-running JNext timelines, original RZX oracle, captures, probes and REPORT.md. The inputs are under `NEXCLASH_REFERENCE/kosmos`. Rebuild the trial with the staged original and the pinned assembler.
 
@@ -11,7 +11,7 @@ python tools/asm2profile.py kosmos --check
 python -m nexclash.kosmos "$NEXCLASH_REFERENCE/kosmos/Kosmos (1989)(Atlantis Software).z80" kosmos-trial.nex --reference "$NEXCLASH_REFERENCE/kosmos" --package "Kosmos.nxc"
 ```
 
-The round 3 test copy is 20,642 bytes. Its SHA-256 is `70a513d4321d7f7e369713adb832f184ace7d2c1bd16a5c26d8ce7c8fc10ff61`. It reconstructs the TOSEC title build with tape screen, MD5 `82519fbe1a9ce16b33c9959852e953b1`. A newly encrypted package has a new nonce.
+The round 4 test copy is 22,102 bytes. Its SHA-256 is `24e2e9d7e645e69681b9f52b99e2ed274f9cea9c26197e0bd740eb2422fbfad7`. It reconstructs the TOSEC title build with tape screen, MD5 `761ba0e53ce89c0074ae1ef590ce329d`. A newly encrypted package has a new nonce.
 
 ## Inputs and stage log
 
@@ -53,7 +53,7 @@ The first trial used 17 guarded game sites covering the blitter, save and restor
 
 ## Round 2 renderer and checks
 
-The new build keeps the game bitmap in bank 5, with a sparse shadow for the logical shot attributes. ROM figure glyphs take their requested ink. The masked art has one ink plane and one mask. Its 256-entry atlas uses the actual shifted image and mask nibbles as keys. The same address, size and shift can select different pictures in RAM at $FF58. The masked colour choice is bright white on neutral cells, with opaque black mask pixels and no outline. Eighteen of the 19 visible sources were drawn at least once entirely in bright-white cells. Source $8E40 appeared just once across bright red and white. Its intended ink remains unresolved.
+The round 2 build kept the bitmap in bank 5 and shadowed shot attributes. ROM figures kept their requested ink. The masked renderer keyed its atlas to the shifted image and mask because $FF58 could hold different pictures. It used bright white with opaque black. Eighteen of the 19 visible sources appeared in entirely bright-white cells. The native colour trace in round 3 superseded that choice.
 
 Drawing runs at 28 MHz, returns the incoming speed and pays back time with the shared pace limiter. The live and saved packed pixels follow the game's bitmap copies and ROM overwrites. The shot shadow follows all eight guarded room-save writers. The ending scroll carries pixels through the game's 32-byte wrap buffer. Each changed tile uploads or hides as part of its producer. Thirty mutation checks on game instructions and five on the ROM rejected changed inputs. The assembler reproduced three blocks and 31 symbols.
 
@@ -70,9 +70,7 @@ The original changed pixels in 15,333 of 19,340 archive plots. Of these, 3,636 c
 
 The continuous archive differential checked all 55,747 RZX fields. All 6,912 logical screen bytes per field matched, as did all 58,086 observed game ATTR results. The clean scenery attributes differed from the native shot-painted attributes on 303 cell observations, all predicted. Across all 128 decoded hardware slots per field, the known-producer model recorded zero wrong sprite samples or stale slots. A second complete replay also matched all 288 bytes at $E300 through $E41F and all 2,048 saved bitmap bytes at every boundary. This replay imposes the native interrupt boundaries. The free-running display test above still fails.
 
-The 50-frame keyboard and 500-frame flash replay starts had zero logical screen, display attribute, sprite-colour or stale-slot errors. All 192 keyboard ATTR results agreed. A separately seeded live tile exercised transparent, black, bright white and yellow through two inversions at all four incoming speeds. Each pass checked all 6,144 bitmap bytes, 768 attributes, 256 hardware pattern nibbles and the returned MMU and speed.
-
-A negative control changed the atlas’s opaque white to black. The original logical screen still matched, but the hardware pattern comparison detected 5,870 wrong samples in 49 of 50 frames. On one changed masked store at $48B5, an IM 1 interrupt injected at each of 568 instruction boundaries preserved the register results, mapped pages, speed, packed pixels, hardware patterns and slots.
+The 50-field keyboard start and 500-field flash start passed. All 192 keyboard ATTR results agreed. A seeded tile survived two inversions at all four incoming speeds. Corrupting the white atlas produced 5,870 wrong sprite samples in 49 of 50 fields. All 568 forced IRQ placements at $48B5 preserved the measured CPU and display state.
 
 Both 15-minute runs reached 45,000 frames. The trial had 1,419 distinct pictures in 1,801 samples, the original 1,444. JNext found no freeze, loop or crash. The sheet shows room play, game over and restart. The evidence is in `round2-soak-sync.log` and `tmp/round2/soak-sync/sheet.png`.
 
@@ -82,15 +80,41 @@ The PLAYBOOK §3d review point applies. Batching and synchronous publication bot
 
 A native trace of the visible ink bits found just one single-colour masked source, $9B90, with 1,170 bright-white samples. The other 18 sources each crossed inks. Even $8E40, seen in just one plot, has 142 bright-white and 55 bright-red samples. The renderer takes the original logical ink at the destination cell when drawn, including brightness and the shot-attribute shadow. The separate mask keeps opaque black lines and restores saved pixels elsewhere. A generated 16 KiB table in bank 25 holds the 16 inks for every four-bit mask and ink combination. It contains no figure artwork.
 
-The two native starfield callers at $CDAC and $CE6C erased and drew 2,720 points each in the launch sequence. The ROM PLOT hook recognises the callers and updates individual sprite pixels. The original bitmap store still runs for every caller. The nine marked glyph sites retain sprite ownership for shots and item glyphs. The 1,332 HUD bar point plots, sequential caption prints at $CB21/$CB3D, room and ship construction, screen wipes, scroll and background flash continue on the ULA. A second call-stack trace resolved the 999 HUD bar plots at $B991 and most of the previously unassigned glyph prints. It leaves 131 nonblank glyph prints from 38 source addresses with no recognised game return address. Those prints remain on the ULA. Their role in moving effects is unresolved. The private `round3-audit.json` and `round3-effects.json` list the native producers and sample frames.
+The two starfield calls at $CDAC and $CE6C erased and drew 2,720 points each during launch. The ROM PLOT hook transfers these points to sprites and preserves the original bitmap store. Nine other sites mark shots and item glyphs. The ULA keeps the 1,332 HUD bar plots, captions at $CB21/$CB3D, room and ship construction, wipes, scroll and flash. Of the HUD plots, 999 came from $B991. Round 4 identifies the last 131 glyph prints below. See the private `round3-audit.json` and `round3-effects.json`.
 
 The hook prepares per-byte colour and mask data from the game's shifted image. It waits on a raster-line target during each row and publishes dirty tiles near their scan, on interrupts or at plot end. Both free-running JNext traces matched all 892 plot keys, every bitmap address, and the old and new byte values. Of 634 changed plots, 601 finished on the original frame, 14 early and 19 late. The native row-fetch comparison brackets each hardware transfer by its beginning and end and allows a full scanline on either side. Of 27,052 changed bytes, 23,863 were on the original picture, 2,694 were outside the margin across 156 plots and 495 were too close to classify. The original wrote $48B5 at 10.321 ms in update 1. Hardware publication ended at 11.177 ms. A separate paired OverSpec raster test from the same PC and beam position found ink/black differences in nine of 80 scanned figure crops over 40 starting phases.
 
 Pace on 240 updates and every 80-update third passed. Whole +0.22%, quiet −0.05%, middle −0.01%, busy +0.62%. The maximum interrupt gap was 39.9 ms on each side. Five game bytes agreed throughout. During frames 80 through 379, the figure never vanished for a single frame. Two pictures had the ULA change first, at frames 103 and 311. The build made 255 picture changes in 57 updates against 241 in 58 on the original. Neither showed one-frame attribute or picture transients.
 
-The actual NEX matched the independent known-producer model at all 55,747 RZX boundaries with the original IRQ schedule. The model checked 128 slots, every logical screen byte, all display attributes, 288 game-state bytes and 2,048 saved bitmap bytes per field. All 58,086 actual ATTR returns agreed. The 303 clean scenery cell observations that differed from the logical file were expected. The keyboard and flash starts passed for 50 and 500 fields. All 16 trainer selections rebuilt correctly and reached the first room through the real OverSpec menu. The loading picture was visible during patching. The separately forced encounter tests covered 64 cases and 7,680 subsequent frames in each core.
+The round 3 trial passed all 55,747 RZX fields, both directed starts, all 16 real patch-menu boots and 64 forced trainer encounters. It showed the original loading picture. The private round 3 report lists the checks.
 
 The §3d review point applies. Constant row flushing missed pace. Additional glyph acceleration reached 30 plot-frame misses with one out-of-step sample. Resetting the clock at update entry removed the early misses but left 33 late and reintroduced a one-frame loss. The delivered variant has the complete archive, pace, menu, and soak comparisons. The deadline trace and paired raster fixture are in the private evidence folder. At a changed store at $48B4, all 102 forced IRQ placements preserved the CPU registers. In 94 cases the hardware contents at the store return differed from uninterrupted execution. All 102 converged by plot end. The remaining design question is how to prepare an inactive tile pattern and switch it at the byte's native scan deadline, including when IM 1 lands during preparation.
+
+## Round 4 renderer and checks
+
+During a masked plot the game writes bank 5 and the ULA displays bank 7. The hook holds the affected bitmap bytes until their sprite tile has reached the hardware. It prepares the masked colours before the native store and uploads only as far as the blitter has drawn. A newly visible tile is cleared before its first partial upload. Original cell ink, black mask pixels, launch stars and the logical attribute shadow are retained.
+
+Both original caller groups use the four-byte, 24-row masked blitter at $BB36. The $AD50 path accounted for 14 original misses (eight early, six late). The $B47F to $BD3F path accounted for 19 (six early, 13 late). The early original writes ended on raster lines 254 through 284. Most late ones ended on lines 209 through 247. The two exceptions during room setup had already entered the draw more than 12 ms late. The new renderer corrected 12 of the first group's original misses and 16 of the second group's. Eight previously matching plots crossed a frame edge. The individual before/after traces and native raster lines are in `round4-original-33.json` and `round4-final-13.json` in the private evidence directory.
+
+| Free-running comparison | Round 3 | Round 4 |
+|---|---:|---:|
+| Changed plots finishing on the original frame, of 634 | 601 | 621 |
+| Early / late | 14 / 19 | 3 / 10 |
+| Changed byte publications definitely on another picture, of 27,052 | 2,694 | 806 |
+| Scenery-first frames / one-frame losses, of 300 | 2 / 0 | 0 / 0 |
+| Different paired OverSpec raster crops, of 80 | 9 | 10 |
+
+The strongest remaining counterexample uses the same original PC, input and beam phase on both sides. At starting tick 10,152 the original changed (172, 105) at 10.561 ms. The sprite changed at 9.806 ms and the displayed bitmap at 9.816 ms. The scanned picture shows ink while the original still shows black. A repeated native control produced the same picture at all 40 starting phases. A separate full 240-update run on the same OverSpec core and starting phase matched 615 of the 634 last publications, with 19 early. The unsupported claim is exact native-frame presentation.
+
+The 131 formerly unidentified ROM prints all ran at startup, frames 170 through 178. Twenty sites below $A600 call $F073. In execution order they print four nameplate corners, nine SKWIBBLES letters, four AMMO characters, seven OXYGEN: characters, seven KREDIT: characters, six counter digits, 26 top and 26 bottom border segments, two connectors, four lower bar corners, 24 side border segments and the 12 tiles of the fixed Kosmos emblem. These stay on the ULA. The private `round4-glyph-sites.json` lists every print with its caller, source, character, position and role.
+
+Whole-run pace was −0.19%, quiet −0.68%, middle −0.49% and busy +0.41%. Five watched bytes agreed at all 240 updates. Both maximum IRQ gaps rounded to 39.9 ms. The 300-frame sample showed 250 picture changes in 57 game updates, against 241 in 58 for the original. The flicker tool flags this ratio as advisory. Neither run showed a one-frame attribute or picture transient.
+
+All 55,747 recorded fields matched the sprite, logical bitmap, clean attribute, 288-byte variable and 2,048-byte saved-bitmap comparisons at the imposed IRQ boundaries. All 58,086 actual ATTR results agreed. All 15,314 fields sampled on bank 7 also matched the expected screen. The directed 50- and 500-field starts passed. Corrupting both colour lookup paths produced 5,870 incorrect sprite samples in 49 of 50 fields. The directed IM 1 test at $48B4 covered 101 instruction boundaries. CPU and mapping results all matched. Intermediate hardware state differed at 91 placements and converged at plot end in all 101.
+
+The 15-minute soak reached 45,000 frames per machine. The build had 1,462 distinct pictures in 1,801 samples, the original 1,444. JNext flagged zero freezes, loops or crashes.
+
+All 16 patch-menu selections booted to the first room in OverSpec. All four trainer switches default off. The original tape picture appeared while patching. The full release verifier requires a release rebuild recipe. The record remains excluded pending native-frame agreement.
 
 ## Cheats and package
 
