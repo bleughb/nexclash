@@ -27,6 +27,10 @@ Track an owner and a palette index beside every pixel written by the game's prod
 Scenery has owner zero. Each engine supplies actor identities, source colours, mask
 polarity, address layout and the game's transfer order.
 
+Do not use an owner plane when the game rebuilds its whole buffer every update and only masked
+draws put figures in it (Platoon): run the game's own masked routine on two scratch planes filled
+with 0x00 and 0xFF; the first keeps the image bits, the second mask OR image.
+
 **Assumptions.** The starting ownership is known or can be replayed from a known start.
 The engine can identify each writer, including printers, clears and copies.
 
