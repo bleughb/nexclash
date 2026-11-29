@@ -16,9 +16,9 @@
   "recordings": [
    {
     "name": "simpsons_colours_1_2.json",
-    "md5": "680d2c17540d5ba6e5f86cab43ebf0a0",
+    "md5": "f1155f494539dea17d6262181e7b6067",
     "path": "simpsons/simpsons_colours_1_2.json",
-    "role": "Final owner-reviewed colours with white eyes, joined collars and traced Homer arms, in both facings."
+    "role": "Owner-reviewed sheet with traced Bart bodies, spray cans, hands and corrected costume rotations."
    },
    {
     "name": "simpsons_l1.rzx",
@@ -107,14 +107,14 @@
   },
   "enhanced": {
    "file": "simpsons_enhanced.nex",
-   "md5": "87f8ca134ab52fbd96c80e01aaa4c4c9"
+   "md5": "7bfed266ccafdc1296cd3508445c2bd5"
   }
  },
  "repro": [],
  "status": {
   "title": "The Simpsons: Bart vs. the Space Mutants (five-level test copy)",
   "engine_col": "simpsons (simpsons.md)",
-  "build": "v1.2 test copy. White eyes and joined collars on Bart, both arms on Homer, corrected intro and game-over artwork.",
+  "build": "v1.2 test copy. Repainted Bart in all 40 poses, corrected other figures and kept the illustrated screen repairs.",
   "software": "Five intro and game-over scenes, restart, two ULA buffers, menu rebuilds and Springfield pace and flicker.",
   "hardware": "untested",
   "next": "Unaided end-to-end play and a physical Next test."
@@ -267,7 +267,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "4f2c2ebfed2b5f36",
+   "recipe": "b26e52690e758ade",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-29"
@@ -313,7 +313,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "4f2c2ebfed2b5f36",
+   "recipe": "b26e52690e758ade",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-29"
@@ -323,7 +323,7 @@
    "application": "simpsons_single.pace",
    "check": "pace.update-locked",
    "status": "pass",
-   "build": "87f8ca13",
+   "build": "7bfed266",
    "scope": "600 updates in lockstep. Enhanced -0.003% against the original.",
    "evidence": "games/simpsons.md#owner-sheet-and-test-results-version-12"
   },
@@ -331,7 +331,7 @@
    "application": "simpsons_single.flicker",
    "check": "display.frame-layer-capture",
    "status": "pass",
-   "build": "87f8ca13",
+   "build": "7bfed266",
    "scope": "Frames 720 to 1019, 171 picture changes in each build. Zero out-of-step or vanished frames.",
    "evidence": "games/simpsons.md#owner-sheet-and-test-results-version-12"
   }

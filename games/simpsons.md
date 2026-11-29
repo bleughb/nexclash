@@ -104,6 +104,21 @@ traced from the tape. Pose 233 has a low hand and poses 234 through 236 have
 a raised hand. The edit changed 600 pixels across the eight views. All eight
 matched the corresponding OverSpec capture at every painted pixel.
 
+The later OverSpec play test showed a patch of yellow across Bart's shirt.
+The standing window pose uses head 085 mirrored and body 033 stored. The
+doorway stride uses head 084 mirrored and body 017 stored. Ocean's stored
+heads face left and its stored bodies face right. All 84,437 recorded pairs
+used opposite mirror flags, with 63,342 facing right and 21,095 facing left.
+Body 025 appeared only facing right in those recordings.
+
+Both facings of all 40 bodies were repainted from the tape graphics. On the
+two reported poses, the four yellow hand pixels meet the upright spray can.
+The shirt and short sleeve are orange. The full sheet review changed 5,984
+body pixels and 968 pixels on 22 other pictures. The tumbling clown's side
+poses now carry the cap, face and boots through the same quarter turn as
+the Ocean graphic. All 587 coordinates from the owner's first edit retain
+their colour from the preceding test copy.
+
 The table below counts 8 KiB pages, including each level's lookup index.
 
 | Level | Keys | Enhanced pages |
@@ -121,7 +136,7 @@ joins the second byte pair of one row to the first of the next before mirroring.
 image stay on the game's screen.
 
 The corrected plain fix has MD5 `87610d5d4efdf50a309c864a2a5f8b60`.
-Enhanced has MD5 `87f8ca134ab52fbd96c80e01aaa4c4c9`. Both files are 786,944 bytes.
+Enhanced has MD5 `7bfed266ccafdc1296cd3508445c2bd5`. Both files are 786,944 bytes.
 Two OverSpec menu runs each played five levels and restarted Springfield. The first exit
 used the game's completion counters and later exits were scripted. Across the baseline and
 inventory routes the installed Enhanced hooks logged 22,100 and 22,561 lookups with zero misses.
@@ -235,3 +250,5 @@ scrolls; no figure left behind after a screen change; music unchanged; Enhanced:
   and captured the intros, game overs, restart and final picture.
 - 2026-11-29: imported the final eye and facing edits, traced Bart's neck against the classic
   display and restored Homer's arms in all four poses. Both facings are in the test captures.
+- 2026-11-29: traced all 40 Bart bodies and reviewed all 245 sheet entries against Ocean's
+  graphics. Reproduced the two reported poses in OverSpec and verified their facings.
