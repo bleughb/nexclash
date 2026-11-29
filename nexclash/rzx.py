@@ -165,10 +165,11 @@ def cut(path, start, frames, out):
     return n
 
 
-def trace(path, pcs, on_pc, stop=None, rom=None):
+def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
     """Replay `path` with the C simulator (rzxplay; ~400 frames/s with a hook) and call
     on_pc(pc, simulator) before every instruction whose address is in `pcs`. A recording that
     desyncs does not stop the caller: -> (frames replayed, None or the desync message).
+    on_frame_end(simulator), if given, observes the completed frame before rzxplay resets its clock.
     rom: {address: bytes} written into the simulator's ROM before the first instruction (a recording
     of a game whose ROM differs from Sinclair's, such as Quazatron's Centred-view reference)."""
     import skoolkit.rzxplay as rp
@@ -187,6 +188,12 @@ def trace(path, pcs, on_pc, stop=None, rom=None):
     class Sink:
         def write(self, s):
             pass
+    if on_frame_end:
+        class FrameClock:
+            def draw(self, screen, frame, border):
+                on_frame_end(ctx.simulator)
+                return True
+        ctx.screen = FrameClock()
     ctx.tracefile = Sink()
     pcs = frozenset(pcs)
 

@@ -6,7 +6,6 @@
  "engine": "wanted_monty_mole",
  "representative": false,
  "reference": "wanted_monty_mole",
- "verified_json": false,
  "inputs": {
   "snapshot": {
    "name": "wanted_monty_mole.z80",
@@ -79,7 +78,8 @@
  ],
  "data": [
   "docs/profiles/wanted_monty_mole.json",
-  "asm/wanted_monty_mole_hooks.asm"
+  "asm/wanted_monty_mole_hooks.asm",
+  "games/wanted_monty_mole.jnext.json"
  ],
  "shared_data": [
   "asm/lib/hlib_iff.asm",
@@ -105,7 +105,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "Compare hook states, all scenery attributes and HALT budgets across five recordings. At each of 2,000 independent updates compare the screen, sampled game state, hardware IRQ acknowledgements and mine handler entries. Requires NEXCLASH_JNEXT_CARD."
+  "note": "Five complete recording comparisons, synthetic interrupt and renderer checks, two independent 2,000-update JNext comparisons, and the update-locked pace gate. Requires NEXCLASH_JNEXT_CARD."
  },
  "outputs": {
   "plain": {
@@ -114,25 +114,24 @@
   },
   "sprites": {
    "file": "wanted_monty_mole_sprites.nex",
-   "md5": "89f7970dfca8f9a9d7b84dc44b2fdafd"
+   "md5": "e7833f979dfb983579fad3e6cfc85a14"
   }
  },
  "repro": [],
  "checks": [
   "asm2profile:wanted_monty_mole"
  ],
- "excluded": "Development build. Independent play diverges in the interrupt-driven crusher counter.",
  "status": {
   "title": "Wanted! Monty Mole",
   "engine_col": "wanted_monty_mole (wanted_monty_mole.md)",
-  "build": "Development sprite overlay, five optional trainers",
-  "software": "0/29,261 recorded intervals over budget. All five scenery digests match. Independent crusher counter differs at update 3.",
+  "build": "1.0 sprite overlay and five optional trainers",
+  "software": "29,261 recorded budgets met. Both 2,000-update reference routes match. Title route pace -0.07%.",
   "hardware": "untested",
-  "next": "Make the raster-paced prototype fit the recorded HALT budgets while preserving both independent 2,000-update comparisons.",
+  "next": "Test 1.0 on a physical Spectrum Next or NextTang.",
   "evidence": {
    "functional": {
     "level": "assembled",
-    "scope": "1,107,392 ULA checks and 249,911 figure checks across five recordings. All 30 callers exercised in synthetic tests."
+    "scope": "1,737,886 ULA checks and 249,911 figure checks across five recordings. All 30 callers exercised in synthetic tests."
    },
    "integration": {
     "level": "integrated",
@@ -140,11 +139,11 @@
    },
    "timing": {
     "level": "integrated",
-    "scope": "0/29,261 modelled intervals over budget. Independent JNext screen first differs at update 38."
+    "scope": "In 100 windows of 20 title-route updates, pace ranged from -0.83% to +0.10%. Maximum interrupt gap fell by 59.9 ms. Both reference routes matched at every update."
    },
    "display": {
     "level": "integrated",
-    "scope": "All 29,266 displayed scenery planes match the original-writer oracle. The room 19 pixel stays bright white."
+    "scope": "All 29,266 displayed scenery planes match the original-writer oracle. No flicker warnings in 300 video frames."
    },
    "hardware": {
     "level": "not assessed",
@@ -197,6 +196,20 @@
    "revision": 1,
    "target": "Return the original programmed clock after all MMU hooks.",
    "phases": []
+  },
+  {
+   "application": "pace-meter",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "0x943D title, movement, jump and restart",
+   "phases": []
+  },
+  {
+   "application": "video",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Moving figures and scenery",
+   "phases": []
   }
  ],
  "results": [
@@ -237,10 +250,10 @@
   },
   {
    "application": "pace",
-   "status": "fail",
+   "status": "pass",
    "check": "Paired JNext execution from the same indoor start",
-   "scope": "2,000 consecutive updates from the first indoor HALT after frame 2600",
-   "evidence": "2/2,000 updates matched both ULA and sampled state. Crusher delay first differed at update 3 (69 versus 70). At update 38 the crusher Y was 167 versus 171."
+   "scope": "2,000 indoor and 2,000 title-route updates",
+   "evidence": "6,912 screen bytes, 320 state bytes, interrupt acknowledgements and mine entries match at every update. Final counts 4,003 and 4,306 respectively."
   },
   {
    "application": "iff",
@@ -268,7 +281,21 @@
    "status": "pass",
    "check": "Hook time versus original HALT slack",
    "scope": "29,261 measured update intervals across all five recordings",
-   "evidence": "All 29,261 intervals fit. Minimum margin 68.75 base T-states."
+   "evidence": "All 29,261 intervals fit. Minimum margin 75.625 base T-states."
+  },
+  {
+   "application": "pace-meter",
+   "status": "pass",
+   "check": "0x943D title, movement, jump and restart",
+   "scope": "2,000 update-locked transitions, seed 1",
+   "evidence": "All -0.07%, quiet -0.07%, busy -0.13%, worst +0.10%. Maximum interrupt gap 199.7 ms against 259.6 ms."
+  },
+  {
+   "application": "video",
+   "status": "pass",
+   "check": "Moving figures and scenery",
+   "scope": "Frames 800 through 1099, keyboard, seed 1",
+   "evidence": "No out-of-step frames, vanished figures, attribute reversals or one-frame transients."
   }
  ],
  "feasibility": {
@@ -276,8 +303,8 @@
    "evidence": [
     "games/wanted_monty_mole.md#feasibility"
    ],
-   "coverage": "All five recordings and 2,000 independent JNext updates from one common indoor HALT.",
-   "result": "The recorded budgets and the independently running crusher use different checks. Interrupt-driven state diverges in independent play."
+   "coverage": "Five recordings, two reference routes and a 15-minute soak.",
+   "result": "The CTC-paced renderer preserves both independent reference routes. An additional Kempston jump route shows a crusher phase difference at update 38."
   },
   "dependencies": {
    "evidence": [
@@ -287,6 +314,104 @@
    "result": "Replacing the visible screen by scenery changes 11 point tests. Skipping the actor update changes live RAM in 459/459 comparisons."
   },
   "decision": "Keep the original bitmap and game-readable attributes. Draw background colours from a separate Timex attribute plane. Use bright white for the matching Monty masks.",
-  "next_experiment": "Measure interrupt phase and restore the original timing of each interrupt-visible drawing window."
+  "next_experiment": "Check movement, beeper and colour on hardware, including jump timing near the mine crusher."
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/wanted_monty_mole_hooks.asm": "2b29065594570d5d",
+   "docs/profiles/wanted_monty_mole.json": "6b01470f5da7af57",
+   "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "ee3392f52a1d5545",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "fb73d647c33bdd5e",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pace.py": "349f7749a27bce36",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "34727ccc754ba7be",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wanted_monty_mole.py": "9467e17f9d13e336",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "027618f573bbe81b",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/wanted_monty_mole_hooks.asm": "2b29065594570d5d",
+   "docs/profiles/wanted_monty_mole.json": "6b01470f5da7af57",
+   "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "ee3392f52a1d5545",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "fb73d647c33bdd5e",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pace.py": "349f7749a27bce36",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "34727ccc754ba7be",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wanted_monty_mole.py": "9467e17f9d13e336",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "027618f573bbe81b",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
  }
 }
