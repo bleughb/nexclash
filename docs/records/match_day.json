@@ -204,7 +204,7 @@
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/recolour.py": "9c26165e33697acc",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -215,7 +215,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "52213fffc29edaf0",
+   "recipe": "a9c4ee9e3783da19",
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-11-29"
@@ -240,7 +240,7 @@
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/recolour.py": "9c26165e33697acc",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -251,7 +251,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "52213fffc29edaf0",
+   "recipe": "a9c4ee9e3783da19",
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-11-29"
