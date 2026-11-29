@@ -119,8 +119,8 @@
   "engine_col": "New back-buffer engine (bravestarr.md)",
   "build": "BraveStarr 1.0, sprite build be574f29",
   "software": "37,218 frames through victory. 6,524 hardware pictures and 59,165,779 game screen reads. All 581 sliding pace windows within 2% on each of two routes, three trainers, 16 menu paths.",
-  "hardware": "Untested",
-  "next": "Check play and sound on a physical Spectrum Next.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc BraveStarr 1.0.",
   "evidence": {
    "functional": {
     "level": "integrated",
@@ -139,8 +139,8 @@
     "scope": "6,524 decoded copy exits, 944 free-running border transfers, 1,200 update-keyed border transfers and 300 flicker samples."
    },
    "hardware": {
-    "level": "not assessed",
-    "scope": "No physical Spectrum Next test."
+    "level": "played",
+    "scope": "The owner played the 1.0 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
  },
