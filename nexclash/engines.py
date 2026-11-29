@@ -133,6 +133,7 @@ ENGINES = [
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('rick_dangerous', 'is_rick_dangerous', None),                        # Rick Dangerous (the 128K run)
 ]
 
 

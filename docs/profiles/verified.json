@@ -2246,6 +2246,28 @@
     }
    ]
   },
+  "9499cb6ba34aae4f4657dd1372f314b7": {
+   "game": "Rick Dangerous",
+   "doc": "rick_dangerous.md",
+   "nex": {
+    "plain": "dbad3abc75a5233b899fd30497c64e4c",
+    "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "rick_dangerous",
+     "game": "Rick Dangerous",
+     "doc": "rick_dangerous.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dbad3abc75a5233b899fd30497c64e4c",
+      "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+     }
+    }
+   ]
+  },
   "d2fa7f2eeb8ccb75c30edbacb432a8b5": {
    "game": "Robin of the Wood (128K)",
    "doc": "robin_of_the_wood.md",
