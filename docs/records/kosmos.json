@@ -1,0 +1,190 @@
+{
+ "name": "kosmos",
+ "order": 280,
+ "game": "Kosmos",
+ "doc": "kosmos.md",
+ "engine": "kosmos",
+ "representative": false,
+ "reference": "kosmos",
+ "inputs": {
+  "snapshot": {
+   "name": "Kosmos (1989)(Atlantis Software).z80",
+   "md5": "6a31ea3298d9bd29b14220e631e60811",
+   "path": "kosmos/Kosmos (1989)(Atlantis Software).z80"
+  },
+  "recordings": [
+   {
+    "name": "kosmos.z80",
+    "md5": "1f0cfabc02d5dbc6d6be1a79c54ca442",
+    "path": "kosmos/kosmos.z80",
+    "role": "Archive playback start, comparison only"
+   },
+   {
+    "name": "kosmos.rzx",
+    "md5": "add63143106412390bc7d3de3328620e",
+    "path": "kosmos/kosmos.rzx",
+    "role": "Archive play, 55,747 input frames"
+   },
+   {
+    "name": "keyboard.rzx",
+    "md5": "75995f987c7530b4d5cdc684013e7873",
+    "path": "kosmos/keyboard.rzx",
+    "role": "Directed keyboard dispatcher, 50 frames"
+   },
+   {
+    "name": "flash.rzx",
+    "md5": "19dad2f81957447e717bd31879463dd0",
+    "path": "kosmos/flash.rzx",
+    "role": "Directed flash dispatcher, 500 frames"
+   },
+   {
+    "name": "flash.z80",
+    "md5": "324a587a488e680c57298e7cbe577dd8",
+    "path": "kosmos/flash.z80",
+    "role": "Flash event start"
+   },
+   {
+    "name": "keyboard.z80",
+    "md5": "0ce0aba1862d673ecc0dd20fea2f442d",
+    "path": "kosmos/keyboard.z80",
+    "role": "Keyboard pace start"
+   },
+   {
+    "name": "loading.scr",
+    "md5": "308453ff92b8636d8dd02730d8f364b0",
+    "path": "kosmos/loading.scr",
+    "role": "Screen recovered from original tape"
+   },
+   {
+    "name": "checked-trainers.pok",
+    "md5": "ad23e174924d7c0a6996b6becef0c7c6",
+    "path": "kosmos/checked-trainers.pok",
+    "role": "Two archive and two money cheats"
+   },
+   {
+    "name": "Kosmos (1989)(Atlantis Software).pok",
+    "md5": "124d9626a7d2fcd398f330ecd395cff2",
+    "path": "kosmos/Kosmos (1989)(Atlantis Software).pok",
+    "role": "Unmodified archive cheats"
+   },
+   {
+    "name": "Kosmos (1989)(Atlantis Software).tzx",
+    "md5": "7a0d70c3f3800685944e4ba1fab0603c",
+    "path": "kosmos/Kosmos (1989)(Atlantis Software).tzx",
+    "role": "Original tape alternate representation"
+   },
+   {
+    "name": "Kosmos (1989)(Atlantis Software).tap",
+    "md5": "233daab99713289f0edd132c36a74481",
+    "path": "kosmos/Kosmos (1989)(Atlantis Software).tap",
+    "role": "Original loading screen source"
+   }
+  ]
+ },
+ "modules": [
+  "kosmos",
+  "comando_quatro"
+ ],
+ "own_modules": [
+  "kosmos"
+ ],
+ "data": [
+  "asm/kosmos_hooks.asm",
+  "docs/profiles/kosmos.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pixel_ownership.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "excluded": "Stage 2 trial. Pace and display freshness need design review.",
+ "verified_json": false,
+ "rebuild": null,
+ "verify": null,
+ "outputs": {},
+ "repro": [],
+ "checks": [
+  "asm2profile:kosmos"
+ ],
+ "status": {
+  "title": "Kosmos",
+  "engine_col": "kosmos (kosmos.md)",
+  "build": "Stage 2 sprite trial on the original TOSEC 48K dump",
+  "software": "240 keyed updates matched five bytes. Middle third 4.00% fast and busy third 2.65% slow. All 16 trainer selections reached play in OverSpec.",
+  "hardware": "untested",
+  "next": "Review publication latency, pace and shot colours before release verification."
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/kosmos.md#timing-and-display"
+   ],
+   "coverage": "55,747 original frames and 240 keyed updates for each trial.",
+   "result": "CPU-paced main loop. Border trial had a 39.9 ms maximum IRQ gap and 516.5 ms maximum request-to-commit wait."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/kosmos.md#feasibility"
+   ],
+   "coverage": "All 19 dispatcher callers across archive and two directed recordings. Full original blitter and playfield shot trace.",
+   "result": "Saved figure ownership affects 49,315 plot stores. Suppressing shot attribute paint changes 12 original reads."
+  },
+  "decision": "Retain native logical screen and use shared pixel ownership. Both immediate and DMA presentation failed the timing gate.",
+  "next_experiment": "Review request-to-commit scheduling alongside dirty-tile cost. Require all thirds and the total within 2%, IRQ gap within 5 ms of original, and independent comparison at display boundaries."
+ },
+ "techniques": [
+  {
+   "application": "pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "Main loop and interrupt clock",
+   "phases": [],
+   "owns": {}
+  },
+  {
+   "application": "rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair printer and interrupt wrappers",
+   "phases": [
+    "setup"
+   ],
+   "owns": {}
+  },
+  {
+   "application": "limiter",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "Masked draw window",
+   "phases": [
+    "entry",
+    "exit"
+   ],
+   "owns": {}
+  },
+  {
+   "application": "check-pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Five watched bytes at 240 keyed updates",
+   "phases": [],
+   "owns": {}
+  }
+ ],
+ "results": [
+  {
+   "application": "check-pace",
+   "check": "pace",
+   "status": "fail",
+   "scope": "Border trial over 240 updates. Middle third -4.00%, busy third +2.65%.",
+   "evidence": "games/kosmos.md#timing-and-display"
+  },
+  {
+   "application": "rom",
+   "check": "boot",
+   "status": "pass",
+   "scope": "Title and keyboard starts in normal and NEXLOAD boot simulators, automap off.",
+   "evidence": "games/kosmos.md#renderer-and-remaining-proof"
+  }
+ ]
+}
