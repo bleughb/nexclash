@@ -33,6 +33,12 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   banks that hold a multiload's blocks, so the tape supplies them too. The tool prints what comes from
   the tape and what is carried (sites, at most 8,192 bytes). Cisco Heat: 61,044 bytes from the tape,
   3,096 carried; the rest the patch carries is the engine (stub, hook page, alt ROM) and SCR1.
+- A packed tape (its loader unpacks the game, so the unpacked game is on no tape): a start at the end of the tape
+  carries everything the unpackers made. Start at the loader's own entry instead (`tap2sna.py --start ENTRY`), keep
+  the loader's blocks as extra banks from the tape, replace its block-load routine by a feeder that copies the next
+  block, and install the hooks at the loader's final jump into the game. Check it first in the simulator: the fed run
+  must reach the game entry with every RAM byte equal to the end-of-tape start's own run (Seymour Goes to Hollywood,
+  2026-11-29: 565 bytes carried instead of 19,936; games/seymour.md "Packaging").
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 
