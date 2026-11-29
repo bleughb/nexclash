@@ -1,0 +1,213 @@
+{
+ "name": "fairlight",
+ "order": 280,
+ "game": "Fairlight",
+ "doc": "fairlight.md",
+ "engine": "fairlight",
+ "representative": true,
+ "reference": "fairlight",
+ "inputs": {
+  "snapshot": {
+   "name": "fairlight.z80",
+   "md5": "a6c8fa2e4ccb230fe1bb049cc1497c1a",
+   "path": "fairlight/fairlight.z80",
+   "note": "The embedded start snapshot of fairlight128.rzx (128K, 7FFD 0x10, PC 0xC085), extracted unchanged; user decision 2026-11-29."
+  },
+  "recordings": [
+   {
+    "name": "fairlight128.rzx",
+    "md5": "ec72430b09ce9da34839cae7a6cc1090",
+    "path": "fairlight/fairlight128.rzx",
+    "role": "Full 128K playthrough to the end and the title (102,513 frames); the verify recording."
+   }
+  ]
+ },
+ "modules": [
+  "fairlight"
+ ],
+ "own_modules": [
+  "fairlight"
+ ],
+ "data": [
+  "asm/fairlight_hooks.asm",
+  "docs/profiles/fairlight.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "fairlight128.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "Plain and Colour boot checks with and without NEXLOAD, NR 0x82 bit 3 clear (port 1FFD decoding off; a build without it is caught); Colour: the whole recording, every hook exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, 0x123B, speed and I/O, and the whole 48K Layer 2 equal to a model from the original's own writes after every hook; unit tests with two negative controls."
+ },
+ "outputs": {
+  "plain": {
+   "file": "fairlight.nex",
+   "md5": "4d5bec5997895932182a8e2f1ba8dd73"
+  },
+  "colour": {
+   "file": "fairlight_colour.nex",
+   "md5": "772cf0232df50a032fa450c0dc62cad3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Fairlight",
+  "engine_col": "fairlight (fairlight.md)",
+  "build": "fairlight.nex: the original game bytes, port 1FFD decoding off (NR 0x82 bit 3: the game's OUT (FD),A at A=0x13 is 1FFD on a Next); fairlight_colour.nex: the same fix, room as the original, figures and objects in a body colour per room on a Layer 2 overlay above the ULA, no clash.",
+  "software": "auto: whole-recording differential verify (exact R/RAM/Layer 2 after every hook), unit tests with negative controls, boot checks both builds with the NR 0x82 check and its negative control. JNext (2026-11-30): both builds play through the intro into the first room.",
+  "hardware": "untested (JNext only)",
+  "next": "Hardware look check of the colour build; per-object colours (hook at 0xEE8D) if wanted."
+ },
+ "checks": [
+  "asm2profile:fairlight"
+ ],
+ "techniques": [
+  {
+   "application": "fairlight.r",
+   "id": "patch.preserve-r",
+   "revision": 2,
+   "target": "Every hook: RENTRY / RLEAVE k, k = original M1s - hook M1s - 6 (h_row -8, clears -7, mode -6).",
+   "phases": []
+  },
+  {
+   "application": "fairlight.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "h_row, h_clear, h_title at 28 MHz with the incoming speed latched and restored (hlib_speed stack forms).",
+   "phases": []
+  },
+  {
+   "application": "fairlight.altrom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Alt ROM image 1 = Sinclair's 48K ROM + hooks at 0x386E..0x3D00 (nothing in the recording executes there).",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "not_applicable": "The original paces itself; the hooks run at 28 MHz with the speed restored and add a small, unmeasured time per row (hardware check pending)."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/fairlight.md#dependency-investigation"
+   ],
+   "coverage": "The whole recording traced for screen writers, ROM reads, ISR writes and PCs in 0x3800..0x3FFF.",
+   "result": "One composer writes the figures; the ULA stays the original's; nothing reads Layer 2, NR 0x7F or the hook area."
+  },
+  "decision": "Colour on a Layer 2 overlay over an untouched ULA (the original has no clash); one body colour per room; clears by zxnDMA; DDMA not needed.",
+  "next_experiment": "On a Next: 5 minutes of play over 10 rooms show no stray Layer 2 pixels after figures move and a clean Layer 2 after every room change and on the title."
+ },
+ "results": [
+  {
+   "application": "fairlight.r",
+   "check": "fairlight.verify over the whole recording + unit_tests ABI/negative controls",
+   "scope": "fairlight128.rzx, every frame: every hook's return exact in all registers incl. R and RAM; RLEAVE -8 -> -7 control caught.",
+   "evidence": "games/fairlight.md#evidence-and-limitations",
+   "status": "pass",
+   "build": "4d5bec59"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/fairlight_hooks.asm": "320ad600aa57c42e",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/fairlight.json": "f693cb2ec541cb21",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "463929ff13a3c6ab",
+   "nexclash/fairlight.py": "60cc0db5b0234f7e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/martianoids.py": "31847d2311204705",
+   "nexclash/martianoids_art.py": "8babf1ed194264c7",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "0e24b2c7f0adc3f5",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/fairlight_hooks.asm": "320ad600aa57c42e",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/fairlight.json": "f693cb2ec541cb21",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "463929ff13a3c6ab",
+   "nexclash/fairlight.py": "60cc0db5b0234f7e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/martianoids.py": "31847d2311204705",
+   "nexclash/martianoids_art.py": "8babf1ed194264c7",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "0e24b2c7f0adc3f5",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-11-30"
+ }
+}
