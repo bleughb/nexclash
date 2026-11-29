@@ -1,0 +1,183 @@
+{
+ "name": "firelord",
+ "order": 280,
+ "game": "Firelord",
+ "doc": "firelord.md",
+ "engine": "firelord",
+ "representative": false,
+ "reference": "firelord",
+ "verified_json": false,
+ "excluded": "Stage 1 renderer feasibility. The trainer-only NXC is a diagnostic.",
+ "inputs": {
+  "snapshot": {
+   "name": "firelord-tape-start.z80",
+   "md5": "e5d6ace5bf589a84ad8af4fce195302a",
+   "path": "firelord/firelord-tape-start.z80"
+  },
+  "recordings": [
+   {
+    "name": "FIRELORD_FIRST.RZX",
+    "md5": "a7c8487af6472e9c8d2839203e94acd5",
+    "path": "firelord/FIRELORD_FIRST.RZX"
+   },
+   {
+    "name": "FIRELORDENDING1.RZX",
+    "md5": "e9518e7ceafdaecf5d638f2b0001648b",
+    "path": "firelord/FIRELORDENDING1.RZX"
+   },
+   {
+    "name": "FIRELORDENDING2.RZX",
+    "md5": "5a4b805b81f727961beb5856029f37b7",
+    "path": "firelord/FIRELORDENDING2.RZX"
+   },
+   {
+    "name": "firelord-trial.rzx",
+    "md5": "8a9e1d1544f468fa60a0712fce8eb587",
+    "path": "firelord/firelord-trial.rzx"
+   },
+   {
+    "name": "firelord-trial-play.rzx",
+    "md5": "9709eabdb3f68c480ebf4b0d483155ba",
+    "path": "firelord/firelord-trial-play.rzx"
+   },
+   {
+    "name": "firelord-magic-place.rzx",
+    "md5": "7b9e91124bcd4ea7d270d344c4c3686f",
+    "path": "firelord/firelord-magic-place.rzx"
+   },
+   {
+    "name": "firelord-charm-hint.rzx",
+    "md5": "96809b6122c3d7a40c4b0a978ae6cd7e",
+    "path": "firelord/firelord-charm-hint.rzx"
+   },
+   {
+    "name": "firelord-tape-play.rzx",
+    "md5": "f6b3d4febce3061ba52bc3cccf5cc17d",
+    "path": "firelord/firelord-tape-play.rzx"
+   }
+  ],
+  "files": [
+   {
+    "name": "Firelord (1986)(Hewson Consultants).tap",
+    "md5": "b4a945e13e2f86e29bc523428820fc66",
+    "path": "firelord/Firelord (1986)(Hewson Consultants).tap"
+   },
+   {
+    "name": "Firelord (1986)(Hewson Consultants).z80",
+    "md5": "2c034bd9fe180798fb26fcfca3da0c18",
+    "path": "firelord/Firelord (1986)(Hewson Consultants).z80"
+   },
+   {
+    "name": "Firelord (1986)(Hewson Consultants).pok",
+    "md5": "28bfad581eab1a5480308926daff50b6",
+    "path": "firelord/Firelord (1986)(Hewson Consultants).pok"
+   },
+   {
+    "name": "firelord.scr",
+    "md5": "1250ad77d50b6ba1f601d4d431b438aa",
+    "path": "firelord/firelord.scr"
+   },
+   {
+    "name": "firelord.z80",
+    "md5": "f0286cf8a9ff67e1cf6dbfbfea5a35ac",
+    "path": "firelord/firelord.z80"
+   },
+   {
+    "name": "firelord-candidates.pok",
+    "md5": "aefe04e6c3622704cdfceb90311c1827",
+    "path": "firelord/firelord-candidates.pok"
+   }
+  ]
+ },
+ "modules": [],
+ "own_modules": [],
+ "outputs": {
+  "trainer_diagnostic": {
+   "file": "Firelord trainer diagnostic.nxc",
+   "md5": "e285cd0ca4a1e96fee069fc33af507ca"
+  }
+ },
+ "status": {
+  "engine_col": "New engine (firelord.md)",
+  "build": "Stage 1 feasibility",
+  "software": "Trainer diagnostic, 128 subsets. Sprite publication open.",
+  "hardware": "Untested",
+  "next": "Review compact atlas publication across all figure writers.",
+  "evidence": {
+   "functional": {
+    "level": "host",
+    "scope": "SkoolKit captured game states, 1,152 comparisons over 128 trainer subsets. Original game only.",
+    "artifact": "build/evidence/cheats.log"
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "Original TOSEC tape and trainer-only NXC through the OverSpec menu. All off and all on.",
+    "artifact": "build/Firelord trainer diagnostic.nxc"
+   },
+   "timing": {
+    "level": "host",
+    "scope": "Original RZX timing census only. No converted-game pace measurement.",
+    "artifact": "build/evidence/FIRELORD_FIRST.RZX.pace.json"
+   },
+   "display": {
+    "level": "host",
+    "scope": "Clipped actor tile reconstruction, including independent shared-owner decoding. No production sprite output.",
+    "artifact": "build/evidence/FIRELORD_FIRST.RZX.atlas"
+   },
+   "hardware": {
+    "level": "not assessed"
+   }
+  }
+ },
+ "techniques": [
+  {
+   "application": "firelord.original-waits",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "The 8130 update, HALT and FRAMES beeper waits.",
+   "phases": []
+  },
+  {
+   "application": "firelord.skip-last-actor",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "Last actor call at 8252.",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "firelord.original-waits",
+   "status": "pass",
+   "check": "Classify original wait mechanisms",
+   "scope": "Three full archive RZXs, uncontended T.",
+   "evidence": "build/evidence/FIRELORD_FIRST.RZX.pace.json"
+  },
+  {
+   "application": "firelord.skip-last-actor",
+   "status": "fail",
+   "check": "Skip the call with no state divergence",
+   "scope": "216 update comparisons including one divergent input/runaway.",
+   "evidence": "build/evidence/skip-last-actor.json"
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/firelord.md#timing"
+   ],
+   "coverage": "All three archive recordings, 42,641 frames. Uncontended original timing only.",
+   "result": "HALT and FRAMES-driven sound occupy different wait windows. FIRST has 20,103 single-interrupt updates in 20,361 intervals."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/firelord.md#feasibility",
+    "games/firelord.md#coverage-and-writers"
+   ],
+   "coverage": "160 original store PCs plus three clean-title attributes. Actor-list overlap and save/restore, both endings and controlled trial, magic-place and charm hint.",
+   "result": "Full figure masks fail on XOR overlap and restores. The shared oracle finds 1,290 clipped shapes absent from 659 clean patterns in FIRST. Source graphics are mutable."
+  },
+  "decision": "Hold the clash fix at feasibility. Supply the seven-trainer diagnostic separately. No registry match for a production engine.",
+  "next_experiment": "Review and implement an atlas selector for live producer state and slot publication for every actor and tile effect. Require zero decoded-pixel, owner and logical-attribute differences, maximum 128 slots, and the documented whole-run and each-third timing and interrupt limits."
+ }
+}
