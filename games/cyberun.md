@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2 prototype, 2026-11-28. Base checkout `3ddf2f5d`. The owner can play the stage 1 trainer diagnostic. The release gate remains open.
+Stage 2, round 3, base `08f91d79`. The cell publisher passes the seven recording fixtures. The integrated NEX fails pace, colour and continuous figure ownership. The player copy is the original-renderer trainer diagnostic.
 
-Resume at [Atlas publication and timing](#atlas-publication-and-timing). Reproduce the machine-play update at frame 3880 and the stock pattern replacement at frame 2283. Replace the search for damaged pieces with a lookup indexed by source pose, phase and the affected rows. Stage replacements before the beam reaches the old slots. Keep native game RAM readable and compare the actual figure colours and scenery in the integrated build.
+Resume at [Game-driven cell compositor](#game-driven-cell-compositor). Follow the nonfigure store at $DB72, retain each surviving stroke's ink and the underlying scenery paint, then preserve the refresh input at $8E0A. Measure the accelerated work and border wait independently before setting a live pace target.
 
 ## Inputs and coverage
 
@@ -57,7 +57,7 @@ On the first 100 recorded frames of the cut, skip $951E and feed outside input/R
 
 **Next experiment.** Capture the actual image pointer, old/new positions, mask, ink and object identity before compositing for both plot families. Keep the native screen as the game reads it. Repaint the visible background attributes from scenery writes on a separate display surface. Check overlaps, fades, screen scroll, dock, death and menus. Require zero unexplained owner/colour differences, all original screen reads equal, and no moving figure left on the ULA. Then time one integrated update from $F46C through its next entry, on both quiet and busy paths.
 
-Use accelerated original plot work to fund any new work and pad to original pace. No measured idle interval is available. Cached sprite patterns and batched attribute writes are candidates. Classic DMA can upload pre-expanded bytes. Core-gated 3.03.00 DDMA can copy rectangles, but neither DMA path performs these per-bit shifts, erase/OR operations or ownership decisions. Measure mapping, setup, stalls, cache misses and the CPU fallback against whole updates. Timing and slot occupancy for a replacement are open.
+The original has no measured idle interval. Accelerate native plot work and measure the entire update, including paging, pattern uploads and the commit. A pace limiter can pad early returns.
 
 ## Atlas publication and timing
 
@@ -69,7 +69,7 @@ The retail graphics compiler in `nexclash/cyberun.py` prepares 4-bit Next patter
 
 Leaving a complete object pose in place until its next draw produced excess lit pixels at 10,126 of 11,460 update entries. A fragment publisher kept only surviving ink. The first 2,768-shape dictionary used 247 screen-aligned slots at its cavern peak, or 156 after aligning to figures. Adding staggered fragments and actual ship bounds brought the larger tests close. With 5,624 shapes and an off-grid search, 29 updates still exceeded 128 slots. Truncating the stock 184-slot plan at frame 5858 lost 263 figure bits.
 
-The build-time `fragment_bank` function reproduced all 12,288 shape IDs and 1,572,864 pattern bytes of the independently packed test atlas. The final dictionary includes rotating fade variants from the original table at $A2FA. The host selected 12,288 source-derived patterns, occupying 1,572,864 bytes at 128 bytes per pattern. Four difficult updates needed another search from a different corner of the same pattern. Neither replay pixels nor precomputed recording schedules are sources for the pattern art. The test feeds host-planned packets to the assembled publisher at $386E. The largest result used all 128 slots.
+The build-time `fragment_bank` function reproduced all 12,288 shape IDs and 1,572,864 pattern bytes of the independently packed test atlas. The final dictionary includes rotating fade variants from the original table at $A2FA. Four difficult updates needed another search from a different corner of the same pattern. Neither replay pixels nor precomputed recording schedules are sources for the pattern art. The test feeds host-planned packets to the assembled publisher at $386E. The largest result used all 128 slots.
 
 | Recording | Frames | Update entries | Peak slots after repair | Figure samples at returns |
 |---|---:|---:|---:|---:|
@@ -83,13 +83,32 @@ The build-time `fragment_bank` function reproduced all 12,288 shape IDs and 1,57
 
 The Z80 publisher restored the caller's speed, atlas window and selected NextReg. The simulator decoded all 128 attribute records and the patterns after each packet. All 11,460 masks matched across 10,466,150 figure samples, with zero extra enabled slots. Forcing the wrong pattern half or omitting retirement failed the controls. These checks cover binary figure geometry. Original RGB, opaque black detail, scenery colours, scanout and unclassified writers remain open.
 
-**Live timing blocker.** The host examined 812,785 candidates in the last fallback alone at m1 frame 3880. It already tries the largest groups first and stops as soon as it fits. The original game used 377,148 T for that update. At 28 MHz the whole interval allows 3,017,184 cycles. Even one seven-cycle byte read per candidate would use 5,689,495 cycles, before comparing any shapes, game logic or publication. At jon4 frame 1845 the corresponding counts are 281,491 candidates and 1,749,584 available cycles. This rules out a direct Z80 implementation of this search. A build-time index for surviving pieces, with time charged only to changed rows, needs a new measurement.
+**Live timing blocker.** The host examined 812,785 candidates in the last fallback alone at m1 frame 3880. It already tries the largest groups first and stops as soon as it fits. The original game used 377,148 T for that update. At 28 MHz the whole interval allows 3,017,184 cycles. Even one seven-cycle byte read per candidate would use 5,689,495 cycles, before comparing any shapes, game logic or publication. At jon4 frame 1845 the corresponding counts are 281,491 candidates and 1,749,584 available cycles. This rules out a direct Z80 implementation of this search. Round 3 tested direct cell composition.
 
-**Paced hook.** The isolated wrapper leaves the original 45-T empty return at $AD1B and replaces the $AD24 jump on nonempty calls. It runs the original $A303 plot and the publisher at 28 MHz, then calls the shared limiter. The fixture supplies the original duration and cold-cache packet. Across 290 cases at four incoming speeds, 1,160 returns restored speed and paging, matched 24 CPU fields and matched the compared RAM outside the two target bytes and 64 bytes below incoming SP. The 13,750 native screen reads per clock setting matched in address, value and order. All 23 empty examples took their original 45 T at the baseline speed. At that speed 105 of 290 cold windows exceeded +2%. With a zero time target, one 3,751-T call still took 3,832.25 T. Unrolled CPU pattern writes reduced that count from four. The full game needs a live duration target, including the cost of the entry/exit code and retained cache. Cold-call results do not measure the release gate over a run or each third.
+**Paced hook.** The isolated wrapper leaves the original 45-T empty return at $AD1B and replaces the $AD24 jump on nonempty calls. It runs the original $A303 plot and the publisher at 28 MHz, then calls the shared limiter. The fixture supplies the original duration and cold-cache packet. Across 290 cases at four incoming speeds, 1,160 returns restored speed and paging, matched 24 CPU fields and matched the compared RAM outside the two target bytes and 64 bytes below incoming SP. The 13,750 native screen reads per clock setting matched in address, value and order. All 23 empty examples took their original 45 T at the baseline speed. At that speed 105 of 290 cold windows exceeded +2%. With a zero time target, one 3,751-T call still took 3,832.25 T. Unrolled CPU pattern writes reduced that count from four. These cold calls use a supplied duration.
 
 **Publication blocker.** There were 66,273 pattern uploads and 280,086 changed slot records. Of those uploads, 589 reused a half still visible in the preceding picture. In stock probe frame 2283, slot 65 still selected half 11 when a port write briefly set (108, 91). Both endpoint masks were clear there. This proves the intermediate sprite state. Whether the beam sampled it was not measured. Ordinary DMA could shorten the linear uploads. Core-gated DDMA could help a shadow-screen copy. Neither operation selects surviving patterns, supplies missing colours or by itself coordinates the two display layers.
 
-The private design workspace contains `replay_round2.sh` and the recorded counters. Release still requires a game-driven planner, separately displayed scenery, coloured slot comparison, raster-safe commits, full live screen-read and state equivalence, and the whole-run/thirds pace, interrupt-gap, soak and flicker checks. A stamped sprite NXC, its 16 trainer combinations, the OverSpec menu-to-play captures and board testing follow those checks.
+## Game-driven cell compositor
+
+The private NEX `bdb0c97353d805a2a179c5c55a125703` collects the original rectangle and direct plot operations. It packs dirty 16×16 cells from the surviving bits. Each of 64 slots has two 128-byte halves. The publisher fills the inactive half before switching attributes and copying the scenery to bank 7 in the PAL border. Ordinary DMA handles linear screen copies. DDMA does not resolve the per-stroke arithmetic or time spent waiting for the border.
+
+The assembled selector reproduced all 11,460 recorded masks (10,466,150 samples). Peak slots were 44/47/41/44/41 for jon1/jon3/jon4/jon5/m1 and 19/37 for pickup/delivery. Across 165,274 uploads, zero bytes went to a half on display. Attribute and shadow writes landed on lines 192–303. The old 128-slot pictures now use 21 and 28. The 65th cell failed before publication and the next valid picture replaced all 64 slots. Stock frame 2283 kept (108,91) clear throughout. This fixture supplies the input mask, test pens and scenery.
+
+In captured updates the game ran its own collectors. At m1 frame 3880 it used 24 cells and uploaded 20 with zero piece searches. The table gives complete update times in 28 MHz ticks.
+
+| Frame | Original | Probe | Change |
+|---|---:|---:|---:|
+| m1 3880 | 3,017,184 | 2,836,341 | −5.99% |
+| jon1 2283 | 2,945,536 | 2,836,293 | −3.71% |
+| jon3 10012 | 1,874,784 | 2,269,138 | +21.03% |
+| jon3 10455 | 1,753,272 | 1,802,178 | +2.79% |
+
+All four matched 48,890 game RAM bytes, 24 CPU fields and the entire native screen. All 2,723 native screen reads matched in address, value and order. The refresh register differed in all four. The random mixer at $F24F reads patched code as data, so the probe restores original byte values to that read. During continuous JNext play, $8E0A first read R as 33 in stock and 20 in the probe. The first sampled game-state difference was update 57. Across 40 comparable updates the build was 30.85% slow (quiet +25.48%, busy +35.54%). Both runs accepted zero interrupts. Full-run pace within ±2% remains unproven.
+
+The integrated last-cell ink policy recoloured 29/282 witnessed pixels at jon3 10012, including bright cyan at (164,102). At 10455, 26/20,791 witnessed scenery pixels had the wrong colour, including yellow shown as bright white at (25,142). In 1,800 fields from NEX boot, an independent observer counted five excess figure pixels after $DB72 wrote $4CA1. It found 101 wrong nonflashing scenery colour samples. All 13,522,543 checked black scenery samples matched. Opaque black figure detail still needs a source witness. The 300-field flicker cut had zero visible split frames or vanishes. JNext and OverSpec each found five frozen pictures in a 15-minute run, with none in stock. Their longest freezes were 25.5 s and 26.5 s. At field 4950 the native screen contained the menu and the display still showed the explosion. Bank 5 and the displayed shadow differed in 4,380 bytes. The publisher at $F46C had stopped running on this path.
+
+The private probe NXC passed all 16 trainer boot combinations. Each played 900 fields. In 2,600 updates across 16 runs, 72 pictures held 152 excess figure samples. In OverSpec the all-off and all-on menus each showed the tape loading picture, the controls and two in-play pictures. The player copy still uses the original graphics.
 
 ## Trainers
 
@@ -137,6 +156,9 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 
 ## Lessons
 
+- [local: Cyberun random input] The mixer reads game code as data. Both its memory operand and the refresh-register input need an original-game comparison.
+- [local: Cyberun colour] A cell paint can recolour an earlier figure or the scenery. A subsequent scenery bitmap write can also retire only part of a figure.
+
 - [local: Cyberun atlas] Measured complete source-pose matches even when subsequent erases leave only small fragments. The fade table belongs in the ahead-of-play atlas.
 - [local: Cyberun publication] Decoded a wrong intermediate bit during a live pattern-half replacement even though the completed pictures matched.
 
@@ -168,3 +190,5 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 2026-11-28, intake and stage 1 feasibility, approximately 15 minutes, one owner brief, no new decision round. Source e759250f, no Git writes per owner. The per-pixel reference and a timed renderer are the next proof boundary.
 
 2026-11-28, round 2. Reached stage 2 with assembled packet and timing probes. The host fits all seven routes within 128 slots. Live pattern selection and scanout block the release. The original-renderer trainer diagnostic remains the player copy.
+
+2026-11-28, round 3. Replaced live piece searches with dirty cells and proved inactive-half publication. Integrated pace, ownership and colours block stage 3.

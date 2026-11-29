@@ -252,3 +252,93 @@ def fragment_bank(memory, ship_configs, capacity=12288):
         rows = [_mirror(row, 16).to_bytes(2, 'big') for row in shape]
         bank[shape] = packed_pattern(rows, 0, 0)
     return bank
+
+
+def cell_probe(snapshot, output):
+    """Build the unstamped, game-driven 48K cell-compositor timing diagnostic."""
+    import json
+    from pathlib import Path
+
+    from . import z80tonex
+    from .build import rom48
+    from .green_beret import PlainPatch, ROM_ORG, ALT_PAGE, restore_tail
+
+    profile = Path(__file__).resolve().parents[1] / 'docs/profiles/cyberun.json'
+    hooks = json.loads(profile.read_text())['hooks']
+    syms = {k: int(v, 16) for k, v in hooks['syms'].items()}
+    rom, cells, collector = (bytes.fromhex(hooks[k]) for k in ('rom', 'cells', 'collector'))
+    vectors = (
+        ('scratch_and', 0xa6, (0xa4bd, 0xa6b4, 0xa6ba, 0xa6c0, 0xa6c6, 0xa6cc, 0xa6d2,
+                              0xa6e5, 0xa6ec, 0xa6f3, 0xa6f9, 0xa701, 0xa708, 0xa70f, 0xa716, 0xa71d, 0xa724)),
+        ('scratch_or', 0xb6, (0xa734, 0xa739, 0xa73e, 0xa743, 0xa748, 0xa74d, 0xa75f,
+                             0xa764, 0xa76b, 0xa770, 0xa777, 0xa77c, 0xa783, 0xa788, 0xa78f, 0xa794)),
+        ('direct_and', 0xa6, (0xa62b, 0xa631, 0xa637, 0xa63d, 0xa643, 0xa649,
+                              0xa7a8, 0xa7b0, 0xa7b8, 0xa7c0, 0xa7c8, 0xa7d0, 0xb365)),
+        ('direct_or', 0xb6, (0xa679, 0xa67e, 0xa683, 0xa688, 0xa68d, 0xa692,
+                             0xa7d9, 0xa7e0, 0xa7e7, 0xa7ee, 0xa7f5, 0xa7fc, 0xb342)),
+        ('mask_load', 0xed, (*range(0xa3cf, 0xa3db, 2), *range(0xa419, 0xa427, 2))),
+        ('mask_store', 0xed, (*range(0xa524, 0xa530, 2), *range(0xa557, 0xa565, 2))),
+    )
+    sites = []
+    low = bytearray(rom48()[:8192])
+    low[0x1000:0x1000+len(collector)] = collector
+    low[0x1f00:] = bytes((i & 0xc0) >> 2 | (i & 31) >> 1 for i in range(256))
+    for i, (symbol, op, addresses) in enumerate(vectors, 1):
+        vector = i * 8
+        low[vector:vector+3] = b'\xc3' + syms[symbol].to_bytes(2, 'little')
+        for addr in addresses:
+            sites.append((addr, bytes([op, 0xa0 if op == 0xed else 0x77]), bytes([0xc7 + vector, 0])))
+    for symbol, original, calls, jumps in (
+        ('rect_entry', 0xa303, (0xc0bb,), (0xad24,)),
+        ('direct_entry', 0xa59f, (0xc48e, 0xc4e1, 0xc5cf, 0xc691, 0xc774), (0xc2de, 0xc32e)),
+        ('strip_entry', 0xb336, (0xb5d0,), ()),
+        ('erase_strip_entry', 0xb356, (0xb5cd,), ()),
+        ('live_update', 0xc374, (0xf46c,), ()),
+    ):
+        for addr in calls + jumps:
+            op = b'\xcd' if addr in calls else b'\xc3'
+            sites.append((addr, op + original.to_bytes(2, 'little'), op + syms[symbol].to_bytes(2, 'little')))
+
+    sites.append((0xf24f, bytes.fromhex('463a375c'),
+                  b'\xc3' + syms['random_sample'].to_bytes(2, 'little') + b'\x00'))
+    originals = bytearray(8192)
+    next_offset = 256
+    for addr, old, new in sites:
+        for offset, (before, after) in enumerate(zip(old, new)):
+            if before == after:
+                continue
+            hi, lo = divmod(addr + offset, 256)
+            if not originals[hi]:
+                if next_offset + 256 > len(originals):
+                    raise ValueError('Cyberun original-byte table exceeds one page')
+                originals[hi] = 0x80 + next_offset // 256
+                next_offset += 256
+            entry = (originals[hi] - 0x80) * 256 + lo
+            originals[entry] = before ^ after
+
+    class Probe(PlainPatch):
+        def apply(self, snap):
+            if snap.is128:
+                raise ValueError('expected Cyberun 48K')
+            ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+            for addr, old, new in sites:
+                off = addr - 0x4000
+                if ram[off:off+len(old)] != old:
+                    raise ValueError(f'unexpected Cyberun code at {addr:04x}')
+                ram[off:off+len(old)] = new
+            for i, bank in enumerate((5, 2, 0)):
+                snap.banks[bank] = bytes(ram[i*16384:(i+1)*16384])
+            page = bytearray(self.page)
+            page[ROM_ORG-8192:ROM_ORG-8192+len(rom)] = rom
+            self.page = bytes(page)
+            self.slot1 = ALT_PAGE, ROM_ORG + len(rom)
+            restore_tail(self, snap)
+            self.extra_banks = {12: self.page + bytes(8192), 15: bytes(8192) + cells.ljust(8192, b'\0'),
+                                16: bytes(16384), 17: bytes(16384), 18: bytes(low) + bytes(originals)}
+
+    patch = Probe()
+    patch.name = 'Cyberun cell timing diagnostic'
+    patch.tail_addr = 0x5b00
+    z80tonex.convert(str(snapshot), str(output), patch=patch, quiet=True)
+    path = Path(output)
+    path.write_bytes(z80tonex.automap_off(path.read_bytes()))
