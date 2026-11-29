@@ -123,7 +123,7 @@
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
   "software": "28 tape reads, 128 trainer selections. Two OverSpec cores reached the ending from the NXC menu.",
   "hardware": "Untested",
-  "next": "Preserve R across the temporary warehouse damage display. Integrate the chapter 3 through 6 sprite renderers into the tape run.",
+  "next": "Fix stale warehouse sprite pixels on mid-line screen changes. Complete the damage routes and the chapter 3 through 6 tape renderers.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -131,7 +131,7 @@
    },
    "display": {
     "level": "host",
-    "scope": "No wrong warehouse sprite pixels on 361 ordinary-route and 521 movement-route screen changes. Photo and later-chapter checkpoint coverage is documented in the game note."
+    "scope": "The experimental warehouse pilot matched all opaque pixels at 3,413 sampled screen changes. The movement route still differs in 13 of 5,089 beam-rendered frames on each core."
    },
    "integration": {
     "level": "integrated",
@@ -139,20 +139,21 @@
    },
    "timing": {
     "level": "host",
-    "scope": "Matched all 2,599 and 2,609 refresh reads on the title-code route, including 635 in the warehouse on each core. Separate damage routes diverge at reads 35 and 267."
+    "scope": "The row pilot matched 1,668 and 1,616 warehouse refresh reads on two damage routes per core. On the continuous menu route it matched all 2,608 and 2,609 original refresh reads, including 635 warehouse reads per core."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
+    "games/darkman.md#round-7-warehouse-scanout",
     "games/darkman.md#round-6-warehouse-and-continuous-menu-runs",
     "games/darkman.md#round-5-tape-and-photo-verification",
     "games/darkman.md#round-4-timing-and-stage-changes",
     "games/darkman.md#round-3-sprite-checkpoints"
    ],
    "coverage": "Six chapters and three photo rounds via the NXC menu and Ocean title code. Two separate warehouse damage routes, on both cores.",
-   "result": "All refresh reads matched each same-core original on the menu route. The round 5 warehouse entry now returns $1E on both cores. Damage still changes the subsequent refresh value."
+   "result": "Both damage reads now match at the original master tick. A six-chapter run starting from the NXC menu matched the same-launcher original on both OverSpec cores. Full sprite pace and interrupt-gap checks are open."
   },
   "dependencies": {
    "evidence": [
@@ -162,7 +163,7 @@
    "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
   },
   "decision": "Keep the original-graphics loader diagnostic as the stamped build. The checkpoint renderers have no release stamp.",
-  "next_experiment": "Prepare the hidden warehouse sprite page before the damage code exposes it. Compare the actual refresh read, page pixels and interrupt boundary on both damage routes."
+  "next_experiment": "Compare beam output during each exceptional page switch, starting on frame 6,294. Correct the single-scanline sprite overlap, then prove the warehouse exit and later tape renderers."
  },
  "checked": {
   "deps": {

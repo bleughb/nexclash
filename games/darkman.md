@@ -2,7 +2,11 @@
 
 ## Next session
 
-Stage 2. Prepare the hidden warehouse sprites before Ocean temporarily displays screen 5 during damage. Check pixels, refresh and the interrupt boundary on both damage routes. Then install the chapter 3 through 6 checkpoint renderers at their tape transitions.
+Stage 2. Fix the stale sprite row at the temporary warehouse screen switch. Check natural completion on the damage routes, then integrate the chapter 3 through 6 tape renderers.
+
+## Round 7 warehouse scanout
+
+With `build_tape_pilot(..., warehouse_rows=True)`, hidden sprites are ready before damage and refills. Both cores returned $69 and $2F at the original ticks. The two damage routes matched all 1,668 and 1,616 reads through the keyboard game-over exit. Completed switches passed 3,988,976 opaque pixel checks. The movement route still differs on 13 of 5,089 frames. Frame 6,294 has six wrong pixels on one line. Ocean changes the bitmap while that line still carries sprites prepared during the previous scanline.
 
 ## Round 6 warehouse and continuous menu runs
 
@@ -152,3 +156,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 2026-11-28, round 2. Delivered the verified tape loader and seven grouped trainer switches. A level 5 masked sprite component passed its pixel comparison. The busy update timing blocked a release build.
 
 2026-11-28, round 3. Built and tested sprite checkpoints in all six chapters. The road finish and warehouse page retention passed. Extended level 6 timing blocked release verification.
+
+2026-11-28, round 7. Prepared hidden warehouse sprites before damage and health refills and recovered both damage reads. The per-frame display comparison exposed stale sprite pixels on mid-line screen changes.

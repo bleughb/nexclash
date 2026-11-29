@@ -186,14 +186,28 @@ tape_warehouse_enter:
         nextreg $44,$fc
         nextreg $44,0
         nextreg $15,1
+        IFDEF WAREHOUSE_ROWS
+        call install_dispatch
+        ld hl,entry
+        ld ($86b1),hl
+        ld a,0
+        ld a,0
+        pop hl
+        pop de
+        ELSE
         pop hl
         pop de
         DUP 6
         nop
         EDUP
+        ENDIF
         ld a,($452)
         ld b,a
+        IFDEF WAREHOUSE_ROWS
+        add a,(66176 / 32 - 15) & 127
+        ELSE
         add a,(63808 / 32 - 15) & 127
+        ENDIF
         xor b
         and 127
         xor b
