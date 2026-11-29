@@ -54,12 +54,21 @@
   "nxc",
   "machine",
   "rzx",
-  "simpool"
+  "simpool",
+  "space_harrier",
+  "space_harrier_atlas",
+  "hard_drivin"
  ],
- "own_modules": [],
+ "own_modules": [
+  "space_harrier",
+  "space_harrier_atlas"
+ ],
  "data": [
   "asm/space_harrier_boot.asm",
-  "docs/profiles/space_harrier.json"
+  "docs/profiles/space_harrier.json",
+  "asm/space_harrier_renderer.asm",
+  "docs/profiles/space_harrier_atlas.json",
+  "docs/profiles/space_harrier_play.json"
  ],
  "rebuild": null,
  "verify": null,
@@ -68,43 +77,44 @@
  "status": {
   "title": "Space Harrier",
   "engine_col": "Direct road and depth-ordered figures (space_harrier.md)",
-  "build": "Stage 1 feasibility. Original-target trainer diagnostic.",
-  "software": "60,098 frames. Host masks match all 298,516 plots. Stage 14 ownership and packing add 14.73 ms before EI. The limit is 5 ms.",
+  "build": "Stage 2. Playable retail atlas diagnostic.",
+  "software": "34 stage pace runs. Largest extra interrupt gap below 0.002 ms. Stage 6 busy third 2.83% slow on input seed 2.",
   "hardware": "Untested",
-  "next": "Build a live atlas that clips glyph crossings and presents on time.",
+  "next": "Resolve busy-third pace in stage 6, then repeat full verification before release.",
   "evidence": {
    "functional": {
     "level": "host",
-    "scope": "All 27,239 archive scenes and all 298,516 figure/effect leaf plots compared on their native bitmap. Five boss checks in 8 trainer combinations.",
-    "artifact": "visible-full.txt and bosses-all.txt in the pilot run"
+    "scope": "All 27,239 recorded draw entries. Independent native and atlas runs matched all 10,094,840 ordered screen reads and all 6,912 ULA bytes per draw. Two source-specific binary atlas directory checks matched 2,052 archive and 111 retail entries.",
+    "artifact": "round2-all-scan-106.txt and round2-physical-atlas.txt in the pilot"
    },
    "integration": {
     "level": "integrated",
-    "scope": "Retail resume, loading SCR, 8 trainer menus and original gameplay only. OverSpec desktop.",
-    "artifact": "package.txt and menus.txt in the pilot run"
+    "scope": "All eight retail atlas NXC trainer selections reconstructed every expected bank and the loading SCR. All eight reached play through the OverSpec menu.",
+    "artifact": "round2-106-package.txt, round2-106-menus.txt and round2-106-boss.txt in the pilot"
    },
    "timing": {
-    "level": "assembled",
-    "scope": "JNext 1.3.5 stage 14, frame 48497. Both native clocks and actual shared owner and packing calls. No release pace run.",
-    "artifact": "clock.txt and measured.txt in the pilot run"
+    "level": "integrated",
+    "scope": "JNext. Retail 600 updates. All 15 stages at 240 updates, four at 600, all 15 again for 600 with independent seed 2. Stage 6 busy third 2.83% slow. Maximum extra interrupt gap below 0.002 ms.",
+    "artifact": "round2-dma-106-short.txt, round2-dma-106.txt, round2-dma-106-seed2.txt and round2-retail-pace-106.txt in the pilot"
    },
    "display": {
-    "level": "host",
-    "scope": "32 native scenes compared with decoded grouped sprite tiles and a mask oracle. No physical sprite scanout.",
-    "artifact": "ownership.txt and host-comparison.png in the pilot run"
+    "level": "integrated",
+    "scope": "1,338,851,328 composed pixel comparisons across all 27,239 recorded draws. Zero mismatches. Separate continuous retail OverSpec run checked 21,013 publications in 45,000 frames, all final display writes in the border.",
+    "artifact": "round2-all-scan-106.txt and round2-video-writes-45k.txt in the pilot"
    }
   }
  },
  "checks": [
-  "asm2profile:space_harrier"
+  "asm2profile:space_harrier",
+  "asm2profile:space_harrier_atlas"
  ],
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/space_harrier.md#pacing-measurement"
+    "games/space_harrier.md#live-atlas"
    ],
-   "coverage": "1,801-frame HALT census, 32 scene kernels, one busy JNext witness.",
-   "result": "Stock 956504 master ticks. Turbo native plus measured owner and pack calls 1368882 ticks before upload."
+   "coverage": "34 stage starts and retail. All 15 stages on two update-keyed inputs.",
+   "result": "Stage 14 witness reaches EI 0.60 ms sooner. Stage 3 scored gap now matches the native 39.9 ms. Stage 6 seed 2 is 2.83% slow in its 200 busy updates."
   },
   "dependencies": {
    "evidence": [
@@ -114,8 +124,8 @@
    "coverage": "Full archive and 72-frame redefine recording. Retail free play covers death.",
    "result": "Native stores and readback retained. 74758 covered samples superseded by text. 820 graphics job/level invalidations gave zero stale atlas hits."
   },
-  "decision": "Stop the per-row runtime at stage 1. Keep projected effects, native black lines, opaque paper and depth. Preserve the logical display.",
-  "next_experiment": "Clip only glyph intersections in a job-invalidated live atlas. Check decoded slots at the first text overlap, first art reload and frame 48497, then measure whole and per-third pace within 2% and interrupt holdoff within 5 ms."
+  "decision": "Keep the working ahead-of-time atlas and sparse text overlay as a diagnostic. Timing exceeds the release limits.",
+  "next_experiment": "Correct the timing at the native EI and sound boundary in stage 6 updates 441 to 480, then repeat both seeds and the retail soak."
  },
  "techniques": [
   {
@@ -147,6 +157,13 @@
    "status": "partial",
    "scope": "Skipping $950E gave zero matching results in 87 trials. Every trial reached the probe runaway/input limit.",
    "evidence": "games/space_harrier.md#dependency-investigation"
+  },
+  {
+   "application": "space_harrier.pacing",
+   "check": "time.component-budget",
+   "status": "pass",
+   "scope": "Stage 14 frame 48497 on the live DMA build. The native draw to EI took 956928 master ticks versus 940021 patched. The release pace gate separately fails in stage 6.",
+   "evidence": "games/space_harrier.md#live-atlas"
   }
  ],
  "diagnostic": {
@@ -155,5 +172,17 @@
   "bare_md5": "73e5c68a48e7e753b977993c6e785822",
   "scope": "Trainer and loading-screen packaging. Original ULA renderer.",
   "script": "probe_package.py in the pilot evidence folder"
- }
+ },
+ "atlas_diagnostic": {
+  "release": false,
+  "nxc_md5": "0fba480fb6e09f90271797f63bbec23d",
+  "bare_md5": "bc199d25125ec20181f4759f81825740",
+  "scope": "Ahead-of-time native atlas and sparse text overlays. Timing limits exceeded.",
+  "script": "python -m nexclash.space_harrier RETAIL.z80 -o diagnostic.nxc",
+  "soak": "15 emulated minutes on JNext, retail seed 1. No freeze, loop or crash in either run. Build 1691 and stock 1688 distinct pictures from 1801 samples.",
+  "flicker": "300 frames, 150 game updates, zero out-of-step frames, vanishings, one-frame attribute flashes or picture transients."
+ },
+ "shared_data": [
+  "asm/lib/hlib_pace.asm"
+ ]
 }

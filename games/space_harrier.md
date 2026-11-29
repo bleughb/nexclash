@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1, feasibility. The retail packaging and trainers work. The measured row-by-row sprite design exceeds the interrupt budget. The test folder has no 1.0 build.
+Stage 2. The original Elite Systems retail snapshot builds a playable atlas diagnostic. The 600-update stage 6 run with input seed 2 exceeded the busy-third pace limit. The diagnostic and its original target are in the owner's test folder under `Atlas diagnostic`.
 
-Resume on `add-space-harrier` at `dfa67b63` plus these changes. Inputs sit under `NEXCLASH_REFERENCE/space_harrier/`. The pilot evidence directory is `2026-11-02-nexclash/pilot/runs/space_harrier/to-test`. Its `REPORT.md` indexes the probes and screenshots. Run `probe_clock.py` then `probe_measured.py` there to reproduce the timing witness after `probe_busy.py`. Use the pinned pilot Python and this checkout on PYTHONPATH. No owner decision is pending.
+Use the pinned pilot environment and run `python -m nexclash.space_harrier RETAIL.z80 -o diagnostic.nxc` beside the original tape SCR named `loading.scr`. The same command with a .nex output builds the bare diagnostic. The play profile is `docs/profiles/space_harrier_play.json`. The pilot directory is `2026-11-02-nexclash/pilot/runs/space_harrier/to-test`. Its `REPORT.md` links the measurements. Start with `tmp/round2-dma-106-seed2/stage-06/pace/` and the per-window counters for the busy third.
 
 Techniques: `detect.pacing-structure`, `detect.routine-removal`
 
@@ -61,17 +61,29 @@ All three are off on the diagnostic menu. Each of the eight selections ran 1,800
 
 Drop the archive's literal NOP at $B5D7. The stage boss XOR check expects $57 and gets $62 with that patch. At all five recorded checks, all four combinations containing that NOP jumped to $0001. The replacement kept all eight combinations on the normal $903A path at all five checks (40/40). Ordinary short play alone missed the fault.
 
+## Live atlas
+
+The compiler runs the original graphics generator offline for the stage and boss tables. It decodes the six native plotting paths into opaque ink, opaque paper and transparent pixels. The retail atlas has 1,583 poses including their origins and 3,133 tiles before adding the font. Source bytes at one player pose, $E4D0, differ between retail and the recording. Build the atlas for the exact source edition. The compiled directories matched all 2,052 measured archive entries and all 111 measured retail entries.
+
+The game still renders into its original bank. The hook records plot descriptors on a private stack while the native road code uses SP. It resolves a pose once per graphics generation. Native job completion and stage setup clear the cache. An 8 by 2 text sprite covers the intersection when a later glyph crosses an earlier tile. Across 27,239 recorded scenes this needs at most 70 of 128 sprite slots and 47 distinct patterns in one update. The native interrupt or the post-sound return publishes the shadow ULA, palette and slots after HUD and sound work. The resident gates start at $E600. The boss art loader uses both halves of the printer buffer.
+
+JNext matched all 49,152 final colours and all 6,912 ULA bytes in each of 31 archive scenes and one retail scene, using edition-matched atlases. An independently instrumented OverSpec core matched all 20,744 ordered screen read addresses and values through the native draw in the 32 starts. A cross-edition control with the retail atlas on archive RAM produced two wrong colours in stage 12. These samples cover all 15 stages. An expanded paired-core test started both renderers from every one of the 27,239 archive draw entries. It completed 1,338,851,328 physical pixel comparisons and 10,094,840 ordered ULA read comparisons with zero differences. All final ULA bytes matched in every draw. The 45,000-frame continuous retail check saw 21,013 presentations, with the last video write always in the border, no later than line 311. The archival differential measures each draw independently of the previous one.
+
+The first live build used a CPU loop for sprite attributes. Stage 3 update 21 took an interrupt during sound. Waiting for the next safe border after sound delayed the following update. The longest scored gap was 59.9 ms compared with 39.9 ms stock. The revised build sends the attributes to port $57 by DMA and uses the measured border duration to widen the late handoff window.
+
+At stage 14 frame 48497 the revised draw entry to EI took 940,021 master ticks versus 956,928 stock. The original 14.73 ms excess is gone at that frame. Retail pace was 0.02% fast over 600 updates. Seed 1 ran 240 updates from all 15 stage starts and 600 from stages 3, 11, 14 and 15. Seed 2 ran 600 from each of the 15 starts. In these 34 stage runs the longest interrupt gap exceeded the matched original by at most 0.002 ms. All four tracked state bytes matched at every update. Seed 2 stage 6 was 0.98% slow overall and 2.83% slow in the busy third. The per-third limit is 2%. Of the 241.15 ms excess in the stage 6 busy third, 219.64 ms fell in updates 441 through 480. Retail flicker in frames 180 through 479 found no out-of-step frames, vanishing figures, attribute flashes or one-frame transients. The 15-minute retail soak found no freeze, loop or crash, with 1,691 distinct pictures for the build and 1,688 for the original in 1,801 samples each.
+
 ## Open
 
-The optimized alternative needs an on-device cache invalidated by the graphics jobs, plus clipping for just the atlas tiles that intersect subsequent glyphs. Capture or reconstruct the native dispatch order without extending DI. Test the baseline, first text overlap, first graphics reload and frame 48497 together. Decode actual hardware slots and compare every visible pixel. Measure upload and retirement at the beam, including a mirror-and-present path if an old sprite remains over a new ULA frame. The measured failure is the generic per-row path. The specialized alternative has no integrated build.
-
-The release still needs a whole-run and per-third pace result within ±2%, no increase above 5 ms in interrupt holdoff, flicker and soak checks, full verification and a stamp. Physical checks on the finished build must cover menu defaults and loading picture, moving figures over the horizon, passing text, shots and effects, boss changes, death, restart and the original beeper tempo. No hardware check or 1.0 release is recorded.
+At stage 6 updates 442 through 449 on seed 2, the build reached EI roughly 0.8 ms earlier. The original took an interrupt during sound seven times and the build four times. Correct the per-update timing against this measured sound boundary, then repeat the independent inputs. Full release verification, stamp and hardware play remain open. On hardware check the loading picture, moving horizon, passing text, shots, boss art changes, death, restart and beeper tempo.
 
 ## Lessons
 
 - [local: native graphics jobs change art during a stage] Invalidate graphic-address keys at job completion as well as stage setup.
 - [local: projected text passes through the depth list] A glyph store can hide an opaque actor sample even when its bitmap value stays the same.
 - [local: the boss verifies the lives routine] Check trainer bytes against late control flow as well as ordinary deaths.
+
+- [local: the retail and tape player sprites differ] Build an edition-matched atlas before comparing colours.
 
 ## Technique use
 
@@ -89,3 +101,5 @@ The release still needs a whole-run and per-third pace result within ±2%, no in
 ## Stage log
 
 2026-11-28. Resumed intake and reached the stage 1 feasibility gate. Two work periods, approximately 35 minutes combined. No additional owner round. The original-target trainer diagnostic reached play in OverSpec.
+
+2026-11-28. Reached stage 2. Built the retail atlas diagnostic, operated all eight menus, compared decoded frames and native screen reads, reproduced the stage 3 interrupt gap and eliminated it in the revised build. The independent stage 6 input still failed busy-third pace.
