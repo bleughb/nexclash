@@ -6,10 +6,10 @@
  "engine": "comando_tracer",
  "representative": false,
  "reference": "comando_tracer",
- "verified_json": false,
+ "verified_json": true,
  "inputs": {
   "snapshot": {
-   "name": "comando_tracer.z80",
+   "name": "Comando Tracer (1989)(Dinamic Software)(es).z80",
    "md5": "61c124653c2c389fe483992517441933",
    "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es).z80"
   },
@@ -23,6 +23,18 @@
     "name": "target-play.rzx",
     "md5": "1ea21e29f2c01eaf0b5f6dfcb74cc1af",
     "path": "comando_tracer/target-play.rzx"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "original loading screen",
+    "files": [
+     {
+      "name": "Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tap",
+      "md5": "e510b52d529c96dfd9ea2a79e7ab1162",
+      "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tap"
+     }
+    ]
    }
   ]
  },
@@ -64,35 +76,76 @@
   "comando_tracer",
   "z80tonex",
   "nextboot",
-  "nxc"
+  "nxc",
+  "comando_tracer_atlas",
+  "comando_tracer_sprites",
+  "comando_tracer_verify",
+  "comando_quatro",
+  "rzx",
+  "comando_tracer_stream",
+  "build"
  ],
  "own_modules": [
-  "comando_tracer"
+  "comando_tracer",
+  "comando_tracer_atlas",
+  "comando_tracer_sprites",
+  "comando_tracer_verify",
+  "comando_tracer_stream"
  ],
  "data": [
   "asm/comando_tracer_hooks.asm",
-  "docs/profiles/comando_tracer.json"
+  "docs/profiles/comando_tracer.json",
+  "tools/probes/comando_tracer_next.inc",
+  "tools/probes/comando_tracer_oracle.inc",
+  "docs/profiles/comando_tracer_pace.json",
+  "docs/profiles/comando_tracer_ay.json",
+  "tools/probes/comando_tracer_stream.inc",
+  "tools/probes/comando_tracer_boot.inc",
+  "tools/probes/comando_tracer_stream_original.inc"
  ],
  "rebuild": {
-  "cmd": "convert",
   "args": [
-   "--tail",
-   "0xBAB5"
+   "--no-record"
   ],
   "rzx": []
  },
- "verify": null,
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "comtracer.rzx",
+   "target-play.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "Pinned OverSpec original and Next cores. Native archive renderer checkpoints plus uninterrupted input/IRQ replay with the ROM of the retail target. Exact screen/ROM reads and update bitmap CRCs. All three builds boot with identical mapped ROM and tail.",
+  "files": [
+   {
+    "name": "overspec-comando-core.zip",
+    "path": "comando_tracer/overspec-comando-core.zip",
+    "md5": "63b482733d607ab022dad59b2e54c720"
+   }
+  ]
+ },
  "outputs": {
   "plain": {
-   "file": "converter-control.nex",
-   "md5": "87f26f9e52144f4d59c3456615dc2df1"
+   "file": "Comando Tracer (1989)(Dinamic Software)(es).nex",
+   "md5": "ef30f4332766ee0f515b8cf6ad171587"
+  },
+  "sprites": {
+   "file": "Comando Tracer (1989)(Dinamic Software)(es)_sprites.nex",
+   "md5": "e78bdce797540da80132e2237637f38c"
+  },
+  "loading": {
+   "file": "Comando Tracer (1989)(Dinamic Software)(es)_sprites_loading.nex",
+   "md5": "551208fe3ac53ddf0c33dafde4bbb5b0"
   }
  },
  "checks": [
   "asm2profile:comando_tracer"
  ],
  "repro": [],
- "excluded": "Stage 1 feasibility. The automated rebuild checks the plain converter control. The trainer diagnostic repairs the printer buffer. The sprite renderer has no release recipe.",
  "diagnostic": {
   "command": "python -m nexclash.comando_tracer ORIGINAL.z80 RELEASE.tap -o diagnostic.nxc",
   "nex_md5": "1354e5bf1bd468eab9600610295b2b08",
@@ -108,64 +161,233 @@
   ]
  },
  "status": {
-  "build": "Original-graphics trainer diagnostic",
-  "software": "64 trainer combinations booted and played. Direct pixel ownership exceeds the update budget in 307 of 307 intervals.",
+  "build": "Hardware sprites, original colours and six optional trainers.",
+  "software": "Two full recordings, 28,518 native gameplay pictures and 195 puzzle publications. Continuous ROM and screen-read checks. Beeper and AY pace, flicker and 15-minute soaks.",
   "hardware": "Untested",
-  "next": "Implement sparse masked actors, foreground clipping and palette changes before sprite verification.",
+  "next": "Test the loading picture, sound choices, foreground and puzzle on a physical Spectrum Next.",
   "evidence": {
    "functional": {
     "level": "integrated",
-    "scope": "64 combinations from diagnostic boot on the original dump. 800 gameplay frames each. Archive and controlled branch checks total 576."
+    "scope": "71,287 and 3,050 frames. Uninterrupted runs with 43,168 and 2,646 accepted IRQs. Six trainers and all 64 menu settings."
    },
    "integration": {
     "level": "integrated",
-    "scope": "OverSpec desktop via the NXC menu, tape loading screen and Alfard gameplay. Original graphics."
+    "scope": "OverSpec desktop from NXC menu through loading art to Alfard; hardware loader simulation."
    },
    "timing": {
-    "level": "assembled",
-    "scope": "Pinned shared owner_byte assembly cost against 307 measured original update intervals. No integrated sprite timing."
+    "level": "integrated",
+    "scope": "Physical-clock beeper and AY JNext pace, 600 updates per sound mode."
    },
    "display": {
-    "level": "host",
-    "scope": "6501 archive callbacks counted partial overwrites and palette changes. Original-graphics OverSpec screenshots only."
+    "level": "integrated",
+    "scope": "Next masks, palette and slots vs original CPU stores in 28,118 archived gameplay pictures plus the puzzle."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/comando_tracer.md#feasibility"
+    "games/comando_tracer.md#results"
    ],
-   "coverage": "307 complete original play updates in 1801 callbacks",
-   "result": "HALT slack 4412 to 39096 T. The full scenery ownership pass alone needs at least 231040 T at ideal 8x."
+   "coverage": "600 update-locked steps per sound mode, plus 15,000 retail OverSpec fields.",
+   "result": "Whole and all thirds within 0.01%. Longest IRQ gap 39.9 ms in both builds."
   },
   "dependencies": {
    "evidence": [
-    "games/comando_tracer.md#feasibility"
+    "games/comando_tracer.md#results"
    ],
-   "coverage": "6501 callbacks; all five main CALL sites and three direct puzzle calls reached in the full archive",
-   "result": "Late foreground overwrote 96416 claimed bits. Attribute-only writes affected 11024 owned samples."
+   "coverage": "28,118 archived gameplay pictures and 195 puzzle publications.",
+   "result": "Foreground falls on fixed byte spans. Clip resident masks at that boundary. Native HUD takes data from the original Sinclair ROM."
   },
-  "decision": "Withhold the default sprite build. Deliver the original-graphics trainer diagnostic as a separate test copy.",
-  "next_experiment": "Measure the whole sparse render path after accelerating the scene copy, including late panel changes, sprite uploads, accepted interrupts and freshness."
+  "decision": "Use game-specific foreground bounds and precomputed mask extents. Retain native screen memory and panel attribute changes.",
+  "next_experiment": "On a physical Next, check the loading art, HUD, foreground crossings, colour-panel reveals, and both sound choices."
  },
+ "shared_data": [
+  "asm/lib/hlib_pace.asm"
+ ],
+ "techniques": [
+  {
+   "application": "comando_tracer.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "Original actor masks, later foreground spans and puzzle visibility",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "comando_tracer.limiter",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "Five masked plot paths after native DI at $AC33",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "comando_tracer.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Alfard draw loop at $AC33 in beeper and AY play",
+   "phases": []
+  },
+  {
+   "application": "comando_tracer.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Video fields 2700 through 2999 in both sound modes",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "comando_tracer.owners",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "e78bdce7",
+   "scope": "29,641,822 archive and 405,522 retail hardware samples. No wrong mask, colour, ghost or empty slot.",
+   "evidence": "games/comando_tracer.md#results"
+  },
+  {
+   "application": "comando_tracer.limiter",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "e78bdce7",
+   "scope": "Longest gap between interrupts 39.9 ms on control and release.",
+   "evidence": "games/comando_tracer.md#results"
+  },
+  {
+   "application": "comando_tracer.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "e78bdce7",
+   "scope": "600 updates per sound mode. Whole run and all thirds rounded to 0.00% difference.",
+   "evidence": "games/comando_tracer.md#results"
+  },
+  {
+   "application": "comando_tracer.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "e78bdce7",
+   "scope": "150 updates per sound mode. No vanished figures, out-of-step frames, attribute flashes or one-frame transients.",
+   "evidence": "games/comando_tracer.md#results"
+  },
+  {
+   "check": "JNext soak",
+   "status": "pass",
+   "build": "e78bdce7",
+   "scope": "45,000 fields (15 minutes) per machine and sound mode. Of 1,801 sampled pictures per run, beeper had 1,768/1,742 distinct pictures and AY had 1,742/1,744 (build/original). No freezes, loops or crashes. The minute-by-minute sheets show later differences in scores and menu timing under frame-timed random input.",
+   "evidence": "games/comando_tracer.md#results",
+   "application": "comando_tracer.owners"
+  }
+ ],
  "checked": {
   "deps": {
-   "asm/comando_tracer_hooks.asm": "39918a7dbb55c7f4",
-   "docs/profiles/comando_tracer.json": "e08b4ff1f5e0350a",
+   "asm/comando_tracer_hooks.asm": "36ba5b2f591998c3",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "docs/profiles/comando_tracer.json": "fb792a9116a36e4e",
+   "docs/profiles/comando_tracer_ay.json": "f9eb0f4b13b78608",
+   "docs/profiles/comando_tracer_pace.json": "cac350c3b78e5a6a",
    "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/comando_tracer.py": "c9ccaf407aae2e29",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/comando_quatro.py": "73da292d22f9089e",
+   "nexclash/comando_tracer.py": "335b21686ade3d66",
+   "nexclash/comando_tracer_atlas.py": "6ca473bddb747b13",
+   "nexclash/comando_tracer_sprites.py": "30607f2705c185f4",
+   "nexclash/comando_tracer_stream.py": "953c4b4d204ae652",
+   "nexclash/comando_tracer_verify.py": "2a85629d29d58551",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "a4e2ce29e6654bb9",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
    "nexclash/nextboot.py": "f67deed5c0603d2a",
    "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/comando_tracer_boot.inc": "031c1a57fb376c0d",
+   "tools/probes/comando_tracer_next.inc": "6caf9c74a800a481",
+   "tools/probes/comando_tracer_oracle.inc": "39885a94a8f8ec24",
+   "tools/probes/comando_tracer_stream.inc": "ab38131fa844943d",
+   "tools/probes/comando_tracer_stream_original.inc": "b1a43a94fbb5325b",
    "skoolkit": "10.1",
-   "recipe": "a90231abfec4c8d1",
+   "pillow": "13.0.0",
+   "recipe": "d79c17552f732d90",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/comando_tracer_hooks.asm": "36ba5b2f591998c3",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "docs/profiles/comando_tracer.json": "fb792a9116a36e4e",
+   "docs/profiles/comando_tracer_ay.json": "f9eb0f4b13b78608",
+   "docs/profiles/comando_tracer_pace.json": "cac350c3b78e5a6a",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/comando_quatro.py": "73da292d22f9089e",
+   "nexclash/comando_tracer.py": "335b21686ade3d66",
+   "nexclash/comando_tracer_atlas.py": "6ca473bddb747b13",
+   "nexclash/comando_tracer_sprites.py": "30607f2705c185f4",
+   "nexclash/comando_tracer_stream.py": "953c4b4d204ae652",
+   "nexclash/comando_tracer_verify.py": "2a85629d29d58551",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "a4e2ce29e6654bb9",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/comando_tracer_boot.inc": "031c1a57fb376c0d",
+   "tools/probes/comando_tracer_next.inc": "6caf9c74a800a481",
+   "tools/probes/comando_tracer_oracle.inc": "39885a94a8f8ec24",
+   "tools/probes/comando_tracer_stream.inc": "ab38131fa844943d",
+   "tools/probes/comando_tracer_stream_original.inc": "b1a43a94fbb5325b",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "d79c17552f732d90",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
