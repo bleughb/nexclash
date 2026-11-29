@@ -27,6 +27,10 @@ Track an owner and a palette index beside every pixel written by the game's prod
 Scenery has owner zero. Each engine supplies actor identities, source colours, mask
 polarity, address layout and the game's transfer order.
 
+**Cheap form.** When a tile shows exactly what the ULA shows (opaque black only on clear bits,
+set bits transparent, black paper), hide the whole tile when any later write touches it and let
+the ULA show until the next publication; no owner plane is needed (games/cabal.md, Round 5).
+
 **Assumptions.** The starting ownership is known or can be replayed from a known start.
 The engine can identify each writer, including printers, clears and copies.
 
