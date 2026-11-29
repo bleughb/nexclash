@@ -82,7 +82,8 @@
  ],
  "shared_data": [
   "asm/lib/hlib_pace.asm",
-  "asm/lib/hlib_commit.asm"
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_speed.asm"
  ],
  "rebuild": {
   "args": [],
@@ -105,7 +106,7 @@
   },
   "sprites": {
    "file": "BraveStarr (1987)(Go!)[128K]_sprites.nex",
-   "md5": "5165039748a79c873d027fc3b971442c"
+   "md5": "be574f299977ab6a30192e916d35136b"
   }
  },
  "repro": [],
@@ -116,8 +117,8 @@
  "status": {
   "title": "BraveStarr (Go!, 1987)",
   "engine_col": "New back-buffer engine (bravestarr.md)",
-  "build": "BraveStarr 1.0, sprite build 51650397",
-  "software": "37,218 frames through victory. 6,524 exact hardware pictures and 59,165,779 matching game screen reads. JNext pace +0.84%, three trainers, 16 menu paths.",
+  "build": "BraveStarr 1.0, sprite build be574f29",
+  "software": "37,218 frames through victory. 6,524 hardware pictures and 59,165,779 game screen reads. All 581 sliding pace windows within 2% on each of two routes, three trainers, 16 menu paths.",
   "hardware": "Untested",
   "next": "Check play and sound on a physical Spectrum Next.",
   "evidence": {
@@ -131,11 +132,11 @@
    },
    "timing": {
     "level": "integrated",
-    "scope": "600 update-keyed JNext intervals, seven state bytes, original and build interrupts measured."
+    "scope": "Two 600-update JNext runs, seven state bytes, all 1,162 sliding 20-update windows, original and build interrupt rates and gaps."
    },
    "display": {
     "level": "integrated",
-    "scope": "6,524 decoded copy exits, 919 free-running border transfers, 300 JNext flicker samples."
+    "scope": "6,524 decoded copy exits, 944 free-running border transfers, 1,200 update-keyed border transfers and 300 flicker samples."
    },
    "hardware": {
     "level": "not assessed",
@@ -151,7 +152,7 @@
     "games/bravestarr.md#release-10"
    ],
    "coverage": "600 update-keyed intervals on original and sprite build.",
-   "result": "600 updates +0.84%, chronological thirds +0.39%, +0.50%, +1.59%. Longest IRQ gap 20.3 ms on both."
+   "result": "Seed 1 +0.04% overall, updates 441-460 +1.111%. Sliding windows -0.011% to +1.269%. Seed 2 -1.314% to +1.892%. Original and build longest IRQ gap 20.3 ms on seed 1."
   },
   "dependencies": {
    "evidence": [
@@ -207,7 +208,7 @@
    "application": "bravestarr.owners",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "51650397",
+   "build": "be574f29",
    "scope": "6,524 copies, zero wrong pixels or stale slots.",
    "evidence": "games/bravestarr.md#release-10"
   },
@@ -215,7 +216,7 @@
    "application": "bravestarr.xor",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "51650397",
+   "build": "be574f29",
    "scope": "59,165,779 ordered game screen and back-buffer reads.",
    "evidence": "games/bravestarr.md#release-10"
   },
@@ -223,15 +224,15 @@
    "application": "bravestarr.pace",
    "check": "pace.update-locked",
    "status": "pass",
-   "build": "51650397",
-   "scope": "600 updates, 7 state bytes. All thirds within 2%.",
+   "build": "be574f29",
+   "scope": "Two 600-interval routes in lockstep. All 581 sliding 20-update windows on each route and all thirds within 2%.",
    "evidence": "games/bravestarr.md#release-10"
   },
   {
    "application": "bravestarr.flicker",
    "check": "display.frame-layer-capture",
    "status": "pass",
-   "build": "51650397",
+   "build": "be574f29",
    "scope": "300 frames, zero single-frame disappearances, flashes or out-of-step samples.",
    "evidence": "games/bravestarr.md#release-10"
   }
@@ -239,9 +240,9 @@
  "release": {
   "version": "1.0",
   "file": "BraveStarr.nxc",
-  "bytes": 24140,
-  "sha256": "14cf687e6d5b920d9fa261c03ba3623172cd25cebdcc3ca72502e81437ab3245",
-  "sprite_nex_md5": "5165039748a79c873d027fc3b971442c",
+  "bytes": 24348,
+  "sha256": "0b97c414451ec72beca68b3fbf4cdd36814498678d74740aa2f41786ee48b044",
+  "sprite_nex_md5": "be574f299977ab6a30192e916d35136b",
   "build_screen": "nex",
   "trainers": [
    "No gargoyles",
@@ -254,13 +255,14 @@
  },
  "checked": {
   "deps": {
-   "asm/bravestarr_figures.asm": "8ae3335c323e2d7c",
+   "asm/bravestarr_figures.asm": "327325830d3f7ec1",
    "asm/bravestarr_hooks.asm": "40edae4786d170c1",
    "asm/bravestarr_render.asm": "ebb6ee96339bd187",
    "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/bravestarr.json": "673af3264cac3c48",
-   "docs/profiles/bravestarr_render.json": "7e17815cb3d5361b",
+   "docs/profiles/bravestarr_render.json": "3cd3ec88105d6d8c",
    "docs/profiles/bravestarr_trainers.pok": "18b7da3461ac3918",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -300,20 +302,21 @@
    "tools/prototypes/bravestarr_packed.py": "e172f381f7b32948",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "e7617342e63e9a08",
+   "recipe": "6d5436054ae0b092",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
  },
  "verified": {
   "deps": {
-   "asm/bravestarr_figures.asm": "8ae3335c323e2d7c",
+   "asm/bravestarr_figures.asm": "327325830d3f7ec1",
    "asm/bravestarr_hooks.asm": "40edae4786d170c1",
    "asm/bravestarr_render.asm": "ebb6ee96339bd187",
    "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/bravestarr.json": "673af3264cac3c48",
-   "docs/profiles/bravestarr_render.json": "7e17815cb3d5361b",
+   "docs/profiles/bravestarr_render.json": "3cd3ec88105d6d8c",
    "docs/profiles/bravestarr_trainers.pok": "18b7da3461ac3918",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -353,7 +356,7 @@
    "tools/prototypes/bravestarr_packed.py": "e172f381f7b32948",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "e7617342e63e9a08",
+   "recipe": "6d5436054ae0b092",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"

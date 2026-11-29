@@ -1,6 +1,7 @@
 ; The packed installer enables this renderer only in a build with its figure atlas.
 ; Slot 1 is our code/stack, slot 2 the four-pixel strip keys. Slot 0 selects atlas pages.
 ; Game RAM, including the logical display, is restored before its copy or its interrupt.
+    INCLUDE "lib/hlib_speed.asm"
 strip_work equ 56
 parity_work equ 58
 HLIB_V_PACE equ pace_state
@@ -89,17 +90,17 @@ present_figures:
     ld (copy_caller),a
     ld a,i
     ld (original_i+1),a
-    ld a,3
-    ld (irq_speed+3),a
+    HLIB_SPEED_IN_ABC caller_speed
     ld a,$3e
     ld i,a
-    nextreg 7,3
     ld a,(copy_caller)
     cp $a1                   ; reset's copy runs inside a DI region
     jr z,present_figures_no_irq
     ei
 present_figures_no_irq:
     call hlib_pace_open
+    call native_copy_budget
+    ld (copy_budget+1),hl
     call compose_figures
     ld a,$ff
     call map_source
@@ -109,9 +110,7 @@ present_figures_no_irq:
     call map_upper
     ; Leave room for the whole native bitmap copy and attribute burst.
     ; An update started in the playfield can show the old sprites on new scenery.
-    ld de,4
-    ld hl,176
-    call hlib_beam_wait
+    call wait_for_copy
     ; Use the same game instructions for every logical bitmap and attribute write.
     ; Restore the incoming register sets before the original copy, including EXX.
     pop iy
@@ -130,16 +129,14 @@ present_figures_no_irq:
     call hlib_commit
     nextreg $15,1
     call hlib_pace_tick
-    ld hl,5952
-    xor a
-    ld (irq_speed+3),a
-    nextreg 7,0
+copy_budget:
+    ld hl,0                  ; sixteenths of a scanline before caller-speed scaling
+    ld a,(caller_speed)
     call hlib_pace_wait
     di
 original_i:
     ld a,0
     ld i,a
-    nextreg 7,0
     ; The native LDI loop left these two words below its return address.
     ld hl,(full_sp+1)
     dec hl
@@ -157,6 +154,7 @@ original_i:
     ld hl,gate+full_gate_di-full_gate_source
 .jump:
     ld (return_jump+1),hl
+    HLIB_SPEED_OUT_A caller_speed
 entry_refresh:
     ld a,0
     ld b,a
@@ -178,31 +176,139 @@ full_sp:
 return_jump:
     jp 0
 
-; Clear private scratch by pushing zero words. Interrupts must resume on our real
-; stack between chunks. The game interrupt can arrive at any normal instruction.
+; The native copy takes 77,119 uncontended T states. At the stock clock its
+; contended RAM accesses depend on how late the sound ISR returned from HALT.
+; A quiet copy opens on raster 252. Later starts cost up to 23 extra lines.
+native_copy_budget:
+    ld a,(caller_speed)
+    or a
+    ld hl,77119*16/228
+    ret nz
+    ld a,(copy_caller)
+    cp $0d
+    ld hl,364*16
+    ret nz                   ; only the play copy follows the frame HALT
+    ld hl,(pace_state)       ; entry beam as sampled by hlib_pace_open
+    ld de,252
+    or a
+    sbc hl,de
+    jr nc,.elapsed
+    ld de,HLIB_PACE_NL
+    add hl,de
+.elapsed:
+    ld a,h
+    or a
+    jr nz,.quiet             ; just before the quiet entry line
+    ld a,l
+    cp 53
+    jr c,.scale
+    ld a,53
+.scale:
+    ld d,a
+    ld e,7                   ; measured contention in sixteenths per late line
+    mul d,e
+    ld hl,364*16
+    add hl,de
+    ret
+.quiet:
+    ld hl,364*16
+    ret
+
+; A native sound interrupt can take several milliseconds. Allow room for it
+; when starting before the frame IRQ, and for the copy itself after the IRQ.
+; Tick in the wait so an upload followed by a border wait never loses a wrap.
+wait_for_copy:
+    ld ix,0
+.poll:
+    call hlib_pace_tick
+    ld hl,(pace_state)
+    ld a,h
+    or a
+    ret nz                   ; raster 256..310, after the frame IRQ
+    ld a,l
+    cp 4
+    ret c
+    cp 251
+    ret nc
+    sub 176
+    cp 45                    ; raster 176..220, including the longest sound ISR
+    ret c
+    dec ix
+    ld a,ixh
+    or ixl
+    jr nz,.poll
+    ret                      ; same bounded fallback for a missing raster clock
+
+; Each page flag has one bit per 32 bytes of the packed work image. Clear
+; only the strips touched last time. The stack returns to private RAM before
+; interrupts resume. Even a completely occupied page holds DI for one burst.
 clear_work:
-    ld hl,$6000
-clear_half:
     ld (clear_sp+1),sp
+    ld h,$40
     ld de,0
-    ld b,32
-clear_work_chunk:
+.page:
+    ld b,high dirty_pages
+    ld c,h
+    ld a,(bc)
+    or a
+    jp z,clear_next_page
+    ld l,a
+    xor a
+    ld (bc),a
+    ld b,l
     di
+    DUP 7, chunk
+    bit chunk,b
+    jr z,1f
+    ld l,(chunk+1)*32
     ld sp,hl
-    DUP 128
+    DUP 16
     push de
     EDUP
-    ld hl,0
-    add hl,sp
+1:
+    EDUP
+    inc h                    ; the last chunk ends at the next page boundary
+    bit 7,b
+    jr z,clear_sp
+    ld l,0
+    ld sp,hl
+    DUP 16
+    push de
+    EDUP
 clear_sp:
     ld sp,0
     ld a,(copy_caller)
     cp $a1
-    jr z,clear_work_next
+    jr z,clear_page_check
     ei
-clear_work_next:
-    dec b
-    jp nz,clear_work_chunk
+    jr clear_page_check
+clear_next_page:
+    inc h
+clear_page_check:
+    bit 7,h
+    jp z,clear_work.page
+    ret
+
+; HL is the first packed byte of a row, at most sixteen bytes wide. The
+; lookup marks both end chunks. Only an end beyond $ff touches the next page.
+; AF and C are scratch. Keep the caller's row pointer.
+mark_strip:
+    push hl
+    ld c,h
+    ld a,l
+    cp 241
+    ld h,high dirty_masks
+    ld a,(hl)
+    ld h,high dirty_pages
+    ld l,c
+    jr c,.mark
+    inc l
+    set 0,(hl)
+    dec l
+.mark:
+    or (hl)
+    ld (hl),a
+    pop hl
     ret
 
 compose_figures:
@@ -217,8 +323,6 @@ compose_figures:
     inc a
     call map_upper
     call clear_work
-    ld hl,$8000
-    call clear_half
     ld a,(copy_caller)
     cp $0d
     jp nz,.ending
@@ -315,8 +419,7 @@ small_figure:
     ld c,a
     ld a,8
 draw_shape:
-    ld (draw_width+1),a
-    ld iyl,a
+    ld (draw_width),a
     ld a,32
     call map_source
     ld b,l
@@ -359,7 +462,7 @@ draw_shape:
     ld h,(ix+9)
     ld de,$1000-$b600
     add hl,de
-    ld a,(draw_width+1)
+    ld a,(draw_width)
     rrca
     rrca
     ld c,a                    ; native bytes wide
@@ -400,53 +503,61 @@ draw_shape:
     add hl,de
     ex de,hl
     pop hl
-    ; HL = precoloured atlas row. DE = four packed sprite bytes per native byte.
+    ; DE reads packed atlas pixels. HL points into the composed sprite image.
+    ; A zero nibble preserves its destination nibble using erase_keys[C].
+    ex de,hl
+    ld iyl,b
+    ld b,erase_keys/256
+    ld a,(draw_width)
+    cp 8
+    ld a,low draw_eight
+    jr z,.width
+    ld a,low draw_sixteen
+.width:
+    ld (row_jump+1),a
 draw_shape_row:
-    ld a,d
+    ld a,h
     cp $40
-    jr c,draw_shape_skip
+    jp c,draw_shape_skip
     cp $80
     ret nc
-draw_width:
-    ld c,8
-    push bc
-draw_shape_part:
-    ld a,(hl)
-    inc hl
-    or a
-    jr z,draw_shape_advance
-    ld c,a
+    call mark_strip
+row_jump:
+    jp draw_sixteen
+    ALIGN 256
+draw_sixteen:
+    DUP 2, block
+    IF block == 1
+draw_eight:
+    ENDIF
+    DUP 8
     ld a,(de)
-    or a
-    jr z,draw_shape_new
-    ; Masked keys claim every covered pixel, even when its native bit stays equal.
-    push hl
-    ld l,c
-    ld h,erase_keys/256
-    and (hl)
-    pop hl
-draw_shape_new:
-    or c
-    ld (de),a
-draw_shape_advance:
     inc de
-    dec iyl
-    jr nz,draw_shape_part
-    pop bc
-    ld a,(draw_width+1)
+    or a
+    jr z,1f
+    ld c,a
+    ld a,(bc)
+    and (hl)
+    or c
+    ld (hl),a
+1:  inc hl
+    EDUP
+    EDUP
+    ASSERT high draw_eight == high draw_sixteen
+    ld a,(draw_width)
     neg
     add a,144
-    add de,a
-    ld a,(draw_width+1)
-    ld iyl,a
-    djnz draw_shape_row
+    add hl,a
+    dec iyl
+    jp nz,draw_shape_row
     ret
 draw_shape_skip:
-    ld a,(draw_width+1)
-    add hl,a
-    ld a,144
+    ld a,(draw_width)
     add de,a
-    djnz draw_shape_row
+    ld a,144
+    add hl,a
+    dec iyl
+    jp nz,draw_shape_row
     ret
 
 map_source:
@@ -525,6 +636,9 @@ xor_figures:
     add hl,hl
     add hl,hl
     set 6,h
+    push bc
+    call mark_strip
+    pop bc
     ; Odd XOR bits remove the earlier owner. A surviving native ink bit
     ; becomes black. A surviving hole exposes the original ULA paper.
     DUP 4
@@ -631,15 +745,21 @@ send_tiles:
     pop hl
     ld bc,137
     xor a
-    DUP 16
+    ld d,16
+.test_row:
     DUP 7
     or (hl)
     inc hl
     EDUP
     or (hl)
+    jr nz,.occupied
     add hl,bc
-    EDUP
-    jr z,.empty
+    dec d
+    jr nz,.test_row
+    jr .empty
+.occupied:
+    pop de                    ; recover this tile's screen coordinates
+    push de
     call emit_tile
 .empty:
     ld bc,8
@@ -728,8 +848,15 @@ erase_keys:
     DUP 256
     db (15 & ((($-erase_keys) & 15) == 0)) | (240 & ((($-erase_keys) & 240) == 0))
     EDUP
+dirty_masks:
+    DUP 256, offset
+    db (1 << (offset / 32)) | (1 << (((offset+15) & 255) / 32))
+    EDUP
+dirty_pages: ds $81          ; indexed by work address high byte $40..$7f, plus guard
 pace_state: ds 26
 db_state: db 0,0
+draw_width: db 0
+caller_speed: db 0
 irq_fetches: db 0
 copy_caller: db 0
 tile_count: db 0
@@ -746,7 +873,7 @@ figure_irq:
     nextreg $50,$ff
     nextreg $52,10
     nextreg $53,11
-    nextreg 7,0
+    HLIB_SPEED_OUT_A caller_speed
     ld a,r
     ld (irq_start+1),a
     call $8181
@@ -758,10 +885,9 @@ irq_start:
     ld hl,irq_fetches
     add a,(hl)
     ld (hl),a
-    ; Restore the clock that was active at interrupt entry.
-    call hlib_pace_resume
-irq_speed:
+    ; Only the native ISR runs on the caller's clock. Resume the 28 MHz hook.
     nextreg 7,3
+    call hlib_pace_resume
 irq_source:
     nextreg $50,$ff
 irq_work:

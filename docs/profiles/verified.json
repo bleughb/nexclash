@@ -345,7 +345,7 @@
    "doc": "bravestarr.md",
    "nex": {
     "plain": "501885aeb33805e4ad66ec9b77cd38da",
-    "sprites": "5165039748a79c873d027fc3b971442c"
+    "sprites": "be574f299977ab6a30192e916d35136b"
    },
    "proof": "differential",
    "variants": [
@@ -357,7 +357,7 @@
      "proof": "differential",
      "nex": {
       "plain": "501885aeb33805e4ad66ec9b77cd38da",
-      "sprites": "5165039748a79c873d027fc3b971442c"
+      "sprites": "be574f299977ab6a30192e916d35136b"
      }
     }
    ]
