@@ -153,6 +153,7 @@ The player and IX actors take each overlap pixel from the live bitmap: set bits 
 | Boot, first room | 53 restored tail bytes, original CPU, stack and ROM; 14 room samples equal. |
 | Pace | 600 update-locked updates: -0.01% overall, -0.05% quiet third, +0.02% busy third, worst window +0.21%; state equal at every update; longest interrupt gap 39.9 ms both. |
 | Flicker | 300 frames: no transients, no out-of-step frames. |
+| Soak | 15 emulated minutes: no freeze, loop or crash; 1,615 distinct pictures of 1,801 (original 1,610); both reached play every minute. |
 | Trainers | No life-force loss (D7D9 2A to C9) and Steady heartbeat (D5C0 3D to B7): all four builds boot, 0/1/1/2 changed bytes, play from frame 983, life/heart 27/14, 30/14, 27/15, 30/15. |
 | Owner patch | Metabolis.nxc from the TOSEC dump: all four selections rebuild the expected banks and the tape picture; OverSpec showed the picture while patching and reached play with both cheats off and both on. |
 
