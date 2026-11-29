@@ -101,8 +101,14 @@
   "engine_col": "new_zealand_story (new_zealand_story.md)",
   "build": "Test build with no added white outline. All four combinations keep the painted figures and black ink.",
   "software": "Both tape sets rebuild all four modes. Each mode passes 462 packed sprite program checks. Separate gameplay replays passed 70 runs (147,000 frames, 21,274 matching screen copies) and caught 15 deliberate faults, including the white outline.",
-  "hardware": "none for 1.1-1.3 (1.0 played by Dean Woodyatt)",
-  "next": "Port the replay proof as the engine's verifier"
+  "hardware": "KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good",
+  "next": "Port the replay proof as the engine's verifier",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.6 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [],
  "checked": {
