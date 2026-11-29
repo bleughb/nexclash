@@ -144,7 +144,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
 - Heartbroken (heartbroken): `heartbroken-plain.nex` f1f45ff465b2236c0da1bc7073d8ee45; verified never
-- Trantor - The Last Stormtrooper (trantor): `trantor.nex` f7ddae5e1b4b3b083a1aa0461d15c9dd; verified never
+- Trantor - The Last Stormtrooper (trantor): `Trantor - The Last Stormtrooper (1987)(Go!).nex` 5a595a3c7a952cf255cec0dbc04e3eaa, `Trantor - The Last Stormtrooper (1987)(Go!)_sprites.nex` c012477004ecd176dd3f8e3616e0dfa6, `Trantor - The Last Stormtrooper (1987)(Go!)_sprites_loading.nex` ef270e801843d826eac56bf41afbc7d8; verified 2026-11-28
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

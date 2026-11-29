@@ -56,6 +56,9 @@ irq_call EQU irq_thunk+5
         ENDM
 
 native:
+        nextreg $51,24
+        ld ($3100),sp
+        ld sp,$3000
         push af
         push bc
         push de
@@ -64,27 +67,7 @@ native:
         TURBO_IN
         push de
         nextreg $54,30
-        ld ix,0
-        add ix,sp
-        ld l,(ix+12)
-        ld h,(ix+13)
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld (ix+12),l
-        ld (ix+13),h
-        ld hl,.done
-        push hl
-        push de
-        ld l,(ix+4)
-        ld h,(ix+5)
-        ld e,(ix+6)
-        ld d,(ix+7)
-        ld c,(ix+8)
-        ld b,(ix+9)
-        ld a,(ix+11)
-        ret
+        jp native_private
 .done:  nextreg $50,$ff
         nextreg $54,4
         pop de
@@ -94,6 +77,8 @@ native:
         pop de
         pop bc
         pop af
+        ld sp,($3100)
+        nextreg $51,$ff
         ret
 
         MACRO NATIVE fn
@@ -151,7 +136,20 @@ object_gate:
 
 dot_gate:
         ld a,(de)
-        NATIVE toggle_particle
+        ; The native list walker only uses game RAM outside slots 0 and 4.
+        ; Keep its loop registers and current clock across this single dot.
+        push af
+        push bc
+        push de
+        push hl
+        nextreg $54,30
+        call toggle_particle
+        nextreg $54,4
+        nextreg $50,$ff
+        pop hl
+        pop de
+        pop bc
+        pop af
         xor (hl)
         ld (hl),a
         ret
@@ -211,11 +209,29 @@ full_death_exit:
 ; enters at the game's clock and resumes the exact interrupted clock/NextReg.
 fast_scene:
         call fast_start
+        NATIVE pace_open
         jp scene_gate
 fast_done:
+        NATIVE pace_finish
         call fast_end
         ld a,($fb6b)
         jp $eaee
+ ; A scroll shifts 4,608 bytes. Its native copy also gives a long
+; compositor time to repay its debt before the next player update.
+scroll_left:
+        ld hl,$73ff
+        jr scroll_begin
+scroll_right:
+        ld hl,$6401
+scroll_begin:
+        call fast_start
+        NATIVE scroll_open
+        ret
+scroll_end:
+        NATIVE pace_finish
+        call fast_end
+        ld a,($fb5c)
+        ret
 fast_dots:
         call fast_start
         jp $dde8
@@ -257,14 +273,14 @@ fast_end:
 intro_ship:
         nextreg $15,$11
         call .original
-        jp intro_show
+        jr intro_show
 .original:
         ld de,($7348)
         jp $6d69
 intro_flame:
         nextreg $15,$11
         call .original
-        jp intro_show
+        jr intro_show
 .original:
         ld hl,($734a)
         jp $6dae
@@ -273,11 +289,11 @@ intro_erase:
         nextreg $54,40
         call ship_erase_native
         nextreg $54,4
-        jp intro_show
+        jr intro_show
 intro_xor:
         nextreg $15,$11
         call .original
-        jp intro_show
+        jr intro_show
 .original:
         push hl
         push af
@@ -341,32 +357,3 @@ atlas_compare:
         nextreg $54,30
         ret
 
-; HL traverses live tags in slot 0 and DE their underlay in slot 4.
-; The surveyed IM 2 handlers use neither slot during these byte stores.
-xor_pair:
-        nextreg $54,a
-        ld d,h
-        set 7,d
-        ld e,l
-        ld ixh,8
-.bit:   rlc c
-        rlc b
-        jr nc,.next
-        ld a,(hl)
-        and $fe
-        cp ixl
-        jr z,.undo
-        ld a,(hl)
-        ld (de),a
-        ld a,c
-        and 1
-        or ixl
-        jr .store
-.undo:  ld a,(de)
-.store: ld (hl),a
-.next:  inc hl
-        inc de
-        dec ixh
-        jr nz,.bit
-        nextreg $54,30
-        ret

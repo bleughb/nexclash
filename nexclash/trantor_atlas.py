@@ -48,5 +48,32 @@ def build(read):
                 start = (col // 3) * 8192 + (col % 3) * STRIDE
                 bank[start:start + len(tags)] = tags
                 bank[start + len(tags):start + len(tags) + len(pixels)] = pixels
+            # Guards for painting directly from the strips. The last strip on
+            # each page ends at 0x1d00, leaving the run-time comparisons room.
+            bank[0x1d00:0x1e40] = bytes(read(source+i) for i in range(320))
+            bank[0x3d00:0x3e00] = bytes(int(f'{x:08b}'[::-1], 2) for x in range(256))
+            for i, left in enumerate((True, False)):
+                masks = [sum(128 >> k for k, tag in enumerate(player_byte(x, left)) if not tag)
+                         for x in range(256)]
+                bank[0x3e00+256*i:0x3f00+256*i] = bytes(masks)
             banks[FIRST_PAGE // 2 + 2 * pose + mirror] = bytes(bank)
     return banks
+
+
+def object_times(read):
+    """Original draw and erase costs for each frame, direction and shift."""
+    table = bytearray()
+    for frame in range(256):
+        source = 0xeef7 + 5 * frame
+        width, height = read(source), read(source + 1)
+        for mirror in (0, 1):
+            for shift in range(8):
+                if 28 <= frame < 32:
+                    ticks = 56500 + 600 * mirror
+                else:
+                    ticks = (2100 + 84 * width * height + 435 * height
+                             + mirror * height * (88 * width + 115)
+                             + shift * height * (89 * (width + 1) + 24)
+                             + 490 * (width + 1) * (height // 8 + 1))
+                table.extend(min(65535, round(ticks / 14)).to_bytes(2, 'little'))
+    return bytes(table)

@@ -114,8 +114,13 @@ paint_right:
 paint_left:
         ld de,paint_left_row
 paint_pose:
+        call tick_if_open
         ld (.row+1),de
         call stage_pose
+        push hl
+        call paint_from_atlas
+        pop hl
+        ret c
         ld b,64
 .loop:  push bc
         push hl
@@ -191,6 +196,7 @@ write_mask:
         ret
 
 paint_object:
+        call tick_if_open
         ; $ff01 holds the game's fully shifted object. Each row of this
         ; native XOR rectangle visits a different set of bitmap bytes.
         push hl
@@ -247,6 +253,40 @@ toggle_particle:
         xor (hl)
         and b
         ld c,a
+        ld a,(ix+1)
+        cp 128
+        jr nc,.outside
+        ; A byte per pixel, one 8K page per 32 rows. The native walker
+        ; has already checked this entry's enable bit.
+        ld h,a
+        ld l,(ix+0)
+        and $70
+        ld e,a
+        ld a,l
+        swapnib
+        and 15
+        or e
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,dirty
+        add hl,de
+        ld (hl),1
+        pop hl
+        ld a,h
+        and $1f
+        ld e,a
+        ld a,h
+        xor e
+        rlca
+        rlca
+        rlca
+        add a,33
+        ld h,e
+        nextreg $50,a
+        ld d,a
+        jr .toggle
+.outside:
         push de
         call mark_row
         call map_row
@@ -254,9 +294,9 @@ toggle_particle:
         ld a,e
         sub 2
         add hl,a
-        ld e,(hl)
         ld a,(mapped)
         ld d,a
+.toggle:ld e,(hl)
         ld a,e
         and $fe
         ld b,a
@@ -307,6 +347,7 @@ transfer_rows:
         ld bc,0
         ld (dst_skip),bc
 transfer:
+        call tick_if_open
         ld (copy_src),hl
         ld (copy_dst),de
         ld b,64
@@ -329,16 +370,22 @@ transfer:
         call mark_row
         inc hl
         push hl
+        ; Map the source into slot 5 and the destination into slot 0.
+        ; Work executes in slot 4. IM2 uses neither temporary mapping.
         ld hl,(copy_src)
         push hl
         call map_row
-        ld de,samples
-        call forty_samples
+        ld a,(mapped)
+        nextreg $55,a
+        set 7,h
+        set 5,h
+        push hl
         ld hl,(copy_dst)
         call map_row
         ex de,hl
-        ld hl,samples
+        pop hl
         call forty_samples
+        nextreg $55,5
         pop hl
         ld de,5
         add hl,de
@@ -456,6 +503,7 @@ panel_end:
 panel_split: db 0
 
 show_owners:
+        call tick_if_open
         ld a,(border_mode)
         or a
         call z,copy_screen_cpu
@@ -483,6 +531,9 @@ show_owners:
         cp 128
         jp z,publish_border
         ld (tile_id),a
+        and 7
+        call z,tick_if_open
+        ld a,(tile_id)
         and 15
         jr nz,.tile
         ld de,480
@@ -568,6 +619,21 @@ pack_half:
         IF half
         ld b,high right_colours
         ENDIF
+        xor a
+        DUP 8
+        or (hl)
+        inc l
+        EDUP
+        or a
+        jr nz,1f
+        DUP 4
+        ld (de),a
+        inc de
+        EDUP
+        jp 2f
+1:      ld a,l
+        sub 8
+        ld l,a
         DUP 4
         ld c,(hl)
         inc l
@@ -583,6 +649,7 @@ pack_half:
         or ixh
         ld ixh,a
         EDUP
+2:
         EDUP
         pop hl
         inc h
@@ -626,16 +693,6 @@ copy_dst: dw 0
 src_skip: dw 0
 dst_skip: dw 0
 samples: ds 40
-object_numbers:
-        db 4
-        ds 13
-        db 6
-        ds 13
-        db 8
-        ds 13
-        db 10
-        ds 13
-        db 12
 use_scenery: db 0
 owner_base: dw 0
 attr_ptr: dw 0
@@ -742,7 +799,9 @@ publish_border:
         call wait_border
         call copy_screen_cpu
         jr .upload
-.flip:  call wait_hidden
+.flip:  call tick_if_open
+        call wait_hidden
+        call tick_if_open
         call prepare_shadow
         call enable_panel_split
 .upload:ld hl,pending

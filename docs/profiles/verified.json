@@ -2675,6 +2675,30 @@
     }
    ]
   },
+  "50c665e674e5831125889f5e89ff2eec": {
+   "game": "Trantor - The Last Stormtrooper",
+   "doc": "trantor.md",
+   "nex": {
+    "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+    "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+    "loading": "ef270e801843d826eac56bf41afbc7d8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "trantor",
+     "game": "Trantor - The Last Stormtrooper",
+     "doc": "trantor.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+      "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+      "loading": "ef270e801843d826eac56bf41afbc7d8"
+     }
+    }
+   ]
+  },
   "8dc717670aa7fc8817e83e8f63a22f72": {
    "game": "Tranz Am",
    "doc": "tranz_am.md",

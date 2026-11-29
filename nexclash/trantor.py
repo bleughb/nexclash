@@ -90,12 +90,9 @@ class ParticlePatch:
     altrom = (0x2000, 0x4000)
 
     def __init__(self):
-        import json
-        from pathlib import Path
         from .build import rom48
 
-        profile = Path(__file__).resolve().parents[1] / 'docs/profiles/trantor.json'
-        hooks = json.loads(profile.read_text())['hooks']
+        hooks = load_profile()['hooks']
         self.symbols = {k: int(v, 16) for k, v in hooks['syms'].items()}
         code = bytes.fromhex(hooks['rom'])
         work = bytearray.fromhex(hooks['work'])
@@ -163,7 +160,7 @@ class ParticlePatch:
 
 
 class OwnershipPatch(ParticlePatch):
-    """Playfield diagnostic including the five copier callers and both backing stores."""
+    """Track paint across the five copier callers and both backing stores."""
     name = 'Trantor playfield ownership timing diagnostic'
 
     def __init__(self, accelerated=False, border=0):
@@ -173,6 +170,8 @@ class OwnershipPatch(ParticlePatch):
         work = bytearray(self.extra_banks[15])
         work[self.symbols['border_mode'] - 0x8000] = border
         self.extra_banks[15] = bytes(work)
+        irq = work[self.symbols['irq_ram_image']-0x8000:self.symbols['irq_ram_end']-0x8000]
+        self.extra_banks[42] = (bytes(256)+irq).ljust(16384,bytes(1))
         self.extra_banks[19] = bytes(16384)
         self.extra_banks[20] = self.ship_page.ljust(16384, bytes(1))
         # Layer 2 is clipped to the first 96 rows (the first 24 KiB).
@@ -207,7 +206,7 @@ class OwnershipPatch(ParticlePatch):
                 (0xebcc, 'cd28d3', 'restore_gate', 0xcd),
                 (0xebb1, 'cd4ad2', 'large_right', 0xcd),
                 (0xebbd, 'cda7d2', 'large_left', 0xcd),
-                (0xec0e, '1101ff', 'shift_end' if accelerated else 'object_gate', 0xcd),
+                (0xec0e, '1101ff', 'object_gate', 0xcd),
                 (0xde1a, '1aae77', 'dot_gate', 0xcd),
                 (0xeb11, 'b67723', 'shield_gate', 0xcd),
                 (0xd5f5, '7ea277', 'wipe_gate', 0xcd),
@@ -219,9 +218,11 @@ class OwnershipPatch(ParticlePatch):
             hook(pc,old,target,op)
         if accelerated:
             for pc, old, target, op in (
-                    (0xebd2, 'e5f5dd7e0d', 'shift_begin', 0xc3),
-                    (0xebf1, 'f1e607', 'rotate_begin', 0xc3),
                     (0xeaeb, '3a6bfb', 'fast_done', 0xc3),
+                    (0xcdcf, '21ff73', 'scroll_left', 0xcd),
+                    (0xce46, '210164', 'scroll_right', 0xcd),
+                    (0xcdeb, '3a5cfb', 'scroll_end', 0xcd),
+                    (0xce62, '3a5cfb', 'scroll_end', 0xcd),
                     (0xe62d, 'cde8dd', 'fast_dots', 0xcd),
                     (0xe2b3, 'cde8dd', 'fast_dots', 0xcd),
                     (0xe633, 'cde8dd', 'fast_undots', 0xcd),
@@ -233,16 +234,35 @@ class OwnershipPatch(ParticlePatch):
         # CALL original_ISR, NEXTREG 7,3, RET. It needs writable operands.
         irq_entry = bytes.fromhex('ed910700cd0000ed910703c9')
         self.sites.append((0xfe20, bytes(len(irq_entry)), irq_entry))
+        if accelerated:
+            self.sites.append((0xfe2c, bytes(len(irq_entry)), irq_entry))
+
+        # Character drawing samples the blank glyph at $3c00. The ending scans
+        # the ROM as pixel data through the original LDI chain. Switch maps
+        # from RAM for each native call, sharing the font thunk's return.
+        if accelerated:
+            font = bytes.fromhex('ed918c90 cd26d5 1824')  # JR $fe42
+            # The ending scrolls live RAM, including its own stack, onto
+            # the screen. Switch once around the loop to retain its stack.
+            enter = bytes.fromhex('6169 ed918c90 c9')  # H=C, L=C, with C=0
+            leave = bytes.fromhex('212950 ed918c80 c9')
+            self.sites.extend([(0xfe15, bytes(len(font)), font),
+                               (0xfe38, bytes(len(enter+leave)), enter+leave),
+                               (0xe474, bytes.fromhex('2100000e00'), bytes.fromhex('0e00cd38fe')),
+                               (0xe496, bytes.fromhex('212950'), bytes.fromhex('cd3ffe'))])
+            for pc in (0xd775, 0xe222, 0xe231, 0xe249, 0xe3f2, 0xe42a, 0xe4ef, 0xe944):
+                self.sites.append((pc, bytes.fromhex('cd26d5'), bytes.fromhex('cd15fe')))
 
     def apply(self, snap):
-        from .trantor_atlas import build
+        from .trantor_atlas import build, object_times
         if self.extra_banks[15][self.symbols['border_mode'] - 0x8000]:
             self.extra_banks.update(build(snap.read))
+            self.extra_banks[15] = self.extra_banks[15][:8192] + object_times(snap.read)
         super().apply(snap)
 
 
-def build_diagnostic(snapshot, output):
-    """Build the sprite timing diagnostic from the Go! release and verify both boot modes."""
+def build_sprites(snapshot, output):
+    """Build the original-colour sprite NEX and verify both boot modes."""
     from hashlib import md5
     from pathlib import Path
     from . import nextboot, z80tonex
@@ -250,7 +270,7 @@ def build_diagnostic(snapshot, output):
     if md5(Path(snapshot).read_bytes()).hexdigest() != '50c665e674e5831125889f5e89ff2eec':
         raise ValueError('expected the original Go! 48K Trantor snapshot')
     patch = OwnershipPatch(accelerated=True, border=1)
-    _, tail, body, _ = z80tonex.convert(str(snapshot), str(output), tail_req=0x758f,
+    _, tail, body, _ = z80tonex.convert(str(snapshot), str(output), tail_req=0x5c08,
                                         quiet=True, patch=patch)
     path = Path(output)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
@@ -263,11 +283,140 @@ def build_diagnostic(snapshot, output):
         raise ValueError(f'Trantor automap check failed: {errors}')
 
 
+build_diagnostic = build_sprites  # Compatibility with the earlier diagnostic entry point.
+
+
+# The recording samples R explicitly twice. Native replay supplies those
+# recorded inputs. Free-running JNext separately checks the natural seed.
+from .hooklib import CMP
+
+def load_profile():
+    import json
+    from pathlib import Path
+    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles/trantor.json').read_text())
+
+
+def is_trantor(snap):
+    if getattr(snap, 'machine', None) != '48K':
+        return False
+    signature = load_profile()['signature']
+    addr = signature['addr']
+    expected = bytes.fromhex(signature['bytes'])
+    return bytes(snap.memory[addr:addr+len(expected)]) == expected
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    from .trantor_verify import replay
+    counts = replay(*patch, rzx_path, stop=stop)
+    return (counts, {}, [counts]) if collect else (counts, {})
+
+
+def negative_controls(states):
+    from collections import Counter
+    cases = sum(counts['corrupt pattern detected'] for counts in states)
+    return Counter({'corrupt pattern detected' if cases else 'missing visible negative!': cases or 1})
+
+
+def unit_tests(patch, states):
+    return negative_controls(states)
+
+
+def _read_image(pc, address, mem, regs):
+    # Match the original caller, before its patched CALL via high RAM.
+    # Ship erase also tests offscreen bytes and uses the same clean image.
+    if pc in (0x6ded, 0x6e02):
+        return 0
+    if pc == 0xd52a or 0xcec6 <= pc <= 0xceee:
+        sp = regs[12] + (4 if pc == 0xd52a else 0)
+        ret = mem[sp & 65535] | mem[(sp+1) & 65535] << 8
+        if (pc == 0xd52a and ret-3 in (0xd775,0xe222,0xe231,0xe249,0xe3f2,0xe42a,0xe4ef,0xe944)
+                or pc != 0xd52a and ret == 0xe485):
+            return 0
+    return None
+
+
+def auto(a, z80, name, out, say):
+    from hashlib import md5
+    from pathlib import Path
+    from . import nextboot, runchecks, z80tonex as zt
+    from .hard_drivin import with_screen
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    plain, sprites, loading = [out/(name+suffix+'.nex') for suffix in ('','_sprites','_sprites_loading')]
+    say('Game      : '+name)
+    say('Engine    : Trantor, original colours and hardware sprites')
+    _, tail, body, _ = zt.convert(z80, str(plain), tail_req=0x5c08, keep_printer_buffer=True, quiet=True)
+    plain.write_bytes(zt.automap_off(plain.read_bytes()))
+    for nexload in (False, True):
+        bad = nextboot.check(str(plain), z80, tail=(tail,tail+len(body)), nexload=nexload)
+        if bad:
+            raise ValueError(f'plain boot: {bad}')
+    build_sprites(z80, sprites)
+    say('Plain     : '+plain.name+' boot OK')
+    say('Sprites   : '+sprites.name+' boot OK')
+    say('Boot      : simulated, original entry with and without NEXLOAD')
+    tapes = list(getattr(a, 'tape', None) or [])
+    tape = Path(tapes[0]) if tapes else Path(z80).with_suffix('.tap')
+    if len(tapes) > 1 or not tape.is_file():
+        raise ValueError('supply the original Go! tape with --tape for its loading picture')
+    data = tape.read_bytes()
+    screen = data[169:169+6912]
+    if md5(screen).hexdigest() != '3bf7fd570e1270535951ae6c4b43dc3b':
+        raise ValueError('unexpected Trantor tape loading screen')
+    with_screen(sprites, loading, screen)
+    if not getattr(a,'title',None): a.title = 'Trantor'
+    if not getattr(a,'publisher',None): a.publisher = 'Go!, 1987'
+    if not getattr(a,'fix_label',None): a.fix_label = 'Original colours'
+    if not getattr(a,'pok',None):
+        trainer = out/(name+'_verified.pok')
+        trainer.write_text(''.join(f'N{label}\nZ 8 {addr} {new} {old}\n' for label,addr,new,old in (
+            ('Infinite Energy',56596,0,60), ('Infinite Time',56711,0,61), ('Infinite Ammo',54236,0,60),
+            ('Stop enemy respawns',52514,0,61), ('Block lethal contact',61008,201,58),
+            ('Keep collected shield',60145,0,61)))+'Y\n')
+        a.pok = str(trainer)
+    paths = list(getattr(a,'rzx',None) or [])
+    passed = True
+    if paths:
+        builds = list(map(str,(plain,sprites,loading)))
+        coverage = {}
+        for path in paths:
+            stop = getattr(a,'quick',None)
+            counts, _, states = verify((plain,sprites),path,stop,collect=1)
+            units = unit_tests((plain,sprites),states)
+            if not counts['pictures'] or any(k.endswith('!') for k in units):
+                raise ValueError(f'no measured publication or negative control: {path}, {counts}, {units}')
+            failures = {k:v for k,v in counts.items() if k.endswith('!') and v}
+            passed &= not failures
+            verdict = 'FAILED '+str(failures) if failures else 'PASSED'
+            if 'continuous ending strips' in counts:
+                runchecks.measured(runchecks.RUN,'continuous ending pixels',
+                                   counts['continuous ending strips']*21,
+                                   failures.get('continuous ending bytes!',0),
+                                   coverage={'interrupts':counts['recorded interrupts']})
+            say(f'Verify    : {Path(path).name}, {counts["frames"]} frames, {counts["paired segments"]} paired calls, {counts["pictures"]} pictures, {counts["pixels"]} pixels {verdict}')
+            say(f'Unit      : {dict(units)}')
+            start = 0x700d if Path(path).name == 'trantor.rzx' else None
+            result = nextboot.rom_paths(builds,[path],stop=stop,z80=z80,start_pc=start,read_image=_read_image)
+            status,reason,cov = runchecks.rom_paths(result,[path],builds)
+            for info in result.values():
+                for line in info[1]: say('ROM paths : '+line)
+            if status != 'pass':
+                runchecks.add(runchecks.RUN,'rom_paths',status,reason,coverage=cov)
+                return False
+            for nex,rows in cov.items(): coverage.setdefault(nex,{}).update(rows)
+        runchecks.add(runchecks.RUN,'rom_paths','pass',coverage=coverage)
+    if paths:
+        say('Result    : '+('PASSED' if passed else 'FAILED'))
+    else:
+        say('Result    : rebuilt without replay')
+    return passed
+
+
 if __name__ == '__main__':
     import argparse
 
-    parser = argparse.ArgumentParser(description='Build the Trantor sprite timing diagnostic')
+    parser = argparse.ArgumentParser(description='Build the original-colour Trantor sprite NEX')
     parser.add_argument('snapshot')
     parser.add_argument('output')
     args = parser.parse_args()
-    build_diagnostic(args.snapshot, args.output)
+    build_sprites(args.snapshot, args.output)

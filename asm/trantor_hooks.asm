@@ -54,48 +54,47 @@ death_exit:
         jp $e33a
 
         INCLUDE "trantor_owners.asm"
-; Run the native mirror and bit shifts at the caller clock. Raw copies and
-; ownership work use the surrounding fast window. The IRQ thunk ends at $fe2b.
-shift_suspended EQU $fe2c
-shift_begin:
-        push af
-        xor a
-        ld (shift_suspended),a
-        bit 0,(ix+13)
-        call nz,suspend
-        pop af
-        push hl
-        push af
-        ld a,(ix+13)
-        jp $ebd7
-rotate_begin:
-        ld a,(shift_suspended)
-        or a
-        call z,suspend
-        pop af
-        and 7
-        jp $ebf4
-suspend:
-        push hl
-        ld hl,($feff)
-        ld a,h
-        cp $fe
-        jr nz,.done
-        ld a,l
-        cp $20
-        jr nz,.done
-        call fast_end
-        ld a,1
-        ld (shift_suspended),a
-.done:  pop hl
+ ; Only an ordinary composer installs this beeper wrapper. The title and
+; HUD keep their own interrupt handlers. Save the selected register and
+; slot 4 across a clock reading, including IRQs inside an atlas compare.
+inner_irq EQU $fe2c
+paced_irq:
+        nextreg $52,84
+        jp irq_private_entry
+paced_return:
+        nextreg $52,84
+        jp irq_private_return
+irq_to_native:
+        nextreg $52,10
+        jp inner_irq
+irq_to_game:
+        nextreg $52,10
+        nextreg 7,3
         ret
-shift_end:
+read_irq_clock:
         push af
-        ld a,(shift_suspended)
-        or a
-        call nz,fast_start
+        push bc
+        push de
+        ld bc,$243b
+        in a,(c)
+        push af
+        ld a,$54
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        nextreg $54,30
+        call .invoke
         pop af
-        jp object_gate
+        nextreg $54,a
+        pop af
+        ld bc,$243b
+        out (c),a
+        pop de
+        pop bc
+        pop af
+        ret
+.invoke:jp (hl)
 
 rom_end:
         ASSERT rom_end < $3d00
@@ -298,7 +297,102 @@ paper_table: ds 256
 work_end:
 before EQU $9000
         ASSERT work_end <= before
-        SAVEBIN "trantor_work.bin",$8000,work_end-$8000
+        ds $9200-$
+        ; The game handler and its beeper data are outside slot 5.
+        ; Keep slot 4 on the work page and expand the eight independent bits.
+xor_pair:
+        nextreg $55,a
+        ld d,h
+        set 7,d
+        set 5,d
+        ld e,l
+        DUP 8
+        rlc c
+        rlc b
+        jr nc,3f
+        ld a,(hl)
+        and $fe
+        cp ixl
+        jr z,1f
+        ld a,(hl)
+        ld (de),a
+        ld a,c
+        and 1
+        or ixl
+        jr 2f
+1:      ld a,(de)
+2:      ld (hl),a
+3:      inc l
+        inc e
+        EDUP
+        nextreg $55,5
+        ret
+; IX+12..19 mirror the native caller and its saved object IX.
+native_private:
+        ld hl,($3100)
+        ld de,$3000
+        ld bc,8
+        ldir
+        ld ix,0
+        add ix,sp
+        ld hl,($3000)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld bc,($3100)
+        ld a,l
+        ld (bc),a
+        inc bc
+        ld a,h
+        ld (bc),a
+        ld hl,native.done
+        push hl
+        push de
+        ld l,(ix+4)
+        ld h,(ix+5)
+        ld e,(ix+6)
+        ld d,(ix+7)
+        ld c,(ix+8)
+        ld b,(ix+9)
+        ld a,(ix+11)
+        ret
+        INCLUDE "trantor_pace.asm"
+        INCLUDE "trantor_strips.asm"
+irq_ram_image:
+        DISP $4100
+irq_private_entry:
+        ld ($4000),sp
+        ld sp,$5ffe
+        nextreg 7,3
+        push hl
+        ld hl,hlib_pace_hold
+        call read_irq_clock
+        pop hl
+        ld ($4002),hl
+        ld sp,($4000)
+        pop hl
+        ld ($4004),hl
+        ld hl,paced_return
+        push hl
+        ld hl,($4002)
+        jp irq_to_native
+irq_private_return:
+        ld ($4002),hl
+        ld sp,$5ffe
+        ld hl,hlib_pace_resume
+        call read_irq_clock
+        ld hl,($4004)
+        ld sp,($4000)
+        inc sp
+        inc sp
+        push hl
+        ld hl,($4002)
+        jp irq_to_game
+        ENT
+irq_ram_end:
+        ASSERT $ <= shown_kind
+        SAVEBIN "trantor_work.bin",$8000,$-$8000
 
         ORG $d000
 setup:  ; The dissolve reads above the visible top of the screen, into

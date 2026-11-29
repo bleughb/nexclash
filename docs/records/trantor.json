@@ -6,7 +6,7 @@
  "engine": "trantor",
  "representative": false,
  "reference": "trantor",
- "verified_json": false,
+ "verified_json": true,
  "inputs": {
   "snapshot": {
    "name": "Trantor - The Last Stormtrooper (1987)(Go!).z80",
@@ -28,6 +28,18 @@
     "name": "trantor_contact.rzx",
     "md5": "f0c793dd5d65351377e5e4c11e8a196b",
     "path": "trantor/trantor_contact.rzx"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "Go! loading screen",
+    "files": [
+     {
+      "name": "Trantor - The Last Stormtrooper (1987)(Go!).tap",
+      "md5": "30b91cf0db341b8ae95a00aa0f42df68",
+      "path": "trantor/Trantor - The Last Stormtrooper (1987)(Go!).tap"
+     }
+    ]
    }
   ]
  },
@@ -70,29 +82,66 @@
   "nextboot",
   "trantor",
   "pixel_ownership",
-  "trantor_atlas"
+  "trantor_atlas",
+  "trantor_verify",
+  "trantor_stream"
  ],
  "own_modules": [
   "trantor",
-  "trantor_atlas"
+  "trantor_atlas",
+  "trantor_verify",
+  "trantor_stream"
  ],
  "data": [
   "docs/profiles/trantor.json",
   "asm/trantor_hooks.asm",
   "asm/trantor_owners.asm",
   "asm/trantor_draw.asm",
-  "asm/trantor_ship.asm"
+  "asm/trantor_ship.asm",
+  "asm/trantor_strips.asm",
+  "asm/trantor_pace.asm",
+  "tools/probes/trantor_verify.c",
+  "tools/probes/trantor_stream.inc",
+  "docs/profiles/trantor_pace.json"
  ],
  "rebuild": {
-  "cmd": "convert",
-  "args": [],
+  "args": [
+   "--no-record"
+  ],
   "rzx": []
  },
- "verify": null,
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "trantor.rzx",
+   "trantor_idle.rzx",
+   "trantor_contact.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "Paired native and continuous packed-start checks use the pinned OverSpec classic source fixture, including the generated ROM headers, and a C compiler. See games/trantor.md.",
+  "files": [
+   {
+    "name": "overspec-classic-00f286f.zip",
+    "path": "trantor/overspec-classic-00f286f.zip",
+    "md5": "51196de671b75e9a0ff30100ff15747b"
+   }
+  ]
+ },
  "outputs": {
   "plain": {
-   "file": "trantor.nex",
-   "md5": "f7ddae5e1b4b3b083a1aa0461d15c9dd"
+   "file": "Trantor - The Last Stormtrooper (1987)(Go!).nex",
+   "md5": "5a595a3c7a952cf255cec0dbc04e3eaa"
+  },
+  "sprites": {
+   "file": "Trantor - The Last Stormtrooper (1987)(Go!)_sprites.nex",
+   "md5": "c012477004ecd176dd3f8e3616e0dfa6"
+  },
+  "loading": {
+   "file": "Trantor - The Last Stormtrooper (1987)(Go!)_sprites_loading.nex",
+   "md5": "ef270e801843d826eac56bf41afbc7d8"
   }
  },
  "repro": [],
@@ -101,71 +150,196 @@
  ],
  "status": {
   "engine_col": "New engine (trantor.md)",
-  "build": "Stage 2 sprite timing diagnostic with six optional trainers.",
-  "software": "All 3,206 paired pictures pass. 468/468 updates, 467 different intervals, 21 beeper gaps exceed one scanline.",
+  "build": "Hardware sprites in the original colours, original tape loading screen and six optional trainers.",
+  "software": "Three native recordings, 3,206 compared pictures, continuous ending, pace and IRQ checks. Physical Next untested.",
   "hardware": "Untested",
-  "next": "Reduce the worst-case owner and pattern work, then restore the native interrupt and update phase."
+  "next": "Physical Next test of gameplay, sound, intro and ending."
  },
- "excluded": "Stage 2 diagnostic. Physical update times, sound gaps and uninterrupted screen reads differ. The checked recipe builds the plain conversion.",
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/trantor.md#atlas-shadow-screen-and-physical-timing"
+    "games/trantor.md#results"
    ],
-   "coverage": "3,000 physical fields and 2,442 archive composer calls at a common starting phase.",
-   "result": "468/468 updates. All 467 intervals differ. 1,802/1,823 sound gaps fall within 224 T. 492 composer calls exceed budget even with the raster wait removed."
+   "coverage": "600 naturally seeded updates in JNext, nine state bytes, plus 3000 OverSpec fields.",
+   "result": "Whole -1.40%, quiet -1.39%, busy -1.02%, worst +0.96%. Maximum IRQ gaps 79.869 ms original and 79.872 ms sprites."
   },
   "dependencies": {
    "evidence": [
-    "games/trantor.md#atlas-shadow-screen-and-physical-timing"
+    "games/trantor.md#results"
    ],
    "coverage": "24,840 archive frames, paired continuations, physical idle and packed-start screen-read comparisons.",
-   "result": "3,206 paired playfield pictures and 226 opening poses pass. Physical stream agrees for 615,276 reads. Recorded-interrupt replay agrees on all 702,972 reads and 2,570 screen CRCs."
+   "result": "Three paired recording routes and a continuous packed-start archive run. The ending matches all 430,080 bytes. The ROM readers select the clean Sinclair image."
   },
-  "decision": "Keep the sprite package as a timing diagnostic. Stamp the plain recipe as checked.",
-  "next_experiment": "Shorten the over-budget compositor paths and schedule the foreground return against the native variable-cost path. Re-run the physical sound and screen-read checks."
+  "decision": "Use the documented 2% gameplay pace limit and compare ending pixels continuously.",
+  "next_experiment": "Test the original-colour release on a physical Next."
  },
  "checked": {
   "deps": {
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/trantor_draw.asm": "56b2c1a742463d29",
-   "asm/trantor_hooks.asm": "cd949f17392f3c15",
-   "asm/trantor_owners.asm": "407f0d9ba32736d4",
+   "asm/trantor_draw.asm": "eccd598bb8fdf854",
+   "asm/trantor_hooks.asm": "ba34ba7533b8888d",
+   "asm/trantor_owners.asm": "4222033c906d92dd",
+   "asm/trantor_pace.asm": "0e63e122138efedc",
    "asm/trantor_ship.asm": "479f33815e0049bd",
-   "docs/profiles/trantor.json": "86e21a680c7c1107",
+   "asm/trantor_strips.asm": "9d3c592f1843631d",
+   "docs/profiles/trantor.json": "9923089f837d842a",
+   "docs/profiles/trantor_pace.json": "732a1136b9920364",
    "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "adcc956786898217",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "80d19c3b437a3620",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/trantor.py": "ec5aae34af901ea3",
-   "nexclash/trantor_atlas.py": "ff02c91b4d3eb074",
+   "nexclash/trantor.py": "526211549605e16c",
+   "nexclash/trantor_atlas.py": "218d46ae0438c56c",
+   "nexclash/trantor_stream.py": "ea319c69e1c09ce3",
+   "nexclash/trantor_verify.py": "97e3f9bed2b39840",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/trantor_stream.inc": "ce7331f5d5c52703",
+   "tools/probes/trantor_verify.c": "40e8256e8e3e7063",
    "skoolkit": "10.1",
-   "recipe": "8e886d627d2afdfa",
+   "pillow": "13.0.0",
+   "recipe": "954d940f12bc28e7",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
  },
  "shared_data": [
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
  ],
- "diagnostic": {
-  "command": "python -m nexclash.trantor \"Trantor - The Last Stormtrooper (1987)(Go!).z80\" trantor-diagnostic.nex",
-  "nex_md5": "9ff473c194826d520b5ecbfd51265ed7",
-  "package_md5": "84d04ccbcc20816f40a3db85d6beb6c9",
-  "build_screen": "nex",
-  "trainers": [
-   "Infinite energy",
-   "Infinite time",
-   "Infinite ammo",
-   "Stop enemy respawns",
-   "Block lethal contact",
-   "Keep collected shield"
-  ]
+ "version": "1.0",
+ "techniques": [
+  {
+   "application": "trantor.pace-limiter",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "Composer and scroll windows, measured native handler time excluded.",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "trantor.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Kempston input keyed to native update instruction 0xEA39, with a common natural refresh seed.",
+   "phases": []
+  },
+  {
+   "application": "trantor.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Capture the playfield and hardware sprites at every video frame.",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "trantor.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "c0124770",
+   "scope": "600 consecutive updates, nine state bytes, seed 1. Whole -1.40%, quiet -1.39%, busy -1.02%, worst +0.96%.",
+   "evidence": "games/trantor.md \"Results\""
+  },
+  {
+   "application": "trantor.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "c0124770",
+   "scope": "300 JNext fields in play, zero visible out-of-step, vanished or one-frame transient pictures.",
+   "evidence": "games/trantor.md \"Results\""
+  },
+  {
+   "application": "trantor.pace-limiter",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "c0124770",
+   "scope": "The packed archive consumes 522,400 port inputs and 23,126 native IRQs. All 430,080 ending display bytes match.",
+   "evidence": "games/trantor.md \"Results\""
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/trantor_draw.asm": "eccd598bb8fdf854",
+   "asm/trantor_hooks.asm": "ba34ba7533b8888d",
+   "asm/trantor_owners.asm": "4222033c906d92dd",
+   "asm/trantor_pace.asm": "0e63e122138efedc",
+   "asm/trantor_ship.asm": "479f33815e0049bd",
+   "asm/trantor_strips.asm": "9d3c592f1843631d",
+   "docs/profiles/trantor.json": "9923089f837d842a",
+   "docs/profiles/trantor_pace.json": "732a1136b9920364",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "adcc956786898217",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "80d19c3b437a3620",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/trantor.py": "526211549605e16c",
+   "nexclash/trantor_atlas.py": "218d46ae0438c56c",
+   "nexclash/trantor_stream.py": "ea319c69e1c09ce3",
+   "nexclash/trantor_verify.py": "97e3f9bed2b39840",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/trantor_stream.inc": "ce7331f5d5c52703",
+   "tools/probes/trantor_verify.c": "40e8256e8e3e7063",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "954d940f12bc28e7",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
  }
 }

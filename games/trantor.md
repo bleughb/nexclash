@@ -2,9 +2,27 @@
 
 ## Next session
 
-Stage 2. The owner's **Trantor.nxc** is a sprite timing diagnostic. It reaches all 468 player updates, although all 467 intervals differ. The registered recipe and checked stamp cover the plain conversion. The branch is add-trantor. Inputs are under reference-local/trantor. The round 4 probes and their results are in runs/trantor/to-test.
+Stage 3 complete. Trantor 1.0 is installed in the owner's test folder. The original Go! snapshot is its patch target. The next stage is a physical Spectrum Next play and sound check. The maintainer inputs are under `reference-local/trantor`. Run `python selftest.py --game trantor --verify --stamp` to reproduce the software verification.
 
-## Atlas, shadow screen and physical timing
+## Results
+
+Techniques: `patch.pace-limiter`, `verify.update-locked-pace`, `verify.frame-layer-capture`
+
+The game keeps its own bitmap and panel. The shadow playfield is prepared while hidden. An atlas supplies common player strips directly from the owner's snapshot. The live packer handles overlaps, shield and particles. Gameplay and scroll hooks work at 28 MHz and return the caller's clock. The opening ship, player, enemies and effects retain their original colours and black pixels.
+
+Trantor scrolls an image of its address space during the ending. Its own stack and the ROM font can become visible pixels. The sprite build maps a clean Sinclair ROM for the font and the ending. The renderer and interrupt timing helpers use private stacks. The original interrupt handler runs on the interrupted stack with its native clock. The bootstrap tail at 0x5C08 is written before the original game reads it. Interrupt handler changes take effect atomically.
+
+Full verification uses the three staged RZX files. The paired comparisons restore game RAM at each routine boundary and retain the private display state. A separate continuous packed-start replay supplies the recorded inputs, the two refresh-register reads and the original interrupt boundaries. It compares all 20,480 ending strips as the game writes them. Reproducing this check needs a C compiler and the recorded fixture `overspec-classic-00f286f.zip` beside the RZX files. The fixture contains the C compiler dependencies from OverSpec revision `00f286f` and its generated ROM headers. Players only need the NXC and the Go! snapshot.
+
+The three recordings exercise 3,206 playfield pictures and 105,054,208 pixel samples. The live HUD passes 536,969,216 samples across both FLASH phases. A deliberately stale HUD fails on 609,612 samples. The opening ship matches all 226 archive poses and 3,471,360 sprite-pixel samples. The physical beam probe also checks transitions between publications. In continuous play the 702,972 ordered screen reads match the independent 48K trace. The game consumes 522,400 port inputs, takes 23,126 recorded interrupts and matches all 2,570 copier CRCs. All 430,080 bytes displayed by the ending match.
+
+The release sprite NEX is `c012477004ecd176dd3f8e3616e0dfa6`. With `docs/profiles/trantor_pace.json`, seed 1 and the plain Go! control `5a595a3c7a952cf255cec0dbc04e3eaa`, JNext measured 600 updates in lockstep at 0xEA39. RESULT: penalty -1.40% over 600 updates. Quiet -1.39%, busy -1.02%, slowest relative 20-update window +0.96%. The fastest 20-update window was -4.65%. Maximum interrupt gaps were 79.869 ms in the original and 79.872 ms with sprites. The profile selects PLAY at different physical frames so both games naturally obtain the same initial refresh value. At 0xEA36 JNext had counted one update twice around an interrupt.
+
+Flicker RESULT: no flicker found in 300 gameplay fields. All 73 frame-edge differences completed before the beam reached the figures. The beam check saw 528 publications in 3,000 physical fields and zero wrong samples. OverSpec produced 1,823 EAR edges per build. All 1,367 within-tone intervals and the sequence and edge counts of all 23 effect requests matched. Fourteen gaps differed by more than a scanline, including three single-field rests within sweeps and eleven pauses between sweeps. Exact interval timing and a hardware listening comparison remain outside the measured result.
+
+Soak RESULT: no freeze, loop or crash in the build. Both sides ran 45,000 physical fields. The release produced 1,437 distinct samples out of 1,801. The comparison used the round 4 plain Go! control, which also gave the same four pace results as the rebuilt original. Each of the 64 possible menu selections reached play over 3,350 fields and applied exactly the selected POKEs. The OverSpec desktop run captured the trainer menu, tape picture, opening ship, PLAY and two gameplay views. The delivered 1.0 NXC has MD5 `e56d648dd28ffaf68dd51a92c6ea2d7d`.
+
+## Round 4 atlas, shadow screen and physical timing
 
 The diagnostic builds 36 banks of validated player strips from the player's Go! dump. Each of the 18 poses has two facings. Six strips per facing cover byte alignment, and vertical padding permits a 16-row window across either end. An exact comparison of 256 owner samples guards each lookup. Mixed tiles use the live packer. Both paths retain the original black mask. Actor, particle and shield hooks write ownership in batches. The native object mirror and shifts run at the calling clock. All 32 phase/clock trials preserved the caller clock and IRQ vector. The native HUD routine from DI to EI retained its original cost and R value in all 32 tests.
 
@@ -12,9 +30,9 @@ The game keeps its original bank 5 bitmap, backing stores and stack. Copper sele
 
 The normal gameplay loop runs freely. Its HALTs occur in special sequences. Matching the number of updates leaves the timing open. The original and diagnostic median intervals were 411,837 and 419,143.75 T. Both produced 1,823 beeper edges. Including the first edge, 21 gaps exceeded a 224 T scanline. The largest error was 1,327,863 T. Even with instant raster scheduling, 492 of 2,442 ordinary archive composers returned late, by up to 60,007.250 T. The worst case was archive frame 10637. Any pacing scheme must first fit these over-budget paths.
 
-Round 3's first different read followed a premature timeout. At update index 853 the original timer had 21 left and the diagnostic entered death with zero. Both four-byte random generators still agreed. Only two native instructions sampled R in the archive, and both received their recorded values. At read 564,808 the original ammo routine read 0x40 at 0x4048 from PC 0xDD01. The diagnostic cleared the window and read zero at 0x4800 from PC 0xD78D. In the new build 615,276 consecutive physical reads match. The physical packed-start replay has 1,541 different screen CRCs. Supplying the archive's 5,233 foreground timer reads gives all 702,972 ordered reads and 2,570 matching copier CRCs. Replaying all 23,126 accepted archive interrupts at their recorded native instruction boundaries also reproduces every read and copier CRC, with the unmodified timer handler executing. The independent 48K replay produced the same ordered-read SHA-256. Physical pacing remains open.
+In round 3 a premature timeout at update 853 changed the order of screen reads. Round 4 matched 615,276 consecutive reads on the free-running clock. Replaying the 23,126 accepted archive interrupts at their native boundaries reproduced all 702,972 reads and 2,570 copier CRCs. Round 5 also checks the ending's separate direct screen writes.
 
-All six trainers start off. The original Go! tape supplies the patching picture. The game-specific reference inputs, individual trainer effects and on-board checklist appear below. The current package MD5 is 84d04ccbcc20816f40a3db85d6beb6c9. Hardware remains untested.
+All six trainers start off. The original Go! tape supplies the patching picture. The game-specific reference inputs, individual trainer effects and on-board checklist appear below. The round 4 diagnostic package MD5 is 84d04ccbcc20816f40a3db85d6beb6c9. Hardware remains untested.
 
 ## Inputs and boot
 
@@ -59,7 +77,7 @@ The immediate publisher sometimes exposed new sprites over the old bitmap. In a 
 
 Two round 2 release checks failed. At archive frame 4,121 the game had changed HUD byte 0x408E from 0 to 15 since the last copy to bank 7. Of 16,387 eligible frame ends with the copier idle and bank 7 selected, 5,183 had a different HUD from the last publication. Those differences affect at least 609,612 pixel observations in either FLASH phase. A separate 3,000-frame free run of the actual build found wrong HUD colours at 558 of 2,992 bank-7 frame ends. The low-memory opening ship also still uses the ULA plotter.
 
-With the same 3,000 free-running physical frames and released controls, the original produced 468 player updates and 1,823 EAR changes. The border diagnostic produced 408 and 1,535. All 407 comparable player intervals and 381 of 1,534 EAR intervals differed. Median player interval grew from 411,837 to 509,478.25 T. Median EAR interval stayed at 1,573 T despite the unequal gaps. The scalar owner loop and an accelerated immediate publisher also missed pace. In the border build the original death loop was still pending when the control had already executed 60 death entries. Separate original control runs produced the same 5,858 timed events.
+In the early border diagnostic, a 3,000-field free run produced 408 player updates and 1,535 EAR changes. The original produced 468 and 1,823. Median player interval grew from 411,837 to 509,478.25 T. The scalar owner loop and immediate publisher also missed pace.
 
 The diagnostic uses a 54-byte tail at 0x758F and starts with DivMMC automap off. Its 180 address/length runs reconstruct the 256 printer-buffer bytes from the player's original game RAM. Normal and NEXLOAD boot passed. Rebuild with `python -m nexclash.trantor SNAPSHOT OUTPUT.nex`. The bare diagnostic has MD5 84dc617ed8b3aeb557ed6e7887bca544. The private NXC adds the original tape loading picture and the six options below. Its MD5 is f18cdb004d3110c8280a865a06eb7c9e.
 
@@ -79,7 +97,7 @@ The continuous comparison started from the packed archive snapshot. It supplied 
 
 All six options start off. The first five are from the archive. Two menu labels describe their measured scope. The sixth came from tracing the shield pickup and countdown.
 
-| Diagnostic menu option | Original instruction and change | Measured effect |
+| Menu option | Original instruction and change | Measured effect |
 |---|---|---|
 | Infinite energy | 0xDD14, INC A to NOP | Used-energy count changed from 1 to 2 without the cheat and stayed at 1 with it. |
 | Infinite time | 0xDD87, DEC A to NOP | The timer changed from 90 to 89 without the cheat and stayed at 90 with it. |
@@ -96,7 +114,7 @@ The round 2 border NXC passed all 64 byte-for-byte applications and cold boots i
 
 The owner's design keeps original colours and black lines, includes moving actors, pickups and effects, and adds no white outline. HUD and menus keep their original display. Enhanced colours are deferred. DivMMC automap is off. The intended sprite setup is 128 slots. Gameplay memory, original pace, interrupts and sound are acceptance criteria.
 
-The current sprite timing diagnostic uses build_screen=nex with the tape artwork. All 64 selections booted through the menu into gameplay for 3,350 physical fields each. Release still needs matching physical update and sound intervals and continuous screen-read equivalence over the archive. Hardware checks after integration should cover the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and the bank 5 to bank 7 raster split on a Next with the atlas banks available.
+On a physical Next, check the intro, both facings, enemies crossing the player, shield pickup, firing, death particles, terminal, menu and ending wipe. Check input, sound, game time and the bank 5 to bank 7 raster split on a Next with the atlas banks available.
 
 ## Lessons
 
@@ -104,6 +122,8 @@ The current sprite timing diagnostic uses build_screen=nex with the tape artwork
 - [local: Trantor particles] Distinct death particle positions peak at 172. A grouped pattern needs an overlap and clipping test before slot usage alone can justify it.
 
 ## Technique use
+
+- patch.pace-limiter: used: the composer and scrolling windows repay work at the caller's speed. Interrupt service time is excluded.
 
 - detect.buffer-layout-producer: helped: identified the separate pixel and attribute writers behind the repeated LDI.
 - detect.routine-removal: helped: informed the save-under and background-latch comparisons.
@@ -128,3 +148,5 @@ The current sprite timing diagnostic uses build_screen=nex with the tape artwork
 2026-11-28. Round 3, stage 2. Captured the live HUD, opening ship and both display routes. A full-screen DMA crosses original beeper edges, and the uninterrupted run diverges. The six-trainer package remains a diagnostic.
 
 2026-11-28. Round 4, stage 2. Prepared the player atlas, replaced the display DMA, measured the remaining over-budget updates, and reproduced all archive reads under recorded interrupts. Installed the six-trainer diagnostic and checked the plain recipe.
+
+2026-11-28. Round 5, stage 3. Passed the documented pace, IRQ, soak and flicker checks. The stamped verifier compares the continuous ending, native screen and hardware sprites. Delivered all six trainers with the Go! loading picture. Physical Next testing remains open.
