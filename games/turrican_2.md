@@ -1,13 +1,13 @@
 # Turrican II - The Final Fight (Rainbow Arts, 1991, 48-128K)
 
 ## Next session
-Stage: 1 (design)            State: design written 2026-11-29; stopped for the owner's figure-colour answer
-Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX target, 13 RZX)    Branch: add-turrican-2    Commit: base 5aad87fb (origin/main, fast-forwarded); this file uncommitted
-Checks: survey of all 13 recordings, figure colour census (11 levels), pacing census (1.1), buffer and screen reader census, archive POKEs (static 11/11, in play 11/11)
-Pending user answers: Q1 below (colour for the figures that carry none)
-Start with: the owner's Q1 answer; then stage 2 from "Design" and "Feasibility" below
-Read: PLAYBOOK stage 2, docs/ENGINE_CONTRACT.md, cards patch.attribute-shadow, patch.display-atomic-switch, patch.pace-limiter, detect.tracked-unit; Double Dragon's notes on branch add-double-dragon for the tape-load model
-Open: Q1; the 11 per-level site sets; the partial block copier (wipes); new cheats (energy); the screens no recording reaches (game over, continue, time out, a second game)
+Stage: 2 (build), not started in code   State: design approved 2026-11-29 (Q1 option 2); groundwork below proven in the simulator; no engine module, hooks, record or .nxc yet
+Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX target, 13 RZX)    Branch: add-turrican-2    Commit: b39e2b3a + this file's uncommitted update
+Checks: stage 0-1 as below; flash-tape route (title, level 1, continue, game over, title, second game); renderer model with the owner's colours on 19 consecutive updates; pacing in both regimes (1.1, 4.1)
+Pending user answers: none
+Start with: the level-layout locator for the 12 blocks (title + 11 levels), from "Stage 2 groundwork" below
+Read: PLAYBOOK stage 2, docs/ENGINE_CONTRACT.md, cards patch.attribute-shadow, patch.display-atomic-switch, patch.pace-limiter (K windows), patch.work-in-timed-gaps, detect.tracked-unit; the Double Dragon engine module on branch add-double-dragon (tape table, block loader, package)
+Open: everything in "What is missing" below
 
 Evidence and probe scripts: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (survey-full/, tmp/probes/, tmp/fl2/, tmp/preview/). Owner previews: `/home/jon/nxc-test/Turrican II 1.0 test/`.
 
@@ -71,7 +71,7 @@ The player has no colour of its own: it takes the ink of the scenery cell under 
 6. Messages over the play area and the level wipes: sprites off while up.
 7. Pace ORIGINAL; DivMMC automap off; the 128-sprite start.
 
-**Q1 (owner): the player, the ship and the shots carry no colour. Which colour?**
+**Q1 answered 2026-11-29: option 2.** The player and the world 3 ship bright white with their black detail; the player's shots and the small round shots bright yellow; enemies, bosses and objects keep their own colours. The question was:
 1. One colour for all of them (previews: bright white).
 2. A colour per type (previews: player and ship bright white, shots bright yellow; any colours can be named).
 3. A painted sheet (stage 2 sends the figure sheet; recolour applies it).
@@ -88,6 +88,20 @@ Previews: `World 1.png` to `World 5.png` (original, option 1, option 2; scenery 
 
 Patch plan (docs/techniques/index.json): eligible patch.attribute-shadow, patch.display-atomic-switch, patch.pace-limiter, patch.preserve-r, patch.restore-speed, patch.iff-safe-read (hooks inside DI code), detect.tracked-unit, verify.update-locked-pace, verify.frame-layer-capture. Rejected: patch.xor-overlay-keep-ula and patch.xor-shadow (no XOR drawing), patch.pixel-ownership (no persistent merge), patch.ink-rectangle-sprites as is (several colour cells per figure, not one ink).
 
+## Stage 2 groundwork (2026-11-29)
+
+**Tape by flag, proven in the simulator** (`tmp/probes/route.py`: a free run with Kempston keys in which ROM LD-BYTES at 0x0556 is served from the TZX by its flag byte). From the Intro start: title, Kempston, SPACE, load flag 2 (34,753 bytes) at frame 696, the game's own unpacker, level 1 in play. With the lives poked to 1 and the time to 3 seconds: TIME OUT, CONTINUE YES NO, YES, REWIND TO START OF LEVEL, flag 2 again, level 1 replayed; then GAME OVER, START TAPE, flag 1 (the main block, 15,414 bytes), STOP TAPE, the title, SPACE, flag 2, a second game in play. Loads asked for, in order: 2, 2, 1, 2. The loader must serve any flag at any time. The unpacked level matched the 1.1 recording's code except 2,400 bytes of state and self-modified operands. Sheet: `tmp/preview/Scripted route (original game, simulator).png`. These pokes shortened the route only; they are not part of any build.
+
+**Two pacing regimes.** Worlds 1 to 3 (1.1 to 3.3) halt once per update (2,843 interrupts in 14,591 frames in 1.1). Worlds 4 and 5 never halt in play: in 4.1, 836 of 837 updates took no interrupt, median 400,836 T, no idle time (4.1 to 5.2: 299 to 864 interrupts per recording, all at level start). There every T of hook time slows the game: hooks must stay under about 2% of an update (8,000 T) or run game code at 28 MHz inside timed windows (patch.pace-limiter K windows). In 1.1 to 3.3 the 360-loop delay right after the HALT (9,360 T) is a timed gap for the present work (patch.work-in-timed-gaps); 4.1 to 5.2 have no such delay.
+
+**Renderer model with the owner's colours** (`tmp/probes/cross_strip.py` over 19 consecutive updates of 1.1, frames 3569 to 3671). The original player turns black, white-lined and red as it crosses the sky, the waterfall and the rock. The model keeps it bright white with black detail in every update. It uses the scenery with the figure writes undone, ink from each figure's own pixels, opaque black where the mask clears and transparent elsewhere. This is a host render, not a Next build.
+
+**What is missing (in build order).**
+1. Level-layout locator for the 12 blocks (title + 11 levels): the copier and its call, the HALT or loop top, the tile and attribute pass ends, every plotter entry (player, ship, 16 x 16 and its edge variants, 24 x 24, large, opaque, shots, small shots), the wipe copier, the load stub, the counter routine. Each found by pattern with original-byte checks.
+2. Hooks (asm, alt ROM + hook pages in banks 1/3/4/6/7): an LD-BYTES service that copies a block by flag from NEX banks and points its unpacker's last `JP 0x5DF0` at an installer; the installer patches the level's sites and the chosen trainer; plot hooks that note each draw; a present at the copier that shows the scenery-only buffer and attributes on the ULA and the figures as sprites in one switch; sprites off for messages and wipes.
+3. Pacing in both regimes, preserve-R, and the timed-gap present in worlds 1 to 3.
+4. Module, profile, record, engines.py line; the NXC from the TZX (tape table: start before the main block unpacks, block banks from the tape, trainer per level through the installer); verify against all 13 recordings plus the flash-tape route; stamp; pace, soak and flicker; OverSpec play from the nxc menu; the test copy.
+
 ## Cheats
 
 Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). In play from frame 5,000 of each level, 1,500 frames with P held: without the POKE the time fell in 11/11 levels and the lives in 4; with it the time and lives held in 11/11, extra lives still counted (4.1: 17 to 19) and the specials still reset at a death (3.2: 04 to 03). It does not cover the energy bar: the player still dies, but keeps the life. Keep it as one trainer, "Infinite lives, time and specials", applied to each level's code as it loads (a POKE for one level hits other code in the others). New cheats for stage 2: infinite energy, and time, lives and specials as separate switches.
@@ -95,12 +109,8 @@ Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decreme
 ## Hardware checklist (for the first build)
 Cold boot from NextZXOS with the TZX; the first load and every level load, a continue and a game over with their rewind prompts; the player and ship in the chosen colour over every kind of scenery, with no colour change; enemy colours per cell; black lines, no outline; the level wipes and messages with no sprites left; AY sound and pace in a busy fight; tearing at the top of the play area; trainers off and on across a level load.
 
-## Round report (2026-11-29; the run folder's REPORT.md could not be written, so it is here)
-Stage 1 reached and stopped for Q1, as the 2026-11-29 colour rule requires. The player, the ship, the player's shots and the small round shots carry no colour; the enemies, bosses and objects do. No build, record, stamp or .nxc yet. The owner's previews and question are in `/home/jon/nxc-test/Turrican II 1.0 test/` (README.txt, `Colour previews/`).
-- Checks: 13 recordings, 186,538 frames, no desync, coverage gate OK; colour census 29,643 updates (coloured figures 92.3% of 552,581 cells own colour; uncoloured 330,032 cells, none); tile pass rewrites 3,584 of 3,584 play bytes in every update checked (1,900 updates); no game read of figure pixels (1.1 and 4.1 full); pacing slack p10 6,810 T; archive POKE 11/11 static and 11/11 in play.
-- Cheats kept: the archive POKE as "Infinite lives, time and specials" (per level, after each load). Dropped: none. New candidates: infinite energy; separate time, lives and specials.
-- Changed: this file; docs/PLAYBOOK.md design default 4 (owner rule 2026-11-29); docs/BRIEFING.md C2 #42 (sharpened) and #48 (new), at its 56,000-byte budget; docs/kb/games/turrican_2.json; docs/kb/lessons/figure-own-colour-census.json (new); docs/kb/lessons/back-buffer-128k-multiload-nex.json (evidence, limit). Branch fast-forwarded to origin/main 5aad87fb; no commits. doccheck PASS; views current; no shared code, no canary needed.
-- Unproven: the 11 per-level site sets, the partial copier and the late scenery writes (up to 343 bytes in 1 to 6 updates), the energy cheat, the screens no recording reaches (game over, continue, time out, a second game), the figure sheet if option 3, everything from stage 2 on.
+## Round report (2026-11-29, rounds 1 and 2; REPORT.md could not be written, so it is here)
+Round 1 stopped at stage 1 for Q1. Round 2 recorded the owner's answer (option 2) and proved the stage 2 groundwork above: the tape-by-flag route through continue, game over and a second game; the renderer model with the chosen colours; the two pacing regimes. No engine code, record, stamp or .nxc exists: the build stopped at the start of stage 2 because the engine is far from the known ones (11 separate assemblies, packed blocks, a halting and a free-running regime). The test folder holds the previews, the crossing strip and the route sheet, no patch.
 
 ## Lessons
 - [local: Turrican II levels] Each tape level is a separate assembly of the engine: every hook site and every archive POKE has 11 addresses, and the copier comes in two forms.
@@ -108,6 +118,8 @@ Stage 1 reached and stopped for Q1, as the 2026-11-29 colour rule requires. The 
 - [backlog C2 #42] The loader-snapshot warning fired on 10 of 13 starts whose PC was in the ROM IM 1 handler (0x003A), with game code stacked.
 - [kb lesson.figure-own-colour-census: masked writes plus same-call attribute writes] Whether figures carry their own colour came from a census of the draw calls, not from the screen.
 - [kb lesson.back-buffer-128k-multiload-nex: limit] A multiload whose levels are separate assemblies cannot share one set of sites.
+- [local: Turrican II pacing] Worlds 1 to 3 halt once per update; worlds 4 and 5 never halt in play, so hook time there is slowdown.
+- [local: Turrican II tape] A free run that serves ROM LD-BYTES by flag from the TZX reached continue, game over and a second game with no recording; the game asks for flags 2, 2, 1, 2.
 - [doc docs/PLAYBOOK.md §3c. Preview and the design question] Design default 4 named the cell ink as the figure colour; the owner's 2026-11-29 rule replaces it.
 
 ## Technique use
@@ -125,3 +137,4 @@ Stage 1 reached and stopped for Q1, as the 2026-11-29 colour rule requires. The 
 
 ## Stage log
 - 2026-11-29: stages 0 and 1, about 2 hours, about 120 tool calls, no owner round yet; stopped for Q1.
+- 2026-11-29: owner answered Q1 (option 2); stage 2 groundwork, about 1 hour, about 40 tool calls; stopped before engine code.
