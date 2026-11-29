@@ -56,18 +56,20 @@ class Patch:
         rom = bytearray(rom48())
         guards = ((0x38, bytes.fromhex('f5e52a785c2322785c7cb52003fd3440c5d5cdbf02d1c1e1f1fbc9')),
                   (0xba8, bytes.fromhex('3e08a7')), (0xbe4, bytes.fromhex('ed5b8f5c')),
+                  (0x2303, bytes.fromhex('77c3db0b')),
                   (0x2592, bytes.fromhex('7ec3282d')),
                   (org, bytes([255]) * (len(code) + 20)))
         for address, expected in guards:
             if rom[address:address + len(expected)] != expected:
                 raise ValueError(f'Unexpected Sinclair ROM at {address:04x}')
-        for address, label in ((0x38, 'irq'), (0xba8, 'char_gate'), (0xbe4, 'attr_print'), (0x2592, 'attr_read')):
+        for address, label in ((0x38, 'irq'), (0xba8, 'char_gate'), (0xbe4, 'attr_print'), (0x2303, 'dot_gate'), (0x2592, 'attr_read')):
             rom[address:address + 3] = self.branch(label)
         rom[org:org + len(code)] = code
         self.slot1 = (24, org + len(code))
         self.page = bytes(rom[8192:])
         self.altrom_low = (25, bytes(rom[:8192]))
         self.extra_banks = {12: self.page + self.altrom_low[1], 15: work.ljust(16384, b'\0')}
+        self.extra_banks[25] = bytes.fromhex(hooks['atlas'])
         self.extra_banks.update((bank, bytes(16384)) for bank in range(20, 25))
 
     def branch(self, label, opcode=0xc3):
@@ -84,6 +86,11 @@ class Patch:
             label = 'bolt_gate' if pc == 0xb04d else 'pickup_gate'
             sites.append((pc, bytes.fromhex('cd59fa'), self.branch(label, 0xcd)))
         banks = {i: bytearray(snap.banks[i]) for i in (0, 2)}
+        # dot_work distinguishes these two callers by the native return PC.
+        for pc in (0xcdac, 0xce6c):
+            offset = pc & 0x3fff
+            if banks[0][offset:offset + 3] != bytes.fromhex('cddf22'):
+                raise ValueError(f'Unexpected Kosmos star plot at {pc:04x}')
         for pc, expected, change in sites:
             bank = banks[0 if pc >= 0xc000 else 2]
             offset = pc & 0x3fff

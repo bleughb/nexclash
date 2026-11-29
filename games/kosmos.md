@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2 renderer trial. The delivered build meets the pace gate but misses the original display frame. During 240 keyed updates, 220 of 634 changed masked plots finished on a different video frame within their update. The first mismatch is at update 1, x=160. After also aligning the starting beam phase of every update, 152 plots still missed. At update 3, x=148, the last original change came 28.300 ms into the update and the last sprite write came at 22.852 ms. The original often draws across a frame boundary. A wait at the end of the plot cannot reproduce that intermediate picture.
+Stage 2 renderer trial. Masked figures take the original ink in each cell. The launch stars use hardware sprites. In 240 keyed updates, 33 of 634 visibly changed plots still finished on a different video frame after aligning the updates to the original beam. The 300-frame check found zero vanished figures and two out-of-step frames. The first row at $48B5 provides a reproducible missed deadline. Release verification and physical hardware testing remain open.
 
 The private evidence directory is `2026-11-02-nexclash/pilot/runs/kosmos/to-test`. It contains the two free-running JNext timelines, original RZX oracle, captures, probes and REPORT.md. The inputs are under `NEXCLASH_REFERENCE/kosmos`. Rebuild the trial with the staged original and the pinned assembler.
 
@@ -11,7 +11,7 @@ python tools/asm2profile.py kosmos --check
 python -m nexclash.kosmos "$NEXCLASH_REFERENCE/kosmos/Kosmos (1989)(Atlantis Software).z80" kosmos-trial.nex --reference "$NEXCLASH_REFERENCE/kosmos" --package "Kosmos.nxc"
 ```
 
-The delivered Kosmos.nxc is 17,625 bytes. Its SHA-256 is `ed839985c217b16e6dcaeeb3e8d9c00fd9fd14b3951fe825f30abed5b8a941d6`. It reconstructs the TOSEC title build with the tape screen, MD5 `aa43ab97a238bd4afd48e590549b7923`. A fresh NXC has a new nonce. The menu calls the option “Sprite renderer trial”.
+The round 3 test copy is 20,642 bytes. Its SHA-256 is `70a513d4321d7f7e369713adb832f184ace7d2c1bd16a5c26d8ce7c8fc10ff61`. It reconstructs the TOSEC title build with tape screen, MD5 `82519fbe1a9ce16b33c9959852e953b1`. A newly encrypted package has a new nonce.
 
 ## Inputs and stage log
 
@@ -77,6 +77,20 @@ A negative control changed the atlas’s opaque white to black. The original log
 Both 15-minute runs reached 45,000 frames. The trial had 1,419 distinct pictures in 1,801 samples, the original 1,444. JNext found no freeze, loop or crash. The sheet shows room play, game over and restart. The evidence is in `round2-soak-sync.log` and `tmp/round2/soak-sync/sheet.png`.
 
 The PLAYBOOK §3d review point applies. Batching and synchronous publication both miss the original frame despite their short upload times. The compact evidence is in `round2-trace.json`, `round2-pace-sync.log`, `round2-visible.json`, `round2-phase-align.json` and `round2-flicker-sync.log`. The directly invokable builder remains diagnostic. Release dispatch and the verification stamp are pending.
+
+## Round 3 renderer and checks
+
+A native trace of the visible ink bits found just one single-colour masked source, $9B90, with 1,170 bright-white samples. The other 18 sources each crossed inks. Even $8E40, seen in just one plot, has 142 bright-white and 55 bright-red samples. The renderer takes the original logical ink at the destination cell when drawn, including brightness and the shot-attribute shadow. The separate mask keeps opaque black lines and restores saved pixels elsewhere. A generated 16 KiB table in bank 25 holds the 16 inks for every four-bit mask and ink combination. It contains no figure artwork.
+
+The two native starfield callers at $CDAC and $CE6C erased and drew 2,720 points each in the launch sequence. The ROM PLOT hook recognises the callers and updates individual sprite pixels. The original bitmap store still runs for every caller. The nine marked glyph sites retain sprite ownership for shots and item glyphs. The 1,332 HUD bar point plots, sequential caption prints at $CB21/$CB3D, room and ship construction, screen wipes, scroll and background flash continue on the ULA. A second call-stack trace resolved the 999 HUD bar plots at $B991 and most of the previously unassigned glyph prints. It leaves 131 nonblank glyph prints from 38 source addresses with no recognised game return address. Those prints remain on the ULA. Their role in moving effects is unresolved. The private `round3-audit.json` and `round3-effects.json` list the native producers and sample frames.
+
+The hook prepares per-byte colour and mask data from the game's shifted image. It waits on a raster-line target during each row and publishes dirty tiles near their scan, on interrupts or at plot end. Both free-running JNext traces matched all 892 plot keys, every bitmap address, and the old and new byte values. Of 634 changed plots, 601 finished on the original frame, 14 early and 19 late. The native row-fetch comparison brackets each hardware transfer by its beginning and end and allows a full scanline on either side. Of 27,052 changed bytes, 23,863 were on the original picture, 2,694 were outside the margin across 156 plots and 495 were too close to classify. The original wrote $48B5 at 10.321 ms in update 1. Hardware publication ended at 11.177 ms. A separate paired OverSpec raster test from the same PC and beam position found ink/black differences in nine of 80 scanned figure crops over 40 starting phases.
+
+Pace on 240 updates and every 80-update third passed. Whole +0.22%, quiet −0.05%, middle −0.01%, busy +0.62%. The maximum interrupt gap was 39.9 ms on each side. Five game bytes agreed throughout. During frames 80 through 379, the figure never vanished for a single frame. Two pictures had the ULA change first, at frames 103 and 311. The build made 255 picture changes in 57 updates against 241 in 58 on the original. Neither showed one-frame attribute or picture transients.
+
+The actual NEX matched the independent known-producer model at all 55,747 RZX boundaries with the original IRQ schedule. The model checked 128 slots, every logical screen byte, all display attributes, 288 game-state bytes and 2,048 saved bitmap bytes per field. All 58,086 actual ATTR returns agreed. The 303 clean scenery cell observations that differed from the logical file were expected. The keyboard and flash starts passed for 50 and 500 fields. All 16 trainer selections rebuilt correctly and reached the first room through the real OverSpec menu. The loading picture was visible during patching. The separately forced encounter tests covered 64 cases and 7,680 subsequent frames in each core.
+
+The §3d review point applies. Constant row flushing missed pace. Additional glyph acceleration reached 30 plot-frame misses with one out-of-step sample. Resetting the clock at update entry removed the early misses but left 33 late and reintroduced a one-frame loss. The delivered variant has the complete archive, pace, menu, and soak comparisons. The deadline trace and paired raster fixture are in the private evidence folder. At a changed store at $48B4, all 102 forced IRQ placements preserved the CPU registers. In 94 cases the hardware contents at the store return differed from uninterrupted execution. All 102 converged by plot end. The remaining design question is how to prepare an inactive tile pattern and switch it at the byte's native scan deadline, including when IM 1 lands during preparation.
 
 ## Cheats and package
 

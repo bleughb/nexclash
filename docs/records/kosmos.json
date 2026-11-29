@@ -97,7 +97,7 @@
   "asm/lib/hlib_pixel_ownership.asm",
   "asm/lib/hlib_pace.asm"
  ],
- "excluded": "Stage 2 diagnostic. Display-frame agreement and flicker fail.",
+ "excluded": "Stage 2 diagnostic. Native scan-frame agreement fails.",
  "verified_json": false,
  "rebuild": null,
  "verify": null,
@@ -109,10 +109,10 @@
  "status": {
   "title": "Kosmos",
   "engine_col": "kosmos (kosmos.md)",
-  "build": "Stage 2 synchronous sprite trial on the TOSEC main dump",
-  "software": "Pace within 1.08% in each third. 220 of 634 changed plots finished on a different frame. Two one-frame disappearances. All 16 trainer selections booted.",
+  "build": "Stage 2 line-timed sprite trial on the TOSEC main dump",
+  "software": "33 of 634 changed plots missed the original frame. Zero single-frame losses and two out-of-step frames in 300. All pace thirds passed. All 16 trainer selections reached play.",
   "hardware": "untested",
-  "next": "Review in-plot publication timing and prove the remaining colours before release verification.",
+  "next": "Resolve native byte and sprite fetch deadlines before release verification.",
   "evidence": {
    "functional": {
     "level": "assembled",
@@ -120,25 +120,25 @@
    },
    "integration": {
     "level": "integrated",
-    "scope": "The original TOSEC title and package with the original loading screen reached play from the .nxc menu on all 16 selections. The installed NXC reconstructs NEX aa43ab97a238bd4afd48e590549b7923. JNext completed 45,000 frames with a restart schedule, with no freeze, loop or crash findings."
+    "scope": "All 16 trainer selections reached the first room through the OverSpec patch menu. The installed NXC reconstructs 82519fbe1a9ce16b33c9959852e953b1 with its original tape picture. The 45,000-frame soak found zero freezes, loops or crashes."
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext 1.3.5, seed 1, 240 update-keyed comparisons. Longest IRQ gap 39.9 ms in both. Every third within 2%. 152 of 634 changed plots missed even with matched starting beam phase."
+    "scope": "240 keyed JNext updates. Each pace third within 0.62%. Both maximum interrupt gaps 39.9 ms. Last publication matched on 601 of 634 changed plots after phase alignment."
    },
    "display": {
     "level": "integrated",
-    "scope": "JNext layers on 300 physical frames. Two single-frame sprite-layer losses. The colour of the once-observed $8E40 masked source is unresolved. The complete archive matched the known-producer model at all 55,747 original RZX boundaries."
+    "scope": "300 JNext frames, zero vanished figures and two out-of-step frames. Per-cell native ink for 19 masked sources. The archive oracle includes ROM launch stars. Matching-phase OverSpec raster crops differ in nine of 80 pictures."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/kosmos.md#round-2-renderer-and-checks"
+    "games/kosmos.md#round-3-renderer-and-checks"
    ],
    "coverage": "55,747 original frames, 240 matched updates and 634 changed masked plots on two free-running JNext clocks.",
-   "result": "All thirds passed. Maximum IRQ gap 39.9 ms on both sides. The synchronous renderer completed every measured tile in at most 0.577 ms, but 220 plots missed the original frame within their update."
+   "result": "Every third passed. Row-level scheduling and the colour atlas left 33 last-publication misses. Direct paired raster captures confirm visible differences."
   },
   "dependencies": {
    "evidence": [
@@ -147,8 +147,8 @@
    "coverage": "All 19 dispatcher callers across archive and two directed recordings. Full original blitter and playfield shot trace.",
    "result": "Saved figure ownership affects 49,315 plot stores. Suppressing shot attribute paint changes 12 original reads."
   },
-  "decision": "Keep native bitmap stores, a shot attribute shadow and packed sprite ownership. Pause presentation design at the measured frame-fidelity failure.",
-  "next_experiment": "Compare original and accelerated shift preparation and per-store timing for update 1 at x=160. Prove the original visible transitions before repeating release verification."
+  "decision": "Retain logical bitmap, attribute shadow and per-cell sprite ink. Keep the renderer diagnostic at the missed native scan deadlines.",
+  "next_experiment": "Isolate $48B5 at update 1 and compare inactive-pattern preparation plus a timed slot switch to original scanout with an interrupt in flight."
  },
  "techniques": [
   {
@@ -222,49 +222,49 @@
    "application": "check-pace",
    "check": "pace",
    "status": "pass",
-   "scope": "240 keyed updates. Overall +0.38%, quiet -0.05%, middle -0.08%, busy +1.08%. Longest IRQ gap 39.9 ms for both.",
-   "evidence": "games/kosmos.md#round-2-renderer-and-checks",
-   "build": "12f6a1a6"
+   "scope": "240 keyed updates. Overall +0.22%, quiet -0.05%, middle -0.01%, busy +0.62%. Maximum IRQ gaps 39.9 ms.",
+   "evidence": "games/kosmos.md#round-3-renderer-and-checks",
+   "build": "9573bd5d"
   },
   {
    "application": "rom",
    "check": "boot",
    "status": "pass",
-   "scope": "Title and keyboard starts in normal and NEXLOAD boot simulators, automap off.",
-   "evidence": "games/kosmos.md#renderer-and-remaining-proof",
-   "build": "aa43ab97"
+   "scope": "Normal and NEXLOAD startup, automap disabled. All 16 real OverSpec menu boots and first-room captures passed.",
+   "evidence": "games/kosmos.md#round-3-renderer-and-checks",
+   "build": "82519fbe"
   },
   {
    "application": "flicker",
    "check": "display.frame-layer-capture",
    "status": "fail",
-   "scope": "Two one-frame disappearances at 143 and 285 in 300 frames. Zero out-of-step frames.",
-   "evidence": "games/kosmos.md#round-2-renderer-and-checks",
-   "build": "12f6a1a6"
+   "scope": "Zero vanished, two out-of-step frames (103 and 311) in 300.",
+   "evidence": "games/kosmos.md#round-3-renderer-and-checks",
+   "build": "9573bd5d"
   },
   {
    "application": "owners",
    "check": "display.frame-agreement",
    "status": "fail",
-   "scope": "Of 634 visibly changed plots, 179 completed early and 41 late relative to their original keyed update.",
-   "evidence": "games/kosmos.md#round-2-renderer-and-checks",
-   "build": "12f6a1a6"
+   "scope": "601 on time, 14 early, 19 late. With a one-line margin, 2,694 changed byte publications missed on 156 plots. Nine of 80 independently scanned crops differed.",
+   "evidence": "games/kosmos.md#round-3-renderer-and-checks",
+   "build": "9573bd5d"
   },
   {
    "application": "owners",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "c459faf8",
+   "build": "9da03e45",
    "scope": "All 55,747 recorded fields against the known-producer palette model. Zero wrong sprite samples, stale slots or logical-screen mismatches. Original IRQ boundaries imposed.",
-   "evidence": "games/kosmos.md#round-2-renderer-and-checks"
+   "evidence": "games/kosmos.md#round-3-renderer-and-checks"
   },
   {
    "application": "shadow",
    "check": "state.logical-attributes",
    "status": "pass",
-   "build": "c459faf8",
+   "build": "9da03e45",
    "scope": "All 58,086 observed ATTR results and every displayed attribute at 55,747 recorded boundaries agreed. 303 clean scenery cell observations differed from the logical file as expected.",
-   "evidence": "games/kosmos.md#round-2-renderer-and-checks"
+   "evidence": "games/kosmos.md#round-3-renderer-and-checks"
   }
  ],
  "diagnostic_soak": {
@@ -272,10 +272,21 @@
   "seed": 1,
   "frames_per_run": 45000,
   "samples_per_run": 1801,
-  "build_distinct": 1419,
+  "build_distinct": 1476,
   "original_distinct": 1444,
   "build_freezes": 0,
   "build_loops": 0,
   "build_crashes": 0
+ },
+ "diagnostic": {
+  "command": "python -m nexclash.kosmos \"$NEXCLASH_REFERENCE/kosmos/Kosmos (1989)(Atlantis Software).z80\" kosmos-trial.nex --reference \"$NEXCLASH_REFERENCE/kosmos\" --package Kosmos.nxc",
+  "nex_md5": "82519fbe1a9ce16b33c9959852e953b1",
+  "package_sha256": "70a513d4321d7f7e369713adb832f184ace7d2c1bd16a5c26d8ce7c8fc10ff61",
+  "trainers": [
+   "Infinite oxygen",
+   "Infinite ammo",
+   "Start with 1000 Kredit",
+   "Keep purchase money"
+  ]
  }
 }
