@@ -2,15 +2,21 @@
 
 ## Next session
 
-Stage 2. Chapter 3 passes both tape-start road routes. Chapter 4 draws the walking sprites but changes the game clock at the first screen flip. Work through the $8307 return to $942C and the $8965 actor batch before installing chapters 5 and 6. The warehouse movement route still has 13 bad scanout frames.
+Stage 2. Chapter 4 passes from tape. Chapter 5 preserves the game clock but the helicopter crosses the beam mid-draw. Finish its row timing and its ending figure before moving to chapter 6 and the warehouse switch.
+
+## Round 9 walking and rope scenes
+
+With `later_sprites=True`, the BK0 checksum funds atlas preparation. Four painter hooks stage the walking sprites before the flip. Each core matched 3,135 frames, 1,033 updates and 1,069 interrupts per route, plus 22 and 21 random reads. The first main-route read returned $2B on frame 12,386.
+
+The chapter 5 trial matched 1,821 draws and 1,625 reads per core through $5C68. On frame 18,514 the helicopter appeared early at x=130..134, y=57..65. The ending draws a 48 by 42 masked figure at $C873 and writes over actors at $C90B. The trial and scanout captures are in pilot evidence.
 
 ## Round 8 road and second tape side
 
-With `build_tape_pilot(..., road_sprites=True)`, the tape builder retains the warehouse row renderer and installs the road car, projectile and explosions after the first load. It captures the native painter inputs and publishes in Ocean's 416-byte scroll copy. Both cores matched every frame against the native game composited with the intended road colours. The two keyboard routes covered 2,945 and 2,950 frames per core, including dashboard overlap, restarts, fades and the second loader. Each core matched 705 and 842 update marks, 23 and 33 random reads, and all 1,469 and 1,207 accepted interrupts. Pace change was 0.00% overall and in every third. The longest interrupt gap grew by 0.00 ms.
+With `road_sprites=True`, the road publishes the car, projectiles and explosions during Ocean's 416-byte scroll. On both cores the two routes matched all 2,945 and 2,950 frames, 705 and 842 updates, 23 and 33 reads, and 1,469 and 1,207 interrupts. Pace changed 0.00% in every third and the longest interrupt gap grew by 0.00 ms.
 
-The chapter 3 NXC menu run matched all 2,593 and 2,609 game refresh reads on cores 3.02.05 and 3.03.03 and reached the ending on frame 23,574. These counts compare the game against the same package and menu input with Ocean's original load continuation. Different package sizes can start play at a different phase.
+The chapter 3 NXC menu run reached the ending on frame 23,574. It matched all 2,593 and 2,609 refresh reads on 3.02.05 and 3.03.03 against the same package and input with native load continuation. Package size can change the entry phase.
 
-A separate chapter 4 tape experiment prepares the walking graphics during the BK0 checksum and preserves the side-two handoff. Each core matched the native figure mask and colours at 3,580,048 opaque pixels across 3,135 frames on its own timeline. On 3.03.03 the first ordinary $8307 screen switch returned to $942C on tick 3,992 of frame 12,171. Ocean returned on tick 1,349. The chapter 4 trial is in the local evidence folder.
+The first chapter 4 pilot matched 3,580,048 opaque samples on its own timeline. On 3.03.03 its first switch returned to $942C at tick 3,992 against Ocean's 1,349. Round 9 repaid that work before the flip.
 
 ## Round 7 warehouse scanout
 
@@ -131,6 +137,8 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 
 ## Lessons
 
+- [local: Darkman] Compare the rope helicopter row by row. The beam can pass its wide section and the narrow section can catch up in the same frame. A correct final pose and an exact update clock miss that intermediate picture.
+
 - [local: Darkman] Check the finished frame too. Using three zero dashboard bytes at $AD37 for a fade gateway changed eight background pixels while every figure check passed.
 
 - [local: Darkman] A 120-update timing cut concealed a sustained miss in level 6. Start at the first figure and retain the per-update video frame counts at least through update 360.
@@ -166,3 +174,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 2026-11-28, round 7. Prepared hidden warehouse sprites before damage and health refills and recovered both damage reads. The per-frame display comparison exposed stale sprite pixels on mid-line screen changes.
 
 2026-11-28, round 8. Integrated and verified the road from tape on two keyboard routes. The chapter 4 tape experiment passed its figure-mask check but changed the first screen-flip timing and subsequent random reads.
+
+2026-11-28, round 9. Chapter 4 passed the two tape routes. The chapter 5 trial matched native game timing. Its mid-draw helicopter and its ending painter still block the display check.

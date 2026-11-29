@@ -757,6 +757,9 @@ road_copies:
         ret                     ; palette and sprites belong to the street first
         ENDIF
         ENDIF
+        IFDEF TAPE_LATER
+later_palette:
+        ENDIF
         nextreg $43,$20
         nextreg $40,0
         nextreg $44,0
@@ -799,7 +802,13 @@ road_copies:
         nextreg $19,143
         nextreg $15,1
         IFNDEF TAPE_ATLAS
+        IFDEF TAPE_LATER
+        ld a,(setup_speed)
+        jp later_clock
+        nop                     ; keep the geometry and setup data addresses
+        ELSE
         HLIB_SPEED_OUT_A setup_speed
+        ENDIF
         ENDIF
         ret
         ENDIF
