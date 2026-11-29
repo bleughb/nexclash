@@ -2,11 +2,11 @@
 
 ## Next session
 
-Stage 1, feasibility review. The original plays. Both candidate renderers lose the exhaust where it crosses a moving strip in room 38. The owner has settled the visual defaults. The missing decision is an implementation that preserves those pixels and their colours.
+The room 38 exhaust passes on the installed sprite renderer. Full-route publication and per-call timing fail. Equinox 1.0 is blocked at the renderer feasibility review.
 
-Use branch `add-equinox`, starting revision `77983489`. Inputs are under `NEXCLASH_REFERENCE/equinox/`. The owner's evidence folder is `2026-11-02-nexclash/pilot/runs/equinox/to-test/` in NextTang-evidence. From that folder run `source env.sh && "$PY" compositor_check.py`. It compares 33 boundaries. The isolated nine-frame recording is also staged as `room38-thrust.rzx` (MD5 `6e5ba16fcdb1fef7914a7a56cc618392`). Frame numbers below are zero-based RZX indices.
+Use branch `add-equinox`. Inputs are under `NEXCLASH_REFERENCE/equinox/`. The evidence is in `NextTang-evidence/2026-11-02-nexclash/pilot/runs/equinox/to-test/`. From that folder source `env.sh`. Run `"$PY" clip_hardware.py` for the 33 draw boundaries and nine fields and `bash run_route.sh` for the full-route differential. A nonzero exit from the latter reproduces the failed display comparison. The isolated clip is `room38-thrust.rzx`, MD5 `6e5ba16fcdb1fef7914a7a56cc618392`. Frame numbers are zero-based RZX indices.
 
-Review the old-image XOR after the tile overwrites a live effect. The first acceptance test is zero wrong bits at all 33 boundaries, with the original bitmap still available to the laser's collision reads. Then exercise the same rule across the full recording, including the separate laser writers, and measure the assembled, integrated build.
+The first failing original field is 106. During the draw from caller 8388, tile (208,64) contains a third shape. It differs from the entry by one pixel and the exit by seven. An independent stock-only test found 24,434 such tiles in 13,869 fields. The recording ends during a plot, so the last two sampled cuts have no subsequent exit to compare. Review that witness before changing timing. A new design needs publication during native mutations and enough original T-states to reach every publication deadline. Preserve the room 38 checks.
 
 ## Inputs and boot
 
@@ -54,7 +54,15 @@ Two candidate models were tested against actual game writes. The control ran the
 
 The shared plane correctly removed labels at the first tile overwrite. On the next move it missed four bits. The old-image XOR can toggle those bits again even after the tile has removed their labels. The masked store and copy operations on branch `pixel-ownership` (2c75d4e6) do not directly express that transition. The comparison used that branch's actual host implementation. No shared branch was merged. This result is specific to the tested adapter.
 
-Both approaches failed the same pixel check. PLAYBOOK 3d calls for independent review here. The retained clip, `compositor_check.py`, `compositor.log`, `clip_witness.py` and `witness.log` contain the input, the two experiments and the individual byte transitions. The unresolved work is an XOR-aware sparse renderer that keeps the old-image contribution across opaque writes, assigns the surviving colours, and publishes the changed sprites within the original time.
+Both stage 1 approaches failed the same pixel check. The retained clip, `compositor_check.py`, `compositor.log`, `clip_witness.py` and `witness.log` contain the input, the two experiments and the individual byte transitions. Round 2 retained this pair as a negative control for the XOR-aware renderer.
+
+## Round 2 renderer
+
+The retail sprite probe uses alternate-ROM gates at six native sites. CAB3 runs the original paired draw. CEB2 runs opaque cells and text using the genuine ROM font and the live clipping branch at CEC2. The other four gates cover the two clears and both laser stores. The original ULA bitmap and attributes stay in place. A shifted source atlas and packed XOR transition tables preserve or toggle each covered pixel using ink or paper. Pen zero is transparent and pen eight is opaque black. The 16 sprite colours match the startup ULA palette, including its bright-magenta entry.
+
+The host model matched every geometry bit over 69,365 original fields, 336,753 figure entries and 4,494 laser writes. The maximum was 52 live 16 by 16 tiles and 15 in one band. Room 38 used five thrust draws and 175 genuine cell calls. Both the DMA upload and the CPU fallback were exact at the native clock at 33 boundaries and nine fields. The installed probe returned the original 6,912 screen bytes at each of the 180 exits. A separate 48K contention run found unequal elapsed time on all 180 calls.
+
+The installed renderer accumulates the display tile after the native routine returns. It stages alternate pattern halves and revisits unsafe slots at later hooks. That preserves completed geometry, but leaves the previous pattern visible during a native draw. The first failing field occurs with zero slots awaiting a raster retry. Adding a wait at return cannot display a partial result that was already visible to the original. The evidence folder contains `frame-106.png`, `native-endpoints.log` and the integrated measurements in `REPORT.md`.
 
 ## Timing
 
@@ -66,7 +74,7 @@ The original runs without an interrupt-driven presentation interval. Its sound r
 | 16 | 5,386 | 5,386 / 5,470 / 5,502 |
 | 32 | 10,339 | 10,339 / 10,503.5 / 10,567 |
 
-The 28 MHz hook budget depends on draw size and display phase. A target-time limiter and an interrupt-independent presentation point still need integration. DMA can transfer ready patterns. The DDMA copy and transparency modes cannot reconstruct the XOR contribution, and the fallback also needs a budget. Whole-run pace, each third, interrupt duration, publication age, flicker and soak remain unmeasured for a clash fix.
+The 28 MHz probe uses the target-time limiter with 201 native path and shift groups and 39 raster bins. Each table value comes from a contended 48K execution at a representative position and phase. It restores the caller's clock. Against 600 matched, moving game updates, the unpaced packed-pixel variant took 7.25% longer than stock. The shifted atlas plus phase-priced limiter took 13.46% longer. The original took 15.33 s, the latter probe 17.39 s. Its quiet and busy thirds were 14.99% and 10.23% slow. The worst toolkit window was 31.49% slow at updates 541 through 560. Neither run took an interrupt. See the evidence report for the exact call costs and the separate display checks.
 
 ## Trainers
 
@@ -87,9 +95,12 @@ For each lives implementation, all 64 option combinations passed six paired effe
 
 The 5,318-byte trainer diagnostic in `tmp/menu-test/` targets the original main dump. Default reconstruction equals the plain loading NEX (MD5 `7fb9775897676367d396e589a7b95272`). Only startup bank 10 is supplied by the diagnostic's default patch. All 64 trainer selections reproduced their expected NEX byte for byte. Original mode returned the exact input snapshot. OverSpec's NXC menu showed six trainers off, displayed the TZX picture while patching, and reached live play. A second launch selected all six options from the menu and reached play. Captures are `diagnostic-menu.png`, `diagnostic-load.png`, `diagnostic-play.png`, `diagnostic-all.png` and `diagnostic-all-play.png`.
 
-Release checks remain open. Before a board test, the render check needs to pass across shots, pickups, strips, room clears, menu and end screens. The build then needs a stamped differential replay, whole-run and per-third pace within ±2%, interrupt-duration, flicker and soak checks. On hardware check sprite startup, visibility during room changes, exhaust crossing the strip, laser collision and beeper cadence. The owner's 1.0 test folder has no release build.
+The private round 2 NXC is a test of patch reconstruction and menu startup. The owner's test folder contains the original trainer diagnostic. A release needs exact full-route sprite output, contended hook timing and a passing integrated pace run. The full release verification, stamp and physical board checks remain open. On the board check exhaust and laser overlap, moving strips, clears, input response and beeper cadence.
 
 ## Lessons
+
+- [local: original plot cut] Observed a 16 by 16 tile during a native draw that matched neither endpoint. The stock-only first witness is frame 106, tile (208,64).
+- [local: room 38 parity] Demonstrated the partial overwrite and next erase across all 33 boundaries, including five opaque-paper observations.
 
 - [local: room 38 thrust] A tile can clear only part of an exhaust image. The next erase XORs its full old pattern into that tile.
 - [local: hidden lives switch] The game can remove its own lives decrement. Reuse its switch to avoid increasing lives on death.
@@ -97,9 +108,9 @@ Release checks remain open. Before a board test, the render check needs to pass 
 
 ## Technique use
 
-- patch.xor-overlay-keep-ula: used to identify the logical bitmap needed by the laser.
+- patch.xor-overlay-keep-ula: used for the paired figures and separate laser stores.
 - detect.routine-removal: used a same-duration control on the six thrust XOR reads.
-- patch.pace-limiter: used to identify the phase-dependent timing budget.
+- patch.pace-limiter: used for the six installed gates. The measured target approximation misses the original costs.
 
 ## Friction
 
@@ -112,3 +123,5 @@ Release checks remain open. Before a board test, the render check needs to pass 
 ## Stage log
 
 - 2026-11-28, intake and stage 1 feasibility. One session, approximately 23 minutes, zero design questions. Review remains open.
+
+- 2026-11-28, round 2. Room 38 proven. Full-route display and pace failed. Renderer design remains in feasibility review.

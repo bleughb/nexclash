@@ -35,7 +35,7 @@
   "tail": "FAILED: snapshot with SP=0xFFFE in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "Stage 1 feasibility, room 38 exhaust overwrite unresolved",
+ "outcome": "Room 38 proven, full-route sprite publication and no-interrupt pace fail",
  "routines": [
   {
    "routine": 52262,
@@ -248,6 +248,6 @@
  ],
  "title": "Equinox (Mikro-Gen, 1986)",
  "notes": [
-  "First-pass counters cover 15,001 frames on a 128K recording. The original is 48K. See games/equinox.md for the 69,365-frame replay and the paired-renderer check."
+  "First-pass counters cover 15,001 frames on a 128K recording. The original is 48K. See games/equinox.md for the 69,365-frame replay and sprite tests. A stock figure is partly drawn at 13,869 field ends where a single tile matches neither endpoint. The priced probe took 13.46% longer over 600 matched updates."
  ]
 }
