@@ -3,9 +3,15 @@ ROOM_ORIGIN EQU $3650
 ATLAS_PAGE EQU 108
 work_page EQU 122
         ELSE
+        IFDEF TAPE_ROAD
+ROOM_ORIGIN EQU $2600
+ATLAS_PAGE EQU 162
+work_page EQU 158
+        ELSE
 ROOM_ORIGIN EQU $2600
 ATLAS_PAGE EQU 96
 work_page EQU 26
+        ENDIF
         ENDIF
         ORG ROOM_ORIGIN
 room_rom:
@@ -34,6 +40,7 @@ HLIB_V_PACE EQU $420
 page5_attrs EQU $600
 page7_attrs EQU $800
         IFNDEF TAPE_WAREHOUSE
+        IFNDEF TAPE_ROAD
         INCLUDE "darkman_cpu.inc"
 
         IF FAMILY == 4
@@ -171,7 +178,7 @@ road_blast:
         ld de,$a59e
         or a
         sbc hl,de
-        ld b,100
+        ld b,ATLAS_PAGE+4
         ld c,0
         ld de,132
 .phase: ld a,h
@@ -209,7 +216,7 @@ road_projectile:
         add a,$60
         ld h,a
         ld l,0
-        ld b,101
+        ld b,ATLAS_PAGE+5
         ld a,($8c1a)
         ld (sprite_x),a
         ld a,($8c12)
@@ -587,6 +594,7 @@ room_damage:
         flip 17,0
         ret
         ENDIF
+        ENDIF
         INCLUDE "lib/hlib_commit.asm"
 hlib_line: ret
 room_size EQU $-room_rom
@@ -609,9 +617,29 @@ setup:
         ENDIF
         ; Decode the two warehouse shape tables from game RAM. All graphic
         ; addresses in those tables point into bank 0.
+        IFDEF TAPE_ROAD
+        nextreg $54,6
+        nextreg $55,7
+        ENDIF
         nextreg $50,0
         nextreg $51,1
         IF FAMILY == 3
+        IFDEF TAPE_ROAD
+        ; Each car uses a pose already expanded from BN0 by the warehouse.
+        ; The builder binds both source operands from the two tape tables.
+road_copies:
+        DUP 31,pose
+        nextreg $53,0
+        nextreg $52,ATLAS_PAGE+pose/8
+        ld hl,$6000
+        ld de,$4000+1024*(pose&7)
+        ld bc,1024
+        ldir
+        EDUP
+        nextreg $53,11
+        nextreg $50,6
+        nextreg $51,7
+        ELSE
         ld hl,$92a7
         ld ix,large_geometry
         ld a,ATLAS_PAGE
@@ -633,14 +661,15 @@ setup:
         jr c,.car_page
         nextreg $50,4
         nextreg $51,5
-        nextreg $52,100
+        ENDIF
+        nextreg $52,ATLAS_PAGE+4
         call clear_page
         ld de,$4000
         ld hl,blast_frames
         ld ix,blast_geometry
         ld b,7
         call poses
-        nextreg $52,101
+        nextreg $52,ATLAS_PAGE+5
         call clear_page
         ld de,$4000
         ld hl,projectile_frames
@@ -707,6 +736,14 @@ setup:
         call poses
         ENDIF
         ENDIF
+        IFDEF TAPE_ROAD
+        nextreg $54,4
+        nextreg $55,5
+        nextreg $52,10
+        nextreg $50,255
+        nextreg $51,255
+        ret
+        ELSE
         nextreg $52,10
         nextreg $51,255
         IFNDEF TAPE_ATLAS
@@ -765,6 +802,7 @@ setup:
         HLIB_SPEED_OUT_A setup_speed
         ENDIF
         ret
+        ENDIF
 clear_page:
         ld hl,$4000
         ld de,$4001
@@ -796,12 +834,18 @@ small_geometry:
         EDUP
         dw $8100
         IF FAMILY == 3
+        IFDEF TAPE_ROAD
+; BN6 resides at offset zero before the game exchanges its image into $8600.
+ROAD_SOURCE_DELTA EQU $600
+        ELSE
+ROAD_SOURCE_DELTA EQU 0
+        ENDIF
 blast_frames:
         DUP 7,frame
-        dw $a59e+132*frame
+        dw $a59e-ROAD_SOURCE_DELTA+132*frame
         EDUP
 projectile_frames:
-        dw $a513,$a533,$a553
+        dw $a513-ROAD_SOURCE_DELTA,$a533-ROAD_SOURCE_DELTA,$a553-ROAD_SOURCE_DELTA
 blast_geometry:
         DUP 44,yy
         large_row yy/2,(yy/16)*256+(yy&15)*8

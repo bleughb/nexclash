@@ -123,7 +123,7 @@
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
   "software": "28 tape reads, 128 trainer selections. Two OverSpec cores reached the ending from the NXC menu.",
   "hardware": "Untested",
-  "next": "Fix stale warehouse sprite pixels on mid-line screen changes. Complete the damage routes and the chapter 3 through 6 tape renderers.",
+  "next": "Preserve chapter 4 screen-flip and actor-batch timing, then integrate chapters 5 and 6 and fix the 13 warehouse movement frames.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -131,29 +131,30 @@
    },
    "display": {
     "level": "host",
-    "scope": "The experimental warehouse pilot matched all opaque pixels at 3,413 sampled screen changes. The movement route still differs in 13 of 5,089 beam-rendered frames on each core."
+    "scope": "The road pilot matched all 11,790 complete reference frames over two routes and cores. Warehouse movement still differed on 13 of 5,089 frames per core."
    },
    "integration": {
     "level": "integrated",
-    "scope": "Continuous NXC menu run on two OverSpec cores through six chapters, all three photo rounds and the ending. Levels 3 through 6 use original graphics in the tape pilot."
+    "scope": "The road NXC reached six chapters, three photo rounds and the ending on two OverSpec cores. Chapters 4 through 6 use original graphics in that package. A separate chapter 4 sprite trial runs from tape."
    },
    "timing": {
     "level": "host",
-    "scope": "The row pilot matched 1,668 and 1,616 warehouse refresh reads on two damage routes per core. On the continuous menu route it matched all 2,608 and 2,609 original refresh reads, including 635 warehouse reads per core."
+    "scope": "The road pilot matched all 705 and 842 updates, 23 and 33 random reads and every accepted interrupt on the two road routes per core. On the continuous menu run it matched all 2,593 and 2,609 original game refresh reads. The chapter 4 sprite trial diverged."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
+    "games/darkman.md#round-8-road-and-second-tape-side",
     "games/darkman.md#round-7-warehouse-scanout",
     "games/darkman.md#round-6-warehouse-and-continuous-menu-runs",
     "games/darkman.md#round-5-tape-and-photo-verification",
     "games/darkman.md#round-4-timing-and-stage-changes",
     "games/darkman.md#round-3-sprite-checkpoints"
    ],
-   "coverage": "Six chapters and three photo rounds via the NXC menu and Ocean title code. Two separate warehouse damage routes, on both cores.",
-   "result": "Both damage reads now match at the original master tick. A six-chapter run starting from the NXC menu matched the same-launcher original on both OverSpec cores. Full sprite pace and interrupt-gap checks are open."
+   "coverage": "Tape-start road play on two keyboard routes per core, plus the continuous NXC menu run through six chapters and three photo rounds. Damage routes for the warehouse retain their round 7 results.",
+   "result": "Chapter 3 matched original pace in all thirds with zero increase in the longest interrupt gap. Chapter 4 sprites changed screen-flip timing. Full-game sprite pace remains open."
   },
   "dependencies": {
    "evidence": [
@@ -163,7 +164,7 @@
    "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
   },
   "decision": "Keep the original-graphics loader diagnostic as the stamped build. The checkpoint renderers have no release stamp.",
-  "next_experiment": "Compare beam output during each exceptional page switch, starting on frame 6,294. Correct the single-scanline sprite overlap, then prove the warehouse exit and later tape renderers."
+  "next_experiment": "Repay the chapter 4 paging and actor publication work at $8307 and $8965. Compare $941D, $942C and the game refresh read at $9575 on both cores before continuing to chapters 5 and 6."
  },
  "checked": {
   "deps": {

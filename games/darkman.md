@@ -2,7 +2,15 @@
 
 ## Next session
 
-Stage 2. Fix the stale sprite row at the temporary warehouse screen switch. Check natural completion on the damage routes, then integrate the chapter 3 through 6 tape renderers.
+Stage 2. Chapter 3 passes both tape-start road routes. Chapter 4 draws the walking sprites but changes the game clock at the first screen flip. Work through the $8307 return to $942C and the $8965 actor batch before installing chapters 5 and 6. The warehouse movement route still has 13 bad scanout frames.
+
+## Round 8 road and second tape side
+
+With `build_tape_pilot(..., road_sprites=True)`, the tape builder retains the warehouse row renderer and installs the road car, projectile and explosions after the first load. It captures the native painter inputs and publishes in Ocean's 416-byte scroll copy. Both cores matched every frame against the native game composited with the intended road colours. The two keyboard routes covered 2,945 and 2,950 frames per core, including dashboard overlap, restarts, fades and the second loader. Each core matched 705 and 842 update marks, 23 and 33 random reads, and all 1,469 and 1,207 accepted interrupts. Pace change was 0.00% overall and in every third. The longest interrupt gap grew by 0.00 ms.
+
+The chapter 3 NXC menu run matched all 2,593 and 2,609 game refresh reads on cores 3.02.05 and 3.03.03 and reached the ending on frame 23,574. These counts compare the game against the same package and menu input with Ocean's original load continuation. Different package sizes can start play at a different phase.
+
+A separate chapter 4 tape experiment prepares the walking graphics during the BK0 checksum and preserves the side-two handoff. Each core matched the native figure mask and colours at 3,580,048 opaque pixels across 3,135 frames on its own timeline. On 3.03.03 the first ordinary $8307 screen switch returned to $942C on tick 3,992 of frame 12,171. Ocean returned on tick 1,349. The chapter 4 trial is in the local evidence folder.
 
 ## Round 7 warehouse scanout
 
@@ -81,23 +89,19 @@ The code comparison independently finds different absolute operands. For level 2
 
 ## Feasibility
 
-Level 1 paints moving figures with masks. $9268 selects a graphic through IX, fetches mask and picture bytes using SP, and pages the destination screen back in. $92B1 reads the background, ANDs E, ORs B and stores the result. $9543 handles the smaller records. Both opaque bit values matter. An XOR toggle cannot represent the opaque paper inside a figure. Scenery, status panels, messages and their reads belong to the original ULA.
+Level 1 selects masked graphics through IX at $9268. $92B1 ANDs the background with E and ORs in B. $9543 handles small records. Foreground ownership includes opaque paper. The Stage 1 host model followed physical banks 5 and 7, including $C000 aliases, checked masked stores and recomposed all 6,144 bytes at each switch. Visibility used the cell's ink and paper.
 
-The host experiment follows physical banks 5 and 7, including aliases at $C000. It interprets each mask and OR operand, checks the resulting byte against the real store, and keeps a scenery copy with the selected figure writes omitted. At each display-bank change it recomposes all 6,144 bitmap bytes. It compares visible bits using the displayed cell's actual ink and paper. Each trace starts from the recorded screen, so it measures writes after the bookmark. These tests model the picture, without executing a hardware sprite hook.
-
-| Recorded scene | Input frames | Display-bank changes | Figure byte writes | Visible result |
+| Recording and bookmark | Frames | Switches or plots | Figure writes | Visible result |
 |---|---:|---:|---:|---|
-| Level 1, RZX1 after 916 | 350 | 84 | 31,228 | The current masked figures match the visible bitmap at all 84 changes. Old bits persist in black-on-black cells. |
-| Level 1, RZX1 after 5,200 | 350 | 112 | 25,064 | The same test matches at all 112 changes. Both level 1 traces record zero figure writes to the displayed bank and zero outside reads of tracked figure bytes before overwrite. |
-| Level 2, RZX1 after 15,630 | 250 | 87 | 24,368 | Current figures alone lose 515, 463, 1,043 and 985 visible pixels on four switches. Reusing the previous figure mask for each physical bank when it is reselected without a new draw gives zero visible mismatches across all 87 switches. |
-| Level 4, RZX2 after 6,500 | 250 | 84 | 34,444 | Current masked figures match at all 84 changes. This window covers the recording's code. |
-| Level 5, RZX2 after 20,500 | 7,100 | 1,821 completed inline masked plots | 50,207 figure stores that changed a bit | Keeping the earlier $D2F3 figures on top conflicts with the later $C38C to $C412 painter on 68 plots, 408 visible pixels in total, at most 26 per plot. |
+| RZX1 street, 916 | 350 | 84 | 31,228 | All switches matched. Old bits remained in black-on-black cells. |
+| RZX1 street, 5,200 | 350 | 112 | 25,064 | All matched. Both cuts had zero on-screen figure writes or external reads before overwrite. |
+| RZX1 warehouse, 15,630 | 250 | 87 | 24,368 | Four switches lost 515, 463, 1,043 and 985 pixels. Retaining the last mask per physical page fixed all 87. |
+| RZX2 level 4, 6,500 | 250 | 84 | 34,444 | All matched for the recording's code. |
+| RZX2 rope, 20,500 | 7,100 | 1,821 | 50,207 changed stores | The later $C38C to $C412 mask removed 408 conflicts on 68 plots, at most 26 per plot. |
 
-Applying the later painter’s AND/OR mask to the earlier sprite reduced those 408 conflicting pixels to zero in the host model. The level 5 count tracks only bits the $D2F3 family demonstrably changed and excludes bytes touched by other unclassified producers. It is a lower bound. A 250-frame trace after 22,480 observed 8,232 actor stores into physical bank 5. Level 1's hidden-screen publication rule does not cover this direct renderer. The local images show the street overlay, the level 2 figures lost on a reselected page, and the level 5 overlap. The street preview uses the figure's neutral street ink on the source mask, preserves its black marks and clips invisible cells. It is an illustrated colour choice for that scene.
+The rope count is a lower bound for $D2F3. At 22,480 a 250-frame cut saw 8,232 direct bank-5 stores. Figure CALL coverage was 21/21 on the street, 23/23 in the warehouse and 32/32 in levels 4 and 6. A 254-frame road continuation reached the ninth call at $866D and five damage decrements. Rope callers $C33B, $C345, $CFF7, $D051 and $D08F executed 29, 1,792, 0, 283 and 331 times. Natural type-10 coverage remained open.
 
-The figure CALL census found 21/21 in level 1, 23/23 in level 2 and 32/32 in each sampled level 4 and 6 code family. Level 3 reached 8/9 calls to three identified routines in the archive. A 254-frame no-key continuation reached the ninth, $866D, and took five damage decrements. Level 5 bank 3 called $D2F3 from $C33B, $C345, $CFF7, $D051 and $D08F respectively 29, 1,792, 0, 283 and 331 times in the 7,100-frame window. $CFF7 is the type-10 dispatch entry. Its player-accessible use is open. These counts cover identified families only. The bonus, inline effects, later-level ownership and the transition between the recordings still require original-release coverage.
-
-The supplied survey saw 4,954 interrupts in 8,001 frames. In the 350-frame street sample after 5,200, 111 complete updates took two accepted interrupts each. Update time was 203,437 to 280,103 T, median 206,245 T. HALTs at $86E2 and $9026 pace the foreground loop. The observed wait from $9025 to interrupt was 70,844 to 70,848 T in this replay. This is uncontended original timing. It does not establish a hook budget on a Next. Core 3.03.00 DDMA can copy a prepared pattern, but mask decoding, clipping and ordering require other work. Evaluate cached uploads, CPU and DMA with the same whole-update timing and interrupt counts after the publication points are known.
+The survey saw 4,954 interrupts in 8,001 frames. After street frame 5,200, 111 complete updates took two interrupts each and 203,437 to 280,103 T, median 206,245 T. HALTs at $86E2 and $9026 paced the foreground. The measured $9025 wait was 70,844 to 70,848 T in the original replay.
 
 ## Trainers
 
@@ -126,6 +130,8 @@ All 128 selections produced the expected NEX banks and loading screen. Each also
 Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert moving actors, drawn effects and pickups. Keep the game palette, black lines, depth, pace, logic and screen reads. Add no white outline. Enhanced colours are deferred. For an integrated build, compare both display banks through a scroll and a damage flip, and exercise the rope foreground, road, photo round, messages, second load, restart and stage exits. Check actor display age, audio and accepted interrupts beside update timing. An actual board run, sprite profile, full sprite differential and release NXC are pending.
 
 ## Lessons
+
+- [local: Darkman] Check the finished frame too. Using three zero dashboard bytes at $AD37 for a fade gateway changed eight background pixels while every figure check passed.
 
 - [local: Darkman] A 120-update timing cut concealed a sustained miss in level 6. Start at the first figure and retain the per-update video frame counts at least through update 360.
 - [local: Darkman] The road dashboard at $AA25 replaces the figure pixels under its 40 by 24 rectangle. The restart clears two physical bitmaps separately at $5D30 and $5D51. The sprite lists have to follow those clears.
@@ -158,3 +164,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 2026-11-28, round 3. Built and tested sprite checkpoints in all six chapters. The road finish and warehouse page retention passed. Extended level 6 timing blocked release verification.
 
 2026-11-28, round 7. Prepared hidden warehouse sprites before damage and health refills and recovered both damage reads. The per-frame display comparison exposed stale sprite pixels on mid-line screen changes.
+
+2026-11-28, round 8. Integrated and verified the road from tape on two keyboard routes. The chapter 4 tape experiment passed its figure-mask check but changed the first screen-flip timing and subsequent random reads.
