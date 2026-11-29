@@ -27,7 +27,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "Stage 1. Sprite ownership at XOR intersections and opaque picture margins is unresolved.",
+ "outcome": "Stage 1. Boss 2 XOR depth passes the host model. Boss 3 copies six opaque truck images with no internal ownership mask at the plotter.",
  "routines": [
   {
    "routine": 39126,

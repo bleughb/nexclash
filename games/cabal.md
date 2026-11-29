@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1, feasibility review. Branch `add-cabal` at `77983489`. The eight intake calls are covered. Two display models fail in the boss scenes. The stock game and four trainers work from the retail snapshot.
-Inputs are in `reference-local/cabal/`. The work folder is `NextTang-evidence/2026-11-02-nexclash/pilot/runs/cabal/to-test/`. Run `python xor_trial.py boss2` there with this checkout on PYTHONPATH. Read `tmp/boss2-xor.log`, `tmp/ownership.log` and the feasibility section below. No user design decisions are pending.
-For a sprite build, first reproduce the boss-2 result at the ULA copy and the boss-3 truck margins with an independently checked colour and owner for each visible pixel. Then measure an assembled update. The replay and the stock diagnostic are ready.
+Stage 1, renderer feasibility. On `add-cabal` at `b120e9f7`, the shared pixel-ownership code is present. Boss 2 passed the host display comparison. The original third-boss truck plot supplies a solid rectangle for each part. The remaining input is a source-backed truck/scenery boundary, or an explicit owner decision accepting six separately authored masks. The original 128K game and the four checked trainers are in the owner's Trainer diagnostic folder.
+
+Round 2 can be reproduced in the Cabal pilot work folder with this checkout on PYTHONPATH. Run `python boss2_depth_trial.py tmp/boss2-encounter.rzx`, `python truck_source_trial.py`, `python truck_source_trial.py resident`, `python truck_plot_trace.py` and `python masked_atlas_trial.py`. Each reads the original game or recording. The output is host evidence. Resuming release work requires resolving truck ownership, then building and testing the integrated renderer.
 
 ## Inputs and packaging
 
@@ -36,7 +36,27 @@ The 200-frame street cut at 4,900 yielded 45 complete regular updates. Median co
 
 The host experiment used OwnerPlane from branch `pixel-ownership` at `2c75d4e6`. It reproduced all 3,520 masked player stores in the third-boss sample. Applying scenery replacement to the surround before drawing the truck reproduced 14,076/14,076 stored bytes. Bitmap agreement alone cannot decide whether a light pixel takes its palette from the truck or its surroundings. The source has no separate mask at the raw copy instruction. The hypothesis about the connected surround still needs a colour and depth reference.
 
-The shared assembly takes a caller-supplied mask, image, owner and underlying row. It does not identify Cabal's boss phases, interpret the changing AND/XOR opcode or decide how the vehicle's opaque margins affect scenery. The present design lacks that game-specific input and an independent display comparison. A release needs affected sprite pixels updated in step with the strip and direct writers, including XOR over another live figure and restoration when it moves. No shared branch was merged. Ordinary DMA may transfer the prepared patterns. Core-gated DDMA and a CPU fallback also need whole-update timings once the colour/owner model passes.
+The shared assembly consumes a caller-supplied mask, image, owner and underlying row. A mirror and DMA handoff, as used in North Star, can publish those results once the game-specific ownership is known. Both the blitter and fallback routes still need whole-update timings.
+
+### Round 2. Boss 2 firing ports and explosions
+
+The submarine body is an AND stamp. The phase table at $B382 selects two matching firing-port drawings. The game sets $B417/$B427 to XOR, draws the same 3-byte-wide graphic at x+8 and x+48, then restores AND. The two details use 30-byte frames from $F510 and a shifted set 120 bytes later. The $A720 routine draws separate explosion frames directly on the screen. Shot XORs and cursor replacements also reach the submarine.
+
+The host model keeps the hull as sprite pixels. It tracks XOR parity per covered pixel in the strip and at the actual screen destination. At odd parity a transparent sprite pixel exposes the original XOR result on the ULA. Another XOR restores coverage. Strip copies and rectangle restores transfer ownership byte by byte. A new hull stamp supersedes older XORs on the bits it owns. Replaying reads the original RAM throughout.
+
+In the original 100-frame cut, the solid-hull control again hid 1,024 pixels in 406 presented bytes. The corrected model matched all 46,080 presented bytes. Across 2,490 frames from 27,825 it matched all 1,269,060 strip writes and 1,761,352 screen bitmap writes. The paired port graphics inverted 24,608 hull pixels, direct explosions 17,561 and shots 134. The solid-hull control hid 24,608 pixels in 9,572 strip-copy stores. At entry and all 2,490 frame ends the rendered pixel indices matched the original over 256 by 192 pixels. The host pattern map peaked at 9 hull tiles and retired 397 tiles. Other figures kept their stock pixels for this comparison. This checks host compositing at the original cell colours. Physical sprite publication, clash correction and timing remain open.
+
+### Round 2. Boss 3 truck source
+
+The retail snapshot contains the 768-byte art block at bank 7 $E600. The original TAP and TZX contain that same block at file offsets 101,618 and 101,482. At level load, $B155 copies all 768 bytes to $4000 and $B170 copies them to bank 0 $F300. In the 13-frame install cut from 30,310, both transfers matched the donor at all 1,536 stores. The live block first matches at frame 30,318 and is replaced at 47,417. Six 120-byte records each hold 102 image bytes and 18 zero bytes. The remaining 48 bytes are also zero. Across 17,105 frames from 30,317 the only donor reads were the 768 by $B155. The only reads of the live block were 146,472 each by $B447 and $B456. They covered all 612 image bytes and read zero padding bytes.
+
+In the 2,750-frame encounter cut from 44,580, all 292,944 truck stores matched the corresponding retail image byte. $B447/$B456 load (HL), then $B448/$B457 store A directly to (DE). Seven object slots use the six records. Executing the actual $B434 plotter on both $00 and $FF backing produced identical outputs on all 816 bits inside each footprint and preserved the backing everywhere outside it. The resulting coverage mask is all ones inside every 24 by 34 rectangle. At $B476 onward, the hit test uses X and Y extents of 24 and 32.
+
+The masked player plot did run. Its 90,080 stores touched rows 128 to 167. The truck touched rows 72 to 110. The 12 player images yielded zero matching truck crops in 18,144 comparisons on pale and dark backing. Three masked strip plotters also ran in the lead-in. Their last calls were at frames 44,622, 44,623 and 44,581. Truck draws ran from 44,657 through 47,266.
+
+Across all 84,718 recording frames, the four mask/image plot paths ran 147,403 times. The probe collected 71 distinct combinations of bytes, geometry and draw operation. It rendered each on both solid backgrounds, tried both horizontal orientations and every fitting horizontal offset. None matched even four consecutive complete 24-pixel rows of any truck image. This tests reuse of the masked artwork exercised by this recording.
+
+For example, bit 7 of donor byte $E612 becomes bit 7 of live image byte $F312. It overwrites the background at $E846 on its way to $4A46. Labelling that bit scenery or truck gives identical stored bytes on both test backgrounds. The game supplies the overwrite value. Assigning the pale surround to scenery while retaining pale truck details needs another source for the boundary. Connected-colour inference would make that artistic decision.
 
 The owner's release choices are the original colours and black lines, every figure including effects and pickups, no white outline, cheats off, DivMMC automap off and 128-sprite setup. Enhanced colours come later. Scenery, text and the HUD retain the original depth. No exception was assumed to release a partial conversion.
 
@@ -57,18 +77,19 @@ The stock NEX resumed at $DEA4 in both boot models. The tail occupied $6500 to $
 
 ## Release and hardware checklist
 
-Pending for the sprite build: conversion recipe, source-guarded hooks, profile, engine registry entry, release NXC, full verify/stamp, original pace within ±2% overall and in each third, interrupt-off extension at most 5 ms, soak and flicker checks. On hardware check shot/boss and shot/player crossings, truck margins against scenery, cursor colours after motion, pickups, level transitions, sound and trainer persistence. The owner's release test folder has no Cabal build.
+The sprite build still needs the conversion recipe, source-guarded hooks, profile, engine registry entry, release NXC and full verify/stamp. Its gate requires pace within ±2% overall, in the reported thirds and in the worst window, interrupt-off extension at most 5 ms, soak and flicker checks. On hardware check shot/boss and shot/player crossings, truck margins against scenery, cursor colours after motion, pickups, level transitions, sound and trainer persistence. The owner's test folder contains only the stock trainer diagnostic.
 
 ## Lessons
 
 - [local: Cabal boss overlays] Match both the live CALL and its target. A single address in bank 2 executes several unrelated boss instructions.
 - [local: boss source] Change all five bank-7 lives donors. A POKE at the live destination is overwritten when the level loads.
-- [local: boss compositing] Track where an XOR result is exposed through an earlier opaque sprite. A matching logical screen can still hide that bit when displayed.
+- [local: boss compositing] Carry the firing ports and direct explosions through hull coverage with XOR parity. Transfer the parity along with the strip on each copy and restore.
+- [local: truck art] Trace the donor as well as the final store and run the plot on opposite backgrounds. All six raw truck images erase their full rectangle. Their internal colour ownership remains unspecified.
 
 ## Technique use
 
 - detect.pacing-structure: used for the street wait and interrupt sample.
-- patch.xor-overlay-keep-ula: helped identify the boss and player crossings that also need sprite-side compensation.
+- patch.xor-overlay-keep-ula: used for firing ports and explosion bits exposed through the host hull pattern.
 - patch.attribute-shadow: helped identify the four saved cursor attributes and their original readers.
 
 ## Friction
@@ -82,3 +103,5 @@ Pending for the sprite build: conversion recipe, source-guarded hooks, profile, 
 ## Stage log
 
 2026-11-28. Stages 0 and 1, intake complete and display feasibility open. About 20 minutes, roughly 60 tool batches, zero user rounds.
+
+2026-11-28. Round 2, stage 1. Replayed the submarine encounter, traced the truck donor and tested all six native plots on opposite backgrounds. Release blocked on the truck/scenery boundary.
