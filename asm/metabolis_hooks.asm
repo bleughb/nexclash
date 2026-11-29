@@ -6,7 +6,7 @@
     INCLUDE "lib/hlib_speed.asm"
 ; The remaining cells use the real fill, at the incoming CPU clock.
 ; These prefixes cover the measured setup cost on the 48K PAL raster.
-ROOM_PREFIX EQU 106
+ROOM_PREFIX EQU 108
 TITLE_PREFIX EQU 80
 WHEEL_PREFIX EQU 32
     ORG $386e
@@ -30,23 +30,24 @@ gfx_de:
 gfx_ad:
     gateway work_gfx_ad
     jp $d033
-bright:
-    ld a,h
-    sub $58
-    cp 3
-    jr nc,.other
-    nextreg $54,27
-    set 7,h
-    res 6,h
-    ld a,(hl)
+bright_x:
+    push bc
+    ld a,c
+    nextreg $51,26
+    jp collision_x
+bright_y:
+    push bc
+    ld a,b
+    nextreg $51,26
+    jp collision_y
+bright_return:
     res 7,h
     set 6,h
     nextreg $54,4
-    and $40
-    jp $d0bd
-.other:
-    gateway work_bright
-    jp $d0bd
+bright_done:
+    nextreg $51,$ff
+    pop bc
+    ret
 ; Room drawing itself and the first placement attempts run at their native
 ; PCs and speed. Successful title placement is followed by a full redraw.
 ; Commit at its consumer, before foreground drawing, text, or the next room.
@@ -184,7 +185,7 @@ random_rise:
     jp $f16d
 end_colour:
     nextreg $51,26
-    jp enter_end_colour
+    jp select_end_colour
 end_colour_resume:
     nextreg $51,$ff
     jp $f219
@@ -291,6 +292,18 @@ resumed_mask_done:
     push de
     ld d,a
     jp $e027
+title_paint:
+    nextreg $51,26
+    jp mark_last
+ordinary_title_paint:
+    nextreg $51,$ff
+    jp $d79a
+prepare_wait:
+    nextreg $51,26
+    jp prepare_last
+ordinary_title_wait:
+    nextreg $51,$ff
+    jp $e72e
 finish:
     ASSERT finish+20 < $3d00
     SAVEBIN "metabolis_rom.bin",start,finish-start
@@ -521,10 +534,60 @@ work_gfx_ad:
     pop af
     ret
 
-work_bright:
+; CF9A and the four direction-specific callers have already produced HL
+; and DE. The game reads two or three cells. Only translate an entire
+; in-bounds run. Its native ADD HL,DE has the same carry, half-carry and
+; undocumented flag bits at the $9800 alias, including the final step.
+collision_x:
+    and 7
+    ld b,2
+    jr z,.counted
+    inc b
+.counted:
+    ld a,h
+    sub $58
+    cp 3
+    jr nc,collision_slow
+    cp 2
+    jr nz,collision_native
+    ld a,l
+    cp $fe
+    jr c,collision_native
+    jr collision_slow
+collision_y:
+    and 7
+    ld b,2
+    jr z,.counted
+    inc b
+.counted:
+    ld a,h
+    sub $58
+    cp 3
+    jr nc,collision_slow
+    or a
+    jr nz,collision_native
+    ld a,l
+    cp $40
+    jr c,collision_slow
+collision_native:
+    nextreg $54,27
+    res 6,h
+    set 7,h
+    jp $d0ba
+collision_slow:
+    ld (game_sp),sp
+    ld sp,HSTK
+    call speed_in
+.cell:
     call read_hl
     and $40
-    ret
+    jr nz,.done
+    add hl,de
+    djnz .cell
+.done:
+    call speed_out
+    ld sp,(game_sp)
+    jp bright_done
 work_place:
     call read_hl
     cp 7
@@ -727,6 +790,12 @@ work_wipe_hl:
     ENDM
 work_title_fill:
     push af
+    ld hl,title_pass
+    ld ($e899),hl
+    ld a,$c3
+    ld ($e898),a
+    ld hl,$083e
+    ld ($e89b),hl
     push de
     nextreg $54,27
     ld hl,$9800
@@ -754,7 +823,7 @@ restore_game_sites:
     push de
     push bc
     push af
-    ld hl,$2b00
+    ld hl,$3100
     call copy_site_bytes
     pop af
     pop bc
@@ -776,6 +845,8 @@ copy_site_bytes:
     ret
 work_start_fill:
     push af
+    xor a
+    ld (native_title_enabled),a
     push de
     call suspend_game_sites
     ld hl,pass_gate
@@ -1221,3 +1292,446 @@ resumed_mask:
 private_end:
     ASSERT private_end <= $2900
     SAVEBIN "metabolis_work.bin",private_start,private_end-private_start
+
+; The last attract iteration is followed by a wipe that consumes the old
+; interrupt stack. Do its two-figure update at the original PCs and clock.
+; CF9A's immediate selects $7800 on physical page 11 for normal contention.
+; The visible ULA keeps scenery ink throughout. The fill restores the borrowed bytes.
+    ORG $3400
+attract_work:
+native_title_enabled: db 1
+mark_last:
+    ld (game_sp),sp
+    ld sp,HSTK
+    push af
+    push hl
+    ld hl,(game_sp)
+    inc hl
+    inc hl
+    inc hl
+    ld a,(hl)
+    dec a
+    jr nz,.done
+    ld a,$c3
+    ld ($e72e),a
+    ld hl,prepare_wait
+    ld ($e72f),hl
+.done:
+    pop hl
+    pop af
+    ld sp,(game_sp)
+    jp ordinary_title_paint
+
+prepare_last:
+    ld (game_sp),sp
+    ld sp,HSTK
+    push af
+    push bc
+    push de
+    push hl
+    push ix
+    call speed_in
+    ld hl,$cd76
+    ld ($e72e),hl
+    ld hl,$d3fe
+    ld ($e730),hl
+    ld a,(caller_speed)
+    or a
+    jp nz,.fallback
+    ld a,(native_title_enabled)
+    or a
+    jp z,.fallback
+    ; The native title path assumes the original stack is outside the
+    ; borrowed graphics area. Other snapshots use the virtual painter.
+    ld hl,(game_sp)
+    ld a,h
+    cp $60
+    jp nz,.fallback
+    ld a,l
+    cp $36
+    jp c,.fallback
+    cp $49
+    jp nc,.fallback
+    ; The final update either moves an active figure or changes its
+    ; direction. Other states can spawn and consult arbitrary graphics.
+    ld ix,$ff8c
+    call .safe_actor
+    jp nc,.fallback
+    ld ix,$ff9a
+    call .safe_actor
+    jp nc,.fallback
+    ; Preserve the actual native random fetch, including its time. When its
+    ; source changes under the temporary mapping the checked path is used.
+    ld a,($ff94)
+    dec a
+    jr z,.index
+    ld a,($ffa2)
+    dec a
+    jr nz,.checked_index
+.index:
+    ld hl,($5c78)
+    inc hl
+    ld a,h
+    cp $20
+    jr c,.checked_index
+    cp $40
+    jr nc,.ram_source
+    ; Page 30 contains register scratch from $27F8 and fill code at $2800.
+    cp $27
+    jr c,.checked_index
+    jp .fallback
+.ram_source:
+    cp $58
+    jr c,.checked_index
+    cp $5b
+    jp c,.fallback
+    cp $78
+    jr c,.checked_index
+    cp $7b
+    jp c,.fallback
+    cp $cb
+    jp nc,.fallback
+.checked_index:
+    ; A different HUD needs the ordinary virtual wipe. Top 640 cells are
+    ; filled before the first mask, so only the remaining 128 must agree.
+    nextreg $54,27
+    ld hl,$5a80
+    ld de,$9a80
+    ld b,128
+.check_hud:
+    ld a,(de)
+    cp (hl)
+    jp nz,.hud_fallback
+    inc hl
+    inc de
+    djnz .check_hud
+    nextreg $54,29
+    ld hl,$7800
+    ld de,$9800
+    ld bc,640
+    ldir
+    nextreg $55,27
+    ld hl,$b800
+    ld de,$7800
+    ld bc,640
+    ldir
+    ; The final update reads and paints the contended copy. Prepare the next
+    ; wipe's shadow here. A key exit commits the copied colours instead.
+    ld hl,$b800
+    ld de,$b801
+    ld bc,639
+    ld (hl),$47
+    ldir
+    nextreg $55,5
+    nextreg $54,4
+    call suspend_game_sites
+    ; These operands live in previously byte-checked routines.
+    ld a,$78
+    ld ($cfab),a
+    ld a,$c3
+    ld ($e88a),a
+    ld hl,exact_title_fill
+    ld ($e88b),hl
+    ld hl,wait_gate
+    ld de,$dd2c
+    ld bc,7
+    ldir
+    ld hl,key_gate
+    ld de,$f20c
+    ld bc,7
+    ldir
+    ld a,$c3
+    ld ($e751),a
+    ld hl,$f20c
+    ld ($e752),hl
+    ; Spend one baseline T before the four-T HALT fetches.
+    nop
+    nop
+    call speed_out
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ld sp,(game_sp)
+    jp $dd2c
+.hud_fallback:
+    nextreg $54,4
+.fallback:
+    call speed_out
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ld sp,(game_sp)
+    jp ordinary_title_wait
+.safe_actor:
+    ld a,(ix+13)
+    cp 4
+    jr c,.no
+    ; The two graphics streams can be shifted by up to four frames.
+    ; They must remain in unchanged game RAM throughout the draw.
+    ld a,(ix+3)
+    call .gfx
+    jr nc,.no
+    ld a,(ix+5)
+    call .gfx
+    jr nc,.no
+    ; An actor inside the screen can move at most three pixels per axis.
+    ; The draw/erase and every CF9A row then stay in the visible playfield.
+    ld a,(ix+0)
+    sub 32
+    cp 136
+    jr nc,.no
+    ld a,(ix+1)
+    sub 4
+    cp 234
+    jr nc,.no
+    ld a,(ix+6)
+    add a,3
+    cp 7
+    jr nc,.no
+    ld a,(ix+7)
+    add a,3
+    cp 7
+    jr nc,.no
+    ld a,(ix+0)
+    add a,(ix+6)
+    sub 32
+    cp 136
+    jr nc,.no
+    ld a,(ix+1)
+    add a,(ix+7)
+    sub 4
+    cp 234
+    ret
+.gfx:
+    sub $80
+    cp $48
+    ret
+.no:
+    or a
+    ret
+
+recover_key:
+    ld (game_sp),sp
+    ld sp,HSTK
+    push de
+    push hl
+    call speed_in
+    nextreg $54,27
+    ld hl,$7800
+    ld de,$9800
+    ld bc,640
+    ldir
+    nextreg $54,29
+    ld hl,$9800
+    ld de,$7800
+    ld bc,640
+    ldir
+    nextreg $54,4
+    call restore_after_title
+    call speed_out
+    pop hl
+    pop de
+    ld sp,(game_sp)
+    pop bc
+    ld a,1
+    or a
+    jp finish_native_return
+
+restore_after_title:
+    call restore_game_sites
+    ld a,$58
+    ld ($cfab),a
+restore_title_operands:
+    ld a,$c9
+    ld ($e8b9),a
+    ld hl,0
+    ld ($e8ba),hl
+    ld hl,$3ec1
+    ld ($e751),hl
+    ld a,1
+    ld ($e753),a
+    ret
+key_gate:
+    nextreg $51,26
+    jp recover_key
+wait_gate:
+    nextreg $51,30
+    jp $e72e
+; F205 has just waited for the interrupt. Let its real 768-cell sweep
+; consume the same bus cycles before the game samples the keyboard and
+; reinitializes IM 2. Its scrolling source never aliases the display.
+select_end_colour:
+    ld a,b
+    cp 3
+    jp nz,enter_end_colour
+    ld a,c
+    or l
+    jp nz,enter_end_colour
+    ld a,h
+    cp $58
+    jp nz,enter_end_colour
+    ld a,d
+    cp $60
+    jp c,enter_end_colour
+    cp $a0
+    jp nc,enter_end_colour
+.native:
+    ld a,(de)
+    and $47
+    or 4
+    ld (hl),a
+    inc hl
+    inc de
+    dec bc
+    ld a,b
+    or c
+    jr nz,.native
+    banked_call mirror_end_colour,end_colour_resume
+mirror_end_colour:
+    push af
+    push bc
+    push de
+    push hl
+    ld hl,$5800
+    ld de,$9800
+    ld bc,768
+    nextreg $54,27
+    ldir
+    nextreg $54,4
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
+    ASSERT $ < $386e
+    SAVEBIN "metabolis_attract.bin",attract_work,$-attract_work
+
+    ORG $27f8
+saved_fill_bc: dw 0
+saved_fill_de: dw 0
+saved_fill_hl: dw 0
+
+    ORG $2800
+exact_title_fill:
+    ld hl,$5800
+    MACRO literal_cell
+    ld (hl),$47
+    inc hl
+    ENDM
+    MACRO burst_cell
+    literal_cell
+    nextreg 7,a
+    ENDM
+    ; A native cell uses 26 T after INC HL. Enter turbo in 17 T and
+    ; use the equivalent 72 fast T to restore data and return to 3.5 MHz.
+    literal_cell
+    nextreg $54,29
+    inc bc
+    literal_cell
+    ld a,3
+    ld a,3
+    jr .save
+.save:
+    burst_cell
+    exx
+    ld (saved_fill_bc),bc
+    ld (saved_fill_de),de
+    exx
+    nop
+    nextreg 7,0
+    burst_cell
+    exx
+    ld (saved_fill_hl),hl
+    ld hl,$9800
+    ld de,$7800
+    exx
+    nop
+    nop
+    nextreg 7,0
+    literal_cell
+    ld b,40
+    ld a,3
+    jr .copy
+.repeat:
+    nextreg 7,0
+.copy:
+    ; Nine visible cells restore sixteen borrowed bytes. The two single
+    ; copies leave time to close the counted loop without touching the stack.
+    DUP 7
+    burst_cell
+    exx
+    ldi
+    ldi
+    exx
+    jr $+2
+    nextreg 7,0
+    EDUP
+    burst_cell
+    exx
+    ldi
+    exx
+    DUP 7
+    nop
+    EDUP
+    nextreg 7,0
+    burst_cell
+    exx
+    ldi
+    exx
+    ld a,3
+    ld a,3
+    dec b
+    jp nz,.repeat
+    nextreg 7,0
+    burst_cell
+    exx
+    ld bc,(saved_fill_bc)
+    ld de,(saved_fill_de)
+    exx
+    nop
+    nextreg 7,0
+    burst_cell
+    exx
+    ld hl,(saved_fill_hl)
+    exx
+    DUP 7
+    nop
+    EDUP
+    nextreg 7,0
+    literal_cell
+    nextreg $54,4
+    inc bc
+fill_patch_rows:
+    ASSERT $ < $3800
+    SAVEBIN "metabolis_title.bin",exact_title_fill,$-exact_title_fill
+
+    ; Relocated after the generated site restorations on page 30. The host
+    ; subtracts one visible cell per site byte and relocates the sole JP.
+    ORG 0
+title_tail:
+    literal_cell
+title_count EQU $+1
+    ld bc,640-368-3-1            ; copy prefix, setup, final pair, INC BC
+    inc bc
+    jp title_repeat
+title_repeat:
+    literal_cell
+    dec bc
+    ld a,b
+    or c
+    jr nz,title_repeat
+    ret nz                       ; five T after the untaken final JR
+    literal_cell
+    xor a
+    ld a,8
+    ld bc,0
+    ret nz
+    ld (hl),$47
+    ld hl,0
+    nop
+    jp $e899                     ; NEXTREG $51,28, then the native mask
+    SAVEBIN "metabolis_title_tail.bin",title_tail,$-title_tail

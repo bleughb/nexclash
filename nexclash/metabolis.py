@@ -17,7 +17,10 @@ SITES = {
     0xcc11: ('21a05a36001120001936002b3600193600c9', 'hud_clear', None),
     0xcff3: ('56235e', 'gfx_de', 0xcff6),
     0xd030: ('7e2356', 'gfx_ad', 0xd033),
-    0xd0ba: ('7ee640', 'bright', 0xd0bd),
+    0xd0ab: ('c5790602e6072807041804', 'bright_x', None),
+    0xd0b6: ('c57818f3', 'bright_y', None),
+    0xd0ba: ('7ee64020031910f8', None, 0xd0c2),
+    0xd0c2: ('c1c9', None, None),
     0xd6db: ('3ec332fbff', 'tile', 0xd6e0),
     0xcb99: ('cd50e1', 'tile_text', 0xe150),
     0xe794: ('cd50e1', 'tile_text', 0xe150),
@@ -42,6 +45,11 @@ SITES = {
     0xe345: ('7e2356', 'row_ad', 0xe348),
     0xe351: ('cd9acf', 'paint', 0xe354),
     0xe36b: ('c943fa', 'finish_paint', None),
+    0xe72b: ('cd9ad7', 'title_paint', 0xe72e),
+    0xe72e: ('76cdfed3', None, 0xe732),
+    0xe751: ('c13e01', None, 0xe754),
+    0xe8b9: ('c90000', None, None),
+    0xcfaa: ('c658', None, 0xcfac),
     0xe88a: ('210058018002', 'title_fill', 0xe890),
     0xe898: ('2100003e08', 'title_pass', 0xe89d),
     0xeb89: ('722310fc', 'hud_left', 0xeb8d),
@@ -96,15 +104,25 @@ class AttributePatch:
         self.sites = []
         for pc, (old, name, _) in SITES.items():
             original = bytes.fromhex(old)
-            opcode = 0xcd if pc in (0xe002, 0xe351) else 0xc3
+            opcode = 0xcd if pc in (0xe002, 0xe351, 0xe72b) else 0xc3
             if name is None or pc in (0xd01d, 0xe339, 0xcfe6, 0xe2dc):
                 # These are checked and saved for temporary runtime edits.
                 jump = original
             else:
                 jump = bytes((opcode,)) + self.symbols[name].to_bytes(2, 'little')
-            if pc == 0xcc11:
+            if pc in (0xd0ba, 0xe72e, 0xe751, 0xe8b9, 0xcfaa):
+                # Verified in apply(). The native bytes can be borrowed temporarily at runtime.
+                continue
+            if pc == 0xd0ab:
+                # D0AE is vacated by the horizontal probe. The native loop
+                # branches here on either exit to restore its HL and MMU.
+                jump += b'\xc3' + self.symbols['bright_return'].to_bytes(2, 'little')
+            elif pc == 0xd0c2:
+                jump = bytes.fromhex('18ea')  # JR D0AE
+            elif pc == 0xcc11:
                 for dest in ('tile_text', 'tile'):
                     jump += map_hook_rom_and_jump + self.symbols[dest].to_bytes(2, 'little')
+                jump += original[len(jump):]
             elif pc in (0xe794, 0xcb99):
                 jump = bytes.fromhex('cd14cc')  # CALL bridge, then the original printer
             elif pc == 0xd6db:
@@ -129,9 +147,9 @@ class AttributePatch:
                  for i, (old_byte, new_byte) in enumerate(zip(old, new))]
         table.extend((0xe8a7 + i, byte, byte)
                      for i, byte in enumerate(bytes.fromhex('1aa612')))
-        if not 0 < len(table) < 170:
+        if not 0 < len(table) <= 255:
             raise ValueError('wipe site table exceeds its page allocation')
-        for offset, which in ((0x900, 1), (0xb00, 2)):
+        for offset, which in ((0x900, 1), (0x1100, 2)):
             triples = b''.join(row[0].to_bytes(2, 'little') + bytes((row[which],)) for row in table)
             work[offset:offset+1+len(triples)] = bytes((len(table),)) + triples
         # CF9A maps (y, x) to one of 24 rows of 32 attributes.
@@ -148,7 +166,40 @@ class AttributePatch:
         if work[offset:offset+5] != bytes.fromhex('ed91511ac3'):
             raise ValueError('unexpected painter return gateway')
         work[offset:offset+3] = work[offset+4:offset+7]
+        attract = bytes.fromhex(hooks['attract'])
+        offset = self.symbols['native_title_enabled'] - 0x2000
+        work[offset:offset + len(attract)] = attract
         self.work_page = bytes(work)
+        image = bytearray(self.original_high)
+        title = bytes.fromhex(hooks['title'])
+        # Room drawing starts immediately after the wipe. Restore the checked
+        # sites while E88A is filling, so its last RET can stay native too.
+        # Each row writes the visible cell on the original contended cycle.
+        restore = {pc+i: byte for pc, _, new in self.sites for i, byte in enumerate(new)}
+        for pc, original in ((0xd4f5, '7efe07'), (0xcfab, '58'),
+                             (0xe751, 'c13e01'), (0xe898, '00ed91511c')):
+            restore.update((pc+i, byte) for i, byte in enumerate(bytes.fromhex(original)))
+        rows = bytearray()
+        cell = bytes.fromhex('364723')  # LD (HL),$47 / INC HL
+        for pc, byte in restore.items():
+            # LD A,n / LD (nn),A / INC BC takes the loop's remaining 26 T.
+            rows += cell + bytes((0x3e, byte, 0x32)) + pc.to_bytes(2,'little') + b'\x03'
+        tail = bytearray.fromhex(hooks['title_tail'])
+        count_at = self.symbols['title_count']
+        repeat = self.symbols['title_repeat']
+        count = int.from_bytes(tail[count_at:count_at+2], 'little') - len(restore)
+        if count < 0:
+            raise ValueError('too many title-fill patch rows')
+        tail[count_at:count_at+2] = count.to_bytes(2, 'little')
+        start = self.symbols['exact_title_fill']
+        tail_pc = start + len(title) + len(rows)
+        tail[repeat-2:repeat] = (tail_pc + repeat).to_bytes(2, 'little')
+        program = title + rows + tail
+        if start + len(program) > 0x3800:
+            raise ValueError('title fill exceeds its guarded high-ROM range')
+        offset = start - 0x2000
+        image[offset:offset+len(program)] = program
+        self.extra_banks[15] = bytes(image) + bytes(8192)
 
     def shadow_page(self, attrs):
         """Only bytes displaced by the patch enter the sparse original-data lookup."""
@@ -206,4 +257,6 @@ class AttributePatch:
             ram[0xd4f5-0x4000:0xd4f8-0x4000] = bytes.fromhex(SITES[0xd4f5][0])
         for i,bank in enumerate((5,2,0)):
             snap.banks[bank] = bytes(ram[i*16384:(i+1)*16384])
-        self.extra_banks[13] = self.work_page + self.shadow_page(ram[0x1800:0x1b00])
+        work = bytearray(self.work_page)
+        work[self.symbols['native_title_enabled']-0x2000] = int(title_placement and snap.im == 1)
+        self.extra_banks[13] = bytes(work) + self.shadow_page(ram[0x1800:0x1b00])

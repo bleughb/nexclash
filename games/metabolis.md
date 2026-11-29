@@ -2,9 +2,7 @@
 
 ## Next session
 
-Stage 2 is parked with a private attribute-shadow diagnostic. The first 2,094 archive update frames and all 138 held-title masks match. The next update is one frame late. The full count is 5,977 of 7,344 updates in 32,428 interrupts. Five end screens produce 7,022 frames in long gaps. The pilot report gives the frame budget.
-
-The remaining gameplay boundary is interrupt 9,625. The original is at HALT and the diagnostic is in D3FB. For attract, check the raster phase at E89D. Preserve the original TOSEC target and both default-off trainers.
+Stage 2 is parked. The 600-update pace check passes. JNext still differs on eight cold-attract and eleven held-title mask reads. At interrupt 552 the first room commit leaves the stack two bytes deeper during the object draw. At interrupt 1892 the original is inside $CF89 and the diagnostic is at $E8A7. The pilot REPORT.md has the paired traces. Sprite integration and final pixel verification are pending.
 
 ## Inputs and plain boot
 
@@ -131,6 +129,10 @@ Ordinary graphics sources return to the original clock after one row and a furth
 
 The held-key title reproduces 138 of 138 stack masks. The cold attract run reproduces 1,601 of 1,656. Its first wrong mask is C0 versus DB at 602E in frame 190. Moving only the fractional time at E89D in a simulator control reproduces all 1,656 reads. A separate physically assembled raster-register delay left 94 wrong masks.
 
+## Round 6
+
+The game reads brightness directly from the shadow. All 1,232 collision cases pass. Twelve reads at archive frame 9,624 cost 168 T-states, down from 1,572. The next update reaches frame 9,628. The cold title borrows physical page 11 for native contention. All 1,656 independent-clock masks match. JNext gives eight wrong operands in 1,794 reads, with equal resulting pixels. The end-screen sweep runs at its entry clock. The worst 20-update pace window differs by +0.01%, and both maximum IRQ gaps are 39.9 ms.
+
 ## Trainers
 
 There is one archive POKE. Its original-byte field is 0. The original TOSEC and RZX code at 55202 (D7A2) is C0, RET NZ. Replacing it with C9, RET, bypasses periodic life-force updates. The archive calls it Immunity. In mid-game it held life force at 30. Enabled before starting from the original TOSEC title, it also suppressed the initial fill. At 600 frames after the first D7A2 hit, the gauge was 0, against 14 in the control. Drop this POKE.
@@ -193,3 +195,4 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - 2026-11-28. Round 4. A controlled execution split identified the first pace regression. Native room and wipe paths repaired the opening stack trace. Later title and pickup stack counterexamples still block sprite integration.
 
 - 2026-11-28. Round 5. Stage 2 timing round parked. The pilot report accounts for the archive update deficit and the remaining attract stack reads.
+- 2026-11-28. Round 6. The update-locked pace check passes. Eight JNext cold-attract stack operands still differ. The release remains at stage 2.
