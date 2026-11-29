@@ -36,9 +36,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - A packed tape (its loader unpacks the game, so the unpacked game is on no tape): a start at the end of the tape
   carries everything the unpackers made. Start at the loader's own entry instead (`tap2sna.py --start ENTRY`), keep
   the loader's blocks as extra banks from the tape, replace its block-load routine by a feeder that copies the next
-  block, and install the hooks at the loader's final jump into the game. Check it first in the simulator: the fed run
-  must reach the game entry with every RAM byte equal to the end-of-tape start's own run (Seymour Goes to Hollywood,
-  2026-11-29: 565 bytes carried instead of 19,936; games/seymour.md "Packaging").
+  block, and install the hooks at the loader's final jump into the game, or later if the game's own entry still
+  moves its code (Seymour: the installer at the jump writes a second jump into the entry code, after its copy into
+  place). Check it in the simulator: the fed run must reach that point with every RAM byte equal to the end-of-tape
+  start's own run (Seymour Goes to Hollywood, 2026-11-29: 565 bytes carried instead of 19,936; games/seymour.md).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 
@@ -60,6 +61,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   Cisco Heat, `Machine.run(0x8BE1)` returns at once when already there, so step one instruction between
   updates). Leave out a POKE that does not help the player and say why in `trainers_played` (Cisco Heat:
   No Time Bonus only skips the stage-end bonus).
+- A packed start (section 2): a trainer pokes the start state, where the game is still packed. Give each cheat a
+  byte of its own as a logic toggle and let the installer write it over its checked original after unpacking
+  (Seymour Goes to Hollywood 1.0).
 - `nxc.py import-pok PATCH GAME.pok GAME -o OUT --only "Name"`; a POKE in bank 8 at 0xC000+ on a 128K
   game needs `--top-bank`, or the bank named in the .pok (Hard Drivin': code at 0xC000 up runs from bank 0,
   the snapshot is saved with bank 3 there). An engine that writes the .pok (exolon, hard_drivin

@@ -2328,6 +2328,36 @@
     }
    ]
   },
+  "92e6b93668187ff91320c291aa154151": {
+   "game": "Seymour Goes to Hollywood",
+   "doc": "seymour.md",
+   "nex": {
+    "plain": "930993a3e01a22e7ef6f0348086ac201",
+    "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+    "loading": "d6515946456b408a635866f6cecaf019",
+    "option_orig": "05d7a642038dda59603a14fdc1496193",
+    "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+    "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "seymour",
+     "game": "Seymour Goes to Hollywood",
+     "doc": "seymour.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "930993a3e01a22e7ef6f0348086ac201",
+      "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+      "loading": "d6515946456b408a635866f6cecaf019",
+      "option_orig": "05d7a642038dda59603a14fdc1496193",
+      "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+      "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+     }
+    }
+   ]
+  },
   "8fad50cd8c218ade32bf3c2332c8ee03": {
    "game": "Silkworm",
    "doc": "silkworm.md",

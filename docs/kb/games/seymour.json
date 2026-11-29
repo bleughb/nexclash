@@ -27,7 +27,7 @@
   "tail": "tail at 0x5F19 (converter default, checked safe)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "stage 1 (2026-11-29): design question open, the player figure has no colour of its own",
+ "outcome": "converted (docs/records/seymour.json): 1.0, Seymour bright white, objects in their own colours; packed tape fed from the loader entry",
  "routines": [
   {
    "routine": 42145,

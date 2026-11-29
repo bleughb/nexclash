@@ -143,6 +143,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
+- Seymour Goes to Hollywood (seymour): `seymour.nex` 930993a3e01a22e7ef6f0348086ac201, `seymour_sprites.nex` e9ccd76fc7a9ea1741657a30b97ca744, `seymour_sprites_loading.nex` d6515946456b408a635866f6cecaf019, `seymour_sprites_loading_orig.nex` 05d7a642038dda59603a14fdc1496193, `seymour_sprites_loading_lives.nex` f1a7c43ee65426db5daec93c1659aefa, `seymour_sprites_loading_energy.nex` d56d3e17c33b5823e7774b2e6696fd12; verified 2026-11-29
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
