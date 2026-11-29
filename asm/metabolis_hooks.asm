@@ -293,17 +293,10 @@ resumed_mask_done:
     ld d,a
     jp $e027
 title_paint:
-    nextreg $51,26
-    jp mark_last
-ordinary_title_paint:
-    nextreg $51,$ff
     jp $d79a
-prepare_wait:
-    nextreg $51,26
-    jp prepare_last
-ordinary_title_wait:
-    nextreg $51,$ff
-    jp $e72e
+start_native_boot:
+    nextreg $51,30
+    jp boot_setup
 finish:
     ASSERT finish+20 < $3d00
     SAVEBIN "metabolis_rom.bin",start,finish-start
@@ -322,6 +315,7 @@ HSTK:
 ; wraparound and mutable-code sources use the two-byte guarded reader.
 enter_plot:
     HLIB_SPEED_IN plot_speed
+    call sprite_plot
     push af
     push hl
     ld a,h
@@ -354,8 +348,9 @@ enter_plot:
     ld a,$c3
     ld ($d01d),a
     ld ($e339),a
-    ld a,1
-    ld (rows_left),a
+    call choose_plot_rows
+    nop
+    nop
     ld hl,$e1c1
     ld ($d02c),hl
     ld ($e303),hl
@@ -845,10 +840,8 @@ copy_site_bytes:
     ret
 work_start_fill:
     push af
-    xor a
-    ld (native_title_enabled),a
     push de
-    call suspend_game_sites
+    call clear_and_suspend
     ld hl,pass_gate
     ld ($e033),hl
     ld a,$c3
@@ -1180,7 +1173,7 @@ work_cycle_row:
     djnz .shadow
     game_hl
     ret
-; Switch back on the first completed row. The original INC/INC/INC
+; Switch back after the selected number of completed rows. The original INC/INC/INC
 ; sequence is restored before execution resumes at the original PC.
 rows_left: db 0
     MACRO timed_row location,again,continuation
@@ -1293,274 +1286,46 @@ private_end:
     ASSERT private_end <= $2900
     SAVEBIN "metabolis_work.bin",private_start,private_end-private_start
 
-; The last attract iteration is followed by a wipe that consumes the old
-; interrupt stack. Do its two-figure update at the original PCs and clock.
-; CF9A's immediate selects $7800 on physical page 11 for normal contention.
-; The visible ULA keeps scenery ink throughout. The fill restores the borrowed bytes.
     ORG $3400
 attract_work:
-native_title_enabled: db 1
-mark_last:
-    ld (game_sp),sp
-    ld sp,HSTK
-    push af
-    push hl
-    ld hl,(game_sp)
-    inc hl
-    inc hl
-    inc hl
-    ld a,(hl)
-    dec a
-    jr nz,.done
-    ld a,$c3
-    ld ($e72e),a
-    ld hl,prepare_wait
-    ld ($e72f),hl
-.done:
-    pop hl
-    pop af
-    ld sp,(game_sp)
-    jp ordinary_title_paint
 
-prepare_last:
+enable_native_game:
     ld (game_sp),sp
     ld sp,HSTK
     push af
     push bc
     push de
     push hl
-    push ix
     call speed_in
-    ld hl,$cd76
-    ld ($e72e),hl
-    ld hl,$d3fe
-    ld ($e730),hl
-    ld a,(caller_speed)
-    or a
-    jp nz,.fallback
-    ld a,(native_title_enabled)
-    or a
-    jp z,.fallback
-    ; The native title path assumes the original stack is outside the
-    ; borrowed graphics area. Other snapshots use the virtual painter.
-    ld hl,(game_sp)
-    ld a,h
-    cp $60
-    jp nz,.fallback
-    ld a,l
-    cp $36
-    jp c,.fallback
-    cp $49
-    jp nc,.fallback
-    ; The final update either moves an active figure or changes its
-    ; direction. Other states can spawn and consult arbitrary graphics.
-    ld ix,$ff8c
-    call .safe_actor
-    jp nc,.fallback
-    ld ix,$ff9a
-    call .safe_actor
-    jp nc,.fallback
-    ; Preserve the actual native random fetch, including its time. When its
-    ; source changes under the temporary mapping the checked path is used.
-    ld a,($ff94)
-    dec a
-    jr z,.index
-    ld a,($ffa2)
-    dec a
-    jr nz,.checked_index
-.index:
-    ld hl,($5c78)
-    inc hl
-    ld a,h
-    cp $20
-    jr c,.checked_index
-    cp $40
-    jr nc,.ram_source
-    ; Page 30 contains register scratch from $27F8 and fill code at $2800.
-    cp $27
-    jr c,.checked_index
-    jp .fallback
-.ram_source:
-    cp $58
-    jr c,.checked_index
-    cp $5b
-    jp c,.fallback
-    cp $78
-    jr c,.checked_index
-    cp $7b
-    jp c,.fallback
-    cp $cb
-    jp nc,.fallback
-.checked_index:
-    ; A different HUD needs the ordinary virtual wipe. Top 640 cells are
-    ; filled before the first mask, so only the remaining 128 must agree.
-    nextreg $54,27
-    ld hl,$5a80
-    ld de,$9a80
-    ld b,128
-.check_hud:
-    ld a,(de)
-    cp (hl)
-    jp nz,.hud_fallback
-    inc hl
-    inc de
-    djnz .check_hud
-    nextreg $54,29
-    ld hl,$7800
-    ld de,$9800
-    ld bc,640
-    ldir
-    nextreg $55,27
-    ld hl,$b800
-    ld de,$7800
-    ld bc,640
-    ldir
-    ; The final update reads and paints the contended copy. Prepare the next
-    ; wipe's shadow here. A key exit commits the copied colours instead.
-    ld hl,$b800
-    ld de,$b801
-    ld bc,639
-    ld (hl),$47
-    ldir
+    nextreg $55,30
+    jp install_hook_rom
+after_rom_install:
     nextreg $55,5
-    nextreg $54,4
-    call suspend_game_sites
-    ; These operands live in previously byte-checked routines.
-    ld a,$78
-    ld ($cfab),a
-    ld a,$c3
-    ld ($e88a),a
-    ld hl,exact_title_fill
-    ld ($e88b),hl
-    ld hl,wait_gate
-    ld de,$dd2c
+    call sprite_setup
+    ld hl,boot_exit_original
+    ld de,$e035
     ld bc,7
     ldir
-    ld hl,key_gate
-    ld de,$f20c
-    ld bc,7
+    ld hl,$ec80
+    ld de,$ec81
+    ld bc,boot_loop_length-1
+    ld (hl),0
     ldir
-    ld a,$c3
-    ld ($e751),a
-    ld hl,$f20c
-    ld ($e752),hl
-    ; Spend one baseline T before the four-T HALT fetches.
-    nop
-    nop
-    call speed_out
-    pop ix
-    pop hl
-    pop de
-    pop bc
-    pop af
-    ld sp,(game_sp)
-    jp $dd2c
-.hud_fallback:
-    nextreg $54,4
-.fallback:
-    call speed_out
-    pop ix
-    pop hl
-    pop de
-    pop bc
-    pop af
-    ld sp,(game_sp)
-    jp ordinary_title_wait
-.safe_actor:
-    ld a,(ix+13)
-    cp 4
-    jr c,.no
-    ; The two graphics streams can be shifted by up to four frames.
-    ; They must remain in unchanged game RAM throughout the draw.
-    ld a,(ix+3)
-    call .gfx
-    jr nc,.no
-    ld a,(ix+5)
-    call .gfx
-    jr nc,.no
-    ; An actor inside the screen can move at most three pixels per axis.
-    ; The draw/erase and every CF9A row then stay in the visible playfield.
-    ld a,(ix+0)
-    sub 32
-    cp 136
-    jr nc,.no
-    ld a,(ix+1)
-    sub 4
-    cp 234
-    jr nc,.no
-    ld a,(ix+6)
-    add a,3
-    cp 7
-    jr nc,.no
-    ld a,(ix+7)
-    add a,3
-    cp 7
-    jr nc,.no
-    ld a,(ix+0)
-    add a,(ix+6)
-    sub 32
-    cp 136
-    jr nc,.no
-    ld a,(ix+1)
-    add a,(ix+7)
-    sub 4
-    cp 234
-    ret
-.gfx:
-    sub $80
-    cp $48
-    ret
-.no:
-    or a
-    ret
-
-recover_key:
-    ld (game_sp),sp
-    ld sp,HSTK
-    push de
-    push hl
-    call speed_in
-    nextreg $54,27
-    ld hl,$7800
-    ld de,$9800
-    ld bc,640
-    ldir
-    nextreg $54,29
-    ld hl,$9800
-    ld de,$7800
-    ld bc,640
-    ldir
-    nextreg $54,4
-    call restore_after_title
-    call speed_out
-    pop hl
-    pop de
-    ld sp,(game_sp)
-    pop bc
-    ld a,1
-    or a
-    jp finish_native_return
-
-restore_after_title:
     call restore_game_sites
-    ld a,$58
-    ld ($cfab),a
-restore_title_operands:
-    ld a,$c9
-    ld ($e8b9),a
-    ld hl,0
-    ld ($e8ba),hl
-    ld hl,$3ec1
-    ld ($e751),hl
-    ld a,1
-    ld ($e753),a
-    ret
-key_gate:
-    nextreg $51,26
-    jp recover_key
-wait_gate:
-    nextreg $51,30
-    jp $e72e
+    nextreg $54,27
+    ld hl,$5800
+    ld de,$9800
+    ld bc,768
+    ldir
+    nextreg $54,4
+    call speed_out
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ld sp,(game_sp)
+    jp finish_native_return
+boot_exit_original: db $c9,$e5,$c5,$11,0,$3c,$6f
 ; F205 has just waited for the interrupt. Let its real 768-cell sweep
 ; consume the same bus cycles before the game samples the keyboard and
 ; reinitializes IM 2. Its scrolling source never aliases the display.
@@ -1607,131 +1372,823 @@ mirror_end_colour:
     pop bc
     pop af
     ret
+; A cache miss uploads 128 bytes at 28 MHz. Keep two additional row
+; iterations at turbo only when that transfer actually ran.
+choose_plot_rows:
+    ld a,(rows_left)
+    inc a
+    ld (rows_left),a
+    ret
+clear_and_suspend:
+    call sprite_clear
+    jp suspend_game_sites
+; Overlay the player's current graphic and the two IX actor records. Keep
+; their XOR operations in the bitmap for the game's graphics and mask reads.
+sprite_plot:
+    push af
+    xor a
+    ld (rows_left),a
+    push bc
+    push de
+    push hl
+    ld (sprite_graphic),hl
+    ld (sprite_xy),bc
+    ld hl,(game_sp)
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    ld a,h
+    cp $d3
+    jr nz,.room
+    ld a,l
+    cp $d5
+    jr z,.player
+.room:
+    ld a,h
+    cp $d6
+    jr nz,.title
+    ld a,l
+    cp $f3
+    jr z,.player
+.title:
+    ld a,h
+    cp $e7
+    jr nz,.actor
+    ld a,l
+    cp $22
+    jr z,.player
+.actor:
+    ld a,h
+    cp $d4
+    jr nz,.spawn
+    ld a,l
+    cp $d1
+    jp nz,.done
+    ld a,(ix+9)
+    ld (sprite_colour),a
+    ld hl,$9e2a
+    ld a,32
+    jr .actor_slot
+.spawn:
+    cp $f2
+    jp nz,.done
+    ld a,l
+    cp $50
+    jp nz,.done
+    ld a,7
+    ld (sprite_colour),a
+    ld hl,$ceea
+    ld a,36
+.actor_slot:
+    push af
+    ld a,ixl
+    cp $8c
+    ld a,1
+    jr z,.got_slot
+    inc a
+.got_slot:
+    ld (sprite_slot),a
+    pop af
+    jr .source
+.player:
+    xor a
+    ld (sprite_slot),a
+    ld a,7
+    ld (sprite_colour),a
+    ld hl,$bb76
+    ld a,34
+.source:
+    ld (sprite_page),a
+    ld (sprite_base),hl
+    ld a,b
+    cp 192
+    jr c,.visible
+    ld a,(sprite_slot)
+    nextreg $34,a
+    nextreg $38,0
+    jp .done
+.visible:
+    ; D is the displacement into seven RRA instructions. The other
+    ; displacement skips up to three ADD HL,32 instructions.
+    ld a,7
+    sub d
+    ld b,a
+    ld a,e
+    dec a
+    inc b
+    jr .shift_test
+.shift:
+    rrca
+.shift_test:
+    djnz .shift
+    cpl
+    and 3
+    rrca
+    rrca
+    rrca
+    ld e,a
+    ld d,0
+    ld hl,(sprite_graphic)
+    add hl,de
+    ld de,(sprite_base)
+    or a
+    sbc hl,de
+    jp c,.hide
+    ld a,l
+    and 31
+    jp nz,.hide
+    ld a,h
+    cp 16
+    jp nc,.hide
+    ; Each live slot owns its hardware patterns. A different actor cannot
+    ; evict the pattern currently on screen. The player uses 64 patterns
+    ; and each IX actor uses 32, including its four spawn phases.
+    push hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld c,h
+    ld a,(sprite_slot)
+    or a
+    ld a,c
+    jr nz,.actor_pattern
+    and 63
+    jr .lookup
+.actor_pattern:
+    and 31
+    or 64
+    ld b,a
+    ld a,(sprite_slot)
+    dec a
+    jr z,.first_actor
+    set 5,b
+.first_actor:
+    ld a,b
+.lookup:
+    ld (sprite_pattern),a
+    ld e,a
+    ld d,0
+    ld hl,sprite_cache
+    add hl,de
+    ld a,(sprite_page)
+    cp 36
+    ld a,c
+    jr nz,.tag
+    or 128
+.tag:
+    inc a
+    cp (hl)
+    jr z,.cached
+    ld (hl),a
+    ld a,2
+    ld (rows_left),a
+    pop hl
+    add hl,hl
+    add hl,hl
+    ld a,(sprite_page)
+    bit 5,h
+    jr z,.page
+    inc a
+.page:
+    res 5,h
+    set 7,h
+    nextreg $54,a
+    ld a,(sprite_pattern)
+    rrca
+    ld bc,$303b
+    out (c),a
+    ld bc,$805b
+    otir
+    nextreg $54,4
+    jr .position
+.cached:
+    pop hl
+.position:
+    ld a,(sprite_slot)
+    nextreg $34,a
+    ld bc,(sprite_xy)
+    ld a,c
+    add a,32
+    nextreg $35,a
+    ld a,0
+    adc a,0
+    ld e,a
+    ld a,208
+    sub b
+    nextreg $36,a
+    ld a,(sprite_colour)
+    and 7
+    rlca
+    rlca
+    rlca
+    rlca
+    or e
+    nextreg $37,a
+    ld a,(sprite_pattern)
+    srl a
+    or $c0
+    nextreg $38,a
+    ld a,(sprite_pattern)
+    rrca
+    rrca
+    and $40
+    or $80
+    nextreg $39,a
+    jr .done
+.hide:
+    ld a,(sprite_slot)
+    nextreg $34,a
+    nextreg $38,0
+.done:
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
+sprite_graphic: dw 0
+sprite_pattern: db 0
+sprite_cache: ds 128,0
+sprite_xy: dw 0
+sprite_base: dw 0
+sprite_slot: db 0
+sprite_colour: db 0
+sprite_page: db 0
+
+sprite_clear:
+    nextreg $34,0
+    nextreg $38,0
+    nextreg $34,1
+    nextreg $38,0
+    nextreg $34,2
+    nextreg $38,0
+    ret
+
+sprite_setup:
+    nextreg $43,$20
+    ld hl,sprite_palette
+    ld b,8
+    ld d,1
+.palette:
+    ld a,d
+    nextreg $40,a
+    ld a,(hl)
+    nextreg $41,a
+    nextreg $41,0
+    inc hl
+    ld a,d
+    add a,16
+    ld d,a
+    djnz .palette
+    nextreg $4b,0
+    nextreg $1c,2
+    nextreg $19,0
+    nextreg $19,255
+    nextreg $19,0
+    nextreg $19,191
+    xor a
+.hide:
+    nextreg $34,a
+    nextreg $38,0
+    inc a
+    cp 128
+    jr nz,.hide
+    nextreg $15,1
+    ret
+sprite_palette: db $00,$02,$a0,$a2,$14,$16,$b4,$b6
     ASSERT $ < $386e
     SAVEBIN "metabolis_attract.bin",attract_work,$-attract_work
 
-    ORG $27f8
-saved_fill_bc: dw 0
-saved_fill_de: dw 0
-saved_fill_hl: dw 0
+; Mid-game continuations skip the native title handoff. The NEX stub
+; calls this entry while its own stack and the setup bank are active.
+    ORG $d000
+snapshot_setup:
+    nextreg $51,26
+    call sprite_setup
+    nextreg $51,$ff
+    ret
+    SAVEBIN "metabolis_setup.bin",snapshot_setup,$-snapshot_setup
 
-    ORG $2800
-exact_title_fill:
-    ld hl,$5800
-    MACRO literal_cell
+; Read the game's completed coordinate and selected phase from its native plot.
+; The two HALT instructions must fetch on the same CPU cycle modulo four.
+; At 28 MHz a memory access also costs a master tick on the Next. The short
+; fixed delays below preserve the HALT phase on both tested bus models.
+    ORG $2d00
+title_entry:
+    ld ($ff7a),hl
+    ld a,e
+    ld ($ff7e),a
+    ld (title_sp),sp
+    ld sp,$3d00
+    push af
+    push bc
+    push de
+    push hl
+    nextreg $07,3
+    ld hl,title_fill_prefix
+    ld de,$e893
+    ld bc,15
+    ldir
+    pop hl
+    pop de
+    pop bc
+    push bc
+    push de
+    push hl
+    ld de,$bb76
+    or a
+    sbc hl,de
+    ld a,7
+    ld (title_colour),a
+    xor a
+    ld (title_slot),a
+    ld a,34
+    call title_blit
+    ld d,0
+    ld d,0
+    DUP 9
+    ld de,0
+    EDUP
+    nextreg $07,0
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ld sp,(title_sp)
+    jp $ec80
+
+; Publish just before the native player HALT, after the game's IX updates.
+title_actors:
+    ld (title_sp),sp
+    ld sp,$3d00
+    push af
+    push bc
+    push de
+    push hl
+    push ix
+    nextreg $07,3
+    ld a,(title_ready)
+    or a
+    jr nz,.actors
+    call sprite_setup
+    ld a,1
+    ld (title_ready),a
+    ld d,0
+    ld d,0
+    DUP 3
+    ld de,0
+    EDUP
+.actors:
+    ld ix,$ff8c
+    ld a,1
+    call title_actor
+    ld ix,$ff9a
+    ld a,2
+    call title_actor
+    DUP 9
+    ld d,0
+    EDUP
+    DUP 3
+    ld de,0
+    EDUP
+    nextreg $07,0
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ld sp,(title_sp)
+    ld a,($ff7e)
+    ld e,a
+    ld d,6
+    ld hl,$bbf6
+    jp $ec87
+title_actor:
+    ld (title_slot),a
+    nextreg $34,a
+    ld a,(ix+13)
+    or a
+    jr z,.hide
+    ld b,(ix+0)
+    ld c,(ix+1)
+    ld a,b
+    cp 192
+    jr nc,.hide
+    ld h,(ix+5)
+    ld l,(ix+4)
+    ld de,$ceea
+    or a
+    sbc hl,de
+    jr c,.regular
+    ld a,7
+    ld (title_colour),a
+    ld a,36
+    jr $+2
+    jr $+2
+    DUP 5
+    ld d,0
+    EDUP
+    DUP 4
+    ld de,0
+    EDUP
+    jr title_blit
+.regular:
+    ld de,$ceea-$9e2a
+    add hl,de
+    ld a,(ix+9)
+    ld (title_colour),a
+    ld a,32
+    DUP 4
+    jr $+2
+    EDUP
+    DUP 3
+    ld d,0
+    EDUP
+    DUP 6
+    nop
+    EDUP
+    jr title_blit
+.hide:
+    nextreg $38,0
+    ret
+title_blit:
+    push bc
+    add hl,hl
+    add hl,hl
+    ld d,a
+    ld a,h
+    and 32
+    rlca
+    rlca
+    rlca
+    add a,d
+    res 5,h
+    set 7,h
+    nextreg $54,a
+    ld a,(title_slot)
+    rrca
+    ld bc,$303b
+    out (c),a
+    ld bc,$805b
+    otir
+    nextreg $54,4
+    ld a,(title_slot)
+    nextreg $34,a
+    pop bc
+    ld a,c
+    add a,32
+    nextreg $35,a
+    ld a,0
+    adc a,0
+    ld e,a
+    ld a,(title_colour)
+    and 7
+    rlca
+    rlca
+    rlca
+    rlca
+    or e
+    nextreg $37,a
+    ld a,208
+    sub b
+    nextreg $36,a
+    ld a,(title_slot)
+    srl a
+    or $c0
+    nextreg $38,a
+    ld a,(title_slot)
+    rrca
+    rrca
+    and $40
+    or $80
+    nextreg $39,a
+    ret
+title_colour: db 0
+title_slot: db 0
+title_ready: db 0
+title_sp: dw 0
+title_fill_prefix:
+    nextreg $51,30
+    inc bc
     ld (hl),$47
     inc hl
-    ENDM
-    MACRO burst_cell
-    literal_cell
-    nextreg 7,a
-    ENDM
-    ; A native cell uses 26 T after INC HL. Enter turbo in 17 T and
-    ; use the equivalent 72 fast T to restore data and return to 3.5 MHz.
-    literal_cell
-    nextreg $54,29
+    ld bc,0
     inc bc
-    literal_cell
-    ld a,3
-    ld a,3
-    jr .save
-.save:
-    burst_cell
-    exx
-    ld (saved_fill_bc),bc
-    ld (saved_fill_de),de
-    exx
-    nop
-    nextreg 7,0
-    burst_cell
-    exx
-    ld (saved_fill_hl),hl
-    ld hl,$9800
-    ld de,$7800
-    exx
-    nop
-    nop
-    nextreg 7,0
-    literal_cell
-    ld b,40
-    ld a,3
-    jr .copy
-.repeat:
-    nextreg 7,0
-.copy:
-    ; Nine visible cells restore sixteen borrowed bytes. The two single
-    ; copies leave time to close the counted loop without touching the stack.
-    DUP 7
-    burst_cell
-    exx
-    ldi
-    ldi
-    exx
-    jr $+2
-    nextreg 7,0
-    EDUP
-    burst_cell
-    exx
-    ldi
-    exx
-    DUP 7
-    nop
-    EDUP
-    nextreg 7,0
-    burst_cell
-    exx
-    ldi
-    exx
-    ld a,3
-    ld a,3
-    dec b
-    jp nz,.repeat
-    nextreg 7,0
-    burst_cell
-    exx
-    ld bc,(saved_fill_bc)
-    ld de,(saved_fill_de)
-    exx
-    nop
-    nextreg 7,0
-    burst_cell
-    exx
-    ld hl,(saved_fill_hl)
-    exx
-    DUP 7
-    nop
-    EDUP
-    nextreg 7,0
-    literal_cell
-    nextreg $54,4
+    jp title_fill_entry
+title_init_original: db $0b,$78,$b1,$20,$f8,$21,0,0,$3e,8,$f5,$01,0,$bf,$c5
+title_fill_entry:
+    DUP 15,i
+    ld (hl),$47
+    inc hl
+    ld a,{b title_init_original+i}
+    ld ($e893+i),a
     inc bc
-fill_patch_rows:
-    ASSERT $ < $3800
-    SAVEBIN "metabolis_title.bin",exact_title_fill,$-exact_title_fill
+    EDUP
+    ld (hl),$47
+    inc hl
+    nextreg $34,0
+    inc bc
+    ld (hl),$47
+    inc hl
+    nextreg $38,0
+    inc bc
+    ld (hl),$47
+    inc hl
+    nextreg $34,1
+    inc bc
+    ld (hl),$47
+    inc hl
+    nextreg $38,0
+    inc bc
+    ld (hl),$47
+    inc hl
+    nextreg $34,2
+    inc bc
+    ld (hl),$47
+    inc hl
+    nextreg $38,0
+    inc bc
+    ld (hl),$47
+    inc hl
+    ld bc,0
+    inc bc
+    jp $eca0
+title_fill_tail:
+    ld (hl),$47
+    inc hl
+    nextreg $51,$ff
+    dec bc
+    ld (hl),$47
+    inc hl
+    inc bc
+    ld bc,640-26
+    jp $e890
+title_tail_end:
+    SAVEBIN "metabolis_title.bin",title_entry,$-title_entry
 
-    ; Relocated after the generated site restorations on page 30. The host
-    ; subtracts one visible cell per site byte and relocates the sole JP.
-    ORG 0
-title_tail:
-    literal_cell
-title_count EQU $+1
-    ld bc,640-368-3-1            ; copy prefix, setup, final pair, INC BC
-    inc bc
-    jp title_repeat
-title_repeat:
-    literal_cell
+; Checked cold-start gateways. Paired original and replacement bytes of
+; equal length follow each address/count. A zero address ends the table.
+    ORG $1000
+native_gates:
+    dw $e715
+    db 7
+title_actors_site_original:
+    db $3a,$7e,$ff,$5f,$16,$06,$21
+    nextreg $51,30
+    jp title_actors
+    dw $ec87
+    db 7
+title_actors_back_original:
+    ds 7,0
+    nextreg $51,$ff
+    jp $e71e
+    dw $e722
+    db 7
+title_player_site_original:
+    db $22,$7a,$ff,$7b,$32,$7e,$ff
+    nextreg $51,30
+    jp title_entry
+    dw $ec80
+    db 7
+title_player_back_original:
+    ds 7,0
+    nextreg $51,$ff
+    jp $e729
+    dw $e893
+    db 15
+title_fill_site_original:
+    db $0b,$78,$b1,$20,$f8,$21,$00,$00,$3e,$08,$f5,$01,$00,$bf,$c5
+    db $0b,$78,$b1,$20,$f8,$21,$00,$00,$3e,$08,$f5,$01,$00,$bf,$c5
+    dw $eca0
+    db 18
+title_fill_tail_original:
+    ds 18,0
+    DUP title_tail_end-title_fill_tail,i
+    db {b title_fill_tail+i}
+    EDUP
+    dw 0
+    SAVEBIN "metabolis_gates.bin",native_gates,$-native_gates
+
+; Page 30 restores the NEX tail, then owns the first five room-mask passes.
+; The original stack, ROM and display remain game-visible throughout the title.
+    ORG $2100
+boot_setup:
+boot_map_slot EQU $+2
+    nextreg $50,31
+boot_stack EQU $+1
+    ld sp,$1f00
+    push af
+    push bc
+    push de
+    push hl
+    ld hl,boot_screen
+    ld de,$4000
+    ld bc,64
+    ldir
+boot_jump EQU $+1
+    jp $0100
+boot_screen: ds 64
+
+; Store copies of these instruction sequences on page 30. The assembler
+; reads their bytes below to emit the timed stores at the original addresses.
+boot_fill_original:
     dec bc
     ld a,b
     or c
-    jr nz,title_repeat
-    ret nz                       ; five T after the untaken final JR
-    literal_cell
-    xor a
-    ld a,8
-    ld bc,0
-    ret nz
+    db $20,$f8                  ; JR NZ,E010
+    ld de,$7d00
+    ld b,14
+    push bc
+    ld hl,$4000
+    db $01                     ; first byte of LD BC,$1800
+boot_fill_length EQU $-boot_fill_original
+
+    MACRO mask_pixel
+    ld a,(de)
+    push de
+    ld d,a
+    ld a,(hl)
+    and d
+    pop de
+    ld (hl),a
+    ENDM
+boot_exit_gate:
+    nextreg $51,26
+    jp enable_native_game
+boot_exit_length EQU $-boot_exit_gate
+boot_loop_gate:
+    mask_pixel
+    inc hl
+    inc de
+    nextreg $51,$ff
+    dec bc
+    mask_pixel
+    inc hl
+    inc de
+    ld bc,6144-boot_install_count-4
+    inc bc
+    jp $e024
+boot_loop_length EQU $-boot_loop_gate
+boot_install_count EQU boot_loop_length+boot_exit_length
+
+; E010 has already written one cell. The patched prefix replaces its
+; remaining 26 T with NEXTREG and INC BC, then spends the second cell's
+; 26 T on LD BC, INC BC and JP. Neither contended store moves.
+boot_prefix:
+    nextreg $51,30
+    inc bc
     ld (hl),$47
-    ld hl,0
+    inc hl
+    ld bc,0
+    inc bc
+    jp boot_fill
+    ASSERT $-boot_prefix == boot_fill_length
+
+boot_fill:
+    DUP boot_fill_length, idx
+    ld (hl),$47
+    inc hl
+    ld a,{b boot_fill_original+idx}
+    ld ($e013+idx),a
+    inc bc
+    EDUP
+    ; Spend the original 26 T between attribute cells on the title gates.
+    DUP 3, slot
+    ld (hl),$47
+    inc hl
+    nextreg $34,slot
+    inc bc
+    ld (hl),$47
+    inc hl
+    nextreg $38,0
+    inc bc
+    EDUP
+    MACRO restore_title_bytes addr, fromLabel, count
+    DUP count, offset
+    ld (hl),$47
+    inc hl
+    ld a,{b fromLabel+offset}
+    ld (addr+offset),a
+    inc bc
+    EDUP
+    ENDM
+    restore_title_bytes $e715, title_actors_site_original, 7
+    restore_title_bytes $ec87, title_actors_back_original, 7
+    restore_title_bytes $e722, title_player_site_original, 7
+    restore_title_bytes $ec80, title_player_back_original, 7
+    restore_title_bytes $e893, title_fill_site_original, 15
+    restore_title_bytes $eca0, title_fill_tail_original, 18
+    ld (hl),$47
+    inc hl
+    ld bc,768-2-boot_fill_length-1-67
+    ld a,b
+    or c
     nop
-    jp $e899                     ; NEXTREG $51,28, then the native mask
-    SAVEBIN "metabolis_title_tail.bin",title_tail,$-title_tail
+    nop
+.fill:
+    ld (hl),$47
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jr nz,.fill
+    ld de,$7d00
+    ld b,14
+
+; Each taken DJNZ enters another copy of the same pass. Its opcode,
+; clocks and stack accesses are identical to the original backward DJNZ.
+    MACRO native_pass
+    push bc
+    ld hl,$4000
+    ld bc,$1800
+1:
+    mask_pixel
+    inc hl
+    dec bc
+    inc de
+    ld a,b
+    or c
+    jr nz,1B
+    pop bc
+    djnz $+2
+    ENDM
+boot_passes:
+    DUP 5
+    native_pass
+    EDUP
+
+; DE crossed E035 and EC80 in the fifth pass. Neither address is read
+; again before this wipe returns. Each unrolled cell spends the 38 T
+; between its bitmap write and the next mask fetch installing one byte.
+    push bc
+    ld hl,$4000
+    ld bc,$1800
+    MACRO install_mask_byte address, value
+    mask_pixel
+    inc hl
+    inc de
+    ld a,value
+    ld (address),a
+    inc bc
+    ENDM
+boot_unrolled:
+    DUP boot_exit_length, idx
+    install_mask_byte $e035+idx,{b boot_exit_gate+idx}
+    EDUP
+    DUP boot_loop_length, idx
+    install_mask_byte $ec80+idx,{b boot_loop_gate+idx}
+    EDUP
+    mask_pixel
+    inc hl
+    inc de
+    ld bc,6144-boot_install_count-2
+    inc bc
+    jp $ec80
+
+; The IM2 ISR can interrupt this copy. Both PC and SP live in slot 5
+; while the alternate ROM is writable. The original register save is on
+; the private page-26 stack and is accessible again on return.
+    DISP $a000+($-$2000)
+install_hook_rom:
+    ld sp,$bf00
+    nextreg $54,24
+    ld hl,$8000+start-$2000
+    ld de,start
+    ld bc,finish+20-start
+    nextreg $51,$ff
+    nextreg $8c,$c0
+    ldir
+    nextreg $8c,$80
+    nextreg $51,26
+    nextreg $54,4
+    ld sp,HSTK-8
+    jp after_rom_install
+    ENT
+    ASSERT $ < start_native_boot
+    SAVEBIN "metabolis_boot.bin",boot_setup,$-boot_setup
+
+; The host maps page 31 over the slot containing the suspended PC.
+; The last NEXTREG in that slot exposes the real instruction at that PC.
+    ORG $0100
+boot_resume:
+    nextreg $51,$ff
+    nextreg $54,28
+    ld hl,$8000+start-$2000
+    ld de,start
+    ld bc,finish+20-start
+    nextreg $8c,$c0
+    ldir
+    nextreg $8c,$80
+    nextreg $54,4
+    pop hl
+    pop de
+    pop bc
+boot_refresh EQU $+1
+    ld a,0
+    ld r,a
+    pop af
+boot_game_sp EQU $+1
+    ld sp,0
+boot_last_jump EQU $+1
+    jp 0
+    SAVEBIN "metabolis_resume.bin",boot_resume,$-boot_resume

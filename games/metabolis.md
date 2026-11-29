@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2 is parked. The 600-update pace check passes. JNext still differs on eight cold-attract and eleven held-title mask reads. At interrupt 552 the first room commit leaves the stack two bytes deeper during the object draw. At interrupt 1892 the original is inside $CF89 and the diagnostic is at $E8A7. The pilot REPORT.md has the paired traces. Sprite integration and final pixel verification are pending.
+Stage 2. Both wipe clocks match. The title and gameplay publish the player and two IX actors as hardware sprites. Resume from the round 7 pilot REPORT.md. Inspect frame 9,501 and interrupt 9,502, then the platform, projectile, pickup, wizard and erase paths. Compare the composed background as well as the sprite layer before the release verification.
 
 ## Inputs and plain boot
 
@@ -55,11 +55,11 @@ On hardware check NXC menu boot, the loading picture, busy-room pace and sound, 
 
 ### Attribute-shadow diagnostic
 
-The 28 checked RAM sites in nexclash/metabolis.py enter 665 bytes of assembled hooks in the 48K alternate ROM. Page 27 at MMU slot 4 holds the 768 game-readable attributes at $9800. The hooks restore page 4 before rejoining. Figure paint at E35F and the two platform stores at D1F6 and D1F8 update the shadow only. HUD operations, room tiles, flashes and colour rotations update both files from their respective previous values. The plotters still XOR the original ULA bitmap. Sprite output is pending.
+Round 2 used 28 RAM sites and 665 alternate-ROM hook bytes. Page 27 at $9800 holds 768 logical attributes. Hooks restore page 4 on return. E35F, D1F6 and D1F8 paint the shadow only. HUD, tiles, flashes and rotations update the two files separately. Native XOR remains.
 
-The graphics fetches and screen wipes can use attributes as source data. The wipes can also read the hook instructions as data. The page carries a sparse lookup of displaced game bytes and the original ROM fill. Frame-counter-indexed reads at D19F, D521 and F16A also use this lookup. The diagnostic boots from the checked original title wipe return. Its MD5 is `f14dc49208837c1a0d4e12f17dd0df94`. NEXLOAD simulation reported zero mismatches. The tail is 54 bytes at $4000. DivMMC automap starts off.
+Wipes and graphics fetches read attributes, ROM and patched code as data. D19F, D521 and F16A use the same sparse lookup. Round 2 resumed at the title-wipe return. Its 54-byte tail at $4000 passed NEXLOAD with automap off. MD5 `f14dc49208837c1a0d4e12f17dd0df94`.
 
-Each replay started from its paired snapshot. At each hooked instruction sequence, the verifier ran the assembled jump to its rejoin. It compared all 768 shadow bytes with the original and all 768 ULA colours with an independent scenery model at both boundaries. Every observed original attribute access was joined to a live hook span by PC, effective address, registers and frame. Four additional checks initialized the continuation scenery from its archive prefix. Wizard, contact, pickup and rising inherited 21, 84, 32 and 22 differing colours respectively.
+Each replay used its own start. At both hook boundaries the verifier compared all 768 logical bytes with the original and all visible colours with a scenery model. It matched accesses by PC, address, registers and frame. Wizard, contact, pickup and rising inherited 21, 84, 32 and 22 differing scenery colours from their archive prefixes.
 
 | Recording | Frames | Completed hook spans | Attribute reads and writes | Placement reads |
 |---|---:|---:|---:|---:|
@@ -75,7 +75,7 @@ Zero shadow or visible-attribute mismatches. Zero escaped accesses across 2,515,
 
 ### Four figure calls
 
-D2C4, D68B, E37D and E3BB are unreachable through the original game's dispatch and returns. The analysis starts at the two BASIC USRs and the IM 2 handler. It follows both outcomes of conditional branches, calls and returns. It tracks pushed data separately from return words, follows the explicit SP reset at DF84 and treats Sinclair's IM 1 service as returning to its caller.
+D2C4, D68B, E37D and E3BB are unreachable from either BASIC USR and the IM 2 handler. The analysis follows both conditional branches, separates pushed data from return words, models the DF84 stack reset and the Sinclair IM 1 service return.
 
 D740 indexes the handler table at C868. Every high-bit selector among all 256 byte-sized room indices names one of eight handlers. Collection sets bit 6 only on the separate item path. DB10 can be three NOPs or a CALL. DB4E copies the same target. D2C8 has three control-method targets and ECF6 has two interrupt targets. The six variable JR displacements stay in their plotter's shift or address-adjustment sequence. The plot calls supply D of 5, 6 or 7, including the sound wrapper at E6DA. The enclosure allows all values from 0 through 7. The other displacements use a masked two-bit index or an even offset from 0 through 12.
 
@@ -91,11 +91,11 @@ With natural clocks, pickup completed 74 against 105 original updates in 429 int
 
 ### Private stack and interrupt timing
 
-The 34 patch sites enter 1,119 bytes of ROM gateways. Page 26 contains the same gateways, 819 bytes of code and state, and the private stack at $2180. A gateway saves SP before any temporary call or push. It restores the original SP before executing displaced game stack operations. The wipe's PUSH DE belongs to the original game. Page 27 still holds the game-readable attributes. Page 28 supplies pristine high ROM when the game reads the active hook page as picture data. The two-byte jump at E8A7 preserves E8A9, the saved interrupt return in the TOSEC target. Simulated NEXLOAD passed for the 54-byte tail at $4000. Diagnostic MD5 `87a0441893a949a977562b72665ef693`.
+Round 3 used 34 sites, 1,119 ROM bytes and 819 bytes of page-26 code and state, with a private stack at $2180. Gateways save SP before temporary pushes and restore it for game instructions such as the wipe’s PUSH DE. Page 27 holds attributes. Page 28 supplies high ROM for image reads. The E8A7 jump preserves the TOSEC return to E8A9. The 54-byte tail at $4000 passed NEXLOAD. MD5 `87a0441893a949a977562b72665ef693`.
 
-The boundary test compares every ordinary RAM store and the stack from at least SP minus 256 through the game stack top. It counts interrupts inside displaced instructions separately. A balanced PUSH BC / POP BC at E345 failed at $601B in wizard exit.
+The store check spans SP minus 256 to the game stack top and counts interrupted spans separately. A balanced E345 PUSH/POP failed at $601B in wizard exit.
 
-Independent free-running clocks give a counterexample even at the same video frame, hook exit and SP. At attract exit 47 both runs had taken one interrupt and reached E8AE with SP $6038. The original interrupt landed at E8AA on the game stack. The diagnostic interrupt landed at $2283 with private SP $217E at 28 MHz. Five game-stack bytes differed, including $602E ($0A original, $73 diagnostic). In pickup frame 201 both interrupts ran at the caller's speed on the game stack. They landed at D113 and D134 respectively. Fourteen bytes differed at the same D118 rejoin with SP $6020. Moving only the interrupt handler to another stack would leave these two cases unresolved.
+At attract exit 47, both runs reached E8AE after one interrupt with SP $6038. The interrupt hit native E8AA and patched $2283, the latter with private SP $217E at 28 MHz. Five stack bytes differed, including $0A versus $73 at $602E. At pickup frame 201 the interrupt hit D113 versus D134 at the caller’s speed on the game stack. At D118, SP $6020, 14 bytes differed.
 
 The title wipe read 138 bytes in $5FC0 through $6049. The two runs returned different masks on 21 reads. At $601C the original returned $DB and the diagnostic returned $07. Both masked zero at $4B1C. None of the 21 differing masks changed an output for the same input pixel byte.
 
@@ -109,7 +109,7 @@ The archive RZX executed 7,344 DB04 entries. Holding the last observed port valu
 
 The offline pattern check traced 1,917,074 source rows. Packing the target snapshot's 378 observed row-address sequences produced 358 distinct four-bit tiles occupying 45,824 bytes. Ten keys differed from their target data and five showed multiple live images. The packed ink masks need a live fallback and a verified opacity mask for black detail.
 
-All four private trainer NEX files booted. Default, life only, heartbeat only and both differed from default by 0, 1, 1 and 2 bytes. The life readings 600 frames after the first life update were 15, 31, 15 and 31. Heartbeat was 16 throughout this title check. At +300 frames from archive frame 1,000 the four diagnostic life/heart readings were 29/14, 30/14, 29/15 and 30/15. The loading picture is staged. Sprite output, composition proof, release record, stamp, NXC and test copy are pending.
+Round 3 trainer NEX files booted with 0, 1, 1 and 2 option bytes changed. At +600 title frames life was 15/31/15/31, heart 16. At +300 from archive frame 1,000 life/heart was 29/14, 30/14, 29/15 and 30/15.
 
 ## Round 4
 
@@ -132,6 +132,14 @@ The held-key title reproduces 138 of 138 stack masks. The cold attract run repro
 ## Round 6
 
 The game reads brightness directly from the shadow. All 1,232 collision cases pass. Twelve reads at archive frame 9,624 cost 168 T-states, down from 1,572. The next update reaches frame 9,628. The cold title borrows physical page 11 for native contention. All 1,656 independent-clock masks match. JNext gives eight wrong operands in 1,794 reads, with equal resulting pixels. The end-screen sweep runs at its entry clock. The worst 20-update pace window differs by +0.01%, and both maximum IRQ gaps are 39.9 ms.
+
+## Round 7
+
+The title uses the native stack and read-only Sinclair ROM. The first room wipe restores displaced high-memory bytes before reading them as masks. JNext matched all 1,794 cold and 138 held stack operands. The independent PAL clock matched all 1,656 cold and 138 held rows. Twelve cold wipe returns matched in all pixels and attributes.
+
+The player and both IX actors use hardware sprites with the source colours and enclosed black lines. The independent title and gameplay image probes matched 605 and 900 visible slot samples. The 600-update pace gate passed in every measured window, the 15-minute soak reached play, and the 300-frame flicker check found zero transients. All four trainer combinations passed from the title and a mid-game continuation.
+
+The diagnostic matched the first 2,064 update frames. It reached update 2,065 at frame 9,502 versus 9,501 and completed 5,495 of 7,344 original updates. Both screens matched at the held wipe return. At the next video sample, the room draws differed by 60 pixels and 15 attributes. At frame 2,540 the platform draws two source rows. By 2,568 its accumulated XOR changes cover a 15 by 17 area and cross a solid scenery row. In the attract recording the native title player paint changed ink outside the player on 467 stores. The two short sprite-layer comparisons do not establish a clean composed title or whole-recording erasure.
 
 ## Trainers
 
@@ -196,3 +204,4 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 
 - 2026-11-28. Round 5. Stage 2 timing round parked. The pilot report accounts for the archive update deficit and the remaining attract stack reads.
 - 2026-11-28. Round 6. The update-locked pace check passes. Eight JNext cold-attract stack operands still differ. The release remains at stage 2.
+- 2026-11-28. Round 7. Both wipe checks pass and three moving figures publish on the Next. Full-recording timing and composed pixels still block release.

@@ -167,39 +167,89 @@ class AttributePatch:
             raise ValueError('unexpected painter return gateway')
         work[offset:offset+3] = work[offset+4:offset+7]
         attract = bytes.fromhex(hooks['attract'])
-        offset = self.symbols['native_title_enabled'] - 0x2000
+        offset = self.symbols['attract_work'] - 0x2000
         work[offset:offset + len(attract)] = attract
         self.work_page = bytes(work)
-        image = bytearray(self.original_high)
-        title = bytes.fromhex(hooks['title'])
-        # Room drawing starts immediately after the wipe. Restore the checked
-        # sites while E88A is filling, so its last RET can stay native too.
-        # Each row writes the visible cell on the original contended cycle.
-        restore = {pc+i: byte for pc, _, new in self.sites for i, byte in enumerate(new)}
-        for pc, original in ((0xd4f5, '7efe07'), (0xcfab, '58'),
-                             (0xe751, 'c13e01'), (0xe898, '00ed91511c')):
-            restore.update((pc+i, byte) for i, byte in enumerate(bytes.fromhex(original)))
-        rows = bytearray()
-        cell = bytes.fromhex('364723')  # LD (HL),$47 / INC HL
-        for pc, byte in restore.items():
-            # LD A,n / LD (nn),A / INC BC takes the loop's remaining 26 T.
-            rows += cell + bytes((0x3e, byte, 0x32)) + pc.to_bytes(2,'little') + b'\x03'
-        tail = bytearray.fromhex(hooks['title_tail'])
-        count_at = self.symbols['title_count']
-        repeat = self.symbols['title_repeat']
-        count = int.from_bytes(tail[count_at:count_at+2], 'little') - len(restore)
-        if count < 0:
-            raise ValueError('too many title-fill patch rows')
-        tail[count_at:count_at+2] = count.to_bytes(2, 'little')
-        start = self.symbols['exact_title_fill']
-        tail_pc = start + len(title) + len(rows)
-        tail[repeat-2:repeat] = (tail_pc + repeat).to_bytes(2, 'little')
-        program = title + rows + tail
-        if start + len(program) > 0x3800:
-            raise ValueError('title fill exceeds its guarded high-ROM range')
-        offset = start - 0x2000
-        image[offset:offset+len(program)] = program
-        self.extra_banks[15] = bytes(image) + bytes(8192)
+        self.sprite_init = bytes.fromhex(hooks['setup'])
+        self.title_code = bytes.fromhex(hooks['title'])
+        self.native_gates = bytes.fromhex(hooks['gates'])
+        self.boot = bytes.fromhex(hooks['boot'])
+        self.resume = bytes.fromhex(hooks['resume'])
+
+    def native_start(self, snap, ram):
+        """Restore the loader's screen bytes and resume through a read-only Sinclair ROM."""
+        syms = self.symbols
+        boot = bytearray(8192)
+        resume = bytearray(8192)
+        offset = syms['boot_setup'] - 0x2000
+        boot[offset:offset+len(self.boot)] = self.boot
+        # Page 30 runs the native title between HALTs. Mirror its palette setup
+        # at the same address that the game renderer uses on page 26.
+        offset = syms['sprite_setup'] - 0x2000
+        end = syms['sprite_palette'] - 0x2000 + 8
+        boot[offset:end] = self.work_page[offset:end]
+        offset = syms['title_entry'] - 0x2000
+        boot[offset:offset+len(self.title_code)] = self.title_code
+        offset = syms['boot_resume']
+        resume[offset:offset+len(self.resume)] = self.resume
+
+        # NEXTREG in the alternate ROM selects page 30 for the following JP.
+        offset = syms['start_native_boot'] + 4 - 0x2000
+        boot[offset:offset+3] = self.page[offset:offset+3]
+        offset = syms['boot_screen'] - 0x2000
+        boot[offset:offset+64] = ram[:64]
+
+        slot = snap.pc >> 13
+        base = slot * 8192
+        boot[syms['boot_map_slot'] - 0x2000] = 0x50 + slot
+        for site, value in (('boot_stack', base+0x1f00), ('boot_jump', base+syms['boot_resume'])):
+            offset = syms[site] - 0x2000
+            boot[offset:offset+2] = value.to_bytes(2, 'little')
+        for site, value in (('boot_game_sp', snap.sp), ('boot_last_jump', snap.pc-5)):
+            offset = syms[site]
+            resume[offset:offset+2] = value.to_bytes(2, 'little')
+        # POP AF, LD SP, JP, EI/NOP and the two M1 fetches of NEXTREG.
+        resume[syms['boot_refresh']] = (snap.r & 128) | ((snap.r - 6) & 127)
+        offset = snap.pc - base - 5
+        resume[offset:offset+5] = bytes((0xfb if snap.iff1 else 0, 0xed, 0x91,
+                                         0x50+slot, 1 if slot == 7 else 0xff))
+        self.extra_banks[15] = bytes(boot + resume)
+
+        n = syms['boot_fill_length']
+        original = syms['boot_fill_original'] - 0x2000
+        prefix = syms['boot_prefix'] - 0x2000
+        i = 0xe013 - 0x4000
+        if ram[i:i+n] != boot[original:original+n]:
+            raise ValueError('unexpected startup fill at E013')
+        if any(ram[0xec80-0x4000:0xec80-0x4000+syms['boot_loop_length']]):
+            raise ValueError('the startup wipe gateway needs the original padding at EC80')
+        ram[i:i+n] = boot[prefix:prefix+n]
+        off = 0
+        while addr := int.from_bytes(self.native_gates[off:off+2], 'little'):
+            length = self.native_gates[off+2]
+            start = off+3
+            end = start+length
+            i = addr-0x4000
+            if ram[i:i+length] != self.native_gates[start:end]:
+                raise ValueError(f'unexpected native title instructions at {addr:04X}')
+            ram[i:i+length] = self.native_gates[end:end+length]
+            off = end+length
+        snap.pc = syms['start_native_boot']
+        snap.iff1 = snap.iff2 = 0
+
+    def sprite_banks(self, ram):
+        from .lunar_jetman import _shape, patterns
+        pages = {}
+        for start, count, page in ((0x9e2a, 128, 32), (0xbb76, 75, 34), (0xceea, 4, 36)):
+            for index in range(count):
+                offset = start - 0x4000 + 32 * index
+                ink = {(x, 15-y) for y in range(16) for x in range(16)
+                       if ram[offset + 2*y + x//8] & (0x80 >> (x % 8))}
+                tile = patterns(_shape(ink, 16, 16, outline=False), 1, 1)
+                bank = pages.setdefault(page//2 + index//128, bytearray(16384))
+                pos = index%128 * 128
+                bank[pos:pos+128] = tile
+        return {bank: bytes(data) for bank, data in pages.items()}
 
     def shadow_page(self, attrs):
         """Only bytes displaced by the patch enter the sparse original-data lookup."""
@@ -221,13 +271,6 @@ class AttributePatch:
         page[0x1800:0x1b00] = attrs
         return page
 
-    @staticmethod
-    def resume_registers(pc, refresh, return_address):
-        if pc == 0x0038 and return_address == 0xe8a9:
-            # NEXTREG and JP fetch three M1s before reaching the saved PC.
-            return 0xd9f7, (refresh & 128) | ((refresh - 3) & 127)
-        return pc, refresh
-
     def apply(self, snap):
         if snap.is128:
             raise ValueError('48K only')
@@ -235,7 +278,6 @@ class AttributePatch:
         stack = snap.sp - 0x4000
         return_address = int.from_bytes(ram[stack:stack+2], 'little')
         title_placement = snap.pc == 0xe75c or (snap.pc == 0x0038 and return_address == 0xe8a9)
-        snap.pc, snap.r = self.resume_registers(snap.pc, snap.r, return_address)
         if ram[0xe8a7-0x4000:0xe8aa-0x4000] != bytes.fromhex('1aa612'):
             raise ValueError('unexpected title mask instructions at E8A7')
         if ram[0xe035-0x4000:0xe043-0x4000] != bytes.fromhex('c9e5c511003c6f260029292919cd'):
@@ -249,14 +291,18 @@ class AttributePatch:
             i = pc - 0x4000
             if ram[i:i+len(expected)] != expected:
                 raise ValueError(f'unexpected instruction at {pc:04X}')
-        for pc,old,new in self.sites:
-            if ram[pc-0x4000:pc-0x4000+len(old)] != old:
-                raise ValueError(f'unexpected patch bytes at {pc:04X}')
-            ram[pc-0x4000:pc-0x4000+len(new)] = new
-        if title_placement:
-            ram[0xd4f5-0x4000:0xd4f8-0x4000] = bytes.fromhex(SITES[0xd4f5][0])
-        for i,bank in enumerate((5,2,0)):
+        self.extra_banks.update(self.sprite_banks(ram))
+        if title_placement and snap.im == 1:
+            self.setup_call, self.stub_extra = None, b''
+            self.native_start(snap, ram)
+        else:
+            self.setup_call, self.stub_extra = 0xd000, self.sprite_init
+            self.extra_banks.pop(15, None)
+            for pc, old, new in self.sites:
+                i = pc - 0x4000
+                if ram[i:i+len(old)] != old:
+                    raise ValueError(f'unexpected patch bytes at {pc:04X}')
+                ram[i:i+len(new)] = new
+        for i, bank in enumerate((5, 2, 0)):
             snap.banks[bank] = bytes(ram[i*16384:(i+1)*16384])
-        work = bytearray(self.work_page)
-        work[self.symbols['native_title_enabled']-0x2000] = int(title_placement and snap.im == 1)
-        self.extra_banks[13] = bytes(work) + self.shadow_page(ram[0x1800:0x1b00])
+        self.extra_banks[13] = self.work_page + self.shadow_page(ram[0x1800:0x1b00])
