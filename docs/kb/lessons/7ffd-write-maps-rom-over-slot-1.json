@@ -21,6 +21,12 @@
    "text": "Not only an ISR: the game's own update writes 7FFD (0x9E7C / 0x9E86) with interrupts off, and the route 2a sub-step hooks after it ran ROM bytes on JNext until a site (0x9E88) mapped the hook page again; the steps host model resets slots 0-1 on every 7FFD write.",
    "quote": "a write to 7FFD sets MMU slots 0-1 back to ROM",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/turrican_2.md",
+   "text": "Turrican II: the main block's 128K memory test writes 7FFD with interrupts off; the tape service and the installer map their RAM page into slot 1 as their first instruction (the alt ROM upper half holds the same code), checked in the simulator model and on JNext.",
+   "quote": "the main block's 128K test writes 7FFD, which on the Next sets MMU0/1 back to ROM",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

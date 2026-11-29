@@ -8,6 +8,12 @@
    "text": "Multiload front end: the TZX has 190,814 bytes of standard header/data blocks (24 packed 8K pages); retain block names, flags, checksums, order and actual transfer lengths; stage 2 needs original-tape versus bank-loader continuation tests.",
    "shown_on": "analysis",
    "quote": "names, flags, checksums, order and actual transfer lengths; startup must reproduce BASIC setup."
+  },
+  {
+   "game": "games/turrican_2.md",
+   "text": "Turrican II: 12 packed blocks served by flag (data and checksum byte, IX and DE as LD-BYTES after an over-long load); from 12 recording ends the NEX's own load matched the next recording's first state in all RAM in 8, 3 after putting in the next recording's game state, Intro to 1.1 at the handover.",
+   "quote": "Recording chain: each recording's end through the NEX's own load and installer, against the next recording's first state",
+   "shown_on": "simulator"
   }
  ],
  "level": "inferred",

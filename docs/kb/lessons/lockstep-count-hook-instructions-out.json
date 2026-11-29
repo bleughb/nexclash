@@ -8,6 +8,12 @@
    "game": "games/knight_tyme.md",
    "text": "Whole 128K compared per frame with no per-site pairing, every hook counted as nothing; lockstep IDENTICAL on all 4 recordings (33,534 frames).",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/turrican_2.md",
+   "text": "Turrican II step 1: a NEX with trampolines at 14-15 sites per level and its own tape service ran beside the original from the boot (5,000 frames) and from 12 recording ends (12 x 1,500 frames); registers including R and all 128K RAM equal in all but one frame (dead registers in a junk-code path).",
+   "quote": "hook code counts no T-states and no R steps, the displaced original instructions count",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
