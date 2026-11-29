@@ -7,7 +7,7 @@
  "representative": false,
  "reference": "firelord",
  "verified_json": false,
- "excluded": "Stage 1 renderer feasibility. The trainer-only NXC is a diagnostic.",
+ "excluded": "Stage 2 actor diagnostic. Six-actor pace and retail soak failed. World effects still need hardware publication.",
  "inputs": {
   "snapshot": {
    "name": "firelord-tape-start.z80",
@@ -89,40 +89,52 @@
    }
   ]
  },
- "modules": [],
- "own_modules": [],
+ "modules": [
+  "firelord"
+ ],
+ "own_modules": [
+  "firelord"
+ ],
  "outputs": {
   "trainer_diagnostic": {
    "file": "Firelord trainer diagnostic.nxc",
    "md5": "e285cd0ca4a1e96fee069fc33af507ca"
+  },
+  "actor_diagnostic": {
+   "file": "Firelord actor diagnostic.nxc",
+   "md5": "f52a84f82b4e2a8b5620484050a9ce7f"
+  },
+  "actor_nex": {
+   "file": "firelord-actors.nex",
+   "md5": "f5ee0065c8a4d7f0337977a57f64e45b"
   }
  },
  "status": {
   "engine_col": "New engine (firelord.md)",
-  "build": "Stage 1 feasibility",
-  "software": "Trainer diagnostic, 128 subsets. Sprite publication open.",
+  "build": "Stage 2 actor diagnostic",
+  "software": "Six-actor pace +44.45%. Soak exited to NextZXOS. Seven trainers, 128 subsets.",
   "hardware": "Untested",
-  "next": "Review compact atlas publication across all figure writers.",
+  "next": "Fix the busy slowdown and soak exit, then publish world effects and the shop cursor.",
   "evidence": {
    "functional": {
-    "level": "host",
-    "scope": "SkoolKit captured game states, 1,152 comparisons over 128 trainer subsets. Original game only.",
-    "artifact": "build/evidence/cheats.log"
+    "level": "integrated",
+    "scope": "128 subsets, 500 fields each in OverSpec. Selected and default bytes, active slots and knight movement checked.",
+    "artifact": "build/evidence/round2-trainer-play.log"
    },
    "integration": {
     "level": "integrated",
-    "scope": "Original TOSEC tape and trainer-only NXC through the OverSpec menu. All off and all on.",
-    "artifact": "build/Firelord trainer diagnostic.nxc"
+    "scope": "Original retail tape, loading picture and actor diagnostic through the OverSpec menu with all trainers off and on.",
+    "artifact": "build/Firelord actor diagnostic.nxc"
    },
    "timing": {
-    "level": "host",
-    "scope": "Original RZX timing census only. No converted-game pace measurement.",
-    "artifact": "build/evidence/FIRELORD_FIRST.RZX.pace.json"
+    "level": "integrated",
+    "scope": "JNext FIRST frame 541, 540 comparable updates. +44.45% whole, +100.04% worst window. First position difference at update 560. Retail soak returned to NextZXOS. The 300-frame retail flicker check passed.",
+    "artifact": "build/evidence/round2-pace.json"
    },
    "display": {
-    "level": "host",
-    "scope": "Clipped actor tile reconstruction, including independent shared-owner decoding. No production sprite output.",
-    "artifact": "build/evidence/FIRELORD_FIRST.RZX.atlas"
+    "level": "assembled",
+    "scope": "Actor lists from three RZXs, 22,741 isolated presentations with persistent Next slots. Compared colours, occupied pixels, enabled slots and original ULA. World and shop hardware publication pending.",
+    "artifact": "build/evidence/FIRELORD_FIRST.hardware-slots.json"
    },
    "hardware": {
     "level": "not assessed"
@@ -143,6 +155,17 @@
    "revision": 2,
    "target": "Last actor call at 8252.",
    "phases": []
+  },
+  {
+   "application": "firelord.restore-owners",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "Scenery restores over live XOR pieces in the six-entry actor list.",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
   }
  ],
  "results": [
@@ -159,6 +182,13 @@
    "check": "Skip the call with no state divergence",
    "scope": "216 update comparisons including one divergent input/runaway.",
    "evidence": "build/evidence/skip-last-actor.json"
+  },
+  {
+   "application": "firelord.restore-owners",
+   "status": "pass",
+   "check": "Compare decoded actor pixels and enabled slots against native XOR and foreground stores",
+   "scope": "Three original archive RZXs, comparing complete actor lists in isolation on the Next core.",
+   "evidence": "build/evidence/FIRELORD_FIRST.hardware-slots.json"
   }
  ],
  "feasibility": {
@@ -177,7 +207,16 @@
    "coverage": "160 original store PCs plus three clean-title attributes. Actor-list overlap and save/restore, both endings and controlled trial, magic-place and charm hint.",
    "result": "Full figure masks fail on XOR overlap and restores. The shared oracle finds 1,290 clipped shapes absent from 659 clean patterns in FIRST. Source graphics are mutable."
   },
-  "decision": "Hold the clash fix at feasibility. Supply the seven-trainer diagnostic separately. No registry match for a production engine.",
-  "next_experiment": "Review and implement an atlas selector for live producer state and slot publication for every actor and tile effect. Require zero decoded-pixel, owner and logical-attribute differences, maximum 128 slots, and the documented whole-run and each-third timing and interrupt limits."
- }
+  "decision": "Hold release at the integrated actor diagnostic. Busy gameplay exceeds the pace limit and the soak exits to NextZXOS. The shop cursor, OR component and tile effects still use the ULA.",
+  "next_experiment": "Reduce six-actor update time against FIRST frame 541 and budget the fastest 20-update windows. Recheck contended timing, then implement independent publication at the world and trading writers."
+ },
+ "data": [
+  "asm/firelord_hooks.asm",
+  "docs/profiles/firelord.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm"
+ ]
 }
