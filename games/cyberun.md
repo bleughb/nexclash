@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1, rendering feasibility, 2026-11-28. Source freeze `add-cyberun` at `e759250f`. Owner decisions complete. Maintainer commits.
-Start with the two directed cargo recordings under `reference/cyberun`, the producer addresses below and PLAYBOOK 3d. Build an independent per-pixel reference for one scrolling encounter. Compare it with both direct ship writes and object writes before implementing a release engine.
-The owner's test folder contains a trainer diagnostic with the original ULA renderer. The colour fix still needs an implementation and proof.
+Stage 2 prototype, 2026-11-28. Base checkout `3ddf2f5d`. The owner can play the stage 1 trainer diagnostic. The release gate remains open.
+
+Resume at [Atlas publication and timing](#atlas-publication-and-timing). Reproduce the machine-play update at frame 3880 and the stock pattern replacement at frame 2283. Replace the search for damaged pieces with a lookup indexed by source pose, phase and the affected rows. Stage replacements before the beam reaches the old slots. Keep native game RAM readable and compare the actual figure colours and scenery in the integrated build.
 
 ## Inputs and coverage
 
@@ -59,6 +59,38 @@ On the first 100 recorded frames of the cut, skip $951E and feed outside input/R
 
 Use accelerated original plot work to fund any new work and pad to original pace. No measured idle interval is available. Cached sprite patterns and batched attribute writes are candidates. Classic DMA can upload pre-expanded bytes. Core-gated 3.03.00 DDMA can copy rectangles, but neither DMA path performs these per-bit shifts, erase/OR operations or ownership decisions. Measure mapping, setup, stalls, cache misses and the CPU fallback against whole updates. Timing and slot occupancy for a replacement are open.
 
+## Atlas publication and timing
+
+The retail graphics compiler in `nexclash/cyberun.py` prepares 4-bit Next patterns before play. The call at $C0BB also enters $A303, bypassing $AD1B. Its particle identity comes from the pair pointer at $C0E8, and its attribute paint is $C0C4. The short/wide effect at $B336/$B356 has a separate draw and erase. The ship includes its writable part composite, optional cargo, facing and attachments.
+
+**Source check.** Across the five owner recordings and two directed recordings, 64 of 90 object specifications ran. Their atlas contains 197 distinct patterns. All 43,027 observed object draws matched the pre-OR stroke and the projected footprint after fade and clipping. The trace covered 1,723 wrapped inputs, 588 faded inputs and 2,583,575 destination transfers. The atlas matched 6,060,528 native pre-fade ink-bit events and 5,489,205 copied ink-bit events. The independently composed ship matched all 819,420 sampled source bytes in 5,804 draws across 11 observed part/cargo configurations.
+
+**Ownership and bounds.** The host replay calls the shared OwnerPlane on source ink and erase masks. It copies labels through the live-to-scratch and scratch-to-live LDIs. It tracks scenery cells separately from identified figure paints. It checked 7,201,946 bitmap stores and 5,148,700 original screen reads over 39,406 frames. Both directed recordings start mid-game. Their initial visible bitmap is known, but pre-existing owners are unknown. The read check follows the native game and mirrors other writes. It does not establish which colours an integrated shadow ULA would display.
+
+Leaving a complete object pose in place until its next draw produced excess lit pixels at 10,126 of 11,460 update entries. A fragment publisher kept only surviving ink. The first 2,768-shape dictionary used 247 screen-aligned slots at its cavern peak, or 156 after aligning to figures. Adding staggered fragments and actual ship bounds brought the larger tests close. With 5,624 shapes and an off-grid search, 29 updates still exceeded 128 slots. Truncating the stock 184-slot plan at frame 5858 lost 263 figure bits.
+
+The build-time `fragment_bank` function reproduced all 12,288 shape IDs and 1,572,864 pattern bytes of the independently packed test atlas. The final dictionary includes rotating fade variants from the original table at $A2FA. The host selected 12,288 source-derived patterns, occupying 1,572,864 bytes at 128 bytes per pattern. Four difficult updates needed another search from a different corner of the same pattern. Neither replay pixels nor precomputed recording schedules are sources for the pattern art. The test feeds host-planned packets to the assembled publisher at $386E. The largest result used all 128 slots.
+
+| Recording | Frames | Update entries | Peak slots after repair | Figure samples at returns |
+|---|---:|---:|---:|---:|
+| jon1 | 13,517 | 3,980 | 128 | 3,441,627 |
+| jon3 | 15,818 | 5,063 | 114 | 4,285,980 |
+| jon4 | 2,530 | 754 | 127 | 968,053 |
+| jon5 | 1,073 | 236 | 83 | 302,075 |
+| m1 | 6,068 | 1,255 | 127 | 1,244,238 |
+| Directed pickup | 50 | 36 | 52 | 36,568 |
+| Directed delivery | 350 | 136 | 65 | 187,609 |
+
+The Z80 publisher restored the caller's speed, atlas window and selected NextReg. The simulator decoded all 128 attribute records and the patterns after each packet. All 11,460 masks matched across 10,466,150 figure samples, with zero extra enabled slots. Forcing the wrong pattern half or omitting retirement failed the controls. These checks cover binary figure geometry. Original RGB, opaque black detail, scenery colours, scanout and unclassified writers remain open.
+
+**Live timing blocker.** The host examined 812,785 candidates in the last fallback alone at m1 frame 3880. It already tries the largest groups first and stops as soon as it fits. The original game used 377,148 T for that update. At 28 MHz the whole interval allows 3,017,184 cycles. Even one seven-cycle byte read per candidate would use 5,689,495 cycles, before comparing any shapes, game logic or publication. At jon4 frame 1845 the corresponding counts are 281,491 candidates and 1,749,584 available cycles. This rules out a direct Z80 implementation of this search. A build-time index for surviving pieces, with time charged only to changed rows, needs a new measurement.
+
+**Paced hook.** The isolated wrapper leaves the original 45-T empty return at $AD1B and replaces the $AD24 jump on nonempty calls. It runs the original $A303 plot and the publisher at 28 MHz, then calls the shared limiter. The fixture supplies the original duration and cold-cache packet. Across 290 cases at four incoming speeds, 1,160 returns restored speed and paging, matched 24 CPU fields and matched the compared RAM outside the two target bytes and 64 bytes below incoming SP. The 13,750 native screen reads per clock setting matched in address, value and order. All 23 empty examples took their original 45 T at the baseline speed. At that speed 105 of 290 cold windows exceeded +2%. With a zero time target, one 3,751-T call still took 3,832.25 T. Unrolled CPU pattern writes reduced that count from four. The full game needs a live duration target, including the cost of the entry/exit code and retained cache. Cold-call results do not measure the release gate over a run or each third.
+
+**Publication blocker.** There were 66,273 pattern uploads and 280,086 changed slot records. Of those uploads, 589 reused a half still visible in the preceding picture. In stock probe frame 2283, slot 65 still selected half 11 when a port write briefly set (108, 91). Both endpoint masks were clear there. This proves the intermediate sprite state. Whether the beam sampled it was not measured. Ordinary DMA could shorten the linear uploads. Core-gated DDMA could help a shadow-screen copy. Neither operation selects surviving patterns, supplies missing colours or by itself coordinates the two display layers.
+
+The private design workspace contains `replay_round2.sh` and the recorded counters. Release still requires a game-driven planner, separately displayed scenery, coloured slot comparison, raster-safe commits, full live screen-read and state equivalence, and the whole-run/thirds pace, interrupt-gap, soak and flicker checks. A stamped sprite NXC, its 16 trainer combinations, the OverSpec menu-to-play captures and board testing follow those checks.
+
 ## Trainers
 
 The private diagnostic uses kind-appropriate trainer entries, all off initially, with no selection cap. The archive POKEs are in the reference folder. The checked POK adds the owner's ship trainer. Each patch site was compared with the TOSEC original.
@@ -105,6 +137,9 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 
 ## Lessons
 
+- [local: Cyberun atlas] Measured complete source-pose matches even when subsequent erases leave only small fragments. The fade table belongs in the ahead-of-play atlas.
+- [local: Cyberun publication] Decoded a wrong intermediate bit during a live pattern-half replacement even though the completed pictures matched.
+
 - [local: Cyberun renderer] Observed two consumers of the same rectangle: native gameplay sees the composed bitmap, while hardware sprites need the pre-OR stroke and the scenery colour underneath it.
 - [local: Cyberun cargo] Demonstrated separate ship-art and cargo states. The game itself marked the cargo taken, carried it and advanced the dock counter with the third part absent.
 - [local: Cyberun trainer] Observed the enemy-count archive label targets the death counter. The documented hit and fuel checks both start it.
@@ -119,6 +154,9 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 
 ## Technique use
 
+- patch.pixel-ownership: used to carry the ink owner through both ends of the dirty rectangle and compare surviving patterns.
+- patch.pace-limiter: used in the assembled rectangle window with a host-supplied original duration and the caller's speed restored.
+
 - detect.buffer-layout-producer: used to follow the ULA rectangle through the scratch page and back to screen.
 - detect.pacing-structure: used to locate the main update and measure idle time and even-port writes.
 - detect.routine-removal: used to compare original state with both draw calls skipped separately.
@@ -128,3 +166,5 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 ## Stage log
 
 2026-11-28, intake and stage 1 feasibility, approximately 15 minutes, one owner brief, no new decision round. Source e759250f, no Git writes per owner. The per-pixel reference and a timed renderer are the next proof boundary.
+
+2026-11-28, round 2. Reached stage 2 with assembled packet and timing probes. The host fits all seven routes within 128 slots. Live pattern selection and scanout block the release. The original-renderer trainer diagnostic remains the player copy.

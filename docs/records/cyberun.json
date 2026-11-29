@@ -56,10 +56,18 @@
   "green_beret",
   "nxc",
   "nextboot",
-  "rzx"
+  "rzx",
+  "cyberun",
+  "pixel_ownership",
+  "hooklib"
  ],
- "own_modules": [],
- "data": [],
+ "own_modules": [
+  "cyberun"
+ ],
+ "data": [
+  "asm/cyberun_hooks.asm",
+  "docs/profiles/cyberun.json"
+ ],
  "rebuild": null,
  "verify": null,
  "outputs": {
@@ -70,19 +78,20 @@
  },
  "repro": [],
  "checks": [],
- "excluded": "Stage 1. The diagnostic uses the original renderer. A clash-fix rebuild and a per-event verifier are pending.",
+ "excluded": "Stage 2 probe. Host-planned atlas masks pass at publication returns. Live selection exceeds the displaced time and an intermediate pattern write exposes stray ink.",
  "status": {
   "title": "Cyberun",
   "engine_col": "Dirty rectangles and direct ULA plots (cyberun.md)",
-  "build": "Stage 1. Original-renderer trainer diagnostic only.",
-  "software": "39,006 supplied frames, 400 directed cargo frames. All 16 trainer selections booted and played. Sprite extraction and attribute overlay failed the overlap tests.",
+  "build": "Stage 2 atlas publisher and paced plot probe. Trainer diagnostic playable.",
+  "software": "11,460 host-planned masks matched at return, peak 128 slots. Live packing and interim publication fail.",
   "hardware": "Untested",
-  "next": "Track source strokes and scenery colours separately. Prove original screen reads and update pace."
+  "next": "Index damaged pieces by source pose and stage the two display layers together. Prove live pace and colours."
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/cyberun.md#state-and-pace"
+    "games/cyberun.md#state-and-pace",
+    "games/cyberun.md#atlas-publication-and-timing"
    ],
    "coverage": "195 original updates in 500 cavern frames.",
    "result": "0 detected idle T, median 164416 T per update, 1163 AD1B calls."
@@ -90,13 +99,14 @@
   "dependencies": {
    "evidence": [
     "games/cyberun.md#pixel-ownership",
-    "games/cyberun.md#state-and-pace"
+    "games/cyberun.md#state-and-pace",
+    "games/cyberun.md#atlas-publication-and-timing"
    ],
    "coverage": "Three owner replay cuts and one directed dock run. Skip comparisons on the first 100 frames of the cavern cut.",
    "result": "Changed bits missed 2616 object source bits and using the blended byte added 27782 in the cavern cut. 92/137 object skip intervals diverged outside the screen/dead stack."
   },
-  "decision": "Pause the release engine. Both the blended bitmap and the cell ink are ambiguous. Keep the native bitmap available to gameplay.",
-  "next_experiment": "Trace the two plot families before OR and rebuild visible scenery colours independently. Require zero unexplained owner/colour differences and equal screen reads before timing an integrated update."
+  "decision": "Retain the assembled prototype. The static art fits all seven observed routes after host-side packing. A live search and an immediate commit fail the timing and interim display requirements.",
+  "next_experiment": "Index surviving pieces by source pose and affected rows. Recheck m1 frame 3880 within the original update, and jon1 frame 2283 between the first upload and last binding."
  },
  "techniques": [
   {
@@ -122,6 +132,27 @@
    "target": "Calls at $951E and $C4E1",
    "phases": [],
    "owns": {}
+  },
+  {
+   "application": "atlas",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "Rectangle, direct and effect ink owners through destructive writes",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "window",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "Isolated native $A303 with host-prepared atlas packet and measured original duration",
+   "phases": [
+    "entry",
+    "exit"
+   ]
   }
  ],
  "results": [
@@ -145,6 +176,34 @@
    "status": "fail",
    "scope": "100-frame cavern comparison, each site separately",
    "evidence": "games/cyberun.md#state-and-pace"
+  },
+  {
+   "application": "atlas",
+   "check": "binary geometry and enabled slots at packet return",
+   "status": "pass",
+   "scope": "Host-planned packets for 11460 update entries across seven recordings. 10466150 covered samples. No RGB or physical scanout comparison.",
+   "evidence": "games/cyberun.md#atlas-publication-and-timing"
+  },
+  {
+   "application": "atlas",
+   "check": "interim display",
+   "status": "fail",
+   "scope": "Native-model sprite port writes, jon1 frame 2283. Slot 65 shows a bit outside both endpoint masks.",
+   "evidence": "games/cyberun.md#atlas-publication-and-timing"
+  },
+  {
+   "application": "window",
+   "check": "captured call state and native screen reads",
+   "status": "pass",
+   "scope": "290 captured cases, four caller clocks, supplied packet and duration. 24 CPU fields plus compared RAM and screen reads.",
+   "evidence": "games/cyberun.md#atlas-publication-and-timing"
+  },
+  {
+   "application": "window",
+   "check": "original pace with live pattern selection",
+   "status": "fail",
+   "scope": "m1 frame 3880 would require 5689495 cycles even for one seven-cycle read per fallback candidate. Whole original update allows 3017184 cycles at 28 MHz.",
+   "evidence": "games/cyberun.md#atlas-publication-and-timing"
   }
  ],
  "diagnostic": {
@@ -202,5 +261,38 @@
   "ship_on_cargo_deliveries": 8,
   "stock_ship_cargo_controls": 8,
   "evidence": "games/cyberun.md#diagnostic-verification-and-delivery"
+ },
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_pixel_ownership.asm"
+ ],
+ "atlas_probe": {
+  "source": "3ddf2f5d",
+  "recorded_frames": 39406,
+  "object_specifications": 90,
+  "observed_specifications": 64,
+  "object_draws": 43027,
+  "native_pre_fade_ink_events": 6060528,
+  "projected_ink_events": 5489205,
+  "projected_transfer_bytes": 2583575,
+  "ship_draws": 5804,
+  "ship_source_bytes": 819420,
+  "prebuilt_pattern_halves": 12288,
+  "pattern_bytes": 1572864,
+  "host_planned_pictures": 11460,
+  "figure_bit_samples": 10466150,
+  "return_mask_errors": 0,
+  "stale_slot_counts_at_return": 0,
+  "peak_slots": 128,
+  "pattern_uploads": 66273,
+  "attribute_records_written": 280086,
+  "evictions_visible_at_entry": 589,
+  "host_checked_screen_reads": 5148700,
+  "paced_cases": 290,
+  "speed_returns": 1160,
+  "native_reads_per_speed": 13750,
+  "baseline_cold_windows_over_2pct": 105,
+  "evidence": "games/cyberun.md#atlas-publication-and-timing"
  }
 }
