@@ -123,7 +123,7 @@
   "build": "Original graphics. Both Ocean loads from memory, seven trainer choices.",
   "software": "28 tape reads, 128 trainer selections. Two OverSpec cores reached the ending from the NXC menu.",
   "hardware": "Untested",
-  "next": "Match chapter 5 helicopter scanout and its ending painter, then integrate chapter 6 and fix the 13 warehouse movement frames.",
+  "next": "Chapter 6 from tape, then the 13 warehouse movement frames, then the whole-game gate, cheat matrix and sprite stamp.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -131,15 +131,15 @@
    },
    "display": {
     "level": "host",
-    "scope": "Chapter 4 matched all 12,540 complete reference frames over two routes and cores. Chapter 5 differs during helicopter scanout and the ending. Warehouse movement still differs on 13 of 5,089 frames per core."
+    "scope": "Chapters 4 and 5 matched all 7,101 reference frames per run over two routes and two cores, the helicopter cable rows by Ocean's own write. Chapter 6 still lacks sprites. Warehouse movement still differs on 13 of 5,089 frames per core."
    },
    "integration": {
     "level": "integrated",
-    "scope": "The tape pilot installs the walking renderer on side two. A separate chapter 5 trial runs its rope renderer from the BK3 tape image. The road menu run remains the last whole-game traversal."
+    "scope": "The tape pilot installs the walking renderer after BK0 and the rope renderer after BK3 on side two. The road menu run remains the last whole-game traversal."
    },
    "timing": {
     "level": "host",
-    "scope": "Both chapter 4 routes matched every update, random read and accepted interrupt on both cores. In the chapter 5 trial all 1,625 reads and 1,821 updates on the main route matched Ocean."
+    "scope": "Through chapters 4 and 5 both routes matched all 3,110 accepted interrupts, 1,625 random reads and 3,685 update sites on both cores."
    }
   }
  },

@@ -266,10 +266,12 @@ class TapeStreetPatch(TimedStreetPatch):
         snap.banks[2] = bytes(bank)
 
 
-def build_tape_pilot(start, tape, dest, *, warehouse_rows=False, road_sprites=False, later_sprites=False):
+def build_tape_pilot(start, tape, dest, *, warehouse_rows=False, road_sprites=False, later_sprites=False,
+                     rope_sprites=False):
     dest = Path(dest)
     blocks = darkman.tape_blocks(tape)
     patch = TapeStreetPatch(blocks)
+    later_sprites = later_sprites or rope_sprites
     if warehouse_rows or road_sprites or later_sprites:
         from . import darkman_rows
         darkman_rows.install(patch, blocks)
@@ -279,6 +281,9 @@ def build_tape_pilot(start, tape, dest, *, warehouse_rows=False, road_sprites=Fa
     if later_sprites:
         from . import darkman_tape_later
         darkman_tape_later.install(patch, blocks)
+    if rope_sprites:
+        from . import darkman_tape_rope
+        darkman_tape_rope.install(patch, blocks)
     snap, *_ = z80tonex.convert(str(start), str(dest), quiet=True, patch=patch)
     banks = darkman.nxc.nex_banks(dest.read_bytes())
     for number in (z80tonex.ROM48_BANK, z80tonex.ROM128_0_BANK):

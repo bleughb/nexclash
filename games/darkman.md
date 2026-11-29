@@ -2,7 +2,15 @@
 
 ## Next session
 
-Stage 2. Chapter 4 passes from tape. Chapter 5 preserves the game clock but the helicopter crosses the beam mid-draw. Finish its row timing and its ending figure before moving to chapter 6 and the warehouse switch.
+Stage 2. Chapters 4 and 5 pass from tape with `build_tape_pilot(..., rope_sprites=True)`. Next: chapter 6 from tape (its walking figures, its own atlas, the first flip on Ocean's tick), then the 13 warehouse movement frames, then the whole-game gate, cheat matrix, stamp and `Darkman.nxc`.
+
+## Round 11 chapter 5 in the engine
+
+`nexclash/darkman_tape_rope.py`, `asm/darkman_tape_rope.asm` and `docs/profiles/darkman_tape_rope.json` install chapter 5 after the side-two BK3 checksum. It is the round 10 trial code minus dead bytes. On both cores and both keyboard routes all 7,101 frames from 12,171 to 19,271 match the native reference, with all 3,110 interrupts, 1,625 random reads, 3,685 update sites, the $5C68 exit and 48 ending painter calls. Pace changed 0.00%.
+
+Ocean's helicopter painter can fall behind the beam in the cable rows (helicopter rows 30 to 39, X 16 to 23) and catch up below them. On frame 18,514 a sprite showed 50 cable pixels one frame early. Those cells are bright cyan on black, the sprite's own colours. Where that holds and no other sprite lies under the rows, the sprite leaves them transparent and Ocean's screen write shows them on the native frame (patch.xor-overlay-keep-ula). It applied on 2,633 frames per run (98,120 pixels, one 8 by 10 box each). Without the covering-sprite guard 586 frames failed. `cable_unit_tests()`: 13 guard cases and a negative control.
+
+Chapter 6 still runs the chapter 4 hooks with the chapter 4 atlas. Its figures do not appear as sprites. Interrupts are accepted one tick off from frame 21,083, and by frame 21,300 the actor table at $AF3F differs from native. Chapter 6 runs from frame 21,082 to 23,504.
 
 ## Round 9 walking and rope scenes
 
@@ -20,25 +28,15 @@ The first chapter 4 pilot matched 3,580,048 opaque samples on its own timeline. 
 
 ## Round 7 warehouse scanout
 
-With `build_tape_pilot(..., warehouse_rows=True)`, hidden sprites are ready before damage and refills. Both cores returned $69 and $2F at the original ticks. The two damage routes matched all 1,668 and 1,616 reads through the keyboard game-over exit. Completed switches passed 3,988,976 opaque pixel checks. The movement route still differs on 13 of 5,089 frames. Frame 6,294 has six wrong pixels on one line. Ocean changes the bitmap while that line still carries sprites prepared during the previous scanline.
+With `warehouse_rows=True`, hidden sprites are ready before damage and refills. The two damage routes matched all 1,668 and 1,616 reads to game over, and 3,988,976 opaque pixel checks. The movement route differs on 13 of 5,089 frames: on frame 6,294 six pixels of one line, where Ocean switches the bitmap mid-line and the line still carries sprites prepared during the previous line.
 
-## Round 6 warehouse and continuous menu runs
+## Rounds 4 to 6 timing, photo rounds and menu runs
 
-From the NXC menu, energy, level 1 skip and Ocean's title code reached six chapters, photo scenes 0/1/2 and the ending at frame 23,574 on both OverSpec cores. Both tape halves ran from memory. Chapters 3 through 6 still used Ocean's graphics.
+From the NXC menu, energy, level 1 skip and Ocean's title code reached all six chapters, the three photo scenes and the ending at frame 23,574 on both cores, both tape halves from memory. Against a control with the same menu and banks, all 2,599 refresh reads on 3.02.05 and 2,609 on 3.03.03 matched in frame, tick, address and value. Four uncontended CRCs fund 112 frames of sprite preparation; both builds returned to $BF67 with R=$58 at frame 416.
 
-The control kept the same menu and bank layout with original rendering. All 2,599 refresh reads on 3.02.05 and 2,609 on 3.03.03 matched its frames, ticks, addresses, seeds and results, including all 635 warehouse reads per core. The control itself entered at different phases and first returned $19 and $61 respectively. Four uncontended CRCs fund 112 whole frames of sprite preparation. Both builds returned to $BF67 with R=$58 at frame 416, tick 190548 or 124551 respectively.
+Per photo background, 18 reads, 228 wakeups and 440 waits matched, with zero wrong pixels on 1,145 face draws and 440 cursor holds and erases. The second background needs a flash palette for two blue cells. The street matched 222 reads and 679 updates to the trained exit, and 253 reads and 1,536 updates to game over at frame 6,181. Removing one HALT fetch changed a read from $0D to $0E at the same tick.
 
-Without the title code, the previous route now returns the original $1E on both cores. Damage on frame 5,597 changes read 35 from $69 to $17. With different movement, damage on frame 6,293 changes read 267 from $2F to $72. Rebuilding the newly painted page on exposure consumes native HALT time. One wait had only 379 master ticks left. Zero wrong warehouse pixels in 360,700 opaque samples over 361 changes on 3.02.05 and 726,665 over 521 changes on 3.03.03.
-
-## Round 5 tape and photo verification
-
-Both cores matched 222 street reads and 679 updates to the trained exit. All-off matched 253 reads and 1,536 updates to game over at frame 6,181. Removing one fetch changed $0D to $0E at the same tick. Per photo background, 18 reads, 228 wakeups and 440 waits of 284,240 master ticks matched. Each had zero wrong pixels on 1,145 face draws, 440 cursor holds and 440 erases. The second background required a flash palette for two blue cells. Warehouse sprites matched 357,783 opaque samples over 359 screen changes. All 360 update frames and five state bytes matched. The first read on frame 5,498 returned the original $1E when Ocean's entry was restored.
-
-## Round 4 timing and stage changes
-
-Level 6 matched all 360 updates in 22.001739 s, including 354 three-frame and six four-frame intervals, 360 interrupts and 159 AY writes. Level 4 matched all 360 three-frame intervals in 21.88018 s, with 360 interrupts and 3,447 AY writes. Level 6 retained pattern pairs while either screen used them and batched actors at $8965. Across 2,000 frames per checkpoint the sprite port output matched 858,399 opaque observations on 635 level 6 changes and 871,950 on 528 level 4 changes.
-
-The street checkpoint put a fixed 14 MHz upload before Ocean's second interrupt wait. It accounted for 16,068 displaced HALT fetches, preserving R modulo 128 and keeping bit 7. JNext matched 360 update intervals and 116 natural random reads after phase alignment. OverSpec matched 396 wakeups and 112 reads. From the first complete draw, 1,017,723 opaque observations matched over 552 screen changes. The tape pilot's first read was still $70 against Ocean's $0D. Round 5 resolved that earlier divergence. The original first photo round supplied 405 cursor draw/wait/erase cycles, 970 face draws and 18 natural random reads across 1,621 input frames.
+The level 4 and 6 checkpoints matched 360 updates each (22.001739 s and 21.88018 s), with every interrupt and AY write, and 858,399 and 871,950 opaque observations. Level 6 keeps pattern pairs while either screen uses them and batches actors at $8965.
 
 ## Round 3 sprite checkpoints
 
@@ -137,6 +135,8 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 
 ## Lessons
 
+- [card patch.xor-overlay-keep-ula §Use / do not use] A sprite cannot copy a painter that races the beam: its rows change a line ahead and as a whole. Where the cells already show the sprite's colours, leave the racing rows transparent so the game's own write shows them. Check that no other sprite lies under them.
+- [local: Darkman] Build the chapter from the repository and byte-compare it with the proven trial NEX before re-running the audit. Here only dead bytes differed.
 - [local: Darkman] Compare the rope helicopter row by row. The beam can pass its wide section and the narrow section can catch up in the same frame. A correct final pose and an exact update clock miss that intermediate picture.
 
 - [local: Darkman] Check the finished frame too. Using three zero dashboard bytes at $AD37 for a fade gateway changed eight background pixels while every figure check passed.
@@ -151,7 +151,7 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 - patch.preserve-r: helped separate a difference in the street refresh-register input from differences in the enemy update. Pairing all 48 reads reproduced the sampled state.
 - patch.restore-speed: helped retain the caller clock on all four speed settings. The DMA and CPU fallback produced the same level 5 atlas.
 
-- patch.xor-overlay-keep-ula: helped: identified when an ink-only overlay is ineligible. The observed figures use masks. Keeping the native ULA is useful when the overlay also respects publication and later foreground masks.
+- patch.xor-overlay-keep-ula: helped twice: identified when an ink-only overlay is ineligible, and in round 11 fixed the helicopter's beam race exactly by leaving its cable rows to Ocean's write. The observed figures use masks. Keeping the native ULA is useful when the overlay also respects publication and later foreground masks.
 - detect.pacing-structure: helped locate two HALT waits and count accepted interrupts per update.
 - detect.routine-removal: helped frame the comparison between omitting figure writes, retaining page history and preserving later visible writers.
 
@@ -176,3 +176,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 2026-11-28, round 8. Integrated and verified the road from tape on two keyboard routes. The chapter 4 tape experiment passed its figure-mask check but changed the first screen-flip timing and subsequent random reads.
 
 2026-11-28, round 9. Chapter 4 passed the two tape routes. The chapter 5 trial matched native game timing. Its mid-draw helicopter and its ending painter still block the display check.
+
+2026-11-29, round 11. Moved the chapter 5 trial into the engine and fixed the helicopter cable with Ocean's own write. Chapters 4 and 5 match every frame on two routes and two cores. Chapter 6 remains on the chapter 4 hooks.

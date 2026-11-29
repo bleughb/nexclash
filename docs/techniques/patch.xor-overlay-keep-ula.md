@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.xor-overlay-keep-ula",
-  "revision": 2,
+  "revision": 3,
   "kind": "patch",
   "title": "Overlay: keep every ULA write, cover XOR figures with sprites",
   "question": "Can figures become sprites without changing a single screen byte the game reads?",
@@ -21,7 +21,7 @@
     "cross": ["sprites cover the figure's ink pixels from plot entry to exit (patch.display-atomic-switch)"]
   },
   "owns": {"mmu_slots": "param", "memory": "param", "sprite_ids": "param", "pattern_slots": "param"},
-  "examples": ["incredible_shrinking_fireman-add-OPUS", "cauldron"],
+  "examples": ["incredible_shrinking_fireman-add-OPUS", "cauldron", "darkman"],
   "sources": []
 }
 ```
@@ -33,7 +33,8 @@ front. Use when figures go in front and gameplay may read XOR figure pixels (the
 
 **Assumptions.** Figure pixels change only by their own plots, or every other writer is hooked.
 
-**Validation gap.** Fireman OPUS and Cauldron only; no masked or partial XOR images.
+**Validation gap.** Fireman OPUS and Cauldron only; no masked or partial XOR images. Darkman:
+masked rows that race the beam, cells already in sprite colours.
 
 ## Recognise
 - XOR figures logic may read, wanted in front (Fireman).
