@@ -101,8 +101,14 @@
   "engine_col": "cyclone (cyclone.md)",
   "build": "Test build with no added white outline. The helicopter and aircraft keep their enclosed white paper.",
   "software": "Five recordings matched across 9,851 frames. The hook checks passed 224 aircraft, 126 altitude and 42 flag cases.",
-  "hardware": "25c1b1e0 loads, runs and plays for a few minutes (user, 2026-10-21; not fully tested)",
-  "next": "full hardware pass (checklist: aircraft, map screen, crash, game over, speed); user paints the PAINTING_SPRITES sheet; per-pixel colour map + recolour"
+  "hardware": "KS3 (System/Next 26.11a): 1.4 (no white outline) played by the owner 2026-11-29, good; 1.3 played by the owner 2026-11-26, good",
+  "next": "full hardware pass (checklist: aircraft, map screen, crash, game over, speed); user paints the PAINTING_SPRITES sheet; per-pixel colour map + recolour",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.4 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:cyclone"
