@@ -14,6 +14,24 @@ pace_start:
         push hl
         HLIB_SPEED_IN_SP
         ENDM
+; Foreground bookkeeping can be interrupted inside the CTC reader or plot
+; estimator. Publish the incoming clock before selecting turbo. Each wrapper
+; still keeps its own restore value on the stack.
+        MACRO FOREGROUND_SAVE
+        push af
+        push bc
+        push de
+        push hl
+        ld bc,$243b
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        push af
+        ld (timing_clock),a
+        nextreg 7,3
+        ENDM
         MACRO RESTORE
         HLIB_SPEED_OUT_SP
         pop hl
@@ -45,22 +63,14 @@ pacing_units: srl h
         srl h
         rr l
         ret
-open:   call line
+open:   call net_time
         ld (fgline),hl
-        ld hl,(irqsum)
-        ld (fgirq),hl
         ret
-; DE = original duration in units of eight base T-states. Add savings to the
-; signed foreground balance. IRQ corrections have their own accumulator.
+; Charge the native target less elapsed foreground time, in eight-T units.
 close:  push de
-        call line
+        call net_time
         ld de,(fgline)
         call delta
-        ld de,(fgirq)
-        add hl,de
-        ld de,(irqsum)
-        or a
-        sbc hl,de
         call pacing_units
         ex de,hl
         pop hl
@@ -71,14 +81,14 @@ close:  push de
         ld (fgbalance),hl
         ret
 open_plot:
-        SAVE
+        FOREGROUND_SAVE
         ld hl,0
         ld (bus_sum),hl
         call open
         RESTORE
         jp e_prepare
 close_plot:
-        SAVE
+        FOREGROUND_SAVE
         ld a,($ecde)
         and 7
         add a,a
@@ -108,7 +118,7 @@ close_coal:
         djnz .more
         dec sp
         dec sp
-        SAVE
+        FOREGROUND_SAVE
         ld a,(coals)
         ld hl,2090
         ld de,135
@@ -125,7 +135,7 @@ close_coal:
         ret
 .more:  jp $95c6
 open_erase:
-        SAVE
+        FOREGROUND_SAVE
         call open
         RESTORE
         ld l,a
@@ -135,7 +145,7 @@ close_erase:
         dec hl
         dec hl
         djnz .more
-        SAVE
+        FOREGROUND_SAVE
         ld de,66
         call close
         RESTORE
@@ -152,11 +162,46 @@ start_irq:
         pop bc
         pop af
         SAVE
+        ld (irq_clock),a
         call line
         ld (irqline),hl
         ld hl,0
         ld (crushcost),hl
-        RESTORE
+        pop af
+        cp 3
+        jr nz,.clock
+        ; The interrupted PC is above the four saved register pairs. Only
+        ; the timing wrappers and their stall estimator use timing_clock.
+        ; The renderer handles its own row and prepare bursts in irq_mine.
+        ld hl,8
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,pace_start-1
+        or a
+        sbc hl,de
+        jr nc,.other
+        ld hl,map_entry-1
+        or a
+        sbc hl,de
+        jr nc,.timing
+        ld hl,plot_stalls-1
+        or a
+        sbc hl,de
+        jr nc,.other
+        ld hl,choose_clear-1
+        or a
+        sbc hl,de
+        jr c,.other
+.timing:ld a,(timing_clock)
+        jr .clock
+.other: ld a,3
+.clock: nextreg 7,a
+        pop hl
+        pop de
+        pop bc
+        pop af
         jp irq_mine
 start_crush:
         SAVE
@@ -196,34 +241,37 @@ finish_irq:
         ld a,(irqselect)
         ld bc,$243b
         out (c),a
-        RESTORE
-        jp irq_end_mine
-before_halt:
-        SAVE
-        call open
         pop af
-        push af
+        ld a,(irq_clock)
         nextreg 7,a
-.spin:  call line
-        push hl
+        pop hl
+        pop de
+        pop bc
+        pop af
+        jp irq_end_mine
+; Poll one deadline at turbo. Dividing the total elapsed time once per
+; poll keeps the fractional ticks that were lost when summing short polls.
+; Retire only the IRQ credit observed by the successful poll. An IRQ at
+; the return boundary remains in the balance for the next update.
+before_halt:
+        FOREGROUND_SAVE
+        call net_time
+        ld (fgline),hl
+.spin:  call net_time
         ld de,(fgline)
-        call delta
-        ld de,(fgirq)
-        add hl,de
-        ld de,(irqsum)
         or a
         sbc hl,de
         call pacing_units
         ex de,hl
-        pop hl
-        ld (fgline),hl
-        ld hl,(irqsum)
-        ld (fgirq),hl
         ld hl,(fgbalance)
+        ld bc,(irqbalance)
+        add hl,bc
         or a
         sbc hl,de
-        ld (fgbalance),hl
-        ld de,(irqbalance)
+        ld de,(paid_irq)
+        or a
+        sbc hl,de
+        ld de,HALT_TRIM
         add hl,de
         bit 7,h
         jr nz,.done
@@ -232,20 +280,41 @@ before_halt:
         jr nz,.spin
 .done:  ld hl,0
         ld (fgbalance),hl
-        ld (irqbalance),hl
+        ld (paid_irq),bc
         RESTORE
         jp $943c
+; A handler between the CTC and accumulator reads invalidates the pair.
+; Retrying keeps that interrupt out of the foreground exactly once.
+net_time:
+        ld de,(irqsum)
+        call line
+        ld bc,(irqsum)
+        ld a,b
+        cp d
+        jr nz,net_time
+        ld a,c
+        cp e
+        jr nz,net_time
+        or a
+        sbc hl,de
+        ret
 ; Plot from the shift routine's entry to EC44, measured on the original.
 targets: dw 1519,1869,2223,2577,2935,2582,2228,1874
-IRQEXTRA equ 100
+; Eight base T-states per unit. The fixed IRQ allowance excludes measured
+; pickup/erase synchronization. HALT_TRIM is the measured residual after
+; switching the poll to the faster clock.
+IRQEXTRA equ 65
+HALT_TRIM equ 20
 fgline: dw 0
-fgirq:  dw 0
 irqsum: dw 0
 irqline: dw 0
 fgbalance: dw 0
 irqbalance: dw 0
+paid_irq: dw 0
 crushline: dw 0
 crushcost: dw 0
+irq_clock: db 0
+timing_clock: db 0
 irqselect: db 0
 coals: db 0
 bus_sum: dw 0
@@ -253,7 +322,7 @@ action_start_tick: dw 0
 action_native: dw 0
 action_elapsed: dw 0
 open_coal:
-        SAVE
+        FOREGROUND_SAVE
         call open
         xor a
         ld (coals),a
@@ -301,6 +370,7 @@ room_ready:
         ld hl,0
         ld (fgbalance),hl
         ld (irqbalance),hl
+        ld (paid_irq),hl
         pop hl
         ld a,($9649)
         jp $9437
@@ -556,7 +626,7 @@ plot_stalls:
         ex de,hl
         ret
 ; At room setup select the clear from the live pickup workload. The small
-; pass leaves the game's LDIR in place. Three or more pickup draws can
+; pass uses the native LDIR when grounded. Three or more pickup draws can
 ; spend more on sprite updates than the native clear and the HALT allow.
 choose_clear:
         push af
@@ -582,7 +652,7 @@ choose_clear:
         djnz .slot
         ld a,c
         cp 3
-        ld hl,$95b7
+        ld hl,light_clear
         jr c,.patch
         ld hl,clear_markers
 .patch: ld (clear_entry+1),hl
@@ -680,6 +750,29 @@ start_action:
         call line
         ld (action_start_tick),hl
         ret
+
+; Jump animation adds two short foreground erases. Clear the first 128
+; marker bytes with ordered word stores to leave time for their uploads.
+; The remaining LDIR has the original final pointers, count and flags.
+JUMP_CLEAR_BYTES equ 128
+light_clear:
+        push af
+        ld a,($848f)
+        or a
+        jr nz,.jump
+        pop af
+        jp $95b7
+.jump:  pop af
+        ld hl,0
+        DUP JUMP_CLEAR_BYTES/2,i
+        ld ($cf54+2*i),hl
+        EDUP
+        ld hl,$cf54+JUMP_CLEAR_BYTES
+        ld (hl),0
+        ld de,$cf55+JUMP_CLEAR_BYTES
+        ld bc,767-JUMP_CLEAR_BYTES
+        ldir
+        jp $95c4
         ASSERT $ <= $386e
         SAVEBIN "monty_extra.bin",$2b00,$-$2b00
 
@@ -1212,7 +1305,7 @@ interrupt_queue:
         ld l,a
         ld (small_cursor),hl
 .sync:  call dispatch
-        dw submit_small
+        dw irq_submit_small
         ret
 small_busy: db 0
 small_cursor: dw 0
@@ -1445,6 +1538,25 @@ finish_small:
         call submit_small
         xor a
         ld (small_busy),a
+        ret
+; A pickup or erase interrupted between ULA writes must publish its ready
+; pixels before the ISR draws. This work lies inside irqsum, so the
+; foreground clock excluded it. Debit the actual dispatch in the ISR.
+irq_submit_small:
+        call line
+        push hl
+        call submit_small
+        call line
+        pop de
+        call delta
+        call pacing_units
+        ld de,(DISPATCH_OVERHEAD+4)/8
+        add hl,de
+        ex de,hl
+        ld hl,(irqbalance)
+        or a
+        sbc hl,de
+        ld (irqbalance),hl
         ret
 submit_small:
         ld hl,(small_cursor)

@@ -2770,7 +2770,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "0d8d704da79d5220664fa54ff19cc1b4",
-    "sprites": "e7833f979dfb983579fad3e6cfc85a14"
+    "sprites": "1de678300cc8c7868bcf469af434dba8"
    },
    "proof": "differential",
    "variants": [
@@ -2782,7 +2782,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0d8d704da79d5220664fa54ff19cc1b4",
-      "sprites": "e7833f979dfb983579fad3e6cfc85a14"
+      "sprites": "1de678300cc8c7868bcf469af434dba8"
      }
     }
    ]

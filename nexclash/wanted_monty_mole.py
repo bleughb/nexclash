@@ -213,7 +213,7 @@ def check_boot(z80, path, patch, addr, length):
         page[top-16-8192:top-8192] = bytes(boot['mem'][i] for i in range(top-16, top))
         live = sum(bool(snap.read(0x964d + snap.read(a)) & 128 and
                         (snap.read(a+1) or snap.read(a+2))) for a in range(0xc53f, 0xc54e, 3))
-        target = patch.syms['clear_markers'] if live >= 3 else 0x95b7
+        target = patch.syms['clear_markers' if live >= 3 else 'light_clear']
         at = patch.syms['clear_entry'] + 1 - 8192
         page[at:at+2] = target.to_bytes(2, 'little')
         if mine:
@@ -657,8 +657,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             depth = 10 if label == 'e_attr_start' or label in ('e_title', 'e_floor') else 8
             if label in ('start_irq', 'irq_outside'):
                 depth = 20  # saved interrupt pairs, queue dispatch and its private-stack switch
-            elif label in ('open_plot', 'close_plot', 'open_erase', 'close_erase', 'start_crush', 'e_crusher_bright',
-                           'e_crusher_light', 'close_coal', 'open_coal', 'finish_irq', 'before_halt'):
+            elif label in ('close_plot', 'close_erase', 'close_coal'):
+                depth = 18  # saved target plus the nested net_time and CTC reads
+            elif label in ('open_plot', 'open_erase', 'start_crush', 'e_crusher_bright', 'e_crusher_light',
+                           'open_coal', 'finish_irq', 'before_halt'):
                 depth = 16
             elif label in ('e_coal', 'e_last_row', 'e_rows'):
                 depth = 12
@@ -790,6 +792,47 @@ def interrupt_row_tests(patch, sample):
             hw.event(0xec1b, m, r, observe=interrupt)
             if hw.speed != speed or word(hw.alt, hw.cursor) != original_cursor+3:
                 c['completed interrupted row differs!'] += 1
+    return c
+
+
+def interrupt_pace_tests(patch, sample):
+    """Interrupt the foreground CTC reader and stall estimator at each caller clock."""
+    c = Counter()
+    memory, regs = sample
+    for speed in range(4):
+        for label in ('pace_start', 'plot_stalls'):
+            hw = Hardware(patch)
+            hw.speed = speed
+            inputs = list(regs)
+            inputs[26] = 1
+            fired = False
+
+            def interrupt(state, pc):
+                nonlocal fired
+                if fired or pc != patch.syms[label]:
+                    return
+                fired = True
+                r = state.sim.registers
+                saved = list(r)
+                if not r[26] or state.speed != 3:
+                    c['pace window disabled or wrong clock!'] += 1
+                r[12] -= 2
+                state.mem[r[12]:r[12]+2] = pc.to_bytes(2, 'little')
+                r[24], r[26] = 0x8f9f, 0
+                while r[24] != 0x8fa7:
+                    state.step()
+                if state.speed != speed:
+                    c['mine handler inherited pace clock!'] += 1
+                r[24] = 0x9048
+                while r[24] != pc or r[12] != saved[12]:
+                    state.step()
+                if state.speed != 3 or any(r[i] != saved[i] for i in CMP):
+                    c['pace window resumed incorrectly!'] += 1
+
+            hw.event(0xec44, memory, inputs, observe=interrupt)
+            if not fired or hw.speed != speed:
+                c['pace interrupt or clock restore missed!'] += 1
+            c['pace interrupt clock cases'] += 1
     return c
 
 
@@ -957,6 +1000,7 @@ def unit_tests(patch, states):
                 c['speed, IFF or paging restoration!'] += 1
             c['clock and IFF cases'] += 1
 
+    c.update(interrupt_pace_tests(patch, states[0xec44][0]))
     c.update(secondary_interrupt_tests(patch, states))
     c.update(deferred_interrupt_tests(patch, states[0xec15][0]))
     if states.get(0xec1b):
@@ -1042,9 +1086,6 @@ on execute 0x943d do
   dump_mem 0x9647 8
   dump_mem 0x5c76 8
 end
-on execute 0x943d when u == 2000 do
-  exit 0
-end
 """
     def samples(path):
         line_bytes = re.compile(r'\] (?:0x)?([\da-fA-F]{4}): ((?:[\da-fA-F]{2}(?: |$))+)')
@@ -1058,9 +1099,10 @@ end
                     result[-1][1].extend(bytes.fromhex(found[2]))
         return result
 
-    def compare_pair(folder, seed, commands, label):
+    def compare_pair(folder, seed, commands, label, count=2000):
         folder.mkdir()
         say('Independent start: '+label)
+        commands += f'on execute 0x943d when u == {count} do\n  exit 0\nend\n'
         jobs = []
         for name, patch in [('control', OriginalROM()), ('sprites', Patch())]:
             nex = folder / (name + '.nex')
@@ -1071,24 +1113,25 @@ end
             return False
         original, patched = (samples(folder / name / 'run.log') for name in ('control', 'sprites'))
         for run in (original, patched):
-            if (len(run) != 2000 or run[0][0][1:3] != (1, 1) or
+            if (len(run) != count or run[0][0][1:3] != (1, 1) or
                     any(seq != n or seen != 1 or len(data) != 7232
                         for n, ((seq, _, _, seen, _), data) in enumerate(run, 1))):
                 say('Independent play returned incomplete update, interrupt, screen or state samples.')
                 return False
         unequal = [n for n, ((a, x), (b, y)) in enumerate(zip(original, patched), 1)
                    if a[:3] != b[:3] or x != y]
-        say('Independent play: %d/2000 updates matched screen, state and interrupt counts. First difference: %s.' %
-            (2000-len(unequal), unequal[0] if unequal else 'none'))
+        say('Independent play: %d/%d updates matched screen, state and interrupt counts. First difference: %s.' %
+            (count-len(unequal), count, unequal[0] if unequal else 'none'))
         for name, run in [('original', original), ('build', patched)]:
             _, acks, mine, _, _ = run[-1][0]
-            say('%s after 2000 updates: %d interrupt acknowledgements, %d mine handler entries.' %
-                (name, acks, mine))
+            say('%s after %d updates: %d interrupt acknowledgements, %d mine handler entries.' %
+                (name, count, acks, mine))
         # The seed is already at HALT. Its initial absolute CYCLE includes the
         # loader. From update 2 both clocks start at the previous waking IRQ.
         phase = [(a[0], a[4], b[4]) for (a, _), (b, _) in zip(original[1:], patched[1:])
                  if a[4] != b[4]]
-        say('HALT arrival: %d/1999 intervals matched the original in 28 MHz ticks.' % (1999-len(phase)))
+        say('HALT arrival: %d/%d intervals matched the original in 28 MHz ticks.' %
+            (count-1-len(phase), count-1))
         if phase:
             n, expected, actual = phase[0]
             say('First HALT timing difference before update %d: original %d, build %d ticks.' %
@@ -1128,23 +1171,33 @@ end
             return False
         indoor_ok = compare_pair(folder / 'indoor', seed, script, 'indoor HALT')
         title_ok = compare_pair(folder / 'title', z80, script + '\n'.join(title_commands) + '\n', 'title')
+        games = _profile_path().parents[2] / 'games'
+        title_profile = games / (RECORD + '.jnext.json')
+        jump_profile = games / (RECORD + '_kempston.jnext.json')
+        jump_inputs = jnext.Script(0)
+        jump_inputs.update_input(jnext.schedule(jnext.load_profile(jump_profile), 600, unit='update'), 0x943d)
+        jump_ok = compare_pair(folder / 'jump', seed, script + jump_inputs.text(), 'Kempston jump', 601)
         from . import pace
-        folder_title = folder / 'title'
-        output = folder / 'pace'
-        profile = _profile_path().parents[2] / 'games' / (RECORD + '.jnext.json')
-        pace.main([str(folder_title / 'sprites.nex'), '--original', str(folder_title / 'control.nex'),
-                   '--profile', str(profile), '--updates', '2000', '--max-frames', '10000', '-o', str(output)])
-        measured = json.loads((output / 'pace.json').read_text())['result']
-        if not measured or measured['first_difference'] or measured['lockstep_upto'] != 2001:
-            say('Pace did not measure 2,000 updates in lockstep.')
-            return False
-        original, build = (pace.load(output / tag)[0] for tag in ('original', 'build'))
-        windows = pace.windows(original, build, 20, 2001)
-        penalties = [100 * (b/a-1) for _, _, a, b, _, _ in windows]
-        gap = measured['build']['gap'] - measured['original']['gap']
-        say('Pace: %d windows of 20 updates, %.3f%% to %+.3f%%. Interrupt gap change %+.3f ms.' %
-            (len(windows), min(penalties), max(penalties), gap))
-        return indoor_ok and title_ok and max(map(abs, penalties)) <= 2 and gap <= 5
+        ok = indoor_ok and title_ok and jump_ok
+        for route, profile, transitions in (('title', title_profile, 2000), ('jump', jump_profile, 600)):
+            pair = folder / route
+            output = pair / 'pace'
+            pace.main([str(pair / 'sprites.nex'), '--original', str(pair / 'control.nex'),
+                       '--profile', str(profile), '--updates', str(transitions), '--max-frames', '10000',
+                       '-o', str(output)])
+            measured = json.loads((output / 'pace.json').read_text())['result']
+            if not measured or measured['first_difference'] or measured['lockstep_upto'] != transitions+1:
+                say(f'Pace did not measure {transitions} {route} updates in lockstep.')
+                ok = False
+                continue
+            original, build = (pace.load(output / tag)[0] for tag in ('original', 'build'))
+            windows = pace.windows(original, build, 20, transitions+1)
+            penalties = [100 * (b/a-1) for _, _, a, b, _, _ in windows]
+            gap = measured['build']['gap'] - measured['original']['gap']
+            say('Pace %s: %d windows of 20 updates, %.3f%% to %+.3f%%. Interrupt gap change %+.3f ms.' %
+                (route, len(windows), min(penalties), max(penalties), gap))
+            ok &= len(windows) == transitions//20 and max(map(abs, penalties)) <= 2 and gap <= 5
+        return ok
 
 
 def auto(a, z80, name, out, say):

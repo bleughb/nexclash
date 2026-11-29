@@ -2,28 +2,31 @@
 
 ## Next session
 
-The next round is physical testing of version 1.0 on a Spectrum Next or NextTang. Open the NXC with the Gremlin tape beside it. Try O/P, Q/A and Space, then Kempston. Compare the outdoor scene, the room 19 white scenery beside the magenta enemy, moving floors, crushers, cliff falls, a death, restart and completion. Listen to the beeper. Try the five trainer switches with the colour fix on and off. Compare the crusher after jumping from a moving platform. Record the machine, core version and room for any difference.
+Test version 1.0 on a Spectrum Next or NextTang with the Gremlin tape beside the NXC. Try O/P, Q/A, Space and Kempston. Check the beeper, a jump from a moving floor near the crusher, room 19 beside the magenta enemy, a cliff fall, death, restart and completion. Try all five trainers with the fix on and off. Record the machine, core version and room.
 
 ## Version 1.0 software results
 
-The default build is the round 5 CTC-paced renderer. Both NEX files, built from the title and indoor starts, reproduce their tested prototype byte for byte. The title sprite NEX is 180,736 bytes, MD5 `e7833f979dfb983579fad3e6cfc85a14`. The independent control uses the unmodified game and the original 48K beeper ROM. The plain NEX uses the system ROM3.
+The title sprite NEX is 180,736 bytes, MD5 `1de678300cc8c7868bcf469af434dba8`. Both sprite builds reproduce the pace-test binaries. The control uses the original game and beeper ROM. The plain NEX uses system ROM3.
 
-The engine starts the two cascaded CTC counters after the final paging change and before restoring game registers. It retains the original ULA for game reads, displays scenery attributes separately and overlays figures in their game inks. It samples plot bus time, accounts for both moving-floor writers inside the interrupt, selects the word clear in rooms with at least three live pickups, and restores native speed for the beeper. The pinned assembly and profile include all timing code.
+The loader starts both CTC channels after paging. The renderer keeps the game-readable ULA, draws scenery separately and displays figures in their original inks.
 
 | JNext check | Result |
 |---|---|
 | Title input keyed to updates | 2,000 updates. Original 86.24 s, build 86.18 s. Whole run -0.07%, quiet -0.07%, middle 0.00%, busy -0.13%. All 100 windows of 20 updates lie between -0.83% and +0.10%. |
 | Interrupts and sound on the title route | Longest gap 259.6 ms original, 199.7 ms build. The meter counted 48 port FE writes per second and zero AY writes in both. |
 | Independent indoor and title runs | At all 2,000 updates per run the complete 6,912-byte screen, 320 sampled state bytes and both cumulative interrupt counts matched. Final acknowledgements and mine handler entries were 4,003 each indoors and 4,306 each from the title. |
-| Random soak | 15 emulated minutes, 45,000 frames per machine, seed 1. Build 1,318 and control 1,292 distinct pictures out of 1,801 each. Both reached play. No freeze, loop or crash. |
+| Indoor Kempston jump and climb | 600 updates took 24.14 s on both machines. All 581 overlapping 20-update windows ranged from -0.121% to +0.0994%. All 601 screen, game state and interrupt samples matched. Crusher Y was 167 at update 38. Each machine ended with 1,210 interrupt acknowledgements and mine-handler entries. |
+| Random soak | 15 emulated minutes, 45,000 frames per machine, seed 1. Build 1,278 and control 1,292 distinct pictures out of 1,801 each. Both reached play. No freeze, loop or crash. |
 | Flicker | Frames 800 through 1,099, seed 1. Zero out-of-step frames, vanished figures, one-frame attribute reversals and picture transients. Build 169 picture changes over 62 updates, original 165 over 60. |
 | Look sheet | 24 figures from 12 captures. Zero cut, vanish and rim flags. |
 
-The reproducible input profile is [wanted_monty_mole.jnext.json](wanted_monty_mole.jnext.json). The pace run releases the title's right key at the first game update, walks on updates 15 through 22 and jumps on 50 through 55. The soak and flicker use frame-driven inputs. Set `NEXCLASH_JNEXT_CARD` to a NextZXOS image for the independent verification. The full game verifier runs the toolkit meter on the title pair. The earliest HALT instruction within an interrupt period is retained as a diagnostic.
+The [title profile](wanted_monty_mole.jnext.json) releases right at update 1, walks on updates 15 to 22 and jumps on 50 to 55. Soak and flicker use frame-driven input. Set `NEXCLASH_JNEXT_CARD` to a NextZXOS image. The verifier gates the title and Kempston pace runs. HALT arrival within an interrupt period is diagnostic.
 
-An additional 600-update Kempston jump and climb route from the indoor snapshot lost lockstep. At update 3 the build had taken one fewer interrupt. At update 38 the crusher Y was 169 in the build and 167 in the original. Its first 20-update window was 2.45% faster. The meter could not assign a whole-route penalty to the 37 matching state samples. Two random title-input trials stopped reaching the probe after 27 updates on both machines. Neither trial contributes to the title-route result. The named reference routes and recorded pixel comparisons do not establish lockstep under arbitrary inputs.
+The [Kempston profile](wanted_monty_mole_kempston.jnext.json) starts at the indoor HALT after wanted.rzx frame 2,600. The old and original joystick reads both took 163 base T-states. The old build reached HALT 72 T-states before an interrupt and advanced update 3 one interrupt early. At update 38 its crusher was at 169 instead of 167. The corrected first window is 0.121% fast, down from 2.45%.
 
-The version 1.0 NXC is 23,229 bytes, MD5 `53550858e2c5a5f8faae5c7a51d3fdbc`. Its only target is `Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap`, MD5 `b0e0ce98a04c2372e679698f25fd56e1`. Seven copies recover 49,073 start bytes from the tape and four sites supply the remaining 72 bytes. During patching the firmware displays the 6,912-byte original loading picture from offset 258. Only 72 bytes under the “Patching” label differ. All 32 fix-on outputs and all 32 fix-off outputs matched their expected bytes. All 160 trainer event checks passed. The owner copy includes the menu, loading picture, outdoor and mine captures.
+The limiter samples foreground and interrupt time together, charges partial sprite uploads, and carries late interrupt credit forward. In light rooms, jumping uses word stores for the first 128 marker bytes. All 1,210 mine handlers ran at native speed. Nineteen had run at 28 MHz in round 6.
+
+The version 1.0 NXC is 23,159 bytes, MD5 `dbe960e416ead58583f1def3950a5649`. Its only target is `Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap`, MD5 `b0e0ce98a04c2372e679698f25fd56e1`. Seven copies recover 49,073 start bytes from the tape and four sites supply the remaining 72 bytes. During patching the firmware displays the 6,912-byte original loading picture from offset 258. Only 72 bytes under the “Patching” label differ. All 32 fix-on outputs and all 32 fix-off outputs matched their expected bytes. All 160 trainer event checks passed. The owner copy includes the menu, loading picture, outdoor and mine captures.
 
 ## Sprite design
 
@@ -135,13 +138,15 @@ All 64 original archive-event checks passed. Five 1,000-frame follow-ups covered
 | fall.rzx | 352 | 9,765 | 1,096 | 128 | 129 |
 | Total | 79,244 | 1,737,886 | 249,911 | 29,261 | 29,266 |
 
-All five scenery digests matched. The smallest recording margin was 75.625 base T-states in wantedold frame 11,484. Each recording supplied the 30-caller fixture, 860 row and 30 secondary-writer interrupt boundaries, three deferred interrupts, eight speed/IFF cases and a deliberately corrupted upload that the verifier detected. The sprite overlay preserved the room 19 white scenery pixel.
+All five scenery digests matched. The smallest margin was 461.125 base T-states at wantedold frame 11,488. Each recording supplied the 30-caller fixture, 860 row and 30 secondary-writer interrupt boundaries, three deferred interrupts, eight speed/IFF cases, eight interruptions of the timing code and a deliberately corrupted upload that the verifier detected. The sprite overlay preserved the room 19 white scenery pixel.
 
 The verifier executes the assembled instructions from each recording's original register and memory inputs. It checks the 6,912-byte logical screen and live RAM at measured hook exits, then compares figure patterns and displayed scenery against the original writes. The comparison excludes R, patched instruction bytes and bounded dead stack space. The simulator retains the private timing words and advances the CTC across recording frame boundaries. The original boot ROM reads and tail checks run separately. The colour sheets contain 32 player drawings, 257 other figure drawings and 180 pickup drawings across 22 recorded room IDs. Reading the three untouched painting sheets produced zero edits. The two boot tails occupy 0x5F85+79 bytes for the plain build and 0x5F9B+57 for sprites. Plain uses ROM3 and differs at six ROM addresses in the first four recordings and four in the fall recording.
 
-Earlier stage 2 tests found one wrong scenery pixel in room 19 and 137 late updates. Round 3 corrected the scenery and met the recorded budgets. Its free-running crusher diverged at update 3. Round 6 replaced that development build with the version described above.
+Earlier stage 2 tests found one wrong scenery pixel in room 19 and 137 late updates. Round 3 corrected the scenery and met the recorded budgets. Its free-running crusher diverged at update 3. Round 6 qualified the title and indoor reference routes. Round 7 corrected the additional Kempston route.
 
 ## Lessons
+
+- [local: mine interrupt clock] Log the game handler clock and interrupted PC. Interrupting a turbo CTC read can accelerate the mine handler.
 
 - [local: qualification route] Record key-release edges across the transition from frame-based start keys to update-based play. A held right key took both games back to the menu after only 27 updates. Preserve the independent route and state addresses beside the engine.
 
@@ -190,3 +195,5 @@ Earlier stage 2 tests found one wrong scenery pixel in room 19 and 137 late upda
 - 2026-11-28. Round 5. The same CTC prototype met all 29,261 recorded budgets and passed both independent screen, state and interrupt-count comparisons. Direct HALT timing still prevents release. The new release check rejects the prototype at the first measurable indoor interval.
 
 - 2026-11-28. Stage 3 complete. The production CTC renderer passed the documented release gate and full selftest, and the toolkit stamped version 1.0. The owner test copy replaces the development NXC. Hardware testing is open.
+
+- 2026-11-28. Round 7 corrected the Kempston timing and re-stamped 1.0 after all three routes and all five recordings passed.

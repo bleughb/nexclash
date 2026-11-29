@@ -79,7 +79,8 @@
  "data": [
   "docs/profiles/wanted_monty_mole.json",
   "asm/wanted_monty_mole_hooks.asm",
-  "games/wanted_monty_mole.jnext.json"
+  "games/wanted_monty_mole.jnext.json",
+  "games/wanted_monty_mole_kempston.jnext.json"
  ],
  "shared_data": [
   "asm/lib/hlib_iff.asm",
@@ -105,7 +106,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "Five complete recording comparisons, synthetic interrupt and renderer checks, two independent 2,000-update JNext comparisons, and the update-locked pace gate. Requires NEXCLASH_JNEXT_CARD."
+  "note": "Five recordings, renderer and interrupt fixtures, two 2,000-update independent reference runs, and a 600-transition Kempston jump. Both input routes gate every 20-update pace window. Requires NEXCLASH_JNEXT_CARD."
  },
  "outputs": {
   "plain": {
@@ -114,7 +115,7 @@
   },
   "sprites": {
    "file": "wanted_monty_mole_sprites.nex",
-   "md5": "e7833f979dfb983579fad3e6cfc85a14"
+   "md5": "1de678300cc8c7868bcf469af434dba8"
   }
  },
  "repro": [],
@@ -125,7 +126,7 @@
   "title": "Wanted! Monty Mole",
   "engine_col": "wanted_monty_mole (wanted_monty_mole.md)",
   "build": "1.0 sprite overlay and five optional trainers",
-  "software": "29,261 recorded budgets met. Both 2,000-update reference routes match. Title route pace -0.07%.",
+  "software": "29,261 recorded budgets met. All three reference routes match. Every 20-update Kempston window is within 0.121%.",
   "hardware": "untested",
   "next": "Test 1.0 on a physical Spectrum Next or NextTang.",
   "evidence": {
@@ -139,7 +140,7 @@
    },
    "timing": {
     "level": "integrated",
-    "scope": "In 100 windows of 20 title-route updates, pace ranged from -0.83% to +0.10%. Maximum interrupt gap fell by 59.9 ms. Both reference routes matched at every update."
+    "scope": "Two 2,000-update runs and 601 Kempston samples match the original screen, sampled state and interrupt counts. All 581 overlapping 20-update Kempston windows fall between -0.121% and +0.100%."
    },
    "display": {
     "level": "integrated",
@@ -251,9 +252,9 @@
   {
    "application": "pace",
    "status": "pass",
-   "check": "Paired JNext execution from the same indoor start",
-   "scope": "2,000 indoor and 2,000 title-route updates",
-   "evidence": "6,912 screen bytes, 320 state bytes, interrupt acknowledgements and mine entries match at every update. Final counts 4,003 and 4,306 respectively."
+   "check": "Paired JNext execution from the same title and indoor starts",
+   "scope": "2,000 indoor samples, 2,000 title samples and 601 Kempston samples",
+   "evidence": "All 6,912 screen bytes, 320 state bytes and both interrupt counts match at each sample. Final counts were 4,003 indoors, 4,306 from the title and 1,210 on the Kempston route."
   },
   {
    "application": "iff",
@@ -281,7 +282,7 @@
    "status": "pass",
    "check": "Hook time versus original HALT slack",
    "scope": "29,261 measured update intervals across all five recordings",
-   "evidence": "All 29,261 intervals fit. Minimum margin 75.625 base T-states."
+   "evidence": "All 29,261 intervals fit. Minimum margin 461.125 base T-states."
   },
   {
    "application": "pace-meter",
@@ -296,6 +297,13 @@
    "check": "Moving figures and scenery",
    "scope": "Frames 800 through 1099, keyboard, seed 1",
    "evidence": "No out-of-step frames, vanished figures, attribute reversals or one-frame transients."
+  },
+  {
+   "application": "pace-meter",
+   "status": "pass",
+   "check": "Indoor Kempston jump and climb",
+   "scope": "600 transitions at 0x943D, seed 1",
+   "evidence": "24.14 seconds on both machines. All 581 overlapping 20-update windows between -0.121% and +0.100%. Crusher Y 167 at sample 38."
   }
  ],
  "feasibility": {
@@ -303,8 +311,8 @@
    "evidence": [
     "games/wanted_monty_mole.md#feasibility"
    ],
-   "coverage": "Five recordings, two reference routes and a 15-minute soak.",
-   "result": "The CTC-paced renderer preserves both independent reference routes. An additional Kempston jump route shows a crusher phase difference at update 38."
+   "coverage": "Five complete recordings, three independent routes and a 15-minute soak.",
+   "result": "At Kempston update 38 both crushers reach Y 167. All 600 transitions fit the two-percent pace tolerance in every 20-update window."
   },
   "dependencies": {
    "evidence": [
@@ -320,9 +328,10 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/wanted_monty_mole_hooks.asm": "2b29065594570d5d",
-   "docs/profiles/wanted_monty_mole.json": "6b01470f5da7af57",
+   "asm/wanted_monty_mole_hooks.asm": "b0f263cb90b50aa5",
+   "docs/profiles/wanted_monty_mole.json": "201230eef63cd182",
    "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "games/wanted_monty_mole_kempston.jnext.json": "ca0a316f629b24ac",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -355,12 +364,12 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/userflow.py": "6779aabcf5d969cf",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/wanted_monty_mole.py": "9467e17f9d13e336",
+   "nexclash/wanted_monty_mole.py": "8eda2b0120362495",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "027618f573bbe81b",
+   "recipe": "78fb5dede6874851",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
@@ -369,9 +378,10 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/wanted_monty_mole_hooks.asm": "2b29065594570d5d",
-   "docs/profiles/wanted_monty_mole.json": "6b01470f5da7af57",
+   "asm/wanted_monty_mole_hooks.asm": "b0f263cb90b50aa5",
+   "docs/profiles/wanted_monty_mole.json": "201230eef63cd182",
    "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "games/wanted_monty_mole_kempston.jnext.json": "ca0a316f629b24ac",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -404,12 +414,12 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/userflow.py": "6779aabcf5d969cf",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/wanted_monty_mole.py": "9467e17f9d13e336",
+   "nexclash/wanted_monty_mole.py": "8eda2b0120362495",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "027618f573bbe81b",
+   "recipe": "78fb5dede6874851",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
