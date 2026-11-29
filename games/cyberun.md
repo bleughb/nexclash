@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2, round 5, base `8bb2867b`. The clash fix passes both 600-update averages. It misses the ±2% limit within individual 20-update windows. The player copy is the four-trainer diagnostic with the original renderer.
+Stage 2, round 5 committed (`28dadfda`, NEX `64b66655c05ab2605090ac0bd7995e72`). The clash fix passes both 600-update averages and every third; 20-update windows reach +9.87% and -14.19% on seed 2. The limiter carries the busy updates' pattern cost as debt and repays it later, which makes the fast windows. Owner decision 2026-11-29: fix the windows before a test copy.
 
-Resume at [Round 5 timing and scanout](#round-5-timing-and-scanout). Seed 2 takes 0.66427 s for updates 521 to 540 even with the limiter returned immediately. The upper limit is 0.63732 s. Reduce the work during these updates and repeat both seeds, including the fast windows.
+The busy window (seed 2, updates 521 to 540) needs the pattern work cut by about half even with no limiter waits. Measured on jon1 (first 6,000 frames, probe F46C): 28% of the tiles the game writes in the busiest tenth of updates end the update with unchanged bitmap and attributes, 32% overall. Candidates, best first: (1) sprites only in cells where a figure shares the cell with scenery ink or another figure's colour; elsewhere the shadow screen keeps the game's own attribute (Comando Tracer's rule); (2) skip a tile whose mask and pens equal its last upload; (3) a per-pen expansion table for uniform cells (drops the AND per output byte). Measure each with the seed 2 window before building the next.
 
 ## Inputs and coverage
 
