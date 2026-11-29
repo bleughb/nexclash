@@ -140,9 +140,15 @@
   "title": "Road Runner and Wile E. Coyote (128K)",
   "engine_col": "road_runner (road_runner.md)",
   "build": "Hardware sprites, black lines and original paper colours.",
-  "software": "37,413 recorded frames, 10,644 presentations, 16,519,478 opaque pixels. All 16 trainer combinations played. JNext pace \u22120.05% over 120 matched updates. OverSpec menu, patching screen and play captured.",
-  "hardware": "untested",
-  "next": "Test on a physical Next. Native 48K requires its own build."
+  "software": "37,413 recorded frames, 10,644 presentations, 16,519,478 opaque pixels. All 16 trainer combinations played. JNext pace −0.05% over 120 matched updates. OverSpec menu, patching screen and play captured.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Road Runner and Wile E. Coyote 1.0. Next: Enhanced colours (the owner: \"definitely needs enhanced colours\"); painted sheet for his review first.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checked": {
   "deps": {
