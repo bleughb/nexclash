@@ -105,7 +105,7 @@ def build_diagnostic(game, output, *, cached=False):
     output.write_bytes(z80tonex.automap_off(output.read_bytes()))
 
 
-def package_diagnostic(game, screen_path, output, *, cached=False):
+def package_diagnostic(game, screen_path, output, *, cached=False, release=False):
     """Make the menu patch against the retail dump and verify all eight selections."""
     screen = screen_path.read_bytes()
     if hashlib.md5(screen).hexdigest() != "61b6ff375cc648d4b36236437597ba1d":
@@ -138,9 +138,10 @@ def package_diagnostic(game, screen_path, output, *, cached=False):
             dict(file=game.name, title="Space Harrier"),
             dict(
                 title="Space Harrier",
-                fix_label="Cached atlas diagnostic" if cached else "Atlas diagnostic",
+                fix_label="Colour clash" if release else ("Cached atlas diagnostic" if cached else "Atlas diagnostic"),
                 build_screen="nex",
-                notes="Experimental sprite renderer. Timing under test.",
+                notes="Figures as hardware sprites over the original scenery." if release
+                else "Experimental sprite renderer. Timing under test.",
             ),
             trainer_blocks=blocks,
             nonce=bytes(range(16)),
@@ -173,13 +174,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--cached", action="store_true", help="use the experimental sprite cache"
     )
+    parser.add_argument(
+        "--release", action="store_true", help="owner test copy labels (needs --cached)"
+    )
     args = parser.parse_args()
     if args.output.suffix.lower() == ".nxc":
         package_diagnostic(
             args.game,
             args.screen or args.game.with_name("loading.scr"),
             args.output,
-            cached=args.cached,
+            cached=args.cached or args.release,
+            release=args.release,
         )
     elif args.output.suffix.lower() == ".nex":
         build_diagnostic(args.game, args.output, cached=args.cached)
