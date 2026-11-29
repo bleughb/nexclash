@@ -228,12 +228,20 @@ end_colour_resume:
 
 figure_begin:
     plot_begin $cfbf
-figure_end:
-    plot_end $d02f
 overlap_begin:
     plot_begin $e2b5
+figure_end:
 overlap_end:
-    plot_end $e306
+    nextreg $51,26
+    ld (game_sp),sp
+    ld sp,HSTK
+    call after_effect_plot
+    ld sp,(game_sp)
+    nextreg $51,$ff
+    pop bc
+    pop hl
+    pop de
+    ret
 ; Each wipe pass masks 6,144 bytes. Its original PUSH/POP DE still executes
 ; on the game's stack, at the incoming clock throughout the mask passes.
 ; The first four passes end here, before the mask reaches its own code.
@@ -297,6 +305,24 @@ title_paint:
 start_native_boot:
     nextreg $51,30
     jp boot_setup
+finish_first_player:
+    nextreg $51,$ff
+    jp $d6f3
+begin_room:
+    nextreg $51,26
+    jp begin_room_work
+begin_room_resume:
+    nextreg $51,$ff
+    ld hl,$6042
+    ld de,8
+    ld b,a
+    jp $d149
+rising_done:
+    nextreg $51,26
+    jp rising_begin
+rising_resume:
+    nextreg $51,$ff
+    jp $f1a7
 finish:
     ASSERT finish+20 < $3d00
     SAVEBIN "metabolis_rom.bin",start,finish-start
@@ -351,12 +377,7 @@ enter_plot:
     call choose_plot_rows
     nop
     nop
-    ld hl,$e1c1
-    ld ($d02c),hl
-    ld ($e303),hl
-    ld a,$d1
-    ld ($d02e),a
-    ld ($e305),a
+    call set_plot_exit
     pop hl
     pop bc
     pop af
@@ -598,10 +619,7 @@ work_paint:
     call write_shadow
     ret
 work_platform:
-    call write_shadow
-    inc hl
-    call write_shadow
-    ret
+    jp paint_platform
 
     MACRO banked_call routine, continuation
     ld (game_sp),sp
@@ -784,6 +802,7 @@ work_wipe_hl:
     ret
     ENDM
 work_title_fill:
+    call sprite_clear
     push af
     ld hl,title_pass
     ld ($e899),hl
@@ -861,6 +880,7 @@ work_start_fill:
     pop af
     ret
 work_wheel_fill:
+    call sprite_clear
     push af
     push bc
     push de
@@ -1158,6 +1178,8 @@ restore_after_wipe:
 late_bytes:
     db $c9,$e5,$c5,$11,0,$3c,$6f,$26,0,$29,$29,$29,$19,$cd
 work_cycle_row:
+    jp rotate_hud_row
+rotate_hud_colours:
     push hl
     push bc
 .ula:
@@ -1263,6 +1285,8 @@ work_paint_address:
     ld sp,(game_sp)
     jp $e363
 normalize_paint:
+    jp finish_scene_paint
+normalize_colour_pointer:
     ld (paint_bc),bc
     ld c,l
     ld l,h
@@ -1303,7 +1327,7 @@ after_rom_install:
     nextreg $55,5
     call sprite_setup
     ld hl,boot_exit_original
-    ld de,$e035
+    ld de,$d6f3
     ld bc,7
     ldir
     ld hl,$ec80
@@ -1318,14 +1342,21 @@ after_rom_install:
     ld bc,768
     ldir
     nextreg $54,4
+    pop hl
+    pop de
+    pop bc
+    push bc
+    push de
+    push hl
+    call first_player_sprite
     call speed_out
     pop hl
     pop de
     pop bc
     pop af
     ld sp,(game_sp)
-    jp finish_native_return
-boot_exit_original: db $c9,$e5,$c5,$11,0,$3c,$6f
+    jp finish_first_player
+boot_exit_original: db $22,$7a,$ff,$dd,$21,$8c,$ff
 ; F205 has just waited for the interrupt. Let its real 768-cell sweep
 ; consume the same bus cycles before the game samples the keyboard and
 ; reinitializes IM 2. Its scrolling source never aliases the display.
@@ -1384,10 +1415,21 @@ clear_and_suspend:
     jp suspend_game_sites
 ; Overlay the player's current graphic and the two IX actor records. Keep
 ; their XOR operations in the bitmap for the game's graphics and mask reads.
+; D6F3 follows the first native player plot. HL already includes its phase.
+first_player_sprite:
+    push af
+    push bc
+    push de
+    push hl
+    ld (sprite_graphic),hl
+    ld (sprite_xy),bc
+    ld de,$0700
+    jp sprite_plot.player
 sprite_plot:
     push af
     xor a
     ld (rows_left),a
+    ld (scene_pending),a
     push bc
     push de
     push hl
@@ -1403,21 +1445,21 @@ sprite_plot:
     jr nz,.room
     ld a,l
     cp $d5
-    jr z,.player
+    jp z,.player
 .room:
     ld a,h
     cp $d6
     jr nz,.title
     ld a,l
     cp $f3
-    jr z,.player
+    jp z,.player
 .title:
     ld a,h
     cp $e7
     jr nz,.actor
     ld a,l
     cp $22
-    jr z,.player
+    jp z,.player
 .actor:
     ld a,h
     cp $d4
@@ -1432,7 +1474,7 @@ sprite_plot:
     jr .actor_slot
 .spawn:
     cp $f2
-    jp nz,.done
+    jp nz,.effect
     ld a,l
     cp $50
     jp nz,.done
@@ -1451,6 +1493,59 @@ sprite_plot:
     ld (sprite_slot),a
     pop af
     jr .source
+.effect:
+    ld a,h
+    cp $df
+    jr nz,.moving
+    ld a,l
+    cp $e9
+    jr nz,.misc
+    xor a
+    ld (sprite_slot),a
+    ld a,7
+    ld (sprite_colour),a
+    ld hl,$c4d7
+    ld a,48
+    jp .source
+.moving:
+    ld a,h
+    cp $da
+    jr nz,.erase
+    ld a,l
+    cp $fa
+    jp z,.player
+.erase:
+    ld a,h
+    cp $dc
+    jr nz,.vertical_test
+    ld a,l
+    cp $58
+    jr nz,.misc
+    ld a,ixl
+    cp $8c
+    ld a,1
+    jr z,.erase_actor
+    inc a
+.erase_actor:
+    ld (sprite_slot),a
+    jp .hide
+.vertical_test:
+    cp $d1
+    jr nz,.rising
+    ld a,l
+    cp $e5
+    jp z,.done
+.rising:
+    ld a,h
+    cp $f1
+    jr nz,.misc
+    ld a,l
+    cp $a2
+    jp z,.done
+.misc:
+    call classify_effect
+    ld (scene_pending),a
+    jp .done
 .player:
     xor a
     ld (sprite_slot),a
@@ -1463,11 +1558,7 @@ sprite_plot:
     ld (sprite_base),hl
     ld a,b
     cp 192
-    jr c,.visible
-    ld a,(sprite_slot)
-    nextreg $34,a
-    nextreg $38,0
-    jp .done
+    jp nc,.hide
 .visible:
     ; D is the displacement into seven RRA instructions. The other
     ; displacement skips up to three ADD HL,32 instructions.
@@ -1502,8 +1593,8 @@ sprite_plot:
     cp 16
     jp nc,.hide
     ; Each live slot owns its hardware patterns. A different actor cannot
-    ; evict the pattern currently on screen. The player uses 64 patterns
-    ; and each IX actor uses 32, including its four spawn phases.
+    ; evict the pattern currently on screen. The player uses 32 half-patterns
+    ; and each IX actor uses 16, including its four spawn phases.
     push hl
     add hl,hl
     add hl,hl
@@ -1513,16 +1604,16 @@ sprite_plot:
     or a
     ld a,c
     jr nz,.actor_pattern
-    and 63
+    and 31
     jr .lookup
 .actor_pattern:
-    and 31
-    or 64
+    and 15
+    or 32
     ld b,a
     ld a,(sprite_slot)
     dec a
     jr z,.first_actor
-    set 5,b
+    set 4,b
 .first_actor:
     ld a,b
 .lookup:
@@ -1534,7 +1625,7 @@ sprite_plot:
     ld a,(sprite_page)
     cp 36
     ld a,c
-    jr nz,.tag
+    jr c,.tag
     or 128
 .tag:
     inc a
@@ -1595,11 +1686,24 @@ sprite_plot:
     and $40
     or $80
     nextreg $39,a
-    jr .done
+    ld a,(sprite_slot)
+    or a
+    jr z,.done
+    ld b,1
+    jr .pair
 .hide:
     ld a,(sprite_slot)
     nextreg $34,a
     nextreg $38,0
+    or a
+    jr z,.done
+    ld b,0
+.pair:
+    push ix
+    nextreg $54,38
+    call actor_pair
+    nextreg $54,4
+    pop ix
 .done:
     pop hl
     pop de
@@ -1615,7 +1719,71 @@ sprite_slot: db 0
 sprite_colour: db 0
 sprite_page: db 0
 
+paint_platform:
+    call write_shadow
+    inc hl
+    call write_shadow
+    push af
+    push hl
+    ld a,($fff3)
+    cp $90
+    ld a,($fff2)
+    jr nz,.visible
+    ld a,195
+.visible:
+    ld hl,$c496
+    call vertical_effect
+    pop hl
+    pop af
+    ret
+
+rising_begin:
+    banked_call work_rising_done,rising_resume
+work_rising_done:
+    push af
+    push hl
+    ld a,b
+    ld hl,$c476
+    call vertical_effect
+    pop hl
+    pop af
+    ld a,32
+    ld ($cfea),a
+    ret
+vertical_effect:
+    push bc
+    push de
+    push ix
+    nextreg $54,38
+    nextreg $55,27
+    push hl
+    call effect_palette_init
+    pop hl
+    call effect_platform
+    nextreg $55,5
+    nextreg $54,4
+    pop ix
+    pop de
+    pop bc
+    ret
+
+clear_effects:
+    push af
+    push hl
+    push de
+    push bc
+    nextreg $54,38
+    call effect_reset
+    call scene_reset
+    nextreg $54,4
+    pop bc
+    pop de
+    pop hl
+    pop af
+    ret
+
 sprite_clear:
+    call clear_effects
     nextreg $34,0
     nextreg $38,0
     nextreg $34,1
@@ -2117,7 +2285,7 @@ boot_passes:
     native_pass
     EDUP
 
-; DE crossed E035 and EC80 in the fifth pass. Neither address is read
+; DE crossed D6F3 and EC80 in the fifth pass. Neither address is read
 ; again before this wipe returns. Each unrolled cell spends the 38 T
 ; between its bitmap write and the next mask fetch installing one byte.
     push bc
@@ -2133,7 +2301,7 @@ boot_passes:
     ENDM
 boot_unrolled:
     DUP boot_exit_length, idx
-    install_mask_byte $e035+idx,{b boot_exit_gate+idx}
+    install_mask_byte $d6f3+idx,{b boot_exit_gate+idx}
     EDUP
     DUP boot_loop_length, idx
     install_mask_byte $ec80+idx,{b boot_loop_gate+idx}
@@ -2192,3 +2360,132 @@ boot_game_sp EQU $+1
 boot_last_jump EQU $+1
     jp 0
     SAVEBIN "metabolis_resume.bin",boot_resume,$-boot_resume
+
+    INCLUDE "metabolis_effects.inc"
+    SAVEBIN "metabolis_effects.bin",effect_start,$-effect_start
+
+    ORG $3e00
+scene_work:
+; Values 29..33 identify a single game object with a complete new image.
+; All other draw sites use the paired XOR canvas.
+classify_effect:
+    ld de,direct_sites
+.search:
+    ld a,(de)
+    or a
+    ret z
+    cp h
+    inc de
+    jr nz,.skip
+    ld a,(de)
+    cp l
+    jr z,.found
+.skip:
+    inc de
+    inc de
+    ld a,(de)
+    cp 1
+    jr nz,.search
+    ret
+.found:
+    inc de
+    ld a,(de)
+    ret
+direct_sites:
+    db $c6,$c0,29,$dc,0,30,$dc,$93,30,$d9,$8d,31,$d9,$de,31
+    db $c9,$dc,32,$d7,$3f,33,$d8,$4d,34,1
+scene_pending: db 0
+
+set_plot_exit:
+    ld a,(scene_pending)
+    or a
+    jr nz,.effect
+    ld hl,$e1c1
+    ld ($d02c),hl
+    ld ($e303),hl
+    ld a,$d1
+    ld ($d02e),a
+    ld ($e305),a
+    ret
+.effect:
+    ld hl,figure_end
+    ld ($d02d),hl
+    ld ($e304),hl
+    ld a,$c3
+    ld ($d02c),a
+    ld ($e303),a
+    ret
+
+begin_room_work:
+    banked_call sprite_clear,begin_room_resume
+
+after_effect_plot:
+    push af
+    ld a,(scene_pending)
+    or a
+    jr z,.finish
+    nextreg $07,3
+    push bc
+    push de
+    push hl
+    push ix
+    nextreg $54,38
+    ld hl,(game_sp)
+    call route_effect
+    nextreg $54,4
+    pop ix
+    pop hl
+    pop de
+    pop bc
+.finish:
+    pop af
+    HLIB_SPEED_OUT plot_speed
+    ret
+
+finish_scene_paint:
+    jp normalize_colour_pointer
+finish_publish:
+    ld (game_sp),sp
+    ld sp,HSTK
+    push af
+    push bc
+    push de
+    push hl
+    push ix
+    call speed_in
+    nextreg $54,38
+    call finish_effect_paint
+    nextreg $54,4
+    call speed_out
+    ld hl,normalize_colour_pointer
+    ld (finish_scene_paint+1),hl
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ld sp,(game_sp)
+    jp normalize_colour_pointer
+rotate_hud_row:
+    call rotate_hud_colours
+    push af
+    ld a,(has_scene)
+    or a
+    jr z,.done
+    push hl
+    push de
+    push bc
+    nextreg $54,38
+    nextreg $55,27
+    call update_hud_row
+    nextreg $55,5
+    nextreg $54,4
+    pop bc
+    pop de
+    pop hl
+.done:
+    pop af
+    ret
+has_scene: db 0
+
+    SAVEBIN "metabolis_scene.bin",scene_work,$-scene_work

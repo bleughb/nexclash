@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. Both wipe clocks match. The title and gameplay publish the player and two IX actors as hardware sprites. Resume from the round 7 pilot REPORT.md. Inspect frame 9,501 and interrupt 9,502, then the platform, projectile, pickup, wizard and erase paths. Compare the composed background as well as the sprite layer before the release verification.
+Stage 2. D6F3 installs the gameplay hooks after the first native player draw. All 14 first-room frames match. The platform, projectile, pickup, wizard and partial XOR effects matched 2,534,502 pixel samples in the archive-driven renderer check. The gameplay IX pair cancels shared ink. The composed cold title still differs on 61 of 300 frames. A JNext continuation from archive frame 6,354 has 168 wrong player/actor pixels across ten sampled frames. Inspect sample 11 at (118,72). See round 8 REPORT.md.
 
 ## Inputs and plain boot
 
@@ -205,3 +205,5 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - 2026-11-28. Round 5. Stage 2 timing round parked. The pilot report accounts for the archive update deficit and the remaining attract stack reads.
 - 2026-11-28. Round 6. The update-locked pace check passes. Eight JNext cold-attract stack operands still differ. The release remains at stage 2.
 - 2026-11-28. Round 7. Both wipe checks pass and three moving figures publish on the Next. Full-recording timing and composed pixels still block release.
+
+- 2026-11-28. Round 8. First room and effects checked. Composed figure overlaps block release.

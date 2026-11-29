@@ -26,6 +26,7 @@ SITES = {
     0xe794: ('cd50e1', 'tile_text', 0xe150),
     0xde09: ('e1c110f4', 'tile_sequence', None),
     0xd19f: ('aefe0a', 'random_xor', 0xd1a2),
+    0xd142: ('21426011080047', 'begin_room', 0xd149),
     0xd1f6: ('772377', 'platform', 0xd1f9),
     0xd4f5: ('7efe07', 'place', 0xd4f8),
     0xd521: ('7ee603', 'random_direction', 0xd524),
@@ -54,6 +55,7 @@ SITES = {
     0xe898: ('2100003e08', 'title_pass', 0xe89d),
     0xeb89: ('722310fc', 'hud_left', 0xeb8d),
     0xeb91: ('722310fc', 'hud_right', 0xeb95),
+    0xf1a2: ('3e2032eacf', 'rising_done', 0xf1a7),
     0xf16a: ('7efe0a', 'random_rise', 0xf16d),
     0xf20c: ('1ae647f6047723130b78b120f3', 'end_colour', 0xf219),
 }
@@ -125,6 +127,9 @@ class AttributePatch:
                 jump += original[len(jump):]
             elif pc in (0xe794, 0xcb99):
                 jump = bytes.fromhex('cd14cc')  # CALL bridge, then the original printer
+            elif pc == 0xd142:
+                # The attract wipe can leave pristine high ROM mapped at E77A.
+                jump = map_hook_rom_and_jump + self.symbols['begin_room'].to_bytes(2, 'little')
             elif pc == 0xd6db:
                 jump = bytes.fromhex('c31bcc')  # may still have pristine ROM mapped
             elif pc == 0xdd2c:
@@ -169,7 +174,14 @@ class AttributePatch:
         attract = bytes.fromhex(hooks['attract'])
         offset = self.symbols['attract_work'] - 0x2000
         work[offset:offset + len(attract)] = attract
+        offset = 0x3e00 - 0x2000
+        data = bytes.fromhex(hooks['scene'])
+        if offset + len(data) > len(work):
+            raise ValueError('scene helpers exceed private page 26')
+        work[offset:offset+len(data)] = data
         self.work_page = bytes(work)
+        self.extra_banks[19] = bytes.fromhex(hooks['effects']).ljust(16384, b'\0')
+        self.extra_banks[22] = bytes(16384)  # XOR effect canvas and rendering scratch
         self.sprite_init = bytes.fromhex(hooks['setup'])
         self.title_code = bytes.fromhex(hooks['title'])
         self.native_gates = bytes.fromhex(hooks['gates'])
@@ -240,7 +252,7 @@ class AttributePatch:
     def sprite_banks(self, ram):
         from .lunar_jetman import _shape, patterns
         pages = {}
-        for start, count, page in ((0x9e2a, 128, 32), (0xbb76, 75, 34), (0xceea, 4, 36)):
+        for start, count, page in ((0x9e2a, 128, 32), (0xbb76, 75, 34), (0xceea, 4, 36), (0xc4d7, 8, 48)):
             for index in range(count):
                 offset = start - 0x4000 + 32 * index
                 ink = {(x, 15-y) for y in range(16) for x in range(16)
@@ -250,6 +262,51 @@ class AttributePatch:
                 pos = index%128 * 128
                 bank[pos:pos+128] = tile
         return {bank: bytes(data) for bank, data in pages.items()}
+
+    @staticmethod
+    def effect_bank(ram):
+        from .lunar_jetman import _shape
+        data = bytearray(16384)
+        for address, count, first in ((0xb0aa, 40, 0), (0xba2f, 4, 40), (0xca8f, 4, 44)):
+            for index in range(count):
+                src = address + index*32 - 0x4000
+                ink = {(x, 15-y) for y in range(16) for x in range(16)
+                       if ram[src+2*y+x//8] & (128 >> (x%8))}
+                for (x,y), kind in _shape(ink, 16, 16, outline=False).items():
+                    data[256*(first+index)+16*y+x] = kind
+        return bytes(data)
+
+    def vertical_banks(self, ram):
+        """Two adjacent 16-row patterns for each reachable pair of XOR lanes.
+
+        A visible update of height k+1 toggles at native Y=home-k and
+        home-k-1. Reversing the motion cancels the same deltas in reverse.
+        A completed descent toggles the one-row delta at home. Its parity
+        survives into the next ascent until the room is redrawn.
+        """
+        from .lunar_jetman import _shape
+        banks = {}
+        for base, first_bank in ((0xc496, 20), (0xc476, 21)):
+            data = bytearray(16384)
+            ink = set()
+            source = ram[base-0x4000:base-0x4000+32]
+            def delta(depth):
+                changed = set()
+                for y in range(depth + 1):
+                    for x in range(16):
+                        if source[2*y + x//8] & (128 >> (x % 8)):
+                            changed.symmetric_difference_update(((x, depth-y), (x, depth+1-y)))
+                return changed
+            for level in range(16):
+                if level:
+                    ink ^= delta(level)
+                for parity in range(2):
+                    art = _shape(ink ^ (delta(0) if parity else set()), 16, 17, outline=False)
+                    start = 512 * (level + 16*parity)
+                    for (x, y), kind in art.items():
+                        data[start+16*y+x] = kind
+            banks[first_bank] = bytes(data)
+        return banks
 
     def shadow_page(self, attrs):
         """Only bytes displaced by the patch enter the sparse original-data lookup."""
@@ -280,6 +337,8 @@ class AttributePatch:
         title_placement = snap.pc == 0xe75c or (snap.pc == 0x0038 and return_address == 0xe8a9)
         if ram[0xe8a7-0x4000:0xe8aa-0x4000] != bytes.fromhex('1aa612'):
             raise ValueError('unexpected title mask instructions at E8A7')
+        if ram[0xd6f3-0x4000:0xd6fa-0x4000] != bytes.fromhex('227affdd218cff'):
+            raise ValueError('unexpected first player return at D6F3')
         if ram[0xe035-0x4000:0xe043-0x4000] != bytes.fromhex('c9e5c511003c6f260029292919cd'):
             raise ValueError('unexpected wipe return and following routine')
         for strip in range(1, 6):
@@ -292,6 +351,8 @@ class AttributePatch:
             if ram[i:i+len(expected)] != expected:
                 raise ValueError(f'unexpected instruction at {pc:04X}')
         self.extra_banks.update(self.sprite_banks(ram))
+        self.extra_banks.update(self.vertical_banks(ram))
+        self.extra_banks[23] = self.effect_bank(ram)
         if title_placement and snap.im == 1:
             self.setup_call, self.stub_extra = None, b''
             self.native_start(snap, ram)
