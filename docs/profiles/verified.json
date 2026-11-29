@@ -2656,8 +2656,8 @@
    "doc": "three_weeks.md",
    "nex": {
     "plain": "40e4041f450f383f993cb1b230d403f2",
-    "sprites": "5b88f445504109556daa668a084ae07e",
-    "enhanced": "be261a89bf4680280bafd5dfe0d45f54"
+    "sprites": "c2f5da785e7019deaefffc79fbe56b61",
+    "enhanced": "0c7ca78122a257696323d86e90170957"
    },
    "proof": "differential",
    "variants": [
@@ -2669,8 +2669,8 @@
      "proof": "differential",
      "nex": {
       "plain": "40e4041f450f383f993cb1b230d403f2",
-      "sprites": "5b88f445504109556daa668a084ae07e",
-      "enhanced": "be261a89bf4680280bafd5dfe0d45f54"
+      "sprites": "c2f5da785e7019deaefffc79fbe56b61",
+      "enhanced": "0c7ca78122a257696323d86e90170957"
      }
     }
    ]
