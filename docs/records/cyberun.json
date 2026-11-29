@@ -78,21 +78,22 @@
  },
  "repro": [],
  "checks": [],
- "excluded": "Stage 2 diagnostic. Seeded play runs 30.85% slow over the comparable interval. Refresh input diverges. Cavern stroke and scenery colours differ, and a scenery store leaves stale sprite ink.",
+ "excluded": "Stage 2 diagnostic. The integrated sprite build is 20.74% slow across 600 matched-input updates. The worst 20-update window is 44.52% slow. Source-attributed black figure detail is unproven.",
  "status": {
   "title": "Cyberun",
   "engine_col": "Dirty rectangles and direct ULA plots (cyberun.md)",
-  "build": "Stage 2 game-driven cell compositor. Trainer diagnostic playable.",
-  "software": "11,460 recorded masks pass, peak 47 slots. Live pace +30.85%. Colour and ownership fail.",
+  "build": "Stage 2 integrated sprite diagnostic. Four-trainer original-renderer diagnostic playable.",
+  "software": "600 updates in lockstep on matched input. Pace +20.74%, worst +44.52%. Sampled source colours and geometry pass.",
   "hardware": "Untested",
-  "next": "Preserve scenery, per-stroke inks and refresh inputs. Cover death and menus. Fit publication into the update budget."
+  "next": "Reduce the measured stroke and publication costs, then repeat the pace and black-detail checks."
  },
  "feasibility": {
   "pacing": {
    "evidence": [
     "games/cyberun.md#state-and-pace",
     "games/cyberun.md#atlas-publication-and-timing",
-    "games/cyberun.md#game-driven-cell-compositor"
+    "games/cyberun.md#game-driven-cell-compositor",
+    "games/cyberun.md#integrated-timing-and-display"
    ],
    "coverage": "195 original updates in 500 cavern frames.",
    "result": "0 detected idle T, median 164416 T per update, 1163 AD1B calls."
@@ -108,7 +109,7 @@
    "result": "Changed bits missed 2616 object source bits and using the blended byte added 27782 in the cavern cut. 92/137 object skip intervals diverged outside the screen/dead stack."
   },
   "decision": "Retain the 64-slot, double-buffered cell compositor as a diagnostic. The integrated build fails the release gates.",
-  "next_experiment": "Track native scenery writes and source ink, beginning with $DB72 and the two cavern witnesses. Reconcile $8E0A refresh reads and reduce border wait. Recheck continuous state, pictures and whole-run pace. Handle death and menu paths outside $F46C."
+  "next_experiment": "Measure and reduce the source-colour queue, row mirroring and border cost in the worst 20-update windows. Repeat matched-input pace and identify a source-attributed black figure detail."
  },
  "techniques": [
   {
@@ -211,36 +212,71 @@
    "application": "atlas",
    "check": "dirty cell geometry and live pattern writes",
    "status": "pass",
-   "scope": "Seven recording fixtures. Exact masks and encoded pens on 11,460 pictures. Zero writes into visible halves or active picture lines.",
+   "scope": "Round 3. Seven recording fixtures. Exact masks and encoded pens on 11,460 pictures. Zero writes into visible halves or active picture lines.",
    "evidence": "games/cyberun.md#game-driven-cell-compositor"
   },
   {
    "application": "atlas",
    "check": "continuous ownership and source colours",
    "status": "fail",
-   "scope": "Normal NEX boot in OverSpec, 408 updates. Five excess figure pixels, 101 wrong scenery samples. Two captured cavern windows independently identify incorrect figure and scenery colours.",
+   "scope": "Round 3. Normal NEX boot in OverSpec, 408 updates. Five excess figure pixels, 101 wrong scenery samples. Two captured cavern windows independently identify incorrect figure and scenery colours.",
    "evidence": "games/cyberun.md#game-driven-cell-compositor"
   },
   {
    "application": "update",
    "check": "continuous game state and pace",
    "status": "fail",
-   "scope": "Seed 1. State diverges at update 57. Across 40 comparable updates, total +30.85%, quiet +25.48%, busy +35.54%. Refresh register differs from first witnessed read.",
+   "scope": "Round 3. Seed 1. State diverges at update 57. Across 40 comparable updates, total +30.85%, quiet +25.48%, busy +35.54%. Refresh register differs from first witnessed read.",
    "evidence": "games/cyberun.md#game-driven-cell-compositor"
   },
   {
    "application": "atlas",
    "check": "visible layer split and single-frame transients",
    "status": "pass",
-   "scope": "JNext fields 650 through 949. Zero visible layer splits, figure vanishes or one-frame picture transients. One split at a frame edge only.",
+   "scope": "Round 3. JNext fields 650 through 949. Zero visible layer splits, figure vanishes or one-frame picture transients. One split at a frame edge only.",
    "evidence": "games/cyberun.md#game-driven-cell-compositor"
   },
   {
    "application": "atlas",
    "check": "display during death and menu transitions",
    "status": "fail",
-   "scope": "JNext and OverSpec, 45000 fields per binary in each emulator. Each found five long probe stills and zero in stock. At JNext field 4950 the game had drawn the menu while the displayed shadow held the explosion.",
+   "scope": "Round 3. JNext and OverSpec, 45000 fields per binary in each emulator. Each found five long probe stills and zero in stock. At JNext field 4950 the game had drawn the menu while the displayed shadow held the explosion.",
    "evidence": "games/cyberun.md#game-driven-cell-compositor"
+  },
+  {
+   "application": "atlas",
+   "check": "sampled source colours and figure retirement",
+   "status": "pass",
+   "scope": "Seven captured route cuts, 571 complete updates. Zero errors in 194049 source-attributed pen samples or 5150452 attributable uncovered scenery samples. Zero geometry errors. No attributed black figure sample.",
+   "evidence": "games/cyberun.md#integrated-timing-and-display"
+  },
+  {
+   "application": "update",
+   "check": "integrated matched-input pace",
+   "status": "fail",
+   "scope": "600 seed-1 intervals at the post-Kempston read. Whole +20.74%, fast/middle/slow thirds +28.55/+26.52/+16.41%, worst +44.52%. All five state bytes matched at every boundary. Both runs stayed DI.",
+   "evidence": "games/cyberun.md#integrated-timing-and-display"
+  },
+  {
+   "application": "window",
+   "check": "captured native reads, state and publication",
+   "status": "pass",
+   "scope": "Four complete update captures. All 2723 ordered screen reads matched. Per capture, 48891 comparable RAM bytes, 24 CPU fields and the refresh register matched. Zero visible-line commits or displayed-half writes.",
+   "evidence": "games/cyberun.md#integrated-timing-and-display"
+  },
+  {
+   "application": "atlas",
+   "check": "integrated flicker",
+   "status": "pass",
+   "scope": "JNext fields 650 through 949. Zero visible splits, one edge-only split, zero vanishes or single-frame transients.",
+   "evidence": "games/cyberun.md#integrated-timing-and-display"
+  },
+  {
+   "application": "atlas",
+   "check": "death and menu presentation in seeded play",
+   "status": "pass",
+   "scope": "Round 4. 45000 PAL fields each in JNext and OverSpec per binary. Zero 20-second stills in the build and stock. JNext reported zero loops or crashes.",
+   "evidence": "games/cyberun.md#integrated-timing-and-display"
   }
  ],
  "diagnostic": {
@@ -390,5 +426,68 @@
    5
   ],
   "jnext_soak_longest_still_fields": 1275
+ },
+ "round4_probe": {
+  "base": "490aa710",
+  "md5": "fd381c34229c7adbaa740401286ab05a",
+  "size": 246272,
+  "post_read_probe": "0xB182",
+  "pace_intervals": 600,
+  "pace_penalty_pct": 20.74,
+  "pace_thirds_pct": [
+   28.55,
+   26.52,
+   16.41
+  ],
+  "worst_20_pct": 44.52,
+  "controller_samples": 601,
+  "random_memory_samples": 690,
+  "random_refresh_samples": 30,
+  "five_byte_state_boundaries": 601,
+  "captured_route_updates": 571,
+  "source_ink_samples": 194049,
+  "scenery_samples": 5150452,
+  "source_ink_errors": 0,
+  "scenery_errors": 0,
+  "geometry_errors": 0,
+  "source_proven_black_figure_samples": 0,
+  "m1_3880_ticks_original_probe": [
+   3017184,
+   2792849
+  ],
+  "free_play_fields": 3600,
+  "free_play_updates": 912,
+  "free_play_shape_errors": 0,
+  "diagnostic_nxc_md5": "fef37724cfca2050342a28e66fe95862",
+  "diagnostic_nxc_size": 31329,
+  "trainer_masks": 16,
+  "trainer_fields_per_mask": 900,
+  "trainer_updates": 2628,
+  "trainer_geometry_errors": 0,
+  "trainer_uncovered_scenery_errors": 0,
+  "evidence": "games/cyberun.md#integrated-timing-and-display",
+  "caller_clock_returns": 16,
+  "original_figure_paint_calls": 65044,
+  "original_black_ink_calls": 0,
+  "without_both_waits_penalty_pct": 2.48,
+  "without_both_waits_worst20_pct": 30.94,
+  "without_limiter_wait_penalty_pct": 11.0,
+  "soak_fields_per_run": 45000,
+  "jnext_distinct_stock_probe": [
+   1505,
+   1560
+  ],
+  "overspec_distinct_stock_probe": [
+   1471,
+   1467
+  ],
+  "jnext_stills_stock_probe": [
+   0,
+   0
+  ],
+  "overspec_stills_stock_probe": [
+   0,
+   0
+  ]
  }
 }

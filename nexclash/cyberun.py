@@ -256,6 +256,7 @@ def fragment_bank(memory, ship_configs, capacity=12288):
 
 def cell_probe(snapshot, output):
     """Build the unstamped, game-driven 48K cell-compositor timing diagnostic."""
+    from hashlib import sha256
     import json
     from pathlib import Path
 
@@ -276,8 +277,6 @@ def cell_probe(snapshot, output):
                               0xa7a8, 0xa7b0, 0xa7b8, 0xa7c0, 0xa7c8, 0xa7d0, 0xb365)),
         ('direct_or', 0xb6, (0xa679, 0xa67e, 0xa683, 0xa688, 0xa68d, 0xa692,
                              0xa7d9, 0xa7e0, 0xa7e7, 0xa7ee, 0xa7f5, 0xa7fc, 0xb342)),
-        ('mask_load', 0xed, (*range(0xa3cf, 0xa3db, 2), *range(0xa419, 0xa427, 2))),
-        ('mask_store', 0xed, (*range(0xa524, 0xa530, 2), *range(0xa557, 0xa565, 2))),
     )
     sites = []
     low = bytearray(rom48()[:8192])
@@ -287,18 +286,45 @@ def cell_probe(snapshot, output):
         vector = i * 8
         low[vector:vector+3] = b'\xc3' + syms[symbol].to_bytes(2, 'little')
         for addr in addresses:
-            sites.append((addr, bytes([op, 0xa0 if op == 0xed else 0x77]), bytes([0xc7 + vector, 0])))
+            sites.append((addr, bytes([op, 0x77]), bytes([0xc7 + vector, 0])))
+    # The replay retains the five mutable JR displacements. POP DE and
+    # INC SP only advance the native art stream. The geometry pass needs
+    # addresses alone, so its one-byte stores call RST 28 on a private stack.
+    low[0x28:0x2b] = b'\xc3' + syms['terrain_retire'].to_bytes(2, 'little')
+    sites.append((0xe24d, bytes.fromhex('473a49ce'),
+                  b'\xc3' + syms['terrain_entry'].to_bytes(2, 'little') + b'\x00'))
+    for address, name, original in (
+        (0xa3df, 'mask_load_clipped', 'e1257c'), (0xa427, 'mask_load', 'e1257c'),
+        (0xa534, 'mask_store_clipped', 'd1157a'), (0xa565, 'mask_store', 'd1157a'),
+    ):
+        sites.append((address, bytes.fromhex(original), b'\xc3' + syms[name].to_bytes(2, 'little')))
     for symbol, original, calls, jumps in (
+        ('collide', 0x9056, (0x909e, 0x90ac, 0xb6f4), ()),
+        ('ship_collide', 0xba21, (0xc3c5,), ()),
+        ('landscape', 0xd0bd, (0xdeb3,), ()),
         ('rect_entry', 0xa303, (0xc0bb,), (0xad24,)),
         ('direct_entry', 0xa59f, (0xc48e, 0xc4e1, 0xc5cf, 0xc691, 0xc774), (0xc2de, 0xc32e)),
         ('strip_entry', 0xb336, (0xb5d0,), ()),
         ('erase_strip_entry', 0xb356, (0xb5cd,), ()),
-        ('live_update', 0xc374, (0xf46c,), ()),
+        ('live_update', 0xc374, (0xf46c, 0xf49e), ()),
+        ('native_ending', 0x9f2c, (0xf52a,), ()),
     ):
         for addr in calls + jumps:
             op = b'\xcd' if addr in calls else b'\xc3'
             sites.append((addr, op + original.to_bytes(2, 'little'), op + syms[symbol].to_bytes(2, 'little')))
 
+    for addr, original, name in ((0x9f2c, '2108b7', 'clear_plain'), (0xdcf3, '21c157', 'clear_stripes')):
+        sites.append((addr, bytes.fromhex(original), b'\xcd' + syms[name].to_bytes(2, 'little')))
+    sites.append((0xaa77, bytes.fromhex('3a205c'),
+                  b'\xcd' + syms['pickup_clear'].to_bytes(2, 'little')))
+    sites.append((0xd848, bytes.fromhex('3a41ce'),
+                  b'\xc3' + syms['landscape_end'].to_bytes(2, 'little')))
+    sites.append((0xc99c, bytes.fromhex('d55758'),
+                  b'\xc3' + syms['paint_entry'].to_bytes(2, 'little')))
+    sites.append((0xdb66, bytes.fromhex('41e57d'),
+                  b'\xc3' + syms['scenery_strip'].to_bytes(2, 'little')))
+    sites.append((0xf4b7, bytes.fromhex('11ddf4'),
+                  b'\xcd' + syms['native_message'].to_bytes(2, 'little')))
     sites.append((0xf24f, bytes.fromhex('463a375c'),
                   b'\xc3' + syms['random_sample'].to_bytes(2, 'little') + b'\x00'))
     originals = bytearray(8192)
@@ -316,11 +342,40 @@ def cell_probe(snapshot, output):
             entry = (originals[hi] - 0x80) * 256 + lo
             originals[entry] = before ^ after
 
+    # Indexed by the cell's fallback pen and two packed per-pixel pens.
+    pen_pairs = bytes(((pair & 0xf0) or (ink << 4)) | ((pair & 15) or ink)
+                      for ink in range(16) for pair in range(256))
+
+    solid_pairs = bytes(((pen << 4) if mask & (2 << shift) else 0) |
+                        (pen if mask & (1 << shift) else 0)
+                        for pen in range(16) for shift in (6, 4, 2, 0) for mask in range(256))
+
     class Probe(PlainPatch):
         def apply(self, snap):
             if snap.is128:
                 raise ValueError('expected Cyberun 48K')
             ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+            start, stop = 0xe249, 0xe2bd
+            original = bytes(ram[start-0x4000:stop-0x4000])
+            if sha256(original).hexdigest() != '7aa92b5a71e2094115e0a3e9cb50393fc31e2fbe18c14f2e9600b781e142af8c':
+                raise ValueError('unexpected Cyberun terrain plot')
+            copy = bytearray(original)
+            for addr in (0xe25b, 0xe264, 0xe269, 0xe284, 0xe285, 0xe28a, 0xe2a3,
+                         0xe2a6, 0xe2a7, 0xe2ad, 0xe2b2, 0xe2b8, 0xe2b9):
+                copy[addr-start] = 0
+            for addr in (0xe25c, 0xe260, 0xe265, 0xe267, 0xe26a, 0xe26c,
+                         0xe2a8, 0xe2ac, 0xe2af, 0xe2b1, 0xe2b7):
+                copy[addr-start] = 0xef
+            for addr in (0xe24a, 0xe286, 0xe28b, 0xe2a0, 0xe2b3, 0xe2ba):
+                offset = addr-start+1
+                dest = int.from_bytes(copy[offset:offset+2], 'little') - start
+                assert 0 <= dest < len(copy)
+                copy[offset:offset+2] = (syms['terrain_copy'] + dest).to_bytes(2, 'little')
+            copy[0xe296-start:0xe299-start] = bytes(3)
+            copy[0xe280-start] = 0xc9
+            live_cells = bytearray(cells)
+            offset = syms['terrain_copy'] - syms['cells_init']
+            live_cells[offset:offset+len(copy)] = copy
             for addr, old, new in sites:
                 off = addr - 0x4000
                 if ram[off:off+len(old)] != old:
@@ -333,8 +388,10 @@ def cell_probe(snapshot, output):
             self.page = bytes(page)
             self.slot1 = ALT_PAGE, ROM_ORG + len(rom)
             restore_tail(self, snap)
-            self.extra_banks = {12: self.page + bytes(8192), 15: bytes(8192) + cells.ljust(8192, b'\0'),
-                                16: bytes(16384), 17: bytes(16384), 18: bytes(low) + bytes(originals)}
+            self.extra_banks = {12: self.page + bytes(8192), 15: bytes(8192) + live_cells.ljust(8192, b'\0'),
+                                16: bytes(16384), 17: bytes(16384), 18: bytes(low) + bytes(originals),
+                                19: pen_pairs.ljust(16384, b'\0'), 20: bytes(16384),
+                                21: bytes(16384), 22: bytes(16384), 23: solid_pairs}
 
     patch = Probe()
     patch.name = 'Cyberun cell timing diagnostic'
