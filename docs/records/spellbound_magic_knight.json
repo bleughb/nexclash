@@ -121,8 +121,14 @@
   "engine_col": "spellbound_magic_knight (spellbound_magic_knight.md)",
   "build": "Test build with no added white outline. Default and Enhanced keep their game masks.",
   "software": "Nine recordings matched in each colour mode over 78,444 frames in total. All 42 figure cases, 24 general controls and seven palette controls passed.",
-  "hardware": "none (JNext)",
-  "next": "hardware test"
+  "hardware": "KS3 (System/Next 26.11a): 1.4 (no white outline) played by the owner 2026-11-29, good",
+  "next": "hardware test",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.4 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:spellbound_magic_knight"

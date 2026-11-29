@@ -98,8 +98,14 @@
   "engine_col": "knight_tyme (knight_tyme.md)",
   "build": "Test build with no added white outline. Default and Enhanced keep their game masks.",
   "software": "Four recordings matched over 33,534 frames. All 42 figure unit cases and 20 broken-build controls passed. The restored white ring was detected.",
-  "hardware": "none (JNext, played by Jon Attree through the real loader 2026-11-03)",
-  "next": "hardware test; opt-in: alt image 0 from the 128K ROM 0 (star map)"
+  "hardware": "KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good",
+  "next": "hardware test; opt-in: alt image 0 from the 128K ROM 0 (star map)",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.6 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:knight_tyme"
