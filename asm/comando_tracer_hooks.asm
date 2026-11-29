@@ -51,6 +51,22 @@ exit_begin: nextreg $51,$ff
         jp $b755
 exit_show: nextreg $51,$ff
         ret
+; Game over and a completed planet leave the draw loop and draw over the
+; playfield themselves: show the native screen from here on, as the
+; menu's screen clear does. The next show restarts the split.
+g_over: call native_screen
+        jp $c5f9
+g_level:call native_screen
+        jp $da96
+native_screen:
+        nextreg $15,0
+        nextreg $62,0
+        nextreg $69,0
+        push af
+        ld a,1
+        ld ($e4ff),a
+        pop af
+        ret
         SAVEBIN "ct_gates.bin",$e500,$-$e500
 
         ORG $2000

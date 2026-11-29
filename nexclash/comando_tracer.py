@@ -208,8 +208,13 @@ def auto(a, z80, name, out, say):
         say(f'Continuous: {Path(path).name} {measured}')
         runchecks.measured(runchecks.RUN,'continuous screen reads '+Path(path).name,
                            measured['screen reads'],measured['errors'],coverage=measured)
+        runchecks.measured(runchecks.RUN,'shown picture '+Path(path).name,
+                           measured['shown checks'],measured['shown wrong'],coverage=measured)
         if not measured['ROM reads'] or measured['errors']:
             raise ValueError('no verified native ROM access stream')
+        if measured['shown wrong']:
+            say('Result    : FAILED (the Next shows a stale picture over the playfield)')
+            return False
         for build_name in rom_coverage:
             rom_coverage[build_name][Path(path).name]=dict(frames=measured['frames'],
                 how='retail 48K ROM; exact native PC, address and value', reads=measured['ROM reads'])

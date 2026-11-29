@@ -8,8 +8,8 @@ from .build import rom48
 from .comando_tracer_verify import PROBES, compile_core, extract_core, insert
 
 
-def machines(folder):
-    nx=(folder/'nx.c').read_text()
+def machines(folder, gates_end):
+    nx='#define CT_GATES_END %d\n' % gates_end + (folder/'nx.c').read_text()
     marker='static void instructionRuns(int d) {'
     nx=insert(nx,marker,'static void before_step(void);\n'+marker+' before_step();')
     marker='static inline uint8_t zm_read(uint16_t a) {'
@@ -32,6 +32,8 @@ static inline uint8_t zm_read(uint16_t a){
 }
 #define ZM_BUS_READ(a) ((void)zm_read(a))''')
     zx=insert(zx,'return zm_read(a); }   // a byte looked','return slotR[a>>13][a&8191]; }   // a byte looked')
+    marker='static inline void zm_write(uint16_t a, uint8_t v) {'
+    zx=insert(zx,marker,'static void window_store(uint16_t);\n'+marker+'\n window_store(a);')
     marker='static uint8_t zm_in(uint16_t p) {'
     zx=insert(zx,marker,'static void (*feed)(unsigned,unsigned,unsigned);\n'+marker)
     marker='  if (rec.on) recordInput(value);'
@@ -41,14 +43,19 @@ static inline uint8_t zm_read(uint16_t a){
   if(!z.halted){
     visits_ct[z.pc]++;
     if(z.pc==0xac49)picture(crc32(0,slotR[2],6912));
+    if(z.pc==0xac24)in_draw=1;
+    if(z.pc==0xac49)in_draw=foreign=0;
   }
   trdosPaging();''')
     marker='  if (!timexInterruptOff()) z80_int();'
-    replay=insert(replay,marker,'''  if(z.iff1 && !timexInterruptOff() && !stopped)
+    replay=insert(replay,marker,'''  if(z.iff1 && !timexInterruptOff() && !stopped){
+      shown(slotR[2],foreign);
       stopped=follow(z.pc,visits_ct[z.pc],!!z.halted,1,frame);
+  }
 '''+marker)
     bridge=(PROBES/'comando_tracer_stream_original.inc').read_text()
-    prefix='#include <zlib.h>\nstatic int (*follow)(unsigned,unsigned,int,int,int); static void (*picture)(unsigned);\n'
+    prefix=('#include <zlib.h>\nstatic int (*follow)(unsigned,unsigned,int,int,int); static void (*picture)(unsigned);\n'
+            'static void (*shown)(const uint8_t*,int); static int in_draw,foreign;\n')
     original=compile_core(insert(zx,'#include "replay.inc"',prefix+replay)+bridge,'continuous_original',folder)
     for fn in ('zx_load','zx_replay_start_compat','zx_replay_frame'):
         getattr(original,fn).restype=ct.c_char_p
@@ -61,7 +68,7 @@ def run(recording, nex, patch, stop=None):
     with TemporaryDirectory(prefix='comando_stream_') as tmp:
         folder=Path(tmp)
         extract_core(folder,recording)
-        original,candidate=machines(folder)
+        original,candidate=machines(folder,max(addr+len(new) for addr,_,new in patch.sites if addr>=0xe500))
         data=nex.read_bytes()
         if not candidate.ct_pair_boot(data,len(data)):
             raise ValueError('uninterrupted replay could not boot the built NEX')
@@ -80,7 +87,7 @@ def run(recording, nex, patch, stop=None):
             raise ValueError('could not start the original recording')
         rom=rom48()
         original.ct_connect(rom,candidate.joint_start,candidate.queue_port,candidate.follow_boundary,
-                            candidate.queue_pic,candidate.queue_read)
+                            candidate.queue_pic,candidate.queue_read,candidate.ct_shown)
         frames=trace.frames[:stop] if stop else trace.frames
         for index,frame in enumerate(frames):
             original.ct_frame(index)
@@ -88,6 +95,9 @@ def run(recording, nex, patch, stop=None):
             error=original.zx_replay_frame(frame.fetch_counter,data,len(data))
             if error or original.ct_status(index+1==len(frames)):
                 raise ValueError(f'uninterrupted replay diverged at frame {index+1}: {error or "see CPU trace"}')
-        out=(ct.c_ulonglong*7)()
+        out=(ct.c_ulonglong*10)()
         candidate.ct_stream_results(out)
-        return dict(zip(('frames','IRQs','inputs','game pictures','screen reads','ROM reads','errors'),out))
+        # Shown: IRQs at which the Next's picture (Copper shadow lines, sprites) was compared with the
+        # original's screen because the original drew over the playfield outside its gameplay draw.
+        return dict(zip(('frames','IRQs','inputs','game pictures','screen reads','ROM reads','errors',
+                         'shown checks','shown wrong','shown wrong pixels'),out))

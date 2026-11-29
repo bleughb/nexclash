@@ -4,7 +4,7 @@
  "game": "Comando Tracer",
  "doc": "comando_tracer.md",
  "engine": "comando_tracer",
- "representative": false,
+ "representative": true,
  "reference": "comando_tracer",
  "verified_json": true,
  "inputs": {
@@ -23,6 +23,11 @@
     "name": "target-play.rzx",
     "md5": "1ea21e29f2c01eaf0b5f6dfcb74cc1af",
     "path": "comando_tracer/target-play.rzx"
+   },
+   {
+    "name": "gameover-play.rzx",
+    "md5": "c63f4a4319ac091ce0a7a4102dfae454",
+    "path": "comando_tracer/gameover-play.rzx"
    }
   ],
   "tapes": [
@@ -45,6 +50,11 @@
    "path": "comando_tracer/recording-start.z80"
   },
   "target-play.rzx": {
+   "name": "comando_tracer.z80",
+   "md5": "61c124653c2c389fe483992517441933",
+   "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es).z80"
+  },
+  "gameover-play.rzx": {
    "name": "comando_tracer.z80",
    "md5": "61c124653c2c389fe483992517441933",
    "path": "comando_tracer/Comando Tracer (1989)(Dinamic Software)(es).z80"
@@ -115,11 +125,12 @@
   ],
   "rzx": [
    "comtracer.rzx",
-   "target-play.rzx"
+   "target-play.rzx",
+   "gameover-play.rzx"
   ],
   "auto_record": false,
-  "minutes": 12,
-  "note": "Pinned OverSpec original and Next cores. Native archive renderer checkpoints plus uninterrupted input/IRQ replay with the ROM of the retail target. Exact screen/ROM reads and update bitmap CRCs. All three builds boot with identical mapped ROM and tail.",
+  "minutes": 3,
+  "note": "Pinned OverSpec original and Next cores. Native archive renderer checkpoints plus uninterrupted input/IRQ replay with the ROM of the retail target. Exact screen/ROM reads and update bitmap CRCs. All three builds boot with identical mapped ROM and tail. The continuous replay also compares what the Next shows (Copper shadow lines and visible sprites) with the original screen whenever the original has drawn over the playfield outside its gameplay draw (game over, score table, menus).",
   "files": [
    {
     "name": "overspec-comando-core.zip",
@@ -135,11 +146,11 @@
   },
   "sprites": {
    "file": "Comando Tracer (1989)(Dinamic Software)(es)_sprites.nex",
-   "md5": "e78bdce797540da80132e2237637f38c"
+   "md5": "a70ebf33d22b2f2d7708c130a0cea65b"
   },
   "loading": {
    "file": "Comando Tracer (1989)(Dinamic Software)(es)_sprites_loading.nex",
-   "md5": "551208fe3ac53ddf0c33dafde4bbb5b0"
+   "md5": "6b8d30a7c56e602c18098876e97b9a6a"
   }
  },
  "checks": [
@@ -161,14 +172,14 @@
   ]
  },
  "status": {
-  "build": "Hardware sprites, original colours, six optional trainers and an English text option (1.1).",
-  "software": "Two full recordings, 28,518 native gameplay pictures and 195 puzzle publications. Continuous ROM and screen-read checks. Beeper and AY pace, flicker and 15-minute soaks.",
-  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good; 1.1 English text not yet played on hardware",
-  "next": "1.0 published as jattree/nxc Comando Tracer 1.0. 1.1 (English option from The Last Commando, Summit, 1992) built and checked in software: a Next play and the maintainer commit are pending.",
+  "build": "Hardware sprites, original colours, six optional trainers and an English text option (1.1). Game over and a finished planet show the native screen as the original (1.1).",
+  "software": "Three recordings (71,287 archive, 3,050 retail and 27,240 retail frames through game over, the score table and a second game): 39,330 native gameplay pictures and 195 puzzle publications. Continuous ROM and screen-read checks, and the shown picture against the original screen at 21,425 interrupts where the game draws over the playfield itself. Beeper and AY pace, flicker and 15-minute soaks; the game-over path timed and flicker-checked in JNext.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good; 1.1 (English text, game-over and planet-end screens) not yet played on hardware",
+  "next": "1.0 published as jattree/nxc Comando Tracer 1.0. 1.1 (English option from The Last Commando, Summit, 1992; the GAME OVER box, score table and planet-end screens as the original) built, verified and stamped in software: a Next play, the maintainer commit and the new reference recording gameover-play.rzx in specnext are pending.",
   "evidence": {
    "functional": {
     "level": "integrated",
-    "scope": "71,287 and 3,050 frames. Uninterrupted runs with 43,168 and 2,646 accepted IRQs. Six trainers and all 64 menu settings. English option: 128 language and cheat settings, 600 updates per sound mode against 1.0, 3,050 frames with English text on both sides."
+    "scope": "71,287, 3,050 and 27,240 frames (the last through game over and a second game). Uninterrupted runs with 43,168, 2,646 and 16,424 accepted IRQs. Six trainers and all 64 menu settings. English option: 128 language and cheat settings, 600 updates per sound mode against 1.0, 3,050 frames with English text on both sides."
    },
    "integration": {
     "level": "integrated",
@@ -176,11 +187,11 @@
    },
    "timing": {
     "level": "integrated",
-    "scope": "Physical-clock beeper and AY JNext pace, 600 updates per sound mode."
+    "scope": "Physical-clock beeper and AY JNext pace, 600 updates per sound mode; the game-over path in JNext: equal frames, interrupts and sound writes per segment, 13,638 and 12,377 updates in lockstep."
    },
    "display": {
     "level": "integrated",
-    "scope": "Next masks, palette and slots vs original CPU stores in 28,118 archived gameplay pictures plus the puzzle."
+    "scope": "Next masks, palette and slots vs original CPU stores in 39,330 gameplay pictures plus the puzzle; the shown picture (Copper shadow lines, visible sprites) vs the original screen at 21,425 interrupts outside the gameplay draw, zero wrong (1.0: 9,146 wrong)."
    },
    "hardware": {
     "level": "played",
@@ -213,8 +224,8 @@
   {
    "application": "comando_tracer.owners",
    "id": "patch.pixel-ownership",
-   "revision": 1,
-   "target": "Original actor masks, later foreground spans and puzzle visibility",
+   "revision": 2,
+   "target": "Original actor masks, later foreground spans, puzzle visibility, and the native screen on leaving play",
    "phases": [
     "entry",
     "exit",
@@ -242,7 +253,7 @@
    "application": "comando_tracer.flicker",
    "id": "verify.frame-layer-capture",
    "revision": 1,
-   "target": "Video fields 2700 through 2999 in both sound modes",
+   "target": "Video fields 2700 through 2999 in both sound modes; 300 fields over the GAME OVER box and over the score table in both",
    "phases": []
   }
  ],
@@ -251,24 +262,24 @@
    "application": "comando_tracer.owners",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "e78bdce7",
-   "scope": "29,641,822 archive and 405,522 retail hardware samples. No wrong mask, colour, ghost or empty slot.",
+   "build": "a70ebf33",
+   "scope": "29,641,822 archive, 405,522 retail and 8,373,169 game-over-route hardware samples: no wrong mask, colour, ghost or empty slot. Shown picture vs original screen at 21,425 interrupts outside the gameplay draw: zero wrong (the 1.0 build: 9,146).",
    "evidence": "games/comando_tracer.md#results"
   },
   {
    "application": "comando_tracer.limiter",
    "check": "pace.update-locked",
    "status": "pass",
-   "build": "e78bdce7",
-   "scope": "Longest gap between interrupts 39.9 ms on control and release.",
+   "build": "a70ebf33",
+   "scope": "Longest gap between interrupts 39.9 ms on control and release; 20.0 ms in the game-over spans on both.",
    "evidence": "games/comando_tracer.md#results"
   },
   {
    "application": "comando_tracer.pace",
    "check": "pace.update-locked",
    "status": "pass",
-   "build": "e78bdce7",
-   "scope": "600 updates per sound mode. Whole run and all thirds rounded to 0.00% difference.",
+   "build": "a70ebf33",
+   "scope": "600 updates per sound mode on 1.1 as on 1.0: whole run and all thirds 0.00%. Game-over path: the same frames, interrupts and sound writes per segment as the plain control, 13,638 (beeper) and 12,377 (AY) updates in lockstep.",
    "evidence": "games/comando_tracer.md#results"
   },
   {
@@ -278,6 +289,14 @@
    "build": "e78bdce7",
    "scope": "150 updates per sound mode. No vanished figures, out-of-step frames, attribute flashes or one-frame transients.",
    "evidence": "games/comando_tracer.md#results"
+  },
+  {
+   "application": "comando_tracer.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "a70ebf33",
+   "scope": "Game-over path, 300 fields over the GAME OVER box and 300 over the score table per sound mode: no out-of-step, vanished, attribute or transient frames; beeper: all 606 JNext pictures identical to the plain control's.",
+   "evidence": "games/comando_tracer.md#game-over-and-planet-end-11"
   },
   {
    "check": "JNext soak",
@@ -290,9 +309,9 @@
  ],
  "checked": {
   "deps": {
-   "asm/comando_tracer_hooks.asm": "36ba5b2f591998c3",
+   "asm/comando_tracer_hooks.asm": "a2f9ecd6831a2b11",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
-   "docs/profiles/comando_tracer.json": "fb792a9116a36e4e",
+   "docs/profiles/comando_tracer.json": "867bd72b647a6a89",
    "docs/profiles/comando_tracer_ay.json": "f9eb0f4b13b78608",
    "docs/profiles/comando_tracer_pace.json": "cac350c3b78e5a6a",
    "nexclash.py": "2ac99cf4fa2917e5",
@@ -300,10 +319,10 @@
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
    "nexclash/comando_quatro.py": "73da292d22f9089e",
-   "nexclash/comando_tracer.py": "335b21686ade3d66",
+   "nexclash/comando_tracer.py": "3928b78ca97298e5",
    "nexclash/comando_tracer_atlas.py": "6ca473bddb747b13",
-   "nexclash/comando_tracer_sprites.py": "30607f2705c185f4",
-   "nexclash/comando_tracer_stream.py": "953c4b4d204ae652",
+   "nexclash/comando_tracer_sprites.py": "d98c40ecd4adcd84",
+   "nexclash/comando_tracer_stream.py": "c622977e5059c72a",
    "nexclash/comando_tracer_verify.py": "2a85629d29d58551",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
@@ -332,21 +351,21 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "tools/probes/comando_tracer_boot.inc": "031c1a57fb376c0d",
    "tools/probes/comando_tracer_next.inc": "6caf9c74a800a481",
-   "tools/probes/comando_tracer_oracle.inc": "39885a94a8f8ec24",
-   "tools/probes/comando_tracer_stream.inc": "ab38131fa844943d",
-   "tools/probes/comando_tracer_stream_original.inc": "b1a43a94fbb5325b",
+   "tools/probes/comando_tracer_oracle.inc": "9eb76318e78f9955",
+   "tools/probes/comando_tracer_stream.inc": "442ac04e7d8f0ab1",
+   "tools/probes/comando_tracer_stream_original.inc": "e72a3b0930d8ae6b",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d79c17552f732d90",
+   "recipe": "56fd3294693bec1a",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
-   "asm/comando_tracer_hooks.asm": "36ba5b2f591998c3",
+   "asm/comando_tracer_hooks.asm": "a2f9ecd6831a2b11",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
-   "docs/profiles/comando_tracer.json": "fb792a9116a36e4e",
+   "docs/profiles/comando_tracer.json": "867bd72b647a6a89",
    "docs/profiles/comando_tracer_ay.json": "f9eb0f4b13b78608",
    "docs/profiles/comando_tracer_pace.json": "cac350c3b78e5a6a",
    "nexclash.py": "2ac99cf4fa2917e5",
@@ -354,10 +373,10 @@
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
    "nexclash/comando_quatro.py": "73da292d22f9089e",
-   "nexclash/comando_tracer.py": "335b21686ade3d66",
+   "nexclash/comando_tracer.py": "3928b78ca97298e5",
    "nexclash/comando_tracer_atlas.py": "6ca473bddb747b13",
-   "nexclash/comando_tracer_sprites.py": "30607f2705c185f4",
-   "nexclash/comando_tracer_stream.py": "953c4b4d204ae652",
+   "nexclash/comando_tracer_sprites.py": "d98c40ecd4adcd84",
+   "nexclash/comando_tracer_stream.py": "c622977e5059c72a",
    "nexclash/comando_tracer_verify.py": "2a85629d29d58551",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
@@ -386,18 +405,18 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "tools/probes/comando_tracer_boot.inc": "031c1a57fb376c0d",
    "tools/probes/comando_tracer_next.inc": "6caf9c74a800a481",
-   "tools/probes/comando_tracer_oracle.inc": "39885a94a8f8ec24",
-   "tools/probes/comando_tracer_stream.inc": "ab38131fa844943d",
-   "tools/probes/comando_tracer_stream_original.inc": "b1a43a94fbb5325b",
+   "tools/probes/comando_tracer_oracle.inc": "9eb76318e78f9955",
+   "tools/probes/comando_tracer_stream.inc": "442ac04e7d8f0ab1",
+   "tools/probes/comando_tracer_stream_original.inc": "e72a3b0930d8ae6b",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d79c17552f732d90",
+   "recipe": "56fd3294693bec1a",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "english": {
-  "what": "English language option for 1.1: the 526 text bytes of the 1992 English release written in place over the Spanish text (14 ranges, bank 0). Outside the build stamp: the clash fix is unchanged.",
+  "what": "English language option for 1.1: the 526 text bytes of the 1992 English release written in place over the Spanish text (14 ranges, bank 0). Outside the build stamp: it only changes text.",
   "input": {
    "name": "Last Commando, The (1992)(Summit Software)[48-128K][aka Comando Tracer].tzx",
    "md5": "404b5708b5e24f60784239dd051cd3ba",
@@ -415,27 +434,27 @@
   "outputs": {
    "sprites": {
     "file": "Comando Tracer (1989)(Dinamic Software)(es)_english_sprites.nex",
-    "base_md5": "e78bdce797540da80132e2237637f38c",
-    "md5": "b71b8ec8674251f3109522eac726cdb2"
+    "base_md5": "a70ebf33d22b2f2d7708c130a0cea65b",
+    "md5": "3326cf2368f84557c3dfee49c792741a"
    },
    "loading": {
     "file": "Comando Tracer (1989)(Dinamic Software)(es)_english_sprites_loading.nex",
-    "base_md5": "551208fe3ac53ddf0c33dafde4bbb5b0",
-    "md5": "9fcaa184cf4de27f7b22de857a4665dd"
+    "base_md5": "6b8d30a7c56e602c18098876e97b9a6a",
+    "md5": "20738256bb7cf01cd9a22945a889a336"
    }
   },
   "checks": [
-   "English off: the patch gives the 1.0 sprites and loading NEX byte for byte",
+   "English off: the patch gives the sprites and loading NEX of the build byte for byte (1.0 and the 1.1 build)",
    "2 languages x 64 cheat settings, 128 builds, each exact; English differs from Spanish in the same 526 bank 0 bytes",
    "JNext pace, English build against the 1.0 build, 600 updates per sound mode: state equal at every update, 0.00%",
    "Route with the English text on both sides, 3,050 frames: 400 pictures, 405,522 sprite samples, 92,216 native screen reads, continuous replay 2,646 IRQs, 1,339,780 screen reads, zero errors",
    "Both builds on one OverSpec core each, same keys, 3,050 frames: no RAM difference outside the text and the title card from the planet map on"
   ],
-  "open": "A Next play of 1.1; the closing message shown in a constructed state only; game over on the Next (1.0 too): the GAME OVER box and the high-score table are inside the playfield window, which shows the bank 7 scenery, so they are not visible.",
+  "open": "A Next play of 1.1; the closing message shown in a constructed state only.",
   "tested_nxc": {
-   "md5": "28dfd2bc798440c44076b0b898894367",
-   "bytes": 26045,
-   "note": "the test copy; a rebuild picks a fresh package key, so the NEX MD5s above are the reproducible ones"
+   "md5": "ee67109b09614429aea6fb62a31fcb2b",
+   "bytes": 26582,
+   "note": "the test copy (English option and the game-over fix); a rebuild picks a fresh package key, so the NEX MD5s above are the reproducible ones"
   }
  }
 }

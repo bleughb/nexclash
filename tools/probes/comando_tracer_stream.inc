@@ -5,7 +5,7 @@ static int game_pc, on, error, checkpoint_error;
 static unsigned events[1000000][3], nport, pos, pic_expected[100000], nscreen, picpos;
 static unsigned long long expected_bus[5000000], nbus,buspos, reads_done,rom_reads;
 static int private_pc(void){
-    return (S.mmu[1]==21 && (z.pc<0x4000 || (z.sp>=0x2000&&z.sp<0x3000))) || (z.pc>=0xe500&&z.pc<0xe585);
+    return (S.mmu[1]==21 && (z.pc<0x4000 || (z.sp>=0x2000&&z.sp<0x3000))) || (z.pc>=0xe500&&z.pc<CT_GATES_END);
 }
 static void stream_read(uint16_t a,uint8_t v) {
     if(!on || game_pc<0 || a>=0x5b00 || error)return;
@@ -50,6 +50,67 @@ void joint_start(Z80 *state,uint8_t **slots){
     for(int i=0;i<tail_length;i++){int a=tail_start+i;wp[a>>13][a&8191]=tail[i];}
     z=*state;zQ=0;game_pc=z.pc;on=1;
 }
+/* What the Next shows at an accepted IRQ, against the original's screen. Checked while the
+   original's playfield holds a picture its gameplay draw did not make (game over, score table,
+   menus): the Copper's shadow-screen lines and every visible sprite pixel included. */
+static const uint8_t *shown_screen; static int shown_foreign;
+static unsigned long long shown_checks, shown_wrong, shown_pixels;
+static uint8_t shown_cover[192][256]; static uint16_t shown_sprite[192][256];
+void ct_shown(const uint8_t *screen,int foreign){shown_screen=screen;shown_foreign=foreign;}
+static int shown_banks(uint8_t *bank){ /* bank 5 or 7 per pixel line, the Copper list run from line 0 */
+    int b=(S.port7ffd&8)?7:5,from=0;
+    memset(bank,b,192);
+    if(!S.copMode)return 1;
+    if(S.copMode!=3)return 0;
+    for(int i=0;i<1024;i++){
+        int ins=S.copper[i];
+        if(ins&0x8000){
+            int line=ins&0x1FF,over=((((ins>>9)&0x3F)*8+12)&0x1FF);
+            if(line>=192)break;
+            from=line+(over>=268);        /* a wait past the paper's right edge moves the next line */
+        }else if(((ins>>8)&0x7F)==0x69){
+            b=(ins&0x40)?7:5;
+            memset(bank+from,b,192-from);
+        }
+    }
+    return 1;
+}
+static void shown_check(int frame){
+    uint8_t bank[192];
+    unsigned wrong=0,shadow=0,sprite=0;
+    shown_checks++;
+    if(!shown_banks(bank)){shown_wrong++;fprintf(stderr,"shown picture: Copper mode %d not modelled\n",S.copMode);return;}
+    memset(shown_cover,0,sizeof shown_cover);
+    if(S.nr[0x15]&1){
+        int x0=S.clip[1][0],x1=S.clip[1][1],y0=S.clip[1][2],y1=S.clip[1][3];
+        const uint16_t *pal=S.pal[(S.nr[0x43]&8)?6:2];
+        for(int i=0;i<128;i++){
+            const uint8_t *attr=S.attr[i];
+            if(!(attr[3]&128))continue;
+            int slot=((attr[3]&63)<<1)|((attr[4]>>6)&1);
+            for(int y=0;y<16;y++)for(int x=0;x<16;x++){
+                int yy=attr[1]-32+y,xx=attr[0]+256*(attr[2]&1)-32+x;
+                if(yy<y0||yy>y1||xx<x0||xx>x1||yy<0||yy>=192||xx<0||xx>=256)continue;
+                int byte=S.pattern[128*slot+y*8+x/2],v=(x&1)?byte&15:byte>>4;
+                if(v!=(S.nr[0x4b]&15)){shown_cover[yy][xx]=1;shown_sprite[yy][xx]=pal[(attr[2]&240)+v];}
+            }
+        }
+    }
+    const uint16_t *pal=S.pal[(S.nr[0x43]&2)?4:0];
+    for(int y=0;y<192;y++){
+        const uint8_t *m=ram+bank[y]*16384;
+        for(int x=0;x<256;x++){
+            int a=((y&192)<<5)+((y&7)<<8)+((y&56)<<2)+x/8,at=6144+(y>>3)*32+x/8,bit=7-(x&7);
+            uint16_t want=pal[ulaStandardIndex(shown_screen[at],(shown_screen[a]>>bit)&1,0)];
+            uint16_t got=shown_cover[y][x]?shown_sprite[y][x]:pal[ulaStandardIndex(m[at],(m[a]>>bit)&1,0)];
+            if(got!=want){wrong++;if(shown_cover[y][x])sprite++;else if(bank[y]==7)shadow++;}
+        }
+    }
+    if(wrong){
+        if(shown_wrong++<4)fprintf(stderr,"shown picture differs at frame %d IRQ %u: %u pixels, %u from the shadow screen, %u sprite\n",frame,irqs_done,wrong,shadow,sprite);
+        shown_pixels+=wrong;
+    }
+}
 int follow_boundary(unsigned goal,unsigned count,int halted,int ack,int frame){
     int steps=0;frames_done=frame;
     while(!error && (private_pc() || z.pc!=goal || visits[goal]!=count || !!z.halted!=halted)){
@@ -58,6 +119,7 @@ int follow_boundary(unsigned goal,unsigned count,int halted,int ack,int frame){
         if(S.m28>=frameT*8){S.m28-=frameT*8;S.ctcClock28-=frameT*8;}
     }
     if(!error && (pos!=nport || picpos!=nscreen || buspos!=nbus))error=3;
+    if(!error && ack && shown_foreign)shown_check(frame);
     if(!error && ack){
         if(!z.iff1)error=4;
         else{
@@ -69,6 +131,7 @@ int follow_boundary(unsigned goal,unsigned count,int halted,int ack,int frame){
     pos=nport=picpos=nscreen=0;buspos=nbus=0;return error;
 }
 void ct_stream_results(unsigned long long *out){
-    unsigned long long values[]={frames_done+1,irqs_done,inputs_done,checks_done,reads_done,rom_reads,error};
+    unsigned long long values[]={frames_done+1,irqs_done,inputs_done,checks_done,reads_done,rom_reads,error,
+                                 shown_checks,shown_wrong,shown_pixels};
     memcpy(out,values,sizeof values);
 }

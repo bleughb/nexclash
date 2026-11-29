@@ -71,6 +71,8 @@ class SpritePatch:
         redirect(0xd4ff, '3e583211de', 'g_panel_reveal', 0xc3)
         redirect(0xd78e, 'cddbd5', 'g_panel_hide')
         redirect(0xd7a4, 'cd6ed6', 'g_panel_add')
+        redirect(0xac92, 'c3f9c5', 'g_over', 0xc3)
+        redirect(0xb0b1, 'f296da', 'g_level', 0xf2)
         gates = bytes.fromhex(hooks['gates'])
         self.sites.append((0xe500, bytes(len(gates)), gates))
         self.guards = [(0xd4ad, bytes.fromhex('cdaede')), (0xdd82, bytes.fromhex('cdaede')),

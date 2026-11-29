@@ -36,6 +36,8 @@ static void original_step(void) {
         case 0xd78e: kind=5; end=0xd791; break;
         case 0xd7a4: kind=6; end=0xd7a7; break;
         case 0xd4ad: kind=7; end=0xd4b0; break;
+        case 0xac92: kind=8; end=0xc5f9; break;
+        case 0xb0b1: if (!(z.f & 0x80)) { kind=9; end=0xda96; } break;
         }
         if (kind) {
             stop_pc=end;
