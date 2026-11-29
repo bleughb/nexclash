@@ -1010,6 +1010,7 @@ multi_begin:
         ld a,r                  ; DI, JP here, LD A,R: 4 M1s from $8190, carry intact
         nextreg 0x50,27
         ld (multi_r-0x4000),a
+        nextreg 0x15,0          ; hide the departing figures during the six-file load
         nextreg 0x50,255
         ld a,0x21               ; gameplay can write through an object pointer to $8208
         ld (0x8208),a           ; restore LD HL,$824E for the fourth block
@@ -1038,8 +1039,10 @@ multi_install:
         ld a,(multi_saved)
         or a
         jr nz,.select
+.save_list:
         ld hl,multi_save_pages
         ld d,28
+.save_count:
         ld b,5
 .save:  push bc
         ld a,(hl)
@@ -1070,10 +1073,11 @@ multi_install:
         add hl,hl
         add hl,hl
         add hl,hl
+        add hl,hl              ; 64 bytes per level, including the scene hook
         ld bc,multi_levels
         add hl,bc
         push hl
-        pop iy                  ; one 32-byte descriptor per level
+        pop iy                  ; one 64-byte descriptor per level
         ld a,(iy+0)
         nextreg 0x53,a          ; this level's hook code / palette
         nextreg 0x50,255
@@ -1134,13 +1138,14 @@ multi_install:
         ld bc,0x303B
         xor a
         out (c),a
+        nextreg 0x15,1          ; all 128 attributes are now hidden
         nextreg 0x50,255
         nextreg 0x53,11
         push iy
         pop hl
         ld de,8
         add hl,de
-        ld b,4
+        ld b,5
 .site:  ld e,(hl)
         inc hl
         ld d,(hl)
@@ -1156,12 +1161,12 @@ multi_install:
         ld a,0x13
         ld bc,0x7FFD
         out (c),a
-        ld e,(iy+28)
-        ld d,(iy+29)
+        ld e,(iy+33)
+        ld d,(iy+34)
         xor a
         ld (de),a
-        ld e,(iy+30)
-        ld d,(iy+31)
+        ld e,(iy+35)
+        ld d,(iy+36)
         ld (de),a
         ld a,0x10
         out (c),a
@@ -1222,3 +1227,58 @@ multi_setup:
         nextreg 0x52,10
         ret
         SAVEBIN "simpsons_multisetup.bin",multi_setup,$-multi_setup
+
+
+; Installed only for maps with half-row descriptors. HL is the aligned palette
+; address. A two-byte-wide figure can start on its second mask/graphic pair.
+        ORG CODE_END
+half_row:
+        ex de,hl
+        ld hl,0x5E00
+.scan:  ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or c
+        jr z,.plain
+        ld a,d
+        cp b
+        jr nz,.next
+        ld a,e
+        cp c
+        jp z,painted.al
+.next:  ld bc,11
+        add hl,bc
+        jr .scan
+.plain: nextreg 0x52,10
+        jp plainfig
+        ASSERT $ <= ENH
+        SAVEBIN "simpsons_halfrow.bin",half_row,$-half_row
+
+; The illustrated screens copy 9-byte tiles to both upper banks. Their last
+; 134 bytes (111 on levels 2-5) wrap past $FFFF. Give the wrapped bytes RAM
+; at $0000, below WORK's first variable at $0100. Each 7FFD write puts ROM
+; back, so renew that mapping for each copy and each draw. Interrupts are
+; disabled by the game. Keep its two copies, timing and tile base in play.
+        ASSERT $ <= 0x2800
+        ORG 0x2800
+multi_scene:
+        nextreg 0x50,WORK
+.first: ds 18                   ; Ocean's copy to bank 0, then page bank 7
+        nextreg 0x50,WORK
+.second: ds 11                  ; same copy to bank 7
+        xor a
+.reset: ds 6                    ; Springfield resets two dialogue counters
+        ld bc,0x7FFD
+        out (c),a
+        nextreg 0x50,WORK
+.base:  ds 6                    ; install the original tile base in the renderer
+.front: ds 14                   ; original IX/IY, CALL draw, CALL flip
+        nextreg 0x50,WORK
+.back:  ds 8                    ; original shadow IX/IY
+.draw:  call 0                  ; same tile reader as the first pass
+        nextreg 0x50,255
+        ret
+        ASSERT $ <= ENH
+        SAVEBIN "simpsons_scene.bin",multi_scene,$-multi_scene

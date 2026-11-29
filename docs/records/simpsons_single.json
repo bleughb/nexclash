@@ -15,10 +15,10 @@
   },
   "recordings": [
    {
-    "name": "simpsons_colours.json",
-    "md5": "7e02d6bd31e57ed5a853eda1341f7738",
-    "path": "simpsons/simpsons_colours.json",
-    "role": "The painted map (237 pictures of the five levels), staged beside the snapshot; not a recording. It holds the figures' outlines, so it is not in the repository."
+    "name": "simpsons_colours_1_2.json",
+    "md5": "680d2c17540d5ba6e5f86cab43ebf0a0",
+    "path": "simpsons/simpsons_colours_1_2.json",
+    "role": "Final owner-reviewed colours with white eyes, joined collars and traced Homer arms, in both facings."
    },
    {
     "name": "simpsons_l1.rzx",
@@ -98,24 +98,24 @@
   ],
   "auto_record": false,
   "minutes": 35,
-  "note": "One machine through four advances and a restart against the original ROM reading the Ocean tape signal. Replay each recording using the graphics code and colour pages installed by the single NEX."
+  "note": "Compare the Ocean tape loads and all five recordings. Run the illustrated scenes in the installed NEX and check both ULA screens against the staged tiles."
  },
  "outputs": {
   "sprites": {
    "file": "simpsons_sprites.nex",
-   "md5": "79f7211543ae84a1ec95fcaa08fa6dd2"
+   "md5": "87610d5d4efdf50a309c864a2a5f8b60"
   },
   "enhanced": {
    "file": "simpsons_enhanced.nex",
-   "md5": "5632d621e8974795bf1d36f8ac26517c"
+   "md5": "87f8ca134ab52fbd96c80e01aaa4c4c9"
   }
  },
  "repro": [],
  "status": {
   "title": "The Simpsons: Bart vs. the Space Mutants (five-level test copy)",
   "engine_col": "simpsons (simpsons.md)",
-  "build": "v1.1 test copy. One NEX for the Ocean 128K tape. Default sprites and painted Enhanced.",
-  "software": "Scripted advances through all five levels and restart against the original tape loader. The recordings cover each level separately.",
+  "build": "v1.2 test copy. White eyes and joined collars on Bart, both arms on Homer, corrected intro and game-over artwork.",
+  "software": "Five intro and game-over scenes, restart, two ULA buffers, menu rebuilds and Springfield pace and flicker.",
   "hardware": "untested",
   "next": "Unaided end-to-end play and a physical Next test."
  },
@@ -190,6 +190,20 @@
    "phases": [
     "setup"
    ]
+  },
+  {
+   "application": "simpsons_single.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 1,
+   "target": "Springfield walking in JNext, seed 1, probe $B178.",
+   "phases": []
+  },
+  {
+   "application": "simpsons_single.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Springfield walking in JNext, seed 1, probe $B178.",
+   "phases": []
   }
  ],
  "feasibility": {
@@ -197,7 +211,7 @@
    "evidence": [
     "games/simpsons.md#build-stage-2-2026-11-18-asmsimpsons_hooksasm-nexclashsimpsonspy"
    ],
-   "coverage": "Five whole recordings, one a level (102,687 frames); each draw's time fitted from them by width code, rows, pre-shift kind and clip; hook time on the simulator's line clock. No JNext or hardware timing.",
+   "coverage": "Five whole recordings (102,687 frames). JNext Springfield walk compared with the original NEX, seed 1, draw-pass probe $B178.",
    "result": "The draw pass runs at 28 MHz and its own time is waited out in one window. The hooks take 0.12% to 0.24% of a recording's time less than the passes they stand for; 2% to 4% of passes land more than 3 video lines from the original's time."
   },
   "dependencies": {
@@ -217,8 +231,8 @@
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/simpsons_hooks.asm": "9b45fdc7111f53a2",
-   "docs/profiles/simpsons.json": "a77bae74d614c2b5",
+   "asm/simpsons_hooks.asm": "df1042d87e0472cf",
+   "docs/profiles/simpsons.json": "d5e199add2450e2d",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -242,9 +256,9 @@
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simpsons.py": "3b8f3b7faa579774",
-   "nexclash/simpsons_single.py": "f35703f737034ba2",
-   "nexclash/simpsons_single_verify.py": "7411878030a3a9a1",
+   "nexclash/simpsons.py": "1e0734402843e11d",
+   "nexclash/simpsons_single.py": "5e4ee3aeeae33d44",
+   "nexclash/simpsons_single_verify.py": "5c03db21598738cc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/userflow.py": "6779aabcf5d969cf",
@@ -253,18 +267,18 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "abaedd0a2c1b9755",
+   "recipe": "4f2c2ebfed2b5f36",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/simpsons_hooks.asm": "9b45fdc7111f53a2",
-   "docs/profiles/simpsons.json": "a77bae74d614c2b5",
+   "asm/simpsons_hooks.asm": "df1042d87e0472cf",
+   "docs/profiles/simpsons.json": "d5e199add2450e2d",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -288,9 +302,9 @@
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simpsons.py": "3b8f3b7faa579774",
-   "nexclash/simpsons_single.py": "f35703f737034ba2",
-   "nexclash/simpsons_single_verify.py": "7411878030a3a9a1",
+   "nexclash/simpsons.py": "1e0734402843e11d",
+   "nexclash/simpsons_single.py": "5e4ee3aeeae33d44",
+   "nexclash/simpsons_single_verify.py": "5c03db21598738cc",
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/userflow.py": "6779aabcf5d969cf",
@@ -299,9 +313,27 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "abaedd0a2c1b9755",
+   "recipe": "4f2c2ebfed2b5f36",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
- }
+  "date": "2026-11-29"
+ },
+ "results": [
+  {
+   "application": "simpsons_single.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "87f8ca13",
+   "scope": "600 updates in lockstep. Enhanced -0.003% against the original.",
+   "evidence": "games/simpsons.md#owner-sheet-and-test-results-version-12"
+  },
+  {
+   "application": "simpsons_single.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "87f8ca13",
+   "scope": "Frames 720 to 1019, 171 picture changes in each build. Zero out-of-step or vanished frames.",
+   "evidence": "games/simpsons.md#owner-sheet-and-test-results-version-12"
+  }
+ ]
 }

@@ -143,7 +143,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-28
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
-- The Simpsons: Bart vs. the Space Mutants (simpsons_single): `simpsons_sprites.nex` 79f7211543ae84a1ec95fcaa08fa6dd2, `simpsons_enhanced.nex` 5632d621e8974795bf1d36f8ac26517c; verified 2026-11-28
+- The Simpsons: Bart vs. the Space Mutants (simpsons_single): `simpsons_sprites.nex` 87610d5d4efdf50a309c864a2a5f8b60, `simpsons_enhanced.nex` 87f8ca134ab52fbd96c80e01aaa4c4c9; verified 2026-11-29
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
