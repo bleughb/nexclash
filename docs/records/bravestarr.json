@@ -76,34 +76,35 @@
  "status": {
   "title": "BraveStarr (Go!, 1987)",
   "engine_col": "New back-buffer engine (bravestarr.md)",
-  "build": "Plain title-state diagnostic only. Sprite build pending.",
-  "software": "Original replay 37,218 frames. Three candidate trainers checked in eight 9,000-frame simulator runs.",
+  "build": "Packed-start trainer diagnostic. Projectile prototype only.",
+  "software": "Eight trainer masks on both menu paths. Original 37,218-frame replay shows XOR cancellation on 2,426 screen copies.",
   "hardware": "Untested",
-  "next": "Install hooks after the original 128K unpacker without carrying game code.",
+  "next": "Track per-pixel ownership through XOR and masked draws, then verify all sprite groups.",
   "evidence": {
    "functional": {
     "level": "host",
-    "scope": "SkoolKit 10.1, unpatched RZX title and captured live states. Host trainer tests only."
+    "scope": "SkoolKit 128K handoff, instrumented OverSpec Next core, NextZXOS dot menu, JNext and desktop OverSpec trainer diagnostic."
    }
   }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/bravestarr.md#feasibility"
+    "games/bravestarr.md#feasibility",
+    "games/bravestarr.md#projectile-prototype"
    ],
-   "coverage": "First 2,101 frames and 372 update intervals of the original RZX.",
-   "result": "HALT slack ranges from 128 to 70,272 T. Median 30,936 T."
+   "coverage": "Original 372-interval HALT sample. Projectile prototype only, 600 update-locked intervals with seven state bytes.",
+   "result": "Gunfire prototype +0.08% overall, every third within 0.26%, longest IRQ gap 20.3 ms both. 15-minute soak clear. Flicker warning: 2.03 vs 1.88 picture changes per update."
   },
   "dependencies": {
    "evidence": [
-    "games/bravestarr.md#target",
-    "games/bravestarr.md#feasibility"
+    "games/bravestarr.md#packed-start-diagnostic",
+    "games/bravestarr.md#projectile-prototype"
    ],
-   "coverage": "Packed-target marker trials, eight title banks, gameplay copier, masked and XOR writers. Screen-read equivalence remains open.",
-   "result": "Direct target-to-start diff carries game code. A marker written at packed F7D8 changes live F355."
+   "coverage": "Eight physical banks and both menu paths at game entry. Full recording for projectile overlap and later writes.",
+   "result": "One changed packed byte routes the unpacker to bank 10. All 16 handoffs have zero unexplained differences. 11,432 projectile pixels cancel through XOR over 2,426 screen copies."
   },
-  "decision": "Stage 1 paused at the packed original. Keep the plain rebuild available as a diagnostic only.",
-  "next_experiment": "Install after unpacking. Compare all eight banks at first title entry against the original and require zero unexplained byte changes for each option."
+  "decision": "Stage 2 partial. Packed-start trainers are usable. The independent projectile overlay fails pixel ownership.",
+  "next_experiment": "Trace masked and XOR pixel ownership in draw order, including the second XOR effect, and compare at the display copy."
  }
 }

@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 1, feasibility. The recording plays through the ending. The original 128K dump starts inside its unpacker. A release needs a way to install hooks after unpacking without carrying the game's code.
-Inputs live in reference-local/bravestarr. Branch add-bravestarr, base e759250f9b9cefa084dae213ea4c6e4fd4c9a1ea. The private pilot run holds the survey and feasibility probes.
-Start with the four single-byte tests under Target. Validate a post-unpack installation against the unmodified target, then repeat each trainer with the clash fix both on and off. The owner has already selected the design.
+Stage 2, early integrated diagnostic. The original Go! 128K dump boots its own unpacker and all three trainers work through the NextZXOS menu. The release blocker is pixel ownership when XOR bullets intersect each other, scenery and later masked figures. The owner has the packed-start trainer diagnostic with the original graphics.
+Inputs live in reference-local/bravestarr. Branch add-bravestarr, prior HEAD 35080515. Rebuild the diagnostic with `PYTHONPATH=. python tools/prototypes/bravestarr_packed.py TARGET.z80 diagnostic.nxc`. The private pilot's round2 directory holds the entry comparison, full-recording pixel census, OverSpec menu script and play checks.
+Start the renderer at the display copy 0xCA0A. Trace the masked player and actor writes, XOR shots and the 0xEEAA effect in draw order. Verify ownership at intersections before extending the hardware sprites to pickups or running release verification. The existing recording contains the first XOR cancellation at frame 367 and the first intervening write detected at frame 476 (zero-based).
 
 ## Target
 
@@ -15,7 +15,17 @@ Start with the four single-byte tests under Target. Validate a post-unpack insta
 - An ordinary snapshot patch of the plain survey build would carry 21,327 changed bytes from the game's banks in 618 runs. Its 24,419-byte site table fits the loader but includes game code. In the initial images, 3,201 opcode addresses visited during replay in the range 0xC800 through 0xFA64 differ between packed and loaded memory. The toolkit refuses a separate --start on a snapshot target.
 - The original TZX has five data blocks. Its reconstruction table found four matching runs totalling 70 bytes. It would carry 41,589 bytes across 359 sites, above the 8,192-byte allowance. The table would take 43,487 bytes against a 24,576-byte limit.
 - loading.scr comes from a simulated load of that TZX, before unpacking. All 6,912 bytes match the loading picture in bank 5 of the original 128K dump. MD5 4362c0b070148efa29c4019d4a4a0d78. The raw sequence is absent from the TZX. Use SCR1 and build_screen=nex for a snapshot patch.
-- Missing proof: boot the player's packed file, install each change at its live address, and compare all eight banks against the original at the same point. Every difference must be explained by an intended change or identified transient state. Include the loader's fix-off trainer path. This requires game-specific work. No additional recording is needed for the target investigation.
+- The post-unpack comparison described below resolves the packed-target question.
+
+## Packed-start diagnostic
+
+The NXC changes the byte at 0x5DAD from C8 to 20. The unpacker runs to its own final branch, which enters the installer at 0x2000 in Next bank 10. The installer applies the selected trainers, restores that byte and clears the 53-byte startup tail at 0x5DC0. Its exit unmaps the high page and returns through the original branch at the original stack depth. DivMMC automap is off at handoff.
+
+NEXLOAD may overwrite 0x5B00 through 0x5BFF while those addresses still hold executing unpacker code. The NEX keeps its own file handle, seeks to offset 0x3800, reads 256 bytes into bank 10, closes the handle, then copies them to bank 5. The player supplies those bytes. An intentional 256-byte overwrite broke the control without recovery at PC 0x5BD3. The recovery build reached 0xC800 for all eight trainer combinations. All 131,072 bytes and CPU and paging registers matched the independent 128K run, allowing only selected trainer bytes. With all options off the entire game RAM was identical.
+
+With the diagnostic switch off, the NextZXOS dot command writes a Z80. Two packed locations feed only the gargoyle tests. The other cheats use two of the original unpacker's three post-decompression write records at 0x5BE8. At handoff that table accounts for zero, three or six extra bytes in bank 5. Across all eight masks there were zero unexplained differences. With every option off the packed file itself is identical.
+
+The native dot menu produced all 16 outputs byte-for-byte and showed the tape picture during patching. The toolkit's optional embedded NEX menu cannot retain the NEXLOAD file handle. On this machine the OverSpec sidecar boots a private NextZXOS 2.10 card and uses the original dot menu. The owner copy is named trainer diagnostic. It leaves the game's original renderer active.
 
 ## Feasibility
 
@@ -30,6 +40,14 @@ Start with the four single-byte tests under Target. Validate a post-unpack insta
 
 The requested default uses 128 hardware sprites with DivMMC automap off. Convert every moving figure, including plotted effects and pickups. Keep the original colours, black lines, depth, gameplay, screen reads and pace. Add no white outline. Enhanced colours are deferred. Trainers start off. The plain diagnostic rebuilt by the CLI equals the survey NEX with its automap-off start applied. MD5 f28ed7efe28b7087f4d3806c666ee520.
 
+## Projectile prototype
+
+A separate opt-in hook copies four patterns from the unpacked game at 0xC788 into hardware pattern memory and positions up to 16 projectile slots. It clears all 128 sprite slots before use. The hook changes 18 game bytes at entry (a 16-byte gate and a two-byte CALL operand). All eight masks matched exactly those bytes and their selected trainers. The prototype keeps the original back-buffer writes running so the game can read them.
+
+Across 37,218 recorded frames there were 6,459 gameplay screen copies. Shots appeared in 5,212. Independent black sprites cannot reproduce the game's XOR composition. Of 154,506 pixel positions covered across copies, 11,432 cancelled through overlaps on 2,426 copies. Other writes changed 3,249 positions on 954 copies. A later masked draw also claimed 1,649 pixels on 684 copies while leaving the predicted final bit unchanged. The counts can overlap. The next implementation needs the writer order and per-pixel coverage for masked bodies, pickups and effects. It also needs a clean background for the display while leaving original game reads intact.
+
+For the projectile prototype alone, JNext kept seven state bytes equal through 600 update-locked intervals. Overall pace was +0.08%. Chronological thirds were 0.00%, 0.00% and +0.24%. Quiet, middle and busy thirds by original cost were 0.00%, +0.25% and 0.00%. The maximum interrupt gap rounded to 20.3 ms on both runs. The worst individual 20-update window was +2.47%. The 15-minute soak reached 45,000 frames on each build, with 451 distinct pictures apiece and zero freeze, loop or crash findings. A separate 300-frame flicker check warned about 2.03 versus 1.88 picture changes per game update. It found zero one-frame sprite disappearances. The complete renderer still needs its own checks.
+
 ## Cheats
 
 All addresses below are **live bank 0**. Each proposed change was checked against the original instruction. Tests used the unmodified recording's routine-entry states and 128K free play from its title.
@@ -41,12 +59,12 @@ All addresses below are **live bank 0**. Each proposed change was checked agains
 | Keep nine days, replacement | 0xE7CD, DEC A to OR A (3D to B7) | The hours still roll over. Days 9 and 1 remain 9 and 1, with expiry clear. The original produced 8 and 0 and raised expiry at 0. The normal victory branch survives. |
 | Start with full firepower, new candidate | 0xC9EC, 01 to 04 | Four fire presses from empty groups use 4, 8, 12 and 16 projectile slots. The original stays at 4. Later losses and pickups still work. |
 
-Four archive on/off combinations were checked at the normal, expiry and victory branches. All eight combinations of the three retained candidates passed the spawn, day rollover, fire and branch tests. Each combination then ran for 9,000 simulated frames with scripted movement, jumping and firing, 72,000 frames total. All four full-firepower runs reached 16 active projectile slots. These tests apply the bytes after unpacking. Loader installation, fix-off play and hardware remain open.
+Four archive on/off combinations were checked at the normal, expiry and victory branches. All eight combinations of the three retained candidates passed the spawn, day rollover, fire and branch tests. Each combination then ran for 9,000 simulated frames with scripted movement, jumping and firing, 72,000 frames total. All four full-firepower runs reached 16 active projectile slots. Those free runs applied the bytes after unpacking. Round 2 independently checked the packed loader and fix-off outputs for the same eight combinations. Physical hardware remains untested.
 The archive and the Hackers Anonymous listing do not establish worldwide novelty. The latter lists the same untested time jump. [Hackers Anonymous](https://worldofspectrum.net/hackersanon/ha3/b02.htm)
 
 ## Hardware checklist
 
-Once a sprite build exists, check the loading picture at ENTER, post-unpack start, default-off trainers, both fix settings, title restart and victory. Check outlined details in black, bullets and pickups against scrolling buildings, menu overlays, the title music, busy-screen cadence and sprite flicker. OverSpec menu capture and board tests are pending.
+Once a sprite build exists, check the loading picture at ENTER, post-unpack start, default-off trainers, both fix settings, title restart and victory. Check outlined details in black, bullets and pickups against scrolling buildings, menu overlays, the title music, busy-screen cadence and sprite flicker. OverSpec menu and gameplay captures exist for the trainer diagnostic. The complete sprite build and board tests are pending.
 
 ## Technique use
 
@@ -59,6 +77,9 @@ Once a sprite build exists, check the loading picture at ENTER, post-unpack star
 - [local: packed source aliases] One packed byte may supply several live instructions. A correct byte at the intended address proves only one of its destinations.
 - [local: archive time jump] The winning frame is an effective negative control for an infinite-time trainer. An expiry-only test accepts the broken jump.
 
+- [local: XOR overlap] Independent sprite visibility loses erased projectile bits. Check parity and later masked writes against the original at the display copy.
+- [local: printer buffer] The packed snapshot executes from the same bytes NEXLOAD can use as workspace. The diagnostic reads them from its generated NEX before starting the unpacker.
+
 ## Friction
 
 - reuse: [local: shared tools] The survey, scan, pacing census, tape reconstruction and plain converter provided usable measurements.
@@ -70,3 +91,4 @@ Once a sprite build exists, check the loading picture at ENTER, post-unpack star
 ## Stage log
 
 - 2026-11-28. Stage 0 intake confirmed, stage 1 feasibility stopped at the packed-target checks. Approximately 12 minutes, 45 tool calls, zero user rounds.
+- 2026-11-28. Stage 2 partial. Packed-start, trainers, dot menu and OverSpec play checked. Independent projectile sprites failed the full-recording overlap check.
