@@ -151,11 +151,11 @@
   },
   "sprites": {
    "file": "three_weeks_128_sprites.nex",
-   "md5": "5b88f445504109556daa668a084ae07e"
+   "md5": "c2f5da785e7019deaefffc79fbe56b61"
   },
   "enhanced": {
    "file": "three_weeks_128_enhanced.nex",
-   "md5": "be261a89bf4680280bafd5dfe0d45f54"
+   "md5": "0c7ca78122a257696323d86e90170957"
   }
  },
  "repro": [],
@@ -166,7 +166,7 @@
  "status": {
   "title": "Three Weeks in Paradise (128K)",
   "engine_col": "three_weeks (three_weeks.md)",
-  "build": "three_weeks_128_sprites.nex 468b1752 (2026-11-07: the pace window on the shared limiter, lib/hlib_pace.asm, and the caller's speed restored, lib/hlib_speed.asm; 90eeeb14 = published .nxc v1.0; every figure a sprite, fixed colours by graphics, outline + fill; front cells and go-behind scenery on Layer 2; pace window ORIGINAL) + three_weeks_128_enhanced.nex b38d048f (menu set)",
+  "build": "three_weeks_128_sprites.nex c2f5da78 (2026-11-29: the outline modes of 360735a, the default unchanged in behaviour; 2026-11-07: the pace window on the shared limiter, lib/hlib_pace.asm, and the caller's speed restored, lib/hlib_speed.asm; 90eeeb14 = published .nxc v1.0; every figure a sprite, fixed colours by graphics, outline + fill; front cells and go-behind scenery on Layer 2; pace window ORIGINAL) + three_weeks_128_enhanced.nex 0c7ca781 (menu set: painted figures, no outline)",
   "software": "replay IDENTICAL, 16 recordings default + 5 Enhanced; negatives detected (games/three_weeks.md Results)",
   "hardware": "none (JNext through the real loader only)",
   "next": "hardware round; ported from Jon Attree's .nxc work, 2026-11-04"
