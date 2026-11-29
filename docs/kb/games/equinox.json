@@ -1,0 +1,253 @@
+{
+ "game": "equinox",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "752917ec6feb88f2b4bf023bb76ac952",
+  "rzx": [
+   "e6317e62bd4578ad084d5869f116d553"
+  ],
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "Paired old/new XOR images, opaque animated cells and separate XOR shots",
+ "pacing": "no interrupts",
+ "interrupts_accepted": 0,
+ "source_buffers": {
+  "52262": [
+   [
+    52032,
+    52223,
+    6709445
+   ]
+  ]
+ },
+ "coverage_gaps": 4,
+ "plain": {
+  "file": "equinox.nex",
+  "tail": "FAILED: snapshot with SP=0xFFFE in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "Stage 1 feasibility, room 38 exhaust overwrite unresolved",
+ "routines": [
+  {
+   "routine": 52262,
+   "role": "paired XOR figure draw",
+   "pixel_bytes": 5592195,
+   "attr_bytes": 415341,
+   "block_copy_bytes": 0,
+   "calls": 71705,
+   "T_median": 5386,
+   "fingerprint": {
+    "n": 47,
+    "full": "4247158c41",
+    "win": [
+     "05cfac0ebf",
+     "0cb3d7e3b7",
+     "18930b70ce",
+     "2ce4766799",
+     "2d2ea0d990",
+     "34a25e2b3f",
+     "3f0c035d77",
+     "43e1314c3f",
+     "441d52dedb",
+     "54a419905d",
+     "5d0d1f555b",
+     "64d56c0b36",
+     "7257253905",
+     "965e568304",
+     "9f0a943e9c",
+     "9f24af4cec",
+     "a2a13ed288",
+     "a4eb5d81b5",
+     "a51d906aa9",
+     "ae383fb685",
+     "c3ca63b102",
+     "cae3c354b7",
+     "cdc2f93ce2",
+     "e2dfb5ea95",
+     "e791aea143",
+     "fd23d7fac7"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 40742,
+   "role": "playfield clear",
+   "pixel_bytes": 470016,
+   "attr_bytes": 58752,
+   "block_copy_bytes": 513978,
+   "calls": 102,
+   "T_median": 140885,
+   "fingerprint": {
+    "n": 25,
+    "full": "889ebcbbc0",
+    "win": [
+     "056321377a",
+     "1a55b3c98c",
+     "33bb155d8f",
+     "52f5faf2c4",
+     "5383fa7886",
+     "577dd7179e",
+     "5ac6bb71af",
+     "5c7e66e343",
+     "5ca4be692b",
+     "6cce286cdf",
+     "6e246d86b4",
+     "76ec0cb6ce",
+     "84a56fc887",
+     "993995993d",
+     "a24cacacb7",
+     "b21b55b082",
+     "bab724cb22",
+     "f4928286cc",
+     "f97683ddc2",
+     "fc23c96e39"
+    ]
+   },
+   "callers": 9
+  },
+  {
+   "routine": 52914,
+   "role": "opaque cell and text writer",
+   "pixel_bytes": 318680,
+   "attr_bytes": 39835,
+   "block_copy_bytes": 0,
+   "calls": 58517,
+   "T_median": 663,
+   "fingerprint": {
+    "n": 54,
+    "full": "8a853aa7e0",
+    "win": [
+     "05ec450357",
+     "09bf13f2e4",
+     "1cc7325528",
+     "1e0e7172c5",
+     "22384a75e3",
+     "2620beaa02",
+     "320b64ca55",
+     "3c385f7e84",
+     "40e487a3d5",
+     "4bee3f3660",
+     "4d3ddb7a41",
+     "4db65d4c16",
+     "4df2c798fb",
+     "532c6b89ed",
+     "56bf16ea7f",
+     "57af1af4d4",
+     "59eebc93e4",
+     "5fe0d0f164",
+     "66a7a149d1",
+     "66f1f103fa",
+     "6e1d3885e2",
+     "7f79de9546",
+     "891c8e33ec",
+     "8a5a6b8301",
+     "90f268962a",
+     "923804e4ec",
+     "9469b03284",
+     "98b6af2866",
+     "9cd102503b",
+     "9dbcfed4a9",
+     "a8713e1975",
+     "a886cce2f4",
+     "a972a828b7",
+     "ae23fd241c",
+     "b11707fe07",
+     "b1282ab461",
+     "b665c77d91",
+     "bec56a20ce",
+     "c3bb2e0994",
+     "c8d006f354",
+     "d6f215b979",
+     "dad6c4860c",
+     "dd39882a4a",
+     "e09eaabbbb",
+     "e17341679c",
+     "ee208c7d47",
+     "f3c66d051b",
+     "f8862ac416",
+     "f9792d712e"
+    ]
+   },
+   "callers": 9
+  },
+  {
+   "routine": 52475,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 183647,
+   "block_copy_bytes": 0,
+   "calls": 64199,
+   "T_median": 193,
+   "fingerprint": {
+    "n": 27,
+    "full": "6c83ce8c30",
+    "win": [
+     "00276141c1",
+     "1039352dc1",
+     "10fec4868f",
+     "14b0be1e5c",
+     "2600ad94d4",
+     "2f13a7cfa5",
+     "3360bd356e",
+     "4ed300cc75",
+     "66f36541d0",
+     "77c7c422e8",
+     "78052b581e",
+     "7c2213ca92",
+     "a17ebebedf",
+     "cb65c50355",
+     "d7644d5ae7",
+     "d7d3395c73",
+     "f830ed5b62"
+    ]
+   },
+   "callers": 5
+  },
+  {
+   "routine": 52525,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 88710,
+   "block_copy_bytes": 0,
+   "calls": 46339,
+   "T_median": 160,
+   "fingerprint": {
+    "n": 21,
+    "full": "153a3cd84d",
+    "win": [
+     "1039352dc1",
+     "10fec4868f",
+     "14b0be1e5c",
+     "2600ad94d4",
+     "2f13a7cfa5",
+     "3360bd356e",
+     "4ed300cc75",
+     "66f36541d0",
+     "77c7c422e8",
+     "78052b581e",
+     "7c2213ca92",
+     "a17ebebedf",
+     "cb65c50355",
+     "d7644d5ae7",
+     "d7d3395c73",
+     "f830ed5b62"
+    ]
+   },
+   "callers": 5
+  }
+ ],
+ "title": "Equinox (Mikro-Gen, 1986)",
+ "notes": [
+  "First-pass counters cover 15,001 frames on a 128K recording. The original is 48K. See games/equinox.md for the 69,365-frame replay and the paired-renderer check."
+ ]
+}

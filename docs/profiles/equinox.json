@@ -1,0 +1,14 @@
+{
+ "game": "Equinox",
+ "scope": "Original 48K diagnostic startup. In-game rendering is under feasibility review.",
+ "snapshot_md5": "f50d0f3d9bfa743710824b0e4da1c5a4",
+ "tail": "0x7200",
+ "hooks": {
+  "source": "asm/equinox_hooks.asm",
+  "syms": {
+   "setup": "0xD000"
+  },
+  "setup": "ED915401219A9B11005B010001EDB0ED915404AFED9234ED9138003CFE8020F4C9",
+  "assembled_with": "sjasmplus 1.24.0"
+ }
+}
