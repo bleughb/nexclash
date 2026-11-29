@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2 reached an integrated actor diagnostic. Start with the six active actors at FIRST frame 541. The sprite build needs 18.95 seconds for 540 comparable updates. The original needs 13.12. Diagnose the soak exit to NextZXOS and reduce that cost before extending the renderer to effects, pickups and trading. The two diagnostic packages and their evidence are under reference-local/firelord/build.
+Stage 2, owner test copy of the actor build (round 3). The knight and the six actor entries are hardware sprites from an atlas of the tape's masks; the hook entry moved into two existing instruction sites, so the game's workspace writes no longer reach it. Still drawn as the original: the OR component, tile-based effects and pickups (8D03), the shop cursor (8444 from A42E) and scenery attributes. Next: those, then the release record and stamp. Owner patch: `nexclash.nxc make` on the actor build with the tape start, then evidence/probes/round2_package.py with evidence/checked-trainers.pok (pilot folder; tmp/round3/package.sh).
 
 ## Inputs and packaging
 
@@ -86,6 +86,19 @@ All 320,461 observed entries to the five stack-borrowing sequences in FIRST had 
 The paired JNext run starting at FIRST frame 541 places six active descriptors in the same room. At 823D the complete 540 comparable updates took 44.45% longer. The quiet, middle and busy thirds took 63.90%, 79.99% and 11.11% longer. Updates 481 through 500 took 0.80 seconds against 0.40. The longest interrupt gaps differed by 0.0011 ms. The first sampled knight position difference was update 560. Four retail seeds kept their positions for 600 updates each, but two exceeded 3.4% in one 20-update window. A full-speed experiment budgeted the native draw and hook together at 28 MHz. It still missed the original draw time on 4,341 captured lists. A target-time wait can help only after the variable cost fits.
 
 The 300-field flicker check found no out-of-step frames, disappearing figures or one-frame picture or attribute transients. In the soak both runs reached gameplay. At field 10,000 the original was still in Firelord while the diagnostic displayed the NextZXOS welcome screen. During this run native stores at 8424 and 8426 wrote 95 hex over the hook at 5D3D and 5D3C. These are the two opcode bytes of the private-stack save. The build reached PC 0000 another 132 frames later. The long soak exercises workspace writes missed by the eight original recording scans.
+
+## Round 3 actor build
+
+Builds from the tape start and the six-actor start: MD5 `fc4aa8eb021599b364ca09636c8ec321` and `6b1d9f880b16c3a1e28dee31fe9788cc`.
+
+| Check | Result |
+|---|---|
+| Pixels | FIRST, ENDING1, ENDING2: 20,361 / 1,160 / 1,220 presents; zero ULA mismatches, wrong colours, missing or stale pixels, extra or missing slots; peak 83 slots. |
+| Native intervals | 20,361 draw intervals in FIRST: zero differences in 3,600,052 ordered screen reads, registers, logical screen and RAM. |
+| Pace | Six-actor start, 600 updates: +0.01% (thirds +0.01 / +0.02%, worst window +0.09%). Four retail seeds: -0.00 to -0.01%, worst windows +0.08 to +0.12%, game state equal at every update. |
+| Flicker | 300 fields: no transients, no out-of-step frames. |
+| Soak | 15 emulated minutes: no freeze, loop or crash (the round 2 hook overwrite is gone); 1,652 distinct pictures of 1,801 (original 1,647). |
+| Owner patch | Firelord.nxc on the TOSEC tape: all 128 trainer subsets rebuild their bare NEX; OverSpec showed the loading picture while patching and reached play with all trainers off and all on. |
 
 ## Trainers and diagnostic
 

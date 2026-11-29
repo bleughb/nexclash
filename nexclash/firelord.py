@@ -15,24 +15,6 @@ def load_profile():
     )
 
 
-def transforms(rows):
-    """Yield a transformed 8x8 image, hardware flags and its corner offset."""
-    for rot in (0, 1):
-        start = rows
-        if rot:
-            start = bytes(
-                sum((rows[7 - x] >> (7 - y) & 1) << (7 - x) for x in range(8))
-                for y in range(8)
-            )
-        for xm in (0, 1):
-            horiz = bytes(int(f"{b:08b}"[::-1], 2) for b in start) if xm else start
-            for ym in (0, 1):
-                # Positive 90 degree rotation moves the upper-left 8x8 to
-                # the upper right of the full 16x16 sprite.
-                flags = rot * 2 + ym * 4 + xm * 8 + (xm ^ rot) * 16 + ym * 32
-                yield (horiz[::-1] if ym else horiz), flags
-
-
 def packed(rows):
     image = bytearray(128)
     for y, row in enumerate(rows):
@@ -42,42 +24,66 @@ def packed(rows):
     return bytes(image)
 
 
+def actor_masks(memory):
+    # The fixed strips and the input table for E254/E2BE use 24-bit rows.
+    # Enumerate each horizontal phase and reflection in the player's tape.
+    strips = list(range(0xB3B0, 0xBE30, 24)) + list(range(0xD218, 0xE220, 24))
+    strips += [0xB1D0, 0xBF74, 0xBF8C, 0xBFA4, 0xBFBC, 0xBFD4, 0xDE18]
+    reverse = bytes(int(f"{value:08b}"[::-1], 2) for value in range(256))
+    masks = set()
+    for start in strips:
+        rows = [int.from_bytes(memory[i:i+3], "big") for i in range(start, start+24, 3)]
+        for phase in range(8):
+            shifted = b"".join(
+                ((v >> phase) | ((v << (24 - phase)) & 0xffffff)).to_bytes(3, "big")
+                for v in rows
+            )
+            for col in range(3):
+                mask = shifted[col::3]
+                masks.update((mask, mask.translate(reverse)))
+    return masks, reverse
+
+
 def build_atlas(memory):
-    poses = [(a, 2) for a in range(0xB3B0, 0xBCB0, 48)]
-    poses += [(a, 1) for a in range(0xBCB0, 0xBE30, 24)]
-    poses += [(a, 1) for a in (0xB1D0, 0xBF74, 0xBF8C, 0xBFA4, 0xBFBC, 0xBFD4, 0xDE18)]
-    poses += [(a, 2) for a in (0xD290, 0xD2C0)]
+    masks, reverse = actor_masks(memory)
+    # First 256 patterns also handle a novel clipped shape, one row at a time.
+    patterns = {bytes([v]) + bytes(7): v for v in range(256)}
+    buckets = [[] for _ in range(2048)]
+    for mask in sorted(masks | patterns.keys()):
+        shape = min(mask, mask.translate(reverse)) if mask not in patterns else mask
+        index = patterns.setdefault(shape, len(patterns))
+        key = 0
+        for v in mask:
+            key ^= v
+            key = ((key << 1) | (key >> 7)) & 255
+        bucket = ((sum(mask) & 7) << 8) | key
+        buckets[bucket].append(mask + struct.pack("<H", index | (0x8000 if mask != shape else 0)))
+    pages = {32: bytes(8192), 34: bytes(8192)}
     directory = bytearray()
-    data = bytearray()
-    patterns = {}
-    for address, bands in poses:
-        directory.extend(
-            struct.pack("<HBH", address, bands, 0x8000 + 5 * len(poses) + 2 + len(data))
-        )
-        for band in range(bands):
-            for column in range(3):
-                start = address + 24 * band + column
-                rows = bytes(memory[start : start + 24 : 3])
-                canonical = min(pixels for pixels, _ in transforms(rows))
-                flags = next(
-                    flags for pixels, flags in transforms(canonical) if pixels == rows
-                )
-                index = patterns.setdefault(canonical, len(patterns))
-                data.extend(
-                    rows
-                    + struct.pack(
-                        "<BHB", 40 + index // 64, 0x8000 + 128 * (index % 64), flags
-                    )
-                )
-    directory.extend(bytes(2))
-    directory.extend(data)
-    if len(directory) > 8192:
-        raise ValueError("Firelord pose directory exceeds a page")
+    page = 36
+    records = bytearray()
+    for entries in buckets:
+        size = 1 + 10 * len(entries)
+        if len(records) + size > 8192:
+            pages[page] = records
+            page += 1
+            records = bytearray()
+        directory.extend(struct.pack("<HBB", 0x8000 + len(records), page, 0))
+        records.append(len(entries))
+        records.extend(b"".join(entries))
+    pages[page] = records
+    pages[33] = directory
+    if page >= 48 or len(patterns) > 4096:
+        raise ValueError("Firelord atlas exceeds its reserved pages")
     atlas = b"".join(packed(shape) for shape in patterns)
-    banks = {16: bytes(directory).ljust(16384, b"\0"), 17: bytes(16384)}
-    for offset in range(0, len(atlas), 16384):
-        banks[20 + offset // 16384] = atlas[offset : offset + 16384].ljust(16384, b"\0")
-    return banks, (len(poses), len(patterns))
+    for i in range(0, len(atlas), 8192):
+        pages[48 + i // 8192] = atlas[i:i+8192]
+    banks = {}
+    for page, data in pages.items():
+        bank = banks.setdefault(page // 2, bytearray(16384))
+        start = (page & 1) * 8192
+        bank[start:start + len(data)] = data
+    return {n: bytes(bank) for n, bank in banks.items()}, (len(masks), len(patterns))
 
 
 def palette():
@@ -116,28 +122,29 @@ class Patch:
     def __init__(self, start):
         hooks = load_profile()["hooks"]
         symbols = {k: int(v, 16) for k, v in hooks["syms"].items()}
+        page_gate = bytes.fromhex("ed915423")  # NextReg MMU4, private page 35
         self.sites = [
-            (0x8274, b"\xcd\xae\x8c", b"\xcd" + struct.pack("<H", symbols["show"])),
-            (0x8E29, b"\xcd\x4c\x8e", b"\xcd" + struct.pack("<H", symbols["clear"])),
+            (0x8136, bytes.fromhex("21cfab0605"), b"\0" + page_gate),
+            (symbols["show"], bytes.fromhex("ed739b82"), page_gate),
+            (symbols["clear"], bytes.fromhex("afcd4c8e"), page_gate),
         ]
         self.stub_extra = bytearray.fromhex(hooks["setup"])
         begin = symbols["palette"] - self.setup_call
         self.stub_extra[begin : begin + 256] = palette()
-        self.gate_address = symbols["show"]
-        self.gate = bytes.fromhex(hooks["gate"])
         snap = z80tonex.Z80Snapshot(str(start))
         mem = bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[0]
         self.extra_banks, self.stats = build_atlas(mem)
         self.extra_banks[15] = bytes.fromhex(hooks["work"]).ljust(16384, b"\0")
 
+        gate = bytes.fromhex(hooks["gate"])
+        offset = 8192 + symbols["gate_start"] - 0x8000
+        bank = bytearray(self.extra_banks[17])
+        bank[offset : offset + len(gate)] = gate
+        self.extra_banks[17] = bytes(bank)
+
     def apply(self, snap):
         if snap.is128:
             raise ValueError("Firelord needs a 48K start")
-        base = self.gate_address - 0x4000
-        workspace = bytearray(snap.banks[5])
-        if any(workspace[base : base + len(self.gate)]):
-            raise ValueError("Firelord hook workspace already in use")
-        workspace[base : base + len(self.gate)] = self.gate
         bank = bytearray(snap.banks[2])
         if bank[0x444:0x44C] != bytes.fromhex("ed739785f92b7e2b"):
             raise ValueError("unexpected Firelord XOR plotter")
@@ -147,7 +154,6 @@ class Patch:
                 raise ValueError(f"unexpected Firelord site {addr:04x}")
             bank[offset : offset + len(new)] = new
         snap.banks[2] = bytes(bank)
-        snap.banks[5] = bytes(workspace)
 
 
 def build(start, output):
