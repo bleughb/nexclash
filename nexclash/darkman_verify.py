@@ -114,9 +114,78 @@ def check(tape, package=None, built=None):
             print(f'Side {side} passed at ${pc:04X}', flush=True)
 
 
+# The sprite build's own bytes in game RAM at the load handoffs (bank, first, last offset), each a
+# hook site the tape pilot installs after Ocean's checksum. Nothing else may differ from Ocean.
+SPRITE_SITES = {
+    2: ((0x1BFE, 0x1BFF, '$9BFD warehouse wait CALL'), (0x3A5A, 0x3A5B, '$BA59 loader CRC CALL'),
+        (0x3F67, 0x3F69, '$BF67 street entry JP')),
+    3: ((0x00D6, 0x00D7, 'BN3 road hook operand'),),
+    4: ((0x04D6, 0x04D8, '$C4D6 photo cursor'), (0x0605, 0x0607, '$C605 photo entry'),
+        (0x06D0, 0x06D1, '$C6CF flash off'), (0x06E6, 0x06E7, '$C6E5 flash on'),
+        (0x0754, 0x0758, '$C753 flash off, $C756 photo exit'), (0x1022, 0x1024, '$D022 photo face')),
+    5: ((0x1CF8, 0x1CF9, '$5CF7 chapter 4 and 6 entry'),),
+    6: ((0x00EC, 0x00ED, '$C0EB street wait CALL'), (0x2CCD, 0x2CCF, '$ECCD street timer read')),
+}
+
+
+def check_sprites(tape, built=None):
+    """The sprite build (build_tape_pilot, rope_sprites=True) against Ocean's pulse loader: the same
+    handoffs, tape reads, CPU fields, paging and RAM except the declared hook sites (SPRITE_SITES)
+    and loader stack bytes Ocean no longer uses. -> number of handoffs compared."""
+    from . import darkman_sprites
+    with TemporaryDirectory() as tmp:
+        start = Path(tmp) / 'start.z80'
+        nex = Path(tmp) / 'darkman_sprites.nex'
+        darkman.tape_start(darkman.tape_blocks(tape), start)
+        patch = darkman_sprites.build_tape_pilot(start, tape, nex, rope_sprites=True)
+        if built:
+            assert built.read_bytes() == nex.read_bytes()
+            nex = built
+        state, sim = boot_sim(nex)
+        stock = from_snapshot(CSimulator, Snapshot.get(str(start)))
+        tail = z80tonex.build_tail(z80tonex.Z80Snapshot(str(start)), patch.tail_addr, patch.slot1, True)[0]
+        assert all(sim.memory[patch.tail_addr+i] == value for i, value in enumerate(tail) if i != 17)
+        tail = bytes(sim.memory[patch.tail_addr+i] for i in range(len(tail)))
+        mmu = state['mmu']
+        points = 0
+        for side in (1, 2):
+            if side == 2:
+                sim.registers[24] = stock.registers[24] = 0x6496
+            stock.registers[25] = 0
+            for pc, read in tape_points(stock, tape, side):
+                assert advance(sim, pc) == int(read)
+                assert all(sim.registers[i] == stock.registers[i] for i in darkman.CMP)
+                top = stock.memory.o7ffd & 7
+                assert state['p7ffd'] == stock.memory.o7ffd
+                assert mmu == [255, 255, 10, 11, 4, 5, top*2, top*2+1]
+                sp = sim.registers[12] - 0x8000
+                for bank, expected in enumerate(stock.memory.banks):
+                    mmu[6:] = [2*bank, 2*bank+1]
+                    got = bytes(sim.memory[a] for a in range(0xC000, 0x10000))
+                    exact = bytearray(expected)
+                    if bank == 2:
+                        for off, data in [(0x3A82, patch.site), (0x3D00, tail)] + [(o, n) for o, _, n in patch.exits]:
+                            exact[off:off+len(data)] = data
+                        # Loader stack below the live SP, all of it after the handoff (Ocean resets SP).
+                        dead = 0x3EC7 if pc in (0x84A3, 0x5B00) else sp
+                        if 0x3E98 < dead <= 0x3EC7:
+                            exact[0x3E98:dead] = got[0x3E98:dead]
+                    for first, last, _ in SPRITE_SITES.get(bank, ()):
+                        exact[first:last+1] = got[first:last+1]
+                    assert got == bytes(exact), (side, hex(pc), bank, [hex(i) for i in range(16384) if got[i] != exact[i]][:8])
+                mmu[6:] = [2*top, 2*top+1]
+                points += 1
+            print(f'Sprite build side {side} passed at ${pc:04X}', flush=True)
+        return points
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('tape', type=Path)
     parser.add_argument('--package', type=Path)
+    parser.add_argument('--sprites', action='store_true', help='check the sprite build instead')
     args = parser.parse_args()
-    check(args.tape, args.package)
+    if args.sprites:
+        check_sprites(args.tape)
+    else:
+        check(args.tape, args.package)

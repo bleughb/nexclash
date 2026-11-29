@@ -331,6 +331,10 @@ acquire_pair:
         ld (de),a
         push af
         ld a,(source_page)
+        IFDEF TAPE_LATER
+atlas_delta:
+        add a,0                 ; the render writes 0 (chapter 4) or LATER6_DELTA (chapter 6)
+        ENDIF
         nextreg $53,a
         ld hl,(src)
         call hlib_dma_sprite

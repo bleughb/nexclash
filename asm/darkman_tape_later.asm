@@ -4,6 +4,31 @@
         INCLUDE "darkman_later_layout.inc"
         INCLUDE "lib/hlib_speed.asm"
         INCLUDE "darkman_walk.inc"
+; Chapter 6's BK6 checksum pad, measured on each core against Ocean's.
+BK6_PAD_302 EQU 25253
+BK6_PAD_303 EQU 39757
+BK6_R EQU -15
+; The render's deadlines (darkman_later_wait.inc), in video lines before the interrupt.
+FAST_LINES EQU 8
+RESERVE_LINES EQU 14
+FAST_R EQU 35
+END6_R EQU 35
+        MACRO FAST_PAD
+        inc de
+        inc de
+        ENDM
+        MACRO BK6_FINE_302
+        DUP 6
+        nop
+        EDUP
+        ld a,0
+        ld a,0
+        ENDM
+        MACRO BK6_FINE_303
+        DUP 5
+        ld a,0
+        EDUP
+        ENDM
         SAVEBIN "later_room.bin",room_rom,room_size
         SAVEBIN "later_setup.bin",setup,setup_size
         ORG $f100
@@ -251,28 +276,153 @@ recover:
         nextreg 7,0
         ret
         SAVEBIN "later_repay.bin",repay,$-repay
+
+        ; Chapter 6's poses, prepared during the BK6 checksum. At its start
+        ; Ocean exchanges BK6 bytes $2180-$3A07 (bank 3) into bank 0 at $1950;
+        ; compose that bank 0 in pages 196-197, then decode it into 184-195
+        ; with the chapter 4 tables. The pad repays Ocean's 3.5 MHz checksum.
+        ORG $33b0
+prepare6:
+        push af
+        ld a,r
+        ld ($3fe8),a
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        ld ($3fea),sp
+        ld bc,$243b
+        ld a,$56
+        out (c),a
+        inc b
+        in a,(c)
+        ld ($3fec),a
+        dec b
+        ld a,$57
+        out (c),a
+        inc b
+        in a,(c)
+        ld ($3fed),a
+        nextreg $56,0
+        nextreg $57,LATER6_SOURCE
+        call .page
+        nextreg $56,1
+        nextreg $57,LATER6_SOURCE+1
+        call .page
+        nextreg $56,7
+        nextreg $57,LATER6_SOURCE
+        ld hl,$c180
+        ld de,$f950
+        ld bc,$2000-$1950
+        ldir
+        nextreg $57,LATER6_SOURCE+1
+        ld de,$e000
+        ld bc,$1888-($2000-$1950)
+        ldir
+        nextreg $56,LATER6_SETUP
+        nextreg $57,LATER6_SETUP+1
+        ld sp,$fff0
+        ld hl,back6
+        push hl
+        jp $d000
+.page:  ld hl,$c000
+        ld de,$e000
+        ld bc,$2000
+        ldir
+        ret
+prepared6:
+        nextreg 7,0
+        ld a,($3fec)
+        nextreg $56,a
+        ld a,($3fed)
+        nextreg $57,a
+        ld sp,($3fea)
+        ld bc,$243b
+        ld a,1
+        out (c),a
+        inc b
+        in a,(c)
+        cp $33
+        ld de,BK6_PAD_302
+        jr nz,.delay
+        ld de,BK6_PAD_303
+.delay: dec de
+        ld a,d
+        or e
+        jp nz,.delay
+        nextreg 7,3
+        ld bc,$243b
+        ld a,1
+        out (c),a
+        inc b
+        in a,(c)
+        cp $33
+        jr z,.new
+        BK6_FINE_302
+        jr .padded
+.new:   BK6_FINE_303
+.padded: nextreg 7,0
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        ld a,($3fe8)
+        rlca
+        add a,BK6_R*2 & 255
+        rrca
+        nextreg 7,0
+        ld r,a
+        pop bc
+        pop af
+        jp end_crc
+        ASSERT $ <= $3500
+        SAVEBIN "later_prepare6.bin",prepare6,$-prepare6
+
+        ; The same bytes are in the ROM image and bank 86: the gate keeps
+        ; running across its own NEXTREG $51,173.
+        ORG $3300
+bk6:
+        nextreg 7,2
+        call $bb43
+        nextreg $51,173
+        jp prepare6
+back6:
+        nextreg $51,173
+        jp prepared6
+arm6_gate:
+        nextreg $51,173
+        jp arm6
+wipe6_gate:
+        nextreg 7,2
+        nextreg $51,173
+        jp wipe6_start
+        ASSERT $ <= $3350
+        SAVEBIN "later_bk6.bin",bk6,$-bk6
         INCLUDE "darkman_later_capture.inc"
         SAVEBIN "later_capture.bin",worker,$-worker
         INCLUDE "darkman_later_wait.inc"
         SAVEBIN "later_timer.bin",timer,$-timer
 
-        ORG $23c0
-
-arm:
+        ; The wipe after chapter 4 ($5C36) and the same wipe after chapter 6 and
+        ; game over ($678E, $5D78: both a HALT before, so one timing) differ only
+        ; in the HALT phase their extra time leaves: their own pad and R.
+        MACRO arm_entry a_lbl, a_tgt
+a_lbl:
         nextreg 7,2
         push af
         push hl
         ld a,$c3
         ld ($816b),a
-        ld hl,wipe_gate
+        ld hl,a_tgt
         ld ($816c),hl
         pop hl
         pop af
         nextreg 7,0
         jp $ada1
-
-        ORG $2400
-wipe_start:
+        ENDM
+        MACRO wipe_entry w_lbl, w_fix, w_pd
+w_lbl:
         ld ($3e60),sp
         ld sp,$3ee0
         push af
@@ -301,9 +451,10 @@ wipe_start:
         nextreg $62,$40
         nop
         nop
+        w_pd
         ld a,($3e62)
         rlca
-        add a,2*38
+        add a,2*w_fix & 255
         rrca
         ld r,a
         pop bc
@@ -313,6 +464,18 @@ wipe_start:
         ld sp,($3e60)
         nextreg 7,0
         jp wipe_back
+        ENDM
+        MACRO wipe_same
+        ENDM
+        MACRO wipe_end6
+        nop
+        ENDM
+
+        ORG $23c0
+        arm_entry arm,wipe_gate
+
+        ORG $2400
+        wipe_entry wipe_start,38,wipe_same
 program:
         ; First pass of the native 192-line AND wipe, from its HALT.
         ; Raise the clip one byte at a time where the beam passes the writer.
@@ -327,3 +490,9 @@ end_program:
         ASSERT $ <= $2500
 
         SAVEBIN "later_wipe.bin",arm,$-arm
+
+        ORG $2c80
+        arm_entry arm6,wipe6_gate
+        wipe_entry wipe6_start,END6_R,wipe_end6
+        ASSERT $ <= actors
+        SAVEBIN "later_wipe6.bin",arm6,$-arm6

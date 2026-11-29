@@ -2,7 +2,42 @@
 
 ## Next session
 
-Stage 2. Chapters 4 and 5 pass from tape with `build_tape_pilot(..., rope_sprites=True)`. Next: chapter 6 from tape (its walking figures, its own atlas, the first flip on Ocean's tick), then the 13 warehouse movement frames, then the whole-game gate, cheat matrix, stamp and `Darkman.nxc`.
+Stage 3 delivered: Darkman 1.0 (`darkman_sprites.nex`, MD5 `cce7b152dd3aeaabef9ec0ebc326ad5e`) verified and stamped; test copy in the owner's folder. Next: the owner's test and hardware checklist, then the 13 warehouse frames (close the sprite clip from the warehouse page-change hooks until the next line but one) and a recorded game over in chapters 4 and 6.
+
+## Round 12 report
+
+(The run folder's REPORT.md could not be written; this is the round report.)
+
+Stage 3 reached: Darkman 1.0 is built from the original Ocean tape, verified and stamped, and installed as the owner's test copy (/home/jon/nxc-test/Darkman 1.0 test/: Darkman.nxc, the tape, README.txt, "Captures 1.0"; both earlier diagnostics kept, MD5s unchanged). Chapters 4 to 6 match every reference frame, accepted interrupt and random read on both OverSpec cores and both keyboard routes. The 13 warehouse frames still differ (one scan line each). Emulated cores only.
+
+### Chapter 6 from tape
+
+- At its start Ocean exchanges BK6 bytes $2180-$3A07 (bank 3) into bank 0 at $1950 ($B484); the pose tables at $85D8 and $832A are chapter 4's. A composed bank 0 matched chapter 6's in all 16,384 bytes.
+- During the BK6 checksum `prepare6` (asm/darkman_tape_later.asm) composes it in pages 196-197 and darkman_tape_later6.asm decodes it into pages 184-195. The pad returns at Ocean's tick and R on both cores (frame 10,699, R $47).
+- The render picks the pages (`atlas_delta`), Ocean's cyan and the clip by the level byte $5BA0. The entry palette code took 7 T and one fetch more in chapter 6 (chapter 6 started 7 ticks late); both chapters now take the yellow path's cost.
+- Display fixes: chapter 5's last Copper program closed the sprite clip (the render's program opens it); chapter 6 figures reach line 0, so the list goes in at line 300, not line 0; after a missed interrupt the program waits for line 128 first. The ending and game over render the page their first wait shows ($6785, $5D6F) and wipe with their own pad and R (`arm6`).
+- Late updates: Ocean can reach its wait 2,211 ticks before the interrupt; the render needs 22,000 to 88,000. It reads the raster line: under 8 lines left, a fixed-cost exit closes the clip (a whole number of HALT fetches, R repaid; every chapter 4 update forced through it matched); in the figure loop it stops when the lines left cannot hold the list and hides the sprites from line 300.
+
+| Chapter 6, both cores | Frames equal | Interrupts | Reads | Sites | Figure frames as sprites |
+|---|---:|---:|---:|---:|---:|
+| Main route | 2,507 / 2,507 | 822 | 16 | 3,459 | 2,157 of 2,427 |
+| Other movement | 2,507 / 2,507 | 829 | 15 | 3,491 | 2,205 of 2,427 |
+
+The other figure frames are late updates (5 and 8 fixed-cost exits, the rest stopped by the deadline). They show Ocean's bitmap, the same picture: chapters 4 and 6 draw the play area in one attribute in the figure colour, and every chapter 6 figure pixel in both routes lies on $45 (patch.xor-overlay-keep-ula). Chapter 4 keeps sprites on all 3,095 figure frames. Chapters 4 and 5 on this build: 7,101 frames, 3,110 interrupts, 1,647 / 1,646 reads, every site equal. With all seven cheats, frames 12,171 to 23,589 (9,608), 3,932 interrupts and 1,661 reads equal the all-cheats control on both cores. Evidence: pilot run folder tmp/r12 (audit-final.log, audit-allcheats.log, sprite-share.log; trace t12.c, r12_audit.py).
+
+### The 13 warehouse frames
+
+Ocean's damage and HUD screen selections through $8307 in mid-frame. Per core 120 pixels on 14 scan lines (3 to 23 each), figure ink shown black or the reverse, one frame each (13 of 5,089). In 5 cases the selection lands late in the line before (T 91 to 207) and the next line shows the old figure; in 9 it lands on the same line (T 4 to 91) and the differences start 11 to 133 pixels after it (tmp/r12/warehouse-13.log). The current rule (the new group from the line after) stays. Closing the clip from the page-change hook until the next line but one would clear the 5 next-line cases (41 pixels) and same-line pixels more than about 70 pixels after Ocean's OUT, where the hook first writes; the damage and HUD hooks have no spare time, so that needs them re-timed. Not attempted.
+
+### Gate, stamp and delivery
+
+- Pace 0.00% for chapters 4 to 6 (every update and interrupt at Ocean's tick). Side one runs byte-identical code to round 11 (only ROM $3300-$3326, the BK6 CRC entry and banks 86, 87 and 99 changed), so its earlier results hold. Flicker: every video frame of chapters 4 to 6 compared, none differs.
+- Soak not completed: JNext could not warm-start these NEX files (build and control: "NextREG 0x03 config mode is still set").
+- Cheats: all seven kept, off by default; all 128 selections installed exactly at 11 sites on both sides.
+- `selftest.py --game darkman --verify --stamp` PASSED (14 profiles, both outputs rebuilt and verified). `check_sprites` (darkman_verify.py): 30 handoffs against Ocean's pulse loader, CPU fields equal, RAM equal outside `SPRITE_SITES`. Record: `sprites` output added, no longer excluded. Views with CRLF current; doccheck PASS. No shared code changed (no canary).
+- Darkman.nxc 54,103 bytes, MD5 `a3859d36c64593a12421ef4f589bbc1e`, rebuilds `darkman_sprites.nex` (MD5 `cce7b152dd3aeaabef9ec0ebc326ad5e`) from the TZX: zero sites, zero residual, loading picture while patching, both tape halves from memory.
+- OverSpec from the NXC menu, both cores: 977 steps over 24,772 frames to the ending, level checks passed; an all-cheats run reached the title.
+- Open: the warehouse frames; game over in chapters 4 and 6 unrecorded (same code path and wipe as the matched ending); the soak; a board run.
 
 ## Round 11 chapter 5 in the engine
 
@@ -40,72 +75,23 @@ The level 4 and 6 checkpoints matched 360 updates each (22.001739 s and 21.88018
 
 ## Round 3 sprite checkpoints
 
-The separate `nexclash.darkman_sprites` module builds from original-release gameplay checkpoints. Its five assembly profiles leave Ocean's bitmap writes in place. The hooks switch to 28 MHz and restore the programmed caller speed before game code resumes. For the rope scene the boot code decodes 116 tiles from Ocean's graphics tables. A one-time transfer of 14,848 bytes uses 58 DMA jobs, or the CPU fallback. The helicopter draws after the actors. The walking scenes and the road keep separate sprite attributes and pattern slots for the two ULA screens. The road masks sprite pixels under the dashboard and clears each screen's sprites when Ocean clears that screen.
-
-| Level | Sampled sprite output | Measured pace |
-|---|---|---|
-| 1, street | 537 display changes, 971,532 opaque pixel observations, zero differences | With paired refresh reads, +0.21% over 120 updates. The natural run agrees for 17 updates. |
-| 2, warehouse | 659 changes, 581,230 opaque observations, zero differences, including the four reselected pages that lost figures before | +0.01% over 360 updates. |
-| 3, road | 556 changes, 551,799 opaque observations, zero differences. The directed finish matched 4,837 more across 13 changes. | +0.03% over 360 updates. The original finish condition to the next-stage entry took 0.834 s against 0.823 s. |
-| 4 | 528 changes, 871,950 opaque observations, zero differences | Within 0.01% over 360 updates. |
-| 5, rope | 202 busy batches, 66 type-10 batches and 67 batches with all ten object types. Zero differences with the foreground included. | Busy checkpoint 4.85 s against 4.86 s over 120 updates, −0.17%. The largest gap between interrupts was 40.5 ms on both runs. |
-| 6 | 635 changes, 858,399 opaque observations, zero differences | 23.22 s against 22.00 s over 360 updates, +5.52%. The quiet and busy windows were +4.44% and +7.92%. The worst 15 updates were +33.33%. |
-
-The pixel counts compare emulated sprite port output with native transparent, paper and ink masks at completed draws or page changes. The six chapters have separate starts. These counts exclude the photo rounds and do not establish complete coverage of moves, effects, pickups, transitions or hardware scanout. The stamped NXC still contains the original graphics and seven grouped switches.
+The separate `nexclash.darkman_sprites` checkpoint renderers (five profiles) leave Ocean's bitmap writes in place, switch to 28 MHz and restore the caller's speed. The rope atlas is 116 tiles in 14,848 bytes (58 DMA jobs or the CPU fallback); walking scenes and the road keep separate attributes and patterns per ULA screen; the road masks sprites under the dashboard and clears them with each screen clear. Per level the sampled checkpoints had zero differing figure pixels (537 to 659 display changes each); pace then was within 0.21% except level 6 (+5.52%), which rounds 4 to 6 fixed. Round reports in the pilot evidence hold the tables.
 
 ## Round 2 memory loader and display experiment
 
-The player's input is the original Ocean 128K TZX, MD5 `df83ed0c07669720b9a98ec73e0ca2fd`. Darkman's BOOT relocates a custom turbo loader to $BA00. The diagnostic reconstructs a 128K start at $BF2F using 1,488 bytes from BOOT. It leaves the loader in place, uses $BD00 for the 53-byte startup tail, and redirects the read at $BA82 into alternate ROM. The requested filename selects the original header and data from Next banks 25 through 41. Ocean still compares the filename, checks both CRCs, unpacks data and selects the destination bank. After each side passes its checks, a hook installs the selected trainer bytes in the loaded banks. The early snapshot diagnostic used $BA00 for its tail and is suitable for first-half tests only.
+The player's input is the original Ocean 128K TZX, MD5 `df83ed0c07669720b9a98ec73e0ca2fd`. BOOT relocates a turbo loader to $BA00; the build starts at $BF2F with 1,488 bytes from BOOT, keeps the loader, puts the 53-byte tail at $BD00 and redirects the read at $BA82 into alternate ROM, which serves each requested file from Next banks 25 to 41. Ocean still compares names, checks both CRCs, unpacks and pages. After each side's checks a hook installs the selected cheat bytes in the loaded banks.
 
-Build the tape-targeted diagnostic with `python -m nexclash.darkman "Darkman (1991)(Ocean)[128K].tzx" "Darkman memory loader.nxc"`. Run `python -m nexclash.darkman_verify "Darkman (1991)(Ocean)[128K].tzx" --package "Darkman memory loader.nxc"` to compare its default build with Ocean reading the TZX pulses. The registry and record use the reproducible `darkman_tape_start.z80` plus the same tape. The verified checksum applies to the original-graphics diagnostic. The release list excludes this experiment.
+Since round 12, `python -m nexclash.darkman "Darkman (1991)(Ocean)[128K].tzx" Darkman.nxc` builds the 1.0 release from the tape; `darkman.package(tape, dest, diagnostic=True)` still builds the memory-loader diagnostic. `python -m nexclash.darkman_verify TZX [--package NXC]` compares the diagnostic with Ocean reading the TZX pulses (28 header or payload returns, two handoffs, all CPU fields but elapsed time, 7FFD, MMU and all eight banks, a one-bit TITLE error reaching Ocean's rejection); `--sprites` does the same for the sprite build with RAM equal outside `SPRITE_SITES`. The record uses the reproducible `darkman_tape_start.z80` plus the tape.
 
-| Test | Observation |
-|---|---|
-| Loader oracle | One modeled Next boot, 14 files, 28 header or payload returns and two game handoffs. All 29 CPU fields other than elapsed time, 7FFD, MMU mapping and all eight game banks compared at each point. RAM exceptions cover the three patched jumps, startup tail and popped loader stack. A one-bit change in TITLE reached Ocean's checksum rejection. |
-| Second-side entry | A directed stage selection in the TOSEC snapshot reached the real tape prompt in 78 frames. Fire ran the native 16-byte settings copy and jump to $BF70. The continuous differential enters this same copy at $6496 after the first load to avoid replaying three chapters. |
-| Menu and trainers | All 128 selections applied to the NXC. Each ran both assembled post-CRC hooks against loaded game banks. Separate all-off and all-on continuous boots passed both loads, including the retained photo timer in bank 4. The seven switches cover all 11 archive labels plus the first-level skip. |
-| Later events | In paired original-release runs, the photo decrements after levels 3 and 5 held 0, level 4 energy held 31, and level 5 lives held 3. With the mask and bomb activated through their native state flags, the mask held 9 on levels 4 and 6 and the bomb held 38 on level 4. A directed call to level 6's damage routine held 31. The archive separately supplied a level 6 damage event in play. |
-| Level 2 | In 2,000 original-release frames, reusing each physical screen's previous figures produced zero visible errors on 659 display changes. Reconstructing from only the latest figure batch failed on four switches, up to 716 visible bits on one switch. This is a host-side model. |
-| Level 5 | The directed recording changes the type byte of one live object from 6 to 10. The game dispatched $CFF7 in 67 of 200 input frames. A private clone replays the actor writes against the complement of the finished ULA. Complementing both sides of each foreground operation in the clone removes actor opacity where the later painter owns a pixel. The game keeps the native ULA and screen reads. |
-| Sprite ports | Across 66 directed batches, the foreground-clipped mask matched 11,105 visible opaque actor pixels. A separate busy sample matched 281,631 over 202 batches. There were zero differing sprite pixels, compared game RAM bytes or CPU fields except elapsed time. Pixels came from decoded pattern and attribute port writes. |
-| Pace | The full-area prototype took 100.20% longer over 90 updates. Restricting work to occupied tiles brought that short run to +0.13%, but a busy run took 22.77% longer. With foreground ownership corrected, 120 busy updates took 5.23 s against 4.86 s, +7.65%. All 120 game states agreed. The longest interrupt gap rose from 40.5 to 60.8 ms. The limit is 2%. |
-| Desktop | OverSpec loaded the shipped NXC from its menu, displayed the original loading picture, and reached the street, photo round and level 2 warehouse in one run. The earlier trainer diagnostic remains beside it. |
-
-At the end of round 2 the release still needed an affordable level 5 path, assembled level 2 page retention, complete coverage of the moving figures, effects, pickups and foreground player, and a whole-game differential. The type-10 natural trigger, uninterrupted six-level playthrough and physical Next run are open. The recorded diagnostic stamp does not cover the sprite prototype.
+Round 2 also checked: the side-two entry through Ocean's settings copy at $6496, all 128 cheat selections against the loaded banks, the later cheats in paired original-release runs, level 2 page retention (a host model) and the level 5 type-10 figure (67 of 200 frames).
 
 ## Stage 1 evidence
 
-The following measurements describe the earlier snapshot diagnostic and the inputs for its feasibility work.
-
-### Source and recordings
-
-The target is `Darkman (1991)(Ocean)[128K].z80`, 82,352 bytes, MD5 `1d778f5a9691fcf4dbec960078a76d91`. It starts at PC $D4D7, SP $7FF8, IM 2, interrupts enabled, 7FFD $14. The first archive recording starts at PC $D4D9 with 7FFD $11. Its bank 4 is identical to target bank 1 across all 16,384 bytes. Its bank 1 matches 16,293 bytes of target bank 4. The recording's menu is at a different point in the game's bank exchanges.
-
-| Input | Check | Result |
-|---|---|---|
-| DARKMAN1.RZX | Native replay | 30,274 of 30,274 frames. Its embedded start MD5 is 506154677af3a61237ce3cfc10bdefe5. |
-| DARKMAN2.RZX | Native replay | 46,404 of 46,404 frames. Its embedded start MD5 is abf8eae5139664a3efd1a2217a904131. It begins at a loaded prompt for the second half. |
-| TOSEC tape | Loading screen | Block 33 names TITLE. Block 34 contains 6,912 screen bytes at file offset $1F52. Block XOR is zero. Screen MD5 is 41362d2840e91c42a1440549fea3ce4e. |
-| TOSEC tape | Multiload | MAINCODE is block 36. MAINLD2 is block 52 after stop block 49. Of 450 nonzero aligned 32-byte chunks of block 56, 439 have no exact match anywhere in the decompressed original snapshot. |
-| Release-code substitution | Keep each recording's start state except the resident $8600 to $B9FD image from its TOSEC main-code block | This changes 3,184 bytes for RZX1 and 4,568 for RZX2, including mutable bytes. Port readings ran out at zero-based frames 12,756 and 45 respectively. This experiment alone cannot identify the first causal instruction. |
-
-The code comparison independently finds different absolute operands. For level 2 energy the release decrements $A179 at PC $A189. RZX1 decrements $A16B at $A17B. For levels 4 and 6 the tape decrements $AD23 at $AD33. RZX2 decrements $AD31 at $AD41. The level 4 bomb decrement is at $AB4E on the tape and $AB5C in RZX2. A hook or POKE address copied between these states can land inside another instruction. Both embedded starts and the tape screen are staged outside the checkout. The original snapshot remains the only diagnostic patch target.
+The early snapshot target `Darkman (1991)(Ocean)[128K].z80` (MD5 `1d778f5a9691fcf4dbec960078a76d91`, PC $D4D7) and both recordings replay natively (30,274 and 46,404 frames; start MD5s `506154677af3a61237ce3cfc10bdefe5`, `abf8eae5139664a3efd1a2217a904131`). The tape's TITLE block holds the loading screen at file offset $1F52 (MD5 `41362d2840e91c42a1440549fea3ce4e`). The recordings run different code from the tape (for example level 2 energy at $A17B against the tape's $A189), so the patch targets the tape and no hook or POKE address is copied from a recording.
 
 ## Feasibility
 
-Level 1 selects masked graphics through IX at $9268. $92B1 ANDs the background with E and ORs in B. $9543 handles small records. Foreground ownership includes opaque paper. The Stage 1 host model followed physical banks 5 and 7, including $C000 aliases, checked masked stores and recomposed all 6,144 bytes at each switch. Visibility used the cell's ink and paper.
-
-| Recording and bookmark | Frames | Switches or plots | Figure writes | Visible result |
-|---|---:|---:|---:|---|
-| RZX1 street, 916 | 350 | 84 | 31,228 | All switches matched. Old bits remained in black-on-black cells. |
-| RZX1 street, 5,200 | 350 | 112 | 25,064 | All matched. Both cuts had zero on-screen figure writes or external reads before overwrite. |
-| RZX1 warehouse, 15,630 | 250 | 87 | 24,368 | Four switches lost 515, 463, 1,043 and 985 pixels. Retaining the last mask per physical page fixed all 87. |
-| RZX2 level 4, 6,500 | 250 | 84 | 34,444 | All matched for the recording's code. |
-| RZX2 rope, 20,500 | 7,100 | 1,821 | 50,207 changed stores | The later $C38C to $C412 mask removed 408 conflicts on 68 plots, at most 26 per plot. |
-
-The rope count is a lower bound for $D2F3. At 22,480 a 250-frame cut saw 8,232 direct bank-5 stores. Figure CALL coverage was 21/21 on the street, 23/23 in the warehouse and 32/32 in levels 4 and 6. A 254-frame road continuation reached the ninth call at $866D and five damage decrements. Rope callers $C33B, $C345, $CFF7, $D051 and $D08F executed 29, 1,792, 0, 283 and 331 times. Natural type-10 coverage remained open.
-
-The survey saw 4,954 interrupts in 8,001 frames. After street frame 5,200, 111 complete updates took two interrupts each and 203,437 to 280,103 T, median 206,245 T. HALTs at $86E2 and $9026 paced the foreground. The measured $9025 wait was 70,844 to 70,848 T in the original replay.
+Level 1 draws masked figures through IX ($9268, $92B1, $9543); foreground ownership includes opaque paper. A host model of both physical screens matched every street switch, and the warehouse after keeping the last mask per page. Figure CALL coverage was complete on street, warehouse and levels 4 and 6. The game paces itself with HALTs at $86E2 and $9026 (two interrupts per update) and runs with interrupts off between them, so a hook's time only matters until Ocean's next HALT.
 
 ## Trainers
 
@@ -125,15 +111,21 @@ Six of eleven archive labels are in the diagnostic. Five later labels are withhe
 
 ## Test copy and proof limits
 
-The local trainer NXC rebuilds the original-graphics diagnostic from the named TOSEC snapshot, with zero changed game-bank sites in the default file. The boot stub restores the 256-byte printer buffer and the patch carries the verified TITLE screen. The menu uses `build_screen=nex`. In the Next boot model, 16 CPU fields, including R, matched the snapshot. 7FFD was $14 and NextReg $0A changed from $11 to $01. All eight physical RAM banks matched outside the 80-byte startup tail at $BA00. Within the tail, 77 bytes differed. The supplied 8,001-frame survey found $BA00 to $BFFF untouched. Tail safety over the entire original release is open.
-
-All 128 selections produced the expected NEX banks and loading screen. Each also ran 70 host frames from a level 1 gameplay checkpoint, 8,960 frames total, and took the skip branch exactly when enabled. Those runs exercise the two live level 1 options' installation and the skip path. Later options have separate event tests above. OverSpec ran the diagnostic from the NXC menu with all options off and all on. With all seven on, the level skip reached the photo round. The test folder holds the original file, local NXC, instructions and captures. The reproducible record stamp covers the plain conversion only.
+The owner's folder keeps the two diagnostics (memory loader MD5 `1817758f50f2a5aa45e0278f93db4da7`, snapshot trainer MD5 `8f28896284b22a2692eb4b40a8538a4b`) beside Darkman 1.0. All results are from emulated Next cores; no board run yet.
 
 ## Release design and hardware checklist
 
-Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert moving actors, drawn effects and pickups. Keep the game palette, black lines, depth, pace, logic and screen reads. Add no white outline. Enhanced colours are deferred. For an integrated build, compare both display banks through a scroll and a damage flip, and exercise the rope foreground, road, photo round, messages, second load, restart and stage exits. Check actor display age, audio and accepted interrupts beside update timing. An actual board run, sprite profile, full sprite differential and release NXC are pending.
+Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert moving actors, drawn effects and pickups. Keep the game palette, black lines, depth, pace, logic and screen reads. Add no white outline. Enhanced colours are deferred. For an integrated build, compare both display banks through a scroll and a damage flip, and exercise the rope foreground, road, photo round, messages, second load, restart and stage exits. Check actor display age, audio and accepted interrupts beside update timing.
+
+Hardware checklist for 1.0 (untested on a board): the loading picture while patching; both tape sides load from memory; street, warehouse, road, chapters 4 to 6 with figures as sprites; the helicopter cable; the photo rounds; game over and restart in chapters 4 and 6 (the figures must vanish with Ocean's wipe); the ending; each cheat on its own; no flicker on page changes; both 3.02.05-era and 3.03 cores.
 
 ## Lessons
+
+- [card patch.xor-overlay-keep-ula §Use / do not use] When the play area is one attribute in the figure colour, an update the CTC-timed render cannot finish before the interrupt can hide every sprite instead: Ocean's bitmap shows the same picture. Decide by the raster line; at the edge use a fixed-cost exit that is a whole number of HALT fetches and repays R.
+- [local: Darkman] A shared entry path must cost the same in every chapter: a palette branch 7 T longer in chapter 6 shifted its first interrupt by one tick and its random reads.
+- [local: Darkman] Copper programs armed near the frame wrap: a WAIT for line 0 is missed when the Copper starts after line 0; wait for a middle line first.
+- [local: Darkman] Check the sprite clip at a chapter entry: the previous chapter's Copper program can rewrite it after the entry set it.
+- [local: Darkman] Running the render at 28 MHz broke the 14 MHz CTC phase reads by one tick; keep the timed part at the speed its phase table assumes.
 
 - [card patch.xor-overlay-keep-ula §Use / do not use] A sprite cannot copy a painter that races the beam: its rows change a line ahead and as a whole. Where the cells already show the sprite's colours, leave the racing rows transparent so the game's own write shows them. Check that no other sprite lies under them.
 - [local: Darkman] Build the chapter from the repository and byte-compare it with the proven trial NEX before re-running the audit. Here only dead bytes differed.
@@ -151,7 +143,7 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 - patch.preserve-r: helped separate a difference in the street refresh-register input from differences in the enemy update. Pairing all 48 reads reproduced the sampled state.
 - patch.restore-speed: helped retain the caller clock on all four speed settings. The DMA and CPU fallback produced the same level 5 atlas.
 
-- patch.xor-overlay-keep-ula: helped twice: identified when an ink-only overlay is ineligible, and in round 11 fixed the helicopter's beam race exactly by leaving its cable rows to Ocean's write. The observed figures use masks. Keeping the native ULA is useful when the overlay also respects publication and later foreground masks.
+- patch.xor-overlay-keep-ula: helped three times (round 12: chapter 6 updates too late for a sprite list show Ocean's bitmap, the same picture): identified when an ink-only overlay is ineligible, and in round 11 fixed the helicopter's beam race exactly by leaving its cable rows to Ocean's write. The observed figures use masks. Keeping the native ULA is useful when the overlay also respects publication and later foreground masks.
 - detect.pacing-structure: helped locate two HALT waits and count accepted interrupts per update.
 - detect.routine-removal: helped frame the comparison between omitting figure writes, retaining page history and preserving later visible writers.
 
@@ -178,3 +170,5 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 2026-11-28, round 9. Chapter 4 passed the two tape routes. The chapter 5 trial matched native game timing. Its mid-draw helicopter and its ending painter still block the display check.
 
 2026-11-29, round 11. Moved the chapter 5 trial into the engine and fixed the helicopter cable with Ocean's own write. Chapters 4 and 5 match every frame on two routes and two cores. Chapter 6 remains on the chapter 4 hooks.
+
+2026-11-29, round 12. Chapter 6 from tape with its own poses and the original timing; deadlines for late updates; ending and game over hooks. Chapters 4 to 6 match every frame on two routes and two cores. Verified and stamped Darkman 1.0 and installed the owner's test copy.

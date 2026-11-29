@@ -9,9 +9,21 @@ ATLAS_PAGE EQU 162
 work_page EQU 158
         ELSE
 ROOM_ORIGIN EQU $2600
+        IFDEF TAPE_LATER6
+ATLAS_PAGE EQU 184              ; chapter 6 poses; the batch adds LATER6_DELTA
+        ELSE
 ATLAS_PAGE EQU 96
+        ENDIF
 work_page EQU 26
         ENDIF
+        ENDIF
+LATER6_DELTA EQU 184-96
+LATER6_SOURCE EQU 196           ; bank 0 with chapter 6's graphics swapped in
+LATER6_SETUP EQU 198            ; the chapter 6 pose decoder (darkman_tape_later6.asm)
+        IFDEF TAPE_LATER6
+SOURCE_PAGE EQU LATER6_SOURCE
+        ELSE
+SOURCE_PAGE EQU 0
         ENDIF
         ORG ROOM_ORIGIN
 room_rom:
@@ -621,8 +633,8 @@ setup:
         nextreg $54,6
         nextreg $55,7
         ENDIF
-        nextreg $50,0
-        nextreg $51,1
+        nextreg $50,SOURCE_PAGE
+        nextreg $51,SOURCE_PAGE+1
         IF FAMILY == 3
         IFDEF TAPE_ROAD
         ; Each car uses a pose already expanded from BN0 by the warehouse.
@@ -757,6 +769,9 @@ road_copies:
         ret                     ; palette and sprites belong to the street first
         ENDIF
         ENDIF
+        IFDEF TAPE_LATER6
+        ret                     ; chapter 6 poses only: the palette is set at the chapter entry
+        ENDIF
         IFDEF TAPE_LATER
 later_palette:
         ENDIF
@@ -776,10 +791,16 @@ later_palette:
         ld a,($5823)            ; level 4 yellow, level 6 cyan
         and 7
         cp 5
+        IFDEF TAPE_LATER
+        ; Both chapters take this path at Ocean's cost (the entry repay counts it);
+        ; the render writes chapter 6's cyan before its first figure.
+        jr .yellow
+        ELSE
         jr nz,.yellow
         nextreg $44,$1f
         nextreg $44,1
         jr .palette_done
+        ENDIF
 .yellow:
         nextreg $44,$fc
         nextreg $44,0
