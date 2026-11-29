@@ -143,7 +143,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
-- Heartbroken (heartbroken): `heartbroken-plain.nex` f1f45ff465b2236c0da1bc7073d8ee45; verified never
+- Heartbroken (heartbroken): `heartbroken.nex` 7edf42d593bfdfab3f93c2939570314b, `heartbroken_sprites.nex` f205cc013390f38571ab188dcef8a70e; verified 2026-11-28
 - Hysteria (hysteria): `hysteria.nex` b436dd5cdfd05500ea312e5da0c11274, `hysteria_sprites.nex` ddf4d510cdeaf5181584a7b98d370e34, `hysteria_sprites_loading.nex` 9398796031ae499bf3c32e5dbe08e015; verified 2026-11-28
 <!-- end generated -->
 
