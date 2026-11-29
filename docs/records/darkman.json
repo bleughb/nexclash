@@ -193,8 +193,8 @@
   "engine_col": "New engine (darkman.md)",
   "build": "Darkman 1.0: every chapter's moving figures as hardware sprites over Ocean's own picture. Both tape sides from memory, seven cheat switches.",
   "software": "Chapters 4 to 6 match every frame, interrupt and random read on two cores and two routes. Both cores reached the ending from the NXC menu.",
-  "hardware": "Untested",
-  "next": "Owner test of Darkman 1.0; 13 warehouse frames still differ on one scan line each.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Darkman 1.0. Open: the 13 warehouse frames, late chapter 6 updates on the game picture, game over in chapters 4 and 6 unrecorded, JNext soak.",
   "evidence": {
    "functional": {
     "level": "host",
@@ -211,6 +211,10 @@
    "timing": {
     "level": "host",
     "scope": "Chapters 4 to 6 matched all 3,932 accepted interrupts and 1,663 random reads per main-route run on both cores; pace 0.00%."
+   },
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
  },
