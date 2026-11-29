@@ -168,8 +168,14 @@
   "engine_col": "three_weeks (three_weeks.md)",
   "build": "Test build with no added white outline. Default and Enhanced omit the ring. Black outline remains available.",
   "software": "Default matched 16 recordings (62,696 frames). Enhanced matched five (59,045 frames). The unit checks passed 160 edge cases. All 21 broken builds were detected, including restoration of the white outline.",
-  "hardware": "none (JNext through the real loader only)",
-  "next": "hardware round; ported from Jon Attree's .nxc work, 2026-11-04"
+  "hardware": "KS3 (System/Next 26.11a): 1.3 (no white outline) played by the owner 2026-11-29, good",
+  "next": "hardware round; ported from Jon Attree's .nxc work, 2026-11-04",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.3 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:three_weeks"

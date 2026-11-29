@@ -105,8 +105,14 @@
   "engine_col": "renegade128 (renegade.md)",
   "build": "Test build with no added white outline. Default and Enhanced omit the ring. The optional black outline has its own patterns.",
   "software": "Four recordings passed over 106,055 frames. All 18 gameplay controls were detected. The pattern tests covered 3,544 positions and detected 15,063 restored ring pixels. The seven small screen differences in run2 match the historical result.",
-  "hardware": "untested",
-  "next": "hardware test"
+  "hardware": "KS3 (System/Next 26.11a): 1.4 (no white outline) played by the owner 2026-11-29, good",
+  "next": "hardware test",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.4 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:renegade128"
