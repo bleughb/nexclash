@@ -144,6 +144,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
 - Comando Tracer (comando_tracer): `converter-control.nex` 87f26f9e52144f4d59c3456615dc2df1; verified never
+- Heartbroken (heartbroken): `heartbroken.nex` 7edf42d593bfdfab3f93c2939570314b, `heartbroken_sprites.nex` f205cc013390f38571ab188dcef8a70e; verified 2026-11-28
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

@@ -1,0 +1,393 @@
+{
+ "name": "heartbroken",
+ "order": 280,
+ "game": "Heartbroken",
+ "doc": "heartbroken.md",
+ "engine": "heartbroken",
+ "representative": true,
+ "reference": "heartbroken",
+ "inputs": {
+  "snapshot": {
+   "name": "heartbroken.z80",
+   "md5": "eabd89a2fd007bccfd3dddb7aecf558b",
+   "path": "heartbroken/heartbroken.z80"
+  },
+  "recordings": [
+   {
+    "name": "heartbroken.rzx",
+    "md5": "f211b806481ce52d8acc31d99ea8fb2c",
+    "path": "heartbroken/heartbroken.rzx"
+   },
+   {
+    "name": "contact.rzx",
+    "md5": "3770ffc116a7d2a5a63e04277e2036cc",
+    "path": "heartbroken/contact.rzx"
+   },
+   {
+    "name": "overspec-classic.zip",
+    "path": "heartbroken/overspec-classic.zip",
+    "md5": "a16c6d201023531d33164727edf8d80b",
+    "role": "Pinned OverSpec Next core and its 42 local C includes for the differential verifier."
+   }
+  ]
+ },
+ "paired_starts": {
+  "heartbroken.rzx": {
+   "name": "heartbroken.z80",
+   "md5": "eabd89a2fd007bccfd3dddb7aecf558b",
+   "path": "heartbroken/heartbroken.z80"
+  },
+  "contact.rzx": {
+   "name": "contact-start.z80",
+   "md5": "5f07db198d052f30a94915e96872125d",
+   "path": "heartbroken/contact-start.z80"
+  }
+ },
+ "diagnostic_inputs": [
+  {
+   "name": "Heartbroken (1989)(Atlantis Software).tap",
+   "md5": "7d3b5f6c8fefaa84eba29cfb6b1cc2b5",
+   "path": "heartbroken/Heartbroken (1989)(Atlantis Software).tap"
+  },
+  {
+   "name": "heartbroken-checked.pok",
+   "md5": "a8ab6b29593c5079bd0cfd6620ad8a13",
+   "path": "heartbroken/heartbroken-checked.pok"
+  }
+ ],
+ "modules": [
+  "z80tonex",
+  "nextboot",
+  "heartbroken",
+  "pixel_ownership",
+  "heartbroken_verify"
+ ],
+ "own_modules": [
+  "heartbroken",
+  "heartbroken_verify"
+ ],
+ "data": [
+  "docs/profiles/heartbroken.json",
+  "asm/heartbroken_hooks.asm",
+  "docs/profiles/heartbroken_present.json",
+  "asm/heartbroken_present.asm",
+  "asm/heartbroken_paint.asm",
+  "docs/profiles/heartbroken_timing.json",
+  "asm/heartbroken_timing.asm",
+  "asm/heartbroken_timing_present.asm",
+  "asm/heartbroken_patterns.asm",
+  "asm/heartbroken_tone.asm",
+  "asm/heartbroken_glyph.asm",
+  "asm/heartbroken_irq_time.asm",
+  "asm/heartbroken_dirty.asm",
+  "asm/heartbroken_packet_gates.asm",
+  "tools/probes/heartbroken_replay.c"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pixel_ownership.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "heartbroken.rzx",
+   "contact.rzx"
+  ],
+  "minutes": 5,
+  "note": "OverSpec runs the built NEX against SkoolKit at each recorded interrupt boundary. The contact replay resumes from the matching archive prefix."
+ },
+ "outputs": {
+  "plain": {
+   "file": "heartbroken.nex",
+   "md5": "7edf42d593bfdfab3f93c2939570314b"
+  },
+  "sprites": {
+   "file": "heartbroken_sprites.nex",
+   "md5": "f205cc013390f38571ab188dcef8a70e"
+  }
+ },
+ "diagnostic": {
+  "command": "python -m nexclash.heartbroken heartbroken.z80 heartbroken-diagnostic.nex",
+  "nex_md5": "97089ba63c412925118cd900fd47e0b1",
+  "package_md5": "cf9804510d0efc6a3c68cfd344d22cfd",
+  "build_screen": 383,
+  "trainers": [
+   "Infinite lives",
+   "Immunity",
+   "One-hit firebolt"
+  ]
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:heartbroken",
+  "asm2profile:heartbroken_present",
+  "asm2profile:heartbroken_timing"
+ ],
+ "status": {
+  "engine_col": "heartbroken (heartbroken.md)",
+  "build": "Heartbroken 1.0, sprite build f205cc01",
+  "software": "Zero display errors on archive and death. Archive pace -0.97%, free-running -0.71%, 600 JNext updates +0.82%. All eight trainer combinations reach play.",
+  "hardware": "Untested",
+  "next": "Test the tape patch on a physical Spectrum Next."
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/heartbroken.md#release-10"
+   ],
+   "coverage": "5,439 intervals on each OverSpec clock and 600 update-keyed JNext intervals. Finite beeper bursts and a common ending phrase.",
+   "result": "All documented pace phases within 2%. All 22,710 archive interrupt durations within 224 T. The longest gameplay interrupt gap in free-running OverSpec is 379.394 ms on both builds."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/heartbroken.md#border-and-colour-diagnostic"
+   ],
+   "coverage": "24,894 archive frames and 950 death frames after a 4,800-frame archive prefix",
+   "result": "Both recordings match the selected ULA screen and visible hardware sprites. Native screen reads match through bank switches."
+  },
+  "decision": "Use per-pixel ownership, border commits and the CTC-clocked shared pace limiter for the original Atlantis tape.",
+  "next_experiment": "Check pace, sound and sprite presentation on a physical Spectrum Next."
+ },
+ "checked": {
+  "deps": {
+   "asm/heartbroken_dirty.asm": "c4282f9b16d2de0f",
+   "asm/heartbroken_glyph.asm": "72715e3bdcf64484",
+   "asm/heartbroken_hooks.asm": "ae6e3c962bef418b",
+   "asm/heartbroken_irq_time.asm": "10beb012f4184232",
+   "asm/heartbroken_packet_gates.asm": "82be495723958fc1",
+   "asm/heartbroken_paint.asm": "d0ea2f6eaefac666",
+   "asm/heartbroken_patterns.asm": "3b796a50c65aa11e",
+   "asm/heartbroken_present.asm": "7b063cd2c668db40",
+   "asm/heartbroken_timing.asm": "fd7d339c3afabf56",
+   "asm/heartbroken_timing_present.asm": "050511013924213f",
+   "asm/heartbroken_tone.asm": "755cb20553bece9f",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/heartbroken.json": "e695a93bf380dbec",
+   "docs/profiles/heartbroken_present.json": "9c1f028eba9c972d",
+   "docs/profiles/heartbroken_timing.json": "1c26fd3cf247f056",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "582253ea56d53a8a",
+   "nexclash/heartbroken.py": "1ade9dc643b59259",
+   "nexclash/heartbroken_verify.py": "c71745d9c4fad23d",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/heartbroken_replay.c": "4c06426e134f32ec",
+   "skoolkit": "10.1",
+   "recipe": "40263421d557bae6",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "border_diagnostic": {
+  "command": "python -m nexclash.heartbroken --present heartbroken.z80 heartbroken-border-test.nex",
+  "nex_md5": "c78a54b6f3f86f2ad547165c7a3c377a",
+  "package_md5": "562c2ac3d27abd302b1c5cefe7334903",
+  "build_screen": 383,
+  "trainers": [
+   "Infinite lives",
+   "Immunity",
+   "One-hit firebolt"
+  ],
+  "coverage": {
+   "archive_frames": 24894,
+   "death_frames": 950,
+   "archive_commits": 11630,
+   "death_commits": 585,
+   "wrong_sprite_samples": 0,
+   "stale_slots": 0,
+   "matched_ear_writes": 2558126,
+   "ear_intervals_different": 2810,
+   "update_intervals": 5439
+  }
+ },
+ "timing_diagnostic": {
+  "command": "python -m nexclash.heartbroken --timing heartbroken.z80 heartbroken-timing-test.nex",
+  "nex_md5": "e39285f76c0def75b3ccf0adc616b26d",
+  "archive_frames": 24894,
+  "death_frames": 950,
+  "edge_tolerance_T": 224,
+  "edge_intervals": 140351,
+  "outside_tolerance": 1619,
+  "player_intervals": 5439,
+  "equal_player_intervals": 0,
+  "display_errors": 0,
+  "tested_speed_handoffs": 44,
+  "released": false,
+  "physical_fields": 24161,
+  "physical_reference_fields": 24894,
+  "physical_update_screens_matching": 5440,
+  "physical_outside_tolerance": 3957,
+  "tone_irqs_equal": 1179,
+  "round": 5,
+  "matched_interrupts": 22710,
+  "matched_interrupts_later": 0,
+  "matched_interrupts_beyond_scanline": 0,
+  "physical_gameplay_interrupts": 19972,
+  "physical_gameplay_interrupts_later": 4,
+  "physical_gameplay_interrupts_beyond_scanline": 0
+ },
+ "release": {
+  "version": "1.0",
+  "file": "Heartbroken.nxc",
+  "md5": "f268a46f9d17fc0059fd5245ff193a8f",
+  "input": {
+   "name": "Heartbroken (1989)(Atlantis Software).tap",
+   "md5": "7d3b5f6c8fefaa84eba29cfb6b1cc2b5",
+   "path": "heartbroken/Heartbroken (1989)(Atlantis Software).tap"
+  },
+  "build_screen": 383,
+  "build_screen_md5": "99169ef4e624a5fc13a890bce794e88a",
+  "trainers": [
+   "Infinite lives",
+   "Immunity",
+   "One-hit firebolt"
+  ],
+  "checked_pokes": {
+   "name": "heartbroken-checked.pok",
+   "md5": "a8ab6b29593c5079bd0cfd6620ad8a13",
+   "path": "heartbroken/heartbroken-checked.pok"
+  },
+  "trainer_combinations": 8,
+  "checked_encounters": 16,
+  "pace_profile": "heartbroken/heartbroken-pace.json",
+  "soak_profile": "heartbroken/heartbroken-soak.json",
+  "bytes": 33165,
+  "tape_bytes": 54856,
+  "physical_hardware": "untested",
+  "soak": {
+   "minutes_per_build": 15,
+   "seed": 1,
+   "build_distinct_pictures": 1439,
+   "original_distinct_pictures": 1367,
+   "samples_per_build": 1801,
+   "freezes": 0,
+   "loops": 0,
+   "crashes": 0
+  },
+  "sound": {
+   "gaps": 140351,
+   "scheduled_exact": 133340,
+   "physical_exact": 86450,
+   "scheduled_outside_scanline": 1555,
+   "physical_outside_scanline": 3845,
+   "notes": 1000,
+   "max_note_duration_change_pct": 0.133
+  }
+ },
+ "techniques": [
+  {
+   "application": "heartbroken.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "Masked player and figure plots, ROM glyphs, save/restore and scenery writes",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "heartbroken.limiter",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "Masked plots and full playfield transfers on the elapsed CTC clock",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "heartbroken.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Player update at $C682, with $C685 rearming the JNext probe",
+   "phases": []
+  },
+  {
+   "application": "heartbroken.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Game frames 1200 through 1499",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "heartbroken.owners",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "f205cc01",
+   "scope": "55,163 archive pictures and 980 death pictures. 951,188 logical screen reads. Zero wrong pixels, stale slots or wrong live or saved owners.",
+   "evidence": "games/heartbroken.md#release-10"
+  },
+  {
+   "application": "heartbroken.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "f205cc01",
+   "scope": "600 updates in JNext lockstep at +0.82%. Across 5,439 archive intervals the complete route is -0.97% scheduled and -0.71% free-running.",
+   "evidence": "games/heartbroken.md#release-10"
+  },
+  {
+   "application": "heartbroken.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "f205cc01",
+   "scope": "300 game frames, no out-of-step pictures, vanished figures or one-frame attribute changes.",
+   "evidence": "games/heartbroken.md#release-10"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/heartbroken_dirty.asm": "c4282f9b16d2de0f",
+   "asm/heartbroken_glyph.asm": "72715e3bdcf64484",
+   "asm/heartbroken_hooks.asm": "ae6e3c962bef418b",
+   "asm/heartbroken_irq_time.asm": "10beb012f4184232",
+   "asm/heartbroken_packet_gates.asm": "82be495723958fc1",
+   "asm/heartbroken_paint.asm": "d0ea2f6eaefac666",
+   "asm/heartbroken_patterns.asm": "3b796a50c65aa11e",
+   "asm/heartbroken_present.asm": "7b063cd2c668db40",
+   "asm/heartbroken_timing.asm": "fd7d339c3afabf56",
+   "asm/heartbroken_timing_present.asm": "050511013924213f",
+   "asm/heartbroken_tone.asm": "755cb20553bece9f",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_pixel_ownership.asm": "83f4ce70698de75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/heartbroken.json": "e695a93bf380dbec",
+   "docs/profiles/heartbroken_present.json": "9c1f028eba9c972d",
+   "docs/profiles/heartbroken_timing.json": "1c26fd3cf247f056",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "582253ea56d53a8a",
+   "nexclash/heartbroken.py": "1ade9dc643b59259",
+   "nexclash/heartbroken_verify.py": "c71745d9c4fad23d",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/heartbroken_replay.c": "4c06426e134f32ec",
+   "skoolkit": "10.1",
+   "recipe": "40263421d557bae6",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}
