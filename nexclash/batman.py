@@ -105,6 +105,40 @@ def tape_patch(tape_path, start, built, output, development=None):
           f'zero literal sites, {len(raw)} table bytes, {8 if development else 4} builds checked')
 
 
+def upgrade_patch(approved, tape_path, start, enhanced_loading, output):
+    """Add the painted option to the owner's existing package, preserving its other blocks."""
+    from . import nxc, nxcout
+    tape = tape_bytes(tape_path)
+    original = Path(approved).read_bytes()
+    if hashlib.md5(original).hexdigest() != '09aa45e822f96c4d3de15aaa569559e7':
+        raise ValueError('Expected the approved Batman tape package')
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    opened = nxc.check_key(original, tape)
+    nonce, _ = nxc.blocks(original)
+    with TemporaryDirectory() as work:
+        default = Path(work) / 'default.nex'
+        default.write_bytes(nxc.apply(original, game=tape))
+        with_set, _ = nxc.make(str(tape_path), str(default), dict(file=TAPE_NAME), {},
+                               start=str(start), colours={'Enhanced': str(enhanced_loading)},
+                               nonce=nonce, master=opened.master)
+    colour, = [block for block in nxc.blocks(with_set)[1] if block[0] == nxc.BIG_TAG]
+    merged = nxc.seal(original[:nxc.CHECK_AT], [*opened[1], colour], opened[0])
+    release = nxc.set_version(merged, tape, '1.2')
+    painted = Path(enhanced_loading).read_bytes()
+    banks = list(nxc.nex_banks(painted))
+    base = 512 + len(nxc.nex_screen(painted)) + banks.index(2) * 16384
+    for flags in product((False, True), repeat=2):
+        chosen = [str(i) for i, enabled in enumerate(flags, 1) if enabled]
+        expected = bytearray(painted)
+        for enabled, trainer in zip(flags, load_profile()['trainers']):
+            if enabled:
+                expected[base + trainer['address'] - 0x8000] = trainer['value']
+        for look, wanted in ((None, nxc.apply(original, game=tape, chosen=chosen)), ('Enhanced', expected)):
+            if nxc.apply(release, game=tape, colours=look, chosen=chosen, ram_top=nxc.NEXT_1MB) != wanted:
+                raise ValueError(f'Batman 1.2 does not reproduce {look} with trainers {chosen}')
+    Path(output).write_bytes(release)
+
+
 CMP = hooklib.CMP_R + [24]  # include the current PC at each RZX boundary
 
 
@@ -349,6 +383,7 @@ def collision_units(recording, work, trainers):
 
 
 def auto(a, z80, name, out, say):
+    from . import batman_layer2, batman_replay, runchecks
     from .hard_drivin import with_screen
     source, out = Path(z80), Path(out)
     profile = load_profile()
@@ -387,8 +422,23 @@ def auto(a, z80, name, out, say):
     pok_path = out / (name + '_verified.pok')
     pok_path.write_text(pok)
     a.pok = str(pok_path)
-    (out / (name + '_outputs.json')).write_text(json.dumps(
-        dict(default=plain.name, plain=plain.name, loading=loading.name if loading else None), indent=1))
+    manifest = dict(default=plain.name, plain=plain.name, loading=loading.name if loading else None)
+    painting = source.with_name('Batman_PAINTING_SPRITES.png')
+    layout = painting.with_name(painting.stem + '_layout.json')
+    enhanced = None
+    if painting.exists() or layout.exists():
+        enhanced = out / (name + '_enhanced.nex')
+        painted_patch = batman_layer2.build(source, enhanced, painting, layout)
+        unit_tests(enhanced, source, painted_patch)
+        look = dict(default=enhanced.name)
+        if loading:
+            enhanced_loading = out / (name + '_enhanced_loading.nex')
+            with_screen(enhanced, enhanced_loading, data)
+            unit_tests(enhanced_loading, source, painted_patch)
+            look['loading'] = enhanced_loading.name
+        manifest['colours'] = {'Enhanced': look}
+        say(f'Enhanced  : {enhanced.name}, owner painting, boot OK')
+    (out / (name + '_outputs.json')).write_text(json.dumps(manifest, indent=1))
 
     for recording in a.rzx or []:
         with TemporaryDirectory() as work:
@@ -403,6 +453,17 @@ def auto(a, z80, name, out, say):
             samples = verify(game_entry(play, src, True), recording, a.quick)
             say(f'Verify    : {Path(recording).name}, {samples - 1} frames, {samples} boundaries, '
                 f'49152 RAM bytes and {len(CMP)} register fields each: IDENTICAL')
+            if enhanced:
+                painted = enhanced_loading if loading else enhanced
+                if src == start:
+                    painted = Path(work) / 'recorded_enhanced.nex'
+                    painted_patch = batman_layer2.build(start, painted, painting, layout)
+                    unit_tests(painted, start, painted_patch)
+                frames, reads, pictures = batman_replay.verify(painted, recording, Path(work), a.quick)
+                say(f'Enhanced  : {Path(recording).name}, {frames} frames, {reads} inputs, '
+                    f'{pictures} matching positions, Layer 2 and ULA pictures')
+                runchecks.measured(runchecks.RUN, 'Enhanced ' + Path(recording).name, pictures,
+                                   coverage=dict(frames=frames, reads=reads))
             if samples > 29573 and hashlib.md5(Path(recording).read_bytes()).hexdigest() == '68b2492b14d871ea925ba989d2a88bcd':
                 collision_units(recording, Path(work), profile['trainers'])
                 say('Unit      : all four trainer combinations at archive contact, 200 frames each: PASS')
@@ -418,9 +479,12 @@ if __name__ == '__main__':
                         help='build the original-display NEX')
     action.add_argument('--check-plots', metavar='RZX', help='measure original plots and player clipping')
     action.add_argument('--tape-patch', nargs=4, metavar=('TAP', 'START', 'LOADING_NEX', 'OUT'))
+    action.add_argument('--upgrade', nargs=5, metavar=('APPROVED_NXC', 'TAP', 'START', 'ENHANCED_LOADING', 'OUT'))
     parser.add_argument('--development-colours', metavar='NEX', help='also package the experimental loading NEX')
     args = parser.parse_args()
-    if args.tape_patch:
+    if args.upgrade:
+        upgrade_patch(*args.upgrade)
+    elif args.tape_patch:
         tape_patch(*args.tape_patch, development=args.development_colours)
     elif args.plain:
         build_plain(*args.plain)

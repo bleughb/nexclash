@@ -2,7 +2,7 @@
 
 ## Next session
 
-The owner confirmed the original picture on KS3. The NXC in the 1.1 test folder identifies itself as 1.0, labels the fix Next compatibility and has no colour set. The checkout Enhanced build matches all 584 intervals of the player walk. A separate pacing prototype keeps all 23,115 recorded pictures and fixes the interrupt order at update 494. Its first different archive interval ends at update 950 in room 0x8740. It also misses 15 of the 584 player-walk intervals. Batman 1.2 still needs one build that passes both timing tests.
+The owner approved the original-display tape package on KS3. Batman 1.2 adds the owner's painting as an optional Enhanced colour set. The checkout renderer passes the toolkit pace, flicker and soak checks. The next hardware check is to launch 1.2 from the NXC menu on the owner's Next and compare busy rooms, masking and beeper sound in both looks.
 
 ## Intake and build target
 
@@ -68,7 +68,7 @@ python nexclash.py auto Batman.z80 --tape "$TAPE" --no-record --no-nxc -o build
 python -m nexclash.batman --tape-patch "$TAPE" Batman.z80 build/Batman_loading.nex build/Batman.nxc
 ```
 
-### Enhanced experiment
+### Enhanced renderer
 
 The four source tables hold 90 whole graphics. The painter undoes their stored orientation, keeps mask holes clear and gives opaque black its own index. Batman's two draw nodes use the two halves of one painted frame. The 151 rooms have distinct sets of three material shades. The 336 by 348 painting sheet has 31 top-row swatches and 45,680 editable pixels. Reading back an untouched sheet reproduces the development NEX exactly. Changing one ink pixel changes two bytes in bank 21, one per orientation.
 
@@ -82,7 +82,7 @@ Round 3 reproduced all 50 earlier walk discrepancies. The original interrupt han
 
 The renderer installs the IM 2 vector before increasing CPU speed. The full-room sweep retains stock-speed ULA writes. The renderer identifies that sweep by its caller at 0x671F. Two runs from the player target had exactly the original 585 entry frames, 584 intervals and 585 positions. All 3,005 observed game interrupts ran at 3.5 MHz. The two absent pulses, video frames 2,356 and 2,358, were the same in all three traces.
 
-The archive start exercises a different route. After update 494, the original and Enhanced reach the four-tick poll on opposite sides of an interrupt. On the next pass they reach it with counter values one and zero. The first different interval ends at update 496. Joystick read 102,254 at PC 0x688C arrives before the scheduled change in Enhanced and after it in the original. At update 1,440 the original position is (46, 11, 186), against (47, 11, 186) in Enhanced. With input supplied on each recorded port read, all 23,115 native screens still match. With deliberate waits bypassed, 1,054 of 63,620 drawing calls and four complete update workloads exceed the original rendering time. The largest workload excess is 388,572 master ticks. Keep the original stamp and owner package until the archive passes with input driven by elapsed time.
+The archive start exercises a different route. After update 494, the original and Enhanced reach the four-tick poll on opposite sides of an interrupt. On the next pass they reach it with counter values one and zero. The first different interval ends at update 496. Joystick read 102,254 at PC 0x688C arrives before the scheduled change in Enhanced and after it in the original. At update 1,440 the original position is (46, 11, 186), against (47, 11, 186) in Enhanced. With input supplied on each recorded port read, all 23,115 native screens still match. With deliberate waits bypassed, 1,054 of 63,620 drawing calls and four complete update workloads exceed the original rendering time. The largest workload excess is 388,572 master ticks. This elapsed-time test measured when a device change crossed a game poll. The release pace check compares like work with input keyed to updates.
 
 The round 4 prototype runs the normal room wall at stock speed, fences the HUD copy and retries a timer read if a game interrupt ran between its samples. Build it with `python tools/prototypes/batman_pace.py SOURCE.z80 OUTPUT.nex`. The optional `--painted` and `--layout` arguments use the normal owner-art pipeline. The released profile and the default Enhanced build still use the round 3 hook.
 
@@ -96,6 +96,32 @@ python -m nexclash.batman_layer2 Batman.z80 trial.nex --sheet artwork
 python -m nexclash.batman_layer2 Batman.z80 corrected.nex --painted returned.png --layout artwork/Batman_PAINTING_SPRITES_layout.json
 ```
 
+## Batman 1.2 release checks
+
+The approved input patch is the 27,224-byte tape package above. The upgrade retains its target, trainer blocks, default NEX, loading screen and Next compatibility label. It adds one SET3 and sets INF1 version 1.2. The resulting Batman.nxc is 60,262 bytes, MD5 `c6733ce697a0374d9e78414c51f6f4b1`. The painted NEX is `fb765ffe9577b778cd31f20fa3f35c28`. With the loading screen it is `e93a7c2baec03d320e09d3447dfbfc7f`.
+
+JNext 1.3.5, seed 1, docs/profiles/batman_play.json, 600 update intervals. The checkout renderer's pace penalty was -0.00114% overall, -0.00348% in the quiet third, +0.00006% in the busy third and +0.00061% in the worst 20-update window. All 601 room and XYZ samples matched. The maximum interrupt gap was 19.971 ms against 19.973 ms in the original. The pair with loading screens gave the same measurements. Both 600-update Kempston runs (seeds 1 and 2) also passed. No limiter change was needed.
+
+A separate OverSpec replay supplied inputs in archive read order and summed the actual frame lengths. Across 23,115 matching positions, elapsed time differed by +0.00645%. Its largest 20-update window (9001 to 9020) took 1.77716 s against 1.73722 s, or +2.299%. Enhanced entered that window two video frames earlier and left it in the same video frame as the original. The documented release gate above uses input keyed to updates.
+
+Enhanced completed the 15-minute keyboard soak without a freeze, loop or crash. Both runs visited the game and its menus. The original control logged one repeated PC sequence. A second 15-minute soak used Kempston directions and Enter to restart. It also found no freeze, loop or crash, with 1,307 distinct Enhanced pictures and 1,372 original pictures out of 1,801 samples per run. The Enhanced contact sheet shows play in several rooms before returning to the key menu.
+
+A third 15-minute soak used both loading-screen builds, Kempston seed 2 and keys to leave Batkeys and restart. Both reached frame 45,000. Enhanced had 1,338 distinct pictures, the original 1,361. Enhanced had no freeze, loop or crash and was in play at the final minute sample. The original logged two repeated sequences in its four-tick wait at 0x663E.
+
+The 300-frame flicker run (1500-1799) found zero out-of-step frames, vanished figures, one-frame attribute changes or picture transients. Enhanced changed the picture 63 times in 75 updates, the original 66 times. Batman uses Layer 2 and the ULA. The full update-picture comparison covers the painted layer separately.
+
+The two reference .pictures files contain one SHA-256 per update from the independent mask-and-draw-order painter. Each hash covers the enable flag, 32 palette entries (zero while disabled), 49,152 Layer 2 bytes and 6,912 ULA bytes. The verification runs the assembled NEX in the OverSpec core. It compares each recorded input port and PC, checks the room and XYZ position at update entry, and requires each reference picture to match. The short recording has 132,074 inputs and 130 pictures. The archive has 818,087 inputs and 23,115 pictures. Changing one Enhanced palette byte fails at the first player picture.
+
+For full verification, compile the native probe against OverSpec's classic core, using a C compiler and OpenSSL's libcrypto. Put the resulting batman-replay executable on PATH. Stage the owner's painting and layout and the reference .pictures files named by the record beside the snapshot and corresponding recordings. A normal build reads the painting beside the snapshot. The menu package uses the approved NXC as its base.
+
+```sh
+cc -O3 -I"$OVERSPEC_CLASSIC" tools/probes/batman_replay.c -lcrypto -lm -o "$PROBE_BIN/batman-replay"
+PATH="$PROBE_BIN:$PATH" python selftest.py --game batman --verify --stamp
+python -m nexclash.batman --upgrade "$APPROVED_NXC" "$TAPE" Batman.z80 build/Batman_enhanced_loading.nex Batman.nxc
+```
+
+The assembled NXC loader on a simulated 1 MB Next produced the expected files for all 16 combinations of both trainers, Enhanced and Next compatibility. OverSpec opened the 1.2 NXC from its menu for all eight colour and trainer combinations with compatibility on. The Ocean loading picture and four rooms were captured in both looks.
+
 ## Hardware checklist and open work
 
 On a physical Next, open the NXC with both cheats off. Check the loading picture and the switch to the keyboard menu. Walk behind scenery, pick up an item, change rooms and restart. Compare busy-room pace and beeper sound with the Spectrum game. Try a contact with each cheat alone and both together. Record the board, core and NextZXOS version with the results. Full-game completion, physical loader behaviour and native audio timing are open.
@@ -108,6 +134,8 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 - patch.loader-screen-from-game-file: helped select the SCR1 route for the snapshot target.
 - detect.buffer-layout-producer: helped trace the screen copy to the six-byte-stride rectangle and its writers.
 - detect.tracked-unit: helped distinguish player fragments, object links and reused node addresses.
+- verify.update-locked-pace: used to compare the time for the same 600 updates and the longest interrupt gap.
+- verify.frame-layer-capture: used to check 300 consecutive video frames for transient changes.
 - detect.drawing-parameters: helped verify register, mask, ink, width and row-wrap assumptions on actual returns.
 
 ## Lessons
@@ -117,6 +145,8 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 - [local: Batman empty object link] A null link leads the geometry routine to byte 2 of the Sinclair ROM. Restoring all RAM at entry alone did not reproduce play.
 - [local: Batman paint paging] IM 2 reads a pointer through 0x39FF. A JR at 0xFFFF then fetches its displacement from 0x0000. Both reads matter while paging artwork.
 - [local: Batman moving boot] Routine 0x67B3 toggles three bitmap bytes starting at 0xCAC5. Recheck the live source after the start when painting animated graphics.
+
+- [local: Batman pace] A timed joystick edge can move across a poll in a long replay. Use the update-locked gate for speed and the recorded port order for picture verification.
 
 ## Friction
 
@@ -138,3 +168,5 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 - 2026-11-28, interrupt and paint timing. Reproduced the 50 earlier differences, matched all 584 walk intervals twice, and traced the first archive timing and controller discrepancies. The Enhanced stamp and owner installation remain pending.
 
 - 2026-11-28, elapsed-time input and pacing. Rebuilt the controller timeline through the final native port read, checked the prototype against the full picture oracle and traced the first archive interval failure. The Enhanced release is held at the timing check.
+
+- 2026-11-28, Batman 1.2 release. The checkout renderer passed the toolkit pace, soak and flicker checks. Full verification matched 23,245 pictures and positions and all four used ROM bytes on both recordings for each build. The rebuild and verification were stamped. Delivered the NXC, Ocean tape, 12 menu and play captures, artwork and player instructions for hardware review.
