@@ -1,0 +1,206 @@
+{
+ "name": "cyberun",
+ "order": 280,
+ "game": "Cyberun",
+ "doc": "cyberun.md",
+ "engine": "cyberun",
+ "representative": false,
+ "reference": "cyberun",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "cyberun.z80",
+   "md5": "7df9852d573a1430b305e52d186af87d",
+   "path": "cyberun/Cyberun (1985)(Ultimate Play The Game)[a].z80"
+  },
+  "recordings": [
+   {
+    "name": "cyberun_directed_cargo_delivery.rzx",
+    "md5": "f8a2b62e6bef5b25044596081fcc2bd9",
+    "path": "cyberun/cyberun_directed_cargo_delivery.rzx"
+   },
+   {
+    "name": "cyberun_directed_cargo_pickup.rzx",
+    "md5": "87a274dac4aefdb95e973d67534be064",
+    "path": "cyberun/cyberun_directed_cargo_pickup.rzx"
+   },
+   {
+    "name": "cyberun_jon1.rzx",
+    "md5": "4e29a623996ccb8a1fc70c10a50d6e54",
+    "path": "cyberun/cyberun_jon1.rzx"
+   },
+   {
+    "name": "cyberun_jon3_cheats.rzx",
+    "md5": "7965cb61ca409bbd461eb189707d5c43",
+    "path": "cyberun/cyberun_jon3_cheats.rzx"
+   },
+   {
+    "name": "cyberun_jon4_fullship.rzx",
+    "md5": "d92f4a81446369ab974e1dadd59502f9",
+    "path": "cyberun/cyberun_jon4_fullship.rzx"
+   },
+   {
+    "name": "cyberun_jon5_fullship_no3.rzx",
+    "md5": "e6e81529f8dffa4b53f0f1bdcfc6b2a3",
+    "path": "cyberun/cyberun_jon5_fullship_no3.rzx"
+   },
+   {
+    "name": "cyberun_m1.rzx",
+    "md5": "3f306f58fc09bb70f939dd50a758f6c1",
+    "path": "cyberun/cyberun_m1.rzx"
+   }
+  ]
+ },
+ "modules": [
+  "z80tonex",
+  "green_beret",
+  "nxc",
+  "nextboot",
+  "rzx"
+ ],
+ "own_modules": [],
+ "data": [],
+ "rebuild": null,
+ "verify": null,
+ "outputs": {
+  "plain": {
+   "file": "cyberun_trainer_baseline.nex",
+   "md5": "a96f34ce8f491dee4f27e9e12cf721f5"
+  }
+ },
+ "repro": [],
+ "checks": [],
+ "excluded": "Stage 1. The diagnostic uses the original renderer. A clash-fix rebuild and a per-event verifier are pending.",
+ "status": {
+  "title": "Cyberun",
+  "engine_col": "Dirty rectangles and direct ULA plots (cyberun.md)",
+  "build": "Stage 1. Original-renderer trainer diagnostic only.",
+  "software": "39,006 supplied frames, 400 directed cargo frames. All 16 trainer selections booted and played. Sprite extraction and attribute overlay failed the overlap tests.",
+  "hardware": "Untested",
+  "next": "Track source strokes and scenery colours separately. Prove original screen reads and update pace."
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/cyberun.md#state-and-pace"
+   ],
+   "coverage": "195 original updates in 500 cavern frames.",
+   "result": "0 detected idle T, median 164416 T per update, 1163 AD1B calls."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/cyberun.md#pixel-ownership",
+    "games/cyberun.md#state-and-pace"
+   ],
+   "coverage": "Three owner replay cuts and one directed dock run. Skip comparisons on the first 100 frames of the cavern cut.",
+   "result": "Changed bits missed 2616 object source bits and using the blended byte added 27782 in the cavern cut. 92/137 object skip intervals diverged outside the screen/dead stack."
+  },
+  "decision": "Pause the release engine. Both the blended bitmap and the cell ink are ambiguous. Keep the native bitmap available to gameplay.",
+  "next_experiment": "Trace the two plot families before OR and rebuild visible scenery colours independently. Require zero unexplained owner/colour differences and equal screen reads before timing an integrated update."
+ },
+ "techniques": [
+  {
+   "application": "rectangle",
+   "id": "detect.buffer-layout-producer",
+   "revision": 3,
+   "target": "$F800 compositor and direct ULA ship writes",
+   "phases": [],
+   "owns": {}
+  },
+  {
+   "application": "update",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "Main update at $F46C in the cavern recording",
+   "phases": [],
+   "owns": {}
+  },
+  {
+   "application": "skip",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "Calls at $951E and $C4E1",
+   "phases": [],
+   "owns": {}
+  }
+ ],
+ "results": [
+  {
+   "application": "rectangle",
+   "check": "bit origin and cell colour",
+   "status": "partial",
+   "scope": "Cavern cut and overlap examples, original renderer",
+   "evidence": "games/cyberun.md#pixel-ownership"
+  },
+  {
+   "application": "update",
+   "check": "original cadence",
+   "status": "pass",
+   "scope": "195 original updates, no replacement timed",
+   "evidence": "games/cyberun.md#state-and-pace"
+  },
+  {
+   "application": "skip",
+   "check": "original state survives call removal",
+   "status": "fail",
+   "scope": "100-frame cavern comparison, each site separately",
+   "evidence": "games/cyberun.md#state-and-pace"
+  }
+ ],
+ "diagnostic": {
+  "source": "e759250f",
+  "reference_files": [
+   {
+    "name": "Cyberun (1985)(Ultimate Play The Game).pok",
+    "md5": "b2b8347b2753160db92c45ed28d2ad7c",
+    "path": "cyberun/Cyberun (1985)(Ultimate Play The Game).pok"
+   },
+   {
+    "name": "Cyberun (1985)(Ultimate Play The Game).tap",
+    "md5": "980c804685c585bb16348551869ba891",
+    "path": "cyberun/Cyberun (1985)(Ultimate Play The Game).tap"
+   },
+   {
+    "name": "cyberun_cheats.z80",
+    "md5": "dd069c06a1326d42eb13c6480b39a727",
+    "path": "cyberun/cyberun_cheats.z80"
+   },
+   {
+    "name": "cyberun_cheats_fullship.z80",
+    "md5": "5a56ea88a0ec636c31189d9f5d27709c",
+    "path": "cyberun/cyberun_cheats_fullship.z80"
+   },
+   {
+    "name": "cyberun_cheats_fullship_no3.z80",
+    "md5": "7e31c42334cf766c06d6ed91cb3000cf",
+    "path": "cyberun/cyberun_cheats_fullship_no3.z80"
+   },
+   {
+    "name": "cyberun_loading.scr",
+    "md5": "db1abf9689189880fbc7b7bd01f85525",
+    "path": "cyberun/cyberun_loading.scr"
+   },
+   {
+    "name": "cyberun_trainers_checked.pok",
+    "md5": "0ba4a9c1b2e239336c44fb0c116094d0",
+    "path": "cyberun/cyberun_trainers_checked.pok"
+   }
+  ],
+  "patch_md5": "1ed5a4e878e4a63ede81027baa82566d",
+  "bare_md5": "a96f34ce8f491dee4f27e9e12cf721f5",
+  "size": 20836,
+  "owner_frames": 39006,
+  "directed_frames": [
+   50,
+   350
+  ],
+  "original_ad1b_calls": 75064,
+  "directed_9623_calls": 98,
+  "trainer_masks": 16,
+  "free_play_frames_per_mask": 900,
+  "boot_ram_bytes_per_mask": 49152,
+  "ship_on_cargo_deliveries": 8,
+  "stock_ship_cargo_controls": 8,
+  "evidence": "games/cyberun.md#diagnostic-verification-and-delivery"
+ }
+}
