@@ -332,6 +332,7 @@ pattern_select  EQU $9d45
 pending_slots   EQU $9a40        ; indexed by slot, immediately after free list
 displayed_y     EQU $9b40        ; sprite Y, zero when hidden
 live_mode       EQU $9d46
+tile_cells      EQU $9f00        ; figure cells of each sprite-free tile
 
 cells_init:
         ld hl,slot_for_tile
@@ -339,6 +340,9 @@ cells_init:
         ld de,slot_for_tile+1
         ld bc,191
         ldir
+        ld a,1
+        ld (dirty+192),a        ; stops the dirty scan
+        ld (pending_slots+64),a ; stops the pending scan
         ld hl,free_slots
         ld b,64
 .free:  ld (hl),l
@@ -412,34 +416,248 @@ cell_occupied:
         or a
         ret
 
+; Live mode: is the occupied tile's picture already right on the ULA with the
+; game's own attributes? Page 40 in slot 0 (clean attributes at $0000, pen
+; tables at $0800 ink and $0900 paper/flash), page 45 in slot 5 (cell pens).
+; L = tile. A = 0 empty, 1 needs a sprite, $80 sprite-free (B = figure cells).
+tile_check:
+        ld a,l
+        call cell_address
+        ld b,0
+        call cell_check
+        jr c,.sprite
+        jr z,.cell1
+        set 0,b
+.cell1: inc l
+        call cell_check
+        jr c,.sprite
+        jr z,.cell2
+        set 1,b
+.cell2: ld a,l
+        add a,31
+        ld l,a
+        call cell_check
+        jr c,.sprite
+        jr z,.cell3
+        set 2,b
+.cell3: inc l
+        call cell_check
+        jr c,.sprite
+        jr z,.done
+        set 3,b
+.done:  ld a,b
+        or a
+        ret z
+        ld a,$80
+        ret
+.sprite:ld a,1
+        ret
+
+; An unchanged sprite-free tile (dirty byte $80): the mask and pens are as
+; at its last check. Check its figure cells again against the bitmap and
+; both attributes, which can change without marking the tile.
+tile_recheck:
+        ld h,high tile_cells
+        ld b,(hl)
+        ld a,l
+        call cell_address
+        bit 0,b
+        jr z,.c1
+        call cell_check.figure
+        jr c,tile_check.sprite
+.c1:    inc l
+        bit 1,b
+        jr z,.c2
+        call cell_check.figure
+        jr c,tile_check.sprite
+.c2:    ld a,l
+        add a,31
+        ld l,a
+        bit 2,b
+        jr z,.c3
+        call cell_check.figure
+        jr c,tile_check.sprite
+.c3:    inc l
+        bit 3,b
+        jr z,.free
+        call cell_check.figure
+        jr c,tile_check.sprite
+.free:  ld a,$80
+        ret
+
+; HL = mask row 0 of one cell (kept), B kept. Z, NC: no figure bits.
+; NZ, NC: every pixel renders the same with the native attribute as with
+; the sprite over the clean attribute. C: the cell needs its sprite.
+cell_check:
+        push hl
+        xor a
+        DUP 8
+        or (hl)
+        inc h
+        EDUP
+        pop hl
+        or a                    ; INC H left its own flags
+        ret z
+.figure:
+        push hl
+        ld a,h
+        and $18
+        rrca
+        rrca
+        rrca
+        ld h,a
+        ld e,(hl)               ; clean attribute
+        or $58
+        ld h,a
+        ld c,(hl)               ; native attribute
+        xor $f8
+        ld h,a
+        ld d,(hl)               ; bound cell pen, 0 = native ink, bit 7 mixed
+        ld h,$09
+        ld l,c
+        ld a,(hl)               ; native paper pen, bit 7 FLASH
+        or a
+        jp m,.fail
+        ld l,e
+        cp (hl)
+        jr nz,.fail
+        dec h
+        ld a,(hl)               ; clean ink pen
+        ld l,c
+        ld c,(hl)               ; native ink pen
+        ld e,a
+        ld a,d
+        or a
+        jr z,.native_pen
+        cp c
+        jr nz,.fail
+.native_pen:
+        pop hl
+        push hl
+        ld d,h
+        res 7,d
+        set 6,d
+        ld a,e
+        cp c
+        ld e,l
+        jr z,.same_ink
+        ; Different scenery ink: only figure ink may be lit, all of it.
+        DUP 8
+        ld a,(de)
+        xor (hl)
+        jr nz,.fail
+        inc h
+        inc d
+        EDUP
+        pop hl
+        or 1
+        ret
+.fail:  pop hl
+        scf
+        ret
+.same_ink:
+        ; Scenery ink renders alike. No owned bit may be unlit.
+        DUP 8
+        ld a,(de)
+        cpl
+        and (hl)
+        jr nz,.fail
+        inc h
+        inc d
+        EDUP
+        pop hl
+        or 1
+        ret
+
 ; First count demand without changing any committed binding. On overflow
 ; preserve both pictures and all dirty flags for a subsequent smaller update.
+; A dirty byte is 1 for a changed tile and $80 for a sprite-free tile, which
+; is checked again at every publication.
 cells_present:
         xor a
         ld (cell_error),a
         ld (to_emit),a
         ld (to_retire),a
+        ld (to_visit),a
+        ld (to_native),a
         ld a,(free_count)
         neg
         add a,64
-        ld c,a                  ; projected occupancy
-        ld l,0
-.count: ld h,high dirty
+        ld (projected),a
+        ld a,(live_mode)
+        or a
+        jr z,.pages
+        nextreg $50,40
+        nextreg $55,45
+.pages: ld hl,dirty
+.scan:
+        DUP 8
         ld a,(hl)
         or a
-        jr z,.next
-        push hl
-        push bc
-        ld a,l
+        jr nz,.found
+        inc l
+        EDUP
+        jp .scan
+.found: ld a,l
+        cp 192
+        jp z,.counted
+        ld (scan_tile),a
+        ld a,(live_mode)
+        or a
+        jr z,.plain
+        bit 7,(hl)
+        jr z,.changed
+        call tile_recheck
+        jr .classified
+.changed:
+        call tile_check
+        jr .classified
+.plain: ld a,l
         call cell_occupied
-        pop bc
-        pop hl
+        ld a,0
+        jr z,.classified
+        inc a
+.classified:
+        ld c,a
+        ld a,(to_visit)
+        ld e,a
+        inc a
+        ld (to_visit),a
+        ld d,high visit_tiles
+        ld a,(scan_tile)
+        ld (de),a
+        inc d
+        ld a,c
+        and $80
+        ld (de),a
+        jr z,.bindings
+        ld a,(to_native)
+        ld e,a
+        inc a
+        ld (to_native),a
+        ld d,high native_tiles
+        ld a,(scan_tile)
+        ld (de),a
+        inc d
+        ld a,b
+        ld (de),a
+        ld d,high tile_cells
+        ld a,(scan_tile)
+        ld e,a
+        ld a,b
+        ld (de),a
+.bindings:
+        ld a,(scan_tile)
+        ld l,a
         ld h,high slot_for_tile
-        jr z,.empty
+        dec c
+        jr nz,.empty
         ld a,(hl)
         inc a
         jr nz,.emitting
-        inc c
+        ld a,(projected)
+        inc a
+        ld (projected),a
 .emitting:
         ld a,(to_emit)
         ld e,a
@@ -451,10 +669,10 @@ cells_present:
         jr .next
 .empty: ld a,(hl)
         inc a
-        jr nz,.retiring
-        jr .next                 ; leave every dirty byte intact until it fits
-.retiring:
-        dec c
+        jr z,.next               ; unbound: nothing to retire
+        ld a,(projected)
+        dec a
+        ld (projected),a
         ld a,(to_retire)
         ld e,a
         inc a
@@ -463,20 +681,30 @@ cells_present:
         ld d,high retire_list
         ld a,l
         ld (de),a
-.next:  inc l
-        ld a,l
-        cp 192
-        jr nz,.count
-        ld a,c
+.next:  ld h,high dirty
+        inc l
+        jp .scan
+.counted:
+        ld a,(projected)
         cp 65
         jr c,.fit
         ld (cell_error),a
         ret
-.fit:   ld hl,dirty
-        ld de,dirty+1
-        ld (hl),0
-        ld bc,191
-        ldir
+.fit:   ld a,(to_visit)
+        or a
+        jr z,.visited
+        ld b,a
+        ld de,visit_tiles
+        ld h,high dirty
+.visit: ld a,(de)
+        ld l,a
+        inc d
+        ld a,(de)
+        ld (hl),a
+        dec d
+        inc e
+        djnz .visit
+.visited:
         ld a,(to_retire)
         ld b,a
         ld de,retire_list
@@ -583,6 +811,15 @@ cells_present:
         jr z,.attrs
         nextreg $54,40
         ld hl,clean_dma
+        ld a,(to_native)
+        or a
+        jr z,.attrs
+        ; Sprite-free figure cells show the game's own attribute. Compose
+        ; the whole row set in page 40, then copy it out in one transfer.
+        ld hl,compose_dma
+        call screen_transfer
+        call patch_native
+        ld hl,display_dma
 .attrs: call screen_transfer
         nextreg $54,30
         nextreg $69,$40
@@ -652,9 +889,16 @@ commit_slots:
         xor a
         ld (deferred),a
         ld hl,pending_slots
-.slot:  ld a,(hl)
+.slot:
+        DUP 8
+        ld a,(hl)
         or a
-        jr z,.next
+        jr nz,.found
+        inc l
+        EDUP
+        jp .slot
+.found: bit 7,l
+        ret nz
         push hl
         ld a,l
         and 63
@@ -730,9 +974,7 @@ commit_slots:
         ld a,1
         ld (deferred),a
 .next:  inc l
-        bit 7,l
-        jr z,.slot
-        ret
+        jp .slot
 deferred: db 0
 copied_bands: db 0
 live_bank_copy: db 0
@@ -753,6 +995,59 @@ staged_dma: SCREEN_JOB $8000,6912,$a000
 bitmap_dma: SCREEN_JOB $4000,6144,$a000
 attr_dma:   SCREEN_JOB $9800,768,$b800
 clean_dma:  SCREEN_JOB $8000,768,$b800
+compose_dma: SCREEN_JOB $8000,768,$9800
+display_dma: SCREEN_JOB $9800,768,$b800
+
+; Page 40 in slot 4: copy each listed figure cell's native attribute from
+; $5800 into the composed rows at $9800.
+patch_native:
+        ld a,(to_native)
+        ld b,a
+        ld de,native_tiles
+.tile:  ld a,(de)
+        ld c,a
+        and $30
+        rlca
+        rlca
+        ld l,a
+        ld a,c
+        and 15
+        add a,a
+        or l
+        ld l,a
+        ld a,c
+        rlca
+        rlca
+        and 3
+        or $58
+        ld h,a
+        inc d
+        ld a,(de)
+        dec d
+        ld c,a
+        rr c
+        call c,.copy
+        inc l
+        rr c
+        call c,.copy
+        ld a,l
+        add a,31
+        ld l,a
+        rr c
+        call c,.copy
+        inc l
+        rr c
+        call c,.copy
+        inc e
+        djnz .tile
+        ret
+.copy:  ld a,(hl)
+        res 6,h
+        set 7,h
+        ld (hl),a
+        res 7,h
+        set 6,h
+        ret
 
 cells_attributes:
         ld hl,attributes
@@ -953,23 +1248,22 @@ emit_live:
         ld a,c
         ld (tile_inks+3),a
         pop hl
-        ld hl,tile_inks
-        or b
-        or (hl)
-        inc hl
-        or (hl)
-        jp p,.uniform
-        ld a,(tile_pen_page)
-        nextreg $50,a
-        nextreg $55,38
+        ; Each band (two cells) takes the table path unless one of its
+        ; cells holds pixels of two pens.
         ld bc,(tile_inks)
-        call .default
-        call .band
+        call .band_any
         ld de,32
         add iy,de
         ld de,128
         add ix,de
         ld bc,(tile_inks+2)
+.band_any:
+        ld a,b
+        or c
+        jp p,.uniform_band
+        ld a,(tile_pen_page)
+        nextreg $50,a
+        nextreg $55,38
         call .default
         MACRO MIXED_BYTE col
         ld a,(iy+col)
@@ -1008,15 +1302,9 @@ emit_live:
         pop iy
         pop ix
         ret
-.uniform:
+.uniform_band:
         nextreg $50,46
         nextreg $55,47
-        ld bc,(tile_inks)
-        call .tables
-        call .fast_band
-        ld de,32
-        add iy,de
-        ld bc,(tile_inks+2)
         call .tables
 .fast_band:
         push iy
@@ -1397,6 +1685,21 @@ finish_strokes:
         nextreg $54,30
         nextreg $51,$ff
         ret
+        ; A matching byte costs a not-taken JR. A difference leaves the
+        ; loop for its own fixup and comes back to the next byte.
+        MACRO STAGE_STEP fix_label, back_label
+        ld a,(de)
+        cp (hl)
+        jr nz,fix_label
+back_label:
+        inc e
+        inc l
+        ENDM
+        MACRO STAGE_FIX fix_label, back_label
+fix_label:
+        call stage_native
+        jr back_label
+        ENDM
 stage_scenery:
         ; Page 40 holds clean attributes at $0000 and expected native
         ; attributes at $0400. C991 maintains both on observed paints.
@@ -1404,18 +1707,33 @@ stage_scenery:
         nextreg $50,40
         ld hl,$5800
         ld de,$0400
-        ld b,96
-.loop:
-        DUP 8
-        ld a,(de)
-        cp (hl)
-        call nz,.native
-        inc hl
-        inc de
-        EDUP
-        djnz .loop
+        ld c,3
+stage_page:
+        ld b,32
+stage_loop:
+        STAGE_STEP stage_f0,stage_b0
+        STAGE_STEP stage_f1,stage_b1
+        STAGE_STEP stage_f2,stage_b2
+        STAGE_STEP stage_f3,stage_b3
+        STAGE_STEP stage_f4,stage_b4
+        STAGE_STEP stage_f5,stage_b5
+        STAGE_STEP stage_f6,stage_b6
+        STAGE_STEP stage_f7,stage_b7
+        djnz stage_loop
+        inc d
+        inc h
+        dec c
+        jr nz,stage_page
         ret
-.native:
+        STAGE_FIX stage_f0,stage_b0
+        STAGE_FIX stage_f1,stage_b1
+        STAGE_FIX stage_f2,stage_b2
+        STAGE_FIX stage_f3,stage_b3
+        STAGE_FIX stage_f4,stage_b4
+        STAGE_FIX stage_f5,stage_b5
+        STAGE_FIX stage_f6,stage_b6
+        STAGE_FIX stage_f7,stage_b7
+stage_native:
         ld a,(hl)
         ld (de),a
         res 2,d
@@ -1717,6 +2035,10 @@ retire_strip:
 
 to_emit: db 0
 to_retire: db 0
+to_visit: db 0
+to_native: db 0
+scan_tile: db 0
+projected: db 0
         ALIGN 256
 emit_list: ds 192
         ALIGN 256
@@ -1729,6 +2051,13 @@ pair_mask:
         db ((bits >> (7-2*pair_index)) & 1)*$f0 + ((bits >> (6-2*pair_index)) & 1)*$0f
         EDUP
         EDUP
+; Per publication: each visited tile and its next dirty byte, and each
+; sprite-free tile and its figure cells (bit 0 top left .. bit 3 bottom right).
+        ASSERT (low $) == 0
+visit_tiles: ds 256
+visit_values: ds 256
+native_tiles: ds 256
+native_cells: ds 256
         ASSERT $ <= $8000
         SAVEBIN "cyberun_cells.bin",cells_init,$-cells_init
 

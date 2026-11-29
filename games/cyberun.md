@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2, round 5 committed (`28dadfda`, NEX `64b66655c05ab2605090ac0bd7995e72`). The clash fix passes both 600-update averages and every third; 20-update windows reach +9.87% and -14.19% on seed 2. The limiter carries the busy updates' pattern cost as debt and repays it later, which makes the fast windows. Owner decision 2026-11-29: fix the windows before a test copy.
+Stage 2, round 6 (uncommitted on `add-cyberun` over `9f59cb98`, NEX `522b9c20cdf774a8c869f00f19db8647`). The pace gate passes: four seeds of 600 matched updates, every 20-update window within ±2% both ways (worst 1.48%). Figures that share no cell with scenery ink or another colour stay on the ULA with the game's own attribute; the rest are sprites. All existing display, state, flicker, soak and trainer checks pass. The owner's test copy (`Cyberun.nxc`, clash fix plus four cheats) is in the test folder, unstamped.
 
-The busy window (seed 2, updates 521 to 540) needs the pattern work cut by about half even with no limiter waits. Measured on jon1 (first 6,000 frames, probe F46C): 28% of the tiles the game writes in the busiest tenth of updates end the update with unchanged bitmap and attributes, 32% overall. Candidates, best first: (1) sprites only in cells where a figure shares the cell with scenery ink or another figure's colour; elsewhere the shadow screen keeps the game's own attribute (Comando Tracer's rule); (2) skip a tile whose mask and pens equal its last upload; (3) a per-pen expansion table for uniform cells (drops the AND per output byte). Measure each with the seed 2 window before building the next.
+Missing for the release: a registered `cyberun` engine (`auto`, `verify`, `unit_tests`, negative control, colour sheets and recolour per docs/ENGINE_CONTRACT.md), a verify recipe in the record, `selftest.py --game cyberun --verify --stamp`, and the hardware checklist on a real Next.
 
 ## Inputs and coverage
 
@@ -57,69 +57,51 @@ On the first 100 recorded frames of the cut, skip $951E and feed outside input/R
 
 ## Atlas publication and timing
 
-The offline atlas uses the retail art, the $A2FA fades and the writable ship composite. $C0BB particles enter $A303 directly, use $C0E8 for identity and paint at $C0C4. Strip effects use $B336/$B356. Across seven recordings, 64/90 object specifications ran. Their 197 patterns matched 43,027 draws, 6,060,528 pre-fade and 5,489,205 transferred ink events, including 1,723 wrapped and 588 faded inputs. All 819,420 sampled ship bytes matched across 5,804 draws and 11 configurations.
-
-The ownership model checked 7,201,946 bitmap stores and 5,148,700 screen reads over 39,406 frames. The two directed cuts begin with unknown prior owners. Keeping whole poses produced extra bits on 10,126 of 11,460 entries. With 2,768 shapes the cavern needed 247 screen-aligned or 156 figure-aligned slots. A 5,624-shape dictionary still overflowed on 29 updates. Truncating the 184-slot stock plan at frame 5858 lost 263 bits. The final retail-art dictionary matched 12,288 independently packed shapes and 1,572,864 pattern bytes. Four updates required a second search. The table gives the host-planned results at the $386E publisher.
-
-| Recording | Frames | Update entries | Peak slots after repair | Figure samples at returns |
-|---|---:|---:|---:|---:|
-| jon1 | 13,517 | 3,980 | 128 | 3,441,627 |
-| jon3 | 15,818 | 5,063 | 114 | 4,285,980 |
-| jon4 | 2,530 | 754 | 127 | 968,053 |
-| jon5 | 1,073 | 236 | 83 | 302,075 |
-| m1 | 6,068 | 1,255 | 127 | 1,244,238 |
-| Directed pickup | 50 | 36 | 52 | 36,568 |
-| Directed delivery | 350 | 136 | 65 | 187,609 |
-
-All 11,460 masks and 10,466,150 samples matched. Speed, paging, selected NextReg and slot counts were correct on return. Wrong-half and skipped-retirement controls failed. At m1 3880 the final search examined 812,785 candidates. A seven-cycle byte read alone would take 5,689,495 ticks against the full update's 3,017,184. At jon4 1845 the figures were 281,491 candidates and 1,749,584 available ticks. Round 3 replaced this search with cell composition.
-
-The isolated $AD24 wrapper used a supplied native duration and packet. All 1,160 returns from 290 cases at four speeds matched 24 CPU fields, compared RAM, clocks, paging and 13,750 ordered native reads per speed. The 23 empty $AD1B cases kept their original 45 T. At baseline speed 105/290 cold calls exceeded +2%. Even with zero padding one 3,751-T call took 3,832.25 T after unrolling uploads. Of 66,273 uploads and 280,086 attribute writes, 589 uploads reused a displayed half. In jon1 2283 slot 65 showed (108,91) between two clear endpoints.
+Round 2 (superseded by round 3). An offline atlas from the retail art, the $A2FA fades and the ship composite matched 43,027 draws across seven recordings. The ownership model checked 7,201,946 bitmap stores and 5,148,700 screen reads over 39,406 frames. Host-planned publication fitted all 11,460 update entries (10,466,150 samples) but peaked at 128 slots, and live piece search at m1 frame 3880 needed 812,785 candidates (5,689,495 ticks against the update's 3,017,184). In jon1 frame 2283 slot 65 lit (108,91) while a displayed half was rewritten.
 
 ## Game-driven cell compositor
 
-The private NEX `bdb0c97353d805a2a179c5c55a125703` collects the original rectangle and direct plot operations. It packs dirty 16×16 cells from the surviving bits. Each of 64 slots has two 128-byte halves. The publisher fills the inactive half before switching attributes and copying the scenery to bank 7 in the PAL border. Ordinary DMA handles linear screen copies. DDMA does not resolve the per-stroke arithmetic or time spent waiting for the border.
-
-The assembled selector reproduced all 11,460 recorded masks (10,466,150 samples). Peak slots were 44/47/41/44/41 for jon1/jon3/jon4/jon5/m1 and 19/37 for pickup/delivery. Across 165,274 uploads, zero bytes went to a half on display. Attribute and shadow writes landed on lines 192–303. The old 128-slot pictures now use 21 and 28. The 65th cell failed before publication and the next valid picture replaced all 64 slots. Stock frame 2283 kept (108,91) clear throughout. This fixture supplies the input mask, test pens and scenery.
-
-In captured updates the game ran its own collectors. At m1 frame 3880 it used 24 cells and uploaded 20 with zero piece searches. The table gives complete update times in 28 MHz ticks.
-
-| Frame | Original | Probe | Change |
-|---|---:|---:|---:|
-| m1 3880 | 3,017,184 | 2,836,341 | −5.99% |
-| jon1 2283 | 2,945,536 | 2,836,293 | −3.71% |
-| jon3 10012 | 1,874,784 | 2,269,138 | +21.03% |
-| jon3 10455 | 1,753,272 | 1,802,178 | +2.79% |
-
-Round 3 matched 48,890 RAM bytes, 24 CPU fields and 2,723 native reads in the four captures. R differed in all four. Continuous state first differed at update 57. Comparable pace was +30.85% over 40 updates. At the two cavern witnesses 29/282 figure and 26/20,791 scenery samples differed. In 1,800 OverSpec fields $DB72 left five extra pixels and 101 uncovered scenery samples had the wrong colour. All 13,522,543 black scenery samples matched. The 300-field flicker check passed. Both emulators found five freezes in 15 minutes, with maxima of 25.5 and 26.5 s. At field 4950 the native menu differed from the displayed explosion in 4,380 bytes. Round 4 addresses these failures below.
+Round 3. The game's own rectangle and direct plots collect dirty 16×16 cells; each of 64 slots has two 128-byte pattern halves and the inactive half is filled before the attribute switch. The selector reproduced all 11,460 recorded masks (10,466,150 samples) with peaks of 47 slots and zero writes to a displayed half across 165,274 uploads; the 65th cell is refused before publication. The compositor alone beat the original at m1 3880 (2,836,341 against 3,017,184 ticks), but the integrated game ran +30.85% over 40 updates, state differed from update 57 and both emulators froze five times in 15 minutes.
 
 ## Integrated timing and display
 
-Round 4 kept native rectangle LDIs and mirrored each finished row. It bound new strokes after the game's paint, preserved per-pixel pens on overlaps and retired geometry on terrain, pickup and field clears. The terrain plot needs a private stack because the native SP points into art. The reproducible NEX was `fd381c34229c7adbaa740401286ab05a`.
-
-JNext schedules joystick changes at a field edge. The next hold is armed immediately after the native poll at $B182. On 600 intervals, 601 controller values, 690 mixed-memory samples, 30 refresh operands, 603 entry R values and all five state bytes matched. The build still ran 20.74% slow overall and 44.52% slow in the worst window. The m1 frame 3880 border wait consumed 241,822 master ticks. Removing both the limiter and border waits still cost +30.94% in the worst window.
-
-Seven cuts matched 194,049 source-attributed figure samples and 5,150,452 scenery samples. The original-renderer control and sprite build each completed 45,000 fields on JNext and OverSpec with zero 20-second stills. All 16 trainer options booted and played in the private NXC `fef37724cfca2050342a28e66fe95862`. The `round4_probe` entry retains the detailed measurements. [Cyberun record](../docs/records/cyberun.json)
+Round 4. Native rectangle LDIs stay and each finished row is mirrored; strokes are bound after the game's paint. JNext input is keyed right after the native Kempston poll at $B182, which made 601 controller values, mixed-memory samples and the five state bytes match on 600 intervals. Freezes went to zero in 45,000-field soaks on JNext and OverSpec, and seven cuts matched 194,049 figure and 5,150,452 scenery samples. Pace stayed 20.74% slow (worst window 44.52%), mostly the border wait.
 
 ## Round 5 timing and scanout
 
-The private 262,656-byte NEX has MD5 `64b66655c05ab2605090ac0bd7995e72`. The renderer uploads changed 16×16 tiles to an inactive half. It commits each changed slot outside its old and new rows, with a two-line guard. Deferred slots are retried during useful shadow-screen copies. The last copy also drains the conservative frame-wrap case on 320-line timing. The original game loop runs with interrupts disabled and has no border wait.
+Round 5 (NEX `64b66655`). No border wait: a changed slot is committed when the beam is outside its old and new rows (two-line guard), deferred slots retry during shadow-bitmap band copies. Pens are bound once per 8×8 cell, a scenery cache follows the game's attribute writes, and the native fade's forced paper bits keep the native paper pen (2,589 opaque black samples matched). CTC channel 3 prices the accelerated motion routines. All 1,471 raster start phases on five timing shapes committed 64 slots safely.
 
-The compositor batches new ink by 8×8 cell within each original painter. It looks up the native pen once per cell and tracks individual pixels only where colours overlap. The scenery cache shadows the game's attribute writes. The native bitmap is still available for reads. CTC channel 3 and the raster measure the accelerated motion routines. The limiter charges publication time against the displaced work. A separate observer retires pixels at the terrain column erase.
+Both 600-update averages passed (+0.27%, +0.11%), but seed 2 windows reached +9.87% (updates 521 to 540) and -14.19% (561 to 580): publication cost 223,034 ticks per update there, carried as limiter debt and repaid later. Pattern expansion was 91,342 of it; only 8 of 242 uploads matched the tile's previous pattern.
 
-| 600 matched controller intervals | Seed 1 | Seed 2 |
+## Round 6 sprite-free cells
+
+A dirty tile is checked per 8×8 cell at publication (`tile_check`, `cell_check`). A cell with figure bits needs no sprite when its bound pen is uniform and equals the native ink, native and clean paper (with FLASH off) render alike, and its lit bits are exactly the figure's (or the scenery ink renders like the native ink, with no owned bit unlit). A tile whose figure cells all pass gets no slot (a bound one is retired), its dirty byte becomes $80, and its figure cells take the native attribute in a composed attribute copy (page 40 $1800, `patch_native`) before one DMA to the shadow screen. A $80 tile is checked again at every publication (`tile_recheck`) because bitmap and attributes can change without marking it. Page 40 carries the pen keys ($0800 ink, $0900 paper plus FLASH).
+
+Measured before building, on round 5's seed 2 window: 196 of 242 emitted tiles and 440 of 518 figure cells needed no sprite; the rest had two pens in a cell (68) or a pen differing from the native ink (10). Candidate 2 (skip a tile equal to its last upload) would have saved 8 of 242 uploads and was not built. Candidate 3 already existed for uniform tiles; round 6 applies it per band, so a tile with one mixed band expands only that band slowly. Other cuts: an unrolled dirty scan with a sentinel, a pending-slot sentinel, out-of-line scenery fixups.
+
+| Seed 2, updates 521 to 540 | Round 5 | Round 6 |
 |---|---:|---:|
-| Stock / build seconds | 41.611 / 41.724 | 37.276 / 37.319 |
-| Whole-run penalty | +0.27% | +0.11% |
-| Fastest / middle / slowest third | +0.61 / +0.51 / +0.09% | −0.53 / +0.69 / +0.07% |
-| Minimum / maximum 20-update penalty | −1.06 / +2.53% | −14.19 / +9.87% |
+| Publication, ticks per update | 223,034 | 138,169 |
+| Pattern emission | 91,342 | 21,389 |
+| Dirty scan and cell checks | 24,744 | 41,674 |
+| Scenery reconcile | 36,090 | 30,047 |
+| Commits and deferred band copies | 35,416 | 4,354 |
+| Tiles emitted / sprite-free per update | 12.1 / 0 | 2.3 / 10.9 |
 
-Five state bytes matched on all 601 boundaries in each run. Four captured updates matched all 2,723 ordered native screen reads, 24 CPU fields and all 6,912 native screen bytes. All four caller speeds were restored. The clock checks establish state and return speed. Per-window pace here is for the target snapshot's normal speed.
+| 600 matched updates | Whole run | Thirds (by stock time) | 20-update windows |
+|---|---:|---|---|
+| Seed 1 | +0.03% | +0.03 / +0.27 / -0.05% | -0.69 to +1.19% |
+| Seed 2 | -0.10% | -0.17 / -0.09 / -0.09% | -1.48 to +1.00% |
+| Seed 3 | -0.27% | -0.63 / -0.21 / -0.20% | -1.00 to +1.43% |
+| Seed 4 | -0.25% | -0.10 / -0.13 / -0.36% | -0.92 to +0.52% |
 
-Two stock executions of the same draw, over all-clear and all-set scratch bytes, identified the native fade forcing source bits to paper at $A4BD. Seven recorded cuts produced 2,589 source-attributed opaque black samples. Across 571 updates the build matched 196,638 figure and 5,149,783 scenery samples, with zero shape errors. In 3,600 OverSpec fields, 859 updates had 763,209 owned samples, 3,641 black figure and 28,258,814 black scenery samples. All matched. The original geometry fixture passed all 11,460 pictures and 165,274 pattern uploads. All 1,471 tested raster start phases across five timing shapes committed 64 simultaneous slot replacements safely.
+All 30 windows of each seed are within ±2% both ways; game state matched at every update. Interrupts stay off in both builds (no interrupt rule difference). Seeds 1 and 2 matched all 601 controller values, 690/689 mixer samples, 30/20 refresh operands, 603/602 entry R values, and at 11 seed 2 boundaries all 48,888 comparable RAM bytes and the register fields.
 
-The primary 300-field flicker test saw zero splits, vanishes, transient cells or picture transients. At 11 seed 2 boundaries all 48,888 comparable RAM bytes and 16 register/interrupt fields matched. Disabling pattern expansion and upload in the unpaced control saved 78,849 ticks per update in the slowest window.
+Display. The non-live fixture is unchanged (11,460 pictures, 165,274 uploads, zero shown-half or visible-line writes; 1,471 raster phases). The checkers now compare the composed picture: no sprite pixel outside the owned bits, and an owned bit without a sprite must sit in a cell showing the native attribute (ink lit, forced paper unlit). Seven cuts: 571 updates, 196,638 figure and 5,149,783 scenery samples, 0 errors, 2,589 opaque black; 509,920 owned pixels shown by the ULA. Four captured updates at four caller clocks and with R bit 7 flipped: 2,723 ordered native reads, 48,888 RAM bytes, 24 CPU fields, zero display errors. OverSpec 3,600 fields: 783,085 owned samples (638,531 by the ULA), no extra or missing bits, 26,636,656 black scenery samples and 4,103 forced paper samples right, peak 14 sprites. Negative controls: passing every figure cell gave 287 wrong scenery samples and 6,116/6,116 wrong forced paper; skipping the native patch left 599,030 owned samples missing.
 
-The private menu package is 30,561 bytes, MD5 `22744cf8f406647e3f23a1e56e6fd259`. Each of the 16 choices rebuilt and booted to the expected 49,152 game bytes. The default and all-on choices showed the loading picture and reached flight through the OverSpec menu. The release remains at stage 2.
+JNext flicker over fields 650-949, 950-1249 and 1250-1549: no layer splits, vanishes or picture transients; the third window had one field with five attribute bytes reversed and no picture change (the original: 58 fields, 230 cells). Soaks: 45,000 fields each in JNext and OverSpec, no freeze, loop or crash.
+
+`Cyberun.nxc` (31,055 bytes, MD5 `8310c1f3fa75c59eb529386bacfc782e`, version 1.0) carries the clash fix and the four trainers, all off. All 16 selections rebuilt byte for byte and booted to the expected 49,152 RAM bytes; each played 900 OverSpec fields (3,204 updates, 4,001,352 owned samples, 108,812,680 black scenery samples, zero errors, peak 9 sprites). The OverSpec menu showed the loading picture while patching and reached flight with all off and all on.
 
 ## Trainers
 
@@ -160,10 +142,10 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 
 ### Hardware checklist for the future sprite build
 
-- Compare pace and sound during scrolling, in busy caverns and during death against the original.
-- Look for coloured scenery beside a passing ship, missing black detail, outlines, flicker and stale sprites on menus or restart.
-- Check the 128-sprite setup, clipping, old/new pattern swaps and DivMMC automap after a real NEXLOAD boot.
-- Collect and deliver real cargo with the ship trainer, try all four trainers together, then play through a normal game over with everything off.
+- Compare pace and sound with the original (press 5 at the patch menu) while scrolling, in busy caverns and during death.
+- Watch figures crossing the purple ground and cavern walls: no clash, black lines kept, no outline, no flicker or tearing when a figure moves between ULA and sprite.
+- Check menus, restart and game over for stale sprites; DivMMC automap after a real NEXLOAD boot.
+- Collect and deliver real cargo with the ship trainer, try all four trainers together, then play through a game over with everything off.
 
 ## Lessons
 
@@ -177,6 +159,10 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 - [local: Cyberun cargo] Demonstrated separate ship-art and cargo states. The game itself marked the cargo taken, carried it and advanced the dock counter with the third part absent.
 - [local: Cyberun trainer] Observed the enemy-count archive label targets the death counter. The documented hit and fuel checks both start it.
 
+- [local: Cyberun pace windows] A 20-update window gains the limiter debt it accumulates: publication above the slack of the same updates shows as a slow window, then as a fast one while the debt is repaid. Compare per-update publication with the stock update length before changing the limiter.
+- [local: Cyberun sprite-free cells] In the busiest window 81% of emitted tiles already rendered right on the ULA with the game's own attribute. Testing each cell's pen, paper, scenery ink and unlit owned bits before publication removed most pattern work.
+- [local: Cyberun display checks] With figures split between sprites and the ULA, compare the composed picture; a sprite-layer comparison reports the ULA-drawn figures as missing.
+
 ## Friction
 
 - retries: [local: Kempston timing] Keying the next hold immediately after the native read made the actual input stream reproducible across different video field cadences.
@@ -186,6 +172,8 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 - environment: [none: the owner's supplied interpreter, ROM and compressor were usable]
 - hand-rolled: [local: two plot families] Followed shifted source bits through the outgoing copy to individual attribute writes.
 - scratch: [local: design evidence] The game-specific probes, per-combination logs and OverSpec scripts stay with the private design work. The two short cargo RZXs and checked trainers stay in the reference folder.
+- retries: [local: flags after a pointer step] The first round 6 build read the empty-cell test's flags after INC H, classified every tile as needing a sprite and overflowed the 64 slots. Per-publication counters in one JNext run showed it.
+- hand-rolled: [local: composed-picture checks] Round 6 copies of the colour, captured-update and continuous checks live in the design folder.
 
 ## Technique use
 
@@ -197,6 +185,8 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 - detect.routine-removal: used to compare original state with both draw calls skipped separately.
 - tools/probes/pacing_census.py: used at $F46C on a 500-frame cavern cut.
 - tools/probes/routine_skip.py: used separately at $951E and $C4E1 with recorded input and R values.
+- verify.update-locked-pace: used for four seeds of 600 updates with every 20-update window checked both ways.
+- verify.frame-layer-capture: used for three 300-field JNext windows on the build that moves figures between ULA and sprites.
 
 ## Stage log
 
@@ -209,3 +199,5 @@ The private diagnostic NXC is 20,836 bytes, MD5 `1ed5a4e878e4a63ede81027baa82566
 2026-11-28, round 4. Seven captured routes passed the sampled ownership checks. Matched-input pace still misses the ±2% gate. See the integrated timing and display evidence above.
 
 2026-11-28, round 5. Confirmed the native opaque black fade and removed the border wait. Individual 20-update pace windows still block release. See the round 5 timing and scanout evidence above.
+
+2026-11-29, round 6. Sprite-free cells cut seed 2's busiest publication from 223,034 to 138,169 ticks per update; every 20-update window of four seeds is within ±2%. Display, state, flicker, soak and trainer checks pass; the unstamped test copy is with the owner. Engine registration, verifier and stamp remain.

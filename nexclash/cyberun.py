@@ -358,6 +358,12 @@ def cell_probe(snapshot, output):
     pen_pairs = bytes(((pair & 0xf0) or (ink << 4)) | ((pair & 15) or ink)
                       for ink in range(16) for pair in range(256))
 
+    # Page 40 pen keys for the sprite-free test: ink pen at $0800, paper pen
+    # plus the FLASH bit at $0900 (the bright-black rule of the pen tables).
+    scenery = bytearray(16384)
+    scenery[0x800:0x900] = low[0x1d00:0x1e00]
+    scenery[0x900:0xa00] = bytes(low[0xf00 + v] | (v & 0x80) for v in range(256))
+
     solid_pairs = bytes(((pen << 4) if mask & (2 << shift) else 0) |
                         (pen if mask & (1 << shift) else 0)
                         for pen in range(16) for shift in (6, 4, 2, 0) for mask in range(256))
@@ -402,7 +408,7 @@ def cell_probe(snapshot, output):
             restore_tail(self, snap)
             self.extra_banks = {12: self.page + bytes(8192), 15: bytes(8192) + live_cells.ljust(8192, b'\0'),
                                 16: bytes(16384), 17: bytes(16384), 18: bytes(low) + bytes(originals),
-                                19: pen_pairs.ljust(16384, b'\0'), 20: bytes(16384),
+                                19: pen_pairs.ljust(16384, b'\0'), 20: bytes(scenery),
                                 21: bytes(16384), 22: bytes(16384), 23: solid_pairs, 24: bytes(16384)}
 
     patch = Probe()

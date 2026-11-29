@@ -78,14 +78,14 @@
  },
  "repro": [],
  "checks": [],
- "excluded": "Stage 2 diagnostic. Two 600-update averages pass. Individual 20-update windows miss ±2%, reaching +2.53% on seed 1 and −14.19% to +9.87% on seed 2.",
+ "excluded": "Stage 2 integrated build. Pace passes: four seeds of 600 updates, every 20-update window within ±2% both ways (worst 1.48%). No registered engine, verify recipe or stamp yet.",
  "status": {
   "title": "Cyberun",
   "engine_col": "Dirty rectangles and direct ULA plots (cyberun.md)",
-  "build": "Stage 2 integrated sprite diagnostic. Four-trainer original-renderer diagnostic playable.",
-  "software": "600 updates per seed. Whole run +0.27% and +0.11%. Worst absolute window 14.19%. Source colours, opaque black and geometry pass.",
+  "build": "Stage 2 integrated clash fix: sprites only where a figure shares a cell with scenery ink or another colour. Unstamped 1.0 test copy with four trainers.",
+  "software": "Four seeds of 600 updates: whole run -0.27% to +0.03%, every 20-update window within ±2% (worst 1.48%). Composed-picture colours, opaque black, state, flicker, soak and 16 trainer choices pass.",
   "hardware": "Untested",
-  "next": "Reduce publication and drawing time in seed 2 updates 521 to 540. Repeat the two-sided window gate and verify the release."
+  "next": "Register the engine with its verifier, then verify and stamp the release. Test the 1.0 test copy on a Next."
  },
  "feasibility": {
   "pacing": {
@@ -94,10 +94,11 @@
     "games/cyberun.md#atlas-publication-and-timing",
     "games/cyberun.md#game-driven-cell-compositor",
     "games/cyberun.md#integrated-timing-and-display",
-    "games/cyberun.md#round-5-timing-and-scanout"
+    "games/cyberun.md#round-5-timing-and-scanout",
+    "games/cyberun.md#round-6-sprite-free-cells"
    ],
-   "coverage": "Two 600-update matched-input runs, 30 nonoverlapping windows per seed.",
-   "result": "All thirds pass. Seed 2 has a +9.87% window followed by a −14.19% window. Returning immediately from the limiter still costs +6.31% in updates 521 to 540."
+   "coverage": "Four 600-update matched-input runs, 30 nonoverlapping windows per seed, both directions.",
+   "result": "Round 6: all 120 windows within ±2%; seed 2 publication in updates 521 to 540 fell from 223,034 to 138,169 ticks per update."
   },
   "dependencies": {
    "evidence": [
@@ -109,8 +110,8 @@
    "coverage": "Three owner replay cuts and one directed dock run. Skip comparisons on the first 100 frames of the cavern cut.",
    "result": "Changed bits missed 2616 object source bits and using the blended byte added 27782 in the cavern cut. 92/137 object skip intervals diverged outside the screen/dead stack."
   },
-  "decision": "Retain the 64-slot, double-buffered cell compositor as a diagnostic. The integrated build fails the release gates.",
-  "next_experiment": "Reduce per-tile pattern expansion and scratch mirroring in seed 2 updates 521 to 540, then remeasure both timing extremes with the limiter enabled."
+  "decision": "Keep the cell compositor with sprite-free cells as the clash fix. The release still needs a registered engine, verifier and stamp.",
+  "next_experiment": "Write the cyberun engine (auto, verify, unit tests, negative control, colour sheets) around the round 6 hooks and run the full verification."
  },
  "techniques": [
   {
@@ -299,6 +300,20 @@
    "status": "pass",
    "scope": "Round 5. Native two-background controls establish forced paper. 2,589 sampled black figure pixels match across seven captured routes.",
    "evidence": "games/cyberun.md#round-5-timing-and-scanout"
+  },
+  {
+   "application": "atlas",
+   "check": "matched-input pace on four seeds",
+   "status": "pass",
+   "scope": "Round 6. Whole runs +0.03%, -0.10%, -0.27%, -0.25%. All 120 20-update windows within ±2% both ways, worst 1.48%. State equal at every update.",
+   "evidence": "games/cyberun.md#round-6-sprite-free-cells"
+  },
+  {
+   "application": "atlas",
+   "check": "composed picture with sprite-free cells",
+   "status": "pass",
+   "scope": "Round 6. Seven cuts, four captured updates at four clocks and 3,600 OverSpec fields: no sprite pixel outside the owned bits, every ULA-drawn owner in a cell with the native attribute, zero colour, scenery or forced-paper errors. Two negative controls fail as expected.",
+   "evidence": "games/cyberun.md#round-6-sprite-free-cells"
   }
  ],
  "diagnostic": {
@@ -611,5 +626,184 @@
    0
   ],
   "seed2_no_pattern_no_wait_521_540_pct": -2.7
+ },
+ "round6_probe": {
+  "base": "9f59cb98",
+  "nex_md5": "522b9c20cdf774a8c869f00f19db8647",
+  "nex_size": 262656,
+  "normal_speed_updates_per_seed": 600,
+  "pace_probe": "0xb182",
+  "seeds": [
+   {
+    "seed": 1,
+    "whole_pct": 0.034,
+    "thirds_pct": [
+     0.033,
+     0.268,
+     -0.051
+    ],
+    "chronological_thirds_pct": [
+     0.228,
+     -0.304,
+     0.315
+    ],
+    "window_range_pct": [
+     -0.685,
+     1.186
+    ]
+   },
+   {
+    "seed": 2,
+    "whole_pct": -0.103,
+    "thirds_pct": [
+     -0.166,
+     -0.09,
+     -0.089
+    ],
+    "chronological_thirds_pct": [
+     -0.028,
+     -0.262,
+     -0.095
+    ],
+    "window_range_pct": [
+     -1.481,
+     1.003
+    ]
+   },
+   {
+    "seed": 3,
+    "whole_pct": -0.27,
+    "thirds_pct": [
+     -0.628,
+     -0.205,
+     -0.204
+    ],
+    "chronological_thirds_pct": [
+     -0.182,
+     -0.455,
+     -0.264
+    ],
+    "window_range_pct": [
+     -0.997,
+     1.431
+    ]
+   },
+   {
+    "seed": 4,
+    "whole_pct": -0.248,
+    "thirds_pct": [
+     -0.102,
+     -0.134,
+     -0.358
+    ],
+    "chronological_thirds_pct": [
+     -0.219,
+     -0.384,
+     -0.037
+    ],
+    "window_range_pct": [
+     -0.916,
+     0.518
+    ]
+   }
+  ],
+  "seed2_521_540_publication_ticks": [
+   223034,
+   138169
+  ],
+  "seed2_521_540_pattern_ticks": [
+   91342,
+   21389
+  ],
+  "measured_sprite_free_tiles_before_build": [
+   196,
+   242
+  ],
+  "measured_unchanged_uploads_before_build": [
+   8,
+   242
+  ],
+  "tiles_emitted_per_update": 2.3,
+  "sprite_free_tiles_per_update": 10.85,
+  "recorded_pictures": 11460,
+  "pattern_uploads": 165274,
+  "beam_phases": 1471,
+  "capture_updates": 571,
+  "figure_samples": 196638,
+  "scenery_samples": 5149783,
+  "opaque_black_figure_samples": 2589,
+  "owned_pixels_by_ula_in_cuts": 509920,
+  "source_colour_errors": 0,
+  "geometry_errors": 0,
+  "free_play_fields": 3600,
+  "free_play_updates": 811,
+  "free_play_owned_samples": 783085,
+  "free_play_owned_by_ula": 638531,
+  "free_play_black_scenery": 26636656,
+  "free_play_forced_paper": 4103,
+  "free_play_peak_sprites": 14,
+  "negative_all_free": {
+   "wrong_scenery": 287,
+   "wrong_forced_paper": [
+    6116,
+    6116
+   ]
+  },
+  "negative_no_native_patch": {
+   "missing_owned": 599030
+  },
+  "dump_seed2_boundaries": 11,
+  "compared_ram_bytes_per_dump": 48888,
+  "flicker_ranges": [
+   [
+    650,
+    949
+   ],
+   [
+    950,
+    1249
+   ],
+   [
+    1250,
+    1549
+   ]
+  ],
+  "visible_splits": [
+   0,
+   0,
+   0
+  ],
+  "vanishes": [
+   0,
+   0,
+   0
+  ],
+  "picture_transients": [
+   0,
+   0,
+   0
+  ],
+  "transient_attribute_cells": [
+   0,
+   0,
+   5
+  ],
+  "soak_fields": {
+   "jnext": 45000,
+   "overspec": 45000
+  },
+  "test_nxc": {
+   "name": "Cyberun.nxc",
+   "size": 31055,
+   "md5": "8310c1f3fa75c59eb529386bacfc782e",
+   "version": "1.0"
+  },
+  "trainer_masks": 16,
+  "trainer_fields_per_mask": 900,
+  "trainer_updates": 3204,
+  "trainer_owned_samples": 4001352,
+  "trainer_black_scenery_samples": 108812680,
+  "trainer_peak_sprites": 9,
+  "evidence": "games/cyberun.md#round-6-sprite-free-cells"
  }
 }
