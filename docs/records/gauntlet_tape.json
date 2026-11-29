@@ -90,8 +90,14 @@
   "engine_col": "gauntlet (gauntlet.md)",
   "build": "1.4 test copy. Painted weapons, fireballs and rocks. Title, credits, instructions, player and control selections on Layer 2.",
   "software": "2,153 front-end frames at both speeds. Two handover checks and one fault detected. All 512 trainer and pace combinations matched. The OverSpec cartridge run covered both player selections, all four score tables, live initials and level one.",
-  "hardware": "1.4 awaits hardware testing. The owner played 1.3.",
-  "next": "Owner review of the title, player selection, initials, shots and both speeds on a Next."
+  "hardware": "KS3 (System/Next 26.11a): 1.4 played by the owner 2026-11-29, good; 1.5 (owner-edited title and hero screens) checked by the owner in OverSpec, looks great",
+  "next": "Published as jattree/nxc Gauntlet 1.5 (owner edits to the title and hero screens live in the private gauntlet_front folder).",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.4 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:gauntlet"

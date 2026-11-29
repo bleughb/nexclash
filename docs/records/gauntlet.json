@@ -77,8 +77,14 @@
   "engine_col": "gauntlet (gauntlet.md)",
   "build": "1.4 test copy. Painted weapons, fireballs and rocks.",
   "software": "15,698 frames, 3,202 updates and 837 shots. All 2,459,136 cells matched. Block two also checked 12 compact rocks. Updates over 5,000 T difference: 1.",
-  "hardware": "1.4 awaits hardware testing. The owner played 1.3.",
-  "next": "Owner review of the title, player selection, initials, shots and both speeds on a Next."
+  "hardware": "KS3 (System/Next 26.11a): 1.4 played by the owner 2026-11-29, good; 1.5 (owner-edited title and hero screens) checked by the owner in OverSpec, looks great",
+  "next": "Published as jattree/nxc Gauntlet 1.5 (owner edits to the title and hero screens live in the private gauntlet_front folder).",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.4 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:gauntlet"
