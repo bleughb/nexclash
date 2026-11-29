@@ -194,7 +194,7 @@ def build(start, tape, out, package=False, proof=None):
                          {'publisher': 'Ocean, 1991', 'version': '1.2', 'patch_by': 'Jon Attree',
                           'colours_by': 'Jon Attree', 'build': 'simpsons_sprites',
                           'build_screen': str(nxc.tape_blocks(raw, nxc.KIND_TAP)[5][0] + 1),
-                          'notes': 'All five levels load from memory. Enhanced uses the owner-reviewed sprite sheet. Test copy.'},
+                          'notes': 'All five levels load from memory, with no tape changes. Enhanced uses the sprite sheet the owner reviewed and edited.'},
                          proof=proof, start=start, colours={'Enhanced': out / 'simpsons_enhanced.nex'},
                          tape_banks=TAPE_BANKS, residual_max=10240, tape_summary=summary,
                          trainer_blocks=[nxc.trn1('Infinite lives', [(3, LIVES[0][0] - 0xC000, 0)])])
