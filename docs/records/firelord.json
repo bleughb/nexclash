@@ -113,8 +113,8 @@
   "engine_col": "New engine (firelord.md)",
   "build": "Stage 2 actor diagnostic",
   "software": "Six-actor pace +44.45%. Soak exited to NextZXOS. Seven trainers, 128 subsets.",
-  "hardware": "Untested",
-  "next": "Fix the busy slowdown and soak exit, then publish world effects and the shop cursor.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Firelord 1.0 (actor sprites). Next: pickups and effects, the trading cursor, scenery colours; engine verifier and stamp.",
   "evidence": {
    "functional": {
     "level": "integrated",
@@ -137,7 +137,8 @@
     "artifact": "build/evidence/FIRELORD_FIRST.hardware-slots.json"
    },
    "hardware": {
-    "level": "not assessed"
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
  },
