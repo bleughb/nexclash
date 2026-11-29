@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 3 software verification on branch `add-comando-tracer`. Start with the 1.0 patch and the unmodified Spanish TOSEC snapshot in the owner's test folder. Load from the NXC menu, enter Alfard, fly across the foreground, hold fire, lose a life and revisit the colour puzzle. Repeat with 48K and 128K sound. Check the loading picture, black linework, sprite retirement at screen changes, sound cadence and the HUD on a physical Next. The original trainer diagnostic has its own filename and captures. Enhanced colours are deferred.
+1.0 is published and was played on the KS3 (good). 1.1 adds the English option (below); it is in the owner's test folder, software-checked, not yet played on a Next. Play it with English chosen on menu line 8: intro, briefing, key labels (menu option 5), the ZONE 1 card, a life lost; then Spanish and the cheats, against 1.0. Then: maintainer commit, publish 1.1. The game-over screen needs its own fix round (Open below). Enhanced colours are deferred.
 
 ## Results
 
@@ -92,7 +92,28 @@ Hardware checklist for this diagnostic and future fix
 - For the sprite build, inspect black lines where actors cross the foreground. Confirm that the original colour panel hides and reveals used keys correctly.
 - Compare movement, beeper/AY pace, bullets, death and return to the planet map. Check for stale sprites and raster tearing.
 
+## English language option (1.1)
+
+The TOSEC English release (The Last Commando, Summit Software, 1992, `.tzx`) was sim-loaded and compared with the Spanish tape. Loader code, loading picture, fonts, code and graphics are identical. Only the BASIC loader and 526 bytes of the main block differ, all text and the same length as the Spanish, in 14 ranges: menu words and key labels ($CEA8-$CF6C), the phase title word ($D423, FASE becomes ZONE), the closing message ($DAFB, CONTINUARA becomes WE SEE YOU), intro title and credits ($E2F0, $E31F), the briefing ($E603-$E7C0). GAME OVER and the planet names are English in both. None of the text is on the snapshot's first screen, so nothing is redrawn.
+
+The set replaces the bytes in place: no relocation, no hook site touched (bank 0 only), logic unchanged. The profile holds ranges and hashes, not text; `nexclash/comando_tracer_english.py` reads the staged English tape, refuses one that differs outside the ranges, and `package()` makes the `.nxc` (Spanish stays the default). The release text is kept, typos included (THROUGHT, YOURSDELF); correcting it is the owner's call.
+
+| Check | Result |
+|---|---|
+| English off | The 1.1 patch with English off gives the 1.0 sprites and loading NEX (MD5 `551208fe3ac53ddf0c33dafde4bbb5b0`) byte for byte. |
+| Rebuild | 2 languages x 64 cheat settings, 128 builds, each exact. English differs from Spanish in the same 526 bank 0 bytes for every setting. The nxc loader's Z80 harness was not run (no z80 package here). |
+| RAM lockstep | Spanish and English builds, one OverSpec core each, same keys, 3,050 frames, 48K compared every frame: map, title card and play (1,050 frames) differ only in the 526 text bytes and the title card's screen; in the intro (frames 505 to 1699) the text printers' own variables and stack residue (44 bytes) differ. |
+| JNext pace | 600 updates per sound mode, English build against the 1.0 build: state equal at every update, 0.00% whole run and every third, 25.00 updates/s, longest IRQ gap 39.9 ms on both; beeper 154 and AY 350 writes/s on both. |
+| Sprites, text on both sides | Route recorded from the Spanish dump with the English text (3,050 frames; map 2000, play 2250, as Spanish). 400 pictures, 405,522 sprite samples, 92,216 native screen reads: zero wrong masks, colours, ghosts, empty slots or register differences. Continuous replay: 2,646 IRQs, 374,924 inputs, 1,339,780 screen reads, 41,405 ROM reads, zero errors. |
+| OverSpec | Menu line 8 English: intro title and credits, briefing, game menu, key labels, ZONE 1 card and play in English (test copy captures 01-11). Game over: see Open. |
+
+Rebuild: `python -m nexclash.comando_tracer_english SNAPSHOT SPANISH.tzx ENGLISH.tzx BASE.nex -o ENGLISH.nex` (base = the 1.0 sprites build). The checks are in the run folder, `en/`. The set is outside the record's build stamp: the clash fix is unchanged.
+
+Open: a Next play of 1.1; the closing message needs the game finished, so it was shown in a constructed state only; the typos. 1.0 problem found here, text-independent: at game over the original draws the GAME OVER box, then the high-score table, inside the playfield window; the Copper split shows the bank 7 scenery there, so OverSpec shows the old scenery with only the table's header and last line, in Spanish too (captures 12, 13, 16). Needs its own fix round.
+
 ## Stage log
+
+- 2026-11-29. 1.1 English option: tapes compared, text set in place, 128 settings rebuilt, JNext pace and the replays checked with English on both sides, OverSpec captures. Test copy delivered; Next play pending.
 
 - 2026-11-28. Stage 2 and 3. Sparse rendering, 48K ROM correction, independent native pixels and continuous screen reads, both sound modes, packager and menu checks. Physical Next test pending.
 
@@ -100,6 +121,9 @@ Hardware checklist for this diagnostic and future fix
 
 ## Lessons
 
+- [local: a language release may differ only in text] Diff the tapes' main blocks and sim-loaded memory before planning relocation: here 526 same-length text bytes, so the option is a byte replacement.
+- [local: prove a text option against an original that has the text] Record the route from the Spanish dump with the English text set and run the unchanged verifiers on that pair.
+- [local: text printers keep their own scratch] A whole-RAM lockstep between languages differs in the intro printer's variables and stack residue; compare by phase (map, title card, play).
 - [local: ROM bytes are game graphics] The pseudo-random HUD source can expose a ROM change before the first actor is drawn. Compare the first mismatching screen read through to the store and its ROM source.
 - [local: the renderer starts after DI] An interrupt can push its return address into the native bitmap while SP is borrowed. Leave the interruptible scenery path at native speed.
 
@@ -109,6 +133,8 @@ Hardware checklist for this diagnostic and future fix
 
 ## Friction
 
+- environment: [local: the nxc loader harness needs the z80 package] It was missing here, so the 128 settings were rebuilt on the host and the loader was exercised in OverSpec.
+- scratch: [local: the English checks] They are in the run folder, en/.
 - retries: [local: beeper timing] Identical movement rates can hide an audible timing difference. Counting the native speaker writes exposed it.
 
 - reuse: [local: separate assembly benchmark] Used the pixel-ownership branch's byte routine and the pinned assembler for the timing measurement.
@@ -119,6 +145,7 @@ Hardware checklist for this diagnostic and future fix
 
 ## Technique use
 
+- verify.update-locked-pace: used for the English build against 1.0, both sound modes, 600 updates.
 - patch.pace-limiter: used the shared assembly to hold the five plot classes to their measured native costs.
 - verify.update-locked-pace: used both sound modes in JNext.
 - verify.frame-layer-capture: used 300 video fields per sound mode.
