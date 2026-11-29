@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. D6F3 installs the gameplay hooks after the first native player draw. All 14 first-room frames match. The platform, projectile, pickup, wizard and partial XOR effects matched 2,534,502 pixel samples in the archive-driven renderer check. The gameplay IX pair cancels shared ink. The composed cold title still differs on 61 of 300 frames. A JNext continuation from archive frame 6,354 has 168 wrong player/actor pixels across ten sampled frames. Inspect sample 11 at (118,72). See round 8 REPORT.md.
+Stage 2. Round 8 remains the retained renderer. In cold title sample 76, actor 2's black interior covers actor 1's ink at (71,129). The original shows cyan. An opaque black mask contradicts 285 title samples. A private bitmap-based mask matched all 2,134 title and 236 encounter samples. Player/item pixels, cold wipe reads and update 51 still fail. See the round 9 pilot REPORT.md.
 
 ## Inputs and plain boot
 
@@ -207,3 +207,4 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 - 2026-11-28. Round 7. Both wipe checks pass and three moving figures publish on the Next. Full-recording timing and composed pixels still block release.
 
 - 2026-11-28. Round 8. First room and effects checked. Composed figure overlaps block release.
+- 2026-11-28. Round 9. Source XOR checked. Archive overlaps and timing block release.
