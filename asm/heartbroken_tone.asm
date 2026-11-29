@@ -345,3 +345,17 @@ delay_window_open:
 delay_window_wait:
         call hlib_pace_wait
         jp finish_tone
+
+; The native 4 KiB LDIR and the owner copy share a single pace window.
+; Keep all registers returned by the game's transfer.
+transfer_wait:
+        push bc
+        push de
+        push hl
+        ld hl,6350
+        ld a,(transfer_speed)
+        call hlib_pace_wait
+        pop hl
+        pop de
+        pop bc
+        ret

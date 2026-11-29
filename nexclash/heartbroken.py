@@ -209,11 +209,14 @@ class Patch:
 
 
 def build_diagnostic(snapshot, output, present=False, *, timing=False):
+    build(snapshot, output, Patch(present, timing=timing))
+
+
+def build(snapshot, output, patch):
     """Convert a matching start and check both Next boot paths before returning."""
     from pathlib import Path
     from . import nextboot, z80tonex
-    patch = Patch(present, timing=timing)
-    _, tail, body, _ = z80tonex.convert(str(snapshot), str(output), quiet=True, patch=patch)
+    _, tail, body, _ = z80tonex.convert(str(snapshot), str(output), quiet=True, patch=patch, tail_req=0x5f00)
     path = Path(output)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
     for nexload in (False, True):
@@ -223,6 +226,120 @@ def build_diagnostic(snapshot, output, present=False, *, timing=False):
     errors = nextboot.automap_check(str(path))
     if errors:
         raise ValueError(f"Heartbroken diagnostic automap check failed: {errors}")
+
+
+def is_heartbroken(snap):
+    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
+        return False
+    signature = bytes.fromhex('21005be5af47772310fcd1')
+    if hasattr(snap, 'memory'):
+        return bytes(snap.memory[0xe700:0xe700+len(signature)]) == signature
+    return snap.banks[0][0x2700:0x2700+len(signature)] == signature
+
+
+class Original:
+    """The unmodified 48K program with the same Sinclair ROM as its recording."""
+    altrom = (0x2000, 0x4000)
+    slot1 = (24, 0x386e)
+    stub_extra = hook_page_data = b''
+    setup_call = None
+    uses_printer_buffer = keep_printer_buffer = True
+
+    def __init__(self):
+        from .build import rom48
+        image = rom48()
+        self.page = image[8192:]
+        self.altrom_low = (25, image[:8192])
+        self.extra_banks = {12:self.page + self.altrom_low[1]}
+
+    def apply(self, snap):
+        if not is_heartbroken(snap):
+            raise ValueError('expected the original 48K Heartbroken program')
+
+
+# Registers compared while the original and the hooked code can be at different
+# instructions. See the isolated hook-return comparisons in the game notes.
+CMP = (14, 26, 27)  # I, IFF1, IM in SkoolKit
+
+
+def negative_site_checks(patch, z80):
+    from .z80tonex import Z80Snapshot
+    count = 0
+    for address, original, replacement in patch.sites + patch.deferred_sites:
+        snap = Z80Snapshot(str(z80))
+        bank = 0 if address >= 0xc000 else 2
+        damaged = bytearray(snap.banks[bank])
+        damaged[address & 0x3fff] ^= 1
+        snap.banks[bank] = bytes(damaged)
+        try:
+            patch.apply(snap)
+        except ValueError as error:
+            if f'{address:04x}' not in str(error).lower():
+                raise
+        else:
+            raise ValueError(f'changed site at ${address:04x} was accepted')
+        count += 1
+    return count
+
+
+def unit_tests(patch, z80):
+    from .z80tonex import Z80Snapshot
+    patch.apply(Z80Snapshot(str(z80)))
+    return negative_site_checks(patch, z80)
+
+
+def verify(patch, rzx_path, stop=None, *, core, nex, primary, archive, work):
+    from pathlib import Path
+    from skoolkit.snapshot import Snapshot
+    from . import heartbroken_verify as check, rzx
+    recording = Path(rzx_path)
+    start, _ = rzx.extract(str(recording), str(work/'start.z80'))
+    machine = bytes(Snapshot.get(start).ram())
+    replay = check.Replay(core, nex, primary[:6912], check.aliases(patch))
+    if machine != primary:
+        if recording.name != 'contact.rzx':
+            raise ValueError('unknown mid-game start for ownership replay')
+        replay.run(archive, 4800)
+        if replay.last_ram != machine:
+            raise ValueError('death recording does not match the archive prefix')
+    before = replay.counts()
+    frames = replay.run(recording, stop)
+    pictures, commits, locks = (v-u for u,v in zip(before, replay.counts()))
+    if not stop and not (pictures and commits and locks):
+        raise ValueError('no measured gameplay publications or locked interrupts')
+    return frames, pictures, commits, locks
+
+
+def auto(a, z80, name, out, say):
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from skoolkit.snapshot import Snapshot
+    from . import heartbroken_verify as check
+    out = Path(out)
+    patch = Patch(timing=True)
+    plain, nex = out/(name+'.nex'), out/(name+'_sprites.nex')
+    build(z80, plain, Original())
+    build(z80, nex, patch)
+    say(f'Plain     : {plain.name}')
+    say(f'Sprites   : {nex.name}')
+    say('Boot      : simulated normal and NEXLOAD starts, automap off for both builds')
+    count = unit_tests(patch, z80)
+    say(f'Unit      : original site bytes accepted, {count} one-site mutations rejected')
+    recordings = [Path(r) for r in (a.rzx or ())]
+    if not recordings:
+        return True
+    primary = bytes(Snapshot.get(str(z80)).ram())
+    archive = next((r for r in recordings if r.name == 'heartbroken.rzx'), Path(z80).with_name('heartbroken.rzx'))
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        core = check.compile_core(work, patch.symbols, Path(z80).with_name('overspec-classic.zip'))
+        for recording in recordings:
+            frames, pictures, commits, locks = verify(patch, recording, a.quick, core=core, nex=nex,
+                                                       primary=primary, archive=archive, work=work)
+            say(f'Verify    : {recording.name} {frames} frames, {pictures} decoded pictures, '
+                f'{commits} border commits, {locks} locked interrupts PASSED')
+    say('Result    : PASSED')
+    return True
 
 
 if __name__ == '__main__':

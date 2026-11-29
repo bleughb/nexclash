@@ -122,7 +122,7 @@ irq:
         jr nz,.keys_fast
         call irq_non_tone
         ELSE
-        nextreg 7,0
+        nextreg 7,0             ; speed: inside the hook: diagnostic keyboard scan at Sinclair speed, saved caller restored at exit
         ENDIF
 .keys_fast:
         push hl
@@ -244,6 +244,7 @@ masked_gate:
 name:   ENTER_WORK
         pop af
         ld (transfer_speed),a
+        call hlib_pace_open
         IF is_restore
         ld a,1
         ld (locked),a
@@ -271,6 +272,7 @@ name:   ENTER_WORK
         inc a
         ld (refresh),a
         ENDIF
+        call transfer_wait
         ld a,(transfer_speed)
         nextreg $56,0
         nextreg 7,a
@@ -1318,9 +1320,9 @@ pace_begin:
 
 pace_large:
         IFDEF HB_TIMING
-        dw 2792, 3301, 3812, 4322, 4832, 5342, 5853, 6363
+        dw 2935, 3486, 4037, 4588, 5139, 5690, 6241, 6792
 pace_small:
-        dw 926, 1013, 1100, 1188, 1274, 1362, 1449, 1537
+        dw 955, 1042, 1129, 1217, 1303, 1391, 1478, 1566
         ELSE
         dw 2743, 3243, 3745, 4246, 4747, 5248, 5750, 6251
 pace_small:
@@ -1330,6 +1332,20 @@ game_speed: db 0
 pace_target: dw 0
 HLIB_V_PACE: ds 26
         IFDEF HB_TIMING
+        DEFINE HLIB_PACE_CLOCK hb_elapsed_line
+; The 48K game uses neither CTC port. Channel 0 clocks channel 1 every
+; two 224T lines. Its 156-count period matches the 312-line raster.
+; Unlike a beam read, elapsed work survives a replay interrupt boundary.
+hb_elapsed_line:
+        ld bc,$193b
+        in a,(c)
+        ld l,a
+        ld a,156
+        sub l
+        ld l,a
+        ld h,0
+        add hl,hl
+        ret
 HLIB_PACE_NL EQU 312
 ; include the original IRQ time accounting
         ELSE
@@ -1600,6 +1616,16 @@ work_end:
 setup:
         IFDEF HB_PRESENT
         IFDEF HB_TIMING
+        ld bc,$193b             ; channel 1 counts channel 0 pulses, no IRQ
+        ld a,$47
+        out (c),a
+        ld a,156
+        out (c),a
+        dec b                   ; channel 0, 28 MHz / 256 / 14
+        ld a,$27
+        out (c),a
+        ld a,14
+        out (c),a
         ; Prepare read-only alternate image 0. The stub later fills image
         ; 1 with the untouched IRQ and printer. The 48K game starts there.
         nextreg $8c,$d0

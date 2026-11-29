@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. Both display replays and the matched archive interrupt budget pass. With normal OverSpec interrupts, four handlers exceed the native cost and all player intervals differ. The first wait in interval 302 is late even with both raster waits removed. The owner test copy is the round 2 border diagnostic.
+Test Heartbroken 1.0 on a physical Spectrum Next. Use the Atlantis TAP, leave Figure colours on and follow the hardware checklist. The release NEX has MD5 `f205cc013390f38571ab188dcef8a70e`.
 
 ## Inputs and start
 
@@ -47,11 +47,7 @@ The adapter hooks the aligned mask and the ROM character printer. Player, indexe
 
 Build with `python -m nexclash.heartbroken heartbroken.z80 heartbroken-diagnostic.nex`. The 13 game sites and the replacement ROM entries are guarded. The work page is 30. The live, saved and packed pages are 32 through 35, 36 through 39 and 40 through 41. The diagnostic uses bright white from the game's empty tile plus opaque black. The masked routine supplies a stencil and image but no independent colour. The instruction gallery contains normal and bright white. Release colours for these figures remain open.
 
-The archive model matched 818,688 destination bytes in 9,333 masked draws. It carried 408 figure bits into saves and 387 out through subsequent draws. The death model started after a matching 4,800-frame prefix. It matched 58,080 bytes in 605 completed draws and recovered 1,802 figure samples. OverSpec ran 55,163 paired native hook calls on archive states and 981 on death states. The last death call extends beyond the recording. All 55,163 archive and 980 completed death presentations matched the independent owner and sprite checks. The paired calls matched every address and value for 896,837 and 15,256 screen reads in order. All 24 compared CPU state fields agreed at each return. The refresh register was outside that comparison. Interrupts were excluded inside the isolated calls.
-
-A separate 1,900-frame run used physical-frame interrupts and the same keys in each NEX. The original reached player drawing 352 times, the diagnostic 353. Median player intervals were 226,522 and 224,498 T. The third sampled sound routine ran 94 and 90 times respectively. The 28 MHz masked hook repays time by geometry and horizontal shift. The CPU uploads 128 bytes per dirty tile. DMA and core-gated DDMA upload costs remain unmeasured.
-
-The interim check failed at $E750 before the first original bitmap store. The erase had already removed 40 enemy samples from native sprites. On the still-live ULA bitmap, 21 samples resolve to bright red instead of the diagnostic white. Holding the previous slots through the final store gives 26 wrong colours in a separate counterfactual. Exact scanout visibility needs a raster trace. A separate archive census found 20 pickup paints that changed cell ink or brightness in 1,240 writes. At those writes, all 721 unowned sample colours agreed. Their later appearance until repaint remains open. Animated characters inherited bright red or bright yellow on all 4,960 original prints. The bolt also inherited the cell ink. Pickups explicitly used bright white. The stage record excludes this renderer from release verification.
+The archive matched 818,688 masked destination bytes, including 408 figure bits saved and 387 restored. The death replay recovered another 1,802. At paired hook returns, all 24 CPU fields compared agreed. R was excluded. The interim display failed before the first store of the firebolt erase, where the new sprites appeared over the preceding ULA. This led to the border commit.
 
 ## Border and colour diagnostic
 
@@ -61,9 +57,7 @@ The instruction gallery routine at $A332 prints the upper left four cells of a 2
 
 The 40-pixel erase passed before the first bitmap store and through the last. Forcing the two layers apart reintroduced 21 and 26 wrong colours. OverSpec decoded 55,163 archive and 980 death pictures at drawing boundaries. Sprite colours, live and saved owners and empty slots matched every time. The extended ROM check includes the attribute write. The paired calls agreed on 935,561 archive and 15,627 death screen reads. In a separate continuous run with interrupts at the original RZX instruction boundaries, 11,630 archive and 585 death border commits completed before active paper. The archive also reused 8,446 clean pictures and held 2,634 locked interrupts. The death counts were 178 and 161. The longest observed archive copy and sprite upload took 11,322.25 T.
 
-Both NEX files followed all 24,894 archive frames, consumed the recorded port inputs in order and matched the logical screen at every frame boundary. The six sound sites made 2,558,126 port writes and 140,352 EAR transitions in the same sequence. Of 140,351 edge intervals, 2,810 differed. Over 5,439 player intervals, the original median was 195,251 T and the candidate median was 201,567.625 T. On the recorded instruction path, cumulative time between the first and last player entries increased by 5.72 percent. Charging glyph and border work to later masked waits improved the interval median from 223,338.875 T. In 1,900 uninterrupted frames under the same scripted keys the original reached 352 player entries and the candidate 361. These measures still fail the timing requirement.
-
-The source is on branch `pixel-ownership`. The pinned profiles reproduce the round 1 diagnostic and this candidate separately. Candidate NEX MD5 `c78a54b6f3f86f2ad547165c7a3c377a`. The 17,058-byte diagnostic NXC targets the original Atlantis tape, displays its loading picture, and passed all eight trainer selections in both gameplay encounters. The all-off menu run, captures and tested package replaced the prior diagnostic in the owner test folder. The release verifier and sprite stamp remain open.
+The round 2 archive matched 2,558,126 port writes and 140,352 EAR transitions, but 2,810 edge intervals differed. The candidate took 5.72% longer between the first and last player entries. Its diagnostic NEX MD5 is `c78a54b6f3f86f2ad547165c7a3c377a`. All eight trainer combinations passed on that package.
 
 ## 48K timing experiment
 
@@ -77,9 +71,7 @@ At frame 3017 both machines accepted IM 1 at $E809. The original handler took 88
 
 The timing candidate stages sprite bytes in unreferenced hardware patterns while the producer lock holds. Visible slots keep their bindings until the border. Short ULA and sprite-attribute changes can be prepared during the compiled delay or before the foreground tone. At frame 3017 only seven shadow bytes differ. The complete IM 1 body takes 882 T and the surrounding EAR gap takes 1,534 T, both exact. All 1,179 scheduled interrupts during this tone routine match the original handler duration. MD5 `ada2e0101fd3ba349d508dca3c93d601`.
 
-The matched-path runner now applies the delayed contention-register transition after boot. On this clock the original archive median is 204,881 T. All 5,439 player intervals differ in the candidate, whose median is 180,923.625 T. Of 140,351 EAR gaps, 1,622 differ by more than 224 T. Independently, normal OverSpec frame interrupts reproduced all 5,440 archive update screens and all 2,558,126 even-port writes in order. That route took 24,894 fields originally and 23,738 in the candidate. All player intervals differ there and 3,919 EAR gaps exceed tolerance.
-
-Both display checks passed with 55,163 archive and 980 completed death pictures. The archive and death runs matched 935,561 and 15,627 logical screen reads. In frame 2394 the store at $DE5A cleared attributes $5842 through $5846. The next border published those five bytes at frame 2395. The 6,912-byte DMA alone took 5,184.75 T against a total original handler budget of 882 T. At frame 5482, even the deduplicated list of 36 cells took the handler to 2,920.5 T. Capture the direct writes and prepare both transfer paths earlier. A separate DMA probe distinguished all 224 starting T offsets within a line. The runtime still needs native return times for the different plot, delay and interrupt paths.
+Settling the contention register after boot gave an original archive median of 204,881 T. Round 4 reached 180,923.625 T, and 1,622 of 140,351 beeper gaps exceeded one scanline. Physical interrupts preserved all 5,440 update screens but 3,919 gaps exceeded tolerance. Archive frame 2395 needed 5,184.75 T for full-screen DMA alone when five attributes changed. This led to the dirty-word queue.
 
 ## Round 5 timing
 
@@ -88,6 +80,28 @@ The experimental NEX has MD5 `e39285f76c0def75b3ccf0adc616b26d`. The hooks queue
 All 22,710 completed archive interrupts took between 0 and 191.75 T less than the original, including acknowledge where present. Frame 2395 published five changed attributes in 749.625 T and frame 5482 published 236 changed bytes and 14 sprite bindings in 753.375 T. Both original handler bodies took 882 T. The frame 3017 beeper gap stayed at 1,534 T. OverSpec's free-running replay reproduced all 5,440 update screens and 2,558,126 even-port writes. Four of its 19,972 gameplay handlers exceeded the original 895 T including acknowledge. The longest took 1,023.375 T inside the room attribute LDIR.
 
 All 5,439 player intervals differ on both clocks. Of 140,351 beeper gaps, 1,619 exceed 224 T on the archive schedule and 3,957 in free-running OverSpec. Disabling the two raster waits leaves every scheduled player interval early, yet 421 first wait arrivals are still late on the physical clock. At interval 302 the original reaches $C89D after 80,861 T and the no-wait build takes 91,225.75 T. Another 131 player intervals never call $C89D. The next timing change must address the foreground paths leading to these deadlines and the sound edges between them. The round 2 diagnostic remains in the test folder.
+
+## Release 1.0
+
+Techniques: `patch.pixel-ownership`, `patch.pace-limiter`, `verify.update-locked-pace`, `verify.frame-layer-capture` (docs/records/heartbroken.json)
+
+The original 48K title, sound loops and logical screen run against the Sinclair ROM. The figure hooks use the shared pace limiter. CTC channels 0 and 1 provide elapsed time across an interrupt boundary. Masked plots use targets selected by size and horizontal shift. A separate window holds the 4 KiB save or restore and its owner-map transfer to the measured pace.
+
+| 20-update windows | All | Quiet | Busy | Worst |
+|---|---:|---:|---:|---:|
+| Archive schedule | -0.97% | -0.28% | -1.39% | +1.19% |
+| OverSpec frame interrupts | -0.71% | -0.02% | -1.18% | +0.99% |
+| JNext keyboard, seed 1 | +0.82% | +1.35% | +0.42% | +1.86% |
+
+OverSpec matched 5,440 update screens, 530,870 foreground input reads and the sequence of 2,558,126 even-port writes through the archive endpoint. All 22,710 scheduled interrupts were within 191.75 T of the original. The 20,552 free-running gameplay interrupts ranged from 689 to 955.625 T against the original 895 T. JNext kept three state bytes equal at every update and measured a longest interrupt gap of 519.2 ms on both builds. The reference profiles are `heartbroken-pace.json` and `heartbroken-soak.json`.
+
+Of 140,351 EAR gaps per run, 1,555 scheduled and 3,845 free-running gaps differed by more than 224 T. The median period of every measured burst at $E806 and $A7E9 stayed exact. Across 1,000 complete calls to the note routine, port-write counts agreed for every call and duration changed by at most 0.133%. Physical playback by ear remains a hardware check.
+
+Both recordings preserved every tested screen read and visible ownership sample. The archive had 55,163 completed isolated pictures and the death branch had 980. Continuous publication made 11,002 and 585 border commits respectively. JNext found no flicker in frames 1200 through 1499. It recorded one whole-picture transient at 1413, zero vanished figures, zero out-of-step pictures and zero transient attribute cells.
+
+The 15-minute soak sampled 1,801 pictures per build. Both runs reached play. The release showed 1,439 distinct pictures and the original 1,367. Neither froze, looped or crashed. An earlier profile waited 20 and 22 seconds at keyboard selection. The final profile holds the selection key for 32 frames and returns to it every 280 frames.
+
+The release package is `Heartbroken.nxc`, MD5 `f268a46f9d17fc0059fd5245ff193a8f`. The loader displays the tape picture while patching. All eight selections reconstructed the expected NEX and passed both trainer encounters on the released engine.
 
 ## Cheats
 
@@ -103,9 +117,11 @@ All eight on/off combinations were tested from **before** contact and **before**
 
 ## Hardware checklist
 
-For a future release build, check that selecting the original TAP displays its loading picture, the game starts with clean sprite slots, and the all-off run keeps its original pace and sound. Check the firebolt crossing an enemy, the death effect, pickups, room changes and the rescue scene. Look for missing black lines, stale pieces and visible sprite updates. Try the three trainers separately and together. The owner test folder contains the round 2 border diagnostic, the original tape and six menu-to-play captures. Physical hardware and release verification are pending.
+Start the patch with the original TAP present. Check the tape picture during patching, then use S and 1 to enter play. Compare movement and sound in a quiet room, a busy encounter and the ending. Watch the firebolt cross an enemy, death, pickups, room changes and the rescue scene for lost black lines, stale pieces or a visible mid-screen update. Try the three trainers separately and together. Physical Spectrum Next testing is pending.
 
 ## Lessons
+
+- [local: banked update probe] Arm the $C682 probe once per real CALL and rearm at $C685. A same-address hook or a pending interrupt can otherwise advance the keyed input early.
 
 - [local: beeper deadline] Match the Sinclair ROM and settled 48K timing first. Charge a dirty IM 1 to the two surrounding EAR transitions. A faster whole player interval can still contain a late transition.
 
@@ -122,6 +138,9 @@ For a future release build, check that selecting the original TAP displays its l
 ## Technique use
 
 - patch.pixel-ownership: used
+- patch.pace-limiter: used
+- verify.update-locked-pace: used
+- verify.frame-layer-capture: used
 
 - detect.buffer-layout-producer: used
 - detect.tracked-unit: used
@@ -152,3 +171,5 @@ For a future release build, check that selecting the original TAP displays its l
 2026-11-28. Stage 2, round 4. The frame 3017 sound fix and both display replays passed. The scheduled and free-running timing gates failed. The round 2 test package remains installed.
 
 2026-11-28. Stage 2, round 5. Dirty screen and sprite publication passed both recordings and the matched interrupt budget. The physical player, beeper and slower-handler measurements still block release.
+
+2026-11-28. Stage 3, round 6. Both recordings completed full verification. The 1.0 package reached play from its OverSpec menu and all eight trainer combinations passed both encounters. Physical hardware is pending.
