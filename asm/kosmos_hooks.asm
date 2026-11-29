@@ -1,5 +1,5 @@
-; Kosmos 48K diagnostic. Adapted from the Heartbroken owner renderer.
-; The logical ULA stays in bank 5. Bank 7 and the sprite tiles are presented together.
+; Kosmos 48K. The live ULA bitmap stays native. Shot attributes have a
+; logical shadow; 4bpp sprites carry ink and opaque black over the ULA.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
         ORG $386e
@@ -47,16 +47,13 @@ plot_end:
         push de
         push hl
         nextreg $56,30
-        xor a                   ; every game store in this masked call is complete
-        ld (locked),a
-        inc a
-        ld (refresh),a
+        call flush_queue
+        nextreg $55,5
         ld a,(game_speed)
-        nextreg 7,a
         ld hl,(pace_target)
         call hlib_pace_wait
-        xor a
-        ld (plot_active),a
+        ld a,(game_speed)
+        nextreg 7,a
         nextreg $56,0
         pop hl
         pop de
@@ -78,8 +75,21 @@ irq:
         and 3
         push af
         nextreg 7,3
-        call irq_present
-        nextreg 7,0             ; speed: inside the hook: diagnostic keyboard scan at Sinclair speed, saved caller restored at exit
+        push hl
+        push de
+        ld bc,$243b
+        ld a,$56
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        nextreg $56,30
+        call irq_work
+        pop af
+        nextreg $56,a
+        pop de
+        pop hl
+        nextreg 7,0             ; scan the keyboard at the original Sinclair speed
 .keys_fast:
         push hl
         ld hl,($5c78)
@@ -103,37 +113,67 @@ irq:
         ei
         ret
 
-masked_gate:
-        ENTER_WORK
-        ld hl,18                ; 12 saved + exit trampoline + parent at original SP+4
-        add hl,sp
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
+
+masked_store:
+        push af
+        push bc
+        push de
+        push hl
+        nextreg $56,30
         ld a,1
-        ld (locked),a
-        call masked
-        EXIT_WORK
-        ld ix,$5b00             ; displaced LD IX,nn
-        jp $e750
+        ld (display_busy),a
+        ld a,($e75e)
+        cp 16
+        ld c,(ix+16)
+        jr z,.small
+        ld c,(ix+96)
+.small:
+        ld b,(ix+0)
+        call stream_row
+        call fragment_done
+        nextreg $54,4
+        nextreg $55,5
+        nextreg $56,0
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld (hl),a
+        inc hl
+        inc ix
+        jp $e76e
 
 save_gate:
         ENTER_WORK
+        ld a,1
+        ld (display_busy),a
         call save_map
+        call fragment_done
         EXIT_WORK
         ld hl,$4800
         jp $e783
+flash_gate:
+        ld hl,flash_screen
+        jr transfer_gate
 restore_gate:
-        ENTER_WORK
-        ld a,1
-        ld (locked),a
-        call restore_map
-        EXIT_WORK
-        ld hl,$9e00
-        call $e790
-        jp unlock
-
+        ld hl,restore_game
+transfer_gate:
+        push af
+        push bc
+        HLIB_SPEED_IN_SP
+        nextreg $56,30
+        pop af
+        ld (transfer_speed),a
+        pop bc
+        pop af
+        call .run
+        push af
+        ld a,(transfer_speed)
+        nextreg 7,a
+        nextreg $56,0
+        pop af
+        ret
+.run:   jp (hl)
 ; Called at a game CALL, once for the whole character/string. Preserve A
 ; (the character) and the registers expected at the original print entry.
         MACRO PRINT_GATE name, ownerbase, original
@@ -147,6 +187,11 @@ name:   push af
         ENDIF
         add a,a
         ld (print_id),a
+        IF ownerbase == 4
+        nextreg $55,46
+        ld (shot_print),a
+        nextreg $55,5
+        ENDIF
         nextreg $56,0
         pop af
         call original
@@ -154,6 +199,11 @@ name:   push af
         nextreg $56,30
         xor a
         ld (print_id),a
+        IF ownerbase == 4
+        nextreg $55,46
+        ld (shot_print),a
+        nextreg $55,5
+        ENDIF
         nextreg $56,0
         pop af
         ret
@@ -165,13 +215,23 @@ name:   push af
 ; Each aligned character occupies one tile. Most scenery prints touch
 ; a tile with no owned samples and can go straight to the original ROM.
 char_gate:
+        bit 1,(iy+1)
+        jp nz,.resume
         ld a,h
         cp $50
-        jr nc,.resume
+        jp nc,.resume
         nextreg $56,30
         ld a,(print_id)
         or a
         jr nz,.work
+        push hl
+        ld hl,print_count
+        inc (hl)
+        jr nz,.counted
+        inc hl
+        inc (hl)
+.counted:
+        pop hl
         push hl
         push bc
         ld a,h
@@ -200,10 +260,8 @@ char_gate:
         or a
         jr nz,.work
         nextreg $56,0
-        jr .resume
+        jp .resume
 .work:  ENTER_WORK
-        ld a,1
-        ld (locked),a
         push bc
         push de
         push hl
@@ -211,247 +269,280 @@ char_gate:
         pop hl
         pop de
         pop bc
+        push bc
+        push hl
+        call begin_events
+        pop hl
+        pop bc
         call print_glyph
-        ld a,22                  ; work entry/exit at the caller's clock
+        ; Keep all eight row submissions in the same 28 MHz window. The
+        ; source can lie in a paged slot, so restore its map between stores.
+        pop af
+        ld (glyph_speed),a
+        nextreg $54,4
+        nextreg $55,5
+        nextreg $56,0
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ; The normal screen path of PO-CHAR. OUT and the bitmap store complete
+        ; together before continuing to the next native glyph byte.
+        ld a,8
+        and a
+        bit 1,(iy+1)
+        jr z,.screen
+        jp $0bb1
+.screen: ex de,hl
+.row:   ex af,af'
+        ld a,(de)
+        and b
+        xor (hl)
+        xor c
+        push af
+        push bc
+        push de
+        push hl
+        nextreg $56,30
+        ld a,1
+        ld (display_busy),a
+        call submit_event
+        call fragment_done
+        nextreg $54,4
+        nextreg $55,5
+        nextreg $56,0
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld (de),a
+        ex af,af'
+        jp c,$0bd3
+        inc d
+        inc hl
+        dec a
+        jr nz,.row
+        push af
+        push bc
+        push de
+        push hl
+        nextreg $56,30
+        call flush_queue
+        nextreg $55,5
+        xor a
         call hlib_debt_close
-        EXIT_WORK
+        ld a,(glyph_speed)
+        nextreg 7,a
+        nextreg $56,0
+        pop hl
+        pop de
+        pop bc
+        pop af
+        jp $0bc5
 .resume:
         ld a,8
         and a
         jp $0bab
 
-; The ROM finishes its attribute store (if any) before unwinding PO-CHAR.
-char_end:
-        push af
-        nextreg $56,30
-        push hl
-        ld hl,print_count
-        inc (hl)
-        jr nz,.counted
-        inc hl
-        inc (hl)
-.counted:
-        pop hl
-        xor a
-        ld (locked),a
-        inc a
-        ld (refresh),a
-        nextreg $56,0
-        pop af
-        pop hl
-        pop bc
-        dec c
-        jp $0bd1
-unlock: push af
-        nextreg $56,30
-        xor a
-        ld (locked),a
-        inc a
-        ld (refresh),a
-        nextreg $56,0
-        pop af
-        ret
 
-; Title strip, direct attribute fills, and room attribute copy can
-; span interrupts. Refresh every frame until the next producer completes.
-direct_refresh:
-        push af
-        nextreg $56,30
-        ld a,2
-        ld (refresh),a
-        nextreg $56,0
-        pop af
-        ret
+ ; Page 46 stores sparse native attributes wherever a shot changed the ULA.
+ ; Low address byte indexes a cell in the middle third of the attribute file.
+valid           EQU $a000
+logical         EQU $a100
+saved_valid     EQU $a200
+saved_clean     EQU $a300
+saved_native    EQU $a400
+next_valid      EQU $a800
+next_logical    EQU $a900
+display_source  EQU $a500
+shot_print      EQU $a700
+any_split       EQU $a701
 
-irq_present:
-        push hl
-        push de
-        ld bc,$243b
-        ld a,$56
-        out (c),a
-        inc b
-        in a,(c)
-        push af
-        nextreg $56,30
-        ld a,(locked)
+attr_print:
+        ld de,($5c8f)
+        ld a,h
+        cp $59
+        jp nz,$0be8
+        nextreg $55,46
+        ld h,high valid
+        ld a,(shot_print)
+        or (hl)
+        ld h,$59
+        jr nz,.split
+        nextreg $55,5
+        jp $0be8
+.split: push bc
+        ld h,high valid
+        ld a,(hl)
+        ld h,$59
         or a
-        jr nz,.out
-        dec b
-        ld a,$55
-        out (c),a
-        inc b
-        in a,(c)
+        jr z,.from_live
+        ld h,high logical
+.from_live:
+        ld b,(hl)                ; old native attribute for the second PO-ATTR
+        ld a,(shot_print)
+        or a
+        jr nz,.native
+        ld h,$59                 ; a scenery glyph merges with the scenery ink
+        call $0be8
+.native: ld a,b
+        ld h,high logical
+        call $0be9               ; original contrast, INK 9 and PAPER 9 rules
         push af
-        call present
+        ld h,$59
+        xor (hl)
+        ld h,high valid
+        ld (hl),a                ; zero iff both files agree
+        jr z,.same
+        ld (any_split),a
+.same:
+        ld h,$59
         pop af
-        nextreg $55,a
-.out:   pop af
-        nextreg $56,a
-        pop de
-        pop hl
+        pop bc
+        nextreg $55,5
         ret
-kosmos_strip: call direct_refresh
-        ld de,$5be0
-        jp $e85e
-kosmos_flash: call direct_refresh
-        ld hl,$4000
-        jp $e7f0
-kosmos_attrs: call direct_refresh
+
+attr_read:
+        push af
+        ld a,h
+        cp $59
+        jr nz,.ordinary
+        nextreg $55,46
+        ld h,high valid
+        ld a,(hl)
+        or a
+        ld h,$59
+        jr z,.mapped
+        ld h,high logical
+.mapped: pop af
+        ld a,(hl)
+        ld h,$59
+        nextreg $55,5
+        jp $2d28
+.ordinary:
+        pop af
+        ld a,(hl)
+        jp $2d28
+
+save_attrs:
+        push af
+        nextreg $55,46
+        ld a,(any_split)
+        or a
+        nextreg $55,5
+        jr nz,.save_both
+        pop af
+        ld hl,$58c4
+        jp $e8ad
+.save_both:
+        pop af
+        ld hl,$58c4
+        call $e8ad                ; game save first contains the clean ULA
+        ENTER_WORK
+        nextreg $55,46
+        call remember_attrs
+        EXIT_WORK
+        ret
+restore_attrs:
+        push af
+        nextreg $55,46
+        ld a,(any_split)
+        or a
+        nextreg $55,5
+        jr nz,.load_both
+        pop af
         ld hl,$e43c
         jp $e8a1
-kosmos_fill: call direct_refresh
-        ld hl,$e410
-        jp $bd50
+.load_both:
+        pop af
+        ENTER_WORK
+        nextreg $55,46
+        call prepare_attrs
+        EXIT_WORK
+        nextreg $55,46
+        nextreg $56,30
+        ld hl,display_source
+        ld de,$58c4
+        ld bc,440
+        call copy_attrs
+        nextreg $56,0
+        ld hl,$e5f4               ; native end of the 440-byte source
+        nextreg $55,5
+        ret
+attr_fill_row:
+        push hl
+        push af
+        push bc
+        ld a,h
+        cp $59
+        jr nz,.native
+        nextreg $55,46
+        ld h,high valid
+        ld b,e
+        xor a
+.clear: ld (hl),a
+        inc l
+        djnz .clear
+        nextreg $55,5
+.native: pop bc
+        pop af
+        pop hl
+        push hl
+        ld c,b
+        ld b,e
+        jp $e42d
+attr_reset:
+        push af
+        push hl
+        push bc
+        nextreg $55,46
+        ld hl,valid
+        ld b,0
+        xor a
+.clear: ld (hl),a
+        inc l
+        djnz .clear
+        nextreg $55,5
+        pop bc
+        pop hl
+        pop af
+        ld a,($5c8d)
+        jp $e659
+        MACRO STRIP_GATE label, handler
+label:  push hl
+        ld hl,handler
+        jr strip_enter
+        ENDM
+        STRIP_GATE strip_save,strip_save_work
+        STRIP_GATE strip_move,strip_move_work
+        STRIP_GATE strip_wrap,strip_wrap_work
+        STRIP_GATE strip_fill,strip_fill_work
+strip_enter:
+        nextreg $56,30
+        ex (sp),hl
+        ret
+strip_back:
+        nextreg $54,4
+        nextreg $55,5
+        nextreg $56,0
+        ret
+room_paint:
+        ; CALL replaced POP DE / EX DE,HL / LD (HL),E. Exchange
+        ; the saved return PC around the original stack operand.
+        ex (sp),hl
+        pop de
+        ex (sp),hl
+        ld (hl),e
+        nextreg $56,30
+        jp forget_saved_colour
 rom_end:
         ASSERT rom_end+20 < $3d00
 
-; Page 30 holds code and temporary state. Pages 32..35 hold the top 128
-; scanlines as 128 contiguous 16x16 tiles. Pages 36..39 are the game save.
+; Page 30 holds hook code and state. Each 16x16 tile uses 128 packed bytes.
+; Pages 40/41 stage glyphs, 42/43 retain a save, 44/45 contain live ownership,
+; 46 holds attribute exceptions, and 48/49 retain colours across the flash.
         ORG $c000
-masked: ld de,$ad53
-        or a
-        sbc hl,de
-        ld a,2
-        jr z,.id
-        ld a,($e36a)
-        and 31
-        add a,8
-        add a,a
-.id:    ld (actor),a
-        xor a
-        ld (colour_mode),a      ; masked: holes take saved paint
-        ld hl,$5b00
-        ld (imageptr),hl
-        ld a,($e75e)
-        ld (mask_offset+1),a
-        ld a,($e72e)
-        rrca
-        rrca
-        rrca
-        and 31
-        ld (first_x),a
-        ld a,($e72f)
-        neg
-        add a,175
-        ld (ypos),a
-        ld a,($e752)
-        ld (rows_left),a
-.row:   ld a,(first_x)
-        ld (xpos),a
-        ld a,($e759)
-        ld (cols_left),a
-.col:   ld hl,(imageptr)
-        ld b,(hl)
-        inc hl
-        ld (imageptr),hl
-        dec hl
-mask_offset: ld de,96
-        add hl,de
-        ld c,(hl)
-        call row_address
-        ld h,d
-        ld l,e
-        set 5,h                 ; same offset in source slot 5
-        call write_row
-        ld hl,xpos
-        inc (hl)
-        ld hl,cols_left
-        dec (hl)
-        jr nz,.col_loop
-        ld hl,ypos
-        inc (hl)
-        ld hl,rows_left
-        dec (hl)
-        jp nz,masked.row
-        jp publish
-.col_loop: jp masked.col
-
-; Returns DE at the row's live texels and maps its saved partner. Keeps BC.
-row_address:
-        ld a,(ypos)
-        rlca
-        rlca
-        rlca
-        and 3
-        add a,32
-        nextreg $54,a
-        add a,4
-        nextreg $55,a
-        ld a,(xpos)
-        srl a
-        ld d,a
-        ld a,(ypos)
-        and $10
-        or d
-        or $80
-        ld d,a
-        ld a,(ypos)
-        rlca
-        rlca
-        rlca
-        rlca
-        and $f0
-        ld e,a
-        ld a,(xpos)
-        and 1
-        rlca
-        rlca
-        rlca
-        or e
-        ld e,a
-        ret
-
-write_row:
-        ld a,(actor)
-        ld ixh,a
-        ld ixl,0
-        call owner_byte
-        ; IDs are retained even for identical colours. Packed colours have
-        ; their own saved copy, since the same figure can have several inks.
-        jp paint_row
-
-; A=tile. Select its packed page and return its base in DE. Keep HL.
-cache_address:
-        ld e,a
-        rlca
-        rlca
-        and 1
-        add a,40
-        nextreg $55,a
-        ld a,e
-        and 63
-        srl a
-        or $a0
-        ld d,a
-        ld e,0
-        ; The tile number and its live page high byte have the same parity.
-        bit 0,h
-        ret z
-        ld e,128
-        ret
-pack_pair:
-        ld a,(hl)
-        inc hl
-        or a
-        jr z,.left
-        and 1
-        inc a
-        rlca
-        rlca
-        rlca
-        rlca
-.left:  ld c,a
-        ld a,(hl)
-        inc hl
-        or a
-        jr z,.right
-        and 1
-        inc a
-.right: or c
-        ld (de),a
-        inc de
-        ret
-
         INCLUDE "lib/hlib_pixel_ownership.asm"
 
 ; Copy glyph before slot 4 changes, including the case where a sprite
@@ -464,30 +555,51 @@ print_glyph:
         inc hl
         ld b,(hl)
         pop hl
-        ld a,(print_id)
-        ld (actor),a
-        push bc
+        ld a,b
+        ld (keep),a
+        ld a,c
+        ld (inverse),a
+        ld (glyph_address),hl
         push de
-        push hl
+        ld a,(print_id)
         or a
-        ld a,2                  ; scenery: holes use the old live colour
-        jr z,.mode
-        ; Read the original attribute through an alias. PO-ATTR applies
-        ; ATTR-T and MASK-T after the glyph rows are written.
+        jr z,.colour_ready
+        ; PO-ATTR's merge and contrast switches, using the native attribute.
         ld a,h
         rrca
         rrca
         rrca
         and 3
-        or $b8
+        or $58
         ld h,a
-        nextreg $55,10
-        ld de,($5c8f)
+        cp $59
+        jr nz,.native
+        nextreg $55,46
+        ld h,high valid
         ld a,(hl)
+        or a
+        ld h,$59
+        jr z,.native
+        ld h,high logical
+.native:
+        ld a,(hl)
+        ld de,($5c8f)
         xor e
         and d
         xor e
-        ld e,a
+        bit 6,(iy+$57)
+        jr z,.paper
+        and $c7
+        bit 2,a
+        jr nz,.paper
+        xor $38
+.paper: bit 4,(iy+$57)
+        jr z,.ink
+        and $f8
+        bit 5,a
+        jr nz,.ink
+        xor 7
+.ink:   ld e,a
         and $40
         rrca
         rrca
@@ -496,81 +608,115 @@ print_glyph:
         ld a,e
         and 7
         or d
-        jr nz,.ink
+        jr nz,.store
         ld a,8
-.ink:   ld (ink_low+1),a
-        ld a,1                  ; figure glyph: holes are transparent
-.mode:  ld (colour_mode),a
+.store: ld (glyph_ink),a
+.colour_ready:
+        nextreg $55,5
         pop hl
-        pop de
-        pop bc
-        ld a,b
-        ld (keep),a
-        ld a,c
-        ld (inverse),a
-        ld a,l
-        and 31
-        ld (xpos),a
-        ld a,h
-        and 7
-        ld b,a
-        ld a,l
-        rrca
-        rrca
-        and $38
-        or b
-        ld b,a
-        ld a,h
-        and $18
-        rlca
-        rlca
-        rlca
-        or b
-        ld (ypos),a
-        ex de,hl
         ld de,glyph
         ld bc,8
         ldir
         ld hl,glyph
-        ld (imageptr),hl
-        ld a,8
-        ld (rows_left),a
-.loop:  call row_address
-        ld hl,(imageptr)
+        ld (glyph_source),hl
+        ld b,8
+.row:   push bc
+        ld hl,(glyph_address)
+        push hl
+        call strip_address
+        ld (paint_tile),a
+        rlca
+        rlca
+        and 1
+        add a,40
+        nextreg $54,a
+        add a,4
+        nextreg $55,a
+        ld de,(event_tail)
+        ld a,(paint_tile)
+        ld (de),a
+        inc de
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        inc de
+        ld (event_tail),de
+        push hl                  ; staged four-byte destination
+        set 5,h                  ; previous live colours
+        ld de,old_texels
+        DUP 4
+        ld a,(hl)
+        swapnib
+        and 15
+        ld (de),a
+        inc de
+        ld a,(hl)
+        and 15
+        ld (de),a
+        inc de
+        inc hl
+        EDUP
+        ld hl,(glyph_source)
         ld a,(inverse)
         xor (hl)
-        ld b,a
         inc hl
-        ld (imageptr),hl
-        ld a,(actor)
+        ld (glyph_source),hl
+        ld b,a
+        ld a,(print_id)
         or a
         jr z,.scenery
-        ld c,b
-        ld hl,zeroes
-        jr .write
+        ; $10/$11 stand for the two ends of a printer glyph's stencil.
+        ld c,$ff
+        ld ixh,$10
+        jr .compose
 .scenery:
         ld a,(keep)
         cpl
         or b
         ld c,a
         ld b,0
-        ld h,d
-        ld l,e
-.write: call write_row
-        ld hl,ypos
-        inc (hl)
-        ld hl,rows_left
-        dec (hl)
-        jr nz,.loop
-        jp publish
+        ld ixh,0
+.compose:
+        ld hl,old_texels
+        ld de,new_texels
+        call owner_byte
+        pop de
+        ld hl,new_texels
+        ld b,4
+.pack:  call material
+        swapnib
+        ld c,a
+        call material
+        or c
+        ld (de),a
+        inc de
+        djnz .pack
+        pop hl
+        inc h
+        ld (glyph_address),hl
+        pop bc
+        djnz .repeat
+        ret
+.repeat: jp print_glyph.row
+
+material:
+        ld a,(hl)
+        inc hl
+        cp $10
+        ret c                    ; a retained scenery/figure sample
+        ld a,0
+        ret z                    ; glyph paper is transparent
+        ld a,(glyph_ink)
+        ret
+old_texels: ds 8
+new_texels: ds 8
+glyph_source: dw 0
+glyph_address: dw 0
+glyph_ink: db 0
 
 save_map:
-        xor a
-        jr transfer_map
-restore_map:
-        ld a,1
-transfer_map:
-        ld (restoring),a
         ld a,64
 .loop:  ld (tile_id),a
         ld e,a
@@ -581,90 +727,312 @@ transfer_map:
         ld hl,saved_tiles
         add hl,de
         ld a,(hl)
+        ld (hl),b
         or b
         jr z,.next
-        ld a,(restoring)
-        or a
-        jr nz,.load
-        ld (hl),b
-.load:  ld a,(tile_id)
-        rlca
-        rlca
-        rlca
-        and 3
-        add a,32
-        nextreg $54,a
-        add a,4
-        nextreg $55,a
         ld a,(tile_id)
-        and 31
-        or $80
-        ld h,a
-        ld l,0
-        ld d,h
-        set 5,d
-        ld e,l
-        ld a,(restoring)
-        or a
-        jr z,.copy
-        ex de,hl
-.copy:  ld bc,256
-        ldir
-        ; Copy the packed colours in the same direction as the identity plane.
-        ld a,(tile_id)
-        ld h,a
-        call cache_address
-        ld a,(tile_id)
-        rlca
-        rlca
-        and 1
-        add a,42
-        nextreg $54,a
+        call tile_address
         ld h,d
         ld l,e
         res 5,h
-        ld a,(restoring)
-        or a
-        jr nz,.copy_colour
-        ex de,hl
-.copy_colour:
+        nextreg $54,45
+        nextreg $55,43
         ld bc,128
         ldir
-        ld a,(restoring)
-        or a
-        jr z,.next
-        ld a,(tile_id)
-        call publish_tile
 .next:  ld a,(tile_id)
         inc a
         cp 128
         jr nz,.loop
         ret
 
-; A tile's 16x16 owner samples become a shared 4bpp hardware pattern.
-; All 128 positions have a fixed slot. Empty tiles must hide the slot.
-publish:
-        ld hl,dirty
-        ld b,128
-.scan:  ld a,(hl)
-        or a
-        jr z,.next
-        ld (hl),0
-        push bc
-        push hl
-        ld a,128
-        sub b
-        call publish_tile
-        pop hl
-        pop bc
-.next:  inc hl
-        djnz .scan
+restore_game:
+        push af
+        call restore_prepare
+        pop af
+        ld hl,$9e00
+        ld de,$4800
+        ld bc,2048
+        jp restore_native
+restore_prepare:
+        ; A saved or live figure can cover this byte. All eight ZX
+        ; scanline pages use the same character row and column in L.
+        ld bc,0
+.loop:  ld l,c
+        ld h,high row_tile
+        ld a,(hl)
+        or 64
+        ld e,a
+        ld d,0
+        ld hl,active_tiles
+        add hl,de
+        ld a,(hl)
+        ld hl,saved_tiles
+        add hl,de
+        or (hl)
+        ld l,c
+        ld h,high restore_touch
+        ld (hl),a
+        inc c
+        jr nz,.loop
         ret
-
-publish_tile:
+restore_native:
+.loop:  push af
+        push hl
+        ld l,e
+        ld h,high restore_touch
+        ld a,(hl)
+        or a
+        jr z,.unchanged
+        push bc
+        push de
+        ld a,1
+        ld (display_busy),a
+        ld h,d
+        ld l,e
+        ld bc,0                 ; no mask bits: copy the saved packed row
+        call stream_row
+        call fragment_done
+        nextreg $54,4
+        nextreg $55,5
+        pop de
+        pop bc
+.unchanged:
+        pop hl
+        pop af
+restore_byte:
+        ldi
+        jp pe,restore_native.loop
+        push af
+        push bc
+        push de
+        push hl
+        call flush_queue
+        nextreg $55,5
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+transfer_speed: db 0
+glyph_speed: db 0
+begin_events:
+        ld hl,events
+        ld (event_head),hl
+        ld (event_tail),hl
+        ret
+submit_event:
+        ld hl,(event_head)
+        ld a,(hl)                ; tile number
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (event_head),hl
         ld (tile_id),a
-        ld h,a                   ; low bit gives the packed half
-        call cache_address
+        rlca
+        rlca
+        and 1
+        add a,40
+        nextreg $54,a            ; staged tile
+        add a,4
+        nextreg $55,a            ; last submitted tile
+        ld h,d
+        ld l,e
+        set 5,d
+        ld c,0
+        DUP 4
+        ld a,(de)
+        xor (hl)
+        or c
+        ld c,a
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        ld a,c
+        or a
+        ret z
+        ld a,(tile_id)
+        jp queue_tile
+
+; HL is the original ZX screen address. The two tables map its low
+; byte into the packed 16x16 tile in the middle bank of the playfield.
+stream_row:
+        ld a,h
+        and $18
+        rlca
+        rlca
+        rlca
+        ld (tile_band+1),a
+        ld a,h
+        and 7
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld h,high row_low
+        ld a,(hl)
+        or d
+        ld e,a
+        inc h
+        ld d,(hl)
+        inc h
+        ld a,(hl)
+tile_band: or 64
+        ld (paint_tile),a
+        rlca
+        rlca
+        and 1
+        add a,44                 ; packed live screen last written by the game
+        nextreg $54,a
+        sub 2                    ; packed copy from the native save operation
+        nextreg $55,a
+        ld h,d
+        ld l,e
+        set 5,h
+        ld a,c
+        or a
+        jr nz,.compose
+        ; Empty stencil: restore the four saved colours.
+        ld b,0
+        DUP 4
+        ld a,(de)
+        xor (hl)
+        or b
+        ld b,a
+        ld a,(hl)
+        ld (de),a
+        inc de
+        inc hl
+        EDUP
+        ld a,b
+        or a
+        ret z
+        jr stream_changed
+.compose:
+        push hl
+        push de
+        ld a,c
+        and $f0
+        ld d,a
+        ld a,b
+        swapnib
+        and 15
+        or d
+        call atlas_address
+        ld (stream_left+2),hl
+        ld a,c
+        swapnib
+        and $f0
+        ld d,a
+        ld a,b
+        and 15
+        or d
+        call atlas_address
+        ld (stream_right+2),hl
+        pop de
+        pop hl
+        push ix
+        ld b,0
+stream_left: ld ix,0
+        call merge_four
+stream_right: ld ix,0
+        call merge_four
+        pop ix
+        ld a,b
+        or a
+        ret z
+stream_changed: ld a,(paint_tile)
+queue_tile:
+        ld e,a
+        ld d,0
+        ld hl,dirty
+        add hl,de
+        bit 0,(hl)
+        ret nz
+        ; Mark the tile before incrementing the count. An interrupt that
+        ; lands before the count changes will leave this entry to the producer.
+        ld (hl),1
+        ld hl,(queue_end)
+        ld (hl),a
+        inc hl
+        ld (queue_end),hl
+        jp flush_queue            ; hardware write precedes the matching ULA store
+merge_four:
+        DUP 2, pix
+        ld a,(hl)
+        and (ix+pix)
+        or (ix+2+pix)
+        ld c,a
+        ld a,(de)
+        xor c
+        or b
+        ld b,a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        ret
+fragment_done:
+        xor a
+        ld (display_busy),a
+        ld a,(irq_due)
+        or a
+        ret z
+flush_queue:
+        ld a,1
+        ld (display_busy),a
+        xor a
+        ld (irq_due),a
+        ld hl,(queue_end)
+.loop:  ld de,queue
+        or a
+        sbc hl,de
+        jr z,.done
+        add hl,de
+        dec hl
+        ld (queue_end),hl
+        ld a,(hl)
+        ld e,a
+        ld d,0
+        ld hl,dirty
+        add hl,de
+        ld (hl),0
+        ld (tile_id),a
+        call publish_live
+        ld hl,(queue_end)
+        jr .loop
+.done: xor a
+        ld (display_busy),a
+        ret
+display_busy: db 0
+irq_due: db 0
+queue_end: dw queue
+queue: ds 128
+
+; A=tile. DE points to its packed base in slot 5.
+tile_address:
+        ld e,a
+        and 63
+        srl a
+        or $a0
+        ld d,a
+        ld a,e
+        and 1
+        rrca
+        ld e,a
+        ret
+publish_live:
+        call tile_address
+        ld a,(tile_id)
+        rlca
+        rlca
+        and 1
+        add a,44
+        nextreg $55,a
         ex de,hl
         ld (upload_addr),hl
         ld b,128
@@ -681,22 +1049,7 @@ publish_tile:
         ld hl,active_tiles
         add hl,de
         ld (hl),c
-        ld hl,pending
-        add hl,de
-        ld (hl),1
-        ret
-
-show_tile:
-        ld (tile_id),a
-        ld h,a
-        call cache_address
-        ld (upload_addr),de
         ld a,(tile_id)
-        ld e,a
-        ld d,0
-        ld hl,active_tiles
-        add hl,de
-        ld c,(hl)
         nextreg $34,a
         ld a,c
         or a
@@ -710,7 +1063,9 @@ show_tile:
         ld bc,$303b
         out (c),a
         ld hl,(upload_addr)
-        ld bc,$805b
+        ld (pattern_dma_source),hl
+        ld hl,pattern_dma
+        ld bc,(pattern_dma_end-pattern_dma)*256+$6b
         otir
         ld a,(tile_id)
         nextreg $34,a
@@ -739,33 +1094,27 @@ show_tile:
         or $80
         nextreg $39,a
         ret
+pattern_dma:
+        db $83,$c3,$7d
+pattern_dma_source:
+        dw 0,128
+        db $14,$28,$ad
+        dw $005b
+        db $82,$cf,$87
+pattern_dma_end:
+event_head: dw events
+event_tail: dw events
+events: ds 8*3
 pace_begin:
-        ld a,1
-        ld (plot_active),a
-        ; IRQ writes only its cumulative counter. The foreground can read
-        ; it atomically without disabling a game interrupt.
-        ld hl,(irq_total)
-        ld de,(irq_accounted)
-        ld (irq_accounted),hl
-        or a
-        sbc hl,de
-        call hlib_debt_add
         ld hl,(print_count)
         ld de,0
         ld (print_count),de
-        ; Round 2 estimated 32/16 lines per character. Timing trials also measure
-        ; the individual gaps, since this estimate can make a later update early.
-        ld a,h
-        or a
-        jr nz,.cap
         add hl,hl
         add hl,hl
         add hl,hl
         add hl,hl
         add hl,hl
-        jr .repay
-.cap:   ld hl,$2000
-.repay: call hlib_debt_add
+        call hlib_debt_add
         ; Targets in sixteenths of a video line for this build.
         ; Both draw shapes include the original shifted-image preparation.
         ld a,($e72e)
@@ -786,9 +1135,9 @@ pace_begin:
         jp hlib_pace_open
 
 pace_large:
-        dw 2743, 3243, 3745, 4246, 4747, 5248, 5750, 6251
+        dw 2965, 3519, 4074, 4628, 5182, 5736, 6291, 6845
 pace_small:
-        dw 910, 995, 1081, 1167, 1252, 1338, 1424, 1510
+        dw 955, 1042, 1129, 1217, 1303, 1391, 1478, 1566
 game_speed: db 0
 pace_target: dw 0
 HLIB_V_PACE: ds 26
@@ -796,276 +1145,465 @@ HLIB_PACE_NL EQU 311
         DEFINE HLIB_PACE_LEAN
         INCLUDE "lib/hlib_pace.asm"
 
-actor: db 0
 print_id: db 0
 keep: db 0
 inverse: db 0
-xpos: db 0
-first_x: db 0
-ypos: db 0
-rows_left: db 0
-cols_left: db 0
-imageptr: dw 0
 tile_id: db 0
 zeroes: ds 8
 glyph: ds 8
 active_tiles: ds 128
 dirty: ds 128
 saved_tiles: ds 128
-restoring: db 0
 upload_addr: dw 0
-colour_mode: db 0
 paint_tile: db 0
-; BC still contains the eight image and coverage bits after owner_byte.
-; DE is eight samples past the destination in the tile's identity plane.
-paint_row:
-        ld a,e
-        sub 8
-        srl a
-        ld e,a
-        ld a,(ypos)
-        and $70
-        ld d,a
-        ld a,(xpos)
-        srl a
-        or d
-        ld (paint_tile),a
-        ld d,a
-        and 1
-        rrca
-        or e
-        ld e,a
-        ld a,d
-        rlca
-        rlca
-        and 1
-        add a,40
-        nextreg $54,a
-        add a,2
-        nextreg $55,a
-        ld a,d
-        and 63
-        srl a
-        or $80
-        ld d,a                  ; DE = four live packed bytes
-        ld h,d
-        ld l,e
-        ld a,(colour_mode)
-        or a
-        jr z,.saved
-        dec a
-        jr nz,paint_flat             ; scenery uses its own destination
-        ld hl,zeroes
-        jr paint_flat
-.saved: set 5,h                 ; same offset in the saved packed plane
-        ld a,$ff
-        jr paint_shades
-paint_flat:  xor a
-paint_shades:
-        ; Assemble four pairs at once using bit masks. In a masked figure
-        ; bits 0..2 encode lit white. Bit 3 encodes bright ink or black lines.
-        ; A printer's colour comes from its own PO-ATTR. Its paper is clear.
-        push hl                 ; packed source
-        push de                 ; packed destination
-        ld d,a                  ; eight highlight bits
-        ld a,(colour_mode)
-        or a
-        jr nz,paint_print
-        ld a,b
-        and c
-        ld e,a                  ; lit and covered
-        ld a,d
-        cpl
-        and b
-        cpl
-        and c
-        ld d,a                  ; covered and (paper or bright)
-        ld a,$77
-        jr paint_tables
-paint_print: dec a
-        ld a,0
-        jr nz,paint_clear
-        ld e,b
-        ld c,$ff                ; no inherited nibbles in a ROM figure glyph
-ink_low: ld a,7
-        ld d,a
-        rlca
-        rlca
-        rlca
-        rlca
-        or d
-        jr paint_glyph
-paint_clear:
-        ld e,0
-paint_glyph:
-        ld d,0
-paint_tables:
-        ld (pair_ink),a
-        push de
-        ld a,c
-        cpl
-        call expanded
-        ld de,keep_bits
-        call four_masks
-        pop de
-        push de
-        ld a,e
-        call expanded
-        ld de,lit_bits
-        call four_masks
-        pop de
-        ld a,d
-        call expanded
-        ld de,high_bits
-        call four_masks
-        pop de
-        pop hl
-        ld a,(pair_ink)
-        ld c,a
-        xor a
-        ld (changed),a
-        DUP 4, idx
-        ld a,(keep_bits+idx)
-        and (hl)
-        ld b,a
-        ld a,(lit_bits+idx)
-        and c
-        or b
-        ld b,a
-        ld a,(high_bits+idx)
-        and $88
-        or b
-        ex de,hl
-        cp (hl)
-        jr z,1f
-        ld (hl),a
-        ld a,1
-        ld (changed),a
-1:      ex de,hl
-        inc hl
-        inc de
-        EDUP
-        ld a,(changed)
-        or a
-        ret z
-paint_dirty:
-        ld a,(paint_tile)
-        ld e,a
-        ld d,0
-        ld hl,dirty
-        add hl,de
-        ld (hl),1
-        ret
-keep_bits: ds 4
-lit_bits: ds 4
-high_bits: ds 4
-four_masks:
-        DUP 4
-        ldi
-        EDUP
-        ret
-pair_ink: db 0
-changed: db 0
-expanded:
+
+; Each atlas entry describes four pixels: two keep masks and two packed
+; colours. No figure bytes go into the patch. The game supplies both nibbles.
+atlas_address:
         ld l,a
         ld h,0
         add hl,hl
         add hl,hl
         ld a,h
-        add a,high expansion
+        add a,high masked_atlas
         ld h,a
         ret
+
         ALIGN 256
-expansion:
-        DUP 256, bits
-        DUP 4, idx
-        db ((0-((bits >> (7-2*idx)) & 1)) & $f0) | ((0-((bits >> (6-2*idx)) & 1)) & 15)
+restore_touch: ds 256
+row_low:
+        DUP 256, x
+        db (x & 2)*64 | (x & 32)*2 | (x & 1)*4
+        EDUP
+row_high:
+        DUP 256, x
+        db $80 | ((x & $c0) >> 3) | ((x & 31) >> 2)
+        EDUP
+row_tile:
+        DUP 256, x
+        db ((x & $c0) >> 2) | ((x & 31) >> 1)
+        EDUP
+masked_atlas:
+        DUP 256, key
+        DUP 2, halfidx
+        db (((key >> (7-halfidx*2)) & 1) ^ 1)*$f0 | (((key >> (6-halfidx*2)) & 1) ^ 1)*$0f
+        EDUP
+        DUP 2, halfidx
+        db (((key >> (7-halfidx*2)) & 1)*(8+7*((key >> (3-halfidx*2)) & 1)))*16 | (((key >> (6-halfidx*2)) & 1)*(8+7*((key >> (2-halfidx*2)) & 1)))
         EDUP
         EDUP
-locked: db 0
-refresh: db 2
-plot_active: db 0
-irq_start: dw 0
-irq_total: dw 0
-irq_accounted: dw 0
 print_count: dw 0
-pending: ds 128
-; Kosmos uses its normal logical screen at $4000. The ULA shows bank 7.
-; During IM 1 no foreground store can run. Gate on a border line and copy
-; the complete logical screen before publishing the pending hardware tiles.
-present:
-        ld a,(refresh)
-        or a
-        ret z
-        call hlib_line
-        ld a,h
-        or a
-        ret nz
-        ld a,l
-        cp 192
-        ret c
-present_commit:
-        ld (irq_start),hl
-        ld a,(refresh)
-        dec a
-        jr nz,.copy
-        ld (refresh),a
-.copy:  nextreg $55,14
-        ld hl,screen_dma
-        ld bc,(screen_dma_end-screen_dma)*256+$6b
-        otir
-        ld hl,pending
-        ld b,128
-.scan:  ld a,(hl)
+remember_attrs:
+        ld hl,valid
+        ld de,saved_valid
+        ld bc,256
+        ldir
+        ld hl,$5900
+        ld de,saved_clean
+        ld bc,256
+        ldir
+        ld hl,logical
+        ld de,saved_native
+        ld bc,256
+        ldir
+        ld hl,valid
+        ld de,$e478
+.loop:  ld a,(hl)
         or a
         jr z,.next
-        ld (hl),0
-        push hl
-        push bc
-        ld a,128
-        sub b
-        call show_tile
-        pop bc
-        pop hl
-.next:  inc hl
-        djnz .scan
-        nextreg $69,$40         ; the 48K startup tail resets 7FFD after setup
-present_done:
-        ld a,(plot_active)
+        inc h
+        ld a,(hl)
+        ld (de),a
+        dec h
+.next:  inc de
+        inc l
+        jr nz,.loop
+        ret
+prepare_attrs:
+        ld hl,$e43c
+        ld de,display_source
+        ld bc,440
+        ldir
+        ld hl,saved_valid
+        ld de,display_source+60
+.loop:  ld a,(hl)
         or a
-        ret nz                   ; the raster wait already includes this copy
-        call hlib_line
-        ld de,(irq_start)
+        jr z,.flag
+        ld a,(de)
+        ld h,high saved_native
+        cp (hl)
+        jr nz,.overwritten
+        ld h,high next_logical
+        ld (hl),a
+        ld h,high saved_clean
+        ld a,(hl)
+        ld (de),a
+        ld h,high saved_valid
+        ld a,(hl)
+        jr .flag
+.overwritten:
+        xor a
+.flag:  ld h,high next_valid
+        ld (hl),a
+        ld h,high saved_valid
+        inc de
+        inc l
+        jr nz,.loop
+        ret
+copy_attrs:
+.loop:  push af
+        ld a,d
+        cp $59
+        jr nz,.copy
+        push hl
+        ld l,e
+        ld h,high next_valid
+        ld a,(hl)
+        ld h,high valid
+        ld (hl),a
+        ld h,high next_logical
+        ld a,(hl)
+        ld h,high logical
+        ld (hl),a
+        pop hl
+.copy:  pop af
+attr_byte:
+        ldi
+        jp pe,copy_attrs.loop
+        ret
+; Each of the two native inversions lasts several reads of the raster.
+; Save the original packed colours so inverting a yellow glyph twice returns yellow.
+flash_screen:
+        push de
+        ld a,(flash_phase)
+        xor 1
+        ld (flash_phase),a
+        ld hl,$4000
+        ld b,24
+.block: push bc
+        push hl
+        call hlib_pace_open
+        pop hl
+        ld b,0
+.byte:  ld a,(hl)
+        xor $ff
+        push af
+        push bc
+        push hl
+        ld a,h
+        cp $50
+        jp nc,flash_screen.scenery
+        ld a,h
+        and 8
+        rlca
+        rlca
+        rlca
+        ld d,a
+        ld a,h
+        and 7
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld h,high row_tile
+        ld a,(hl)
+        or d
+        ld (paint_tile),a
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,active_tiles
+        add hl,de
+        ld a,(hl)
+        pop hl
+        or a
+        jp z,flash_screen.scenery
+        ld a,1
+        ld (display_busy),a
+        ld h,high row_low
+        ld a,(hl)
+        or c
+        ld e,a
+        inc h
+        ld d,(hl)
+        ld a,(paint_tile)
+        rlca
+        rlca
+        and 1
+        add a,44
+        nextreg $54,a
+        add a,4
+        nextreg $55,a
+        ld h,d
+        ld l,e
+        set 5,h
+        ld a,(flash_phase)
+        or a
+        jr z,.restore
+        DUP 4
+        ld a,(de)
+        ld (hl),a
+        push hl
+        ld l,a
+        ld h,high flash_colours
+        ld a,(hl)
+        pop hl
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        jr .queue
+.restore:
+        DUP 4
+        ldi
+        EDUP
+.queue: ld a,(paint_tile)
+        call queue_tile
+        call fragment_done
+.scenery:
+        pop hl
+        pop bc
+        pop af
+flash_write:
+        ld (hl),a
+        inc hl
+        djnz .again
+        push af
+        push hl
+        call flush_queue
+        ld hl,735                ; 256 iterations at 40 original T per byte
+        ld a,(transfer_speed)
+        call hlib_pace_wait
+        pop hl
+        pop af
+        pop bc
+        djnz .next
+        nextreg $54,4
+        nextreg $55,5
+        pop de
+        ret
+.again: jp flash_screen.byte
+.next:  jp flash_screen.block
+flash_phase: db 0
+        ALIGN 256
+flash_colours:
+        DUP 16, left
+        DUP 16, right
+        db (((left+15)/16)*8 + 7*((1 << left) >> 8 & 1))*16 | (((right+15)/16)*8 + 7*((1 << right) >> 8 & 1))
+        EDUP
+        EDUP
+irq_work:
+        ld a,1
+        ld (irq_due),a
+        ld a,(display_busy)
+        or a
+        ret nz
+        dec b
+        ld a,$55
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        call flush_queue
+        pop af
+        nextreg $55,a
+        ret
+; Scroll ownership follows the same source and destination byte as the ULA.
+ ; The first scanline can wrap through the game's 32-byte scratch at $5BE0.
+        MACRO STRIP_BEGIN kind_value
+        push af
+        push bc
+        HLIB_SPEED_IN_SP
+        pop af
+        ld (strip_speed),a
+        ld a,kind_value
+        ld (strip_mode),a
+        pop bc
+        pop af
+        ENDM
+strip_save_work:
+        STRIP_BEGIN 0
+        call strip_block
+        pop hl
+        push hl
+        ld hl,$e861
+        ex (sp),hl
+        jp strip_finish
+strip_move_work:
+        STRIP_BEGIN 1
+        call strip_block
+        pop bc
+        push hl
+        ld hl,$e881
+        ex (sp),hl
+        jp strip_finish
+strip_wrap_work:
+        STRIP_BEGIN 2
+        call strip_block
+        jp strip_finish
+strip_fill_work:
+        STRIP_BEGIN 3
+.loop:  push af
+        push bc
+        push de
+        push hl
+        ex de,hl
+        call strip_colour
+        pop hl
+        pop de
+        pop bc
+        pop af
+strip_fill_byte:
+        ld (hl),a
+        inc hl
+        djnz strip_fill_work.loop
+strip_finish:
+        push af
+        ld a,(strip_speed)
+        nextreg 7,a
+        pop af
+        jp strip_back
+strip_block:
+.loop:  push af
+        push bc
+        push de
+        push hl
+        call strip_colour
+        pop hl
+        pop de
+        pop bc
+        pop af
+strip_copy_byte:
+        ldi
+        jp pe,strip_block.loop
+        ret
+; HL=native address, returns HL=texels in slot 4, A=tile number.
+strip_address:
+        ld a,h
+        and 8
+        rlca
+        rlca
+        rlca
+        ld b,a
+        ld a,h
+        and 7
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld h,high row_tile
+        ld a,(hl)
+        or b
+        ld b,a
+        ld h,high row_low
+        ld a,(hl)
+        or c
+        inc h
+        ld h,(hl)
+        ld l,a
+        ld a,b
+        ret
+strip_temp:
+        ld a,l
+        sub $e0
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld bc,strip_saved
+        add hl,bc
+        ret
+strip_colour:
+        ld a,1
+        ld (display_busy),a
+        ld a,(strip_mode)
+        cp 3
+        jr z,.zero
+        cp 2
+        jr z,.temp_source
+        call strip_address
+        rlca
+        rlca
+        and 1
+        add a,44
+        nextreg $54,a
+        jr .source
+.temp_source:
+        call strip_temp
+        jr .source
+.zero:  ld hl,zeroes
+.source:
+        push hl
+        ex de,hl
+        ld a,(strip_mode)
+        or a
+        jr z,.temp_dest
+        call strip_address
+        ld (paint_tile),a
+        rlca
+        rlca
+        and 1
+        add a,44
+        nextreg $55,a
+        set 5,h
+        jr .copy
+.temp_dest:
+        call strip_temp
+.copy:  ex de,hl
+        pop hl
+        ld c,0
+        DUP 4
+        ld a,(de)
+        xor (hl)
+        or c
+        ld c,a
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        ld a,c
+        or a
+        jr z,.done
+        ld a,(strip_mode)
+        or a
+        jr z,.done
+        ld a,(paint_tile)
+        call queue_tile
+        call flush_queue
+.done:  call fragment_done
+        nextreg $54,4
+        nextreg $55,5
+        ret
+strip_saved: ds 128
+strip_mode: db 0
+strip_speed: db 0
+forget_saved_colour:
+        push af
+        push de
+        push hl
+        ld de,$e478
         or a
         sbc hl,de
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,(irq_total)
-        add hl,de
-        ld (irq_total),hl
-        ret
-screen_dma:
-        db $83,$c3,$7d
-        dw $4000,6912
-        db $14,$10,$ad
-        dw $a000
-        db $82,$cf,$87
-screen_dma_end:
+        ld a,h
+        or a
+        jr nz,.done
+        nextreg $55,46
+        ld h,high saved_valid
+        ld (hl),0                ; even a same-valued room write supersedes the save
+.done:  pop hl
+        pop de
+        pop af
+        jp strip_back
 work_end:
-        ASSERT work_end <= $d000
+        ASSERT work_end <= $e000
+
+        SAVEBIN "kosmos_work.bin",$c000,work_end-$c000
 
         ORG $d000
 setup:
-        ; Prime the display before selecting the second ULA screen.
-        nextreg $55,14
-        ld hl,$4000
-        ld de,$a000
-        ld bc,6912
-        ldir
-        nextreg $55,5
-        nextreg $69,$40
+        ; Display the game's live screen while the producer publishes its sprites.
+        nextreg $69,0
         nextreg $43,$20
         nextreg $40,0
         ld hl,ula_inks
@@ -1088,5 +1626,4 @@ ula_inks: db 0,$02,$a0,$a2,$14,$16,$b4,$b6,0,$03,$e0,$e7,$1c,$1f,$fc,$ff
 setup_end:
 
         SAVEBIN "kosmos_rom.bin",$386e,rom_end-$386e
-        SAVEBIN "kosmos_work.bin",$c000,work_end-$c000
         SAVEBIN "kosmos_setup.bin",setup,setup_end-setup

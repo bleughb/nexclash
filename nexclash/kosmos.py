@@ -13,15 +13,21 @@ from .comando_quatro import loading_nex
 # since other Atlantis games share the large blitter and the ROM print veneer.
 GATES = (
     (0xe700, '21005b', 'plot_start'),
-    (0xe74c, 'dd21005b', 'masked_gate'),
+    (0xe76a, '7723dd23', 'masked_store'),
     (0xe780, '210048', 'save_gate'),
     (0xe78d, '21009e', 'restore_gate'),
-    (0xe85b, '11e05b', 'kosmos_strip'),
-    (0xe7ed, '210040', 'kosmos_flash'),
-    (0xe89e, '213ce4', 'kosmos_attrs'),
-    (0xbd4d, '2110e4', 'kosmos_fill'),
+    (0xe7ed, '210040', 'flash_gate'),
+    (0xe85e, 'edb0e1', 'strip_save'),
+    (0xe87e, 'edb0c1', 'strip_move'),
+    (0xe892, 'edb0c9', 'strip_wrap'),
+    (0xe899, '772310fc', 'strip_fill'),
+    (0xe8aa, '21c458', 'save_attrs'),
+    (0xe89e, '213ce4', 'restore_attrs'),
+    (0xe42a, 'e54843', 'attr_fill_row'),
+    (0xe656, '3a8d5c', 'attr_reset'),
 )
 PRINTS = (0xb04d, 0xe1aa, 0xe1dc, 0xe21f, 0xe248, 0xb66d, 0xb67a, 0xb6a6, 0xb6b3)
+ROOM_WRITES = (0xd9b9, 0xd9d5, 0xd9f1, 0xda0d, 0xdae7, 0xdb0d, 0xdb33, 0xdb59)
 TARGET = '6a31ea3298d9bd29b14220e631e60811'
 SCREEN = '308453ff92b8636d8dd02730d8f364b0'
 
@@ -49,19 +55,20 @@ class Patch:
         org = 0x386e
         rom = bytearray(rom48())
         guards = ((0x38, bytes.fromhex('f5e52a785c2322785c7cb52003fd3440c5d5cdbf02d1c1e1f1fbc9')),
-                  (0xba8, bytes.fromhex('3e08a7')), (0xbce, bytes.fromhex('e1c10d')),
+                  (0xba8, bytes.fromhex('3e08a7')), (0xbe4, bytes.fromhex('ed5b8f5c')),
+                  (0x2592, bytes.fromhex('7ec3282d')),
                   (org, bytes([255]) * (len(code) + 20)))
         for address, expected in guards:
             if rom[address:address + len(expected)] != expected:
                 raise ValueError(f'Unexpected Sinclair ROM at {address:04x}')
-        for address, label in ((0x38, 'irq'), (0xba8, 'char_gate'), (0xbce, 'char_end')):
+        for address, label in ((0x38, 'irq'), (0xba8, 'char_gate'), (0xbe4, 'attr_print'), (0x2592, 'attr_read')):
             rom[address:address + 3] = self.branch(label)
         rom[org:org + len(code)] = code
         self.slot1 = (24, org + len(code))
         self.page = bytes(rom[8192:])
         self.altrom_low = (25, bytes(rom[:8192]))
         self.extra_banks = {12: self.page + self.altrom_low[1], 15: work.ljust(16384, b'\0')}
-        self.extra_banks.update((bank, bytes(16384)) for bank in range(16, 22))
+        self.extra_banks.update((bank, bytes(16384)) for bank in range(20, 25))
 
     def branch(self, label, opcode=0xc3):
         return bytes([opcode]) + self.symbols[label].to_bytes(2, 'little')
@@ -71,6 +78,8 @@ class Patch:
             raise ValueError('Kosmos requires a 48K snapshot')
         sites = [(pc, bytes.fromhex(old), self.branch(label).ljust(len(old) // 2, b'\0'))
                  for pc, old, label in GATES]
+        sites.extend((pc - 2, bytes.fromhex('d1eb73'), self.branch('room_paint', 0xcd))
+                     for pc in ROOM_WRITES)
         for pc in PRINTS:
             label = 'bolt_gate' if pc == 0xb04d else 'pickup_gate'
             sites.append((pc, bytes.fromhex('cd59fa'), self.branch(label, 0xcd)))

@@ -97,7 +97,7 @@
   "asm/lib/hlib_pixel_ownership.asm",
   "asm/lib/hlib_pace.asm"
  ],
- "excluded": "Stage 2 trial. Pace and display freshness need design review.",
+ "excluded": "Stage 2 diagnostic. Display-frame agreement and flicker fail.",
  "verified_json": false,
  "rebuild": null,
  "verify": null,
@@ -109,18 +109,36 @@
  "status": {
   "title": "Kosmos",
   "engine_col": "kosmos (kosmos.md)",
-  "build": "Stage 2 sprite trial on the original TOSEC 48K dump",
-  "software": "240 keyed updates matched five bytes. Middle third 4.00% fast and busy third 2.65% slow. All 16 trainer selections reached play in OverSpec.",
+  "build": "Stage 2 synchronous sprite trial on the TOSEC main dump",
+  "software": "Pace within 1.08% in each third. 220 of 634 changed plots finished on a different frame. Two one-frame disappearances. All 16 trainer selections booted.",
   "hardware": "untested",
-  "next": "Review publication latency, pace and shot colours before release verification."
+  "next": "Review in-plot publication timing and prove the remaining colours before release verification.",
+  "evidence": {
+   "functional": {
+    "level": "assembled",
+    "scope": "The four native trainer encounters ran on all 16 reconstructed selections in OverSpec, 7,680 further frames. The seeded flash restored a multi-colour hardware tile at all four incoming speeds. All 288 bytes at $E300-$E41F and 2,048 saved bitmap bytes matched at all 55,747 archive boundaries."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "The original TOSEC title and package with the original loading screen reached play from the .nxc menu on all 16 selections. The installed NXC reconstructs NEX aa43ab97a238bd4afd48e590549b7923. JNext completed 45,000 frames with a restart schedule, with no freeze, loop or crash findings."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "JNext 1.3.5, seed 1, 240 update-keyed comparisons. Longest IRQ gap 39.9 ms in both. Every third within 2%. 152 of 634 changed plots missed even with matched starting beam phase."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "JNext layers on 300 physical frames. Two single-frame sprite-layer losses. The colour of the once-observed $8E40 masked source is unresolved. The complete archive matched the known-producer model at all 55,747 original RZX boundaries."
+   }
+  }
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/kosmos.md#timing-and-display"
+    "games/kosmos.md#round-2-renderer-and-checks"
    ],
-   "coverage": "55,747 original frames and 240 keyed updates for each trial.",
-   "result": "CPU-paced main loop. Border trial had a 39.9 ms maximum IRQ gap and 516.5 ms maximum request-to-commit wait."
+   "coverage": "55,747 original frames, 240 matched updates and 634 changed masked plots on two free-running JNext clocks.",
+   "result": "All thirds passed. Maximum IRQ gap 39.9 ms on both sides. The synchronous renderer completed every measured tile in at most 0.577 ms, but 220 plots missed the original frame within their update."
   },
   "dependencies": {
    "evidence": [
@@ -129,8 +147,8 @@
    "coverage": "All 19 dispatcher callers across archive and two directed recordings. Full original blitter and playfield shot trace.",
    "result": "Saved figure ownership affects 49,315 plot stores. Suppressing shot attribute paint changes 12 original reads."
   },
-  "decision": "Retain native logical screen and use shared pixel ownership. Both immediate and DMA presentation failed the timing gate.",
-  "next_experiment": "Review request-to-commit scheduling alongside dirty-tile cost. Require all thirds and the total within 2%, IRQ gap within 5 ms of original, and independent comparison at display boundaries."
+  "decision": "Keep native bitmap stores, a shot attribute shadow and packed sprite ownership. Pause presentation design at the measured frame-fidelity failure.",
+  "next_experiment": "Compare original and accelerated shift preparation and per-store timing for update 1 at x=160. Prove the original visible transitions before repeating release verification."
  },
  "techniques": [
   {
@@ -169,22 +187,95 @@
    "target": "Five watched bytes at 240 keyed updates",
    "phases": [],
    "owns": {}
+  },
+  {
+   "application": "owners",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "Masked plots, glyphs, screen saves and restoring the scroll strip",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "shadow",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "Shot attributes, saved room colours and game ATTR reads",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Video frames 80 through 379",
+   "phases": []
   }
  ],
  "results": [
   {
    "application": "check-pace",
    "check": "pace",
-   "status": "fail",
-   "scope": "Border trial over 240 updates. Middle third -4.00%, busy third +2.65%.",
-   "evidence": "games/kosmos.md#timing-and-display"
+   "status": "pass",
+   "scope": "240 keyed updates. Overall +0.38%, quiet -0.05%, middle -0.08%, busy +1.08%. Longest IRQ gap 39.9 ms for both.",
+   "evidence": "games/kosmos.md#round-2-renderer-and-checks",
+   "build": "12f6a1a6"
   },
   {
    "application": "rom",
    "check": "boot",
    "status": "pass",
    "scope": "Title and keyboard starts in normal and NEXLOAD boot simulators, automap off.",
-   "evidence": "games/kosmos.md#renderer-and-remaining-proof"
+   "evidence": "games/kosmos.md#renderer-and-remaining-proof",
+   "build": "aa43ab97"
+  },
+  {
+   "application": "flicker",
+   "check": "display.frame-layer-capture",
+   "status": "fail",
+   "scope": "Two one-frame disappearances at 143 and 285 in 300 frames. Zero out-of-step frames.",
+   "evidence": "games/kosmos.md#round-2-renderer-and-checks",
+   "build": "12f6a1a6"
+  },
+  {
+   "application": "owners",
+   "check": "display.frame-agreement",
+   "status": "fail",
+   "scope": "Of 634 visibly changed plots, 179 completed early and 41 late relative to their original keyed update.",
+   "evidence": "games/kosmos.md#round-2-renderer-and-checks",
+   "build": "12f6a1a6"
+  },
+  {
+   "application": "owners",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "c459faf8",
+   "scope": "All 55,747 recorded fields against the known-producer palette model. Zero wrong sprite samples, stale slots or logical-screen mismatches. Original IRQ boundaries imposed.",
+   "evidence": "games/kosmos.md#round-2-renderer-and-checks"
+  },
+  {
+   "application": "shadow",
+   "check": "state.logical-attributes",
+   "status": "pass",
+   "build": "c459faf8",
+   "scope": "All 58,086 observed ATTR results and every displayed attribute at 55,747 recorded boundaries agreed. 303 clean scenery cell observations differed from the logical file as expected.",
+   "evidence": "games/kosmos.md#round-2-renderer-and-checks"
   }
- ]
+ ],
+ "diagnostic_soak": {
+  "minutes": 15,
+  "seed": 1,
+  "frames_per_run": 45000,
+  "samples_per_run": 1801,
+  "build_distinct": 1419,
+  "original_distinct": 1444,
+  "build_freezes": 0,
+  "build_loops": 0,
+  "build_crashes": 0
+ }
 }
