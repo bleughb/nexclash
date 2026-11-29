@@ -49,8 +49,20 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
         s.exit_at(frames)
         return s.text()
     st = ''.join(' S%d=${mem[%d]}' % (i, a) for i, a in enumerate(state))
-    s.rule('on execute %d do\n  set u = u + 1\n  log "U u=${u} F=${FRAME} C=${CYCLE} %s%s"\nend\n' % (probe, J.CNT, st))
-    s.update_input(J.schedule(prof, updates, seed, orig, unit='update'), probe)
+    # A banked game and a hook can execute different code at the same address.
+    # Re-arm after a real game instruction so an interrupt on the probe cannot
+    # count the same update twice. Apply that guard to keyed input as well.
+    guard = ''
+    if 'probe_rearm' in prof:
+        s.var('armed', 1)
+        opcode = J.num(prof['probe_opcode'])
+        guard = ' when armed == 1 and mem[%d] == %d' % (probe, opcode)
+        s.rule('on execute %d when mem[%d] == %d do\n  set armed = 1\nend\n' %
+               (J.num(prof['probe_rearm']), probe, opcode))
+    s.rule('on execute %d%s do\n  set u = u + 1\n  log "U u=${u} F=${FRAME} C=${CYCLE} %s%s"\nend\n' % (probe, guard, J.CNT, st))
+    s.update_input(J.schedule(prof, updates, seed, orig, unit='update'), probe, guard=guard)
+    if guard:
+        s.rule('on execute %d%s do\n  set armed = 0\nend\n' % (probe, guard))
     s.rule('on frame when FRAME %% 50 == 0 do\n  log "CNT F=${FRAME} C=${CYCLE} U=${u} %s"\n  set mg = 0\nend\n' % J.CNT)
     s.rule('on execute %d when u == %d do\n  exit 0\nend\n' % (probe, updates + 1))
     s.exit_at(max_frames)

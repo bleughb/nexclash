@@ -34,7 +34,7 @@ class PackedStart:
         snapshot.banks[5] = bytes(bank)
 
 
-def build(target, output):
+def packed_nex(target):
     game = target.read_bytes()
     if hashlib.md5(game).hexdigest() != TARGET_MD5:
         raise ValueError('Expected the original Go! 128K Z80 snapshot')
@@ -58,6 +58,14 @@ def build(target, output):
         data[start:start + len(recovery)] = recovery
         data[14:16] = z.w16(0xd400)
         data[140:142] = z.w16(0xdaff)
+        return bytes(data)
+
+
+def build(target, output):
+    data = packed_nex(target)
+    game = target.read_bytes()
+    with TemporaryDirectory() as work:
+        base = Path(work) / 'packed.nex'
         base.write_bytes(data)
         patch, _ = nxc.make(str(target), base, {'file': target.name, 'title': 'BraveStarr trainer diagnostic'},
                             {'build_screen': 'nex', 'fix_label': 'Packed-start diagnostic', 'publisher': 'Go!, 1987'},

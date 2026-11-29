@@ -2,9 +2,23 @@
 
 ## Next session
 
-Stage 2, early integrated diagnostic. The original Go! 128K dump boots its own unpacker and all three trainers work through the NextZXOS menu. The release blocker is pixel ownership when XOR bullets intersect each other, scenery and later masked figures. The owner has the packed-start trainer diagnostic with the original graphics.
-Inputs live in reference-local/bravestarr. Branch add-bravestarr, prior HEAD 35080515. Rebuild the diagnostic with `PYTHONPATH=. python tools/prototypes/bravestarr_packed.py TARGET.z80 diagnostic.nxc`. The private pilot's round2 directory holds the entry comparison, full-recording pixel census, OverSpec menu script and play checks.
-Start the renderer at the display copy 0xCA0A. Trace the masked player and actor writes, XOR shots and the 0xEEAA effect in draw order. Verify ownership at intersections before extending the hardware sprites to pickups or running release verification. The existing recording contains the first XOR cancellation at frame 367 and the first intervening write detected at frame 476 (zero-based).
+The 1.0 build targets the original Go! 128K TOSEC file. The hardware checklist is the next owner step. The trainer diagnostic remains separately available. See the release measurements below. The checkout contains sources and recipes. The private reference directory holds the retail inputs and painting sheets.
+
+## Release 1.0
+
+The player, walking and flying actors, pickups, bullets and burst effects use the native mask and image data. All native game writes still reach the back buffer and the ULA. The renderer takes the last masked writer at every covered pixel, including writes that leave its colour unchanged. Odd XOR parity displays black wherever the resulting native bit is ink. Even parity cancels. Erased pixels reveal the underlying screen.
+
+The original graphics have black ink and opaque paper with no separate actor colour byte. We selected the most frequent paper observed in unclashed poses. The player, most figures and small objects use bright cyan. The 16-row actors use ordinary yellow. The original mask determines holes and edges. No white outline is added. The map arrow, dialogue portraits, text, HUD and score entry remain native UI.
+
+The builder unpacks the player's file and compiles the masked poses in 4bpp for their shifts and orientations. In play, the hook combines atlas pixels in draw order, stages occupied tiles in the hidden half of pattern memory, then runs the native bitmap and attribute copy. It commits sprite attributes outside rows 64 to 175. The first version overlapped the scan in 886 of 916 free-running transfers. The border-timed version did so in zero of 919 over 4,000 fields. It initializes all 128 slots. Up to 64 fit in one pattern half. The archive needed at most 40.
+
+Verification uses the pinned OverSpec core and SkoolKit. The archive exercises 6,459 gameplay copies, 64 victory copies and one reset copy. For each copy the original stores supply the independent ownership oracle. The Z80 hook is checked against 30,360,064 hardware pattern samples including transparent pixels. The per-call comparison covers CPU, refresh, MMU and the 48K game window. A separate continuous replay starts from the identified archive state and checks the visible screen and back buffer after every field, plus the exact native game read and sound output streams. The packed installer is independently tested at the earlier unpacked entry.
+
+JNext measured +0.84% over 600 updates. Chronological thirds were +0.39%, +0.50% and +1.59%. By original cost they were +0.56%, +0.88% and +1.02%. The slowest individual 20-update comparison was +4.44%. Seven state bytes matched throughout. Both runs delivered 50 interrupts per second and had a longest interrupt gap of 20.3 ms. The 300-frame flicker comparison saw 1.03 picture changes per update in the sprite build and 1.88 in the original. It found zero out-of-step frames, disappearances, attribute flashes and picture transients.
+
+Rebuild the release patch with `python -m nexclash.bravestarr patch TARGET.z80 BraveStarr.nxc`. A normal `auto` build also selects the three checked trainers. `python -m nexclash.bravestarr sheets TARGET.z80 OUTPUT_FOLDER` regenerates the reference and painting sheets for 56 masked poses. XOR colours depend on the final native screen. The owner can repaint the masked poses using the toolkit's recolour command.
+
+The 15-minute JNext soak reached 45,000 video frames on each build. Both had 451 distinct sampled pictures and no reported freeze, loop or crash. All eight trainer combinations also ran 9,000 free-running frames apiece from the final NXC. Both gargoyle types appeared with the cheat off and were absent with it on. All four full-firepower selections reached 16 active projectiles. Cold OverSpec captures cover the menu, original loading picture, title, combat and scrolling.
 
 ## Target
 
@@ -64,9 +78,17 @@ The archive and the Hackers Anonymous listing do not establish worldwide novelty
 
 ## Hardware checklist
 
-Once a sprite build exists, check the loading picture at ENTER, post-unpack start, default-off trainers, both fix settings, title restart and victory. Check outlined details in black, bullets and pickups against scrolling buildings, menu overlays, the title music, busy-screen cadence and sprite flicker. OverSpec menu and gameplay captures exist for the trainer diagnostic. The complete sprite build and board tests are pending.
+Open BraveStarr.nxc from the NextZXOS Browser on a physical Spectrum Next. Check the loading screen at Enter and start with every trainer off. Move, jump and fire past the jail and the scrolling buildings. Check bullets crossing the player, pickups, black contours and the busy street. Open the map and a conversation and return to play. Listen through transitions, try the three trainers and play through victory. Physical hardware remains untested.
+
+Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `verify.update-locked-pace`, `verify.frame-layer-capture` (docs/records/bravestarr.json)
 
 ## Technique use
+
+- patch.xor-overlay-keep-ula: used: preserved all native bitmap writes and the original game read stream.
+- patch.pixel-ownership: used: resolved masked and XOR intersections in native draw order.
+- patch.pace-limiter: used: held the original copy cadence with interrupts enabled in play.
+- verify.update-locked-pace: used: compared 600 game updates in lockstep.
+- verify.frame-layer-capture: used: checked frame-to-frame transitions against the original.
 
 - detect.buffer-layout-producer: used: followed the final copy into the masked and XOR writers.
 - detect.pacing-structure: used: measured the HALT gap and sound output.
@@ -92,3 +114,5 @@ Once a sprite build exists, check the loading picture at ENTER, post-unpack star
 
 - 2026-11-28. Stage 0 intake confirmed, stage 1 feasibility stopped at the packed-target checks. Approximately 12 minutes, 45 tool calls, zero user rounds.
 - 2026-11-28. Stage 2 partial. Packed-start, trainers, dot menu and OverSpec play checked. Independent projectile sprites failed the full-recording overlap check.
+
+- 2026-11-28. Round 3 implemented the packed retail renderer, ahead-of-play figure atlas, recording verifier, repaintable masked poses, border commit and 1.0 test package.

@@ -340,6 +340,28 @@
     }
    ]
   },
+  "54806bd3eb71452ae2342a5d034ac015": {
+   "game": "BraveStarr",
+   "doc": "bravestarr.md",
+   "nex": {
+    "plain": "501885aeb33805e4ad66ec9b77cd38da",
+    "sprites": "5165039748a79c873d027fc3b971442c"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bravestarr",
+     "game": "BraveStarr",
+     "doc": "bravestarr.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "501885aeb33805e4ad66ec9b77cd38da",
+      "sprites": "5165039748a79c873d027fc3b971442c"
+     }
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -1193,6 +1215,28 @@
       "steps": "9cc6f829055ca1f17c491609de22b016",
       "loading": "9d1a130d7e723c9395cca8266181da4b",
       "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
+     }
+    }
+   ]
+  },
+  "eabd89a2fd007bccfd3dddb7aecf558b": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "7edf42d593bfdfab3f93c2939570314b",
+    "sprites": "f205cc013390f38571ab188dcef8a70e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "heartbroken",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7edf42d593bfdfab3f93c2939570314b",
+      "sprites": "f205cc013390f38571ab188dcef8a70e"
      }
     }
    ]

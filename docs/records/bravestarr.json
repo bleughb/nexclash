@@ -1,18 +1,17 @@
 {
  "name": "bravestarr",
- "order": 280,
+ "order": 281,
  "game": "BraveStarr",
  "doc": "bravestarr.md",
  "engine": "bravestarr",
  "representative": false,
  "reference": "bravestarr",
- "verified_json": false,
  "inputs": {
   "snapshot": {
-   "name": "start.z80",
-   "md5": "86cb9986114e24cd1f2d4e47d0a467c8",
-   "path": "bravestarr/start.z80",
-   "role": "RZX title state. Only used to rebuild the plain diagnostic."
+   "name": "BraveStarr (1987)(Go!)[128K].z80",
+   "md5": "54806bd3eb71452ae2342a5d034ac015",
+   "path": "bravestarr/BraveStarr (1987)(Go!)[128K].z80",
+   "role": "Original packed player target, identified at title interrupt 71."
   },
   "recordings": [
    {
@@ -22,10 +21,10 @@
     "role": "Original gameplay through victory, 37218 frames."
    },
    {
-    "name": "BraveStarr (1987)(Go!)[128K].z80",
-    "md5": "54806bd3eb71452ae2342a5d034ac015",
-    "path": "bravestarr/BraveStarr (1987)(Go!)[128K].z80",
-    "role": "Original packed player target, identified at title interrupt 71."
+    "name": "start.z80",
+    "md5": "86cb9986114e24cd1f2d4e47d0a467c8",
+    "path": "bravestarr/start.z80",
+    "role": "Original archive title state used for source identification."
    },
    {
     "name": "BraveStarr (1987)(Go!).tzx",
@@ -44,46 +43,103 @@
     "md5": "700632cb65ce3155ad89d5d68875c30b",
     "path": "bravestarr/BraveStarr (1987)(Go!).pok",
     "role": "Archive trainers examined during feasibility."
+   },
+   {
+    "name": "overspec-classic.zip",
+    "path": "bravestarr/overspec-classic.zip",
+    "md5": "a16c6d201023531d33164727edf8d80b",
+    "role": "Pinned Next core for differential verification."
    }
   ]
  },
  "modules": [
   "z80tonex",
-  "analyse",
-  "nextboot"
+  "nextboot",
+  "bravestarr",
+  "bravestarr_atlas",
+  "bravestarr_verify",
+  "pixel_ownership",
+  "nxc",
+  "hooklib",
+  "bravestarr_colours"
  ],
- "own_modules": [],
- "data": [],
- "shared_data": [],
+ "own_modules": [
+  "bravestarr",
+  "bravestarr_atlas",
+  "bravestarr_verify",
+  "bravestarr_colours"
+ ],
+ "data": [
+  "docs/profiles/bravestarr.json",
+  "docs/profiles/bravestarr_render.json",
+  "asm/bravestarr_hooks.asm",
+  "asm/bravestarr_render.asm",
+  "asm/bravestarr_figures.asm",
+  "tools/probes/bravestarr_pictures.c",
+  "tools/prototypes/bravestarr_packed.py",
+  "tools/probes/bravestarr_stream.c",
+  "docs/profiles/bravestarr_trainers.pok"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_commit.asm"
+ ],
  "rebuild": {
-  "cmd": "convert",
-  "args": [
-   "--tail",
-   "0x5B00"
-  ],
-  "rzx": [],
-  "decisions": null
+  "args": [],
+  "rzx": []
  },
- "verify": null,
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "bravestarr.rzx"
+  ],
+  "minutes": 10,
+  "note": "Runs both NEX files from the packed snapshot, the installed hook at 6,524 recorded display copies, and both CPUs continuously from the identified archive state through victory. Compares all game screen reads and sound port writes in order."
+ },
  "outputs": {
   "plain": {
-   "file": "bravestarr_plain.nex",
-   "md5": "f28ed7efe28b7087f4d3806c666ee520"
+   "file": "BraveStarr (1987)(Go!)[128K].nex",
+   "md5": "501885aeb33805e4ad66ec9b77cd38da"
+  },
+  "sprites": {
+   "file": "BraveStarr (1987)(Go!)[128K]_sprites.nex",
+   "md5": "5165039748a79c873d027fc3b971442c"
   }
  },
  "repro": [],
- "checks": [],
+ "checks": [
+  "asm2profile:bravestarr",
+  "asm2profile:bravestarr_render"
+ ],
  "status": {
   "title": "BraveStarr (Go!, 1987)",
   "engine_col": "New back-buffer engine (bravestarr.md)",
-  "build": "Packed-start trainer diagnostic. Projectile prototype only.",
-  "software": "Eight trainer masks on both menu paths. Original 37,218-frame replay shows XOR cancellation on 2,426 screen copies.",
+  "build": "BraveStarr 1.0, sprite build 51650397",
+  "software": "37,218 frames through victory. 6,524 exact hardware pictures and 59,165,779 matching game screen reads. JNext pace +0.84%, three trainers, 16 menu paths.",
   "hardware": "Untested",
-  "next": "Track per-pixel ownership through XOR and masked draws, then verify all sprite groups.",
+  "next": "Check play and sound on a physical Spectrum Next.",
   "evidence": {
    "functional": {
-    "level": "host",
-    "scope": "SkoolKit 128K handoff, instrumented OverSpec Next core, NextZXOS dot menu, JNext and desktop OverSpec trainer diagnostic."
+    "level": "integrated",
+    "scope": "37,218 recorded fields, exact ordered gameplay screen reads and sound port writes. All eight trainer masks also played 9,000 free-running fields each."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "All 16 dot-menu paths, both packed handoffs, cold NextZXOS boot in OverSpec from the release NXC."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "600 update-keyed JNext intervals, seven state bytes, original and build interrupts measured."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "6,524 decoded copy exits, 919 free-running border transfers, 300 JNext flicker samples."
+   },
+   "hardware": {
+    "level": "not assessed",
+    "scope": "No physical Spectrum Next test."
    }
   }
  },
@@ -91,20 +147,215 @@
   "pacing": {
    "evidence": [
     "games/bravestarr.md#feasibility",
-    "games/bravestarr.md#projectile-prototype"
+    "games/bravestarr.md#projectile-prototype",
+    "games/bravestarr.md#release-10"
    ],
-   "coverage": "Original 372-interval HALT sample. Projectile prototype only, 600 update-locked intervals with seven state bytes.",
-   "result": "Gunfire prototype +0.08% overall, every third within 0.26%, longest IRQ gap 20.3 ms both. 15-minute soak clear. Flicker warning: 2.03 vs 1.88 picture changes per update."
+   "coverage": "600 update-keyed intervals on original and sprite build.",
+   "result": "600 updates +0.84%, chronological thirds +0.39%, +0.50%, +1.59%. Longest IRQ gap 20.3 ms on both."
   },
   "dependencies": {
    "evidence": [
     "games/bravestarr.md#packed-start-diagnostic",
-    "games/bravestarr.md#projectile-prototype"
+    "games/bravestarr.md#projectile-prototype",
+    "games/bravestarr.md#release-10"
    ],
-   "coverage": "Eight physical banks and both menu paths at game entry. Full recording for projectile overlap and later writes.",
-   "result": "One changed packed byte routes the unpacker to bank 10. All 16 handoffs have zero unexplained differences. 11,432 projectile pixels cancel through XOR over 2,426 screen copies."
+   "coverage": "37,218 archive frames. All mask and XOR stores and 6,524 completed display copies.",
+   "result": "30,360,064 decoded sprite samples. Zero wrong pixels or stale slots. All 48K visible RAM, CPU state and MMU matched on return."
   },
-  "decision": "Stage 2 partial. Packed-start trainers are usable. The independent projectile overlay fails pixel ownership.",
-  "next_experiment": "Trace masked and XOR pixel ownership in draw order, including the second XOR effect, and compare at the display copy."
+  "decision": "Use original XOR writes and ordered masked ownership with precompiled retail poses.",
+  "next_experiment": "Test the menu build on a physical board."
+ },
+ "techniques": [
+  {
+   "application": "bravestarr.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "All masked figures at the three display copies",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "bravestarr.xor",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 2,
+   "target": "Bullet and eight-row burst XOR passes",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "bravestarr.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Play update $CA0A",
+   "phases": []
+  },
+  {
+   "application": "bravestarr.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Video frames 800 through 1099",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "bravestarr.owners",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "51650397",
+   "scope": "6,524 copies, zero wrong pixels or stale slots.",
+   "evidence": "games/bravestarr.md#release-10"
+  },
+  {
+   "application": "bravestarr.xor",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "51650397",
+   "scope": "59,165,779 ordered game screen and back-buffer reads.",
+   "evidence": "games/bravestarr.md#release-10"
+  },
+  {
+   "application": "bravestarr.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "51650397",
+   "scope": "600 updates, 7 state bytes. All thirds within 2%.",
+   "evidence": "games/bravestarr.md#release-10"
+  },
+  {
+   "application": "bravestarr.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "51650397",
+   "scope": "300 frames, zero single-frame disappearances, flashes or out-of-step samples.",
+   "evidence": "games/bravestarr.md#release-10"
+  }
+ ],
+ "release": {
+  "version": "1.0",
+  "file": "BraveStarr.nxc",
+  "bytes": 24140,
+  "sha256": "14cf687e6d5b920d9fa261c03ba3623172cd25cebdcc3ca72502e81437ab3245",
+  "sprite_nex_md5": "5165039748a79c873d027fc3b971442c",
+  "build_screen": "nex",
+  "trainers": [
+   "No gargoyles",
+   "Keep nine days",
+   "Start with full firepower"
+  ],
+  "default_trainers": [],
+  "target_md5": "54806bd3eb71452ae2342a5d034ac015",
+  "command": "python -m nexclash.bravestarr patch TARGET.z80 BraveStarr.nxc"
+ },
+ "checked": {
+  "deps": {
+   "asm/bravestarr_figures.asm": "8ae3335c323e2d7c",
+   "asm/bravestarr_hooks.asm": "40edae4786d170c1",
+   "asm/bravestarr_render.asm": "ebb6ee96339bd187",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "docs/profiles/bravestarr.json": "673af3264cac3c48",
+   "docs/profiles/bravestarr_render.json": "7e17815cb3d5361b",
+   "docs/profiles/bravestarr_trainers.pok": "18b7da3461ac3918",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/bravestarr.py": "d1ef8424c001d3d4",
+   "nexclash/bravestarr_atlas.py": "665c6efb4f6efee5",
+   "nexclash/bravestarr_colours.py": "bbab270dabdd41b9",
+   "nexclash/bravestarr_verify.py": "222ef3db7cf024e2",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "eb4006ba3cc79199",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "ddd2422cf94af9bb",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "19168ccc77b6114a",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/bravestarr_pictures.c": "fea6399f30d2c93e",
+   "tools/probes/bravestarr_stream.c": "e229a25bd4fa4598",
+   "tools/prototypes/bravestarr_packed.py": "e172f381f7b32948",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "e7617342e63e9a08",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/bravestarr_figures.asm": "8ae3335c323e2d7c",
+   "asm/bravestarr_hooks.asm": "40edae4786d170c1",
+   "asm/bravestarr_render.asm": "ebb6ee96339bd187",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "docs/profiles/bravestarr.json": "673af3264cac3c48",
+   "docs/profiles/bravestarr_render.json": "7e17815cb3d5361b",
+   "docs/profiles/bravestarr_trainers.pok": "18b7da3461ac3918",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/bravestarr.py": "d1ef8424c001d3d4",
+   "nexclash/bravestarr_atlas.py": "665c6efb4f6efee5",
+   "nexclash/bravestarr_colours.py": "bbab270dabdd41b9",
+   "nexclash/bravestarr_verify.py": "222ef3db7cf024e2",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "eb4006ba3cc79199",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "ddd2422cf94af9bb",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "19168ccc77b6114a",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/probes/bravestarr_pictures.c": "fea6399f30d2c93e",
+   "tools/probes/bravestarr_stream.c": "e229a25bd4fa4598",
+   "tools/prototypes/bravestarr_packed.py": "e172f381f7b32948",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "e7617342e63e9a08",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
  }
 }
