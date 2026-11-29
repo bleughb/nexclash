@@ -101,15 +101,7 @@ The title wipe read 138 bytes in $5FC0 through $6049. The two runs returned diff
 
 ### Pace and patterns
 
-Batching the plotter reduced a CFF3 fetch from 307 to 85 baseline T-states. All 38 plot windows restored each of four caller clocks. Without ULA contention, pickup/contact/rising/wizard exit had 105/31/150/19 updates on both sides. The pickup transition took 12 against 10 interrupts. Both attract runs made 768 iterations and 13 wipes. Their first wipe ended at frame 29 original, 23 diagnostic. Both title runs made 214 updates, starting at frame 447 original, 444 diagnostic. The diagnostic entered 281 interrupts at 28 MHz.
-
-The six recorded-state runs checked 3,739,477 hook exits, 4,124,378 attribute accesses and 5,110 placement reads. There were zero attribute or placement mismatches. Temporary hook instructions left no scratch in game RAM. The wipe's original 258,048 pushes accounted for all 516,096 bytes written below entry SP. The original interrupt ran inside 867 reference spans. Omitting the interrupt in the isolated branch produced a different stack window on all 867. The 449-frame regression read $DB again at $6010. Both bytes of a graphics word were also checked at all 65,536 possible HL values, including the wrap at $FFFF.
-
-The archive RZX executed 7,344 DB04 entries. Holding the last observed port values gave 4,097 original and 2,360 patched updates without ULA contention. With 48K contention at the base clock, the original matched all 7,344 update entries in the recording (7,341 distinct frames with updates), and the diagnostic reached 3,297 in 32,428 interrupts (55.11% difference). The same model gave 154 versus 212 updates from the held-key title, with first updates at frames 473 and 455. In attract mode both counts were 768 and both sides completed 12 wipes. At the same 47th exit, 14 game-stack bytes differed. The title wipe read different values on 19 of 138 stack-area mask reads. All four shorter gameplay clips retained their original update totals.
-
-The offline pattern check traced 1,917,074 source rows. Packing the target snapshot's 378 observed row-address sequences produced 358 distinct four-bit tiles occupying 45,824 bytes. Ten keys differed from their target data and five showed multiple live images. The packed ink masks need a live fallback and a verified opacity mask for black detail.
-
-Round 3 trainer NEX files booted with 0, 1, 1 and 2 option bytes changed. At +600 title frames life was 15/31/15/31, heart 16. At +300 from archive frame 1,000 life/heart was 29/14, 30/14, 29/15 and 30/15.
+Round 3 batched the plotter (a CFF3 fetch from 307 to 85 T-states) and kept all 3,739,477 hook exits, 4,124,378 attribute accesses and 5,110 placement reads equal in the six recorded-state runs. With 48K contention it reached only 3,297 of the archive's 7,344 updates (55.11% slow); rounds 4 to 7 fixed the pace. An offline packed-pattern check (358 tiles, 45,824 bytes) needed a live fallback and was not used.
 
 ## Round 4
 
