@@ -102,8 +102,8 @@
   "engine_col": "Highway Encounter family (alien_highway.md)",
   "build": "Hardware sprites, original colours and two optional trainers",
   "software": "53,962 frames, 20,092 road copies. Zero wrong pixels in 63,495,697 recorded-boundary and 58,395,736 scanout samples. Elapsed time +0.155%.",
-  "hardware": "Untried",
-  "next": "Test the 1.0 tape patch on a physical Next.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Alien Highway 1.0.",
   "evidence": {
    "functional": {
     "level": "assembled",
@@ -122,8 +122,8 @@
     "scope": "OverSpec native scanout and all 53,962 recorded boundaries, plus 326 JNext frames. Forced CPU also passed the full recording. Removing only the copy-entry hide reproduces stale pixels."
    },
    "hardware": {
-    "level": "not assessed",
-    "scope": "No physical Next run."
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
  },
