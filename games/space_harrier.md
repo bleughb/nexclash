@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2. The original Elite Systems retail snapshot builds a playable atlas diagnostic. The 600-update stage 6 run with input seed 2 exceeded the busy-third pace limit. The diagnostic and its original target are in the owner's test folder under `Atlas diagnostic`.
+Stage 2. The cached atlas brings stage 6's busy third within 2%. Stage 6 updates 441 to 460 are still 4.67% slow on input seed 2. The release record and hardware test remain open.
 
-Use the pinned pilot environment and run `python -m nexclash.space_harrier RETAIL.z80 -o diagnostic.nxc` beside the original tape SCR named `loading.scr`. The same command with a .nex output builds the bare diagnostic. The play profile is `docs/profiles/space_harrier_play.json`. The pilot directory is `2026-11-02-nexclash/pilot/runs/space_harrier/to-test`. Its `REPORT.md` links the measurements. Start with `tmp/round2-dma-106-seed2/stage-06/pace/` and the per-window counters for the busy third.
+Run `python -m nexclash.space_harrier RETAIL.z80 --cached -o diagnostic.nxc` with the original tape SCR named `loading.scr` beside the retail snapshot. A .nex output builds the bare diagnostic. Omit `--cached` to reproduce the earlier atlas diagnostic in the owner's test folder. The pilot evidence lives in `2026-11-02-nexclash/pilot/runs/space_harrier/to-test`. Its `REPORT.md` and `round3-atomic-matrix.txt` identify the failing windows on each input.
 
 Techniques: `detect.pacing-structure`, `detect.routine-removal`
 
@@ -77,6 +77,16 @@ At stage 14 frame 48497 the revised draw entry to EI took 940,021 master ticks v
 
 At stage 6 updates 442 through 449 on seed 2, the build reached EI roughly 0.8 ms earlier. The original took an interrupt during sound seven times and the build four times. Correct the per-update timing against this measured sound boundary, then repeat the independent inputs. Full release verification, stamp and hardware play remain open. On hardware check the loading picture, moving horizon, passing text, shots, boss art changes, death, restart and beeper tempo.
 
+## Cached atlas timing
+
+The optional renderer compares the five bytes of every resolved slot with the previous update. They identify the position, tile and native colours, including the opaque glyph pairs that cover earlier figures. It reuses unchanged slots and keeps a tile ID for each of the 128 hardware pattern positions. Stage 6 updates 442 to 471 on seed 2 needed 20 figures and 32 overlapping glyph pairs apiece. The 30 updates saved 1,410 pattern transfers and 10,800 sprite attribute bytes. The native bitmap and HUD still reach the displayed ULA page.
+
+The native draw runs at 14 MHz so an independent CTC channel 3 measures the nominal instruction time. The renderer prepares art at 28 MHz, accounts for the visible raster and gives back the incoming clock before sound. The late-border timer includes the poll and the DMA burst. After sound, one atomic increment lets the interrupt handler and the main loop agree which one must publish. Two separate reads and writes allowed an interrupt between them to lose a frame.
+
+All 34 earlier pace tests pass. Across 600 updates at each of the 15 stage starts on both inputs, all 90 thirds meet the limit and the largest additional interrupt gap is 0.00125 ms. The stock stage 6 busy third took 8.5265 s and the build took 8.6083 s. Its worst window took 858.55 ms stock and 898.60 ms patched. The original reached the interrupt during sound or HUD work in 17 of those 20 updates. The build did so in 15. Stage 15 seed 1 also has an early window, 3.62% fast. Release requires both extremes within 2%.
+
+The cached diagnostic matched all 27,239 recorded draws, including a replay that carried sprite state between draws. All 20,776 retail presents finished by raster line 310. The 300-frame flicker check found no transient, and the 15-minute retail soak completed with 1,721 distinct samples out of 1,801. All eight menu combinations showed the tape picture and entered play.
+
 ## Lessons
 
 - [local: native graphics jobs change art during a stage] Invalidate graphic-address keys at job completion as well as stage setup.
@@ -103,3 +113,5 @@ At stage 6 updates 442 through 449 on seed 2, the build reached EI roughly 0.8 m
 2026-11-28. Resumed intake and reached the stage 1 feasibility gate. Two work periods, approximately 35 minutes combined. No additional owner round. The original-target trainer diagnostic reached play in OverSpec.
 
 2026-11-28. Reached stage 2. Built the retail atlas diagnostic, operated all eight menus, compared decoded frames and native screen reads, reproduced the stage 3 interrupt gap and eliminated it in the revised build. The independent stage 6 input still failed busy-third pace.
+
+2026-11-28. Retained the cached atlas as an optional stage 2 diagnostic. All original pace gates pass. The 20-update pace limits still block release.

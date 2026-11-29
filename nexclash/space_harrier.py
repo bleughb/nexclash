@@ -20,9 +20,10 @@ class AtlasPatch:
     uses_printer_buffer = True
     hook_page_data = b""
 
-    def __init__(self, pages):
+    def __init__(self, pages, cached=False):
+        profile = "space_harrier_cached" if cached else "space_harrier_atlas"
         hooks = json.loads(
-            (ROOT / "docs/profiles/space_harrier_atlas.json").read_text()
+            (ROOT / "docs/profiles" / f"{profile}.json").read_text()
         )["hooks"]
         self.symbols = {key: int(value, 16) for key, value in hooks["syms"].items()}
         self.setup_call = self.symbols["setup"]
@@ -75,7 +76,7 @@ class AtlasPatch:
             snap.banks[bank_number] = bytes(bank)
 
 
-def build_diagnostic(game, output):
+def build_diagnostic(game, output, *, cached=False):
     if hashlib.md5(game.read_bytes()).hexdigest() != RETAIL_MD5:
         raise ValueError(
             "This diagnostic requires the original 1986 Elite Systems .z80"
@@ -98,13 +99,13 @@ def build_diagnostic(game, output):
             str(resume),
             str(output),
             tail_req=0x5FD8,
-            patch=AtlasPatch(build(resume)),
+            patch=AtlasPatch(build(resume), cached),
             quiet=True,
         )
     output.write_bytes(z80tonex.automap_off(output.read_bytes()))
 
 
-def package_diagnostic(game, screen_path, output):
+def package_diagnostic(game, screen_path, output, *, cached=False):
     """Make the menu patch against the retail dump and verify all eight selections."""
     screen = screen_path.read_bytes()
     if hashlib.md5(screen).hexdigest() != "61b6ff375cc648d4b36236437597ba1d":
@@ -117,7 +118,7 @@ def package_diagnostic(game, screen_path, output):
     ]
     with tempfile.TemporaryDirectory() as directory:
         nex = Path(directory) / "atlas.nex"
-        build_diagnostic(game, nex)
+        build_diagnostic(game, nex, cached=cached)
         with_screen(nex, nex, screen)
         banks = nxc.nex_banks(nex.read_bytes())
         blocks = []
@@ -137,7 +138,7 @@ def package_diagnostic(game, screen_path, output):
             dict(file=game.name, title="Space Harrier"),
             dict(
                 title="Space Harrier",
-                fix_label="Atlas diagnostic",
+                fix_label="Cached atlas diagnostic" if cached else "Atlas diagnostic",
                 build_screen="nex",
                 notes="Experimental sprite renderer. Timing under test.",
             ),
@@ -169,12 +170,18 @@ if __name__ == "__main__":
     parser.add_argument(
         "--screen", type=Path, help="original tape SCR for the NXC menu"
     )
+    parser.add_argument(
+        "--cached", action="store_true", help="use the experimental sprite cache"
+    )
     args = parser.parse_args()
     if args.output.suffix.lower() == ".nxc":
         package_diagnostic(
-            args.game, args.screen or args.game.with_name("loading.scr"), args.output
+            args.game,
+            args.screen or args.game.with_name("loading.scr"),
+            args.output,
+            cached=args.cached,
         )
     elif args.output.suffix.lower() == ".nex":
-        build_diagnostic(args.game, args.output)
+        build_diagnostic(args.game, args.output, cached=args.cached)
     else:
         parser.error("Choose a .nex or .nxc output")

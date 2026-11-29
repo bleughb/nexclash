@@ -32,9 +32,14 @@
   },
   "tapes": [
    {
-    "name": "Space Harrier (1986)(Elite Systems).tzx",
-    "md5": "ce9361970e6a05db043656a5baf34022",
-    "path": "space_harrier/Space Harrier (1986)(Elite Systems).tzx"
+    "set": "elite_systems",
+    "files": [
+     {
+      "name": "Space Harrier (1986)(Elite Systems).tzx",
+      "md5": "ce9361970e6a05db043656a5baf34022",
+      "path": "space_harrier/Space Harrier (1986)(Elite Systems).tzx"
+     }
+    ]
    }
   ],
   "screen": {
@@ -68,7 +73,10 @@
   "docs/profiles/space_harrier.json",
   "asm/space_harrier_renderer.asm",
   "docs/profiles/space_harrier_atlas.json",
-  "docs/profiles/space_harrier_play.json"
+  "docs/profiles/space_harrier_play.json",
+  "asm/space_harrier_cached.asm",
+  "asm/space_harrier_draw_time.inc",
+  "docs/profiles/space_harrier_cached.json"
  ],
  "rebuild": null,
  "verify": null,
@@ -77,44 +85,45 @@
  "status": {
   "title": "Space Harrier",
   "engine_col": "Direct road and depth-ordered figures (space_harrier.md)",
-  "build": "Stage 2. Playable retail atlas diagnostic.",
-  "software": "34 stage pace runs. Largest extra interrupt gap below 0.002 ms. Stage 6 busy third 2.83% slow on input seed 2.",
+  "build": "Stage 2. Playable cached atlas diagnostic.",
+  "software": "Both seeds and all 15 stages meet the whole-run and per-third limits. 48 of 900 long-run windows exceed 2%.",
   "hardware": "Untested",
-  "next": "Resolve busy-third pace in stage 6, then repeat full verification before release.",
+  "next": "Match the native interrupt during sound in the failing 20-update windows before release verification.",
   "evidence": {
    "functional": {
     "level": "host",
-    "scope": "All 27,239 recorded draw entries. Independent native and atlas runs matched all 10,094,840 ordered screen reads and all 6,912 ULA bytes per draw. Two source-specific binary atlas directory checks matched 2,052 archive and 111 retail entries.",
-    "artifact": "round2-all-scan-106.txt and round2-physical-atlas.txt in the pilot"
+    "scope": "Cached atlas. Two separate OverSpec replays of all 27,239 recorded draws. Each matched 10,094,840 ordered screen reads and all native ULA bytes. One carried both pattern halves, attributes, palette, prior slots and lookup state across 27,238 transitions and 819 generation changes.",
+    "artifact": "round3-atomic-draws.txt and round3-atomic-transitions.txt in the pilot"
    },
    "integration": {
     "level": "integrated",
-    "scope": "All eight retail atlas NXC trainer selections reconstructed every expected bank and the loading SCR. All eight reached play through the OverSpec menu.",
-    "artifact": "round2-106-package.txt, round2-106-menus.txt and round2-106-boss.txt in the pilot"
+    "scope": "All eight diagnostic trainer selections rebuilt the expected banks and tape SCR and reached play through the OverSpec menu. All eight loading captures matched the picture and loader progress text. All eight reconstructed games exercised finite or infinite lives and single or repeated shots in 2,800 frames apiece. Forty recorded boss checksum branches passed.",
+    "artifact": "round3-atomic-transport.txt, round3-atomic-menus.txt, round3-atomic-loading.txt, round3-atomic-trainers.txt and round3-atomic-boss.txt in the pilot"
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext. Retail 600 updates. All 15 stages at 240 updates, four at 600, all 15 again for 600 with independent seed 2. Stage 6 busy third 2.83% slow. Maximum extra interrupt gap below 0.002 ms.",
-    "artifact": "round2-dma-106-short.txt, round2-dma-106.txt, round2-dma-106-seed2.txt and round2-retail-pace-106.txt in the pilot"
+    "scope": "JNext. All 34 original stage tests pass. At 600 updates, every third passes on 15 stages and two input sequences. Stage 6 seed 2 busy third +0.96%. Its updates 441 to 460 are 4.67% slow. Stage 15 seed 1 updates 41 to 60 are 3.62% fast. Maximum added interrupt gap 0.00125 ms.",
+    "artifact": "round3-atomic-matrix.txt and round3-atomic-cost.txt in the pilot"
    },
    "display": {
     "level": "integrated",
-    "scope": "1,338,851,328 composed pixel comparisons across all 27,239 recorded draws. Zero mismatches. Separate continuous retail OverSpec run checked 21,013 publications in 45,000 frames, all final display writes in the border.",
-    "artifact": "round2-all-scan-106.txt and round2-video-writes-45k.txt in the pilot"
+    "scope": "Each of those replays compared 1,338,851,328 pixels against the ownership oracle. No mismatches. In 45,000 uninterrupted retail frames, all 20,776 presents completed in the border by line 310. Zero flicker findings in 300 retail frames.",
+    "artifact": "round3-atomic-transitions.txt, round3-atomic-border.txt and round3-atomic-flicker.txt in the pilot"
    }
   }
  },
  "checks": [
   "asm2profile:space_harrier",
-  "asm2profile:space_harrier_atlas"
+  "asm2profile:space_harrier_atlas",
+  "asm2profile:space_harrier_cached"
  ],
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/space_harrier.md#live-atlas"
+    "games/space_harrier.md#cached-atlas-timing"
    ],
-   "coverage": "34 stage starts and retail. All 15 stages on two update-keyed inputs.",
-   "result": "Stage 14 witness reaches EI 0.60 ms sooner. Stage 3 scored gap now matches the native 39.9 ms. Stage 6 seed 2 is 2.83% slow in its 200 busy updates."
+   "coverage": "15 stages, two independent 600-update sequences and all 15 original 240-update starts.",
+   "result": "All thirds within 2%. Of the 900 long-run windows, 48 exceed 2%."
   },
   "dependencies": {
    "evidence": [
@@ -124,8 +133,8 @@
    "coverage": "Full archive and 72-frame redefine recording. Retail free play covers death.",
    "result": "Native stores and readback retained. 74758 covered samples superseded by text. 820 graphics job/level invalidations gave zero stale atlas hits."
   },
-  "decision": "Keep the working ahead-of-time atlas and sparse text overlay as a diagnostic. Timing exceeds the release limits.",
-  "next_experiment": "Correct the timing at the native EI and sound boundary in stage 6 updates 441 to 480, then repeat both seeds and the retail soak."
+  "decision": "Keep the cached atlas as an opt-in diagnostic. The required worst-window pace test is open.",
+  "next_experiment": "Reduce the measured phase error at the original EI and sound return. Recheck both ends of the 20-update window distribution."
  },
  "techniques": [
   {
@@ -184,5 +193,13 @@
  },
  "shared_data": [
   "asm/lib/hlib_pace.asm"
- ]
+ ],
+ "cached_atlas_diagnostic": {
+  "release": false,
+  "bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
+  "nxc_md5": "3482c24784c6b194bb5a708688e23a64",
+  "script": "python -m nexclash.space_harrier RETAIL.z80 --cached -o diagnostic.nxc",
+  "evidence": "games/space_harrier.md#cached-atlas-timing",
+  "soak": "JNext retail seed 1. Fifteen emulated minutes each. No freeze, loop or crash. Build 1721 distinct pictures in 1801 samples, original 1688."
+ }
 }

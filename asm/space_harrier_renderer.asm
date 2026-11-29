@@ -22,6 +22,10 @@ begin_scene:
         ld (speed),a
         nextreg 7,3
         call hlib_pace_open
+        IFDEF CACHE_SPRITES
+        ld hl,(HLIB_V_PACE)
+        ld (origin),hl
+        ENDIF
         ld a,($e630)
         or a
         jr z,.clean
@@ -48,6 +52,14 @@ begin_scene:
         pop ix
         call hlib_pace_tick
         ld (start_lines),hl
+        IFDEF CACHE_SPRITES
+        ; At 14 MHz memory operations take their nominal Z80 times.
+        ; Sample the fine timer and the beam around the native instruction span.
+        nextreg 7,2
+        ld a,$1b
+        in a,($3b)
+        ld (ctc_start),a
+        ENDIF
         pop hl
         pop de
         pop bc
@@ -468,6 +480,15 @@ stock_bytes:
 
 finish_scene:
         SAVE_REGS
+        IFDEF CACHE_SPRITES
+        ld a,$1b
+        in a,($3b)
+        ld b,a
+        ld a,(ctc_start)
+        sub b
+        ld (ctc_delta),a
+        nextreg 7,3
+        ENDIF
         call hlib_pace_tick
         ; Convert the measured turbo path to the original time. Each captured
         ; record displaces a fixed hook cost from the measured window.
@@ -480,6 +501,9 @@ finish_scene:
         ld de,(start_lines)
         or a
         sbc hl,de
+        IFDEF CACHE_SPRITES
+        INCLUDE "space_harrier_draw_time.inc"
+        ELSE
         ld a,106                  ; measured 6.56 stock ticks per turbo tick
         call hlib_mul8
         ld de,295                 ; fixed road term less the measured entry and exit costs
@@ -503,11 +527,57 @@ finish_scene:
         sbc hl,de
         jr nc,.target
         ld hl,0
+        ENDIF
 .target:
         ld (pace_target),hl
         call make_slots
         ld hl,stock_bytes
         call install
+        IFDEF CACHE_SPRITES
+        ; When the complete visible slot list repeats, its uploaded half and
+        ; palette are still live. This includes the decoded glyph and its colours.
+        nextreg $51,33
+        ld hl,slots
+        ld de,prior_slots
+        ld a,(count)
+        ld b,a
+        ld a,(previous_count)
+        cp b
+        jr nz,.changed
+        ld a,b
+        or a
+        jr z,.unchanged
+.compare_slot:
+        DUP 5
+        ld a,(de)
+        cp (hl)
+        jr nz,.changed
+        inc hl
+        inc de
+        EDUP
+        djnz .compare_slot
+.unchanged:
+        ld iy,attributes
+        jp .wait
+.changed:
+        ld hl,slots
+        ld de,prior_slots
+        ld bc,(tailptr)
+        push hl
+        ld h,b
+        ld l,c
+        ld bc,slots
+        or a
+        sbc hl,bc
+        ld b,h
+        ld c,l
+        pop hl
+        ld a,b
+        or c
+        jr z,.encode
+        ldir
+.encode:
+        ENDIF
         ld ix,slots
         ld iy,attributes
         ld a,(count)
@@ -547,10 +617,32 @@ finish_scene:
 
 ; The native sound and HUD have returned. Gate code waits with the original
 ; ROM, stack, clock and interrupts enabled. Mask interrupts for the burst only.
+        IFDEF CACHE_SPRITES
+; Charge the full late-border poll to the next draw, including time before DMA.
+late_start:
+        push hl
+        push de
+        push bc
+        nextreg 7,3
+        call hlib_debt_open
+        ld a,(speed)
+        nextreg 7,a
+        pop bc
+        pop de
+        pop hl
+        jp late_return
+
+        ENDIF
 post_sound:
         SAVE_REGS
         nextreg 7,3
+        IFDEF CACHE_SPRITES
+        ld a,($e633)
+        or a
+        call z,hlib_debt_open
+        ELSE
         call hlib_debt_open
+        ENDIF
         ld iy,(attr_end)
         nextreg $51,14
 publish:
@@ -568,7 +660,11 @@ publish:
         sbc hl,de
         ld a,h
         or l
+        IFDEF CACHE_SPRITES
+        jr z,.show
+        ELSE
         jr z,.palette
+        ENDIF
         ld (attr_dma+5),hl
         ld hl,attr_dma
         ld bc,17*256+$6b
@@ -607,6 +703,19 @@ publish:
         add a,16
         ld d,a
         djnz .pair
+        IFDEF CACHE_SPRITES
+        ld a,(back)
+        xor 64
+        ld (back),a
+.show:  nextreg $69,$40
+        nextreg $15,1
+        ld a,($e633)
+        or a
+        ld a,24
+        jr z,.repay
+        ld a,35
+.repay: call hlib_debt_close
+        ELSE
 .show:  nextreg $69,$40
         nextreg $15,1
         ld a,(back)
@@ -614,6 +723,7 @@ publish:
         ld (back),a
         ld a,24
         call hlib_debt_close
+        ENDIF
         ld a,(speed)
         nextreg 7,a
         RESTORE_REGS 28
@@ -687,8 +797,36 @@ encode: ld a,(ix+0)
         rrca
         ld bc,$303b
         out (c),a
+        IFDEF CACHE_SPRITES
+        ; The inactive pattern half retains the last atlas tile written
+        ; at each physical index. Tile IDs include the native font patterns.
+        pop af
+        push af
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,resident_patterns
+        add hl,de
+        ld e,(ix+2)
+        ld d,(ix+3)
+        ld a,(hl)
+        cp e
+        jr nz,.refresh
+        inc hl
+        ld a,(hl)
+        cp d
+        jr z,.resident
+        dec hl
+.refresh:
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld l,e
+        ld h,d
+        ELSE
         ld l,(ix+2)
         ld h,(ix+3)
+        ENDIF
         ld d,h
         ld e,l
         ld b,6
@@ -713,6 +851,9 @@ encode: ld a,(ix+0)
         ld hl,pattern_dma
         ld bc,17*256+$6b
         otir
+        IFDEF CACHE_SPRITES
+.resident:
+        ENDIF
         pop af
         jr .attr
 .found: ld a,(patterns)
@@ -734,6 +875,31 @@ encode: ld a,(ix+0)
         pop hl
         jp miss
 
+        IFDEF CACHE_SPRITES
+paper:  ld bc,0
+.frame: ld de,312
+        or a
+        sbc hl,de
+        jr c,.partial
+        push hl
+        ld hl,192
+        add hl,bc
+        ld b,h
+        ld c,l
+        pop hl
+        jr .frame
+.partial:
+        add hl,de
+        ld de,192
+        or a
+        sbc hl,de
+        jr c,.tail
+        ld hl,0
+.tail:  add hl,de
+        add hl,bc
+        ret
+origin: dw 0
+        ENDIF
 screen_dma:
         db $83,$c3,$7d
         dw $4000,6912
@@ -764,6 +930,11 @@ palette_value:
         nextreg $44,a
         pop hl
         ret
+        IFDEF CACHE_SPRITES
+ctc_start: db 0
+ctc_delta: db 0
+nominal: dw 0
+        ENDIF
 colours: ds 64
 event_top: dw 0
 event_next: dw 0
@@ -791,6 +962,10 @@ ngroups: db 0
 missing: db 0
 groups: ds 16
 used: ds 128
+        IFDEF CACHE_SPRITES
+resident_patterns: ds 256,$ff
+prior_slots EQU $2000         ; MMU1 page 33, beside the directory in bank 16
+        ENDIF
 slots: ds 640
 attributes: ds 640
         ds 160
@@ -799,7 +974,9 @@ privstack:
 event_store_end:
 work_end:
         ASSERT work_end<$2000
+        IFNDEF CACHE_SPRITES
         SAVEBIN "sh_work.bin",work,work_end-work
+        ENDIF
 
         ORG $e600
 gate:
@@ -824,12 +1001,26 @@ invalidate_stage:
 post_gate:
         ; The game made its last HUD write. A late IRQ during sound leaves
         ; the prepared frame pending until this gate.
+        IFDEF CACHE_SPRITES
+        ; Atomically claim the post-sound handoff. An IRQ seeing state 1
+        ; changes it to 3. An IRQ seeing 2 publishes and clears it. INC
+        ; therefore leaves 4 only when sound already consumed its interrupt.
+        push af
+        push hl
+        ld hl,$e632
+        inc (hl)
+        ld a,(hl)
+        pop hl
+        cp 4
+        jr z,.late
+        ELSE
         push af
         ld a,($e632)
         cp 3
         jr z,.late
         ld a,2
         ld ($e632),a
+        ENDIF
         pop af
         bit 4,(iy+$20)
         jp $ba88
@@ -839,6 +1030,12 @@ post_gate:
         ld ($e632),a
         ld a,1
         ld ($e633),a
+        IFDEF CACHE_SPRITES
+        nextreg $50,34
+        jp late_start
+late_return:
+        nextreg $50,$ff
+        ENDIF
         push bc
 .poll:  ld bc,$243b
         ld a,$1e
@@ -860,7 +1057,11 @@ post_gate:
         out (c),a
         inc b
         in a,(c)
+        IFDEF CACHE_SPRITES
+        cp 32
+        ELSE
         cp 35
+        ENDIF
         jr nc,.poll
         dec b
         ld a,$1e
@@ -915,6 +1116,13 @@ gate_end:
         ASSERT gate_end <= $e700
         ORG $d000
 setup:
+        IFDEF CACHE_SPRITES
+        ld bc,$1b3b
+        ld a,$27
+        out (c),a
+        xor a
+        out (c),a
+        ENDIF
         ; The player patterns end at $E5EF and graphics scratch starts at
         ; $E700. Install the gates in the intervening page of physical bank 0.
         nextreg $55,1
@@ -964,4 +1172,6 @@ gate_image:
         DUP gate_end-gate, i
         db {b gate+i}
         EDUP
+        IFNDEF CACHE_SPRITES
         SAVEBIN "sh_setup.bin",setup,$-setup
+        ENDIF
