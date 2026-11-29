@@ -18,6 +18,15 @@
 ;   0xEC3F CALL 0xE3F3 (HUD text)    -> CALL h_hud3   (mode 0)
 ;   0xEC72 JP 0xE3F3 (HUD icons)     -> JP h_hud3     (mode 0)
 ;   0x7C3B LD HL,0xC000 (title copy) -> JP h_title    (Layer 2 cleared, then the original copy)
+; Paging sites (both builds; the plain build has only these): the game pages with OUT (FD),A at A = 0x10, 0x11,
+; 0x13, 0x14, i.e. ports 0x10FD..0x14FD. A 128K Spectrum takes them as 7FFD; the Next's 1FFD decode (A15..A12 =
+; 0001) takes them first, and with 1FFD decoding off they reach 7FFD only at 128K machine timing (VHDL: 7FFD needs
+; A14 = 1 at +3 timing). Both builds crashed on a real Next when the game paged (2026-11-30). h_pg* write the same
+; value to port 0x7FFD itself, which every Next decodes as 7FFD:
+;   0x7C18 / 0x7C21 / 0x7C2F LD (0xB733),A / OUT (FD),A  -> JP h_pg1 / h_pg2 / h_pg3
+;   0x7C46 / 0x7C4D LD A,0x13 / 0x10 / OUT (FD),A           -> JP h_pg4 / h_pg5
+;   0xB709 LD A,0x13 / OUT (FD),A (the IM 2 handler)      -> JP h_pg6
+;   0xB710 LD A,(0xB733) / OUT (FD),A (the IM 2 handler)  -> JP h_pg7
 ; Every hook keeps all registers, flags, IFF, R (RLEAVE), the CPU speed (hlib_speed stack forms), the MMU and
 ; port 0x123B (left 0x02: Layer 2 shown, no write-over). Interrupts stay as the game has them: the game's IM 1
 ; handler is the ROM's, which writes no byte below 0x4000 and touches no Next port.
@@ -223,7 +232,7 @@ mbyte:  cpl
 
 ; ------------------------------------------------------------------------------------------- room clear
 ; 0xE5BA LD HL,0x5B00 (the start of the full clear: attributes, then pixels). Layer 2 pages 32-37 filled with
-; TRANS by the zxnDMA through slot 4 (0x8000, bank 2: the ROM handler never writes there), slot 4 put back.
+; TRANS by the zxnDMA through slot 4 (0x8000, bank 2) with interrupts held off, slot 4 put back.
 h_clear:
         RENTRY
         push bc
@@ -257,7 +266,12 @@ h_title:
         jp 0x7C3E
 
 ; Layer 2 pages 32-37 filled with TRANS by the zxnDMA through slot 4, slot 4 put back. A, F, B, C, D, E, H, L lost.
-l2clr:  ld d,L2_BANK * 2
+; Interrupts are held off while slot 4 is a Layer 2 page (the game's IM 2 handler must see bank 2 there) and IFF
+; is put back as it came (P/V of LD A,I = IFF2).
+l2clr:  ld a,i
+        push af
+        di
+        ld d,L2_BANK * 2
         ld e,6
 .pg:    ld a,d
         nextreg 0x54,a
@@ -268,6 +282,9 @@ l2clr:  ld d,L2_BANK * 2
         dec e
         jr nz,.pg
         nextreg 0x54,4
+        pop af
+        ret po
+        ei
         ret
 
 s_dma:  db 0x83, 0x7D                   ; disable; WR0 A -> B, port A address and length follow
@@ -296,6 +313,52 @@ h_hud3: RENTRY
         RLEAVE -6                       ; o = 1 (CALL / JP), m = 1
         jp 0xE3F3
 
+; ------------------------------------------------------------------------------------------- paging
+; PGOUT: A to port 0x7FFD; A, BC and the flags kept. 5 M1 cycles.
+        MACRO PGOUT
+        push bc
+        ld bc,0x7FFD
+        out (c),a
+        pop bc
+        ENDM
+; Each hook does the site's work (6 M1s: the LD and PGOUT) before RENTRY, so RENTRY reads R0 + 10:
+; k = o - m - 6 - 6 = 2 - 1 - 12 = -11 (o: the original's LD and OUT, m: the JP back).
+h_pg1:  ld (0xB733),a
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0x7C1D
+h_pg2:  ld (0xB733),a
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0x7C26
+h_pg3:  ld (0xB733),a
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0x7C34
+h_pg4:  ld a,0x13
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0x7C4A
+h_pg5:  ld a,0x10
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0x7C51
+h_pg6:  ld a,0x13
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0xB70D
+h_pg7:  ld a,(0xB733)
+        PGOUT
+        RENTRY
+        RLEAVE -11
+        jp 0xB715
+
 rom_code_end:
         ASSERT rom_code_end <= 0x3BEC   ; + the converter's 20-byte register block, below bodytab
 
@@ -310,19 +373,8 @@ rom_end:
 ; ------------------------------------------------------------------------------------------- setup
 ; Called once by the converter's stub (setup_call), slot 7 = its page 21: Layer 2 bank 16, all transparent, shown
 ; over the ULA (NR $15 = 0: sprites, Layer 2, ULA), mode 0.
-; First, port 1FFD decoding off (NR $82 bit 3): the game pages with OUT (FD),A at A = $10, $13, $14 (ports $10FD,
-; $13FD, $14FD, 7C1B..7C4F and the ISR at B70B). A 128K Spectrum takes them as 7FFD; the Next decodes $13FD as 1FFD
-; (special paging) and the game crashes when it starts (JNext and CSpect, 2026-11-30). nexclash/fairlight.py
-; PagingFix does the same for the plain build.
         ORG 0xD000
-setup:  ld bc,0x243B
-        ld a,0x82
-        out (c),a
-        inc b
-        in a,(c)
-        and 0xF7
-        nextreg 0x82,a
-        nextreg 0x12,L2_BANK
+setup:  nextreg 0x12,L2_BANK
         nextreg 0x14,TRANS
         nextreg 0x15,0x00
         nextreg 0x16,0

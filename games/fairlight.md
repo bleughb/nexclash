@@ -3,14 +3,15 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.whole-altrom-image`
 
 The Edge, 1985, 128K version (fairlight128.rzx, a full playthrough to the end and the title).
-Software gates pass and both builds play in JNext; no hardware result is claimed. The input is the RZX's own embedded snapshot
+Software gates pass and both builds play in CSpect and JNext; no hardware result is claimed (the earlier NR 0x82
+builds crashed on the owner's Next, see Facts). The input is the RZX's own embedded snapshot
 (user decision 2026-11-29), staged as `fairlight.z80`.
 
 ## Presentation
 
 Two builds from the same snapshot:
-- `fairlight.nex` (Plain): the original game bytes, unchanged; its only addition is a loader setup that turns
-  port 1FFD decoding off (NR 0x82 bit 3), without which the game crashes on a Next (see Facts).
+- `fairlight.nex` (Plain): the original game; only its seven paging `OUT (FD),A` are hooked (alt ROM) to write
+  the same value to port 0x7FFD, without which the game crashes on a Next (see Facts).
 - `fairlight_colour.nex` (Colour): the room is drawn exactly as the original (the room's one ink on its
   paper, ULA untouched), and every figure, object and piece of furniture the game composes is
   repainted in a body colour on a Layer 2 overlay above the ULA. The body colour is the first of
@@ -30,12 +31,17 @@ the same composer turn it off, so the HUD stays the original's. Layer 2 is clear
 - One attribute per room, at FF8E; the recording shows 8: 06, 08, 10, 30, 38, 48, 68, 78.
 - Room clear: E5BA (`LD HL,5B00`, jumps to E5BD). Title copy: 7C39 / 7C3B in bank 5 (HL=C000,
   DE=4000, BC=1B00 from bank 4, called from F065).
-- Paging: the game pages with `OUT (FD),A` at A = 0x14, 0x10, 0x13 (7C1B..7C4F in bank 5, and the ISR at B70B
-  writes 0x13), so the ports are 0x14FD, 0x10FD and 0x13FD. A 128K Spectrum decodes them all as 7FFD. The Next also
-  decodes 0x13FD as 1FFD (A15..A12 = 0001, A1 = 0), so bit 0 selects special paging and the game crashes into
-  stripes as it starts (JNext and CSpect, 2026-11-30, both builds). Both builds clear NR 0x82 bit 3 (port 1FFD
-  decoding off) in the loader's setup; 7FFD then takes every write, as on a 128K. The software verify cannot see
-  this (its 128K model decodes the ports as a 128K), so the boot check requires the bit to be clear.
+- Paging: the game pages with `OUT (FD),A` at A = 0x14, 0x11, 0x10, 0x13 (7C18..7C4D in bank 5, and the IM 2
+  handler at B709 / B710), so the ports are 0x10FD..0x14FD. A 128K Spectrum decodes them all as 7FFD. A Next
+  (zxnext.vhd) decodes them as 1FFD when 1FFD decoding is on (A15..A12 = 0001), and as 7FFD only when 1FFD
+  decoding is off and the timing is not +3 (A14 = 0). The first fix (NR 0x82 bit 3 cleared) played in JNext but
+  crashed on ENTER on the owner's Next (2026-11-30), so the cause there is not proven (+3 timing is the likely one).
+  Both builds now send every paging write to 0x7FFD (A14 = 1, decoded as 7FFD under every timing and 1FFD
+  setting) with seven alt ROM hooks; the verify checks each hook writes the original's value to 0x7FFD, once.
+- IM 2: I = 0xB6 and the handler is B701 from the vector at B6FF. A real Next puts 0xFF on the bus at the
+  interrupt acknowledge (zxnext.vhd, unless a hardware IM 2 device answers). CSpect puts 0x00, so its vector is
+  B600 (game data, 0x302D) and every build, the original too, runs off into the ROM at the first interrupt after
+  ENTER. The CSpect checks wrote 01 B7 at B600 in the emulator's memory only; the builds do not change it.
 - ROM use: 47 ROM PCs (0x028E..0x22CA) and reads of the font pages 0x3D..0x3F; nothing executes
   in 0x3800..0x3FFF, so the hook area is free.
 
@@ -54,13 +60,16 @@ nothing behind.
 
 ## Design
 
-- Setup (0xD000, the converter's setup_call): NR 0x82 &= 0xF7 first (both builds: `fairlight.paging_fix`, the
-  plain build's `PagingFix` patch has only this setup), then Layer 2 as below.
+- Setup (0xD000, the converter's setup_call, Colour only): Layer 2 as below.
+- Paging hooks h_pg1..h_pg7 (both builds; the plain build's patch is `FairlightPatch(paging_only=True)`, only
+  these sites): the original's `LD` (A or (0xB733)), then `OUT (C),A` with BC = 0x7FFD, then the original's
+  next instruction; R by RLEAVE -11.
 - Hooks (alt ROM 0x386E..0x3D00, body table at 0x3C00, setup at 0xD000):
   - h_row at the composer row's end (site E4DA) mirrors the row onto Layer 2, 8 pixels per screen byte,
     through the 0x123B write-over window, then rejoins the original at E4DD with every register,
     R, and the stack as the original.
-  - h_clear (E5BA) and h_title (7C3B) clear the six Layer 2 pages with zxnDMA, then rejoin.
+  - h_clear (E5BA) and h_title (7C3B) clear the six Layer 2 pages with zxnDMA through slot 4 with
+    interrupts held off (IFF put back from `LD A,I`), so the IM 2 handler never sees a Layer 2 page there.
   - h_obj / h_hud / h_hud3 set the mode (NR 0x7F) on for the object pass, off for the HUD's calls.
 - R: RENTRY / RLEAVE k with k = o - m - 6 (original M1s from site to target minus hook M1s after
   RLEAVE): h_row -8, h_clear and h_title -7, mode hooks -6. Speed is latched and restored with the
@@ -87,6 +96,12 @@ nothing behind.
 | ED44 | C3 E4 E3 (the object pass) | h_obj, mode on | E3E4 |
 | ECA0 | CD E4 E3 (HUD item box) | h_hud, mode off | E3E4 |
 | EC3F / EC72 | CD / C3 F3 E3 (HUD text / icons) | h_hud3, mode off | E3F3 |
+| 7C18 / 7C21 / 7C2F (bank 5) | 32 33 B7 D3 FD (LD (B733),A / OUT (FD),A) | h_pg1..3 | 7C1D / 7C26 / 7C34 |
+| 7C46 / 7C4D (bank 5) | 3E 13 / 3E 10, D3 FD | h_pg4, h_pg5 | 7C4A / 7C51 |
+| B709 / B710 (bank 2, IM 2 handler) | 3E 13 / 3A 33 B7, D3 FD | h_pg6, h_pg7 | B70D / B715 |
+
+Both builds have the paging rows; the others are Colour only. The bytes a site replaces after its JP are 0x00
+(never run: the verify fails a jump into them).
 
 The patch checks the site bytes (profile signature) and requires 7FFD & 0x17 = 0x10.
 
@@ -104,22 +119,27 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
 
 ## Evidence and limitations
 
-- Verify (`fairlight.verify`, the whole recording, 102,512 frames, 6 minutes): 1,630,453 hooks, 0 failures,
+- Verify (`fairlight.verify`, the whole recording, 102,512 frames, 6 minutes): 1,815,316 hooks (184,863 paging), 0 failures,
   80 billion Layer 2 bytes compared, 8 room attributes. Method: at every hook the patched run must equal the
   original in every register including R, every RAM write (scratch bytes below SP allowed and
   counted), MMU slot 4, port 0x123B, speed and I/O; the whole 48K Layer 2 must equal a model built
   from the original's own writes after every hook.
 - Unit tests: body table; 400 random rows against the model; ABI at 4 speeds x IFF x 8 R values on
-  collected states (896 cases); negative controls (pass switch ignored on pass-off rows; RLEAVE -8 -> -7) are
+  collected states (1,792 cases) and 70 paging cases, plus paging port and paging R controls; negative controls (pass switch ignored on pass-off rows; RLEAVE -8 -> -7) are
   both caught.
-- Boot check: both builds, with and without NEXLOAD, reach the game's state with NR 0x82 bit 3 clear; a build
-  without the paging fix is caught (negative control in `auto`).
-- JNext (headless, core model, 2026-11-30): before the fix both builds crashed as the game paged; with it both play
-  through the 128K intro into the first room, the player walks and fights, LIFE counts down. Colour: the figures
-  are white over the cyan room with no trail behind a moving figure; Plain: the original's cyan figures. CSpect
-  showed the same crash but does not model NR 0x82, so it cannot show the fix.
+- Paging: every paging hook writes the original's value to 0x7FFD once and nothing else (verify and 70 unit
+  cases); negative controls with the port 0x13FD and with RLEAVE -10 are caught.
+- Boot check: both builds, with and without NEXLOAD, reach the game's state.
+- Real Next (owner, 2026-11-30): the NR 0x82 builds crashed on ENTER. CSpect (MCP debugger): the crash there is
+  its IM 2 bus byte (Facts); single-stepping showed the first interrupt after ENTER jumping to 0x302D. With B600
+  patched in emulator memory both current builds play past ENTER through the intro into the first room; Colour
+  white figures, no trail. The same check found h_title / h_clear running the DMA clear with interrupts on and
+  slot 4 on a Layer 2 page; they now hold interrupts off there. JNext (headless, 2026-11-30): both current builds
+  play through the intro into the first room.
 - Limits: R can be off by one on hardware if an interrupt lands between `ld a,r` and `ld r,a`
-  (the hooks run with interrupts as the original). Hardware untested; JNext covered the intro and one room only.
+  (the hooks run with interrupts as the original). The verify runs each hook whole, so it cannot see an
+  interrupt inside a hook; the DMA clear is the one place that mattered (slot 4) and is now closed. These builds
+  are untested on hardware; the emulators covered the intro and one room only.
 
 ## Lessons
 
@@ -129,9 +149,15 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
 - [kb lesson.model-skips-boot-stub: the boot stub runs the game's entry PC itself] The boot check stopped in the stub at 0xC085; bisect the boot limit to the tail step and require more steps. Demonstrated.
 - [local: the composer's row start is on top of the stack at E4DA] A fixture that pushed the return address first read the wrong row start; the hook reads it at SP+22 after its own pushes. Demonstrated by the unit tests.
 - [tool nextboot.boot] A game PC inside the loader stub's range: the shared automap and NEXLOAD boot checks stopped at 0xC085 inside the stub (bank 10 at C000), so both builds failed; `boot(after=)` now counts the stop only after the start-up tail. Demonstrated; canary passes.
-- [local: a 128K game that pages through port xxFD with A = 0x1x is decoded as 1FFD on the Next] Fairlight's
-  `OUT (FD),A` with A = 0x13 set special paging; the software verify passed and JNext crashed. Check every paging
-  OUT's full port against 1FFD (A15..A12 = 0001, A1 = 0) and clear NR 0x82 bit 3 when it matches. Demonstrated in JNext.
+- [local: a 128K game that pages through port xxFD with A15..A12 = 0001 and A14 = 0 is not 7FFD on a Next] Clearing
+  NR 0x82 bit 3 fixed it in JNext but not on the owner's Next (crash on ENTER), since 7FFD with A14 = 0 also needs
+  non-+3 timing. Send the value to 0x7FFD from a hook instead of relying on port decoding. Demonstrated in JNext
+  and CSpect; hardware pending.
+- [local: CSpect's IM 2 vector byte is 0x00, a real Next's 0xFF] An IM 2 game whose table is not a full 257-byte
+  table crashes in CSpect at the first interrupt; read the vector word at I*256 before blaming a patch.
+  Demonstrated by single-stepping in CSpect.
+- [local: an interrupt can land inside a hook] The verify runs hooks whole; a hook that remaps a slot the game's
+  IM 2 handler uses must hold interrupts off and put IFF back. Found in CSpect (slot 4 left on a Layer 2 page).
 - [kb lesson.rzx-own-start-snapshot: the RZX's embedded snapshot is the input] The user chose it; it starts in play, so the recording's first frame is the first verified frame.
 
 ## Technique use
@@ -148,17 +174,22 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
 - hand-rolled: [tool nextboot.boot] The engine's boot check bisects to the tail step (fairlight._boot_to_game); the shared checks now take `after=` instead.
 - environment: [local: one JNext process per card image] Two JNext runs at once failed with the card in use; play
   checks ran one at a time.
+- environment: [local: CSpect's IM 2 bus byte and stale breakpoints] Every build crashed in CSpect until B600 was
+  patched in its memory; breakpoints set before load_nex sometimes survived at shifted addresses and needed
+  clearing one by one.
 - scratch: [none: surveys and previews kept outside the repo in C:\1NEXT\fairlight_survey with their outputs] Not reusable by another game as they stand.
 
 ## Stage log
 
 2026-11-29: intake from the RZX's own snapshot, survey of the composer and screen writers, hooks,
 verifier, unit tests with negative controls, boot checks, full-recording verify, record and stamp.
-2026-11-30: JNext and CSpect showed both builds crashing (port 1FFD decoding); NR 0x82 paging fix in both builds,
-boot check and negative control, JNext play check of both builds, re-verify and re-stamp.
+2026-11-30: JNext and CSpect showed both builds crashing (port 1FFD decoding); NR 0x82 paging fix, JNext play
+check, re-stamp. The owner's Next crashed on ENTER with it; replaced by seven paging hooks writing 0x7FFD,
+the verifier taught paging I/O and interrupt-time sites, the DMA clear made interrupt-safe after a CSpect debug
+session, CSpect and JNext play checks of both builds, re-verify and re-stamp.
 
 ## Next session
 
-Stage: software complete, JNext play checked. Next: run both builds on a Next (figures in colour, no stray pixels when
+Stage: software complete, CSpect and JNext play checked. Next: run both builds on a Next past ENTER (figures in colour, no stray pixels when
 figures move, room changes clear, title clean). Then per-object colours (hook at 0xEE8D) if the
 owner wants more than one colour per room.

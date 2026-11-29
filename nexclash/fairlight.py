@@ -40,8 +40,20 @@ SITES = (
     (0xEC3F, 'cdf3e3', 'h_hud3', 0xCD),     # CALL 0xE3F3: HUD text
     (0xEC72, 'c3f3e3', 'h_hud3', 0xC3),     # JP 0xE3F3: HUD icons
     (0x7C3B, '2100c0', 'h_title', 0xC3),    # LD HL,0xC000 (bank 5): the title picture's copy to the screen
+    # paging (both builds): OUT (FD),A at A = 0x1n is 1FFD on a Next; the hooks write the value to 0x7FFD
+    (0x7C18, '3233b7d3fd', 'h_pg1', 0xC3),  # LD (0xB733),A / OUT (FD),A (bank 5)
+    (0x7C21, '3233b7d3fd', 'h_pg2', 0xC3),
+    (0x7C2F, '3233b7d3fd', 'h_pg3', 0xC3),
+    (0x7C46, '3e13d3fd', 'h_pg4', 0xC3),    # LD A,0x13 / OUT (FD),A
+    (0x7C4D, '3e10d3fd', 'h_pg5', 0xC3),    # LD A,0x10 / OUT (FD),A
+    (0xB709, '3e13d3fd', 'h_pg6', 0xC3),    # the IM 2 handler (bank 2): LD A,0x13 / OUT (FD),A
+    (0xB710, '3a33b7d3fd', 'h_pg7', 0xC3),  # the IM 2 handler: LD A,(0xB733) / OUT (FD),A
 )
-TARGET = {0xE4DA: 0xE4DD, 0xE5BA: 0xE5BD, 0x7C3B: 0x7C3E, 0xED44: 0xE3E4, 0xECA0: 0xE3E4, 0xEC3F: 0xE3F3, 0xEC72: 0xE3F3}
+TARGET = {0xE4DA: 0xE4DD, 0xE5BA: 0xE5BD, 0x7C3B: 0x7C3E, 0xED44: 0xE3E4, 0xECA0: 0xE3E4, 0xEC3F: 0xE3F3, 0xEC72: 0xE3F3,
+          0x7C18: 0x7C1D, 0x7C21: 0x7C26, 0x7C2F: 0x7C34, 0x7C46: 0x7C4A, 0x7C4D: 0x7C51, 0xB709: 0xB70D, 0xB710: 0xB715}
+PAGING = (0x7C18, 0x7C21, 0x7C2F, 0x7C46, 0x7C4D, 0xB709, 0xB710)
+INNER = {0x7C1B: 0x7C18, 0x7C24: 0x7C21, 0x7C32: 0x7C2F, 0x7C48: 0x7C46, 0x7C4F: 0x7C4D, 0xB70B: 0xB709, 0xB713: 0xB710}
+ISR = {0xB709, 0xB710, 0xB70B, 0xB713}      # the IM 2 handler's sites: they can land inside any other site's run
 MODE = {0xED44: 1, 0xECA0: 0, 0xEC3F: 0, 0xEC72: 0}
 COMPOSER = (0xE3E4, 0xE3F3)
 WRITES = (0xE4A0, 0xE4D9)               # the composer's two screen writes (LD (HL),A)
@@ -105,18 +117,31 @@ def body(attr):
 
 
 def sites(syms):
+    """(site, original bytes, new bytes): the new instruction, then 0x00 over the rest of the replaced bytes (never
+    run: the hooks rejoin after them; verify flags a jump into them)."""
     out = []
     for a, old, sym, op in SITES:
         old = bytes.fromhex(old)
-        out.append((a, old, bytes([op]) + syms[sym].to_bytes(2, 'little')))
+        new = bytes([op]) + syms[sym].to_bytes(2, 'little')
+        out.append((a, old, new + bytes(len(old) - len(new))))
     return out
+
+
+def io_ok(pc, ref_io, got_io):
+    """The hook's port writes against the original's: none at a colour site; at a paging site the original's one
+    OUT (FD),A (port A * 256 + 0xFD, value A) and the hook's one write of the same value to 0x7FFD."""
+    if pc not in PAGING:
+        return not ref_io and not got_io
+    return (len(ref_io) == 1 and ref_io[0][0] == ref_io[0][1] << 8 | 0xFD and
+            got_io == [(0x7FFD, ref_io[0][1])])
 
 
 class FairlightPatch:
     name = 'Fairlight: figures in colour on Layer 2 (alt ROM row mirror)'
 
-    def __init__(self, prof=None, bodies=None):
-        """bodies: {attribute: colour} over body() (tests, a later owner choice)."""
+    def __init__(self, prof=None, bodies=None, paging_only=False):
+        """bodies: {attribute: colour} over body() (tests, a later owner choice). paging_only: the plain build, only
+        the paging sites patched (the alt ROM image is the same, nothing else of it runs), no Layer 2 setup."""
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -137,14 +162,16 @@ class FairlightPatch:
         hi[ROM_ORG - 0x2000:ROM_END - 0x2000] = self.code
         self.page = bytes(hi)
         self.extra_banks = {12: self.page + bytes(8192)}
-        self.stub_extra = bytes.fromhex(h['setup'])
-        self.setup_call = self.syms['setup']
+        self.stub_extra = b'' if paging_only else bytes.fromhex(h['setup'])
+        self.setup_call = None if paging_only else self.syms['setup']
+        if paging_only:
+            self.name = 'Fairlight: the original, its paging writes sent to port 0x7FFD (alt ROM hooks)'
         self.hook_page_data = b''
         self.uses_printer_buffer = False
         self.keep_printer_buffer = True        # the game's data at 0x5B00: the stub puts it back after NEXLOAD
         self.tail_addr = None
         self.max_tail = None
-        self.sites = sites(self.syms)
+        self.sites = [x for x in sites(self.syms) if not paging_only or x[0] in PAGING]
 
     def image(self):
         """The alt ROM image (0x0000-0x3FFF) the hooks run in, the register block aside."""
@@ -156,9 +183,9 @@ class FairlightPatch:
             raise ValueError('Fairlight patch expects the 128K snapshot')
         if snap.port7ffd & 0x17 != 0x10:
             raise ValueError('snapshot must select ROM 1 (48K BASIC) and bank 0 at C000')
-        banks = {k: bytearray(snap.banks[k]) for k in (0, 5)}
+        banks = {k: bytearray(snap.banks[k]) for k in (0, 2, 5)}
         for a, old, new in self.sites:
-            b = banks[0 if a >= 0xC000 else 5]
+            b = banks[0 if a >= 0xC000 else 2 if a >= 0x8000 else 5]
             cur = bytes(b[a & 0x3FFF:(a & 0x3FFF) + len(old)])
             if cur != old:
                 raise ValueError('unexpected code at 0x%04X (%s, expected %s)' % (a, cur.hex(), old.hex()))
@@ -167,41 +194,9 @@ class FairlightPatch:
             snap.banks[k] = bytes(b)
 
 
-NR82_KEEP = 0xF7                        # NR 0x82 AND mask: bit 3 off = port 1FFD not decoded
-
-
-def paging_fix():
-    """NR 0x82 &= NR82_KEEP, the same bytes as the colour setup's first lines. The game pages with OUT (FD),A at
-    A = 0x10, 0x13, 0x14 (7C1B..7C4F, the ISR at B70B); a 128K Spectrum decodes them as 7FFD, the Next decodes 0x13FD
-    as 1FFD (special paging) and both builds crashed as the game started (JNext, CSpect, 2026-11-30)."""
-    from . import z80tonex as zt
-    return zt.read_nextreg(0x82) + bytes([0xE6, NR82_KEEP]) + zt.nextreg_a(0x82)
-
-
-class PagingFix:
-    """The plain build's only change: a stub setup that turns port 1FFD decoding off (paging_fix). The game's
-    bytes are the original's."""
-    name = 'Fairlight: the original, port 1FFD decoding off (NR 0x82 bit 3)'
-
-    def __init__(self):
-        from . import z80tonex as zt
-        self.stub_extra = paging_fix() + bytes([0xC9])          # RET
-        self.setup_call = zt.STUB_ORG + 0x1000
-        self.hook_page_data = b''
-        self.extra_banks = {}
-        self.uses_printer_buffer = False
-        self.keep_printer_buffer = True
-        self.tail_addr = None
-        self.max_tail = None
-
-    def apply(self, snap):
-        pass
-
-
 def build(z80, nex, quiet=False, plain=False):
     from . import z80tonex
-    return z80tonex.convert(z80, nex, patch=PagingFix() if plain else FairlightPatch(), quiet=quiet,
-                            keep_printer_buffer=True)
+    return z80tonex.convert(z80, nex, patch=FairlightPatch(paging_only=plain), quiet=quiet, keep_printer_buffer=True)
 
 
 # ---------------------------------------------------------------------------------------------- the model
@@ -320,6 +315,16 @@ class Overlay:
             self.w[a] = v
 
 
+class _Ports:
+    """The original instructions' port writes."""
+
+    def __init__(self):
+        self.io = []
+
+    def write_port(self, regs, port, v, *x):
+        self.io.append((port, v))
+
+
 class Runner:
     """One persistent simulator each for the hooks (alt ROM, z80n) and for the original instructions."""
 
@@ -334,11 +339,14 @@ class Runner:
         self.view.model = self.model
         self.ov = Overlay()
         self.ref = Simulator(self.ov, {})
+        self.ref_ports = _Ports()
+        self.ref.set_tracer(self.ref_ports)
 
     def original(self, base, regs, pc):
         """The original instructions from the site to its target -> (registers, RAM writes)."""
         o, s = self.ov, self.ref
         o.base, o.w = base, {}
+        self.ref_ports.io = []
         s.registers[:] = list(regs)
         n = 0
         while n == 0 or s.registers[24] != TARGET[pc]:
@@ -379,7 +387,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
       NR $07 (the caller's speed back), no other port, no ROM write;
     - Layer 2: the hooks' Layer 2 (persisting over the whole replay) against an independent model built from the
       composer's own screen writes (0xE4A0 / 0xE4D9: value, D, C, the row's pass switch) in the mode of the site
-      that entered the composer; compared whole (48K) after every hook;
+      that entered the composer; compared whole (48K) after every hook but the paging hooks, which must leave
+      Layer 2 unchanged (the IM 2 handler's can run in the middle of a row, before its row hook);
+    - the IM 2 handler's sites keep their own site tracking, so an interrupt inside another site's run is not a
+      jump into a changed instruction;
     - every composer entry (0xE3E4 / 0xE3F3) comes from a mode site (no unhooked caller).
     -> (Counter, examples[, states]); failure keys end in '!'."""
     from .martianoids import trace
@@ -388,9 +399,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     states = []
     run = Runner(patch)
     model = bytearray([TRANS]) * 49152
-    st = {'mode': 0, 'armed': False, 'last': None}
+    st = {'mode': 0, 'armed': False, 'last': None, 'isr': None}
     seen = Counter()
-    pcs = set(TARGET) | {a + k for a in TARGET for k in (1, 2)} | set(COMPOSER) | set(WRITES)
+    pcs = set(TARGET) | {a + k for a, old, _, _ in SITES for k in range(1, len(old) // 2)} | set(COMPOSER) | set(WRITES)
 
     def fail(key, detail):
         c[key + '!'] += 1
@@ -420,13 +431,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             st['armed'] = False
             st['last'] = pc
             return
+        key = 'isr' if pc in ISR else 'last'
         if pc not in TARGET:
+            if INNER.get(pc) == st[key]:
+                st[key] = pc                        # the original's own OUT (FD),A after its LD
+                c['original paging writes'] += 1
+                return
             if pc in (0xE4DB, 0xE4DC) and st['last'] in (0xE4DA, 0xE4DB):
                 st['last'] = pc                     # the original's own INC C / INC H after POP HL
                 return
             fail('jump into a changed instruction', {'pc': pc, 'frame': frame})
             return
-        st['last'] = pc
+        st[key] = pc
         if pc in MODE:
             st['mode'], st['armed'] = MODE[pc], True
         if pc in (0xE5BA, 0x7C3B):
@@ -436,6 +452,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             states.append((pc, regs, bytes(peek(a) for a in range(65536))))
         ref, ref_w = run.original(mem, regs, pc)
         speed = run.model.nr[7]
+        l2_before = bytes(run.l2) if pc in PAGING else None
         got, got_w, n = run.hook(mem, regs, pc)
         c['hook instructions'] += n
         d = _regs_differ(ref, got)
@@ -455,13 +472,17 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fail('port 0x123B not restored', {'pc': pc, 'frame': frame, 'value': m.p123b})
         if m.nr[7] != speed:
             fail('speed not restored', {'pc': pc, 'frame': frame, 'value': m.nr[7], 'wanted': speed})
-        if m.io:
-            fail('extra game I/O', {'pc': pc, 'frame': frame, 'io': m.io[:4]})
+        if not io_ok(pc, run.ref_ports.io, m.io):
+            fail('game I/O differs', {'pc': pc, 'frame': frame, 'original': run.ref_ports.io[:4], 'hook': m.io[:4]})
         if run.view.bad:
             fail('hook memory map', {'pc': pc, 'frame': frame, 'what': run.view.bad[:4]})
         if pc in MODE and m.nr.get(0x7F) != MODE[pc]:
             fail('mode differs', {'pc': pc, 'frame': frame, 'value': m.nr.get(0x7F)})
-        if run.l2 != model:
+        if l2_before is not None:
+            if run.l2 != l2_before:
+                fail('paging hook wrote Layer 2', {'pc': pc, 'frame': frame})
+            c['Layer 2 unchanged checks'] += 1
+        elif run.l2 != model:
             diff = [i for i in range(49152) if run.l2[i] != model[i]]
             fail('Layer 2 differs', {'pc': pc, 'frame': frame, 'pixels': len(diff),
                                      'first': [(i >> 8, i & 255, model[i], run.l2[i]) for i in diff[:4]]})
@@ -469,7 +490,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         c['hooks'] += 1
         c['hooks at 0x%04X' % pc] += 1
         c['R comparisons'] += 1
-        c['Layer 2 bytes compared'] += 49152
+        c['Layer 2 bytes compared'] += 49152 if l2_before is None else 0
         if pc == 0xE4DA:
             run_attrs.add(peek(ROOM_ATTR))
         if progress and c['hooks'] % 100000 == 0:
@@ -574,6 +595,20 @@ def negative_controls(patch, c):
     broken.page = bytes(page)
     r, m, _ = rows[0] if rows else _row_state(random.Random(3))
     c['R negative detected' if 15 in _row_case(broken, r, m, 1)[0] else 'R negative missed!'] += 1
+    pg = patch.syms['h_pg1'] - ROM_ORG
+    for what, old, new in (('paging port', bytes([0x01, 0xFD, 0x7F]), bytes([0x01, 0xFD, 0x13])),   # LD BC,0x13FD
+                           ('paging R', bytes([0xC6, 0xF5]), bytes([0xC6, 0xF6]))):               # RLEAVE -11 -> -10
+        broken = copy.copy(patch)
+        code = bytearray(patch.code)
+        at = code.index(old, pg)
+        code[at:at + len(old)] = new
+        broken.code = bytes(code)
+        page = bytearray(patch.page)
+        page[ROM_ORG - 0x2000:ROM_END - 0x2000] = broken.code
+        broken.page = bytes(page)
+        d, _, iok = _pg_case(broken, 0x7C18, *_pg_state(random.Random(11), 0x7C18))
+        caught = not iok if what == 'paging port' else 15 in d
+        c[what + ' negative detected' if caught else what + ' negative missed!'] += 1
 
 
 def unit_tests(patch, states, neg=True):
@@ -622,12 +657,44 @@ def unit_tests(patch, states, neg=True):
                     if any(not (sp - 64 <= a < sp) and got_w.get(a) != ref_w.get(a) for a in set(got_w) | set(ref_w)):
                         c['ABI RAM differs!'] += 1
                     m = run.model
-                    if m.nr[7] != speed or m.nr.get(0x54) != 4 or m.p123b != P_SHOW or m.io or run.view.bad:
+                    if (m.nr[7] != speed or m.nr.get(0x54) != 4 or m.p123b != P_SHOW or run.view.bad or
+                            not io_ok(pc, run.ref_ports.io, m.io)):
                         c['ABI machine state!'] += 1
                     c['ABI cases'] += 1
+    for i in range(70):
+        pc = PAGING[i % len(PAGING)]
+        d, bad, iok = _pg_case(patch, pc, *_pg_state(rng, pc))
+        if d:
+            c['paging registers differ!'] += 1
+        if bad:
+            c['paging RAM differs!'] += 1
+        if not iok:
+            c['paging I/O differs!'] += 1
+        c['paging cases'] += 1
     if neg:
         negative_controls(patch, c)
     return c
+
+
+def _pg_state(rng, pc):
+    """A random state at a paging site: (regs, mem)."""
+    mem = bytearray(rng.getrandbits(8) for _ in range(65536))
+    for a, old, _ in sites(load_profile_syms()):
+        mem[a:a + len(old)] = old
+    regs = [rng.getrandbits(8) for _ in range(24)] + [0, 0, rng.getrandbits(1), 2]
+    regs[15] = rng.choice((0, 1, 126, 127, 128, 129, 254, 255, rng.getrandbits(8)))
+    regs[12], regs[13], regs[24], regs[25] = 0x6300, 0, pc, 0
+    return regs, mem
+
+
+def _pg_case(p, pc, regs, mem):
+    """One paging site through the original and the hook -> (register differences, RAM differences, I/O ok)."""
+    run = Runner(p)
+    ref, ref_w = run.original(mem, regs, pc)
+    got, got_w, _ = run.hook(mem, regs, pc)
+    sp = got[12]
+    bad = [a for a in set(got_w) | set(ref_w) if not (sp - 64 <= a < sp) and got_w.get(a) != ref_w.get(a)]
+    return _regs_differ(ref, got), bad, io_ok(pc, run.ref_ports.io, run.model.io) and not run.view.bad
 
 
 # ---------------------------------------------------------------------------------------------- boot check
@@ -650,7 +717,7 @@ def _boot_to_game(nextboot, nex, pc, nexload, tail_addr):
 def boot_check(nex, z80, patch):
     """The converter's loader, with and without NEXLOAD, to the snapshot's PC: registers (R included), the mapped
     48K against the (patched) snapshot (the start-up tail excepted), the banks not mapped, the engine's banks and
-    the alt ROM image with the register block. patch None: the plain build. -> [problem]."""
+    the alt ROM image with the register block. patch: the build's (paging_only for the plain build). -> [problem]."""
     from . import nextboot, z80tonex as zt
     s = zt.Z80Snapshot(str(z80))
     slot1 = patch.slot1 if patch else None
@@ -681,8 +748,6 @@ def boot_check(nex, z80, patch):
     for nexload in (False, True):
         st = _boot_to_game(nextboot, str(nex), s.pc, nexload, tail_addr)
         bad += [('loader', nexload) + tuple(x) for x in st['bad']]
-        if st['nr'].get(0x82, 0xFF) & 0x08:
-            bad.append(('NR 0x82 bit 3: port 1FFD decoded', nexload))
         bad += [('register', nexload, i, v, st['R'][i]) for i, v in want.items()
                 if (bool(st['R'][i]) != bool(v) if i == 26 else st['R'][i] != v)]
         for a in range(0x4000, 0x10000):
@@ -701,8 +766,8 @@ def boot_check(nex, z80, patch):
 # ---------------------------------------------------------------------------------------------- auto
 
 def auto(a, z80, name, out, say):
-    """Plain build (the original, unchanged) and the colour build, boot checks, the differential verify on each
-    `a.rzx` (`a.quick` = frames), unit tests with the negative controls. -> True on PASS."""
+    """Plain build (the original, its paging writes sent to 0x7FFD) and the colour build, boot checks, the
+    differential verify on each `a.rzx` (`a.quick` = frames), unit tests with the negative controls. -> True on PASS."""
     from . import z80tonex as zt
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -715,18 +780,12 @@ def auto(a, z80, name, out, say):
     patch = None
     for label, suffix, plain in (('Plain', '', True), ('Colour', '_colour', False)):
         nex = out / (name + suffix + '.nex')
-        patch = None if plain else FairlightPatch()
-        zt.convert(str(z80), str(nex), quiet=True, patch=PagingFix() if plain else patch, keep_printer_buffer=True)
+        patch = FairlightPatch(paging_only=plain)
+        zt.convert(str(z80), str(nex), quiet=True, patch=patch, keep_printer_buffer=True)
         bad = boot_check(nex, z80, patch)
         ok &= not bad
         say('%-10s: %s %s boot %s' % (label, nex.name, hashlib.md5(nex.read_bytes()).hexdigest(),
                                       'OK' if not bad else str(bad[:3])))
-    neg = out / (name + '_no_paging_fix.nex')      # negative control: without the fix the boot check must object
-    zt.convert(str(z80), str(neg), quiet=True, keep_printer_buffer=True)
-    caught = any(b[0].startswith('NR 0x82') for b in boot_check(neg, z80, None))
-    neg.unlink()
-    ok &= caught
-    say('Negative  : no paging fix %s' % ('detected' if caught else 'NOT DETECTED'))
     states = []
     for rec in list(getattr(a, 'rzx', None) or []):
         c, ex, st = verify(patch, rec, stop=getattr(a, 'quick', None), collect=2,

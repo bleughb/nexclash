@@ -51,26 +51,26 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "Plain and Colour boot checks with and without NEXLOAD, NR 0x82 bit 3 clear (port 1FFD decoding off; a build without it is caught); Colour: the whole recording, every hook exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, 0x123B, speed and I/O, and the whole 48K Layer 2 equal to a model from the original's own writes after every hook; unit tests with two negative controls."
+  "note": "Plain and Colour boot checks with and without NEXLOAD; the whole recording, every hook (the seven paging hooks included) exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, 0x123B, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD), Colour's whole 48K Layer 2 equal to a model from the original's own writes after every non-paging hook, Layer 2 unchanged by every paging hook; unit tests (ABI at IFF 0/1, paging cases) with four negative controls."
  },
  "outputs": {
   "plain": {
    "file": "fairlight.nex",
-   "md5": "4d5bec5997895932182a8e2f1ba8dd73"
+   "md5": "f7d686f74bea69e15f96f7fe0fef06f1"
   },
   "colour": {
    "file": "fairlight_colour.nex",
-   "md5": "772cf0232df50a032fa450c0dc62cad3"
+   "md5": "d1253acb62c04e29d9247db2fc91c085"
   }
  },
  "repro": [],
  "status": {
   "title": "Fairlight",
   "engine_col": "fairlight (fairlight.md)",
-  "build": "fairlight.nex: the original game bytes, port 1FFD decoding off (NR 0x82 bit 3: the game's OUT (FD),A at A=0x13 is 1FFD on a Next); fairlight_colour.nex: the same fix, room as the original, figures and objects in a body colour per room on a Layer 2 overlay above the ULA, no clash.",
-  "software": "auto: whole-recording differential verify (exact R/RAM/Layer 2 after every hook), unit tests with negative controls, boot checks both builds with the NR 0x82 check and its negative control. JNext (2026-11-30): both builds play through the intro into the first room.",
-  "hardware": "untested (JNext only)",
-  "next": "Hardware look check of the colour build; per-object colours (hook at 0xEE8D) if wanted."
+  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off); fairlight_colour.nex: the same, room as the original, figures and objects in a body colour per room on a Layer 2 overlay above the ULA, no clash.",
+  "software": "auto: whole-recording differential verify (exact R/RAM/I/O after every hook, Layer 2 model), unit tests with negative controls, boot checks both builds. CSpect and JNext (2026-11-30): both builds play past ENTER through the intro into the first room (CSpect with its IM 2 bus byte 00 worked around in emulator memory).",
+  "hardware": "untested: the earlier NR 0x82 builds crashed on ENTER on the owner's Next; these builds not yet tried",
+  "next": "Run both builds on a Next past ENTER into play; then per-object colours (hook at 0xEE8D) if wanted."
  },
  "checks": [
   "asm2profile:fairlight"
@@ -116,17 +116,17 @@
   {
    "application": "fairlight.r",
    "check": "fairlight.verify over the whole recording + unit_tests ABI/negative controls",
-   "scope": "fairlight128.rzx, every frame: every hook's return exact in all registers incl. R and RAM; RLEAVE -8 -> -7 control caught.",
+   "scope": "fairlight128.rzx, every frame: every hook's return exact in all registers incl. R and RAM, paging hooks' port write; RLEAVE -8 -> -7, paging port and paging R controls caught.",
    "evidence": "games/fairlight.md#evidence-and-limitations",
    "status": "pass",
-   "build": "4d5bec59"
+   "build": "f7d686f7"
   }
  ],
  "checked": {
   "deps": {
-   "asm/fairlight_hooks.asm": "320ad600aa57c42e",
+   "asm/fairlight_hooks.asm": "494cd050b027d8bc",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/fairlight.json": "f693cb2ec541cb21",
+   "docs/profiles/fairlight.json": "521e0f26e0ffc32e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -136,7 +136,7 @@
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "463929ff13a3c6ab",
-   "nexclash/fairlight.py": "60cc0db5b0234f7e",
+   "nexclash/fairlight.py": "c2f82f731fdc7715",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -161,16 +161,16 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "0e24b2c7f0adc3f5",
+   "recipe": "fd3949ccf335f9ce",
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-11-30"
  },
  "verified": {
   "deps": {
-   "asm/fairlight_hooks.asm": "320ad600aa57c42e",
+   "asm/fairlight_hooks.asm": "494cd050b027d8bc",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/fairlight.json": "f693cb2ec541cb21",
+   "docs/profiles/fairlight.json": "521e0f26e0ffc32e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -180,7 +180,7 @@
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "463929ff13a3c6ab",
-   "nexclash/fairlight.py": "60cc0db5b0234f7e",
+   "nexclash/fairlight.py": "c2f82f731fdc7715",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -205,7 +205,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "0e24b2c7f0adc3f5",
+   "recipe": "fd3949ccf335f9ce",
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-11-30"
