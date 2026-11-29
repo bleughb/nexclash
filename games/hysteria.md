@@ -2,9 +2,9 @@
 
 ## Next session
 
-Stage 2, round 6. The 2 MB diagnostic matches the complete recording and both 1,200-field retail routes in the OverSpec core. The stock toolkit gate still fails. The checked target is the plain conversion. The owner's NXC is the round 5 diagnostic.
+Stage 2, round 7. The 2 MB diagnostic passes the stock JNext pace comparisons and the exact OverSpec routes and recording. A second game started from the title fails the sprite pixel check on its first picture. The checked target is the plain conversion. The owner's NXC is the round 5 diagnostic.
 
-Resume on `add-hysteria`. Compare the first stock JNext update with the original, starting at the native wait exit and first ground repaint. The JNext interrupt gaps and O-route soak need investigation. Private route profiles, scripts, machine snapshots and traces are in `pilot/runs/hysteria/to-test/tmp/round6`.
+Resume on `add-hysteria`. Compare the native and sprite game-over paths at $8F61 and $8F3B. Test a second keyboard game after the title returns. Check the first opening records, the ownership mask, the visible slots and the refresh register. The paired run and input schedules are in `pilot/runs/hysteria/to-test/tmp/round7`.
 
 ## Target and startup
 
@@ -89,26 +89,25 @@ The original's 48K ULA stalls screen accesses at phases the accelerated instruct
 
 ### Round 6 measurements
 
-The original 48K snapshot selects the contention-paced hooks. A raster DMA measures the phase at the scroll. The builder generates 69,888 sky/middle hold counts from the PAL bus schedule and 75 foreground tiles for the native stack, glyph and sprite writes. Two CTC pairs measure accelerated draw work and schedule the late native logic at the same horizontal position. The renderer prepares the next mask after retaining the current picture. The recording selects the original 128K profile.
+The retail build projected scroll contention from raster phase, but credited a fixed cost per timer read. Both retail routes and the recording matched the OverSpec figures below. In stock JNext, state first differed at updates 119, 113 and 117 (P, O, recording). The longest IRQ gaps grew from 39.9 to 59.9 ms on retail and from 40.5 to 60.8 ms on the recording start. The O-route soak exposed a text hook that hid the interrupt vectors. Moving mask access to the top window fixed that path. All three 300-field flicker checks passed.
 
-| OverSpec check | Retail P | Retail O | Recording |
-|---|---:|---:|---:|
-| Identical completed screens and ownership masks | 443 | 443 | 8,545 |
-| Matching update timestamps | 443 | 443 | 8,545 |
-| Matching interrupt timestamps and PCs | 746 | 746 | 10,363 |
-| Matching beeper edges and timestamps | 5,343 | 6,603 | 79,858 |
-| Correct owned-pixel observations | 1,202,460 | 1,273,900 | 40,693,337 |
+### Round 7 measurements
 
-The stock JNext 1.1.104 pace check reached update 443 in both members of each pair. Its first state difference was at update 119 on P, 113 on O and 117 on the recording start. It used 100 comparable updates in each case. The whole, quiet, busy and worst penalties were +0.06%, 0.00%, +0.34%, +0.34% on both retail routes and +0.03%, -0.02%, +0.24%, +0.24% on the recording start. The longest IRQ gaps were 59.9 ms on retail and 60.8 ms on the recording start. Their originals reached 39.9 and 40.5 ms. All three exceed the allowed 5 ms increase. The recording-start toolkit comparison reuses the recorded keys in free-running play. The separate RZX replay checks all 18,952 input frames.
+Both snapshot builds now project the native drawing work from the live game data and wait for an absolute counter target. The scroll reads the raster once per update and locates the line edge. The object loop has no counter reads. On-chip bank 7 holds the timer code and its temporary stack. The recording build preserves the rest of bank 7 and checks that the clock area is free. Its 128K PAL tables use 228 T states per line. The hook reads the hardware contention setting when it chooses the tables.
 
-During the O-route soak, a printer interrupt entered the low pages used for the ownership mask. The retail text hooks now leave the vectors visible and use the 48K top bank window for the mask. The game returns to the CHOOSE menu after that transition. Each 300-field flicker check reported zero transient frames.
+Both 1,200-field retail routes match 443 pictures and 746 IRQs. All 5,343 P and 6,603 O beeper events match on their original ticks. The full replay matches all 8,545 pictures, 10,363 IRQs and 79,858 beeper events. All 3,230,684 game screen reads match. On crowded recorded frames a coarse timer sample can arrive inside the final delay. The 128K hook has a short delay path for that case.
 
-The retail NEX has MD5 `45a5d24be8239e79735b486f1835684e`. The recording NEX still has MD5 `c297136ddcc74bb314890d4cf19a673f`. Both startup paths and scratch guards pass. Physical Next play and a release NXC remain open.
+Stock JNext reaches all 443 update samples with matching game state on each route. The longest IRQ gaps for original and sprites both measure 39.9 ms on retail and 40.5 ms on the recording start. The existing RZX driver freezes the startup contention setting and supplies recorded interrupt boundaries. Free-running tests let the hardware apply the requested video timing and contention.
 
+The sampled hit effect at $A184 reads two screen bytes and writes one per group. Its 16 rows have 288 contended bus accesses. The tables account for those accesses at their native phases. For example, the projected and original draw at 128K update 1,667 now both take 67,702 T states at the original entry phase. Moving the foreground tables out of the last RAM banks leaves room for a two-bank NXC menu.
+
+The game-over transition still changes timing. The native and sprite builds enter $8F61 together, but the sprite build reaches $8F3B 652,768 master ticks late after the game-over text. Restoring the native printer calls in a test control recovers all 20,931 beeper edges and 3,458 IRQs in the 5,500-field run. A trial that also switches the display back to the native screen fails to initialize the next game safely.
+
+A fresh start after game over exposes incorrect sprite pixels in the checkout. With the 128K recording keys, the first is at update 2,016, byte $489E, pixel (240,96). The game owns no pixel there. Through 8,500 fields the checkout accumulates 133,329 wrong pixel observations, 12,857 wrong colours and 3,602 mask bit errors. Both builds reach a second game. The stamp still covers the plain conversion. Retail NEX MD5 is `6424cf9e3862f91951f71c7e1d9f106c`. Recording NEX MD5 is `2aee3031814e7bf72db1fd3b5c49133f`.
 
 ## Patch menu
 
-The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 1,432,832-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
+The private diagnostic targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 1,678,592-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
 
 ## Cheats
 
@@ -163,3 +162,5 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 2026-11-28. Stage 2, round 5. Full recording timing passed. Free-running retail timing remains the release blocker. Delivered the checked diagnostic and both optional trainers.
 
 2026-11-28. Stage 2, round 6. Retail contention passes both 1,200-field OverSpec routes. Release is blocked by the stock toolkit pace and interrupt results.
+
+2026-11-28. Stage 2, round 7. Both retail routes and the recording pass their exact comparisons. The staged 2 MB diagnostic boots from its NXC menu. Game-over timing and second-game sprite ownership block release.

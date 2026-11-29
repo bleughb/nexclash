@@ -66,8 +66,7 @@ class HysteriaPatch:
     def _prepare(self, retail):
         hooks = load_profile(retail)["hooks"]
         syms = {name: int(addr, 16) for name, addr in hooks["syms"].items()}
-        if retail:
-            syms["finish"] = syms["finish_uc"]
+        syms["finish"] = syms["finish_uc"]
         self.retail_setup = syms["setup_retail"]
         self.gates = bytes.fromhex(hooks["rom"])
         self.scratch = bytes.fromhex(hooks["scratch"])
@@ -92,14 +91,18 @@ class HysteriaPatch:
             work[groups + attr] = group << 4
         mask = bytearray(8192)
         self.extra_banks = {}
-        if retail:
-            # Private sprite attributes follow the pattern buffer in MMU page 32.
-            mask[0x1B00:0x1C40] = bytes((0, 0, 0, 64, 128)) * 64
-            directories, banks = hysteria_pace.tables()
-            self.extra_banks.update(banks)
-            for name, indices in directories.items():
-                offset = 8192 + syms[name] - 0x8000
-                work[offset:offset + len(indices)] = indices
+        # Private sprite attributes follow the pattern buffer in MMU page 32.
+        mask[0x1B00:0x1C40] = bytes((0, 0, 0, 64, 128)) * 64
+        # The raster sampler and its stack use on-chip bank 7 RAM.
+        clock = bytes.fromhex(hooks["clock"])
+        clock_bank = bytearray(16384)
+        clock_bank[0x1B00 : 0x1B00 + len(clock)] = clock
+        self.extra_banks[7] = bytes(clock_bank)
+        directories, banks = hysteria_pace.tables(retail)
+        self.extra_banks.update(banks)
+        for name, indices in directories.items():
+            offset = 8192 + syms[name] - 0x8000
+            work[offset:offset + len(indices)] = indices
         self.extra_banks[16] = bytes(mask) + bytes(lookup)
         # Pages 34..41 hold the 128 possible ULA ink/paper/brightness pairs.
         # Each high nibble of coverage and image bits expands to four pixels.
@@ -140,6 +143,14 @@ class HysteriaPatch:
             raise ValueError("unexpected Hysteria scratch area at b900")
         if sha256(snap.banks[2][0xE79:0xE99]).hexdigest() != MESSAGE_HASH:
             raise ValueError("unexpected Hysteria transition script at 8e79")
+        if snap.is128:
+            # Preserve the recording's shadow screen and every byte outside
+            # the private clock and stack area above its attributes.
+            bank = bytearray(snap.banks[7])
+            if any(bank[0x1B00:0x2000]):
+                raise ValueError("unexpected Hysteria bank 7 clock or stack area")
+            bank[0x1B00:0x2000] = self.extra_banks[7][0x1B00:0x2000]
+            self.extra_banks[7] = bytes(bank)
         changes = {2: [(pos, self.scratch)]}
         for addr, old, new, name in self.sites:
             bank = bank_numbers[(addr - 0x4000) // 16384]
@@ -180,6 +191,8 @@ def is_hysteria(snap):
     if snap.machine not in ("48K", "128K"):
         return False
     if sha256(bytes(snap.memory[GATES:0x6300])).hexdigest() not in GATE_DIGESTS:
+        return False
+    if snap.machine == "128K" and any(snap.memory.banks[7][0x1B00:0x2000]):
         return False
     scratch_size = len(load_profile(retail=snap.machine == "48K")["hooks"]["scratch"]) // 2
     if any(snap.memory[SCRATCH : SCRATCH + scratch_size]):

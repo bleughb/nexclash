@@ -61,7 +61,10 @@
   "docs/profiles/hysteria.json",
   "asm/hysteria_retail.asm",
   "asm/hysteria_pace.asm",
-  "docs/profiles/hysteria_retail.json"
+  "docs/profiles/hysteria_retail.json",
+  "asm/hysteria_recording.asm",
+  "asm/hysteria_project.asm",
+  "asm/hysteria_clock.asm"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm"
@@ -82,52 +85,55 @@
   "asm2profile:hysteria",
   "asm2profile:hysteria_retail"
  ],
- "excluded": "Stage 2. The plain conversion passes. The diagnostic exceeds the toolkit interrupt-gap limit on both retail routes and the recording start.",
+ "excluded": "Stage 2. Starting a second game from the title produces incorrect sprite pixels. The game-over printer also changes interrupt and beeper timing.",
  "status": {
   "build": "Plain rebuild and sprite diagnostic",
-  "software": "Full RZX replay and both 1,200-field OverSpec retail runs match every update, interrupt, beeper edge and completed picture. JNext loses game-state lockstep on all three comparisons.",
+  "software": "Both 1,200-field retail routes and the full RZX match every measured update, IRQ, beeper event and picture. The stock JNext pace comparisons pass. The first picture of a second game fails the pixel check.",
   "hardware": "Untested",
-  "next": "Recover JNext lockstep on retail P/O and the recording start. The longest IRQ gaps exceed the originals by 20.0/20.0/20.3 ms."
+  "next": "Restore native game-over and title timing. Reinitialize sprite slots, the ownership mask and opening capture on a second start, then repeat the two-game check."
  },
  "diagnostic": {
   "command": "python -m nexclash.hysteria INPUT.z80 OUTPUT.nex",
-  "retail_nex_md5": "45a5d24be8239e79735b486f1835684e",
-  "archive_nex_md5": "c297136ddcc74bb314890d4cf19a673f",
-  "nxc_md5": "ed97967284d68c58c6386db4c499747e",
+  "retail_nex_md5": "6424cf9e3862f91951f71c7e1d9f106c",
+  "archive_nex_md5": "2aee3031814e7bf72db1fd3b5c49133f",
+  "nxc_md5": "9f8a01657c1be4562237abf1cf950a02",
   "build_screen": "nex",
   "trainers": [
    "Infinite energy",
    "Move after contact"
   ],
   "required_next_memory_mb": 2,
-  "nxc_note": "The test NXC is the round 5 diagnostic. Round 6 has no packaged NXC."
+  "nxc_note": "Round 7 staged diagnostic. The owner's test folder still has the round 5 diagnostic, MD5 ed97967284d68c58c6386db4c499747e."
  },
  "feasibility": {
   "decision": "Keep the sprite build diagnostic. The plain conversion is the rebuild target.",
-  "next_experiment": "Measure the DMA publication and timer-reading costs at the first stock JNext update. Compare $8EC3 to $8ECC and the draw accounting at $8EEA. Keep the retail text hooks away from the interrupt-vector pages.",
+  "next_experiment": "Start another game after game over with hardware IRQ delivery. Check the opening capture and the next published mask against the native frame. The first 128K mismatch is at $489E, pixel (240,96), on update 2016.",
   "pacing": {
    "coverage": "18,952 recording frames. Separate 1,200-field retail runs with real interrupt delivery.",
-   "result": "All 8,544 recording update intervals and all 442 per retail route match in OverSpec. Stock JNext loses lockstep at P 119, O 113, recording 117. Candidate IRQ gaps reach 59.9/59.9/60.8 ms against 39.9/39.9/40.5.",
+   "result": "Both retail routes and the full RZX match original update, IRQ and beeper timestamps. Stock JNext has no excess IRQ gap on any route. The 128K game-over printer reaches $8F3B 652,768 master ticks late in free-running play.",
    "evidence": [
-    "games/hysteria.md#round-6-measurements"
+    "games/hysteria.md#round-7-measurements"
    ]
   },
   "dependencies": {
-   "coverage": "3,230,684 ordered screen reads and 8,545 completed gameplay pictures.",
-   "result": "All 8,545 recorded and 886 retail pictures match native waits in OverSpec. Zero sprite colour, ownership, stale-slot or ordered recording screen-read differences.",
+   "coverage": "3,230,684 ordered reads and 8,545 completed gameplay pictures in the recording. A separate 8,500-field test starts a second game.",
+   "result": "The recording and both retail routes pass. The second game from the 128K title shows a sprite pixel where the ownership mask is empty.",
    "evidence": [
-    "games/hysteria.md#round-6-measurements"
+    "games/hysteria.md#round-7-measurements"
    ]
   }
  },
  "checked": {
   "deps": {
-   "asm/hysteria_hooks.asm": "15dce3e2060efef7",
-   "asm/hysteria_pace.asm": "15385b546a53863a",
-   "asm/hysteria_retail.asm": "c8be7b6ec0f168e1",
+   "asm/hysteria_clock.asm": "a85d797c7e00006d",
+   "asm/hysteria_hooks.asm": "d325271e86c8810b",
+   "asm/hysteria_pace.asm": "86f043ebe490c638",
+   "asm/hysteria_project.asm": "603893c115aa3c30",
+   "asm/hysteria_recording.asm": "c730c5e3da617241",
+   "asm/hysteria_retail.asm": "ccb274c1736039c7",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/hysteria.json": "7e7b4578a7a73fd0",
-   "docs/profiles/hysteria_retail.json": "02ca68b32f02b13d",
+   "docs/profiles/hysteria.json": "28be16159ee11f2e",
+   "docs/profiles/hysteria_retail.json": "9c749aa6e23a6489",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -139,9 +145,9 @@
    "nexclash/engines.py": "3036aa3001429b18",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "c3bf61e1142550fb",
+   "nexclash/hysteria.py": "48968f08d91b1824",
    "nexclash/hysteria_atlas.py": "ef98f161ac2bc5d7",
-   "nexclash/hysteria_pace.py": "549a50a456dd1539",
+   "nexclash/hysteria_pace.py": "4b9e889132c2d3d2",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
@@ -162,7 +168,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d33e0bf12042df0d",
+   "recipe": "32199a731859e592",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"

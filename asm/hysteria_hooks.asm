@@ -105,24 +105,15 @@ rom_end:
 ; Leave both low-memory pages visible to the ISR. The native 48K top bank
 ; is bank 0. Repeat the page write to preserve both NEXTREG instruction times.
         MACRO GLYPH_ENTER
-        IFDEF HYSTERIA_RETAIL
         PUSH_RENDER_STATE
         nextreg $56,32
         nextreg $56,32
         set 7,h
-        ELSE
-        SAVE
-        res 6,h
-        ENDIF
         ENDM
         MACRO GLYPH_LEAVE
-        IFDEF HYSTERIA_RETAIL
         nextreg $56,0
         nextreg $56,0
         POP_RENDER_STATE
-        ELSE
-        RESTORE
-        ENDIF
         ENDM
 
 ; Low part of MMU 3 is available before the common game gateways.
@@ -132,17 +123,17 @@ bootstrap:
         push de
         push ix
         push iy
-        HLIB_SPEED_IN_ABC native_speed
-        ld bc,$193b
-        ld a,$57                ; counter, rising edge, reset/load, IRQ off
+        ld bc,$243b
+        ld a,7
         out (c),a
-        ld a,91
-        out (c),a
-        dec b
-        ld a,$07                ; timer, 16 master clocks, reset/load, IRQ off
-        out (c),a
-        xor a
-        out (c),a               ; 256 counts per wrap
+        inc b
+        in a,(c)
+        and 3
+        ld (native_speed),a
+        nextreg 7,2
+        nextreg $55,14
+        call bank_start
+        nextreg $55,5
         nextreg $50,32
         nextreg $51,33
 start_records:
@@ -187,29 +178,14 @@ resume_opening:
         ld bc,896
         call $9194
         push hl
-        ld bc,$193b
-.coarse:in a,(c)
-        cp 1
-        jr nz,.coarse
-        dec b
-.fine:  in a,(c)
-        cp 144
-        jr c,.fine
-        cp 216
-        jr nc,.fine
-        ld hl,0
-        ld d,h
-        ; At distances 33*i, the counter loses 2*i plus one for each
-        ; sample that crosses the starting 16-tick prescaler phase.
-        DUP 16
-        in e,(c)
-        add hl,de
-        jp $+3
-        EDUP
-        ld de,3602
-        add hl,de
-        call delay_hl
-        ; Stop both timer channels before handing back the CPU.
+        nextreg $55,14
+        ld hl,375475&65535
+        ld (bank_due),hl
+        ld a,375475>>16
+        ld (bank_due+2),a
+        call bank_wait
+        nextreg $55,5
+        ld bc,$183b
         ld a,3
         out (c),a
         inc b
@@ -367,7 +343,6 @@ boot_return:
 leave_gate:
         nextreg $53,30
         jp leave_level
-        IFDEF HYSTERIA_RETAIL
         ORG $b948
 finish_uc:
         nextreg $53,30
@@ -378,11 +353,7 @@ finish_out_uc:
 normal_out_uc:
         nextreg $53,11
         jp $919f
-        ENDIF
 scratch_end:
-        IFNDEF HYSTERIA_RETAIL
-        SAVEBIN "hy_scratch.bin",$b900,scratch_end-$b900
-        ENDIF
 
         ORG $6300
 ; The borrowed screen/source stack is confined to the native drawing pass.
@@ -391,7 +362,17 @@ fast_begin:
         ; A38A replaces AF, BC, DE, HL and IX before reading them.
         ld a,r
         ld (initial_r),a
-        HLIB_SPEED_IN_ABC native_speed
+        ld bc,$243b
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (native_speed),a
+        nextreg 7,2
+        nextreg $55,14
+        call bank_start
+        nextreg $55,5
         nextreg $50,32
         ; Sample the beam at the exit from the EI wait. Only the bottom
         ; border has room for the bitmap and the full sprite attribute burst.
@@ -430,7 +411,14 @@ after_first_ground:
         push de
 ground_time:
         ld hl,0
-        call delay_hl
+        nextreg $55,14
+        ld de,-3103
+        add hl,de
+        ld (bank_due),hl
+        xor a
+        ld (bank_due+2),a
+        call bank_wait
+        nextreg $55,5
         pop de
         pop hl
         ld a,(initial_r)
@@ -444,12 +432,26 @@ ground_time:
         jp begin_end
 fast_end:
         R_START
-        call meter_stop
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        nextreg $51,31
+        call project_late
+        nextreg $51,$ff
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+
         push af
         push hl
         nextreg $51,31
         call restore_stripes
-        IFDEF HYSTERIA_RETAIL
         push bc
         push de
         nextreg $54,31
@@ -457,20 +459,14 @@ fast_end:
         nextreg $54,4
         pop de
         pop bc
-        ENDIF
         nextreg $51,$ff
         pop hl
         pop af
         HLIB_SPEED_OUT native_speed
         R_END 11
-        IFNDEF HYSTERIA_RETAIL
-        jp normal_end
-        ELSE
         jp normal_out_uc
-        ENDIF
 bolt_draw:
         R_START
-        call meter_0
         SAVE
         ld (destination),hl
         push hl
@@ -498,7 +494,6 @@ bolt_draw:
         dec c
         jr nz,.row
         RESTORE
-        call meter_open
         R_END 12
         jp bolt_end
 .byte:  ld (hl),255
@@ -530,7 +525,6 @@ clear_line:
 ; until the companion is done. The return gates occupy the same addresses in both pages.
 standard_draw:
         R_START
-        call meter_20
         ld (source),hl
         exx
         ld (destination),hl
@@ -547,20 +541,15 @@ standard_draw:
 .width: ld (width),a
         xor a
         ld (solid),a
-        IFDEF HYSTERIA_RETAIL
         nextreg $54,31
-        call figure_stalls
         nextreg $54,4
-        ENDIF
         call draw
         RESTORE
         ld ($aaba),sp
-        call meter_open
         R_END 10
         jp regular_end
 large_draw:
         R_START
-        call meter_20
         ld (source),hl
         exx
         ld (destination),hl
@@ -575,12 +564,10 @@ large_draw:
         call draw
         RESTORE
         ld ($aaba),sp
-        call meter_open
         R_END 10
         jp giant_end
 raw_draw:
         R_START
-        call meter_20
         ld (source),hl
         exx
         ld (destination),hl
@@ -595,12 +582,10 @@ raw_draw:
         call draw
         RESTORE
         ld ($aaba),sp
-        call meter_open
         R_END 10
         jp raw_end
 sampled_draw:
         R_START
-        call meter_20
         SAVE
         ld hl,$def0
         ld (source),hl
@@ -615,7 +600,6 @@ sampled_draw:
         call draw
         RESTORE
         ld ($aaba),sp
-        call meter_open
         R_END 10
         jp effect_end
 
@@ -632,13 +616,9 @@ draw:
 ; and the lower stripe can move one byte sideways independently.
 ground_clear:
         R_START
-        call meter_10
         SAVE
-        IFDEF HYSTERIA_RETAIL
         nextreg $54,31
-        call ground_stalls
         nextreg $54,4
-        ENDIF
         ld a,($a388)
         cp 4
         ld hl,$1062       ; y 152, byte 2
@@ -648,7 +628,6 @@ ground_clear:
         call clear_strip
         RESTORE
         ld hl,$88ba
-        call meter_open
         R_END 11
         jp ground_end
 sky_clear:
@@ -735,23 +714,47 @@ reset_tiles:
 ; Protect visible patterns until the attribute list switches at the wait exit.
 present:
         R_START
-        SAVE
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        ld bc,$243b
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        push af
+        nextreg 7,2
+        nextreg $50,32
+        nextreg $51,33
         call meter_prep
         call prepare_frame
-        IFDEF HYSTERIA_RETAIL
         call stage_mask
-        ENDIF
         call meter_settle
         RESTORE
         R_END 11
-        IFNDEF HYSTERIA_RETAIL
-        jp present_end
-        ELSE
         jp finish_out_uc
-        ENDIF
 leave_level:
         R_START
-        SAVE
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        ld bc,$243b
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        push af
+        nextreg 7,2
+        nextreg $50,32
+        nextreg $51,33
         call meter_prep
         nextreg $51,31
         call stage_message
@@ -779,6 +782,21 @@ prepare_frame:
         ld a,l
         cp 192
         jr c,.scan
+        ld a,(slots)
+        ld b,a
+        ld a,(last_slots)
+        cp b
+        jr nc,.larger
+        ld a,b
+.larger:or a
+        jr nz,.length
+        inc a
+.length:ld d,a
+        ld e,5
+        mul d,e
+        ld (attribute_dma+5),de
+        ld a,b
+        ld (last_slots),a
         ; The beeper wait leaves screen RAM and ownership unchanged.
         ; Keep these attributes staged until the original wait returns.
         nextreg $55,5
@@ -794,11 +812,11 @@ prepare_frame:
         rrca
         add a,$62
         ld (standing_col+1),a
-        ld hl,607
+        ld hl,5792*8
         ld a,($a388)
         cp 4
         jr c,.offset
-        ld de,-7               ; JR C vs INC L, seven extra clock ticks saved
+        ld de,-8               ; JR C vs INC L, seven extra clock ticks saved
         add hl,de
 .offset:ex de,hl
         ld a,($8ad0)
@@ -812,7 +830,7 @@ prepare_frame:
         jr z,.ground_time
         ex de,hl
         push de
-        ld de,7*57
+        ld de,8*57
         add hl,de
         pop de
         ex de,hl
@@ -823,10 +841,10 @@ prepare_frame:
         cp (hl)
         jr nz,.ground_time
         ex de,hl
-        ld de,7*339
+        ld de,8*339
         dec c
         jr z,.rotates
-        ld de,7*344
+        ld de,8*344
 .rotates:add hl,de
         ex de,hl
 .ground_time:
@@ -849,50 +867,20 @@ paced_scroll:
         R_START
         push af
         push bc
-        HLIB_SPEED_IN_ABC native_speed
-        push hl
-        push de
-        ld bc,$193b
-        ld a,$57
-        out (c),a
-        ld a,($8ad0)
-        IFDEF HYSTERIA_RETAIL
-        ld a,0             ; keep the native load above for the DMA sample phase
-        ELSE
-        add a,52
-        ENDIF
-        out (c),a
-        dec b
+        ld bc,$243b
         ld a,7
         out (c),a
-        xor a
-        out (c),a
-        nextreg $50,32
-        IFNDEF HYSTERIA_RETAIL
-        nextreg $55,43
-        ld hl,mask_dma
-        ld bc,(mask_dma_end-mask_dma)*256+$6b
-        otir
+        inc b
+        in a,(c)
+        and 3
+        ld (native_speed),a
+        nextreg 7,2
+        push hl
+        push de
+        nextreg $55,14
+        call bank_scroll
         nextreg $55,5
-        nextreg $51,33
-        push ix
-        push iy
-standing_col:
-        ld hl,$1062
-        ld bc,16*256+28
-        call clear_strip
-        ld ix,standing_shape
-        call collect_shape
-        pop iy
-        pop ix
-        ENDIF
-        ld bc,$243b
-        ld a,$1f
-        out (c),a
-        ld hl,raster_dma
-        ld bc,(raster_dma_end-raster_dma)*256+$6b
-        otir
-        IFDEF HYSTERIA_RETAIL
+        nextreg $50,32
         nextreg $51,31
         call phase_retail
         ld a,(ready)
@@ -900,13 +888,9 @@ standing_col:
         call z,stage_mask
         xor a
         ld (ready),a
-        ENDIF
         push de
         nextreg $51,31
         call early_stripes
-        IFNDEF HYSTERIA_RETAIL
-        call scroll_deadline
-        ENDIF
         nextreg $51,$ff
         pop de
         nextreg $50,$ff
@@ -936,11 +920,24 @@ restore_scroll_end:
 repaint_fast:
         R_START
         nextreg 7,3
-        call meter_start
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        nextreg $51,31
+        call project_draw
+        nextreg $51,$ff
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
         R_END 11
         jp repaint_end
 
-        IFDEF HYSTERIA_RETAIL
 ready: db 0
 stage_mask:
         nextreg $55,43
@@ -968,22 +965,29 @@ standing_col:
         ld a,1
         ld (ready),a
         ret
-        ENDIF
 border_window:
         ld bc,$243b
-        ld a,$1f
-        out (c),a
-        ld hl,beam_dma
-        ld bc,(beam_dma_end-beam_dma)*256+$6b
-        otir
-        ld a,(raster+63)
-        ld e,a
-        ld bc,$243b
+.read:  ld bc,$243b
         ld a,$1e
         out (c),a
         inc b
         in a,(c)
         and 1
+        ld d,a
+        dec b
+        ld a,$1f
+        out (c),a
+        inc b
+        in e,(c)
+        dec b
+        ld a,$1e
+        out (c),a
+        inc b
+        in a,(c)
+        and 1
+        cp d
+        jr nz,.read
+        or a
         jr z,.low
         ld a,e
         cp 29
@@ -1714,6 +1718,7 @@ hide_all:
         cp 128
         jr nz,.loop
         ret
+last_slots: db 0
 standing_shape: ds 3
 scroll_pads: dw 6755,7391,9140
 meter_start:
@@ -1863,14 +1868,7 @@ pattern_dma:
         dw $005b
         db $82,$cf,$87
 pattern_dma_end:
-        IFNDEF HYSTERIA_RETAIL
-attributes:
-        DUP 64
-        db 0,0,0,$40,$80
-        EDUP
-        ELSE
 attributes EQU $1b00
-        ENDIF
 nonempty: db 0
 pattern EQU $1a00
         ALIGN 256
@@ -1957,18 +1955,11 @@ setup_retail:
         jr nz,.zeros
         jp setup
 setup_end:
-        IFNDEF HYSTERIA_RETAIL
-        SAVEBIN "hy_rom.bin",$6208,rom_end-$6208
-        SAVEBIN "hy_work.bin",$6000,$2000
-        SAVEBIN "hy_setup.bin",setup,setup_end-setup
-        ENDIF
 
         ORG $2000
 early_stripes:
         call init_patterns
-        IFDEF HYSTERIA_RETAIL
         jr clear_low_only
-        ENDIF
 clear_bands:
         ld hl,$00c2
         ld bc,32*256+28
@@ -1976,9 +1967,7 @@ clear_bands:
         ld hl,$0843
         ld bc,56*256+27
         call clear_strip
-        IFDEF HYSTERIA_RETAIL
 clear_low_only:
-        ENDIF
         ld a,($a389)
         and 4
         rrca
@@ -2045,9 +2034,6 @@ scroll_deadline:
         out (c),a
         ret
         ASSERT $ < $2100
-        IFNDEF HYSTERIA_RETAIL
-        SAVEBIN "hy_aux.bin",$2000,$100
-        ENDIF
         ORG $8100
 ; All source data is in the upper 20K. MMU 4 is available after selection.
 ; The mask and screen-tile index are in slots 0 and 1.
@@ -2549,14 +2535,9 @@ clock_result:
         ret
 aux_start:
         call clock_reset
-        IFDEF HYSTERIA_RETAIL
         ld hl,(paper_holds)
         ld (native_total),hl
         ld hl,0
-        ELSE
-        ld hl,0
-        ld (native_total),hl
-        ENDIF
         ld (native_total+2),hl
         call clock_read
         ld de,4
@@ -2603,14 +2584,10 @@ aux_stop:
         ld a,(native_total+2)
         adc a,0
         ld (native_total+2),a
-        IFNDEF HYSTERIA_RETAIL
-        ; A:HL is the original uncontended duration in 3.5 MHz T states.
-        ELSE
         call decor_stalls
         ld hl,(native_total)
         ld a,(native_total+2)
         ; A:HL is the original contended duration in 3.5 MHz T states.
-        ENDIF
         DUP 3
         add hl,hl
         rla
@@ -2630,41 +2607,9 @@ aux_stop:
         ld (credit+2),a
         jp clock_stop
 aux_prep:
-        IFDEF HYSTERIA_RETAIL
         jp remember_finish
-        ELSE
-        jp clock_reset
-        ENDIF
 ; Spend the unused native duration after preparation, before the real wait.
 aux_settle:
-        IFNDEF HYSTERIA_RETAIL
-        ld hl,(credit)
-        ld a,(credit+2)
-        bit 7,a
-        jr nz,.end
-        ld de,7970
-        or a
-        sbc hl,de
-        sbc a,0
-        ld (target),hl
-        ld (target+2),a
-.loop:  call clock_read
-        ex de,hl
-        ld b,a
-        ld hl,(target)
-        or a
-        sbc hl,de
-        ld a,(target+2)
-        sbc a,b
-        jr c,.end
-        or a
-        jr nz,.loop
-        ld a,h
-        cp 24
-        jr nc,.loop
-        call delay_hl
-.end:   jp clock_stop
-        ELSE
         call wait_finish
         ld a,3
         ld bc,$183b
@@ -2672,7 +2617,6 @@ aux_settle:
         inc b
         out (c),a
         ret
-        ENDIF
 resume_tick: dw 0
 native_total: ds 4
 elapsed: ds 3
@@ -2779,11 +2723,6 @@ level_capture_aux EQU $2000+($-$8000)
         ld a,$c3
         ld (opening_init),a
         ret
-        IFDEF HYSTERIA_RETAIL
 
         INCLUDE "hysteria_pace.asm"
-        ENDIF
 claim_end:
-        IFNDEF HYSTERIA_RETAIL
-        SAVEBIN "hy_claim.bin",$8100,claim_end-$8100
-        ENDIF
