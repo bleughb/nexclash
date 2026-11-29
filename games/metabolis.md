@@ -2,7 +2,7 @@
 
 ## Next session
 
-Stage 2. Round 8 remains the retained renderer. In cold title sample 76, actor 2's black interior covers actor 1's ink at (71,129). The original shows cyan. An opaque black mask contradicts 285 title samples. A private bitmap-based mask matched all 2,134 title and 236 encounter samples. Player/item pixels, cold wipe reads and update 51 still fail. See the round 9 pilot REPORT.md.
+Stage 2, owner test copy. Round 10 composes overlaps from the live bitmap as the original's XOR plot shows them. The owner menu patch comes from `python -m nexclash.metabolis GAME.z80 -o Metabolis.nxc` (the tape picture `metabolis.scr` beside the game). Open: one platform crossing (archive cut 22,438) shows 4 wrong composed samples in 2 of 31 frames; the release record, registry entry, full verify and stamp.
 
 ## Inputs and plain boot
 
@@ -140,6 +140,21 @@ The title uses the native stack and read-only Sinclair ROM. The first room wipe 
 The player and both IX actors use hardware sprites with the source colours and enclosed black lines. The independent title and gameplay image probes matched 605 and 900 visible slot samples. The 600-update pace gate passed in every measured window, the 15-minute soak reached play, and the 300-frame flicker check found zero transients. All four trainer combinations passed from the title and a mid-game continuation.
 
 The diagnostic matched the first 2,064 update frames. It reached update 2,065 at frame 9,502 versus 9,501 and completed 5,495 of 7,344 original updates. Both screens matched at the held wipe return. At the next video sample, the room draws differed by 60 pixels and 15 attributes. At frame 2,540 the platform draws two source rows. By 2,568 its accumulated XOR changes cover a 15 by 17 area and cross a solid scenery row. In the attract recording the native title player paint changed ink outside the player on 467 stores. The two short sprite-layer comparisons do not establish a clean composed title or whole-recording erasure.
+
+## Round 10
+
+The player and IX actors take each overlap pixel from the live bitmap: set bits show the figure ink, enclosed clear bits stay opaque black, as the original's XOR plot shows them. Builds from the TOSEC dump and the held title: MD5 `f120facd7d0b2f40f9a58765a0dba0e0` and `7be580c4ac38e07b19c9c54e17dc1641`.
+
+| Check | Result |
+|---|---|
+| Overlaps | Cold title 2,134 pixels in 61 of 300 frames, player/actor 236, player/item 3, archive cuts 11,816 and 19,608: zero wrong. Archive renderer replay: 194,520 overlap samples, zero wrong. |
+| Platform crossing, archive cut 22,438 | 4 wrong composed samples in frames 30 and 31 of 31 (black where the original shows cyan, both bitmaps equal). Open. |
+| Wipes | Cold 514,373 reads and 514,316 stores, held 86,016 and 86,016: zero differences. |
+| Boot, first room | 53 restored tail bytes, original CPU, stack and ROM; 14 room samples equal. |
+| Pace | 600 update-locked updates: -0.01% overall, -0.05% quiet third, +0.02% busy third, worst window +0.21%; state equal at every update; longest interrupt gap 39.9 ms both. |
+| Flicker | 300 frames: no transients, no out-of-step frames. |
+| Trainers | No life-force loss (D7D9 2A to C9) and Steady heartbeat (D5C0 3D to B7): all four builds boot, 0/1/1/2 changed bytes, play from frame 983, life/heart 27/14, 30/14, 27/15, 30/15. |
+| Owner patch | Metabolis.nxc from the TOSEC dump: all four selections rebuild the expected banks and the tape picture; OverSpec showed the picture while patching and reached play with both cheats off and both on. |
 
 ## Trainers
 

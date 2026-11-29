@@ -323,6 +323,12 @@ rising_done:
 rising_resume:
     nextreg $51,$ff
     jp $f1a7
+publish_walk_return:
+    nextreg $54,4
+    jp $d3bc
+publish_lift_return:
+    nextreg $54,4
+    jp $daf4
 finish:
     ASSERT finish+20 < $3d00
     SAVEBIN "metabolis_rom.bin",start,finish-start
@@ -341,7 +347,7 @@ HSTK:
 ; wraparound and mutable-code sources use the two-byte guarded reader.
 enter_plot:
     HLIB_SPEED_IN plot_speed
-    call sprite_plot
+    call prepare_plot
     push af
     push hl
     ld a,h
@@ -479,7 +485,7 @@ read_hl:
     jr c,.plain
 .lookup:
     ; Recover displaced game code bytes from the sparse lookup.
-    ; Page directory at $8000, masks at $8100+, saved original bytes at $9700.
+    ; Page directory at $8000, masks at $8100+, saved original bytes at $9B00.
     push hl
     ld l,h
     ld h,$80
@@ -494,7 +500,7 @@ read_hl:
     or a
     jr z,.miss
     ld l,a
-    ld h,$97
+    ld h,$9b
     ld e,(hl)
     pop hl
     nextreg $54,4
@@ -995,7 +1001,7 @@ work_flash:
     ld a,d
     or e
     jr nz,.loop
-    ret
+    jp frame_flash
 
 ; Known fixed HUD destinations. The original source of the LDIR is in slot 5.
 work_hud_copy:
@@ -1324,6 +1330,9 @@ enable_native_game:
     nextreg $55,30
     jp install_hook_rom
 after_rom_install:
+    nextreg $54,39
+    call mask_reset
+    nextreg $54,4
     nextreg $55,5
     call sprite_setup
     ld hl,boot_exit_original
@@ -1430,6 +1439,7 @@ sprite_plot:
     xor a
     ld (rows_left),a
     ld (scene_pending),a
+    ld (mask_after_plot),a
     push bc
     push de
     push hl
@@ -1595,6 +1605,7 @@ sprite_plot:
     ; Each live slot owns its hardware patterns. A different actor cannot
     ; evict the pattern currently on screen. The player uses 32 half-patterns
     ; and each IX actor uses 16, including its four spawn phases.
+    ld (mask_source_offset),hl
     push hl
     add hl,hl
     add hl,hl
@@ -1605,6 +1616,9 @@ sprite_plot:
     ld a,c
     jr nz,.actor_pattern
     and 31
+    cp 30
+    jr c,.lookup
+    sub 2
     jr .lookup
 .actor_pattern:
     and 15
@@ -1686,30 +1700,17 @@ sprite_plot:
     and $40
     or $80
     nextreg $39,a
-    ld a,(sprite_slot)
-    or a
-    jr z,.done
-    ld b,1
-    jr .pair
+    call record_mask
+    jr .done
 .hide:
-    ld a,(sprite_slot)
-    nextreg $34,a
-    nextreg $38,0
-    or a
-    jr z,.done
-    ld b,0
-.pair:
-    push ix
-    nextreg $54,38
-    call actor_pair
-    nextreg $54,4
-    pop ix
+    call record_mask.hide
 .done:
     pop hl
     pop de
     pop bc
     pop af
     ret
+mask_source_offset: dw 0
 sprite_graphic: dw 0
 sprite_pattern: db 0
 sprite_cache: ds 128,0
@@ -1769,6 +1770,10 @@ vertical_effect:
 
 clear_effects:
     push af
+    ld a,$6d
+    ld ($ecf4),a
+    nextreg $54,39
+    call mask_reset
     push hl
     push de
     push bc
@@ -1843,9 +1848,6 @@ snapshot_setup:
 ; fixed delays below preserve the HALT phase on both tested bus models.
     ORG $2d00
 title_entry:
-    ld ($ff7a),hl
-    ld a,e
-    ld ($ff7e),a
     ld (title_sp),sp
     ld sp,$3d00
     push af
@@ -1853,6 +1855,10 @@ title_entry:
     push de
     push hl
     nextreg $07,3
+    ld hl,title_halt_original
+    ld de,$e72e
+    ld bc,7
+    ldir
     ld hl,title_fill_prefix
     ld de,$e893
     ld bc,15
@@ -1863,6 +1869,8 @@ title_entry:
     push bc
     push de
     push hl
+    ld bc,($ff78)
+    ld hl,($ff7a)
     ld de,$bb76
     or a
     sbc hl,de
@@ -1872,11 +1880,20 @@ title_entry:
     ld (title_slot),a
     ld a,34
     call title_blit
+    call title_resolve_player
+    ; Keep the native HALT fetch phase on the PAL and Next clocks.
     ld d,0
     ld d,0
-    DUP 9
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
     ld de,0
-    EDUP
+    ld de,0
+    ld de,0
+    ld de,0
+    ld de,0
     nextreg $07,0
     pop hl
     pop de
@@ -1913,12 +1930,27 @@ title_actors:
     ld ix,$ff9a
     ld a,2
     call title_actor
-    DUP 9
+    ld hl,title_halt_hook
+    ld de,$e72e
+    ld bc,7
+    ldir
+    call title_resolve_actors
+    ; Keep the native HALT fetch phase on the PAL and Next clocks.
+    jr $+2
+    jr $+2
+    jr $+2
+    jr $+2
     ld d,0
-    EDUP
-    DUP 3
-    ld de,0
-    EDUP
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    nop
+    nop
     nextreg $07,0
     pop ix
     pop hl
@@ -1978,6 +2010,17 @@ title_actor:
     jr title_blit
 .hide:
     nextreg $38,0
+    ld a,(title_slot)
+    nextreg $54,39
+    call mask_hide
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld d,0
+    ld de,0
+    ld de,0
+    nextreg $54,4
     ret
 title_blit:
     push bc
@@ -1992,6 +2035,20 @@ title_blit:
     add a,d
     res 5,h
     set 7,h
+    push af
+    push hl
+    nextreg $54,39
+    ld a,(title_colour)
+    ld e,a
+    ld a,(title_slot)
+    ld d,a
+    pop hl
+    pop af
+    push af
+    push hl
+    call mask_remember
+    pop hl
+    pop af
     nextreg $54,a
     ld a,(title_slot)
     rrca
@@ -2031,6 +2088,23 @@ title_blit:
     or $80
     nextreg $39,a
     ret
+title_resolve_player:
+title_resolve_actors:
+    xor a
+title_resolve:
+    push ix
+    push iy
+    nextreg $54,91
+    call title_mix
+    nextreg $54,4
+    pop iy
+    pop ix
+    ret
+
+title_halt_original: db $76,$cd,$fe,$d3,$3a,$04,$5c
+title_halt_hook:
+    nextreg $51,30
+    jp title_entry
 title_colour: db 0
 title_slot: db 0
 title_ready: db 0
@@ -2114,14 +2188,13 @@ title_actors_back_original:
     db 7
 title_player_site_original:
     db $22,$7a,$ff,$7b,$32,$7e,$ff
-    nextreg $51,30
-    jp title_entry
+    db $22,$7a,$ff,$7b,$32,$7e,$ff
     dw $ec80
     db 7
 title_player_back_original:
     ds 7,0
     nextreg $51,$ff
-    jp $e729
+    jp $e72e
     dw $e893
     db 15
 title_fill_site_original:
@@ -2397,6 +2470,9 @@ direct_sites:
 scene_pending: db 0
 
 set_plot_exit:
+    ld a,(late_actor)
+    or a
+    jr nz,.effect
     ld a,(scene_pending)
     or a
     jr nz,.effect
@@ -2419,8 +2495,12 @@ set_plot_exit:
 begin_room_work:
     banked_call sprite_clear,begin_room_resume
 
+mask_after_plot: db 0
 after_effect_plot:
     push af
+    ld a,(late_actor)
+    or a
+    call nz,publish_late_actor
     ld a,(scene_pending)
     or a
     jr z,.finish
@@ -2487,5 +2567,127 @@ rotate_hud_row:
     pop af
     ret
 has_scene: db 0
+record_mask:
+    push ix
+    nextreg $54,39
+    ld hl,(mask_source_offset)
+    add hl,hl
+    add hl,hl
+    ld a,(sprite_page)
+    bit 5,h
+    jr z,.page_ok
+    inc a
+.page_ok:
+    res 5,h
+    set 7,h
+    ld bc,(sprite_xy)
+    ld de,(sprite_slot)         ; E=slot, D=colour
+    push de
+    ld d,e
+    ld e,0
+    push af
+    ld a,(sprite_colour)
+    ld e,a
+    pop af
+    call mask_remember
+    pop de
+    ld hl,mask_patterns
+    ld d,0
+    add hl,de
+    ld a,(sprite_pattern)
+    ld (hl),a
+    jr .resolve
+.hide:
+    ld a,(sprite_slot)
+    nextreg $34,a
+    nextreg $38,0
+    push ix
+    nextreg $54,39
+    call mask_hide
+.resolve:
+    push iy
+    call mask_needed
+    pop iy
+    nextreg $54,4
+    pop ix
+    or a
+    ret z
+    ld a,(sprite_page)
+    cp 48
+    ret z                         ; the death animation has no gameplay HALT publisher
+    ; Recover display time in the same plot. Both E290 lanes together
+    ; execute 32 native row steps, and CFBB uses the same total here.
+    ld a,14
+    ld (rows_left),a
+    ret
+
+frame_flash:
+    push af
+    push bc
+    push de
+    push hl
+    push ix
+    push iy
+    nextreg $54,39
+    call mask_frame
+    nextreg $54,4
+    pop iy
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
+
+prepare_plot:
+    push af
+    nextreg $54,39
+    call inspect_plot
+    nextreg $54,4
+    ld a,(late_actor)
+    or a
+    jr nz,.late
+    pop af
+    jp sprite_plot
+.late:
+    pop af
+    ret
+publish_late_actor:
+    nextreg $07,3
+    push bc
+    push de
+    push hl
+    ld hl,(game_sp)
+    push hl
+    ld hl,late_return
+    ld (game_sp),hl
+    ld bc,(late_bc)
+    ld de,(late_de)
+    ld hl,(late_hl)
+    call sprite_plot
+    ld a,$b2
+    ld ($ecf4),a
+    pop hl
+    ld (game_sp),hl
+    pop hl
+    pop de
+    pop bc
+    xor a
+    ld (late_actor),a
+    ret
+late_return: dw 0
+late_bc: dw 0
+late_de: dw 0
+late_hl: dw 0
+late_actor: db 0
 
     SAVEBIN "metabolis_scene.bin",scene_work,$-scene_work
+
+    INCLUDE "metabolis_masks.inc"
+    SAVEBIN "metabolis_masks.bin",mask_start,$-mask_start
+
+    INCLUDE "metabolis_irq.inc"
+    SAVEBIN "metabolis_irq.bin",irq_page,$-irq_page
+
+    INCLUDE "metabolis_title_mix.inc"
+    SAVEBIN "metabolis_title_mix.bin",title_mix,$-title_mix

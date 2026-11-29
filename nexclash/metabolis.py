@@ -6,6 +6,10 @@ from .build import rom48
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/metabolis.json'
 # Site, complete displaced instructions, hook entry and fixed rejoin (if any).
 SITES = {
+    0xecb2: ('00000000000000', 'irq_clock', None),
+    0xecf3: ('cd6dec', None, 0xecf6),
+    0xd3b5: ('227cffed4378ff', 'publish_walk', 0xd3bc),
+    0xdaeb: ('ed4378ff16053a7eff', 'publish_lift', 0xdaf4),
     0xd01d: ('232304', 'row_clock_cf', 0xd020),
     0xe339: ('232304', 'row_clock_e2', 0xe33c),
     0xcfe6: ('cd76cf', 'entry_clock', 0xcfe9),
@@ -115,6 +119,10 @@ class AttributePatch:
             if pc in (0xd0ba, 0xe72e, 0xe751, 0xe8b9, 0xcfaa):
                 # Verified in apply(). The native bytes can be borrowed temporarily at runtime.
                 continue
+            if pc == 0xecb2:
+                jump = bytes.fromhex('ed91535ac3') + self.symbols[name].to_bytes(2, 'little')
+            if pc in (0xd3b5, 0xdaeb):
+                jump = bytes.fromhex('ed915427c3') + self.symbols[name].to_bytes(2, 'little')
             if pc == 0xd0ab:
                 # D0AE is vacated by the horizontal probe. The native loop
                 # branches here on either exit to restore its HL and MMU.
@@ -134,7 +142,7 @@ class AttributePatch:
                 jump = bytes.fromhex('c31bcc')  # may still have pristine ROM mapped
             elif pc == 0xdd2c:
                 # Restore the complete checked flash loop on a wipe.
-                jump += original[len(jump):]
+                jump += bytes.fromhex('ed91530bc9') + original[8:]
             elif pc == 0xf20c:
                 jump += bytes.fromhex('ed9251c39be8')  # F20F: select view, LD A,8
             elif pc == 0xd9f4:
@@ -180,7 +188,10 @@ class AttributePatch:
             raise ValueError('scene helpers exceed private page 26')
         work[offset:offset+len(data)] = data
         self.work_page = bytes(work)
-        self.extra_banks[19] = bytes.fromhex(hooks['effects']).ljust(16384, b'\0')
+        self.extra_banks[19] = (bytes.fromhex(hooks['effects']).ljust(8192, b'\0') +
+                                bytes.fromhex(hooks['masks']).ljust(8192, b'\0'))
+        self.extra_banks[45] = (bytes.fromhex(hooks['irq']).ljust(8192, b'\0') +
+                                bytes.fromhex(hooks['title_mix']).ljust(8192, b'\0'))
         self.extra_banks[22] = bytes(16384)  # XOR effect canvas and rendering scratch
         self.sprite_init = bytes.fromhex(hooks['setup'])
         self.title_code = bytes.fromhex(hooks['title'])
@@ -261,7 +272,30 @@ class AttributePatch:
                 bank = pages.setdefault(page//2 + index//128, bytearray(16384))
                 pos = index%128 * 128
                 bank[pos:pos+128] = tile
-        return {bank: bytes(data) for bank, data in pages.items()}
+        # One byte per pixel lets the overlap renderer address both
+        # silhouettes without unpacking either one in the frame budget.
+        expanded = {}
+        for bank, data in pages.items():
+            raw = bytearray(32768)
+            raw[::2] = bytes(value >> 4 for value in data)
+            raw[1::2] = bytes(value & 15 for value in data)
+            dest = 25 + 2*(bank-16)
+            expanded[dest] = bytes(raw[:16384])
+            expanded[dest+1] = bytes(raw[16384:])
+        # Title silhouettes are row masks, padded vertically by the renderer.
+        # Hidden figures select the zero half of this bank.
+        masks = bytearray(16384)
+        for page, count, dest in ((32, 64, 0), (33, 64, 2048), (34, 64, 4096),
+                                  (35, 11, 6144), (36, 4, 6656)):
+            raw = pages[page//2]
+            for figure in range(count):
+                for y in range(16):
+                    row = (page & 1)*8192 + figure*128 + 8*y
+                    bits = sum(1 << (15-x) for x in range(16)
+                               if (raw[row+x//2] >> (0 if x & 1 else 4)) & 15)
+                    offset = 8192 + dest + figure*32 + 2*y
+                    masks[offset:offset+2] = bits.to_bytes(2, 'big')
+        return {**pages, **expanded, 46: bytes(masks)}
 
     @staticmethod
     def effect_bank(ram):
@@ -320,11 +354,11 @@ class AttributePatch:
             high = a >> 8
             table = directory.setdefault(high, len(directory)+1)
             index = values.setdefault(value, len(values)+1)
-            if table >= 0x17 or index >= 256:
+            if table >= 0x18 or index >= 256:
                 raise ValueError('read-through table exceeds shadow page')
             page[high] = 0x80 + table
             page[256*table+(a&255)] = index
-            page[0x1700+index] = value
+            page[0x1b00+index] = value
         page[0x1800:0x1b00] = attrs
         return page
 
@@ -367,3 +401,56 @@ class AttributePatch:
         for i, bank in enumerate((5, 2, 0)):
             snap.banks[bank] = bytes(ram[i*16384:(i+1)*16384])
         self.extra_banks[13] = self.work_page + self.shadow_page(ram[0x1800:0x1b00])
+
+
+TARGET_MD5 = '3ed7616a0f06647a0a97e0027291d897'      # Metabolis (1985)(Gremlin Graphics Software).z80
+SCREEN_MD5 = '2aa792ea0cd7ab9e16cd47402caf48db'      # the tape's loading picture
+TRAINERS = (('No life-force loss', 0xD7D9, 0x2A, 0xC9), ('Steady heartbeat', 0xD5C0, 0x3D, 0xB7))
+
+
+def package(game, screen_path, output):
+    """The owner's menu patch: the clash fix built from the original dump, both trainers (off), the loading picture."""
+    import hashlib
+    import tempfile
+    from . import nxc, z80tonex
+    from .hard_drivin import with_screen
+    game, output = Path(game), Path(output)
+    if hashlib.md5(game.read_bytes()).hexdigest() != TARGET_MD5:
+        raise ValueError('expected the original Gremlin Graphics dump')
+    screen = Path(screen_path).read_bytes()
+    if hashlib.md5(screen).hexdigest() != SCREEN_MD5:
+        raise ValueError('expected the original tape loading picture')
+    with tempfile.TemporaryDirectory() as directory:
+        nex = Path(directory) / 'metabolis.nex'
+        z80tonex.convert(str(game), str(nex), patch=AttributePatch(), quiet=True)
+        nex.write_bytes(z80tonex.automap_off(nex.read_bytes()))
+        with_screen(nex, nex, screen)
+        banks = nxc.nex_banks(nex.read_bytes())
+        blocks = []
+        for name, pc, old, new in TRAINERS:
+            if banks[0][pc - 0xC000] != old:
+                raise ValueError(f'unexpected trainer byte at {pc:04X}')
+            blocks.append(nxc.trn1(name, [(0, pc - 0xC000, new)]))
+        patch, _ = nxc.make(str(game), str(nex), dict(file=game.name, title='Metabolis'),
+                            dict(title='Metabolis', fix_label='Colour clash', build_screen='nex',
+                                 notes='Figures as hardware sprites over the original scenery.'),
+                            trainer_blocks=blocks, nonce=bytes(range(16)), master=bytes(range(nxc.MASTER_SIZE)))
+    for mask in range(4):
+        chosen = [i for i in range(2) if mask & (1 << i)]
+        result = nxc.apply(patch, str(game), chosen=[i + 1 for i in chosen])
+        bank = bytearray(banks[0])
+        for i in chosen:
+            bank[TRAINERS[i][1] - 0xC000] = TRAINERS[i][3]
+        if nxc.nex_banks(result) != banks | {0: bytes(bank)} or nxc.nex_screen(result) != screen:
+            raise ValueError(f'menu patch reconstruction failed for selection {mask}')
+    output.write_bytes(patch)
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Metabolis owner menu patch')
+    parser.add_argument('game', type=Path)
+    parser.add_argument('-o', '--output', type=Path, required=True)
+    parser.add_argument('--screen', type=Path, help='original tape SCR (default: metabolis.scr beside the game)')
+    args = parser.parse_args()
+    package(args.game, args.screen or args.game.with_name('metabolis.scr'), args.output)

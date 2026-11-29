@@ -175,8 +175,10 @@ render_tile:
     or a
     jr nz,.show
     nextreg $38,0
-    ret
+    ld a,(effect_slot)
+    jp effect_forget
 .show:
+    call effect_cache
     ld a,(effect_slot)
     call pattern_id
     ld bc,$303b
@@ -355,6 +357,8 @@ route_effect:
 .hide:
     nextreg $34,a
     nextreg $38,0
+    call effect_forget
+    nextreg $55,5
     ret
 
 draw_direct:
@@ -689,6 +693,8 @@ read_tile:
     add a,5
     nextreg $34,a
     nextreg $38,0
+    call effect_forget
+    nextreg $55,44
     ret
 .occupied:
     ld a,(hl)
@@ -1435,4 +1441,111 @@ pair_ay: dw 0
     ALIGN 256
 pair_buf_one: ds 256,0
 pair_buf_two: ds 256,0
+    ASSERT $ <= $a000
+
+; An unmodified 8bpp copy of each live effect in page 45. Hardware
+; patterns can then be recoloured repeatedly without accumulating old XORs.
+effect_cache:
+    ld a,(effect_slot)
+    sub 3
+    add a,$a0
+    ld d,a
+    ld e,0
+    nextreg $55,45
+    ld hl,pattern_buffer
+    ld bc,256
+    ldir
+    ld a,(effect_slot)
+    call effect_descriptor
+    ld a,(effect_x)
+    ld (hl),a
+    inc hl
+    ld a,(tile_y)
+    ld b,a
+    ld a,191
+    sub b
+    ld (hl),a
+    inc hl
+    ld a,(hl)
+    ld (hl),45
+    or a
+    jr nz,.listed
+    ld a,(effect_slot)
+    ld de,mask_active+$2000
+.find:
+    ld b,a
+    ld a,(de)
+    or a
+    jr z,.insert
+    cp b
+    jr nc,.insert
+    inc de
+    ld a,b
+    jr .find
+.insert:
+    ld a,b
+.shift:
+    ld c,a
+    ld a,(de)
+    ld b,a
+    ld a,c
+    ld (de),a
+    ld a,b
+    inc de
+    or a
+    jr nz,.shift
+    ld (de),a
+.listed:
+    inc hl
+    ld (hl),0
+    inc hl
+    ld a,(effect_slot)
+    sub 3
+    add a,$a0
+    ld (hl),a
+    inc hl
+    ld (hl),1
+    nextreg $55,27
+    ret
+
+effect_descriptor:
+    nextreg $55,39
+    sub 3
+    ld l,a
+    ld h,0
+    add hl,hl
+    ld d,h
+    ld e,l
+    add hl,hl
+    add hl,de
+    ld de,mask_effects+$2000
+    add hl,de
+    ret
+effect_forget:
+    push af
+    call effect_descriptor
+    inc hl
+    inc hl
+    ld (hl),0
+    pop af
+    ld b,a
+    ld hl,mask_active+$2000
+.search:
+    ld a,(hl)
+    or a
+    jr z,.done
+    cp b
+    inc hl
+    jr nz,.search
+    ld d,h
+    ld e,l
+    dec de
+.remove:
+    ld a,(hl)
+    ldi
+    or a
+    jr nz,.remove
+.done:
+    nextreg $55,27
+    ret
     ASSERT $ <= $a000
