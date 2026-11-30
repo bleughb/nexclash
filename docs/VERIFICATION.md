@@ -154,6 +154,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - North Star (north_star): `north_star.nex` a0c2e0d9be915208303046c30d80ed43, `north_star_sprites.nex` cdbec73ced1545d678d849a508bdbf35, `north_star_sprites_loading.nex` 650eddff57431785a87e4d6bfb04eb2d; verified 2026-11-28
 - Road Runner and Wile E. Coyote (128K) (road_runner): `rzx-start-128.nex` 0b1500112af17ef8c1bc490cdde1bff2, `rzx-start-128_sprites.nex` 41946de3d125e1ebc1f817383a1a1565; verified 2026-11-28
 - The Simpsons: Bart vs. the Space Mutants (simpsons_single): `simpsons_sprites.nex` 87610d5d4efdf50a309c864a2a5f8b60, `simpsons_enhanced.nex` 7bfed266ccafdc1296cd3508445c2bd5; verified 2026-11-29
+- Space Harrier (space_harrier): ; verified never (no automated rebuild yet)
 - Trantor - The Last Stormtrooper (trantor): `Trantor - The Last Stormtrooper (1987)(Go!).nex` 5a595a3c7a952cf255cec0dbc04e3eaa, `Trantor - The Last Stormtrooper (1987)(Go!)_sprites.nex` c012477004ecd176dd3f8e3616e0dfa6, `Trantor - The Last Stormtrooper (1987)(Go!)_sprites_loading.nex` ef270e801843d826eac56bf41afbc7d8; verified 2026-11-28
 - Wanted! Monty Mole (wanted_monty_mole): `wanted_monty_mole.nex` 0d8d704da79d5220664fa54ff19cc1b4, `wanted_monty_mole_sprites.nex` 1de678300cc8c7868bcf469af434dba8; verified 2026-11-28
 - BraveStarr (bravestarr): `BraveStarr (1987)(Go!)[128K].nex` 501885aeb33805e4ad66ec9b77cd38da, `BraveStarr (1987)(Go!)[128K]_sprites.nex` be574f299977ab6a30192e916d35136b; verified 2026-11-28
