@@ -8,10 +8,20 @@ Every frame (interrupts off) the game puts back the backgrounds it saved (0xF433
 row, two pixel lines a pass, IYl passes) or a plain copy (left to the ULA). Objects are monochrome and take the
 cells' ink. The hook at 0xF433 hides every object sprite; the hook at 0xF508 shows the object's sprites from the
 bytes the game is about to OR in. Every screen and attribute write stays, so the game's logic is the original's.
+
+Enhanced (the series' colours, nexclash/dizzy_series.py; NEXCLASH_DIZZY_COLOURS / NEXCLASH_DIZZY_PALETTE name Treasure
+Island Dizzy's colour source): the hooks assembled with ENHANCED (profile enhanced_hooks). Dizzy is composed by the game
+into a buffer at 0x8200 (0xF337: a 24 x 20 source frame from his frame tables, shifted by 0, 2, 4 or 6 pixels, its
+mask grown from the graphics); every buffer the game can make is made here by running that routine, carried from
+Treasure Island's Enhanced Dizzy, and stored as 4 coloured patterns under the buffer's signature and mirror flag.
+Dizzy's sprites then cover his mask's opaque pixels too, in palette offset 14; a buffer the table does not hold stays
+white, as the default.
 """
 import collections
 import json
 import os
+
+from . import dizzy_series as DS
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -29,10 +39,14 @@ SITES = {   # addr: (original, opcode, hook symbol, resume, kind, length)
     0xF508: ('ed4beb83', 0xC3, 'e_ob', 0xF50C, 'object', 3),     # LD BC,(33771): all four bytes checked, JP over three
     0xF8DD: ('3a38ff', 0xC3, 'e_rd', 0xF8E0, 'room drawn', 3),
     0xFBE1: ('7edd6f', 0xC3, 'e_wn', 0xFBE4, 'window', 3),
+    0xFB41: ('210040', 0xC3, 'e_wp', 0xFB44, 'screen wiped', 3),   # 2026-11-30: game over left the sprites shown
 }
 SEQUELS = {0xFBE2: 0xFBE1}      # the original's next instruction after a short displaced one: not a jump in
 INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[5])) + (0xF50B,)
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]
+DIZZY_TABLES = (0x8524, 0x8534, 0x8544, 0x8554, 0x8558, 0x8560, 0x8570)   # (0xFF34): Dizzy's frame tables, 8 each
+DIZZY_BUF, COMPOSE, COMPOSE_SP = 0x8200, 0xF348, 0x8A4F   # his buffer; the composer after LD SP,HL; its return slot
+CTAB, COLPG, COLOFS = 0x1400, 28, 0xE0       # ENHANCED: signature table in the cache page, block pages, palette 14
 
 
 def _profile_path():
@@ -63,9 +77,11 @@ def is_crystal_kingdom_dizzy_sprites(snap):
 class CrystalKingdomDizzyPatch:
     name = 'Crystal Kingdom Dizzy objects -> white hardware sprites over the masked figures (altrom, stateless)'
 
-    def __init__(self, prof=None, rom_code=None):
+    def __init__(self, prof=None, rom_code=None, enhanced=None):
         self.prof = prof or load_profile()
-        h = self.prof['hooks']
+        self.enhanced = DS.source() is not None if enhanced is None else enhanced
+        h = self.prof['enhanced_hooks' if self.enhanced else 'hooks']
+        self.cpage, self.col_pages, self.colours = cache_page(), {}, None
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h['rom'])
         self.stub_extra = bytes.fromhex(h['setup'])
@@ -88,7 +104,9 @@ class CrystalKingdomDizzyPatch:
         self._banks()
 
     def _banks(self):
-        self.extra_banks = {12: bytes(self.page) + self.altrom_low[1], STPAGE // 2: cache_page() + bytes(8192)}
+        self.extra_banks = {12: bytes(self.page) + self.altrom_low[1], STPAGE // 2: bytes(self.cpage) + bytes(8192)}
+        for pg in range(COLPG, COLPG + len(self.col_pages) + (len(self.col_pages) & 1), 2):
+            self.extra_banks[pg // 2] = self.col_pages.get(pg, bytes(8192)) + self.col_pages.get(pg + 1, bytes(8192))
 
     def apply(self, snap):
         from . import z80tonex as zt
@@ -106,6 +124,15 @@ class CrystalKingdomDizzyPatch:
             for k, v in enumerate(new):
                 b, o = where(a + k)
                 ram[b][o] = v
+        if self.enhanced:
+            mem = bytes(16384) + bytes(ram[5]) + bytes(ram[2]) + bytes(ram[0])
+            self.colours = dizzy_colours(mem, DS.tid_frames(*DS.source()))
+            ctab, self.col_pages, self.expect = colour_tables(self.colours)
+            self.cpage = cache_page(ctab)
+            self.stub_extra = bytes.fromhex(self.prof['enhanced_hooks']['setup'])
+            at = 0xD000 + len(self.stub_extra)
+            self.stub_extra += DS.palette_code(at, 0xD000, self.colours['palette'], COLOFS)
+            self.setup_call = at
         regs = zt.build_tail(snap, 0x8000, self.slot1, True)[3]
         self.page[self.regblock - 0x2000:self.regblock - 0x2000 + len(regs)] = regs
         self._banks()
@@ -144,6 +171,23 @@ class NextState:
     def visible(self, i):
         return bool(self.attr[i][3] & 0x80)
 
+    def colours(self, i, out=None):
+        """Sprite i's opaque pixels -> palette index (offset << 4 | value), as pixels() places them."""
+        out = {} if out is None else out
+        a0, a1, a2, a3, a4 = self.attr[i]
+        if not a3 & 0x80 or not (a3 & 0x40 and a4 & 0x80):
+            return out
+        x = a0 + (a2 & 1) * 256 - 32
+        y = a1 + (a4 & 1) * 256 - 32
+        base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)
+        for j in range(16):
+            for k in range(8):
+                b = self.pat[base + j * 8 + k]
+                for d, v in ((0, b >> 4), (1, b & 15)):
+                    if v and 0 <= y + j < 192:
+                        out[(x + 2 * k + d, y + j)] = (a2 & 0xF0) | v
+        return out
+
     def pixels(self, i, out=None):
         out = set() if out is None else out
         a0, a1, a2, a3, a4 = self.attr[i]
@@ -167,14 +211,183 @@ class NextState:
         return out
 
 
-def cache_page():
+def cache_page(ctab=b''):
     """The cache page as the build starts it: zero records, and at 0x1000 the expansion table (byte -> 4 pattern bytes,
-    value 1 on each ink bit)."""
+    value 1 on each ink bit); ENHANCED: Dizzy's colour table at CTAB."""
     p = bytearray(8192)
+    p[CTAB:CTAB + len(ctab)] = ctab
     for v in range(256):
         p[0x1000 + 4 * v:0x1004 + 4 * v] = bytes((0x10 if v & (0x80 >> 2 * k) else 0) | (1 if v & (0x40 >> 2 * k) else 0)
                                                  for k in range(4))
     return bytes(p)
+
+
+# ---------------------------------------------------------------------------------------------
+# ENHANCED: Dizzy's buffers, their colours, the build's table and blocks
+# ---------------------------------------------------------------------------------------------
+
+def dizzy_sources(mem):
+    """Every source frame Dizzy's frame tables name (24 x 20, 60 bytes), in table order."""
+    out = []
+    for t in DIZZY_TABLES:
+        for i in range(8):
+            p = mem[t + 2 * i] | mem[t + 2 * i + 1] << 8
+            if p not in out:
+                out.append(p)
+    return out
+
+
+def compose(mem, src, shift, mirrored):
+    """The game's own composer (0xF348-0xF40A) run on src: -> the 160-byte buffer at 0x8200 ((mask, graphics) pairs, 4
+    a row, 20 rows) it draws with 0xF63E (mirrored: 0xF718). It shifts by x & 7, mirrored by 6 - (x & 7)."""
+    from skoolkit.simulator import Simulator
+    m = bytearray(mem)
+    m[0x7FE2] = (m[0x7FE2] & 0xF8) | ((6 - shift) if mirrored else shift)
+    m[0x7FE0] = (m[0x7FE0] & 0xEF) | (0x10 if mirrored else 0)
+    m[COMPOSE_SP:COMPOSE_SP + 2] = b'\0\0'
+    sim = Simulator(m, {'PC': COMPOSE, 'SP': src})
+    R, ops = sim.registers, sim.opcodes
+    for _ in range(100000):
+        if R[24] == 0:
+            return bytes(m[DIZZY_BUF:DIZZY_BUF + 160])
+        ops[m[R[24]]]()
+    raise ValueError('the composer did not return (source %04X)' % src)
+
+
+def dizzy_kind(buf, mirrored):
+    """The buffer as drawn: {(x, y): 'W' graphics | 'K' mask clear} from the draw's top left."""
+    k = {}
+    for r in range(20):
+        for c in range(4):
+            bc = 3 - c if mirrored else c
+            mk, g = buf[r * 8 + 2 * bc], buf[r * 8 + 2 * bc + 1]
+            for b in range(8):
+                bit = (1 << b) if mirrored else (0x80 >> b)
+                if g & bit:
+                    k[c * 8 + b, r] = 'W'
+                elif not mk & bit:
+                    k[c * 8 + b, r] = 'K'
+    return k
+
+
+def dsum(data):
+    """The hook's signature (dsum): rotating sum, rotating xor."""
+    d = e = 0
+    for v in data:
+        d = ((((d << 1) | (d >> 7)) & 255) + v) & 255
+        e = (((e >> 1) | (e << 7)) & 255) ^ v
+    return d, e
+
+
+def dizzy_colours(mem, tid):
+    """Every buffer the composer makes (each source frame, shift 0 / 2 / 4 / 6, both ways) and the colour of each of its
+    opaque pixels: each source frame carried once (unshifted, unmirrored) from Treasure Island's Enhanced Dizzy
+    (dizzy_series.carry), each buffer taking those colours where its pixel kind is the source's; frames carried
+    nowhere stay out (white). -> {'configs': {(buffer, mirrored): {(x, y): RGB333}}, 'sources': {source: carry},
+    'palette', 'index', 'line'}"""
+    pal, index = DS.palette(tid)
+    sources, configs = {}, {}
+    for src in dizzy_sources(mem):
+        base = dizzy_kind(compose(mem, src, 0, False), False)
+        c = DS.carry([{'kind': base}], tid)[0] if base else {'how': 'empty', 'rgb': {}, 'carried': 0, 'kept': 0}
+        sources[src] = c
+        if c['how'] in ('left', 'empty'):
+            continue
+        for shift in (0, 2, 4, 6):
+            for mir in (False, True):
+                buf = compose(mem, src, shift, mir)
+                kind = dizzy_kind(buf, mir)
+                rgb = {}
+                for (x, y), v in kind.items():
+                    q = ((31 - x) if mir else x) - shift, y
+                    rgb[x, y] = c['rgb'][q] if base.get(q) == v else (DS.WHITE if v == 'W' else DS.BLACK)
+                configs[(buf, mir)] = rgb
+    line = DS.summary(list(sources.values())).replace('frames', 'source frames', 1)
+    return {'configs': configs, 'sources': sources, 'palette': pal, 'index': index,
+            'line': '%s; %d buffers coloured' % (line, len(configs))}
+
+
+def colour_tables(colours):
+    """-> (CTAB bytes, {page: 8K of blocks}, {(buffer, mirrored): {(x, y): palette index}}). A signature two coloured
+    buffers share is refused (they would take one block)."""
+    keys, blocks, expect = {}, [], {}
+    for (buf, mir), rgb in colours['configs'].items():
+        k = dsum(buf) + (int(mir),)
+        if k in keys:
+            raise ValueError('two Dizzy buffers share the signature %s' % (k,))
+        pix = {q: COLOFS | colours['index'][v] for q, v in rgb.items()}
+        expect[(buf, mir)] = pix
+        tiles = b''
+        for ty in (0, 1):
+            for tx in (0, 1):
+                vals = [pix.get((16 * tx + x, 16 * ty + y), 0) & 15 for y in range(16) for x in range(16)]
+                tiles += bytes((vals[i] << 4) | vals[i + 1] for i in range(0, 256, 2))
+        keys[k] = len(blocks)
+        blocks.append(tiles)
+    if len(blocks) > 255:
+        raise ValueError('%d coloured Dizzy buffers: 255 blocks fit' % len(blocks))
+    ctab = b''.join(bytes([mir, d, e, n + 1]) for (d, e, mir), n in keys.items()) + b'\xFF'
+    if CTAB + len(ctab) > 0x2000:
+        raise ValueError('the colour table does not fit the cache page')
+    data = b''.join(blocks)
+    pages = {COLPG + i: (data[i * 8192:(i + 1) * 8192] + bytes(8192))[:8192] for i in range((len(data) + 8191) // 8192)}
+    return ctab, pages, expect
+
+
+def read_back(patch):
+    """Independent check of the built blocks: each coloured buffer's table entry found by its signature as the hook
+    looks it up, its 4 patterns decoded through the loaded palette, against the carried colours and the buffer's own
+    opaque pixels. -> (buffers, pixels, wrong)."""
+    ctab = bytes(patch.cpage[CTAB:])
+    pal = patch.colours['palette']
+    n = px = bad = 0
+    for (buf, mir), rgb in patch.colours['configs'].items():
+        d, e = dsum(buf)
+        hit = [ctab[i + 3] for i in range(0, len(ctab) - 3, 4) if ctab[i] == mir and ctab[i + 1] == d and ctab[i + 2] == e]
+        n += 1
+        if len(hit) != 1:
+            bad += len(rgb)
+            continue
+        b = hit[0] - 1
+        page = patch.col_pages[COLPG + b // 16]
+        got = {}
+        for t, (tx, ty) in enumerate(((0, 0), (1, 0), (0, 1), (1, 1))):
+            pat = page[(b % 16) * 512 + t * 128:(b % 16) * 512 + t * 128 + 128]
+            for y in range(16):
+                for x in range(16):
+                    v = pat[8 * y + x // 2] >> (0 if x & 1 else 4) & 15
+                    if v:
+                        got[16 * tx + x, 16 * ty + y] = pal[v]
+        want = dict(rgb)
+        if set(want) != set(dizzy_kind(buf, mir)):
+            bad += 1
+        px += len(want)
+        bad += sum(1 for q in set(got) | set(want) if got.get(q) != want.get(q))
+    return n, px, bad
+
+
+def expect_draw(patch, get, R, pred):
+    """The sprites a masked draw should leave: {(x, y): palette index}. Enhanced Dizzy (data at 0x8200, a buffer the
+    build coloured): every opaque pixel of the draw (graphics or mask clear) in its carried colour; else the graphics
+    bits in white (offset 15, index 1)."""
+    out = {}
+    hl = R[6] << 8 | R[7]
+    rt = get(RTPTR) | get(RTPTR + 1) << 8
+    col = None
+    if getattr(patch, 'enhanced', False) and hl == DIZZY_BUF and rt in ROUTINES and ROUTINES[rt][0] == 4 and R[11] == 10:
+        col = patch.expect.get((bytes(get(DIZZY_BUF + k) for k in range(160)), ROUTINES[rt][1]))
+    if col is not None:
+        x0, y0 = addr_xy(R[4] << 8 | R[5])
+        for (x, y), v in col.items():
+            if y0 + y < 192:
+                out[(x0 + x, y0 + y)] = v
+        return out
+    for a, (mk, g) in pred.items():
+        x, y = addr_xy(a)
+        for k in range(8):
+            if g & (0x80 >> k):
+                out[(x + k, y)] = 0xF1
+    return out
 
 
 def scr_addr(x, y):
@@ -237,10 +450,10 @@ class _Ov:
 class _OvP(_Ov):
     """The patched machine: alt ROM below 0x4000 (or the cache page at 0x0000 while MMU0 holds it), sites patched."""
 
-    def __init__(self, get, alt, psite, ns=None, state=None):
+    def __init__(self, get, alt, psite, ns=None, state=None, pages=None):
         _Ov.__init__(self, get)
         self.alt, self.psite, self.romw = alt, psite, 0
-        self.ns, self.state = ns, state
+        self.ns, self.state, self.pages = ns, state, pages or {}
 
     def _cache(self, a):
         return a < 0x2000 and self.ns is not None and self.ns.nr.get(0x50, 0xFF) == STPAGE
@@ -249,6 +462,8 @@ class _OvP(_Ov):
         if a < 0x4000:
             if self._cache(a):
                 return self.state[a]
+            if a < 0x2000 and self.ns is not None and self.ns.nr.get(0x50, 0xFF) in self.pages:
+                return self.pages[self.ns.nr[0x50]][a]
             return self.alt[a]
         v = self.psite.get(a)
         if v is not None:
@@ -315,7 +530,7 @@ def event(patch, pc, get, R, ns, alt, psite, state=None):
     so.set_tracer(_Ports(ports=ports))
     if not _run(so, stop):
         fl.append('original did not reach the resume point')
-    p = _OvP(get, alt, psite, ns, state if state is not None else bytearray(cache_page()))
+    p = _OvP(get, alt, psite, ns, state if state is not None else bytearray(patch.cpage), patch.col_pages)
     sp = machine(Sim, p, list(R), 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
@@ -373,7 +588,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             h.truth = {}            # slot -> set of pixels of its last masked draw (None: left to the ULA)
             h.draw = None           # the draw in progress: (slot, predicted {addr: (mask, gfx)}, writes)
             h.shown = {}            # screen byte -> slot, for every pixel byte under a shown sprite
-            h.state = bytearray(cache_page())   # the pattern cache page, as the hooks leave it
+            h.state = bytearray(patch.cpage)    # the pattern cache page, as the hooks leave it
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
@@ -412,8 +627,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                     c["under sprite by %04X" % pc] += 1
 
         def before(h, pc):
-            if pc in SITE or pc in (0xF433, 0xF508, 0xF8DD, 0xFBE1):
-                if pc in (0xF8DD, 0xFBE1):     # the room drawn again, or a window: what was drawn is gone
+            if pc in SITE or pc in (0xF433, 0xF508, 0xF8DD, 0xFBE1, 0xFB41):
+                if pc in (0xF8DD, 0xFBE1, 0xFB41):     # the room drawn again, a window, a wipe: what was drawn is gone
                     h.truth = {}
                 if pc == 0xF433:
                     h.check()
@@ -429,7 +644,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                     if m is not None and (h.R[5] & 31) + ROUTINES[rt][0] > 32:
                         h.fail('object past the right edge (the game wraps it, the sprites do not)', ('%04X' % rt,))
                     if m is not None and s is not None:
-                        h.draw = (s, {a: (mk, g) for a, mk, g in m}, {})
+                        pred = {a: (mk, g) for a, mk, g in m}
+                        h.draw = (s, pred, {}, expect_draw(patch, h.get, h.R, pred))
                     elif s is not None:
                         h.truth[s] = None
                     if collect and len(states) < collect and c['draws masked'] % 37 == 1 and m is not None:
@@ -449,20 +665,16 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                                 if isinstance(x, int):
                                     h.shown[scr_addr(x, y)] = i // 4
             elif pc == 0xF50F and h.draw is not None:
-                s, pred, writes = h.draw
+                s, pred, writes, want = h.draw
                 h.draw = None
                 bad = [a for a, (mk, g) in pred.items() if writes.get(a, (None, None))[1] != ((writes.get(a, (h.get(a), 0))[0] & mk) | g)]
                 extra = [a for a in writes if a not in pred]
                 if bad or extra:
                     h.fail('the model differs from the game\'s drawing', (len(bad), len(extra), ['%04X' % a for a in (bad + extra)[:3]]))
                 c['draws checked against the game'] += 1
-                px = set()
-                for a, (mk, g) in pred.items():
-                    x, y = addr_xy(a)
-                    for k in range(8):
-                        if g & (0x80 >> k):
-                            px.add((x + k, y))
-                h.truth[s] = px
+                if any(v != 0xF1 for v in want.values()):
+                    c['draws in Enhanced colours'] += 1
+                h.truth[s] = want
                 for i in range(4):
                     for (x, y) in h.ns.pixels(4 * s + i):
                         if isinstance(x, int):
@@ -477,9 +689,13 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 got = set()
                 for i in range(4):
                     h.ns.pixels(4 * s + i, got)
-                want = t or set()
-                if got != want:
-                    h.fail('object %d != sprites' % s, (sorted(want - got)[:3], sorted(got - want, key=str)[:3]))
+                want = t or {}
+                gotc = {}
+                for i in range(4):
+                    h.ns.colours(4 * s + i, gotc)
+                if got != set(want) or gotc != want:
+                    h.fail('object %d != sprites' % s, (sorted(set(want) - got)[:3], sorted(got - set(want), key=str)[:3],
+                                                        sorted(q for q in want if gotc.get(q) != want[q])[:3]))
                 else:
                     c['sprite pixels compared'] += len(got)
             for i in range(NSPR, 128):
@@ -500,11 +716,22 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     from .nextboot import check
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    DS.resolve(z80)
     patch = CrystalKingdomDizzyPatch()
     spr = os.path.join(out, name + '_sprites.nex')
     conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch)
     bad = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    if patch.enhanced:
+        n, px, wrong = read_back(patch)
+        say('Colours   : Enhanced: Treasure Island Dizzy\'s Enhanced Dizzy carried (source %s): %s; %d colour blocks in '
+            'banks %d-%d, signature table %d entries' % (hashlib.md5(open(DS.source()[0], 'rb').read()).hexdigest()[:8],
+                                                        patch.colours['line'], len(patch.colours['configs']),
+                                                        COLPG // 2, (COLPG + len(patch.col_pages) - 1) // 2,
+                                                        len(patch.colours['configs'])))
+        say('Read-back : %d buffers, %d pixels: each found by its signature, every opaque pixel the buffer\'s own, its '
+            'colour the carried one: %d wrong' % (n, px, wrong))
+        bad = bad or (['colour read-back'] if wrong else [])
     return not bad, patch
 
 
@@ -558,9 +785,13 @@ def negative_patches(patch):
             ('restore pass leaves the sprites', _broken(patch, 'neg_rs', b'\0\0\0')),
             ('room drawn again leaves the sprites', _broken(patch, 'neg_rd', b'\0\0\0')),
             ('window leaves the sprites', _broken(patch, 'neg_wn', b'\0\0\0')),
+            ('screen wipe leaves the sprites', _broken(patch, 'neg_wp', b'\0\0\0')),
             ('cache never sends new patterns', _broken(patch, 'neg_new', b'\x3E\x00')),
             ('mirrored 3-byte objects drawn unmirrored', _broken(patch, 'rtab', b'\x02', at=15)),
-            ('object site not applied', no_site)]
+            ('object site not applied', no_site)] + ([
+            ('Enhanced: Dizzy never found in the colour table', _broken(patch, 'neg_col', b'\xAF\xC9')),
+            ('Enhanced: Dizzy in the white palette offset', _broken(patch, 'neg_ofs', b'\xF6\xF0'))]
+            if patch.enhanced else [])
 
 
 def unit_tests(patch, states):
@@ -583,27 +814,24 @@ def unit_tests(patch, states):
                     R[11] = iyl
                     ns = NextState()                  # fresh sprites, so a fresh cache: every case sends its patterns
                     ns.nr[7] = (iyl + x + y) % 4      # entered at each CPU speed in turn
-                    state = bytearray(cache_page())
+                    state = bytearray(patch.cpage)
                     get = m.__getitem__
                     fl, _ = event(patch, 0xF508, get, R, ns, alt, psite, state)
                     rt_, mod = model(get, R)
                     s = slot_of(R[8] << 8 | R[9])
-                    want = set()
-                    for ad, mk, g in mod:
-                        ax, ay = addr_xy(ad)
-                        for k in range(8):
-                            if g & (0x80 >> k):
-                                want.add((ax + k, ay))
-                    got = set()
+                    want = expect_draw(patch, get, R, {ad: (mk, g) for ad, mk, g in mod})
+                    got = {}
                     for i in range(4):
-                        ns.pixels(4 * s + i, got)
-                    bad = list(fl) + (['sprites differ: %d missing, %d extra' % (len(want - got), len(got - want))] if want != got else [])
+                        ns.colours(4 * s + i, got)
+                    bad = list(fl) + (['sprites differ: %d missing, %d extra, %d colours' % (
+                        len(set(want) - set(got)), len(set(got) - set(want)),
+                        sum(1 for q in want if q in got and got[q] != want[q]))] if want != got else [])
                     k = 'routine %04X' % rt
                     c[k + (' FAIL!' if bad else ' ok')] += 1
                     if bad and c['  example'] < 3:
                         c['  example'] += 1
                         c['  %s iyl=%d x=%d y=%d: %s' % (k, iyl, x, y, bad[:2])] += 1
-    for pc in (0xFBE1, 0xF8DD):                         # window and room drawn again: every sprite shown first, all hidden
+    for pc in (0xFBE1, 0xF8DD, 0xFB41):                 # window, room drawn again, wipe: every sprite shown first, all hidden
         for n, (R0, mem) in enumerate(states[:4]):
             ns = NextState()
             ns.nr[7] = n % 4
@@ -611,7 +839,7 @@ def unit_tests(patch, states):
                 ns.attr[s] = [9, 9, 0, 0xC0 | s, 0x80]
             R = list(R0)
             R[24] = pc
-            fl, _ = event(patch, pc, mem.__getitem__, R, ns, alt, psite, bytearray(cache_page()))
+            fl, _ = event(patch, pc, mem.__getitem__, R, ns, alt, psite, bytearray(patch.cpage))
             bad = list(fl) + ['sprite %d left shown' % s for s in range(NSPR) if ns.visible(s)]
             k = '%s hook' % SITES[pc][4]
             c[k + (' FAIL!' if bad else ' ok')] += 1

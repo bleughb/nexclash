@@ -15,10 +15,12 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('super_tank_simulator', 'is_super_tank_simulator', None),    # Super Tank Simulator (48K), tape target
+    ('bravestarr', 'is_bravestarr', None),
+    ('heartbroken', 'is_heartbroken', None),
     ('comando_tracer', 'is_comando_tracer', None),
     ('north_star', 'is_north_star', None),
     ('batman', 'is_batman', None),                                      # Batman (Ocean, 48K), original picture
-    ('heartbroken', 'is_heartbroken', None),
     ('road_runner', 'is_road_runner', None),
     ('cisco_heat', 'is_cisco_heat', None),                               # Cisco Heat (128K), smooth engine
     ('winter_sports', 'is_winter_sports', None),                        # Winter Sports (48K), six tape events embedded; plain build
@@ -114,6 +116,7 @@ ENGINES = [
     ('auf_wiedersehen_monty', 'is_auf_wiedersehen_monty', None),          # Auf Wiedersehen Monty (128K): figures as sprites
     ('wanted_monty_mole', 'is_wanted_monty_mole', None),                    # Wanted! Monty Mole (48K)
     ('monty_is_innocent', 'is_monty_is_innocent', None),                  # Monty is Innocent (48K): figures as sprites
+    ('moley_christmas', 'is_moley_christmas', None),                      # Moley Christmas (48K)
     ('atom_ant', 'is_atom_ant', None),                                    # Atom Ant (128K tape form): default and Enhanced
     ('silkworm', 'is_silkworm', None),                                    # Silkworm (128K): default and Enhanced
     ('ruff_and_reddy', 'is_ruff_and_reddy', None),                        # Ruff and Reddy (128K): default and Enhanced
@@ -123,6 +126,7 @@ ENGINES = [
     ('comando_quatro', 'is_comando_quatro', None),                        # Comando Quatro (48K): figures on Layer 2
     ('gunrunner', 'is_gunrunner', None),                                  # Gunrunner (48K): default and Enhanced
     ('scooby_doo', 'is_scooby_doo', None),                                # Scooby Doo in the Castle Mystery (48K): default, Enhanced (local set)
+    ('trantor', 'is_trantor', None),                                  # Trantor (48K Go!)
     ('booty', 'is_booty', None),                                          # Booty (48K): default and Enhanced
     ('page_pharaoh', 'is_page', None),                                    # Page and the Curse of the Pharaoh (48K): default and Enhanced
     ('mad_mix_2', 'is_mad_mix_2', None),                                  # Mad Mix 2 (128K): default, Enhanced stages 1-3 (local table)
@@ -143,7 +147,11 @@ ENGINES = [
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
+    ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
+    ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
+    ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
 ]
 
 
