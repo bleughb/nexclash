@@ -39,13 +39,27 @@
  },
  "modules": [
   "winter_sports",
+  "winter_sports_common",
   "winter_sports_dh",
-  "winter_sports_paint"
+  "winter_sports_dh_test",
+  "winter_sports_paint",
+  "winter_sports_pace",
+  "winter_sports_bobsled",
+  "winter_sports_ice_hockey",
+  "winter_sports_speed_skating",
+  "winter_sports_biathlon"
  ],
  "own_modules": [
   "winter_sports",
+  "winter_sports_common",
   "winter_sports_dh",
-  "winter_sports_paint"
+  "winter_sports_dh_test",
+  "winter_sports_paint",
+  "winter_sports_pace",
+  "winter_sports_bobsled",
+  "winter_sports_ice_hockey",
+  "winter_sports_speed_skating",
+  "winter_sports_biathlon"
  ],
  "data": [
   "docs/profiles/winter_sports.json"
@@ -66,21 +80,21 @@
  "outputs": {
   "plain": {
    "file": "winter_sports.nex",
-   "md5": "8dc688fa980454c63f98bc0e802d5f88"
+   "md5": "518144ff82bc534b5fa33a7df8d49176"
   },
   "sprites": {
    "file": "winter_sports_sprites.nex",
-   "md5": "e26abf0ba45ba34013608063cd8d6823"
+   "md5": "dc0711f0a74c3e3025059010c99b0d5d"
   }
  },
  "repro": [],
  "status": {
   "title": "Winter Sports",
   "engine_col": "winter_sports (winter_sports.md)",
-  "build": "plain: all six events in one .nex (tape blocks in banks, RAM loader hook), 5.2 s loading screen; sprites: Downhill / Slalom / Giant Slalom's view painted on Layer 2 (hardware scroll), poles stay ULA",
-  "software": "Rebuild byte-exact from either tape set; simulator differential per event, Downhill hybrid vs original (scroll model 581/581 updates, poles 401/412 state-matched), hook unit tests + negative controls; JNext: all six events play, Downhill/Slalom/Giant Slalom painted",
-  "hardware": "plain: loads, Downhill played; sprites build (Downhill/Slalom/Giant Slalom on Layer 2): tested and plays OK (user, 2026-11-22)",
-  "next": "other five events one at a time (Ice Hockey, Ski Jumping, Speed Skating, Bobsled, Biathlon)"
+  "build": "plain: all six events in one .nex. Default: Downhill/Slalom/Giant Slalom per pixel in the ORIGINAL 16 colours, even pace; Ice Hockey, Speed Skating, Bobsled, Biathlon tear-free 28 MHz draw at the original's speed; Ski Jumping plain. .nxc: colour set Enhanced (Downhill painted scenery), toggle Original pace, build_screen=253 (the tape's loading screen from ENTER; jattree/nxc PR 9)",
+  "software": "Rebuild byte-exact from either tape set; simulator differential per event (Downhill scroll model 581/581; pace within 6% for the others), wrapper transparency, negative controls, hook unit tests; JNext: Downhill/Slalom/Giant Slalom and Bobsled checked",
+  "hardware": "plain and the first (painted) Downhill build played OK (user); the new default / Enhanced / Original pace builds and events 1,3,4,5: not yet on hardware",
+  "next": "hardware round; Ski Jumping (jump control not found: the jump ends GAME OVER without the right key); per-pixel / Enhanced work for events 1-5"
  },
  "feasibility": {
   "pacing": {
@@ -103,41 +117,85 @@
  "checked": {
   "deps": {
    "docs/profiles/winter_sports.json": "a48576bcc8832f07",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/engines.py": "e7bf4d8d4de708a6",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tapeset.py": "86542e1752fb3110",
-   "nexclash/winter_sports.py": "0c118783dc0d2c75",
-   "nexclash/winter_sports_dh.py": "28a18fe851d40f3b",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/winter_sports.py": "cd9fe002a979c9d5",
+   "nexclash/winter_sports_biathlon.py": "898fc817dd85e7d6",
+   "nexclash/winter_sports_bobsled.py": "728d8790fa263733",
+   "nexclash/winter_sports_common.py": "430d3c5f5a74afb2",
+   "nexclash/winter_sports_dh.py": "2c4c02ced407043a",
+   "nexclash/winter_sports_dh_test.py": "9cf2facaeb3e0033",
+   "nexclash/winter_sports_ice_hockey.py": "769b5c4c4e854f5a",
+   "nexclash/winter_sports_pace.py": "44414a9bf5892a2c",
    "nexclash/winter_sports_paint.py": "1dcf667c010270fe",
+   "nexclash/winter_sports_speed_skating.py": "173297c3dc852e59",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "3a7bd1faf953be35",
-   "rom": "sinclair"
+   "recipe": "09f006e33ad62a62",
+   "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-22"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
    "docs/profiles/winter_sports.json": "a48576bcc8832f07",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/engines.py": "e7bf4d8d4de708a6",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tapeset.py": "86542e1752fb3110",
-   "nexclash/winter_sports.py": "0c118783dc0d2c75",
-   "nexclash/winter_sports_dh.py": "28a18fe851d40f3b",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/winter_sports.py": "cd9fe002a979c9d5",
+   "nexclash/winter_sports_biathlon.py": "898fc817dd85e7d6",
+   "nexclash/winter_sports_bobsled.py": "728d8790fa263733",
+   "nexclash/winter_sports_common.py": "430d3c5f5a74afb2",
+   "nexclash/winter_sports_dh.py": "2c4c02ced407043a",
+   "nexclash/winter_sports_dh_test.py": "9cf2facaeb3e0033",
+   "nexclash/winter_sports_ice_hockey.py": "769b5c4c4e854f5a",
+   "nexclash/winter_sports_pace.py": "44414a9bf5892a2c",
    "nexclash/winter_sports_paint.py": "1dcf667c010270fe",
+   "nexclash/winter_sports_speed_skating.py": "173297c3dc852e59",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "3a7bd1faf953be35",
-   "rom": "sinclair"
+   "recipe": "09f006e33ad62a62",
+   "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-22"
+  "date": "2026-11-29"
  }
 }

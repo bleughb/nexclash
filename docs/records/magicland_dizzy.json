@@ -29,7 +29,10 @@
   "recorder",
   "machine",
   "rzx",
-  "magicland128"
+  "magicland128",
+  "dizzy_series",
+  "tid128_colour",
+  "sprites"
  ],
  "own_modules": [
   "magicland128"
@@ -63,18 +66,18 @@
  "outputs": {
   "plain": {
    "file": "magicland_dizzy.nex",
-   "md5": "09eb18496cff334ea17bfc0b0c94585d"
+   "md5": "d4209fa73afd96c05936b3b90bf496a6"
   },
   "sprites": {
    "file": "magicland_dizzy_sprites.nex",
-   "md5": "ab66b5011a3e87a54f561502ded0ac24"
+   "md5": "f0e32785990472fb01a8370e3a187e78"
   }
  },
  "repro": [
   {
    "strategy": "slot1",
    "file": "magicland_dizzy_sprites.nex",
-   "md5": "d3b37c05d4c47ada07294fa2d7c1ae76"
+   "md5": "8ff3d10c0a600924a938d0541cd87fa2"
   }
  ],
  "pin": {
@@ -84,10 +87,10 @@
  "status": {
   "title": "Magicland Dizzy",
   "engine_col": "tid generic (magicland_dizzy.md)",
-  "build": "magicland_dizzy_sprites.nex bf137d41 (altrom)",
-  "software": "verified",
-  "hardware": "untested",
-  "next": "hardware test"
+  "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
+  "software": "verified; 1.3 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped)",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc 1.3 (8bdbb68; checked by the owner in OverSpec 2026-11-30, good). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints."
  },
  "checked": {
   "deps": {
@@ -185,20 +188,160 @@
      "ml128_walk1.rzx",
      "ml128_walk2.rzx",
      "ml128_walk3.rzx"
+    ],
+    "superseded": "rework v13 (the published .nxc 1.3 default)"
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).nex",
+     "md5": "9ced1dd8f9e390e274832bd73809190a"
+    },
+    "sprites": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
+     "md5": "3b8b6d4fdbf4bac7a421840be4e6e4a1"
+    }
+   },
+   "proof": "PARTIAL. 3 bot walks of the 128K release (12,013 / 12,028 / 12,020 frames) on rework v128: every hook event IDENTICAL (4,684 plots, 4,695 erases, 21,245 ISR hide checks, 135 room wipes, 47 boxes), 4,713 sprite plots pixel-perfect; but 5 of 101,594 pixel tests (0xA134) read a byte where the original's own erase had left a hole (Dizzy plotted, another routine (0x906F / 0x90DE) drew over him, the eraser 0x9CA0 XOR-restored a stale undo): the build keeps that background pixel, so those tests differ (Dean's 48K build has the same property: same code); negatives: pattern nibbles, frame table, ISR hide, box hide, ISR+wipe hide detected by their own signals, the wipe hide alone is masked by the ISR hide; clock matrix 5 sites x 4 clocks = 20 cases PASS, forced 3.5 MHz exit detected; ROM paths: every ROM byte as recorded; tail never read before written; printer buffer as the snapshot after NEXLOAD",
+   "note": "Jon Attree's Magicland Dizzy 128K rework (2026-11-05): engine magicland128 (engines.py: the 128K snapshot), Dean's generic TID build (build.py TidPatch altrom) on the 128K release so the AY music plays; whole alt ROM image; the printer buffer (the game's bit-reverse table) put back after NEXLOAD; the plot hook's sprite uploads at 28 MHz, the incoming speed restored; a 128K copy of the TID verifier with box, pixel tests and guards; the every-site clock matrix. Recordings: bot walks on SkoolKit's C simulator. Packaged as Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).nxc v1.0 (pilot runs/dean_magicland_dizzy). games/magicland_dizzy.md."
+  },
+  {
+   "name": "v13",
+   "version": "1.3",
+   "snapshot": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+     "md5": "7ebfab28186697409f9026b552ccbf84",
+     "path": "magicland_dizzy/Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80"
+    },
+    {
+     "name": "ml128_walk1.rzx",
+     "md5": "6b75099b4b6c682d8a5af7008741c751",
+     "path": "magicland_dizzy/ml128_walk1.rzx"
+    },
+    {
+     "name": "ml128_walk2.rzx",
+     "md5": "e1b46f7a48c424a87739f834ace862ee",
+     "path": "magicland_dizzy/ml128_walk2.rzx"
+    },
+    {
+     "name": "ml128_walk3.rzx",
+     "md5": "577ac3970ed3e1249e299e04969955f8",
+     "path": "magicland_dizzy/ml128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "magicland128",
+     "base": "Dean's generic TID build (build.py TidPatch altrom: template, sites, patterns)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; tail in the dead stack 0xA2BD; printer buffer put back after NEXLOAD; plot hook at 28 MHz, incoming speed restored",
+     "stack_low_water": 41661
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "ml128_walk1.rzx",
+     "ml128_walk2.rzx",
+     "ml128_walk3.rzx"
     ]
    },
    "outputs": {
     "plain": {
      "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).nex",
-     "md5": "36e1a1c896fe31fa5936cbacbfb5a96e"
+     "md5": "9ced1dd8f9e390e274832bd73809190a"
     },
     "sprites": {
      "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
-     "md5": "67808068a9b0c653503b5a5583f88225"
+     "md5": "cab1f260062287e4337d810094de44d2"
     }
    },
-   "proof": "PARTIAL. 3 bot walks of the 128K release (12,013 / 12,028 / 12,020 frames) on rework v128: every hook event IDENTICAL (4,684 plots, 4,695 erases, 21,245 ISR hide checks, 135 room wipes, 47 boxes), 4,713 sprite plots pixel-perfect; but 5 of 101,594 pixel tests (0xA134) read a byte where the original's own erase had left a hole (Dizzy plotted, another routine (0x906F / 0x90DE) drew over him, the eraser 0x9CA0 XOR-restored a stale undo): the build keeps that background pixel, so those tests differ (Dean's 48K build has the same property: same code); negatives: pattern nibbles, frame table, ISR hide, box hide, ISR+wipe hide detected by their own signals, the wipe hide alone is masked by the ISR hide; clock matrix 5 sites x 4 clocks = 20 cases PASS, forced 3.5 MHz exit detected; ROM paths: every ROM byte as recorded; tail never read before written; printer buffer as the snapshot after NEXLOAD",
-   "note": "Jon Attree's Magicland Dizzy 128K rework (2026-11-05): engine magicland128 (engines.py: the 128K snapshot), Dean's generic TID build (build.py TidPatch altrom) on the 128K release so the AY music plays; whole alt ROM image; the printer buffer (the game's bit-reverse table) put back after NEXLOAD; the plot hook's sprite uploads at 28 MHz, the incoming speed restored; a 128K copy of the TID verifier with box, pixel tests and guards; the every-site clock matrix. Recordings: bot walks on SkoolKit's C simulator. Packaged as Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).nxc v1.0 (pilot runs/dean_magicland_dizzy). games/magicland_dizzy.md."
+   "proof": "PARTIAL as rework v128 (the original eraser's holes in 5 pixel tests): 3 recordings of the 128K release (the bot walks of rework v128) on rework v13: every hook event against the original, the negative controls, the clock matrix, ROM paths and the start-up tail; the series default: Dizzy bright white, the build otherwise rework v128's",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): the default set with Dizzy bright white (sprite palette index 2 = 0xFF) as the original draws him, where Dean's set-up wrote 0xB6 grey. Hooks, patterns and game bytes as rework v128. games/magicland_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1"
+   }
+  },
+  {
+   "name": "v13_enhanced",
+   "version": "1.3",
+   "snapshot": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+     "md5": "7ebfab28186697409f9026b552ccbf84",
+     "path": "magicland_dizzy/Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80"
+    },
+    {
+     "name": "ml128_walk1.rzx",
+     "md5": "6b75099b4b6c682d8a5af7008741c751",
+     "path": "magicland_dizzy/ml128_walk1.rzx"
+    },
+    {
+     "name": "ml128_walk2.rzx",
+     "md5": "e1b46f7a48c424a87739f834ace862ee",
+     "path": "magicland_dizzy/ml128_walk2.rzx"
+    },
+    {
+     "name": "ml128_walk3.rzx",
+     "md5": "577ac3970ed3e1249e299e04969955f8",
+     "path": "magicland_dizzy/ml128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "magicland128",
+     "base": "Dean's generic TID build (build.py TidPatch altrom: template, sites, patterns)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; tail in the dead stack 0xA2BD; printer buffer put back after NEXLOAD; plot hook at 28 MHz, incoming speed restored",
+     "stack_low_water": 41661
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "ml128_walk1.rzx",
+     "ml128_walk2.rzx",
+     "ml128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
+     "md5": "fbbd7acebd2221de4fce32d17d77beaa"
+    }
+   },
+   "proof": "PARTIAL as rework v128 (the original eraser's holes in 5 pixel tests): 3 recordings of the 128K release on rework v13_enhanced: every hook event against the original, the negative controls, the clock matrix, ROM paths and the start-up tail; Enhanced: every opaque pixel of every frame read back from the built patterns, table and palette against the carried colours (dizzy_series.check)",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: all 39 frames byte-identical to Treasure Island's, carried whole. The colour source is a private input, never committed. games/magicland_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   }
   }
  ]
 }

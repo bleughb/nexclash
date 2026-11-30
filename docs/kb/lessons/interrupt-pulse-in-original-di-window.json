@@ -1,0 +1,33 @@
+{
+ "id": "lesson.interrupt-pulse-in-original-di-window",
+ "kind": "pitfall",
+ "claim": "Added drawing can place a ULA interrupt pulse inside a DI window of the original sound code; trace the interrupted PC and recover the pending pulse between drawing spans instead of changing the sound routine.",
+ "evidence": [
+  {
+   "game": "games/head_over_heels.md",
+   "text": "Original sound-bank DI window: trace the actual interrupted PC, then recover the pending pulse between companion drawing spans; do not change the sound routine.",
+   "quote": "sound-bank DI window. Trace the actual interrupted PC, then recover the pending",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/super_tank_simulator.md",
+   "text": "CPU-paced game, beeper notes and a 55,000 T blit with interrupts off: the hooks' 0.65 ms an update made one more interrupt lost in 200 updates; letting it in before the show did not help.",
+   "quote": "the longest interrupt gap 59.9 ms against the original's 39.9",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "interrupts": "on"
+ },
+ "words": [
+  "interrupt",
+  "DI window",
+  "pending pulse",
+  "sound routine",
+  "interrupted PC"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

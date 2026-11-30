@@ -1,12 +1,28 @@
 # Green Beret (Imagine, 1986; 48K) - engine `green_beret` (pilot game: unattended, no hardware)
 
 ## Next session
-Stage: 4 (hardware + colour)    State: stages 0-3 done unattended; simulation and JNext; never run on a Next.
+Stage 4. The owner played 1.2 on a KS3. The Spectrum grey ring and the combined Enhanced colour set have emulator coverage. Both await a physical Next test.
 Inputs: pilot run folder (green_beret.z80 md5 c1a76349, work/reference/green_beret/*.rzx)
 Start with: hardware checklist below; then a human's answers to "Defaults taken".
 Read: this file. Open: everything under "Open".
 
 Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit`, `patch.runtime-colour-map` (recipe and results: docs/records/green_beret.json)
+
+## Current colour choices
+
+The normal build produces the plain conversion, Spectrum sprites and Enhanced sprites. Both sprite choices have a tape-loading-screen variant. The patch menu offers one Enhanced set. It combines the coloured stage intros with the owner’s arcade painting.
+
+Spectrum uses swatch 15 for the one-pixel dark grey ring, RGB333 333 (109, 109, 109). A ring pixel must be in the four-connected exterior and touch the original black ink in one of eight directions. Across 134 figures there are 12,490 ring pixels, including 1,221 beyond the source rectangles.
+
+Enhanced uses swatch 2 for black. The 8,962 navy pixels on the original ink turn black. The 3,176 navy pixels painted on non-ink keep their RGB in swatch 15. All 4,958 painted grey rim pixels are transparent. The two prone frames at `9880` and `98E0` include the owner’s corrections from the painting PNG.
+
+## First Enhanced intro build (1.3 test, 2026-11-27)
+
+Menu option 8 starts off. In this earlier intro-only test, the default loading build was `b65abbdf8cb470307ee527b69a2f0205`. Enhanced loading was `915f4ee12d950aaf1961a4030a651261`. Both retain the tape menu and the gameplay sprite treatment from 1.3.
+
+The screen uses scenery tiles. The renderer reads one brick at $77A0 and eight prisoner tiles at $77F0..$782F. The four gameplay plotters had zero hits during the first intro. A bank-7 tilemap holds 1,280 map bytes and eleven 32-byte patterns. The second ULA palette lets the original brick reveal, text masks and four shadow columns show through. The message uses the arcade's teal and stage names use the orange STAGE label. The stage table at $A304 supplies all four names.
+
+The tile clip advances eight pixels at each original attribute-column update. This keeps stale bitmap bits in the unrevealed area black. The entry at $A21D takes 1,862 T. The column at $6658 takes 429 T. The exit at $A4AE through the next table read takes 272 T. All three match the original. The exit restores the normal display before the HUD wipe at $A4DE. In OverSpec, all four stage displays matched the expected 256 × 192 pixels. Six 320 × 240 samples outside the intro matched the 1.3 build. Both colour choices passed the four recordings, each covering 84,810 input frames and 32,810,944 gameplay picture-pixel comparisons. Enhanced also passed the 28 column checks and all three deliberate display faults. Evidence and the playable menu are in the pilot run `green_beret/enhanced-captives`.
 
 ## v1.0 for the .nxc (2026-11-06, pilot runs/green_beret/nexclash2, refactor-final ecabb13)
 Owner, after playing the INF1 build (462c599c) in JNext: "the white edges on the enemy needs to be trimmed back closer to
@@ -76,49 +92,68 @@ Readers of the screen, `scan --writers`: the plotters' own AND, the scroll, a wi
 The original plot code still runs, with its screen writes redirected: each plot site maps Next page 26 at slot 2, so 0x4000-0x57FF land in a scratch screen; the plot's end unmaps. So a plot leaves every register as the original and takes the original's time; only hook time adds. The one exception: the mine plotter leaves its last screen read in AF', proven dead on every event by running on for 12,000 instructions with both values (verify's dead_af).
 Sites: top of asm/green_beret_hooks.asm, SITES_ORIG in the module. Code 772 bytes in alt ROM image 1 at 0x386E, 492 in page 26. State in page 26 at 0x5800-0x5FFF: cache keys, stamps, class table, BUF; ISR touches none of it. Interrupts are off in 0xA5FE.
 Sprites: 4-bit 16x16, up to 2 x 2 per figure. Cache 32 entries of 4 patterns, keyed gfx, mask low, lines; the entry idle longest goes, never one on show (age < 2). Frame end hides the slots not plotted; the two screen wipes (0x64F4, 0x64E6) hide all. Clip x 16-239 (margin columns are black on black).
-Tail: 54 / 80 bytes at 0x8342: scenery buffer, written before read; running the game with FF there changes only the 6 untouched margin bytes in it (work/tailtest.py). First choice 0x9400 was graphics of stage 4: the stage-4 recording's scan caught it.
-Colour route: docs/COLOURS.md. Palette 1 white, 2 black, 3-15 Spectrum colours. Keys: graphics byte. Sheets: `sheets/`. Plane per painted image: per line 16 colour + 16 keep bytes in pages 28-51; index in page 27. Applied on upload.
+Tail: 54 bytes at 0x8342 in both builds, put back before the game starts (restore_tail, Alien 8's method): the tail jumps to the alt ROM image's free span after the register block (0x38B8 plain, 0x3BCF sprites), which copies a backup over it and runs the tail's register restore again. That scenery-buffer row is NOT written before read: the screen copier (0xA9C7) shows it before the first draw at the start of play, so the old builds showed the tail's bytes for 0 to 26 frames (median 11, gb_nocheat; the snapshot holds zero there). rom_paths' tail proof (2026-11-04) caught it on 2026-11-23; work/tailtest.py compared RAM at checkpoints and missed it. No span is write-first in all four recordings. The plain build carries an alt ROM (Sinclair's) for this. Booted to the game PC 0x8273: plain RAM equals the snapshot, the sprite build differs only at the hook sites. First choice 0x9400 was graphics of stage 4: the stage-4 recording's scan caught it.
+Colour route: Spectrum stores the padded patterns in pages 28 onward. Page 27 maps the source address to the pattern and its on-screen origin. Enhanced keeps the arcade colour planes and per-cache-entry palette offset. Each Enhanced group has 15 opaque swatches. Swatch 15 holds navy detail. Both sheets use canvas grey (100, 100, 100) for transparency.
+
+## Painting sheets
+
+Build both choices with `python nexclash.py auto GAME.z80 --no-record --nex -o OUTPUT`. The owner's 5,225-entry painting is the Enhanced default in `docs/profiles/green_beret_arcade_colours.json`. Export its 1:1 sheets with `python -m nexclash.green_beret_art GAME.z80 OUTPUT`.
+
+Import the edited PNG with `python nexclash.py recolour OUTPUT/green_beret_enhanced.nex EDITED.png --layout OUTPUT/green_beret_enhanced_PAINTING_SPRITES_layout.json --game green_beret`. Substitute the actual build filename when the snapshot has a different name. Keep each PNG beside its layout. Use the refreshed pair and painted NEX for the next edit.
 
 ## Defaults taken (a human would have decided these)
 1. Every figure a sprite, from every caller of the four plotters. 2. Scenery, HUD, text on the ULA. 3. Depth: plot order, all sprites over all scenery. 4. Colours: figures have none of their own (ink black, body the cell's paper). Default chosen as Cobra: bright white body, black dark pixels; nothing painted. 5. No menus over the play area; GAME OVER is a ULA box in the sky, figures stay frozen as sprites.
 ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y < 82), where the original has no mask, bodies are opaque white rather than see-through. Bullets and mines: mines as sprites with body; bullets dark only. The weapon shot (0xAB60) stays on the ULA: behind figures here, in front in the original; its body is the cell's paper. CLOSE CALL for a human.
 
 ## Lessons
-- [deferred Open: reconsider when a second game's survey misses a plotter that a pixel-vs-sprite check finds] The survey's routine table missed the mine plotter and the small plotter's order; a comparison of original pixels and sprites found both, by frame.
-- [local: a plot that keeps running into a scratch page] Redirecting slot 2 keeps every register and the timing with almost no hook code: no padding, no register model. Works where the game does not read the screen for logic and the ISR stays out of slot 2.
-- [local: a scan on one stage is not enough for a tail] 0x9400 looked untouched until the fourth stage's recording.
+- [local: padded sprite edge] Flood the exterior on a padded raster. The four plotters include black pixels on source boundaries. Isolating each emitted hardware figure catches lost margin pixels and palette bank errors on frames the recordings seldom draw.
+- [local: stage intro] The name is selected at $A1FF before the wall is built. The stage-4 recording starts after that selection and retains MISSILE BASE. Set $FFDF to 3 before $A1FF to see PRISON CAMP. The first HUD wipe is inside $A46A. Returning from that routine is too late to switch the display back.
+- [local: start screen] A snapshot saved after the tape's screen was overwritten loses what the original shows behind
+  its menu; the build can put the tape's screen back in screen memory at the start (the boot check sees it through the
+  patch's apply, the replay never touches it) and the .nxc shows it while patching (build_screen=nex).
+- [deferred Open: reconsider when a second game's survey misses a plotter that a pixel-vs-sprite check finds] [kb lesson.survey-misses-plotters] The survey's routine table missed the mine plotter and the small plotter's order; a comparison of original pixels and sprites found both, by frame.
+- [kb lesson.redirect-slot-2-scratch-screen: a plot that keeps running into a scratch page] Redirecting slot 2 keeps every register and the timing with almost no hook code: no padding, no register model. Works where the game does not read the screen for logic and the ISR stays out of slot 2.
+- [kb lesson.prove-free-memory-by-access-scan: a scan on one stage is not enough for a tail] 0x9400 looked untouched until the fourth stage's recording.
+- [doc LEARNINGS 2.2 Memory proofs] The scenery buffer looked written-before-read by a RAM-at-checkpoints test, but the copier puts it on screen before its first draw. The import carried a stamp from before the tail proof, so the 11-04 census never saw this game.
 - [local: my error, nothing general to change] `dec l` between CP and JR NZ made every cache lookup hit: use `dec hl`, which keeps the flags.
-- [local: stage poke] 0xFFDF poked just after the start reaches a later stage; the display's STAGE shows 01.
+- [kb lesson.reach-states-by-poke: stage poke] 0xFFDF poked just after the start reaches a later stage; the display's STAGE shows 01.
 
 ## Friction
 - reuse: [none: the engine came in whole from the pilot clone]
 - retries: [none: the rebuild gave the published d982d5ae first time]
 - environment: [none: the record's sprite MD5 still named the build before the edge trim; corrected on import]
 - hand-rolled: [none: nothing written by hand in the import]
-- scratch: [none: no scratch scripts added]
+- scratch: [local: dropped] 2026-11-23: gb_tailspace.py (bytes no recording reads before writing; the tool gap is BRIEFING C2 #46) and gb_tailglitch.py (frames from the tail's first read to its first write; result in Build design).
 
 ## Technique use
 - detect.gameplay-screen-readers: helped. detect.tracked-unit: helped. patch.runtime-colour-map: helped, simplified to a keep plane.
 
 ## Stage log
+- 2026-11-27: Combined the two Enhanced treatments, carried the approved map unchanged, and added the Spectrum ring. Read the engine, art and intro modules and the hooks together to reconcile setup addresses, plane formats and verifier assumptions.
 - 2026-11-03 stages 0-3 in one session (pilot, unattended), about 1 h, ~55 tool calls, 0 user rounds.
+- 2026-11-23 maintenance: the full re-verify for the Codex review PR failed the tail proof; restore_tail in both builds, record MD5s, re-stamped.
 
-## Results (stamped 2026-11-03, `selftest.py --game green_beret --verify --stamp`, NEXCLASH_MAINTAINER=1; simulation only)
-Builds: green_beret_sprites.nex 462c599ceff785748e568a2ce5a47e9f, green_beret.nex f4d4e3d43e47102af66fb3a7e6e022ab; boot OK. A first stamp failed on 4 pixels (margin wrap, frame 19032 of gb_stage4); the verifier now counts wrapped bytes; the build did not change.
+## Results (stamped 2026-11-23, `selftest.py --game green_beret --verify --stamp`, NEXCLASH_MAINTAINER=1; simulation only)
+Builds (restore_tail, automap off): green_beret_sprites.nex bdfaa782be7651d631fb1eabd2b51598, green_beret.nex 0679156534b3372bfb2280262b39bcb1; boot OK. ROM paths COMPLETE, pass: both builds, every recording, every ROM byte the game runs as recorded, tail put back before the game starts. First stamp 2026-11-03 (462c599c, before the edge trim and the tail proof); a first try then failed on 4 pixels (margin wrap, frame 19032 of gb_stage4), and the verifier counts wrapped bytes since.
 | Recording | Frames | draw | plot | plot2 | mine | small (outside draw) | wipe | Picture pixels | Verify |
 |---|---|---|---|---|---|---|---|---|---|
-| gb_nocheat | 16,779 | 991 | 3,061 | 41 | 59 | 312 (32) | 14 | 1,358,024 | IDENTICAL |
-| gb_cheat | 26,019 | 8,065 | 34,185 | 1,196 | 4,059 | 1,917 (20) | 14 | 14,663,688 | IDENTICAL |
-| gb_weap | 12,013 | 3,575 | 13,850 | 310 | 1,368 | 358 (8) | 10 | 4,942,552 | IDENTICAL |
-| gb_stage4 | 30,003 | 9,890 | 40,316 | 1,169 | 4,385 | 1,532 (4) | 2 | 14,549,184 | IDENTICAL |
+| gb_nocheat | 16,779 | 991 | 3,061 | 41 | 59 | 312 (32) | 14 | 1,346,040 | IDENTICAL |
+| gb_cheat | 26,019 | 8,065 | 34,185 | 1,196 | 4,059 | 1,917 (20) | 14 | 14,539,816 | IDENTICAL |
+| gb_weap | 12,013 | 3,575 | 13,850 | 310 | 1,368 | 358 (8) | 10 | 4,883,792 | IDENTICAL |
+| gb_stage4 | 30,003 | 9,890 | 40,316 | 1,169 | 4,385 | 1,532 (4) | 2 | 14,386,232 | IDENTICAL |
 Every hook ran. Allowed differences are counted in the report, not failed: sky pixels above line 104, holes the small plotter erases, margin-wrap bytes. So "IDENTICAL" covers registers and memory but the screen and AF' after a mine plot, and the picture below line 104 apart from those two named exceptions.
-Unit PASS (geometry at the edges for all four plotters, cache, hide, slot guard, colours). Negatives 16 of 16 DETECTED: 15 on gb_weap to frame 6000, "wipe keeps sprites" on gb_cheat to frame 14000, since gb_weap has no wipe with sprites up in that span (it was MISSED there). Two ("plots reach the ULA", "plot end leaves slot 2 mapped") were detected by the replay crashing on a bad opcode, not by a comparison. Negatives ran on the same hook code as the stamp; only verifier reporting changed after.
+Unit PASS (geometry at the edges for all four plotters, cache, hide, slot guard, colours). Negatives (2026-11-03) 16 of 16 DETECTED: 15 on gb_weap to frame 6000, "wipe keeps sprites" on gb_cheat to frame 14000, since gb_weap has no wipe with sprites up in that span (it was MISSED there). Two ("plots reach the ULA", "plot end leaves slot 2 mapped") were detected by the replay crashing on a bad opcode, not by a comparison. Negatives ran on the same hook code as the stamp; only verifier reporting changed after.
 JNext 1.1.104 headless: both builds reach play, and stage 2 with trainers 1 and 7 (png/green_beret_jnext.png). Sprite-only layer: jn/s3000lay.png. Same schedule: game counter 53 in 400 frames in both builds, cold cache; same scroll at frame 14000. One sample, not a timing proof. Hook cost, modelled: about 47K T at 28 MHz per draw on gb_stage4.
 Colour route: recolour on a throwaway painting 1.3 s; JNext showed it (jn/painted.png). Not the default.
 
-## Hardware checklist (nothing here has run on hardware)
-1. Boot: control menu; 1, six keys, Y, stab. 2. Figures stay white and black across cyan, white, red scenery; no attribute squares on them. 3. Sky: bodies white above the scenery. 4. Weapon shots behind figures. 5. Stage screens, game over, restart: no stray sprites. 6. Speed against the plain .nex.
+## Hardware checklist for the 1.3 test build
+1. Boot: control menu; 1, six keys, Y, stab. 2. Figures stay white and black across cyan, white, red scenery; no attribute squares on them. 3. Sky: bodies white above the scenery. 4. Weapon shots behind figures. 5. Stage screens, game over, restart: no stray sprites. 6. Speed against the plain .nex. 7. The first frames of play: no stray pixels in the scenery (the old tail showed there).
 
 ## Open
-- Never run on hardware. Stage 3's end (helicopters) was reached by cheat, not finished by the bot; the true end of the game unreached. Boss paths of stage 4 not reached.
-- A human's answers to "Defaults taken". The owner's painting.
+- 1.3 (2026-11-27, owner's KS3 round on 1.2): no white edge (the edge rule drops 1.0's 1 px ring too: every body
+  pixel outside the outline is transparent) and the game's menu on the tape's loading screen again
+  (green_beret-loading.scr in screen memory at the start, and in green_beret_sprites_loading.nex so the .nxc shows it
+  while patching). Waiting on the owner's KS3 test. 1.2 played on the KS3 2026-11-27, good.
+- Stage 3's end (helicopters) was reached by cheat, not finished by the bot; the true end of the game unreached. Boss paths of stage 4 not reached.
+- Physical KS3 test of the Spectrum ring, the Enhanced sprites and the intro-to-play transition. The stage 4 boss and the ending still need recordings.
+- 2026-11-27: 1.3: edge ring removed, tape loading screen at the start + _loading build; quick replay of gb_weap and gb_cheat (3,000 frames each) IDENTICAL, units PASS (106 edge-rule figures).

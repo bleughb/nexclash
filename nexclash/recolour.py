@@ -39,6 +39,7 @@ in banks the game never reads.
 """
 import hashlib
 import importlib
+import json
 import os
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +50,8 @@ def nex_offsets(d):
     from . import z80tonex as zt
     if bytes(d[0:4]) != b'Next':
         raise ValueError('not a .nex file')
-    off, res = 512, {}
+    from .nextboot import nex_screen_size
+    off, res = 512 + nex_screen_size(d[10]), {}
     for b in zt.BANK_FILE_ORDER:
         if d[18 + b]:
             res[b] = off
@@ -102,16 +104,56 @@ def build_colours_path(default):
     return os.environ.get('NEXCLASH_COLOURS') or default
 
 
-def colours_path(mod):
-    p = mod.RECOLOUR['colours']
+def colours_path(mod, nex=None):
+    p = mod.colours_for_build(nex) if nex is not None and hasattr(mod, 'colours_for_build') else mod.RECOLOUR['colours']
     return p if os.path.isabs(p) else os.path.join(HERE, p)
 
 
-def build_map(mod):
+def build_map(mod, nex=None):
     """The colour map the build uses ({} when the engine has none yet)."""
+    if nex is not None and hasattr(mod, 'default_map_for_nex'):
+        return mod.default_map_for_nex(nex)
+    p = colours_path(mod, nex)
+    return load_map(p, mod) if os.path.exists(p) else {}
+
+
+def load_map(path, mod):
+    """coloursheet.load, plus the file's top-level sprite 'palette' for an engine whose maps carry one
+    (RECOLOUR 'palette': the Magic Knight engines); other engines get the entries only, as before."""
     from . import coloursheet as cs
-    p = colours_path(mod)
-    return cs.load(p) if os.path.exists(p) else {}
+    m = cs.load(path)
+    if mod.RECOLOUR.get('palette') and os.path.exists(path):
+        pal = json.load(open(path)).get('palette')
+        if pal is not None:
+            m['palette'] = pal
+    return m
+
+
+def entries(m):
+    """The map's colour entries, without its palette (what the sheet code and merge take)."""
+    return {k: v for k, v in m.items() if k != 'palette'}
+
+
+def shown_palette(m, mod, layout=None):
+    """The 16 RGB colours a build with map m shows, for an engine whose maps carry a palette; else None."""
+    if not mod.RECOLOUR.get('palette'):
+        return None
+    from . import coloursheet as cs
+    palette = mod.set_palette(m)
+    if layout is not None and hasattr(mod, 'sheet_palette'):
+        palette = mod.sheet_palette(palette, layout)
+    return [tuple(c) for c in cs.palette_rgb(palette)]
+
+
+def save_map(m, path, note):
+    """coloursheet.save of the entries, the palette (if any) kept at the top level."""
+    import json
+    from . import coloursheet as cs
+    cs.save(entries(m), path, note)
+    if 'palette' in m:
+        d = json.load(open(path))
+        d['palette'] = m['palette']
+        json.dump(d, open(path, 'w'), indent=0)
 
 
 def pick(nex, game=None):
@@ -127,6 +169,10 @@ def pick(nex, game=None):
             mod.recolour(nex, build_map(mod))   # its checks; the result is thrown away
             return name, mod
         except ValueError as e:
+            why.append('%s: %s' % (name, e))
+        except OSError as e:                    # an engine that needs a file to check (Ghosts 'n Goblins' game) is
+            if game:                            # not this .nex's: the others are still tried (2026-11-30)
+                raise
             why.append('%s: %s' % (name, e))
     raise ValueError('no engine recognises this .nex - ' + '; '.join(why or ['no engine has recolour']))
 
@@ -168,7 +214,11 @@ def check_identity(mod, name, nex, layouts):
     want = build_identity(mod, nex)
     status = []
     for lp in layouts:
-        got = json.load(open(lp)).get('identity')
+        from .coloursheet import load_layout
+        layout = load_layout(lp)
+        if hasattr(mod, 'check_sheet'):
+            mod.check_sheet(nex, layout)
+        got = layout.get('identity')
         n = os.path.basename(lp)
         if want is None:
             status.append('%s: unverified (engine %s has no colour_identity)' % (n, name))
@@ -197,14 +247,16 @@ def current_map(nex, mod, nex_path, onto=None):
     recolouring the build with it gives the build back byte for byte: the .nex's own sidecar
     (<nex>_colours.json, written by recolour), the build's default map, the empty map. --onto names
     it explicitly. None when nothing reproduces the build (the caller refuses)."""
-    from . import coloursheet as cs
     if onto:
-        m = cs.load(onto)
+        m = load_map(onto, mod)
         same = mod.recolour(nex, m)[0] == nex
         return m, '--onto %s%s' % (onto, '' if same else ' (NOTE: it does not reproduce this build\'s colours)')
     side = os.path.splitext(nex_path)[0] + '_colours.json'
-    for where, m in (('sidecar %s' % os.path.basename(side), cs.load(side) if os.path.exists(side) else None),
-                     ('the build default %s' % mod.RECOLOUR['colours'], build_map(mod)),
+    default = 'the build default'
+    if hasattr(mod, 'colours_for_build'):
+        default += ' ' + os.path.basename(colours_path(mod, nex))
+    for where, m in (('sidecar %s' % os.path.basename(side), load_map(side, mod) if os.path.exists(side) else None),
+                     (default, build_map(mod, nex)),
                      ('the empty map (unpainted build)', {})):
         if m is not None and mod.recolour(nex, m)[0] == nex:
             return m, where
@@ -262,29 +314,42 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
                                  'default, not empty): give the map it was made with (--onto MAP.json), or --replace '
                                  'to start from this sheet alone' % (os.path.basename(nex_path), os.path.splitext(
                                      os.path.basename(nex_path))[0]))
-        say('current map: %s (%d entries)' % (where, len(cur)))
-        merged, mconf = cs.merge(base, chg, meta, cur)
+        say('current map: %s (%d entries)' % (where, len(entries(cur))))
+        merged, mconf = cs.merge(base, chg, meta, entries(cur))
+        if 'palette' in cur:
+            merged['palette'] = cur['palette']        # the build's palette stays; the sheet changes entries only
+        sheet = cs.load_layout(lay)
+        if replace and mod.RECOLOUR.get('palette') and 'build_palette' in sheet:
+            merged['palette'] = sheet['build_palette']
+        want = shown_palette(merged, mod, sheet)
+        if want is not None and [tuple(c) for c in sheet['palette']] != want:
+            raise ValueError('this sheet was drawn with another sprite palette than the build would show (%s): its '
+                             'paint would land on other colours. Paint the sheet that came with this build, or give '
+                             'the map as a colours .json' % where)
         if mconf:
             lines = ['%s bit %d: sheet showed %s, painted %s, the build now has %s' % (k, b, _st(bs), _st(u), _st(c))
                      for (k, b), bs, u, c in mconf[:20]]
             raise ValueError('%d painted pixel(s) conflict with the current map (changed since this sheet was drawn); '
                              'repaint them on the refreshed sheet:\n  %s' % (len(mconf), '\n  '.join(lines)))
-        if not replace and cur is not base and base != cur:
+        if not replace and cur is not base and base != entries(cur):
             say('merged onto the current map: the sheet was drawn with another map (%d entries); %d changed pixels '
                 'applied, everything else kept' % (len(base), len(chg)))
         report.update({'current map': where, 'changed pixels': len(chg),
                        'report': {k: v for k, v in rep.items()}})
     else:
-        merged = cs.load(colours)
+        merged = load_map(colours, mod)
         report.update({'current map': 'replaced by %s' % os.path.basename(colours)})
     work = tempfile.mkdtemp(prefix='.recolour_', dir=os.path.dirname(os.path.abspath(output)))
     try:
         files = {}
         cj = ostem + '_colours.json'
         tj = os.path.join(work, 'colours.json')
-        cs.save(merged, tj, mod.RECOLOUR.get('note', ''))
-        merged = cs.load(tj)
+        note = mod.map_note(merged) if hasattr(mod, 'map_note') else mod.RECOLOUR.get('note', '')
+        save_map(merged, tj, note)
+        merged = load_map(tj, mod)
         out, info = mod.recolour(nex, merged)
+        from .z80tonex import automap_off
+        out = automap_off(out)                        # an older build given: its start gets automap off too
         files[cj] = tj
         tn = os.path.join(work, 'build.nex')
         open(tn, 'wb').write(out)
@@ -299,7 +364,7 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
                 sn = os.path.basename(lp)[:-len('_layout.json')] if lp.endswith('_layout.json') else os.path.splitext(os.path.basename(lp))[0]
                 dst = '%s_%s' % (ostem, sn)
                 tp, tl = os.path.join(work, kind + '.png'), os.path.join(work, kind + '.json')
-                cs.redraw(lp, merged, tp, tl)
+                cs.redraw(lp, entries(merged), tp, tl, shown_palette(merged, mod, cs.load_layout(lp)))
                 files[dst + '.png'], files[dst + '_layout.json'] = tp, tl
         else:
             missing.append('sheets: no layout (a colours .json without --layout) - none in this bundle')
@@ -324,7 +389,9 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
             say('-> %s' % f)
     for m in missing:
         say('NOTE: %s' % m)
-    say('(copy %s to %s to make it the build default; then rebuild + verify)' % (os.path.basename(cj), mod.RECOLOUR['colours']))
+    profile = info.get('colour profile') or os.path.relpath(colours_path(mod, nex), HERE)
+    say(mod.RECOLOUR.get('default_hint') or     # an engine whose builder reads no map (the Dizzy series) says so
+        '(copy %s to %s to make it the build default; then rebuild + verify)' % (os.path.basename(cj), profile))
     return output
 
 
@@ -344,7 +411,7 @@ def warn_ignored(rep, say=print):
 def guard(nex, blank, mod):
     """Selftest guard. nex = the build with its colour map, blank = the same build with an empty map.
     -> (ok, info)."""
-    cmap = build_map(mod)
+    cmap = build_map(mod, nex)
     try:
         down, _ = mod.recolour(nex, {})
         up, _ = mod.recolour(blank, cmap)
@@ -360,6 +427,21 @@ def guard(nex, blank, mod):
         len(cmap), [b for b in nb if nb[b] != banks(blank)[b]] or 'none: no colours painted')
 
 
+def guard_rework(nex, mod):
+    """Selftest guard of an engine that recolours an opt-in rework's build (RECOLOUR 'rework' / 'rework_outputs'; the
+    Dizzy series, whose colours are a private input): the map read back from the build (default_map_for_nex)
+    reproduces it, and the build recoloured to every pixel's default comes back with that map. -> (ok, info)."""
+    try:
+        cmap = mod.default_map_for_nex(nex)
+        same = mod.recolour(nex, cmap)[0]
+        up = mod.recolour(mod.recolour(nex, {})[0], cmap)[0]
+    except ValueError as e:
+        return False, 'refused its own build: %s' % e
+    if same != nex or up != nex:
+        return False, 'recolour with the map read back (%d entries) does not give the build back' % len(cmap)
+    return True, '%d map entries read back from the build; recolour = the build, and from all-default back' % len(cmap)
+
+
 def selfcheck():
     """Shared half on a synthetic .nex (no game data): offsets, splice, refusals. -> list of failures."""
     from . import z80tonex as zt
@@ -372,6 +454,10 @@ def selfcheck():
     nex = bytes(hdr) + b''.join(bytes([i]) * 16384 for i in range(len(order)))
     if nex_offsets(nex) != {b: 512 + 16384 * i for i, b in enumerate(order)}:
         bad.append('offsets')
+    hdr[10] = 2
+    loading = bytes(hdr) + bytes(6912) + nex[512:]
+    if banks(loading) != banks(nex):
+        bad.append('ULA screen before the banks')
     new, ch = splice(nex, {order[1]: b'\x07' * 16384, order[2]: b'\x02' * 16384})
     if ch != [order[1]] or banks(new)[order[1]] != b'\x07' * 16384 or banks(new)[order[0]] != banks(nex)[order[0]]:
         bad.append('splice')

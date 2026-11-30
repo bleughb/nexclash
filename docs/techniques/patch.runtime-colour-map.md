@@ -28,25 +28,27 @@
 ```
 
 ## Use / do not use
-Every game is paintable, recolour needs no rebuild (docs/COLOURS.md). When hooks convert graphics
+Recolour needs no rebuild (docs/COLOURS.md). When hooks convert graphics
 at the draw, the build stores the painting as per-image
-OVERRIDE TABLES in Next pages the game never reads, and the upload applies them. Use for run-time
+OVERRIDE TABLES in pages the game never reads; the upload applies them. Use for run-time
 pattern builders (overlay engines, outlines made at the draw). Do not use when patterns are built
 at build time: colour them there (Dizzy 1 plane, Midnight Resistance commit pages).
 
 **Assumptions.** The image list is known (whole-recording capture, kept in the profile); graphics
-are never written (else a run-time check per entry); an MMU slot is free at the upload.
+are never written (else a run-time check per entry; Arc of Yesod's rewritten figure: a pixel-position table ANDed
+with its live ink); an MMU slot is free at the upload. One composed buffer (Crystal Kingdom Dizzy): run the
+composer on every source and shift; key the patterns by the hook's signature.
 
-**Validation gap.** Cauldron, Nemesis: unit cases per image geometry and screen edge,
-synthetic painting via read-back, recolour, quick verify; none on hardware.
+**Validation gap.** Cauldron, Nemesis, Crystal Kingdom: unit cases, synthetic painting,
+recolour, replays; none on hardware.
 
 ## Recognise
 - Patterns built by the hook from the graphic at each draw (Cauldron `upload`).
 - Outlines or rings beyond the graphic's bytes: those pixels need keys of their own.
 
 ## Probe and stop
-1. Capture every image the plotter draws over the whole recording (Cauldron `capture`, C simulator, ~70 s for 90K frames): geometry, first frame, inks. Store the list in the profile.
-2. Size the worst case (every image painted) against the pages you can give it.
+1. Capture every image the plotter draws over the recording (Cauldron `capture`): geometry, first frame, inks; keep the list in the profile.
+2. Size the worst case (every image painted) against the free pages.
 Stop when both are known.
 
 ## Contract
@@ -55,8 +57,8 @@ Stop when both are known.
   graphics byte (address; check = its value; shared by every image drawing it); ring pixels =
   per-image keys (graphic:WxR:line,col). Paint: a colour (ink, outline or paper -> opaque) or
   transparent (any pixel).
-- Time: one index search per draw (count + 7-byte entries: graphic, width, rows, page, address),
-  then, for a painted image only, a mask pass and one AND / OR per pattern byte:
+- Time: one index search per draw (7-byte entries: graphic, width, rows, page, address),
+  then, painted images only, a mask pass and one AND / OR per pattern byte:
   byte = (default AND KEEP[v]) OR v, KEEP[v] keeps the nibbles v leaves 0. Unpainted images: fast path. hook stack: none beyond the upload's; interrupt headroom: unchanged.
 - Display: transparent pixels leave the ink / outline canvases after the outline is computed (the
   outline stays the real ink's); colours replace the default nibble.
@@ -73,9 +75,9 @@ Colour pages + one slot during the upload (Cauldron: pages 28-35 at slot 6, KEEP
 | Wrong colours on hits | byte-only key | shared bytes | key the address | - |
 
 ## Verification
-The verify model applies the map per canvas pixel; unit cases with a synthetic map per image
-geometry, shifted and at the screen edges; a wrong check byte must be ignored; negative controls
-(map left out of the build, transparent mask ignored, check byte not checked); recolour both ways
+The verify model applies the map per canvas pixel; unit cases with a synthetic map per geometry,
+shift and screen edge; a wrong check byte must be ignored; negative controls
+(map left out, transparent mask ignored, check byte not checked); recolour both ways
 equals a full build (selftest guard).
 
 ## Evidence

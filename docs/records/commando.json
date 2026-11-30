@@ -30,7 +30,10 @@
   "docs/profiles/commando.json",
   "asm/commando_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -51,11 +54,11 @@
  "outputs": {
   "plain": {
    "file": "commando.nex",
-   "md5": "a206f950c12f58a8e7f26b366f5a2480"
+   "md5": "509b4ad6c9ef57ea95dedc91f0830a48"
   },
   "sprites": {
    "file": "commando_sprites.nex",
-   "md5": "ff488056f4dd8e3c3f5f7c88a2b1946d"
+   "md5": "04b29c6403638def8f74c3971f70bd81"
   }
  },
  "repro": [],
@@ -68,7 +71,7 @@
   "engine_col": "commando (commando.md)",
   "build": "commando_sprites.nex d601385e (altrom + e_init + front end; solid figures (yellow body), solid objects hide figures by the walk-box depth rule, pattern-slot cache, no flicker, IX/IY-safe hooks); 1.2 (published .nxc, 2026-11-08): logic at 28 MHz to the frame sync, R kept: this snapshot ff488056, the published clean-release build cded9ba3",
   "software": "RZX IDENTICAL, static + interrupt + cache + front end + init + unit + depth + restore PASS",
-  "hardware": "f22a9452 / 5642e4b4 crashed (ROM 0); 5ab928e9 runs; 5c1081b7: flicker, menu logo + dots (hook used IY), figures seen through rocks (Dean) - fixed in 541e34e2, which crashed at the first figure (code at 0x3D00-0x3DFF; probable DivMMC automap); d601385e runs (Dean)",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good; f22a9452 / 5642e4b4 crashed (ROM 0); 5ab928e9 runs; 5c1081b7: flicker, menu logo + dots (hook used IY), figures seen through rocks (Dean) - fixed in 541e34e2, which crashed at the first figure (code at 0x3D00-0x3DFF; probable DivMMC automap); d601385e runs (Dean)",
   "next": "hardware test (checklist); later-areas RZX"
  },
  "checks": [
@@ -77,49 +80,53 @@
  "checked": {
   "deps": {
    "asm/commando_hooks.asm": "e262ba0b6123b3e3",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/commando.json": "4350dd5be1e17450",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
    "nexclash/commando.py": "fda7b9719257b2d2",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
    "nexclash/rainbow.py": "e247f602b7cecb7b",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d672b7f199abdf9f",
+   "recipe": "602df565670af010",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-17"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
    "asm/commando_hooks.asm": "e262ba0b6123b3e3",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/commando.json": "4350dd5be1e17450",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
    "nexclash/commando.py": "fda7b9719257b2d2",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "112c3b17a78ace9a",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
    "nexclash/rainbow.py": "e247f602b7cecb7b",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d672b7f199abdf9f",
+   "recipe": "602df565670af010",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-12"
+  "date": "2026-11-29"
  }
 }

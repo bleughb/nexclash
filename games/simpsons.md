@@ -1,17 +1,15 @@
 # The Simpsons: Bart vs. the Space Mutants (Ocean, 1991; 128K only)
 
 ## Next session
-Stage: 3 (verified and published a level a patch; not one game yet)   State: 2026-11-19: each of the tape's five levels
-builds from its own snapshot (plain, sprites, Enhanced), verifies on its whole recording and is stamped (records
-simpsons_l1..l5); five .nxc patches for the Ocean tape are published (owner: "Publish it"); all five start and play in
-OverSpec from their menus; not on hardware
-Inputs (private, pilot runs/simpsons/reference_files/simpsons): simpsons_l1..l5.z80 and .rzx = the rzxarchive's five
-level recordings (SPIN 0.5), each with its own 128K snapshot; simpsons_colours.json (the painted map); the tape
-(Simpsons - Bart vs the Space Mutants (1991)(Ocean)[128K].tap, md5 8e08c32c3265f6c4a65cf7e5f72b9913) is in the run folder
-Branch: add-simpsons    Checks: `selftest.py --game simpsons_lN --verify --stamp` (one level a run), doccheck
-Pending user answers: see "Open" 1-3
-Start with: "Open" 1 (one game from five loads)
-Read: "Build", "Open"
+Version 1.2 is the five-level local test copy. Enhanced uses the owner's reviewed sprite sheet.
+The illustrated intros and game-over scenes use the complete Ocean tiles in both colour modes.
+One NEX starts in Springfield and serves all subsequent loads from RAM. The next test is to
+finish all four endings on a physical Next and check that score, lives, movement and music carry through.
+
+The single build needs the Ocean 128K TAP (MD5 `8e08c32c3265f6c4a65cf7e5f72b9913`), the level 1 start
+snapshot and `simpsons_colours_1_2.json`. Put these and the five RZX recordings in `REFERENCE/simpsons`.
+Run `python selftest.py REFERENCE --game simpsons_single --verify --stamp`. The five published
+per-level records use their original `simpsons_colours.json`.
 
 ## Result (2026-11-18)
 Techniques: `patch.xor-overlay-keep-ula`, `patch.runtime-colour-map`, `patch.display-atomic-switch`, `patch.preserve-r`,
@@ -66,7 +64,7 @@ The game's memory and both screens stay the original's; sprites lie on the figur
   takes it back after; the constants are in the source.
 
 ## Enhanced (2026-11-18, first pass; owner: "Colourize the sprites, using the carton show as a reference")
-- Sheet: every picture the five recordings draw (237, cropped shapes), painted by a Codex pass from a brief with the
+- Sheet: every picture the five recordings draw (237, cropped shapes), painted from a brief with the
   cartoon's colours (33 colours); files in the owner's painting folder (`nexclash-simpsons`), `sheet2colours.py` makes
   `simpsons_colours.json`, kept beside the snapshots: it holds the figures' outlines, so it is not in this repository.
 - In the build: a shape's bytes give three keys (their sum and a 16-bit hash) and its size; the index page maps them to
@@ -75,31 +73,135 @@ The game's memory and both screens stay the original's; sprites lie on the figur
 - A shape the map does not know is drawn in the plain colours. Rows the original draws past a shape's end (clipped at
   the top it goes one row into the next shape) stay its own drawing on the screen.
 
+## Five-level test copy
+
+Ocean's loader at $8190 increments its level number. A set carry restarts level 1. The
+original loader requests six named CODE files per level. The single build redirects its
+LD-BYTES jump at $82D6 to a reader in both alternate ROMs. It serves 30 original payloads
+(328,967 bytes) from 16K banks 25 through 45. The first destination is $5B15, above the
+score and lives. The jump at $8236 installs the four sprite hooks, the illustrated-screen hook, the palette and
+colour pages, clears the sprite list and continues to the game's entry at $8520.
+Infinite lives follows the menu selection across loads.
+
+### Owner sheet and test results, version 1.2
+
+The review sheet has 244 visible pictures and one empty frame. The owner's first edit
+changed 587 pixels in 16 pictures. The follow-up sheet changed six light-blue eye
+pixels to white and copied the more fully edited facing to its partner on Bart 000,
+mall walker 089 and Homer 233 through 236. Those six copies changed 151 pixels.
+All 822 level-specific keys use the final map. Every facing is its partner's reflection.
+
+Bart's head ends on row 155 and his body starts on row 156 in the Springfield
+captures, counting from the top of the emulator picture at 1x. Ocean draws a mix of
+ink and paper at that join. The first painted sheet put an outline on the bottom of
+the head and another on the top of the body. Extending the collar across those two
+rows took 372 pixels across three heads, 40 bodies and both facings. In 84,437
+recorded draws with both pieces visible, the edges touched with at least one
+continuous shirt-colour column. The two pieces never overlapped.
+
+The four Homer poses retain the white shirt and have yellow hands and forearms
+traced from the tape. Pose 233 has a low hand and poses 234 through 236 have
+a raised hand. The edit changed 600 pixels across the eight views. All eight
+matched the corresponding OverSpec capture at every painted pixel.
+
+The later OverSpec play test showed a patch of yellow across Bart's shirt.
+The standing window pose uses head 085 mirrored and body 033 stored. The
+doorway stride uses head 084 mirrored and body 017 stored. Ocean's stored
+heads face left and its stored bodies face right. All 84,437 recorded pairs
+used opposite mirror flags, with 63,342 facing right and 21,095 facing left.
+Body 025 appeared only facing right in those recordings.
+
+Both facings of all 40 bodies were repainted from the tape graphics. On the
+two reported poses, the four yellow hand pixels meet the upright spray can.
+The shirt and short sleeve are orange. The full sheet review changed 5,984
+body pixels and 968 pixels on 22 other pictures. The tumbling clown's side
+poses now carry the cap, face and boots through the same quarter turn as
+the Ocean graphic. All 587 coordinates from the owner's first edit retain
+their colour from the preceding test copy.
+
+The table below counts 8 KiB pages, including each level's lookup index.
+
+| Level | Keys | Enhanced pages |
+|---|---:|---:|
+| Springfield | 242 | 6 |
+| Shopping mall | 202 | 6 |
+| Fun fair | 130 | 5 |
+| Museum | 157 | 6 |
+| Power plant | 91 | 3 |
+
+Springfield saves its sixth page to page 95 for restart. The fair uses page 91, the spare half
+of the last tape bank. For the six pictures seen starting halfway through a row, the encoder
+joins the second byte pair of one row to the first of the next before mirroring. This covers
+5 Springfield draws, 1 at the fair and 175 at the power plant. Pixels beyond the stored
+image stay on the game's screen.
+
+The corrected plain fix has MD5 `87610d5d4efdf50a309c864a2a5f8b60`.
+Enhanced has MD5 `7bfed266ccafdc1296cd3508445c2bd5`. Both files are 786,944 bytes.
+Two OverSpec menu runs each played five levels and restarted Springfield. The first exit
+used the game's completion counters and later exits were scripted. Across the baseline and
+inventory routes the installed Enhanced hooks logged 22,100 and 22,561 lookups with zero misses.
+All six loader selections rebuilt byte for byte, including Infinite lives, the plain fix and
+fix off. With the fix on, the loader displays the tape's 6,912-byte picture from offset 1081.
+
+In JNext, the Springfield walking profile (seed 1, probe `$B178`) compared Enhanced with the
+original level 1 NEX `706e2084`. Both completed 600 updates in 12.17 seconds and the position
+bytes agreed at every update. The measured difference was -0.003%. During video frames 720
+through 1019, each changed the picture 171 times. No out-of-step, vanished or transient frames
+were found. The plain fix also stayed in lockstep for 600 updates and passed the same flicker check.
+
+On 2026-11-29 the single-record selftest verified and stamped both builds over 102,687 frames
+each. All 51,623,358 Enhanced painted pixels matched. All 53 broken graphics controls and both
+loader controls were detected. Reinstating the original tile copy also failed the scene check. The two builds passed all 120 block returns and the ROM checks.
+
+### Illustrated screens
+
+On the owner's KS3, coloured blocks appeared under the right-hand lamps on the Springfield
+intro. In OverSpec, the old plain and Enhanced builds matched the unmodified Ocean 128K
+tape there, down to the same 6,912 ULA bytes. All 128 hardware sprites were hidden.
+
+Ocean stages nine bytes per tile at `$4000` and copies them to both upper banks.
+Springfield copies `$0666` bytes to `$FA20`. The other levels copy `$066F` to `$FA00`.
+The final 134 or 111 bytes wrap into ROM. This loses bitmap rows and colour attributes.
+The single build maps the spare prefix of its work page at address zero during each copy
+and each tile draw. Its first work variable is at `$0100`. Every `$7FFD` write restores
+the ROM mapping, so the hook renews the mapping for each pass and restores ROM on return.
+The loader hides the sprite layer at entry and enables it after clearing all 128 slots.
+
+The verifier compares all 640 cells in each ULA buffer with the staged artwork before text
+is drawn. It covers the title, five intros, five game overs and Springfield after restart.
+The old instruction fails on Springfield tile 167 at column 23, row 12. Menu captures in
+both colour modes also matched a classic 128K control with its scene buffer moved below the
+wrap. The final Bart J Simpson picture matched the unmodified tape.
+
 ## Hardware checklist
-Each level: starts from the menu; Bart and the other figures visible and animating, in step with the scenery as it
+In Enhanced, walk Bart both ways and check his white eyes and continuous collar. At the
+power plant, check Homer's hands as he moves. On the Springfield intro, check the walkway under the third lamp. Check it again after a loss
+and on returning to Springfield. Each level: starts from the menu; Bart and the other figures visible and animating, in step with the scenery as it
 scrolls; no figure left behind after a screen change; music unchanged; Enhanced: the same with the painted colours.
 
 ## Open
-1. One game: the tape loads each level over the last. The five builds are five separate programs that start in their
-   level. A single .nex that holds all five and changes level from memory needs the game's loader call found and a
-   recording that crosses a level change (the owner's, or scripted with a cheat). Owner's decision how to ship meanwhile.
+1. Play the single build through the four endings without a skip and check it on a physical Next.
 2. The painted map holds the figures' shapes: where it lives for a public patch (the .nxc carries the colour pages
    anyway; the map itself is the question).
-3. Shapes no recording draws stay unpainted; the owner has not seen the painted sheet in the game.
+3. The museum sprite at $F9C4 overlaps writable screen data. Other in-play byte patterns may still have an unknown key.
 4. Level 5: nine frames where the game redraws scenery over a figure it has just drawn; the build shows the figure.
 5. hlib's shared sprite model still lets NextReg 0x34 select the attribute port
    (this engine's own model refuses it, as Heartland's).
-6. Pace is from the simulator's line clock; nothing has run in JNext or on a board.
-7. A level's build stops at its end, where the game asks for the tape: the player starts the next level's patch.
+6. JNext timing and flicker checks cover Springfield. Physical Next timing is still open.
+7. The five published patches still need a separate launch for each level. The test copy handles the reloads.
 
 ## Decisions
+- 2026-11-23 (owner): build one test copy for the whole tape and retain the five published patches.
 - 2026-11-18 (owner): Enhanced from the cartoon's colours. The plain sprite build's look (graphic black, cleared white)
   was not asked: it is what the game shows on its white pavement.
 - 2026-11-19 (owner): "Publish it": a patch a level for the Ocean tape now, one program from the five loads later.
 - 2026-11-18: the figures stay in the bitmap under their sprites (as Heartland): nothing of the game changes.
 
 ## Lessons
-- [local: this game's hooks] A wait per figure cost about 1,600 T of 3.5 MHz time each (the limiter's own polls and the
+- [local: this game's loader] After play in level 3, $8208 held $82 where the loader needs the $21
+  opcode for its fourth filename. Scripted advances from level entry missed this. Restore the
+  opcode at loader entry and exercise that value in the transition check.
+- [kb lesson.hook-call-overhead-at-28mhz: this game's hooks] A wait per figure cost about 1,600 T of 3.5 MHz time each (the limiter's own polls and the
   speed changes), more than the 28 MHz saved on a small figure: the first build was slower than the original with no
   wait at all. One window around the whole draw pass, with each figure adding its time to the target, fixed it.
 - [local: this game's hooks] The game's stack pointer is its data pointer inside the draw routine: a hook there has no
@@ -109,21 +211,21 @@ scrolls; no figure left behind after a screen change; music unchanged; Enhanced:
 - [local: this game's colours] The original's top clip steps 6 bytes a row whatever the shape's width and draws one row
   past a clipped shape's end: a painted strip there would be the wrong rows. Those figures and rows are left as the
   game draws them. Found only by whole recordings (3 of 5 levels), never in the first 1,500 frames.
-- [local: this game's colours] Three 8-bit keys (sum, sum of sums, rotate and XOR) gave two of level 2's striped poles
+- [kb lesson.graphic-keys-collide-or-move: this game's colours] Three 8-bit keys (sum, sum of sums, rotate and XOR) gave two of level 2's striped poles
   the same keys; a sum and a 16-bit hash (x 3 + byte + 1) with the size has no clash in 1,239 shapes.
-- [local: this game's verifier] Byte patterns for site search go through re.escape: 0x2A, 0x28 and 0x5B are regex
+- [kb lesson.byte-pattern-regex-escape: this game's verifier] Byte patterns for site search go through re.escape: 0x2A, 0x28 and 0x5B are regex
   syntax, and a bare pattern failed only on the levels whose code differs.
 - [backlog C2 #15] `nexclash.py new` stopped on this 128K snapshot ('Machine' object has no attribute 'ay': the 48K-only
   analysis); the work went on with scan, isr, preview and a trace script.
-- [deferred Open: reconsider when the levels become one program (Open 1)] Sites found by their bytes let one engine build five
-  loads; the timing constants still had to be fitted per load.
+- [local: this game's loader] Each of the five loads selects its own graphics sites and timing constants.
+  The single build switches both together before the new level starts.
 
 ## Friction
 - reuse: [local: this game's module] Heartland's hook runner, model and report shape (that branch is not merged).
 - retries: [local: this game's hooks] the per-figure wait, dropped for one window a pass; three painted rules found by
   whole-recording runs.
 - hand-rolled: [local: this game's module] a 128K memory view, a per-frame check at the interrupt's entry.
-- environment: [local: this machine] five full runs in parallel take about 25 minutes; `auto` prints nothing until it ends.
+- environment: [kb lesson.long-job-background-no-limit: this machine] five full runs in parallel take about 25 minutes; `auto` prints nothing until it ends.
 - scratch: [local: private run folder] NOTES.md with the session's facts; the trace and fit scripts were session scratch.
 
 ## Technique use
@@ -137,6 +239,16 @@ scrolls; no figure left behind after a screen change; music unchanged; Enhanced:
 
 ## Stage log
 - 2026-11-18: stages 0-2 in one session (five recordings found and replayed, the routine read, hooks, verifier, painted
-  path, a Codex painting pass), about 6 h, about 150 tool calls, 2 user rounds.
+  path, the first painted sheet), about 6 h, about 150 tool calls, 2 user rounds.
 - 2026-11-19: stage 3: five records, each level's full verify and stamp (builds unchanged after merging main), five
   tape patches made and run in OverSpec, published at the owner's word; about 1.5 h, about 40 tool calls, 1 user round.
+- 2026-11-28: built the five-level test copy. Compared four advances and a restart with the
+  original ROM loading the tape. Played all five levels in one OverSpec menu launch.
+- 2026-11-29: prepared version 1.2 from the owner-reviewed sheet. Added mirrored-facing overrides,
+  half-row strips and two colour pages. Checked the package menu and captures in OverSpec.
+- 2026-11-29: reproduced the KS3 intro blocks, repaired the wrapped tiles on all five levels
+  and captured the intros, game overs, restart and final picture.
+- 2026-11-29: imported the final eye and facing edits, traced Bart's neck against the classic
+  display and restored Homer's arms in all four poses. Both facings are in the test captures.
+- 2026-11-29: traced all 40 Bart bodies and reviewed all 245 sheet entries against Ocean's
+  graphics. Reproduced the two reported poses in OverSpec and verified their facings.

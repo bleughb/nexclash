@@ -30,7 +30,10 @@
   "docs/profiles/smash_tv.json",
   "asm/smashtv_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -51,11 +54,11 @@
  "outputs": {
   "plain": {
    "file": "smash_tv.nex",
-   "md5": "c72ea298486b14036ac1a87ac89c3f0e"
+   "md5": "68b2f357221f36338d7ec704b15560b4"
   },
   "sprites": {
    "file": "smash_tv_sprites.nex",
-   "md5": "5987c29243f026022415bbfe965f7f56"
+   "md5": "af7a59f22315e03299bda91758fbe20e"
   }
  },
  "repro": [],
@@ -88,44 +91,48 @@
  ],
  "checked": {
   "deps": {
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/smashtv_hooks.asm": "0241dd2f3a6d2e84",
    "docs/profiles/smash_tv.json": "943a848aeabb6e5e",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/smashtv.py": "e1a13abfd886482f",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "c1a69aafbbecdcbb",
+   "recipe": "5cf03c9fa427a4a5",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-17"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/smashtv_hooks.asm": "0241dd2f3a6d2e84",
    "docs/profiles/smash_tv.json": "943a848aeabb6e5e",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "112c3b17a78ace9a",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/smashtv.py": "e1a13abfd886482f",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "c1a69aafbbecdcbb",
+   "recipe": "5cf03c9fa427a4a5",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-12"
+  "date": "2026-11-29"
  }
 }

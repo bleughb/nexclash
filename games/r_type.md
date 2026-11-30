@@ -27,14 +27,9 @@ _loading (the intro in free banks of the same build; nxc toggles need the same l
   time) + asm/r_type_intro.asm; title / logo / text from the snapshot's own screen (= the
   original specification screen, checked pixel-exact).
 Cheats: 4 TipShop trainers in the .nxc (auto writes r_type.pok). Open: hardware test of the .nxc
-builds; proof stage: Layer 2 / sprite model, verify, unit tests.
-Stage: 1 complete as a playable prototype (main: 2026-11-16). Since then specnext PRs #97 <- #98
-<- #99 (stacked, open; owner-tested in CSpect only, 2026-11-17) own the display: Layer 2 640x256
-half-pixel scroll, scenery in front with see-through edges, filled whole-figure sprites that glide,
-4 frames per update, start-up showpiece (removed 2026-11-22). The
-lines below describe main; the PRs and specnext reference/r_type/intake (and the owner's local
-handover R_TYPE_HANDOVER.md) describe the rest. First: hardware test of #99 and banks 48-62 on a
-1 MB Next. Techniques: `patch.hybrid-display-replacement`, `patch.layer2-half-pixel-scroll`,
+builds; proof stage: Layer 2 / sprite model, verify. Unit (auto): site checks + negative control.
+Display (specnext #93-#113, merged 2026-12-01; 2 MB Next): Layer 2 640x256 half-pixel scroll, scenery
+in front, filled gliding sprites, 4 frames per update. Techniques: `patch.hybrid-display-replacement`, `patch.layer2-half-pixel-scroll`,
 `patch.scenery-edge-masks`, `patch.figure-glide`, `optimise.flash-palette-offset`,
 `patch.copper-palette-bands`, `patch.art-from-own-unpacker`, `patch.optional-front-end-in-free-banks`,
 `patch.loading-screen-from-tape` (record without techniques yet).
@@ -185,28 +180,28 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   restarts drew figures natively in 8x8. One conversion + palette offset per graphic fixed it.
 - [card patch.copper-palette-bands §Failure lookup] CSpect: WAIT line n shows from row n + 32 of 320x256 Layer 2;
   the restart comes after the top border; 9-bit NR 0x44 pairs from the Copper failed.
-- [local: start-up stack in slot 6] At the NEX setup call SP is near DFEE: mapping a page into
+- [doc docs/LEARNINGS.md §1.3 Spectrum Next: MMU, legacy paging, alt ROM, NextRegs] At the NEX setup call SP is near DFEE: mapping a page into
   slot 6 there (to copy data) crashed; keep data in an already mapped page or use slots 3/7.
 - [tool tools/asm2profile.py] A SAVEBIN in an INCLUDEd file is not collected (names come from the
   top file): the build used an empty page. asm2profile now warns about uncollected .bin outputs.
-- [local: tests break at 0000] The R-Type tests set a breakpoint at 0000 to catch a reset; a glide
+- [card verify.scripted-event-reach §Failure lookup] The R-Type tests set a breakpoint at 0000 to catch a reset; a glide
   page entry at 0000 looked like a reset. Entry points start at 0100.
-- [local: never edit build inputs mid-test] compare rebuilds each level from the current files; a
+- [doc docs/LEARNINGS.md §2.6 Process / tokens (this sandbox)] compare rebuilds each level from the current files; a
   half-edited layout gave a false slowdown on levels 2-8, cleared by a worktree bisect.
-- [local: the original's pace] The recording averages 4.35 frames per update (28% 3, 34% 4, 22% 5);
+- [card patch.hybrid-display-replacement §Use / do not use] The recording averages 4.35 frames per update (28% 3, 34% 4, 22% 5);
   the title alternates 2 and 3. At 28MHz every update took 3 (45% fast): PACE 4, title 4.
 - [doc docs/CHECKS.md §Setup] Observed in JNext1.2.0: execute-triggered JNS requests save at a frame boundary. Exact hook ABI/RAM tests use execute-time logs/dump_mem instead.
 - [tool nexclash.isrinfo] Expose data-read/write address sets in the API, retaining text output;
   this distinguishes safe pixel scratch from ISR-mutated attributes and shadow-slot variables.
 - [tool nexclash.survey] Observed: a CALL as a routine's first instruction was never tracked;
   R-Type 8979 -> 8842 exposed the false coverage gap. Removed the early return and added a golden check.
-- [local: wrong root cause recorded] A reset after patching C027 was first put down to a "game load
+- [doc docs/LEARNINGS.md §1.3 Spectrum Next: MMU, legacy paging, alt ROM, NextRegs] A reset after patching C027 was first put down to a "game load
   check" and noted as "never patch bank 0"; the real cause was the 7FFD remap below. Confirm a cause
   with a trace (PC and MMU at the reset) before writing it down.
-- [local: 7FFD remaps slots 0-1] On the Next a 7FFD write maps ROM over slots 0-1, hiding a hook page
+- [doc docs/LEARNINGS.md §1.3 Spectrum Next: MMU, legacy paging, alt ROM, NextRegs] On the Next a 7FFD write maps ROM over slots 0-1, hiding a hook page
   in slot 1; the level unpack (8F40) did it and the next interrupt reset the machine. Return through
   game RAM that maps the hook page back before EI.
-- [local: busy-loop screens need original speed] Title, attract and name entry time themselves with
+- [card patch.hybrid-display-replacement §Use / do not use] Title, attract and name entry time themselves with
   CPU loops; run 28MHz only during play.
 - [local: CSpect fakes RST 08] The intro loader worked in CSpect and crashed on hardware three times.
   NextZXOS esxDOS calls need (NextZXOS_and_esxDOS_APIs.pdf): 48K BASIC ROM (1FFD=04, 7FFD=10, copied
@@ -215,7 +210,7 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   CSpect accepts calls that break all of these; a disk change is only proven on hardware.
 - [local: read the rest of a NEX] Opening the NEX by name broke when the owner renamed it (red
   border). `savenex cfg <border>,<address>` keeps the file open and writes its handle there.
-- [local: draw order beats identity] Replacing the picture (scroll on Layer 2, sprites keyed by the
+- [card patch.hybrid-display-replacement §Use / do not use] Replacing the picture (scroll on Layer 2, sprites keyed by the
   plotter call) cost less than recognising the original's cells every update, and gave hardware scroll.
 - [card patch.art-from-own-unpacker §Use / do not use] The figure corpus held graphics bits; the engine
   stores level / address / ink only and rereads attribute + bits from the game's own unpacker run on the
@@ -238,6 +233,31 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   the vendored nxc.py lacks the key until then (set by hand: nxc.py set ... build_screen nex).
 - [local: owner removals by a jump] "No high-resolution picture": spec_hold's reveal call is jumped
   over (jr nz -> jr, found by its bytes), so the code stays and the change is one byte.
+- [card detect.behind-scenery §Probe and stop] Hooking the owner-map test (8ED6) in an RZX replay
+  listed 71 families hidden behind scenery; kept as an editable flag table behind a build switch.
+- [card patch.mosaic-transition §Failure lookup] Original to upscaled picture: one shared palette
+  keeps the mosaic in colour at the swap; drawing into the shown screen tears slightly.
+- [card verify.scripted-event-reach §Use / do not use] The owner's recipe (POKE 37362,201, sweep the
+  lower two-thirds firing) reached the power-up bug in CSpect when blind keys had not.
+- [kb lesson.pace-window-overhead: timing credit includes its cost] Broad timer windows counted wrapper work as original producer time and regressed pace. Cell credit is checked against complete original/hook CPU costs; retain fractional units and remeasure natural play.
+- [kb lesson.dma-zero-fill-empty-quadrants: empty pattern quadrants] Demonstrated: ordinary-DMA zero fill avoids per-cell blank writes; live23-sprite preparation47.687ms including native IRQs, down from66.915ms.105-sprite component also passes.
+- [kb lesson.cpu-speed-state-in-setup-phases: R-Type level start] Observed: level start (start key to play) fell
+  from 348 to 112 frames; 41 frames of cell drawing remain. The interrupt sets NextReg 7 from run_fast, so code
+  that wants 28MHz across interrupts must set run_fast, not only NextReg 7.
+- [local: exact per-cell hiding] Observed: masked pattern copies per update were exact but cost 15 ms an update
+  in the level 2 scene (recording frame 20000, 19 partial plots, about 96 sprites), giving 15 slow updates in 300; removed.
+- [local: Layer 2 figure overflow] Inferred: moving the level 3 battleship (about 184 bytes x 104 rows, roughly
+  19 KB) by redrawing it on both half-pixel screens is about 77 KB per move, about one frame; a tilemap costs a few registers.
+- [local: level 3 battleship tilemap] Observed: the ship is 46x13 cells, 333 non-empty, 326 distinct (326 x 32 bytes
+  = 10.4 KB at 4 bits, 326 x 8 bytes = 2.6 KB at 1 bit). Drawn on the tilemap, ULA fallbacks went from 387 to 8
+  (all at the start of a life), drops from 51 to 0, peak sprites from 119 to 69.
+- [local: pattern cache slots] Observed: reserving only non-empty tiles (not a run sized for the whole outline) took
+  big-graphic failures from 51 to 0; least-recently-used eviction took level 1 fallbacks from 294 to 0.
+- [kb lesson.nex-header-loading-screen: R-Type] Observed: with a loading screen added, CSpect loaded every part of the
+  program 512 bytes out of place and crashed, because sjasmplus does not mark a ULA screen as having no palette; the
+  build's joining step now sets that flag in the header.
+- [kb lesson.main-loop-28mhz-isr-3mhz: R-Type turbo timing] Observed: the same run took 10.516 s original,
+  11.665 s with cached IDs (+10.93%) and 9.679 s turbo (-7.96%), faster than the original.
 
 ## Friction
 - reuse: [none: existing survey, scan, preview and census tools provided the investigation paths]
@@ -248,6 +268,10 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   in specnext/reference/r_type/intake; none added as an untested shared toolkit probe.
 
 ## Stage log
+- 2026-12-01 Merged with main (480 commits); specnext #113 merged; auto runs unit tests (18 sites, 7 fixes,
+  negative control: a changed site byte is refused).
+- 2026-11-22 Lessons pass: local lessons promoted to cards (detect.behind-scenery,
+  patch.mosaic-transition, verify.scripted-event-reach, hybrid r2) and LEARNINGS 1.3 / 2.6.
 - 2026-11-22 Catalogue: 3 candidate cards (unpacker art, front end in free banks, tape loading
   screen); RC1 intro section + 13 parked-route lessons to reference continuation/history-2026-11.md.
   Owner's Next: .nxc loading screen at ENTER (jattree/nxc PR 9) works.
@@ -255,11 +279,5 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   from the snapshot and two side inputs; record unverified; cheats open (intro loader).
 - 2026-11-20 Spec-screen intro in front of the game (R-Type_SpecNext_V1.2.NEX): 3D R-9 views,
   scrolling list, turning ships, joystick view, game loaded from the same file. Owner hardware PASS.
-- 2026-11-17 Own the display (specnext PRs #97-#99): half-pixel scroll, scenery masks in front,
-  filled figures, glide, pace 4, title fixes, power-up fixes, start-up showpiece. CSpect only.
-- 2026-11-16 Prototype: colour sheets + recolour, figure IDs, outlines, partly hidden figures,
-  start-up / title / high-score fixes, level-unpack hook-page fix. Owner hardware playtest OK.
-- 2026-11-15 New route: Layer 2 hardware scroll, then hardware sprites; later levels and scripted
-  input checked; Kempston fixed. Cell-recognition route parked (28MHz main loop measured).
-- 2026-11-10..11 Stage 0-1: intake, censuses, ISR footprint, DMA publication, live budgets.
-  Full entries in reference continuation/history-2026-11.md.
+- 2026-11-10..17 Stages 0-1, cell-recognition route parked; Layer 2 scroll + sprite prototype (owner
+  hardware OK 11-16), then own the display (glide, pace 4, masks). Entries: reference history-2026-11.md.

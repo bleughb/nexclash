@@ -393,8 +393,52 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     raise NotImplementedError('R-Type: no differential verifier yet; the build is emulator-tested only (games/r_type.md)')
 
 
+def _peek(snap, addr, n):
+    bank, base = (5, 0x4000) if addr < 0x8000 else (2, 0x8000) if addr < 0xC000 else (0, 0xC000)
+    return bytes(snap.banks[bank][addr - base:addr - base + n])
+
+
+def site_checks(patch, snap):
+    """Counter: every hook site, the pace compare, RAMFIX and NOTAPE hold what the build writes; failures end in !."""
+    import collections
+    c = collections.Counter()
+    for addr, old, op, label in sites():
+        c['site written' if _peek(snap, addr, 3) == bytes([op]) + Z.w16(patch.syms[label]) else 'site %04X wrong!' % addr] += 1
+    c['pace compare' if _peek(snap, 0x868F, 2) == bytes([0xFE, PACE]) else 'pace compare wrong!'] += 1
+    for addr, old, new in RAMFIX + NOTAPE:
+        new = bytes.fromhex(new)
+        c['ram / tape fix written' if _peek(snap, addr, len(new)) == new else 'fix %04X wrong!' % addr] += 1
+    return c
+
+
+def negative_patch(patch):
+    """The broken input the negative control runs: the player's snapshot with the first hook site's first original
+    byte changed. The build must refuse it (every site's original bytes are checked)."""
+    import copy
+    snap = copy.deepcopy(source())
+    addr = sites()[0][0]
+    bank, base = (5, 0x4000) if addr < 0x8000 else (2, 0x8000) if addr < 0xC000 else (0, 0xC000)
+    data = bytearray(snap.banks[bank])
+    data[addr - base] ^= 0xFF
+    snap.banks[bank] = bytes(data)
+    return snap
+
+
 def unit_tests(patch, states, neg=True):
-    raise NotImplementedError('R-Type: no unit tests yet (games/r_type.md)')
+    """What no recording reaches yet (no replay: games/r_type.md "Evidence"): the patch applied to a copy of the player's
+    snapshot writes every site and fix as built, and the negative control (a changed site byte) is refused.
+    states: unused until the replay stage. -> Counter, failures end in !"""
+    import copy
+    snap = copy.deepcopy(source())
+    copy.copy(patch).apply(snap)
+    c = site_checks(patch, snap)
+    if neg:
+        try:
+            copy.copy(patch).apply(negative_patch(patch))
+            c['negative: a changed site byte was accepted!'] += 1
+        except AssertionError:
+            c['negative: changed site byte refused'] += 1
+    return c
 
 
 # colour sheets and recolour work on the game build (NAME_game.nex): the intro build carries the game's banks as data
@@ -443,6 +487,11 @@ def auto(a, z80, name, out, say):
     p = build(z80, game)                       # owner 2026-11-22: no high-resolution picture, the original screen only
     say('Game      : %s  %s' % (game.name, hashlib.md5(game.read_bytes()).hexdigest()))
     say('Colours   : %s' % ', '.join('%s %s' % kv for kv in p.colour_info.items()))
+    unit = unit_tests(p, [])
+    say('Unit      : %s' % ', '.join('%s %d' % kv for kv in sorted(unit.items())))
+    if any(k.endswith('!') for k in unit):
+        say('Result    : FAILED (unit tests)')
+        return False
     screen = side_input(z80, LOAD_SCREEN, LOAD_MD5)
     say('Loading   : %s' % ('the tape\'s loading screen (%s)' % LOAD_SCREEN if screen else
                             'no %s beside the snapshot: builds without the loading screen' % LOAD_SCREEN))

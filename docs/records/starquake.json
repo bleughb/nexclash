@@ -77,7 +77,9 @@
   "docs/profiles/starquake_colours.json",
   "asm/starquake_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -106,15 +108,15 @@
  "outputs": {
   "plain": {
    "file": "starquake.nex",
-   "md5": "f447d9b3d937837d2427e021002a9648"
+   "md5": "85ae15cc51b64c370489185dde3ab48a"
   },
   "sprites": {
    "file": "starquake_sprites.nex",
-   "md5": "64b15a7b8477ae97c5807a660e00b1a6"
+   "md5": "a6033f392f2164eaa8219dc5b4208909"
   },
   "loading": {
    "file": "starquake_sprites_loading.nex",
-   "md5": "4c5ce962f813849d9ff360077266367f"
+   "md5": "ab0ed1b4fa860c10747d950d0ade1756"
   }
  },
  "repro": [],
@@ -152,56 +154,76 @@
  ],
  "checked": {
   "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/starquake_hooks.asm": "ce4775aa0312b66d",
    "docs/profiles/starquake.json": "8b83485dea7bdb2b",
    "docs/profiles/starquake_colours.json": "502c4f6db0e6869c",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "a8919d2869b77132",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/starquake.py": "0f0d4793288a1c05",
+   "nexclash/starquake.py": "4a9d9608fc4cfdd6",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "ee229e33fd658241",
+   "recipe": "6462bd53e75e45f6",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-17"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/starquake_hooks.asm": "ce4775aa0312b66d",
    "docs/profiles/starquake.json": "8b83485dea7bdb2b",
    "docs/profiles/starquake_colours.json": "502c4f6db0e6869c",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "112c3b17a78ace9a",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "a8919d2869b77132",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/starquake.py": "0f0d4793288a1c05",
+   "nexclash/starquake.py": "4a9d9608fc4cfdd6",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "ee229e33fd658241",
+   "recipe": "6462bd53e75e45f6",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-12"
+  "date": "2026-11-29"
  }
 }

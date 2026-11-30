@@ -38,8 +38,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
-           'commit': 'fa58ed1a97c84c3dbee833c27c1bbcebb0d84cb7',
-           'sha256': 'd4c135babd8cd53ec7e4efa5d1fda18488acb126251c79c169f24d22c3deecca'}
+           'commit': 'dc3c04146a57ca4ad6290b8afc07333d07326405',
+           'sha256': '085c53b25bb6b406a589a8765eff50c46534adfceffa147f07ec2ccf0895a8de'}
 VERSION = '1.0'
 SHARE = 'github.com/jattree/nxc'
 NAME_MAX = 32                   # what a loader keeps of a credit name (nxc.CREDIT_NAME)
@@ -307,16 +307,18 @@ NOT_SETS = ('sprites', 'plain', 'diag', 'debug', 'raw')
 def manifest(out, name, since=None):
     """The outputs a build wrote, by role (docs/ENGINE_CONTRACT.md "Outputs"):
     {'default', 'loading': file or None, 'colours': {SET: {'default', 'loading'}}, 'plain': file or None,
-     'toggles': {NAME: {'logic', 'what', 'default', 'loading', 'colours'}}, 'other': [files], 'stale': [files]}.
+     'toggles': {NAME: {'logic', 'what', 'default', 'loading', 'colours'}}, 'needs': [[A, B]], 'other': [files],
+     'stale': [files]}.
     Names: NAME_sprites.nex the default sprite build; NAME_sprites_loading.nex the same build with the tape's loading
     screen; NAME_SET.nex a colour set (one lower-case word: enhanced -> Enhanced), NAME_SET_loading.nex with the screen;
     NAME.nex the plain conversion; anything else (diagnostic, raw, noring) is other. An engine names its own outputs in
     NAME_outputs.json (the same keys, file names) when it does not follow these; only it can declare a toggle (an
     option a player switches on: "toggles", by its menu name: "logic" true when it changes the game logic, "what" it
-    does, its build as "default" / "loading" and with each colour set as "colours"). Only .nex files written since
+    does, its build as "default" / "loading" and with each colour set as "colours"), and "needs": [A, B] pairs, menu
+    names, where option A works only with B on (nxc.py --needs, OPR1). Only .nex files written since
     `since` (this run's start) count: an older one is stale, never packaged as this build."""
     since = _START - 1 if since is None else since
-    m = {'default': None, 'loading': None, 'colours': {}, 'plain': None, 'toggles': {}, 'other': [], 'stale': []}
+    m = {'default': None, 'loading': None, 'colours': {}, 'plain': None, 'toggles': {}, 'needs': [], 'other': [], 'stale': []}
     if not os.path.isdir(out):
         return m
     fresh = []
@@ -333,6 +335,7 @@ def manifest(out, name, since=None):
                             'colours': {c: {'default': x.get('default'), 'loading': x.get('loading')}
                                         for c, x in (v.get('colours') or {}).items()}}
                         for k, v in d.get('toggles', {}).items()}
+        m['needs'] = [[str(x), str(y)] for x, y in d.get('needs', [])]
     else:
         for f in fresh:
             stem = f[:-4]
@@ -409,9 +412,10 @@ def _run(nxc, argv):
     return log.getvalue().splitlines()
 
 
-def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None):
+def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=()):
     """GAME.nxc from the sprite build, its colour sets {SET: .nex path}, its toggles {NAME: (.nex path, logic, what,
-    {SET: .nex path})} and the .z80, through nxc.py make (+ import-pok); checks = the run's structured status (PRF1).
+    {SET: .nex path})} and the .z80, through nxc.py make (+ import-pok); checks = the run's structured status (PRF1);
+    needs = [(A, B)]: option A works only with B on (nxc.py --needs).
     Every build it holds, each toggle alone and with each colour set, is checked on read-back. -> its path."""
     from nexclash import nxc
     nxc.ZX0_DIR = zx0_dir()
@@ -421,6 +425,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     who, where = patch_by(a)
     tfile, tnote = target(a, z80)
     prf = proof(rep, h, spr_md5, getattr(a, 'quick', None), checks)
+    if getattr(a, 'display_model', None):
+        prf['display_model'] = a.display_model
     for i, n in enumerate([k for k, x in toggles.items() if x[1]], 1):     # nxc.py: a logic toggle's toggle_N line
         prf['toggle_%d' % i] = _ascii('%s; %s' % (toggles[n][2] or n, 'not verified' if prf['replay'] == 'not verified'
                                                   else 'its builds checked with the others (replay%s)' % (
@@ -428,10 +434,14 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     ver = version_of(h, spr_md5)
     dst = os.path.join(out, name + '.nxc')
     argv = ['make', spr, z80, '-o', dst, '--file', tfile, '--patch-version', ver]
+    if getattr(a, 'nxc_rom', None):
+        argv += ['--rom', str(a.nxc_rom)]
     for k, f in colours.items():
         argv += ['--colours', '%s=%s' % (k, f)]
     for k, (f, logic, _what, _cs) in toggles.items():
         argv += ['--toggle-logic' if logic else '--toggle', '%s=%s' % (k, f)]
+    for x, y in needs:
+        argv += ['--needs', '%s=%s' % (x, y)]
     argv += ['--title', t] if t else []
     argv += ['--publisher', a.publisher] if getattr(a, 'publisher', None) else []
     argv += ['--patch-by', who] if who else []
@@ -453,6 +463,14 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         raise ValueError('--pok %s: no such file' % a.pok)
     f = open(dst, 'rb').read()
     game = open(z80, 'rb').read()
+    # The owner's default (2026-11-27): a patch with a ULA loading screen shows it on the Next while it patches.
+    try:
+        nxc.check_ula_screen(nxc.blocks(f)[1])
+        f = nxc.set_field(f, game, 'build_screen', 'nex')
+        open(dst, 'wb').write(f)
+        screen = 'its loading screen while patching (build_screen=nex)'
+    except nxc.Wrong:
+        screen = None
     if nxc.apply(f, game=game) != open(spr, 'rb').read():
         os.remove(dst)
         raise ValueError('applied to %s it does not give %s' % (os.path.basename(z80), os.path.basename(spr)))
@@ -468,8 +486,11 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     if nxc.toggles_of(f) != [(k, x[1]) for k, x in toggles.items()]:
         os.remove(dst)
         raise ValueError('it offers toggles %s, the build made %s' % (nxc.toggles_of(f), list(toggles)))
+    need = dict(needs)                          # a toggle that needs a colour set is checked only with that set
     for k, (tf, _logic, _what, cs) in toggles.items():
         for c, g in [(None, tf)] + sorted(cs.items()):
+            if k in need and need[k] in colours and c != need[k]:
+                continue
             if nxc.apply(f, game=game, colours=c, toggles=[k]) != open(g, 'rb').read():
                 os.remove(dst)
                 raise ValueError('with toggle %s%s it does not give %s' % (k, ' and colour set %s' % c if c else '',
@@ -493,6 +514,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         say('            PRF1 %s=%s' % (QUALIFY, prf[QUALIFY][:150]))
     if cheats:
         say('            cheats: %s' % cheats)
+    if screen:
+        say('            shows ' + screen)
     if tnote:
         say('            note: ' + tnote)
     return dst
@@ -505,7 +528,8 @@ def package(a):
     -> the .nxc path or None."""
     if getattr(a, 'no_nxc', False):
         return None
-    if getattr(a, 'tape', None):                # a tape-set build: the .nxc's targets are the tapes, not the start state
+    maker = getattr(a, 'tape_packager', make)
+    if getattr(a, 'tape', None) and maker is make:  # a tape-set build: the .nxc's targets are the tapes, not the start state
         print('.nxc      : not made for a tape-set build (its targets are the tapes): make it with the nxc repository\'s '
               'tools/nxc.py make SPRITES.nex SIDE_A --also SIDE_B --start START.z80 (games/new_zealand_story.md)')
         return None
@@ -532,10 +556,10 @@ def package(a):
         lines.append('NXC       : not made - the build failed its checks (its .nex files are kept)')
     else:
         try:
-            dst = make(a, z80, out, name, os.path.join(out, main), rep, lines.append,
+            dst = maker(a, z80, out, name, os.path.join(out, main), rep, lines.append,
                        {k: os.path.join(out, f) for k, f in sets.items()},
                        {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
-                        for k, (f, lg, w, cs) in tgl.items()}, ck)
+                        for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError, SystemExit) as e:
             lines.append('NXC       : not made - %s (the .nex files are kept)' % e)
     if dst:

@@ -1,0 +1,20 @@
+{
+ "id": "lesson.interrupt-mid-hook-figure-half-drawn",
+ "kind": "pitfall",
+ "claim": "A per-event verifier applies a hook's whole result at the site, but an interrupt taken inside the original routine sees its figure half drawn; skip that figure in any check at such an interrupt until the routine returns.",
+ "limit": "Only for checks run at interrupts against the original's screen; the per-event comparison itself is unaffected.",
+ "evidence": [
+  {
+   "game": "games/seymour.md",
+   "text": "Stale-object reports (4 to 29 of 71 ink pixels) came from interrupts during an object's plot; skipping the slot until 0xB434 left every episode clean.",
+   "quote": "an interrupt during an object's plot sees it half drawn",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "facts": {"machine": "128K", "interrupts": "on"},
+ "words": ["verifier", "interrupt", "half drawn", "stale sprite", "per-event model"],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

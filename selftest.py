@@ -43,6 +43,7 @@ Push access = `git push --dry-run` to origin succeeds (checked once, ~1-2 s; no 
 the release zip = no push access). Offline maintainers: NEXCLASH_MAINTAINER=1 skips the check.
 """
 import concurrent.futures
+import threading
 import datetime
 import hashlib
 import io
@@ -69,7 +70,7 @@ def reference_dir(pos):
                                                 os.path.join(HERE, '..', 'specnext', 'reference')) if d and os.path.isdir(d)), '')
 
 
-def stage(rec, src, work):
+def stage(rec, src, work, *, verify=False):
     """Copy the record's inputs from the reference folder under their canonical names; MD5-checked.
     -> (dir, None) or (None, why)."""
     d = os.path.join(work, rec['name'])
@@ -82,6 +83,11 @@ def stage(rec, src, work):
         why = _stage_one(it, src, d)
         if why:
             return None, why
+    if verify:
+        for fixture in (rec.get('verify') or {}).get('files', []):
+            why = _stage_one(fixture, src, d)
+            if why:
+                return None, why
     staged = set()
     for k, ts in enumerate(rec['inputs'].get('tapes', [])):   # tape sets (nexclash/tapeset.py): every file of every set
         for it in ts['files']:
@@ -197,17 +203,32 @@ def _boot_ok(rep, lines, label):
     return bad
 
 
+_ASM = {}                       # profile -> (ok, tail): one asm2profile --check per profile per run (Codex review P4)
+_ASM_LOCKS = {}
+_ASM_LOCK = threading.Lock()
+
+
+def _asm_check(prof):
+    """asm2profile --check PROF once per selftest run, its result given to every record that asks (threads)."""
+    with _ASM_LOCK:
+        lock = _ASM_LOCKS.setdefault(prof, threading.Lock())
+    with lock:
+        if prof not in _ASM:
+            r = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--check', prof],
+                               capture_output=True, text=True)
+            _ASM[prof] = (r.returncode == 0, (r.stdout + r.stderr).strip()[-200:])
+        return _ASM[prof]
+
+
 def checks(rec, lines):
     """Per-game quick checks of the game's own source files (run with every rebuild)."""
     bad = 0
     for c in rec.get('checks', []):
         if c.startswith('asm2profile:'):
             prof = c.split(':', 1)[1]
-            r = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--check', prof],
-                               capture_output=True, text=True)
-            ok = r.returncode == 0
+            ok, tail = _asm_check(prof)
             lines.append('%-4s %s hook profile %s = pinned sjasmplus output of its .asm%s' % (
-                'OK' if ok else 'FAIL', rec['name'], prof, '' if ok else ' (%s)' % (r.stdout + r.stderr).strip()[-200:]))
+                'OK' if ok else 'FAIL', rec['name'], prof, '' if ok else ' (%s)' % tail))
         elif c == 'dizzy5_asm':
             ok, info = dizzy5_asm()
             lines.append('%-4s %s asm/dizzy5_hooks.asm (pinned sjasmplus) = dizzy5.hook_code()%s' % (
@@ -246,10 +267,16 @@ def rebuild(rec, d, lines):
     os.makedirs(out, exist_ok=True)
     bad = checks(rec, lines)
     env, alog = _audit_env(d, 'rebuild')
+    env['NEXCLASH_BUILD_ONLY'] = '1'           # a rebuild proves the bytes; an engine that tests on every build (Winter Sports) leaves that to verify
     if rb.get('cmd') == 'convert':
         o = next(iter(rec['outputs'].values()))['file']
         bad += _run([sys.executable, NEXCLASH, 'convert', z80, '-o', os.path.join(out, o)] + rb.get('args', []), env, lines)
         return bad + _check_outputs(rec, out, lines) + _audit_check(rec, alog, lines, 'rebuild')
+    if rec['inputs'].get('tapes') and not _tapes(rec, d):         # the primary tape set unavailable: no rebuild from the
+        ts0 = rec['inputs']['tapes'][0]['set']                      # snapshot alone passed off as the recipe (Codex T5)
+        lines.append('SKIP %s rebuild: tape set %s (a file the record marks missing); its reworks run' % (rec['name'], ts0))
+        rec.setdefault('_incomplete', []).append('primary tape set %s missing' % ts0)
+        return bad + _rebuild_reworks(rec, d, lines, z80, env) + _audit_check(rec, alog, lines, 'rebuild')
     cmd = [sys.executable, NEXCLASH, 'auto', '--no-nxc', z80, '--no-record'] + rb.get('args', []) + _tapes(rec, d)
     cmd = [c for i, c in enumerate(cmd) if c != '--no-record' or i == cmd.index('--no-record')]
     for r in rb.get('rzx', []):
@@ -266,6 +293,7 @@ def rebuild(rec, d, lines):
         targs = _tapes(rec, d, k)
         if not targs:
             lines.append('SKIP %s tape set %s (a file the record marks missing)' % (rec['name'], ts['set']))
+            rec.setdefault('_incomplete', []).append('tape set %s not rebuilt (missing)' % ts['set'])    # no stamp (Codex T5)
             continue
         base = [c for i, c in enumerate(cmd) if c != '--tape' and (i == 0 or cmd[i - 1] != '--tape')]
         to = os.path.join(d, 'rebuild_tapes_' + ts['set'])
@@ -275,6 +303,12 @@ def rebuild(rec, d, lines):
         ro = os.path.join(d, 'rebuild_' + x['strategy'])
         bad += _run(cmd + ['-o', ro, '--strategy', x['strategy']], env, lines)
         bad += _check_outputs(rec, ro, lines, {'repro': x}) + _boot_ok(_report(ro, _snapname(rec)), lines, rec['name'])
+    return bad + _rebuild_reworks(rec, d, lines, z80, env) + _audit_check(rec, alog, lines, 'rebuild')
+
+
+def _rebuild_reworks(rec, d, lines, z80, env):
+    """Each opt-in rework's rebuild (its own args, environment and inputs: never the record's tape sets)."""
+    bad = 0
     for x in rec.get('rework', []):
         if x.get('_missing'):
             lines.append('SKIP %s rework %s (%s)' % (rec['name'], x['name'], x['_missing']))
@@ -283,7 +317,29 @@ def rebuild(rec, d, lines):
         bad += _run(_rework_cmd(z80, x, 'rebuild', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'rebuild rework %s:' % x['name'])
         bad += _boot_ok(_report(ro, _xname(rec, x)), lines, '%s rework %s' % (rec['name'], x['name']))
-    return bad + _audit_check(rec, alog, lines, 'rebuild')
+        bad += rework_recolour_guard(rec, x, ro, lines)
+    return bad
+
+
+def rework_recolour_guard(rec, x, out, lines):
+    """An engine whose recolour reads an opt-in rework's build (RECOLOUR 'rework', 'rework_outputs': the Dizzy series'
+    Enhanced sets, whose colours are a private input read back from the build): the map read back reproduces the build,
+    and the build recoloured to every pixel's default comes back with it (nexclash/recolour.guard_rework)."""
+    from nexclash import recolour as rc
+    mod = rc.engines().get(rec['name'])
+    if not mod or mod.RECOLOUR.get('rework') != x['name']:
+        return 0
+    bad = 0
+    for key in mod.RECOLOUR['rework_outputs']:
+        p = os.path.join(out, x['outputs'][key]['file'])
+        if not os.path.exists(p):
+            lines.append('FAIL %s rework %s recolour: %s not built' % (rec['name'], x['name'], os.path.basename(p)))
+            bad += 1
+            continue
+        ok, info = rc.guard_rework(open(p, 'rb').read(), mod)
+        lines.append('%-4s %s rework %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], x['name'], key, info))
+        bad += not ok
+    return bad
 
 
 def _rework_cmd(z80, x, stage_, d):
@@ -313,23 +369,27 @@ def recolour_guard(rec, out, lines, cmd, d):
     from nexclash import recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
-    if not mod:
-        return 0
-    o = rec['outputs'][mod.RECOLOUR['output']]['file']
+    if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
+        return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')
     os.makedirs(bo, exist_ok=True)
     empty = os.path.join(d, 'empty_colours.json')
     cs.save({}, empty, 'selftest: empty colour map')
     if _run(cmd + ['-o', bo], dict(os.environ, NEXCLASH_COLOURS=empty), lines):
         return 1
-    p, pb = os.path.join(out, o), os.path.join(bo, o)
-    if not (os.path.exists(p) and os.path.exists(pb)):
-        lines.append('FAIL %s recolour: %s not built %s' % (rec['name'], o, 'with an empty map' if os.path.exists(p)
+    bad = 0
+    for key in mod.RECOLOUR.get('outputs', (mod.RECOLOUR['output'],)):
+        o = rec['outputs'][key]['file']
+        p, pb = os.path.join(out, o), os.path.join(bo, o)
+        if not (os.path.exists(p) and os.path.exists(pb)):
+            lines.append('FAIL %s recolour: %s not built %s' % (rec['name'], o, 'with an empty map' if os.path.exists(p)
                                                                  else 'with its map'))
-        return 1
-    ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
-    lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
-    return 0 if ok else 1
+            bad += 1
+            continue
+        ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
+        lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
+        bad += not ok
+    return bad
 
 
 def _checks_status(out, name, label, lines, had_rzx, rec=None):
@@ -385,12 +445,21 @@ def reverify(rec, d, lines, human=False):
         cmd += ['--rzx', os.path.join(d, r)]
     env, alog = _audit_env(d, 'verify')
     name = _snapname(rec)
+    jobs = _reworks_start(rec, d, z80)     # the reworks' runs: beside the base build's, not after it
     gone = [r for r in rz if r in rec.get('_gone', [])]
     if gone:                                    # inputs the record marks "missing": no base verification, no stamp
         rec['_vskip'] = gone
         lines.append('SKIP %s verification: %s not in the reference folder (record: "missing"); its reworks run' % (
             rec['name'], ', '.join(gone)))
-        return _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
+    if rec['inputs'].get('tapes') and not _tapes(rec, d):         # the primary tape set missing (rebuild said so and
+        lines.append('SKIP %s verification: tape set %s (a file the record marks missing); its reworks run' % (
+            rec['name'], rec['inputs']['tapes'][0]['set']))         # marked the run incomplete): no base verification
+        rec.setdefault('_incomplete', []).append('verification without the primary tape set')
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
+    if v.get('superseded'):                     # a build another one replaced: rebuilt (its MD5s), not replayed
+        lines.append('SKIP %s verification: superseded by %s (record); its reworks run' % (rec['name'], v['superseded']))
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
     bad = _run(cmd + ['-o', out], env, lines)
     bad += _check_outputs(rec, out, lines, stage_='verify') + _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
@@ -414,33 +483,62 @@ def reverify(rec, d, lines, human=False):
         bad += _check_outputs(rec, ro, lines, {'repro': x}, 'verify')
         bad += _verify_report(_report(ro, name), '%s --strategy %s' % (rec['name'], x['strategy']), lines)
         bad += _checks_status(ro, name, '%s --strategy %s' % (rec['name'], x['strategy']), lines, True, rec)
-    return bad + _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
+    return bad + _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
 
 
-def _reverify_reworks(rec, d, lines, z80, name, env):
-    """Each opt-in rework: auto with its args, environment and verify recipe (its own recordings)."""
+def _reworks_start(rec, d, z80):
+    """Start every replayed rework's verify run now, each in its own process with its own output folder and input
+    audit log, so they run beside the base build's verification and each other (a game's builds used to be verified
+    one after another: Match Day's three took 131 minutes). -> {rework name: (out folder, its lines, audit log, future)}"""
+    todo = [x for x in rec.get('rework', []) if not x.get('_missing') and not (x.get('verify') or {}).get('superseded')]
+    jobs = {}
+    if todo:
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(todo))
+        for x in todo:
+            ro = os.path.join(d, 'verify_rework_' + x['name'])
+            xenv, xlog = _audit_env(d, 'verify_rework_' + x['name'])
+            xl = []
+            cmd = _rework_cmd(z80, x, 'verify', d) + ['-o', ro]
+            jobs[x['name']] = (ro, xl, xlog, ex.submit(_run, cmd, dict(xenv, **x.get('env', {})), xl))
+        ex.shutdown(wait=False)
+    return jobs
+
+
+def _reverify_reworks(rec, jobs, lines, name):
+    """Each opt-in rework: auto with its args, environment and verify recipe (its own recordings), started by
+    _reworks_start; here each is waited for and checked, in the record's order (the lines read as a serial run's)."""
     bad = 0
     for x in rec.get('rework', []):
         if x.get('_missing'):
             continue                            # said by rebuild()
-        ro = os.path.join(d, 'verify_rework_' + x['name'])
-        bad += _run(_rework_cmd(z80, x, 'verify', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
+        if (x.get('verify') or {}).get('superseded'):
+            lines.append('SKIP %s rework %s verification: superseded by %s (record)' % (
+                rec['name'], x['name'], x['verify']['superseded']))
+            continue
+        ro, xl, xlog, fut = jobs[x['name']]
+        bad += fut.result()
+        lines.extend(xl)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name'])
         xn = os.path.splitext(x['snapshot'])[0] if x.get('snapshot') else name
         bad += _verify_report(_report(ro, xn), '%s rework %s' % (rec['name'], x['name']), lines)
         bad += _checks_status(ro, xn, '%s rework %s' % (rec['name'], x['name']), lines,
                               bool((x.get('verify') or {}).get('rzx')), rec)
+        bad += _audit_check(rec, xlog, lines, 'verify rework %s' % x['name'])
     return bad
 
 
 def run_one(rec, action, src, work, human):
     """-> (record, action, failures, lines, skipped-why)"""
     lines = []
-    d, why = stage(rec, src, work)
+    d, why = stage(rec, src, work, verify=action == 'reverify')
     if d is None:
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
     if action == 'reverify' and rec.get('verify'):
+        for item in rec['verify'].get('files', []):
+            why = _stage_one(item, src, d)
+            if why:
+                return rec, action, bad, lines, why
         bad += reverify(rec, d, lines, human)
     else:
         action = 'rebuild'                      # no verify recipe: only a rebuild was proven
@@ -500,8 +598,38 @@ def smoke_pacing_census(ez, er, ok):
        and r['outs'].get('0x9CA6', {}).get('count') == 751, r)
 
 
+def smoke_cell_writers(ez, er, ok):
+    import cell_writers                         # probe (tools/probes/README.md): who writes each screen cell
+    attr, pix, frames = cell_writers.census(er, stop=300)
+    multi = sum(1 for c in attr if len({v for v, pc in attr[c]}) > 1)
+    top = max(((pc, n) for p in pix.values() for pc, n in p.items()), key=lambda x: x[1])
+    tot = {}
+    for p in pix.values():
+        for pc, n in p.items():
+            tot[pc] = tot.get(pc, 0) + n
+    ok('probe cell_writers (300 frames): 768 cells, 20 with 2+ attribute values, pixel writer 43909 x141017, '
+       'no clash cells', (len(attr), multi, tot.get(43909), len(cell_writers.clash_cells(attr, pix))) == (768, 20, 141017, 0),
+       (len(attr), multi, tot.get(43909), top))
+
+
+def smoke_sprite_leftovers(ez, er, ok):
+    import sprite_leftovers                     # probe: sprites a build leaves visible (no game data: synthetic logs)
+    four = [w for i in range(4) for w in (('nr', 0x34, i), ('nr', 0x38, 0))]
+    vis, written = sprite_leftovers.replay(four)
+    ok('probe sprite_leftovers: hiding 4 by NEXTREG leaves 4-127', vis == list(range(4, 128)) and written == set(range(4)),
+       (vis[:3], sorted(written)))
+    ports = [('port', 0x303B, 0)] + [('port', 0x0457, 0)] * 512
+    vis, written = sprite_leftovers.replay(ports)
+    ok('probe sprite_leftovers: 128 x 4 attribute bytes on port 0x57 hide all', vis == [] and len(written) == 128, vis[:3])
+    split = [('nr', 0x34, 0), ('port', 0x303B, 127), ('nr', 0x38, 0)] + [w for i in range(1, 127) for w in (('nr', 0x34, i), ('nr', 0x38, 0))]
+    vis, written = sprite_leftovers.replay(split)
+    ok('probe sprite_leftovers: port 0x303B and NEXTREG $34 select separately ($09 bit 4 clear)', vis == [127], vis)
+
+
 PROBE_SMOKE = {'rzx_census.py': smoke_rzx_census, 'attr_census.py': smoke_attr_census,
-               'routine_skip.py': smoke_routine_skip, 'pacing_census.py': smoke_pacing_census}
+               'routine_skip.py': smoke_routine_skip, 'pacing_census.py': smoke_pacing_census,
+               'sprite_leftovers.py': smoke_sprite_leftovers,
+               'cell_writers.py': smoke_cell_writers}
 
 
 def verification_selfcheck():
@@ -620,6 +748,48 @@ def tape_stage_check():
         d, why = stage(r, src, os.path.join(t, 'w4'))
         if d is None or _tapes(r, d, 1) or not _tapes(r, d):
             bad.append('a "missing" tape: %s' % why)
+        # the primary set missing: neither the base rebuild nor the base verification runs (no snapshot-only build
+        # passed off as the recipe), the reworks (their own inputs) still do, and the run is incomplete
+        open(os.path.join(src, 'g', 'a.tzx'), 'wb').write(files['a.tzx'])     # removed above
+        os.remove(os.path.join(src, 'g', 'a.tap'))
+        r = rec()
+        r['inputs']['tapes'][0]['files'][0]['missing'] = 'not in the references'
+        r.update(rebuild={'args': []}, verify={'rzx': []}, outputs={}, rework=[{'name': 'x', 'args': [], 'outputs': {}}])
+        d, why = stage(r, src, os.path.join(t, 'w5'))
+        calls, g = [], globals()
+        real, g['_run'] = g['_run'], lambda cmd, env=None, lines=None: calls.append(cmd[-1]) or 0
+        try:
+            if d is None:
+                bad.append('primary set missing: not staged (%s)' % why)
+            else:
+                rebuild(r, d, [])
+                reverify(r, d, [])
+                runs = sorted(os.path.basename(c) for c in calls)
+                if runs != ['rebuild_rework_x', 'verify_rework_x'] or not r.get('_incomplete'):
+                    bad.append('primary set missing: ran %s, incomplete %s' % (runs, r.get('_incomplete')))
+        finally:
+            g['_run'] = real
+        # superseded builds (verify "superseded"): never replayed, and not counted as a skipped verification (the
+        # run may be stamped); the build that replaced them is replayed
+        r = rec()
+        r['inputs'].pop('tapes')
+        r.update(rebuild={'args': []}, verify={'rzx': [], 'superseded': 'rework y'}, outputs={},
+                 rework=[{'name': 'x', 'args': [], 'outputs': {}, 'verify': {'superseded': 'rework y'}},
+                         {'name': 'y', 'args': [], 'outputs': {}}])
+        d, why = stage(r, src, os.path.join(t, 'w6'))
+        calls = []
+        real, g['_run'] = g['_run'], lambda cmd, env=None, lines=None: calls.append(cmd[-1]) or 0
+        try:
+            if d is None:
+                bad.append('superseded: not staged (%s)' % why)
+            else:
+                lines = []
+                reverify(r, d, lines)
+                runs = sorted(os.path.basename(c) for c in calls)
+                if runs != ['verify_rework_y'] or r.get('_vskip') or                         sum(x.startswith('SKIP') and 'superseded by rework y' in x for x in lines) != 2:
+                    bad.append('superseded: ran %s, lines %s' % (runs, lines))
+        finally:
+            g['_run'] = real
     return bad
 
 
@@ -629,8 +799,11 @@ def tools_check(src):
     and adds a check for what it added (one easy game is enough: the commands are game-independent)."""
     from nexclash import snapinfo, memscan, isrinfo, drawcost
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
-    bad = R.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    from nexclash import nextboot as _nb
+    from nexclash import l2pal as _l2, hooklib as _hl
+    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
+    bad += [b for r in R.all_records() for b in R.include_problems(r)]
     print('%-4s tools: records plan() on synthetic stamps, recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
     from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
@@ -652,6 +825,11 @@ def tools_check(src):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    from nexclash import rzx as _rzx
+    rb = _rzx.selfcheck()
+    print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
+        'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
+    bad = list(bad) + rb
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
@@ -686,6 +864,22 @@ def tools_check(src):
     print('%-4s tools: z80n - every Z80N instruction against worked results (core 3.02.05 / guide r3)%s' % (
         'OK' if not zbad else 'FAIL', '' if not zbad else ' (%s)' % zbad[:3]))
     cbad += len(zbad)
+    import importlib.util                       # nxsuite result intake (tools/hwtests/intake.py): made-up files
+    in_spec = importlib.util.spec_from_file_location('nxsuite_intake', os.path.join(HERE, 'tools', 'hwtests', 'intake.py'))
+    intake = importlib.util.module_from_spec(in_spec)
+    in_spec.loader.exec_module(intake)
+    ibad = intake.selfcheck()
+    print('%-4s tools: nxsuite intake - good file, truncated / no END / unknown test id / unknown status / CR / damaged '
+          'byte refused, a FAIL disproved, one file per board + core, --compare; control: CRC off accepts the damage%s' % (
+              'OK' if not ibad else 'FAIL', '' if not ibad else ' (%s)' % str(ibad)[:200]))
+    cbad += len(ibad)
+    from nexclash import machine as mach         # 128K in the shared recorder / analyse (lesson recorder-128k-not-in-toolkit)
+    m128 = mach.selfcheck()
+    print('%-4s tools: 128K paths - the recorder pages a made-up 128K snapshot (banks 1, 3) and its recording replays '
+          'in rzxplay to the same state, 128K frame length; analyse places the writes by bank; the TID verifier still '
+          'refuses 128K; an engine\'s own machine class is taken%s' % (
+              'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
+    cbad += len(m128)
     from nexclash import jnext                  # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
@@ -764,8 +958,10 @@ def tools_check(src):
            any('loader snapshot' in w for w in iwarn), iwarn)
         _, r = isrinfo.isr(ez, [er], stop=150)
         ok('isr: handler 40092, no IX/IY reads', 40092 in r['entries'] and not any(r['reads_entry'].values()), r)
-        ok('isr: slots touched 0 r, 3 r, 4 x, 5 r, 7 rw (slot 2 free for a hook page)',
-           r['slots'] == {0: 'r', 3: 'r', 4: 'x', 5: 'r', 7: 'rw'}, r['slots'])
+        # slot 0 'r' was SkoolKit's EI-test read of memory[prev_pc] at each acknowledge (rzxplay passes prev_pc 0:
+        # every slot-0 read was of 0x0000 with the game in RAM); simrun drops that read since 2026-11-22 (#288)
+        ok('isr: slots touched 3 r, 4 x, 5 r, 7 rw (slot 2 free for a hook page)',
+           r['slots'] == {3: 'r', 4: 'x', 5: 'r', 7: 'rw'}, r['slots'])
         tracker = isrinfo.IsrTracker()
         tracker.on_read(0x6000, 0x9000, None)  # outside an interrupt
         tracker.cur = (0x8000, 0xFF00)
@@ -821,6 +1017,12 @@ def tools_check(src):
             print('SKIP tools: play checks in JNext (no jnext or no $NEXCLASH_JNEXT_CARD)')
         from nexclash import survey
         from types import SimpleNamespace
+        flags = bytearray(0x10000)
+        flags[0xD9D5] = memscan.EXEC
+        flags[0xE37D] = memscan.READ
+        ok('survey: nearby 48K upper RAM execution counts, data reads and ambiguous 128K banks do not',
+           survey._code_ran_near(flags, 0xD9DB, False) and not survey._code_ran_near(flags, 0xE37D, False)
+           and not survey._code_ran_near(flags, 0xD9DB, True), '48K figure call at D9DB')
         tracker = survey.PlotTracker()
         memory, registers = [0] * 65536, [0] * 29
         memory[0x8000:0x8003] = [0xCD, 0, 0x81]
@@ -837,8 +1039,11 @@ def tools_check(src):
            tracker.calls[0x8200][0x8100] == 1 and tracker.parents[0x8200][0x8100] == 1 and
            tracker.pix[0x8200] == 1 and tracker.pix[0x8100] == 1,
            (dict(tracker.calls[0x8200]), dict(tracker.pix)))
-        _, r = survey.survey(ez, [er], os.path.join(work, 'survey'), stop=600, log=lambda m: None, full=True)
+        smd, r = survey.survey(ez, [er], os.path.join(work, 'survey'), stop=600, log=lambda m: None, full=True)
         rt = {x['routine']: x for x in r['routines']}
+        ok('survey.md lists the shared lessons that fit the measured facts (docs/kb/lessons)',
+           '## Shared lessons that fit (draw one-routine, interrupts on, machine 48K)' in smd and smd.count('- lesson.') == 10,
+           [l for l in smd.splitlines() if 'lesson' in l][:3])
         ok('survey (600 frames): engine chuckie, plain boot OK, 43899 x1059 calls on top, 40000 x814 from 6 callers at 665 T',
            r['engine'] == 'chuckie' and r['plain']['boot'].startswith('OK') and r['routines'][0]['routine'] == 43899 and
            rt[43899]['calls'] == 1059 and rt.get(40000, {}).get('calls') == 814 and
@@ -884,6 +1089,7 @@ def tools_check(src):
         rom_paths_check(src, ez, er, work, ok)
         altrom0_check(src, work, ok)
         rom3_v210_check(src, work, ok)
+        automap_off_check(src, work, ok)
     finally:
         sys.stderr = old
     shutil.rmtree(work, ignore_errors=True)
@@ -945,6 +1151,41 @@ def altrom0_check(src, work, ok):
                % (game, kind), zt.altrom0(p) == (0x3500, 0x3600) and bytes(st['alt'][0]) == bytes(want), zt.altrom0(p))
         finally:
             zt.ALTROM_FILL = fill
+
+
+def automap_off_check(src, work, ok):
+    """DivMMC automap off at start (z80tonex.automap_off, 2026-11-20): Chuckie Egg converted, then automap_off: the
+    code at 0xDE00 of the entry bank and the header PC on it, idempotent, undone to the same bytes; booted with
+    NextReg $0A as NextZXOS leaves it (0x11) it reaches the game with automap off, and the build without the code
+    reaches it with automap still on (negative); a window that is not zero is refused."""
+    import copy
+    from nexclash import chuckie, nextboot as nb, z80tonex as zt
+    rec = R.load('chuckie_egg')
+    z80 = os.path.join(src, rec['inputs']['snapshot']['path'])
+    if not os.path.isfile(z80) or md5(z80) != rec['inputs']['snapshot']['md5']:
+        print('SKIP tools: automap off on chuckie_egg (reference snapshot not found)')
+        return
+    old_p, new_p = os.path.join(work, 'automap_old.nex'), os.path.join(work, 'automap_new.nex')
+    zt.convert(z80, old_p, quiet=True, patch=copy.deepcopy(chuckie.ChuckiePatch()))
+    old = open(old_p, 'rb').read()
+    new = zt.automap_off(old)
+    open(new_p, 'wb').write(new)
+    pc = zt.Z80Snapshot(z80).pc
+    on = nb.boot(old_p, pc, nr={0x0A: nb.NEXTZXOS_NR0A})['nr'][0x0A]
+    off = nb.boot(new_p, pc, nr={0x0A: nb.NEXTZXOS_NR0A})['nr'][0x0A]
+    ok('automap off: chuckie_egg: PC 0xDE00, idempotent, undone exactly; booted from $0A = 0x11: 0x%02X at the game '
+       '(without the code: 0x%02X)' % (off, on),
+       new[14:16] == b'\x00\xde' and zt.automap_off(new) == new and zt.automap_off_undo(new) == old
+       and not off & 0x10 and on & 0x10 and nb.automap_check(new_p) == [] and nb.automap_check(old_p) != [],
+       (new[14:16].hex(), hex(on), hex(off), nb.automap_check(new_p)))
+    full = bytearray(old)
+    full[new.index(zt.automap_off_code(old[14] | old[15] << 8))] = 1
+    try:
+        zt.automap_off(bytes(full))
+        refused = False
+    except ValueError:
+        refused = True
+    ok('automap off: a window that is not zero is refused', refused)
 
 
 def rom3_v210_check(src, work, ok):
@@ -1174,6 +1415,28 @@ def coloursheet_check():
     img = Image.open(png).convert('RGB')
     L = json.load(open(lay))
     res = []
+    # Two figures may share a pattern nibble while taking different RGB colours.
+    groups = [pal, list(pal)]
+    groups[1][10] = (212, 111, 19)
+    group_parts = []
+    for bank in range(2):
+        fig = cs.Collector()
+        fig.add_frame([dict(part(str(bank), 0, 0, 0), group=bank)])
+        group_parts.extend(fig.composites())
+    gp, gl = os.path.join(work, 'banks.png'), os.path.join(work, 'banks.json')
+    cs.write(group_parts, gp, gl, pal, group_palettes=groups)
+    layout = cs.load_layout(gl)
+    image = Image.open(gp).convert('RGB')
+    for comp in layout['composites']:
+        image.putpixel((comp['x'] + 1, comp['y']), groups[comp['group']][10])
+    image.save(gp)
+    cmap, _ = cs.read(gp, gl)
+    _, chg, _, conflicts, _ = cs.changes(gp, gl)
+    cs.redraw(gl, cmap, gp, gl)
+    res.append(('4-bit banks: local swatches, nibble imports and exact redraw',
+                chg == {('00', 1): ('C', 10), ('10', 1): ('C', 10)} and not conflicts and
+                image.tobytes() == Image.open(gp).convert('RGB').tobytes() and
+                all(image.getpixel((x, y)) == groups[g][n] for x, y, n, g in layout['swatches'])))
     widepal = pal + [(123, 45, 67), (17, 181, 91)]
     wp = dict(part('wide', 0, 0, 0))
     wp['pixels'] = [(c,r,k,b,code,16 if code else 0) for c,r,k,b,code,d in wp['pixels']]

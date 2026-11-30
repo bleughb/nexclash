@@ -3,7 +3,7 @@
  "order": 11,
  "game": "Crystal Kingdom Dizzy (128K)",
  "doc": "crystal_kingdom_dizzy.md",
- "engine": "plain",
+ "engine": "crystal_kingdom_dizzy_sprites",
  "representative": true,
  "reference": "crystal_kingdom_dizzy",
  "verified_json": false,
@@ -13,25 +13,84 @@
    "md5": "0cb1cb260b2f17305ef41c30af0e1f8f",
    "path": "crystal_kingdom_dizzy/dizzy7128k.z80"
   },
-  "recordings": []
+  "recordings": [
+   {
+    "name": "ck_w1.rzx",
+    "md5": "8e2f9945de04c75dec2d0be427113d1f",
+    "path": "crystal_kingdom_dizzy/ck_w1.rzx",
+    "role": "machine-played walk 1 (the toolkit recorder, ~9,000 frames)"
+   },
+   {
+    "name": "ck_w2.rzx",
+    "md5": "507ee7833a1aa0aaf70c270e33ef531d",
+    "path": "crystal_kingdom_dizzy/ck_w2.rzx",
+    "role": "machine-played walk 2 (the toolkit recorder, ~9,000 frames)"
+   },
+   {
+    "name": "ck_w3.rzx",
+    "md5": "0600bcfcf237ef2f5eeab4d2b4385892",
+    "path": "crystal_kingdom_dizzy/ck_w3.rzx",
+    "role": "machine-played walk 3 (the toolkit recorder, ~9,000 frames)"
+   },
+   {
+    "name": "ck_w4.rzx",
+    "md5": "20626cc7601aa71e971b630c104b702c",
+    "path": "crystal_kingdom_dizzy/ck_w4.rzx",
+    "role": "machine-played walk 4 (the toolkit recorder, ~9,000 frames)"
+   },
+   {
+    "name": "ck_die.rzx",
+    "md5": "58960499fd914a37837ee3f8a6e5573a",
+    "path": "crystal_kingdom_dizzy/ck_die.rzx",
+    "role": "machine-played walk 5 (the 128K walk recorder, seed 4, 6,013 frames) on a copy whose heart loss takes a life (0xED89 JR Z -> JR, a death-forcing poke): five lives lost, a game over, a new game"
+   },
+   {
+    "name": "crystal_kingdom_dizzy.pok",
+    "md5": "f937815ebbbe2e0baeabfa99a959235b",
+    "path": "crystal_kingdom_dizzy/crystal_kingdom_dizzy.pok",
+    "note": "not a recording: the cheats in the .nxc, each checked against this release's code"
+   }
+  ]
  },
  "modules": [
-  "build"
+  "crystal_kingdom_dizzy_sprites",
+  "dizzy_series",
+  "tid128_colour"
  ],
- "own_modules": [],
- "data": [],
+ "own_modules": [
+  "crystal_kingdom_dizzy_sprites"
+ ],
+ "data": [
+  "docs/profiles/crystal_kingdom_dizzy_sprites.json",
+  "asm/crystal_kingdom_dizzy_hooks.asm"
+ ],
  "shared_data": [],
  "rebuild": {
-  "cmd": "convert",
-  "args": [],
+  "args": [
+   "--no-record"
+  ],
   "rzx": [],
   "decisions": null
  },
- "verify": null,
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ck_w1.rzx",
+   "ck_w2.rzx",
+   "ck_w3.rzx",
+   "ck_w4.rzx",
+   "ck_die.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "machine-played walks; auto also runs the unit cases (the five masked routines, the window and room-drawn hooks) and the negative controls"
+ },
  "outputs": {
-  "plain": {
-   "file": "crystal_kingdom_dizzy.nex",
-   "md5": "99975f65172dc86ecefbac07db2c0c00"
+  "sprites": {
+   "file": "crystal_kingdom_dizzy_sprites.nex",
+   "md5": "7197d77cccb091e7c0095dde2f044cec"
   }
  },
  "repro": [],
@@ -41,23 +100,208 @@
  },
  "status": {
   "title": "Crystal Kingdom Dizzy (128K)",
-  "engine_col": "plain only (crystal_kingdom_dizzy.md)",
-  "build": "-",
-  "software": "-",
-  "hardware": "plain runs",
-  "next": "sprites deferred"
+  "engine_col": "crystal_kingdom_dizzy_sprites (crystal_kingdom_dizzy.md)",
+  "build": "1.3 test copy: the default with a screen-wipe hook (1.2 left the sprites over the game-over screen); rework v13_enhanced: Dizzy from Treasure Island Dizzy (13 of 21 frames), hooks ENHANCED",
+  "software": "replay IDENTICAL on 5 walks (42,197 frames, a game over among them), default and Enhanced; unit cases (five routines, window, room drawn, screen wipe, four CPU speeds); 10 negatives detected (12 with Enhanced)",
+  "hardware": "plain runs (the generic converter, before this engine); sprite build: Tang board run; 1.3 checked by the owner in OverSpec 2026-11-30, fine",
+  "next": "Published as jattree/nxc 1.3 (00beb7e; checked by the owner in OverSpec 2026-11-30, fine). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints."
  },
+ "checks": [
+  "asm2profile:crystal_kingdom_dizzy_sprites"
+ ],
  "checked": {
   "deps": {
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
+   "asm/crystal_kingdom_dizzy_hooks.asm": "e895812ebc9231a5",
+   "docs/profiles/crystal_kingdom_dizzy_sprites.json": "941903e399b7773c",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "14abab0f7b61e08b",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "98f855fe8a9db243",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "4522e2abfed15ad3",
-   "rom": "8c34d957fb2cbbd0"
+   "pillow": "13.0.0",
+   "recipe": "2502880aaceddb30",
+   "rom": "sinclair"
   },
-  "date": "2026-11-17"
- }
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/crystal_kingdom_dizzy_hooks.asm": "e895812ebc9231a5",
+   "docs/profiles/crystal_kingdom_dizzy_sprites.json": "941903e399b7773c",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "14abab0f7b61e08b",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "98f855fe8a9db243",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "2502880aaceddb30",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ },
+ "rework": [
+  {
+   "name": "v13_enhanced",
+   "version": "1.3",
+   "args": [],
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   },
+   "inputs": [
+    {
+     "name": "ck_w1.rzx",
+     "md5": "8e2f9945de04c75dec2d0be427113d1f",
+     "path": "crystal_kingdom_dizzy/ck_w1.rzx",
+     "role": "machine-played walk 1 (the toolkit recorder, ~9,000 frames)"
+    },
+    {
+     "name": "ck_w2.rzx",
+     "md5": "507ee7833a1aa0aaf70c270e33ef531d",
+     "path": "crystal_kingdom_dizzy/ck_w2.rzx",
+     "role": "machine-played walk 2 (the toolkit recorder, ~9,000 frames)"
+    },
+    {
+     "name": "ck_w3.rzx",
+     "md5": "0600bcfcf237ef2f5eeab4d2b4385892",
+     "path": "crystal_kingdom_dizzy/ck_w3.rzx",
+     "role": "machine-played walk 3 (the toolkit recorder, ~9,000 frames)"
+    },
+    {
+     "name": "ck_w4.rzx",
+     "md5": "20626cc7601aa71e971b630c104b702c",
+     "path": "crystal_kingdom_dizzy/ck_w4.rzx",
+     "role": "machine-played walk 4 (the toolkit recorder, ~9,000 frames)"
+    },
+    {
+     "name": "ck_die.rzx",
+     "md5": "58960499fd914a37837ee3f8a6e5573a",
+     "path": "crystal_kingdom_dizzy/ck_die.rzx",
+     "role": "machine-played walk 5 (the 128K walk recorder, seed 4, 6,013 frames) on a copy whose heart loss takes a life (0xED89 JR Z -> JR, a death-forcing poke): five lives lost, a game over, a new game"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [],
+    "decisions": null
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "ck_w1.rzx",
+     "ck_w2.rzx",
+     "ck_w3.rzx",
+     "ck_w4.rzx",
+     "ck_die.rzx"
+    ],
+    "auto_record": false,
+    "minutes": 40,
+    "note": "machine-played walks; auto also runs the unit cases (the five masked routines, the window and room-drawn hooks) and the negative controls"
+   },
+   "outputs": {
+    "sprites": {
+     "file": "crystal_kingdom_dizzy_sprites.nex",
+     "md5": "4de08ec1864cfdc72009413b8e7be882"
+    }
+   },
+   "proof": "5 machine-played walks (one with a game over) on rework v13_enhanced: every object draw against the game's own writes, every restore pass the sprites' pixels and palette colours against the draws (Dizzy's coloured buffers in their carried colours), the unit cases, the negative controls (a screen wipe that leaves the sprites, Dizzy never found in the colour table and Dizzy in the white palette among them); every coloured buffer's 4 patterns read back by its signature against the carried colours",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: 13 of the 28 source frames in its frame tables carried (each composed by the game's own routine at every shift both ways: 104 buffers), the rest left white (to paint); hooks assembled with ENHANCED (profile enhanced_hooks). The colour source is a private input, never committed. games/crystal_kingdom_dizzy.md."
+  }
+ ]
 }

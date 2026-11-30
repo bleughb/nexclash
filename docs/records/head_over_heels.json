@@ -95,11 +95,11 @@
  "outputs": {
   "plain": {
    "file": "head_over_heels.nex",
-   "md5": "733570c090d77d8f8a8bc52cb7a6719b"
+   "md5": "b7ef0e9211c48e54c9d9c44ef229ae8e"
   },
   "enhanced": {
    "file": "head_over_heels_enhanced.nex",
-   "md5": "4e8ba81e7131c86a9c785ae45f7e4137"
+   "md5": "c6153e289045627561496857738f3d75"
   }
  },
  "repro": [],
@@ -111,7 +111,7 @@
   "engine_col": "head_over_heels (head_over_heels.md)",
   "build": "v1.0; head_over_heels.nex 733570c0 and head_over_heels_enhanced.nex 4e8ba81e equal the published .nxc 1.0 bare builds, default and Enhanced (nxc 4a18183); default the original monochrome look, no clash to remove and none claimed; Enhanced, off by default: Anthony Lycett's Spec256 colours on Layer 2; original loading screen; eight trainers; full hidden ROM; highest bank 47, fits a 1MB Next",
   "software": "re-verified on main's tree (2026-11-09, Next ROM 8c34d957): walk, death and game-over recordings, 15,400 frames, 68,515 hook comparisons with R and every game bank, 2,669,808 pixels; 32 reverse-copy units; wrong source, position and refresh builds caught; boot with 128K RAM, R, hidden ROM and NEXLOAD; ROM paths complete. Review run: native pace quiet -0.0111% to +0.0056%, busy -0.4144% to +0.0037%, worst 20 updates +0.0158%; soaks; real loader default, Enhanced and all trainers on disposable 26.11 cards; channel C effect phase differs",
-  "hardware": "untested",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
   "next": "hardware review; natural completion; channel C effect phase"
  },
  "results": [
@@ -164,31 +164,31 @@
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "573544bd5964af2d",
    "docs/profiles/head_over_heels.json": "ae4f51d5c0d96019",
-   "nexclash.py": "cc1297e9104ece5f",
+   "nexclash.py": "04157df11540c17d",
    "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash/coloursheet.py": "b22123bdf2572c9b",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
+   "nexclash/engines.py": "2abd23b537c0b5d4",
    "nexclash/head_over_heels.py": "2c0e87f4cbf2ad60",
    "nexclash/hooklib.py": "24241497925658d6",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
-   "nexclash/recolour.py": "091578827a6f24a5",
+   "nexclash/nextboot.py": "9272cb3a8c980c98",
+   "nexclash/recolour.py": "6f27e87ef0c47a17",
    "nexclash/records.py": "a8919d2869b77132",
    "nexclash/rzx.py": "e018e000440e0274",
    "nexclash/simrun.py": "2778169fe43fd5de",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "50684436558662bd",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "bc2e329666fe1299",
+   "recipe": "45d9e48ff56eb1e6",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-17"
+  "date": "2026-11-21"
  },
  "verified": {
   "deps": {
@@ -198,30 +198,30 @@
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "573544bd5964af2d",
    "docs/profiles/head_over_heels.json": "ae4f51d5c0d96019",
-   "nexclash.py": "cc1297e9104ece5f",
+   "nexclash.py": "04157df11540c17d",
    "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash/coloursheet.py": "b22123bdf2572c9b",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "112c3b17a78ace9a",
+   "nexclash/engines.py": "2abd23b537c0b5d4",
    "nexclash/head_over_heels.py": "2c0e87f4cbf2ad60",
    "nexclash/hooklib.py": "24241497925658d6",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
-   "nexclash/recolour.py": "091578827a6f24a5",
+   "nexclash/nextboot.py": "9272cb3a8c980c98",
+   "nexclash/recolour.py": "6f27e87ef0c47a17",
    "nexclash/records.py": "a8919d2869b77132",
    "nexclash/rzx.py": "e018e000440e0274",
    "nexclash/simrun.py": "2778169fe43fd5de",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "50684436558662bd",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "bc2e329666fe1299",
+   "recipe": "45d9e48ff56eb1e6",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-12"
+  "date": "2026-11-21"
  }
 }

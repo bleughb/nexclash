@@ -18,10 +18,13 @@ enter sym+X caps+X left right up down; Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:
   start / start_orig      [[frame, key, frames held], ...] to reach play (the original's own if it differs)
   play_from / play_from_orig  frame random play begins
   dirs, fire, jump        key choices (a list in dirs = keys held together); p_fire, p_jump (0.35, 0.2)
+  update_holds            optional [[zero-based update, [keys], duration], ...] for a scripted pace route
   hold_min, hold_max      frames (or updates) a random input is held (6, 40)
   restart, restart_every  [[key, frames], ...] pressed every N frames (game over -> new game; 600)
   probe                   address executed once per game update (pace, flicker), e.g. "0xA8ED"
   state                   addresses logged at every update (pace: lockstep check), e.g. ["0x6CB6"]
+  reach                   some of the state addresses (position, score) the input must change, or pace says
+                          "keys did not reach play"
   waits                   PC spans that are known waits ("0x8DD4-0x8DE0"; soak)
 """
 import hashlib
@@ -76,6 +79,10 @@ def nex_pc(prog):
 def schedule(prof, length, seed=1, orig=False, unit='frame'):
     """Random play after the start keys: [(t, keys, held)]. t / held in frames (unit 'frame') or game updates
     ('update', pace); the same profile, length and seed give the same list for every build."""
+    if unit == 'update' and 'update_holds' in prof:
+        # Same zero-based hold convention as the generated schedule. A zero
+        # duration releases a key carried over from the frame-based start.
+        return [(t, keys, held) for t, keys, held in prof['update_holds'] if t < length]
     rnd = random.Random(seed)
     t0 = 0 if unit == 'update' else prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
     dirs, fire, jump = prof.get('dirs', []), prof.get('fire', []), prof.get('jump', [])
@@ -153,11 +160,12 @@ class Script:
         for t, keys, held in sched:
             self.hold(t, keys, held, when)
 
-    def update_input(self, sched, probe, counter='u'):
+    def update_input(self, sched, probe, counter='u', guard=''):
         """Input keyed to game updates: two builds of different pace see the same keys at the same update."""
+        when = guard + ' and' if guard else ' when'
         for t, keys, held in sched:
-            self.rule('on execute %d when %s == %d do\n%send\n' % (probe, counter, t + 1, down(keys)))
-            self.rule('on execute %d when %s == %d do\n%send\n' % (probe, counter, t + 1 + held, up(keys)))
+            self.rule('on execute %d%s %s == %d do\n%send\n' % (probe, when, counter, t + 1, down(keys)))
+            self.rule('on execute %d%s %s == %d do\n%send\n' % (probe, when, counter, t + 1 + held, up(keys)))
 
     def start_line(self, prog):
         pc = nex_pc(prog)
@@ -495,7 +503,8 @@ def selfcheck():
         bad.append(('keys', down(['q', 'K:FIRE', 'K:UP'])))
     return [('play checks: jnext runner (32-bit cycle unwrap, repeatable input, keys)', bad),
             ('soak: still-picture and tight-loop detectors (synthetic)', soak.selfcheck()),
-            ('pace: penalty by update windows, quiet / busy thirds, lockstep (synthetic)', pace.selfcheck()),
+            ('pace: penalty by update windows, quiet / busy thirds, lockstep, keys that never change a "reach" byte, '
+             'a duplicate probe hit around an interrupt (synthetic)', pace.selfcheck()),
             ('flicker: out of step, vanished figure, one-frame attribute change (synthetic)', flicker.selfcheck()),
             ('looksheet: straight cut, drawn line, vanishing colour, white rim (synthetic)', looksheet.selfcheck())]
 

@@ -134,6 +134,13 @@ class Multi:
                 setattr(self, name, (lambda fs: lambda *x: [f(*x) for f in fs])(fs))
 
 
+def _code_ran_near(flags, addr, is128):
+    from .memscan import EXEC
+    # 48K has one flat address space. On 128K only the fixed memory is unambiguous here.
+    limit = 0xC000 if is128 else 0x10000
+    return any(f & EXEC for f in flags[max(0, addr - 24):min(limit, addr + 24)])
+
+
 def static_sites(mem, target, ran):
     """CALL / JP byte patterns to `target` in the 64K view; ran(addr) = code ran near it."""
     lo, hi = target & 0xFF, target >> 8
@@ -208,6 +215,28 @@ def findings(pt, it, n, routines):
     return out, js
 
 
+def lessons(js, top=10):
+    """Lines for survey.md: the shared lessons (docs/kb/lessons) that fit what this survey measured, best first.
+    [] when this copy has no tools/knowledge.py or no lessons (the survey stands without them)."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools', 'knowledge.py')
+    try:
+        spec = importlib.util.spec_from_file_location('nexclash_knowledge', path)
+        K = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(K)
+        facts = K.game_facts(js)
+        got, n = K.briefing(facts, K.shared(), top)
+    except Exception:                                       # noqa: BLE001 - never fail a survey for its reading list
+        return []
+    if not got:
+        return []
+    return (['## Shared lessons that fit (%s)' % (', '.join('%s %s' % kv for kv in sorted(facts.items())) or 'no facts measured'),
+             'What other games learned, best supported first: leads to check, not facts about this game. '
+             '%d of %d that fit; more: `python tools/knowledge.py lessons --facts %s` (or `lessons WORD`); '
+             'evidence: `lessons --show ID`.' % (len(got), n, 'SURVEY_DIR/survey.json')]
+            + ['- %s: %s' % (x['id'], x['claim']) for x in got] + [''])
+
+
 def _md5(path):
     import hashlib
     return hashlib.md5(open(path, 'rb').read()).hexdigest() if os.path.exists(path) else None
@@ -226,7 +255,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []],
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 2,
               'args': [stop, frames, keys, top, bool(full)]}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -287,29 +316,30 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                        'about %d min. First look: --stop %d.' % (os.path.basename(r), nfr, nfr // 3000, nfr // 3000, FIRST_LOOK))
                 log('survey: WARNING ' + msg)
                 say('- WARNING ' + msg)
-            if nsnap > 1:          # analyse() (the plain build's tail proof) desyncs on autosave snapshots
+            auto = RZ.autosave_snapshots(r)
+            if auto:               # analyse() (the plain build's tail proof) desyncs on autosave snapshots
                 r2 = os.path.join(out, os.path.splitext(os.path.basename(r))[0] + '_stripped.rzx')
                 RZ.strip(r, r2)
-            say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (nsnap - 1, os.path.basename(r2))
-                              if nsnap > 1 else 'no autosave snapshots'))
-            rz.append(r2 if nsnap > 1 else r)
+            say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (auto, os.path.basename(r2))
+                              if auto else 'no autosave snapshots' + (
+                                  ' (%d recorder episodes, each from its own snapshot)' % nsnap if nsnap > 1 else '')))
+            rz.append(r2 if auto else r)
         say('')
 
     # plain conversion + boot
     log('survey: plain conversion ...')
     plain = os.path.join(out, name + '.nex')
     an, note = None, ''
-    if rz and not is128:
-        from .analyse import analyse
+    if rz:              # 128K too: below 0xC000 (where a tail must end) banks 5 and 2 never move, so 'rd'/'wr' are exact there
+        from .analyse import analyse, merge_scans
         ans = [analyse(None, r, s.sp, stop=stop) for r in rz]
         an = dict(ans[0])
         for x in ans[1:]:
-            an['rd'] = bytes(p | q for p, q in zip(an['rd'], x['rd']))
-            an['wr'] = bytes(p | q for p, q in zip(an['wr'], x['wr']))
+            merge_scans(an, x)
             an['rom_used'] |= x['rom_used']
             an['stack_low_water'] = min(an['stack_low_water'], x['stack_low_water'])
     elif is128:
-        note = ' (128K: tail not proven by a recording - prove it with `scan --range`, PLAYBOOK 1)'
+        note = ' (128K, no recording: tail not proven - prove it with `scan --range`, PLAYBOOK 1)'
     cap, orig = {}, zt.convert
 
     def conv(*a, **k):
@@ -350,7 +380,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     isr_txt = isrinfo.report(it, n, z80, rz or None, keys)[0]
 
     # plot routines
-    ran = lambda a: any(sc.flags[i] & memscan.EXEC for i in range(max(0, a - 24), min(0xC000, a + 24)) if i < 0xC000)
+    ran = lambda a: _code_ran_near(sc.flags, a, is128)
     rank = sorted(set(pt.pix) | set(pt.attr), key=lambda r: -(pt.pix[r] + pt.attr[r]))
     rows, gaps, routines = [], 0, []
     mem = pt.sim.memory if pt.sim is not None else s.memory
@@ -416,6 +446,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('- At stage end: `python -m nexclash.kb add %s --game <game>` (docs/kb: the next game starts from this one).'
         % os.path.basename(out))
     say('')
+    md.extend(lessons(js))
     say('## Screen writers by routine (innermost CALL running at the write)')
     say('| Routine | pixel / attr bytes | calls | callers seen | T per call median / max | called from | coverage |')
     say('|---|---|---|---|---|---|---|')
@@ -435,7 +466,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                              frames or (n if not rz else None), keys, n)[0]
         except Exception as e:                              # noqa: BLE001
             ptxt = 'preview failed: %s' % e
-        say('## Preview (preview.png: screen at frames %s, what each plot routine draws per caller)' % ','.join(map(str, at)))
+        say('## Preview (preview.png: screen at frames %s, what each plot routine draws per caller, tinted per routine: not game colours)' % ','.join(map(str, at)))
         say('```\n' + '\n'.join(ptxt.split('\n')[:14]) + '\n```')
         say('')
     say('## Screen writers (scan --writers)')

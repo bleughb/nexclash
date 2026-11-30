@@ -1,0 +1,27 @@
+{
+ "id": "lesson.flicker-vanish-check-original",
+ "kind": "pitfall",
+ "claim": "The flicker check's vanished figures are read from the build's sprites only, so a blink the original has too (XOR draw and erase either side of a HALT) counts: compare both runs' frames before calling it a defect.",
+ "evidence": [
+  {
+   "game": "games/cabal.md",
+   "text": "Boss 1: 49 one-frame vanishings in 300 frames were the helicopter's bombs, which the original also shows on one frame in three (`r6/flicker-boss1k`).",
+   "quote": "49 one-frame vanishings: the helicopter's bombs, which the original also shows on one frame in three",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "next_check": "flicker could look at the original's ULA in the figure's box on the same frame and report only vanishings the original does not have.",
+ "words": [
+  "flicker",
+  "vanished",
+  "figure",
+  "blink",
+  "XOR",
+  "HALT",
+  "original"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

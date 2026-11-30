@@ -164,13 +164,14 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     if snap.pc == tail_pc:
         return set()
     try:
-        st = boot(nex, snap.pc, sysrom=sysrom, nexload=True)
+        st = boot(nex, snap.pc, sysrom=sysrom, nexload=True, after=_tail_addr(nex))
     except (ValueError, RuntimeError):
         return set()
     return {a for a in range(0x5B00, 0xC000) if st['mem'][a] == snap.read(a)}
 
 
-def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None):
+def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, unpacked_pc=None,
+              read_image=None):
     """Every ROM byte the ORIGINAL game runs or reads in its recordings, against what each built .nex
     gives it on the Next: the .nex booted over the system ROM3 (system_rom3(): NextZXOS's when given) to
     the game start - its alt ROM images, slot-1 page or the ROM3 itself. The per-event verifiers run
@@ -194,10 +195,15 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     as NEXLOAD leaves it (NEXLOAD_PRINTER) - a warning: the stub puts it back only with
     keep_printer_buffer (BRIEFING C2 #36). A build whose tail jumps to its own boot code (boot_restores) is
     credited with the bytes that code puts back before the game starts: neither list holds those.
+    unpacked_pc: boot a packed input through its installer to this game entry. Compare the
+    startup tail with the original unpacker at the same boundary. Replay every recorded frame.
     start_pc: optional proven post-loader entry. Boot each NEX to this PC and begin ROM/tail
     observation only when the original replay reaches it. The engine must separately prove exact
     boot registers and game RAM there. A missing entry is INCOMPLETE, never silently skipped;
     the coverage records the excluded loader prefix. Default checks the entire recording.
+    read_image(pc, address, memory, registers): optional alternate ROM image for a game data read
+    inside a verified RAM switching thunk. None uses the normal paging selection.
+    The comparison still uses the bytes the NEX actually installed in that image.
     known: [(image, lo, hi, why)] differences a game's record accepts (its "rom_paths_known": Knight Tyme's Bridge
     star map, read from alt image 0 = the Next's ROM 0): listed as KNOWN, not faults; any other is a MISMATCH."""
     from skoolkit import ROM48, ROM128, read_bin_file
@@ -206,11 +212,24 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     if sysrom is not None:
         sysr[3] = sysrom
     tails, out, restored = {}, {}, {}
+    original_entry = None
+    if unpacked_pc is not None:
+        from skoolkit import CSimulator
+        from skoolkit.snapshot import Snapshot
+        from skoolkit.simutils import from_snapshot
+        sim = from_snapshot(CSimulator, Snapshot.get(str(z80)))
+        sim.run(stop=unpacked_pc)
+        original_entry = sim.memory
     for nex in nexes:
         try:
             tails[nex] = tail_of(nex)
-            st = boot(nex, tails[nex][0] if start_pc is None else start_pc, sysrom=sysrom or system_rom3()[0], nexload=z80 is not None)
-            restored[nex] = boot_restores(nex, tails[nex][0], z80, sysrom or system_rom3()[0])
+            entry = unpacked_pc if unpacked_pc is not None else (tails[nex][0] if start_pc is None else start_pc)
+            st = boot(nex, entry, sysrom=sysrom or system_rom3()[0], nexload=z80 is not None,
+                      after=tails[nex][1])
+            if original_entry is None:
+                restored[nex] = boot_restores(nex, tails[nex][0], z80, sysrom or system_rom3()[0])
+            else:
+                restored[nex] = {a for a in range(0x5b00, 0xc000) if st['mem'][a] == original_entry[a]}
         except (ValueError, RuntimeError) as e:          # no tail / the boot never reaches the game start
             out[nex] = ('boot', ['%s: BOOT FAILED in the Next model (%s): its ROM paths are not checked'
                                  % (os.path.basename(nex), e)], {'boot': str(e)}, {})
@@ -218,6 +237,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
         alt_on = bool(st['nr'].get(0x8C, 0) & 0x80)
         kind = 'alt' if alt_on else ('slot1' if st['mmu'][1] != 0xFF else 'plain')
         builds.append((nex, kind, alt_on, st, bytes(st['mem'][a] for a in range(0x4000)), 2 if st['p1ffd'] & 4 else 0))
+    alt_images = {nex: st['alt'] for nex, kind, alt_on, st, *_ in builds if alt_on}
     out.update({nex: (kind, [], {}, {}) for nex, kind, *_ in builds})
     if not builds:
         return out
@@ -243,6 +263,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             read_filter = (0x4000, watch) if start_pc is None else None
 
             def on_sim(h, sim):
+                h.registers = sim.registers
                 h.is128 = is128[0] = hasattr(sim.memory, 'o7ffd')
                 if h.is128 and rom1 is not None:            # the recording's ROM 1 (Knight Tyme: Sinclair's 48K ROM)
                     m = sim.memory
@@ -292,6 +313,12 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 ex = pc <= a <= pc + 3
                 for nex, nx, d, orig, diff in tabs:
                     ds = d[sel]
+                    override = read_image(pc, a, mem, h.registers) if read_image and nex in alt_images and not ex else None
+                    if override is not None:
+                        byte = alt_images[nex][override][a]
+                        if byte != orig[sel][a]:
+                            diff.setdefault((override, a, 'next'), (pc, frame[0], orig[sel][a], byte))
+                        continue
                     if ds is None:
                         diff.setdefault(('?', sel, ''), (pc, frame[0]))
                     elif a in ds:
@@ -414,6 +441,9 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
 # What NEXLOAD leaves in the 48K printer buffer before the stub runs (NextZXOS paging routines and
 # system variables live at 0x5B00-0x5BFF; hardware 2026-10-20, Match Day): modelled as a pattern no
 # game data matches, so a check with nexload=True shows every byte the stub does not put back.
+# A worst case, kept on purpose: on a Tang board with NextZXOS 2.10 (2026-11-22) NEXLOAD wrote only its 53-byte start
+# routine, at 0x5B00 (Jet Set Willy) or 0x5B31 (Robin of the Wood), and both games' stacks above 0x5B66 survived;
+# but Match Day's plain build lost its team names at 0x5B90-0x5BFF on hardware (2026-10-20).
 NEXLOAD_PRINTER = bytes((0xA5 ^ k) for k in range(256))
 
 
@@ -434,15 +464,21 @@ def raster(st, reg):
     return max(st.get('line', 0), 0) >> 8
 
 
-def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None):
+def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min_steps=0, after=None):
     """Run the NEX from its entry point until PC == pc_stop. Returns the machine state dict.
     nexload: start with the printer buffer overwritten as NEXLOAD leaves it (NEXLOAD_PRINTER).
     sysrom: the system ROM3 (default Sinclair's: a check of the stub alone, as the engines' own boot
     checks expect; check() and rom_paths() pass system_rom3(), NextZXOS's when given; pass a different
-    ROM to prove an image does not depend on it, BRIEFING C2 #5)."""
+    ROM to prove an image does not depend on it, BRIEFING C2 #5). nr: NextRegs as the loader leaves them
+    (default {}: what each build sets is what the checks see). min_steps: pc_stop counts only after that
+    many instructions (a game resuming inside the automap code's own addresses). after: pc_stop counts only once
+    PC has been at `after` (the start-up tail, _tail_addr: a game PC inside the stub's own range, Fairlight 0xC085)."""
     banks, sp, pc = load_nex(nex)
     with open(nex, 'rb') as f:
-        entry_bank = f.read(512)[139]  # NEX entry bank; loading wrappers may use bank 32
+        header = f.read(512)
+        handle_address = int.from_bytes(header[140:142], "little")
+        retained_file = header + f.read() if handle_address >= 0x4000 else None
+        entry_bank = header[139]  # NEX entry bank; loading wrappers may use bank 32
     if entry_bank not in banks:
         raise ValueError('NEX entry bank %d is not present' % entry_bank)
     pages = {}
@@ -453,11 +489,14 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None):
         pages[10][0x1B00:0x1C00] = NEXLOAD_PRINTER
     rom = sysrom if sysrom is not None else rom48()
     others = system_roms()                     # NextZXOS's ROMs 0-2 when the 64K file is given
-    st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0}, 'p7ffd': 0x00, 'p1ffd': 0,
+    st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0, **(nr or {})}, 'p7ffd': 0x00, 'p1ffd': 0,
           'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': []}
 
     def page(n):
-        return pages.setdefault(n, bytearray(8192))
+        pg = pages.get(n)                  # not setdefault: it built an 8K default on every access (Codex P2)
+        if pg is None:
+            pg = pages[n] = bytearray(8192)
+        return pg
 
     def romn():
         return ((st['p1ffd'] >> 2) & 1) << 1 | ((st['p7ffd'] >> 4) & 1)
@@ -507,25 +546,40 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None):
         R[15] = R2[R[15]]; R[24] = (p + 3) % 65536
     ed[0x91], ed[0x92] = nn, na
 
-    class Tr:
-        def read_port(s, regs, port):
-            if port == 0x253B and st['sel'] in (0x1E, 0x1F):
-                return raster(st, st['sel'])
-            return st['nr'].get(st['sel'], 0) if port == 0x253B else 0xFF
-
-        def write_port(s, regs, port, value, *x):
-            st['ports'][port] = value          # last value written to each port (e.g. 0x123B)
-            if port == 0x243B:
-                st['sel'] = value
-            elif port in (0x7FFD, 0x1FFD) and not st['p7ffd'] & 0x20:
-                st['p7ffd' if port == 0x7FFD else 'p1ffd'] = value
-                b = st['p7ffd'] & 7
-                st['mmu'][0:2] = [0xFF, 0xFF]
-                st['mmu'][6:8] = [2 * b, 2 * b + 1]
-    sim.set_tracer(Tr())
+    sim.set_tracer(NextPorts(st, nextreg))
     ops, mem, n = sim.opcodes, sim.memory, 0
-    while R[24] != pc_stop:
+    if retained_file is not None:
+        # NEXLOAD supplies an open handle for the launched file here.
+        from skoolkit.simulator import R1
+        mem[handle_address] = 0x7e
+        position = len(retained_file)
+    while after is not None and R[24] != after:
         ops[mem[R[24]]]()
+        n += 1
+        if n > limit:
+            raise RuntimeError('boot did not reach the tail %d (at %d)' % (after, R[24]))
+    while R[24] != pc_stop or n < min_steps:
+        opcode = mem[R[24]]
+        if retained_file is not None and opcode == 0xcf and R[0] == 0x7e and st['nr'].get(10, 0) & 16:
+            service = mem[(R[24] + 1) & 65535]
+            if service == 0x9f and R[7] == 0:
+                position = ((R[2]*256 + R[3]) << 16) | (R[4]*256 + R[5])
+            elif service == 0x9d:
+                dest = R[6] * 256 + R[7]
+                data = retained_file[position:position + R[2] * 256 + R[3]]
+                for off, value in enumerate(data):
+                    mem[(dest + off) & 65535] = value
+                R[2], R[3] = divmod(len(data), 256)
+                position += len(data)
+            elif service == 0x9b:
+                retained_file = None
+            else:
+                raise ValueError('unsupported NEX handle operation %02x at %04x' % (service, R[24]))
+            R[1] &= 254
+            R[15] = R1[R[15]]
+            R[24] = (R[24] + 2) & 65535
+        else:
+            ops[opcode]()
         n += 1
         if n > limit:
             raise RuntimeError('boot did not reach PC %d (at %d)' % (pc_stop, R[24]))
@@ -546,6 +600,130 @@ def regblock_overlap(patch, regs):
             page[slot1[1] + i - 0x2000] not in (rom[slot1[1] + i], 0, 0xFF, v)]
 
 
+class NextPorts:
+    """boot()'s I/O ports: 0x243B selects a NextReg and reads the selection back, 0x253B reads or writes the selected
+    register (a write is the NEXTREG instruction's, MMU registers read the live mapping), 7FFD / 1FFD page.
+    st: boot()'s machine state; nextreg(reg, val): its NEXTREG write."""
+
+    def __init__(self, st, nextreg):
+        self.st, self.nextreg = st, nextreg
+
+    def read_port(self, regs, port):
+        st = self.st
+        if port == 0x243B:
+            return st['sel']
+        if port != 0x253B:
+            return 0xFF
+        if st['sel'] in (0x1E, 0x1F):
+            return raster(st, st['sel'])
+        if 0x50 <= st['sel'] <= 0x57:
+            return st['mmu'][st['sel'] - 0x50]
+        return st['nr'].get(st['sel'], 0)
+
+    def write_port(self, regs, port, value, *x):
+        st = self.st
+        st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port == 0x243B:
+            st['sel'] = value
+        elif port == 0x253B:
+            self.nextreg(st['sel'], value)
+        elif port in (0x7FFD, 0x1FFD) and not st['p7ffd'] & 0x20:
+            st['p7ffd' if port == 0x7FFD else 'p1ffd'] = value
+            b = st['p7ffd'] & 7
+            st['mmu'][0:2] = [0xFF, 0xFF]
+            st['mmu'][6:8] = [2 * b, 2 * b + 1]
+
+
+def ports_selfcheck():
+    """NextPorts on synthetic operations (Codex review C3): the selection reads back, MMU registers read the live
+    mapping (after a 7FFD page too), a 0x253B write is a NEXTREG. -> failures"""
+    st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'nr': {}, 'p7ffd': 0, 'p1ffd': 0, 'sel': 0, 'ports': {}}
+
+    def nextreg(reg, val):
+        st['nr'][reg] = val
+        if 0x50 <= reg <= 0x57:
+            st['mmu'][reg - 0x50] = val
+    io, bad = NextPorts(st, nextreg), []
+
+    def sel(r):
+        io.write_port(None, 0x243B, r)
+    sel(0x08)
+    if io.read_port(None, 0x243B) != 0x08:
+        bad.append('0x243B reads %r after selecting NR 8' % io.read_port(None, 0x243B))
+    sel(0x53)
+    if io.read_port(None, 0x253B) != 11:
+        bad.append('MMU3 reads %r, mapped 11' % io.read_port(None, 0x253B))
+    io.write_port(None, 0x7FFD, 3)
+    sel(0x57)
+    if io.read_port(None, 0x253B) != 7:
+        bad.append('MMU7 reads %r after 7FFD = 3 (pages 6-7)' % io.read_port(None, 0x253B))
+    sel(0x7F)
+    io.write_port(None, 0x253B, 0x5A)
+    if io.read_port(None, 0x253B) != 0x5A or st['nr'].get(0x7F) != 0x5A:
+        bad.append('NR 0x7F written 0x5A through 0x253B reads %r' % io.read_port(None, 0x253B))
+    sel(0x54)
+    io.write_port(None, 0x253B, 30)
+    if st['mmu'][4] != 30:
+        bad.append('MMU4 written 30 through 0x253B maps %r' % st['mmu'][4])
+    return bad
+
+
+NEXTZXOS_NR0A = 0x11        # NextReg $0A as NextZXOS v2.10 leaves it for a .nex: DivMMC automap on (Tang board, 2026-11-20)
+
+
+def _tail_addr(nex):
+    """The start-up tail's address (tail_of), or None for a build without one (boot then stops at the first pc_stop)."""
+    try:
+        return tail_of(nex)[1]
+    except ValueError:
+        return None
+
+
+def nexload_check(nex, z80):
+    """The build booted to the snapshot's PC twice, with the printer buffer as NEXLOAD leaves it and without:
+    -> (failures, warnings). A failure: the snapshot's stack is in 0x5B00-0x5BFF and its top 16 bytes (or up to
+    0x5C00) do not survive the worst-case NEXLOAD (the first RET would leave the game; Jet Set Willy and Robin of
+    the Wood started anyway on NextZXOS 2.10, see NEXLOAD_PRINTER). A warning:
+    other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
+    stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
+    s = zt.Z80Snapshot(z80)
+    want = bytes(s.read(a) for a in range(0x5B00, 0x5C00))
+    stack = 0x5B00 <= s.sp < 0x5C00
+    try:
+        tail = _tail_addr(nex)
+        m0, m1 = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
+        plain, nl = bytes(m0[a] for a in range(0x5B00, 0x5C00)), bytes(m1[a] for a in range(0x5B00, 0x5C00))
+    except (ValueError, RuntimeError, KeyError) as e:
+        return [], (['stack at 0x%04X in the printer buffer and the start not followed (%s): prove NEXLOAD keeps it'
+                     % (s.sp, str(e)[:60])] if stack else [])
+    lost = [i for i in range(256) if nl[i] != want[i] and plain[i] == want[i]]
+    top = range(s.sp - 0x5B00, min(256, s.sp - 0x5B00 + 16)) if stack else range(0)
+    hit = [i for i in lost if i in top]
+    fails = ['the stack at 0x%04X is in the printer buffer and NEXLOAD overwrites %d of its top bytes: '
+             'keep_printer_buffer' % (s.sp, len(hit))] if hit else []
+    warns = ['%d snapshot bytes in 0x5B00-0x5BFF lost to NEXLOAD (fine only if the game writes them first)'
+             % len(lost)] if lost and not hit else []
+    return fails, warns
+
+
+def automap_check(nex):
+    """A finished .nex booted to its game with NextReg $0A as NextZXOS leaves it: automap must be off by then, and
+    the automap code's page (the entry bank's lower half) must not be where the game sees it. -> problems."""
+    with open(nex, 'rb') as f:
+        h = f.read(512)
+    entry, pc = h[139], h[14] | h[15] << 8
+    if pc != 0xC000 + zt.AUTOMAP_OFF_AT:
+        return ['PC 0x%04X: no automap code (z80tonex.automap_off)' % pc]
+    st = boot(nex, start_pc(nex), nr={0x0A: NEXTZXOS_NR0A}, min_steps=9,     # past the automap code's 9 instructions
+              after=_tail_addr(nex))
+    bad = []
+    if st['nr'][0x0A] & 0x10:
+        bad.append('DivMMC automap still on at the game ($0A = 0x%02X)' % st['nr'][0x0A])
+    if 2 * entry in st['mmu']:
+        bad.append('the automap code\'s page %d is mapped at the game (MMU %s)' % (2 * entry, st['mmu']))
+    return bad
+
+
 def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     """Boot the NEX and compare with the snapshot: registers (except R), RAM 0x4000-0xFFFF (patched
     RAM from the NEX's own banks 5/2/0, except the tail bytes), what slots 0/1 show (ROM3 or
@@ -557,7 +735,7 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
-    st = boot(nex, s.pc, nexload=nexload, sysrom=sysrom)
+    st = boot(nex, s.pc, nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])
     w = lambda h, l: R[h] * 256 + R[l]
     got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11),

@@ -80,3 +80,31 @@ User-requested catalogue additions; the v3.4 schema and pilot workflow stay froz
 | Investigation scripts in scratch folders | tools/probes/ with invocation, limits, a smoke test in `selftest --tools` | Reproducible, promotable to a shared command |
 | New: patch.attribute-shadow (candidate); revised: patch.xor-overlay-keep-ula r2, detect.gameplay-screen-readers r2 | | Cauldron Q8; the overlay's other-writers failure; compiled-BASIC readers, `scan --writers` lists readers |
 | New: patch.layer2-half-pixel-scroll, patch.scenery-edge-masks, patch.figure-glide, patch.copper-palette-bands, optimise.flash-palette-offset (candidates) | | R-Type hybrid display (specnext PRs #97-#99, 2026-11-17); glide generalises Quazatron's |
+| New: detect.behind-scenery, patch.mosaic-transition, verify.scripted-event-reach (candidates); revised: patch.hybrid-display-replacement r2 (R-Type route, 28 MHz in play), patch.copper-palette-bands (showpiece capture) | | R-Type lessons pass (2026-11-22): these were only in specnext or local lesson lines |
+
+## 2026-11-22 - Castle Master renderer cards (candidates)
+
+Five candidates from the Castle Master conversion (a Next-native renderer beside the game's own redraw):
+patch.native-renderer-own-pages, patch.inbetween-views, verify.staged-port-gates,
+optimise.layer2-renderer-speed, patch.loader-screen-from-game-file. One game each; the lessons were
+`[local]` bullets in games/castle_master.md, now tagged to the cards. The implementation and harness
+scripts are in specnext reference/castle_master/build (not shared code). No runtime code changed.
+
+## Cisco Heat v1.2 (2026-11-22)
+
+| Before | After | Why |
+|---|---|---|
+| - | New: patch.ink-rectangle-sprites (candidate) | The car coloured by an ink rectangle, as sprites clipped to it (Cisco Heat v1.2, on a Next) |
+| verify.update-locked-pace r1 | r2: builds under a percent apart compared each with the original per update, two seeds | One seed's spread hid a 1.2% loss from line-clock reads in JNext |
+
+## Cisco Heat v1.3 (2026-11-27)
+
+| Before | After | Why |
+|---|---|---|
+| patch.ink-rectangle-sprites r1 | r2: the figure's outline cleared on the shown screen after the copy; its test and negative | The owner's KS3 play test: the car see-through (no mask: road lines and other cars showed in its holes) |
+
+## Comando Tracer 1.1 (2026-11-29)
+
+| Before | After | Why |
+|---|---|---|
+| patch.pixel-ownership r1 | r2: the presentation goes off at every exit from the draw loop; failure row and a verification line for it | 1.0 kept the last playfield and its sprites over the GAME OVER box, the score table and the end-of-planet screens: the hooks hid them only at full-screen clears, and no recording reached game over |

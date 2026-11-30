@@ -45,7 +45,9 @@
   "docs/profiles/rambo.json",
   "asm/rambo_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -69,15 +71,15 @@
  "outputs": {
   "plain": {
    "file": "rambo.nex",
-   "md5": "434a84778881e230d0c930677abad0b4"
+   "md5": "415bec0fff4c750e7e9847a3e42fbf9c"
   },
   "sprites": {
    "file": "rambo_sprites.nex",
-   "md5": "1c5c71b7252ef354527acde6d8e93a10"
+   "md5": "f2dcfb9dc70a9f334402faf098509032"
   },
   "enhanced": {
    "file": "rambo_enhanced.nex",
-   "md5": "c40a49aee47327d2789238e740af0f13"
+   "md5": "42c234ddd73912b69e8954315ed1a422"
   }
  },
  "repro": [],
@@ -115,52 +117,74 @@
  "results": [],
  "checked": {
   "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/rambo_hooks.asm": "b43de9c586bad6bc",
    "docs/profiles/rambo.json": "1a65d0e2adbb55c7",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/rambo.py": "6f8799811a609ea7",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "73bd9d11e2040134",
+   "recipe": "84107797675e6308",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-17"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/rambo_hooks.asm": "b43de9c586bad6bc",
    "docs/profiles/rambo.json": "1a65d0e2adbb55c7",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "112c3b17a78ace9a",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/rambo.py": "6f8799811a609ea7",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "73bd9d11e2040134",
+   "recipe": "84107797675e6308",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-12"
+  "date": "2026-11-29"
  }
 }

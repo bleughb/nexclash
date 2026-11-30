@@ -15,12 +15,27 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
+    ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken
+    ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites
+    ('seymour', 'is_seymour', None),                                     # Seymour Goes to Hollywood (128K), packed tape start
+    ('super_tank_simulator', 'is_super_tank_simulator', None),    # Super Tank Simulator (48K), tape target
+    ('bravestarr', 'is_bravestarr', None),
+    ('heartbroken', 'is_heartbroken', None),
+    ('comando_tracer', 'is_comando_tracer', None),
+    ('north_star', 'is_north_star', None),
+    ('batman', 'is_batman', None),                                      # Batman (Ocean, 48K), original picture
+    ('road_runner', 'is_road_runner', None),
+    ('cisco_heat', 'is_cisco_heat', None),                               # Cisco Heat (128K), smooth engine
     ('winter_sports', 'is_winter_sports', None),                        # Winter Sports (48K), six tape events embedded; plain build
+    ('yie_ar_kung_fu', 'is_yie_ar_kung_fu', None),                        # Yie Ar Kung-Fu, 128K edition
     ('stock_car_3d', 'is_stock_car_3d', None),                           # 3D Stock Car Championship (48K)
+    ('alien_highway', 'is_alien_highway', None),                     # Alien Highway (48K), tape target
     ('highway_encounter', 'is_highway_encounter', None),             # Highway Encounter (48K), optional Enhanced
     ('exolon', 'is_exolon', None),                                   # Exolon (128K), optional Enhanced
     ('bruce_lee', 'is_bruce_lee', None),                                # Bruce Lee (48K), optional Enhanced
     ('movie', 'is_movie', None),                                       # Movie (48K), optional Enhanced
+    ('hard_drivin', 'is_hard_drivin', None),                            # Hard Drivin' (128K), smoother 3D view
     ('head_over_heels', 'is_head_over_heels', None),                    # Head Over Heels (128K), optional Enhanced
     ('bubbler', 'is_bubbler', None),                                    # Bubbler (48K), optional Enhanced
     ('underwurlde', 'is_underwurlde', None),                              # Underwurlde (48K)
@@ -71,11 +86,15 @@ ENGINES = [
     ('cauldron', 'is_cauldron', None),                                    # Cauldron (48K)
     ('nightshade', 'is_nightshade', None),                                # Nightshade (48K)
     ('knight_tyme', 'is_knight_tyme', None),                              # Knight Tyme (128K)
+    ('stormbringer', 'is_stormbringer', None),                            # Stormbringer (128K): Knight Tyme engine relocated
     ('spellbound_magic_knight', 'is_spellbound_magic_knight', None),      # Spellbound (128K, Magic Knight 2)
+    ('crystal_kingdom_dizzy_sprites', 'is_crystal_kingdom_dizzy_sprites', None),  # Crystal Kingdom Dizzy (128K) sprites
+    ('finders_keepers', 'is_finders_keepers', None),                      # Finders Keepers (48K, Magic Knight 1)
     ('three_weeks', 'is_three_weeks', None),                              # Three Weeks in Paradise (128K)
     ('starquake', 'is_starquake', None),                                  # Starquake (48K)
     ('lunar_jetman', 'is_lunar_jetman', None),                            # Lunar Jetman (48K)
     ('dynamite_dan', 'is_dynamite_dan', None),                            # Dynamite Dan (48K)
+    ('monty_on_the_run', 'is_monty_on_the_run', None),                    # Monty on the Run (48K)
     ('sabre_wulf', 'is_sabre_wulf', None),                                # Sabre Wulf (48K)
     ('solomons_key', 'is_solomons_key', None),                            # Solomon's Key (48K)
     ('robin_of_the_wood', 'is_robin_of_the_wood', None),                  # Robin of the Wood (128K)
@@ -98,6 +117,10 @@ ENGINES = [
     ('olli_and_lissa_3', 'is_olli_and_lissa_3', None),                    # Olli and Lissa III (48K): figures staged from the draw list
     ('olli_and_lissa_2', 'is_olli_and_lissa_2', None),                    # Olli and Lissa II: Halloween (48K): default and Enhanced
     ('chase_hq', 'is_chase_hq', None),                                    # Chase H.Q. (128K): Speed, Enhanced in two sets (local art)
+    ('auf_wiedersehen_monty', 'is_auf_wiedersehen_monty', None),          # Auf Wiedersehen Monty (128K): figures as sprites
+    ('wanted_monty_mole', 'is_wanted_monty_mole', None),                    # Wanted! Monty Mole (48K)
+    ('monty_is_innocent', 'is_monty_is_innocent', None),                  # Monty is Innocent (48K): figures as sprites
+    ('moley_christmas', 'is_moley_christmas', None),                      # Moley Christmas (48K)
     ('atom_ant', 'is_atom_ant', None),                                    # Atom Ant (128K tape form): default and Enhanced
     ('silkworm', 'is_silkworm', None),                                    # Silkworm (128K): default and Enhanced
     ('ruff_and_reddy', 'is_ruff_and_reddy', None),                        # Ruff and Reddy (128K): default and Enhanced
@@ -107,12 +130,35 @@ ENGINES = [
     ('comando_quatro', 'is_comando_quatro', None),                        # Comando Quatro (48K): figures on Layer 2
     ('gunrunner', 'is_gunrunner', None),                                  # Gunrunner (48K): default and Enhanced
     ('scooby_doo', 'is_scooby_doo', None),                                # Scooby Doo in the Castle Mystery (48K): default, Enhanced (local set)
+    ('trantor', 'is_trantor', None),                                  # Trantor (48K Go!)
     ('booty', 'is_booty', None),                                          # Booty (48K): default and Enhanced
     ('page_pharaoh', 'is_page', None),                                    # Page and the Curse of the Pharaoh (48K): default and Enhanced
     ('mad_mix_2', 'is_mad_mix_2', None),                                  # Mad Mix 2 (128K): default, Enhanced stages 1-3 (local table)
     ('flying_shark', 'is_flying_shark', None),                            # Flying Shark (48K): Layer 2 outline
     ('jillys_farm', 'is_jillys', None),                                   # Jilly's Farm Volume 1 - SokoBAArn! (48K): default and Enhanced
     ('that_sinking_feeling', 'is_tsf', None),                             # That Sinking Feeling (128K tape form): default and Enhanced
+    ('jsw', 'is_jsw', None),                                              # Jet Set Willy (48K)
+    ('altered_beast', 'is_altered_beast', None),                          # Altered Beast (128K)
+    ('bomb_jack', 'is_bomb_jack', None),                                  # Bomb Jack (48K)
+    ('double_dragon', 'is_double_dragon', None),                         # Double Dragon (128K, original TAP)
+    ('manic_miner', 'is_manic_miner', None),                              # Manic Miner (48K)
+    ('arkanoid', 'is_arkanoid', None),                                    # Arkanoid (48K)
+    ('cybernoid', 'is_cybernoid', None),                                  # Cybernoid (48K)
+    ('pentagram', 'is_pentagram', None),                                 # Pentagram (48K), original presentation + optional Enhanced
+    ('elite_std', 'is_elite_std', None),                                  # Elite (48K, standard Firebird release): the original from its real start (M2)
+    ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
+    ('great_escape', 'is_great_escape', None),                           # The Great Escape (48K), optional Enhanced
+    ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
+    ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
+    ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('rick_dangerous', 'is_rick_dangerous', None),                        # Rick Dangerous (the 128K run)
+    ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
+    ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
+    ('renegade_3', 'is_renegade_3', None),                                # Renegade III - The Final Chapter (128K)
+    ('cauldron_2', 'is_cauldron_2', None),                                # Cauldron II (48K): sprites over the XOR figures
+    ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
+    ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
+    ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
     ('r_type', 'is_r_type', None),                                        # R-Type (128K): Layer 2 scroll, sprites, glide, intro (not verified)
 ]
 

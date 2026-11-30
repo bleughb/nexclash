@@ -60,7 +60,7 @@ preserve the handoff either way. Stages do not force new chats.
 `python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames, silent; long
 recording: `--stop 15000` first; same inputs: reused) runs
 the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers by routine, callers, T per call,
-ISR, free memory), then a preview pass, and writes `<game>_survey/`: survey.md (one page, ~2K
+ISR, free memory), a preview pass; writes `<game>_survey/`: survey.md (one page + shared lessons that fit, ~3K
 tokens), survey.json, preview.png (what each top plot routine draws, per caller), the plain .nex.
 A KNOWN engine returns a recognition-only report before replay/conversion; use `auto`, no stage 1-2.
 `survey --full` explicitly analyses a known game; recognition is not verification. Read survey.md first; run the single commands below
@@ -96,8 +96,7 @@ the answers in games/<game>.md.
 ## 1. Plain conversion
 `python nexclash.py convert GAME.z80 [--rzx R]` (survey does it). The user tests it on the Next
 together with the design question (stage 1), not in a round of its own.
-(128K recordings: leave out --rzx - analyse() wraps 48K memory only and stops with "N port
-reading(s) left for frame 0"; prove the tail with `scan --range` instead.)
+(128K recordings work too since 2026-11-26: below 0xC000, where the tail must end, banks 5 and 2 never move.)
 Check where the tail went (the converter prints it). It must be in memory the
 game never touches (step 3 proves this: `scan`); override with `--tail ADDR`.
 
@@ -161,8 +160,8 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   1. Every figure a sprite (Dean 2026-10-13), from every caller of each plotter.
   2. Scenery, HUD, score and text stay on the ULA.
   3. Depth: the game's own rule (behind what the original draws in front).
-  4. Colours: the game's own (the figure's cell ink) until the user paints the sheet sent with
-     the first sprite build (docs/COLOURS.md, stage 3); the painting is applied by recolour.
+  4. Colours: the figure's own; one with none (it shows each cell's ink) never copies the cell:
+     ask the owner (one colour, one per type, or a sheet for recolour; 2026-11-29).
   5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions and other effects;
   solid or see-through figures; outlines; anything the hooks cannot convert.
@@ -235,7 +234,7 @@ Hooks: asm/<engine>_hooks.asm (+ asm/lib, ENGINE_CONTRACT) with `SAVEBIN "<prefi
 `"hooks": {"source": "asm/<engine>_hooks.asm", ...}` in the profile; after every edit
 `python tools/asm2profile.py <engine>` (pinned sjasmplus -> profile hex + symbols).
 What the module must provide: docs/ENGINE_CONTRACT.md (doccheck-checked). The cards' example
-functions first; then copy the nearest engine (docs/ENGINE_TEMPLATES.md; module + asm + profile + games/ file), one function at a time.
+functions first; then copy the nearest engine (docs/ENGINE_TEMPLATES.md, with its New engine checklist), one function at a time.
 Change the profile block + site list, rebuild the asm; every site keeps its original-byte check.
 Sessions build with `--nex`: tests, recolour and play checks use the .nex.
 Colour map (every game): build it and its verify as docs/ENGINE_TEMPLATES.md "Colour map".
@@ -246,9 +245,9 @@ At every patched routine in the real recording: copy the machine state, run the
 original and the patched routine to their return, compare all registers
 (default: except T/MEMPTR; R and AF' included), all memory outside never-read draw buffers (patch area
 and sites excluded; dead stack only where a documented convergence check applies - a hook that
-returns into the game's own loop must leave it identical), the patched screen against the
-model, and the sprite pixels against the original plot (masked figures: run the plot on a 0x00
-and a 0xFF buffer for ink / paper / transparent, midres.truth). With interrupts on at the hooks,
+returns into the game's own loop must leave it identical), the patched screen against the model of the screen, not of
+the buffer it copies from (Knight Lore), and the sprite pixels against the original plot (masked figures: run the plot
+on a 0x00 and a 0xFF buffer for ink / paper / transparent, midres.truth). With interrupts on at the hooks,
 also check interrupt safety after every hook instruction (IX, IY, I, IFF, stack room; Commando,
 midres) with a negative control. Every mismatch must be explained or fixed.
 Equivalence (owner, 2026-11-10): extremely close gameplay, not 1:1. Exact where cheap; document exceptions with consumer
@@ -258,8 +257,8 @@ Also simulate the start-up tail: registers restored, no game memory touched.
 
 Iterate fast (the two levels: BRIEFING C3b): while developing use `--quick N` and the unit tests on 1-2
 captured states (minutes). N must reach the first call of every hook the unit tests capture
-states from, or the run FAILS for lack of a state (Lode Runner at 300 frames: "no captured draw
-state"; Commando: "no plot reused a cached image"): start at 2000. A verifier at ~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases). One quick run per change; read
+states from, or the run FAILS for lack of a state (Lode Runner at 300 frames; Commando): start at 2000. A verifier at
+~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases). One quick run per change; read
 its counters before changing anything else.
 Unreached paths: unit cases run the game's own routine (fields poked); index values from its
 writers, not its name (Jetpac rocket, fuel).
@@ -307,8 +306,8 @@ engine) to docs/profiles/, games/<game>.md, and the evidence record docs/records
 the STATUS row, `techniques` + `results` = the recipe and checks, docs/techniques/STANDARD.md 3), then
 `python -m nexclash.records views` (regenerates STATUS / VERIFICATION
 checksums / verified.json). Check it: `python -m nexclash.records deps <game>` lists what your
-game's evidence depends on; the one full verification (6a) stamps it. Canary scope follows CLAUDE.md: shared build/runtime/verifier changes; documentation and
-registry-only additions do not trigger it.
+game's evidence depends on; the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
+No .nxc from `auto`, or options on the loader's menu: docs/NXC_PATCHES.md.
 Send with the sprite build: the colour sheets (docs/COLOURS.md "What to send") and the hardware
 checklist, so the user tests and paints in the same pass.
 

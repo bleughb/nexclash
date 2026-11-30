@@ -54,6 +54,37 @@ def merge(paths, out):
     open(out, 'wb').write(open(paths[0], 'rb').read()[:10] + bytes(body))
 
 
+def creator(path):
+    """The RZX creator name (block 0x10), '' when there is none."""
+    d = open(path, 'rb').read(64)
+    return d[15:35].split(b'\0')[0].decode('latin-1') if len(d) >= 35 and d[10] == 0x10 else ''
+
+
+def autosave_snapshots(path):
+    """Snapshots after the first that are emulator autosaves (continuations, strip() drops them). The toolkit's
+    recorder writes one snapshot per episode, each a different start state: none of those are autosaves."""
+    n = sum(1 for b in parse_rzx(path) if isinstance(b.obj, Snapshot))
+    return 0 if creator(path) == 'nexclash' else max(n - 1, 0)
+
+
+def selfcheck():
+    """Recorder files keep their episode snapshots; another creator's later snapshots are autosaves."""
+    import tempfile
+    bad = []
+    z80 = bytearray(30 + 49152)
+    z80[6] = 0x80                                # v1 header: PC 0x8000, uncompressed
+    with tempfile.TemporaryDirectory() as d:
+        own = os.path.join(d, 'own.rzx')
+        write_rzx(own, [(bytes(z80), [(10, [])]), (bytes(z80), [(10, [])])])
+        if creator(own) != 'nexclash' or autosave_snapshots(own) != 0:
+            bad.append('recorder episodes counted as autosaves')
+        other = os.path.join(d, 'other.rzx')
+        write_rzx(other, [(bytes(z80), [(10, [])]), (bytes(z80), [(10, [])])], creator='Fuse')
+        if autosave_snapshots(other) != 1:
+            bad.append('emulator autosave not counted')
+    return bad
+
+
 def strip(path, out):
     """Keep the first snapshot and every input block; drop later snapshots (Fuse autosave
     'checkpoints', which need interrupt repair). Replay then continues from the simulated
@@ -100,6 +131,11 @@ def extract(path, out=None, index=0):
             k += 1
         i += n
     raise ValueError('%s: no snapshot %d (%d in the file)' % (path, index, k))
+
+
+def frame_count(path):
+    """The recorded frames of every input recording in `path` (what a whole replay covers)."""
+    return sum(len(r.frames) for _, r, _ in read_segments(path))
 
 
 def info(path):
@@ -160,10 +196,11 @@ def cut(path, start, frames, out):
     return n
 
 
-def trace(path, pcs, on_pc, stop=None, rom=None):
+def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
     """Replay `path` with the C simulator (rzxplay; ~400 frames/s with a hook) and call
     on_pc(pc, simulator) before every instruction whose address is in `pcs`. A recording that
     desyncs does not stop the caller: -> (frames replayed, None or the desync message).
+    on_frame_end(simulator), if given, observes the completed frame before rzxplay resets its clock.
     rom: {address: bytes} written into the simulator's ROM before the first instruction (a recording
     of a game whose ROM differs from Sinclair's, such as Quazatron's Centred-view reference)."""
     import skoolkit.rzxplay as rp
@@ -182,6 +219,12 @@ def trace(path, pcs, on_pc, stop=None, rom=None):
     class Sink:
         def write(self, s):
             pass
+    if on_frame_end:
+        class FrameClock:
+            def draw(self, screen, frame, border):
+                on_frame_end(ctx.simulator)
+                return True
+        ctx.screen = FrameClock()
     ctx.tracefile = Sink()
     pcs = frozenset(pcs)
 

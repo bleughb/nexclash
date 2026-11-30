@@ -1,0 +1,137 @@
+{
+ "game": "kosmos",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "1f0cfabc02d5dbc6d6be1a79c54ca442",
+  "rzx": [
+   "add63143106412390bc7d3de3328620e"
+  ],
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 55748,
+ "model": "masked blitter and ROM glyphs",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 50148,
+ "source_buffers": {
+  "2852": [
+   [
+    23680,
+    23743,
+    4046291
+   ],
+   [
+    23552,
+    23615,
+    1295371
+   ]
+  ],
+  "5676": [
+   [
+    23552,
+    23743,
+    3993121
+   ]
+  ],
+  "2819": [
+   [
+    23680,
+    23743,
+    4686944
+   ],
+   [
+    23552,
+    23615,
+    2342797
+   ]
+  ]
+ },
+ "coverage_gaps": 2,
+ "plain": {
+  "file": "kosmos.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "Stage 2 diagnostic. Pace gate failed.",
+ "routines": [
+  {
+   "routine": 2852,
+   "role": "screen copier",
+   "pixel_bytes": 4194824,
+   "attr_bytes": 104,
+   "block_copy_bytes": 0,
+   "calls": 524802,
+   "T_median": 1533,
+   "callers": 1
+  },
+  {
+   "routine": 63709,
+   "role": "main loop (attribution blurred)",
+   "pixel_bytes": 2022310,
+   "attr_bytes": 559577,
+   "block_copy_bytes": 633879,
+   "calls": 24758,
+   "T_median": 40028,
+   "fingerprint": {
+    "n": 4,
+    "full": "aebc09c812",
+    "win": [
+     "aebc09c812"
+    ]
+   },
+   "callers": 19
+  },
+  {
+   "routine": 3035,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 524837,
+   "block_copy_bytes": 0,
+   "calls": 524837,
+   "T_median": 154,
+   "callers": 1
+  },
+  {
+   "routine": 8933,
+   "role": "plotter",
+   "pixel_bytes": 6767,
+   "attr_bytes": 6767,
+   "block_copy_bytes": 0,
+   "calls": 6768,
+   "T_median": 504,
+   "callers": 2
+  },
+  {
+   "routine": 3652,
+   "role": "plotter",
+   "pixel_bytes": 6656,
+   "attr_bytes": 832,
+   "block_copy_bytes": 7454,
+   "calls": 2,
+   "T_median": 82089,
+   "callers": 2
+  },
+  {
+   "routine": 5676,
+   "role": "plotter",
+   "pixel_bytes": 2400,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 972030,
+   "T_median": 406,
+   "callers": 1
+  }
+ ],
+ "title": "Kosmos",
+ "family": "Atlantis",
+ "notes": [
+  "The masked blitter composes from the saved middle third. Shots use ROM print and paint attributes which gameplay reads."
+ ]
+}

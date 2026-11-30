@@ -2,6 +2,9 @@
 
 ## Next session
 
+2026-11-27: 1.3 moves Enhanced's Layer 2 off bank 7 (the KS3 band, nxc#5; layout under Status, lesson below).
+Next: the owner's KS3 test of ~/nxc-test/Highway Encounter 1.3 test, then publish and reply on nxc#5.
+
 Release candidate verified on the normal DMA path; packaging handoff is in the run folder.
 Frozen implementation 1809904 on main dace0cc. Full 22306-frame verification per mode,
 all five exact NEX rebuilds, full hidden ROM and six actual-loader modes pass. No hardware test.
@@ -105,11 +108,11 @@ match the independent mask/colour model. Wrong cached pixels and positions are c
 A grouped/direct-canvas 900-frame replay passed all registers including R, original RAM
 and every changed colour group. This is not the full frozen release proof.
 
-Current layout: visible Layer2 pages 12..17, shifted figure cache pages 25..45,
+Current layout (1.3): visible Layer2 pages 22..27 (banks 11-13), shifted figure cache pages 29..49,
 expanded source/buffer pages 50..91. The final cache page holds its pointer table at
-C200 after 320 bytes of graphics. Code is owned page 24, 2200..3C78; original
+C200 after 320 bytes of graphics. Code is owned page 28, 2200..3C78; original
 font/tail backup 2000..21FF, state 3E00..3EC2, stack 3F00. Monochrome lookup
-is page 45 offset 2048..4095, after the cache/table. Game data ends at bank 45;
+is page 49 offset 2048..4095, after the cache/table. Game data ends at bank 45;
 banks 46/47 remain full hidden-ROM sources. Every mode still fits 1MB.
 
 The room attribute upload at 97DD is separate from its bitmap. New room pixels are
@@ -160,9 +163,10 @@ and whole-hook native measurement. No DMA gain or hardware result is claimed.
 
 ## Lessons
 
-- [local: Highway NXC bank layout] SET3 may add only banks 8+. Reserve unused 48K banks 6/7
-  in the default build so Enhanced can enable its Layer2 pages 12..15 without a format change.
-  The base has zero-filled banks; game-visible RAM and runtime code are unchanged.
+- [doc BRIEFING A1] Enhanced's Layer 2 at banks 6-8 (1.0-1.2) showed a 32-row band of noise on real Nexts
+  (KS3, nxc#5): the CPU's writes to page 14 land in block RAM while Layer 2 scans the SRAM copy (KS3 test D11);
+  emulators hide it, DMA or CPU copies alike. 1.3: Layer 2 banks 11-13, hook page 28, cache 29-49 (SET3 adds
+  banks 8+ only, so the base keeps no reserved banks); a build guard refuses a Layer 2 on banks 5 / 7.
 
 - [local: Highway fixed scene windows] A nested debt counter saturated during room construction.
   Two original memory-only loops have invariant 375864T/247097T budgets in 68 states across
@@ -183,17 +187,17 @@ and whole-hook native measurement. No DMA gain or hardware result is claimed.
 - [local: Highway timing/geometry evidence] Passing quiet/busy averages can hide scene-change
   delays: report individual slow updates as well as 20-update windows. Current source remains
   held at that stage despite three averages within 2%; the final window/LUT work resolved it.
-- [local: Highway timing/geometry evidence] Raster samples omit wrapper entry/exit and the
+- [kb lesson.native-not-simulator-timing: Highway timing/geometry evidence] Raster samples omit wrapper entry/exit and the
   gap between window/debt samples. Profile those native offsets before choosing fixed debt;
   otherwise the limiter can turn a real copy optimization into additional waiting.
-- [local: Highway timing/geometry evidence] Group complete original loops, including their
+- [kb lesson.displaced-loop-entries: Highway timing/geometry evidence] Group complete original loops, including their
   final ADD/DJNZ and alternate registers. Preserve original writes and R while removing repeated
   hooks. The verifier must permit reached displaced interiors, not arbitrary interior jumps.
 - [local: Highway timing/geometry evidence] Map a rectangle once only after checking both
   positive byte-span crossings and negative row steps. Erasure and tile page faults need
   separate negative controls; table flags must be cached before mapping over their RAM.
 
-- [local: Highway-specific buffer and loader evidence] Profile complete hooks before assigning cost to large copies. The 100-update
+- [kb lesson.profile-before-optimising: Highway-specific buffer and loader evidence] Profile complete hooks before assigning cost to large copies. The 100-update
   seed 5 profile attributes 4.35s to dirty cells, 2.91s to erasure and 1.09s to dirty flags;
   the background LDIR at 97E8 occurs only once (29ms). The old per-cell profiler counted
   repeat returns incorrectly; the replacement resets each entry guard after its first exit.
@@ -209,14 +213,14 @@ and whole-hook native measurement. No DMA gain or hardware result is claimed.
   The private colour decoder asserts the count and dimensions before producing the reviewed sheets.
 - [local: Highway-specific buffer and loader evidence] Model the -4-pixel plotter's two-byte output width separately; the other three draw
   three bytes. Compare to original writes, and retain a wrong-position negative control.
-- [local: Highway-specific buffer and loader evidence] This archive POK has overlapping immunity variants at 40905 (0 versus 8).
+- [kb lesson.archive-poke-translation: Highway-specific buffer and loader evidence] This archive POK has overlapping immunity variants at 40905 (0 versus 8).
   They require independent behaviour checks and compatible menu choices, not blind concatenation.
 - [local: Highway-specific buffer and loader evidence] Dirty flags at 99A0/99A2/99A4 overlap the last colour-buffer row. Later scene copies
   at A5F0/A603 also need mirroring; missing them produced eight bad bytes from demo frame 1450.
   Audit actual writes, not only the final image, to find the first lost dependency.
-- [local: Highway-specific buffer and loader evidence] Original INK=PAPER can hide an intact bitmap. An opaque colour layer must reproduce
+- [kb lesson.invisible-bitmap-ink-equals-paper: Highway-specific buffer and loader evidence] Original INK=PAPER can hide an intact bitmap. An opaque colour layer must reproduce
   that visibility change; matching bitmap bytes alone does not prove the ending screen.
-- [local: Highway-specific buffer and loader evidence] NEXLOAD overwrites the printer buffer before entry. Restore 5B00..5CFF, including
+- [kb lesson.nexload-printer-buffer: Highway-specific buffer and loader evidence] NEXLOAD overwrites the printer buffer before entry. Restore 5B00..5CFF, including
   both the font and temporary startup tail, then compare every byte and register at B0E0.
 - [local: Highway-specific buffer and loader evidence] The same player routine runs during the initial procession. Gate 9C7F by caller 916C
   and start paired native trials from one original checkpoint to avoid mixing startup with play.
@@ -322,3 +326,4 @@ and whole-hook native measurement. No DMA gain or hardware result is claimed.
 
 - 2026-11-10: full frozen verification stamped, exact NXC and six actual-loader modes passed.
   CPU-only transition limitation measured separately and retained in package/handoff notes.
+- 2026-11-27: KS3 band traced (review + KS3 test D11) to Layer 2 on page 14; Layer 2 moved to banks 11-13, guard, BRIEFING A1.

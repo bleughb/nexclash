@@ -1,16 +1,31 @@
 # Gauntlet (US Gold, 1986; 48K code, the 128K's AY)
 
 ## Next session
-Stage: 3 (verified, stamped, published as an .nxc for the tape)   State: 2026-11-19: the whole game from both sides of
-the tape, starting at the title picture (record `gauntlet_tape`); the main game's hooks proven from a cut of level block 1
-in play (record `gauntlet`); all four heroes and the panel painted; a steady-speed toggle; runs in OverSpec; not on hardware
+Stage 3 produced the 1.4 private tape test copy on 2026-11-28. The title and selection pages use Layer 2. The four class score tables, live initials and six projectile families have new paint. The owner played 1.3. The 1.4 board test is pending.
 Inputs (private, pilot runs/gauntlet/reference_files/gauntlet): gauntlet_start.z80 + .rzx (the archive's Main Title
 recording cut at frame 72) and the US Gold tape's two sides; gauntlet_p1.z80 + .rzx; gauntlet_b1, b2, b10;
 gauntlet_colours.json (the painted map); 28 more block recordings in the run folder
-Branch: add-gauntlet    Commit: this one    Checks: selftest --game gauntlet / gauntlet_tape --verify --stamp, doccheck
-Pending user answers: "Open" 2-4
-Start with: "Open" 1 (the shots), or the owner's review
-Read: "Build", "The whole game from the tape", "Open"
+Branch: gauntlet-enhanced-front. Checks: selftest --game gauntlet / gauntlet_tape --verify --stamp, doccheck.
+Start with the owner's review of the tape test copy. See "Painted tape front end" and "Open".
+
+## Painted tape front end (1.4 test copy, 2026-11-28)
+
+The tape front end supplies two full Spectrum pictures at 0x8600 and 0xA500 and three text pages. The title, credits, instructions, player count, heroes and controls use five Layer 2 pictures in banks 32 through 46. The original player prompt and controls still draw through transparent windows. The hero pointer switches the selected 16 by 16 region to the game’s own flashing pixels. Returning from player count restores the centre medallion. The main game switches back to its playfield and panel layers.
+
+The main-game font supplies four class score tables and the initials editor. The active initial keeps the original cursor. There are 2,185 lookup entries and 16 tile palette lines. The panel definitions use page 59 when the tile definitions reach the level tape. Extra lookup entries fit in the unused first half of a panel cache line.
+
+The 1.3 live projectile masks now receive material colours per pixel. Axes and swords use metal and wood, arrows have a shaft and tip, fireballs have a bright core, and rocks have a lit edge. Each shooter keeps its own colours through impact.
+
+Owner edits to the first six pages go in a private `gauntlet_front` directory beside the start snapshot. Both hero sheets share the four quarters. The builder reports conflicting edits to a shared pixel. To apply edits to score and initials sheets, run `python tools/gauntlet_score_sheet.py INPUT.json OUTPUT.json LAYOUT.json ...` and build with the resulting private colour map.
+
+## Projectile sprites (1.3 test copy, 2026-11-28)
+
+- The game has two player shots at 0x8430 and 0x8450, plus up to 16 four-byte enemy records from 0x5B20. The hook at 0x8CB6 remembers the shooter's kind before an impact clears bit 6. The hooks at 0x8DFB and 0x8EBF save the live bitmap and destination before the original plot. The 8 by 8 rock uses the low byte of each word. The wider plot combines two pairs of lower source rows onto shared scanlines.
+- The original plot, its attribute writes, the game screen and the copies run as before. Before each shot the hook saves the scenery it touches in page 58. The tile pass uses the first saved copy of each cell, including when shots overlap. It uploads the next set of masks to unused patterns, switches the sprite attributes and hides surplus slots. The copy waits account for the extra drawing work.
+- The four player colours are Thor's red-orange, Thyra's ice blue, Merlin's gold and Questor's leaf green. All four RGB samples occur in their respective character paintings. The demon fireball is orange and the lobber's rock is sandstone. Impacts keep their shooter's colour.
+- The reference runs the game's two plotters on cleared cells, then compares those masks with the visible hardware slots. It checks the original composite cells at the copy and at interrupts. The main replay checked 837 shots, 222 erased slots and 2,364 interrupts with shots visible. Its 3,202 updates matched over 15,698 frames. One update was 197,458 T over the original. The extra block 2 run covered 94 shots in 1,900 frames, including 46 compact rocks.
+- OverSpec captures from blocks 2 and 10 show three and four shots. All 349 shot pixels and 718 surrounding painted pixels matched. In a separate two-player run the wall trainer lets both players' shots travel through a painted wall. A tape playthrough reached level 1 with Steady speed, Infinite health and Shoot through walls.
+- The private toolkit patch uses both US Gold tape sides and the original eight trainer blocks from the owner's 1.2 test copy. Both pace settings and all 256 trainer subsets rebuilt the expected complete NEX in 512 comparisons. Twenty simulated hand-overs covered each trainer individually, all off and all on at both speeds.
 
 ## Result (2026-11-19)
 Techniques: `patch.hybrid-display-replacement`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
@@ -122,33 +137,39 @@ Nothing of the game changes; the Next's tile layer shows a painted tile over eac
 - 216 cells are painted differently in two pictures that share them (the first is kept).
 
 ## Hardware checklist
-Not built for hardware yet (the level blocks first).
+
+Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prompt, two-player fire, a lobber, the initials cursor and both pace settings on a real board.
 
 ## Open
-1. Shots: the heroes' and monsters' shots are drawn at pixel positions (not by the block plotters), so their cells are
-   endless in number and stay unpainted: Spectrum colours, a block of the wall's colours where one crosses a wall.
-   Sprites for the shots would fix it; the owner decides.
+1. The 1.4 test copy awaits owner review and a real Next test.
 2. Steady speed: 3 frames an update is the original's fastest; the owner has not tried it.
 3. The painted map holds the game's pictures: where it lives for a public patch (the .nxc carries the painted pages).
 4. The owner has not reviewed the painting (tiles, panel, the three later heroes) in play.
-5. The high score tables and name entry keep their Spectrum colours (text cells are not painted).
+5. Check the class tables and changing initials on the board.
 6. Kixx and Erbe tapes hold the same blocks (profile `tape_sets`); the .nxc accepts the US Gold set only so far.
-7. Nothing has run on a board; no recording crosses the hand-over or a level change.
+7. No 1.4 board result or recording across a hand-over or level change is available.
 
 ## Decisions
+- 2026-11-23 (owner): show the game's original hero and monster shots as flat-colour hardware sprites, keeping the game screen intact.
 - 2026-11-19 (owner): "Go ahead with you recommendation": everything painted, on the tile layer.
 - 2026-11-19 (owner): the slowdown "might be an opportunity to fix that in the nxc patch option": the steady build.
 
 ## Lessons
-- [local: this game's design] A game that draws only grid-aligned blocks needs no plot hooks: the picture is looked up
+- [local: live front end] Reuse the tape screen underneath transparent Layer 2 regions for selection and flashing. The same character picture needs separate centre states for player count and hero selection.
+- [local: projectile masks] Run the actual plotter on blank cells for its reference mask. The wide Gauntlet plotter advances C instead of D twice, so simply expanding consecutive source rows distorts its drawing.
+- [local: a clear's speed-up pays the pace] e_cl must run the clear at 28 MHz (its saved time pays for the tile
+  pass) and give back the caller's speed within STACK (6 bytes): A kept for the clear, the speed below it, EX (SP),HL
+  to restore it without touching the clear's outputs (F = 66, B = 0). The replay alone passed a fix that lost A:
+  it always enters with A = 0 at 3.5 MHz; the unit case at speeds 1-3 caught it.
+- [kb lesson.grid-blocks-no-plot-hooks: this game's design] A game that draws only grid-aligned blocks needs no plot hooks: the picture is looked up
   from the finished hidden screen, so nothing of the game is touched and scrolling needs no tracking.
-- [local: this game's hooks] A pace window longer than a frame loses a frame unless its clock is read inside it: the
+- [kb lesson.pace-window-needs-tick: this game's hooks] A pace window longer than a frame loses a frame unless its clock is read inside it: the
   pass on a full screen took 70,000 T too long until it read the clock every row.
 - [local: this game's hooks] A hook where interrupts are on cannot map the state page when the handler reads the ROM:
   the clear's hook only changes the speed and its saved time is waited out in a hook that runs with interrupts off.
 - [local: this game's verifier] A broken build must be one the data can show: "attribute not compared" cannot fail
   here, because the attribute already picks the chain.
-- [local: this game's intake] The archive's block snapshots are taken at the "rewind tape" prompt; a build that starts
+- [kb lesson.snapshot-intake-state: this game's intake] The archive's block snapshots are taken at the "rewind tape" prompt; a build that starts
   in play needs the recording cut at a frame where the game waits at its HALT.
 
 - [local: this game's tape] A multiload's blocks and a front end's hand-over need no recording across them to prove the
@@ -160,6 +181,7 @@ Not built for hardware yet (the level blocks first).
   opens on the title, with the cut's recording still proving the rest.
 
 ## Friction
+- environment: [local: art inventory] The owner painting folder was unavailable. The private map, original tables and 31 level recordings supplied the inventory.
 - reuse: [local: this game's module] the Simpsons engine's hook runner and report shape (that branch is not merged).
 - retries: [local: this game's hooks] three pace fixes (debt cap, the clock in the pass, the clear as a second source).
 - environment: [local: this machine] `auto` on a whole block takes about 10 minutes; three in parallel.
@@ -174,5 +196,7 @@ Not built for hardware yet (the level blocks first).
 - patch.restore-speed: helped: the library in the wrappers.
 
 ## Stage log
+- 2026-11-28: 1.4 private test copy. Read both engine and hook implementations to trace front-end bank changes, live pointer updates, the projectile upload and panel lookup. The tape menu route and private editable sheets accompany the published-format patch in the test folder.
+- 2026-11-28: 1.3 test copy. Read the engine and its hooks to locate the pre-copy display pass, trace both projectile writers and extend their same-state verifier. Generated both records' builds and the private tape patch.
 - 2026-11-18/19: stages 0-2 in one session (32 recordings replayed, the art set counted, a Codex painting pass, hooks,
   verifier, steady speed), about 4 h, about 60 tool calls, 3 user rounds.

@@ -147,15 +147,15 @@
  "outputs": {
   "plain": {
    "file": "three_weeks_128.nex",
-   "md5": "1a6f1bbe0abfbcfbb5712ad4f4700e95"
+   "md5": "40e4041f450f383f993cb1b230d403f2"
   },
   "sprites": {
    "file": "three_weeks_128_sprites.nex",
-   "md5": "468b17528c4c1659a2087bbe2d8cc8d1"
+   "md5": "c2f5da785e7019deaefffc79fbe56b61"
   },
   "enhanced": {
    "file": "three_weeks_128_enhanced.nex",
-   "md5": "b38d048f254302fe942eb2ac58bbf463"
+   "md5": "0c7ca78122a257696323d86e90170957"
   }
  },
  "repro": [],
@@ -166,7 +166,7 @@
  "status": {
   "title": "Three Weeks in Paradise (128K)",
   "engine_col": "three_weeks (three_weeks.md)",
-  "build": "three_weeks_128_sprites.nex 468b1752 (2026-11-07: the pace window on the shared limiter, lib/hlib_pace.asm, and the caller's speed restored, lib/hlib_speed.asm; 90eeeb14 = published .nxc v1.0; every figure a sprite, fixed colours by graphics, outline + fill; front cells and go-behind scenery on Layer 2; pace window ORIGINAL) + three_weeks_128_enhanced.nex b38d048f (menu set)",
+  "build": "three_weeks_128_sprites.nex c2f5da78 (2026-11-29: the outline modes of 360735a, the default unchanged in behaviour; 2026-11-07: the pace window on the shared limiter, lib/hlib_pace.asm, and the caller's speed restored, lib/hlib_speed.asm; 90eeeb14 = published .nxc v1.0; every figure a sprite, fixed colours by graphics, outline + fill; front cells and go-behind scenery on Layer 2; pace window ORIGINAL) + three_weeks_128_enhanced.nex 0c7ca781 (menu set: painted figures, no outline)",
   "software": "replay IDENTICAL, 16 recordings default + 5 Enhanced; negatives detected (games/three_weeks.md Results)",
   "hardware": "none (JNext through the real loader only)",
   "next": "hardware round; ported from Jon Attree's .nxc work, 2026-11-04"
@@ -213,63 +213,83 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
-   "asm/three_weeks_hooks.asm": "4b6cf39840088d13",
-   "docs/profiles/three_weeks.json": "a6587efd73a95789",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/three_weeks_hooks.asm": "24968a8f56926640",
+   "docs/profiles/three_weeks.json": "1799e593775338c2",
    "docs/profiles/three_weeks_enhanced.json": "1eee83a4fb08ecb2",
    "docs/profiles/three_weeks_figs.json": "6b77fe72ae0fc63b",
    "docs/profiles/three_weeks_gb.json": "9bb865de25bd51d0",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "bf75ad27e5bfabce",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/rainbow.py": "e247f602b7cecb7b",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/three_weeks.py": "a85e06a098347de0",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/three_weeks.py": "3651aff89302e0cd",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "61e0eb166de609d4",
+   "recipe": "ee90a22f5c3ffca4",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-17"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
-   "asm/three_weeks_hooks.asm": "4b6cf39840088d13",
-   "docs/profiles/three_weeks.json": "a6587efd73a95789",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/three_weeks_hooks.asm": "24968a8f56926640",
+   "docs/profiles/three_weeks.json": "1799e593775338c2",
    "docs/profiles/three_weeks_enhanced.json": "1eee83a4fb08ecb2",
    "docs/profiles/three_weeks_figs.json": "6b77fe72ae0fc63b",
    "docs/profiles/three_weeks_gb.json": "9bb865de25bd51d0",
-   "nexclash.py": "cc1297e9104ece5f",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "112c3b17a78ace9a",
-   "nexclash/nextboot.py": "05f0fe47c3c3eac6",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/rainbow.py": "e247f602b7cecb7b",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/three_weeks.py": "a85e06a098347de0",
-   "nexclash/z80tonex.py": "9bd684151bdab4ea",
+   "nexclash/three_weeks.py": "3651aff89302e0cd",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "61e0eb166de609d4",
+   "recipe": "ee90a22f5c3ffca4",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-12"
+  "date": "2026-11-29"
  }
 }

@@ -171,7 +171,53 @@ def _record_pin(z80, a):
     return rec
 
 
+def finish_outputs(paths, since=None, z80=None):
+    """Last step of every build: each .nex starts with DivMMC automap off (z80tonex.automap_off), then is booted from
+    NextReg $0A as NextZXOS leaves it (nextboot.automap_check). paths: files or folders (their own .nex files);
+    since: only files written at or after this time (a folder may hold older builds). z80: the snapshot they were
+    built from: each is also booted with the printer buffer as NEXLOAD leaves it (nextboot.nexload_check)."""
+    from nexclash import nextboot
+    done, unmodelled, notes = [], [], []
+    for p in paths:
+        for f in ([os.path.join(p, n) for n in sorted(os.listdir(p)) if n.endswith('.nex')] if os.path.isdir(p)
+                  else [p] if os.path.isfile(p) else []):
+            if since is not None and os.path.getmtime(f) < since:
+                continue
+            old = open(f, 'rb').read()
+            new = zt.automap_off(old)
+            if new != old:
+                open(f, 'wb').write(new)
+            try:
+                bad = nextboot.automap_check(f)
+            except (ValueError, RuntimeError, KeyError) as e:      # a start the boot model does not follow
+                unmodelled.append('%s (%s)' % (os.path.basename(f), e))
+                bad = []
+            if bad:
+                raise ValueError('%s: %s' % (f, '; '.join(bad)))
+            if z80 and str(z80).lower().endswith('.z80'):
+                fails, warns = nextboot.nexload_check(f, z80)
+                if fails:
+                    raise ValueError('%s: %s' % (f, '; '.join(fails)))
+                notes += ['%s: %s' % (os.path.basename(f), w) for w in warns]
+            done.append(os.path.basename(f))
+    if done:
+        print('Automap   : DivMMC automap off at start, booted from $0A = 0x11: %d build(s)%s' % (
+            len(done), '; boot not followed for %s' % ', '.join(unmodelled) if unmodelled else ''))
+    for n in notes:
+        print('NEXLOAD   : %s' % n)
+
+
 def cmd_auto(a):
+    """auto, then every output starts with DivMMC automap off (finish_outputs)."""
+    started = time.time() - 2                    # mtime resolution: a build written in this run is at or after this
+    r = _cmd_auto(a)
+    if r is not False:
+        name = os.path.splitext(os.path.basename(a.z80))[0]
+        finish_outputs([a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')], started, a.z80)
+    return r
+
+
+def _cmd_auto(a):
     from nexclash.analyse import analyse
     from nexclash.verify import verify
     z80 = a.z80
@@ -183,7 +229,7 @@ def cmd_auto(a):
     pin = _record_pin(z80, a)
     frozen = pin is not None and not getattr(a, 'altrom_fill', None)
     _AUTO.update(rzx=[] if getattr(a, 'decisions', None) or frozen else list(a.rzx or []),
-                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen)
+                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None)
     _CHECKS.clear()
     if frozen:
         runchecks.add(_CHECKS, 'rom_paths', 'waived', 'record %s pin: %s' % (pin['name'], pin['pin'].get('note', '')),
@@ -197,6 +243,7 @@ def cmd_auto(a):
     if eng_mod is None and getattr(a, 'tape', None):            # tape sets: only an engine that reads them takes --tape
         sys.exit('Error: --tape given, but no engine that builds from tapes recognises %s (nexclash/tapeset.py)' % z80)
     if eng_mod is not None:
+        _AUTO['unpacked_pc'] = getattr(eng_mod, 'UNPACKED_PC', None)
         ok = eng_mod.auto(a, z80, name, out, say)
         finished = _finish(out, name, rep)
         return finished and ok is not False
@@ -469,10 +516,10 @@ def _learn(fp, name, low, source):
 
 def _combine(ans):
     import copy
+    from nexclash.analyse import merge_scans
     c = dict(ans[0])
     for x in ans[1:]:
-        c['rd'] = bytes(p | q for p, q in zip(c['rd'], x['rd']))
-        c['wr'] = bytes(p | q for p, q in zip(c['wr'], x['wr']))
+        merge_scans(c, x)                       # rd / wr and, 128K, rbw / rd128 / wr128
         c['rom_used'] |= x['rom_used']
         c['printer_buffer_touched'] |= x['printer_buffer_touched']
         c['stack_low_water'] = min(c['stack_low_water'], x['stack_low_water'])
@@ -554,7 +601,8 @@ def _rom_paths(out, rep):
     t = time.time()
     try:
         known = _rom_paths_known(_AUTO.get('z80'))
-        res = nextboot.rom_paths(nexes, rzxs, stop=quick, z80=_AUTO.get('z80'), known=known)
+        res = nextboot.rom_paths(nexes, rzxs, stop=quick, z80=_AUTO.get('z80'), known=known,
+                                 unpacked_pc=_AUTO.get('unpacked_pc'))
     except Exception as e:                  # noqa: BLE001 - the check never ends auto (Knight Tyme, 2026-11-04)
         import traceback
         tb = traceback.extract_tb(e.__traceback__)[-1]
@@ -704,11 +752,13 @@ def main():
         try:
             if a.tail is not None:
                 zt.convert(a.z80, out, a.tail, True, quiet=True)
+                finish_outputs([out])
                 print('tail at 0x%04X (requested) ->' % a.tail, out)
                 return
             s = Snapshot.get(a.z80)
             an = _combine([analyse(None, r, s.sp) for r in a.rzx]) if a.rzx else None
             print(B.plain(a.z80, out, an), '->', out)
+            finish_outputs([out])
         except ValueError as e:
             sys.exit('Error: %s' % e)
     elif a.cmd == 'verify':
@@ -739,4 +789,8 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    from nexclash.machine import Refused
+    try:
+        sys.exit(main())
+    except Refused as e:
+        sys.exit('nexclash: ' + str(e))
