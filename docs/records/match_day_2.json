@@ -98,7 +98,7 @@
   ],
   "auto_record": false,
   "minutes": 25,
-  "note": "auto replays the four recordings with an event at every site (registers with R, memory, the screen writes into the trash page, the commit against the original plotter per drawn object and its model, the figure layer, every hide), then unit cases (every graphic address at free positions and every edge, both keeper facings, markers drawn twice, all objects, six colour schemes, four CPU speeds, hides, the every-site matrix), 9 negative controls and ROM paths with the tail proof on the boot recording"
+  "note": "auto replays the four recordings with an event at every site (registers with R, memory, the screen writes into the trash page, the commit against the original plotter per drawn object and its model, each whole player's paper against the solid model, the figure layer, every hide), then unit cases (every graphic address at free positions and every edge, both keeper facings, markers drawn twice, all objects, six colour schemes, four CPU speeds, hides, the every-site matrix), 11 negative controls and ROM paths with the tail proof on the boot recording"
  },
  "outputs": {
   "plain": {
@@ -107,17 +107,17 @@
   },
   "sprites": {
    "file": "match_day_2_sprites.nex",
-   "md5": "c396c17a75b0a26a29ee28bf978ee09f"
+   "md5": "2feebffefc0f0b298d4055471a910806"
   }
  },
  "repro": [],
  "status": {
   "title": "Match Day II",
   "engine_col": "match_day_2 (match_day_2.md)",
-  "build": "match_day_2_sprites.nex (every figure as sprites in its team's live colours; the draw pass on a trash page; pace limiter)",
-  "software": "replay IDENTICAL (4 recordings); unit cases incl. four CPU speeds; 9 negatives detected; JNext pace -0.25% / +0.16%",
+  "build": "match_day_2_sprites.nex (every figure as sprites in its team's live colours, players solid; the draw pass on a trash page; pace limiter)",
+  "software": "replay IDENTICAL (4 recordings), solid players against their model; unit cases incl. four CPU speeds; 11 negatives detected; JNext pace -0.25% / +0.16%",
   "hardware": "none",
-  "next": "owner play of the 1.0 test copy; the colour proposal"
+  "next": "owner play of the 1.1 test copy (solid players)"
  },
  "checks": [
   "asm2profile:match_day_2"
@@ -236,7 +236,7 @@
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/match_day_2.py": "357cc11cf23e4d7f",
+   "nexclash/match_day_2.py": "8d0ae1e22cab2222",
    "nexclash/matchday.py": "6a35adbcdb07e218",
    "nexclash/nextboot.py": "1257e15166935cb1",
    "nexclash/nxc.py": "085c53b25bb6b406",
@@ -255,7 +255,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "cbd4ba37ddf1925c",
+   "recipe": "a9b34ce1852c9e12",
    "rom": "sinclair"
   },
   "date": "2026-11-30"
@@ -280,7 +280,7 @@
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/match_day_2.py": "357cc11cf23e4d7f",
+   "nexclash/match_day_2.py": "8d0ae1e22cab2222",
    "nexclash/matchday.py": "6a35adbcdb07e218",
    "nexclash/nextboot.py": "1257e15166935cb1",
    "nexclash/nxc.py": "085c53b25bb6b406",
@@ -299,7 +299,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "cbd4ba37ddf1925c",
+   "recipe": "a9b34ce1852c9e12",
    "rom": "sinclair"
   },
   "date": "2026-11-30"

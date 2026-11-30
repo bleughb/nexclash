@@ -3,14 +3,14 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.xor-shadow`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.preserve-r`, `verify.update-locked-pace`
 
 ## Next session
-Stage: 4 (hardware)   State: 1.0 built, verified and stamped 2026-11-30; test copy in
-"/home/jon/nxc-test/Match Day II 1.0 test"; not on hardware
+Stage: 4 (hardware)   State: 1.0 published 2026-11-30 (as tested); 1.1 (solid players) built, verified and
+stamped 2026-11-30, test copy in "/home/jon/nxc-test/Match Day II 1.1 test"; not on hardware
 Inputs (private, nexclash-upstream/reference-local/match_day_2): the Ocean .tap, match_day_2.z80 (the tape loaded),
 matchdy2-start.z80, four recordings, the archive .pok, match_day_2_nxc.pok (MD5s below)
 Branch: add-match-day-2   Commit: the maintainer's   Checks: selftest --game match_day_2 --verify --stamp, doccheck,
 JNext pace / flicker / soak
-Pending user answers: the colour proposal (~/nxc-test/Match Day II colours: ball, shadow and kickometer markers)
-Start with: the owner's hardware notes and colour answer
+Pending user answers: the owner's play of 1.1
+Start with: the owner's 1.1 and hardware notes
 Read: "Design", "Build", "Verification", "Hardware checklist" below
 Open: hardware; flicker warns 18 out-of-step frames while scrolling (below)
 
@@ -71,20 +71,20 @@ and carries 183 (9 sites).
 
 ## Shared code and graphics with Match Day (checked by bitmap)
 None to reuse. The code shares a 23-byte and a 12-byte run (stage 0); the plotter, records and addresses differ.
-Match Day II's 42 player frames are 16 x 26 against Match Day's 28-row frames; no image equals one of Match Day's.
-What carries over is the owner's choices (below) and one function: `matchday.enclosed_mask` fills the paper a
-figure encloses.
+Match Day II's 42 player frames are 16 x 26 against Match Day's 28-row frames; no image equals one of Match Day's. The owner's choices carry over (below).
 
-## Design (Match Day's choices carried over; the rest a proposal, in ~/nxc-test/Match Day II colours)
+## Design (Match Day's choices carried over; the rest accepted by the owner 2026-11-30)
 1. Sprites: every object the draw pass draws (players, keepers, ball, shadow, kickometer markers). The pitch, lines,
    goals, nets, crowd, score, clock, menus and the colour-scheme menu's two figures stay on the ULA.
 2. Colours by role from the game, live (Match Day: STRIP / SOCKS from IX+0x0E / 0x0F): team 1 = 0xA76B's ink, team 2
    = 0xA76C's ink, with 0xA76B's BRIGHT; the colour-scheme menu keeps working. One colour a team: the original has one
    ink a cell, no strip and socks.
-3. Solid players (Match Day: "pitch green, opaque"): the paper a player encloses in the pitch paper colour (0xA76B's
-   paper), so lines do not show through. No outlines.
-4. PROPOSAL: the ball, its shadow and the markers in the pitch ink: white on the four dark or green schemes (Match
-   Day's white ball), black on the white pitch and the green pitch with black lines, where white would vanish.
+3. Solid players (Match Day: "pitch green, opaque"; 1.1, the owner's ask after playing 1.0): the paper with ink left
+   and right in its row and above and below in its column (`solid_mask`), in 0xA76B's paper; the gap between the
+   legs stays open. 1.0 filled only enclosed paper (`matchday.enclosed_mask`); the outlines are open, so 1,956 of
+   3,763 such pixels (all 42 player frames, 13 of 14 keepers) showed lines through. No outlines.
+4. The ball, its shadow and the markers in the pitch ink: white on the four dark or green schemes (Match Day's white
+   ball), black on the white pitch and the green pitch with black lines, where white would vanish.
 5. Depth (Match Day's rule): the shadow behind all; players and the ball by their bottom row, lower in front, the ball
    by its shadow's row; the markers in front of all.
 6. Pace: ORIGINAL. Standing rules: the loading picture while patching, the archive cheats checked and offered off,
@@ -120,8 +120,8 @@ figure encloses.
   probes over 742 addresses) to an atlas image and its pixel offset; its tiles out through port 0x57 (4-bit sprites,
   X mirror where a tile shares a pattern); the sprites past the last one hidden; the sprite layer on (NR 0x15).
 - The atlas (built from matchdy2-start.z80's graphics, the record input): 72 images, 8 drawn-twice marker images,
-  14 keeper images facing the other way (the same patterns mirrored), 121 of 128 4-bit patterns, bank 14; setup
-  uploads it. Hooks never upload patterns at run time.
+  14 keeper images facing the other way (the same patterns mirrored), 121 of 128 4-bit patterns (1 ink, 2 solid
+  paper), bank 14; setup uploads it. Hooks never upload patterns at run time (1.1 changed only pattern bytes).
 - h_cls / h_col: the sprite layer off (NR 0x15), R kept, at the caller's speed.
 - Tail: the converter's, 0x74D3-0x7508 (below SP in the loader state; the game builds player graphics there before
   reading them). Printer buffer kept (keep_printer_buffer).
@@ -132,8 +132,9 @@ figure encloses.
   at 0xA72D, dead), all RAM but the dead stack, the screen: the original's pass writes only figure XORs and team-2
   ink (attributes: ink bits only), the patched pass writes no ULA byte; the commit against the ORIGINAL plotter 0xB3F3
   run per drawn object on a blank screen (the sprites' ink per palette block = its pixels; the cell paint left out:
-  team 2 in the top two cell rows paints into the bottom pixel rows, an original glitch not shown); the commit's
-  attributes, order, mirror, palette and hidden tail against its model; the figure layer (the original's screen deltas
+  in the top two cell rows it paints the bottom pixel rows, an original glitch); the commit's
+  attributes, order, mirror, palette and hidden tail against its model; each player with every tile shown: its
+  paper pixels = `solid_pixels` of its own ink (pixel sets, apart from the build's rule); the figure layer (the original's screen deltas
   since the last clear) = XOR of the drawn objects' images; every hide leaves the sprite layer off; no jump into a
   patched instruction.
 - Unit cases: every graphic address in the atlas at a free position, at the left edge (clipped columns), the right
@@ -142,40 +143,34 @@ figure encloses.
   with every sprite shown at four speeds (hooklib.hide_cases); the every-site clock matrix (hooklib.every_site).
   Negative controls, each caught: the pass not on the trash page, no commit, each hide skipped (2), the sprite layer
   never on, R one off after the pass, the keepers always facing one way, the markers never drawn twice, the screen
-  clear site not applied.
+  clear site not applied, players see-through, 1.0's enclosed fill.
 - ROM paths (the boot recording, from the record's snapshot): every ROM byte the game uses as recorded; the tail never
-  read before written. The other three recordings start from matchdy2-start.z80, where the tail's bytes are player
-  graphics: not this build's boot.
-- Full run (`auto` with the four recordings, 2026-11-30; builds plain 18789c67, sprites c396c17a after the automap
-  stub): match_day_2_boot.rzx 7,761 frames, 2,652 passes (43,291 sprites, 2,182,881 pixels against the original
-  plotter), 10 clears, 15 colour fills; matchdy2.rzx 27,011 frames, 10,064 passes (171,418 sprites, 8,357,569
-  pixels), 19 clears, 32 fills; match_day_2_twin_pause.rzx 8,795 frames, 3,456 passes (53,411 sprites, 2,426,526
-  pixels), 11 clears, 14 fills; match_day_2_cup_league.rzx 13,496 frames, no pass (menus, tables), 199 clears, 199
-  fills: all IDENTICAL. Unit cases 2,030 pass (every graphic address: 610 at the left edge, 332 at a free
-  position, 332 at the right edge, 332 at the top, 332 at the bottom row, both keeper facings; markers drawn twice 35;
-  all 20 objects, fewer after more, a reversed kept order, six colour schemes, the commit at four speeds; the hides 32;
-  the every-site matrix 12); negative
-  controls 9 of 9 caught; ROM paths: 3 ROM bytes used, every byte as recorded, the tail never read before written.
-- Stamped run (2026-11-30, `selftest --game match_day_2 --verify --stamp`: SELFTEST PASSED; plain 18789c67, sprites
-  c396c17a): the full run above repeated, unit cases included.
+  read before written (the others start from matchdy2-start.z80, not this build's boot).
+- Full run (`auto`, four recordings, 2026-11-30, 1.1; plain 18789c67, sprites 2feebffe after the automap stub):
+  match_day_2_boot.rzx 7,761 frames, 2,652 passes (43,291 sprites, 2,182,881 pixels against the original plotter,
+  18,665 players' paper against the solid model), 10 clears, 15 fills; matchdy2.rzx 27,011 frames, 10,064 passes
+  (171,418 / 8,357,569 / 74,601), 19 / 32; match_day_2_twin_pause.rzx 8,795 frames, 3,456 passes (53,411 / 2,426,526
+  / 23,811), 11 / 14; match_day_2_cup_league.rzx 13,496 frames, no pass, 199 / 199: all IDENTICAL. Unit cases 2,030
+  pass (left edge 610, free position, right edge, top and bottom row 332 each, markers twice 35, hides 32, every-site
+  12, the rest above); negatives 11 of 11; ROM paths: 3 ROM bytes, as recorded, the tail never read before written.
+- Stamped run (`selftest`, 2026-11-30): SELFTEST PASSED, the full run above.
 
 ## Play checks (JNext 1.3.5 headless, docs/CHECKS.md; profile checks/md2-play.json in the session scratch)
 - Pace (`python -m nexclash.pace`, probe 0xA0D9 the main loop's pass, start keys to a 1-player match with kick-off
   presses, input keyed to updates; lockstep on the scores, clock and ball): K = 99: -0.25% over 600 updates (quiet
   -0.13%, busy -0.39%, worst window +1.32%), lockstep to 600, seed 1; +0.16% over 200 updates, seed 2 (lockstep to
-  201: at 202 a kick's height differs by 1: the kickometer runs on interrupts, so a kick a frame apart has another
-  strength). Port FE writes (the beeper) per update equal; 50 interrupts a second in both.
+  201: then a kick's height differs, Lessons). Beeper writes per update equal; 50 interrupts a second in both.
 - Without the limiter (the pass at 3.5 MHz, the commit added): +1.56%, quiet +2.27% (the control the limiter fixes).
+- 1.1 (2feebffe, seed 1): -0.25% over 600 updates, lockstep to 600, as 1.0. OverSpec first (a scenario with a
+  hit-counted breakpoint on 0xA0D9): no pace, its keys are timed by frames (Lessons); the meter drives JNext only.
 - Flicker (`python -m nexclash.flicker`, frames 2000-2299 of play, K = 99): 0 figures vanished, 0 one-frame
   transients, 0 attribute flashes (the original: 19 frames of team-2 ink flashing in 147 cells, gone); 1.47 picture
   changes a pass (the original 2.96); WARNING 18 frames out of step: while the pitch scrolls the sprites move a frame
-  before the lines under them (the game redraws lines in its main loop and figures in the next pass; the original
-  shows the same stagger as XOR redraws) -> hardware checklist.
+  before the lines (lines redrawn in the main loop, figures in the next pass; the original staggers too) -> checklist.
 - Soak (`python -m nexclash.soak`, 15 emulated minutes each against the plain build, seed 1): no freeze, loop or
   crash; 525 distinct pictures of 1,801 (the original 560); both play the first half (the computer scores 5 and 6)
   and wait at the half-time menu (the profile never answers it), no sprite left over the menu.
-- OverSpec headless from the .nxc's menu: the menu (3 cheats off, colour clash fix on), the loading picture while
-  patching, SELECT JOYSTICK, a 1-player match on the green pitch (captures in the test copy).
+- OverSpec offscreen from the .nxc's menu (1.0 and 1.1): menu, loading picture while patching, SELECT JOYSTICK, play.
 
 ## Cheats (archive .pok and code; each checked with and without, free runs from the loader state with random play)
 | Menu name | POKEs (original) | Check (9,000 frames, the same random keys) |
@@ -198,11 +193,12 @@ figure encloses.
   _sprites.nex, the .tap with --start match_day_2.z80 (34,857 bytes from the tape, 183 carried in 9 sites);
   build_screen = 194 (the SCREEN$ data in the .tap); the 3 cheats from match_day_2_nxc.pok as trainers; ZXDB 3070.
   Checked on writing: the .nxc rebuilds the base byte for byte, each trainer changes exactly its POKEs' bytes.
-- 1.0 test copy (2026-11-30): the .nxc 33,877 bytes, MD5 49ba4c6769c753c662b2f27538893ad3 (fields: the session's
-  nxc_fields.json: PRF1 replay / emulator / coverage / pace (ORIGINAL, measured, where) / hardware, INF1 changes /
-  notes / tested / trainers_played / cheats_source; patch by Jon Attree; ZXDB 3070), the .tap beside it, the .nfo (the
-  nxc repo's make_nfo.py), README.txt, captures (OverSpec from the .nxc menu; original / build pairs from the
-  recordings, the build side from the commit's model over the original screen with the figures taken out).
+- 1.0 test copy: .nxc 33,877 bytes, MD5 49ba4c6769c753c662b2f27538893ad3 (nxc_fields.json: PRF1 and INF1 fields,
+  patch by Jon Attree, ZXDB 3070), the .tap, the .nfo (the nxc repo's make_nfo.py), README.txt, captures (OverSpec
+  from the menu; original / build pairs from the recordings).
+- 1.0 published as tested. 1.1 test copy: "/home/jon/nxc-test/Match Day II 1.1 test", .nxc 34,320 bytes, MD5
+  8cbc0d0a254a0539b89692f2b462d0d4 (`VERSION`; nxc_fields_1.1.json: 1.0's with changes, notes, tested, replay, pace
+  and nexclash updated), cheats and loading picture as 1.0, .nfo, README.txt, OverSpec captures from the menu.
 - OverSpec attract preview: ~/.local/share/overspec/previews/3070.rzx (+ .reel, .json with the recorder credit):
   match_day_2_boot.rzx from frame 600 for 3,000 frames (a 1-player match on the green pitch, no cheats); replays in
   step with the toolkit (3,600 frames); not yet run through OverSpec's preview worker.
@@ -210,7 +206,8 @@ figure encloses.
 ## Hardware checklist
 Open the .nxc with the Ocean .tap beside it on a Next (1MB). Check: the loading picture while patching; the
 joystick menu, the main menu; a 1-player match: players in their team colours over the pitch lines with no clash
-(team 2's cells no longer turn the lines yellow), the gaps inside a player in the pitch colour, the ball white with
+(team 2's cells no longer turn the lines yellow), players solid (no line through a body or head; the pitch between
+the legs), the ball white with
 its shadow, the kickometer marker over the controlled player, keepers facing the right way at both goals and while
 diving; players near the top and bottom edges and at both sides while the pitch scrolls; nearer players in front;
 a goal (the blackout, no sprites left), half time and full time (no sprites left), the pause menu (H) and back;
@@ -221,10 +218,9 @@ speeds kept.
 
 ## Open
 - Hardware: not tried.
-- Colours: the ball, shadow and markers are a proposal (Design 4).
-- The twin-player recording stalled at the kick-off after the computer's goal (5,800 frames: no key started play);
-  the original does the same in the recording, so it is the game or the scripted input, not the build; the recording
-  stops there (QUIT MATCH through the pause menu). Half time and full time are in matchdy2.rzx.
+- 1.1: the owner's play (solid players).
+- The twin-player recording stalled at the kick-off after the computer's goal (the original too: the game or the
+  scripted input, not the build); it ends with QUIT MATCH. Half time and full time are in matchdy2.rzx.
 - No high-score table exists; the name entry is TEAM NAMES (in match_day_2_cup_league.rzx).
 
 ## Lessons
@@ -245,6 +241,10 @@ speeds kept.
 - [local: the human kicks off] A scripted random input can stall a match at the kick-off (twin player); the pace
   profile needs fire presses after the first-half menu, or no update runs and the meter says "keys did not reach
   play".
+- [local: solid means the silhouette] An enclosed fill left half of each player see-through (open outlines); the
+  row-and-column span fixes it. Draw every frame over a line grid before the owner plays.
+- [local: OverSpec pace] OverSpec scenario keys are timed by frames, so two builds play different matches; pace
+  stays with the lockstep meter (JNext) until OverSpec keys input to updates (observed: 1.0 and 1.1 a frame apart).
 
 ## Technique use
 - detect.pacing-structure: helped (the 25 Hz main loop, the handler's draw and sound with catch-up)
@@ -257,7 +257,7 @@ speeds kept.
 - verify.update-locked-pace: used (JNext pace, lockstep to 600 updates)
 
 ## Friction
-- reuse: [tool nexclash.hooklib] hide_cases, every_site and hlib_pace (game-routine window, nest) reused; matchday.enclosed_mask for the fill
+- reuse: [tool nexclash.hooklib] hide_cases, every_site and hlib_pace (game-routine window, nest) reused; matchday.enclosed_mask for 1.0's fill (1.1: the negative control)
 - retries: [local: the truth cache keyed on the address passed stale keeper images; the double marker image was one row high; the first pace profile never kicked off]
 - environment: [local: JNext 1.3.5 headless with the card cspect-next-1gb-fixed.img; tap2sna for the loader state]
 - hand-rolled: [local: scripted recordings with the shared Machine (menus, cup, league, twin player); cheat free runs]
@@ -266,3 +266,5 @@ speeds kept.
 ## Stage log
 - 2026-11-30: stages 1-3 (analysis, engine, verifier, three recordings, cheats, pace limiter, record, .nxc, test copy),
   about 7 h, about 330 tool calls, 0 owner rounds.
+- 2026-11-30: 1.0 published; owner round 1 (see-through players) -> 1.1: the fill rule, its model, two negatives,
+  re-stamped, pace, test copy; about 1.5 h, about 70 tool calls, 1 owner round.

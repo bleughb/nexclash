@@ -1935,7 +1935,7 @@
    "doc": "match_day_2.md",
    "nex": {
     "plain": "18789c671a998d3c79ce652269f18a59",
-    "sprites": "c396c17a75b0a26a29ee28bf978ee09f"
+    "sprites": "2feebffefc0f0b298d4055471a910806"
    },
    "proof": "differential",
    "variants": [
@@ -1947,7 +1947,7 @@
      "proof": "differential",
      "nex": {
       "plain": "18789c671a998d3c79ce652269f18a59",
-      "sprites": "c396c17a75b0a26a29ee28bf978ee09f"
+      "sprites": "2feebffefc0f0b298d4055471a910806"
      }
     }
    ]

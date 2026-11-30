@@ -74,7 +74,7 @@ def is_match_day_2(snap):
 # ---------------------------------------------------------------------------------------------
 
 TYPES = [0, 1, 2, 3] + list(range(4, 46)) + list(range(128, 142)) + [254, 255]
-PLAYER = lambda t: 4 <= t < 128 or 128 <= t < 254       # players and keepers: solid (enclosed paper filled)
+PLAYER = lambda t: 4 <= t < 128 or 128 <= t < 254       # players and keepers: solid (solid_mask's paper filled)
 MARKER = (254, 255)                                      # kickometer markers: also a drawn-twice variant
 
 
@@ -176,10 +176,26 @@ def double(rows, wbits):
     return [(rows[r] if r < h else 0) ^ (rows[r - 1] if r >= 1 else 0) for r in range(h + 1)]
 
 
-def _tiles(rows, wbits, solid):
+def solid_mask(rows, w):
+    """Solid players: per row the paper with ink on both sides in its row and above and below in its column. Body and
+    head are filled; a gap open along a whole row or column (between the legs) stays open."""
+    h = len(rows)
+    col = [0] * h
+    for x in range(w):
+        b = 1 << (w - 1 - x)
+        ys = [y for y in range(h) if rows[y] & b]
+        for y in (range(ys[0] + 1, ys[-1]) if ys else ()):
+            col[y] |= b
+    out = []
+    for v, c in zip(rows, col):
+        span = ((1 << v.bit_length()) - (v & -v)) if v else 0     # first ink to last ink
+        out.append(span & c & ~v)
+    return out
+
+
+def _tiles(rows, wbits, solid, rule=None):
     """-> (pixel grid {(x, y): 1 ink / 2 fill}, lead, width): the image trimmed to its used columns."""
-    from .matchday import enclosed_mask
-    fill = enclosed_mask(list(rows), wbits) if solid else [0] * len(rows)
+    fill = (rule or solid_mask)(list(rows), wbits) if solid else [0] * len(rows)
     orr = 0
     for x in rows:
         orr |= x
@@ -204,9 +220,9 @@ def _tiles(rows, wbits, solid):
     return grid, lead, wbits - lead - trail
 
 
-def atlas(mem):
+def atlas(mem, rule=None):
     """-> dict: patterns (16K), page tables, per image the tiles, keys. 4-bit 16 x 16 patterns: 0 transparent,
-    1 ink, 2 a player's enclosed paper; a tile and its mirror share one pattern."""
+    1 ink, 2 a player's paper filled (solid_mask, or rule); a tile and its mirror share one pattern."""
     bases, keys = images(mem)
     imgs = []           # [(name, rows, wbits, solid, type)] base images then the drawn-twice variants
     for b in bases:
@@ -229,7 +245,7 @@ def atlas(mem):
             b = mirror_of[n]
             recs.append((recs[b][0], [(wb - 22 - dx, dy, p, fl ^ 0x08) for dx, dy, p, fl in recs[b][1]]))
             continue
-        grid, lead, width = _tiles(rows, wb, solid)
+        grid, lead, width = _tiles(rows, wb, solid, rule)
         tl = []
         for ty in range((len(rows) + 15) // 16):
             for tx in range((width + 15) // 16 if width else 0):
@@ -539,8 +555,8 @@ class NextState:
     def visible(self, i):
         return bool(self.attr[i][3] & 0x80)
 
-    def sprite_pixels(self, i):
-        """-> {(x, y): pixel value 1-15} of sprite i in ULA coordinates, inside the 256 x 192 window."""
+    def sprite_pixels(self, i, clip=True):
+        """-> {(x, y): pixel value 1-15} of sprite i in ULA coordinates, inside the 256 x 192 window (clip)."""
         a0, a1, a2, a3, a4 = self.attr[i]
         out = {}
         if not a3 & 0x80:
@@ -556,7 +572,7 @@ class NextState:
                 v = (b >> 4) if not k & 1 else b & 15
                 if v:
                     px = x + (15 - k if mx else k)
-                    if 0 <= px < 256 and 0 <= y + j < 192:
+                    if not clip or 0 <= px < 256 and 0 <= y + j < 192:
                         out[(px, y + j)] = v
         return out
 
@@ -779,9 +795,10 @@ def ybottom(lo, hi):
     return ((hi & 0x18) << 3) | ((lo & 0xE0) >> 2) | (hi & 7)
 
 
-def expected(patch, get, order):
+def expected(patch, get, order, owners=None):
     """The commit's sprites in order, from the records (the hook's rules) and the last commit's depth order (a
-    stable insertion sort of it) -> ([attribute lists], misses, the new order)."""
+    stable insertion sort of it) -> ([attribute lists], misses, the new order); owners (a list) gets per sprite
+    (object, every tile of its image shown)."""
     at = patch.at
     yb, key = [None] * NOBJ, [0xFE] * NOBJ
     for k in range(NOBJ):
@@ -808,12 +825,28 @@ def expected(patch, get, order):
             img = at['double'][img]
         rows, tl = at['recs'][img]
         xb = 8 * (get(a + 23) & 31) + hit[1] + 32
+        n0 = len(out)
         for dx, dy, p, fl in tl:
             X, Y = xb + dx, yb[k] + dy + 33 - rows
             if X < 0 or X >= 288 or Y >= 224:
                 continue
             out.append([X & 255, Y, pal | fl | X >> 8, 0xC0 | p >> 1, 0x80 | (p & 1) << 6])
+        if owners is not None:
+            owners += [(k, len(out) - n0 == len(tl))] * (len(out) - n0)
     return out, miss, order
+
+
+def solid_pixels(ink):
+    """The verifier's model of a solid player (independent of solid_mask's bit rows): the pixels not in ink with ink
+    left and right in their row and above and below in their column."""
+    rx, cy = {}, {}
+    for x, y in ink:
+        lo, hi = rx.get(y, (x, x))
+        rx[y] = (min(lo, x), max(hi, x))
+        lo, hi = cy.get(x, (y, y))
+        cy[x] = (min(lo, y), max(hi, y))
+    return {(x, y) for y, (x0, x1) in rx.items() for x in range(x0 + 1, x1)
+            if (x, y) not in ink and x in cy and cy[x][0] < y < cy[x][1]}
 
 
 def palette_expected(get):
@@ -827,9 +860,11 @@ def palette_expected(get):
 def commit_check(patch, ns, get, lastn, order):
     """After a commit (get = the game memory after the pass): the sprites against the original plotter's pixels per
     palette block, the commit's model (order, positions, patterns, palette offsets, mirror), hidden sprites past
-    them, the palette, the sprite layer on. -> (failures, sprites, pixels compared)."""
+    them, the palette, the sprite layer on, each whole player's paper against solid_pixels. -> (failures, sprites, pixels
+    compared, players' paper compared)."""
     fl = []
-    exp, miss, order[:] = expected(patch, get, order)
+    own = []
+    exp, miss, order[:] = expected(patch, get, order, own)
     if miss:
         fl.append('graphic address not in the atlas')
     n = len(exp)
@@ -865,7 +900,25 @@ def commit_check(patch, ns, get, lastn, order):
             fl.append('block %d: sprite ink differs from the original plotter (%d extra, %d missing)' % (
                 blk, len(ink[blk] - want[blk]), len(want[blk] - ink[blk])))
         npx += len(want[blk])
-    return fl, n, npx
+    # solid players: per object whose tiles are all on the sprite area, its paper (pixel 2) = solid_pixels(its ink),
+    # unclipped (its ink in the window is the original plotter's, above); the ball, shadow and markers have none
+    objs, nsol = collections.defaultdict(list), 0
+    for i, (k, whole) in enumerate(own[:n]):
+        objs[k].append((i, whole))
+    for k, sp in sorted(objs.items()):
+        if not sp[0][1]:
+            continue
+        ik, pk = set(), set()
+        for i, _ in sp:
+            for xy, v in ns.sprite_pixels(i, clip=False).items():
+                (ik if v == 1 else pk).add(xy)
+        wk = solid_pixels(ik) if k >= 6 else set()
+        nsol += k >= 6
+        if pk != wk:
+            fl.append('object %d: paper differs from the solid model (%d extra, %d missing)' % (
+                k, len(pk - wk), len(wk - pk)))
+            break
+    return fl, n, npx, nsol
 
 
 def layer_of(get):
@@ -950,13 +1003,14 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, speed=0, fast=8
             if any(a < 0x4000 or a >= 0x5B00 for a in p.trashw):
                 fail('draw: the pass wrote the trash page outside its screen')
             pg = lambda a: o[a]
-            cf, n, npx = commit_check(patch, ns, pg, lastn, st['order'])
+            cf, n, npx, nsol = commit_check(patch, ns, pg, lastn, st['order'])
             if list(ns.page[P_LIST:P_LIST + NOBJ]) != st['order']:
                 fail('commit: depth order differs from the model')
             for k in cf:
                 fail('commit: %s' % k)
             c['sprites shown'] += n
             c['sprite pixels compared'] += npx
+            c['solid players compared'] += nsol
             if ns.page[P_MISS]:
                 fail('commit: V_MISS counted a graphic address not in the atlas')
                 ns.page[P_MISS] = 0
@@ -1029,7 +1083,7 @@ def _commit_case(patch, R, mem, alt, psite, recs, kflag, speed=0, lastn=0, order
     if ns.nr[0x52] != 10 or ns.nr[0x53] != 11:
         fl.append('MMU left changed')
     g = m.__getitem__
-    cf, n, npx = commit_check(patch, ns, g, lastn, list(order if order is not None else range(NOBJ)))
+    cf, n, npx, nsol = commit_check(patch, ns, g, lastn, list(order if order is not None else range(NOBJ)))
     if ns.page[P_MISS]:
         fl.append('V_MISS counted a miss')
     return fl + cf
@@ -1201,6 +1255,17 @@ def negative_patches(patch):
     no_double.hook_page_data = bytes(pg)
     no_site = copy.copy(patch)
     no_site.sites = [s for s in patch.sites if s[0] != 0xA762]
+    see_through = copy.copy(patch)          # the players' paper transparent (pixel 2 -> 0)
+    see_through.at = dict(patch.at, patterns=bytes((0 if b >> 4 == 2 else b & 0xF0) | (0 if b & 15 == 2 else b & 15)
+                                                   for b in patch.at['patterns']))
+    see_through._banks()
+    from .matchday import enclosed_mask
+    old = atlas(patch.src, enclosed_mask)   # 1.0's fill: only the paper a player encloses
+    if old['recs'] != patch.at['recs']:
+        raise ValueError('the 1.0 fill numbers the patterns differently: no like-for-like control')
+    enclosed = copy.copy(patch)
+    enclosed.at = dict(patch.at, patterns=old['patterns'])
+    enclosed._banks()
     return [('the pass not on the trash page', _broken(patch, 'neg_trash', b'\0\0\0\0')),
             ('no commit', _broken(patch, 'neg_commit', b'\0\0\0')),
             ('screen clear leaves the sprites', _broken(patch, 'neg_cls', b'\0\0\0\0')),
@@ -1209,7 +1274,9 @@ def negative_patches(patch):
             ('R one off after the pass', r_off),
             ('keepers always face one way', one_way),
             ('markers never drawn twice', no_double),
-            ('screen clear site not applied', no_site)]
+            ('screen clear site not applied', no_site),
+            ('players see-through (no paper)', see_through),
+            ('the 1.0 fill (enclosed paper only)', enclosed)]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1250,10 +1317,10 @@ def auto(a, z80, name, out, say):
         for k, v in states.items():
             states_all[k] += v
         fails = {k: v for k, v in c.items() if k.endswith('!')}
-        say('Verify    : %s  %d frames, %d draw passes (%d sprites, %d pixels against the original plotter), %d '
-            'screen clears, %d colour fills -> %s' % (
+        say('Verify    : %s  %d frames, %d draw passes (%d sprites, %d pixels against the original plotter, %d '
+            'players\' paper against the solid model), %d screen clears, %d colour fills -> %s' % (
                 os.path.basename(r), c['frames'], c['draw'], c['sprites shown'], c['sprite pixels compared'],
-                c['clear'], c['colours'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+                c['solid players compared'], c['clear'], c['colours'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         t_o = c['T original, draw']
         t_p = c['T patched (real, 3.5 MHz T at x%.1f), draw' % 8.0]
         if c['draw']:
@@ -1315,6 +1382,7 @@ TAP_MD5 = '5bc9cf45db398bbaaf94425bad836668'
 START = RECORD + '.z80'                 # tap2sna --start 41052 of the .tap: the tape loaded, PC at RANDOMIZE USR 41052
 SCREEN_OFFSET = 194                     # the SCREEN$ data in the .tap (block at 191: 2 length bytes, the flag)
 CHEATS = RECORD + '_nxc.pok'            # the menu's cheats, original bytes as guards (games/match_day_2.md)
+VERSION = '1.1'                         # 1.1: solid players (games/match_day_2.md Design 3)
 ZXDB = None
 
 
@@ -1331,7 +1399,7 @@ def make_nxc(ref_dir, build_dir, out, proof=None, info=None, patch_by=None, zxdb
     game = open(tap, 'rb').read()
     tmp = out + '.0'
     argv = ['make', base, tap, '--start', os.path.join(ref_dir, START), '-o', tmp, '--file', TAP,
-            '--title', 'Match Day II', '--publisher', 'Ocean, 1987', '--patch-version', '1.0', '--rom', '2']
+            '--title', 'Match Day II', '--publisher', 'Ocean, 1987', '--patch-version', VERSION, '--rom', '2']
     if patch_by:
         argv += ['--patch-by', patch_by]
     if zxdb:
