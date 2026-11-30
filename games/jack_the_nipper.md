@@ -205,6 +205,8 @@ sprites, so patterns are uploaded per figure from a cache (more figure kinds tha
   (top 248) onto the top rows, where the game shows nothing; carry into attribute 4 bit 0 (II's full verify caught 4).
 - [tool nexclash/jack_the_nipper.py] dead_after gave up inside a 65,536 x 256 delay loop (frame 107,675): an alternate
   register is read only by EXX, so run one machine on to the next EXX, then compare the two in lockstep.
+- [none: 2026-11-28 notes-only follow-up to #318: the notes, colour-map notes and record build text say what was done instead of which tool did a first pass; nothing reusable found]
+
 ## Technique use
 - detect.pacing-structure: used: no frame sync, so the hooks' time is the slowdown (1.87 %)
 - patch.scratch-redirect: used and amended (the run-on dead proof; the commit at the copier's entry)
