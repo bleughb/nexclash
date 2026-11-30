@@ -21,6 +21,8 @@ in the star table 0x7A39). Both runs get the same supplied sequence there (main 
 own stars get a constant), and R is not compared (CMP): the hooks do not preserve R. Another sequence changes the
 star table (unit test: caught). Natural play: the stars jitter otherwise than the original's (visual only).
 I: 0x39 in the build (the IM 2 table in the alt ROM, nexclash/elite.py IM2_I), 0xFD in the original: not compared.
+Keys: none, except the pause release (PAUSE_*): a state captured paused gets SPACE at the same main-line poll in both
+runs (negative control: one poll later in the original never ends).
 """
 import collections
 import hashlib
@@ -60,6 +62,11 @@ HACK_SP = 0xF90A                # dead below the SP it saved at 0xF8E7 (LD (0xF9
 AI_STACK = (0x4200, 0x4220)
 MIRF = 0x581E
 LIGHT_WHITE = (0x5A29, 0x5A49)
+# Pause (0x72A3: FC0A bit 7 set by the pause key; HALT until no key, then one poll a frame at 0x72B4 of the key the ISR
+# scan left in FC0D; SPACE resumes via 0x72D0). The verifier has no keys, so a state captured paused (Witch pass 3075)
+# never resumes: SPACE is held from the main line's PAUSE_POLLS-th poll until it acts (0x72CA / 0x72D0) - the same
+# main-line points in both runs, read by the same placed ISR body.
+PAUSE_POLL, PAUSE_ACT, PAUSE_POLLS = 0x72B4, (0x72CA, 0x72D0), 4
 _CACHE = {}
 
 
@@ -135,11 +142,13 @@ class Mem(object):
 
 
 class Model(hooklib.NextModel):
-    """NextModel + this build's machine: MMU slots, Layer 2 port; the game's ports logged (ULA, AY, 7FFD), no keys."""
+    """NextModel + this build's machine: MMU slots, Layer 2 port; the game's ports logged (ULA, AY, 7FFD), no keys
+    except SPACE while `space` is set (the pause release, Machine.run)."""
 
     def __init__(self, sim, mem, line=0, speed=0):
         self.mem = mem
         self.log = []
+        self.space = False
         super().__init__(sim, speed=speed, t_line=228, lines=311, fast=FAST, line=line)
         mem.nr = self.nr
 
@@ -157,6 +166,8 @@ class Model(hooklib.NextModel):
             return super().read_port(regs, port)
         if port & 0xFF == 0x1F:
             return 0
+        if port & 1 == 0 and self.space and not port & 0x8000:
+            return 0xFE                             # half-row 0x7FFE: SPACE down
         return 0xFF
 
     def write_port(self, regs, port, value, *x):
@@ -268,6 +279,7 @@ class Machine(object):
         self.isr = []               # [return PC, SP, body run] of the handlers running
         self.ctx = None             # SP at the hook context's entry (patched)
         self.c = collections.Counter()
+        self.polls = 0              # main-line pause polls (PAUSE_POLL) since the last key acted
         self.hits = collections.Counter()
         self.render_check = render_check and self.patched
         self.renders = []           # (differing pixels, lit pixels, buffer, back bank) per checked render
@@ -383,6 +395,14 @@ class Machine(object):
                     self.renders.append((bad, bits_differ(bytes(len(img)), img), rpend[2], img, xor))
                     rpend = None
             main = not in_isr and self.ctx is None
+            if main and (pc == PAUSE_POLL or pc in PAUSE_ACT):
+                if pc == PAUSE_POLL:
+                    self.polls += 1
+                    if self.polls == PAUSE_POLLS:
+                        model.space = True
+                        self.c['pause released (SPACE)'] += 1
+                else:
+                    model.space, self.polls = False, 0
             if self.trace and pc in self.trace:
                 self.traced.append((pc, sp, self.game, self.ctx is not None, in_isr,
                                     [m[sp + i] | m[(sp + i + 1) & 0xFFFF] << 8 for i in (0, 2, 4, 6)]))

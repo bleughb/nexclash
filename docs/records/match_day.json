@@ -56,7 +56,8 @@
   ],
   "auto_record": false,
   "minutes": 90,
-  "note": "auto: differential verify of both recordings (56k frames) at every hook event - registers, game memory, screen writes, sprite pixels vs each figure's own XOR footprint on the original screen, depth order, the dive lock, per-instruction interrupt safety - + unit tests (every frame / upper body, edge walks, guards, full palette banks) with 2 negative controls"
+  "note": "auto: differential verify of both recordings (56k frames) at every hook event - registers, game memory, screen writes, sprite pixels vs each figure's own XOR footprint on the original screen, depth order, the dive lock, per-instruction interrupt safety - + unit tests (every frame / upper body, edge walks, guards, full palette banks) with 2 negative controls",
+  "superseded": "rework v21 (the published .nxc 2.2)"
  },
  "outputs": {
   "plain": {
@@ -105,7 +106,8 @@
     "rzx": [
      "match_day.rzx",
      "match_day_spectrumcomputing.rzx"
-    ]
+    ],
+    "superseded": "rework v21 (the published .nxc 2.2)"
    },
    "outputs": {
     "plain": {
@@ -174,7 +176,7 @@
  "status": {
   "title": "Match Day",
   "engine_col": "matchday (match_day.md)",
-  "build": "match_day_sprites.nex f0aecd13 + opt-in rework v2 (`--altrom-fill whole`; trophy screen fix): sprites ec0706e9",
+  "build": "rework v21 (`--altrom-fill whole` + NEXCLASH_REWORK=matchday_v21; the published .nxc 2.2): sprites c2af178d. Superseded, rebuilt only: match_day_sprites.nex f7a8e6ad (1.0), rework v2 fc855f72 (2.0)",
   "software": "RZX IDENTICAL (2 recordings), unit PASS",
   "hardware": "round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
   "next": "hardware round 2"
@@ -186,50 +188,72 @@
   "deps": {
    "asm/matchday_hooks.asm": "a6684de2576b7dda",
    "docs/profiles/match_day.json": "8508cc0cb162c2d1",
-   "nexclash.py": "b7f49876a97b1f48",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "e407745055645fc7",
-   "nexclash/dizzy6.py": "e606eb11f42382f6",
-   "nexclash/engines.py": "28f3c5d8b1333ba6",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
    "nexclash/matchday.py": "6a35adbcdb07e218",
    "nexclash/matchday_v2.py": "ec3bdaab5ba34c31",
-   "nexclash/nextboot.py": "e57136059969ba67",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "273dab19dfcd9e27",
-   "nexclash/rzx.py": "fda23afec57aec5e",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "9c4802548f78f40b",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "621a37b897680c01",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "9b7b8bb15e679cab",
+   "pillow": "13.0.0",
+   "recipe": "a9c4ee9e3783da19",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-05"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
    "asm/matchday_hooks.asm": "a6684de2576b7dda",
    "docs/profiles/match_day.json": "8508cc0cb162c2d1",
-   "nexclash.py": "b7f49876a97b1f48",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "e407745055645fc7",
-   "nexclash/dizzy6.py": "e606eb11f42382f6",
-   "nexclash/engines.py": "28f3c5d8b1333ba6",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/machine.py": "f681f6d4710f2169",
    "nexclash/matchday.py": "6a35adbcdb07e218",
    "nexclash/matchday_v2.py": "ec3bdaab5ba34c31",
-   "nexclash/nextboot.py": "e57136059969ba67",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "273dab19dfcd9e27",
-   "nexclash/rzx.py": "fda23afec57aec5e",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "9c4802548f78f40b",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "621a37b897680c01",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "9b7b8bb15e679cab",
+   "pillow": "13.0.0",
+   "recipe": "a9c4ee9e3783da19",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-05"
+  "date": "2026-11-29"
  }
 }
