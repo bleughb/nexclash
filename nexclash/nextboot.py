@@ -170,7 +170,7 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     return {a for a in range(0x5B00, 0xC000) if st['mem'][a] == snap.read(a)}
 
 
-def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None):
+def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, read_image=None):
     """Every ROM byte the ORIGINAL game runs or reads in its recordings, against what each built .nex
     gives it on the Next: the .nex booted over the system ROM3 (system_rom3(): NextZXOS's when given) to
     the game start - its alt ROM images, slot-1 page or the ROM3 itself. The per-event verifiers run
@@ -198,6 +198,9 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     observation only when the original replay reaches it. The engine must separately prove exact
     boot registers and game RAM there. A missing entry is INCOMPLETE, never silently skipped;
     the coverage records the excluded loader prefix. Default checks the entire recording.
+    read_image(pc, address, memory, registers): optional alternate ROM image for a game data read
+    inside a verified RAM switching thunk. None uses the normal paging selection.
+    The comparison still uses the bytes the NEX actually installed in that image.
     known: [(image, lo, hi, why)] differences a game's record accepts (its "rom_paths_known": Knight Tyme's Bridge
     star map, read from alt image 0 = the Next's ROM 0): listed as KNOWN, not faults; any other is a MISMATCH."""
     from skoolkit import ROM48, ROM128, read_bin_file
@@ -219,6 +222,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
         alt_on = bool(st['nr'].get(0x8C, 0) & 0x80)
         kind = 'alt' if alt_on else ('slot1' if st['mmu'][1] != 0xFF else 'plain')
         builds.append((nex, kind, alt_on, st, bytes(st['mem'][a] for a in range(0x4000)), 2 if st['p1ffd'] & 4 else 0))
+    alt_images = {nex: st['alt'] for nex, kind, alt_on, st, *_ in builds if alt_on}
     out.update({nex: (kind, [], {}, {}) for nex, kind, *_ in builds})
     if not builds:
         return out
@@ -244,6 +248,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             read_filter = (0x4000, watch) if start_pc is None else None
 
             def on_sim(h, sim):
+                h.registers = sim.registers
                 h.is128 = is128[0] = hasattr(sim.memory, 'o7ffd')
                 if h.is128 and rom1 is not None:            # the recording's ROM 1 (Knight Tyme: Sinclair's 48K ROM)
                     m = sim.memory
@@ -293,6 +298,12 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 ex = pc <= a <= pc + 3
                 for nex, nx, d, orig, diff in tabs:
                     ds = d[sel]
+                    override = read_image(pc, a, mem, h.registers) if read_image and nex in alt_images and not ex else None
+                    if override is not None:
+                        byte = alt_images[nex][override][a]
+                        if byte != orig[sel][a]:
+                            diff.setdefault((override, a, 'next'), (pc, frame[0], orig[sel][a], byte))
+                        continue
                     if ds is None:
                         diff.setdefault(('?', sel, ''), (pc, frame[0]))
                     elif a in ds:
