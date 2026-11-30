@@ -1,0 +1,28 @@
+{
+ "id": "lesson.screen-writers-beyond-the-recording",
+ "kind": "method",
+ "claim": "The survey's screen-writer list names only code the recording ran: search the code for screen addresses (LD HL/DE,0x4000-0x5AFF, row-table users) and hook or unit-test every writer it finds.",
+ "evidence": [
+  {
+   "game": "games/cauldron_2.md",
+   "text": "The room fade 0xD040 clears the play area's attributes and pixels on the 78 room exits the room table marks; no recording took one, so the survey never listed it; found by the address search, hooked at 0xD051 and unit-tested.",
+   "quote": "The room fade (0xD040) is in no recording: unit case only",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "screen writers",
+  "coverage",
+  "survey",
+  "clear",
+  "rare path",
+  "overlay"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

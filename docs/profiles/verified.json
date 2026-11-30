@@ -51,13 +51,41 @@
     }
    ]
   },
+  "cd9b4a722898c9f31f959b5b2767635f": {
+   "game": "Alien Highway",
+   "doc": "alien_highway.md",
+   "nex": {
+    "plain": "5e81768e428adca7fedd571d184e5ee9",
+    "sprites": "4169efbd290b4c136b4023d46ffb68b4"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "alien_highway",
+     "game": "Alien Highway",
+     "doc": "alien_highway.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5e81768e428adca7fedd571d184e5ee9",
+      "sprites": "4169efbd290b4c136b4023d46ffb68b4"
+     }
+    }
+   ]
+  },
   "9df49e056fdf38a2f6da21fc4dfbf34f": {
    "game": "Altered Beast (128K)",
    "doc": "altered_beast.md",
    "nex": {
-    "plain": "3a40cd83e14bad535b3f147708b2284e",
-    "sprites": "edea9ecd09412d385fc67cb8d28458bb",
-    "enhanced": "758514afbb7ba14c315ff682befed834"
+    "plain": "4c847497065404015f21c481a11183b7",
+    "sprites": "8e80296872c6605582742099f5abe4c3",
+    "enhanced": "6bd81a4396eb37e0a73f48779b4fa16d",
+    "smooth": "08bc442d7dbf0fddadb85daeab12c253",
+    "enhanced_smooth": "d4e5be69790599be0f8c84c19f13b39b",
+    "loading": "2325a6c38110d7d179112979aad04a18",
+    "smooth_loading": "3d3b51aec6c75ef3c21e0fdb18117f0b",
+    "enhanced_loading": "ac6e6430999025c19cc5ec2ea0cf293b",
+    "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
    },
    "proof": "differential",
    "variants": [
@@ -68,9 +96,15 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "3a40cd83e14bad535b3f147708b2284e",
-      "sprites": "edea9ecd09412d385fc67cb8d28458bb",
-      "enhanced": "758514afbb7ba14c315ff682befed834"
+      "plain": "4c847497065404015f21c481a11183b7",
+      "sprites": "8e80296872c6605582742099f5abe4c3",
+      "enhanced": "6bd81a4396eb37e0a73f48779b4fa16d",
+      "smooth": "08bc442d7dbf0fddadb85daeab12c253",
+      "enhanced_smooth": "d4e5be69790599be0f8c84c19f13b39b",
+      "loading": "2325a6c38110d7d179112979aad04a18",
+      "smooth_loading": "3d3b51aec6c75ef3c21e0fdb18117f0b",
+      "enhanced_loading": "ac6e6430999025c19cc5ec2ea0cf293b",
+      "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
      }
     }
    ]
@@ -270,6 +304,32 @@
     }
    ]
   },
+  "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
+   "game": "Batman",
+   "doc": "batman.md",
+   "nex": {
+    "plain": "0d606cdd8fddf6d61e7bc5add1c6d0cf",
+    "loading": "b09d9c7fa45c4a25df8102c73dbbc780",
+    "enhanced": "3608b680e7dd95453e2734b2b3337377",
+    "enhanced_loading": "3382e888d7047f2d31927cdf80e69256"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "batman",
+     "game": "Batman",
+     "doc": "batman.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0d606cdd8fddf6d61e7bc5add1c6d0cf",
+      "loading": "b09d9c7fa45c4a25df8102c73dbbc780",
+      "enhanced": "3608b680e7dd95453e2734b2b3337377",
+      "enhanced_loading": "3382e888d7047f2d31927cdf80e69256"
+     }
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
@@ -340,6 +400,28 @@
     }
    ]
   },
+  "54806bd3eb71452ae2342a5d034ac015": {
+   "game": "BraveStarr",
+   "doc": "bravestarr.md",
+   "nex": {
+    "plain": "501885aeb33805e4ad66ec9b77cd38da",
+    "sprites": "be574f299977ab6a30192e916d35136b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bravestarr",
+     "game": "BraveStarr",
+     "doc": "bravestarr.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "501885aeb33805e4ad66ec9b77cd38da",
+      "sprites": "be574f299977ab6a30192e916d35136b"
+     }
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -394,6 +476,30 @@
     }
    ]
   },
+  "567b14cb6be3b9cd0c30bdacbb2be0c0": {
+   "game": "Cabal",
+   "doc": "cabal.md",
+   "nex": {
+    "plain": "12002c3743a4637350f6cda2bcdaba20",
+    "sprites": "d4740a396f58db366d358833d3d0738c",
+    "loading": "61d34110ff8426f76c9ba9bf709002ef"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cabal",
+     "game": "Cabal",
+     "doc": "cabal.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "12002c3743a4637350f6cda2bcdaba20",
+      "sprites": "d4740a396f58db366d358833d3d0738c",
+      "loading": "61d34110ff8426f76c9ba9bf709002ef"
+     }
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",
@@ -412,6 +518,28 @@
      "nex": {
       "plain": "b2de3ca3afe037e39e95d3050cb2d197",
       "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
+     }
+    }
+   ]
+  },
+  "8c6aaadb35bb9811ea5ecf0a4d4325bf": {
+   "game": "Cauldron II: The Pumpkin Strikes Back",
+   "doc": "cauldron_2.md",
+   "nex": {
+    "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+    "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cauldron_2",
+     "game": "Cauldron II: The Pumpkin Strikes Back",
+     "doc": "cauldron_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+      "sprites": "7a506fdcc4c5de00f6523009fd58f313"
      }
     }
    ]
@@ -530,6 +658,30 @@
     }
    ]
   },
+  "61c124653c2c389fe483992517441933": {
+   "game": "Comando Tracer",
+   "doc": "comando_tracer.md",
+   "nex": {
+    "plain": "ef30f4332766ee0f515b8cf6ad171587",
+    "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
+    "loading": "6b8d30a7c56e602c18098876e97b9a6a"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "comando_tracer",
+     "game": "Comando Tracer",
+     "doc": "comando_tracer.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef30f4332766ee0f515b8cf6ad171587",
+      "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
+      "loading": "6b8d30a7c56e602c18098876e97b9a6a"
+     }
+    }
+   ]
+  },
   "c9af5668191462d77c5859900268c24b": {
    "game": "Commando",
    "doc": "commando.md",
@@ -603,7 +755,7 @@
    "doc": "cyclone.md",
    "nex": {
     "plain": "0497202d81162430984beb99d2903794",
-    "sprites": "75110dbddf06df41baad6f8d3ca81905"
+    "sprites": "3df74d9cf0af961091deac17c7cb2594"
    },
    "proof": "differential",
    "variants": [
@@ -615,7 +767,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0497202d81162430984beb99d2903794",
-      "sprites": "75110dbddf06df41baad6f8d3ca81905"
+      "sprites": "3df74d9cf0af961091deac17c7cb2594"
      }
     }
    ]
@@ -651,7 +803,7 @@
       "--altrom-fill",
       "whole"
      ],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework series (the published .nxc 1.4))",
      "nex": {
       "plain": "7714c95e4d1c43d37f7b7e292770274a",
       "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
@@ -663,6 +815,29 @@
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
+    },
+    {
+     "record": "dizzy1 rework series",
+     "game": "Dizzy: The Ultimate Cartoon Adventure",
+     "doc": "dizzy_ultimate_cartoon_adventure.md",
+     "args": [
+      "--altrom-fill",
+      "whole"
+     ],
+     "proof": "differential",
+     "nex": {
+      "plain": "7714c95e4d1c43d37f7b7e292770274a",
+      "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
+      "enhanced": "38650f5b7ab5d180e6095aca396cb003",
+      "sprites_loading": "ae15c5dd8e030291febaf13a20a7d1a5",
+      "enhanced_loading": "be4033172f6e3f53888598b35f836397"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+     }
     }
    ]
   },
@@ -673,17 +848,48 @@
     "plain": "11d43878aaea551e4ddc10f76a6b5b38",
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
    "variants": [
     {
      "record": "dizzy5",
      "game": "Spellbound Dizzy (Dizzy V)",
      "doc": "spellbound_dizzy.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
      "nex": {
       "plain": "11d43878aaea551e4ddc10f76a6b5b38",
       "sprites": "3c676bbdae0b762d244240c14da11110"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "25562eb845a32c3eee27abacafb19621"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_WHITE": "1"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11_enhanced",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "572dced2b61fdf043c2171452879faa3"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
      }
     }
    ]
@@ -706,6 +912,28 @@
      "nex": {
       "plain": "0b29b580915cb360df5837cff95032d2",
       "sprites": "6f22200d2cbd27d07ae0273f34dba6fc"
+     }
+    }
+   ]
+  },
+  "4d0e210215d820b31a5d9f4d2809585f": {
+   "game": "Double Dragon",
+   "doc": "double_dragon.md",
+   "nex": {
+    "plain": "34cba67385395864db8818e020f18d97",
+    "sprites": "db4bc831a4bf171efbf59ba1801775f7"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "double_dragon",
+     "game": "Double Dragon",
+     "doc": "double_dragon.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "34cba67385395864db8818e020f18d97",
+      "sprites": "db4bc831a4bf171efbf59ba1801775f7"
      }
     }
    ]
@@ -758,6 +986,28 @@
      "rework": true,
      "env": {
       "NEXCLASH_REWORK": "dynamite_dan_v14"
+     }
+    }
+   ]
+  },
+  "f2e0362acd3fc5df433c4de7c80ece22": {
+   "game": "Dynamite Dan II",
+   "doc": "dynamite_dan_2.md",
+   "nex": {
+    "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
+    "sprites": "970de29cb522cc0f003d2002f24ef766"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "dynamite_dan_2",
+     "game": "Dynamite Dan II",
+     "doc": "dynamite_dan_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
+      "sprites": "970de29cb522cc0f003d2002f24ef766"
      }
     }
    ]
@@ -866,6 +1116,28 @@
       "enhanced": "2d15ad71bd55dd916f9a7b8afd6e5e09",
       "loading": "34e7926e29f814e4f23b469f4fef99e4",
       "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
+     }
+    }
+   ]
+  },
+  "a6c8fa2e4ccb230fe1bb049cc1497c1a": {
+   "game": "Fairlight",
+   "doc": "fairlight.md",
+   "nex": {
+    "plain": "53c1d2e831f9901cc057941cce989909",
+    "colour": "07b0a4ad792807e4cbec606e7de2d41b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "fairlight",
+     "game": "Fairlight",
+     "doc": "fairlight.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "53c1d2e831f9901cc057941cce989909",
+      "colour": "07b0a4ad792807e4cbec606e7de2d41b"
      }
     }
    ]
@@ -1000,8 +1272,8 @@
    "doc": "gauntlet.md",
    "nex": {
     "plain": "24d0b7b932ccfef4119beb8d686d5283",
-    "sprites": "f3b03d0a507a3c88f3c9e37127ab04cd",
-    "steady": "86ee51d2857b3260738aaca66296c5b5"
+    "sprites": "f53ba7424f6366cab9898b733fa0a77c",
+    "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
    },
    "proof": "differential",
    "variants": [
@@ -1013,8 +1285,8 @@
      "proof": "differential",
      "nex": {
       "plain": "24d0b7b932ccfef4119beb8d686d5283",
-      "sprites": "f3b03d0a507a3c88f3c9e37127ab04cd",
-      "steady": "86ee51d2857b3260738aaca66296c5b5"
+      "sprites": "f53ba7424f6366cab9898b733fa0a77c",
+      "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
      }
     }
    ]
@@ -1023,8 +1295,8 @@
    "game": "Gauntlet",
    "doc": "gauntlet.md",
    "nex": {
-    "sprites": "6d5cc48a5cbe39322780d061f4c38bb2",
-    "steady": "2f074c37282bcef8ae1c46915590f236"
+    "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
+    "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
    },
    "proof": "differential",
    "variants": [
@@ -1035,8 +1307,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "6d5cc48a5cbe39322780d061f4c38bb2",
-      "steady": "2f074c37282bcef8ae1c46915590f236"
+      "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
+      "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
      }
     }
    ]
@@ -1071,13 +1343,59 @@
     }
    ]
   },
+  "ff5eae3b61188cb5095a6177c3c34a06": {
+   "game": "The Great Escape",
+   "doc": "great_escape.md",
+   "nex": {
+    "plain": "326a79986f348693816f6a7d6b6bf535",
+    "enhanced": "cf5a145118186b702f6b56b76e696e6c",
+    "enhanced_loading": "b0a2eb65b2196d81ab26704b7558fb5c",
+    "sprites": "ee15439f43bc1cbbe2b87a3ca8856487",
+    "sprites_loading": "3afab68205cb2cf33f9034889ed5d516",
+    "cpu": "6d59598f8664a8256978bd2cac6497b8",
+    "cpu_enhanced": "0e00340b42de04b2241276b4fcc36cc3",
+    "cpu_enhanced_loading": "2625dae7297a996c26d49285c6f34fb9",
+    "cpu_loading": "9400b357cd6454f94f47a3cc03311d8b",
+    "mcqueen": "8681d7ef8491c8a5c71b17ea89f88a31",
+    "mcqueen_enhanced": "23981f529b0a4e6ca57ce359c203a868",
+    "mcqueen_enhanced_loading": "cd20b24059632b6900aa296f71f293a5",
+    "mcqueen_loading": "72dd767a771dcd33690555b63f7f3fe2"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "great_escape",
+     "game": "The Great Escape",
+     "doc": "great_escape.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "326a79986f348693816f6a7d6b6bf535",
+      "enhanced": "cf5a145118186b702f6b56b76e696e6c",
+      "enhanced_loading": "b0a2eb65b2196d81ab26704b7558fb5c",
+      "sprites": "ee15439f43bc1cbbe2b87a3ca8856487",
+      "sprites_loading": "3afab68205cb2cf33f9034889ed5d516",
+      "cpu": "6d59598f8664a8256978bd2cac6497b8",
+      "cpu_enhanced": "0e00340b42de04b2241276b4fcc36cc3",
+      "cpu_enhanced_loading": "2625dae7297a996c26d49285c6f34fb9",
+      "cpu_loading": "9400b357cd6454f94f47a3cc03311d8b",
+      "mcqueen": "8681d7ef8491c8a5c71b17ea89f88a31",
+      "mcqueen_enhanced": "23981f529b0a4e6ca57ce359c203a868",
+      "mcqueen_enhanced_loading": "cd20b24059632b6900aa296f71f293a5",
+      "mcqueen_loading": "72dd767a771dcd33690555b63f7f3fe2"
+     }
+    }
+   ]
+  },
   "c1a76349d08289810323bae0e62a9102": {
    "game": "Green Beret",
    "doc": "green_beret.md",
    "nex": {
     "plain": "283484a93a6eda05a4ecc5c7a9d1447b",
-    "sprites": "dd0badb0eb4a2d81fbc51fec7e6c7a19",
-    "sprites_loading": "b65abbdf8cb470307ee527b69a2f0205"
+    "sprites": "f9ee0661576e11216db9598d3d591bf4",
+    "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
+    "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
+    "enhanced_loading": "75b25faf2d651d2177f7effd21496354"
    },
    "proof": "differential",
    "variants": [
@@ -1089,8 +1407,10 @@
      "proof": "differential",
      "nex": {
       "plain": "283484a93a6eda05a4ecc5c7a9d1447b",
-      "sprites": "dd0badb0eb4a2d81fbc51fec7e6c7a19",
-      "sprites_loading": "b65abbdf8cb470307ee527b69a2f0205"
+      "sprites": "f9ee0661576e11216db9598d3d591bf4",
+      "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
+      "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
+      "enhanced_loading": "75b25faf2d651d2177f7effd21496354"
      }
     }
    ]
@@ -1101,7 +1421,8 @@
    "nex": {
     "plain": "23dcc64340b83477b1a289d1d01fd547",
     "sprites": "f956832d10fa5592423bfaf563beaaf2",
-    "outline": "33c0296d5b725560557e3ae52551df31"
+    "outline": "33c0296d5b725560557e3ae52551df31",
+    "loading": "cfb3414faf1c998fbe4727dda1b177b7"
    },
    "proof": "differential",
    "variants": [
@@ -1114,7 +1435,23 @@
      "nex": {
       "plain": "23dcc64340b83477b1a289d1d01fd547",
       "sprites": "f956832d10fa5592423bfaf563beaaf2",
-      "outline": "33c0296d5b725560557e3ae52551df31"
+      "outline": "33c0296d5b725560557e3ae52551df31",
+      "loading": "cfb3414faf1c998fbe4727dda1b177b7"
+     }
+    },
+    {
+     "record": "gryzor rework cpc",
+     "game": "Gryzor",
+     "doc": "gryzor.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "cpc": "c233f392e9c8822235cd18c42a0d7f2b",
+      "cpc_loading": "7af8711407b579d12312fdb497e21dea"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_REWORK": "gryzor_cpc"
      }
     }
    ]
@@ -1197,6 +1534,28 @@
     }
    ]
   },
+  "eabd89a2fd007bccfd3dddb7aecf558b": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "7edf42d593bfdfab3f93c2939570314b",
+    "sprites": "f205cc013390f38571ab188dcef8a70e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "heartbroken",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7edf42d593bfdfab3f93c2939570314b",
+      "sprites": "f205cc013390f38571ab188dcef8a70e"
+     }
+    }
+   ]
+  },
   "07bfa8f74d60a53ab64e5b092ffd6cca": {
    "game": "Heartland",
    "doc": "heartland.md",
@@ -1217,6 +1576,32 @@
       "plain": "62ee38aed9832c67c07dd3b4e088db2e",
       "sprites": "8ffaeb05bd51a15ec871a5c99c4df7d7",
       "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
+     }
+    }
+   ]
+  },
+  "b5570016396fc2ec823da33a2a095ba3": {
+   "game": "Herbert's Dummy Run",
+   "doc": "herbert.md",
+   "nex": {
+    "sprites": "78f48913cb93258ef6289255f4e85bd9",
+    "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
+    "enhanced": "d845854b1012156d78c6c366de822f09",
+    "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
+   },
+   "proof": "rebuild only",
+   "variants": [
+    {
+     "record": "herberts_dummy_run",
+     "game": "Herbert's Dummy Run",
+     "doc": "herbert.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "78f48913cb93258ef6289255f4e85bd9",
+      "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
+      "enhanced": "d845854b1012156d78c6c366de822f09",
+      "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
      }
     }
    ]
@@ -1251,6 +1636,30 @@
     }
    ]
   },
+  "744a9304515fb959cc2cc2abdef7eb80": {
+   "game": "Hysteria",
+   "doc": "hysteria.md",
+   "nex": {
+    "plain": "b436dd5cdfd05500ea312e5da0c11274",
+    "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
+    "loading": "9398796031ae499bf3c32e5dbe08e015"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "hysteria",
+     "game": "Hysteria",
+     "doc": "hysteria.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b436dd5cdfd05500ea312e5da0c11274",
+      "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
+      "loading": "9398796031ae499bf3c32e5dbe08e015"
+     }
+    }
+   ]
+  },
   "54ad66af6678df22a9d4443e3d04aadb": {
    "game": "Ikari Warriors (48K form)",
    "doc": "ikari_warriors.md",
@@ -1271,6 +1680,28 @@
       "plain": "ac6de2c937b824f92167616d3aad6960",
       "sprites": "3a063dfb187e60010525ea2528dd0985",
       "enhanced": "def27c350118aaee48b4216a3418d6da"
+     }
+    }
+   ]
+  },
+  "87f938a8549d43f723bb63bfd3e9af55": {
+   "game": "Impossamole",
+   "doc": "impossamole.md",
+   "nex": {
+    "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+    "sprites": "5f705c8398ed2c168792661d1b4edf21"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "impossamole",
+     "game": "Impossamole",
+     "doc": "impossamole.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+      "sprites": "5f705c8398ed2c168792661d1b4edf21"
      }
     }
    ]
@@ -1473,7 +1904,7 @@
    "doc": "knight_tyme.md",
    "nex": {
     "plain": "ec43a9c6bd1ac6631ab7c8dde3ee36dd",
-    "sprites": "8baef8197af76204c12356931837daf5"
+    "sprites": "5c8c9d657225adab30cea7a16eea16f6"
    },
    "proof": "differential",
    "variants": [
@@ -1485,7 +1916,27 @@
      "proof": "differential",
      "nex": {
       "plain": "ec43a9c6bd1ac6631ab7c8dde3ee36dd",
-      "sprites": "8baef8197af76204c12356931837daf5"
+      "sprites": "5c8c9d657225adab30cea7a16eea16f6"
+     }
+    }
+   ]
+  },
+  "6a31ea3298d9bd29b14220e631e60811": {
+   "game": "Kosmos",
+   "doc": "kosmos.md",
+   "nex": {
+    "sprites": "10bf37df556fbdd53a92240681f75833"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "kosmos",
+     "game": "Kosmos",
+     "doc": "kosmos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "sprites": "10bf37df556fbdd53a92240681f75833"
      }
     }
    ]
@@ -1691,6 +2142,28 @@
     }
    ]
   },
+  "3ed7616a0f06647a0a97e0027291d897": {
+   "game": "Metabolis",
+   "doc": "metabolis.md",
+   "nex": {
+    "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
+    "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
+   },
+   "proof": "rebuild only",
+   "variants": [
+    {
+     "record": "metabolis",
+     "game": "Metabolis",
+     "doc": "metabolis.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
+      "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
+     }
+    }
+   ]
+  },
   "67bf05d356d51b2b402d88c5f0cdfb21": {
    "game": "Midnight Resistance (128K)",
    "doc": "midnight_resistance.md",
@@ -1709,6 +2182,30 @@
      "nex": {
       "plain": "6d489652889fcfbadb7980c4fe92806e",
       "sprites": "f28fbbc0e861c5aebcfd47b9de583837"
+     }
+    }
+   ]
+  },
+  "3a40c5f27fb88a7f36553d75e059d732": {
+   "game": "Moley Christmas",
+   "doc": "moley_christmas.md",
+   "nex": {
+    "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+    "sprites": "d9d24db1042374a3647a28c55a787774",
+    "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "moley_christmas",
+     "game": "Moley Christmas",
+     "doc": "moley_christmas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+      "sprites": "d9d24db1042374a3647a28c55a787774",
+      "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
      }
     }
    ]
@@ -1863,6 +2360,30 @@
       "enhanced_loading": "cee16a75581f01be8a7c3623cac610a4",
       "backdrops_loading": "b325e2ea42bcadd1159486a53f75eda4",
       "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
+     }
+    }
+   ]
+  },
+  "d3b9ee33a44caecfdbd50334b7d3bfda": {
+   "game": "North Star",
+   "doc": "north_star.md",
+   "nex": {
+    "plain": "a0c2e0d9be915208303046c30d80ed43",
+    "sprites": "cdbec73ced1545d678d849a508bdbf35",
+    "loading": "650eddff57431785a87e4d6bfb04eb2d"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "north_star",
+     "game": "North Star",
+     "doc": "north_star.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a0c2e0d9be915208303046c30d80ed43",
+      "sprites": "cdbec73ced1545d678d849a508bdbf35",
+      "loading": "650eddff57431785a87e4d6bfb04eb2d"
      }
     }
    ]
@@ -2117,6 +2638,28 @@
     }
    ]
   },
+  "5a2179b4006d7888a1f7f821a4316bf5": {
+   "game": "R-Type",
+   "doc": "r_type.md",
+   "nex": {
+    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+    "loading": "0d89f7d7f57f068dd627187a39574f3a"
+   },
+   "proof": "not differential",
+   "variants": [
+    {
+     "record": "r_type",
+     "game": "R-Type",
+     "doc": "r_type.md",
+     "args": [],
+     "proof": "not differential",
+     "nex": {
+      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+      "loading": "0d89f7d7f57f068dd627187a39574f3a"
+     }
+    }
+   ]
+  },
   "4c98b980b1726af545fccc99665ef29b": {
    "game": "Rainbow Islands (128K, Z80N)",
    "doc": "rainbow_z80n.md",
@@ -2201,7 +2744,7 @@
    "doc": "renegade.md",
    "nex": {
     "plain": "59c50d991f292728f95a59170196959c",
-    "sprites": "10070d06abbc98f25160b119e2f9cc80",
+    "sprites": "99f6d3abbb8f34ff8d6c1d28e6497b53",
     "sprites_nooutline": "99f6d3abbb8f34ff8d6c1d28e6497b53",
     "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
     "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
@@ -2216,10 +2759,76 @@
      "proof": "differential",
      "nex": {
       "plain": "59c50d991f292728f95a59170196959c",
-      "sprites": "10070d06abbc98f25160b119e2f9cc80",
+      "sprites": "99f6d3abbb8f34ff8d6c1d28e6497b53",
       "sprites_nooutline": "99f6d3abbb8f34ff8d6c1d28e6497b53",
       "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
       "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
+     }
+    }
+   ]
+  },
+  "c74603710b5b034e7b1529249b37c2fe": {
+   "game": "Renegade III - The Final Chapter",
+   "doc": "renegade_3.md",
+   "nex": {
+    "plain": "f1aaee79a6bcb508e3767abeef964bde",
+    "sprites": "9b3ca9a109f460fad4365f343da94780"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "renegade_3",
+     "game": "Renegade III - The Final Chapter",
+     "doc": "renegade_3.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f1aaee79a6bcb508e3767abeef964bde",
+      "sprites": "9b3ca9a109f460fad4365f343da94780"
+     }
+    }
+   ]
+  },
+  "9499cb6ba34aae4f4657dd1372f314b7": {
+   "game": "Rick Dangerous",
+   "doc": "rick_dangerous.md",
+   "nex": {
+    "plain": "dbad3abc75a5233b899fd30497c64e4c",
+    "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "rick_dangerous",
+     "game": "Rick Dangerous",
+     "doc": "rick_dangerous.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dbad3abc75a5233b899fd30497c64e4c",
+      "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+     }
+    }
+   ]
+  },
+  "bda2300cc779e088be051c2f51f63500": {
+   "game": "Road Runner and Wile E. Coyote (128K)",
+   "doc": "road_runner.md",
+   "nex": {
+    "plain": "0b1500112af17ef8c1bc490cdde1bff2",
+    "sprites": "41946de3d125e1ebc1f817383a1a1565"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "road_runner",
+     "game": "Road Runner and Wile E. Coyote (128K)",
+     "doc": "road_runner.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0b1500112af17ef8c1bc490cdde1bff2",
+      "sprites": "41946de3d125e1ebc1f817383a1a1565"
      }
     }
    ]
@@ -2324,6 +2933,36 @@
       "loading": "d0cc766ed1cf99af5b4764d4b35008c1",
       "enhanced": "03425207a4562dc6de85cbee19a2434e",
       "enhanced_loading": "66f664b0198e7beef5ec783513ffdbdd"
+     }
+    }
+   ]
+  },
+  "92e6b93668187ff91320c291aa154151": {
+   "game": "Seymour Goes to Hollywood",
+   "doc": "seymour.md",
+   "nex": {
+    "plain": "930993a3e01a22e7ef6f0348086ac201",
+    "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+    "loading": "d6515946456b408a635866f6cecaf019",
+    "option_orig": "05d7a642038dda59603a14fdc1496193",
+    "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+    "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "seymour",
+     "game": "Seymour Goes to Hollywood",
+     "doc": "seymour.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "930993a3e01a22e7ef6f0348086ac201",
+      "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+      "loading": "d6515946456b408a635866f6cecaf019",
+      "option_orig": "05d7a642038dda59603a14fdc1496193",
+      "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+      "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
      }
     }
    ]
@@ -2523,8 +3162,8 @@
    "doc": "spellbound_magic_knight.md",
    "nex": {
     "plain": "a3a71c4bc642afb58842e368ebf64682",
-    "sprites": "9e1cf675b59a4c1f555b0870d414818b",
-    "enhanced": "1fa636cdb0c2c2a1f36a2a29eb880b42"
+    "sprites": "9c89ad385253830e0e073e3ed782a002",
+    "enhanced": "0e325f510a58f5b366faffb759ec18ec"
    },
    "proof": "differential",
    "variants": [
@@ -2536,8 +3175,8 @@
      "proof": "differential",
      "nex": {
       "plain": "a3a71c4bc642afb58842e368ebf64682",
-      "sprites": "9e1cf675b59a4c1f555b0870d414818b",
-      "enhanced": "1fa636cdb0c2c2a1f36a2a29eb880b42"
+      "sprites": "9c89ad385253830e0e073e3ed782a002",
+      "enhanced": "0e325f510a58f5b366faffb759ec18ec"
      }
     }
    ]
@@ -2571,7 +3210,7 @@
    "doc": "stormbringer.md",
    "nex": {
     "plain": "74f64c674eda981e940da907018aa9b2",
-    "sprites": "218f92e530c6c658f37e51d6c24ce641"
+    "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
    },
    "proof": "differential",
    "variants": [
@@ -2583,7 +3222,39 @@
      "proof": "differential",
      "nex": {
       "plain": "74f64c674eda981e940da907018aa9b2",
-      "sprites": "218f92e530c6c658f37e51d6c24ce641"
+      "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
+     }
+    }
+   ]
+  },
+  "4043b03c0cd83a6efc95f597393f4873": {
+   "game": "Super Tank Simulator",
+   "doc": "super_tank_simulator.md",
+   "nex": {
+    "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+    "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+    "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+    "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+    "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+    "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+    "option_level2": "89325a0687863f61889a30f271d54065"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "super_tank_simulator",
+     "game": "Super Tank Simulator",
+     "doc": "super_tank_simulator.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+      "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+      "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+      "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+      "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+      "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+      "option_level2": "89325a0687863f61889a30f271d54065"
      }
     }
    ]
@@ -2656,7 +3327,7 @@
    "doc": "three_weeks.md",
    "nex": {
     "plain": "40e4041f450f383f993cb1b230d403f2",
-    "sprites": "c2f5da785e7019deaefffc79fbe56b61",
+    "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
     "enhanced": "0c7ca78122a257696323d86e90170957"
    },
    "proof": "differential",
@@ -2669,8 +3340,32 @@
      "proof": "differential",
      "nex": {
       "plain": "40e4041f450f383f993cb1b230d403f2",
-      "sprites": "c2f5da785e7019deaefffc79fbe56b61",
+      "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     }
+    }
+   ]
+  },
+  "50c665e674e5831125889f5e89ff2eec": {
+   "game": "Trantor - The Last Stormtrooper",
+   "doc": "trantor.md",
+   "nex": {
+    "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+    "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+    "loading": "ef270e801843d826eac56bf41afbc7d8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "trantor",
+     "game": "Trantor - The Last Stormtrooper",
+     "doc": "trantor.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+      "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+      "loading": "ef270e801843d826eac56bf41afbc7d8"
      }
     }
    ]
@@ -2765,6 +3460,28 @@
     }
    ]
   },
+  "2435c5b4870ee326f7ebab0de5efa4c2": {
+   "game": "Wanted! Monty Mole",
+   "doc": "wanted_monty_mole.md",
+   "nex": {
+    "plain": "0d8d704da79d5220664fa54ff19cc1b4",
+    "sprites": "1de678300cc8c7868bcf469af434dba8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "wanted_monty_mole",
+     "game": "Wanted! Monty Mole",
+     "doc": "wanted_monty_mole.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0d8d704da79d5220664fa54ff19cc1b4",
+      "sprites": "1de678300cc8c7868bcf469af434dba8"
+     }
+    }
+   ]
+  },
   "1a961b20f59e1bac9d88973f4e600ea9": {
    "game": "Winter Sports",
    "doc": "winter_sports.md",
@@ -2783,6 +3500,34 @@
      "nex": {
       "plain": "518144ff82bc534b5fa33a7df8d49176",
       "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
+     }
+    }
+   ]
+  },
+  "954472db58451ab0183075154cd70169": {
+   "game": "Yie Ar Kung-Fu (128K)",
+   "doc": "yie_ar_kung_fu.md",
+   "nex": {
+    "plain": "fa391314578494bfd3ec58e784cc8489",
+    "sprites": "8e1c14c4ba53051e47157d93d235a753",
+    "enhanced": "08202f53b44b02d0ea78fc34c67191d2",
+    "loading": "eb58ab251db00cd1ea508b41dc08a2b2",
+    "enhanced_loading": "82ff5e89b13f10a27864405403765741"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "yie_ar_kung_fu",
+     "game": "Yie Ar Kung-Fu (128K)",
+     "doc": "yie_ar_kung_fu.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "fa391314578494bfd3ec58e784cc8489",
+      "sprites": "8e1c14c4ba53051e47157d93d235a753",
+      "enhanced": "08202f53b44b02d0ea78fc34c67191d2",
+      "loading": "eb58ab251db00cd1ea508b41dc08a2b2",
+      "enhanced_loading": "82ff5e89b13f10a27864405403765741"
      }
     }
    ]

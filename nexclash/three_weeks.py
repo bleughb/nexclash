@@ -178,7 +178,7 @@ def store_pages(colours):
     return bytes(st)
 
 
-def hook_page(code, colours=None, figs=None, pal=None, ori0=1, gb=None, outline=0):
+def hook_page(code, colours=None, figs=None, pal=None, ori0=1, gb=None, outline=2):
     p = bytearray(8192)
     p[0x200:0x200 + len(code)] = code
     if 0x200 + len(code) > CACHE:
@@ -226,7 +226,7 @@ def hook_page(code, colours=None, figs=None, pal=None, ori0=1, gb=None, outline=
 class ThreeWeeksPatch:
     name = 'Three Weeks in Paradise figures -> hardware sprites (alt ROM stubs, page 26 at slot 0, blit without figures)'
 
-    def __init__(self, prof=None, colours=None, code=None, rom_code=None, extra_sites=(), figs=None, pal=None, ori0=1, gb=None, outline=0, outline_colour=None):
+    def __init__(self, prof=None, colours=None, code=None, rom_code=None, extra_sites=(), figs=None, pal=None, ori0=1, gb=None, outline=2, outline_colour=None):
         # outline_colour (RGB332, as Lunar Jetman's): None the game's outline (outline= 0 / 2); 0x00 black (the "Black outline"
         # toggle). Another colour needs a free palette entry, and the 4-bit sprites have none (16 of 16 in use: an entry
         # written for it would recolour the white inks or the black fill), so it is refused, not faked.
@@ -1114,7 +1114,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h_ = 32 if q['K'] >= 2 else 16
             if not any((x_, y_) in gpx for x_ in range(q['x'] - 1, q['x'] + w_ + 1) for y_ in range(q['y'] - 1, q['y'] + h_ + 1)):
                 continue
-            px = expected_layer(get, [q], patch.colours, st['mem'].banks, ori0)[0]
+            px = expected_layer(get, [q], patch.colours, st['mem'].banks, ori0, patch.outline)[0]
             hid = sum(1 for k in px if k in gpx)
             if q['pc'] == P_WAL:
                 # the owner's words: 'at least his outline or most of him stays visible': the better of all his
@@ -1564,11 +1564,11 @@ def negative_patches(patch):
     pos = code.index(bytes([0x21, 0x06, 0x1D]), k)        # LD HL,INKT+6
     c[pos + 1], c[pos + 2] = 0xF0, 0x1F                   # an empty table
     mk('fixed colours ignored', bytes(c))
-    # 13. no outline
+    # Ignore the mode byte, restoring the original white ring.
     c = bytearray(code)
-    k = sy['h_outl'] - 0x200
-    patch_at(c, [0x3E, 15], 1, 0, k)
-    mk('no outline', bytes(c))
+    k = code.index(bytes([0x3A, V_OCFG & 255, V_OCFG >> 8]), sy['h_outl'] - 0x200)
+    c[k:k + 3] = bytes([0xAF, 0, 0])
+    mk('white ring restored', bytes(c))
     # 14. no fill
     c = bytearray(code)
     k = sy['h_px'] - 0x200
@@ -1585,7 +1585,7 @@ def negative_patches(patch):
     k = sy['h_outl'] - 0x200
     pos = code.index(bytes([0x11, 0x00, 0x41]), k + 16)   # LD DE,OUTL in the ring
     c[pos + 1] = 4
-    mk('outline a row down', bytes(c))
+    out['outline a row down'] = ThreeWeeksPatch(prof, code=bytes(c), outline=1)
     # 16. the plot's palette line dropped
     c = bytearray(code)
     k = sy['h_spr'] - 0x200

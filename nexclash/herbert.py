@@ -1,5 +1,5 @@
-"""Herbert's Dummy Run, Mikro-Gen 48K: private candidate engine."""
-import collections,json,re,subprocess
+"""Herbert's Dummy Run, Mikro-Gen 48K engine 'herbert' (nxc 1.5): figures as sprites, optional Enhanced painting."""
+import collections,json,os,re,subprocess
 from pathlib import Path
 from .build import rom48,altrom_image
 from .z80tonex import Z80Snapshot
@@ -82,3 +82,160 @@ class HerbertPatch:
    if d[off:off+len(old)]!=old:raise ValueError(f'wrong code at {a:04x}')
    d[off:off+len(new)]=new;snap.banks[b]=bytes(d)
 
+
+
+# --- the engine contract (docs/ENGINE_CONTRACT.md): nexclash.py auto builds the published nxc 1.5 ------------------
+# The differential proof (replay, negatives, clock/R matrix) is the pilot's and not ported (games/herbert.md): verify
+# reports that as a failure, so a run with recordings never passes. The unit tests and negative controls below cover
+# what auto itself checks.
+LOAD_SCREEN = 'herbert_loading.scr'     # the tape's 6,912-byte screen, beside the snapshot: game data, never in this repo
+LOAD_MD5 = '9cf7ce8c786899f9aff11745d6c4a3fe'
+ENHANCED_FLAG = (13, 56)                # bank, offset: the one byte that selects the Enhanced painting at start-up
+CMP = list(range(0, 24)) + [26, 27]     # every register, R included (the pilot's replay compares R), not T / MEMPTR
+
+
+def _profile_path():
+    return ROOT / 'docs/profiles/herbert.json'
+
+
+def load_profile():
+    return json.loads(_profile_path().read_text())
+
+
+def is_herbert(snap):
+    """The Mikro-Gen 48K release: the OR plotter at 8CA3 (the profile's signature)."""
+    sg = load_profile()['signature']
+    sig = bytes.fromhex(sg['bytes'])
+    return snap.machine == '48K' and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
+
+
+def build(snapshot, out, work, screen=None, enhanced=False):
+    """One build as published: hooks assembled from this snapshot, boot and NEXLOAD check, then the loading screen
+    (6,912 bytes, when given) and DivMMC automap off. -> (patch, boot problems, (tail start, tail end))"""
+    import hashlib
+    from .z80tonex import convert, automap_off
+    from .nextboot import check
+    from .nxc import nex_banks
+    if hashlib.md5(Path(snapshot).read_bytes()).hexdigest() != load_profile()['md5']:
+        raise ValueError('snapshot MD5 does not match the main Mikro-Gen release')
+    out = Path(out)
+    patch = HerbertPatch(memory(snapshot), work, enhanced=enhanced)
+    _, tail_addr, tail, _ = convert(str(snapshot), str(out), patch=patch, quiet=True)
+    tail = (tail_addr, tail_addr + len(tail))
+    bad = check(str(out), str(snapshot), patch, tail=tail, nexload=True)
+    d = out.read_bytes()
+    if screen is not None:              # nextboot reads a .nex without a screen: checked first, then the screen added
+        if len(screen) != 6912:
+            raise ValueError('the loading screen must be 6912 bytes')
+        new = d[:10] + b'\x02' + d[11:512] + bytes(screen) + d[512:]
+        if nex_banks(new) != nex_banks(d):
+            raise ValueError('adding the loading screen changed a bank')
+        d = new
+    out.write_bytes(automap_off(d))
+    return patch, bad, tail
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """Not ported: the replay, negatives and clock/R matrix are the pilot's scripts (games/herbert.md)."""
+    return collections.Counter({'differential verifier not in the toolkit (games/herbert.md)!': 1}), {}
+
+
+def _bank_diff(a, b):
+    """{(bank, offset)} where two .nex differ (banks either lacks count whole)."""
+    from .nxc import nex_banks
+    ba, bb = nex_banks(a), nex_banks(b)
+    out = {(k, -1) for k in set(ba) ^ set(bb)}
+    for k in set(ba) & set(bb):
+        if ba[k] != bb[k]:
+            out |= {(k, i) for i, (x, y) in enumerate(zip(ba[k], bb[k])) if x != y}
+    return out
+
+
+def unit_tests(pairs):
+    """pairs: (label, default .nex, Enhanced .nex): the two differ only in the Enhanced flag (games/herbert.md: both
+    carry identical code and tables). -> Counter, failures end in '!'"""
+    c = collections.Counter()
+    for label, a, b in pairs:
+        diff = _bank_diff(a, b)
+        c['%s: default and Enhanced differ only in the flag' % label] += diff == {ENHANCED_FLAG}
+        if diff != {ENHANCED_FLAG}:
+            c['%s: default and Enhanced differ at %s!' % (label, sorted(diff)[:4])] += 1
+    return c
+
+
+def _one_byte_off(d, bank, offset):
+    """The .nex d with one byte of a bank inverted."""
+    from .nxc import nex_banks, screen_size, ORDER
+    at = 512 + screen_size(d[10]) + 16384 * [b for b in ORDER if d[18 + b]].index(bank) + offset
+    assert nex_banks(d)[bank][offset] == d[at]
+    return d[:at] + bytes([d[at] ^ 0xFF]) + d[at + 1:]
+
+
+def negative_controls(nex, z80, patch, tail, enhanced_nex):
+    """Broken builds the checks must catch: one game byte inverted (0x7000) fails the boot check the finished build
+    passes; an Enhanced build with one more byte changed fails the unit test. -> {control: caught}"""
+    from .nextboot import check
+    d = Path(nex).read_bytes()
+    neg = Path(str(nex) + '.negative')
+    neg.write_bytes(_one_byte_off(d, 5, 0x3000))
+    try:
+        boot = bool(check(str(neg), str(z80), patch, tail=tail, nexload=True)) and \
+            not check(str(nex), str(z80), patch, tail=tail, nexload=True)
+    finally:
+        neg.unlink()
+    e = _one_byte_off(Path(enhanced_nex).read_bytes(), ENHANCED_FLAG[0], ENHANCED_FLAG[1] + 1)
+    unit = any(k.endswith('!') for k in unit_tests([('negative', d, e)]))
+    return {'boot check, one byte off': boot, 'unit test, one more byte in Enhanced': unit}
+
+
+def _beside(z80, file, md5):
+    """A private input beside the snapshot -> its bytes, or None. A different file there is refused."""
+    import hashlib
+    p = Path(z80).resolve().parent / file
+    if not p.is_file():
+        return None
+    if hashlib.md5(p.read_bytes()).hexdigest() != md5:
+        raise ValueError('%s is not the original loading screen (MD5 %s)' % (file, md5))
+    return p.read_bytes()
+
+
+def auto(a, z80, name, out, say):
+    """nexclash.py auto: the published builds (default and Enhanced; each also with the loading screen when
+    LOAD_SCREEN is beside the snapshot), each boot-checked, then the unit tests and negative controls."""
+    import hashlib
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    say('Game      : %s' % name)
+    say("Engine    : herbert (Herbert's Dummy Run, Mikro-Gen 48K; nxc 1.5: default and Enhanced, figures as sprites)")
+    screen = _beside(z80, LOAD_SCREEN, LOAD_MD5)
+    if screen is None:
+        say('Loading   : no %s beside the snapshot: builds without the loading screen' % LOAD_SCREEN)
+    ok, built = True, {}
+    for label, stem, enhanced in (('Sprites', name + '_sprites', False), ('Enhanced', name + '_enhanced', True)):
+        for scr, suffix in [(None, '')] + ([(screen, '_loading')] if screen else []):
+            path = out / (stem + suffix + '.nex')
+            patch, bad, tail = build(z80, path, out / (name + '_asm'), scr, enhanced)
+            built[enhanced, suffix] = (path, patch, tail)
+            ok = ok and not bad
+            say('%-10s: %s  %s' % (label[:3] + '+scr' if scr else label, path.name, hashlib.md5(path.read_bytes()).hexdigest()))
+            say('Boot      : %s' % ('simulated, OK (registers, RAM, slots; NEXLOAD\'s printer buffer)' if not bad
+                                    else 'MISMATCH %s' % str(bad[:3])[:300]))
+    counts = unit_tests([('with screen' if s else 'no screen', built[False, s][0].read_bytes(), built[True, s][0].read_bytes())
+                         for s in sorted({s for _, s in built})])
+    fail = {k: v for k, v in counts.items() if k.endswith('!')}
+    ok = ok and not fail
+    say('Unit      : %s' % dict(counts))
+    path, patch, tail = built[False, '']
+    neg = negative_controls(path, z80, patch, tail, built[True, ''][0])
+    missed = [k for k, v in neg.items() if not v]
+    ok = ok and not missed
+    say('Negatives : %d of %d broken builds caught%s' % (len(neg) - len(missed), len(neg), '; MISSED %s' % missed if missed else ''))
+    rzxs = list(getattr(a, 'rzx', None) or [])
+    for r in rzxs:
+        c, _ = verify(patch, r)
+        say('Verify    : %s: %s' % (os.path.basename(r), dict(c)))
+    if not rzxs:
+        say('Verify    : not requested; boot evidence only (the differential proof is the pilot\'s: games/herbert.md)')
+    ok = ok and not rzxs
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

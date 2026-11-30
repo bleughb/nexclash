@@ -10,7 +10,7 @@ aircraft's shadow; depth as the original (behind scenery in front), shadows dith
 
 Build (games/cyclone.md "Phase B design"): the game's compositing runs unchanged; hooks snapshot the
 strip's scenery and figures, and around the renderer show the scenery while the figures become
-sprites (helicopter / aircraft with a 4-neighbour mask, shadows dithered). Debug hooks: PROF (T per PC
+sprites (helicopter / aircraft with enclosed paper filled, shadows dithered). Debug hooks: PROF (T per PC
 of the patched runs), KEYS (helicopter ink per render), CY_KEEP=1 (keep the hook page after a failure).
 
 Graphics (all 3 x 3 cells = 24 x 24 px, 72 bytes, column-major):
@@ -61,26 +61,15 @@ MASK_COL = 15                                # default colour of mask pixels (br
 
 
 def add_mask(p, fid):
-    """User 2026-10-21: helicopter and aircraft get a mask - every pixel 4-adjacent (no diagonals)
-    to ink, plus every pixel the mask encloses (no transparent pixel inside it), opaque (code 2).
+    """User 2026-10-21: helicopter and aircraft get a mask - only the pixels the ink encloses (no transparent pixel inside it), opaque (code 2).
     The part grows by 1 px on each side (26 x 26). Mask keys: M + figure id + line + byte."""
     ink = {(c + 1, r + 1) for c, r, *_ in p['pixels']}
     w = h = 26
-    mask = set(ink)
-    for x, y in ink:
-        mask |= {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}
-    out, todo = set(), [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
-    while todo:                                  # outside = transparent pixels reachable from the edge
-        q = todo.pop()
-        if q in out or q in mask or not (0 <= q[0] < w and 0 <= q[1] < h):
-            continue
-        out.add(q)
-        x, y = q
-        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    inside = _fill_holes(ink, w) - ink
     px = [(c + 1, r + 1, k, b, code, d) for c, r, k, b, code, d in p['pixels']]
     for y in range(h):
         for x in range(w):
-            if (x, y) not in out and (x, y) not in ink:
+            if (x, y) in inside:
                 key = 'M%s:%02d:%d' % (fid, y, x // 8)
                 px.append((x, y, key, x % 8, 2, MASK_COL))
                 p['entries'][key] = [0, 'M']
@@ -313,18 +302,12 @@ class CyclonePatch:
 # ---------------------------------------------------------------------------------------------
 
 def _fill_holes(ink, n):
-    """ink: set of (x, y) in an n x n window. -> mask = 4-dilation of ink, plus every pixel not
-    4-connected to the window border through non-mask pixels; minus nothing (ink included)."""
-    m = set(ink)
-    for x, y in ink:
-        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= q[0] < n and 0 <= q[1] < n:
-                m.add(q)
+    """Ink and enclosed paper. All paper reachable from the border stays clear."""
     out = set()
     todo = [(x, y) for x in range(n) for y in (0, n - 1)] + [(x, y) for y in range(n) for x in (0, n - 1)]
     while todo:
         q = todo.pop()
-        if q in out or q in m or not (0 <= q[0] < n and 0 <= q[1] < n):
+        if q in out or q in ink or not (0 <= q[0] < n and 0 <= q[1] < n):
             continue
         out.add(q)
         x, y = q
@@ -918,7 +901,7 @@ DECISIONS = {'engine': 'cyclone',
              'strategy': 'alt ROM stubs 0x386E + hook page 26 at slot 6 (render-time hooks)',
              'tail': '0x5D24 (0x5C78-0x5FDB untouched in the whole-game RZX); printer buffer put back '
                      '(main loop at 0x5B00)',
-             'colours': 'defaults (sprite palette 1 = black ink, 2 = white mask); no colours file yet'}
+             'colours': 'defaults (sprite palette 1 = black ink, 2 = enclosed white paper); no colours file yet'}
 
 
 def auto(a, z80, name, out, say):

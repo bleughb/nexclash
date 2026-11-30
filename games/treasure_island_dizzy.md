@@ -1,13 +1,11 @@
 # Treasure Island Dizzy (Dizzy 2, Codemasters) - TID engine, dedicated builder
 
 ## Next session
-v1.1 is on main and published (nxc 440fe60, played by Jon in JNext 2026-11-08). Main's
-own recipe rebuilds the published bytes: rework v11_default writes `_sprites_published.nex`
-(277cfbff, Enhanced's banks reserved so one .nxc header serves both) and v11_enhanced
-`_sprites_loading.nex` (31d8c232). Inputs stay local and out of this repository: the 128K
-snapshot, DIZZY2.scr, the five recordings; Enhanced also colour-source.256 and
-source-palette.pal, and rebuilds only with them. Do not repaint the approved set without
-requested edits. Open: hardware test, natural completion.
+1.5 test copy (2026-11-30, ~/nxc-test): rework v15_default = v11_default with Dizzy bright white (supersedes it);
+Enhanced v11_enhanced unchanged, now the Dizzy carried to the other Dizzy games. 1.4 (published): v11_default's
+`_sprites_published.nex` (Enhanced's banks reserved) and v11_enhanced's `_sprites_loading.nex`, each + the patch's ULA
+screen. Inputs stay local: the 128K snapshot, DIZZY2.scr, five recordings; Enhanced also colour-source.256 and
+source-palette.pal. Do not repaint the approved set without requested edits. Open: hardware test, natural completion.
 
 Historical 48K base below; the v1.1 release targets the exact 128K archive.
 Engine facts shared with Fantasy World / Magicland: games/tid_engine.md.
@@ -77,7 +75,23 @@ rebuilds them and this rework = recorded.
 - Seen: Dizzy shows light grey (Dean's palette entry), the original's cell bright white.
 - Hardware: none.
 
+## Dizzy series colours, v1.5 (2026-11-30, Jon Attree)
+- The owner's KS3 wish: one Dizzy across the series (nexclash/dizzy_series.py). Default: palette index 2 = 0xFF,
+  Dizzy bright white as the original draws him (1.4's known issue: light grey). Enhanced unchanged; its Dizzy
+  (dizzy_series.tid_frames) is carried to Fantasy World, Magicland, Prince of the Yolkfolk (exact), Spellbound,
+  Crystal Kingdom and Dizzy 1 (by alignment).
+- Results (selftest --verify --stamp 2026-11-30, stamped verified): v15_default on the five recordings IDENTICAL:
+  7,167 plots pixel-perfect, 7,138 erases, 28,512 ISR, 132 wipes, 280 bubble reads; 436 routine cases; 9 faults caught.
+  v11_enhanced re-verified unchanged.
+- Test copy ~/nxc-test/Treasure Island Dizzy 1.5 test (.nxc 1aed4bf9): the published default + the patch's ULA screen.
+
+## Painting sheet (2026-11-30)
+tid128_colour RECOLOUR (v11_enhanced), the series sheet: games/tid_engine.md. Round trip byte for byte (c5b7fe4c).
+
 ## Lessons
+- [tool recolour.pick] An engine needing a file to check (Ghosts 'n Goblins) stopped the search; now a refusal.
+- [kb lesson.carry-paint-across-series: the series' Dizzy is this game's Enhanced Dizzy, read from its colour source by
+  frame, its 15 colours sorted as tid128_colour does, so every carried game shares one palette order (observed)]
 - [local: printer ownership] ROM startup writes 0x5B89; do not expand a previously proved 0x5B00-0x5B61
   allocation to the full printer buffer. Keep the larger trampoline in the hidden ROM and prove access.
 - [local: interrupt entry] A sound call inside an ISR can also be reached by ordinary code. Preserve
@@ -113,36 +127,15 @@ rebuilds them and this rework = recorded.
 - scratch: [none: scripts stay in the pilot run folder runs/dean_treasure_island_dizzy/work]
 
 
-## Enhanced design preview (128K, 2026-11-08)
-Observed in original 128K RZX execution: object selector 0x7765, graphics offset table 0x7CF4,
-graphics base 0x7EF4; object renderer 0x7A9A clips and mirrors, with writes at 0x7BF7, 0x7C5C,
-0x7C72, 0x7C93 and 0x7CAF. Mode byte 0x7741 selects replacement, XOR or OR. The mirrored path uses
-a bit-reverse table at 0x6000; shifts are by four pixels. Colour data must follow the source bit,
-mirror and half-byte destination, not just the destination cell attribute. Observed source bytes
-all match the archive release, including scenery, objects and player frames; executable bytes are not imported.
-
-HUD text scroll at 0x75CB copies existing screen bytes; the colour representation must copy the same
-pixels. Bubble writes 0xF5DA/0xF5FA XOR into the same representation. They must not copy original
-screen bytes containing Dizzy into a player-free background. The player's mask is opaque even for
-original black ink: some source-coloured eye pixels lie there. Paint all mask-opaque pixels.
-
-The private three-room proposal uses walk3 frames 1203/6501 and water4 frame 803, captured just after
-complete player plots. Its original-colour geometry reconstruction matches the original bitmap in
-all three captures (zero differing pixels); both replays stayed in sync. This is evidence for the
-preview mapping only, not a runtime build, whole-game coverage or hardware claim. Existing recordings
-mostly revisit the first two beach/forest rooms and the seabed; later rooms still need coverage.
-
-Design direction subsequently approved: retain the default player hardware sprites; colour scenery/HUD
-through a separate colour surface while preserving the original game memory and bubble reads. Player
-colours can be built into patterns. Whole-object calls should be considered before per-byte hooks to
-avoid multiplying low-speed entry costs. Evaluate total bank usage and interrupt/pace cost before
-choosing double buffering or transfer method.
-
-DDMA review at design: graphics expansion, masks and XOR cannot be replaced by a byte transfer. The
-existing player patterns upload once at startup. No measured runtime transfer bottleneck yet, so no
-new DDMA requirement is justified at intake. Revisit after the measured hook budget; any accelerated
-transfer needs a capability gate, supported fallback and independent effects proof.
-
+## Enhanced design preview (128K, 2026-11-08; consolidated 2026-11-30)
+Objects: selector 0x7765, offset table 0x7CF4, graphics base 0x7EF4; renderer 0x7A9A clips and mirrors (writes 0x7BF7,
+0x7C5C, 0x7C72, 0x7C93, 0x7CAF; mode byte 0x7741 = replace / XOR / OR; mirror table 0x6000; 4-pixel shifts). Colour
+follows the source bit, mirror and half-byte destination, not the cell. The HUD scroll 0x75CB copies screen bytes and
+the bubbles 0xF5DA / 0xF5FA XOR: the colour surface does the same, never copying Dizzy into a player-free background.
+The player's mask is opaque even on original black ink: paint every mask-opaque pixel. The approved three-room
+proposal (walk3 frames 1203 / 6501, water4 803) reconstructed the original bitmap exactly; design: default player
+sprites kept, scenery and HUD on a separate colour surface, the original memory and bubble reads untouched. DDMA:
+expansion, masks and XOR are not byte transfers; player patterns upload once at start-up.
 
 ## Inherited R audit (2026-11-08)
 Private work/baseline_r_audit.py builds the unchanged main engine in memory and adds register 15 (R)
@@ -198,6 +191,7 @@ empty room selections: the original can fall into invalid room IDs. A discarded 
 route still passed differential checks, but is not claimed as normal-game coverage.
 
 ## Stage log
+- 2026-11-30: Dizzy series colours: default Dizzy bright white (1.5, rework v15_default); re-stamped.
 - 2026-11-08: default modernization development pass, about 25 minutes of logged development checks; one pending colour-approval
   round. Read the changed engine and verifier in full to preserve the legacy contract. Shared library
   interfaces and native checking tools reused; no other game outputs changed or shared cards written.

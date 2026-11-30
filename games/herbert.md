@@ -9,14 +9,30 @@ ENHANCED.md; v1.0 remains in REPORT-v1.0.md and PROOF.md.
 
 ## In this repo (2026-11-06)
 Techniques: detect.gameplay-screen-readers
-- Built with tools/build_herbert.py (not yet an engine in engines.py: its verifier, negatives and clock matrix are
-  the pilot's scripts, not ported; the engine contract's verify / unit_tests / CMP are the next step).
-  `tools/build_herbert.py GAME.z80 -o OUT.nex --work DIR [--enhanced] [--screen PICTURE.scr]` gives, with the tape
-  picture, byte for byte the published .nxc 1.5 --bare default (7df91b7c) and Enhanced (f568c81d): 1.3 plus bright magenta
-  ink 0xE3 -> 0xE7 (Layer 2 transparency, a real Next compares the RGB) and the automap-off start (2026-11-22).
+- An engine in engines.py since 2026-11-30 (record herberts_dummy_run, below); its verifier, negatives and clock matrix
+  are still the pilot's scripts, not ported. `tools/build_herbert.py GAME.z80 -o OUT.nex --work DIR [--enhanced]
+  [--screen PICTURE.scr]` (herbert.build) gives, with the tape picture, byte for byte the published .nxc 1.5 --bare
+  default (7df91b7c) and Enhanced (f568c81d): 1.3 plus bright magenta ink 0xE3 -> 0xE7 (Layer 2 transparency, a real
+  Next compares the RGB) and the automap-off start (2026-11-22).
 - No game pixels are stored. The paint routines' bytes and every image are read from the player's snapshot; the
   owner's figure paintings (herbert_parts.json) and the scenery paint (herbert_scenery.json) hold one colour digit
   per ink pixel of the game's image, in pixel / bit order, and the build lays them over the image it reads.
+
+## Record (2026-11-30)
+- docs/records/herberts_dummy_run.json: `nexclash.py auto` (herbert.auto) builds `NAME_sprites.nex` and
+  `NAME_enhanced.nex`, and with `herbert_loading.scr` beside the snapshot `NAME_sprites_loading.nex` and
+  `NAME_enhanced_loading.nex`: the published 1.5 default (7df91b7c) and Enhanced (f568c81d) byte for byte, from main.
+  Without the screen: 78f48913 and d845854b. `selftest.py --game herberts_dummy_run --stamp` rebuilds and checks them.
+- The screen: bytes 551-7462 of TOSEC `Herbert's Dummy Run (1985)(Mikro-Gen).tzx` (MD5 e43b1a14), MD5 9cf7ce8c,
+  the same picture as the tape d5c0df83 named under Reproduction.
+- The .nxc's nex_md5 field still names the 1.3 build (537f88c7): the patch repo's 1.4 (automap) and 1.5 (E3 -> E7)
+  rewrites changed the builds, not the field. Applying the 1.5 patch gives 7df91b7c / f568c81d.
+- auto checks: each build booted (registers, RAM, slots, NEXLOAD's printer buffer); unit test: default and Enhanced
+  differ only in the Enhanced flag (bank 13 offset 56), with and without the screen; negative controls: one game byte
+  inverted fails the boot check, one more byte changed in Enhanced fails the unit test (2 of 2 caught).
+- No differential verify: the record has no recordings. Both pilot recordings (natural 15,133 frames, rooms 15,000)
+  went with the pilot run folder on 2026-11-27 (its notes and scripts are in the owner's backup, not the .rzx files).
+  herbert.verify reports that as a failure, so `auto --rzx` never passes until it is ported.
 
 ## Family finding
 
@@ -224,6 +240,8 @@ ENHANCED.md; v1.2 evidence is retained in ENHANCED-v1.2.md.
 - [kb lesson.pace-input-timing: the native keyboard queue crosses a video boundary] Queue replay keys before the long copy window and count pace at player update 9095. Queuing at the reader itself can give one build an extra jump update.
 
 - [local: a painting can be stored without the picture it paints] colours per ink pixel in order, laid over the image read from the snapshot, gave the same build.
+- [local: the record's target (2026-11-30)] A published .nxc's nex_md5 can name an older build: patch-level rewrites (automap, E3 -> E7) changed the bytes and kept the field. Take the target from applying the patch to the game file.
+- [local: recordings kept with the run folder (2026-11-30)] Both replay recordings were deleted with the pilot run folder, so the record rebuilds but cannot replay; a published game's recordings belong in the reference folder before a run folder goes.
 
 ## Technique use
 
@@ -243,11 +261,12 @@ ENHANCED.md; v1.2 evidence is retained in ENHANCED-v1.2.md.
 ## Open
 
 Owner play: check the nappy/arms during walking and jumping, toy soldiers, icing,
-eggs, overlapping figures, stairs and the sports/cube rooms. Hardware: played fine on a real Next (owner, 2026-11-17). Generic command registration
-is separate integration work; the supplied standalone build and NXC paths are
-the reproducible deliverable here.
+eggs, overlapping figures, stairs and the sports/cube rooms. Hardware: 1.5 played by the owner on a ZX Spectrum Next
+(KS3), 2026-11-27: good. New recordings (natural play and room starts) and the pilot's replay ported as herbert.verify.
 
 ## Stage log
+
+- 2026-11-30: record herberts_dummy_run; herbert registered in engines.py (auto: both sets, loading screen, boot checks, unit test, negative controls); main rebuilds nxc 1.5 byte for byte; checked stamp.
 
 - 2026-11-05: v1.3 owner-painted solid colours, complete replay regression, native preview, byte-exact package and fresh editable sheets.
 
@@ -258,6 +277,7 @@ the reproducible deliverable here.
 
 ## Next session
 
-Start from the packaged v1.3 and the owner's play feedback. Use the new v1.3
-editable sheets for further paint edits; preserve the owner's original v1.2 PNG. Preserve this run's
-inputs and evidence; no permission to publish or write a card is implied.
+Published nxc 1.5; record herberts_dummy_run rebuilds it from main (`selftest.py REF --game herberts_dummy_run`,
+reference folder herberts_dummy_run: the snapshot and herbert_loading.scr). Next: new recordings, then the pilot's
+replay, negatives and clock/R matrix ported as herbert.verify and a verify recipe in the record. Paint edits: the v1.3
+editable sheets; preserve the owner's original v1.2 PNG.

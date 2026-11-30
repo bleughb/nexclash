@@ -1,0 +1,46 @@
+{
+ "name": "Space Harrier retail",
+ "probe": "0xBA76",
+ "start": [
+  [
+   45,
+   "s",
+   10
+  ],
+  [
+   95,
+   "s",
+   10
+  ]
+ ],
+ "play_from": 120,
+ "state": [
+  "0xFD36",
+  "0xFD5F",
+  "0xE817",
+  "0xE818"
+ ],
+ "reach": [
+  "0xE817"
+ ],
+ "dirs": [
+  "w",
+  "2",
+  "0",
+  "9"
+ ],
+ "fire": [
+  "m"
+ ],
+ "jump": [],
+ "restart": [
+  [
+   "s",
+   6
+  ]
+ ],
+ "restart_every": 320,
+ "waits": [
+  "0xB993-0xB995"
+ ]
+}
