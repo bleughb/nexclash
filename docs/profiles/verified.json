@@ -454,6 +454,30 @@
     }
    ]
   },
+  "567b14cb6be3b9cd0c30bdacbb2be0c0": {
+   "game": "Cabal",
+   "doc": "cabal.md",
+   "nex": {
+    "plain": "12002c3743a4637350f6cda2bcdaba20",
+    "sprites": "d4740a396f58db366d358833d3d0738c",
+    "loading": "61d34110ff8426f76c9ba9bf709002ef"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cabal",
+     "game": "Cabal",
+     "doc": "cabal.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "12002c3743a4637350f6cda2bcdaba20",
+      "sprites": "d4740a396f58db366d358833d3d0738c",
+      "loading": "61d34110ff8426f76c9ba9bf709002ef"
+     }
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",

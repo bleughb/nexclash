@@ -32,6 +32,12 @@
    "text": "A game that waits for FRAMES needs no limiter round its plots: the wait takes up the time.",
    "quote": "A game that waits for FRAMES needs no limiter round its plots: the wait takes up the time.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/cabal.md",
+   "text": "Boss 1 has no strip copy to repay into: the other hooks' debt made it +18.8%; windows on its own long routines (helicopter draw and restore, player draw, the 32 x 40 restore, plain XORs) brought it to +1.23%.",
+   "quote": "Boss 1 has no strip copy, so its own long routines got windows",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
