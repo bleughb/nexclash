@@ -674,8 +674,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=4, colour
         Ro, Rp, mo, mp, op = so.registers, sp.registers, so.memory, sp.memory, sp.opcodes
         H = ns.H
         nr = ns.nr
-        # Each RZX input block starts a new machine from its snapshot.
-        st['spd'] = nr[0x07]
+        nr[0x07] = st.get('spd', 0)   # a segment's new machine enters at the replay's caller speed (F8), not at 3.5 MHz
         plots = []
         smoke = []
         balls = {}

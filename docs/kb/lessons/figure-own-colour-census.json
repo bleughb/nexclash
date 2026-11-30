@@ -1,0 +1,32 @@
+{
+ "id": "lesson.figure-own-colour-census",
+ "kind": "method",
+ "claim": "To tell whether figures carry their own colour, count per draw call the figure bytes (masked or opaque writes) and the attribute writes made by the same call; a plotter with none takes the scenery ink and needs the owner's colour.",
+ "limit": "Shown on one back-buffer game whose plotters write ink after the draw; a game that colours figures from a separate pass needs that pass attributed to the figure.",
+ "evidence": [
+  {
+   "game": "games/turrican_2.md",
+   "text": "11 level recordings, 29,643 updates: enemies and objects 86,483 draws, 92.3% of their cells given the game's own colour; player, ship and shots 41,426 draws, 330,032 cells, none. The player showed 9 scenery inks in 70 captures.",
+   "quote": "The player has no colour of its own: it takes the ink of the scenery cell under it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "draw": "back-buffer",
+  "machine": "128K"
+ },
+ "next_check": "A census command could report, per plotter routine, draws, figure cells and cells given a colour by the same call.",
+ "words": [
+  "figure colour",
+  "own colour",
+  "attribute",
+  "scenery ink",
+  "census",
+  "owner rule",
+  "clash"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

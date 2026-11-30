@@ -430,7 +430,7 @@ def _parts(p, q):
     return (dy == 0 and dx in (16, 240)) or (dx == 0 and dy in (16, 240))
 
 
-def plot_pixels(get, p, colours=None, banks=None, ori0=None, outline=2):
+def plot_pixels(get, p, colours=None, banks=None, ori0=None, outline=0):
     """Yield (x, y, nibble, code) over the box: code 1 ink, 2 the game's black mask pixel, 0 otherwise: a painted
     transparent, or the added fill and outline, which the game's buffer does not have."""
     K, g = p['K'], p['g']
@@ -441,10 +441,10 @@ def plot_pixels(get, p, colours=None, banks=None, ori0=None, outline=2):
     cols, S, rows = SHAPE[K]
     masked = K & 1
     _, fill, ring, oc = figure_masks(rd, K, g, p['ink'][0])
-    if outline == 2:
-        oc = 0
-    elif outline == 1 and oc:
+    if oc and outline == 1:                           # the build's outline mode (V_OCFG, h_outl): 1 always black, 2 none
         oc = CBLACK
+    elif outline == 2:
+        oc = 0
     mirror = ori0 is not None and (get(ORIENT) != ori0 if p.get('wally') else
                                    K == 3 and 0xD680 <= g < 0xD800 and (get(NATDX) ^ NAT0) & 0x80)
     if p.get('wally') and get(SINK):
@@ -501,7 +501,7 @@ def plot_pixels(get, p, colours=None, banks=None, ori0=None, outline=2):
                 yield p['x'] + gx, p['y'] + r, n, code
 
 
-def expected_layer(get, plots, colours=None, banks=None, ori0=None, outline=2):
+def expected_layer(get, plots, colours=None, banks=None, ori0=None, outline=0):
     """Sprite layer {(x, y): palette line + nibble} and {(x, y): code} of the plots in plot order (later on top). A
     transparent pixel with no code leaves what is under it."""
     lay, code = {}, {}
@@ -1651,29 +1651,65 @@ def _verify_one(patch, r, stop, say, label):
     return not fails, st
 
 
-def negatives(rzxs, say, patch=None, epatch=None):
-    """negative_patches on the recordings that reach each case (NEG_PLAN); -> (detected, total)."""
+def _workers(n):
+    """Pool size for n replays; NEXCLASH_WORKERS=1 runs them one by one in this process (the serial run)."""
+    return max(1, min(n, int(os.environ.get('NEXCLASH_WORKERS', 0)) or os.cpu_count() or 1))
+
+
+class _Later:
+    """A serial stand-in for a pool's submit: the job runs in this process when its result is asked for."""
+    def __init__(self, fn, *args):
+        self.fn, self.args = fn, args
+
+    def result(self):
+        return self.fn(*self.args)
+
+
+def _verify_job(patch, r, stop, label):
+    """One replay (module level: a pool worker) -> (report lines, passed, its first 2 states: auto uses 2 at most)."""
+    lines = []
+    good, st = _verify_one(patch, r, stop, lines.append, label)
+    return lines, good, st[:2]
+
+
+def _negative_one(p, plan):
+    """Broken build p on plan [(rzx, frames)], the first that detects counts -> the result text (a pool worker)."""
+    res = 'NOT DETECTED'
+    for r, n in plan:
+        try:
+            c, _, _, _ = verify(p, r, stop=n or None)
+            fl = {k: v for k, v in c.items() if k.endswith('!')}
+            if fl:
+                res = 'DETECTED %s %s' % (os.path.basename(r), str(fl)[:120])
+        except Exception as e:                      # a crash of the broken build's run is a detection too
+            res = 'DETECTED %s (raised %s)' % (os.path.basename(r), type(e).__name__)
+        if res.startswith('DETECTED'):
+            break
+    return res
+
+
+def start_negatives(rzxs, patch=None, epatch=None, submit=_Later):
+    """The negatives' runs queued with submit (a pool's; default: run later in this process) -> [(name, job or None)]."""
     by = {os.path.splitext(os.path.basename(r))[0]: r for r in rzxs}
     negs = [(n, p) for n, p in negative_patches(patch or ThreeWeeksPatch()).items() if n != 'palette line dropped']
     negs.append(('palette line dropped', negative_patches(epatch or enhanced_patch())['palette line dropped']))
-    det = tot = 0
+    out = []
     for name, p in negs:
         plan = [(by[k], n) for k, n in NEG_PLAN.get(name, NEG_DEFAULT) if k in by]
-        if not plan:
+        out.append((name, submit(_negative_one, p, plan) if plan else None))
+    return out
+
+
+def negatives(rzxs, say, patch=None, epatch=None, started=None):
+    """negative_patches on the recordings that reach each case (NEG_PLAN); -> (detected, total). started: the jobs
+    start_negatives queued (default: run here, one by one); reported in NEG order whatever order they finish in."""
+    det = tot = 0
+    for name, job in (started if started is not None else start_negatives(rzxs, patch, epatch)):
+        if job is None:
             say('Negative  : %-38s not run (no recording reaches it)' % name)
             continue
         tot += 1
-        res = 'NOT DETECTED'
-        for r, n in plan:
-            try:
-                c, _, _, _ = verify(p, r, stop=n or None)
-                fl = {k: v for k, v in c.items() if k.endswith('!')}
-                if fl:
-                    res = 'DETECTED %s %s' % (os.path.basename(r), str(fl)[:120])
-            except Exception as e:                  # a crash of the broken build's run is a detection too
-                res = 'DETECTED %s (raised %s)' % (os.path.basename(r), type(e).__name__)
-            if res.startswith('DETECTED'):
-                break
+        res = job.result()
         det += res.startswith('DETECTED')
         say('Negative  : %-38s %s' % (name, res))
     return det, tot
@@ -1686,14 +1722,39 @@ def auto(a, z80, name, out, say):
     states = []
     stop = getattr(a, 'quick', None)
     rzxs = list(a.rzx or [])
-    for r in rzxs:
-        good, st = _verify_one(patch, r, stop, say, '')
-        ok = ok and good
-        states += st
-    for r in rzxs:
-        if os.path.splitext(os.path.basename(r))[0] in ENH_VERIFY:
-            good, _ = _verify_one(epatch, r, stop, say, 'Enhanced ')
+    # every replay (default build, Enhanced, the negatives) in one pool, reported in the serial order; only the
+    # unit tests wait for the replays (they take the first states collected)
+    jobs = [(patch, r, '') for r in rzxs] + [(epatch, r, 'Enhanced ') for r in rzxs
+                                             if os.path.splitext(os.path.basename(r))[0] in ENH_VERIFY]
+    nneg = len(negative_patches(patch)) if rzxs and not stop else 0
+    nw = _workers(len(jobs) + nneg)
+    import concurrent.futures
+    pool = concurrent.futures.ProcessPoolExecutor(nw) if nw > 1 else None
+    submit = pool.submit if pool else _Later
+    try:
+        done = [None] * len(jobs)
+        for i in sorted(range(len(jobs)), key=lambda i: -os.path.getsize(jobs[i][1])):     # the longest first
+            done[i] = submit(_verify_job, jobs[i][0], jobs[i][1], stop, jobs[i][2])
+        started = start_negatives(rzxs, patch, epatch, submit) if nneg else None
+        for i in range(len(jobs)):
+            lines, good, st = done[i].result()
+            for line in lines:
+                say(line)
             ok = ok and good
+            if not jobs[i][2]:
+                states += st
+        ok = _auto_tail(ok, patch, epatch, rzxs, stop, states, started, say)
+    except BaseException:
+        if pool:
+            pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    if pool:
+        pool.shutdown()
+    return ok
+
+
+def _auto_tail(ok, patch, epatch, rzxs, stop, states, started, say):
+    """auto after the replays: unit tests on the states, the negatives' results, the result line."""
     if states:
         u, f = unit_tests(patch, states[:2])
         uf = {k: v for k, v in u.items() if k.endswith('!')}
@@ -1707,7 +1768,7 @@ def auto(a, z80, name, out, say):
             ok = ok and hit
             say('Unit neg. : %-38s %s' % (n, 'DETECTED %s' % [k for k in nu if k.endswith('!')] if hit else 'NOT DETECTED'))
     if rzxs and not stop:
-        det, tot = negatives(rzxs, say, patch, epatch)
+        det, tot = negatives(rzxs, say, patch, epatch, started)
         ok = ok and det == tot
         say('Negatives : %d of %d DETECTED' % (det, tot))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
