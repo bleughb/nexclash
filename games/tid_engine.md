@@ -37,6 +37,11 @@ Per game (all verified; full maps in the *_dizzy*.json profiles):
 | printer buffer | free | free | USED (bit-reverse table for mirrored objects) |
 | ROM used | - | no | no |
 | stack | - | SP 0x5FF2 | SP 0xA2F9, low-water 0xA2BD, code below it |
+Colours: Dizzy's sprite palette is index 1 black, index 2 his white, which Dean's set-up (templates.json `setup`,
+dizzy_patch.SETUP) writes 0xB6, 5/7 grey; the originals draw him bright white. Since 2026-11-30 the published reworks
+write 0xFF (nexclash/dizzy_series.py, NEXCLASH_DIZZY_WHITE=1; Dean's 48K builds unchanged). The 39 frames of all four
+games are byte-identical, so Treasure Island's Enhanced Dizzy (Jao Paulo, Spec256) carries whole to Fantasy World,
+Magicland and Prince of the Yolkfolk (NEXCLASH_DIZZY_COLOURS); the Yolkfolk are objects on the ULA in every build.
 Game quirks: Fantasy World byte 62569=255 enables Kempston (use the keyboard snapshot);
 Fantasy World and Dizzy 1 execute `LD R,A`; Magicland's object plotter self-modifies
 36775 (NOP/XOR (HL)) and 36772 (JP 36795 = mirrored path via 0x5B00 table).
