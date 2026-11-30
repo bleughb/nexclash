@@ -1,8 +1,8 @@
 # Engine contract
 
 Start with tools/templates/verify_contract.py (CMP_R, measured coverage, stable case reruns).
-Exact where cheap; PLAYBOOK 6 permits evidence-backed exceptions. Record affected state, consumers,
-replay treatment and limits before adapting comparisons. Supplied-R replay also needs natural-play
+Exact where cheap; PLAYBOOK 6 permits evidence-backed exceptions (record state, consumers, replay
+treatment and limits first). Supplied-R replay also needs natural-play
 validation. doccheck checks REQUIRED names, not behaviour.
 
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
@@ -33,8 +33,9 @@ OPTIONAL for legacy engines; new engines must provide colour sheets and recolour
 | `boot_check(nex, z80, patch)` | 128K builds: the engine's own boot check (nextboot.check is 48K only) |
 | `DECISIONS` | stored build facts for `auto --decisions` (docs/records `rebuild.decisions`) |
 | `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | patched-instruction interiors (no jumps into them), tail and hook addresses |
+| `delivery_tests(start, tapes)` | a tape route (outputs.json `tape`): start + TAP1 alone (no SIT1) loads every level, no tape prompt; negatives fail; selftest |
 
-In `auto`, default only unset publisher/colours_by/fix_label; preserve overrides. Metadata leaves NEX bytes unchanged.
+`auto` sets only unset publisher/colours_by/fix_label; metadata leaves NEX bytes as built.
 
 Outputs (nxcout.manifest): `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading].nex`,
 `NAME.nex` plain; others, toggles: `NAME_outputs.json`. Tape sets: snapshot = start state, `a.tape` ->
@@ -60,19 +61,18 @@ loader addresses through `rom_paths_known`.
 asm/lib/hlib_*.asm + nexclash/hooklib.py. Hooks: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
 (default), HLIB_IFF_DI/_EI; pace: hlib_pace_wait; sprites: hlib_pc_upload +
 hlib_commit. unit_tests: `hooklib.every_site`, `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
-Unused parts: games/<game>.md. See ENGINE_TEMPLATES.
+See ENGINE_TEMPLATES.
 
 ## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
 At each RZX hook site, copy state, run original and patched code to return (`simpool.machine`),
 compare CMP, memory and sprite pixels; keep 5 failures per key. Count site writes and jumps into
 INTERIORS (a site whose first instruction is 1 byte: the original itself runs the next bytes - count
 them against the site's own count, SEQUELS; Fireman, Cauldron). Hook asm may use Z80N: the verifier installs it with `z80n.install(sim, nextreg)`.
-A hook wrapping a routine meets the original at its CALLER return (Cauldron 0x6357).
-Skip nested sites until then (Cauldron `span`) or they are applied twice.
-Return shortcut (Nemesis): push a trampoline and run the original routine. Verify the
-full patched path for the first N calls, then the trampoline from the original RET state.
-`simpool.machine` keeps ONE simulator per slot: concurrent original/patched instances
-need distinct names or the second resets the first.
+A hook wrapping a routine meets the original at its CALLER return (Cauldron 0x6357);
+skip nested sites until then (`span`) or they apply twice.
+Return shortcut (Nemesis): push a trampoline, run the original routine; verify the full patched
+path for the first N calls, then the trampoline from the original RET state.
+`simpool.machine` keeps ONE simulator per slot: name concurrent instances apart.
 
 ## Record (docs/records/<record>.json)
 Fields: nexclash/records.py; new-engine feasibility: docs/LEARNING.md 6. `python -m nexclash.records

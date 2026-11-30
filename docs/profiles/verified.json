@@ -2665,7 +2665,10 @@
    "doc": "r_type.md",
    "nex": {
     "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-    "loading": "0d89f7d7f57f068dd627187a39574f3a"
+    "loading": "0d89f7d7f57f068dd627187a39574f3a",
+    "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
+    "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+    "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
    },
    "proof": "not differential",
    "variants": [
@@ -2677,7 +2680,10 @@
      "proof": "not differential",
      "nex": {
       "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-      "loading": "0d89f7d7f57f068dd627187a39574f3a"
+      "loading": "0d89f7d7f57f068dd627187a39574f3a",
+      "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
+      "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+      "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
      }
     }
    ]
