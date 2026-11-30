@@ -757,7 +757,7 @@
       "--altrom-fill",
       "whole"
      ],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework series (the published .nxc 1.4))",
      "nex": {
       "plain": "7714c95e4d1c43d37f7b7e292770274a",
       "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
@@ -769,6 +769,29 @@
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
+    },
+    {
+     "record": "dizzy1 rework series",
+     "game": "Dizzy: The Ultimate Cartoon Adventure",
+     "doc": "dizzy_ultimate_cartoon_adventure.md",
+     "args": [
+      "--altrom-fill",
+      "whole"
+     ],
+     "proof": "differential",
+     "nex": {
+      "plain": "7714c95e4d1c43d37f7b7e292770274a",
+      "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
+      "enhanced": "38650f5b7ab5d180e6095aca396cb003",
+      "sprites_loading": "ae15c5dd8e030291febaf13a20a7d1a5",
+      "enhanced_loading": "be4033172f6e3f53888598b35f836397"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+     }
     }
    ]
   },
@@ -779,17 +802,48 @@
     "plain": "11d43878aaea551e4ddc10f76a6b5b38",
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
    "variants": [
     {
      "record": "dizzy5",
      "game": "Spellbound Dizzy (Dizzy V)",
      "doc": "spellbound_dizzy.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
      "nex": {
       "plain": "11d43878aaea551e4ddc10f76a6b5b38",
       "sprites": "3c676bbdae0b762d244240c14da11110"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "25562eb845a32c3eee27abacafb19621"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_WHITE": "1"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11_enhanced",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "572dced2b61fdf043c2171452879faa3"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
      }
     }
    ]
