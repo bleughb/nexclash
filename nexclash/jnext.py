@@ -160,11 +160,12 @@ class Script:
         for t, keys, held in sched:
             self.hold(t, keys, held, when)
 
-    def update_input(self, sched, probe, counter='u'):
+    def update_input(self, sched, probe, counter='u', guard=''):
         """Input keyed to game updates: two builds of different pace see the same keys at the same update."""
+        when = guard + ' and' if guard else ' when'
         for t, keys, held in sched:
-            self.rule('on execute %d when %s == %d do\n%send\n' % (probe, counter, t + 1, down(keys)))
-            self.rule('on execute %d when %s == %d do\n%send\n' % (probe, counter, t + 1 + held, up(keys)))
+            self.rule('on execute %d%s %s == %d do\n%send\n' % (probe, when, counter, t + 1, down(keys)))
+            self.rule('on execute %d%s %s == %d do\n%send\n' % (probe, when, counter, t + 1 + held, up(keys)))
 
     def start_line(self, prog):
         pc = nex_pc(prog)
