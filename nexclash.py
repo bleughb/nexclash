@@ -229,7 +229,7 @@ def _cmd_auto(a):
     pin = _record_pin(z80, a)
     frozen = pin is not None and not getattr(a, 'altrom_fill', None)
     _AUTO.update(rzx=[] if getattr(a, 'decisions', None) or frozen else list(a.rzx or []),
-                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen)
+                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None)
     _CHECKS.clear()
     if frozen:
         runchecks.add(_CHECKS, 'rom_paths', 'waived', 'record %s pin: %s' % (pin['name'], pin['pin'].get('note', '')),
@@ -243,6 +243,7 @@ def _cmd_auto(a):
     if eng_mod is None and getattr(a, 'tape', None):            # tape sets: only an engine that reads them takes --tape
         sys.exit('Error: --tape given, but no engine that builds from tapes recognises %s (nexclash/tapeset.py)' % z80)
     if eng_mod is not None:
+        _AUTO['unpacked_pc'] = getattr(eng_mod, 'UNPACKED_PC', None)
         ok = eng_mod.auto(a, z80, name, out, say)
         finished = _finish(out, name, rep)
         return finished and ok is not False
@@ -600,7 +601,8 @@ def _rom_paths(out, rep):
     t = time.time()
     try:
         known = _rom_paths_known(_AUTO.get('z80'))
-        res = nextboot.rom_paths(nexes, rzxs, stop=quick, z80=_AUTO.get('z80'), known=known)
+        res = nextboot.rom_paths(nexes, rzxs, stop=quick, z80=_AUTO.get('z80'), known=known,
+                                 unpacked_pc=_AUTO.get('unpacked_pc'))
     except Exception as e:                  # noqa: BLE001 - the check never ends auto (Knight Tyme, 2026-11-04)
         import traceback
         tb = traceback.extract_tb(e.__traceback__)[-1]
