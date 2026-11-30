@@ -87,8 +87,8 @@
   "engine_col": "dynamite_dan_2 (dynamite_dan_2.md)",
   "build": "dynamite_dan_2_sprites.nex (Dan as overlay sprites in bright cyan; enemies keep their own colours on the ULA)",
   "software": "replay IDENTICAL (90,624 frames, 37,640 plots); unit cases incl. four CPU speeds; 10 negatives detected; JNext pace -0.11%, no flicker, 15-minute soak clean",
-  "hardware": "none",
-  "next": "owner play of the 1.0 test copy"
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc Dynamite Dan II 1.0 (c23e222; checked by the owner in OverSpec 2026-11-30, good). Next: a colour round with what it shares with Dynamite Dan (owner, 2026-11-30); 1.0 on a Spectrum Next; the reference files into specnext (held while specnext is public)."
  },
  "checks": [
   "asm2profile:dynamite_dan_2"
