@@ -9,6 +9,7 @@ from .simrun import addr_view
 
 CMP = CMP_R
 TAIL_ADDR = 0x5C00
+ORIGINAL_MD5 = "41946de3d125e1ebc1f817383a1a1565"
 
 # Self-modified SP operands are in the plotters' epilogues, outside these sites.
 SITES = (
@@ -98,6 +99,172 @@ def atlas(memory, poses):
     return bytes(state), bytes(patterns)
 
 
+RECOLOUR = {
+    "game": "road_runner", "output": "enhanced", "colours": "docs/profiles/road_runner_colours.json",
+    "clear": True, "note": "Road Runner painted paper. Black strokes and mask holes come from the tape.",
+}
+
+
+def _geometry(painting):
+    return [(int(a, 16), int(w), int(h)) for a, w, h in (row.split() for row in painting["paper"])]
+
+
+def colour_identity(peek):
+    from hashlib import md5
+
+    painting = load_profile()["painting"]
+    poses = sorted(_geometry(painting))
+    words = sorted({p for a, w, h in poses for p in range(a, a + 2*w*h, 2)})
+    geometry = b"".join(a.to_bytes(2, "little") + bytes((w, h)) for a, w, h in poses)
+    return dict(painting["identity"],
+                geometry=md5(geometry).hexdigest(),
+                inputs=md5(bytes(peek(p+i) for p in words for i in (0, 1))).hexdigest())
+
+
+def nex_peek(nex):
+    from .recolour import banks
+    b = banks(nex)
+    if not {0, 2, 5, 12, 13} <= b.keys():
+        raise ValueError("Missing Road Runner game or display banks")
+    return (bytes(16384) + b[5] + b[2] + b[0]).__getitem__
+
+
+def _pose_colours(memory, painting, cmap):
+    """Resolve source-word overrides against each pose's fixed sheet defaults."""
+    poses = list(painting["paper"])
+    swatches = painting["swatches"]
+    used = set()
+    colours = {}
+    for key, (a, w, h) in zip(poses, _geometry(painting)):
+        paper = painting["paper"][key]
+        pixels = bytearray(w*h*8)
+        for i in range(w*h):
+            at = a + 2*i
+            mask, ink = memory[at:at+2]
+            word = f"{at:04X}"
+            entry = cmap.get(word)
+            if entry is not None:
+                used.add(word)
+                if entry[:2] != [mask*256+ink, "mi"] or len(entry[2]) != 8:
+                    raise ValueError(f"Paint does not match source word {word}")
+            for x in range(8):
+                bit = 128 >> x
+                colour = 1 if ink & bit else (0 if mask & bit else paper)
+                if entry:
+                    override = entry[2][x]
+                    clear = len(entry) > 3 and entry[3] & bit
+                    if not 0 <= override < len(swatches):
+                        raise ValueError(f"Unknown swatch at {word}")
+                    if (override or clear) and (mask | ink) & bit:
+                        raise ValueError(f"Paint changes a protected mask hole or ink stroke at {word}")
+                    colour = 0 if clear else override or colour
+                pixels[8*i+x] = colour
+        colours[key] = pixels
+    if used != cmap.keys():
+        raise ValueError("Paint contains a source address outside the pose directory")
+    return colours
+
+
+def _palette_banks(colours, swatches, state):
+    """Assign whole poses to 4bpp palettes. Pen zero is clear and pen one is black."""
+    members = {key: {1} | (set(pixels) - {0}) for key, pixels in colours.items()}
+    banks = []
+    selectors = {}
+    for key in sorted(colours, key=lambda k: (len(members[k]), k), reverse=True):
+        needed = members[key]
+        if len(needed) > 15:
+            raise ValueError(f"{key} needs more than 15 opaque pens")
+        fits = [(len(b | needed), i) for i, b in enumerate(banks) if len(b | needed) <= 15]
+        idx = min(fits)[1] if fits else len(banks)
+        if idx == len(banks):
+            banks.append(set())
+        banks[idx].update(needed)
+        selectors[key] = idx
+    if len(banks) > 15:
+        raise ValueError("Paint exceeds the 15 pose palettes")
+    pens = []
+    for idx, palette in enumerate(banks):
+        entries = [0, *sorted(palette)]
+        pens.append({v: i for i, v in enumerate(entries)})
+        pos = 0x1900 + idx*16
+        state[pos:pos+len(entries)] = bytes(swatches[v] for v in entries)
+    state[0x19f2] = 255  # fallback for live graphics outside the sheet: black ink, white paper
+    return selectors, pens
+
+
+def _paint(memory, profile, cmap):
+    """Pack only paper pens. At boot the player's tape supplies ink, holes and padding."""
+    painting = profile["painting"]
+    if colour_identity(memory.__getitem__) != painting["identity"]:
+        raise ValueError("Road Runner graphics or pose geometry differs from the painting")
+    poses = list(painting["paper"])
+    colours = _pose_colours(memory, painting, cmap)
+    state, patterns = map(bytearray, atlas(memory, poses))
+    selectors, pens = _palette_banks(colours, painting["swatches"], state)
+    state[0x4e] = 1      # first tile in the boot expansion
+    stream = bytearray()
+    tile = 0
+    for index, (key, (a, w, h)) in enumerate(zip(poses, _geometry(painting))):
+        idx = selectors[key]
+        pos = 0x1c00 + index*2
+        state[pos:pos+2] = (tile+1).to_bytes(2, "little")
+        for top in range(0, h, 16):
+            for col in range(w):
+                paper_pens = []
+                for y in range(top, min(top+16, h)):
+                    i = y*w + (w-1-col if y & 1 else col)
+                    for x in range(8):
+                        at = tile*128 + (y-top)*8 + x//2
+                        shift = 0 if x & 1 else 4
+                        if (patterns[at] >> shift) & 15 == 2:
+                            pen = pens[idx][colours[key][8*i+x]]
+                            paper_pens.append(pen)
+                            patterns[at] = (patterns[at] & ~(15 << shift)) | pen << shift
+                paper_pens.append(0)
+                data = bytes(u*16+v for u, v in zip(paper_pens[::2], paper_pens[1::2]))
+                if len(stream) < 8192 < len(stream)+len(data):
+                    stream.extend(bytes(8192-len(stream)))
+                ptr = 0x1500+tile*2
+                state[ptr:ptr+2] = len(stream).to_bytes(2, "little")
+                stream.extend(data)
+                state[0x1300+tile] = idx << 4
+                tile += 1
+    if tile > 512 or len(stream) > 16384:
+        raise ValueError("Paint exceeds the private tile directory or paper pen pages")
+    extension = bytes.fromhex(profile["hooks"]["extension"])
+    state[0x1a00:0x1a00+len(extension)] = extension
+    stream = stream.ljust(16384, b"\0")
+    return state[:8192]+stream[8192:], stream[:8192], bytes(patterns), colours
+
+
+def recolour(nex, cmap):
+    from hashlib import md5
+    from .recolour import banks, splice
+    profile = load_profile()
+    peek = nex_peek(nex)
+    memory = bytes(peek(i) for i in range(65536))
+    b = banks(nex)
+    base = RoadRunnerPatch()
+    if any(memory[a:a+len(new)] != new for a, _, new in base.sites):
+        raise ValueError("Road Runner hook sites differ")
+    rom = bytes.fromhex(profile["hooks"]["rom"])
+    painted = bytes.fromhex(profile["hooks"]["painted"])
+    if b[12][0x400:0x400+len(rom)] not in (rom, painted):
+        raise ValueError("Road Runner hook ROM differs")
+    original_state, _ = atlas(memory, profile["poses"])
+    original_page = b[12][:0x400] + rom + b[12][0x400+len(rom):8192] + bytes(8192)
+    blank, _ = splice(nex, {12:original_page, 13:original_state})
+    if md5(blank).hexdigest() != ORIGINAL_MD5:
+        raise ValueError("Not the published full-tape Road Runner build")
+    if cmap:
+        state, stream, _, _ = _paint(memory, profile, cmap)
+        page = original_page[:0x400] + painted + original_page[0x400+len(rom):8192] + stream
+        out, changed = splice(nex, {12:page, 13:state})
+    else:
+        out, changed = splice(nex, {12:original_page, 13:original_state})
+    return out, {"banks changed": changed}
+
+
 class RoadRunnerPatch:
     name = "Road Runner 128K hardware sprites"
     uses_printer_buffer = True
@@ -106,15 +273,16 @@ class RoadRunnerPatch:
     setup_call = 0xD000
     hook_page_data = b""
 
-    def __init__(self):
+    def __init__(self, cmap=None):
+        self.cmap = cmap or {}
         profile = load_profile()
         hooks = profile["hooks"]
         symbols = {k: int(v, 16) for k, v in hooks["syms"].items()}
-        self.poses = profile["poses"]
+        self.poses = list(profile["painting"]["paper"]) if self.cmap else profile["poses"]
         self.slot1 = (24, symbols["rom_end"])
         self.altrom = (0x2400, symbols["rom_end"] + 20)
         self.page = bytearray(8192)
-        code = bytes.fromhex(hooks["rom"])
+        code = bytes.fromhex(hooks["painted" if self.cmap else "rom"])
         self.page[0x400 : 0x400 + len(code)] = code
         self.stub_extra = bytes.fromhex(hooks["setup"])
         self.sites = []
@@ -129,7 +297,15 @@ class RoadRunnerPatch:
         if not snap.is128 or snap.port7ffd != 0x10:
             raise ValueError("Road Runner requires the full 128K start in bank 0")
         memory = bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[0]
-        state, patterns = atlas(memory, self.poses)
+        stream = bytes(8192)
+        self.truth_colours = {}
+        if self.cmap:
+            state, stream, patterns, self.truth_colours = _paint(memory, load_profile(), self.cmap)
+        else:
+            state, patterns = atlas(memory, self.poses)
+        if self.truth_colours:
+            swatches = load_profile()["painting"]["swatches"]
+            self.truth_colours = {k: tuple(swatches[i] if i else -1 for i in v) for k, v in self.truth_colours.items()}
         bank = bytearray(snap.banks[0])
         for address, old, new in self.sites:
             offset = address - 0xC000
@@ -140,12 +316,12 @@ class RoadRunnerPatch:
         regs = z80tonex.build_tail(snap, TAIL_ADDR, self.slot1, True)[3]
         pos = self.slot1[1] - 0x2000
         self.page[pos : pos + len(regs)] = regs
-        self.extra_banks = {12: bytes(self.page) + bytes(8192), 13: state, 14: bytes(16384)}
+        self.extra_banks = {12: bytes(self.page) + stream, 13: state, 14: bytes(16384)}
         self.expected_atlas = patterns
 
 
-def build(z80, dest):
-    patch = RoadRunnerPatch()
+def build(z80, dest, cmap=None):
+    patch = RoadRunnerPatch(cmap)
     z80tonex.convert(str(z80), str(dest), patch=patch)
     path = Path(dest)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
@@ -190,9 +366,10 @@ class HookMachine:
         self.mem = self.sim.memory
         self.mem[:16384] = nextboot.alt_image(patch)
         self.state = bytearray(patch.extra_banks[13][:8192])
-        self.pages = {28: bytearray(8192), 29: bytearray(8192)}
+        self.pages = {25: patch.extra_banks[12][8192:], 27: patch.extra_banks[13][8192:], 28: bytearray(8192), 29: bytearray(8192)}
         for i in range(0, len(patch.expected_atlas), 8192):
             self.pages[32 + i // 8192] = patch.expected_atlas[i : i + 8192].ljust(8192, bytes(1))
+        self.state[0x59] = 32 + len(patch.expected_atlas) // 8192  # final boot atlas page
         self.mapped = {2: 10, 3: 11}
         self.palette = bytearray(256)
         self.palette_index = 0
@@ -311,14 +488,13 @@ class HookMachine:
                 continue
             t = tile[y0 - y : y1 - y, x0 - x : x1 - x]
             area = pixels[y0:y1, x0:x1]
-            for index in (1, 2):
-                rgb = self.palette[(a[2] & 0xF0) + index]
-                area[t == index] = SPECTRUM_RGB332.index(rgb) if rgb in SPECTRUM_RGB332 else 256 + rgb
-            area[t > 2] = 32 + t[t > 2]
+            visible = t != 0
+            palette = np.frombuffer(self.palette, "u1", 16, a[2] & 0xf0)
+            np.copyto(area, palette[t], where=visible)
         return pixels
 
 
-def _truth(pixels, pc, source):
+def _truth(pixels, pc, source, painted=None):
     """Pixel ownership from the game's source words and its two address layouts."""
     r = source.registers
     mem = source.memory
@@ -337,6 +513,7 @@ def _truth(pixels, pc, source):
         h = r[2] & 254
         w = 5 if pc in (0xE62E, 0xE6BE) else (2 if pc in (0xE688, 0xE734) else 3)
     src = r[6] * 256 + r[7]
+    pose = painted.get(f"{src:04X} {w} {h}") if painted else None
     limit = 31 if direct else 29 - (mem[0x5B13] & 1)
     cy = min((y & 127) + h // 2 + (0 if direct else 8), 191 if direct else 135)
     cx = max(2, min((x + w // 2) % 32, limit))
@@ -370,10 +547,15 @@ def _truth(pixels, pc, source):
             mask, ink = mem[addr], mem[addr + 1]
             for bit in range(8):
                 flag = (1 << bit) if mirror else (128 >> bit)
-                if ink & flag:
-                    pixels[yy, col * 8 + bit] = ink_colour
+                if pose is not None:
+                    k = 8*(row*w+word) + (7-bit if mirror else bit)
+                    rgb = pose[k]
+                    if rgb >= 0:
+                        pixels[yy, col*8+bit] = rgb
+                elif ink & flag:
+                    pixels[yy, col * 8 + bit] = SPECTRUM_RGB332[ink_colour]
                 elif not mask & flag:
-                    pixels[yy, col * 8 + bit] = colour
+                    pixels[yy, col * 8 + bit] = SPECTRUM_RGB332[colour]
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -424,7 +606,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             clean = bytes(s.memory[0x4000 + i] for i in PANEL)
             region = PANEL
         if pc in FIGURES:
-            _truth(pixels, pc, s)
+            _truth(pixels, pc, s, patch.truth_colours)
         if pending:
             entry, ends, regs = pending
             if pc not in ends:
@@ -581,7 +763,7 @@ def unit_tests(patch, z80):
             sample = run(0xE59E)
             run(0xE3D2)
             expected = np.full((192, 256), -1, dtype=np.int16)
-            _truth(expected, 0xE59E, sample)
+            _truth(expected, 0xE59E, sample, patch.truth_colours)
             differs = np.any(expected != hm.picture())
             if bool(differs) != damage or hm.device.nr[7] != speed:
                 failures.append((live, damage, speed, bool(differs), hm.device.nr[7]))
@@ -599,7 +781,7 @@ TRAINERS = (
 )
 
 
-def tape_patch(tape_path, start, base, destination):
+def tape_patch(tape_path, start, base, destination, enhanced):
     """Reconstruct all eight banks from the full tape, then test each menu combination."""
     from hashlib import md5
     from itertools import product
@@ -640,10 +822,11 @@ def tape_patch(tape_path, start, base, destination):
     title = "Road Runner and Wile E. Coyote"
     info = dict(
         title=title,
-        version="1.0",
+        version="1.1",
         build_screen="430",
         publisher="Hi-Tec Software",
-        changes="Figures use hardware sprites with the original ink and paper colours.",
+        changes="Original hardware sprites plus optional painted colours for all 137 poses.",
+        enhanced_1="Painted Road Runner, Coyote, vehicles, gadgets and film cels.",
         trainers_played="Four optional trainers. The capture branch preserves the lives counter.",
         cheats_source="Original archive POKEs with corrected capture flags. Full starting energy uses the game cap of 47.",
     )
@@ -654,6 +837,7 @@ def tape_patch(tape_path, start, base, destination):
         info,
         start=str(start),
         trainer_blocks=blocks,
+        colours={"Enhanced": str(enhanced)},
     )
     cipher, fields = nxc.check_key(patch, tape)[:2]
     fields = [
@@ -666,15 +850,22 @@ def tape_patch(tape_path, start, base, destination):
         or nxc.apply(patch, game=tape) != expected
     ):
         raise ValueError("Untrained tape build mismatch")
+    enhanced_image = Path(enhanced).read_bytes()
     for flags in product((False, True), repeat=len(TRAINERS)):
         chosen = [i + 1 for i, on in enumerate(flags) if on]
         bank = bytearray(banks[0])
+        plain_bank = bytearray(snapshot[0])
         for i in chosen:
             for address, _, value in TRAINERS[i - 1][1]:
                 bank[address - 0xC000] = value
-        got = nxc.apply(patch, game=tape, chosen=chosen)
-        if got[:512] != expected[:512] or nxc.nex_banks(got) != {**banks, 0: bytes(bank)}:
-            raise ValueError(f"Trainer combination mismatch: {chosen}")
+                plain_bank[address - 0xC000] = value
+        unfixed = nxc.original_with_pokes(patch, tape, chosen)
+        if nxc.Z80Snapshot(unfixed).banks != {**snapshot, 0: bytes(plain_bank)}:
+            raise ValueError(f"Original game and trainers mismatch: {chosen}")
+        for choice, image in ((None, expected), ("Enhanced", enhanced_image)):
+            got = nxc.apply(patch, game=tape, chosen=chosen, colours=choice)
+            if got[:512] != image[:512] or nxc.nex_banks(got) != {**nxc.nex_banks(image), 0: bytes(bank)}:
+                raise ValueError(f"Menu combination mismatch: {choice}, {chosen}")
     Path(destination).write_bytes(patch)
     return len(patch)
 
@@ -690,13 +881,20 @@ def auto(a, z80, name, out, say):
     sprites = Path(out) / (name + "_sprites.nex")
     z80tonex.convert(str(z80), str(plain), tail_req=TAIL_ADDR, keep_printer_buffer=True)
     plain.write_bytes(z80tonex.automap_off(plain.read_bytes()))
-    patch = build(z80, sprites)
+    original = build(z80, sprites)
+    if md5(sprites.read_bytes()).hexdigest() != ORIGINAL_MD5:
+        raise ValueError("Default differs from published 1.0")
+    enhanced = Path(out) / (name + "_enhanced.nex")
+    from . import coloursheet, recolour as rc
+    colour_file = rc.build_colours_path(_profile_path().with_name("road_runner_colours.json"))
+    patch = build(z80, enhanced, coloursheet.load(colour_file))
     say("Plain     : " + plain.name)
     say("Sprites   : " + sprites.name)
-    bad = boot_check(plain, z80) + boot_check(sprites, z80, patch)
+    say("Enhanced  : " + enhanced.name)
+    bad = boot_check(plain, z80) + boot_check(sprites, z80, original) + boot_check(enhanced, z80, patch)
     ok = not bad
     say(
-        "Boot      : simulated plain and sprites, normal loader and NEXLOAD, all eight banks, registers and pattern expansion: "
+        "Boot      : simulated plain, original sprites and enhanced sprites, normal loader and NEXLOAD, all eight banks, registers and pattern expansion: "
         + ("OK" if ok else "MISMATCH " + str(bad[:5]))
     )
     checked, failures = unit_tests(patch, z80)
@@ -725,9 +923,9 @@ def auto(a, z80, name, out, say):
         supplied = getattr(a, "tape", []) or [Path(z80).with_name(TAPE_NAME)]
         if len(supplied) != 1 or not Path(supplied[0]).is_file():
             raise ValueError("Pass the full [48-128K] TZX with --tape to build the Road Runner NXC")
-        destination = Path(out) / "Road Runner and Wile E. Coyote 1.0.nxc"
-        size = tape_patch(supplied[0], z80, sprites, destination)
-        say(f"NXC       : {destination.name}, {size} bytes, default and 16 trainer selections checked")
+        destination = Path(out) / "Road Runner and Wile E. Coyote 1.1.nxc"
+        size = tape_patch(supplied[0], z80, sprites, destination, enhanced)
+        say(f"NXC       : {destination.name}, {size} bytes, all 48 menu selections checked")
         a.no_nxc = True  # the generic snapshot packager would use a different player file
     say("Result    : " + ("PASSED" if ok else "FAILED"))
     return ok

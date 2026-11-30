@@ -2229,7 +2229,8 @@
    "doc": "road_runner.md",
    "nex": {
     "plain": "0b1500112af17ef8c1bc490cdde1bff2",
-    "sprites": "41946de3d125e1ebc1f817383a1a1565"
+    "sprites": "41946de3d125e1ebc1f817383a1a1565",
+    "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
    },
    "proof": "differential",
    "variants": [
@@ -2241,7 +2242,8 @@
      "proof": "differential",
      "nex": {
       "plain": "0b1500112af17ef8c1bc490cdde1bff2",
-      "sprites": "41946de3d125e1ebc1f817383a1a1565"
+      "sprites": "41946de3d125e1ebc1f817383a1a1565",
+      "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
      }
     }
    ]

@@ -40,7 +40,8 @@
  ],
  "data": [
   "asm/road_runner_hooks.asm",
-  "docs/profiles/road_runner.json"
+  "docs/profiles/road_runner.json",
+  "docs/profiles/road_runner_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -65,7 +66,7 @@
   ],
   "auto_record": false,
   "minutes": 8,
-  "note": "Full game from the title through eight scenes. Compare registers including R, logical game writes, scenery, and hardware pixels at each presentation. Run the setup against both loaders."
+  "note": "Full eight-scene replay. Compare Enhanced pixels, clean scenery, logical writes and registers at every presentation. Boot both colour modes via both loaders and check the painted atlas."
  },
  "outputs": {
   "plain": {
@@ -75,6 +76,10 @@
   "sprites": {
    "file": "rzx-start-128_sprites.nex",
    "md5": "41946de3d125e1ebc1f817383a1a1565"
+  },
+  "enhanced": {
+   "file": "rzx-start-128_enhanced.nex",
+   "md5": "f95a28a825ccabc9ce5894781f7c1065"
   }
  },
  "repro": [],
@@ -139,10 +144,10 @@
  "status": {
   "title": "Road Runner and Wile E. Coyote (128K)",
   "engine_col": "road_runner (road_runner.md)",
-  "build": "Hardware sprites, black lines and original paper colours.",
-  "software": "37,413 recorded frames, 10,644 presentations, 16,519,478 opaque pixels. All 16 trainer combinations played. JNext pace −0.05% over 120 matched updates. OverSpec menu, patching screen and play captured.",
+  "build": "1.1 test. Published 1.0 sprites by default, optional Enhanced colours from the 137-pose painted sheet.",
+  "software": "Enhanced matched all 57,696 sheet positions and both facings in 548 assembled draw checks. Full replay: 37,413 frames, 10,644 presentations, 16,519,478 opaque pixels, longest commit 49 lines. All 48 menu outputs rebuilt. OverSpec booted all 32 sprite-menu choices. JNext pace -0.05% over 120 updates. No flicker in 160 gameplay frames or freeze in the 15-minute soak.",
   "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
-  "next": "Published as jattree/nxc Road Runner and Wile E. Coyote 1.0. Next: Enhanced colours (the owner: \"definitely needs enhanced colours\"); painted sheet for his review first.",
+  "next": "Play the 1.1 test on a physical Next, with Enhanced colours switched on.",
   "evidence": {
    "hardware": {
     "level": "played",
@@ -157,8 +162,9 @@
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/road_runner_hooks.asm": "3d8ce77c10e0e17c",
-   "docs/profiles/road_runner.json": "1c5dca4ff1bba098",
+   "asm/road_runner_hooks.asm": "e534dc2185e0f264",
+   "docs/profiles/road_runner.json": "92c35921194f42a7",
+   "docs/profiles/road_runner_colours.json": "c3c7f4802dcb9a0e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -179,7 +185,7 @@
    "nexclash/recolour.py": "9c26165e33697acc",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "6401367eddcf12a0",
-   "nexclash/road_runner.py": "5735e8c763d5cd1b",
+   "nexclash/road_runner.py": "de2f59690689cef0",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -191,10 +197,10 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "035db0b7663c9849",
+   "recipe": "b0d5d09bd9507ce0",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
@@ -203,8 +209,9 @@
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/road_runner_hooks.asm": "3d8ce77c10e0e17c",
-   "docs/profiles/road_runner.json": "1c5dca4ff1bba098",
+   "asm/road_runner_hooks.asm": "e534dc2185e0f264",
+   "docs/profiles/road_runner.json": "92c35921194f42a7",
+   "docs/profiles/road_runner_colours.json": "c3c7f4802dcb9a0e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -225,7 +232,7 @@
    "nexclash/recolour.py": "9c26165e33697acc",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "6401367eddcf12a0",
-   "nexclash/road_runner.py": "5735e8c763d5cd1b",
+   "nexclash/road_runner.py": "de2f59690689cef0",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "90008c9ca09c51bc",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -237,9 +244,9 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "035db0b7663c9849",
+   "recipe": "b0d5d09bd9507ce0",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  }
 }
