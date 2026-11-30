@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('batman', 'is_batman', None),                                      # Batman (Ocean, 48K), original picture
     ('heartbroken', 'is_heartbroken', None),
     ('road_runner', 'is_road_runner', None),
     ('cisco_heat', 'is_cisco_heat', None),                               # Cisco Heat (128K), smooth engine
