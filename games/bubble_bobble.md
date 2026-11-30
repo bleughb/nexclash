@@ -1,23 +1,26 @@
-# Bubble Bobble (Firebird, 1987, 48K / 128K) - engine `bubble_bobble` (not built yet)
+# Bubble Bobble (Firebird, 1987, 48K / 128K) - engine `bubble_bobble` (stage 2: paths A, A', D built and verified)
 
-Techniques (planned): `detect.gameplay-screen-readers`, `detect.pacing-structure`, `patch.xor-overlay-keep-ula`,
-`patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.preserve-r`,
-`optimise.pattern-cache`, `patch.runtime-colour-map`
+Techniques: `patch.xor-overlay-keep-ula`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.preserve-r`, `optimise.pattern-cache`, `detect.gameplay-screen-readers`, `verify.update-locked-pace`
+Planned for the rest of the build: `patch.display-atomic-switch`, `patch.runtime-colour-map`, `detect.pacing-structure`
 
 ## Next session
-Stage: 2 (build)   State: stage 0 checked, stage 1 analysis and design written 2026-11-30 (below); no engine code yet
-Inputs (private, nexclash-upstream/reference-local/bubble_bobble): bubble.rzx, bubblelevel80.rzx, bubblelevel80-start.z80,
-the archive .pok; the TOSEC TZX in overspec/testing/tosec/files/Games/[TZX]/ (MD5s below)
-Branch: add-bubble-bobble (from origin/main 362ff119)   Commit: none (uncommitted, this file only)
-Checks: census of every draw path over both recordings (pilot runs/bubble_bobble/stage1/census_*.json)
-Pending user answers: none for the build (owner 2026-11-30: figure colours = the arcade's, one per kind; Complete mod
-later as menu options; Enhanced painting later from the painting sheet)
-Start with: the hook source and the engine module (ENGINE_CONTRACT names) for draw path A (the masked figure engine) only,
-`--quick 2000`, then paths B to F one at a time ("Design" below)
-Read: "Rendering model", "Design" below; ENGINE_TEMPLATES checklist; nexclash/dynamite_dan_2.py (overlay keep-ULA
-verify loop, NextState) and nexclash/road_runner.py (128K, masked figures, black lines)
-Open: everything from the build on (engine, verify, pace, arcade colour values, gate recordings, NXC 1.0, test copy);
-the kind names of the object graphics (path B) and of the slot 34-45 / struct 37456 figures; "Open" below
+Stage: 2 (build)   State: 2026-11-30 round 2: the handler's draw paths A, A' and D are 4-bit sprites over the original ULA,
+verified in lockstep on both recordings (0 differences), unit cases and 6 negative controls pass, pace within 2%,
+15-minute soak clean; the record is written (stage 2, no stamp). B, C and E are still on the ULA; no .nxc yet.
+Inputs (private, nexclash-upstream/reference-local/bubble_bobble): bubble.rzx, bubblelevel80.rzx, bubble_bobble.z80
+(bubble.rzx's start), bubble_bobble_loading.scr, the archive .pok; the TOSEC TZX in overspec/testing/tosec/files/Games/[TZX]/
+Branch: add-bubble-bobble (from origin/main 362ff119; origin/main has moved on: merge before the commit)   Commit: none
+(engine, asm, profile, record, views, this file uncommitted; the owner commits)
+Checks: lockstep verify of both recordings, unit cases, negatives (games "Results" below); pace (JNext 4 seeds, OverSpec);
+OverSpec soak; boot checks of both builds; doccheck and the CI checks
+Pending user answers: none (the arcade colours were approved; their values are not read yet: "Colours" below)
+Start with: path B, the object store (34409 loop, 41666 / 41685, IY 35075) as "Design for B and C" below describes; then
+C, E; then the .nxc ("NXC" below: the Bleepload tape needs the loader feeder first)
+Read: "Build (stage 2)", "Design for B and C", "NXC", "Open" below; nexclash/bubble_bobble.py (verify, unit_tests).
+Builds, play-check scripts: pilot runs/bubble_bobble/stage2/
+Open: paths B, C, E; the arcade colour values (the build has provisional ones); the sheet and recolour commands; the
+.nxc (Bleepload feeder), cheats on its menu, new recordings (game over, high-score entry, two players) and their
+OverSpec attract clips; the flicker check; the test copy
 
 ## Inputs
 | File | Bytes | MD5 |
@@ -28,7 +31,7 @@ the kind names of the object graphics (path B) and of the slot 34-45 / struct 37
 | bubblelevel80.rzx: 128K, 5,889 frames, round 80 (the boss), then 81 | 45,434 | 870daeea8f4b38b181e446d0c0f71674 |
 | bubblelevel80-start.z80 (= bubblelevel80.rzx's start) | 44,989 | be55d8b4ba7fc06d9ae5a4c712dc0166 |
 
-Release (stage 0 intake, pilot model-test/bubble_bobble/opus/INTAKE.md, checked): Firebird's own tape, BASIC + a 512-byte
+Release (stage 0 intake, INTAKE.md in the pilot's model-test folder, checked): Firebird's own tape, BASIC + a 512-byte
 loader + 193 Bleepload blocks loaded in one pass: no multiload (tap2sna loads the whole tape to the game; both recordings
 start from that load, the code bytes equal). The loading picture is unpacked at block 53 to bank 0 at 0xCF00
 (bubble_bobble_loading.scr in the intake folder, MD5 1c0871df3bdcbd2bb013b29c3803b73e); the TZX holds it packed, so the
@@ -39,15 +42,14 @@ start from that load, the code bytes equal). The loading picture is unpacked at 
   every register (EXX, AF', IX, IY), DI, and alternates: odd interrupts run the figure engine (CALL 41901, then 43616),
   even ones the game logic (46636); every third interrupt 36292 pages bank 1 at 0xC000 for the AY player (53120) and
   pages (39655) back. EI / RET at 36256.
-- The main loop (36142-36190, about once a frame) runs with interrupts ON: the boss (43501), 39265, 37215, 38031, 32384,
-  37852, 40528, 41114, the giant item (43044), bank 0 code 49154, the object loop (34409), ... It draws through 41685
-  with interrupts on (IFF 1 at 34409 and 41685); the figure engine's draws run inside the handler (IFF 0).
+- The main loop (36108-36208) runs flat out with interrupts ON; its tasks wait for the handler's counter (0x8DB6). It
+  draws objects through 41685 (IFF 1); the figure engine's draws run inside the handler (IFF 0).
 - Variables: round 34313 (0x8609; 0 at load, the game start 38650 clears it, 38904 adds 1 before every round, 82 wraps
   to (65223), round 81 picks 30 + R & 31); P1 struct 0xFD80, P2 0xFD8A (10 bytes each, flags at +90 = 0xFDDA / 0xFDE4);
   lives (IY+92) = 64988 for P1. Figure engine struct count (43607).
 - Background copy: the clean play area is kept in bank 0 at 0xE000-0xF7FF (pixels, screen address + 0xA000) and
   0xF800-0xFAFF (attributes, 44764 maps a position to it); erasers copy it back.
-- Keys: 1 starts a one-player game from the title (free run from state_5000 after a forced game over).
+- Keys: 1 starts a one-player game; the recordings play with Sinclair keys 6 7 8 9 0.
 
 ## Rendering model (observed; census of both recordings, pilot runs/bubble_bobble/stage1/census.py)
 All figures go straight to the ULA; there is no back buffer for the figures (the background copy above is the eraser's
@@ -97,24 +99,76 @@ source). Paths (counts over bubble.rzx, 145,152 frames; level 80 where it differ
    scenery cells).
 4. Depth: path A / A' / D / E in front of path B and C (players and enemies before objects); within path A the
    figure engine's draw order (sprite number per slot, the order of 41950's band loop if a check shows overlaps differ).
-5. Show / hide rule: a sprite is shown from its path's draw to its erase (A: 42081; erase-only calls with 42457 patched
-   to RET at 35921 / 48781 / 48926 = hide; the blink RET NZ at 42495 = hidden that pass, as the original). Hide every
-   sprite at the round change (38403 entry), the screen clear (38891), game over and the title.
-6. Pace ORIGINAL; hooks at 28 MHz with the caller's speed and R kept (hlib_speed, hlib_r); the figure engine has a time
-   budget of its own (42032 adds per draw, carry = over budget), so measure pace in JNext before and after.
-7. Patterns: converted at run time from game memory (the .nxc carries no game graphics); a cache keyed by (graphic,
-   shift) in pattern RAM, no upload into a shown pattern (patch.display-atomic-switch). Budget: path A frames seen 47
-   graphics x up to 4 copies; 4-bit 16 x 16 = 128 bytes; 24-wide figures = 2 sprites. Sprite numbers: path A slots
-   0-8 + 34-45 + struct 37456 = 22 figures x 2, B 32, C 4, D 7, E 4.
-8. DMA / DDMA (docs/DDMA.md): the work is the 1-bit to 4-bit conversion through a table, which no DMA mode does; DMA
-   could only copy converted 128-byte patterns (cache hits need no copy at all). CPU route first; measure a hook before
-   adding DMA.
+5. Show / hide, pace, patterns, DMA: as built ("Build (stage 2)" below).
 
 ## Colours (owner 2026-11-30: the arcade's colours, approved; Enhanced painting later)
-- Source: MAME set /home/jon/nas-files/Games/Mame/Roms/bublbobl.zip, headless (-video none, SDL dummy), palette RAM and
-  object RAM read by a Lua script (the method of pilot runs/cabal/enhanced capture.lua), values only. Not done yet.
-- Painting sheet and recolour importer: the engine's `sheet` / `recolour` (docs/COLOURS.md) to be written with the build;
-  the sheets are made from the owner's own recording on his machine (they hold game graphics: specnext/reference only).
+- The build's kinds and banks (nexclash/bubble_bobble.py KINDS; sprite palette bank b: index 1 black, index 2 the kind's
+  colour; the palette and the kind tables live in the hook page, so a recolour needs no rebuild): 1 Bub, 2 Bob (struct 1
+  draws the players' graphics in bank 2), 3 Zen-chan (0x5B80 / 0xC100, round 1), 4-10 the other seven enemy types, named
+  for now by the first round they appear in (6: 0xD040 / 0xD1A0; 10: 0xCD80 / 0xCEE0; 22: 0xC260; 30: 0xC3C0 / 0xC520;
+  40: 0xD500 / 0xD660; 50: 0xCAC0 / 0xCC20; 60: 0xC680), 11 the Baron (struct 37456: 0xFF50, 0xC700), 12 defeated enemy
+  (path D), 13 bubble (0xC780, 0xC900), 14 letter bubble (0xD380, made per round).
+- The colours in the build are PROVISIONAL (not read from the arcade yet). The arcade values per kind (the owner's MAME
+  set, headless, palette RAM and the objects' tile colours, values only) and the table (arcade RGB, Next index) go here.
+- Painting sheet and recolour (docs/COLOURS.md): not written yet (Open).
+
+## Build (stage 2, 2026-11-30)
+Hooks (asm/bubble_bobble_hooks.asm, alt ROM image 1 from 0x2000; the game runs no ROM code in either recording, the
+font at 0x3D00 stays Sinclair's). Each site is a JP over whole instructions; the hook replays them:
+| Site | Original | Hook | Interrupts | What it does |
+|---|---|---|---|---|
+| 42496 | LD A,(IY+5) | e_draw | off (handler) | path A draw: the copy the game draws (aligned 16 wide, or the pre-shifted copy at +64 / +160 / +256, 24 wide) as 1 or 2 sprites |
+| 42081 | LD A,(IY+2) | e_erase | off | the figure's sprites hidden (its box is erased there, erase-only calls too) |
+| 47591 | LD IX,0 | e_wide | off | path A': the wide plotter's figure (graphic as 47614-47646 pick it, copy = graphic + 48 (x AND 7), rows of 3 stored left-right / right-left) |
+| 41583 | LD A,(IY+6) | e_dvar | off | path D: the OR plot over an enemy struct (a defeated enemy); its last image (struct inactive) is hidden at the next interrupt |
+| 37235 | LD IY,37456 | e_baron | off (DI at 37219) | the Baron's sprites hidden where the game erases him through 41748 |
+| 36210 | DI / PUSH AF / PUSH BC | e_isr | off | the handler's entry: a hide-all request (NextReg 0x7F) and the landed figures |
+| 32539 | LD HL,38403 | e_round | on | the round change: NEXTREG 0x7F,1 and a run of 124 NOPs that keeps R (no memory, no stack) |
+| 38891 | LD HL,16384 | e_cls | on | the screen clear (title, game start, game over): the same |
+- Memory: the hook page (Next page 26, bank 13 low) at MMU slot 0 only inside the handler's hooks (interrupts off): state,
+  the kind hash tables (graphic >> 5 AND 255, checked), the palette (copied by the set-up), the conversion table, the
+  cache tables, a private stack at 0x1F00. No game RAM is written by any hook. The start-up tail is 53 bytes at 0x6200.
+- Figures: 22 (structs 0xFD80 + 10k for k 0-8, 0xFED8 + 10j for j 0-11, 37456), sprites 64 + 2f and 65 + 2f; higher
+  figures on top (the engine's draw order). Rows the original writes into the ROM through its line table (y < 16 and
+  y >= 192) are cut by the sprite clip window (y 16-191).
+- Patterns: a cache of 40 entries (pattern slots 0-39, one 256-byte slot an entry: N6 0 columns 0-15, N6 1 columns 16-23),
+  keyed by the copy's address and the draw mode; a miss converts into the oldest entry no figure shows (never an upload
+  into a shown pattern). Copies the game rewrites (0xD380-0xD4FF per round, 0xFF50-0xFFAF) are never kept. A hide-all
+  empties the cache.
+- Pixels: masked draws: data 1 = the kind's colour, mask 0 + data 0 = black, mask 1 + data 0 = transparent; the wide
+  plotter and the OR plot: data 1 = colour, else transparent (they draw no black).
+- Speed and R: every hook switches to 28 MHz and gives back the caller's NextReg 7 (hlib_speed); R is set as the
+  original's (hlib_r; the main-loop request hooks by the NOP run).
+- DMA / DDMA (docs/DDMA.md): not used. The work is the 1-bit to 4-bit conversion through a table, which no DMA mode does;
+  cache hits need no upload at all, and a miss is 256 bytes at 28 MHz inside the handler. No blitter path to gate.
+
+## Results (2026-11-30, sprite build 4840202a, plain 48f83ad6, _loading 2a7d6854)
+| Check | Result |
+|---|---|
+| Lockstep, bubble.rzx | 145,152 frames IDENTICAL: registers and PC after every hook, RAM and registers at every frame end; 245,339 path A, 133,885 path A' and 36,912 path D draws, each run again as the original on a blank and a filled screen: 61,247,099 sprite pixels against those draws, 0 wrong; 295,868 erases, 83 hide-alls, 79 Baron removals, 508 landed defeated enemies; the layer at every frame end: 61,227,656 pixels, 0 wrong; no stale sprite (50 frames) |
+| Lockstep, bubblelevel80.rzx | 5,889 frames IDENTICAL: 3,905 A and 6,955 A' draws, 1,274,020 pixels, 0 wrong; 2 hide-alls |
+| Unit cases | every hook at the four CPU speeds (32); Bob's bank; an unknown struct; 120 draws past a full cache (no upload into a shown pattern); a rewritten mutable copy; a hide-all with all 22 figures shown; the two main-loop requests: PASS |
+| Negative controls | erase leaves the sprite (2,014 failures), draw R one short (6,811), black and transparent swapped (4,206), no mutable ranges (unit), hide-all ignored (unit), speed left at 28 MHz (unit): 6 of 6 caught |
+| Boot | both builds, with and without NEXLOAD: registers, banks, RAM, 7FFD 0x10 + 1FFD 4, MMU, $8C, hook bytes, sprites on: OK |
+| Pace, JNext 1.2 (fallback) | 4 seeds of update-keyed play, profile pilot runs/bubble_bobble/stage2/profile.json (probe 0xB62C, the handler's even half): -1.33% (220 updates), +0.38% (260), -0.99% (200), -1.63% (240); 50.00 interrupts a second in both; hook time 2.2-2.5% of the time; the game state stays in lockstep 200-264 updates, then R-based randomness differs (the main loop's spin count follows real time: patch.preserve-r) |
+| Pace, OverSpec | title play, 6,055 frames: 0.9998 interrupts a frame against 1.0000 (path A build). Missing for update-keyed pace: a per-address execution count, keys held across a debugger stop, a clock finer than the frame |
+| Soak, OverSpec | 15 emulated minutes (46,032 frames) each, seeded random play, a new game every 900 frames: both ran every frame, no hang, no still stretch (1,000 frames); 172 and 169 distinct screens in 180 samples |
+| Flicker | not run (Open) |
+| Cache | 13.0M pattern bytes over bubble.rzx (about 50,900 misses in 416,136 draws); mean hook T at 28 MHz: draw 4,968, wide 11,201, OR 3,734, erase 1,200, entry 1,610 |
+
+## Design for B and C (the main-loop paths, interrupts on; next round)
+- B (objects) and C (OR figures) are drawn with interrupts on: a hook there can neither map the hook page (the
+  handler's 7FFD write and hooks put the ROM back in slot 0) nor hold DI long enough for an upload.
+- Plan: their graphics (0x5D00-0x5F80, 0x6000-0x6160, 0xCA80 / 0xCAA0, 0xA37D) never change in the recordings: upload
+  the patterns from the handler side (or at boot) into slots 40-63; the main-loop hook writes only attributes through
+  NEXTREG 0x34-0x39 (an index of its own), position and kind from the struct at IY (35075 for B) and alt ROM tables.
+- E (32 x 32 blits, own attributes) stays on the ULA until then.
+
+## NXC (blocked: the tape is Bleepload)
+- `nxc.py make` with the TOSEC TZX refuses: 46,456 start-state bytes are on no block; the 188 turbo blocks (ID 0x11) are
+  encoded (no 16-byte piece of them is in RAM). Next: NXC_PATCHES 2 (Seymour): start at the loader's entry, the
+  blocks as extra banks from the tape, a feeder for its block load, hooks at its jump into the game.
+- The loading picture is carried as SCR1 (the `_loading` variant from bubble_bobble_loading.scr).
 
 ## Cheats (archive .pok; intake tests, original bytes checked in both recordings)
 | Cheat | Writes | Verdict |
@@ -127,58 +181,75 @@ source). Paths (counts over bubble.rzx, 145,152 frames; level 80 where it differ
 | PAUSE for next level | 36854-36858 = FF FF C3 07 8D | keep as Symbol Shift = next round, or the clean C3 09 8D (same result, no RST) |
 | Always Get Heart | 35397-35398 = 3E 0A | unsure (type 10 not shown to be the heart) |
 | Start on level 1 ... 70 | 34313 = 2 ... 71 | drop (cleared at game start; off by one; guard wrong) |
-- New cheat candidate "Continue on the same round": 38650-38653 AF 32 09 86 (XOR A; LD (34313),A) -> 21 09 86 35
-  (LD HL,34313; DEC (HL)); A is already 0 (43593 returns XOR A) and HL is reloaded at 38891. Free run from state_5000
-  (round 5, lives forced to 0, key 1 at 1,200-1,260): without it the next game starts at round 1 (34313 = 0 at the next
-  game over); with it the next game plays round 5 (34313 = 4 at the next game over, DEC then INC). Needs 34313 = 1 in
-  the start state too (0 at load would make the first round 0), and a check of the title's demo, if any, before it goes
-  on the menu.
+- New cheat "Continue on the same round": 38650-38653 AF 32 09 86 (XOR A; LD (34313),A) -> 21 09 86 35 (LD HL,34313;
+  DEC (HL)); free run from state_5000 (round 5, lives 0): the next game plays round 5 instead of 1. Needs 34313 = 1 in
+  the start state too and a check of the title's demo before it goes on the menu.
 
 ## Notes for the Complete mod options (Stuart Campbell, ZXDB 46469; file awaited)
 - Rounds: the count is the immediate 82 at 38912 / 38926 (CP 82) and the wrap at 38915 (65223) / 38929 (R & 31 + 30);
   the Complete mod's 100 levels change these and the level data, so hook sites must stay off 38904-38940 and off the
   level tables.
-- The hooks proposed above sit on drawing code only (42496, 42081, 41666 / 41685, 41583, 43201, 43305, 47624, 38403,
-  38891); a mod that moves drawing code needs its own site table. Look up each site's bytes in the mod's file first.
+- The build's sites (42496, 42081, 47591, 41583, 37235, 36210, 32539, 38891) are all off 38904-38940 and the level
+  tables; a mod that moves drawing code needs its own site table. Look up each site's bytes in the mod's file first.
 - Intro and end screens: new screens in the mod are scenery for the ULA; hide the sprites on their entry (the rule of
   item 5 above).
 - AY effects: the mod moves some beeper effects to the AY player in bank 1 (53120): nothing in the design touches it.
 
 ## Gates and recordings still needed
-- Game over and the high-score entry, the title, two-player (Bob, struct 0xFD8A), a round change (in bubble.rzx), the
-  boss (bubblelevel80.rzx), the giant item (bubble.rzx from 53,818). New recordings for game over, high-score entry and
-  two-player, each also as an OverSpec attract clip (rzx_clip, ZXDB id).
+- Game over and the high-score entry, two players (Bob, struct 0xFD8A), each also as an OverSpec attract clip (rzx_clip,
+  ZXDB id): not made yet. The title, round changes, the giant item and the boss are in the two recordings.
 
 ## Open
-- Engine, verify, unit cases and negative controls, pace, boot checks: not started.
-- Arcade colour values per kind (MAME, numbers only) and the kind names of path B graphics, slots 34-45 (0xC780) and
-  struct 37456 (0xC700 / 0xFF50).
-- Path A' entry (47624) is reached by a computed jump: find the dispatcher before choosing its site.
+- Paths B, C and E (above); the arcade colour values (the build's are provisional); `sheet` / `recolour` (RECOLOUR,
+  docs/COLOURS.md) for the later Enhanced painting.
+- The .nxc: the Bleepload feeder, then NXC 1.0 with the loading picture, the build / nex_md5 / nexclash fields and the
+  cheats on its menu (off by default): the checked archive cheats and "Continue on the same round" (its check of the
+  title's demo still to do). The test copy in ~/nxc-test/Bubble Bobble 1.0 test/ waits for it.
+- New recordings: game over, the high-score entry, two players; their OverSpec attract clips.
+- The flicker check (JNext's flicker command; OverSpec has no per-frame sprite-layer capture in the toolkit yet).
+- The selftest full verification and stamp (stage 3), after B, C, E.
+- Speed: letter bubbles (0xD380) always miss the cache (round 80: 19,047 T a draw); a flush at their rewrite would fix it.
 
 ## Lessons
-- [local: check which file a survey covers] The level-80 survey was taken as bubble.rzx's in GAME.md. A whole-recording
-  census of every draw path with the C simulator (census.py, 145K frames in about 6 minutes) answered the coverage
-  question the survey left (observed: 46 path / struct rows, every JP-only path reached).
+- [local: check which recording an analysis file covers] The level-80 analysis was taken for the long recording's in GAME.md;
+  a whole-recording census of every draw path (census.py) answered the coverage question.
 - [deferred Open: reconsider when the engine converts the shifted copies (a line for patch.xor-overlay-keep-ula)] Pre-shifted copies are not always shifts
   of the aligned image (observed: 11 of 15 graphics differ): convert the copy the game draws.
+- [local: the census key] The census grouped structs by (IY - 0xFD80) // 10: the wide plotter's 0xFED8 + 10j read as
+  "slots 34-45". Read struct addresses at the entry before writing a figure table.
+- [local: BRIEFING already names it (dizzy6._rw_simulator); read before writing a verifier] A hook page at MMU slot 0 needs
+  dizzy6._rw_simulator in the verifier: with the stock Simulator the hook's stack writes vanished and its RET went to 0.
+- [local: a figure removed without its erase] Two removals have no erase call: the Baron (41748 from 37235) and a
+  defeated enemy turning into an item (its struct made inactive at 35715, then one last OR draw that the item's store
+  overwrites). The verify's "figure the screen has not shown for 50 frames" check found both (6 and 479 cases).
+- [local: Bleepload] The TOSEC tape's turbo blocks are encoded, so `nxc.py make` finds 46,456 start-state bytes on no
+  block: the .nxc needs the loader feeder (NXC_PATCHES 2) before packaging.
+- [local: OverSpec for pace] OverSpec ran the soak; update-keyed pace needs what it lacks (Results).
 
 ## Technique use
 - detect.gameplay-screen-readers: helped (every pixel reader is a drawer's own read-modify-write; the attribute test
   37785 reads water / fire: the ULA kept whole)
-- detect.pacing-structure: helped (the odd / even interrupt split and the figure engine's own time budget at 42032;
-  pace not measured yet)
-- patch.xor-overlay-keep-ula: no help: chosen for the build, not used yet
-- patch.display-atomic-switch: no help: chosen for the build, not used yet
-- optimise.pattern-cache: no help: chosen for the build, not used yet
+- detect.pacing-structure: helped (the odd / even interrupt split: the hooks sit inside the handler, interrupts taken
+  stayed 50 a second)
+- patch.xor-overlay-keep-ula: helped (every ULA write kept: the lockstep compares all RAM with no screen model)
+- patch.whole-altrom-image: helped (hooks from 0x2000; the game runs no ROM code)
+- patch.restore-speed: helped (hlib_speed in every handler hook; the speed negative control)
+- patch.preserve-r: helped (hlib_r; the main-loop requests keep R by a NOP run)
+- optimise.pattern-cache: helped (about 1 miss in 8 draws; the mutable ranges and the hide-all flush)
+- verify.update-locked-pace: helped (JNext, 4 seeds)
+- patch.display-atomic-switch: no help: the hooks run where the original draws, under the figure engine's own beam band
 
 ## Friction
-- reuse: [tool nexclash.rzx] its C-simulator trace for the census and the interrupt-state check; `scan --writers`
-  on 20,000 frames for the readers
-- retries: [local: a census key that read the stack at mid-routine PCs gave junk callers; entries only]
-- environment: [local: the intake's helper scripts need PYTHONPATH set to a toolkit checkout]
-- hand-rolled: [local: census.py, iff.py in pilot runs/bubble_bobble/stage1; a probe candidate if a second game needs a
-  per-path census]
+- reuse: [tool nexclash.rzx] its C-simulator trace for the census, the interrupt-state check and the struct tables;
+  rick_dangerous's lockstep loop and boot check as the templates; hlib_speed / hlib_r
+- retries: [local: the stock Simulator and the hook page at slot 0 (Lessons); the wide plotter's struct addresses; two
+  removals without an erase]
+- environment: [local: the verify's 145K-frame lockstep needs the chunks side by side (8 workers, about 10 minutes); a
+  single process takes over an hour]
+- hand-rolled: [local: OverSpec pace and soak scenarios (pilot runs/bubble_bobble/stage2/ospace2.py, ossoak.py); a probe
+  candidate if a second game measures in OverSpec]
 - scratch: [none: scratch scripts stay in the pilot folder, none added to the repo]
 
 ## Stage log
 - 2026-11-30, stages 0-1 (analysis and design), about 3 h, ~70 tool calls, 1 owner round (colours: the arcade's).
+- 2026-11-30, stage 2 round 2 (paths A, A', D, verify, unit, negatives, pace, soak, record), about 7 h, ~200 tool calls, 0 owner rounds.
