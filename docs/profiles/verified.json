@@ -882,6 +882,28 @@
     }
    ]
   },
+  "a6c8fa2e4ccb230fe1bb049cc1497c1a": {
+   "game": "Fairlight",
+   "doc": "fairlight.md",
+   "nex": {
+    "plain": "53c1d2e831f9901cc057941cce989909",
+    "colour": "07b0a4ad792807e4cbec606e7de2d41b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "fairlight",
+     "game": "Fairlight",
+     "doc": "fairlight.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "53c1d2e831f9901cc057941cce989909",
+      "colour": "07b0a4ad792807e4cbec606e7de2d41b"
+     }
+    }
+   ]
+  },
   "876f474b3441c08ed8ff25bd43d616a3": {
    "game": "Fantasy World Dizzy",
    "doc": "fantasy_world_dizzy.md",
