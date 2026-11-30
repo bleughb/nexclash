@@ -1,13 +1,22 @@
 # Gauntlet (US Gold, 1986; 48K code, the 128K's AY)
 
 ## Next session
-Stage: 3. Version 1.3 test copy, 2026-11-28. Shots from all four heroes and both enemy shooters use hardware sprites.
-The tape build retains Steady speed and the eight version 1.2 trainers. Version 1.3 awaits a board test.
+Stage 3 produced the 1.4 private tape test copy on 2026-11-28. The title and selection pages use Layer 2. The four class score tables, live initials and six projectile families have new paint. The owner played 1.3. The 1.4 board test is pending.
 Inputs (private, pilot runs/gauntlet/reference_files/gauntlet): gauntlet_start.z80 + .rzx (the archive's Main Title
 recording cut at frame 72) and the US Gold tape's two sides; gauntlet_p1.z80 + .rzx; gauntlet_b1, b2, b10;
 gauntlet_colours.json (the painted map); 28 more block recordings in the run folder
-Branch: gauntlet-shots-steady. Checks: selftest --game gauntlet / gauntlet_tape --verify --stamp, doccheck.
-Start with the owner's review of the tape test copy. See "Projectile sprites" and "Open".
+Branch: gauntlet-enhanced-front. Checks: selftest --game gauntlet / gauntlet_tape --verify --stamp, doccheck.
+Start with the owner's review of the tape test copy. See "Painted tape front end" and "Open".
+
+## Painted tape front end (1.4 test copy, 2026-11-28)
+
+The tape front end supplies two full Spectrum pictures at 0x8600 and 0xA500 and three text pages. The title, credits, instructions, player count, heroes and controls use five Layer 2 pictures in banks 32 through 46. The original player prompt and controls still draw through transparent windows. The hero pointer switches the selected 16 by 16 region to the game’s own flashing pixels. Returning from player count restores the centre medallion. The main game switches back to its playfield and panel layers.
+
+The main-game font supplies four class score tables and the initials editor. The active initial keeps the original cursor. There are 2,185 lookup entries and 16 tile palette lines. The panel definitions use page 59 when the tile definitions reach the level tape. Extra lookup entries fit in the unused first half of a panel cache line.
+
+The 1.3 live projectile masks now receive material colours per pixel. Axes and swords use metal and wood, arrows have a shaft and tip, fireballs have a bright core, and rocks have a lit edge. Each shooter keeps its own colours through impact.
+
+Owner edits to the first six pages go in a private `gauntlet_front` directory beside the start snapshot. Both hero sheets share the four quarters. The builder reports conflicting edits to a shared pixel. To apply edits to score and initials sheets, run `python tools/gauntlet_score_sheet.py INPUT.json OUTPUT.json LAYOUT.json ...` and build with the resulting private colour map.
 
 ## Projectile sprites (1.3 test copy, 2026-11-28)
 
@@ -129,16 +138,16 @@ Nothing of the game changes; the Next's tile layer shows a painted tile over eac
 
 ## Hardware checklist
 
-Version 1.2 was played on a KS3. For 1.3, check two-player fire across a wall, a lobber, a shared impact, a return to the title, and both pace settings.
+Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prompt, two-player fire, a lobber, the initials cursor and both pace settings on a real board.
 
 ## Open
-1. The 1.3 test copy implements the owner's shot decision. Owner review and real Next testing are pending.
+1. The 1.4 test copy awaits owner review and a real Next test.
 2. Steady speed: 3 frames an update is the original's fastest; the owner has not tried it.
 3. The painted map holds the game's pictures: where it lives for a public patch (the .nxc carries the painted pages).
 4. The owner has not reviewed the painting (tiles, panel, the three later heroes) in play.
-5. The high score tables and name entry keep their Spectrum colours (text cells are not painted).
+5. Check the class tables and changing initials on the board.
 6. Kixx and Erbe tapes hold the same blocks (profile `tape_sets`); the .nxc accepts the US Gold set only so far.
-7. Nothing has run on a board; no recording crosses the hand-over or a level change.
+7. No 1.4 board result or recording across a hand-over or level change is available.
 
 ## Decisions
 - 2026-11-23 (owner): show the game's original hero and monster shots as flat-colour hardware sprites, keeping the game screen intact.
@@ -146,6 +155,7 @@ Version 1.2 was played on a KS3. For 1.3, check two-player fire across a wall, a
 - 2026-11-19 (owner): the slowdown "might be an opportunity to fix that in the nxc patch option": the steady build.
 
 ## Lessons
+- [local: live front end] Reuse the tape screen underneath transparent Layer 2 regions for selection and flashing. The same character picture needs separate centre states for player count and hero selection.
 - [local: projectile masks] Run the actual plotter on blank cells for its reference mask. The wide Gauntlet plotter advances C instead of D twice, so simply expanding consecutive source rows distorts its drawing.
 - [local: a clear's speed-up pays the pace] e_cl must run the clear at 28 MHz (its saved time pays for the tile
   pass) and give back the caller's speed within STACK (6 bytes): A kept for the clear, the speed below it, EX (SP),HL
@@ -171,6 +181,7 @@ Version 1.2 was played on a KS3. For 1.3, check two-player fire across a wall, a
   opens on the title, with the cut's recording still proving the rest.
 
 ## Friction
+- environment: [local: art inventory] The owner painting folder was unavailable. The private map, original tables and 31 level recordings supplied the inventory.
 - reuse: [local: this game's module] the Simpsons engine's hook runner and report shape (that branch is not merged).
 - retries: [local: this game's hooks] three pace fixes (debt cap, the clock in the pass, the clear as a second source).
 - environment: [local: this machine] `auto` on a whole block takes about 10 minutes; three in parallel.
@@ -185,6 +196,7 @@ Version 1.2 was played on a KS3. For 1.3, check two-player fire across a wall, a
 - patch.restore-speed: helped: the library in the wrappers.
 
 ## Stage log
+- 2026-11-28: 1.4 private test copy. Read both engine and hook implementations to trace front-end bank changes, live pointer updates, the projectile upload and panel lookup. The tape menu route and private editable sheets accompany the published-format patch in the test folder.
 - 2026-11-28: 1.3 test copy. Read the engine and its hooks to locate the pre-copy display pass, trace both projectile writers and extend their same-state verifier. Generated both records' builds and the private tape patch.
 - 2026-11-18/19: stages 0-2 in one session (32 recordings replayed, the art set counted, a Codex painting pass, hooks,
   verifier, steady speed), about 4 h, about 60 tool calls, 3 user rounds.
