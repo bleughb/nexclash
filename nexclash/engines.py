@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
     ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken
     ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites
     ('seymour', 'is_seymour', None),                                     # Seymour Goes to Hollywood (128K), packed tape start

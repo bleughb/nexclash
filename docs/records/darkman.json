@@ -1,0 +1,438 @@
+{
+ "name": "darkman",
+ "order": 280,
+ "game": "Darkman",
+ "doc": "darkman.md",
+ "engine": "darkman",
+ "representative": false,
+ "reference": "darkman",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "darkman_tape_start.z80",
+   "path": "darkman/darkman_tape_start.z80",
+   "md5": "5b736ef022a435976edf069b5cd4e736",
+   "note": "Zero-filled 128K start with the relocated BOOT bytes from the original Ocean tape, produced by darkman.tape_start."
+  },
+  "recordings": [
+   {
+    "name": "DARKMAN1.RZX",
+    "path": "darkman/DARKMAN1.RZX",
+    "md5": "8080888a7eafb62affbc686ee4d10bb9"
+   },
+   {
+    "name": "DARKMAN2.RZX",
+    "path": "darkman/DARKMAN2.RZX",
+    "md5": "e9566f76bcb5921ed3219d383353994c"
+   },
+   {
+    "name": "target_level2_contact.rzx",
+    "path": "darkman/target_level2_contact.rzx",
+    "md5": "c43e53f112f7072202e695d809da71a8"
+   },
+   {
+    "name": "level3_reset_contact.rzx",
+    "path": "darkman/level3_reset_contact.rzx",
+    "md5": "25ecf5ef3635beb4e6aae6a0733cd499"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "ocean_128k",
+    "files": [
+     {
+      "name": "Darkman (1991)(Ocean)[128K].tzx",
+      "path": "darkman/Darkman (1991)(Ocean)[128K].tzx",
+      "md5": "df83ed0c07669720b9a98ec73e0ca2fd"
+     }
+    ]
+   }
+  ]
+ },
+ "paired_starts": {
+  "DARKMAN1.RZX": {
+   "name": "DARKMAN1_start.z80",
+   "path": "darkman/DARKMAN1_start.z80",
+   "md5": "506154677af3a61237ce3cfc10bdefe5"
+  },
+  "DARKMAN2.RZX": {
+   "name": "DARKMAN2_start.z80",
+   "path": "darkman/DARKMAN2_start.z80",
+   "md5": "abf8eae5139664a3efd1a2217a904131"
+  }
+ },
+ "diagnostic_inputs": [
+  {
+   "name": "Darkman (1991)(Ocean)[128K].z80",
+   "path": "darkman/Darkman (1991)(Ocean)[128K].z80",
+   "md5": "1d778f5a9691fcf4dbec960078a76d91"
+  },
+  {
+   "name": "Darkman (1991)(Ocean Software)(128k).pok",
+   "path": "darkman/Darkman (1991)(Ocean Software)(128k).pok",
+   "md5": "330efabe6806734e3dcf2e31a9904420"
+  },
+  {
+   "name": "Darkman.scr",
+   "path": "darkman/Darkman.scr",
+   "md5": "41362d2840e91c42a1440549fea3ce4e"
+  },
+  {
+   "name": "darkman_type10.rzx",
+   "path": "darkman/darkman_type10.rzx",
+   "md5": "e29e3ff3489e08f6af0a98d806d38092",
+   "note": "Level 5 directed type-10 figure recording. Sprite experiment only."
+  }
+ ],
+ "modules": [
+  "darkman",
+  "darkman_verify",
+  "darkman_sprites",
+  "darkman_rows",
+  "darkman_photo",
+  "darkman_tape_road",
+  "darkman_tape_later",
+  "darkman_tape_rope"
+ ],
+ "own_modules": [
+  "darkman",
+  "darkman_verify",
+  "darkman_sprites",
+  "darkman_rows",
+  "darkman_photo",
+  "darkman_tape_road",
+  "darkman_tape_later",
+  "darkman_tape_rope"
+ ],
+ "data": [
+  "docs/profiles/darkman.json",
+  "docs/profiles/darkman_later.json",
+  "docs/profiles/darkman_photo.json",
+  "docs/profiles/darkman_road.json",
+  "docs/profiles/darkman_sprites.json",
+  "docs/profiles/darkman_street.json",
+  "docs/profiles/darkman_tape_later.json",
+  "docs/profiles/darkman_tape_later6.json",
+  "docs/profiles/darkman_tape_road.json",
+  "docs/profiles/darkman_tape_rope.json",
+  "docs/profiles/darkman_tape_street.json",
+  "docs/profiles/darkman_tape_warehouse.json",
+  "docs/profiles/darkman_warehouse.json",
+  "docs/profiles/darkman_warehouse_rows.json",
+  "asm/darkman_cpu.inc",
+  "asm/darkman_hooks.asm",
+  "asm/darkman_later.asm",
+  "asm/darkman_later_batch.inc",
+  "asm/darkman_later_capture.inc",
+  "asm/darkman_later_layout.inc",
+  "asm/darkman_later_wait.inc",
+  "asm/darkman_load_street.inc",
+  "asm/darkman_photo.asm",
+  "asm/darkman_pose.inc",
+  "asm/darkman_road.asm",
+  "asm/darkman_road_display.inc",
+  "asm/darkman_road_scroll.inc",
+  "asm/darkman_rows_draw.inc",
+  "asm/darkman_rows_objects_code.inc",
+  "asm/darkman_rows_switch.inc",
+  "asm/darkman_sprites.asm",
+  "asm/darkman_street.asm",
+  "asm/darkman_street_wait.inc",
+  "asm/darkman_tape_capture.inc",
+  "asm/darkman_tape_crc.inc",
+  "asm/darkman_tape_later.asm",
+  "asm/darkman_tape_later6.asm",
+  "asm/darkman_tape_publish.inc",
+  "asm/darkman_tape_road.asm",
+  "asm/darkman_tape_rope.asm",
+  "asm/darkman_tape_street.asm",
+  "asm/darkman_tape_warehouse.asm",
+  "asm/darkman_walk.inc",
+  "asm/darkman_warehouse.asm",
+  "asm/darkman_warehouse_rows.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "verify": {
+  "args": [],
+  "rzx": [],
+  "auto_record": false,
+  "minutes": 2,
+  "note": "Both Ocean loads from memory against native TZX pulse reads, for the original-graphics loader and the sprite build (RAM equal outside the declared hook sites), a corrupt-payload control and the cable guard unit tests. The frame-by-frame sprite differential runs on the OverSpec cores (games/darkman.md)."
+ },
+ "outputs": {
+  "plain": {
+   "file": "darkman_memory_loader.nex",
+   "md5": "d17768d88cd5f9cd42d7c1cce8f0746a"
+  },
+  "sprites": {
+   "file": "darkman_sprites.nex",
+   "md5": "cce7b152dd3aeaabef9ec0ebc326ad5e"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:darkman",
+  "asm2profile:darkman_later",
+  "asm2profile:darkman_photo",
+  "asm2profile:darkman_road",
+  "asm2profile:darkman_sprites",
+  "asm2profile:darkman_street",
+  "asm2profile:darkman_tape_later",
+  "asm2profile:darkman_tape_later6",
+  "asm2profile:darkman_tape_road",
+  "asm2profile:darkman_tape_rope",
+  "asm2profile:darkman_tape_street",
+  "asm2profile:darkman_tape_warehouse",
+  "asm2profile:darkman_warehouse",
+  "asm2profile:darkman_warehouse_rows"
+ ],
+ "status": {
+  "engine_col": "New engine (darkman.md)",
+  "build": "Darkman 1.0: every chapter's moving figures as hardware sprites over Ocean's own picture. Both tape sides from memory, seven cheat switches.",
+  "software": "Chapters 4 to 6 match every frame, interrupt and random read on two cores and two routes. Both cores reached the ending from the NXC menu.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Darkman 1.0. Open: the 13 warehouse frames, late chapter 6 updates on the game picture, game over in chapters 4 and 6 unrecorded, JNext soak.",
+  "evidence": {
+   "functional": {
+    "level": "host",
+    "scope": "Both load handoffs against the original tape signal. All eleven archive labels included."
+   },
+   "display": {
+    "level": "host",
+    "scope": "Chapters 4, 5 and 6 matched all 9,608 reference frames per run (frames 12,171 to 23,589) on two routes and two cores. Warehouse movement differs on 13 of 5,089 frames, one scan line each (120 pixels per core)."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "The tape build installs the walking renderer after BK0, chapter 6's poses after BK6 and the rope renderer after BK3. Both cores reached the ending from the NXC menu, 977 steps over 24,772 frames."
+   },
+   "timing": {
+    "level": "host",
+    "scope": "Chapters 4 to 6 matched all 3,932 accepted interrupts and 1,663 random reads per main-route run on both cores; pace 0.00%."
+   },
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/darkman.md#round-9-walking-and-rope-scenes",
+    "games/darkman.md#round-8-road-and-second-tape-side",
+    "games/darkman.md#round-7-warehouse-scanout",
+    "games/darkman.md#round-6-warehouse-and-continuous-menu-runs",
+    "games/darkman.md#round-5-tape-and-photo-verification",
+    "games/darkman.md#round-4-timing-and-stage-changes",
+    "games/darkman.md#round-3-sprite-checkpoints"
+   ],
+   "coverage": "Tape-start walking and road play on two routes and the chapter 5 rope trial on one route per core. The prior road NXC menu run reached all six chapters and three photo rounds.",
+   "result": "Chapter 4 matched all update and interrupt intervals. Chapter 5 matched original game timing on the tested route. Full-game sprite pace remains open."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/darkman.md#round-3-sprite-checkpoints"
+   ],
+   "coverage": "Recorded walking page swaps, road dashboard and restart clears, road finish, rope foreground and all ten rope dispatch entries.",
+   "result": "Zero differing figure pixels in these cuts. Each hidden warehouse screen retains its attributes and patterns until its next draw."
+  },
+  "decision": "Release the sprite build as Darkman 1.0 for the owner's test.",
+  "next_experiment": "Close the sprite clip from the warehouse page-change hooks until the next line but one; measure the 13 frames again.",
+  "coverage": "Tape-start play of all six chapters on two keyboard routes and two cores, with two cheats and with all seven. Game over in chapters 4 and 6 is not recorded.",
+  "result": "Every update of chapters 4 to 6 runs at the original tick. Chapter 6 updates that Ocean starts too late for a sprite list show its own bitmap, which is the same picture."
+ },
+ "checked": {
+  "deps": {
+   "asm/darkman_cpu.inc": "09db78f93e606142",
+   "asm/darkman_hooks.asm": "b5276fecb85b7f7a",
+   "asm/darkman_later.asm": "217a3bc633ae7a1b",
+   "asm/darkman_later_batch.inc": "aa40ee94cf9475c1",
+   "asm/darkman_later_capture.inc": "f3b3837e5dd71acd",
+   "asm/darkman_later_layout.inc": "083250b7ff2f6c99",
+   "asm/darkman_later_wait.inc": "9f992b1332cd9144",
+   "asm/darkman_load_street.inc": "6263228e0a24f294",
+   "asm/darkman_photo.asm": "3725adabef62a837",
+   "asm/darkman_pose.inc": "fa7075e01fcf1993",
+   "asm/darkman_road.asm": "a1d4bfad0884def4",
+   "asm/darkman_road_display.inc": "5aade523dfa79c0a",
+   "asm/darkman_road_scroll.inc": "da332a81812a2f26",
+   "asm/darkman_rows_draw.inc": "250d65f102b915c8",
+   "asm/darkman_rows_objects_code.inc": "feb19b3cf2587151",
+   "asm/darkman_rows_switch.inc": "7ef6bb6d2577a857",
+   "asm/darkman_sprites.asm": "b3b771363efdae50",
+   "asm/darkman_street.asm": "b9938651c850e7a0",
+   "asm/darkman_street_wait.inc": "90d026831ff9de55",
+   "asm/darkman_tape_capture.inc": "203cf31b94e3f154",
+   "asm/darkman_tape_crc.inc": "5dccee8dab4a3add",
+   "asm/darkman_tape_later.asm": "a478e6e76d1b6a9b",
+   "asm/darkman_tape_later6.asm": "a93c1839a34f366a",
+   "asm/darkman_tape_publish.inc": "2d4b7ce622e95d0b",
+   "asm/darkman_tape_road.asm": "7f5a01649f4cb69e",
+   "asm/darkman_tape_rope.asm": "190fdb9f7ad16df2",
+   "asm/darkman_tape_street.asm": "27ec2b9d240d71a0",
+   "asm/darkman_tape_warehouse.asm": "fb889a768ff0d501",
+   "asm/darkman_walk.inc": "efa81a608fc55b30",
+   "asm/darkman_warehouse.asm": "12483a690eddccf9",
+   "asm/darkman_warehouse_rows.asm": "e8598ca2fe06cf96",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/darkman.json": "f197b77db34056ac",
+   "docs/profiles/darkman_later.json": "9d22eff19768fe9b",
+   "docs/profiles/darkman_photo.json": "01429b8a041e6dc4",
+   "docs/profiles/darkman_road.json": "019a8ab3b8f7b1cb",
+   "docs/profiles/darkman_sprites.json": "12fa7581518f23ea",
+   "docs/profiles/darkman_street.json": "cf97e179a0f6d324",
+   "docs/profiles/darkman_tape_later.json": "9d28e0aba74fa3db",
+   "docs/profiles/darkman_tape_later6.json": "8b4046b81b464671",
+   "docs/profiles/darkman_tape_road.json": "dc41f285862114af",
+   "docs/profiles/darkman_tape_rope.json": "a0b3b3c48bada612",
+   "docs/profiles/darkman_tape_street.json": "a9c74fb91194bdb8",
+   "docs/profiles/darkman_tape_warehouse.json": "7a42c12a399fd947",
+   "docs/profiles/darkman_warehouse.json": "e86219e23700b5a5",
+   "docs/profiles/darkman_warehouse_rows.json": "a0ca641ad74ec807",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/darkman.py": "2276624ca2c286f2",
+   "nexclash/darkman_photo.py": "7f8c145618a8c3b1",
+   "nexclash/darkman_rows.py": "955edf79cfc0c320",
+   "nexclash/darkman_sprites.py": "86ac929ffa247a85",
+   "nexclash/darkman_tape_later.py": "f09e8284d1d8dd0b",
+   "nexclash/darkman_tape_road.py": "90645d94f1a8cdd7",
+   "nexclash/darkman_tape_rope.py": "5e40969a864f6c5f",
+   "nexclash/darkman_verify.py": "b381053845fa6794",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "a1c2aee6cba909db",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "b043a467b3e42a95",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "shared_data": [
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_dma.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "verified": {
+  "deps": {
+   "asm/darkman_cpu.inc": "09db78f93e606142",
+   "asm/darkman_hooks.asm": "b5276fecb85b7f7a",
+   "asm/darkman_later.asm": "217a3bc633ae7a1b",
+   "asm/darkman_later_batch.inc": "aa40ee94cf9475c1",
+   "asm/darkman_later_capture.inc": "f3b3837e5dd71acd",
+   "asm/darkman_later_layout.inc": "083250b7ff2f6c99",
+   "asm/darkman_later_wait.inc": "9f992b1332cd9144",
+   "asm/darkman_load_street.inc": "6263228e0a24f294",
+   "asm/darkman_photo.asm": "3725adabef62a837",
+   "asm/darkman_pose.inc": "fa7075e01fcf1993",
+   "asm/darkman_road.asm": "a1d4bfad0884def4",
+   "asm/darkman_road_display.inc": "5aade523dfa79c0a",
+   "asm/darkman_road_scroll.inc": "da332a81812a2f26",
+   "asm/darkman_rows_draw.inc": "250d65f102b915c8",
+   "asm/darkman_rows_objects_code.inc": "feb19b3cf2587151",
+   "asm/darkman_rows_switch.inc": "7ef6bb6d2577a857",
+   "asm/darkman_sprites.asm": "b3b771363efdae50",
+   "asm/darkman_street.asm": "b9938651c850e7a0",
+   "asm/darkman_street_wait.inc": "90d026831ff9de55",
+   "asm/darkman_tape_capture.inc": "203cf31b94e3f154",
+   "asm/darkman_tape_crc.inc": "5dccee8dab4a3add",
+   "asm/darkman_tape_later.asm": "a478e6e76d1b6a9b",
+   "asm/darkman_tape_later6.asm": "a93c1839a34f366a",
+   "asm/darkman_tape_publish.inc": "2d4b7ce622e95d0b",
+   "asm/darkman_tape_road.asm": "7f5a01649f4cb69e",
+   "asm/darkman_tape_rope.asm": "190fdb9f7ad16df2",
+   "asm/darkman_tape_street.asm": "27ec2b9d240d71a0",
+   "asm/darkman_tape_warehouse.asm": "fb889a768ff0d501",
+   "asm/darkman_walk.inc": "efa81a608fc55b30",
+   "asm/darkman_warehouse.asm": "12483a690eddccf9",
+   "asm/darkman_warehouse_rows.asm": "e8598ca2fe06cf96",
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/darkman.json": "f197b77db34056ac",
+   "docs/profiles/darkman_later.json": "9d22eff19768fe9b",
+   "docs/profiles/darkman_photo.json": "01429b8a041e6dc4",
+   "docs/profiles/darkman_road.json": "019a8ab3b8f7b1cb",
+   "docs/profiles/darkman_sprites.json": "12fa7581518f23ea",
+   "docs/profiles/darkman_street.json": "cf97e179a0f6d324",
+   "docs/profiles/darkman_tape_later.json": "9d28e0aba74fa3db",
+   "docs/profiles/darkman_tape_later6.json": "8b4046b81b464671",
+   "docs/profiles/darkman_tape_road.json": "dc41f285862114af",
+   "docs/profiles/darkman_tape_rope.json": "a0b3b3c48bada612",
+   "docs/profiles/darkman_tape_street.json": "a9c74fb91194bdb8",
+   "docs/profiles/darkman_tape_warehouse.json": "7a42c12a399fd947",
+   "docs/profiles/darkman_warehouse.json": "e86219e23700b5a5",
+   "docs/profiles/darkman_warehouse_rows.json": "a0ca641ad74ec807",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/darkman.py": "2276624ca2c286f2",
+   "nexclash/darkman_photo.py": "7f8c145618a8c3b1",
+   "nexclash/darkman_rows.py": "955edf79cfc0c320",
+   "nexclash/darkman_sprites.py": "86ac929ffa247a85",
+   "nexclash/darkman_tape_later.py": "f09e8284d1d8dd0b",
+   "nexclash/darkman_tape_road.py": "90645d94f1a8cdd7",
+   "nexclash/darkman_tape_rope.py": "5e40969a864f6c5f",
+   "nexclash/darkman_verify.py": "b381053845fa6794",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "a1c2aee6cba909db",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "b043a467b3e42a95",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ }
+}
