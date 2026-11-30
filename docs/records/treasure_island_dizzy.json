@@ -92,7 +92,7 @@
   "engine_col": "dedicated (treasure_island_dizzy.md)",
   "build": "treasure_island_dizzy_sprites.nex 8b4d0847",
   "software": "verified",
-  "hardware": "v1.1 not hardware tested",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
   "next": "recorder start/keys"
  },
  "checked": {
@@ -248,7 +248,8 @@
      "tid128_walk2.rzx",
      "tid128_walk3.rzx",
      "tid128_water4.rzx"
-    ]
+    ],
+    "superseded": "rework v11_default (the published 128K .nxc 1.4)"
    },
    "outputs": {
     "plain": {
