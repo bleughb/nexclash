@@ -2646,7 +2646,7 @@
     "loading": "0d89f7d7f57f068dd627187a39574f3a",
     "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
     "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
-    "tape_start": "ec634942ec225b81fc746df5b9ce1118"
+    "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
    },
    "proof": "not differential",
    "variants": [
@@ -2661,7 +2661,7 @@
       "loading": "0d89f7d7f57f068dd627187a39574f3a",
       "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
       "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
-      "tape_start": "ec634942ec225b81fc746df5b9ce1118"
+      "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
      }
     }
    ]

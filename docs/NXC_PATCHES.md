@@ -52,7 +52,7 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   plain): a start with the raw blocks in the unpacker's banks and the rest as extra banks, a copy at the unpack
   call; first check the build's own art from both is equal (R-Type 2026-12-01: 587 bytes carried, not 79,829).
 - Three layers (owner, 2026-12-01): start + delivery = TAP1, applied with the fix on AND off; SIT1, BNK1 and sets
-  only with it on. Whatever loads the game without the tape (a feeder, a fetch, the jump to it) goes in the start,
+  only with it on. Whatever loads the game without the tape (a feeder, a fetch, the jump to it, the tape prompts' removal) goes in the start,
   carried as residual sites, never in SIT1: the engine's `delivery_tests` proves the start alone (ENGINE_CONTRACT;
   R-Type). Seymour 1.0 has its feeder t_feed in SIT1: a follow-up.
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:

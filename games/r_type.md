@@ -36,10 +36,8 @@ in front, filled gliding sprites, 4 frames per update. Techniques: `patch.hybrid
 Route (owner goal 2026-11-15: hardware scroll + sprites, hard to tell from the original; slowdown
 dropped; equivalence "extremely close"): the original game runs unchanged as the logic; scenery is
 drawn on Layer 2 and hardware-scrolled; figures are hardware sprites; HUD/stars stay on the ULA.
-Sources: specnext reference r_type/intake l2scroll.asm/.py (scroll, hooks, builds), l2sprites.asm,
-l2sprites_body.asm (sprites), l2sprites_full.asm (whole game), r_type_colour.py (colour sheets,
-recolour, outlines), r_type_figures.py (figure IDs). Sheets, registry, README: r_type/colours.
-Builds: `py -3 l2scroll.py --full` (whole game from Rtype.z80) / `--sprites` (RZX frame 2000 test).
+Sources: specnext reference r_type/intake (l2scroll.asm/.py, l2sprites*.asm, r_type_colour.py, r_type_figures.py);
+sheets, registry, README: r_type/colours. Builds: `py -3 l2scroll.py --full` / `--sprites` (RZX frame 2000 test).
 Mechanics, details in reference continuation/history-2026-11.md:
 - Scroll: 8842 copier hook moves NR 0x16 one pixel per call (7A8E clear); 89C3 draws the staged
   column on Layer 2; 8734 (FEEB) converts the drawn level. Scenery black is opaque on Layer 2.
@@ -76,15 +74,16 @@ block). `auto Rtype.z80 --tape T...` also writes r_type_tape_*: start r_type_tap
 banks 1/3/4/6 = levels 1-4, bank 7 zero; levels 5-8 in banks 58-61 (the only free ones: LEVEL_BANKS); 8F44
 JP 5C5A, a 78-byte fetch (unused printer bytes) maps the level's pages to slots 0-1, LDIRs to IX, JP 8F4E.
 Owner: the second level 1 reloads it whole; the tape build is its own patch.
-Owner's layers: start + delivery = TAP1 (fix on and off), SIT1 / BNK1 / sets fix on only; jump and fetch are
-in the start: `delivery_tests` (auto, selftest) loads all 9 from it alone, fails without the jump.
+Owner's layers: start + delivery = TAP1 (fix on and off), SIT1 / BNK1 / sets fix on only. Jump, fetch, NOTAPE: the
+start; `delivery_tests` (auto, selftest): FE03's 9 loads from it alone reach no prompt code (C07F/C081/C2C5/BF87);
+negatives: no jump fails, no NOTAPE stops at C07F. NOLOGO (FE16), Kempston: SIT1.
 - Unit (tape_unit_tests): 9 simulator loads = block = conversion; 600D, carry, IFF, MMU; negatives: swapped table,
-  changed level / site byte. JNext 1.4.26 (9 injected 8F1F calls, dump_mem): all 9 = block = conversion, a flipped
-  bank-58 byte fails level 5; the tape .nex fetches level 1 and plays.
+  changed level / site byte. JNext 1.4.26 (9 injected 8F1F calls, dump_mem): = conversion, a flipped bank-58 byte
+  fails level 5; the tape .nex plays.
 - NXC: `nxc.py make r_type_tape_sprites.nex T --start r_type_tape_start.z80 --tape-bank 58,59,60,61`; residual
-  665 B / 10 sites (Rtype.tap, MCM), 1,267 / 15 (+D); every set the same banks. +D has no SCREEN$: SCR1.
-- Fix off (JNext, start + banks 58-61 as a plain .nex): 9 injected loads = conversion; tape prompts and keys stay
-  (NOTAPE, Kempston: SIT1). Recolour: snapshot build.
+  671 B / 14 sites (Rtype.tap, MCM), 1,267 / 14 (+D); every set the same banks. +D has no SCREEN$: SCR1.
+- Fix off (JNext, start + banks 58-61 as a plain .nex): 9 injected FE19 loads return, no prompt (old start: REWIND
+  SIDE 2, key wait); plays level 1 on key 0 (Sinclair fire), no prompt seen.
 ## Inputs
 Rtype.z80 was extracted from the RZX (`nexclash.py rzx extract`). Game files stay in specnext.
 
@@ -227,7 +226,7 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   blocks where the unpacker's banks were (the rest in free banks), a copy at the unpack call; the build's own
   images from tape and conversion compared equal first (corpus, masks, colours). 587 bytes carried, not 79,829.
 - [doc docs/ENGINE_CONTRACT.md §Module names] The jump and fetch were in SIT1 first: the fix-off output (TAP1 only)
-  ran into level 1 data. Loading belongs in the start (delivery_tests). Follow-up: Seymour's t_feed is in SIT1.
+  ran into level 1 data; NOTAPE there kept the prompts. Both belong in the start (delivery_tests). Follow-up: Seymour's t_feed is in SIT1.
 - [card patch.loading-screen-from-tape §Failure lookup] Owner's Next 2026-11-22: the new .nxc with the
   old /dot/NEXCLASH showed noise (`nex` read as offset 0); with both copied the screen and dots work.
 - [deferred Open: reconsider when jattree/nxc PR 9 is merged] auto does not set build_screen=nex;
@@ -269,7 +268,7 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   in specnext/reference/r_type/intake; none added as an untested shared toolkit probe.
 
 ## Stage log
-- 2026-12-01 Delivery moved into the start: ec634942, residual +78 B (the fetch); fix-on MD5s unchanged.
+- 2026-12-01 Delivery into the start (jump, fetch; then NOTAPE): start e9642d1a; fix-on MD5s unchanged.
 - 2026-12-01 Tape route (jattree/nxc #18): tape_sprites e93916e0 / _loading 16e4645e, start 28113403, the
   same from all 3 sets; unit tests + JNext load proof.
 - 2026-12-01 Merged with main (480 commits); specnext #113 merged; auto runs unit tests (18 sites, 7 fixes,

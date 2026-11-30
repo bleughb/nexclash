@@ -270,11 +270,13 @@ RAMFIX = [(0x5C4C, None, '01fd7f3e10ed79ed9151%02x37fbc9' % SLOT1_BANK),
           (0x8F4E, '01fd7f', 'c34c5c')]
 # FE03 without its tape prompts (REWIND SIDE 2, LOADING R TYPE LEVEL n, LOADED OK, STOP TAPE and their key
 # waits). The 128K game unpacks each level from its own memory (8F1F), so the loads stay.
+# The tape route's start carries NOTAPE (delivery: tape_start); NOLOGO is the build's own (SIT1).
 NOTAPE = [(0xFE22, '200e', '180e'),            # JR NZ,FE32 -> JR FE32: no REWIND SIDE 2 + key
           (0xFE39, '0e01', '1820'),            # LD C,1 -> JR FE5B: no LOADING ... + key, no tape text
           (0xFE76, 'cdc5c2', '181000'),        # CALL C2C5 -> JR FE88: no level text
-          (0xFE96, 'cd', 'c9'),                # CALL C2C5 -> RET: no LOADED OK, STOP TAPE + key
-          (0xFE16, 'cd4d8a', '000000')]        # CALL 8A4D -> nothing: the title plays the logo animation again
+          (0xFE96, 'cd', 'c9')]                # CALL C2C5 -> RET: no LOADED OK, STOP TAPE + key
+NOLOGO = [(0xFE16, 'cd4d8a', '000000')]        # CALL 8A4D -> nothing: the title plays the logo animation again
+PROMPT_CODE = {0xC07F: 'text', 0xC081: 'text', 0xC2C5: 'line clear', 0xBF87: 'key wait'}   # what FE03's prompts call
 
 
 def hooks():
@@ -343,6 +345,7 @@ class Patch(Plain):
     start-up picture (r_type_showpiece.png beside the snapshot); the owner removed it on 2026-11-22."""
     name = 'R-Type Layer 2 scroll and sprites (not verified)'
     slot1 = (SLOT1_BANK, 0x3E00)
+    notape = NOTAPE                     # written here; the tape route's start already has them
 
     def __init__(self, z80, colours=None, showpiece=False):
         from . import r_type_colour as RC
@@ -399,7 +402,7 @@ class Patch(Plain):
         patch(0x868F, bytes([0xFE, 3]), bytes([0xFE, PACE]))
         for addr, old, new in RAMFIX:
             patch(addr, old and bytes.fromhex(old), bytes.fromhex(new))
-        for addr, old, new in NOTAPE:
+        for addr, old, new in self.notape + NOLOGO:
             patch(addr, bytes.fromhex(old), bytes.fromhex(new))
 
 
@@ -428,7 +431,7 @@ LEVEL_MD5 = ['9bca8d987a56d11fdce4b57997d148f5', '9335023dc9c548d732f0db932b9f47
              'f8a4112d25de5d682696091fb8dcf9b9', 'bccb300bed0f2bfbcdece94a79fba27e']   # each level block, flag and sum off
 LEVEL_BANKS = (1, 3, 4, 6, 58, 59, 60, 61)      # level n in 16K bank LEVEL_BANKS[n-1] from offset 0
 CONVERSION_BANKS = (1, 3, 4, 6, 7)              # the conversion's unpacker and packed levels: replaced
-TAPE_DECODED_SHA256 = '66bcb9aac8df485e062cff33aece843881428e8c4fb4e4ebe7d96b12dd31611b'   # with the delivery (8F44, 5C5A)
+TAPE_DECODED_SHA256 = 'ea7052ea3072cd1133c3d666ac8559d74358285d2e9b9ad901d6b58cff0b7f0e'   # with the delivery (8F44, 5C5A, NOTAPE)
 TAPE_FETCH = 0x5C5A                             # after RAMFIX's 5C4C code, in the printer-buffer bytes never accessed
 TAPE_SITE = (0x8F44, '3e11ed', 'c3%02x%02x' % (TAPE_FETCH & 255, TAPE_FETCH >> 8))   # LD A,11; OUT -> JP TAPE_FETCH
 TAPE_SCREEN_MD5 = LOAD_MD5                      # the SCREEN$ block, when the tape has one (not the +D multiload)
@@ -466,7 +469,8 @@ def tape_screen(ts):
 def tape_start(z80, levels, path=None):
     """The tape route's start: z80 (Rtype.z80) with banks 1/3/4/6 = levels 1-4 and bank 7 zero, as nxc writes a start
     (start_header + whole pages), and the delivery (owner's three layers, 2026-12-01: TAP1 is applied with the fix on
-    and off, SIT1 only on): TAPE_SITE's jump and the fetch, so the start alone loads every level without a tape.
+    and off, SIT1 only on): TAPE_SITE's jump and the fetch, so the start alone loads every level without a tape, and
+    NOTAPE, so it shows no tape prompt (2026-12-01; NOLOGO and Kempston stay in the build).
     path: written there. -> its bytes."""
     from . import nxc
     raw = Path(z80).read_bytes()
@@ -486,6 +490,12 @@ def tape_start(z80, levels, path=None):
     b5 = bytearray(banks[5])
     b5[TAPE_FETCH - 0x4000:TAPE_FETCH - 0x4000 + len(fetch)] = fetch
     banks[5] = bytes(b5)
+    b0 = bytearray(banks[0])                    # and FE03 without its tape prompts (bank 0 at C000)
+    for addr, old, new in NOTAPE:
+        o = addr - 0xC000
+        assert b0[o:o + len(old) // 2] == bytes.fromhex(old), 'R-Type site %04X' % addr
+        b0[o:o + len(new) // 2] = bytes.fromhex(new)
+    banks[0] = bytes(b0)
     out = nxc.start_snapshot(nxc.start_header(raw), banks)
     if path:
         Path(path).write_bytes(out)
@@ -501,8 +511,9 @@ def tape_snapshot(start, levels):
 
 class TapePatch(Patch):
     """The tape route's build: Patch on the tape start, levels 5-8 in their Next banks. The data load at TAPE_FETCH is
-    the start's own (tape_start, delivery): checked here, not written (SIT1 holds only the clash fix)."""
+    the start's own (tape_start, delivery), and NOTAPE: checked here, not written (SIT1 holds the clash fix)."""
     name = 'R-Type Layer 2 scroll and sprites, levels from the tape (not verified)'
+    notape = []
 
     def __init__(self, start, levels, colours=None):
         check_levels(levels)
@@ -521,6 +532,8 @@ class TapePatch(Patch):
                 assert bytes(snap.banks[b][:len(d)]) == d, 'R-Type tape start: level in bank %d' % b
         assert _peek(snap, TAPE_SITE[0], 3) == bytes.fromhex(TAPE_SITE[2]), 'R-Type tape start: no jump at 8F44'
         assert _peek(snap, TAPE_FETCH, len(self.fetch)) == self.fetch, 'R-Type tape start: no fetch at 5C5A'
+        for addr, old, new in NOTAPE:
+            assert _peek(snap, addr, len(new) // 2) == bytes.fromhex(new), 'R-Type tape start: no NOTAPE at %04X' % addr
         super().apply(snap)
 
 
@@ -555,7 +568,7 @@ def site_checks(patch, snap):
     for addr, old, op, label in sites():
         c['site written' if _peek(snap, addr, 3) == bytes([op]) + Z.w16(patch.syms[label]) else 'site %04X wrong!' % addr] += 1
     c['pace compare' if _peek(snap, 0x868F, 2) == bytes([0xFE, PACE]) else 'pace compare wrong!'] += 1
-    for addr, old, new in RAMFIX + NOTAPE:
+    for addr, old, new in RAMFIX + NOTAPE + NOLOGO:
         new = bytes.fromhex(new)
         c['ram / tape fix written' if _peek(snap, addr, len(new)) == new else 'fix %04X wrong!' % addr] += 1
     if getattr(patch, 'fetch', None):           # the tape route: the data-load jump and the fetch code
@@ -634,6 +647,35 @@ def fetch_runs(snap, extra, digits=UNPACK_LEVELS, fetch=None, slot1=SLOT1_BANK):
     return out
 
 
+LOADER_FROM = 0xFE19        # FE03's level load after the title's logo call: the prompts, two 8F1F calls, its RET
+
+
+def loader_runs(snap, extra, digits=UNPACK_LEVELS, slot1=255):
+    """FE03's level load as the game runs it, from LOADER_FROM to its RET (a return address 0100 on a stack at 5BFE),
+    per digit with 719C = digit - 1 (FE32 counts it up; '0' takes the REWIND SIDE 2 branch). Stops at the first
+    PROMPT_CODE address reached. -> [(digit, that address or None, -1 if no return, bank 0 after, 600D)]"""
+    from .dizzy6 import _rw_simulator
+    mem = Memory([bytes(snap.banks[i]) for i in range(8)], extra)
+    out = []
+    for digit in digits:
+        mem[0x719C] = digit - 1
+        mem.mmu = [255, slot1, 10, 11, 4, 5, 0, 1]
+        mem[0x5BFE], mem[0x5BFF] = 0x00, 0x01
+        regs = [0] * 30
+        regs[12], regs[24] = 0x5BFE, LOADER_FROM
+        sim = simpool.machine(_rw_simulator(), mem, regs, slot='r_type-loader')
+        _TapeModel(sim, speed=0)
+        hit = -1
+        for _ in range(4000000):
+            pc = sim.registers[24]
+            if pc == 0x0100 or pc in PROMPT_CODE:
+                hit = None if pc == 0x0100 else pc
+                break
+            sim.opcodes[sim.memory[pc]]()
+        out.append((digit, hit, bytes(mem.pages[0] + mem.pages[1]), mem[0x600D]))
+    return out
+
+
 def tape_unit_tests(patch, conversion=None, neg=True):
     """The tape route's own checks: the build on a copy of the tape start (sites, fixes, fetch); every level load of
     UNPACK_LEVELS run in the simulator: C4AE..+length = the tape's block, the rest of bank 0 unchanged, 600D = the
@@ -690,18 +732,24 @@ def delivery_tests(start, tapes, neg=True):
     tape. start: the tape start (.z80 path or bytes); tapes: a tape set (paths), for levels 5-8 in their banks as TAP1
     rebuilds them. Each UNPACK_LEVELS load runs on the start's own bytes (8F1F, ROM in 2000-3FFF, no hook page):
     C4AE..+length = the block, the rest of bank 0 unchanged, 600D = the digit, carry, interrupts on, ROM back.
-    Negative control: the same start with 8F44's original bytes back (no jump to the fetch) must fail. -> Counter, ! = failure"""
+    No tape prompt: FE03's level load (loader_runs, from FE19) returns for every digit with the block at C4AE and 600D
+    = the digit, never reaching PROMPT_CODE (the prompts' text, line clear and key wait).
+    Negative controls: the same start with 8F44's original bytes back (no jump to the fetch) must fail the loads; with
+    NOTAPE's original bytes back it must reach a prompt. -> Counter, ! = failure"""
     import collections
     from . import nxc
     levels, _ = tape_levels(tapes)
     raw = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
     extra = {b: bytes(d) + bytes(16384 - len(d)) for b, d in zip(LEVEL_BANKS, levels) if b >= 8}
+    n9 = len(UNPACK_LEVELS)
+
+    def snap_of(raw_start):
+        banks = nxc.snapshot_of(bytes(raw_start), nxc.KIND_Z80).banks
+        return type('Start', (), {'banks': [bytes(banks[i]) for i in range(8)]})
 
     def loads(raw_start):
-        banks = nxc.snapshot_of(bytes(raw_start), nxc.KIND_Z80).banks
-        snap = type('Start', (), {'banks': [bytes(banks[i]) for i in range(8)]})
         try:
-            runs = fetch_runs(snap, extra, slot1=255)
+            runs = fetch_runs(snap_of(raw_start), extra, slot1=255)
         except RuntimeError:
             return 0
         good = 0
@@ -711,20 +759,39 @@ def delivery_tests(start, tapes, neg=True):
             good += (after[lo:hi] == block and after[:lo] == before[:lo] and after[hi:] == before[hi:] and
                      hdr == digit and bool(carry) and bool(iff) and mmu == [255, 255, 10, 11, 4, 5, 0, 1])
         return good
+
+    def quiet(raw_start):                       # -> (loads with no prompt, prompt addresses reached)
+        good, hits = 0, set()
+        for digit, hit, bank0, hdr in loader_runs(snap_of(raw_start), extra):
+            block = levels[digit - 0x31]
+            lo = UNPACK_IX - 0xC000
+            good += hit is None and bank0[lo:lo + len(block)] == block and hdr == digit
+            if hit is not None:
+                hits.add(hit)
+        return good, hits
+
+    def without(edits):                         # the start with [(address, its original hex)] back
+        banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+        for addr, old in edits:
+            bank, base = (5, 0x4000) if addr < 0x8000 else (2, 0x8000) if addr < 0xC000 else (0, 0xC000)
+            banks[bank][addr - base:addr - base + len(old) // 2] = bytes.fromhex(old)
+        return nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
     c = collections.Counter()
     n = loads(raw)
     c['delivery: level loads from the start alone'] += n
-    if n != len(UNPACK_LEVELS):
-        c['delivery: level loads from the start alone failed!'] += len(UNPACK_LEVELS) - n
+    if n != n9:
+        c['delivery: level loads from the start alone failed!'] += n9 - n
+    q, hits = quiet(raw)
+    c['delivery: loader runs with no tape prompt'] += q
+    if q != n9:
+        c['delivery: tape prompt or failed load (%s)!' % ' '.join('%04X' % h for h in sorted(hits) if h >= 0)] += n9 - q
     if neg:
-        snap = nxc.snapshot_of(bytes(raw), nxc.KIND_Z80)
-        banks = {b: bytearray(v) for b, v in snap.banks.items()}
-        addr, old, new = TAPE_SITE
-        assert bytes(banks[2][addr - 0x8000:addr - 0x8000 + 3]) == bytes.fromhex(new), 'R-Type start: no delivery'
-        banks[2][addr - 0x8000:addr - 0x8000 + 3] = bytes.fromhex(old)
-        bare = nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
-        c['negative: start without the 8F44 jump fails' if loads(bare) < len(UNPACK_LEVELS)
+        assert _peek(snap_of(raw), TAPE_SITE[0], 3) == bytes.fromhex(TAPE_SITE[2]), 'R-Type start: no delivery'
+        c['negative: start without the 8F44 jump fails' if loads(without([TAPE_SITE[:2]])) < n9
           else 'negative: start without the 8F44 jump loaded every level!'] += 1
+        q, hits = quiet(without([(a, o) for a, o, _ in NOTAPE]))
+        c['negative: start without NOTAPE reaches a prompt' if q == 0 and hits - {-1}
+          else 'negative: start without NOTAPE showed no prompt!'] += 1
     return c
 
 
@@ -833,8 +900,8 @@ def tape_route(z80, name, out, say, tapes):
         ' + '.join(Path(p).name for p in tapes), sum(len(d) for d in levels)))
     start = out / (name + '_tape_start.z80')
     tape_start(z80, levels, start)
-    say('Tape start: %s  %s  (Rtype.z80, banks 1/3/4/6 = levels 1-4, bank 7 zero, 8F44 JP 5C5A + fetch; levels 5-8 '
-        'in banks 58-61)' % (start.name, hashlib.md5(start.read_bytes()).hexdigest()))
+    say('Tape start: %s  %s  (Rtype.z80, banks 1/3/4/6 = levels 1-4, bank 7 zero, 8F44 JP 5C5A + fetch, '
+        'NOTAPE; levels 5-8 in banks 58-61)' % (start.name, hashlib.md5(start.read_bytes()).hexdigest()))
     dl = delivery_tests(start, tapes)
     say('Delivery  : %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
     if any(k.endswith('!') for k in dl):

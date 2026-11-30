@@ -33,7 +33,7 @@ OPTIONAL for legacy engines; new engines must provide colour sheets and recolour
 | `boot_check(nex, z80, patch)` | 128K builds: the engine's own boot check (nextboot.check is 48K only) |
 | `DECISIONS` | stored build facts for `auto --decisions` (docs/records `rebuild.decisions`) |
 | `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | patched-instruction interiors (no jumps into them), tail and hook addresses |
-| `delivery_tests(start, tapes)` | a tape route (outputs.json `tape`): start + TAP1 alone (fix off: no SIT1) loads every level; negative: no jump fails; selftest |
+| `delivery_tests(start, tapes)` | a tape route (outputs.json `tape`): start + TAP1 alone (no SIT1) loads every level, no tape prompt; negatives fail; selftest |
 
 `auto` sets only unset publisher/colours_by/fix_label; metadata leaves NEX bytes as built.
 
