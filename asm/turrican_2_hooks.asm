@@ -24,6 +24,8 @@ BANK5_HI EQU 11
 TABLE_PAGE EQU 85               ; bank 42 high: conversion tables, 512 bytes per colour index (turrican_2.tables)
 BORDCR  EQU $5C48
 SCREEN_JP EQU $4075             ; the unpacker's copy of its handover JP target, in screen memory
+BLOCK_JP EQU $5E43              ; the loaded block's own copy of that target (the prefix copies it to SCREEN_JP);
+                                ; the start's main block keeps the original's there: the set-up points it here
 TRAINER_BYTE EQU $4040          ; the trainer choice (turrican_2.TRAINER_BYTE): the boot copies it to options; the
                                 ; main block's prefix overwrites it with its unpacker before anything reads it
 BUF_ATTR EQU $D002              ; the copied part of the attribute buffer: 16 rows of 28 from column 2
@@ -1847,12 +1849,21 @@ regblock EQU $37E0              ; the stub's 20-byte register block (written at 
         ASSERT regblock + 20 <= $3800
 
 ; ---------------------------------------------------------------------------------------------------------------
-; Boot set-up (stub_extra, run once by the stub from the stub bank at 0xD000): the trainer choice from bank 5's
-; TRAINER_BYTE to options; sprite palette 0 from the ULA's ink
+; Boot set-up (stub_extra, run once by the stub from the stub bank at 0xD000): the main block's handover to the
+; installer and the screen's zeros at PL_P_AT (the start keeps the original's bytes in both, so the trainer's POKEs
+; of them for the clash fix off change nothing here); the trainer choice from bank 5's TRAINER_BYTE to options;
+; sprite palette 0 from the ULA's ink
 ; colours (index 1 black, 2-8 inks 1-7, 9-15 bright inks 1-7), index 0 transparent, every sprite hidden, the clip
 ; window on the play area (ULA columns 2-29, lines 0-127), sprites off until the first present.
         ORG $D000
-setup:  ld a,(TRAINER_BYTE)      ; the trainer choice (a TRN1 POKE in bank 5) to options, page 21 at 0xE000
+setup:  ld hl,installer
+        ld (BLOCK_JP),hl
+        ld hl,PL_P_AT
+        ld de,PL_P_AT + 1
+        ld bc,PL_P_LEN - 1
+        ld (hl),0
+        ldir
+        ld a,(TRAINER_BYTE)      ; the trainer choice (a TRN1 POKE in bank 5) to options, page 21 at 0xE000
         ld (options + $C000),a
         nextreg $43,$20         ; sprite palette 0, auto-increment
         nextreg $40,1
@@ -1914,3 +1925,125 @@ setup:  ld a,(TRAINER_BYTE)      ; the trainer choice (a TRN1 POKE in bank 5) to
 .at:    db 1
 setup_end:
         SAVEBIN "t2_setup.bin",setup,setup_end-setup
+
+; ---------------------------------------------------------------------------------------------------------------
+; The trainer with the clash fix off. The original loads every block from the tape and each level's unpack writes
+; all of 0x507E-0xFFFF (the printer buffer too), so the routine lives in RAM bank 1, which the game never pages:
+; the .nxc's fix-off start carries it there (turrican_2.plain_start; with the trainer off nothing reaches it). The
+; trainer's TRN1 POKEs (turrican_2.trainer_pokes) put pl_p in the start's screen at PL_P_AT and point the main
+; block's handover (BLOCK_JP) at it. With the clash fix on the set-up undoes both.
+; Each block's handover then reaches pl_p (screen memory the load and the unpack never write), which pages bank 1
+; and runs plain_t from the printer buffer: it puts plain_t2 there (the printer buffer is dead in play; the ROM's
+; interrupt reads only 0x5B66 and 0x5B88-0x5B8A, kept as the level leaves them), swaps the screen bytes pl_p took
+; back, pages bank 0, puts the handover target back in both copies (the unpacker's; the main block's own), writes
+; the archive POKE (the level's counter DEC A -> NOP) and points the block's stub (copied to 0x4001 before every
+; load) at plain_t2, then sets A, F, BC, DE and HL as the unpacker leaves them at every handover (0, 0x44, 0,
+; 0x5DDE, 0x481E) and jumps to the block's start. No stack: the unpacker's SP (0x4A00) is screen memory.
+; plain_t2 runs after a good load in the stub's place (A to HL are the prefix's and unpacker's to set): it notes
+; the block's table entry (by its flag at 0x4000) and handover target in bank 1, swaps pl_p into the screen and
+; points the block's own copy of the target at it; the prefix copies that with the unpacker.
+PL_P_AT EQU $4082               ; pl_p's place: a play area row (line 0 of row 4, columns 2-22), copied over at
+PL_P_LEN EQU 21                 ; the level's first update
+PL_7FFD EQU $10                 ; the game's 7FFD in every load and handover (bank 0, ROM 1)
+b1_tcore EQU $C000              ; bank 1 (at 0xC000 while paged): plain_t's image,
+b1_t2   EQU $C060               ; plain_t2's,
+b1_p    EQU $C0A0               ; pl_p's place in the screen swapped with pl_p,
+b1_orig EQU $C0C0               ; 2: the block's handover target (the main block's in the start)
+b1_ent  EQU $C0C2               ; 2: its table entry (flag 1's in the start)
+b1_tab  EQU $C100               ; + 8 x flag: the counter (the main block: tc_dummy), the stub's JP operand, the
+                                ; block's own copy of its target (the main block: BLOCK_JP; a level: tc_jp + 1)
+
+        ORG PL_P_AT
+pl_p:   ld bc,$7FFD
+        ld a,PL_7FFD | 1
+        out (c),a               ; bank 1 at 0xC000
+        ld hl,b1_tcore
+        ld de,plain_t
+        ld bc,PL_TC_LEN
+        ldir
+        jp plain_t
+        ASSERT $ - pl_p == PL_P_LEN
+        SAVEBIN "t2_pl_p.bin",pl_p,PL_P_LEN
+
+        ORG $5B14               ; 0x5B14-0x5B65 (the ROM's SWAP below, FLAGS3 above)
+plain_t2:
+        ld bc,$7FFD
+        ld a,PL_7FFD | 1
+        out (c),a               ; bank 1
+        ld a,($4000)            ; the block's flag (the prefix's copy of the unpacker overwrites it)
+        rlca
+        rlca
+        rlca
+        ld l,a
+        ld h,b1_tab >> 8
+        ld (b1_ent),hl
+        ld hl,(BLOCK_JP)
+        ld (b1_orig),hl
+        ld hl,b1_p
+        ld de,PL_P_AT
+        ld b,PL_P_LEN
+.sw:    ld c,(hl)               ; pl_p into the screen, the screen's bytes into bank 1
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz .sw
+        ld hl,PL_P_AT
+        ld (BLOCK_JP),hl        ; the handover to pl_p, through the prefix's copy
+        ld bc,$7FFD
+        ld a,PL_7FFD
+        out (c),a               ; bank 0
+        jp $5DC0                ; the block's own prefix
+PL_T2_LEN EQU $ - plain_t2
+        ASSERT $ <= $5B66
+        SAVEBIN "t2_pl_t2.bin",plain_t2,PL_T2_LEN
+
+        ORG $5B8B               ; 0x5B8B-0x5BFF (the ROM's keypad bytes below)
+plain_t:                        ; bank 1 paged, interrupts off
+        ld hl,b1_t2
+        ld de,plain_t2
+        ld bc,PL_T2_LEN
+        ldir                    ; plain_t2 for this block's stub
+        ld hl,b1_p
+        ld de,PL_P_AT
+        ld b,PL_P_LEN
+.sw:    ld c,(hl)               ; the screen as plain_t2 found it, pl_p back in bank 1
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz .sw
+        ld hl,(b1_ent)
+        ld de,tc_cnt + 1
+        ldi
+        ldi
+        ld de,tc_stb + 1
+        ldi
+        ldi
+        ld de,tc_rst + 1
+        ldi
+        ldi
+        ld hl,(b1_orig)
+        ld (tc_jp + 1),hl
+        ld bc,$7FFD
+        ld a,PL_7FFD
+        out (c),a               ; bank 0
+        ld (SCREEN_JP),hl       ; the unpacker's copy of the target, as the original leaves it
+tc_rst: ld (0),hl               ; the main block's own copy (a level: tc_jp's operand)
+        xor a
+tc_cnt: ld (0),a                ; the archive POKE (the main block: tc_dummy)
+        ld hl,plain_t2
+tc_stb: ld (0),hl               ; the stub's JP 0x5DC0 -> JP plain_t2
+        ld bc,0
+        ld de,$5DDE
+        ld hl,$481E
+        xor a                   ; A, F, BC, DE, HL as the unpacker leaves them
+tc_jp:  jp 0
+tc_dummy: db 0
+PL_TC_LEN EQU $ - plain_t
+        ASSERT $ <= $5C00
+        SAVEBIN "t2_pl_t.bin",plain_t,PL_TC_LEN

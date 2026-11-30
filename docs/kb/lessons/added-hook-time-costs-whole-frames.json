@@ -12,7 +12,7 @@
   {
    "game": "games/turrican_2.md",
    "text": "Turrican II: about 1,300 T of hooks lost a frame where the original waited 484-1,764 T (JNext); counting it and taking the passed interrupt at once (one-shot line interrupt) helped; calibrated hook costs and the line interrupt three lines on brought 2.2 from 103 late updates of 1,500 to 3.",
-   "quote": "brought 2.2 from 103 late updates to 3",
+   "quote": "2.2 went from 103 late updates to 3",
    "shown_on": "jnext"
   }
  ],

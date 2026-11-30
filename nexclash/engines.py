@@ -132,6 +132,7 @@ ENGINES = [
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
 ]
 
 

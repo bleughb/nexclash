@@ -100,27 +100,63 @@
   "asm/lib/hlib_pace.asm",
   "asm/lib/hlib_dma.asm"
  ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "1.1.rzx",
+   "1.2.rzx",
+   "2.1.rzx",
+   "2.2.rzx",
+   "3.1.rzx",
+   "3.2.rzx",
+   "3.3.rzx",
+   "4.1.rzx",
+   "4.2.rzx",
+   "5.1.rzx",
+   "5.2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "All 11 level recordings in lockstep (registers with R, all 128K, every present's sprite picture), the scripted route from the boot through game over and a second game, unit tests with negative controls, and the trainer with the clash fix off (a new game into each level and each recording end's next load, in lockstep with the archive POKE). Jobs run in a process pool (NEXCLASH_WORKERS)."
+ },
  "outputs": {
   "sprites": {
    "file": "turrican_2_start_sprites.nex",
-   "md5": "7787fccd22cdcfc36bdd7c6a50568672"
+   "md5": "c23c413f66f145fe0716639534f5a04d"
   },
   "plain": {
    "file": "turrican_2_start.nex",
-   "md5": "525cc3de875b9ad7fc2aeb50bc1e0031"
+   "md5": "258962977f154ddc803ddebfda811220"
   }
  },
  "repro": [],
  "checks": [
   "asm2profile:turrican_2"
  ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "The original 128K BASIC ROM 1 calls its keypad scan here (CD 6E 38). The shared comparison substitutes the 48K ROM's keyboard call operands (BF 02) at these two addresses; the build's alt ROM is the 128K ROM 1 whole, so it keeps the 128K bytes the recordings ran."
+  }
+ ],
  "status": {
   "title": "Turrican II - The Final Fight",
   "engine_col": "turrican_2 (turrican_2.md)",
-  "build": "7787fccd",
-  "software": "All 11 levels (worlds 1-5) clash fix: all 11 recordings and a route through game over and a second game in lockstep, every present's picture checked, message text over the figures as the original; JNext pace within 0.12% in every level, longest interrupt gap the original's. NXC 0.95test: the cheat on its menu, every selection rebuilt. No rebuild recipe yet.",
-  "hardware": "Not yet: owner's NXC 0.95test (all five worlds)",
-  "next": "Step 4: the cheat with the fix off, the rebuild and verify recipes and stamp, soak, OverSpec, the release NXC 1.0.",
+  "build": "c23c413f",
+  "software": "All 11 levels (worlds 1-5) clash fix: all 11 recordings and a route through game over and a second game in lockstep, every present's picture checked, message text over the figures as the original; the cheat with the fix on and off (off: a routine in bank 1, in lockstep with the archive POKE over every load path); JNext pace within 0.12% in every level, longest interrupt gap the original's, flicker clean, 15-minute soak clean. NXC 1.0.",
+  "hardware": "Not yet: owner's NXC 1.0",
+  "next": "The owner's play of 1.0 on a Spectrum Next; then new cheats (infinite energy; time, lives, specials apart).",
   "evidence": {
    "functional": {
     "level": "integrated",
@@ -128,11 +164,11 @@
    },
    "integration": {
     "level": "integrated",
-    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); the NXC's four menu selections rebuilt; OverSpec from the NXC menu into world 1, cheat off and on."
+    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); the fix-off trainer: a new game into each level and each recording end's next load, 57,200 frames in lockstep with the archive POKE, a negative control caught; the NXC's four selections rebuilt; OverSpec from the NXC menu into each world, the cheat with the fix on and off."
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext 1.3.5, trainer builds, 1,500 updates in each of the 11 levels: -0.12% to +0.03%, thirds within +0.70%; longest interrupt gap the original's in all 11; 0 to 5% of updates a frame early or late."
+    "scope": "JNext 1.3.5, trainer builds, 1,500 updates in each of the 11 levels: -0.12% to +0.06%, thirds within +0.70%; longest interrupt gap the original's in all 11; 0 to 3.4% of updates a frame early or late; 15-minute soak against the plain build: no freeze, loop or crash."
    },
    "display": {
     "level": "integrated",
@@ -160,6 +196,96 @@
    "result": "The game's buffer and screen keep every write; sprites from the plotters' inputs, the scenery's attributes from a snapshot after the attribute pass."
   },
   "decision": "Owner's option 2: player bright white, shots bright yellow, other figures their own colours per cell; opaque black detail; no outline.",
-  "next_experiment": "The owner's test of all five worlds on a Spectrum Next."
+  "next_experiment": "The owner's play of NXC 1.0 on a Spectrum Next."
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/turrican_2_hooks.asm": "a0b93c203d1f7236",
+   "docs/profiles/turrican_2.json": "06bb002bd3f1d9a0",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "6205e8239f32d344",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/turrican_2.py": "8493ee956ed4e64b",
+   "nexclash/turrican_2_verify.py": "947a9a00acb22c4f",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "60929b49f563f4f2",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/turrican_2_hooks.asm": "a0b93c203d1f7236",
+   "docs/profiles/turrican_2.json": "06bb002bd3f1d9a0",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "6205e8239f32d344",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/turrican_2.py": "8493ee956ed4e64b",
+   "nexclash/turrican_2_verify.py": "947a9a00acb22c4f",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "60929b49f563f4f2",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
  }
 }

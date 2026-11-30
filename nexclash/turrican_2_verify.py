@@ -652,18 +652,18 @@ def unit_tests(patch, nex):
                 out['installer'] += 1
             else:
                 out['installer flag %d options %d!' % (flag, options)] += 1
-    # The trainer choice: the NXC's TRN1 POKE (bank 5's TRAINER_BYTE) reaches the hooks' options at boot, and only it.
+    # The trainer choice: the NXC's TRN1 POKEs over the clash fix build (bank 5: TRAINER_BYTE, and the clash fix
+    # off's routine, tables and handover) leave after the boot only TRAINER_BYTE and the hooks' options changed: the
+    # stub puts the printer buffer back, the set-up points the main block's handover at the installer.
     import os
     import tempfile
     from pathlib import Path
-    from . import nxc
-    data = bytearray(Path(nex).read_bytes())
-    at = 512 + nxc.screen_size(data[10]) + T.TRAINER_BYTE - 0x4000      # bank 5 is the .nex's first bank
-    if data[at] != 0:
+    data = Path(nex).read_bytes()
+    pokes = patch.trainer_pokes()
+    if any(T.nex_poke(data, [p]) == data for p in pokes if p[1] == T.TRAINER_BYTE - 0x4000):
         out['trainer byte not zero in the base!'] += 1
-    data[at] = T.TRAINERS[0][1]
     fd, tmp = tempfile.mkstemp(suffix='.nex')
-    os.write(fd, bytes(data))
+    os.write(fd, T.nex_poke(data, pokes))
     os.close(fd)
     try:
         on = NextMachine(tmp)
@@ -1373,6 +1373,7 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
         np0, op0 = len(nx.presents), len(og.presents)
         if not og.frame(fetch, feed):
             res['end'] = 'the original waits in LD-BYTES (the level ended) at frame %d' % f
+            res['end_state'] = (list(og.R), og.ram())      # for the fix-off trainer's next load (plain_transition)
             break
         nx.frame(fetch, feed)
         if ref.text_px > res.setdefault('_tpx', 0):
@@ -1704,6 +1705,294 @@ def unit2_main(argv):
     patch = T.build(argv[0], argv[1], argv[2])
     print(dict(unit2(patch, argv[2], argv[3])))
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# The trainer with the clash fix off (TurricanPatch.trainer_pokes, plain_bank1): the .nxc's fix-off start with the
+# trainer, each block served from the tape as ROM LD-BYTES loads it, against the plain start with the archive POKE
+# written by the harness at each level's start. The routine (pl_p in the screen, plain_t and plain_t2 in the printer
+# buffer) runs at no cost here (on hardware it adds well under a frame to a tape load, whose own time and R are the
+# tape's), so the two run in lockstep: every frame's registers with R and all 128K RAM, the routine's bytes, bank 1
+# and the JP operands it changes aside; at each block's start only the printer buffer (the ROM's bytes there equal),
+# bank 1 and that block's stub operand may differ.
+# ---------------------------------------------------------------------------------------------------------------
+PLAIN_CODE = ((0x5B00, 0x5C00), (0x4082, 0x4097))      # the printer buffer, pl_p's place (PL_P_AT, PL_P_LEN)
+PLAIN_ROM = (0x5B66, 0x5B88, 0x5B89, 0x5B8A)            # the 128K ROM 1's interrupt reads and writes these
+DIGITS = {'lives': (0x5DC1, 2), 'specials': (0x5DC3, 2), 'time': (0x5DC5, 3)}
+
+
+def _plain_code(pc):
+    return any(lo <= pc < hi for lo, hi in PLAIN_CODE)
+
+
+class PlainRun:
+    """The original on SkoolKit's 128K machine from (registers, 8-bank RAM), LD-BYTES served by flag. free: the
+    printer buffer's code takes no time and no R. cheat: the archive POKE at each level's start. new_game: the main
+    block's new game loads that flag (a harness POKE, as start_flag builds). loaded: the block that starts next."""
+
+    def __init__(self, patch, regs, ram, held, free=False, cheat=False, new_game=None, loaded=None):
+        banks = [list(ram[b * 16384:(b + 1) * 16384]) for b in range(8)]
+        self.run = Run('orig', patch.blocks, list(regs), ram_banks=banks, patch=patch, held=held)
+        self.run.loaded = loaded
+        self.patch, self.free, self.cheat, self.new_game = patch, free, cheat, new_game
+        self.events, self.installs = [], []
+        self.sym = patch.sym
+
+    def step_frame(self, frame):
+        run, patch = self.run, self.patch
+        R, mem, ops = run.R, run.mem, run.ops
+        run.frame_no = frame
+        while R[TS] < FRAME:
+            pc = R[PC]
+            if pc == 0x0556:
+                run._serve()
+                continue
+            if run.loaded is not None and pc == patch.levels[run.loaded][1]:
+                self.at_start(run.loaded, frame)
+                run.loaded = None
+            if _plain_code(pc):
+                if not self.free:
+                    raise RuntimeError('Turrican II: the plain original ran code at %04X' % pc)
+                if pc == self.sym['plain_t']:
+                    ent = mem[self.sym['b1_ent']] | mem[self.sym['b1_ent'] + 1] << 8
+                    self.installs.append((frame, (ent - self.sym['b1_tab']) // 8))
+                t, r = R[TS], R[RR]
+                ops[mem[pc]]()
+                R[TS], R[RR] = t, r
+                continue
+            ops[mem[pc]]()
+        R[TS] -= FRAME
+        if R[IFF]:
+            if mem[R[PC]] == 0x76:
+                R[PC] = (R[PC] + 1) & 0xFFFF
+            run.sim.accept_interrupt(R, mem, 0)
+
+    def at_start(self, flag, frame):
+        mem, patch = self.run.mem, self.patch
+        lay = patch.levels[flag][2]
+        if flag == 1 and self.new_game:
+            for a in T.find(patch.levels[1][0], T.NEW_GAME):
+                mem[a + 1] = self.new_game
+        if self.cheat and flag > 1:
+            mem[lay['counter']] = 0
+        ok = None
+        if self.free:
+            stb = T.stub_template(patch.levels[flag][0]) + 19
+            ok = bool(self.installs) and self.installs[-1][1] == flag and \
+                mem[stb] | mem[stb + 1] << 8 == self.sym['plain_t2'] and (flag == 1 or mem[lay['counter']] == 0)
+        self.events.append((frame, flag, ok, self.digits()))
+
+    def digits(self):
+        mem = self.run.mem
+        return {k: ''.join(str(mem[a + i]) for i in range(n)) for k, (a, n) in DIGITS.items()}
+
+    def ram(self):
+        return self.run.ram()
+
+
+def plain_allowed(patch, flag=None):
+    """RAM offsets the fix-off trainer may change: the printer buffer (not the ROM's bytes there) and bank 1; with
+    flag None (any frame) also every block's stub operand, the stub copy's (0x4014), the unpacker's target copy, the
+    block's own (BLOCK_JP) and pl_p's place; at a block's start only that block's stub operand besides."""
+    out = {bank_addr(a) for a in range(0x5B00, 0x5C00) if a not in PLAIN_ROM} | set(range(16384, 32768))
+    for f in (range(1, 13) if flag is None else [flag]):
+        a = T.stub_template(patch.levels[f][0]) + 19
+        out |= {bank_addr(a), bank_addr(a + 1)}
+    if flag is None:
+        out |= {bank_addr(a) for a in [0x4014, 0x4015, T.HANDOVER + 1, T.HANDOVER + 2, T.HANDOVER_SRC + 1,
+                                       T.HANDOVER_SRC + 2] + list(range(0x4082, 0x4097))}
+    return out
+
+
+def _masked(ram, offs):
+    out = bytearray(ram)
+    for k in offs:
+        out[k] = 0
+    return out
+
+
+def plain_lockstep(patch, cand, ref, frames, keys, ctrl=None):
+    """Step cand (free) and ref (cheat) frame by frame with the same keys; ctrl (the plain original, no cheat) only
+    for its digits. -> dict of counters."""
+    sched = simrun.parse_keys(keys)
+    held = cand.run.held
+    anyf = plain_allowed(patch)
+    res = {'frames': 0, 'equal': 0, 'bad': 0, 'first_bad': None, 'examples': []}
+    for f in range(frames):
+        held[0] = simrun.held_at(sched, f)
+        for m in (cand, ref) + ((ctrl,) if ctrl else ()):
+            m.run.held[0] = held[0]
+            m.step_frame(f)
+        a, b = cand.run.R, ref.run.R
+        bad = [('reg', i, a[i], b[i]) for i in list(range(24)) + [PC, IFF, IM] if a[i] != b[i]]
+        ra, rb = cand.ram(), ref.ram()
+        if _masked(ra, anyf) != _masked(rb, anyf):
+            bad += [('ram', k, ra[k], rb[k]) for k in range(len(ra)) if ra[k] != rb[k] and k not in anyf]
+        n = len(cand.events)
+        if n and len(ref.events) == n and cand.events[-1][0] == f:     # a block started this frame: strict
+            allowed = plain_allowed(patch, cand.events[-1][1])
+            bad += [('start ram', k, ra[k], rb[k]) for k in range(len(ra)) if ra[k] != rb[k] and k not in allowed]
+            res['strict'] = res.get('strict', 0) + 1
+        if bad:
+            res['bad'] += 1
+            res['first_bad'] = f if res['first_bad'] is None else res['first_bad']
+            if len(res['examples']) < 8:
+                res['examples'].append((f, '%04X' % b[PC], bad[:6]))
+        else:
+            res['equal'] += 1
+        res['frames'] = f + 1
+    res['cand_events'], res['ref_events'] = cand.events, ref.events
+    res['installs'] = cand.installs
+    res['loads'] = [x for x in cand.run.log]
+    res['ref_loads'] = [x for x in ref.run.log]
+    res['digits_end'] = {'trainer': cand.digits(), 'archive poke': ref.digits()}
+    if ctrl:
+        res['digits_end']['no cheat'] = ctrl.digits()
+        res['ctrl_events'] = ctrl.events
+    return res
+
+
+def plain_new_game(patch, off_z80, plain_z80, flag, frames, keys):
+    """From the fix-off start (the trainer's .z80 and the plain one), a new game at `flag` (2: as the game)."""
+    import tempfile
+    import os
+    from skoolkit.snapshot import Snapshot
+    out = []
+    for data in (off_z80, plain_z80):
+        fd, tmp = tempfile.mkstemp(suffix='.z80')
+        os.write(fd, data)
+        os.close(fd)
+        try:
+            s = Snapshot.get(tmp)
+        finally:
+            os.unlink(tmp)
+        regs = start_regs(s)
+        regs[TS] = 0
+        out.append((regs, bytes(s.ram(-1))))
+    held = [set()]
+    ng = None if flag == 2 else flag
+    cand = PlainRun(patch, *out[0], held, free=True, new_game=ng, loaded=1)
+    ref = PlainRun(patch, *out[1], [set()], cheat=True, new_game=ng, loaded=1)
+    ctrl = PlainRun(patch, *out[1], [set()], new_game=ng, loaded=1)
+    if out[0][0] != out[1][0]:
+        raise ValueError('the fix-off starts differ in their registers')
+    return plain_lockstep(patch, cand, ref, frames, keys, ctrl)
+
+
+def plain_transition(patch, end, flag, frames, keys, mutate=None):
+    """From a level recording's end (LD-BYTES waiting for the next block; end = a .z80 or (registers at the stub's
+    CALL 0x0556, 8-bank RAM); the level `flag` with the trainer already in it): the next load through plain_t2 and
+    plain_t against the archive POKE written by the harness. mutate(cand RAM): a negative control's change."""
+    if isinstance(end, tuple):
+        regs, ram = list(end[0]), bytearray(end[1])
+    else:
+        from skoolkit.snapshot import Snapshot
+        snap = Snapshot.get(str(end))
+        ram = bytearray(snap.ram(-1))
+        try:
+            regs, _ = ldbytes_entry(start_regs(snap), ram)
+        except ValueError:
+            regs, ram = _plain_until(snap, (0x0556,))
+            ram = bytearray(ram)
+    regs[TS] = 0
+    lay = patch.levels[flag][2]
+    ram[bank_addr(lay['counter'])] = 0                 # the trainer as installed in this level, both runs
+    mine = bytearray(ram)
+    sym, h = patch.sym, patch.hooks
+    bank1 = bytearray(patch.plain_bank1())             # as left by the last handover: pl_p swapped back into bank 1
+    p = bytes.fromhex(h['pl_p'])
+    bank1[sym['b1_p'] - 0xC000:sym['b1_p'] - 0xC000 + len(p)] = p
+    mine[16384:32768] = bank1
+    for name, at in (('pl_t', 'plain_t'), ('pl_t2', 'plain_t2')):
+        code = bytes.fromhex(h[name])
+        mine[bank_addr(sym[at]):bank_addr(sym[at]) + len(code)] = code
+    stb = T.stub_template(patch.levels[flag][0]) + 19
+    if mine[bank_addr(0x4013)] != 0xC3 or mine[bank_addr(0x4014)] | mine[bank_addr(0x4015)] << 8 != T.LOAD:
+        raise ValueError('the recording end has no stub at 0x4001')
+    for a in (stb, 0x4014):                            # this level's stub and the copy made before the load
+        mine[bank_addr(a)], mine[bank_addr(a + 1)] = sym['plain_t2'] & 0xFF, sym['plain_t2'] >> 8
+    if mutate is not None:
+        mutate(mine)
+    cand = PlainRun(patch, regs, mine, [set()], free=True)
+    ref = PlainRun(patch, regs, ram, [set()], cheat=True)
+    return plain_lockstep(patch, cand, ref, frames, keys)
+
+
+def plain_negative(patch, flag, nxt):
+    """The negative control's change: the table entry of the next block (nxt) names its counter one byte on."""
+    def mutate(ram):
+        k = 16384 + patch.sym['b1_tab'] - 0xC000 + 8 * nxt
+        a = (ram[k] | ram[k + 1] << 8) + 1
+        ram[k], ram[k + 1] = a & 0xFF, a >> 8
+    return mutate
+
+
+def plain_main(argv):
+    """plain START TZX OUT.json new FLAG FRAMES KEYS | trans|neg END.z80 FLAG FRAMES KEYS"""
+    import json
+    import tempfile
+    from pathlib import Path
+    from . import nxc
+    start, tzx, out, kind = argv[:4]
+    with tempfile.TemporaryDirectory() as d:
+        info = {'publisher': 'check', 'version': 'check'}
+        path, sel, _ = T.package(start, tzx, d, info)
+        f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
+        patch = T.TurricanPatch(tzx, ())
+        off, plain = nxc.original_with_pokes(f, raw, [1]), nxc.original_with_pokes(f, raw, [])
+    if kind == 'new':
+        res = plain_new_game(patch, off, plain, int(argv[4]), int(argv[5]), argv[6])
+    else:
+        neg = plain_negative(patch, int(argv[5]), int(argv[5]) + 1) if kind == 'neg' else None
+        res = plain_transition(patch, argv[4], int(argv[5]), int(argv[6]), argv[7], neg)
+    res['selections'] = sel
+    json.dump(res, open(out, 'w'), default=str)
+    print(json.dumps({k: v for k, v in res.items() if k not in ('examples',)}, default=str))
+    for e in res['examples']:
+        print('example', e)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The verify recipe's jobs (turrican_2.auto runs them in a process pool): the scripted route (Kempston, a new game,
+# time out with the time POKEd low, continue, game over with the lives POKEd to 0, the title and a second game) and
+# the fix-off trainer's play inputs.
+# ---------------------------------------------------------------------------------------------------------------
+ROUTE_FRAMES = 9800
+ROUTE_KEYS = ('450-456:3;1100-1106:SPACE;1600-2150:K:RIGHT;1650-1660:K:FIRE;1700-1710:K:FIRE;1800-1830:K:FIRE;'
+              '1900-1960:K:FIRE+K:RIGHT;3600-3608:K:LEFT;3700-3708:K:FIRE;4300-4700:K:RIGHT;4400-4420:K:FIRE+K:UP;'
+              '6800-6806:SPACE;7400-7800:K:RIGHT;7500-7520:K:FIRE;8700-8708:K:FIRE')
+ROUTE_POKES = ('2200:0x5DC1=0,0x5DC2=1,0x5DC5=0,0x5DC6=0,0x5DC7=3;3000:0x5DC5=0,0x5DC6=0,0x5DC7=3;'
+               '4800:0x5DC1=0,0x5DC2=0,0x5DC5=0,0x5DC6=0,0x5DC7=3;7900:0x5DC1=0,0x5DC2=0,0x5DC5=0,0x5DC6=0,0x5DC7=3')
+PLAIN_NEW = (3600, '450-456:3;1100-1106:SPACE;1600-2400:K:RIGHT;1650-1660:K:FIRE;1800-1830:K:FIRE;2400-2500:K:LEFT;'
+                   '2500-3600:K:RIGHT;2600-2620:K:FIRE+K:UP;3000-3040:K:FIRE')
+PLAIN_NEXT = (1600, '100-900:K:RIGHT;150-160:K:FIRE;300-330:K:FIRE;900-1000:K:LEFT;1000-1600:K:RIGHT;'
+                    '1100-1120:K:FIRE+K:UP')
+
+
+def run_job(spec):
+    """One verify job in a worker process. -> (spec's name, result dict)."""
+    kind, name = spec[:2]
+    if kind == 'rzx':
+        patch, nex, rzx, flag, frames = spec[2:]
+        res = rzx_check(nex, patch, rzx, flag, frames)
+        res.pop('pics', None)
+    elif kind == 'route':
+        patch, nex = spec[2:]
+        res = route(nex, patch, ROUTE_FRAMES, ROUTE_KEYS, ROUTE_POKES, say=lambda *x: None)
+    elif kind == 'unit2':
+        patch, nex, rzx = spec[2:]
+        res = {'unit2': dict(unit2(patch, nex, rzx))}
+    elif kind == 'rom':
+        from . import nextboot
+        nexes, rzx, stop, start, known = spec[2:]
+        res = {'report': nextboot.rom_paths(nexes, [rzx], stop=stop, z80=start, known=known)}
+    elif kind == 'plain new':
+        patch, off, plain, flag = spec[2:]
+        res = plain_new_game(patch, off, plain, flag, *PLAIN_NEW)
+    else:                                       # 'plain next'
+        patch, end, flag = spec[2:]
+        res = plain_transition(patch, end, flag, *PLAIN_NEXT)
+    return name, res
+
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'chain':
@@ -1712,6 +2001,8 @@ if __name__ == '__main__':
         unit2_main(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == 'rzx':
         rzx_main(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'plain':
+        plain_main(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == 'unit':
         _p = T.build(sys.argv[2], sys.argv[3], sys.argv[4])
         print('boot', boot_check(sys.argv[4], sys.argv[2], _p)[:10] or 'PASS')

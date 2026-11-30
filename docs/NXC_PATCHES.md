@@ -61,7 +61,13 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   own trainer-on build.
 - A tape target with the fix off writes only the start's machine banks with the POKEs, and refuses a POKE elsewhere:
   a trainer the hooks read goes in a byte of those banks (Turrican II: bank 5's 0x4040, which the game overwrites
-  before reading it, copied to the hooks at boot).
+  before reading it, copied to the hooks at boot). The same POKEs land in the fix-on build: any that serve only
+  the fix off must be undone by the build's set-up at boot (Turrican II: the main block's handover, pl_p's bytes).
+- A cheat in code a tape load replaces needs, with the fix off, code the original runs after every load: carry it
+  in a machine bank the game never pages, in the start `make` is given (Turrican II 1.0: bank 1 of the fix-off
+  start, `plain_start`; the fix-on build keeps the start's bank and SIT1 puts it back), entered through a stub
+  patch and a screen trampoline, with only the arm as TRN1 POKEs (24; a loader holds at least 128). Prove it in
+  lockstep against the archive POKE written at each level start, every load path (Double Dragon 1.0: bank 1).
 
 ## 5. Text and order
 - `--proof-file` takes PRF1 keys only (replay, emulator, hardware, coverage, pace...). INF1 notes

@@ -1,15 +1,15 @@
 # Turrican II - The Final Fight (Rainbow Arts, 1991, 48-128K)
 
 ## Next session
-Stage: 2 (build), BRIEF-5 steps 1-3 done: the late update fixed, all 11 levels with the fix (NXC 0.95test)   State: every level plays with the fix; owner test copy is the NXC 0.95test; record without a rebuild recipe (no engines.py line, no stamp yet)
-Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX target, turrican_2_start.z80, 13 RZX)    Branch: add-turrican-2    Commit: b8dbcb1c + uncommitted: nexclash/turrican_2.py, nexclash/turrican_2_verify.py, asm/turrican_2_hooks.asm, docs/profiles/turrican_2.json, docs/records/turrican_2.json, patch.pace-limiter.md, five docs/kb/lessons, this file, views
-Checks: "Round 5" below
-Pending user answers: none (the owner's test of the NXC 0.95test on the Next is the next input)
-Start with: BRIEF-5 step 4: the cheat with the fix off (the start holds only the main block), the record's rebuild and verify recipes, the engines.py line, `selftest.py --game turrican_2 --verify --stamp`, soak, OverSpec, the release NXC 1.0
-Read: this file's "Round 5" and "## Open"; asm/turrican_2_hooks.asm head comment, halt_hook, copier_hook, pattern, cop_time; nexclash/turrican_2.py level_pokes, package; nexclash/turrican_2_verify.py compare2, rzx_check, unit2
+Stage: 3 done (prove + deliver): NXC 1.0 in the owner's test folder, the record stamped   State: all 11 levels with the fix, the cheat with the fix on and off; the owner's hardware play is the next input
+Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX target, turrican_2_start.z80, 13 RZX)    Branch: add-turrican-2    Commit: 76c1a02a + uncommitted: nexclash/turrican_2.py, nexclash/turrican_2_verify.py, nexclash/engines.py, asm/turrican_2_hooks.asm, docs/profiles/turrican_2.json, docs/records/turrican_2.json, docs/NXC_PATCHES.md, docs/BRIEFING.md, docs/kb/lessons/fix-off-trainer-outlives-tape-loads.json, this file, views
+Checks: "Round 6" below
+Pending user answers: none (the owner's play of 1.0 on the Next)
+Start with: the owner's hardware report (checklist below); then new cheats (infinite energy; time, lives, specials apart) as a 1.1
+Read: this file's "Round 6" and "## Open"; asm/turrican_2_hooks.asm (the fix-off trainer at the end); nexclash/turrican_2.py trainer_pokes, plain_bank1, auto; nexclash/turrican_2_verify.py PlainRun, plain_lockstep, run_job
 Open: "## Open" below
 
-Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (tmp/r3 to tmp/r5). Owner's folder: `/home/jon/nxc-test/Turrican II 1.0 test/`.
+Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (tmp/r3 to tmp/r6). Owner's folder: `/home/jon/nxc-test/Turrican II 1.0 test/`.
 
 ## Inputs
 
@@ -38,14 +38,12 @@ A continue asks for the level's block again (REWIND TO START OF LEVEL), a game o
 Each level recording starts after its block arrived (1.1 inside the unpacker, the others at the level-start screen) and ends waiting in LD-BYTES for the next block. Intro: title to START TAPE; Ending: end text, name entry, title. Not recorded: a game over, CONTINUE YES NO, TIME OUT, a second game (the scripted route reaches them). Survey coverage gate passed in all 13.
 
 ## Engine (stage 1 observations, basis observed unless marked)
-
-- Update loop (1.1 0x601F): about 40 calls, `EI; HALT; DI` at the limiter (0xF051 from 0x607C), a 360-loop delay, the copier (0xEFB1 from 0x60A6). One interrupt per update (ROM IM 1, IY = 0x5C3A); otherwise interrupts off.
-- Scenery: a tile pass (1.1 0x6137) redraws all 3,584 visible play-area bytes each update before any figure; the attribute pass (0x9EEF) rebuilds the attribute buffer from the map.
-- Figures, drawn into the buffer after the tile pass at byte (or 4-pixel, `_n`) x positions: masked plotters (`AND (HL); OR r; LD (HL),A`) for the player (24 x 32, mirrored path), the world 3 ship (32 x 16), 16 x 16 with edge variants, 24-line figures, shots and small round shots; opaque 16 x 16 objects.
-- Own colour: after a 16 x 16, 24 x 24 or large draw the plotter writes the figure's colour bytes (one per cell, stored after the graphic) into the attribute buffer as ink: `(attr AND 0x38) OR colour` or `(attr AND 0xF8) OR colour` (24 x 24). The player, ship and shot plotters write no attribute.
-- Readers: the buffer only by the plotters' mask reads, the colour code's paper test and the copiers; screen memory rows 16-23 only. No game logic reads figure pixels.
-- Copiers: 28 bytes x 128 lines and 28 x 16 attributes with `LDI` after the HALT; a block copier (1.1 0xF5E7) draws the wipes. AY writes in the update.
-- Messages (ROM font, 1.1 0xBD35, its tail JP to the copier): TIME OUT, GAME OVER, CONTINUE YES NO, START / STOP TAPE, REWIND TO START OF LEVEL / TAPE.
+- Update loop (1.1 0x601F): `EI; HALT; DI` at the limiter, a 360-loop delay, the copier; one interrupt an update (ROM IM 1, IY 0x5C3A).
+- Scenery: a tile pass redraws all 3,584 play-area bytes each update before any figure; an attribute pass rebuilds the attribute buffer.
+- Figures, into the buffer after the tile pass: masked plotters (`AND (HL); OR r; LD (HL),A`) for the player (24 x 32), the world 3 ship (32 x 16), 16 x 16 and 24-line figures, shots and small round shots; opaque 16 x 16 objects.
+- Own colour: 16 x 16, 24 x 24 and large plotters write one colour byte per cell into the attribute buffer as ink; the player, ship and shot plotters write none.
+- Readers: the buffer only by the plotters, the colour code's paper test and the copiers. No game logic reads figure pixels.
+- Copiers: 28 x 128 bytes and 28 x 16 attributes after the HALT; a block copier draws the wipes. Messages: the ROM font, a tail JP to the copier.
 - Game options: control method only; no colour setting.
 
 ## Figure colours (the 2026-11-29 rule)
@@ -70,95 +68,102 @@ Every figure a sprite from every plotter's callers; scenery, HUD, score and mess
 Patch plan: patch.attribute-shadow, patch.display-atomic-switch, patch.pace-limiter, patch.preserve-r, patch.restore-speed, verify.frame-layer-capture. Rejected: patch.xor-overlay-keep-ula, patch.xor-shadow, patch.pixel-ownership, patch.ink-rectangle-sprites.
 
 ## Stage 2 steps 1 and 2 (2026-11-29, BRIEF-2, BRIEF-3)
-Run folder `REPORT-round2.md`, `REPORT-round3.md`. Round 1 found the two pacing regimes (worlds 1-3 halt once per
-update; worlds 4-5 never halt in play: 4.1 median 400,836 T an update). Alt ROM = 128-1.rom whole with LD-BYTES
-(0x0556) sent to `ld_bytes`; the hook page (page 21, slot 1) keeps 0x3800-0x3FFF as the ROM's (IM 1's keypad scan at
-0x386E; 1.2 and 3.2 read ROM bytes there); every hook entry maps it first (the main block's 7FFD write maps ROM over
-slot 1). `ld_bytes` serves any block by flag from NEX pages (banks 16-40) and points its handover JP at the
-`installer`, which applies the flag's poke list. `level_layout` finds every site in each level's own assembly, bytes
-checked. Harness: hook code counts no T-states and no R steps, the displaced original instructions count.
-
-**Hooks.** Plot stubs note kind, row, column, graphic, mirror and the o16 colour byte (48 entries); the snapshot at
-the CALL after the attribute pass (update and message loops) copies the 512 attribute bytes by zxnDMA; the present
-(copier call, and the text printer's JP to the copier) converts the noted figures into the hidden 4-bit pattern half,
-waits for the beam on lines 128-296, writes up to 64 sprites, runs the game's copier at 28 MHz with its attribute
-source on the scenery copy, puts its state back, then waits out the original copier's time. Wipes: sprites off, the
-original screen attributes back. The HALT hook takes an interrupt the hooks ran past at once through a one-shot line
-interrupt. Every hook sets R as the original at its return.
-
-**Colours.** Palette 0 from the ULA inks (1 black, 2-8 inks, 9-15 bright). Player and ship bright white, laser and
-small round shots bright yellow; m16/n24/m24 figures their colour bytes per cell (m16: 0 = not written, the figure's
-first colour; n24: 0 = black), o16 boxes their byte.
-
-**Verification** (`turrican_2_verify.py`): the NEX in a Next model against the original, same input, every frame
-(registers with R, all 128K; documented exceptions only), and at each copier return the attribute rows and the sprite
-layer against `RefModel`, the design read from the original's plot calls.
+Run folder REPORT-round2.md, REPORT-round3.md. Worlds 1-3 halt once an update; worlds 4-5 never halt in play (4.1
+median 400,836 T an update). Alt ROM = 128-1.rom whole with LD-BYTES (0x0556) sent to `ld_bytes`; the hook page
+(page 21, slot 1) keeps 0x3800-0x3FFF as the ROM's; every hook entry maps it first (the main block's 7FFD write maps ROM
+over slot 1). `ld_bytes` serves any block by flag from NEX pages (banks 16-40) and points its handover at the
+`installer`, which applies the flag's poke list; `level_layout` finds every site in each level's own assembly.
+**Hooks.** Plot stubs note each draw (48 entries); the snapshot after the attribute pass copies the attributes by
+zxnDMA; the present (the copier call, and the text printer's JP to it) converts the figures into the hidden pattern
+half, waits for lines 128-296, writes up to 64 sprites, runs the game's copier at 28 MHz on the scenery's attributes,
+puts its state back and waits out the original copier's time. Wipes: sprites off. The HALT hook takes an interrupt
+the hooks ran past at once (a one-shot line interrupt). Every hook sets R as the original. **Colours.** Palette 0 from
+the ULA inks; player and ship bright white, laser and small round shots bright yellow, the others their colour bytes
+per cell. **Verification** (`turrican_2_verify.py`): the NEX in a Next model against the original, same input, every
+frame (registers with R, all 128K; documented exceptions only), every present against `RefModel`; hook code counts no
+T-states or R steps, the displaced original instructions count.
 
 ## Round 4: the NXC 0.9-test, worlds 1 and 2 (2026-11-29, BRIEF-4)
-**Messages over the figures.** The text printer draws an opaque band over the last pass's figures, then jumps to the
-copier: that present (told by its return address, `lv_copret`) leaves out sprite pixels on the band's lines (the
-printer's row-table walk, `TEXT_FORMS`, marked in `h_map`) and columns (`text_vars`). **Trainer.** One POKE of bank
-5's `TRAINER_BYTE` (0x4040, overwritten by the main block's prefix before any read), copied to the hooks' options at
-boot; with the fix off it changes nothing. **World 2.** m24 and m24_wide have n24's layout at byte columns (every
-call of both recordings decoded, tmp/r4/decode24.py). `start_flag` makes test builds whose new game starts at another
-level. **NXC** (`package`): block banks from the TZX, 556 bytes of the start carried, TRN1 "Infinite lives and
-time", no build_screen (the tape has no picture). Round 4's numbers are superseded by round 5's.
+The text printer's band over the figures: its present (told by `lv_copret`) leaves out sprite pixels on the band's
+lines and columns (`TEXT_FORMS`, `text_vars`). Trainer bits: bank 5's `TRAINER_BYTE` (0x4040, overwritten before any
+read), copied to the hooks at boot. m24 and m24_wide are n24's layout at byte columns. `start_flag`: test builds whose
+new game starts at another level. `package`: the NXC, block banks from the TZX, no build_screen (no picture on tape).
 
 ## Round 5: the late update, worlds 3 to 5 (2026-11-29, BRIEF-5)
-Evidence: run folder tmp/r5. Builds: fix 7787fccd22cdcfc36bdd7c6a50568672, trainer on 595d5e6279e67ce209edfcb346e87163,
-plain 525cc3de875b9ad7fc2aeb50bc1e0031; FIX_ON = all 11 levels.
+**The late update.** 103 of 2.2's 1,500 updates took a frame more than the original's: a busy update's 64 patterns took
+up to 0.99 frames and the present's window had no tick, so it read 55 lines where 366 had passed (tmp/r5/cop22); then
+the HALT hook's estimate was low by 1,540 T median and a line interrupt armed two lines on was lost. Fixes: a tick per
+figure; the window repays the HALT's lateness; constant stub costs (`kcost`, `SNAP_COST16`); `HALT_PRE16` /
+`HALT_POST16`; the line interrupt three lines on; the copier's time from its start line (`cop_time`, two fitted models,
+31-33 T rms); `pattern` about 2x faster. **World 3.** The ship plotters `ship` / `ship_t` (32 x 16, bright white); the
+stored copier (3.1, 3.3, 4.x, 5.2) keeps its source in a variable and HL, both put back; 3.3's message loop snapshots
+after the tile pass. **Worlds 4 and 5.** No HALT (`lv_nohalt`): the window repays the hooks' time too. Exceptions: 3.3's
+map copier copies two bytes of the snapshot site's operand as data (`site_pairs`); a frame inside the copier after a
+plain present (its screen attributes). Results: superseded by "Round 6".
 
-**The late update (step 1).** Per update in JNext (tmp/r5/updiff.py on the pace runs' input): 103 of 2.2's 1,500
-updates took a frame more than the original's, one inside its longest (the 162.1 ms gap). Cause: a busy update's 64 patterns took up to 0.99 frames and the present's window had no tick in the build,
-so it read 55 lines where 366 had passed and waited a frame more (tmp/r5/cop22). Then the residue: the HALT
-hook's estimate was low by 1,540 T median (a fixed 1.1 copier time, stub and snapshot constants, line readings
-per stub), and a line interrupt armed two lines on was lost when the reading came late in its line. Fixes: a tick per
-figure; the window repays the HALT's lateness; constant stub costs (`kcost`, `SNAP_COST16`, JNext: 413 and 746 T);
-`HALT_PRE16`/`HALT_POST16` (the next interrupt before this build's EI is a slip); the line interrupt three lines on;
-the copier's time from the line it starts on (`cop_time`: two fitted models, 31 to 33 T rms, the stored form in
-contended bank 5: 85,840-92,180 T); `pattern` rewritten (per row two conversions, the columns' sources in DE and DE',
-about 2x faster: m16 37,440 to 18,626 cycles). S moved to WORK_PAGE (lessons).
+## Round 6: the release 1.0 (2026-11-29, BRIEF-6)
+Run folder tmp/r6 (pl1 fix-off trainer, p JNext, soak, os OverSpec, caps). Builds: fix c23c413f66f145fe0716639534f5a04d,
+trainer c5694720190058e3cc67c2b8cb060497, plain 258962977f154ddc803ddebfda811220; fix off 523a1f588751b2ea0bfe7731b1f9fc32,
+with the trainer 0fc12d4940508341eb3d91bdeb5a9f1a. The hook page is round 5's; the boot state equals it.
 
-**World 3 (step 2).** The ship plotter: `ship` and `ship_t` (3.3's form with a flag test), row L, column (H >> 3) + 1,
-graphic the LD DE operand at +0x17 / +0x1D, 32 x 16 bright white. The stored copier (3.1, 3.3, 4.x, 5.2) keeps its
-source in a variable and HL (`copier_source`, `lv_cvar`): both put back. 3.3's message loop has no attribute pass:
-its snapshot is the CALL after the tile pass. **Worlds 4 and 5 (step 3).** No HALT (`lv_nohalt`): the window repays
-the hooks' time before it too. Interrupts: none taken in play.
+**The cheat with the fix off.** Every level's unpack writes all of 0x507E-0xFFFF (the printer buffer and system
+variables too) and the 128K ROM 1's interrupt reads 0x5B66 and writes 0x5B88-0x5B8A (keypad scan), so a POKE of the
+start reaches no level and no hook state outlives a load in the 64K the game sees. The routine lives in bank 1, which
+the game never pages: `plain_start` puts `plain_bank1` in the fix-off start (TAP1; inert with the trainer off); 24 TRN1
+POKEs arm it: TRAINER_BYTE, `pl_p` (21 bytes) in the start's screen at 0x4082 and the main block's handover (0x5E43)
+pointed at it. At each handover `pl_p` pages bank 1 and runs `plain_t` in the printer buffer (dead in play): `plain_t2`
+there, the screen bytes swapped back, the target back in both copies, the archive POKE, the block's stub (copied to
+0x4001 before each load) pointed at `plain_t2`, and A, F, BC, DE, HL as the unpacker leaves them (0, 0x44, 0, 0x5DDE,
+0x481E in all 12 blocks). `plain_t2` runs after a good load: flag and target into bank 1, `pl_p` into the screen, the
+handover at it. No stack. With the fix on the set-up writes the installer into 0x5E43 and zeros at 0x4082, and the
+stub puts the printer buffer back: the trainer build then differs from the base in TRAINER_BYTE and options only.
+
+**Recipes.** engines.py line; `auto`: both builds with boot checks, the .nxc's four selections, `unit_tests`, then a
+process pool (unit2, each recording, the route, a new game into each level from the fix-off start), then each
+recording end's next load, `negative_control` and the ROM paths (`_rom_check`: each recording to its level's end, the
+next LD-BYTES being the tape service's; tail reads dropped after proving every block unpacks over the tail; the
+record's `rom_paths_known` for the 128K ROM 1's keypad call at 0x004B).
 
 | Check | Result |
 |---|---|
-| 11 level recordings | 180,710/180,710 frames equal (1.1 14,457 ... 4.1 28,382, 5.2 9,591); 29,800 presents (457 text), 34,886,213 sprite pixels, 0 wrong, 0 attribute rows wrong; 27,025 pixels left out under text |
-| Exceptions | 3.3's map copier copies two bytes of the snapshot site's CALL operand as data (120 bytes in 60 frames, `site_pairs`); a frame inside the copier after a plain present: its screen attributes |
-| Scripted route | 9,800/9,800 equal, loads 2, 2, 1, 2, 1; 802 presents, 531,775 pixels, 0 wrong |
-| Unit, controls | unit 24/24 served, installs, trainer; unit2 13 cases: window across its start line 404/404 lines (without the build's tick caught), HALT slip / halt / next interrupt, R delta, colour, attribute source, text: caught |
-| JNext pace, 1,500 updates a level | 1.1 +0.00, 1.2 +0.03, 2.1 +0.03, 2.2 +0.01, 3.1 -0.12, 3.2 +0.01, 3.3 +0.01, 4.1 -0.01, 4.2 +0.00, 5.1 -0.00, 5.2 +0.00%; thirds within +0.70%; longest interrupt gap the original's in all 11 (worlds 4-5: none) |
-| Updates a frame off (worlds 1-3) | later / earlier: 7/6, 40/33 (1.2), 4/2, 3/3, 0/12, 2/2, 2/1; were 103/0 in 2.2 |
-| JNext flicker, 300 frames | no flicker found in all 11 |
-| NXC 0.95test | 17,789 bytes; fix on 7787fccd, 595d5e62 (trainer); fix off: the start state |
+| selftest --verify --stamp | PASSED, stamped: 11 recordings 180,710/180,710 frames equal, 29,800 presents, 34,886,213 sprite pixels 0 wrong; route 9,800/9,800; unit, unit2, ROM paths, trainer passed |
+| Fix-off trainer | 22 runs, 57,200/57,200 frames in lockstep with the archive POKE written at each level start (a new game into each level, 3,600 frames; each recording end's next load, 1,600): 33 block starts strict, time held in all; without the cheat the time fell in 7 of 11 new games. Negative control (a counter address one byte on): caught |
+| JNext pace, 1,500 updates | 1.1 +0.00, 1.2 +0.06, 2.1 +0.03, 2.2 +0.01, 3.1 -0.12, 3.2 +0.01, 3.3 +0.01, 4.1 -0.01, 4.2 +0.00, 5.1 -0.00, 5.2 +0.00%; thirds within +0.70%; longest interrupt gap the original's in all 11 |
+| Updates a frame off | 1.1 14, 1.2 51, 2.1 5, 2.2 3, 3.1 12, 3.2 3, 3.3 3 of 1,500; worlds 4-5 none |
+| JNext flicker, 300 frames | none in all 11 |
+| Soak, 15 min vs the plain build | no freeze, loop or crash; 1,554 / 1,501 distinct pictures of 1,801; play, game overs, new games in both |
+| OverSpec from the nxc menu | 1.0's menu; world 1 (time 600 to 591); test copies into worlds 2-5; world 3 game over, continue, reload; fix off with the cheat: time 600 and lives 04 held 34 s; without: 600 to 593 in 27 s |
+| NXC 1.0 | 18,326 bytes, 24 trainer POKEs, 804 bytes of the start carried; four selections rebuilt |
+
+**The remaining frame-off updates: not reduced.** They are updates whose original time is within a few hundredths of a
+whole frame (5.00 against 5.98, 6.00 against 5.01), both ways, in runs; interrupts per update equal the original's in
+every update. A bias trades early for late; removing them needs the original's time to a few T-states (its contended
+timing per instruction), a new timing model for at most 3.4% of 1.2's updates and nothing in the pace totals.
 
 ## Cheats
 
-Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). In play from frame 5,000 of each level, 1,500 frames with P held: without the POKE the time fell in 11/11 levels and the lives in 4; with it the time and lives held in 11/11, extra lives still counted (4.1: 17 to 19) and the specials still reset at a death (3.2: 04 to 03). It does not cover the energy bar: the player still dies, but keeps the life. Keep it as one trainer, "Infinite lives, time and specials", applied to each level's code as it loads (a POKE for one level hits other code in the others). New cheats for stage 2: infinite energy, and time, lives and specials as separate switches.
+Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). In play from frame 5,000 of each level, 1,500 frames with P held: without the POKE the time fell in 11/11 levels and the lives in 4; with it the time and lives held in 11/11, extra lives still counted (4.1: 17 to 19) and the specials still reset at a death (3.2: 04 to 03). Not the energy bar: the player still dies, but keeps the life. One trainer, applied to each level's code as it loads (a POKE for one level hits other code in the others): fix on by the installer's list, fix off by the bank 1 routine ("Round 6").
 
-## Hardware checklist (NXC 0.95test, all five worlds)
-Open "Turrican II.nxc" from the NextZXOS browser with the TZX beside it: the menu (cheat off, fix on), ENTER; with the
-fix off the original asks for the tape. Title, control menu (3 Kempston), every load; in every level the player
-(worlds 1, 2, 4, 5) and the ship (world 3) bright white with black detail across differently coloured scenery,
-laser and small round shots bright yellow, enemies, pickups and bosses in their colours cell by cell, black lines, no
-outline; the top of the play area while it scrolls (no tearing); TIME OUT, GAME OVER, CONTINUE YES NO, START / STOP
-TAPE over the figures as in the original; the block wipes with none left over; AY sound and pace in a busy fight
-(2.2, 3.2, 5.2's boss); the cheat across level loads.
+## Hardware checklist (NXC 1.0)
+"Turrican II.nxc" from the NextZXOS browser with the TZX beside it: the menu, ENTER; title, control menu (3 Kempston),
+every load; the player and the world 3 ship bright white with black detail across differently coloured scenery, shots
+yellow, enemies, pickups and bosses in their colours, no outline; the scrolling top (no tearing); TIME OUT, GAME OVER,
+CONTINUE, START / STOP TAPE over the figures; the wipes; AY and pace in a busy fight (2.2, 3.2, 5.2's boss); the cheat
+across loads with the fix on, then off (the original asks for the tape; time and lives held after a load).
 
 ## Round reports
 - Rounds 1-3 (first brief, BRIEF-2, BRIEF-3; REPORT-round2.md, REPORT-round3.md): stages 0 and 1, Q1, steps 1 and 2.
 - Round 4 (BRIEF-4): the NXC 0.9-test, worlds 1 and 2. Round 5 (BRIEF-5): steps 1-3 ("Round 5"), the NXC 0.95test.
+- Round 6 (BRIEF-6; the report is "Round 6" here): the cheat with the fix off, the recipes and stamp, the release NXC 1.0.
 
 ## Open
-- BRIEF-5 step 4: the cheat with the fix off (the start holds only the main block, so a POKE cannot reach a level's code; Double Dragon 1.0 runs trainer code from an unused bank), the record's recipes and stamp, soak, the release NXC 1.0.
-- About 1% of worlds 1-3's updates (1.2: 5%) end a frame early or late where the original's HALT comes within a line or two of an interrupt (the line clock's resolution); the longest gap stays the original's.
+- The owner's play of 1.0 on a Spectrum Next (the fix-off cheat only in OverSpec and the simulator).
+- The nxc repo's Z80 loader harness (no `z80` package here): selections rebuilt with the toolkit's reader, run in OverSpec.
+- 0.2-3.4% of worlds 1-3's updates end a frame early or late (Round 6: why they stay); the longest gap is the original's.
 - R after the HALT differs on hardware by the hooks' time / 4; random choices after a wait can differ.
 - The only text-over-figure crossings recorded are the band's blank rows over the player or ship.
 - New cheats (infinite energy; time, lives and specials apart).
+- The ROM path check's multiload limits (Lessons): shared once a second multiload engine needs it.
 
 ## Lessons
 - [local: Turrican II levels] Each tape level is a separate assembly: 11 addresses for every site and the archive POKE; 19 plotter signatures cover every masked write (observed).
@@ -175,45 +180,48 @@ TAPE over the figures as in the original; the block wipes with none left over; A
 - [kb lesson.nexload-printer-buffer: a 128K start keeps the ROM's state at 0x5B00] keep_printer_buffer; boot check passes with and without NEXLOAD (demonstrated).
 - [kb lesson.lockstep-count-hook-instructions-out: tape service, installer, trampolines] Lockstep with R in all 11 levels (demonstrated).
 - [local: Turrican II 1.2] 1.2 falls through a 14-byte table as code (0x94E8-0x94F5): A, E, H, F are dead there until DE reloads (observed).
-- [kb lesson.added-hook-time-costs-whole-frames: count the hook time; take the passed interrupt at once through a one-shot line interrupt] One HALT an update: about 1,300 T of hooks lost a frame where the original waited 484-1,764 T; the HALT hook, then round 5's calibration, brought 2.2 from 103 late updates to 3 (JNext, demonstrated).
+- [kb lesson.added-hook-time-costs-whole-frames: count the hook time; take the passed interrupt at once] One HALT an update: about 1,300 T of hooks lost a frame where the original waited 484-1,764 T; 2.2 went from 103 late updates to 3 (JNext, demonstrated).
 - [local: Turrican II snapshot] A CALL wrapper round the attribute pass moved its PUSH BC; the snapshot hooks the next CALL and tail-jumps.
 - [local: Turrican II stubs] A stub reads its displaced operand from its own copy (the site holds the JP).
 - [local: Turrican II copier] The copier run from the hook leaves its saved SP, source operand and HL' (stored form: its variable and HL) as this build's: put back; R from its M1 count.
 - [local: Turrican II harness] RZX fetch frames: a JP for a JP counts its fetch; a frame ending in hook code is finished first.
-- [doc docs/NXC_PATCHES.md §4. Cheats] A tape target's fix off takes trainer POKEs only in the start's banks: the trainer byte is bank 5's 0x4040 (overwritten before any read), copied to the hooks at boot (demonstrated).
 - [local: Turrican II world 2] m24 and m24_wide are n24's layout at byte columns (observed: every call decoded).
-- [local: Turrican II pacing] One interrupt an update: the original's longest interrupt gap is its longest update, so one late frame there shows on the gap check as +20 ms (2.2, demonstrated).
-- [local: Turrican II messages] The text printer prints an opaque band over the figures and tail-jumps to the copier: a snapshot in the message loop and a present at that JP keep the sprites on, none in the band (control caught).
+- [local: Turrican II pacing] One interrupt an update: the longest interrupt gap is the longest update, so one late frame there shows as +20 ms (2.2).
+- [local: Turrican II messages] The printer's opaque band over the figures tail-jumps to the copier: a snapshot in the message loop and a present at that JP, no sprites in the band (control caught).
 
-- [card patch.pace-limiter §Failure lookup] A present's pattern build (up to 0.99 frames) passed the window's start line with no tick: the window read 55 lines for 366 and waited a frame more; a tick per figure (unit2 control: without it, a frame short). The card's row now names window lines.
-- [card patch.pace-limiter §Use / do not use] The original copier's time depends on its start line (contended screen writes; the stored form's code in bank 5: 85,840-92,180 T): a two-model fit of the line (31-33 T rms) replaced a fixed time; the card's assumption now says so.
-- [local: Turrican II HALT hook] A line reading per stub adds up to a line of noise each; constant stub costs measured in JNext (413 T) are closer. A line interrupt armed two lines on was lost when the reading came late in its line (the hook needs 1.15 lines to its EI): three lines on (demonstrated: 1.1 33 late updates to 7).
-- [local: Turrican II hook page] Code may grow to 0x3200: S lives in WORK_PAGE, read in slot 0 by the copy (interrupts off) and written through slot 3 (the ROM's IM 1 routine maps neither).
+- [card patch.pace-limiter §Failure lookup] A pattern build of up to 0.99 frames passed the window's start line with no tick: it read 55 lines for 366 and waited a frame more; a tick per figure (unit2 control caught).
+- [card patch.pace-limiter §Use / do not use] The original copier's time depends on its start line (contended writes; 85,840-92,180 T in bank 5): a two-model fit (31-33 T rms) replaced a fixed time.
+- [local: Turrican II HALT hook] Constant stub costs (413 T, JNext) beat a line reading per stub; a line interrupt armed two lines on was lost when read late in its line: three lines on (1.1: 33 late updates to 7).
+- [local: Turrican II hook page] Code may grow to 0x3200: S lives in WORK_PAGE (slot 0 for the copy, slot 3 otherwise).
 - [local: Turrican II 3.3] Its map copier runs past the map into the code and copies the snapshot site's CALL operand as data (60 frames; a documented exception, `site_pairs`).
+- [kb lesson.fix-off-trainer-outlives-tape-loads: the routine in bank 1, 24 TRN1 POKEs arm it] The printer buffer looked free (survey) but every unpack writes it and the ROM's interrupt uses 0x5B66, 0x5B88-0x5B8A; in bank 1 the fix-off cheat ran in lockstep with the archive POKE over every load path (demonstrated).
+- [deferred Open: reconsider when a second multiload engine needs the ROM path check] rom_paths counts the tape service's LD-BYTES at each recording's end and tail reads after an unpack as faults: `_rom_check` here.
+- [doc docs/NXC_PATCHES.md §4. Cheats] Fix-off TRN1 POKEs go only in the start's banks and land in the fix-on build too (the set-up undoes the fix-off-only ones); a routine that must outlive loads goes in an unused bank of `make`'s start.
+- [local: Turrican II handover] Every handover leaves A, F, BC, DE, HL = 0, 0x44, 0, 0x5DDE, 0x481E, SP 0x4A00 (all 12 blocks): a hook there may use them and set the constants back.
 
 ## Technique use
-- detect.pacing-structure: helped (tools/probes/pacing_census.py: one interrupt an update, the slack).
-- detect.gameplay-screen-readers: helped (no game read of figure pixels; data rows 16-23).
+- detect.pacing-structure: helped (one interrupt an update, the slack).
+- detect.gameplay-screen-readers: helped (no game read of figure pixels).
 - detect.buffer-layout-producer: helped (screen-layout buffer at 0xC000, attributes at 0xD000).
-- patch.ink-rectangle-sprites: no help: one ink per figure; here each cell has its own colour byte.
+- patch.ink-rectangle-sprites: no help: each cell has its own colour byte.
 - patch.whole-altrom-image: helped (ROM 1 has code at 0x386E: the image is 128-1.rom whole).
 - patch.preserve-r: used (every hook sets R as the original; a delta one off is caught).
-- patch.pace-limiter: used (the copier window waits out the original copier's time for its start line, less the HALT's lateness; worlds 4-5 the hooks' time too).
-- patch.display-atomic-switch: used (hidden pattern half, then attributes and the copy below the play area).
-- patch.attribute-shadow: used in a form (the scenery's attributes kept at the snapshot for the copy).
-- verify.frame-layer-capture: helped (nexclash.flicker: no out-of-step, vanished or one-frame frames).
+- patch.pace-limiter: used (the copier window keeps the original copier's time for its start line).
+- patch.display-atomic-switch: used (hidden pattern half, the copy below the play area).
+- patch.attribute-shadow: used in a form (the scenery's attributes kept for the copy).
+- verify.frame-layer-capture: helped (nexclash.flicker clean in all 11).
 
 ## Friction
-- reuse: [kb lesson.lockstep-count-hook-instructions-out: Next memory model, zero-cost hook code] The harness stays per engine; hlib_speed, hlib_pace and hlib_dma reused unchanged.
-- retries: [kb lesson.ld-a-i-simulator-int-active: a simulator built without int_active 0 released HALT itself] Diverged at frame 26 until both used int_active 0. Step 2: six pace builds in JNext before the HALT hook.
-- environment: [none: venv, tap2sna, JNext, OverSpec and the card image worked (NEXCLASH_JNEXT_CARD set by hand); CSimulator run(stop) did not stop]
-- hand-rolled: [backlog C2 #48] Writer attribution and per-site run counts needed a hand-written replay (`tmp/probes/dyncheck.py`).
-- scratch: [local: Turrican II run folder] Probes stay in the run folder (tmp/probes, tmp/r4, tmp/r5: updiff.py, upd_an.py, calib.py, jn_*.py, copfit.py, pack.py, run_v.sh): they key on this game's sites.
-- hand-rolled: [backlog C2 #48] The pace meter has the per-update times but no per-update comparison: late and early updates needed tmp/r5/updiff.py.
+- reuse: [kb lesson.lockstep-count-hook-instructions-out: Next memory model, zero-cost hook code] The harness stays per engine; hlib_speed, hlib_pace, hlib_dma reused; the fix-off check reuses it with free routine code.
+- retries: [kb lesson.ld-a-i-simulator-int-active: a simulator built without int_active 0 released HALT itself] Diverged at frame 26 until both used int_active 0.
+- environment: [none: venv, tap2sna, JNext, OverSpec (it feeds the fix-off .z80 the TZX's blocks) and the card image worked; the title's SPACE lands at a different time per OverSpec run]
+- hand-rolled: [backlog C2 #48] Writer attribution needed a hand-written replay (`tmp/probes/dyncheck.py`); late and early updates needed tmp/r5/updiff.py.
+- hand-rolled: [deferred Open: reconsider when a second multiload engine needs it] The ROM path check needed a per-engine wrapper (`_rom_check`).
+- scratch: [local: Turrican II run folder] Probes stay in the run folder (tmp/probes, tmp/r4-r6): they key on this game's sites.
 
 ## Stage log
-- 2026-11-29: stages 0 and 1 (about 2 hours, 120 tool calls), stopped for Q1; the owner's answer, groundwork (1 hour).
-- 2026-11-29: BRIEF-2 step 1 (block service, installer, locator, harness), about 4 hours, about 150 tool calls; stopped before step 2. Whole-module reads: Double Dragon's module and asm (the model for the tape service).
-- 2026-11-29: BRIEF-3 step 2 (world 1 clash fix, harness, pacing, test copy), about 4.5 hours, about 330 tool calls; stopped before step 3. Whole-module reads: this engine's own modules only.
-- 2026-11-29: BRIEF-4 step 1 (messages over the figures, trainer byte, NXC 0.9-test, OverSpec) and world 2, about 3.5 hours, about 190 tool calls. Whole-module reads: none.
-- 2026-11-29: BRIEF-5 steps 1-3 (the late update, worlds 3-5, NXC 0.95test), about 6 hours, about 260 tool calls; stopped before step 4. Whole-module reads: none.
+- 2026-11-29: stages 0 and 1 (about 2 hours, 120 tool calls), stopped for Q1; groundwork (1 hour).
+- 2026-11-29: BRIEF-2 step 1 (block service, installer, locator, harness), about 4 hours, 150 tool calls. Whole-module reads: Double Dragon's module and asm.
+- 2026-11-29: BRIEF-3 step 2 (world 1), about 4.5 hours, 330 tool calls. BRIEF-4 (NXC 0.9-test, world 2), about 3.5 hours, 190 tool calls.
+- 2026-11-29: BRIEF-5 (the late update, worlds 3-5, NXC 0.95test), about 6 hours, 260 tool calls.
+- 2026-11-29: BRIEF-6 (the fix-off cheat, recipes, stamp, soak, JNext, OverSpec, NXC 1.0), about 4 hours, 200 tool calls. Whole-module reads: none.

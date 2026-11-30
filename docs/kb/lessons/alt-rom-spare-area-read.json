@@ -26,7 +26,7 @@
   {
    "game": "games/turrican_2.md",
    "text": "Turrican II (128K, ROM 1 = 128-1.rom): IM 1 runs the keypad scan at 0x386E-0x3A70 and levels 1.2 / 3.2 read ROM bytes in 0x3800-0x3DFF; the hook page keeps 0x3800-0x3FFF as the ROM's and holds the hooks in 0x2000-0x37FF.",
-   "quote": "1.2 and 3.2 read ROM bytes there",
+   "quote": "1.2 and 3.2 read 0x3800-0x3DFF",
    "shown_on": "simulator"
   }
  ],
