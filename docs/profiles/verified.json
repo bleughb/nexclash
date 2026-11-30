@@ -2594,8 +2594,8 @@
    "game": "R-Type",
    "doc": "r_type.md",
    "nex": {
-    "sprites": "1fdf9b83ea553038bc0d3cbf1194175b",
-    "loading": "727b938f71f74602579cc923b00c94f4"
+    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+    "loading": "0d89f7d7f57f068dd627187a39574f3a"
    },
    "proof": "not differential",
    "variants": [
@@ -2606,8 +2606,8 @@
      "args": [],
      "proof": "not differential",
      "nex": {
-      "sprites": "1fdf9b83ea553038bc0d3cbf1194175b",
-      "loading": "727b938f71f74602579cc923b00c94f4"
+      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+      "loading": "0d89f7d7f57f068dd627187a39574f3a"
      }
     }
    ]

@@ -3,7 +3,7 @@
 ## Next session
 Stage 6 (owner 2026-11-22: "get R-Type set up as a nexclash game"), branch add-r-type: the engine is in,
 UNVERIFIED (owner decision: ship unverified first; the simulator proof is its own stage).
-`nexclash.py auto r_type.z80` (no recording) writes r_type_sprites.nex 1fdf9b83 and _loading 727b938f
+`nexclash.py auto r_type.z80` (no recording) writes r_type_sprites.nex aa2444ed and _loading 0d89f7d7 (automap off at start)
 (the .nxc's builds; r_type_loading.scr beside the snapshot, MD5-checked side input: game data, never
 here) and r_type_game.nex 9d5bab81. The .nxc toggle "Advanced intro screen" = r_type_intro.nex /
 _loading (the intro in free banks of the same build; nxc toggles need the same length).
@@ -269,7 +269,8 @@ checks belong to the eventual sprite build; no hardware result is claimed.
 
 ## Stage log
 - 2026-12-01 Merged with main (480 commits); specnext #113 merged; auto runs unit tests (18 sites, 7 fixes,
-  negative control: a changed site byte is refused).
+  negative control: a changed site byte is refused). Outputs restamped for main's automap off (undo gives the
+  old builds); recolour guard fixed (reference snapshot fallback, reveal-skipped hook code, sites()).
 - 2026-11-22 Lessons pass: local lessons promoted to cards (detect.behind-scenery,
   patch.mosaic-transition, verify.scripted-event-reach, hybrid r2) and LEARNINGS 1.3 / 2.6.
 - 2026-11-22 Catalogue: 3 candidate cards (unpacker art, front end in free banks, tape loading

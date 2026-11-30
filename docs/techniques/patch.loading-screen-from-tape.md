@@ -56,4 +56,4 @@ None in the game; the NXC loader's own page during its menu.
 On the harness the screen at unlock equals the side input except the Patching line, and the .nex built is byte-exact without the key; on the Next, the checklist item.
 
 ## Evidence
-R-Type: r_type_loading.scr (tape block, MD5-checked), `_loading` builds 727b938f / 52a9b013; nxc PR 9 tested on the owner's Next 2026-11-22 after copying both files.
+R-Type: r_type_loading.scr (tape block, MD5-checked), `_loading` builds 0d89f7d7 / 52a9b013; nxc PR 9 tested on the owner's Next 2026-11-22 after copying both files.

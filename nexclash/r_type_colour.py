@@ -587,9 +587,12 @@ def recolour(nex, cmap):
     data = corpus()
     if nex_peek(nex).art != _expected_art():
         raise ValueError('packed art differs from Rtype.z80 (another release?)')
-    if not any(bank(12)[:len(c)] == c for c in (L.hooks()['code'],)):
+    code = L.hooks()['code']
+    at = code.find(L.REVEAL_CALL)                   # the default build skips the reveal (Patch: jr nz -> jr)
+    plain = code[:at + 3] + b'' + code[at + 4:]
+    if not any(bank(12)[:len(c)] == c for c in (code, plain)):
         raise ValueError("hook code differs from this prototype's (rebuild with l2scroll.py)")
-    for addr, old, label, op in L.SITES + L.SPRITE_SITES:
+    for addr, old, op, label in L.sites():
         if peek(addr) != op:
             raise ValueError('hook site 0x%04X does not hold a hook jump' % addr)
     new, info = tables(cmap, data)
