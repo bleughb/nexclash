@@ -43,8 +43,8 @@ its debt (IFUSED). `hlib_debt_repay` shortens the game's own delay; the ISR wrap
 **Assumptions.** The window's original time is measured and near constant; NR 0x1E / 0x1F give the
 line.
 
-**Validation gap.** Three Weeks (LEAN) in JNext +0.50%; Cyclone within 1%; Quazatron, Match Day: own copies (within
-2%). No board run.
+**Validation gap.** JNext: Three Weeks +0.50%, Cyclone within 1%, Match Day II (K window, nested hook) -0.25%;
+Quazatron, Match Day: own copies (2%). No board run.
 
 ## Recognise
 The pace meter reads a negative penalty (Atic Atac v1.1: -0.8 to -2.8%).
@@ -52,7 +52,7 @@ The pace meter reads a negative penalty (Atic Atac v1.1: -0.8 to -2.8%).
 ## Probe and stop
 1. `python -m nexclash.pace` on the build without the wait: the penalty (negative = faster).
 2. The window's original time, less the hook's fixed parts (T_FIX).
-3. With the wait: about 0 in quiet and busy thirds.
+3. With the wait: about 0, quiet and busy.
 
 ## Contract
 - State: none of the game's; the waits keep IX, IY, the alternate set; the caller saves the rest.

@@ -1930,6 +1930,28 @@
     }
    ]
   },
+  "632999640fb999ab04a9326708117487": {
+   "game": "Match Day II",
+   "doc": "match_day_2.md",
+   "nex": {
+    "plain": "18789c671a998d3c79ce652269f18a59",
+    "sprites": "c396c17a75b0a26a29ee28bf978ee09f"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "match_day_2",
+     "game": "Match Day II",
+     "doc": "match_day_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "18789c671a998d3c79ce652269f18a59",
+      "sprites": "c396c17a75b0a26a29ee28bf978ee09f"
+     }
+    }
+   ]
+  },
   "67bf05d356d51b2b402d88c5f0cdfb21": {
    "game": "Midnight Resistance (128K)",
    "doc": "midnight_resistance.md",

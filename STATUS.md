@@ -135,6 +135,7 @@ facts: games/tid_engine.md). MD5s: the records; docs/VERIFICATION.md lists them 
 | Wanted! Monty Mole | wanted_monty_mole (wanted_monty_mole.md) | 1.0 sprite overlay and five optional trainers | 29,261 recorded budgets met. All three reference routes match. Every 20-update Kempston window is within 0.121%. | KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good | Published as jattree/nxc Wanted! Monty Mole 1.0. |
 | Hysteria | hysteria (hysteria.md) | 1.0 hardware sprites, 2 MB Next | Full 128K recording and retail game-over, title and restart comparisons. Two optional trainers. | Untested | Check scrolling figures, sound, game over and two restarts on a 2 MB Next. |
 | Yie Ar Kung-Fu (128K) | yie_ar_kung_fu (yie_ar_kung_fu.md) | Default ground-colour fighters and optional Enhanced painting. Feedle caves on Layer 2. Loading screen and two trainers. | 33,008 replay frames identical, 64 hide cases, 8 negative controls. All 8 menu combinations reached gameplay in OverSpec. | not tested | Owner test of pace, Feedle and arcade painting on the Next |
+| Match Day II | match_day_2 (match_day_2.md) | match_day_2_sprites.nex (every figure as sprites in its team's live colours; the draw pass on a trash page; pace limiter) | replay IDENTICAL (4 recordings); unit cases incl. four CPU speeds; 9 negatives detected; JNext pace -0.25% / +0.16% | none | owner play of the 1.0 test copy; the colour proposal |
 <!-- end generated -->
 
 Platform on hardware: alt ROM ($8C) PASS 2026-09-27; plain 48K and 128K conversion run.
