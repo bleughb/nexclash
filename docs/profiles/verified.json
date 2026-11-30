@@ -868,6 +868,28 @@
     }
    ]
   },
+  "f2e0362acd3fc5df433c4de7c80ece22": {
+   "game": "Dynamite Dan II",
+   "doc": "dynamite_dan_2.md",
+   "nex": {
+    "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
+    "sprites": "970de29cb522cc0f003d2002f24ef766"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "dynamite_dan_2",
+     "game": "Dynamite Dan II",
+     "doc": "dynamite_dan_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
+      "sprites": "970de29cb522cc0f003d2002f24ef766"
+     }
+    }
+   ]
+  },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
    "doc": "elite.md",
