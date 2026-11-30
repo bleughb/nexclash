@@ -220,7 +220,7 @@ def screen_png(ram, path):
 
 
 def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_only=False, max_bad=20, say=print,
-          init=None):
+          init=None, mutate=None):
     """Boot the NEX, then run it and the original side by side for `frames` frames with the key schedule
     (simrun.parse_keys) and optional pokes 'F:addr=val,...;F:...' applied to both. init = (registers, 8-bank RAM):
     both start there instead (a recording's end at LD-BYTES; the NEX keeps its own pages for the rest).
@@ -242,6 +242,8 @@ def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_onl
         nm.mmu[1] = 21
         nm.remap()
     banks = [list(ram[b * 16384:(b + 1) * 16384]) for b in range(8)]
+    if mutate is not None:
+        mutate(nm)
     held = [set()]
     og = Run('orig', patch.blocks, regs, ram_banks=banks, patch=patch, held=held)
     nx = None if orig_only else Run('next', patch.blocks, regs, machine=nm, patch=patch, held=held)
@@ -277,11 +279,17 @@ def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_onl
             check_presents(res, nx.presents[np0:], og.presents[op0:], f)
             check_off(res, nm, og.ref, f)
         res['frames'] = f + 1
+        tpx = og.text_stats()[1]
+        if tpx > res.setdefault('_tpx', 0):
+            res['_tpx'] = tpx
+            if len(res.setdefault('text_px_frames', [])) < 20:
+                res['text_px_frames'].append(f)
         if outdir and f in shots:
             screen_png(og.ram(), os.path.join(outdir, 'orig_%06d.png' % f))
             if nx:
                 next_png(nm, os.path.join(outdir, 'next_%06d.png' % f))
     res['orig_loads'] = og.log
+    res['text_presents'], res['text_px'] = og.text_stats()
     if nx:
         res['next_log'] = nx.log
         res['7ffd'] = nm.log7ffd
@@ -632,6 +640,29 @@ def unit_tests(patch, nex):
                 out['installer'] += 1
             else:
                 out['installer flag %d options %d!' % (flag, options)] += 1
+    # The trainer choice: the NXC's TRN1 POKE (bank 5's TRAINER_BYTE) reaches the hooks' options at boot, and only it.
+    import os
+    import tempfile
+    from pathlib import Path
+    from . import nxc
+    data = bytearray(Path(nex).read_bytes())
+    at = 512 + nxc.screen_size(data[10]) + T.TRAINER_BYTE - 0x4000      # bank 5 is the .nex's first bank
+    if data[at] != 0:
+        out['trainer byte not zero in the base!'] += 1
+    data[at] = T.TRAINERS[0][1]
+    fd, tmp = tempfile.mkstemp(suffix='.nex')
+    os.write(fd, bytes(data))
+    os.close(fd)
+    try:
+        on = NextMachine(tmp)
+    finally:
+        os.unlink(tmp)
+    hp_on, hp_off = on.pages[21], base.pages[21]
+    same = all(on.pages[p] == base.pages[p] for p in GAME_PAGES if p != 10) and \
+        all(a == b for k, (a, b) in enumerate(zip(on.pages[10], base.pages[10])) if k != T.TRAINER_BYTE - 0x4000)
+    ok = hp_on[sym['options'] - 0x2000] == T.TRAINERS[0][1] and hp_off[sym['options'] - 0x2000] == 0 and same and \
+        all(a == b for k, (a, b) in enumerate(zip(hp_on, hp_off)) if k != sym['options'] - 0x2000)
+    out['trainer byte to options at boot' + ('' if ok else '!')] += 1
     # Negative control: level 1.2's list over level 1.1 must fail.
     if install(2, 3, 0):
         out['negative control passed!'] += 1
@@ -709,9 +740,10 @@ class Sprites:
 # (0 = none written: the figure's own colour from its other cells), 'own3' = 3 x 3 after 144 bytes (0 = black ink),
 # 'entry' = the colour byte the o16 plotter reads at DE, or a fixed (ink, bright).
 REF = {'m16': (2, 16, 'own2'), 'm16_left': (2, 16, 'own2'), 'm16_right': (2, 16, 'own2'), 'n24': (3, 24, 'own3'),
-       'n24_wide': (3, 24, 'own3'), 'o16': (2, 16, 'entry'), 'o16_n': (2, 16, 'entry'), 'small': (1, 8, (6, 1)),
+       'n24_wide': (3, 24, 'own3'), 'm24': (3, 24, 'own3'), 'm24_wide': (3, 24, 'own3'), 'o16': (2, 16, 'entry'),
+       'o16_n': (2, 16, 'entry'), 'small': (1, 8, (6, 1)),
        'small_n': (1, 8, (6, 1)), 'shot': (1, 8, (6, 1)), 'player': (3, 32, (7, 1))}
-MIRRORED = ('n24_wide',)
+MIRRORED = ('n24_wide', 'm24_wide')
 OPAQUE = ('o16', 'o16_n')
 
 
@@ -776,9 +808,30 @@ def ref_pixels(entry, peek):
 MIR = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 
 
+def text_writes(mem, lay):
+    """The text printer's two buffer writes (LD (HL),A after OR B, and after ADD HL,BC or INC H), found in its own
+    code."""
+    a, e = lay['text'], lay['text_jp']
+    code = bytes(mem[a:e])
+    pcs = [a + k for k in range(1, len(code)) if code[k] == 0x77 and code[k - 1] in (0xB0, 0x09, 0x24)]
+    if len(pcs) != 2:
+        raise ValueError('Turrican II level %s: the text printer\'s writes not found' % lay['name'])
+    return pcs
+
+
+def buffer_byte(a):
+    """A back buffer pixel address -> (byte column, line), or None outside 0xC000-0xCFFF."""
+    if not 0xC000 <= a < 0xD000:
+        return None
+    o = a - 0xC000
+    return o & 31, (o >> 5) & 0xC0 | (o >> 8) & 7 | (o >> 2) & 0x38
+
+
 class RefModel:
     """What the clash fix should show, from the original run: the plot calls since the snapshot, the scenery
-    attributes, the wipe and message entries (sprites off), the draw-list and pattern limits of the hooks."""
+    attributes, the wipe and message entries (sprites off), the draw-list and pattern limits of the hooks. A present
+    entered from the text printer shows no sprite pixel in a byte the printer wrote (the original prints the text over
+    the figures): the bytes come from the printer's own writes."""
 
     def __init__(self, patch, flag, dmax=48, smax=64):
         mem, target, lay = patch.levels[flag]
@@ -792,6 +845,10 @@ class RefModel:
         self.copier_call = lay['copier_call']
         self.copier = lay['copier']
         self.hide = {lay[n] for n in T.HIDE_SITES}
+        self.text_pcs = set(text_writes(mem, lay)) if flag in patch.fix_on else set()
+        self.text_entry, self.text_jp = lay['text'], lay['text_jp']
+        self.text, self.from_text = set(), False
+        self.text_presents = self.text_px = 0
         self.dmax, self.smax = dmax, smax
         self.entries, self.scenery, self.valid, self.off = [], None, False, False
         self.shown = None           # at each copier call: (layer, scenery attributes) or None (sprites off)
@@ -809,12 +866,21 @@ class RefModel:
             self.entries, self.valid, self.off = [], True, False
         elif pc in self.hide:
             self.off = True
+        elif pc in self.text_pcs:
+            b = buffer_byte(regs[H] << 8 | regs[L])
+            if b is not None:
+                self.text.add(b)
+        elif pc == self.text_entry:
+            self.text = set()
+        elif pc == self.text_jp:
+            self.from_text = True
         elif pc == self.copier:                  # entered by the loop's CALL or the text printer's JP
             self.last_entries = list(self.entries)
             if self.valid and not self.off:
                 self.shown = (self.layer(), self.scenery)
             else:
                 self.shown = None
+            self.text, self.from_text = set(), False
 
     def layer(self):
         out, pats, last = {}, 0, None
@@ -824,7 +890,7 @@ class RefModel:
             w, rows, how = REF[kind]
             single = isinstance(how, tuple) and w < 3 and rows <= 16
             n = ((w + 1) // 2) * ((rows + 15) // 16)
-            if single and last == (e[3], kind):
+            if single and last == (e[3], kind) and not self.from_text:
                 n_new = 0
             else:
                 n_new = n
@@ -836,6 +902,11 @@ class RefModel:
             for (x, y), c in px.items():
                 if CLIP[0] <= x <= CLIP[1] and CLIP[2] <= y <= CLIP[3]:
                     out[(x, y)] = c
+        if self.from_text:
+            self.text_presents += 1
+            for p in [p for p in out if (p[0] >> 3, p[1]) in self.text]:
+                del out[p]
+                self.text_px += 1
         return out
 
 
@@ -1026,6 +1097,12 @@ class FetchRun:
         attrs = bytes(self.mem[0x5802 + 32 * r + c] for r in range(16) for c in range(28))
         self.presents.append((attrs, self.m.spr.layer(), shown))
 
+    def text_stats(self):
+        """(text presents, sprite pixels removed under text) of every reference so far."""
+        done = getattr(self, 'text_done', (0, 0))
+        r = self.ref
+        return (done[0] + (r.text_presents if r else 0), done[1] + (r.text_px if r else 0))
+
     def ram(self):
         if self.kind == 'next':
             return self.m.ram()
@@ -1091,6 +1168,7 @@ class Run(FetchRun):
                     continue
                 if self.loaded is not None and starts.get(pc) == self.loaded:
                     f = self.loaded
+                    self.text_done = self.text_stats()
                     self.ref = RefModel(self.patch, f) if f in self.patch.fix_on else None
                     self.loaded = None
                 ref = self.ref
@@ -1273,6 +1351,10 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
             res['end'] = 'the original waits in LD-BYTES (the level ended) at frame %d' % f
             break
         nx.frame(fetch, feed)
+        if ref.text_px > res.setdefault('_tpx', 0):
+            res['_tpx'] = ref.text_px
+            if len(res.setdefault('text_px_frames', [])) < 20:
+                res['text_px_frames'].append(f)
         bad = compare2(nx, og, patch, attr_skip)
         if bad:
             res.setdefault('pcs', {})[f] = '%04X' % og.R[PC]
@@ -1342,6 +1424,7 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
     res['short'] = nx.ports.short + og.ports.short
     res['dma_copies'] = nm.dma_runs
     res['ref_counts'] = ref.counts
+    res['text_presents'], res['text_px'] = ref.text_presents, ref.text_px
     return res
 
 
@@ -1536,8 +1619,11 @@ def unit2(patch, nex, rzx12):
     def no_switch(m):
         at = sym['cop_src'] - 3 - 0x2000                          # ld hl,scenery+2 -> ld hl,0xD002
         m.pages[21][at + 1:at + 3] = b'\x02\xD0'
+    def no_hole(m):                                               # text_hole: xor a; ld (v_hole),a; ret
+        at = sym['text_hole'] - 0x2000
+        m.pages[21][at:at + 5] = b'\xAF\x32' + struct.pack('<H', sym['v_hole']) + b'\xC9'
     for name, mut, key in (('R delta', r_off, 'diff'), ('player colour', colour, 'px_bad'),
-                           ('attribute source', no_switch, 'attr_bad')):
+                           ('attribute source', no_switch, 'attr_bad'), ('text under the sprites', no_hole, 'px_bad')):
         res = rzx_check(nex, patch, rzx12, 3, 400, mutate=mut)
         caught = res[key] > 0
         out['negative control %s %s' % (name, 'caught' if caught else 'passed!')] += 1

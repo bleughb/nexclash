@@ -36,6 +36,21 @@ WIPE_COPY = ('E5 D5 7C 32 ?? ?? 26 00 29 11 ?? ?? 19 5E 23 56 23 4E 23 46 C5 3E 
              'EB D5 EB 7C 0F 0F 0F E6 03 F6 58 67')
 TEXT_FONT = '6F 26 00 29 29 29 01 00 3C 09 EB 3E 08 08 E1'   # the message printer's ROM font address (0x3C00 + 8 x code)
 TEXT_HEAD = 'ED 73 ?? ?? 2A ?? ?? 22 ?? ??'                  # its entry, at most 0x40 bytes before (three variants)
+# The printer's forms: (form bits, body). Its row variable x 2 indexes its row table (bit 0: as 16 bits, else 8);
+# 8 times a character it takes two rows and writes the font row to both (bit 1: to the first row and the line
+# below it); the string ends with 255 or 0. Form bits are the hooks' lv_tform.
+_TEXT_HEAD = 'ED 73 ?? ?? 2A ?? ?? 22 ?? ?? 3A ?? ?? '
+_TEXT_FONT = '13 ED 53 ?? ?? 6F 26 00 29 29 29 01 00 3C 09 EB 3E 08 08 E1 ED 4B ?? ?? 09 1A 47 CB 3F B0 77 '
+TEXT_FORMS = (
+    (0, _TEXT_HEAD + '87 6F 26 00 11 ?? ?? 19 22 ?? ?? 31 00 00 11 00 00 1A FE FF 28 34 ' + _TEXT_FONT +
+     'E1 ED 4B ?? ?? 09 77 13 08 3D 20 E7 3A ?? ?? 3C 32 ?? ?? 18 C1'),             # 1.1, 1.2, 3.x, 4.x, 5.2
+    (1, _TEXT_HEAD + '6F 26 00 29 11 ?? ?? 19 22 ?? ?? 31 00 00 11 00 00 1A FE FF 28 34 ' + _TEXT_FONT +
+     'E1 ED 4B ?? ?? 09 77 13 08 3D 20 E7 3A ?? ?? 3C 32 ?? ?? 18 C1'),             # 2.2
+    (0, _TEXT_HEAD + '87 6F 26 00 11 ?? ?? 19 22 ?? ?? 31 00 00 11 00 00 1A B7 28 31 ' + _TEXT_FONT +
+     'E1 ED 4B ?? ?? 09 77 13 08 3D 20 E7 21 ?? ?? 34 18 C5'),                      # 5.1
+    (2, _TEXT_HEAD + '87 6F 26 00 11 ?? ?? 19 22 ?? ?? 31 00 00 11 00 00 1A B7 28 2D ' + _TEXT_FONT +
+     '24 77 E1 13 08 3D 20 EB 21 ?? ?? 34 18 C9'),                                  # 2.1
+)
 COUNTER = 'DD 7E 00 3D DD 77 00 FE FF C0 DD 36 00 09 DD 2B 10 EE'   # digit decrement: time, lives, specials
 # Figure plotters into the back buffer: entry LD (nn),SP; 16-bit operands wild (each level is its own assembly).
 PLOTTERS = (
@@ -211,6 +226,25 @@ def level_layout(mem, flag):
     return lay
 
 
+def text_vars(mem, lay):
+    """The text printer's form and variables (its row, column, string address and string pointer), read from its own
+    code: -> (form bits, row, column, string, pointer). Raises ValueError for a printer of another form."""
+    a = lay['text']
+    forms = [(f, len(body.split())) for f, body in TEXT_FORMS if find(mem, body, a)[:1] == [a]]
+    if len(forms) != 1:
+        raise ValueError('Turrican II level %s: the text printer at %04X is not of a known form' % (lay['name'], a))
+    form, n = forms[0]
+    code = bytes(mem[a:a + n])
+    strv, ptr, row = _word(mem, a + 5), _word(mem, a + 8), _word(mem, a + 11)
+    cols = {_word(mem, a + k + 2) for k in range(len(code) - 3) if code[k:k + 2] == b'\xED\x4B'}
+    incs = {_word(mem, a + n - 8), _word(mem, a + n - 4)} if code[-2:] == b'\x18\xC1' else {_word(mem, a + n - 5)}
+    sp_at = code.index(b'\x31\x00\x00\x11\x00\x00')
+    if len(cols) != 1 or incs != cols or ptr != a + sp_at + 4 or _word(mem, a + sp_at - 2) != a + sp_at + 1 or \
+            _word(mem, a + code.index(b'\xED\x53') + 2) != ptr:
+        raise ValueError('Turrican II level %s: the text printer\'s variables do not agree' % lay['name'])
+    return (form, row, cols.pop(), strv, ptr)
+
+
 def sites(lay):
     """[(name, address, original bytes)] for one level: what the installer patches. Each address's bytes come from
     the pattern match; this list is the check (check_sites)."""
@@ -263,12 +297,15 @@ TAIL_ADDR = 0xA000                  # unpacked over by the main block before any
 ALT_LOW_BANK, BLOCK_BANK = 9, 16    # bank 9: alt ROM low image (page 18), poke lists (page 19); blocks from bank 16
 WORK_BANK = 42                      # pages 84 (attribute copies, zero) and 85 (conversion tables)
 TRAINERS = (('Infinite lives, time and specials', 1),)
-FIX_ON = (2, 3)                     # levels with the clash fix (world 1: 1.1, 1.2); the others play as the original
+TRAINER_BYTE = 0x4040               # bank 5: the trainer bits, copied to the hooks at boot (asm TRAINER_BYTE); a TRN1
+                                    # POKE here; the main block's prefix overwrites it with its unpacker at once
+FIX_ON = (2, 3, 4, 5)               # levels with the clash fix (worlds 1 and 2); the others play as the original
 # Locator kind -> the hooks' figure kind (asm/turrican_2_hooks.asm K_*)
 KINDS = {'m16': 0, 'm16_left': 0, 'm16_right': 0, 'n24': 1, 'n24_wide': 2, 'm24': 3, 'm24_wide': 4, 'o16': 5,
          'o16_n': 5, 'small': 6, 'small_n': 6, 'shot': 7, 'player': 8}
 PLAYER_SITE = '3A ?? ?? FE FF CA ?? ?? 3E 20 08 E1 01 ?? 00'   # the player plotter's mirror test (graphic in DE)
 HIDE_SITES = ('wipe_in', 'wipe_out')
+NEW_GAME = '3E 02 32 00 40'         # the main block's new game and continue: LD A,2 (the first level's flag); LD (4000),A
 
 
 def _profile_path():
@@ -366,7 +403,9 @@ def level_pokes(mem, lay, sym, flag, fix_on=FIX_ON):
         if mem[nxt] != 0xCD or msg is None or mem[msg] != 0xCD or lay['text_jp'] is None:
             raise ValueError('Turrican II level %s: no snapshot sites or no message copy' % lay['name'])
         params = (bytes([1]) + w(rowtab(mem, lay)) + bytes([copier_m1(mem, lay)]) + w(_word(mem, nxt + 1)) +
-                  w(_word(mem, msg + 1)))
+                  w(_word(mem, msg + 1)) + w(lay['copier_call'] + 3))
+        form, *tv = text_vars(mem, lay)
+        params += b''.join(w(v) for v in tv) + bytes([form])
         entries.append((0, sym['lv_on'], params))
         sp_op = _word(mem, lay['copier'] + 2)
         if lay['copier_form'] != 'exx':
@@ -457,8 +496,8 @@ class TurricanPatch:
     altrom = (0x2000, 0x4000)
     ram_slot1_after_alt = True
 
-    def __init__(self, tzx, fix_on=FIX_ON, options=0):
-        self.fix_on, self.options = tuple(fix_on), options
+    def __init__(self, tzx, fix_on=FIX_ON, options=0, start_flag=2):
+        self.fix_on, self.options, self.start_flag = tuple(fix_on), options, start_flag
         self.setup_call = 0xD000
         self.tzx = Path(tzx)
         self.raw = self.tzx.read_bytes()
@@ -499,6 +538,11 @@ class TurricanPatch:
         # Poke lists: every level's sites, stubs and parameters; the main block's surviving JP target.
         for flag, (mem, target, lay) in self.levels.items():
             entries = [(0, a, b) for a, b in handover_restores(self.blocks[flag], sym['installer'])]
+            if flag == 1 and self.start_flag != 2:      # a test build: a new game starts at another level
+                hits = find(mem, NEW_GAME)
+                if len(hits) != 2:
+                    raise ValueError('Turrican II main block: new game requests %s' % hits)
+                entries += [(0, a + 1, bytes([self.start_flag])) for a in hits]
             if flag > 1:
                 more, sites = level_pokes(mem, lay, sym, flag, self.fix_on)
                 entries += more
@@ -524,7 +568,8 @@ class TurricanPatch:
             struct.pack_into('<BH', hp, sym['block_table'] - 0x2000 + 3 * flag, self.block_pages[flag],
                              len(self.blocks[flag]))
         hp[sym['cur_flag'] - 0x2000] = 1
-        hp[sym['options'] - 0x2000] = self.options          # trainer bits (bit 0: lives, time and specials)
+        if sym['TRAINER_BYTE'] != TRAINER_BYTE or snap.banks[5][TRAINER_BYTE - 0x4000]:
+            raise ValueError('Turrican II: the trainer byte is not a zero byte at %04X' % TRAINER_BYTE)
         struct.pack_into('<H', hp, sym['orig_target'] - 0x2000, self.levels[1][1])
         if hp[0x1800:] != rom[0x3800:0x4000]:
             raise ValueError('Turrican II hook page: 0x3800-0x3FFF must stay the ROM\'s')
@@ -537,15 +582,69 @@ class TurricanPatch:
         if bytes(b5[at:at + 2]) != struct.pack('<H', self.levels[1][1]):
             raise ValueError('start snapshot: unexpected main block handover')
         b5[at:at + 2] = struct.pack('<H', sym['installer'])
+        b5[TRAINER_BYTE - 0x4000] = self.options             # trainer bits (bit 0: lives, time and specials)
         snap.banks[5] = bytes(b5)
 
 
-def build(src, tzx, nex, fix_on=FIX_ON, options=0):
+def build(src, tzx, nex, fix_on=FIX_ON, options=0, start_flag=2):
     """The NEX from the start snapshot and the player's TZX; fix_on=() gives the plain control (the tape service
-    only), options = the trainer bits. -> the patch object (its tables feed the verifier)."""
+    only), options = the trainer bits; start_flag: a test build whose new game (and continue) loads that level first.
+    -> the patch object (its tables feed the verifier)."""
     from . import z80tonex
-    patch = TurricanPatch(tzx, fix_on, options)
+    patch = TurricanPatch(tzx, fix_on, options, start_flag)
     z80tonex.convert(str(src), str(nex), quiet=True, patch=patch)
     Path(nex).write_bytes(z80tonex.automap_off(Path(nex).read_bytes()))
     patch.output = Path(nex).resolve()
     return patch
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The .nxc for the player's TZX (docs/NXC_PATCHES.md): the clash fix build as the base, the trainer as a TRN1 POKE
+# ---------------------------------------------------------------------------------------------------------------
+NXC_TITLE = 'Turrican II: The Final Fight'
+NXC_TRAINER = 'Infinite lives and time'     # TRAINERS[0] on the menu (25 characters at most)
+
+
+def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II.nxc'):
+    """The .nxc: banks from the player's TZX (the blocks' banks too), the clash fix build as the base, the trainer as
+    one POKE of TRAINER_BYTE. Checks that every menu selection rebuilds: the fix on, trainer off and on, gives the
+    builds with options 0 and 1; the fix off gives the start state, the trainer POKE on a byte the main block's prefix
+    overwrites at once. -> (path, {selection: MD5}, tape summary)"""
+    from . import nxc
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    nexes = {}
+    for opt in (0, 1):
+        nexes[opt] = out / ('turrican_2_sprites%s.nex' % ('_trainer' if opt else ''))
+        patch = build(start, tzx, nexes[opt], options=opt)
+    banks = sorted({p // 2 for flag, p0 in patch.block_pages.items()
+                    for p in range(p0, p0 + (len(patch.blocks[flag]) + 8191) // 8192)})
+    raw = Path(tzx).read_bytes()
+    trainer = nxc.trn1(NXC_TRAINER, [(5, TRAINER_BYTE - 0x4000, TRAINERS[0][1])])
+    summary = {}
+    f, _ = nxc.make(str(tzx), str(nexes[0]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info, proof=proof,
+                    start=str(start), tape_banks=banks, tape_summary=summary, trainer_blocks=[trainer])
+    if helps:
+        f = nxc.set_help(f, raw, helps)
+    md5 = lambda b: hashlib.md5(b).hexdigest()
+    sel = {}
+    for chosen, opt in (([], 0), ([1], 1)):
+        got = nxc.apply(f, game=raw, chosen=chosen)
+        if got != nexes[opt].read_bytes():
+            raise ValueError('Turrican II .nxc: the fix on, trainer %s, does not rebuild its build' % opt)
+        sel['fix on, trainer %s' % ('on' if opt else 'off')] = md5(got)
+    first = Path(start).read_bytes()
+    want = nxc.snapshot_of(first, nxc.KIND_Z80)
+    for chosen in ([], [1]):
+        z80 = nxc.original_with_pokes(f, raw, chosen)
+        got = nxc.snapshot_of(z80, nxc.KIND_Z80)
+        expect = {b: bytearray(want.banks[b]) for b in range(8)}
+        if chosen:
+            expect[5][TRAINER_BYTE - 0x4000] = TRAINERS[0][1]
+        if any(bytes(got.banks[b]) != bytes(expect[b]) for b in range(8)) or \
+                nxc.start_header(z80) != nxc.start_header(first):
+            raise ValueError('Turrican II .nxc: the fix off, trainer %s, is not the start state' % bool(chosen))
+        sel['fix off, trainer %s' % ('on' if chosen else 'off')] = md5(z80)
+    path = out / name
+    path.write_bytes(f)
+    return path, sel, summary

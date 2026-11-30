@@ -59,6 +59,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   the snapshot is saved with bank 3 there). An engine that writes the .pok (exolon, hard_drivin
   `trainer_pok`) checks each original byte first; compare `nxc.apply(..., chosen=[T])` with the engine's
   own trainer-on build.
+- A tape target with the fix off writes only the start's machine banks with the POKEs, and refuses a POKE elsewhere:
+  a trainer the hooks read goes in a byte of those banks (Turrican II: bank 5's 0x4040, which the game overwrites
+  before reading it, copied to the hooks at boot).
 
 ## 5. Text and order
 - `--proof-file` takes PRF1 keys only (replay, emulator, hardware, coverage, pace...). INF1 notes

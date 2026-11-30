@@ -23,6 +23,16 @@
     "name": "1.2.rzx",
     "path": "turrican_2/recordings/1.2.rzx",
     "md5": "0c92b94baff7fbd4e855c8073b127daa"
+   },
+   {
+    "name": "2.1.rzx",
+    "path": "turrican_2/recordings/2.1.rzx",
+    "md5": "3a11f667d408f581dacbf65732d648d5"
+   },
+   {
+    "name": "2.2.rzx",
+    "path": "turrican_2/recordings/2.2.rzx",
+    "md5": "7f033afe1b027453cb62b6fce5668224"
    }
   ],
   "tapes": [
@@ -58,11 +68,11 @@
  "outputs": {
   "sprites": {
    "file": "turrican_2_start_sprites.nex",
-   "md5": "80205437025de83fa6cd9d6f5ebb672c"
+   "md5": "87adef921603f235c3b824f907aee72e"
   },
   "plain": {
    "file": "turrican_2_start.nex",
-   "md5": "be126f1d6cc5c94b98dcbbd19cce6979"
+   "md5": "c6d183248b2ef1b2af29d655e49d90cc"
   }
  },
  "repro": [],
@@ -72,26 +82,26 @@
  "status": {
   "title": "Turrican II - The Final Fight",
   "engine_col": "turrican_2 (turrican_2.md)",
-  "build": "80205437",
-  "software": "World 1 (1.1, 1.2) clash fix: both recordings and a route through game over and a second game in lockstep, every present's picture checked; JNext pace +0.51%. Worlds 2-5 play as the original. No rebuild recipe yet.",
-  "hardware": "Not yet: owner's world 1 test build",
-  "next": "Step 3: worlds 2 and 3, then 4 and 5; step 4: NXC, full verify and stamp.",
+  "build": "87adef92",
+  "software": "Worlds 1 and 2 (1.1-2.2) clash fix: all four recordings and a route through game over and a second game in lockstep, every present's picture checked, message text over the figures as the original; JNext pace within 2% (2.2: one update a frame late, interrupt gap +20 ms). Worlds 3-5 play as the original. NXC 0.9-test: the cheat on its menu, every selection rebuilt. No rebuild recipe yet.",
+  "hardware": "Not yet: owner's NXC 0.9-test (worlds 1 and 2)",
+  "next": "Step 3: world 3 (ship plotter, stored copier), then 4 and 5 (pace limiter); 2.2's lost frame; step 4: full verify and stamp, NXC 1.0.",
   "evidence": {
    "functional": {
     "level": "integrated",
-    "scope": "Assembled hooks in the harness's Next model against the original: 1.1 and 1.2 recordings to their level ends (31,838 frames), registers with R and all 128K RAM."
+    "scope": "Assembled hooks in the harness's Next model against the original: 1.1, 1.2, 2.1 and 2.2 recordings to their level ends (62,878 frames), registers with R and all 128K RAM."
    },
    "integration": {
     "level": "integrated",
-    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); recording chains into 1.1, 1.2 and 2.1."
+    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); chains into 2.1, 2.2 and 3.1; the NXC's four menu selections rebuilt; OverSpec from the NXC menu into world 1, cheat off and on."
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext 1.1.104, trainer builds, 1,500 updates keyed to 0x6022: +0.51%, quiet +1.10%, busy +0.28%, interrupt gap equal."
+    "scope": "JNext 1.3.5, trainer builds, 1,500 updates each: 1.1 +0.47%, 2.1 +0.69% (busy third +1.70%), 2.2 +1.04%; interrupt gap equal in 1.1 and 2.1, 2.2 162.1 ms against 141.8 (one update a frame late)."
    },
    "display": {
     "level": "integrated",
-    "scope": "Harness: 6,342 presents, 6,507,977 sprite pixels against an independent reference, 0 wrong; JNext flicker 300 frames clean."
+    "scope": "Harness: 11,363 presents (526 from the text printer, 866 sprite pixels under text), 12,035,342 sprite pixels against an independent reference, 0 wrong; JNext flicker clean in 1.1, 2.1 and 2.2."
    },
    "hardware": {
     "level": "not assessed",

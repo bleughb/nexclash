@@ -9,8 +9,9 @@
 ; Plot stubs note each figure draw; the snapshot after the attribute pass keeps the scenery attributes; the copier
 ; hook converts the noted figures into sprite patterns, waits for the beam below the play area, shows the sprites,
 ; runs the game's own copier at 28 MHz with its attribute source pointed at the scenery copy for this copy only,
-; and waits until the original copier's time has passed. Wipes and messages: sprites off and the screen's
-; attributes as the original's.
+; and waits until the original copier's time has passed. Wipes: sprites off and the screen's attributes as the
+; original's. Messages: the text printer's copy is a present whose sprites are transparent where the text is, so
+; the text stays on top of the figures as the original prints it over them.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
@@ -20,6 +21,8 @@ WORK_PAGE EQU 84                ; bank 42 low: S, the scenery attributes (0x0000
 TABLE_PAGE EQU 85               ; bank 42 high: conversion tables, 512 bytes per colour index (turrican_2.tables)
 BORDCR  EQU $5C48
 SCREEN_JP EQU $4075             ; the unpacker's copy of its handover JP target, in screen memory
+TRAINER_BYTE EQU $4040          ; the trainer choice (turrican_2.TRAINER_BYTE): the boot copies it to options; the
+                                ; main block's prefix overwrites it with its unpacker before anything reads it
 BUF_ATTR EQU $D002              ; the copied part of the attribute buffer: 16 rows of 28 from column 2
 SCR_ATTR EQU $5802
 DMAX    EQU 48                  ; draw list entries
@@ -172,6 +175,7 @@ installer:
         ld (v_valid),a
         ld (v_off),a
         ld (v_shown),a
+        ld (v_hole),a
         ld hl,(orig_target)
         ld (jump+1),hl
         ld (SCREEN_JP),hl
@@ -675,6 +679,7 @@ copier_hook:
         or a
         jp z,cop_plain
         call hlib_pace_open
+        call text_hole
         call build
         call safe
         call show
@@ -776,6 +781,13 @@ safe:   ld de,0
 ; Each figure: W byte columns of graphic, rows R, at column col and row-table row y (screen line y - 24); colour
 ; index per cell from the kind (turrican_2.KINDS; index = 1 black, 2-8 inks 1-7, 9-15 bright).
 build:
+        ld hl,pbyte             ; the pattern bytes with or without the text's hole (one choice a present)
+        ld a,(v_hole)
+        or a
+        jr z,.pb
+        ld hl,pbyte_h
+.pb:    ld (pattern.c1 + 1),hl
+        ld (pattern.c2 + 1),hl
         ld a,(v_half)
         ld (v_pat),a
         xor a
@@ -836,7 +848,10 @@ figure: ld a,(ix+0)
         ld (f_g),hl
         add hl,de
         ld (f_col),hl           ; colour bytes
-        ; the same graphic as the last single-pattern figure: reuse its pattern
+        ; the same graphic as the last single-pattern figure: reuse its pattern (not in a text present)
+        ld a,(v_hole)
+        or a
+        jr nz,.cells
         ld a,(f_mode)
         cp 3
         jr nz,.cells
@@ -1054,16 +1069,165 @@ pattern:
         ld d,16                 ; rows
 .row:   push de
         ld a,(p_c0)
-        call pbyte
+.c1:    call pbyte              ; operand: pbyte or pbyte_h (build)
         ld a,(p_c0)
         inc a
-        call pbyte
+.c2:    call pbyte
         ld hl,p_r0
         inc (hl)
         pop de
         dec d
         jr nz,.row
         ret
+
+; A text present (entered from the text printer's JP, not from the loop's CALL): the hole is the printed text, byte
+; columns h_c0 to h_c1-1 (the printer's column variable, the column after the last character, less the characters
+; printed: its string pointer less the string's start) on the lines the printer writes, marked in h_map: its walk of
+; the row table from its row variable x 2 (lv_tform bit 0: as 16 bits, else 8), 16 rows, or (bit 1) 8 times every
+; other row and the line below it.
+text_hole:
+        ld hl,(v_csp)           ; the game's return address
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,(lv_copret)       ; the loop's copier call returns here
+        or a
+        sbc hl,de
+        ld a,0
+        jp z,.set
+        ld hl,(lv_tstr)
+        ld c,(hl)
+        inc hl
+        ld b,(hl)               ; BC = the string's start
+        ld hl,(lv_tptr)
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a                  ; HL = the printer's pointer (at the end mark)
+        or a
+        sbc hl,bc
+        ld b,l                  ; characters printed
+        ld hl,(lv_tcol)
+        ld a,(hl)               ; the column after the last character
+        ld (h_c1),a
+        sub b
+        ld (h_c0),a
+        ld hl,h_map
+        ld b,16
+.clr:   ld (hl),0
+        inc hl
+        djnz .clr
+        ld hl,(lv_trow)
+        ld l,(hl)
+        ld h,0
+        add hl,hl               ; row x 2
+        ld a,(lv_tform)
+        bit 0,a
+        jr nz,.w16
+        ld h,0                  ; as the printer's ADD A,A
+.w16:   ld de,(lv_rowtab)
+        add hl,de               ; its first row-table entry
+        ld b,16
+        bit 1,a
+        jr z,.row
+        ld b,8
+.row:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        call .mark
+        ld a,(lv_tform)
+        bit 1,a
+        jr z,.nx
+        inc d                   ; the line below (INC H)
+        call .mark
+        inc hl                  ; and the row it takes and leaves
+        inc hl
+.nx:    djnz .row
+        ld a,1
+.set:   ld (v_hole),a
+        ret
+; The line of back buffer address DE (0xC000-0xCFFF, screen layout) marked in h_map; HL and B kept.
+.mark:  ld a,d
+        sub $c0
+        ret c
+        cp $10
+        ret nc
+        push hl
+        push bc
+        ld c,a
+        and 7
+        ld b,a                  ; line bits 0-2
+        ld a,e
+        rrca
+        rrca
+        and $38                 ; bits 3-5
+        or b
+        ld b,a
+        ld a,c
+        and 8
+        rlca
+        rlca
+        rlca                    ; bit 6
+        or b
+        ld c,a                  ; the line, 0-127
+        rrca
+        rrca
+        rrca
+        and $0f
+        ld hl,h_map
+        add hl,a
+        ld a,c
+        and 7
+        ld b,a
+        ld a,1
+        jr z,.m1
+.m0:    add a,a
+        djnz .m0
+.m1:    or (hl)
+        ld (hl),a
+        pop bc
+        pop hl
+        ret
+
+; pbyte, but blank where the text is: figure row (p_r0) on line (ix+1) + (p_r0) - 24, byte column A at screen
+; column (ix+2) + A.
+pbyte_h:
+        ld c,a
+        ld a,(p_r0)
+        add a,(ix+1)
+        jr c,.out               ; row 256 or more: below the play area
+        sub 24
+        jr c,.out
+        cp 128
+        jr nc,.out
+        ld e,a
+        rrca
+        rrca
+        rrca
+        and $0f
+        ld hl,h_map
+        add hl,a
+        ld a,e
+        and 7
+        ld b,a
+        ld a,(hl)
+        jr z,.t
+.sh:    rrca
+        djnz .sh
+.t:     rrca
+        jr nc,.out              ; not a text line
+        ld a,(ix+2)
+        add a,c
+        ld hl,h_c0
+        cp (hl)
+        jr c,.out
+        inc hl
+        cp (hl)                 ; h_c1
+        jr nc,.out
+        jp pbyte.blank
+.out:   ld a,c
+        ; fall into pbyte
 
 ; 8 pixels (4 bytes) for figure byte column A at figure row (p_r0): transparent outside the figure.
 pbyte:  ld c,a
@@ -1270,7 +1434,7 @@ HLIB_V_PACE EQU v_pace
 HLIB_PACE_NL EQU 311
         INCLUDE "lib/hlib_pace.asm"
 
-options:     db 0               ; trainer bits, set by the patch's trainer choices (bit 0: lives, time, specials)
+options:     db 0               ; trainer bits, from TRAINER_BYTE at boot (bit 0: lives, time, specials)
 cur_flag:    db 1               ; the block last served (the start snapshot holds the main block, flag 1)
 orig_target: dw 0               ; that block's handover target
 svc_flag:    db 0
@@ -1291,7 +1455,13 @@ lv_rowtab EQU tramp + 1         ; its row table
 cop_k   EQU tramp + 3           ; the copier's M1s with its RET (mod 128)
 snap_t1 EQU tramp + 4           ; the update loop's CALL after its attribute pass: its target
 snap_t2 EQU tramp + 6           ; the message loop's
-lv_stubs EQU tramp + 8
+lv_copret EQU tramp + 8         ; the loop's copier call + 3 (a present from elsewhere is the text printer's)
+lv_trow EQU tramp + 10          ; the text printer's row variable,
+lv_tcol EQU tramp + 12          ; its column variable,
+lv_tstr EQU tramp + 14          ; its string address variable,
+lv_tptr EQU tramp + 16          ; its string pointer (an operand in its code)
+lv_tform EQU tramp + 18         ; its form (turrican_2.TEXT_FORMS): bit 0 row x 2 as 16 bits, bit 1 a line below each
+lv_stubs EQU tramp + 19
 tramp_end EQU $3200
 scenery EQU $3200               ; S: the scenery's attributes at the snapshot, 16 rows of 32 (columns 2-29 used)
 dlist   EQU $3400               ; DMAX entries of 8: kind, row, column, graphic (2), mirrored, colour byte, spare
@@ -1337,18 +1507,25 @@ v_slips EQU vars + 94           ; interrupts taken at once through the line inte
 v_skips EQU vars + 95           ; interrupts let pass first (early)
 v_carry EQU vars + 96           ; how late the last HALT left this build (and the copier window's overrun)
 v_d     EQU vars + 98
-vars_end EQU vars + 100
+v_hole  EQU vars + 100          ; this present is the text printer's: no sprite pixels where the text is
+h_c0    EQU vars + 101          ; the text's first byte column
+h_c1    EQU vars + 102          ; one past its last
+h_map   EQU vars + 103          ; 16: the lines it writes (bit = line 0-127)
+vars_end EQU vars + 119
 svc_stack EQU $37E0             ; top of the hook stack (grows down to vars_end)
 regblock EQU $37E0              ; the stub's 20-byte register block (written at boot only)
         ASSERT vars_end + 96 <= svc_stack
         ASSERT regblock + 20 <= $3800
 
 ; ---------------------------------------------------------------------------------------------------------------
-; Boot set-up (stub_extra, run once by the stub from the stub bank at 0xD000): sprite palette 0 from the ULA's ink
+; Boot set-up (stub_extra, run once by the stub from the stub bank at 0xD000): the trainer choice from bank 5's
+; TRAINER_BYTE to options; sprite palette 0 from the ULA's ink
 ; colours (index 1 black, 2-8 inks 1-7, 9-15 bright inks 1-7), index 0 transparent, every sprite hidden, the clip
 ; window on the play area (ULA columns 2-29, lines 0-127), sprites off until the first present.
         ORG $D000
-setup:  nextreg $43,$20         ; sprite palette 0, auto-increment
+setup:  ld a,(TRAINER_BYTE)      ; the trainer choice (a TRN1 POKE in bank 5) to options, page 21 at 0xE000
+        ld (options + $C000),a
+        nextreg $43,$20         ; sprite palette 0, auto-increment
         nextreg $40,1
         ld e,0                  ; ULA ink 0 (black) -> 1
         call .copy
