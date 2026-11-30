@@ -108,3 +108,9 @@ scripts are in specnext reference/castle_master/build (not shared code). No runt
 | Before | After | Why |
 |---|---|---|
 | patch.pixel-ownership r1 | r2: the presentation goes off at every exit from the draw loop; failure row and a verification line for it | 1.0 kept the last playfield and its sprites over the GAME OVER box, the score table and the end-of-planet screens: the hooks hid them only at full-screen clears, and no recording reached game over |
+
+## Cauldron 1.4 (2026-11-30)
+
+| Before | After | Why |
+|---|---|---|
+| patch.runtime-colour-map r1 | r2: failure row for a painted build slower than the original; the fix bakes the map into a build-time image cache | Cauldron v1.1's cache served only builds with no map: the 27 November painting took the canvas path on every draw and ran 18-23% slower than the original in JNext; baked, the pace is 1.3's |
