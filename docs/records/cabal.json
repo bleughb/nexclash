@@ -134,8 +134,8 @@
  "status": {
   "build": "1.0 test copy: every moving figure a hardware sprite in its own colour (proposed, waiting for the owner), five optional trainers (one new), the tape's loading picture while patching.",
   "software": "Archive recording (84,718 frames, all five levels, the ending, the high-score entry) and a game-over route: hooked code, game memory and every sprite slot checked against the game's own draws.",
-  "hardware": "Untested",
-  "next": "Owner: approve or change the figure colours (nxc-test/Cabal colours); play the test copy through a level, a boss and game over."
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, fine",
+  "next": "Published as jattree/nxc Cabal 1.0 (f274c7c; checked by the owner in OverSpec 2026-11-30, fine). Next: a colour run with the figure colours taken from the arcade original (owner, 2026-11-30), bosses 3 to 5 with their own colours too; 1.0 on a Spectrum Next."
  },
  "techniques": [
   {
