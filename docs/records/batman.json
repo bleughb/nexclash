@@ -181,8 +181,14 @@
   "engine_col": "batman (batman.md)",
   "build": "Batman 1.3, original display by default, repainted Enhanced doorways and room pieces, Ocean tape and two cheats",
   "software": "The 1.3 artwork is covered by both recorded routes, the 300-frame flicker check and all 16 loader selections.",
-  "hardware": "Owner played 1.2 on a physical Next. The cleaned 1.3 painting awaits hardware review.",
-  "next": "Play the two stone doorways in the starting room on a physical Next"
+  "hardware": "KS3 (System/Next 26.11a): 1.3 played by the owner 2026-11-29, good; 1.2 good",
+  "next": "Published as jattree/nxc Batman 1.3.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.3 patch (Enhanced) on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "results": [
   {
