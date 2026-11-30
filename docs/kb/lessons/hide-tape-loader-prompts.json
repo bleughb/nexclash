@@ -1,16 +1,22 @@
 {
  "id": "lesson.hide-tape-loader-prompts",
  "kind": "owner-rule",
- "claim": "A converted build can patch out the tape loader's prompts (R-Type: FE03) and hold the first screen shown for a few seconds or a key.",
+ "claim": "A converted build can patch out the tape loader's prompts (R-Type: FE03) and hold the first screen for a few seconds or a key; keep what the prompt's code sets for the game (Turrican II: a flash timer).",
  "evidence": [
   {
    "game": "games/r_type.md",
    "text": "Full build: FE03 tape prompts patched out; technical-spec screen held 5 s or a key; level unpack still runs.",
    "quote": "Full build: technical-spec screen held 5 s or a key; FE03 tape prompts patched out; level unpack",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/turrican_2.md",
+   "text": "Turrican II 1.1: START / STOP TAPE and REWIND skipped with the fix on; the STOP TAPE head sets the timer its message routine sets; 17 changes compared with 1.0, the state after each equal but for the message routines' own variables and the stack below SP.",
+   "quote": "a plain RET left him flashing at each level start",
+   "shown_on": "simulator"
   }
  ],
- "level": "observed",
+ "level": "demonstrated",
  "area": "design",
  "words": [
   "tape loading",
@@ -18,7 +24,9 @@
   "first screen",
   "loader",
   "key wait",
-  "nex"
+  "nex",
+  "tape messages",
+  "START TAPE"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"
