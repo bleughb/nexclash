@@ -115,6 +115,7 @@ ENGINES = [
     ('auf_wiedersehen_monty', 'is_auf_wiedersehen_monty', None),          # Auf Wiedersehen Monty (128K): figures as sprites
     ('wanted_monty_mole', 'is_wanted_monty_mole', None),                    # Wanted! Monty Mole (48K)
     ('monty_is_innocent', 'is_monty_is_innocent', None),                  # Monty is Innocent (48K): figures as sprites
+    ('moley_christmas', 'is_moley_christmas', None),                      # Moley Christmas (48K)
     ('atom_ant', 'is_atom_ant', None),                                    # Atom Ant (128K tape form): default and Enhanced
     ('silkworm', 'is_silkworm', None),                                    # Silkworm (128K): default and Enhanced
     ('ruff_and_reddy', 'is_ruff_and_reddy', None),                        # Ruff and Reddy (128K): default and Enhanced
@@ -124,6 +125,7 @@ ENGINES = [
     ('comando_quatro', 'is_comando_quatro', None),                        # Comando Quatro (48K): figures on Layer 2
     ('gunrunner', 'is_gunrunner', None),                                  # Gunrunner (48K): default and Enhanced
     ('scooby_doo', 'is_scooby_doo', None),                                # Scooby Doo in the Castle Mystery (48K): default, Enhanced (local set)
+    ('trantor', 'is_trantor', None),                                  # Trantor (48K Go!)
     ('booty', 'is_booty', None),                                          # Booty (48K): default and Enhanced
     ('page_pharaoh', 'is_page', None),                                    # Page and the Curse of the Pharaoh (48K): default and Enhanced
     ('mad_mix_2', 'is_mad_mix_2', None),                                  # Mad Mix 2 (128K): default, Enhanced stages 1-3 (local table)
