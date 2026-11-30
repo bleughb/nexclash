@@ -72,7 +72,8 @@
   "asm/hysteria_recording.asm",
   "asm/hysteria_project.asm",
   "asm/hysteria_clock.asm",
-  "tools/probes/hysteria/replay.c"
+  "tools/probes/hysteria/replay.c",
+  "docs/profiles/hysteria_kinds.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm"
@@ -98,11 +99,11 @@
   },
   "sprites": {
    "file": "hysteria_sprites.nex",
-   "md5": "ddf4d510cdeaf5181584a7b98d370e34"
+   "md5": "c8443ab526fe537a5719c0837e321dec"
   },
   "loading": {
    "file": "hysteria_sprites_loading.nex",
-   "md5": "9398796031ae499bf3c32e5dbe08e015"
+   "md5": "75ea4303f17b2a04b9ad6b28be04b207"
   }
  },
  "repro": [],
@@ -111,22 +112,23 @@
   "asm2profile:hysteria_retail"
  ],
  "status": {
-  "build": "1.0 hardware sprites, 2 MB Next",
-  "software": "Full 128K recording and retail game-over, title and restart comparisons. Two optional trainers.",
+  "build": "1.0 hardware sprites in the owner's figure colours, 2 MB Next",
+  "software": "Full 128K recording with three level ends and retail game-over, title and restart comparisons; every figure pixel matches its kind colour. Two optional trainers.",
   "hardware": "Untested",
-  "next": "Check scrolling figures, sound, game over and two restarts on a 2 MB Next."
+  "next": "Check figure colours, overlaps, the TIME FLIES screen, game over and two restarts on a 2 MB Next."
  },
  "checked": {
   "deps": {
    "asm/hysteria_clock.asm": "2d3254e07ddc8e40",
-   "asm/hysteria_hooks.asm": "ed7b2a67faaeb8ff",
+   "asm/hysteria_hooks.asm": "deef7e256f0140c4",
    "asm/hysteria_pace.asm": "86f043ebe490c638",
    "asm/hysteria_project.asm": "603893c115aa3c30",
-   "asm/hysteria_recording.asm": "c730c5e3da617241",
-   "asm/hysteria_retail.asm": "ccb274c1736039c7",
+   "asm/hysteria_recording.asm": "db46c3c8c5d1189f",
+   "asm/hysteria_retail.asm": "ac3fa716822cc107",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/hysteria.json": "f8195a29cf16b3fe",
-   "docs/profiles/hysteria_retail.json": "fc470cc90c8991ff",
+   "docs/profiles/hysteria.json": "87ff33c352620c38",
+   "docs/profiles/hysteria_kinds.json": "66b9b1e14f0f82f5",
+   "docs/profiles/hysteria_retail.json": "0e825ad2335d508e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -135,13 +137,13 @@
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "3036aa3001429b18",
+   "nexclash/engines.py": "5e8d9603661382f6",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "55501b59faee16ce",
-   "nexclash/hysteria_atlas.py": "ef98f161ac2bc5d7",
+   "nexclash/hysteria.py": "7e9c24173abfd5ab",
+   "nexclash/hysteria_atlas.py": "95efc13d7deb94f8",
    "nexclash/hysteria_pace.py": "4b9e889132c2d3d2",
-   "nexclash/hysteria_verify.py": "67356653aa73ba39",
+   "nexclash/hysteria_verify.py": "ec52d7e35e214ccd",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
@@ -163,13 +165,13 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "tools/probes/hysteria/replay.c": "3ae275ce861a338f",
+   "tools/probes/hysteria/replay.c": "bb9bced12aef9e51",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "f7b3d6615d61938d",
+   "recipe": "5d3a7480e5c9c994",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "techniques": [
   {
@@ -196,59 +198,60 @@
    "application": "hysteria.ownership",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "ddf4d510",
-   "scope": "18,952 RZX input frames and three independent 24,000-field game-over routes. Native bitmap, retained mask, sprite colour and ownership checked at publication.",
-   "evidence": "games/hysteria.md#round-8-release"
+   "build": "c8443ab5",
+   "scope": "18,952 RZX input frames with three level ends and a 17,500-field retail route through three game overs. Native bitmap, retained mask, ownership and each pixel's figure-kind colour checked at publication; level-end and title pictures compared every field.",
+   "evidence": "games/hysteria.md#figure-colours-2026-11-29"
   },
   {
    "application": "hysteria.pace",
    "check": "time.pace",
    "status": "pass",
-   "build": "ddf4d510",
-   "scope": "Update, accepted IRQ and beeper timing across game over and restart, plus stock JNext retail P, retail O and recording-start pace.",
-   "evidence": "games/hysteria.md#round-8-release"
+   "build": "c8443ab5",
+   "scope": "Update, accepted IRQ and beeper timing across level ends, game over and restart, plus stock JNext retail P, retail O and recording-start pace, flicker and soak.",
+   "evidence": "games/hysteria.md#figure-colours-2026-11-29"
   }
  ],
  "release": {
-  "nxc_md5": "e58c8fb71011b8f1909c657235395eea",
+  "nxc_md5": "ae9d6b9d0298b3859e5f36ef6524f081",
   "required_next_memory_mb": 2,
   "build_screen": "nex",
   "trainers": [
    "Infinite Energy",
    "Move after contact"
   ],
-  "recording_start_sprites_md5": "a2b400965a41f58d1d32726aae4f0b93"
+  "recording_start_sprites_md5": "dcb83d3dc69f618732188ee6c4d06cf1"
  },
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/hysteria.md#round-8-release"
+    "games/hysteria.md#figure-colours-2026-11-29"
    ],
    "coverage": "18,952 input frames and three 24,000-field free-running routes",
-   "result": "All nine game-over printer and music entries match on the original 28 MHz ticks. All update, IRQ and beeper events match."
+   "result": "All update, IRQ and beeper events match on the original 28 MHz ticks through three level ends and three game overs. The crowded JNext P-route picture keeps 8,694 master cycles before its deadline."
   },
   "dependencies": {
    "evidence": [
-    "games/hysteria.md#round-8-release"
+    "games/hysteria.md#figure-colours-2026-11-29"
    ],
    "coverage": "Full recording, native screen read stream, completed gameplay pictures, game-over and title fields",
-   "result": "Native screen reads stay intact. Opening descriptors, staged slot visibility and tile cache are reset on restart."
+   "result": "Native screen reads stay intact. Figure lists, opening descriptors, staged slots and the tile cache reset with the native picture and game boundaries."
   },
-  "decision": "Release the original-colour sprite build with two optional trainers on a 2 MB Next.",
-  "next_experiment": "On physical hardware, play three games through game over with no stray opening sprites, delayed title music or visible tearing."
+  "decision": "Release the owner-approved figure colours, one per kind, with two optional trainers on a 2 MB Next.",
+  "next_experiment": "On physical hardware, check each kind over different scenery, overlapping figures, the TIME FLIES screen and three games through game over."
  },
  "version": "1.0",
  "verified": {
   "deps": {
    "asm/hysteria_clock.asm": "2d3254e07ddc8e40",
-   "asm/hysteria_hooks.asm": "ed7b2a67faaeb8ff",
+   "asm/hysteria_hooks.asm": "deef7e256f0140c4",
    "asm/hysteria_pace.asm": "86f043ebe490c638",
    "asm/hysteria_project.asm": "603893c115aa3c30",
-   "asm/hysteria_recording.asm": "c730c5e3da617241",
-   "asm/hysteria_retail.asm": "ccb274c1736039c7",
+   "asm/hysteria_recording.asm": "db46c3c8c5d1189f",
+   "asm/hysteria_retail.asm": "ac3fa716822cc107",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/hysteria.json": "f8195a29cf16b3fe",
-   "docs/profiles/hysteria_retail.json": "fc470cc90c8991ff",
+   "docs/profiles/hysteria.json": "87ff33c352620c38",
+   "docs/profiles/hysteria_kinds.json": "66b9b1e14f0f82f5",
+   "docs/profiles/hysteria_retail.json": "0e825ad2335d508e",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -257,13 +260,13 @@
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "3036aa3001429b18",
+   "nexclash/engines.py": "5e8d9603661382f6",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
-   "nexclash/hysteria.py": "55501b59faee16ce",
-   "nexclash/hysteria_atlas.py": "ef98f161ac2bc5d7",
+   "nexclash/hysteria.py": "7e9c24173abfd5ab",
+   "nexclash/hysteria_atlas.py": "95efc13d7deb94f8",
    "nexclash/hysteria_pace.py": "4b9e889132c2d3d2",
-   "nexclash/hysteria_verify.py": "67356653aa73ba39",
+   "nexclash/hysteria_verify.py": "ec52d7e35e214ccd",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
@@ -285,12 +288,12 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "tools/probes/hysteria/replay.c": "3ae275ce861a338f",
+   "tools/probes/hysteria/replay.c": "bb9bced12aef9e51",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "f7b3d6615d61938d",
+   "recipe": "5d3a7480e5c9c994",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  }
 }

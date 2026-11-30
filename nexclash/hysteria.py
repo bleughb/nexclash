@@ -78,7 +78,27 @@ class HysteriaPatch:
         self.retail_setup = syms["setup_retail"]
         self.gates = bytes.fromhex(hooks["rom"])
         self.scratch = bytes.fromhex(hooks["scratch"])
-        self.stub_extra = bytes.fromhex(hooks["setup"])
+        setup = bytearray.fromhex(hooks["setup"])
+        attributes, _, shimmer, _ = hysteria_atlas.kind_groups()
+        # Palette offsets 1..12: one per figure colour.
+        palette = hysteria_atlas.group_palette(attributes)
+        at = syms["atlas_palette"] - 0xD000
+        if len(palette) > 24 or any(setup[at : at + 24]):
+            raise ValueError("unexpected Hysteria atlas palette area")
+        setup[at : at + len(palette)] = palette
+        self.stub_extra = bytes(setup)
+        # MMU page 45: the per-tile figure lists, group attributes and code.
+        kinds = bytearray(8192)
+        for group, attr in enumerate(attributes, 1):
+            kinds[syms["k_gattr"] - 0xC000 + group] = attr
+            bright = bool(attr & 64)
+            kinds[syms["k_gink"] - 0xC000 + group] = hysteria_atlas.ula_index(attr & 7, bright)
+            kinds[syms["k_gpaper"] - 0xC000 + group] = hysteria_atlas.ula_index((attr >> 3) & 7, bright)
+        kinds[syms["k_shimmer"] - 0xC000] = shimmer << 4
+        code = bytes.fromhex(hooks["kinds"])
+        at = syms["push_candidate"] - 0xC000
+        kinds[at : at + len(code)] = code
+        self.kinds_page = bytes(kinds)
         work = bytearray(16384)
         code = bytes.fromhex(hooks["work"])
         work[: len(code)] = code
@@ -94,9 +114,6 @@ class HysteriaPatch:
                 if not (x % 2 or y % 16):
                     offset = syms["addresses"] - 0x6000 + 2 * index
                     work[offset : offset + 2] = addr.to_bytes(2, "little")
-        groups = syms["colour_groups"] - 0x6000
-        for group, attr in enumerate(hysteria_atlas.ATTRIBUTES, 1):
-            work[groups + attr] = group << 4
         mask = bytearray(8192)
         self.extra_banks = {}
         # Private sprite attributes follow the pattern buffer in MMU page 32.
@@ -183,7 +200,15 @@ class HysteriaPatch:
         if sha256(snap.banks[5][start:0x2300]).hexdigest() not in GATE_DIGESTS:
             raise ValueError("unexpected Hysteria gate area at 6208")
         changes.setdefault(5, []).append((start, self.gates))
-        self.extra_banks.update(hysteria_atlas.build(snap.read))
+        atlas = hysteria_atlas.build(snap.read)
+        page = hysteria_atlas.KINDS_PAGE
+        bank = bytearray(atlas[page // 2])
+        at = (page & 1) * 8192
+        if any(bank[at : at + 8192]):
+            raise ValueError("Hysteria figure lists overlap the atlas")
+        bank[at : at + 8192] = self.kinds_page
+        atlas[page // 2] = bytes(bank)
+        self.extra_banks.update(atlas)
         for bank, sites in changes.items():
             data = bytearray(snap.banks[bank])
             for pos, new in sites:
@@ -314,12 +339,18 @@ def auto(a, z80, name, out, say):
         work = Path(tmp)
         binary = hysteria_verify.probe_binary(work)
         for recording in a.rzx:
-            count, summary = hysteria_verify.recording_pair(binary, work, recording, a.quick)
+            colours = []
+            count, summary = hysteria_verify.recording_pair(binary, work, recording, a.quick, colours)
             say(f"Verify    : {Path(recording).name} {count} frames -> IDENTICAL ({summary})")
+            for line in colours:
+                say(f"Colours   : {line}")
             runchecks.measured(runchecks.RUN, "Hysteria recording", count, why=summary)
         if not snap.is128:
-            summary = hysteria_verify.compare(binary, work, plain, sprites, "retail", 17500)
+            colours = []
+            summary = hysteria_verify.compare(binary, work, plain, sprites, "retail", 17500, colours)
             say(f"Verify    : retail game over and two restarts -> IDENTICAL ({summary})")
+            for line in colours:
+                say(f"Colours   : {line}")
             runchecks.measured(runchecks.RUN, "Hysteria retail restarts", 3, why=summary)
     say("Result    : PASSED")
     return True

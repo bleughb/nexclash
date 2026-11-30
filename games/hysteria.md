@@ -4,7 +4,7 @@ Techniques: `patch.pixel-ownership`, `detect.pacing-structure`
 
 ## Next session
 
-Stage 3, Hysteria 1.0. The release targets the original retail snapshot, with the tape loading picture and two optional cheats. The next test is on a physical 2 MB Next. Start at normal speed with both cheats off, play through game over and start two more games. Check the opening picture, the title music, and scrolling behind the foreground. Repeat contact with each cheat.
+Stage 4, Hysteria 1.0 in the owner-approved figure colours (2026-11-29): one colour per kind, from `docs/profiles/hysteria_kinds.json`. The release targets the original retail snapshot, with the tape loading picture and two optional cheats. The next test is on a physical 2 MB Next. With both cheats off, play the first level until a skeleton touches the warrior, then play through game over and start two more games. Check each kind's colour over different scenery, the shared cells when figures overlap, the TIME FLIES screen between levels, the title music, and scrolling behind the foreground. Open: the owner's answer on the ZX81 colour option (figures keep their colours) and on the bolt, which is hard to see over yellow ground. A repaint is a new kinds table, then rebuild, verify and stamp.
 
 ## Target and startup
 
@@ -38,13 +38,13 @@ The main loop calls $AA5A. It enables interrupts, clears bit 7 of R and waits fo
 
 ## Design and hardware checklist
 
-Keep the original draw order, colours, black linework, screen reads and pace. The first release calls for hardware sprites for every moving figure, including pickups and effects, with the 128-sprite setup and DivMMC automap off. Both trainers default off. Enhanced colours are a later round.
+Keep the original draw order, black linework, screen reads and pace. Every moving figure is a hardware sprite, including pickups and effects, with the 128-sprite setup and DivMMC automap off. Both trainers default off. Since 2026-11-29 each figure kind has one owner-approved colour instead of its screen cell's ink and paper (section "Figure colours").
 
 On a board, check a figure behind the foreground, the later actor in the same band, the screen-sampled effect, pickups, HUD, stage changes and returns to the title. Compare the original colours, black lines, update cadence and beeper. Check loader progress, DivMMC startup and the two trainer switches. The emulator checks below cover the recorded route. Board testing and scenes outside the recording remain open.
 
 ## Ownership and border publication
 
-The round 3 build used fifteen guarded hooks to cover the plotters, projectile, foreground, glyphs, erases and presentation. The native game draws to its own bank 5 and reads back those bytes. The companion records which bits belong to figures. For a masked plot, graphic bits claim pixels even when the preserve mask is set. Scenery clears the affected ownership bits. Expansion reads ink and paper from the final native bitmap, including the sampled-screen contribution. The renderer applies the original 8x8 cell's ink, paper and brightness to each owned bit. Index zero is transparent and both ULA blacks map to opaque sprite index one. Four extra banks contain colour lookups generated from the Spectrum palette. Graphics and masks still come from the player's file. The independent verifier uses the shared OwnerPlane, sprite_tiles and sprite_changes with the native row events.
+The round 3 build used fifteen guarded hooks to cover the plotters, projectile, foreground, glyphs, erases and presentation. The native game draws to its own bank 5 and reads back those bytes. The companion records which bits belong to figures. For a masked plot, graphic bits claim pixels even when the preserve mask is set. Scenery clears the affected ownership bits. Expansion reads ink and paper from the final native bitmap, including the sampled-screen contribution. The 1.0 renderer applied the original 8x8 cell's ink, paper and brightness to each owned bit (now one colour per kind: "Figure colours"). Index zero is transparent and both ULA blacks map to opaque sprite index one. Four extra banks contain colour lookups generated from the Spectrum palette. Graphics and masks still come from the player's file. The independent verifier uses the shared OwnerPlane, sprite_tiles and sprite_changes with the native row events.
 
 In round 3 all 128 slots were hidden at startup. Two banks of 64 pattern numbers let the game prepare the next picture while the preceding patterns are visible. Maximum use was 57. In OverSpec, all 8,545 transfers began at raster line 257 and had completed by line 281. Bank 7 matched the 6,912 native bitmap and attribute bytes every time. Comparison of all hardware patterns and positions at those boundaries found zero wrong pixels, zero stale visible slots and zero ownership mask errors across 40,699,616 covered pixels. The independent reference consumed 5,355,841 native row events, with 106,874 coloured tile pattern changes and 12,179 removals. This checks completed pictures in the recording. The decoded sprite palette also matched the native RGB333 colour at all owned pixels. The route contained ten visible colours, zero white ink samples and zero flashing figure cells. Physical scanout and other routes remain open.
 
@@ -52,44 +52,7 @@ Across 18,952 input frames, the two cores matched their game PC, SP, IFF, R and 
 
 ## Timing
 
-The original waits at $AA5A with interrupts enabled and can make beeper writes inside that wait. The diagnostic restores the original clock before sound, but preparing and publishing a picture inside the previous DI window changes when the code reaches EI. The recording-driven comparison fixes interrupt acceptance at the archived fetch boundaries to compare game behaviour. Its 10,363 accepted interrupts therefore cannot establish the physical interrupt pace. With that schedule, the round 3 check found that 4,880 of 79,857 measured beeper intervals differ by more than one 128K scanline (1,824 ticks at 28 MHz).
-
-Under real interrupt delivery in the OverSpec core, the same keys over 1,200 fields on the retail input produced 443 updates, 746 interrupts and 5,343 beeper transitions on the original. The border diagnostic produced 386, 684 and 6,843. All 442 original update intervals lasted two fields. Of 385 diagnostic intervals, 272 lasted two fields and 113 lasted three. An earlier version without the raster rendezvous ran 486 updates, including 87 one-field intervals. A separate attempt to publish after the native beeper left 395,565 wrong sprite pixels across the first 639 completed pictures checked. Neither schedule passed.
-
-### Round 3 and 4 measurements
-
-The retail ISR took 440 master ticks. A 512-byte DMA raster read inside it raised that to 3,417. Moving the read into the native scroll preserved all 442 retail update intervals in the isolated probe. Pattern preparation could take 506,315 ticks and needed its own window.
-
-Round 4 built an atlas for 145 figure specifications. The recording exercised 123 across 67,496 draw calls. Full tiles and precoloured 8 by 8 pieces use the original palette. Mixed cells expand from native bitmap and attributes. Peak occupancy was 57 slots. The wait-exit bank 7 copy and sprite publication matched all 8,545 native wait pictures. Moving the raster read into the scroll preserved its three native durations of 254,208, 259,616 and 266,296 ticks. The integrated update and audio timing still failed in this build.
-
-### Round 5 measurements
-
-The original CALL at $8EBF enters $AA5A in 136 master ticks. The first ground pass funds the wait-exit beam sample, bitmap DMA and sprite attribute publication at 28 MHz. During the original scroll, the diagnostic retains the ownership mask and prepares the ground and three background bands. Each of the three branch durations still matches. The level-open hook records the initial figure arguments, runs 896 native XOR iterations at turbo and rejoins the original loop for the last 256. The game gets its original clock and refresh register back. Native text rendering resumes between levels.
-
-The Next CTC times the native drawing between ownership hooks at 28 MHz. The renderer uses that measured duration and the original 3.5 MHz clock ratio to return the saved time after preparing the next picture. It carries the same credit across a level transition. The recording reproduces all 8,544 update, 10,362 interrupt and 79,857 beeper intervals exactly, including both level restarts. All 8,545 completed pictures and 3,230,684 screen reads match the original. Maximum occupancy was 57 hardware sprites. The recording fixes interrupt delivery at the archived instruction boundaries.
-
-With free-running interrupts on the 48K retail snapshot, both 1,200-field routes reproduce the first $8EBF at tick 175,661,669 and IRQ 304 at $AAB8 on tick 176,117,789. Both count 443 updates and 746 accepted interrupts, with two fields per update throughout. The first complete interval is 1,215,624 master ticks against the original's 1,247,040. IRQ 305 lands at $AAA3, 48 ticks before the original at $AAAC. P and O match 7/442 update intervals each and 343/745 and 339/745 interrupt intervals respectively. P has 5,635 beeper edges against 5,343, O has 6,186 against 6,603. The corresponding native screens or masks differ on 349 and 381 pictures respectively.
-
-The original's 48K ULA stalls screen accesses at phases the accelerated instruction timer does not see. A separate control paced the same renderer at native wait times supplied by the test monitor. Both routes then matched every picture, update interval, IRQ interval and beeper gap. The diagnostic calculates its own timing from the game and carries no recorded deadlines. Physical Next play and scenes outside these runs are unverified.
-
-
-### Round 6 measurements
-
-The retail build projected scroll contention from raster phase, but credited a fixed cost per timer read. Both retail routes and the recording matched the OverSpec figures below. In stock JNext, state first differed at updates 119, 113 and 117 (P, O, recording). The longest IRQ gaps grew from 39.9 to 59.9 ms on retail and from 40.5 to 60.8 ms on the recording start. The O-route soak exposed a text hook that hid the interrupt vectors. Moving mask access to the top window fixed that path. All three 300-field flicker checks passed.
-
-### Round 7 measurements
-
-Both snapshot builds now project the native drawing work from the live game data and wait for an absolute counter target. The scroll reads the raster once per update and locates the line edge. The object loop has no counter reads. On-chip bank 7 holds the timer code and its temporary stack. The recording build preserves the rest of bank 7 and checks that the clock area is free. Its 128K PAL tables use 228 T states per line. The hook reads the hardware contention setting when it chooses the tables.
-
-Both 1,200-field retail routes match 443 pictures and 746 IRQs. All 5,343 P and 6,603 O beeper events match on their original ticks. The full replay matches all 8,545 pictures, 10,363 IRQs and 79,858 beeper events. All 3,230,684 game screen reads match. On crowded recorded frames a coarse timer sample can arrive inside the final delay. The 128K hook has a short delay path for that case.
-
-Stock JNext reaches all 443 update samples with matching game state on each route. The longest IRQ gaps for original and sprites both measure 39.9 ms on retail and 40.5 ms on the recording start. The existing RZX driver freezes the startup contention setting and supplies recorded interrupt boundaries. Free-running tests let the hardware apply the requested video timing and contention.
-
-The sampled hit effect at $A184 reads two screen bytes and writes one per group. Its 16 rows have 288 contended bus accesses. The tables account for those accesses at their native phases. For example, the projected and original draw at 128K update 1,667 now both take 67,702 T states at the original entry phase. Moving the foreground tables out of the last RAM banks leaves room for a two-bank NXC menu.
-
-The game-over transition still changes timing. The native and sprite builds enter $8F61 together, but the sprite build reaches $8F3B 652,768 master ticks late after the game-over text. Restoring the native printer calls in a test control recovers all 20,931 beeper edges and 3,458 IRQs in the 5,500-field run. A trial that also switches the display back to the native screen fails to initialize the next game safely.
-
-A fresh start after game over exposes incorrect sprite pixels in the checkout. With the 128K recording keys, the first is at update 2,016, byte $489E, pixel (240,96). The game owns no pixel there. Through 8,500 fields the checkout accumulates 133,329 wrong pixel observations, 12,857 wrong colours and 3,602 mask bit errors. Both builds reach a second game. The stamp still covers the plain conversion. Retail NEX MD5 is `6424cf9e3862f91951f71c7e1d9f106c`. Recording NEX MD5 is `2aee3031814e7bf72db1fd3b5c49133f`.
+The original waits at $AA5A with interrupts enabled and can write the beeper inside that wait. It disables interrupts at $8EC2 for drawing. Rounds 3 to 7 (2026-11-28) moved the renderer's work into native time. The scroll samples the raster once inside the native scroll, whose three branches keep their durations of 254,208, 259,616 and 266,296 ticks. Native drawing runs at 28 MHz. The build projects the original duration from live game data, using 48K and 128K contention tables and the hit effect's 288 contended accesses. It then waits for an absolute CTC target. Picture preparation spends the saved time and settles before the native wait. On-chip bank 7 holds the clock code and its stack. The level opening runs 896 of the 1,152 XOR iterations at turbo and returns the last 256 to the original loop. Round 7 matched both 1,200-field retail routes (443 pictures, 746 IRQs, every beeper event) and the full recording. Game over stayed late until round 8. The per-round measurements are in the private run reports (rounds 3 to 7).
 
 ## Round 8 release
 
@@ -109,9 +72,27 @@ The full RZX has 18,952 input frames, 8,545 checked pictures, 10,363 accepted in
 
 The release verifier uses the OverSpec classic core, a C compiler, SkoolKit and the recording's own embedded start. Set `NEXCLASH_OVERSPEC_CORE` to the classic source directory. Run `python -m nexclash.hysteria_verify /tmp/hysteria-probe` and set `NEXCLASH_HYSTERIA_PROBE=/tmp/hysteria-probe` for the maintainer selftest. The probe checks its identity against the current source and exported hook addresses. The stamp compares the original and sprite builds over the recording, then the actual 48K release over three retail games. For a normal rebuild, stage `hysteria-loading.scr` beside the player's snapshot.
 
+## Figure colours (2026-11-29)
+
+The owner approved one colour per figure kind on the review sheet (`Hysteria_PAINTING_SPRITES.png`, 27 kinds). `docs/profiles/hysteria_kinds.json` keys all 145 atlas figures to their kind and colour. The hit shimmer is the warrior's front stencil drawn by the sampled effect at $A184, so its draw routine marks it. A figure listed under two kinds must share one colour (small pellet and shield orbit). The build refuses an atlas figure without a kind. An owned pixel shows black where the native bitmap has ink and the kind's colour elsewhere. The bolt shows its colour on the ink. Black-on-black cells stay black, as before. The twelve colours use palette offsets 1 to 12 and the same coloured pieces as the old twelve attribute groups. Offset 13 is black on black and is written when tracking starts, which leaves the setup's interrupt phase unchanged.
+
+Each draw adds its strip window and colour group to a per-tile list in MMU page 45 (mapped at $C000 only while figures are selected and patterns prepared). A cell the newest figure explains exactly uses that figure's coloured piece. Other owned bits take the newest listed figure that covers them. A cell with two figures is expanded once in the colour that owns more rows. The other colour's paper bits are then switched with XOR. Cells with a bolt use slots and painting. Mixed tiles reuse their pattern only when a 24-bit hash of the figure list is unchanged. Lists are cleared only for the tiles the picture touched. The ownership strip clear now writes with PUSH when interrupts are off, which every recorded caller has. That pays for the colour work.
+
+Level ends now hand the screen to the native ULA with all slots hidden, as game over does. In the 1.0 release the TIME FLIES screen stayed hidden behind the last gameplay picture. On the recording, 743 of 1,341 level-end fields differed from the original. All 1,341 now match.
+
+| Check | Result |
+|---|---|
+| Full recording, OverSpec | 18,952 frames, 8,545 pictures, 10,363 IRQs, 79,858 beeper edges, 3 level ends (two TIME FLIES and the completion text). The event streams match, including a displayed-picture CRC for every level-end field. Every owned pixel matches its kind colour. |
+| Retail, three games | 17,500 fields, 4,513 pictures, 12,921 IRQs, 84,063 beeper edges, 3 game overs. Game-over and title fields match. |
+| Game's own COLOUR option | With $8AE0 = 1 (ZX81), 17,500 fields, 4,807 pictures, 12,627 IRQs, 83,976 beeper edges and 3 game overs match. The default is colour ($8AE0 = 0). |
+| Kinds over scenery | 25 kinds drawn. 17 cross two or more paper colours in one picture. Five sit on one paper per picture but on two or three across pictures. The pointed, curled and crossed targets were seen on one paper only. Small pellet shapes are counted as shield orbit. Mixed table windows are never drawn. No owned pixel in a non-black cell lacks a listed figure. |
+| Proposal screens | Pictures 848, 4,037 and 7,950 match the proposal pixel for pixel, apart from the Next's bright magenta shade (255,36,255), which the original picture has too. |
+| Stock JNext | Pace on P, O and recording start: +0.00%, lockstep to update 442, interrupt gaps 39.9/39.9/40.5 ms. Flicker: 0 out of step, 0 vanished on all three. Soak: P 117/118 distinct pictures, 48.6 IRQ/s and 534 FE/s, as the original. O: 182/182. The recording-start soak still differs (238 against 172), as in 1.0 (245). |
+| JNext preparation slack | On the P route over 4,000 frames the smallest wait before the deadline is 8,694 master cycles, at frame 2,244, where a skeleton touches the warrior. 1.0 kept 55,064 there. An earlier colour build missed that deadline and the P soak drifted. `tools/probes/hysteria/jnext_prep.py` measures this. |
+
 ## Patch menu
 
-The stamped Hysteria.nxc is 223,113 bytes, MD5 `e58c8fb71011b8f1909c657235395eea`. It targets the original 48K snapshot. Its two trainers default off. The assembled dot command rebuilt the exact expected 1,678,592-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
+The stamped Hysteria.nxc (figure colours) is 230,145 bytes, MD5 `ae9d6b9d0298b3859e5f36ef6524f081`. It targets the original 48K snapshot. Its two trainers default off; the four selections give NEX MD5s `75ea4303`, `a0bd319a` (move after contact), `bf9c29fd` (energy) and `315e09d9` (both). The assembled dot command rebuilt the exact expected 1,678,592-byte NEX for all four selections. The original tape screen remained visible outside the patch progress text. Turning the sprite option off returned the exact original snapshot. OverSpec opened the NXC menu, displayed the patching picture and reached play. The retail gameplay check exercised the NXC outputs through contact at update 93 and the movement decision at update 94. With energy off, damage cleared three energy bits in eight writes. With it on, no energy bits changed. With the movement switch off the timer was three and the next input check was skipped. With it on the timer was zero and the next input check ran.
 
 ## Cheats
 
@@ -129,6 +110,12 @@ At update 225 the contact routine sets ten pending damage ticks. Four branches r
 All four passed this hit and the separate retail contact above. Behaviour beyond the two tested encounters remains unverified. No archive entry was dropped. Omit the separately published 44527,201 alternative. It returns from $ADEF before both the damage path and the distinct branch at $AE09. [1994 cheat listing](https://zxpress.ru/en/books/chapter/2190)
 
 ## Lessons
+
+- [local: Hysteria kind colours] One colour per kind needs the last owner of every pixel, and the overlap cells cost most. Per-tile figure lists, a two-figure XOR path and lazy list hashes kept the crowded JNext picture inside its deadline.
+- [doc docs/CHECKS.md §soak] OverSpec ran the preparation about 1.6 times faster than stock JNext. A build that matches every OverSpec tick can still miss a JNext deadline. The JNext P soak exposed it, and `tools/probes/hysteria/jnext_prep.py` measures the wait left per update.
+- [local: Hysteria list hash] A cache hash built from slot numbers rather than strip windows collided and reused stale colours. Hash the content.
+- [local: Hysteria level end] The level-end message was never shown in 1.0. Only a displayed-picture comparison for level-end fields exposed it.
+- [local: Hysteria setup phase] One more palette-loop iteration in setup moved the first title interrupt by 19 ticks. Write new palette entries outside the timed setup.
 
 - [local: Hysteria game over] The terminal branch skips the normal frame exit. Retire the staged slot list and rearm opening capture at the native game boundary. A zero live mask alone leaves a previously uploaded slot visible.
 
@@ -153,6 +140,7 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 - environment: [none: the pinned tools and local inputs were available]
 - hand-rolled: [local: Hysteria effect] Counted the contribution of its second screen source at the six stores.
 - scratch: [local: Hysteria regression inputs] The private run keeps the phase comparison and trainer probe for the shared renderer. No shared probe was added.
+- scratch: [local: Hysteria JNext slack] The JNext preparation timer is kept beside the verifier probe as tools/probes/hysteria/jnext_prep.py. The OverSpec per-routine profiler and diagnostic builds stay in the private run.
 
 ## Stage log
 
@@ -172,3 +160,5 @@ All four passed this hit and the separate retail contact above. Behaviour beyond
 2026-11-28. Stage 2, round 7. Both retail routes and the recording pass their exact comparisons. The staged 2 MB diagnostic boots from its NXC menu. Game-over timing and second-game sprite ownership block release.
 
 2026-11-28. Stage 3, round 8. Restored native game-over printing, verified three games per free-running route, and promoted the 2 MB sprite build. Physical Next testing is open.
+
+2026-11-29. Stage 4, figure colours. Twelve owner colours by kind, per-tile figure lists, native level-end screens, full verify and stamp, NXC and test copy. Physical Next testing is open.

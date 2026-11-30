@@ -1,12 +1,21 @@
 // Included after the instrumented OverSpec core in a temporary translation unit.
-// The control writes the native screen and a coverage bit for each figure pixel.
+// The control writes the native screen, a coverage bit for each figure pixel
+// and the figure kind that last covered it (kinds.h, from hysteria_kinds.json).
 #include <zlib.h>
+#include "kinds.h"
 
 static FILE *frames, *pictures, *events;
 static int field, pc, sprite_build, replay, in_hook, inputs, picture_due, on_title;
-static int previous_ear = -1, updates, checked, irqs, edges, endings;
+static int previous_ear = -1, updates, checked, irqs, edges, endings, level_ends, in_level_end;
 static uint64_t elapsed;
 static uint8_t coverage[6144], screen[6912], mask[6144], sampled_coverage;
+// Kind index + 1 of the figure that last covered each pixel, 0 for none.
+static uint8_t pixel_kind[6144 * 8], picture_kind[6144 * 8];
+static int draw_kind;
+static uint64_t kind_pixels[KIND_COUNT], black_pixels, unlisted_pixels;
+static uint32_t kind_papers[KIND_COUNT];
+static int kind_shown[KIND_COUNT];
+static const char *dump_dir;
 
 static void fail(const char *why) {
     fprintf(stderr, "field %d, update %d, PC %04x: %s\n", field, updates, pc, why);
@@ -42,14 +51,120 @@ static int writer(int first, int last, int stride) {
     return pc >= first && pc <= last && (pc - first) % stride == 0;
 }
 
+static int find_kind(int address, int width, int height) {
+    for (size_t i = 0; i < sizeof kind_figures / sizeof *kind_figures; i++)
+        if (kind_figures[i].address == address && kind_figures[i].width == width &&
+            kind_figures[i].height == height) return kind_figures[i].kind + 1;
+    return 0;
+}
+
+// The native draw entries identify each figure from the game's own registers.
+static void figure_entry(void) {
+    int hl = z.h << 8 | z.l;
+    if (pc == 0xa0f9) draw_kind = find_kind(hl, (z.ix & 255) == 3 ? 3 : 2, 2 * z.a_);
+    else if (pc == 0x9995) draw_kind = find_kind(hl, 6, 56);
+    else if (pc == 0xa184) draw_kind = SHIMMER_KIND + 1;
+    else if (pc == 0xa232) draw_kind = find_kind(hl, 3, 16);
+    else if (pc == 0xa7dd) draw_kind = find_kind(zm_peek(z.iy + 14) & 4 ? 0xb010 : 0xb000, 2, 3);
+}
+
 static void screen_write(uint16_t address) {
     if (sprite_build || address < 0x4000 || address >= 0x5800) return;
-    uint8_t *bits = &coverage[address - 0x4000];
+    uint8_t *bits = &coverage[address - 0x4000], covered = 0;
     if (writer(0xa107, 0xa125, 6) || writer(0xa141, 0xa153, 6) ||
-        writer(0x99a1, 0x99e3, 6)) *bits |= ~z.e | z.d;
-    else if (writer(0xa1a1, 0xa1dd, 12)) *bits |= sampled_coverage;
-    else if (writer(0xa23d, 0xa249, 1) || writer(0xa7e5, 0xa7ef, 1)) *bits = 255;
+        writer(0x99a1, 0x99e3, 6)) covered = ~z.e | z.d;
+    else if (writer(0xa1a1, 0xa1dd, 12)) covered = sampled_coverage;
+    else if (writer(0xa23d, 0xa249, 1) || writer(0xa7e5, 0xa7ef, 1)) *bits = covered = 255;
     else *bits = 0;
+    *bits |= covered;
+    for (int i = 0; i < 8; i++)
+        if (covered & (128 >> i)) pixel_kind[(address - 0x4000) * 8 + i] = draw_kind;
+}
+
+// Owned ink stays black and the kind's colour fills the rest; a bolt shows its
+// colour on the ink. Black-on-black cells stay black. A pixel no listed figure
+// covered keeps its cell's ink or paper. Returns a ULA colour 0-15.
+static int expected_colour(int a, int bit, int attr, int kind) {
+    int on = !!(screen[a] & bit);
+    if (!(attr & 63)) return 0;
+    if (!kind) return (on ? attr & 7 : (attr >> 3) & 7) | ((attr & 64) >> 3);
+    return on == kind_info[kind - 1].bolt ? kind_info[kind - 1].colour : 0;
+}
+
+static void dump_picture(const uint8_t pixels[192][256], const char *why) {
+    char name[512];
+    snprintf(name, sizeof name, "%s/picture-%05d.ppm", dump_dir, checked);
+    FILE *f = fopen(name, "wb");
+    if (!f) fail("writing a picture dump");
+    fprintf(f, "P6 512 192 255\n");
+    for (int y = 0; y < 192; y++)
+        for (int side = 0; side < 2; side++)
+            for (int x = 0; x < 256; x++) {
+                int a = ((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3);
+                int attr = screen[6144 + (y / 8) * 32 + x / 8], bright = (attr & 64) >> 3;
+                int ula = (screen[a] & (128 >> (x & 7)) ? attr & 7 : (attr >> 3) & 7) | bright;
+                int v = side && pixels[y][x] ? S.pal[2][pixels[y][x]] : S.pal[0][ula];
+                fputc(((v >> 6) & 7) * 255 / 7, f);
+                fputc(((v >> 3) & 7) * 255 / 7, f);
+                fputc((v & 7) * 255 / 7, f);
+            }
+    fclose(f);
+    snprintf(name, sizeof name, "%s/pictures.txt", dump_dir);
+    f = fopen(name, "a");
+    if (!f) fail("writing the picture index");
+    fprintf(f, "%d %s\n", checked, why);
+    fclose(f);
+}
+
+// The displayed ULA bank with any visible hardware sprites over it, as RGB333.
+static uint16_t displayed_rgb[192 * 256];
+static uint32_t displayed_crc(void) {
+    uint16_t (*rgb)[256] = (uint16_t (*)[256])displayed_rgb;
+    const uint8_t *ula = ram + ((S.nr[0x69] & 0x40) ? 14 : 10) * PAGE;
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++) {
+            int a = ((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3);
+            int attr = ula[6144 + (y / 8) * 32 + x / 8];
+            int c = (ula[a] & (128 >> (x & 7)) ? attr & 7 : (attr >> 3) & 7) | ((attr & 64) >> 3);
+            rgb[y][x] = S.pal[0][c] & 0x1ff;
+        }
+    for (int slot = 0; (S.nr[0x15] & 1) && slot < 128; slot++) {
+        const uint8_t *attr = S.attr[slot];
+        if (!(attr[3] & 128)) continue;
+        int id = (attr[3] & 63) * 2 + ((attr[4] >> 6) & 1);
+        for (int j = 0; j < 256; j++) {
+            int packed = S.pattern[id * 128 + j / 2];
+            int colour = ((j & 1) ? packed : packed >> 4) & 15;
+            int x = attr[0] + (attr[2] & 1) * 256 - 32 + j % 16, y = attr[1] - 32 + j / 16;
+            if (colour && (unsigned)x < 256 && (unsigned)y < 192)
+                rgb[y][x] = S.pal[2][(attr[2] & 0xf0) | colour] & 0x1ff;
+        }
+    }
+    return crc32(0, (const uint8_t *)displayed_rgb, sizeof displayed_rgb);
+}
+
+// From a level's end to the next level's first update, both builds must show
+// the same picture in every field.
+static void level_end_field(void) {
+    static int count;
+    if (!in_level_end) return;
+    fprintf(events, "level %d %08x\n", field, displayed_crc());
+    const char *dir = getenv("HYSTERIA_LEVEL_DUMP");
+    if (dir && count++ % 50 == 0) {
+        char name[512];
+        snprintf(name, sizeof name, "%s/%s-%05d.ppm", dir, sprite_build ? "sprites" : "native", field);
+        FILE *f = fopen(name, "wb");
+        if (!f) fail("writing a level-end dump");
+        displayed_crc();
+        fprintf(f, "P6 256 192 255\n");
+        for (int i = 0; i < 192 * 256; i++) {
+            int v = displayed_rgb[i];
+            fputc(((v >> 6) & 7) * 255 / 7, f);
+            fputc(((v >> 3) & 7) * 255 / 7, f);
+            fputc((v & 7) * 255 / 7, f);
+        }
+        fclose(f);
+    }
 }
 
 static void picture(void) {
@@ -57,11 +172,17 @@ static void picture(void) {
     if (!sprite_build) {
         if (fwrite(screen, sizeof screen, 1, pictures) != 1 ||
             fwrite(mask, sizeof mask, 1, pictures) != 1) fail("writing native picture");
+        for (int a = 0; a < 6144; a++)
+            if (mask[a] && fwrite(&picture_kind[a * 8], 8, 1, pictures) != 1)
+                fail("writing native figure kinds");
         return;
     }
     uint8_t native[6912], pixels[192][256] = {{0}};
     if (fread(native, sizeof native, 1, pictures) != 1 ||
         fread(mask, sizeof mask, 1, pictures) != 1) fail("missing native picture");
+    for (int a = 0; a < 6144; a++)
+        if (mask[a] && fread(&picture_kind[a * 8], 8, 1, pictures) != 1)
+            fail("missing native figure kinds");
     if (memcmp(native, screen, sizeof native) ||
         memcmp(native, ram + 14 * PAGE, sizeof native)) fail("native or displayed screen");
     if (!(S.nr[0x15] & 1) || !(S.nr[0x69] & 0x40)) fail("sprite or shadow display off");
@@ -81,29 +202,74 @@ static void picture(void) {
         }
         if (!used) fail("visible slot with empty pattern");
     }
+    uint32_t papers[KIND_COUNT] = {0};
     for (int a = 0; a < 6144; a++) {
         int y = ((a & 0x1800) >> 5) + ((a & 0xe0) >> 2) + ((a >> 8) & 7);
         int x = (a & 31) * 8, attr = screen[6144 + (y / 8) * 32 + x / 8];
-        for (int bit = 128; bit; bit >>= 1, x++) {
-            int colour = (screen[a] & bit) ? attr & 7 : (attr >> 3) & 7;
-            int got = pixels[y][x];
+        for (int i = 0, bit = 128; bit; bit >>= 1, x++, i++) {
+            int got = pixels[y][x], kind = picture_kind[a * 8 + i];
             if (!!got != !!(mask[a] & bit)) fail("sprite coverage");
-            if (got && S.pal[2][got] != S.pal[0][colour | ((attr & 64) >> 3)])
-                fail("sprite ink or paper");
+            if (!got) continue;
+            int want = expected_colour(a, bit, attr, kind);
+            if (S.pal[2][got] != S.pal[0][want]) {
+                char why[160];
+                snprintf(why, sizeof why, "sprite colour at (%d, %d): sprite index %02x, expected ULA %d "
+                         "for kind %d, cell attribute %02x", x, y, got, want, kind, attr);
+                fail(why);
+            }
+            if (!(attr & 63)) black_pixels++;
+            else if (!kind) unlisted_pixels++;
+            else {
+                kind_pixels[kind - 1]++;
+                papers[kind - 1] |= 1u << (((attr >> 3) & 7) | ((attr & 64) >> 3));
+            }
         }
     }
+    // Keep the first picture where each kind crosses two or more paper colours;
+    // until then, its first picture and the first on another paper.
+    char why[1024] = "";
+    for (int k = 0; k < KIND_COUNT; k++) {
+        const char *event = NULL;
+        if (!kind_shown[k] && __builtin_popcount(papers[k]) > 1) {
+            kind_shown[k] = checked;
+            event = "crosses papers";
+        } else if (!kind_shown[k] && papers[k] && !kind_papers[k]) event = "first seen";
+        else if (!kind_shown[k] && (papers[k] & ~kind_papers[k]) &&
+                 __builtin_popcount(kind_papers[k]) == 1) event = "on another paper";
+        kind_papers[k] |= papers[k];
+        if (event && strlen(why) < sizeof why - 80)
+            snprintf(why + strlen(why), sizeof why - strlen(why), "%s%s %s", *why ? "; " : "",
+                     kind_info[k].name, event);
+    }
+    const char *wanted = getenv("HYSTERIA_DUMP_PICTURES");
+    char tag[32];
+    snprintf(tag, sizeof tag, ",%d,", checked);
+    if (dump_dir && wanted) {
+        char list[1024];
+        snprintf(list, sizeof list, ",%s,", wanted);
+        if (strstr(list, tag) && !*why) snprintf(why, sizeof why, "requested");
+    }
+    if (dump_dir && *why) dump_picture((const uint8_t (*)[256])pixels, why);
 }
 
 static void observe(void) {
     pc = z.pc;
     if (!field || (pc >= 0x8000 && pc < 0xa000 && S.mmu[4] != 4)) return;
-    if (pc == 0x8ebf) { updates++; event('U', 0); }
+    if (pc == 0x8ebf) { updates++; in_level_end = 0; event('U', 0); }
+    if (pc == 0x8cf7) {
+        // The two builds reach this call at different ticks of the same field.
+        level_ends++;
+        in_level_end = 1;
+        fprintf(events, "L %d\n", field);
+    }
     if (pc == 0x8f61) { endings++; on_title = 1; event('G', 0); }
     if (pc == 0x8cf1) on_title = 0;
     if (writer(0xa199, 0xa1d5, 12)) sampled_coverage = ~z.e | z.d;
+    if (!sprite_build) figure_entry();
     if (pc == 0x8ec2) {
         memcpy(screen, ram + 10 * PAGE, sizeof screen);
         memcpy(mask, coverage, sizeof mask);
+        memcpy(picture_kind, pixel_kind, sizeof picture_kind);
         picture_due = 1;
     }
     if (pc == 0xa38a && picture_due) {
@@ -180,6 +346,7 @@ static void replay_frame(const uint32_t info[7]) {
         z80_int();
         elapsed += zT * speedDiv();
     }
+    level_end_field();
 }
 
 static void retail_frame(void) {
@@ -198,6 +365,7 @@ static void retail_frame(void) {
         fprintf(events, "title %d %08x %08x\n", field, crc32(0, ram + 10 * PAGE, 6912),
                 crc32(0, (const uint8_t *)display, 640 * 256 * 4));
     }
+    level_end_field();
 }
 
 int main(int argc, char **argv) {
@@ -217,6 +385,7 @@ int main(int argc, char **argv) {
         fail("loading NEX");
     if (fread(standIn, 1, 16384, rom) != 16384) fail("loading ROM");
     int limit = atoi(argv[7]);
+    dump_dir = sprite_build ? getenv("HYSTERIA_DUMP") : NULL;
     if (replay) {
         frames = fopen(argv[3], "rb");
         if (!frames) fail("opening captured frames");
@@ -234,8 +403,18 @@ int main(int argc, char **argv) {
     }
     if (!checked || !irqs || !edges) fail("empty picture, interrupt or audio comparison");
     if (sprite_build && fgetc(pictures) != EOF) fail("extra native pictures");
+    if (sprite_build) {
+        // Colour evidence for the report; the comparison itself is the event logs.
+        fprintf(stderr, "colours: %d pictures; owned pixels by kind:", checked);
+        for (int k = 0; k < KIND_COUNT; k++)
+            fprintf(stderr, " %s %llu on %d papers (first crossing %d);", kind_info[k].name,
+                    (unsigned long long)kind_pixels[k], __builtin_popcount(kind_papers[k]),
+                    kind_shown[k]);
+        fprintf(stderr, " black cells %llu; no listed figure %llu\n",
+                (unsigned long long)black_pixels, (unsigned long long)unlisted_pixels);
+    }
     if (fclose(pictures) || fclose(events)) fail("writing evidence");
-    printf("%d fields, %d pictures, %d IRQs, %d beeper edges, %d game overs\n",
-           limit, checked, irqs, edges, endings);
+    printf("%d fields, %d pictures, %d IRQs, %d beeper edges, %d game overs, %d level ends\n",
+           limit, checked, irqs, edges, endings, level_ends);
     return 0;
 }

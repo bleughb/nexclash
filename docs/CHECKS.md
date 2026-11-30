@@ -26,16 +26,16 @@ comparisons use execute-time register logs and `dump_mem`, not JNS CPU state.
 
 ## soak: freezes (plan 9)
 `python -m nexclash.soak BUILD.nex --original GAME.z80 --profile P.json --minutes 15`
-Both runs get the same random holds for N emulated minutes (about 1 min of wall time per 15). Reports a
+Both runs get the same random holds for N emulated minutes (~1 min wall time per 15). Reports a
 still picture for 20 s while the input changed (`--static`): a FREEZE when the original never showed that
 picture still, a wait (a menu or message the profile never answered) when it did; a LOOP when every PC
 sample for 20 s sits in one 64-byte span that is not a profile wait or a span the original sat in; a crash
 (JNext exit, the run ending early, errors). Keeps the last pictures before each finding; sheet.png shows
-both runs once a minute: look at it, the input must reach play.
+both runs once a minute (the input must reach play).
+JNext runs hooks slower than OverSpec (Hysteria 1.6x): OverSpec-exact builds can drift.
 Three Weeks 25eab33d against the .z80 original, 15 min, seed 1: no freeze, loop or crash; 1593 and 1544
-distinct pictures of 1801; one still period in the build (frames 21925-23775) and two in the original, all
-the control menu waiting for its key (a wait: the original shows it still too); the sheet shows play in a
-dozen rooms and several game overs in both.
+distinct pictures of 1801; one still period in the build and two in the original, all
+the control menu waiting for its key (a wait); the sheet shows play in a dozen rooms and game overs in both.
 
 ## pace: the penalty meter (plan 10)
 `python -m nexclash.pace BUILD.nex --original PLAIN.nex --profile P.json [--probe ADDR] --updates 600`

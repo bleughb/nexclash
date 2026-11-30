@@ -1,0 +1,291 @@
+{
+ "_note": "Owner-approved figure colours (2026-11-29), one per kind, from Hysteria_PAINTING_SPRITES.png. Figures are 'ADDR WIDTHxHEIGHT mode' (width in bytes). Owned ink bits stay black and the kind's colour fills the figure's other covered pixels (a bolt shows the colour on its ink bits). A figure listed under two kinds must share one colour, except the hit shimmer, which its own draw routine identifies.",
+ "kinds": {
+  "Time warrior": {
+   "colour": "bright magenta",
+   "figures": [
+    "C4D0 3x32 masked",
+    "C590 3x32 masked",
+    "C650 3x32 masked",
+    "C710 3x32 masked",
+    "C7D0 3x32 masked",
+    "C890 3x32 masked",
+    "C950 3x32 masked",
+    "CA10 3x32 masked",
+    "DB30 3x32 masked",
+    "DBF0 3x32 masked",
+    "DEF0 3x32 masked"
+   ]
+  },
+  "Primeval Entity": {
+   "colour": "bright red",
+   "figures": [
+    "EA30 6x56 masked",
+    "ECD0 6x56 masked"
+   ]
+  },
+  "Horse": {
+   "colour": "red",
+   "figures": [
+    "BED0 3x32 masked",
+    "BF90 3x32 masked",
+    "C050 3x32 masked",
+    "C110 3x32 masked",
+    "C1D0 2x24 masked",
+    "C230 2x24 masked",
+    "C290 2x24 masked",
+    "C2F0 2x24 masked"
+   ]
+  },
+  "Skeletal walker": {
+   "colour": "white",
+   "figures": [
+    "D830 3x32 masked",
+    "D8F0 3x32 masked",
+    "D9B0 3x32 masked",
+    "DA70 3x32 masked"
+   ]
+  },
+  "Armoured walker": {
+   "colour": "bright red",
+   "figures": [
+    "E170 3x32 masked",
+    "E230 3x32 masked",
+    "E2F0 3x32 masked",
+    "E3B0 3x32 masked",
+    "E470 3x32 masked",
+    "E530 3x32 masked",
+    "E5F0 3x32 masked",
+    "E6B0 3x32 masked"
+   ]
+  },
+  "Coiled flyer": {
+   "colour": "red",
+   "figures": [
+    "EFF0 3x24 masked",
+    "F080 3x24 masked",
+    "F110 3x24 masked",
+    "F1A0 3x24 masked",
+    "F230 3x24 masked",
+    "F2C0 3x24 masked",
+    "F350 3x24 masked",
+    "F3E0 3x24 masked"
+   ]
+  },
+  "Walking cabinet": {
+   "colour": "yellow",
+   "figures": [
+    "E770 3x24 masked",
+    "E800 3x24 masked",
+    "E890 3x24 masked",
+    "E920 3x24 masked"
+   ]
+  },
+  "Rolling disc": {
+   "colour": "bright blue",
+   "figures": [
+    "CAD0 3x16 masked",
+    "CB30 3x16 masked",
+    "CB90 3x16 masked",
+    "CBF0 3x16 masked"
+   ]
+  },
+  "Low dome": {
+   "colour": "magenta",
+   "figures": [
+    "DFB0 3x16 masked",
+    "E010 3x16 masked",
+    "E070 3x16 masked",
+    "E0D0 3x16 masked"
+   ]
+  },
+  "Star burst": {
+   "colour": "bright white",
+   "figures": [
+    "DCB0 3x24 masked",
+    "DD40 3x24 masked",
+    "DDD0 3x24 masked",
+    "DE60 3x24 masked"
+   ]
+  },
+  "Flat shot": {
+   "colour": "bright white",
+   "figures": [
+    "F470 2x4 masked",
+    "F480 2x4 masked",
+    "F490 2x4 masked",
+    "F4A0 2x4 masked"
+   ]
+  },
+  "Wave shot": {
+   "colour": "bright white",
+   "figures": [
+    "CD50 2x8 masked",
+    "CD70 2x8 masked",
+    "CD90 2x8 masked",
+    "CDB0 2x8 masked",
+    "CDD0 2x8 masked",
+    "CDF0 2x8 masked",
+    "CE10 2x8 masked",
+    "CE30 2x8 masked"
+   ]
+  },
+  "Shield orbit": {
+   "colour": "bright white",
+   "figures": [
+    "E130 2x4 masked",
+    "E140 2x4 masked",
+    "E150 2x4 masked",
+    "E160 2x4 masked"
+   ]
+  },
+  "Small pellet": {
+   "colour": "bright white",
+   "figures": [
+    "E130 2x4 masked",
+    "E140 2x4 masked",
+    "E150 2x4 masked",
+    "E160 2x4 masked"
+   ]
+  },
+  "Winged projectile": {
+   "colour": "bright yellow",
+   "figures": [
+    "E9B0 2x8 masked",
+    "E9D0 2x8 masked",
+    "E9F0 2x8 masked",
+    "EA10 2x8 masked"
+   ]
+  },
+  "Rising weapon pickup": {
+   "colour": "bright yellow",
+   "figures": [
+    "EF70 2x8 masked",
+    "EF90 2x8 masked",
+    "EFB0 2x8 masked",
+    "EFD0 2x8 masked"
+   ]
+  },
+  "Dropped orb": {
+   "colour": "bright cyan",
+   "figures": [
+    "CCD0 2x8 masked",
+    "CCF0 2x8 masked",
+    "CD10 2x8 masked",
+    "CD30 2x8 masked"
+   ]
+  },
+  "Weapon selector": {
+   "colour": "yellow",
+   "figures": [
+    "FA50 2x8 masked",
+    "FA70 2x8 masked",
+    "FA90 2x8 masked",
+    "FAB0 2x8 masked"
+   ]
+  },
+  "Bolt": {
+   "colour": "bright yellow",
+   "figures": [
+    "B000 2x3 bolt",
+    "B010 2x3 bolt"
+   ]
+  },
+  "Hit shimmer": {
+   "colour": "bright white",
+   "figures": [
+    "DEF0 3x32 masked"
+   ],
+   "draw": "sampled"
+  },
+  "Ring pickup": {
+   "colour": "bright yellow",
+   "figures": [
+    "F6F0 3x16 inverted",
+    "F6F0 3x16 solid",
+    "F720 3x16 inverted",
+    "F720 3x16 solid",
+    "F750 3x16 inverted",
+    "F750 3x16 solid",
+    "F780 3x16 inverted",
+    "F780 3x16 solid"
+   ]
+  },
+  "Jigsaw clue": {
+   "colour": "bright green",
+   "figures": [
+    "F630 3x16 inverted",
+    "F630 3x16 solid",
+    "F660 3x16 inverted",
+    "F660 3x16 solid",
+    "F690 3x16 inverted",
+    "F690 3x16 solid",
+    "F6C0 3x16 inverted",
+    "F6C0 3x16 solid"
+   ]
+  },
+  "Pointed target": {
+   "colour": "bright red",
+   "figures": [
+    "F4B0 3x16 inverted",
+    "F4B0 3x16 solid",
+    "F4E0 3x16 inverted",
+    "F4E0 3x16 solid",
+    "F510 3x16 inverted",
+    "F510 3x16 solid",
+    "F540 3x16 inverted",
+    "F540 3x16 solid"
+   ]
+  },
+  "Curled target": {
+   "colour": "bright cyan",
+   "figures": [
+    "F570 3x16 inverted",
+    "F570 3x16 solid",
+    "F5A0 3x16 inverted",
+    "F5A0 3x16 solid",
+    "F5D0 3x16 inverted",
+    "F5D0 3x16 solid",
+    "F600 3x16 inverted",
+    "F600 3x16 solid"
+   ]
+  },
+  "Helmet target": {
+   "colour": "bright white",
+   "figures": [
+    "F7B0 3x16 inverted",
+    "F7B0 3x16 solid",
+    "F7E0 3x16 inverted",
+    "F7E0 3x16 solid",
+    "F810 3x16 inverted",
+    "F810 3x16 solid",
+    "F840 3x16 inverted",
+    "F840 3x16 solid"
+   ]
+  },
+  "Crossed target": {
+   "colour": "bright blue",
+   "figures": [
+    "F870 3x16 inverted",
+    "F870 3x16 solid",
+    "F8A0 3x16 inverted",
+    "F8A0 3x16 solid",
+    "F8D0 3x16 inverted",
+    "F8D0 3x16 solid",
+    "F900 3x16 inverted",
+    "F900 3x16 solid"
+   ]
+  },
+  "Mixed table windows": {
+   "colour": "white",
+   "figures": [
+    "DCB0 3x32 masked",
+    "DD70 3x32 masked",
+    "DE30 3x32 masked",
+    "DFB0 3x32 masked",
+    "E070 3x32 masked",
+    "E130 3x32 masked"
+   ]
+  }
+ }
+}
