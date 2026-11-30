@@ -152,6 +152,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - North Star (north_star): `north_star.nex` a0c2e0d9be915208303046c30d80ed43, `north_star_sprites.nex` cdbec73ced1545d678d849a508bdbf35, `north_star_sprites_loading.nex` 650eddff57431785a87e4d6bfb04eb2d; verified 2026-11-28
 - Road Runner and Wile E. Coyote (128K) (road_runner): `rzx-start-128.nex` 0b1500112af17ef8c1bc490cdde1bff2, `rzx-start-128_sprites.nex` 41946de3d125e1ebc1f817383a1a1565; verified 2026-11-28
 - The Simpsons: Bart vs. the Space Mutants (simpsons_single): `simpsons_sprites.nex` 87610d5d4efdf50a309c864a2a5f8b60, `simpsons_enhanced.nex` 7bfed266ccafdc1296cd3508445c2bd5; verified 2026-11-29
+- Wanted! Monty Mole (wanted_monty_mole): `wanted_monty_mole.nex` 0d8d704da79d5220664fa54ff19cc1b4, `wanted_monty_mole_sprites.nex` 1de678300cc8c7868bcf469af434dba8; verified 2026-11-28
 - Yie Ar Kung-Fu (128K) (yie_ar_kung_fu): `yie_ar_kung_fu.nex` fa391314578494bfd3ec58e784cc8489, `yie_ar_kung_fu_sprites.nex` 8e1c14c4ba53051e47157d93d235a753, `yie_ar_kung_fu_enhanced.nex` 08202f53b44b02d0ea78fc34c67191d2, `yie_ar_kung_fu_sprites_loading.nex` eb58ab251db00cd1ea508b41dc08a2b2, `yie_ar_kung_fu_enhanced_loading.nex` 82ff5e89b13f10a27864405403765741; verified 2026-11-28
 <!-- end generated -->
 
