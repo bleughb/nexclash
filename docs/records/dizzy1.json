@@ -101,7 +101,7 @@
   "build": "1.4 test copy: default as 1.3 (built from main, hook fixes since 1.3); rework series: Enhanced Dizzy from Treasure Island Dizzy",
   "software": "Full 6346-frame replay in both modes; 126/136 unit cases, 15/15 and 22/22 fault controls. Native pace within 2%, sound, five-minute soak and byte-exact real-loader tests in three modes passed.",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.4 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc 1.4 (e81dd7c; checked by the owner in OverSpec 2026-11-30, good). Next: painting sheets for the Dizzy series (owner, 2026-11-30)."
+  "next": "Published as jattree/nxc 1.4 (e81dd7c; checked by the owner in OverSpec 2026-11-30, good). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints."
  },
  "checks": [
   "asm2profile:dizzy1_ultimate_cartoon_adventure",
@@ -283,12 +283,14 @@
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "d752603751b152cd",
-   "nexclash/dizzy1.py": "80d24c424bfea515",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
-   "nexclash/dizzy5.py": "bc52adca34c86b99",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "14abab0f7b61e08b",
@@ -306,7 +308,7 @@
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recolour.py": "98f855fe8a9db243",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
@@ -317,7 +319,7 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "02ad925c065d8873",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
    "nexclash/tid128_v11.py": "51639ccea704b091",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
@@ -326,7 +328,7 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "5114985adf9ec693",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
   "date": "2026-11-30"
  },
@@ -348,12 +350,14 @@
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "d752603751b152cd",
-   "nexclash/dizzy1.py": "80d24c424bfea515",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
-   "nexclash/dizzy5.py": "bc52adca34c86b99",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/engines.py": "14abab0f7b61e08b",
@@ -371,7 +375,7 @@
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recolour.py": "98f855fe8a9db243",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
@@ -382,7 +386,7 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "02ad925c065d8873",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
    "nexclash/tid128_v11.py": "51639ccea704b091",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
@@ -391,7 +395,7 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "5114985adf9ec693",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
   "date": "2026-11-30"
  }

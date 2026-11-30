@@ -164,7 +164,9 @@ def auto_contract():
 # carries its source's pins along (Stormbringer kept Knight Tyme's loading-screen MD5, 2026-11-22).
 SHARED_MD5 = {'cc822d044ec89ffcffbfb3a122f4d088': 'the emu256 256-colour palette table, shared by its sets',
               'b095dc99a047bab844b87b06657b0a7a': 'the same palette file (booty, lode runner v3, lunar jetman, silkworm)',
-              '2f0ef98e5c59552663b15d5eb1175236': 'Cauldron and Cauldron 1.1: one game, one recording'}
+              '2f0ef98e5c59552663b15d5eb1175236': 'Cauldron and Cauldron 1.1: one game, one recording',
+              '12b0ce95d667309de054a00c3c2e5e15': 'Dizzy\'s 39 frames, byte for byte the same in Treasure Island, Fantasy '
+                                                  'World, Magicland and Prince of the Yolkfolk (one painting sheet)'}
 
 
 def copied_pins():

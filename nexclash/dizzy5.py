@@ -21,6 +21,7 @@ from .identify import _find, _p, w
 from .sprites import build_patterns
 from . import build as B
 from . import dizzy_series as DS
+from . import dizzy_sheets as DSH
 
 PAGE = 24
 ORG = 0x3800                      # hook code + table + register block: ROM 0x3800-0x3CFF
@@ -553,3 +554,34 @@ def verify5(prof, patch, rzx_path, stop=None):
             stats['series Enhanced: read-back MISMATCH'] = bad
     failed = any('MISMATCH' in k or 'VISIBLE' in k for k in stats)
     return {'passed': not failed and sum(stats.values()) > 0, 'stats': dict(stats), 'examples': log[:3] + slog[:3]}
+
+
+# ---------------------------------------------------------------------------------------------
+# The Enhanced set's painting sheet and recolour (nexclash/dizzy_sheets.py; docs/COLOURS.md RECOLOUR). Its colours come
+# from Treasure Island Dizzy's colour source, so the build's map is read back from the build, never committed.
+# ---------------------------------------------------------------------------------------------
+TID_SPEC = {'title': 'Spellbound Dizzy', 'frames': ('d5', 61194, None, 37), 'table': (12, 0x18E3), 'pats': 11,
+            'count': (10, 0x1000 + B.SETUP_NBLOCKS2_OFF), 'palette': None, 'encoder': 'series', 'identity': 'dizzy5',
+            'mirror': True,            # Spellbound mirrors Dizzy at run time: the reference sheet shows both
+            'inputs': '8a3397e51e45b572bcc9365dd3e1cfc9',  # Dizzy's frames (MD5): another game or version is refused
+            'fixed': ('c8e62aaf856eae3a9a0e911fa1931f51', {12: []})}  # the hook bank, its table zeroed
+RECOLOUR = {'game': 'dizzy5', 'rework': 'v11_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+            'colours': 'docs/profiles/dizzy5_colours.json', 'clear': False, 'note': DSH.NOTE,
+            'default_hint': DSH.HINT}
+
+
+def recolour(nex, cmap):
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count only."""
+    return DSH.Tid(nex, TID_SPEC).recolour(cmap)
+
+
+def colour_identity(peek):
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'])
+
+
+def default_map_for_nex(nex):
+    return DSH.Tid(nex, TID_SPEC).build_map()
+
+
+def check_sheet(nex, layout):
+    DSH.Tid(nex, TID_SPEC).check_sheet(layout)

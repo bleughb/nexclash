@@ -98,7 +98,14 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 - Hardware checklist (1.3): default Dizzy bright white in every room; Enhanced Dizzy coloured in every pose, no stray
   pixels, boxes still hide him; a cheat with Enhanced on.
 
+## Painting sheet (2026-11-30)
+- `python -m nexclash.dizzy_sheets sheet ENHANCED.nex -o PREFIX`: Dizzy's 39 frames, all carried exactly, pre-filled with the published Enhanced colours; the same picture as the series sheet (games/tid_engine.md). yolk128 RECOLOUR (rework v13_enhanced): the unchanged sheet gives the published Enhanced .nex back byte for byte (da5a7f80); a painting of one pose changes that frame's pixels only (84 of 84). Selftest: rework_recolour_guard.
+- Left on the ULA: the Yolkfolk, object images 148, 149, 161, 162, 223, 224 and 247 (table 0xAE87, graphics 0xB087; up to 48 x 24, 6 sprites); reference picture in ~/nxc-test/Dizzy series painting sheets.
+  Engine plan (not built): a sprite overlay as Crystal Kingdom's. Hook the object renderer where it selects the image (Treasure Island's selector code, here at 0x8AA5) for those image numbers only; lay sprites over the ULA draw from build-time patterns (the ULA write stays: the pixel test reads the screen); hide them with Dizzy's hide hooks (room wipe, box, ISR) and when the object is drawn again or erased; a sheet group keyed by graphics byte; recordings that reach each Yolkfolk (a room skip). Patterns: Dizzy takes 103 of 128 4-bit patterns, so the Yolkfolk need their own bank or uploads on demand.
+- The mirrored Dizzy of Double Trouble (room 40) draws Dizzy's own frames: the actor picks the opposite pose through the map at 33757 (0-1 kept, 2-8 reversed, 9-16 and 17-24 swapped, 25-31 and 32-38 swapped). Reference picture: mirror1 frames 1500 / 1800 / 2100. Engine plan (not built): at the actor's plot CALL (0x83CD) and erase CALL (0x8390, already hooked to the copy and the trampoline) show and hide sprites 4-7 with Dizzy's own table entry for the mapped frame at X = 58 - X, keep or drop the copy's ULA writes as the pixel tests require (mirror1 shows the original plots over his pixels), verify on mirror1 / mirror2. He then takes Dizzy's paint with no sheet of his own.
+
 ## Lessons
+- [local: the mirrored Dizzy draws Dizzy's own frames through a pose map (33757), so sprites for him would carry his paint with no sheet of their own]
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
   set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]
 - [tool dizzy_series.kinds] The TID-format verifiers read ink as palette index 2: an Enhanced bank is checked through

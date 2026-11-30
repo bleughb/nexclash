@@ -170,6 +170,10 @@ def pick(nex, game=None):
             return name, mod
         except ValueError as e:
             why.append('%s: %s' % (name, e))
+        except OSError as e:                    # an engine that needs a file to check (Ghosts 'n Goblins' game) is
+            if game:                            # not this .nex's: the others are still tried (2026-11-30)
+                raise
+            why.append('%s: %s' % (name, e))
     raise ValueError('no engine recognises this .nex - ' + '; '.join(why or ['no engine has recolour']))
 
 
@@ -386,7 +390,8 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
     for m in missing:
         say('NOTE: %s' % m)
     profile = info.get('colour profile') or os.path.relpath(colours_path(mod, nex), HERE)
-    say('(copy %s to %s to make it the build default; then rebuild + verify)' % (os.path.basename(cj), profile))
+    say(mod.RECOLOUR.get('default_hint') or     # an engine whose builder reads no map (the Dizzy series) says so
+        '(copy %s to %s to make it the build default; then rebuild + verify)' % (os.path.basename(cj), profile))
     return output
 
 
@@ -420,6 +425,21 @@ def guard(nex, blank, mod):
             return False, '%s: banks %s' % (label, [b for b in wb if wb[b] != gb.get(b)])
     return True, '%d map entries; recolour = full build both ways (colour banks %s)' % (
         len(cmap), [b for b in nb if nb[b] != banks(blank)[b]] or 'none: no colours painted')
+
+
+def guard_rework(nex, mod):
+    """Selftest guard of an engine that recolours an opt-in rework's build (RECOLOUR 'rework' / 'rework_outputs'; the
+    Dizzy series, whose colours are a private input): the map read back from the build (default_map_for_nex)
+    reproduces it, and the build recoloured to every pixel's default comes back with that map. -> (ok, info)."""
+    try:
+        cmap = mod.default_map_for_nex(nex)
+        same = mod.recolour(nex, cmap)[0]
+        up = mod.recolour(mod.recolour(nex, {})[0], cmap)[0]
+    except ValueError as e:
+        return False, 'refused its own build: %s' % e
+    if same != nex or up != nex:
+        return False, 'recolour with the map read back (%d entries) does not give the build back' % len(cmap)
+    return True, '%d map entries read back from the build; recolour = the build, and from all-default back' % len(cmap)
 
 
 def selfcheck():

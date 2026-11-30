@@ -218,7 +218,11 @@ The owner's KS3 wish (2026-11-27): one Dizzy across the series (nexclash/dizzy_s
   3,976,720 figure pixels, 153 unit cases, 17 of 17 faults caught; Enhanced 4,287,960, 163 cases, 24 of 24.
 - Test copy ~/nxc-test/Dizzy 1.4 test (.nxc baeb742b): the builds + the patch's ULA screen, Enhanced a SET3 as 1.3.
 
+## Enhanced painting sheet (2026-11-30)
+dizzy1_enhanced_PAINTING_SPRITES.png (`python -m nexclash.dizzy_sheets sheet dizzy1_enhanced.nex -o PREFIX`): Dizzy's 39 frames in the Enhanced sprite palette, the carried colours pre-filled, outlines and see-through as the default sheet. dizzy1.recolour takes the Enhanced build too (D entries: bank 15 and the table only); the unchanged sheet gives the published Enhanced .nex back byte for byte (a6322ea0); a one-pose painting changes that frame only.
+
 ## Lessons
+- [tool dizzy_sheets.D1] The Enhanced build's Dizzy map is read back from its sprites (its map is a private input).
 - [kb lesson.carry-paint-across-series: Dizzy 1's Dizzy is Treasure Island's drawing without the outer outline (no pixel
   of its own, 60-89 only in Treasure Island's per frame): the paint carries by alignment (observed)]
 - [local: Enhanced intake, 2026-11-07] The colour conversion's graphics match all 78 player frames and 256 plotter-2
@@ -273,6 +277,7 @@ The owner's KS3 wish (2026-11-27): one Dizzy across the series (nexclash/dizzy_s
 - 1.4 (2026-11-30): Enhanced Dizzy from Treasure Island Dizzy; test copy in ~/nxc-test, waiting on the owner. 1.2
   rebuilds byte for byte with its two local inputs (pilot runs/dizzy_enhanced); keep the approved maps.
 - Physical test and natural completion remain unclaimed.
+- Enhanced Dizzy sheet (2026-11-30) in ~/nxc-test/Dizzy series painting sheets; recolour reads it into the Enhanced build.
 
 ## Stage log
 - 2026-11-07: Enhanced intake; fetched main, matched the published release and all graphics, produced three-room

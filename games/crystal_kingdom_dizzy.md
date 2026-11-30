@@ -60,7 +60,13 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 - Hardware checklist (1.3): Enhanced Dizzy coloured through Tree Roots and Daisy's House, white only in the 8 unpainted
   poses; the other figures white; default as 1.2.
 
+## Painting sheet (2026-11-30)
+- `python -m nexclash.dizzy_sheets capture` (the 5 walks) then `sheet ENHANCED.nex --capture`: Dizzy's 19 source frames (13 carried, 6 left to paint: 8D5D, 8D99, 8DD5, 8E11, 8E4D, 8E89) and the 5 other figures the walks reach (the worm 93BD / 941D, 947D, the score 94C5, the cherries 9BA7); no walk reaches the Yolkfolk. Correction: 2 of the 8 sources called left to paint (9555, 95B5) are not Dizzy frames (other data in his tables, as the 0x8570 table's 7; never composed in the walks): 6 poses are left, CK_SPEC not_figures.
+- RECOLOUR (rework v13_enhanced): a source's paint goes to all 8 buffers the composer makes of it; the unchanged sheet gives the published Enhanced .nex back byte for byte (23bcd965); painting left pose 8D99 adds its 8 buffers (112) and changes nothing else; all six left poses need 152 blocks: bank 18 is added (the build has 14-17). The other figures' paint is kept in the map, not shown: the hooks look colours up for Dizzy's buffer (0x8200) only. Engine plan for them (not built): look every masked draw's data address up in a second table (their graphics are fixed: by address, no signature), blocks in their own pages, palette offset 13.
+
 ## Lessons
+- [local: Dizzy's frame tables also point at other data (9555, 95B5 and the 0x8570 table's 7): count source frames by eye or by the walks, not by table entries (8 left to paint was 6)]
+- [tool dizzy_sheets.add_banks] A recolour that needs more colour blocks than the build has adds banks (152 blocks: bank 18).
 - [card patch.runtime-colour-map §Use / do not use] A figure the game composes in one buffer: list every buffer by
   running the game's composer on every source and shift (all 60 captured buffers were among the 224 made), key whole
   coloured patterns by the hook's own signature (demonstrated: 104 buffers, no collision)
@@ -98,5 +104,6 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 1.3 (2026-11-30): screen-wipe hook; Enhanced Dizzy carried from Treasure Island; test copy in ~/nxc-test,
 waiting on the owner. The Yolkfolk need a recording that reaches them. ck_die.rzx (6,013 frames, md5 58960499) and its snapshot
 (dizzy7128k_die.z80) are in scratch-keep/803dad54/dizzy-colours/rec: to specnext with the walks.
-Stage 4: owner play; Tang board run of the sprite build; walks and the .pok to specnext; republish the nxc patch
+Painting sheet (2026-11-30): ~/nxc-test/Dizzy series painting sheets; a painting comes back with
+`nexclash.py recolour` on the Enhanced build. Stage 4: owner play; Tang board run of the sprite build; walks and the .pok to specnext; republish the nxc patch
 (hook bytes changed) after the owner's quick test.

@@ -847,3 +847,37 @@ def unit_tests(patch, states):
                 c['  example'] += 1
                 c['  %s: %s' % (k, bad[:2])] += 1
     return c
+
+
+# ---------------------------------------------------------------------------------------------
+# The Enhanced set's painting sheet and recolour (nexclash/dizzy_sheets.py; docs/COLOURS.md RECOLOUR). Its colours come
+# from Treasure Island Dizzy's colour source, so the build's map is read back from the build, never committed.
+# ---------------------------------------------------------------------------------------------
+from . import dizzy_sheets as DSH                # noqa: E402 (the recolour half only)
+CK_SPEC = {'inputs': '6e440b4354c56daf00c447e5fd5afe93',      # Dizzy's sources, tables and composer (MD5)
+           'fixed': '5349256fbd8d1983d7530186aa615f3a',       # banks 12 and 13 (hooks, cache page), CTAB zeroed
+           'block_banks': (14, 15, 16, 17),                   # the Enhanced build's colour blocks (128 fit; more: added)
+           # Entries of Dizzy's tables that are not his source frames: mask / graphics data of other figures (93BD and
+           # 941D are the worm the walks draw), never composed in the walks (checked by eye, 2026-11-30).
+           'not_figures': (0x9555, 0x95B5, 0x920D, 0x929D, 0x932D, 0x9375, 0x93BD, 0x941D, 0x9669)}
+RECOLOUR = {'game': 'crystal_kingdom_dizzy', 'rework': 'v13_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+            'colours': 'docs/profiles/crystal_kingdom_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
+            'default_hint': DSH.HINT}
+
+
+def recolour(nex, cmap):
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's colour table (CTAB) and blocks only; the other
+    figures' paint is kept in the map, not shown (the hooks colour Dizzy's buffer only)."""
+    return DSH.Ck(nex, CK_SPEC).recolour(cmap)
+
+
+def colour_identity(peek):
+    return DSH.ck_identity(bytes(peek(a) for a in range(65536)))
+
+
+def default_map_for_nex(nex):
+    return DSH.Ck(nex, CK_SPEC).build_map()
+
+
+def check_sheet(nex, layout):
+    DSH.Ck(nex, CK_SPEC).check_sheet(layout)
