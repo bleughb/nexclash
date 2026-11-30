@@ -144,7 +144,7 @@ def store_pages(colours):
 class SpellboundPatch:
     name = 'Spellbound figures -> hardware sprites (alt ROM stubs, page 26 at slot 4, plots undone, attribute paint off, room copy clean)'
 
-    def __init__(self, prof=None, colours=None, rom_code=None, page_code=None, outline=True, sites=None, data_sites=None):
+    def __init__(self, prof=None, colours=None, rom_code=None, page_code=None, outline=False, sites=None, data_sites=None):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h['rom'])
@@ -245,7 +245,7 @@ def _enclosed(opaque, w, h):
     return [(x, y) for y in range(h) for x in range(w) if (x, y) not in opaque and (x, y) not in seen]
 
 
-def figure_pixels(get, g, m, wb, h, attr, outline=True, colours=None):
+def figure_pixels(get, g, m, wb, h, attr, outline=False, colours=None):
     """{(x, y) relative to the figure's box: index}; x, y from -1. Ink in the figure's colour, the game's knocked-out
     paper black, then a one-pixel ring: white, or black on the ink of a white figure (the mask is its halo)."""
     ink = ink_index(attr)
@@ -316,8 +316,8 @@ def knight_addrs(kn):
     return 0xF9F4 + 96 * kn['i'], 0xFCF4 + 96 * kn['i']
 
 
-def ball_pixels(get, ch):
-    """A ball frame: ink at (x, y), a one-pixel white ring; x, y from -1."""
+def ball_pixels(get, ch, outline=False):
+    """Ball ink, with the optional legacy ring."""
     out = {}
     g = 0xBA00 + 8 * ch
     for y in range(8):
@@ -325,6 +325,8 @@ def ball_pixels(get, ch):
         for x in range(8):
             if v & (0x80 >> x):
                 out[(x, y)] = BINK
+    if not outline:
+        return out
     rings = {}
     for y in range(-1, 9):
         for x in range(-1, 9):
@@ -334,7 +336,7 @@ def ball_pixels(get, ch):
     return out
 
 
-def expected_layer(get, plots, kn, colours=None, outline=True, balls=()):
+def expected_layer(get, plots, kn, colours=None, outline=False, balls=()):
     """Plots in plot order (kind 0 char, 1 object, 2 smoke; idx, row, col, attr), the balls, then the Knight: {(x, y): index},
     and a code per pixel: 'i' ink, 'k' knocked-out black, 'r' ring over nothing, 'R' ring over a lower figure, 'b' ball ink."""
     lay, code = {}, {}
@@ -353,7 +355,7 @@ def expected_layer(get, plots, kn, colours=None, outline=True, balls=()):
         g, m = gfx_of(get, p['idx'])
         add(g, m, 2, {0: 32, 1: 16, 2: 24}[p['kind']], p['attr'], p['col'] * 8, p['row'] * 8)
     for ch, x0, y0 in balls:
-        for (x, y), v in ball_pixels(get, ch).items():
+        for (x, y), v in ball_pixels(get, ch, outline).items():
             k = (x0 + x, y0 + y)
             if v == BINK:
                 code[k] = 'b' if k not in code or code[k] == 'r' else 'R'
@@ -1165,7 +1167,7 @@ def loaded_palette(nrlog):
     return out[:16]
 
 
-def build(z80, out, name, say=print, outline=True):
+def build(z80, out, name, say=print, outline=False):
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
@@ -1173,7 +1175,7 @@ def build(z80, out, name, say=print, outline=True):
     bad = boot_check(plain, z80)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     patch = SpellboundPatch(outline=outline)
-    spr = os.path.join(out, name + ('_sprites.nex' if outline else '_noring_sprites.nex'))
+    spr = os.path.join(out, name + ('_ring_sprites.nex' if outline else '_sprites.nex'))
     zt.convert(z80, spr, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, SpellboundPatch(outline=outline))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300]))
@@ -1253,9 +1255,9 @@ def negative_patches():
     rep_page('wrong ink index', bytes.fromhex('C608'), bytes.fromhex('C607'), 'setcol')
     # 7 black paper transparent: game mask dropped
     rep_page('knocked-out paper not black', bytes.fromhex('3E08'), bytes.fromhex('3E00'), 'build')
-    # 8 no outline pass
+    # A broken hook ignores the off flag and draws the old ring.
     rep_page('holes not filled', bytes.fromhex('CD') + syms['fillh'].to_bytes(2, 'little'), bytes(3), 'build')
-    rep_page('outline flag ignored', bytes.fromhex('3A0A80B7C8'), bytes.fromhex('3A0A80AFC9'), 'build')
+    rep_page('white ring restored', bytes.fromhex('3A0A80B7C8'), bytes.fromhex('3A0A80B700'), 'build')
     # 9 wrong X
     rep_page('Knight X off by one', bytes.fromhex('111F0019'), bytes.fromhex('11200019'), 'c_kn')
     # 10 room figures not cleared on a new room
@@ -1402,7 +1404,7 @@ def unit_tests(patch, states, negatives=()):
                 exp = {}
                 g = lambda a_: m[a_]
                 gg, mm = gfx_of(g, idx)
-                for (x, y), v in figure_pixels(g, gg, mm, 2, 32 if kind == 0 else 16, a, True, p.colours).items():
+                for (x, y), v in figure_pixels(g, gg, mm, 2, 32 if kind == 0 else 16, a, p.outline, p.colours).items():
                     exp[(col * 8 + x, row * 8 + y)] = v
                 lay = {}
                 sav = ns.attr[KSLOT:]
