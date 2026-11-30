@@ -2,7 +2,7 @@
 is_altered_beast(). Game facts and decisions: games/altered_beast.md.
 
   Snapshot: title menu, PC in RAM, 7FFD = 0 (ROM 0, never run or read), IM 2. Level 1 only is in memory;
-  game over and the end of the level call the game's tape loader (0xFE4C), which waits for ever on a Next.
+  the level-one reload at game over restores the title snapshot. Later levels still need the original tape.
   Main loop: HALT, 0xAE40 CALL 0x60EB blit buffer -> screen, 0xAE43 CALL 0x6DE4 buffer := clean copy, logic,
   plots into the buffer. Figures are CELL aligned: a stream of records, flag 0 = empty (1 byte), else flag +
   8 graphics bytes + attribute. Masked plot: (buffer AND table 0x6900[g]) OR g; mirrored through table 0x6A00.
@@ -46,9 +46,40 @@ HSTK = 0x1F00
 CMP = list(range(0, 15)) + list(range(16, 25)) + [26, 27, 28]
 # sprite palette: index 0 transparent, 1-7 colours, 8 black, 9-15 bright colours
 PALETTE = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
+# entries no figure's cell colours use (blue, bright blue, bright green, bright cyan: none in level 1): a colour map's
+# 'palette' may change only these, so a figure the map does not paint keeps the game's colours
+PAL_FREE = (1, 9, 12, 13)
+BANK_NAMES = ('Original', 'Player_two', 'Zombies', 'Wolves', 'Wolf_flash', 'Sorcerer', 'Boss', 'Effects')
+TYPE_TABLE, PAGE_TABLE = 0x1100, 0x1200
+
+
+def figure_bank(ty, mode):
+    if mode == 2:
+        return 1
+    if mode == 1:
+        return 4
+    ty &= 0x7F
+    if ty in (2, 3):
+        return 2
+    if ty == 6:
+        return 3
+    if ty == 7:
+        return 5
+    if 9 <= ty <= 13:
+        return 6
+    if ty in (8, 19):
+        return 7
+    return 0
+
+
+def paint_key(bank, addr):
+    return '%d:%04X' % (bank, addr)
+
+
 CBLACK = 8
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast_colours.json')
+ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast_enhanced.json')   # the Enhanced set's map
 SIG = (0xCF0B, bytes.fromhex('0608c50669'))
 SIG2 = (0xAE3F, bytes.fromhex('76cdeb60cde46d'))
 
@@ -112,8 +143,47 @@ def save_colours(ent, path=COLOURS):
 
 
 def load_colours(path=COLOURS):
+    """coloursheet.load plus the file's top-level sprite 'palette' (RECOLOUR 'palette')."""
     from . import coloursheet as cs
-    return cs.load(path)
+    m = cs.load(path)
+    pal = json.load(open(path)).get('palette') if os.path.exists(path) else None
+    if pal is not None:
+        m['palette'] = pal
+    return m
+
+
+def set_palette(colours):
+    """One legacy palette or eight Enhanced banks. Bank zero keeps its original protected colours."""
+    p = (colours or {}).get('palette')
+    if p is None:
+        return list(PALETTE)
+    p = list(p)
+    if len(p) not in (16, 16 * len(BANK_NAMES)) or any(not isinstance(v, int) or not 0 <= v <= 255 for v in p):
+        raise ValueError('expected a 16 or 128 byte sprite palette')
+    if any(p[i] or p[i + 8] for i in range(0, len(p), 16)):
+        raise ValueError('each bank reserves index 0 for transparency and 8 for black')
+    bad = [i for i in range(16) if p[i] != PALETTE[i] and i not in PAL_FREE]
+    if bad:
+        raise ValueError('a colour map palette may change only entries %s, not %s' % (list(PAL_FREE), bad))
+    return p
+
+
+def entries(colours):
+    """The map's colour entries, without its palette."""
+    return {k: v for k, v in (colours or {}).items() if k != 'palette'}
+
+
+def loaded_palette(nrlog):
+    """All sprite palette entries the setup loads: NextReg 0x41 writes after 0x43 = 0x20 and 0x40 = 0."""
+    out, on = [], False
+    for i, (reg, val) in enumerate(nrlog):
+        if reg == 0x40 and val == 0 and i and nrlog[i - 1] == (0x43, 0x20):
+            out, on = [], True
+        elif on and reg == 0x41:
+            out.append(val)
+        elif on and reg in (0x40, 0x43):
+            on = False
+    return out
 
 
 def load_colours_build():
@@ -122,9 +192,9 @@ def load_colours_build():
     return load_colours(p) if p and os.path.exists(p) else {}
 
 
-def store_pages(colours):
+def store_pages(colours, pages=NSTORE):
     """Colour map -> NSTORE pages: 8 bytes per address 0x6000-0xFFFF: [1, check, 4 nibble bytes, clear mask, 0]."""
-    st = bytearray(NSTORE * 8192)
+    st = bytearray(pages * 8192)
     for k, e in (colours or {}).items():
         a = int(k, 16)
         if not 0x6000 <= a <= 0xFFFF:
@@ -136,6 +206,35 @@ def store_pages(colours):
     return bytes(st)
 
 
+def banked_store(colours, hpage):
+    """Pack only occupied 1 KiB graphics ranges into the existing 8 KiB colour pages."""
+    hpage[TYPE_TABLE:TYPE_TABLE + 256] = bytes(figure_bank(t, 0) for t in range(256))
+    pages = {}
+    for key, entry in colours.items():
+        group, addr = key.split(':')
+        bank, a = int(group), int(addr, 16)
+        if not (0 <= bank < len(BANK_NAMES) and 0x6000 <= a <= 0xFFFF):
+            raise ValueError('invalid banked sprite key %s' % key)
+        segment, offset = divmod(a - 0x6000, 1024)
+        pages.setdefault((bank, segment), {})['%04X' % (0x6000 + offset)] = entry
+    if len(pages) > NSTORE:
+        raise ValueError('painting needs %d colour pages, capacity %d' % (len(pages), NSTORE))
+    st = bytearray(NSTORE * 8192)
+    for n, ((bank, segment), page) in enumerate(sorted(pages.items())):
+        hpage[PAGE_TABLE + bank * 256 + segment] = STORE + n
+        packed = bytearray(store_pages(page, 1))
+        if bank == 1:
+            for key, entry in page.items():
+                clear = entry[3] if len(entry) > 3 else 0
+                pixels = [0 if clear & (128 >> i) else v for i, v in enumerate(entry[2])]
+                if all(v or clear & (128 >> i) for i, v in enumerate(pixels)):
+                    offset = (int(key, 16) - 0x6000) * 8
+                    packed[offset] = 2
+                    packed[offset + 2:offset + 6] = bytes((a << 4) | b for a, b in zip(pixels[::2], pixels[1::2]))
+        st[n * 8192:(n + 1) * 8192] = packed
+    return st
+
+
 def hook_page(colours=None):
     p = bytearray(8192)
     for i in range(128):
@@ -145,20 +244,76 @@ def hook_page(colours=None):
     return bytes(p)
 
 
+RELOAD = 0x75AA
+RELOAD_ORIGINAL = bytes.fromhex('2114ac2284ff3e0732b9ffcd')
+TICK = 0x75B6
+PRESENT_LINE = 257
+SMOOTH_CLIP = (16, 231, 0, 151)
+
+
+def restart_setup(base, hooks, overlay=b''):
+    # The entry bank is already in every NEX. Save the live pages on cold
+    # boot, after the NXC loader has applied its colour and trainer choices.
+    if len(base) > 0x200:
+        raise ValueError('palette setup overlaps restart')
+    startup = base.ljust(0x200, b'\0') + bytes.fromhex(hooks['restart'])
+    return startup.ljust(0x400, b'\0') + (overlay or b'\xc9')
+
+
+def smooth_edits(hooks, banked):
+    prefix = 'enhanced.' if banked else ''
+    def sym(name):
+        return int(hooks['syms'][prefix + name], 16)
+    def word(v):
+        return v.to_bytes(2, 'little')
+    smooth = bytes.fromhex(hooks['banked_smooth' if banked else 'smooth'])
+    # Existing addresses and the register block survive installation. Split
+    # preparation from upload, and forbid early eviction of visible patterns.
+    return [
+        (sym('smooth_bl'), None, smooth),
+        (sym('pixout'), bytes.fromhex('0e00cd'), b'\xc3' + word(sym('smooth_paint'))),
+        (sym('commit.upl'), b'\xaf', b'\xc9'),
+        (sym('commit_call') + 1, word(sym('commit')), word(sym('smooth_upload'))),
+        (sym('idle') + 6, b'\x16', b'\xc9'),
+        (P_BLIT - 1, b'\x76', b'\x00'),
+        (P_BLIT, b'\xcd' + word(sym('e_bl')), b'\xcd' + word(sym('smooth_bl'))),
+        (0x5F80, bytes.fromhex('d908fb'), b'\xc3' + word(sym('smooth_irq'))),
+        (TICK, b'\x23', b'\0'),
+        *((a, bytes.fromhex('cda364'), b'\xcd' + word(sym('gauge_delay'))) for a in (0xB6D2, 0xB6E1)),
+    ]
+
+
+def smooth_installer(hooks):
+    def table(banked):
+        return b''.join(a.to_bytes(2, 'little') + len(data).to_bytes(2, 'little') + data
+                        for a, _, data in smooth_edits(hooks, banked)) + bytes(2)
+    code = bytes.fromhex(hooks['install'])
+    first = table(False)
+    return code + (0xD402 + len(code) + len(first)).to_bytes(2, 'little') + first + table(True)
+
+
 class AlteredBeastPatch:
     name = 'Altered Beast figures -> hardware sprites (alt ROM images 0 + 1, page 26 at slot 4, blit from the clean copy)'
 
-    def __init__(self, prof=None, colours=None, rom_code=None, tables=None):
+    def __init__(self, prof=None, colours=None, rom_code=None, tables=None, smooth=False):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
-        self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h['rom'])
-        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.stub_extra = bytes.fromhex(h['setup']) + bytes(PALETTE)
-        self.setup_call = 0xD000
+        cm = dict(colours) if colours is not None else load_colours_build()
+        self.palette = set_palette(cm)
+        self.banked = len(self.palette) > 16
+        block = 'banked_' if self.banked else ''
+        self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h[block + 'rom'])
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items() if not k.startswith('enhanced.')}
+        if self.banked:
+            self.syms.update({k.removeprefix('enhanced.'): int(v, 16) for k, v in h['syms'].items() if k.startswith('enhanced.')})
+        self.stub_extra = bytes.fromhex(h[block + 'setup']) + bytes(self.palette)
+        self.smooth = smooth
+        self.stub_extra = restart_setup(self.stub_extra, h, smooth_installer(h) if smooth else b'')
+        self.setup_call = 0xD200
         self.hook_page_data = b''
         self.uses_printer_buffer = False
         self.tail_addr = TAIL_ADDR
-        self.colours = dict(colours) if colours is not None else load_colours_build()
+        self.colours = entries(cm)
         self.regblock = 0x2400 + len(self.rom_code)
         if self.regblock != self.syms['rom_end']:
             raise ValueError('hook code length differs from the profile symbols')
@@ -171,10 +326,22 @@ class AlteredBeastPatch:
         pg[0x400:0x400 + len(self.rom_code)] = self.rom_code
         self.page = pg
         self.hpage = bytearray(hook_page(self.colours))
-        self.store = store_pages(self.colours)
+        self.store = banked_store(self.colours, self.hpage) if self.banked else store_pages(self.colours)
         self.sites = [(a, bytes.fromhex(old), bytes.fromhex(SITE_SYM[a][0]) + self.syms[SITE_SYM[a][1]].to_bytes(2, 'little'))
                       for a, old in SITES_ORIG.items()]
         self.sites += [(a, bytes.fromhex(o), bytes.fromhex(n)) for a, o, n in INT_SITES]
+        self.sites.append((RELOAD, RELOAD_ORIGINAL, bytes.fromhex(h['gameover'])))
+        self.runtime_sites = []
+        self.display_page = bytearray(self.page)
+        if smooth:
+            for a, old, new in smooth_edits(h, self.banked):
+                if a >= 0x4000:
+                    self.runtime_sites.append((a, old, new))
+                    continue
+                offset = a - ROM_LO
+                if old and self.page[offset:offset + len(old)] != old:
+                    raise ValueError('unexpected hook instruction at 0x%04X' % a)
+                self.display_page[offset:offset + len(new)] = new
         self._banks()
 
     def _banks(self):
@@ -200,17 +367,24 @@ class AlteredBeastPatch:
                 ram[b][o] = v
         regs = zt.build_tail(snap, 0x8000, self.slot1, True)[3]
         self.page[self.regblock - 0x2000:self.regblock - 0x2000 + len(regs)] = regs
+        self.display_page[self.regblock - ROM_LO:self.regblock - ROM_LO + len(regs)] = regs
+        for a, old, _ in self.runtime_sites:
+            b, o = where(a)
+            if ram[b][o:o + len(old)] != old:
+                raise ValueError('unexpected smooth install site at 0x%04X' % a)
         self._banks()
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[5]), bytes(ram[2]), bytes(ram[0])
 
     def alt_view(self, rom_get):
         lo, hi = self.altrom
-        pg = self.page
+        pg = self.display_page if self.smooth else self.page
+        if self.smooth:
+            hi = 0x3000 + len(bytes.fromhex(self.prof['hooks']['smooth']))
         return lambda a: pg[a - 0x2000] if lo <= a < hi else rom_get(a)
 
 
 class PlainPatch:
-    """The plain build: no sprites, only the Next interrupt fix (INT_SITES)."""
+    """The plain build includes the Next interrupt and level-one restart fixes."""
     name = 'Altered Beast, Next interrupt fix'
     stub_extra = b''
     setup_call = None
@@ -221,7 +395,11 @@ class PlainPatch:
     altrom = None
 
     def __init__(self):
+        h = load_profile()['hooks']
+        self.setup_call = 0xD200
+        self.stub_extra = restart_setup(b'\xc9', h)
         self.sites = [(a, bytes.fromhex(o), bytes.fromhex(n)) for a, o, n in INT_SITES]
+        self.sites.append((RELOAD, RELOAD_ORIGINAL, bytes.fromhex(h['gameover'])))
 
     def apply(self, snap):
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
@@ -357,11 +535,12 @@ def plot_writes(get, p, buf, attr):
         attr[(p['aptr'] + (row - p['y']) * 32 + col - p['x']) & 0xFFFF] = at
 
 
-def expected_layer(get, plots, colours=None):
+def expected_layer(get, plots, colours=None, banked=False):
     """Sprites as the build should show them: plot order, clipped to the window -> ({(x, y): colour}, {(x, y): code})."""
     exp, code = {}, {}
     x0, x1, y0, y1 = CLIP
     for p in plots:
+        bank = figure_bank(p['ty'], p['mode']) if banked else 0
         for row, col, g, st, at in plot_cells(get, p):
             ink, pap = attr_colours(at)
             for l, (a, v, m) in enumerate(cell_bytes(get, p['kind'], g, st)):
@@ -369,8 +548,8 @@ def expected_layer(get, plots, colours=None):
                 if not y0 <= y <= y1:
                     continue
                 e = None
-                if colours:
-                    e = colours.get('%04X' % a)
+                if colours and (banked or not p['mode']):
+                    e = colours.get(paint_key(bank, a) if banked else '%04X' % a)
                     if e is not None and e[0] != get(a):
                         e = None
                 for b in range(8):
@@ -380,17 +559,20 @@ def expected_layer(get, plots, colours=None):
                     bit = 0x80 >> b
                     sb = 7 - b if p['kind'] == 1 else b
                     nib = e[2][sb] if e else 0
+                    k = 1 if v & bit else (2 if not m & bit else None)
                     if e and len(e) > 3 and e[3] & (0x80 >> sb):
+                        if k is not None:
+                            code[(x, y)] = 0       # made see-through by the map: the original draws it, the build not
                         continue
-                    if v & bit:
-                        c, k = nib or ink, 1
-                    elif not m & bit:
-                        c, k = nib or pap, 2
+                    if k == 1:
+                        c = nib or ink
+                    elif k == 2:
+                        c = nib or pap
                     elif nib:
                         c, k = nib, 0
                     else:
                         continue
-                    exp[(x, y)], code[(x, y)] = c, k
+                    exp[(x, y)], code[(x, y)] = bank * 16 + c, k
     return exp, code
 
 
@@ -421,7 +603,9 @@ def boot_check(nex, z80, patch=None, tail=None):
     for b in range(8):
         if bytes(banks[b]) != bytes(s.banks[b]):
             bad.append(('NEX bank differs from the (patched) snapshot', b))
-    ram = s.banks[5] + s.banks[2] + s.banks[0]
+    ram = bytearray(s.banks[5] + s.banks[2] + s.banks[0])
+    for a, _, new in getattr(patch, 'runtime_sites', ()):
+        ram[a - 0x4000:a - 0x4000 + len(new)] = new
     t0, t1 = TAIL_ADDR, TAIL_ADDR + 96
     diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not t0 <= a < t1]
     if diffs:
@@ -436,12 +620,20 @@ def boot_check(nex, z80, patch=None, tail=None):
         img1[lo:hi] = patch.page[lo - 0x2000:hi - 0x2000]
         if bytes(st['alt'][1]) != bytes(img1):
             bad.append(('alt image 1 differs from ROM 3 + hooks',))
-        if bytes(st['alt'][0][lo:hi]) != bytes(patch.page[lo - 0x2000:hi - 0x2000]):
+        if patch.smooth:
+            hi = 0x3000 + len(bytes.fromhex(patch.prof['hooks']['smooth']))
+        # In the gap after the register block the original ROM remains.
+        parts = [(lo, patch.regblock + 20)]
+        if patch.smooth:
+            parts.append((0x3000, hi))
+        if any(bytes(st['alt'][0][a:b]) != bytes(patch.display_page[a-ROM_LO:b-ROM_LO]) for a, b in parts):
             bad.append(('alt image 0 hook bytes differ',))
         if st['nr'].get(0x8C) != 0x80:
             bad.append(('$8C', st['nr'].get(0x8C)))
         if (0x15, 0x01) not in st['nrlog']:
             bad.append(('sprites not enabled',))
+        if loaded_palette(st['nrlog']) != list(patch.palette):
+            bad.append(('sprite palette differs from the colour map\'s', loaded_palette(st['nrlog']), list(patch.palette)))
     elif st['nr'].get(0x8C, 0) != 0:
         bad.append(('$8C', st['nr'].get(0x8C)))
     return bad
@@ -530,7 +722,7 @@ class _NS:
         else:
             self.ports += 1
 
-    def sprite_layer(self):
+    def sprite_layer(self, clip=CLIP):
         out = {}
         for i in range(128):
             a0, a1, a2, a3, a4 = self.attr[i]
@@ -545,9 +737,77 @@ class _NS:
                     b = self.pat[base + j * 8 + k // 2]
                     c = (b >> 4) if k % 2 == 0 else (b & 15)
                     x, y = x0 + (15 - k if mir else k), y0 + (15 - j if ymir else j)
-                    if c and CLIP[0] <= x <= CLIP[1] and CLIP[2] <= y <= CLIP[3]:
-                        out[(x, y)] = c
+                    if c and clip[0] <= x <= clip[1] and clip[2] <= y <= clip[3]:
+                        out[(x, y)] = (a2 & 0xF0) | c
         return out
+
+
+class _SmoothVideo(_NS):
+    """128K 50 Hz raster. Clock in 28 MHz T. Advance idle polling to the
+    next relevant hardware edge, then let the Z80 execute its comparison."""
+    LINE = 228 * 8
+    FRAME = 311 * LINE
+
+    def __init__(self, patch):
+        from .dma import DMA
+        super().__init__(patch)
+        self.stage = bytearray(8192)
+        self.clock = self.origin = 0
+        self.shown = None
+        self.patterns_on_screen = set()
+        self.early_writes = 0
+        self.dma = DMA(lambda a: self.mem[a], self.dma_write, self.out,
+                       stall=lambda n: self.advance(8*n))
+        self.tick_pc = patch.syms['wait_beat.tick']
+        self.poll_pc = patch.syms['wait_beat.poll']
+        self.wait_pc = patch.syms['wait_beat']
+        self.first_poll = False
+
+    def advance(self, cycles):
+        self.clock += cycles
+
+    def now(self):
+        return self.clock + self.R[25] - self.origin
+
+    def read(self, port):
+        if port == 0x253B and self.sel in (0x1E, 0x1F):
+            line = (self.now() // self.LINE) % 311
+            return line >> 8 if self.sel == 0x1E else line & 255
+        return super().read(port)
+
+    def tick(self):
+        # Interrupt 64 lines before ULA row zero.
+        return ((self.now() + 64*self.LINE) // self.FRAME) & 255
+
+    def poll(self, pc):
+        if pc == self.wait_pc:
+            self.first_poll = True
+        elif pc == self.tick_pc:
+            remaining = (self.R[2] - self.tick()) & 255
+            if 0 < remaining < 128:
+                self.advance(remaining*self.FRAME - (self.now() + 64*self.LINE) % self.FRAME)
+        elif pc == self.poll_pc and self.first_poll:
+            self.first_poll = False
+            dest = PRESENT_LINE * self.LINE
+            beam = self.now() % self.FRAME
+            if beam // self.LINE != PRESENT_LINE:
+                self.advance((dest - beam) % self.FRAME)
+
+    def nextreg(self, reg, val):
+        if reg == 0x26:
+            self.shown = self.now()
+        super().nextreg(reg, val)
+
+    def dma_write(self, a, v):
+        self.mem[a] = v
+
+    def out(self, port, val):
+        if port & 255 == 0x6B:
+            self.dma.feed(val)
+            return
+        if port & 255 == 0x5B and self.pat_ptr // 128 in self.patterns_on_screen:
+            self.early_writes += 1
+        super().out(port, val)
 
 
 class _OrigView:
@@ -576,6 +836,14 @@ class _PatchedView(_OrigView):
     def __getitem__(self, a):
         if a < 0x4000:
             return self.alt(a)
+        if isinstance(self.ns, _SmoothVideo):
+            if a == TICK:
+                return self.ns.tick()
+            page = self.ns.nr.get(0x50 + (a >> 13))
+            if page == 86:
+                return self.ns.stage[a & 8191]
+            if page == 10 and a >= 0xA000:
+                a = 0x4000 + (a & 8191)
         nr = self.ns.nr
         if 0x8000 <= a < 0xA000:
             if nr[0x54] == HPG:
@@ -595,6 +863,13 @@ class _PatchedView(_OrigView):
 
     def __setitem__(self, a, v):
         nr = self.ns.nr
+        if isinstance(self.ns, _SmoothVideo):
+            page = nr.get(0x50 + (a >> 13))
+            if page == 86:
+                self.ns.stage[a & 8191] = v
+                return
+            if page == 10 and a >= 0xA000:
+                a = 0x4000 + (a & 8191)
         if a < 0x4000:
             self.err.append(('ROM write', a))
             return
@@ -614,7 +889,16 @@ def _sim_class():
 
 def _machine(Sim, mem, regs, ns, slot=None):
     from .rainbow import _machine as m
-    return m(Sim, mem, regs, ns, slot)
+    sim = m(Sim, mem, regs, ns, slot)
+    if isinstance(ns, _SmoothVideo):
+        ns.mem = mem
+        for op, cost in ((0x91, 20), (0x92, 17), (0x23, 8)):
+            f = sim.after_ED[op]
+            def timed(f=f, cost=cost):
+                f()
+                ns.advance(cost)
+            sim.after_ED[op] = timed
+    return sim
 
 
 def _run_until(sim, stop, each=None, limit=4000000):
@@ -672,7 +956,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     ex = collections.defaultdict(list)
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
     site_bytes = {a + k: old[k] for a, old, new in patch.sites for k in range(len(old))}
-    ns = _NS(patch)
+    ns = _SmoothVideo(patch) if patch.smooth else _NS(patch)
+    if patch.smooth:
+        for a, old, new in patch.runtime_sites:
+            psite.update({a + i: v for i, v in enumerate(new)})
     ns.game_ix_ok = False
     pscreen = {}
     st = {'frame': 0, 'in_blit': False, 'prev': None, 'plots': [], 'hookT': 0, 'gf': 0, 'maxT': 0, 'tog': 0}
@@ -703,15 +990,51 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         p = _PatchedView(get, ns, patch.alt_view(get), psite, patch.store, err)
         sp_ = _machine(Sim, p, list(regs), ns, 'p')
         spd = st['spd'] = (st.get('spd', 0) + 1) % 4     # every hook entered at all four speeds in turn
+        if patch.smooth:
+            spd = 3
+            ns.origin = sp_.registers[25]
+            if pc == P_BLIT:
+                # Use the original recorded TV intervals as an upper bound on
+                # the game work at turbo, including original blit/ISR time.
+                # The gauge loop removes 3000 iterations of 26 T per call.
+                gap = st['frame'] - st.get('last_frame', st['frame'])
+                ns.advance(max(0, (gap + 1)*70908 - st.pop('gauge', 0)*3000*26))
+                ns.patterns_on_screen = {(a[3] & 63)*2 + ((a[4] >> 6) & 1)
+                                         for a in ns.attr if a[3] & 128}
         ns.nr[0x07] = spd
         c['entry speed %d' % spd] += 1
         t0 = sp_.registers[25]
         ns.game_ix_ok = pc == P_BLIT                 # the blit itself loads IX (game code, same in both)
         base = []
-        if not _run_until(sp_, stop_, each=lambda r: _safe(r, regs, ns, err, base, 22 if pc == P_BLIT else 4)):
+        def step(r):
+            _safe(r, regs, ns, err, base, 22 if pc == P_BLIT else 4)
+            if patch.smooth and pc == P_BLIT:
+                ns.poll(r[24])
+        if not _run_until(sp_, stop_, each=step):
             fail('patched did not return', (pc,))
             return None
         ns.game_ix_ok = False
+        if patch.smooth:
+            ns.clock = ns.now()
+            if pc == P_BLIT:
+                if ns.shown is None or ns.dma.stats['jobs'] != c['commits'] + 1:
+                    fail('missing scheduled screen transfer')
+                else:
+                    shown = ns.shown // ns.FRAME
+                    if 'shown' in st:
+                        delta = shown - st['shown']
+                        want = (5, 6, 6)[(c['commits'] - 1) % 3]
+                        c['shown interval %d' % delta] += 1
+                        if delta != want:
+                            fail('off beat', (delta, want))
+                    st['shown'] = shown
+                    end = ns.clock
+                    if end // ns.FRAME != shown or ns.shown % ns.FRAME < 192 * ns.LINE:
+                        fail('visible transfer', (ns.shown, end))
+                    c['latest finish line'] = max(c['latest finish line'], end % ns.FRAME // ns.LINE)
+                    if ns.early_writes:
+                        fail('early visible pattern writes', (ns.early_writes,))
+                        ns.early_writes = 0
         dt = (sp_.registers[25] - t0) - (so.registers[25] - regs[25])
         st['hookT'] += dt
         st['gfT'] = st.get('gfT', 0) + dt
@@ -728,12 +1051,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         excl = SCREEN if pc == P_BLIT else (0, 0)
         keys = set(o.ov) | set(p.ov)
         dm = [a for a in keys if not excl[0] <= a < excl[1] and not (pc == P_BLIT and sp0 - 24 <= a < sp0) and
-              o.ov.get(a, get(a)) != p.ov.get(a, get(a))]
+              o.ov.get(a, psite.get(a, get(a))) != p.ov.get(a, psite.get(a, get(a)))]
         if dm:
             fail('memory differs', (hex(pc), len(dm), [hex(a) for a in sorted(dm)[:4]]))
         if pc != P_BLIT and any(SCREEN[0] <= a < SCREEN[1] for a in p.ov):
             fail('screen written by a hook', (hex(pc),))
-        if (ns.nr[0x54], ns.nr[0x55], ns.nr[0x07]) != (GP4, GP5, spd):
+        if ns.nr.get(0x52, 10) != 10 or (ns.nr[0x54], ns.nr[0x55], ns.nr[0x07]) != (GP4, GP5, spd):
             fail('MMU / speed not restored', (hex(pc), ns.nr[0x54], ns.nr[0x55], ns.nr[0x07]))
             ns.nr.update({0x54: GP4, 0x55: GP5, 0x07: 0})
         if ns.ports:
@@ -777,6 +1100,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     def commit_checks(get, res):
         st['gf'] += 1
         c['commits'] += 1
+        if 'last_frame' in st:
+            c['original interval frames'] += st['frame'] - st['last_frame']
+        st['last_frame'] = st['frame']
         plots = st['plots']
         w = lambda a: get(a) | get(a + 1) << 8
         base, abase, cl, cla = w(PIX), w(ATT), w(CPIX), w(CATT)
@@ -837,8 +1163,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if bad:
                 fail('ULA play area is not the scenery', (bad,))
             # 3. sprites = the plots in plot order, with the build's colours
-            exp, code = expected_layer(get, plots, patch.colours)
-            lay = ns.sprite_layer()
+            exp, code = expected_layer(get, plots, patch.colours, patch.banked)
+            if patch.smooth:
+                offset = max(0, 8 - get(0x5DA3)) & 0xFE   # even steps (no dither shimmer)
+                if ns.nr.get(0x26) != offset:
+                    fail('wrong ULA phase', (ns.nr.get(0x26), offset))
+                exp = {(x-offset, y): v for (x, y), v in exp.items() if 16 <= x-offset <= 231}
+            lay = ns.sprite_layer(SMOOTH_CLIP if patch.smooth else CLIP)
             c['sprite pixels compared'] += len(exp)
             if lay != exp:
                 d = [k for k in set(lay) | set(exp) if lay.get(k) != exp.get(k)]
@@ -892,6 +1223,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 def g():
                     pc = R[24]
                     prev, st['prev'] = st['prev'], pc
+                    if patch.smooth and pc in (0xB6D2, 0xB6E1):
+                        st['gauge'] = st.get('gauge', 0) + 1
                     if pc in INTERIOR and not (prev is not None and INTERIOR[pc] <= prev < pc):
                         fail('jump into a patched instruction', (hex(pc), prev))
                     if st['in_blit']:
@@ -944,9 +1277,9 @@ def _state_get(st):
     return lambda a: st['mem'][a & 0xFFFF]
 
 
-def _log_entry(p):
+def _log_entry(p, banked=False):
     x = p['x'] & 255
-    return bytes([p['kind'] | p['mode'] << 4, p['de'] & 255, p['de'] >> 8, p['W'], p['H'], x, p['y'] & 255, p['yc'], p['lim'], 0])
+    return bytes([p['kind'] | p['mode'] << 4, p['de'] & 255, p['de'] >> 8, p['W'], p['H'], x, p['y'] & 255, p['yc'], p['lim'], p['ty'] if banked else 0])
 
 
 def run_commit(patch, st, plots, H=None, ns=None):
@@ -957,7 +1290,7 @@ def run_commit(patch, st, plots, H=None, ns=None):
     ns.H[:] = H if H is not None else patch.hpage
     ns.H[V_N] = len(plots)
     for i, p in enumerate(plots):
-        ns.H[LOG + 10 * i:LOG + 10 * i + 10] = _log_entry(p)
+        ns.H[LOG + 10 * i:LOG + 10 * i + 10] = _log_entry(p, patch.banked)
     ns.nr[0x54] = HPG
     err = []
     m = _PatchedView(get, ns, patch.alt_view(lambda a: 0), {}, patch.store, err)
@@ -980,18 +1313,29 @@ def unit_tests(patch, states, negatives=()):
         if len(fails[k]) < 4:
             fails[k].append(info)
 
-    def layer_check(name, p_, st, plots, colours=None):
+    def layer_check(name, p_, st, plots):
         ns, ok = run_commit(p_, st, plots)
         c['cases'] += 1
         if not ok:
             fail(name + ' did not return')
             return None
-        exp, _ = expected_layer(_state_get(st), [q for q in plots if plot_ok(q)], colours)
+        exp, _ = expected_layer(_state_get(st), [q for q in plots if plot_ok(q)], p_.colours, p_.banked)   # the build's own map
         lay = ns.sprite_layer()
         if lay != exp:
             d = [k for k in set(lay) | set(exp) if lay.get(k) != exp.get(k)]
             fail(name, len(d), sorted(d)[:3], [(lay.get(k), exp.get(k)) for k in sorted(d)[:3]])
         return ns
+
+    if patch.banked:
+        rom = bytearray(patch.rom_code)
+        i = rom.index(bytes.fromhex('3A6380B077'))   # LD A,(V_BANK); OR B; LD (HL),A
+        rom[i:i + 3] = bytes.fromhex('AF0000')
+        banked_map = dict(patch.colours, palette=patch.palette)
+        wrong_bank = AlteredBeastPatch(patch.prof, banked_map, bytes(rom))
+        rom = bytearray(patch.rom_code)
+        i = rom.index(bytes.fromhex('323680'))        # drop part's store of the mode, leaving mode zero
+        rom[i:i + 3] = bytes(3)
+        wrong_mode = AlteredBeastPatch(patch.prof, banked_map, bytes(rom))
 
     for st in states:
         plots = st['plots']
@@ -1003,7 +1347,7 @@ def unit_tests(patch, states, negatives=()):
         if ns is not None:
             ns2, ok = run_commit(patch, st, plots, H=bytes(ns.H), ns=ns)
             c['cache hit cases'] += 1
-            if not ok or ns2.sprite_layer() != expected_layer(get, plots, None)[0] and not patch.colours:
+            if not ok or ns2.sprite_layer() != expected_layer(get, [q for q in plots if plot_ok(q)], patch.colours, patch.banked)[0]:
                 fail('cache hit differs')
         # position edges: each figure at the window's sides and top
         for p in plots[:6]:
@@ -1043,17 +1387,103 @@ def unit_tests(patch, states, negatives=()):
             if not ok:
                 fail('pressure commit did not return')
         # a colour map: painted ink, painted clear pixel, transparent mask, wrong check byte
+        # (the build's own map when it has one, e.g. the Enhanced set; else a synthetic one)
         if not patch.colours:
             cm = synthetic_colours(st, plots)
             pc = AlteredBeastPatch(patch.prof, colours=cm, rom_code=patch.rom_code)
-            layer_check('colour map', pc, st, plots, cm)
-            c['map entries'] = max(c['map entries'], len(cm))
-            neg = AlteredBeastPatch(patch.prof, colours=cm, rom_code=patch.rom_code)
-            ns, ok = run_commit(neg, st, plots, H=bytes(patch.hpage))
-            c['map negative cases'] += 1
-            if ok and ns.sprite_layer() != expected_layer(get, plots, cm)[0]:
-                c['map negative detected'] += 1
+            layer_check('colour map', pc, st, plots)
+        else:
+            cm, pc = patch.colours, patch
+        c['map entries'] = max(c['map entries'], len(cm))
+        ok_plots = [q for q in plots if plot_ok(q)]
+        no_paint = bytearray(pc.hpage)
+        no_paint[V_COL] = 0
+        ns, ok = run_commit(pc, st, plots, H=no_paint)
+        c['map negative cases'] += 1
+        if ok and ns.sprite_layer() != expected_layer(get, ok_plots, cm, patch.banked)[0]:
+            c['map negative detected'] += 1
+        # a hit flash or player two shows the game's colours over a map; a hook that paints them anyway is caught
+        if patch.banked:
+            # Use one visible pose for every type/mode, including two players sharing one cache.
+            q = dict(p0, x=10, y=2, yc=42, kind=0)
+            cases = ((64, 0, 0), (64, 2, 1), (2, 0, 2), (130, 0, 2), (6, 0, 3), (6, 1, 4),
+                     (7, 0, 5), (9, 0, 6), (13, 0, 6), (8, 0, 7), (1, 0, 0))
+            ns = _NS(patch)
+            for ty, mode, bank in cases:
+                plot = dict(q, ty=ty, mode=mode)
+                ns, ok = run_commit(patch, st, [plot], H=bytes(ns.H), ns=ns)
+                got = {a[2] >> 4 for a in ns.attr if a[3] & 128}
+                c['bank cases'] += 1
+                if not ok or got != {bank} or ns.sprite_layer() != expected_layer(get, [plot], cm, True)[0]:
+                    fail('bank selection or cached paint', ty, mode, got, bank)
+            # Lose the attribute palette offset, keeping the painted patterns.
+            for ty, mode, bank in cases:
+                if not bank:
+                    continue
+                plot = dict(q, ty=ty, mode=mode)
+                broken, ok = run_commit(wrong_bank, st, [plot])
+                c['bank negative cases'] += 1
+                if ok and broken.sprite_layer() != expected_layer(get, [plot], cm, True)[0]:
+                    c['bank negative detected'] += 1
+            nm = wrong_mode
+        else:
+            nm = AlteredBeastPatch(patch.prof, colours=cm, rom_code=_no_mode_skip(patch.rom_code))
+        for p in [q for q in plots if q['kind'] != 2 and plot_ok(q)][:6]:
+            for mode in (1, 2):
+                q = [dict(p, mode=mode)]
+                layer_check('colour mode over a map', pc, st, q)
+                ns, ok = run_commit(nm, st, q)
+                c['mode negative cases'] += 1
+                if ok and ns.sprite_layer() != expected_layer(get, q, cm, patch.banked)[0]:
+                    c['mode negative detected'] += 1
     return c, fails
+
+
+def _palette_negatives(z80, cm, tmp):
+    """The Enhanced set's own palette: caught by the boot check (the palette the setup loads) or by the engine refusing
+    a map that changes an entry a figure's cell colours use."""
+    from . import z80tonex as zt
+    res = []
+    T = os.path.join(tmp, 'negpal.nex')
+    size = len(set_palette(cm))
+    def flip(e, index):
+        e[len(e) - size + index] ^= 1
+        return e
+    faults = [("the game's palette loaded instead", lambda e: e[:-size] + bytes(PALETTE) + e[len(e)-size+16:]),
+              ('skin entry wrong by one bit', lambda e: flip(e, 1))]
+    if size > 16:
+        count = bytes.fromhex('06807EED9241')
+        def short_load(e):
+            i = e.index(count)
+            e[i + 1] = 16
+            return e
+        faults += [('only bank zero loaded', short_load), ('zombie robe entry changed', lambda e: flip(e, 35))]
+    for name, f in faults:
+        p = AlteredBeastPatch(colours=cm)
+        end = len(bytes.fromhex(p.prof['hooks']['banked_setup' if p.banked else 'setup'])) + size
+        p.stub_extra = bytes(f(bytearray(p.stub_extra[:end]))) + p.stub_extra[end:]
+        zt.convert(z80, T, quiet=True, patch=p)
+        res.append((name, bool(boot_check(T, z80, AlteredBeastPatch(colours=cm)))))
+    for i, v in ((3, 0x86), (6, 0xD1)):
+        m = dict(cm)
+        pal = list(set_palette(cm))
+        pal[i] = v
+        m['palette'] = pal
+        try:
+            AlteredBeastPatch(colours=m)
+            res.append(('map changes palette entry %d' % i, False))
+        except ValueError:
+            res.append(('map changes palette entry %d' % i, True))
+    return res
+
+
+def _no_mode_skip(rom):
+    """Negative control: bout's LD A,(V_MODE) / OR A / JR NZ,.def (the game's colours in a hit flash or for player
+    two) taken out, so the map paints those figures too."""
+    i = rom.find(bytes.fromhex('3A3680B720'))
+    if i < 0:
+        raise ValueError('negative control: the mode test in bout not found')
+    return rom[:i] + bytes(6) + rom[i + 6:]
 
 
 def plot_ok(p):
@@ -1131,54 +1561,221 @@ def negative_patches(patch=None):
 
 
 def run_negatives(rzx, stop=600, say=print, rzx2=None, rzx3=None):
-    n = det = 0
+    jobs = []
     for name, p in negative_patches():
         if 'level-end' in name:
-            c, ex, _ = verify(p, rzx3, stop=16480) if rzx3 else (collections.Counter(), {}, [])
-            if not rzx3:
-                continue
+            if rzx3:
+                jobs.append((name, p, rzx3, 16480))
         else:
-            c, ex, _ = verify(p, rzx2 if rzx2 and 'player two' in name else rzx, stop=stop)
-        f = {k: v for k, v in c.items() if k.endswith('!')}
-        n += 1
-        det += bool(f)
-        say('            %-52s %s' % (name, 'DETECTED %s' % sorted(f)[:2] if f else 'NOT DETECTED'))
-    return n, det
+            jobs.append((name, p, rzx2 if rzx2 and 'player two' in name else rzx, stop))
+    detected = 0
+    for (name, *_), (counts, _, _, _) in zip(jobs, recording_results(jobs)):
+        failures = sorted(k for k in counts if k.endswith('!'))
+        detected += bool(failures)
+        say('            %-52s %s' % (name, 'DETECTED %s' % failures[:2] if failures else 'NOT DETECTED'))
+    return len(jobs), detected
 
 
 # ---------------------------------------------------------------------------------------------
 # auto
 # ---------------------------------------------------------------------------------------------
 
+def scroll_negatives(z80, recording):
+    """Mutate the installed instructions and require the specific detector."""
+    import tempfile
+    from . import z80tonex as zt
+    tests = []
+    for label, symbol, old, new, detector in [
+            ('one frame late', 'wait_beat', '0606fe01', '0607fe01', 'off beat!'),
+            ('DMA crosses visible line zero', 'wait_beat.poll', 'fe0120', 'fe3020', 'visible transfer!')]:
+        p = AlteredBeastPatch(smooth=True)
+        at = p.display_page.index(bytes.fromhex(old), p.syms[symbol] - ROM_LO)
+        p.display_page[at:at+len(old)//2] = bytes.fromhex(new)
+        c, _, _ = verify(p, recording, stop=440)
+        tests.append((label, c[detector] > 0))
+    with tempfile.TemporaryDirectory() as d:
+        file = os.path.join(d, 'leak.nex')
+        zt.convert(z80, file, quiet=True, patch=AlteredBeastPatch(smooth=True))
+        tests.append(('smooth installer leaked into off build', bool(boot_check(file, z80, AlteredBeastPatch()))))
+    return tests
+
+
+def _recording(job):
+    import time
+    name, patch, recording, stop = job
+    start = time.monotonic()
+    result = verify(patch, recording, stop=stop, collect=3 if name == 'default' else 0)
+    return (*result, time.monotonic() - start)
+
+
+def recording_results(jobs):
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    with ProcessPoolExecutor(max_workers=min(len(jobs), os.cpu_count() or 1), mp_context=get_context('spawn')) as pool:
+        return list(pool.map(_recording, jobs))
+
+
+def loading_screen(tape):
+    """Decode the bitmap and attributes from the original Activision Speedlock tape."""
+    from . import nxc
+    data = tape.read_bytes()
+    if hashlib.md5(data).hexdigest() != 'f0aea482013194f4ec6d3f6ce24a2aa8':
+        raise ValueError('Expected the original Altered Beast Activision TZX')
+    blocks = nxc.tape_blocks(data, nxc.KIND_TZX, limit=5)
+    # The fourth and fifth data blocks are the encoded 6144-byte bitmap and 768 attributes.
+    screen = bytes(((byte ^ 0x41) - 0x6F) & 255 for offset, size in blocks[3:5]
+                   for byte in data[offset:offset + size])
+    if hashlib.md5(screen).hexdigest() != '195b046ddbffa8a48832f0e11b7dad89':
+        raise ValueError('Altered Beast tape picture differs')
+    return screen
+
+
+def scroll_outputs(a, z80, out, name, builds, say):
+    from pathlib import Path
+    from . import z80tonex as zt
+    def path(suffix):
+        return Path(out) / (name + suffix)
+    manifest = dict(default=name + '_sprites.nex', plain=name + '.nex', colours={})
+    toggle = dict(logic=True, what='Smooth scroll, changes the game logic pace to 5/6/6 frames', colours={})
+    from .hard_drivin import with_screen
+    tapes = getattr(a, 'tape', None) or []
+    if len(tapes) > 1:
+        raise ValueError('Altered Beast takes one loading-screen tape')
+    tape = Path(tapes[0]) if tapes else Path(z80).with_name('Altered Beast (1988)(Activision).tzx')
+    screen = loading_screen(tape) if tapes or tape.is_file() else None
+    checks = []
+    for edition, old in list(builds):
+        enhanced = old.banked
+        suffix = '_enhanced' if enhanced else ''
+        patch = AlteredBeastPatch(colours=load_colours(ENHANCED) if enhanced else None, smooth=True)
+        file = path(suffix + '_smooth.nex')
+        zt.convert(z80, str(file), quiet=True, patch=patch)
+        bad = boot_check(str(file), z80, patch)
+        say('Smooth    : %s boot %s' % (file.name, str(bad[:3]) if bad else 'OK'))
+        checks.append(not bad)
+        if enhanced:
+            manifest['colours']['Enhanced'] = dict(default=name + '_enhanced.nex')
+            toggle['colours']['Enhanced'] = dict(default=file.name)
+        else:
+            toggle['default'] = file.name
+        if screen is not None:
+            regular = manifest['colours']['Enhanced'] if enhanced else manifest
+            smooth = toggle['colours']['Enhanced'] if enhanced else toggle
+            for entry, variant in ((regular, old), (smooth, patch)):
+                src = Path(out, entry['default'])
+                dst = src.with_stem(src.stem + '_loading')
+                with_screen(src, dst, screen)
+                bad = boot_check(str(dst), z80, variant)
+                say('Loading   : %s boot %s' % (dst.name, bad[:3] if bad else 'OK'))
+                checks.append(not bad)
+                entry['loading'] = dst.name
+        builds.append((edition + ' smooth', patch))
+    manifest['toggles'] = {'Smooth scroll': toggle}
+    path('_outputs.json').write_text(json.dumps(manifest, indent=1))
+    if not getattr(a, 'pok', None):
+        snap = zt.Z80Snapshot(z80)
+        lines = []
+        for label, addr, bank in [('credits', 0x63F1, 5), ('lives', 61350, 0), ('energy', 61330, 0)]:
+            value = snap.banks[bank][addr & 16383]
+            if value == 0:  # trainer already enabled in this snapshot
+                continue
+            if value != 0x3D:
+                raise ValueError('unexpected trainer instruction at 0x%04X' % addr)
+            lines += ['NInfinite ' + label, 'Z %d %d 0 61' % (8 if bank == 5 else 0, addr)]
+        if lines:
+            pok = path('_verified.pok')
+            pok.write_text('\n'.join(lines + ['Y', '']))
+            a.pok = str(pok)
+    return all(checks)
+
+
 def auto(a, z80, name, out, say):
+    """Plain and default sprite builds, and the Enhanced set (NAME_enhanced.nex: the map ENHANCED, its palette) when that
+    map exists; every recording verified against each sprite build; the negative controls on the recordings (whole runs
+    only), the Enhanced palette negatives, unit tests on each build."""
+    from . import z80tonex as zt
     say('Game      : %s' % name)
     say('Engine    : altered_beast (back-buffer composer, cell plotter; blit from the clean copy; every figure -> sprites)')
     ok, (plain, spr), patch = build(z80, out, name, say)
+    builds = [('default', patch)]
+    if os.path.exists(ENHANCED):
+        cm = load_colours(ENHANCED)
+        enh = os.path.join(out, name + '_enhanced.nex')
+        ep = AlteredBeastPatch(colours=cm)
+        zt.convert(z80, enh, quiet=True, patch=ep)
+        bad = boot_check(enh, z80, AlteredBeastPatch(colours=cm))
+        ok = ok and not bad and not static_check(ep.rom_code, 0x2400)
+        say('Enhanced  : %s  %s  boot %s; %d colour-map entries, %d palette banks, bank zero entries %s changed' % (
+            os.path.basename(enh), hashlib.md5(open(enh, 'rb').read()).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300],
+            len(ep.colours), len(ep.palette) // 16, [i for i in range(16) if ep.palette[i] != PALETTE[i]]))
+        if ep.banked:
+            import shutil
+            shutil.copyfile(ENHANCED, os.path.splitext(enh)[0] + '_colours.json')
+        builds.append(('Enhanced', ep))
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='ab_') as tmp:
+            pn = _palette_negatives(z80, cm, tmp)
+        for nm, hit in pn:
+            say('Negative  : Enhanced palette: %-40s %s' % (nm, 'DETECTED' if hit else 'NOT DETECTED'))
+        ok = ok and all(h for _, h in pn)
+    ok = scroll_outputs(a, z80, out, name, builds, say) and ok
     states = []
     stop = getattr(a, 'quick', None)
-    for r in list(a.rzx or []):
-        t = __import__('time').time()
-        c, ex, st = verify(patch, r, stop=stop, collect=3)
-        states += st
-        fails = {k: v for k, v in c.items() if k.endswith('!')}
-        ok = ok and not fails
-        say('Verify    : %s  %d frames, %d commits (max %d sprites, %d plots), %d sprite pixels, %.0fs -> %s' % (
-            os.path.basename(r), c['frames'], c['commits'], c['max sprites in a frame'], c['max plots in a frame'],
-            c['sprite pixels compared'], __import__('time').time() - t, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('            pairs: %s' % ', '.join('%s %d' % (k[6:], v) for k, v in sorted(c.items()) if k.startswith('pairs ')))
-        say('            hook T per game frame %d (simulator T; the commit and logs run at 28 MHz); %s' % (
-            c['hook T per game frame'], ', '.join('%s %d' % (k, v) for k, v in sorted(c.items())
-                                                  if k.startswith(('margin', 'figure cells', 'shown', 'hook T', 'plots ', 'frames with')))))
-        say('            figure types: %s' % ex.pop('types', ''))
-        for k, v in ex.items():
-            say('            %s: %s' % (k, str(v)[:300]))
+    jobs = [(label, p, r, stop) for r in (a.rzx or []) for label, p in builds]
+    if jobs:
+        results = recording_results(jobs)
+        for (bname, bp, r, _), (c, ex, st, elapsed) in zip(jobs, results):
+            states += st
+            fails = {k: v for k, v in c.items() if k.endswith('!')}
+            ok = ok and not fails
+            say('Verify    : %s %s  %d frames, %d commits (max %d sprites, %d plots), %d sprite pixels, %.0fs -> %s' % (
+                os.path.basename(r), bname, c['frames'], c['commits'], c['max sprites in a frame'], c['max plots in a frame'],
+                c['sprite pixels compared'], elapsed, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+            if bp.smooth:
+                say('Pace      : %s %s, original %d frames / %d intervals, shown %s, latest completion line %d of 311' %
+                    (os.path.basename(r), bname, c['original interval frames'], max(0, c['commits'] - 1),
+                     {k.split()[-1]: v for k, v in c.items() if k.startswith('shown interval ')}, c['latest finish line']))
+                for k in fails:
+                    say('            %s: %s' % (k, ex[k[:-1]][:2]))
+            if bname != 'default':
+                say('            hook T per game frame %d, plots by mode %s' % (c['hook T per game frame'],
+                    [c['plots mode %d' % mode] for mode in (0, 1, 2)]))
+                continue
+            say('            pairs: %s' % ', '.join('%s %d' % (k[6:], v) for k, v in sorted(c.items()) if k.startswith('pairs ')))
+            say('            hook T per game frame %d (simulator T; the commit and logs run at 28 MHz); %s' % (
+                c['hook T per game frame'], ', '.join('%s %d' % (k, v) for k, v in sorted(c.items())
+                                                      if k.startswith(('margin', 'figure cells', 'shown', 'hook T', 'plots ', 'frames with')))))
+            say('            figure types: %s' % ex.pop('types', ''))
+            for k, v in ex.items():
+                say('            %s: %s' % (k, str(v)[:300]))
+    by = {os.path.basename(r): r for r in (a.rzx or [])}
+    if 'ab_first.rzx' in by and not stop:
+        for label, detected in scroll_negatives(z80, by['ab_first.rzx']):
+            say('Negative  : %s: %s' % (label, 'DETECTED' if detected else 'NOT DETECTED'))
+            ok = ok and detected
+        say('Negative  : broken builds on the recordings (ab_first 1,500 frames; player two on ab_2p; level end on ab_level):')
+        n, d = run_negatives(by['ab_first.rzx'], 1500, say=say, rzx2=by.get('ab_2p.rzx'), rzx3=by.get('ab_level.rzx'))
+        say('Negative  : %d/%d DETECTED' % (d, n))
+        ok = ok and n and d == n
     if states:
-        u, f = unit_tests(patch, states[:3])
-        uf = {k: v for k, v in u.items() if k.endswith('!')}
-        ok = ok and not uf
-        say('Unit      : %d layer cases, %d cache-hit, %d guard, %d pressure commits, colour map %d entries, map negative %d/%d -> %s' % (
-            u['cases'], u['cache hit cases'], u['guard cases'], u['pressure commits'], u['map entries'],
-            u['map negative detected'], u['map negative cases'], 'PASS' if not uf else 'FAIL %s %s' % (uf, dict(f))))
+        sel = [s for s in states if any(p['kind'] != 2 and plot_ok(p) for p in s['plots'])][:3] or states[:3]   # masked figures
+        for bname, bp in builds:
+            if bp.smooth:
+                continue  # full scheduled blits are exercised by verify
+            u, f = unit_tests(bp, sel)
+            if bp.banked:
+                say('Unit      : Enhanced palette bank selections %d, wrong bank detected %d/%d' %
+                    (u['bank cases'], u['bank negative detected'], u['bank negative cases']))
+                ok = ok and 0 < u['bank negative detected'] == u['bank negative cases']
+            uf = {k: v for k, v in u.items() if k.endswith('!')}
+            neg_ok = (0 < u['map negative detected'] == u['map negative cases'] and
+                      0 < u['mode negative detected'] == u['mode negative cases'])
+            ok = ok and not uf and neg_ok
+            say('Unit      : %s: %d layer cases, %d cache-hit, %d guard, %d pressure commits, colour map %d entries, map negative %d/%d, '
+                'hit flash / player two over a map negative %d/%d -> %s' % (
+                    bname, u['cases'], u['cache hit cases'], u['guard cases'], u['pressure commits'], u['map entries'],
+                    u['map negative detected'], u['map negative cases'], u['mode negative detected'], u['mode negative cases'],
+                    'PASS' if not uf and neg_ok else 'FAIL %s %s' % (uf, dict(f))))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 
@@ -1205,8 +1802,9 @@ def group_of(ty):
     return 'Others'
 
 
-def sheet_part(get, p, frame):
+def sheet_part(get, p, frame, banked=False):
     """A plot -> a coloursheet part: every bit of its graphics bytes (clear bits code 0); default colours as drawn."""
+    bank = figure_bank(p['ty'], p['mode']) if banked else None
     W = p['W']
     cells = plot_cells(get, p)
     if not cells:
@@ -1222,7 +1820,7 @@ def sheet_part(get, p, frame):
             a = g + l * st
             v = get(a)
             m = 0 if p['kind'] == 2 else get(MASKT + v)
-            key = '%04X' % a
+            key = paint_key(bank, a) if banked else '%04X' % a
             entries.setdefault(key, [v, 1])
             for b in range(8):
                 bit = 0x80 >> b
@@ -1230,11 +1828,14 @@ def sheet_part(get, p, frame):
                 dflt = ink if code == 1 else (pap if code == 2 else 0)
                 pixels.append((k * 8 + b, (row - r0) * 8 + l, key, b, code, dflt))
     h = (rows[-1] - r0 + 1) * 8
-    return dict(id=(p['de'], p['kind'] == 2), size=h, w=8 * W, h=h, x=8 * x0, y=8 * r0, mir=int(p['kind'] == 1),
+    part_id = (p['de'], p['kind'] == 2)
+    if banked:
+        part_id += (bank,)
+    return dict(id=part_id, bank=bank, size=h, w=8 * W, h=h, x=8 * x0, y=8 * r0, mir=int(p['kind'] == 1),
                 group=group_of(p['ty']), fam=(frame, p['ix']), role=None, pixels=pixels, entries=entries)
 
 
-def capture(rzx_paths, stop=None, progress=None):
+def capture(rzx_paths, stop=None, progress=None, banked=False):
     """Replay the recordings (original game): every plot, frame by frame, joined into figures by object."""
     import skoolkit.rzxplay as rzxplay
     from skoolkit.simulator import Simulator
@@ -1257,7 +1858,7 @@ def capture(rzx_paths, stop=None, progress=None):
                     pc = R[24]
                     if pc in (P_NORM, P_MIR, P_OP):
                         p = plot_params(get, R, pc)
-                        d = sheet_part(get, p, st['f'])
+                        d = sheet_part(get, p, st['f'], banked)
                         if d:
                             frame.append(d)
                     elif pc == P_BLIT:
@@ -1300,7 +1901,32 @@ def sheets(col, prefix, peek, colours=None):
     """<prefix>_PAINTING_SPRITES.png (fewest whole figures showing every graphics byte) and
     <prefix>_REFERENCE_ALL_SPRITES.png (every figure) with their layouts."""
     from . import coloursheet as cs
-    rgb16 = cs.palette_rgb(PALETTE)
+    palette = set_palette(colours)
+    if len(palette) > 16:
+        result = []
+        for bank, name in enumerate(BANK_NAMES):
+            comps = [c for c in col.comps.values() if c['parts'][0]['bank'] == bank]
+            if not comps:
+                continue
+            # Keep each exposed pose paintable. A smaller byte cover can hide individual bits behind other parts.
+            full = sorted(comps, key=lambda c: (c['group'], str(c['parts'][0]['id'])))
+            rgb16 = cs.palette_rgb(palette[bank * 16:bank * 16 + 16])
+            cm = entries(colours)
+            for suffix in ('PAINTING_SPRITES', 'REFERENCE_ALL_SPRITES'):
+                path = '%s_%s_%s' % (prefix, name, suffix)
+                n = cs.write(full, path + '.png', path + '_layout.json', rgb16, cm, unique=False,
+                             paint_clear=True, identity=colour_identity(peek))
+                layout = path + '_layout.json'
+                with open(layout) as f:
+                    data = json.load(f)
+                data['palette_bank'] = bank
+                data['build_palette'] = palette       # --replace uses the palette the sheet was issued with
+                with open(layout, 'w') as f:
+                    json.dump(data, f)
+                result.append((path + '.png', n))
+        return result
+    rgb16 = cs.palette_rgb(palette)
+    colours = entries(colours)                     # the sheets take entries; the palette is set above
     comps = list(col.comps.values())
     ident = colour_identity(peek)
     res = []
@@ -1314,13 +1940,28 @@ def sheets(col, prefix, peek, colours=None):
 
 
 COLOUR_BANKS = tuple([13] + [14 + n for n in range(NSTORE // 2)])
-RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': 'docs/profiles/altered_beast_colours.json', 'clear': True, 'note': NOTE}
+RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': 'docs/profiles/altered_beast_colours.json', 'clear': True, 'palette': True,
+            'note': NOTE}
+
+
+def sheet_palette(palette, layout):
+    """A banked sheet can only paint entries belonging to its declared bank."""
+    bank = layout.get('palette_bank')
+    if bank is None and len(palette) == 16:
+        return palette
+    if len(palette) != 16 * len(BANK_NAMES) or type(bank) != int or not 0 <= bank < len(BANK_NAMES):
+        raise ValueError('painting and build use different sprite banks')
+    prefix = '%d:' % bank
+    if any(not k.startswith(prefix) for c in layout['composites'] for part in c['parts'] for k in part['keys']):
+        raise ValueError('painting contains keys from a different sprite bank')
+    return palette[bank * 16:bank * 16 + 16]
 
 
 def colour_inputs_md5(peek):
     """MD5 of the game bytes the colours belong to: the start state's banks 5 (above the screen), 2, 0, sites
     restored, and the HUD data as the snapshot holds it (the HUD build edits it; it is no sprite graphic)."""
     orig = {a + k: bytes.fromhex(v)[k] for a, v in SITES_ORIG.items() for k in range(3)}
+    orig.update({RELOAD + i: v for i, v in enumerate(RELOAD_ORIGINAL)})
     hud = bytes.fromhex(load_profile().get('hud_orig', ''))
     orig.update({HUD_GLYPHS + i: v for i, v in enumerate(hud)})
     h = hashlib.md5()
@@ -1356,19 +1997,41 @@ def recolour(nex, cmap):
     want = prof.get('colour_inputs')
     if want != colour_inputs_md5(peek):
         raise ValueError('game graphics differ from the expected snapshot (%s, expected %s)' % (colour_inputs_md5(peek), want))
-    p0 = AlteredBeastPatch(prof, colours={})
+    # Identify the binary independently of the supplied painting, including when pick() probes with {}.
+    setup_start = 0x1000
+    b10 = bytearray(bank(10))
+    enhanced_setup = bytes.fromhex(prof['hooks']['banked_setup'])
+    banked = b10[setup_start:setup_start + len(enhanced_setup)] == enhanced_setup
+    start = setup_start + len(enhanced_setup)
+    loaded = list(b10[start:start + 16 * len(BANK_NAMES)]) if banked else PALETTE
+    if banked and 'palette' not in cmap:
+        cmap = dict(cmap, palette=loaded)
+    if banked != (len(set_palette(cmap)) > 16):
+        raise ValueError('painting and build use different numbers of sprite palette banks')
+    p0 = AlteredBeastPatch(prof, colours={'palette': loaded})
     for a, old, new in p0.sites:
-        if bytes(peek(a + k) for k in range(len(new))) != new:
+        installed = bytes(peek(a + k) for k in range(len(new)))
+        if a == RELOAD and installed == old:  # published 1.2
+            continue
+        if installed != new:
             raise ValueError('patch site 0x%04X does not hold this build\'s hook' % a)
     b12 = bank(12)
     lo, hi = p0.regblock - 0x2000, p0.regblock - 0x2000 + 20
     if b12[:lo] != bytes(p0.page[:lo]) or b12[hi:8192] != bytes(p0.page[hi:8192]):
         raise ValueError('hook code differs from this version\'s (rebuild with nexclash.py auto)')
-    if bank(10)[0x1000:0x1000 + len(p0.stub_extra)] != p0.stub_extra:
+    setup = bytes.fromhex(prof['hooks']['banked_setup' if banked else 'setup'])
+    if bytes(b10[0x1000:0x1000 + len(setup)]) != setup:
         raise ValueError('set-up code differs from this version\'s (rebuild with nexclash.py auto)')
     p = AlteredBeastPatch(prof, colours=cmap)
-    out, changed = splice(nex, {b: p.extra_banks[b] for b in COLOUR_BANKS})
-    return out, {'banks changed': changed, 'colour-map entries': len(cmap)}
+    b10[0x1000 + len(setup):0x1000 + len(setup) + len(loaded)] = bytes(p.palette)
+    nb = {b: p.extra_banks[b] for b in COLOUR_BANKS}
+    nb[10] = bytes(b10)
+    out, changed = splice(nex, nb)
+    info = {'banks changed': changed, 'colour-map entries': len(p.colours),
+            'palette': "the map's" if 'palette' in cmap else "the game's"}
+    if banked:
+        info['colour profile'] = 'docs/profiles/altered_beast_enhanced.json'
+    return out, info
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1556,6 +2219,7 @@ def _main(argv=None):
     p.add_argument('rzx', nargs='+')
     p.add_argument('-o', '--output', default='altered_beast')
     p.add_argument('--stop', type=int)
+    p.add_argument('--enhanced', action='store_true', help='one independently paintable sheet per palette bank')
     p.add_argument('--z80', required=True, help='the snapshot: the sheet identity comes from its start state, as the .nex holds it')
     p = sub.add_parser('hud', help='the labelled HUD build (+ its lockstep over recordings)')
     p.add_argument('--z80', required=True)
@@ -1569,10 +2233,10 @@ def _main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == 'sheet':
         from . import z80tonex as zt
-        col, mem = capture(a.rzx, a.stop)
+        col, mem = capture(a.rzx, a.stop, banked=a.enhanced)
         z = zt.Z80Snapshot(a.z80)
         peek = lambda x: z.banks[5][x - 0x4000] if x < 0x8000 else (z.banks[2][x - 0x8000] if x < 0xC000 else z.banks[0][x - 0xC000])
-        for png, n in sheets(col, a.output, peek, load_colours_build()):
+        for png, n in sheets(col, a.output, peek, load_colours(ENHANCED) if a.enhanced else load_colours_build()):
             print('%s figures -> %s' % (n, png))
     elif a.cmd == 'hud':
         build_hud(a.z80, a.output, 'altered_beast')

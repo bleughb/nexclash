@@ -494,6 +494,8 @@ def figure_ink(mem, regs, data=None):
     """At 0xE45E in the original: (buffer offset, w, h, {offset: ink byte}) from running the game's own
     plot loop on a copy of memory, into a zeroed copy of the buffer at 0x4000."""
     from skoolkit.simulator import Simulator
+    from skoolkit.simutils import get_registers
+    from .simpool import machine
     m = bytearray(mem[:65536])
     m[0x4000:0x4000 + 2760] = bytes(2760)
     bc = regs[2] * 256 + regs[3]
@@ -507,7 +509,10 @@ def figure_ink(mem, regs, data=None):
     stop = 0x4FF0
     m[stop - 2], m[stop - 1] = stop & 255, stop >> 8
     m[SAVESP], m[SAVESP + 1] = (stop - 2) & 255, (stop - 2) >> 8
-    sim = Simulator(m, {'PC': PLOOP, 'SP': de, 'A': h, 'BC': scr, 'HL': regs[6] * 256 + regs[7]})
+    # pooled (simpool copy=True: the run is on the pool's copy of m), registers as Simulator(m, {...}) sets them
+    sim = machine(Simulator, m, get_registers({'PC': PLOOP, 'SP': de, 'A': h, 'BC': scr, 'HL': regs[6] * 256 + regs[7]},
+                                              None, False), slot='nightshade_ink', copy=True)
+    m = sim.memory
     R, ops = sim.registers, sim.opcodes
     n = 0
     while R[24] != stop:
