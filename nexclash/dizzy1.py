@@ -2113,10 +2113,26 @@ def auto(a, z80, sprites, say, rzxs, boot):
         if art['source_md5'] != hashlib.md5(open(z80, 'rb').read()).hexdigest():
             raise ValueError('Enhanced map was made for a different game file')
         target = sprites[:-len('_sprites.nex')] + '_enhanced.nex'
+        from . import dizzy_series as DS
+        src = DS.source(os.path.dirname(os.path.abspath(z80)))
+        carried = None
+        if src:                                 # the series' Dizzy (dizzy_series): Treasure Island's Enhanced Dizzy
+            art, carried = DS.dizzy1_art(art, _mem(z80).__getitem__, DS.tid_frames(*src))
+            say('Colours   : Enhanced Dizzy: Treasure Island Dizzy\'s Enhanced Dizzy carried (source %s): %s' % (
+                hashlib.md5(open(src[0], 'rb').read()).hexdigest()[:8], DS.summary(carried)))
         say('Enhanced  : ' + art['credit'])
         if not getattr(a, 'colours_by', None):
             a.colours_by = 'Jao Paulo'
         ok = _auto_variant(a, z80, target, say, rzxs, boot, art) and ok
+        if carried is not None:
+            from . import nxc
+            banks = nxc.nex_banks(open(target, 'rb').read())
+            syms = {k: int(v, 16) for k, v in json.load(open(os.path.join(_HERE, '..', 'docs/profiles/dizzy1_enhanced.json')))['hooks']['syms'].items()}
+            t = syms['dztab'] - 0x2000
+            n, px, bad = DS.dizzy1_check(_mem(z80).__getitem__, art, carried, banks[12][t:t + 9 * 39], banks[SPB])
+            say('Read-back : Enhanced Dizzy, %d frames, %d pixels: every opaque pixel the game\'s own, its colour the '
+                'carried one: %d wrong' % (n, px, bad))
+            ok = ok and not bad
     return ok
 
 

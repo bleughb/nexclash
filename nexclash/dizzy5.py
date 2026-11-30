@@ -20,6 +20,7 @@ import collections
 from .identify import _find, _p, w
 from .sprites import build_patterns
 from . import build as B
+from . import dizzy_series as DS
 
 PAGE = 24
 ORG = 0x3800                      # hook code + table + register block: ROM 0x3800-0x3CFF
@@ -228,7 +229,12 @@ class D5Patch:
             cur = bytes(ram[a - 0x4000:a - 0x4000 + len(old)])
             if cur != old:
                 raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
-        pats, table, n = build_patterns(read_frames(lambda a: ram[a - 0x4000], self.prof))
+        self.frames = read_frames(lambda a: ram[a - 0x4000], self.prof)
+        pats, table, n = build_patterns(self.frames)
+        self.colours = DS.tid_build(self.frames)         # the series' Enhanced Dizzy (dizzy_series), else None
+        if self.colours:
+            pats, table, n = self.colours['pats'], self.colours['table'], self.colours['n']
+        self.table = table
         self.num_patterns = n
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
@@ -250,7 +256,7 @@ class D5Patch:
             pats = pats + bytes(8192 - len(pats))
         setup = bytearray(B.SETUP)
         setup[B.SETUP_NBLOCKS2_OFF] = (len(pats) - 8192) // 256
-        self.stub_extra = bytes(setup)
+        self.stub_extra, self.setup_call = DS.finish_setup(bytes(setup), self.setup_call, self.colours)
         self.extra_banks = {11: pats, 12: self.page + bytes(8192)}
 
 
@@ -396,7 +402,7 @@ def verify5(prof, patch, rzx_path, stop=None):
     excl = set()
     for a, old, new in patch.sites:
         excl.update(range(a, a + len(new)))
-    pats = patch.extra_banks[11]
+    pats = DS.kinds(patch, patch.extra_banks[11])     # ink / black per pixel (Enhanced: from the frames)
     A, Bm = _M(True, [0] * 8192), _M(False, [0] * 8192)
     A.mem.lo, A.mem.hi = lo, hi
     st = {'P': None, 'nr15': 0, 'attrs': {}}
@@ -467,7 +473,7 @@ def verify5(prof, patch, rzx_path, stop=None):
                     before = (snap[a] >> (7 - (x & 7))) & 1
                     col = spx.get((x, y))
                     want = before if col is None else (1 if col == 2 else 0)
-                    if o != want:
+                    if o != want or col == 9:
                         bad_px += 1
             stats['sprite pixel-perfect' if not bad_px else 'SPRITE PIXEL MISMATCH'] += 1
             if bad_px and len(slog) < 6:
@@ -533,5 +539,17 @@ def verify5(prof, patch, rzx_path, stop=None):
     except SystemExit:
         pass
     REG[0] = None
+    if DS.white() and not getattr(patch, 'colours', None):     # the series' colours (dizzy_series)
+        stats['series: Dizzy white bright (palette index 2 = 0xFF)'] = 1
+    if getattr(patch, 'colours', None):
+        c = patch.colours
+        for how in ('exact', 'differences', 'left', 'empty'):
+            stats['series Enhanced: frames %s' % how] = sum(1 for x in c['carried'] if x['how'] == how)
+        stats['series Enhanced: pixels carried'] = sum(x['carried'] for x in c['carried'])
+        stats['series Enhanced: pixels at the default'] = sum(x['kept'] for x in c['carried'])
+        nf, npx, bad = DS.check(patch.frames, c, patch.extra_banks[11], patch.table)
+        stats['series Enhanced: read-back pixels'] = npx
+        if bad:
+            stats['series Enhanced: read-back MISMATCH'] = bad
     failed = any('MISMATCH' in k or 'VISIBLE' in k for k in stats)
     return {'passed': not failed and sum(stats.values()) > 0, 'stats': dict(stats), 'examples': log[:3] + slog[:3]}
