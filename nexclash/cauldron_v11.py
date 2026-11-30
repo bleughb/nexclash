@@ -17,7 +17,13 @@ pending (still shown over the erased ULA figure); the commit of a later draw hid
 (rectangles meeting the draw's, or pending since an earlier draw) and shows the draw's own sprite in one burst,
 once the beam is off all their rows (Model._mark / _commit, beam_check). A screen writer over a pending sprite, a
 taint of everything, or a draw with no free slot hides it at once. The plot hook is paced to the original's
-time with the hook library's limiter (asm popen / pwait, hlib_pace.asm). Dean's notes follow.
+time with the hook library's limiter (asm popen / pwait, hlib_pace.asm).
+
+1.3 as published (2026-11-30): the sprite build plus the tape's loading screen (loading_nex: asm ldscr in bank 22, the
+picture in the file), as the patch repo added it; auto writes it when cauldron_loading.scr is beside the snapshot.
+1.4 (NEXCLASH_REWORK=cauldron_v14; record rework v14): the same hooks with two colour maps, the default (KINDS,
+kinds_map: each figure kind its own colour) and Enhanced (the 27 November painting), baked into the image cache
+(image_cache, stored_ink) so a painted build keeps the speed pass. Dean's notes follow.
 
 Cauldron (Palace Software, 1985; 48K) - engine `cauldron`.
 
@@ -189,9 +195,10 @@ class CauldronPatch:
     name = ('Cauldron: every XOR-plotted image -> hardware sprites (overlay; plotter + screen-writer '
             'hooks in alt ROM image 1, tables in page 26 at slot 6)')
 
-    def __init__(self, prof=None, rom_code=None, p26=None, jmp=None, p27=None, colours=None):
+    def __init__(self, prof=None, rom_code=None, p26=None, jmp=None, p27=None, colours=None, bake=True):
         self.prof = prof or load_profile()
         self.colours = load_colours() if colours is None else colours
+        self.bake = bake                         # 1.4: a map baked into the image cache (False: the canvas path, tests)
         self.ovr, self.cinfo = {}, {}
         h = self.prof['hooks']
         self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h['rom'])
@@ -244,9 +251,15 @@ class CauldronPatch:
         fails -> default colours): self.ovr (the verify model's overrides) and the colour banks."""
         self.cget = get
         pages, self.ovr, self.cinfo = colour_tables(get, self.colours, images(self.prof))
+        inks = self.prof.get('cache_inks', {})
+        cp = image_cache(get, images(self.prof), inks, self.ovr) if self.ovr and self.bake else None
+        if cp is not None:      # 1.4: the map baked into the image cache; the colour index stays empty, so the hooks
+            pages = {p: bytearray(8192) for p in pages}         # take the cache (cfind) and never the canvas path
+            self.cinfo['colour map baked into the image cache'] = 1
+        else:                   # no map, or an image painted in all 14 colours: the canvas path reads the colour index
+            cp = image_cache(get, images(self.prof), inks)
         for b in COLOUR_BANKS:
             self.extra_banks[b] = bytes(pages[2 * b]) + bytes(pages[2 * b + 1])
-        cp = image_cache(get, images(self.prof), self.prof.get('cache_inks', {}))
         for b in CACHE_BANKS:
             self.extra_banks[b] = bytes(cp[2 * b]) + bytes(cp[2 * b + 1])
 
@@ -1297,12 +1310,14 @@ def colour_pages(pt):
             for p in tuple(range(CPG, CPG + NCP)) + tuple(range(CIX, CIX + NCACHE))}
 
 
-def upload_stream(get, g, w, rows, ink):
+def upload_stream(get, g, w, rows, ink, ovr=None):
     """The pattern bytes the hooks' canvas upload (asm `upload`, no colour map) writes to port 0x5B for an image:
     canvas lines 0 .. rows + 1 of 5 bytes (pixel x at bit x + 1), the outline = 4-neighbours of ink that are not
     ink over the flat canvas (a line's first byte sees the line before's last bit, as the asm does), 2 pixels a
     byte (ink -> ink, outline -> 8, else 0), the UNC x UNR patterns row by row, 16 lines of min(2, 5 - 2 col)
-    canvas bytes, zero-padded to 8 bytes. A model of the asm, checked against it by the replay (sprite layer)."""
+    canvas bytes, zero-padded to 8 bytes. A model of the asm, checked against it by the replay (sprite layer).
+    ovr: the image's colour-map overrides {(cx, cl): nibble, 0 = transparent} laid over that (1.4: the map baked
+    into the image cache), as the canvas path's ovfind / colour stream would (the outline stays the real ink's)."""
     can = bytearray(512)                  # CANI 0x8500-0x86FF: ink, then outline at +0x100
     for r in range(rows):
         o = 10 + 5 * r
@@ -1339,17 +1354,33 @@ def upload_stream(get, g, w, rows, ink):
                     ci, co = can[a + k], can[0x100 + a + k]
                     for q in range(4):
                         sh = 6 - 2 * q
-                        out.append(tt[((ci >> sh) & 3) << 2 | ((co >> sh) & 3)])
+                        b = tt[((ci >> sh) & 3) << 2 | ((co >> sh) & 3)]
+                        if ovr:
+                            x = 8 * (2 * tc + k) + 2 * q
+                            hi, lo = ovr.get((x, ln)), ovr.get((x + 1, ln))
+                            b = (b & 0xF0 if hi is None else hi << 4) | (b & 15 if lo is None else lo)
+                        out.append(b)
                 out += bytes(4 * (2 - nb))
     return bytes(out)
 
 
-def image_cache(get, imgs, inks=None):
+def stored_ink(ink, ovr=None):
+    """The ink an image is cached in: its commonest (black and unknown: 0xF, as black (8) is the outline's nibble), or
+    with colour-map overrides the first of that and 15 .. 1 that no override uses (XLT maps the stored ink's nibbles
+    to the draw's ink, so a painted pixel must never hold it). None: every candidate painted (no bake)."""
+    ink = 15 if ink in (None, 0, 8) else ink
+    used = {v for v in (ovr or {}).values() if v}
+    return next((c for c in [ink] + list(range(15, 0, -1)) if c != 8 and c not in used), None)
+
+
+def image_cache(get, imgs, inks=None, ovr=None, pick=None):
     """v1.1 speed pass: every known image's patterns in its commonest ink (profile cache_inks; black and unknown:
     0xF), which the hooks send as they are when the draw's ink is that one and map through XLT otherwise, packed
     one image to an 8K page, from page CIX; page CIX starts with the index: count, then 8 bytes an image: graphic
     lo / hi, width, rows, page, address lo / hi (in slot 6), the stored ink. get None: an empty index.
-    -> {page: bytearray}."""
+    ovr (1.4): {(g, w, rows): overrides} from colour_tables, baked into each painted image's patterns in a stored
+    ink no override uses (pick, default stored_ink); None when an image has no such ink (the canvas path then serves
+    the map). -> {page: bytearray}."""
     pages = {p: bytearray(8192) for p in range(CIX, CIX + NCACHE)}
     if get is None:
         return pages
@@ -1358,10 +1389,11 @@ def image_cache(get, imgs, inks=None):
     pg, off = CIX, 0x0400
     entries = []
     for g, w, rows in imgs:
-        ink = inks.get('%04X:%d:%d' % (g, w, rows), 15)
-        if ink in (0, 8):                   # black ink (8) is the outline's nibble: kept as 0xF, translated
-            ink = 15
-        data = upload_stream(get, g, w, rows, ink)
+        o = (ovr or {}).get((g, w, rows))
+        ink = (pick or stored_ink)(inks.get('%04X:%d:%d' % (g, w, rows)), o)
+        if ink is None:
+            return None
+        data = upload_stream(get, g, w, rows, ink, o)
         if off + len(data) > 8192:
             pg, off = pg + 1, 0
             if pg >= CIX + NCACHE:
@@ -1676,15 +1708,15 @@ def run_case(pt, stt, mut, mode, fail, c=None):
     compare(ns, m, fail, 'after', c, o.__getitem__)
 
 
-def colour_paint(get, g, w, rows, seed=0):
-    """A synthetic colour map for image (g, w, rows): about 1 canvas pixel in 5 coloured, 1 in 5
+def colour_paint(get, g, w, rows, seed=0, ncol=15):
+    """A synthetic colour map for image (g, w, rows): about 1 canvas pixel in 5 coloured (colours 1 .. ncol), 1 in 5
     transparent, over ink, outline, paper and the ring -> (map, expected {(cx, cl): nibble, 0 = transparent})."""
     cmap, exp = {}, {}
     for (cx, cl), (key, bit) in canvas_keys(g, w, rows).items():
         k = (cx * 7 + cl * 3 + seed) % 5
         if k > 1:
             continue
-        v = 1 + (cx + cl + seed) % 15 if k == 0 else 0
+        v = 1 + (cx + cl + seed) % ncol if k == 0 else 0
         real = ':' not in key
         e = cmap.setdefault(key, [get(int(key, 16)) if real else 0, 'g' if real else 'o', [0] * 8, 0])
         if v:
@@ -1695,18 +1727,36 @@ def colour_paint(get, g, w, rows, seed=0):
     return cmap, exp
 
 
-def _variant(patch, cmap, get, p27=None):
+def _variant(patch, cmap, get, p27=None, bake=True):
     n = CauldronPatch(patch.prof, rom_code=patch.rom_code, p26=patch.p26, jmp=patch.jmp,
-                      p27=p27 or patch.p27, colours=cmap)
+                      p27=p27 or patch.p27, colours=cmap, bake=bake)
     n.prepare(get)
+    return n
+
+
+def _bake_variant(patch, cmap, get, how):
+    """1.4 negatives, the map baked into the image cache wrongly: 'transparent left in' (the transparent pixels left
+    out of the bake) or 'stored ink painted' (each painted image cached in its commonest painted colour, which XLT then
+    turns into the draw's ink)."""
+    n = _variant(patch, cmap, get)
+    inks, imgs = n.prof.get('cache_inks', {}), images(n.prof)
+    if how == 'transparent left in':
+        cp = image_cache(get, imgs, inks, {k: {q: v for q, v in o.items() if v} for k, o in n.ovr.items()})
+    else:
+        cp = image_cache(get, imgs, inks, n.ovr, lambda ink, o: collections.Counter(
+            v for v in o.values() if v).most_common(1)[0][0] if o else stored_ink(ink))
+    for b in CACHE_BANKS:
+        n.extra_banks[b] = bytes(cp[2 * b]) + bytes(cp[2 * b + 1])
     return n
 
 
 def colour_cases(patch, states):
     """Colour map (games/cauldron.md "Colour map"): [(name, patch built with a synthetic map, state,
     mutate)] - a captured draw turned into each image geometry, shifted and at the screen edges; the
-    model expects the map. Plus [(name, negative patch, state, mutate)]: the map left out of the
-    build, the transparent mask ignored, the check byte not checked."""
+    model expects the map. Each twice: the map baked into the image cache (1.4) and on the canvas path (the
+    colour index; a map with no free stored ink). Plus [(name, negative patch, state, mutate)]: the map left out of
+    the build, the transparent mask ignored (canvas path) or left in the bake, a painted colour as the stored ink, the
+    check byte not checked."""
     draws = [s for s in states if s[0] == 'draw']
     if not draws:
         return [], []
@@ -1723,18 +1773,31 @@ def colour_cases(patch, states):
     cases, negs = [], []
     for n, ((g, w, rows), x, y) in enumerate(want):
         cmap, exp = colour_paint(get, g, w, rows, seed=n)
+        bmap, bexp = colour_paint(get, g, w, rows, seed=n, ncol=13)     # 14 and 15 free: a stored ink for the bake
 
         def mut(R, mem_, m, g=g, w=w, rows=rows, x=x, y=y, exp=exp):
             a = R[6] << 8 | R[7]
             for k, v in enumerate((g & 255, g >> 8, x, y, rows, w)):
                 mem_[(a + k) & 0xFFFF] = v
             m.ovr = {(g, w, rows): exp}
+
+        def bmut(R, mem_, m, mut=mut, g=g, w=w, rows=rows, bexp=bexp):
+            mut(R, mem_, m)
+            m.ovr = {(g, w, rows): bexp}
         name = 'colour map: %04X %d x %d at x %d, y %d' % (g, w, rows, x, y)
-        cases.append((name, _variant(patch, cmap, get), stt, mut))
+        baked = _variant(patch, bmap, get)
+        if not baked.cinfo.get('colour map baked into the image cache'):
+            raise ValueError('colour case %s: the map was not baked into the image cache' % name)
+        cases.append((name + ', in the image cache', baked, stt, bmut))
+        cases.append((name + ', canvas path', _variant(patch, cmap, get, bake=False), stt, mut))
         negs.append(('colour map left out of the build', _variant(patch, {}, get), stt, mut))
+        negs.append(('a painted colour as the stored ink (1.4 bake)', _bake_variant(patch, bmap, get, 'stored ink painted'),
+                     stt, bmut))
         if n == 0:
             negs.append(('transparent pixels not taken out', _variant(
-                patch, cmap, get, _neg(patch, '2f4fa6', '004fa6', 'tmask', 'p27').p27), stt, mut))
+                patch, cmap, get, _neg(patch, '2f4fa6', '004fa6', 'tmask', 'p27').p27, bake=False), stt, mut))
+            negs.append(('transparent pixels left in the bake (1.4)', _bake_variant(patch, bmap, get,
+                                                                                   'transparent left in'), stt, bmut))
             bad = {k: ([e[0] ^ 0xFF] + e[1:] if ':' not in k else e) for k, e in cmap.items()}
             ring = {q: v for q, v in exp.items() if ':' in canvas_keys(g, w, rows)[q][0]}
 
@@ -1748,10 +1811,11 @@ def colour_cases(patch, states):
     return cases, negs
 
 
-def unit_tests(patch, states, negs=None):
-    """Every case with the real patch must pass; every negative patch must fail at least one."""
+def unit_tests(patch, states, negs=None, colour=True):
+    """Every case with the real patch must pass; every negative patch must fail at least one. colour: the synthetic
+    colour-map cases too (they build their own maps on the patch's code: once is enough for several builds)."""
     c = collections.Counter()
-    ccases, cnegs = colour_cases(patch, states)
+    ccases, cnegs = colour_cases(patch, states) if colour else ([], [])
     for name, pt, stt, mut in ccases:
         bad = []
         run_case(pt, stt, mut, 'run', lambda k, info=(): bad.append((k, info)), c)
@@ -1904,6 +1968,52 @@ def rom3_independent(nex, src, patch, conv):
     if d:
         bad.append(('alt ROM differs from rom_image()', len(d), [hex(x) for x in d[:6]]))
     return bad
+
+
+LOAD_BANK = 22                          # the loading screen's entry bank (pages 44, 45), as the published .nxc 1.1-1.3
+LOAD_SCREEN = 'cauldron_loading.scr'    # the tape's 6,912-byte screen, beside the snapshot: game data, never in the repo
+LOAD_MD5 = 'bcf80ab6873551cbf934e7610eed6c3a'   # TOSEC "Cauldron (1985)(Palace)(Side A)[m tzxtools].tap" bytes 158-7069
+
+
+def loading_screen(z80):
+    """The tape's loading screen beside the snapshot, or None. A different file there is refused."""
+    p = os.path.join(os.path.dirname(os.path.abspath(z80)), LOAD_SCREEN)
+    if not os.path.isfile(p):
+        return None
+    scr = open(p, 'rb').read()
+    if hashlib.md5(scr).hexdigest() != LOAD_MD5:
+        raise ValueError('%s is not the tape\'s loading screen (MD5 %s)' % (LOAD_SCREEN, LOAD_MD5))
+    return scr
+
+
+def loading_nex(nex, scr):
+    """A built .nex (before the automap step) -> the published 1.1-1.3 loading layout: the screen in the file
+    (header byte 10 = 2: NEXLOAD shows it while the banks load; the patch repo's 2026-11-29 step), bank 5's screen
+    area = the screen, and a new bank 22, the entry bank, whose stub (asm ldscr; nexclash-patch build/all2/
+    add_screen.py) holds it for 250 frames or a key, puts bank 5's bytes back and falls into 0xC000 of bank 10.
+    -> (bytes, problems): every byte but the header's 4, the screens and bank 22 checked against the build."""
+    import struct
+    hk = load_profile()['hooks']
+    head, tail = bytes.fromhex(hk['ldhead']), bytes.fromhex(hk['ldtail'])
+    orig = nex[512:512 + 6912]
+    bank = head + bytes(0x200 - len(head)) + orig + bytes(0x3FD0 - 0x200 - 6912) + tail
+    bad = []
+    if len(scr) != 6912:
+        bad.append('a screen is 6,912 bytes')
+    if struct.unpack_from('<HH', nex, 12) != (0xDFFE, 0xC000) or nex[10] or not nex[18 + 5] or nex[139] != 10 or \
+            nex[140] or nex[141] or any(nex[18 + k] for k in range(LOAD_BANK, 112)):
+        bad.append('start state, screen block, entry bank or bank %d+ not as the stub assumes' % LOAD_BANK)
+    h = bytearray(nex[:512])
+    h[9] += 1
+    h[10] = 2
+    h[18 + LOAD_BANK] = 1
+    h[139] = LOAD_BANK
+    n = bytes(h) + scr + scr + nex[512 + 6912:] + bank
+    if [i for i in range(512) if nex[i] != n[i]] != [9, 10, 18 + LOAD_BANK, 139]:
+        bad.append('header bytes')
+    if n[512 + 2 * 6912:len(nex) + 6912] != nex[512 + 6912:] or n[-16384 + 0x200:-16384 + 0x200 + 6912] != orig:
+        bad.append("rest of the file or the stub's copy of bank 5")
+    return n, bad
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2066,18 +2176,89 @@ NOTE = ('Cauldron colour map (docs/COLOURS.md): key = graphics byte (hex address
 RECOLOUR = {'game': 'cauldron_v11', 'output': 'sprites', 'colours': 'docs/profiles/cauldron_colours.json',
             'clear': True, 'note': NOTE}
 
+# ---- 1.4 colours (record rework v14: NEXCLASH_REWORK=cauldron_v14 with --altrom-fill whole) ----------------------
+# Enhanced: the owner's 27 November painting (pilot runs/colour-round-20261127/cauldron, read back from its sheet).
+# Default: each figure kind in a colour of its own, never the cell's ink (owner 2026-11-30). Kinds Cauldron II shares
+# (nexclash/cauldron_2.KINDS, source 'cauldron') take Cauldron II's approved colours: the painting per pixel, its
+# unpainted pixels the image's v1.1 ink (cache_inks), as Cauldron II carried them; every other kind one colour, the
+# painting's main colour over all its images (unpainted pixels counted in their v1.1 ink). The outline stays black.
+REWORK_V14 = 'cauldron_v14'
+V14_COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'cauldron_v14_colours.json')
+V14_ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', 'cauldron_v14_enhanced_colours.json')
+SHARED = 'Cauldron II'
+KINDS = [   # (kind, graphics of its images, SHARED or None); the painting sheet's order
+    ('green bar', [0xA5D2], None), ('magenta bar', [0xA5EA], None),
+    ('ribcage', [0xAA46, 0xAA8E, 0xAAD6, 0xAB1E], None), ('rat', [0xAB66], None), ('frog', [0xABF6], None),
+    ('berry', [0xAC86], None), ('key', [0xACCE], None), ('mandrake', [0xAD16], None), ('leaf', [0xAD5E], None),
+    ('crossbones', [0xADA6, 0xADEE, 0xAE36, 0xAE7E], None), ('skull', [0xAEC6, 0xAF0E, 0xAF56, 0xAF9E], None),
+    ('broom', [0xAFE6], SHARED), ('newt', [0xB02E], None), ('potion', [0xB076], None), ('chest', [0xB0BE], None),
+    ('witch', [0xC670, 0xC6B8, 0xC700, 0xC748, 0xC792, 0xC7DA, 0xC822, 0xC86A, 0xC8B2, 0xC8FA, 0xC942, 0xC98A,
+               0xD368, 0xD3B0, 0xD3F8, 0xD440, 0xD488, 0xD4D0, 0xD518, 0xD560], None),
+    ('door', [0xCC4C, 0xCCCC, 0xCD4C, 0xCDCC], None),
+    ('sparkle', [0xCED4, 0xCEF4, 0xCF14, 0xCF34], SHARED), ('snake', [0xCF54, 0xCF74, 0xCF94, 0xCFB4], None),
+    ('red claw', [0xCFD4, 0xCFF4, 0xD014, 0xD034], None), ('pumpkin', [0xD05C, 0xD08C, 0xD0BC, 0xD0EC], SHARED),
+    ('gate', [0xD11C, 0xD14C, 0xD17C, 0xD1AC], None), ('bat', [0xD1E2, 0xD212, 0xD242, 0xD272], SHARED),
+    ('bird', [0xD2A2, 0xD2D2, 0xD302, 0xD332], None), ('ghost', [0xD5A8, 0xD5F0, 0xD638, 0xD680], SHARED),
+    ('star burst', [0xD6C8, 0xD758, 0xD7A0], SHARED), ('big pumpkin', [0xD7E8, 0xD830, 0xD878, 0xD8C0], None),
+    ('chimney smoke', [0xEAC4, 0xEAF4, 0xEB24, 0xEB54, 0xEB84], None)]
+V14_NOTE = ('Cauldron 1.4 default colour map (docs/COLOURS.md keys): each figure kind its own colour '
+            '(nexclash/cauldron_v11.KINDS, kinds_map), never the cell\'s ink: the kinds Cauldron II shares as the 27 '
+            'November painting per pixel (unpainted pixels the image\'s v1.1 ink), every other kind the painting\'s '
+            'main colour; the outline black')
+
+
+def kinds_map(get, painted, prof=None):
+    """The 1.4 default map from the painting (colour_tables keys) -> (map, {kind: colour or 'per pixel'}). Every ink
+    pixel of every image gets a colour; none is left to the draw's ink. Refuses an image in no kind, a kind with no
+    pixel, and a graphics byte two kinds would colour differently."""
+    prof = prof or load_profile()
+    inks = prof.get('cache_inks', {})
+    dims = {g: (w, rows) for g, w, rows in images(prof)}
+    known = {g for _, gs, _ in KINDS for g in gs}
+    stray = [g for g, (w, rows) in dims.items() if g not in known and any(get(g + i) for i in range(w * rows))]
+    if stray:
+        raise ValueError('images in no kind: %s' % ', '.join('%04X' % g for g in stray))
+    out, said = {}, {}
+    for kind, gs, shared in KINDS:
+        px = []                                   # (key, bit, the painting's colour or None, the image's v1.1 ink)
+        for g in gs:
+            w, rows = dims[g]
+            ink = stored_ink(inks.get('%04X:%d:%d' % (g, w, rows)))
+            pix = set((x + 1, y + 1) for x, y in image_pixels(bytes(get(g + i) for i in range(w * rows)), w, rows, 0, 0))
+            for (cx, cl), (key, bit) in canvas_keys(g, w, rows).items():
+                if (cx, cl) in pix:
+                    e = painted.get(key)
+                    v = e[2][bit] if e and e[0] == get(int(key, 16)) and not (len(e) > 3 and e[3] & (0x80 >> bit)) else 0
+                    px.append((key, bit, v or None, ink))
+        if not px:
+            raise ValueError('kind %s draws no pixel' % kind)
+        main = collections.Counter(v or ink for _, _, v, ink in px).most_common(1)[0][0]
+        said[kind] = 'per pixel' if shared else main
+        for key, bit, v, ink in px:
+            c = (v or ink) if shared else main
+            e = out.setdefault(key, [get(int(key, 16)), 'g', [0] * 8])
+            if e[2][bit] not in (0, c):
+                raise ValueError('graphics byte %s bit %d: two kinds colour it %d and %d' % (key, bit, e[2][bit], c))
+            e[2][bit] = c
+    return out, said
+
 
 def recolour(nex, cmap):
     """Built Cauldron sprite .nex bytes + colour map -> (new .nex bytes, info). Refuses a .nex that is
-    not this engine's build of the expected snapshot (patch sites, hook code, page 26 / 27, graphics)."""
+    not this engine's build of the expected snapshot (patch sites, hook code, page 26 / 27, graphics). Rewrites the
+    colour pages and the image cache (1.4: the map is baked there); a loading build's bank 5 screen area is read
+    from its stub bank's copy (loading_nex)."""
     from .recolour import nex_offsets
     d = bytearray(nex)
     off = nex_offsets(d)
-    need = set(COLOUR_BANKS) | {5, 2, 0, 12, PG_BANK}
+    need = set(COLOUR_BANKS) | set(CACHE_BANKS) | {5, 2, 0, 12, PG_BANK}
     if not need <= set(off):
         raise ValueError('not a Cauldron sprite build: banks %s missing' % sorted(need - set(off)))
     bank = lambda b: bytes(d[off[b]:off[b] + 16384])
-    ram = bank(5) + bank(2) + bank(0)
+    b5 = bank(5)
+    if d[139] == LOAD_BANK and LOAD_BANK in off:        # the loading build: bank 5's screen area holds the picture
+        b5 = bank(LOAD_BANK)[0x200:0x200 + 6912] + b5[6912:]
+    ram = b5 + bank(2) + bank(0)
     peek = lambda a: ram[a - 0x4000] if a >= 0x4000 else 0
     prof = load_profile()
     want = prof.get('colour_inputs', {})
@@ -2096,7 +2277,7 @@ def recolour(nex, cmap):
     p = CauldronPatch(prof, colours=cmap)
     p.prepare(peek)
     changed = []
-    for b in COLOUR_BANKS:
+    for b in COLOUR_BANKS + CACHE_BANKS:
         if bank(b) != p.extra_banks[b]:
             changed.append(b)
         d[off[b]:off[b] + 16384] = p.extra_banks[b]
@@ -2160,6 +2341,48 @@ def _start_mem(rzx_path):
         return bytearray(get_snapshot(start_state(rzx_path, os.path.join(td, 's.z80'))))
 
 
+INK_RULE = ('type 2 colour ignores INK 9', 'type 0 colour from the scenery cell (Dean\'s rule, v1.0)')
+
+
+def v14_builds(src, say):
+    """1.4 (NEXCLASH_REWORK=cauldron_v14) -> ([(label, suffix, patch)] for the default and the Enhanced build, ok): ok =
+    the committed default map is kinds_map(the Enhanced map) (`python -m nexclash.cauldron_v11 v14` writes both)."""
+    from skoolkit.snapshot import get_snapshot
+    from . import coloursheet as cs
+    from .recolour import build_colours_path
+    mem = get_snapshot(src)
+    get = lambda a: mem[a & 0xFFFF]
+    enh, dmap = cs.load(V14_ENHANCED), cs.load(build_colours_path(V14_COLOURS))
+    same = os.environ.get('NEXCLASH_COLOURS') or kinds_map(get, enh)[0] == dmap
+    say('Rework    : 1.4 colours (NEXCLASH_REWORK=%s): default %s, %d entries, each figure kind its own colour, '
+        'never the cell\'s ink; Enhanced %s, %d entries, the 27 November painting; the default is kinds_map(Enhanced) '
+        '-> %s' % (REWORK_V14, os.path.basename(V14_COLOURS), len(dmap), os.path.basename(V14_ENHANCED), len(enh),
+                   'OK' if same else 'DIFFERS (python -m nexclash.cauldron_v11 v14)'))
+    return [('Sprites', '_sprites', CauldronPatch(colours=dmap)), ('Enhanced', '_enhanced', CauldronPatch(colours=enh))], \
+        bool(same)
+
+
+def v14_recolour_check(src, builds, made):
+    """recolour turns each 1.4 build (and its loading build) into the other byte for byte, and into the build with no map
+    (1.3's colours). -> problems."""
+    from . import z80tonex as zt
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, 'n.nex')
+        zt.convert(src, p, None, True, quiet=True, patch=CauldronPatch(colours={}))
+        none = open(p, 'rb').read()
+    nd = {label: [open(f, 'rb').read() for f in made[label]] for label, _, _ in builds}
+    bad = []
+    for la, _, pa in builds:
+        for lb, _, pb in builds:
+            for i, d in enumerate(nd[la]):
+                if la != lb and recolour(d, pb.colours)[0] != nd[lb][i]:
+                    bad.append('%s -> %s (%d)' % (la, lb, i))
+        if recolour(nd[la][0], {})[0] != none:
+            bad.append('%s -> no map' % la)
+    return bad
+
+
 def auto(a, z80, name, out, say):
     from . import z80tonex as zt
     from .nextboot import check
@@ -2178,64 +2401,101 @@ def auto(a, z80, name, out, say):
     bad = check(plain, src, None, (conv[1], conv[1] + len(conv[2])), nexload=True)
     say('Plain     : %s  %s  boot %s  (tail 0x%04X; printer buffer put back)' % (
         os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], TAIL_ADDR))
-    patch = CauldronPatch()
-    spr = os.path.join(out, name + '_sprites.nex')
+    builds, ok = v14_builds(src, say) if os.environ.get('NEXCLASH_REWORK') == REWORK_V14 else (
+        [('Sprites', '_sprites', CauldronPatch())], True)
+    patch = builds[0][2]
     cpath = build_colours_path_()
-    say('Colours   : %s' % ('%d colour-map entries (%s)' % (len(patch.colours), os.path.basename(cpath))
-                            if patch.colours else 'no colour map: default colours (cell ink, black outline)'))
-    conv = zt.convert(src, spr, None, True, quiet=True, patch=patch)
-    bad2 = check(spr, src, patch, (conv[1], conv[1] + len(conv[2])), nexload=True)
-    # the Next copies NextZXOS's ROM3, not Sinclair's: boot again with a ROM3 that differs in every
-    # byte; slots 0/1 must still show exactly the image the verify runs on (BRIEFING C2 #5)
-    bad2 += ['foreign ROM3: %s' % x for x in rom3_independent(spr, src, patch, conv)]
-    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr),
-                                         'OK (also with a foreign ROM3)' if not bad2 else
-                                         'MISMATCH %s' % str(bad2[:3])[:200]))
-    if patch.colours:
-        say('            %s' % ', '.join('%s %d' % kv for kv in sorted(patch.cinfo.items())))
-    ok = not bad and not bad2
+    if len(builds) == 1:
+        say('Colours   : %s' % ('%d colour-map entries (%s)' % (len(patch.colours), os.path.basename(cpath))
+                                if patch.colours else 'no colour map: default colours (cell ink, black outline)'))
+    scr = loading_screen(z80)
+    if scr is None:
+        say('Loading   : no %s beside the snapshot: builds without the loading screen' % LOAD_SCREEN)
+    made = {}
+    for label, suffix, pt in builds:
+        spr = os.path.join(out, name + suffix + '.nex')
+        conv = zt.convert(src, spr, None, True, quiet=True, patch=pt)
+        bad2 = check(spr, src, pt, (conv[1], conv[1] + len(conv[2])), nexload=True)
+        # the Next copies NextZXOS's ROM3, not Sinclair's: boot again with a ROM3 that differs in every
+        # byte; slots 0/1 must still show exactly the image the verify runs on (BRIEFING C2 #5)
+        bad2 += ['foreign ROM3: %s' % x for x in rom3_independent(spr, src, pt, conv)]
+        say('%-10s: %s  %s  boot %s' % (label, os.path.basename(spr), md5(spr),
+                                        'OK (also with a foreign ROM3)' if not bad2 else
+                                        'MISMATCH %s' % str(bad2[:3])[:200]))
+        if pt.colours:
+            say('            %s' % ', '.join('%s %d' % kv for kv in sorted(pt.cinfo.items())))
+        ok = ok and not bad and not bad2
+        made[label] = [spr]
+        if scr is not None:
+            n, lb = loading_nex(open(spr, 'rb').read(), scr)
+            lp = os.path.join(out, name + suffix + '_loading.nex')
+            open(lp, 'wb').write(n)
+            made[label].append(lp)
+            ok = ok and not lb
+            say('Loading   : %s  %s  (%s MD5 %s in the file and bank 5, stub bank %d; %s)' % (
+                os.path.basename(lp), hashlib.md5(n).hexdigest(), LOAD_SCREEN, LOAD_MD5[:8], LOAD_BANK,
+                'the rest as built' if not lb else 'PROBLEM %s' % lb))
+    if len(builds) > 1:
+        rb = v14_recolour_check(src, builds, made)
+        ok = ok and not rb
+        say('Recolour  : the builds recoloured into each other and to the empty map (1.3) byte for byte, loading builds '
+            'too -> %s' % ('PASS' if not rb else 'FAIL %s' % rb))
     json.dump(DECISIONS, open(os.path.join(out, name + '_decisions.json'), 'w'))
     if getattr(a, 'decisions', None):
         say('Result    : %s (rebuild from stored decisions, no verification)' % ('PASSED' if ok else 'FAILED'))
         return ok
-    states = []
-    for r in rzxs:
-        c, ex, st = verify(patch, r, stop=getattr(a, 'quick', None), collect=3,
-                           progress=lambda f, c_: say('            ... frame %d, plots %d' % (
-                               f, c_['draw'] + c_['erase'] + c_['plot, no sprite'])) if f % 5000 == 0 else None)
-        states += st
-        fails = {k: v for k, v in c.items() if k.endswith('!')}
-        ok = ok and not fails
-        say('Verify    : %s  %d frames, plots %d (draw %d, erase %d, no sprite %d), touches: PR-ALL %d, tile %d, '
-            'scroll %d / %d, clear %d, CL-LINE %d, CL-SCROLL %d; %d sprite pixels, %d table bytes, %d transient '
-            'checks, %d plot screen bytes, %d interrupt-safety points, max %d live keys / %d entries -> %s' % (
-                os.path.basename(r), c['frames'], c['draw'] + c['erase'] + c['plot, no sprite'], c['draw'],
-                c['erase'], c['plot, no sprite'], c['char'], c['tile'], c['scl'], c['scr'], c['clr'], c['cll'],
-                c['csc'], c['sprite pixels compared'], c['table bytes compared'], c['transient checks'],
-                c['plot screen bytes compared'], c['interrupt-safety points'], c['max live keys'],
-                c['max table entries'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('Attributes: PEEK %d, PO-ATTR %d, save %d, restore %d, box %d, room fill %d, room cell %d / %d, '
-            'scroll %d / %d; %d shadow + ULA bytes compared, no unhooked attribute access (Q8)' % (
-                c['peek'], c['poa'], c['save'], c['rest'], c['box'], c['rfil'], c['tatt'], c['tard'],
-                c['sal'], c['sar'], c['attribute bytes compared']))
-        for k, v in ex.items():
-            say('            %s: %s' % (k, str(v)[:300]))
-        say('Colour    : rule = first cell ink at the plot exit %d, differs %d (informative)' % (
-            c['colour: rule = first cell ink at the plot exit'], c['colour: rule != first cell ink at the plot exit']))
-        say('Speed     : hook cost per game frame (69888 T): mean %d T, max %d T (28 MHz parts as T / 8)' % (
-            c['speed: hook T per game frame, mean'], c['speed: hook T per game frame, max']))
-    if states and 'unit_tests' in globals():
-        u = unit_tests(patch, states, negative_patches(patch))
+    states = {}
+    for label, suffix, pt in builds:
+        states[label] = []
+        for r in rzxs:
+            c, ex, st = verify(pt, r, stop=getattr(a, 'quick', None), collect=3,
+                               progress=lambda f, c_: say('            ... frame %d, plots %d' % (
+                                   f, c_['draw'] + c_['erase'] + c_['plot, no sprite'])) if f % 5000 == 0 else None)
+            states[label] += st
+            fails = {k: v for k, v in c.items() if k.endswith('!')}
+            ok = ok and not fails
+            say('Verify    : %s%s  %d frames, plots %d (draw %d, erase %d, no sprite %d), touches: PR-ALL %d, tile %d, '
+                'scroll %d / %d, clear %d, CL-LINE %d, CL-SCROLL %d; %d sprite pixels, %d table bytes, %d transient '
+                'checks, %d plot screen bytes, %d interrupt-safety points, max %d live keys / %d entries -> %s' % (
+                    os.path.basename(r), '' if len(builds) == 1 else ' (%s)' % label, c['frames'],
+                    c['draw'] + c['erase'] + c['plot, no sprite'], c['draw'],
+                    c['erase'], c['plot, no sprite'], c['char'], c['tile'], c['scl'], c['scr'], c['clr'], c['cll'],
+                    c['csc'], c['sprite pixels compared'], c['table bytes compared'], c['transient checks'],
+                    c['plot screen bytes compared'], c['interrupt-safety points'], c['max live keys'],
+                    c['max table entries'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+            say('Attributes: PEEK %d, PO-ATTR %d, save %d, restore %d, box %d, room fill %d, room cell %d / %d, '
+                'scroll %d / %d; %d shadow + ULA bytes compared, no unhooked attribute access (Q8)' % (
+                    c['peek'], c['poa'], c['save'], c['rest'], c['box'], c['rfil'], c['tatt'], c['tard'],
+                    c['sal'], c['sar'], c['attribute bytes compared']))
+            for k, v in ex.items():
+                say('            %s: %s' % (k, str(v)[:300]))
+            say('Colour    : rule = first cell ink at the plot exit %d, differs %d (informative)' % (
+                c['colour: rule = first cell ink at the plot exit'], c['colour: rule != first cell ink at the plot exit']))
+            say('Speed     : hook cost per game frame (69888 T): mean %d T, max %d T (28 MHz parts as T / 8)' % (
+                c['speed: hook T per game frame, mean'], c['speed: hook T per game frame, max']))
+    for n_, (label, suffix, pt) in enumerate(builds):
+        if not states[label]:
+            continue
+        negs = negative_patches(pt)
+        skip = list(INK_RULE) if len(builds) > 1 and pt.colours else []
+        for k in skip:
+            del negs[k]
+        u = unit_tests(pt, states[label], negs, colour=n_ == 0)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf
-        say('Unit      : %s -> %s' % (', '.join('%s %d' % (k, v) for k, v in sorted(u.items())
-                                                if not k.startswith('  ')), 'PASS' if not uf else 'FAIL'))
+        say('Unit      : %s%s -> %s' % ('' if len(builds) == 1 else '(%s) ' % label, ', '.join(
+            '%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), 'PASS' if not uf else 'FAIL'))
         for k, v in u.items():
             if k.startswith('  '):
                 say('          %s' % k.strip())
-    if states:
-        cm, rows = clock_matrix(patch, states)
-        cn, _ = clock_matrix(_neg(patch, 'f53aa384ed9207', 'f5af0000ed9207', 'forced 3.5 MHz exit', 'p27'), states)
+        for k in skip:
+            say('          negative control %s: not run on a painted build (the captured draws\' images are painted, so '
+                'the cell ink it breaks is not shown); the same hook code is caught on the 1.3 build (rework v11), '
+                'and the replay checks every draw\'s colours against the model' % k)
+    if states[builds[0][0]]:
+        sts = states[builds[0][0]]
+        cm, rows = clock_matrix(patch, sts)
+        cn, _ = clock_matrix(_neg(patch, 'f53aa384ed9207', 'f5af0000ed9207', 'forced 3.5 MHz exit', 'p27'), sts)
         bad = {k: v for k, v in cm.items() if k.endswith('!')}
         caught = sum(v for k, v in cn.items() if k.endswith('!'))
         sites = sorted({r['site'] for r in rows})
@@ -2258,11 +2518,44 @@ def main(argv=None):
     p.add_argument('rzx')
     p.add_argument('-o', '--out', default='.')
     p.add_argument('--stop', type=int)
+    p = sub.add_parser('v14', help='cauldron.rzx + the painted sheet -> the 1.4 maps: Enhanced (the painting read back '
+                                   'onto the empty map) and the default (kinds_map)')
+    p.add_argument('rzx')
+    p.add_argument('painted', help='the painted cauldron_PAINTING_SPRITES.png, its _layout.json beside it')
+    p.add_argument('--enhanced', default=V14_ENHANCED)
+    p.add_argument('--default', default=V14_COLOURS)
     a = ap.parse_args(argv)
     if a.cmd == 'extract':
         print(start_state(a.rzx, a.out))
     elif a.cmd == 'sheet':
         sheets(a.rzx, a.out, stop=a.stop)
+    elif a.cmd == 'v14':
+        v14_maps(a.rzx, a.painted, a.enhanced, a.default)
+
+
+def v14_maps(rzx, painted, enhanced, default, say=print):
+    """The 1.4 maps (see KINDS): the painting read back as recolour reads it, merged onto the empty map; then
+    kinds_map. The sheet must belong to this game's images (colour_identity)."""
+    import re
+    from . import coloursheet as cs
+    mem = _start_mem(rzx)
+    get = lambda a: mem[a & 0xFFFF]
+    lay = re.sub(r'(_painted)?\.png$', '', painted) + '_layout.json'
+    if cs.load_layout(lay).get('identity') != colour_identity(get):
+        raise ValueError('%s is not a sheet of this build (colour_identity differs)' % lay)
+    base, chg, meta, conf, rep = cs.changes(painted, lay, clear=True)
+    if conf:
+        raise ValueError('%d pixels painted two ways on the sheet' % len(conf))
+    enh, mconf = cs.merge(base, chg, meta, {})
+    if mconf:
+        raise ValueError('%d merge conflicts' % len(mconf))
+    cs.save(enh, enhanced, NOTE + '. Cauldron 1.4 Enhanced: the owner\'s painting of 2026-11-27 (colour round, pilot '
+            'runs/colour-round-20261127/cauldron), read back from its sheet')
+    dmap, said = kinds_map(get, enh)
+    cs.save(dmap, default, V14_NOTE)
+    say('Enhanced  : %d entries -> %s' % (len(enh), enhanced))
+    say('Default   : %d entries -> %s; %s' % (len(dmap), default, ', '.join('%s %s' % kv for kv in said.items())))
+    return enh, dmap, said
 
 
 if __name__ == '__main__':

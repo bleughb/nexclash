@@ -289,8 +289,15 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 for nex, kind, alt_on, st, view, hi_rom in builds:
                     nx, d = {}, {}
                     for sel in (0, 1):
-                        img = st['alt'][sel if h.is128 else 1] if alt_on else (
-                            None if h.is128 and (hi_rom | sel) != 3 else view)      # another system ROM: not modelled
+                        img = st['alt'][sel if h.is128 else 1] if alt_on else view
+                        if h.is128 and not alt_on and (hi_rom | sel) != 3:
+                            # Paging changes the system ROM. Keep any RAM mapped over its 8K slots.
+                            rom = sysr[hi_rom | sel]
+                            if rom is None:
+                                img = None
+                            else:
+                                img = b''.join((rom if st['mmu'][slot] == 0xFF else view)[slot * 8192:(slot + 1) * 8192]
+                                               for slot in (0, 1))
                         nx[sel] = img
                         d[sel] = {a for a in range(0x4000) if img[a] != orig[sel][a]} if img is not None else None
                     tabs.append((nex, nx, d, orig, {}))

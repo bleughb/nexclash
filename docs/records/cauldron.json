@@ -32,7 +32,9 @@
   "docs/profiles/cauldron.json",
   "asm/cauldron_hooks.asm",
   "docs/profiles/cauldron_v11.json",
-  "asm/cauldron_v11_hooks.asm"
+  "asm/cauldron_v11_hooks.asm",
+  "docs/profiles/cauldron_v14_colours.json",
+  "docs/profiles/cauldron_v14_enhanced_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_pace.asm"
@@ -90,10 +92,11 @@
   "build": "Cauldron_1985_Palace_Software_a_sprites.nex 43c1ca49 (every XOR-plotted image a grid of 4-bit sprites in the cell ink with a black outline, paintable: colour map + sheets + recolour; scenery keeps its colours: attribute shadow; overlay; whole alt ROM image from the build + pages 26-35, 28 MHz)",
   "software": "full RZX IDENTICAL 2026-10-27 (89,596 frames: 84,638 plots, 188.6M sprite pixels incl. outline, attribute shadow + ULA model at every event, no unhooked attribute access), unit 87 + negatives 20/20; colour map: synthetic painting read back + recolour = full build",
   "hardware": "43c1ca49 works on a Next (Dean 2026-10-27, round 3; colour map unpainted); 55ed40f8 before it",
-  "next": "Dean paints the sheet -> recolour; making it the build default: COLOURS.md RECOLOUR"
+  "next": "Cauldron 1.4 (rework v14: figure kinds in their own colours, Enhanced = the 27 November painting): the owner's test copy"
  },
  "checks": [
-  "asm2profile:cauldron"
+  "asm2profile:cauldron",
+  "asm2profile:cauldron_v11"
  ],
  "techniques": [
   {
@@ -423,92 +426,126 @@
  "checked": {
   "deps": {
    "asm/cauldron_hooks.asm": "21dfba409f90df73",
-   "asm/cauldron_v11_hooks.asm": "d7751d9028213c5d",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/cauldron_v11_hooks.asm": "110ced36e6fb56fb",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "docs/profiles/cauldron.json": "10242650d9e6c274",
-   "docs/profiles/cauldron_v11.json": "d4db3caac3205a11",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/cauldron_v11.json": "f2b3cc55618e1182",
+   "docs/profiles/cauldron_v14_colours.json": "92d1eb5e4a38c4ac",
+   "docs/profiles/cauldron_v14_enhanced_colours.json": "df56f1df56c017fb",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/cauldron.py": "29466b4da1c89c3e",
-   "nexclash/cauldron_v11.py": "f362d3d2cd25e5dd",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/cauldron_v11.py": "188b5a6737ebfaad",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/engines.py": "bcaa8cf409ff8431",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "67d9b485eb6d6b94",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
-   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "bf6289a8c932c20a",
+   "recipe": "07c15d695ae137a8",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
    "asm/cauldron_hooks.asm": "21dfba409f90df73",
-   "asm/cauldron_v11_hooks.asm": "d7751d9028213c5d",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/cauldron_v11_hooks.asm": "110ced36e6fb56fb",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "docs/profiles/cauldron.json": "10242650d9e6c274",
-   "docs/profiles/cauldron_v11.json": "d4db3caac3205a11",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/cauldron_v11.json": "f2b3cc55618e1182",
+   "docs/profiles/cauldron_v14_colours.json": "92d1eb5e4a38c4ac",
+   "docs/profiles/cauldron_v14_enhanced_colours.json": "df56f1df56c017fb",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/cauldron.py": "29466b4da1c89c3e",
-   "nexclash/cauldron_v11.py": "f362d3d2cd25e5dd",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/cauldron_v11.py": "188b5a6737ebfaad",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "b24e01a406607173",
+   "nexclash/engines.py": "bcaa8cf409ff8431",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "67d9b485eb6d6b94",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
-   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "bf6289a8c932c20a",
+   "recipe": "07c15d695ae137a8",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  },
  "rework": [
   {
@@ -524,6 +561,12 @@
      "name": "Cauldron (1985)(Palace).z80",
      "md5": "d0788bcf0f43328508bba9d1a1d7370d",
      "path": "cauldron/Cauldron (1985)(Palace).z80"
+    },
+    {
+     "name": "cauldron_loading.scr",
+     "md5": "bcf80ab6873551cbf934e7610eed6c3a",
+     "path": "cauldron/cauldron_loading.scr",
+     "role": "the tape's loading screen beside the snapshot (cauldron_v11.LOAD_SCREEN): bytes 158-7069 of TOSEC Cauldron (1985)(Palace)(Side A)[m tzxtools].tap (MD5 7f75733410a0fcf028a4d37192f7fe33), its second data block; the published 1.1-1.3 .nxc carries it as SCR1"
     }
    ],
    "rebuild": {
@@ -564,6 +607,10 @@
     "sprites": {
      "file": "Cauldron (1985)(Palace)_sprites.nex",
      "md5": "0014aca21359219703964798d3147732"
+    },
+    "sprites_loading": {
+     "file": "Cauldron (1985)(Palace)_sprites_loading.nex",
+     "md5": "e504f68eddc5fcbf0eca6ac846d218f0"
     }
    },
    "rom_paths_known": [
@@ -593,7 +640,113 @@
     }
    ],
    "proof": "cauldron.rzx (89,596 frames, Dean's recording of this release) IDENTICAL on rework v11 round 2 (2026-11-05: an erase's hide deferred to a later draw's commit, one burst timed to the beam off the changed rows; the plot hook paced by the hook library's limiter): 84,638 plots (42,188 draws, 41,855 erases), PR-ALL 53,334, tile 28,399, scrolls 1,760 / 3,552, clears 110, CL-LINE 64; 268.7M sprite pixels; sprite model with pending hides at every event and at every body start; attribute shadow + ULA model, no unhooked attribute access; 105 unit cases PASS (44 commit beam checks), 24 negative controls detected (new: the hide at the erase's end, a commit without the beam wait); clock matrix 17 hook sites x 4 incoming clocks = 68 cases, a forced 3.5 MHz exit detected; ROM paths pass (known: the 4 ROM-site JPs); start-up tail never read before written. CL-SCROLL never reached",
-   "note": "Jon Attree's Cauldron v1.1 (2026-11-05): engine cauldron_v11, a copy of Dean's with one change, the type 0 colour rule (a figure the plotter paints in its own value keeps it, never a scenery cell's ink: the bats by the trees and the cavern trunks). Picked by engines.py for `--altrom-fill whole`; built from the snapshot in cauldron.rzx as Dean's, packaged against the plain TOSEC file Cauldron (1985)(Palace).z80, whose RAM is that recording's build (the record's [a2][a2] snapshot is another layout). Speed pass (2026-11-05): an image cache prepared at build time (pages 36-43, each image in its commonest ink, OUTINB; profile cache_inks), every hook at 28 MHz restoring the caller's speed (latches), a pace limiter on the attribute hooks (JNext's mean original durations); pace -1.4 to -1.7 % (the body copy runs from uncontended RAM). games/cauldron.md. Round 2 (2026-11-05): the one-frame vanish (23 in 900 JNext frames) was the gap between an erase's hide and the next draw's show, swept by the beam (23 of 23); fixed by pending hides committed in one beam-timed burst (0 in 900); plot-hook limiter (hlib_pace, the original's JNext time x 0.95): pace quiet -0.45 %, busy +0.47 %, sound +0.49 % (10 trials each)."
+   "note": "Jon Attree's Cauldron v1.1 (2026-11-05): engine cauldron_v11, a copy of Dean's with one change, the type 0 colour rule (a figure the plotter paints in its own value keeps it, never a scenery cell's ink: the bats by the trees and the cavern trunks). Picked by engines.py for `--altrom-fill whole`; built from the snapshot in cauldron.rzx as Dean's, packaged against the plain TOSEC file Cauldron (1985)(Palace).z80, whose RAM is that recording's build (the record's [a2][a2] snapshot is another layout). Speed pass (2026-11-05): an image cache prepared at build time (pages 36-43, each image in its commonest ink, OUTINB; profile cache_inks), every hook at 28 MHz restoring the caller's speed (latches), a pace limiter on the attribute hooks (JNext's mean original durations); pace -1.4 to -1.7 % (the body copy runs from uncontended RAM). games/cauldron.md. Round 2 (2026-11-05): the one-frame vanish (23 in 900 JNext frames) was the gap between an erase's hide and the next draw's show, swept by the beam (23 of 23); fixed by pending hides committed in one beam-timed burst (0 in 900); plot-hook limiter (hlib_pace, the original's JNext time x 0.95): pace quiet -0.45 %, busy +0.47 %, sound +0.49 % (10 trials each). The published 1.3 (jattree/nxc, nex_md5 e504f68e, build cauldron_v11_r3_sprites_loading): this rework's sprite build (round 3) with the loading screen as nexclash-patch build/all2/add_screen.py added it (bank 22 stub, the picture in bank 5; asm ldscr, cauldron_v11.loading_nex), the patch repo's automap step on that entry bank and its 2026-11-29 picture in the file (header byte 10 = 2). auto writes it as _sprites_loading.nex when cauldron_loading.scr is beside the snapshot (2026-11-30); applying the 1.3 .nxc to Cauldron (1985)(Palace).z80 gives the same bytes."
+  },
+  {
+   "name": "v14",
+   "version": "1.4",
+   "snapshot": "Cauldron (1985)(Palace).z80",
+   "args": [
+    "--altrom-fill",
+    "whole"
+   ],
+   "inputs": [
+    {
+     "name": "Cauldron (1985)(Palace).z80",
+     "md5": "d0788bcf0f43328508bba9d1a1d7370d",
+     "path": "cauldron/Cauldron (1985)(Palace).z80"
+    },
+    {
+     "name": "cauldron_loading.scr",
+     "md5": "bcf80ab6873551cbf934e7610eed6c3a",
+     "path": "cauldron/cauldron_loading.scr",
+     "role": "the tape's loading screen beside the snapshot (cauldron_v11.LOAD_SCREEN): bytes 158-7069 of TOSEC Cauldron (1985)(Palace)(Side A)[m tzxtools].tap (MD5 7f75733410a0fcf028a4d37192f7fe33), its second data block; the published 1.1-1.3 .nxc carries it as SCR1"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "cauldron.rzx"
+    ],
+    "decisions": {
+     "engine": "cauldron_v11",
+     "base": "Dean's cauldron (a copy; his files untouched)",
+     "input": "the snapshot embedded in cauldron.rzx (MD5 2f0ef98e5c59552663b15d5eb1175236; Q0, Dean 2026-10-26)",
+     "strategy": "overlay: the game still draws the ULA pixels; hooks in alt ROM image 1 (0x386E-, the whole alt ROM image from the build) + page 26 at slot 6 + page 27 at slot 4 put a grid of 4-bit sprites on every live XOR image (key = graphic, x, y, rows, width) - shown at a drawing plot's entry; an erasing plot leaves its sprite pending, hidden at the commit of a later draw (the one that replaces it) in one burst with that draw's sprite, timed to the beam off their rows (round 2, the one-frame vanish); the plot hook paced to the original's time (hook library limiter)",
+     "figures": "every image of the plotter 0x6357 (all 14 callers; Q1)",
+     "depth": "sprites in front of everything (Q2)",
+     "outline": "every sprite: black (palette 8) on the left / right / up / down neighbours of its ink (Q7, Dean 2026-10-27); up to 3 x 3 sprites a figure, 14 figures with sprites at once",
+     "attributes": "the ULA keeps the scenery colours: the plotter paints an attribute shadow (page 27) instead (Q8, Dean 2026-10-27, reverses Q3); every game read of an attribute reads the shadow, every other attribute writer writes both; a bottom-third restore gives the ULA the colours of its save",
+     "colour": "the image's first cell ink after the plotter paints it (Q4, from the shadow); a type 0 image: its own value (v1.1: no scenery ink on a bat); black -> palette 8",
+     "other writers": "ROM PR-ALL, CL-LINE, CL-SCROLL, the clear 0xB2A0, the tile writer 0xB366, the scrolls 0xDED2 / 0xDEEA: a touched live image loses its sprite and is tainted; a clear holding it whole forgets it (Q6)",
+     "interrupts": "left on (the ROM IM 1 handler touches slots 0 and 2 only)",
+     "tail": "0x5E00 (0x5D52-0x5FB9 free in the whole RZX); printer buffer put back (the game reads 0x5B00 / 0x5B01)",
+     "colours": "1.4 (owner 2026-11-30): the default build gives each figure kind its own colour, never the cell's ink (cauldron_v11.KINDS, kinds_map; docs/profiles/cauldron_v14_colours.json): the kinds Cauldron II shares (broom, sparkle, pumpkin, bat, ghost, star burst) as the 27 November painting per pixel, its unpainted pixels the image's v1.1 ink, as Cauldron II carried them; every other kind the painting's main colour; the outline black. Enhanced = the 27 November painting as it is (docs/profiles/cauldron_v14_enhanced_colours.json). A map is baked into the image cache (the canvas path made a painted build 18-23% slower than the original)"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "cauldron.rzx"
+    ]
+   },
+   "outputs": {
+    "plain": {
+     "file": "Cauldron (1985)(Palace).nex",
+     "md5": "b2de3ca3afe037e39e95d3050cb2d197"
+    },
+    "sprites": {
+     "file": "Cauldron (1985)(Palace)_sprites.nex",
+     "md5": "f9d2d1a55039937a1c06ff84e690fd4d"
+    },
+    "sprites_loading": {
+     "file": "Cauldron (1985)(Palace)_sprites_loading.nex",
+     "md5": "172aab20acae2ce433a74a4a48ddbde8"
+    },
+    "enhanced": {
+     "file": "Cauldron (1985)(Palace)_enhanced.nex",
+     "md5": "da11e16b151fc170b72e3fce1e83cd3b"
+    },
+    "enhanced_loading": {
+     "file": "Cauldron (1985)(Palace)_enhanced_loading.nex",
+     "md5": "ca6028eddbb19ecb7bb864ea6ef1fd18"
+    }
+   },
+   "rom_paths_known": [
+    {
+     "image": 1,
+     "from": "0x0B9B",
+     "to": "0x0B9D",
+     "why": "the build's own hook JP at a ROM site (PR-ALL 0x0B9B, PO-ATTR 0x0BE4, CL-SCROLL 0x0E00, CL-LINE 0x0E44), written into its whole alt ROM image; each call is proved event by event by the differential verifier (rework v11; Dean's build is waived by its pin)"
+    },
+    {
+     "image": 1,
+     "from": "0x0BE4",
+     "to": "0x0BE6",
+     "why": "the build's own hook JP at a ROM site (PR-ALL 0x0B9B, PO-ATTR 0x0BE4, CL-SCROLL 0x0E00, CL-LINE 0x0E44), written into its whole alt ROM image; each call is proved event by event by the differential verifier (rework v11; Dean's build is waived by its pin)"
+    },
+    {
+     "image": 1,
+     "from": "0x0E00",
+     "to": "0x0E02",
+     "why": "the build's own hook JP at a ROM site (PR-ALL 0x0B9B, PO-ATTR 0x0BE4, CL-SCROLL 0x0E00, CL-LINE 0x0E44), written into its whole alt ROM image; each call is proved event by event by the differential verifier (rework v11; Dean's build is waived by its pin)"
+    },
+    {
+     "image": 1,
+     "from": "0x0E44",
+     "to": "0x0E46",
+     "why": "the build's own hook JP at a ROM site (PR-ALL 0x0B9B, PO-ATTR 0x0BE4, CL-SCROLL 0x0E00, CL-LINE 0x0E44), written into its whole alt ROM image; each call is proved event by event by the differential verifier (rework v11; Dean's build is waived by its pin)"
+    }
+   ],
+   "proof": "cauldron.rzx (89,596 frames, Dean's recording of this release) IDENTICAL on Cauldron 1.4, both colour sets (the default: each figure kind its own colour; Enhanced: the 27 November painting), the hooks byte for byte those of 1.3 (rework v11 round 3): 84,638 plots (42,188 draws, 41,855 erases), PR-ALL 53,334, tile 28,399, scrolls 1,760 / 3,552, clears 110, CL-LINE 64; every sprite pixel against the model with the colour map, the map baked into the image cache; unit cases on both paths of a map (the image cache, the canvas) and the negative controls PASS (the two cell-ink controls on the 1.3 build); clock matrix 17 hook sites x 4 incoming clocks; recolour turns the two builds into each other byte for byte; ROM paths: as recorded but for the 4 ROM-site JPs (known); CL-SCROLL never reached",
+   "note": "Cauldron 1.4 (2026-11-30): rework v11's engine and hooks byte for byte, with colour maps. NEXCLASH_REWORK=cauldron_v14 makes auto build the default (each figure kind its own colour) and the Enhanced set (the owner's 27 November painting), each with the loading screen as 1.3 (sprites_loading / enhanced_loading are what the .nxc packages). A map is baked into the image cache at build time (cauldron_v11.image_cache: painted pixels fixed, the rest in a stored ink no painted pixel uses, which XLT turns into the draw's ink), so the hooks keep the speed pass; the canvas path (the colour index) is left for a map with no free stored ink. games/cauldron_v11.md \"1.4\".",
+   "env": {
+    "NEXCLASH_REWORK": "cauldron_v14"
+   }
   }
  ]
 }
