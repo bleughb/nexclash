@@ -1,7 +1,7 @@
 ; Fairlight (The Edge, 1985; 128K release) - engine 'fairlight': the figures in colour on Layer 2.
 ; Design: games/fairlight.md "## Design". All hook code lives in the alt ROM image (0x386E-0x3CFF, the 48K ROM's
-; spare 0xFF bytes; probe romread: the game never reads or runs them). Stateless: the one state byte, the composer
-; mode, is NextReg $7F (1 = objects, 0 = HUD).
+; spare 0xFF bytes; probe romread: the game never reads or runs them). State: the composer mode in NextReg $7F
+; (1 = objects, 0 = HUD), and the pace tick TICK on page 38 (frames since the last update, from h_pg6).
 ;
 ; The game draws every figure with one masked composer (bank 0, 0xE3E4 / 0xE3F3): per screen row, per byte,
 ;   screen = (screen AND d8) OR (image combined with the background buffer 0xC000 under d9 / da / db)
@@ -27,7 +27,13 @@
 ;   0x7C46 / 0x7C4D LD A,0x13 / 0x10 / OUT (FD),A           -> JP h_pg4 / h_pg5
 ;   0xB709 LD A,0x13 / OUT (FD),A (the IM 2 handler)      -> JP h_pg6
 ;   0xB710 LD A,(0xB733) / OUT (FD),A (the IM 2 handler)  -> JP h_pg7
-; Every hook keeps all registers, flags, IFF, R (RLEAVE), the CPU speed (hlib_speed stack forms), the MMU and
+; Pace sites (both builds; slowdown removed, owner 2026-11-30): every figure moves 2 units an update, so a fixed
+; PACE_K frames an update keeps the characters' walking speed while the update itself runs at 28 MHz:
+;   0xB709 (h_pg6) also counts TICK, saturating at 255
+;   0xFF26 CALL 0xE038 (one update)  -> JP h_pace (wait for TICK >= PACE_K, zero it, 28 MHz, run 0xE038 -> 0xFF29)
+;   0xC049 LD HL,0xC01D (beeper)     -> JP h_snd  (3.5 MHz for the beeper engine's timed loops)
+; Every hook keeps all registers, flags, IFF, R (RLEAVE), the MMU and the CPU speed (hlib_speed stack forms;
+; h_pace and h_snd set it on purpose: 28 MHz for the update, 3.5 MHz for sound), and
 ; port 0x123B (left 0x02: Layer 2 shown, no write-over). Interrupts stay as the game has them: the game's IM 1
 ; handler is the ROM's, which writes no byte below 0x4000 and touches no Next port.
 
@@ -35,6 +41,9 @@
         INCLUDE "lib/hlib_speed.asm"
 
 L2_BANK   EQU 16            ; Layer 2 16K banks 16-18 (8K pages 32-37)
+PACE_PAGE EQU 38            ; 8K page (bank 19, lower half): TICK, the frame count; nothing else uses it
+TICK      EQU 0x8000        ; TICK in slot 4 while PACE_PAGE is mapped there
+PACE_K    EQU 2             ; frames an update: the quiet rooms' walking pace (recording: 2 frames)
 TRANS     EQU 0xE3          ; Layer 2 transparent colour (NR $14)
 P_SHOW    EQU 0x02          ; port 0x123B: Layer 2 visible, no write-over
 ROOM_ATTR EQU 0xFF8E        ; the room's one attribute (0xF0CC fills 0x5800-0x5AFF with it)
@@ -267,9 +276,13 @@ h_title:
 
 ; Layer 2 pages 32-37 filled with TRANS by the zxnDMA through slot 4, slot 4 put back. A, F, B, C, D, E, H, L lost.
 ; Interrupts are held off while slot 4 is a Layer 2 page (the game's IM 2 handler must see bank 2 there) and IFF
-; is put back as it came (P/V of LD A,I = IFF2).
+; is put back as it came (P/V of LD A,I = IFF2). LD A,I is read twice: on a Z80 that accepts an interrupt at the end
+; of LD A,I, P/V reads 0 with interrupts on (the NMOS quirk; SkoolKit models it); the interrupt is then taken before
+; the second read, which reads IFF right. A false 1 never happens, so either read's 1 is IFF on.
 l2clr:  ld a,i
-        push af
+        jp pe,.on
+        ld a,i
+.on:    push af
         di
         ld d,L2_BANK * 2
         ld e,6
@@ -351,6 +364,12 @@ h_pg5:  ld a,0x10
 h_pg6:  ld a,0x13
         PGOUT
         RENTRY
+        nextreg 0x54,PACE_PAGE          ; the frame tick (interrupts are off in the handler; the main line maps
+        ld a,(TICK)                     ; slot 4 away from page 4 only with interrupts off)
+        inc a
+        jr z,.sat                       ; saturates at 255
+        ld (TICK),a
+.sat:   nextreg 0x54,4
         RLEAVE -11
         jp 0xB70D
 h_pg7:  ld a,(0xB733)
@@ -358,6 +377,54 @@ h_pg7:  ld a,(0xB733)
         RENTRY
         RLEAVE -11
         jp 0xB715
+
+
+; ------------------------------------------------------------------------------------------- pace
+; The game has no frame lock: one update (0xFF26 CALL 0xE038, once a pass of the main loop) takes 1 to 20+ frames
+; by what moves; every figure moves 2 units an update. h_pace waits until PACE_K interrupts have been counted since
+; the last update (h_pg6's TICK), zeroes the count and runs the update at 28 MHz: every room at the quiet rooms'
+; pace. Interrupts off at the site (none seen): no wait. It HALTs between checks: a busy poll that holds interrupts
+; off for its slot 4 read misses interrupts at 28 MHz (JNext: 3-4 frames an update instead of 2). At most 8 HALTs.
+h_pace: RENTRY
+        push bc
+        ld a,i                          ; P/V = IFF2, read twice (the LD A,I quirk: l2clr)
+        jp pe,.on
+        ld a,i
+.on:    push af
+        jp po,.go                       ; interrupts off at the site: no wait
+        ld b,8                          ; at most 8 frames
+.w:     di                              ; slot 4 is away from page 4 only with interrupts off
+        nextreg 0x54,PACE_PAGE
+        ld a,(TICK)
+        nextreg 0x54,4
+        ei
+        cp PACE_K
+        jr nc,.go
+        halt                            ; to the next interrupt (h_pg6 counts it)
+        djnz .w
+.go:    di
+        nextreg 0x54,PACE_PAGE
+        xor a
+        ld (TICK),a
+        nextreg 0x54,4
+        pop af
+        jp po,.off                      ; IFF back as it came
+        ei
+.off:   nextreg 0x07,3                  ; 28 MHz until the next speed change (h_snd)
+        pop bc
+        RLEAVE -9                       ; o = 1 (CALL), m = 4
+        push hl
+        ld hl,0xFF29                    ; the CALL's return address
+        ex (sp),hl
+        jp 0xE038
+
+; The beeper sound engine (0xC049, bank 0; also the title's) plays at 3.5 MHz, its own clock: pitch and length as
+; the original. The rest of that update runs at 3.5 MHz too; the next h_pace sets 28 MHz again.
+h_snd:  RENTRY
+        nextreg 0x07,0
+        RLEAVE -7                       ; o = 1 (LD HL), m = 2
+        ld hl,0xC01D
+        jp 0xC04C
 
 rom_code_end:
         ASSERT rom_code_end <= 0x3BEC   ; + the converter's 20-byte register block, below bodytab

@@ -48,10 +48,20 @@ SITES = (
     (0x7C4D, '3e10d3fd', 'h_pg5', 0xC3),    # LD A,0x10 / OUT (FD),A
     (0xB709, '3e13d3fd', 'h_pg6', 0xC3),    # the IM 2 handler (bank 2): LD A,0x13 / OUT (FD),A
     (0xB710, '3a33b7d3fd', 'h_pg7', 0xC3),  # the IM 2 handler: LD A,(0xB733) / OUT (FD),A
+    # pace (both builds): the update locked to PACE_K frames at 28 MHz; the beeper engine at 3.5 MHz
+    (0xFF26, 'cd38e0', 'h_pace', 0xC3),     # CALL 0xE038: once an update (the main loop's draw)
+    (0xC049, '211dc0', 'h_snd', 0xC3),      # LD HL,0xC01D: the beeper sound engine's entry
 )
 TARGET = {0xE4DA: 0xE4DD, 0xE5BA: 0xE5BD, 0x7C3B: 0x7C3E, 0xED44: 0xE3E4, 0xECA0: 0xE3E4, 0xEC3F: 0xE3F3, 0xEC72: 0xE3F3,
-          0x7C18: 0x7C1D, 0x7C21: 0x7C26, 0x7C2F: 0x7C34, 0x7C46: 0x7C4A, 0x7C4D: 0x7C51, 0xB709: 0xB70D, 0xB710: 0xB715}
+          0x7C18: 0x7C1D, 0x7C21: 0x7C26, 0x7C2F: 0x7C34, 0x7C46: 0x7C4A, 0x7C4D: 0x7C51, 0xB709: 0xB70D, 0xB710: 0xB715,
+          0xFF26: 0xE038, 0xC049: 0xC04C}
 PAGING = (0x7C18, 0x7C21, 0x7C2F, 0x7C46, 0x7C4D, 0xB709, 0xB710)
+PACE = (0xFF26, 0xC049)                 # speed sites: h_pace leaves 28 MHz (NR 7 = 3), h_snd 3.5 MHz (0)
+SPEED_OUT = {0xFF26: 3, 0xC049: 0}
+BOTH = PAGING + PACE                    # the sites of both builds (the plain build has only these)
+PACE_PAGE = 38                          # asm PACE_PAGE: the frame tick's 8K page, TICK at its offset 0
+PACE_K = 2                              # asm PACE_K: frames an update (the quiet rooms' walking pace)
+TICK_ISR = 0xB709                       # h_pg6 counts the interrupts (saturating at 255)
 INNER = {0x7C1B: 0x7C18, 0x7C24: 0x7C21, 0x7C32: 0x7C2F, 0x7C48: 0x7C46, 0x7C4F: 0x7C4D, 0xB70B: 0xB709, 0xB713: 0xB710}
 ISR = {0xB709, 0xB710, 0xB70B, 0xB713}      # the IM 2 handler's sites: they can land inside any other site's run
 MODE = {0xED44: 1, 0xECA0: 0, 0xEC3F: 0, 0xEC72: 0}
@@ -61,7 +71,8 @@ BODIES = ((0xFF, 7), (0x1F, 5), (0xFC, 6))   # bright white, cyan, yellow: (Laye
 DECISIONS = {'figures': 'body (owned paper pixels) in a colour by room attribute: bright white, else bright cyan '
                         '(white rooms), else bright yellow; outlines stay the ULA ink',
              'scenery': 'original (ULA, unchanged)', 'hud': 'original (Layer 2 transparent)',
-             'pace': 'original (hooks run at 28 MHz and restore the caller speed)', 'outline': 'none',
+             'pace': 'slowdown removed (user 2026-11-30): every update PACE_K = 2 frames (as in the quiet rooms: '
+                     'walking pace), the update at 28 MHz; the beeper engine at 3.5 MHz', 'outline': 'none',
              'per-object colours': 'not yet (a follow-up: a hook at the per-object draw 0xEE8D)'}
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -171,7 +182,7 @@ class FairlightPatch:
         self.keep_printer_buffer = True        # the game's data at 0x5B00: the stub puts it back after NEXLOAD
         self.tail_addr = None
         self.max_tail = None
-        self.sites = [x for x in sites(self.syms) if not paging_only or x[0] in PAGING]
+        self.sites = [x for x in sites(self.syms) if not paging_only or x[0] in BOTH]
 
     def image(self):
         """The alt ROM image (0x0000-0x3FFF) the hooks run in, the register block aside."""
@@ -253,6 +264,7 @@ class View:
 
     def __init__(self, image, l2, site_bytes):
         self.image, self.l2, self.site_bytes = image, l2, site_bytes
+        self.tick = bytearray(8192)                 # PACE_PAGE (TICK at offset 0)
         self.base, self.w, self.model, self.bad = None, {}, None, []
 
     def __len__(self):
@@ -264,6 +276,8 @@ class View:
             return None
         if L2_PAGE <= p < L2_PAGE + 6:
             return (p - L2_PAGE) * 8192 + (a - 0x8000)
+        if p == PACE_PAGE:
+            return 49152 + (a - 0x8000)
         self.bad.append(('slot 4 page', p))
         return -1
 
@@ -273,6 +287,8 @@ class View:
         if 0x8000 <= a < 0xA000:
             i = self._slot4(a)
             if i is not None:
+                if i >= 49152:
+                    return self.tick[i - 49152]
                 return self.l2[i] if i >= 0 else 0xFF
         v = self.w.get(a)
         if v is not None:
@@ -291,7 +307,9 @@ class View:
         if 0x8000 <= a < 0xA000:
             i = self._slot4(a)
             if i is not None:
-                if i >= 0:
+                if i >= 49152:
+                    self.tick[i - 49152] = v
+                elif i >= 0:
                     self.l2[i] = v
                 return
         self.w[a] = v
@@ -335,6 +353,11 @@ class Runner:
         self.l2 = l2 if l2 is not None else bytearray([TRANS]) * 49152
         self.view = View(patch.image(), self.l2, {a + k: v for a, _, new in patch.sites for k, v in enumerate(new)})
         self.sim = _rw_simulator()(self.view, {})
+        # No interrupt is accepted inside a hook run, so SkoolKit's LD A,I quirk window (P/V 0 when an interrupt
+        # would be accepted at its end) cannot apply; the hooks read LD A,I twice for the machine that takes it.
+        self.sim.int_active = 0
+        self.halts = 0                      # HALTs in the last hook run (h_pace's wait)
+        self.halt_ticks = True              # a HALT ends with the frame interrupt, whose h_pg6 counts a tick
         self.model = Model(self.sim)
         self.view.model = self.model
         self.ov = Overlay()
@@ -362,9 +385,15 @@ class Runner:
         v.base, v.w, v.bad = base, {}, []
         self.model.io = []
         s.registers[:] = list(regs)
-        n = 0
+        n = self.halts = 0
         while n == 0 or s.registers[24] != TARGET[pc]:
-            s.opcodes[v[s.registers[24]]]()
+            if v[s.registers[24]] == 0x76 and s.registers[26]:   # HALT, interrupts on: the frame interrupt ends it
+                self.halts += 1
+                if self.halt_ticks:
+                    v.tick[0] = min(v.tick[0] + 1, 255)
+                s.registers[24] += 1
+            else:
+                s.opcodes[v[s.registers[24]]]()
             n += 1
             if n > limit:
                 raise AssertionError('hook at 0x%04X did not reach its target' % pc)
@@ -452,8 +481,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             states.append((pc, regs, bytes(peek(a) for a in range(65536))))
         ref, ref_w = run.original(mem, regs, pc)
         speed = run.model.nr[7]
-        l2_before = bytes(run.l2) if pc in PAGING else None
+        l2_before = bytes(run.l2) if pc in BOTH else None
+        tick0 = run.view.tick[0]
+        if pc == 0xFF26:
+            c['pace: updates with %s interrupts counted' % (tick0 if tick0 < 9 else '9+')] += 1
         got, got_w, n = run.hook(mem, regs, pc)
+        if pc == 0xFF26:                            # each HALT modelled as the frame interrupt (h_pg6 counts it)
+            c['pace: updates that waited %d frames' % run.halts] += 1
+            if run.halts != max(0, PACE_K - tick0) * (regs[26] != 0):
+                fail('pace wait', {'frame': frame, 'before': tick0, 'iff': regs[26], 'halts': run.halts})
+        want_tick = 0 if pc == 0xFF26 else min(tick0 + 1, 255) if pc == TICK_ISR else tick0
+        if run.view.tick[0] != want_tick:
+            fail('frame tick', {'pc': pc, 'frame': frame, 'before': tick0, 'after': run.view.tick[0]})
         c['hook instructions'] += n
         d = _regs_differ(ref, got)
         if d:
@@ -470,8 +509,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fail('MMU slot 4 not restored', {'pc': pc, 'frame': frame, 'value': m.nr.get(0x54)})
         if m.p123b != P_SHOW:
             fail('port 0x123B not restored', {'pc': pc, 'frame': frame, 'value': m.p123b})
-        if m.nr[7] != speed:
-            fail('speed not restored', {'pc': pc, 'frame': frame, 'value': m.nr[7], 'wanted': speed})
+        if m.nr[7] != SPEED_OUT.get(pc, speed):
+            fail('speed not restored', {'pc': pc, 'frame': frame, 'value': m.nr[7], 'wanted': SPEED_OUT.get(pc, speed)})
         if not io_ok(pc, run.ref_ports.io, m.io):
             fail('game I/O differs', {'pc': pc, 'frame': frame, 'original': run.ref_ports.io[:4], 'hook': m.io[:4]})
         if run.view.bad:
@@ -609,6 +648,27 @@ def negative_controls(patch, c):
         d, _, iok = _pg_case(broken, 0x7C18, *_pg_state(random.Random(11), 0x7C18))
         caught = not iok if what == 'paging port' else 15 in d
         c[what + ' negative detected' if caught else what + ' negative missed!'] += 1
+    for what, sym, old, new, pc, iff, tick in (
+            ('pace count not zeroed', 'h_pace', bytes([0xAF, 0x32, 0x00, 0x80]), bytes([0xAF, 0x00, 0x00, 0x00]),
+             0xFF26, 1, PACE_K),                                    # XOR A / LD (TICK),A -> NOPs
+            ('pace speed', 'h_pace', bytes([0xED, 0x91, 0x07, 0x03]), bytes([0xED, 0x91, 0x07, 0x02]),
+             0xFF26, 0, 0),                                         # NEXTREG 7,3 -> 7,2
+            ('sound speed', 'h_snd', bytes([0xED, 0x91, 0x07, 0x00]), bytes([0xED, 0x91, 0x07, 0x03]),
+             0xC049, 1, 0),                                         # NEXTREG 7,0 -> 7,3
+            ('pace no wait', 'h_pace', bytes([0x76, 0x10]), bytes([0x00, 0x10]),
+             0xFF26, 1, 0)):                                        # HALT -> NOP
+        broken = copy.copy(patch)
+        code = bytearray(patch.code)
+        at = code.index(old, patch.syms[sym] - ROM_ORG)
+        code[at:at + len(old)] = new
+        broken.code = bytes(code)
+        page = bytearray(patch.page)
+        page[ROM_ORG - 0x2000:ROM_END - 0x2000] = broken.code
+        broken.page = bytes(page)
+        _, _, t, nr7, halts, _ = _pace_case(broken, pc, iff, tick, 0, random.Random(13))
+        caught = (t != 0 if what == 'pace count not zeroed' else halts != PACE_K if what == 'pace no wait'
+                  else nr7 != SPEED_OUT[pc])
+        c[what + ' negative detected' if caught else what + ' negative missed!'] += 1
 
 
 def unit_tests(patch, states, neg=True):
@@ -649,6 +709,7 @@ def unit_tests(patch, states, neg=True):
                     rr[15], rr[26] = refresh, iff
                     run = Runner(patch)
                     run.model.nr[7] = speed
+                    run.view.tick[0] = PACE_K if pc == 0xFF26 else 0
                     ref, ref_w = run.original(mem, rr, pc)
                     got, got_w, _ = run.hook(mem, rr, pc)
                     if _regs_differ(ref, got):
@@ -657,7 +718,7 @@ def unit_tests(patch, states, neg=True):
                     if any(not (sp - 64 <= a < sp) and got_w.get(a) != ref_w.get(a) for a in set(got_w) | set(ref_w)):
                         c['ABI RAM differs!'] += 1
                     m = run.model
-                    if (m.nr[7] != speed or m.nr.get(0x54) != 4 or m.p123b != P_SHOW or run.view.bad or
+                    if (m.nr[7] != SPEED_OUT.get(pc, speed) or m.nr.get(0x54) != 4 or m.p123b != P_SHOW or run.view.bad or
                             not io_ok(pc, run.ref_ports.io, m.io)):
                         c['ABI machine state!'] += 1
                     c['ABI cases'] += 1
@@ -671,9 +732,56 @@ def unit_tests(patch, states, neg=True):
         if not iok:
             c['paging I/O differs!'] += 1
         c['paging cases'] += 1
+    for case in _PACE_CASES:
+        _pace_unit(patch, c, rng, *case)
     if neg:
         negative_controls(patch, c)
     return c
+
+
+# (pc, IFF, tick before, wanted tick after, wanted NR 7, wanted HALTs, the interrupt counts a tick)
+_PACE_CASES = ((0xFF26, 0, 0, 0, 3, 0, True),       # interrupts off: no wait
+               (0xFF26, 1, PACE_K, 0, 3, 0, True),
+               (0xFF26, 1, 200, 0, 3, 0, True),
+               (0xFF26, 1, 0, 0, 3, PACE_K, True),  # waits PACE_K frames
+               (0xFF26, 1, PACE_K - 1, 0, 3, 1, True),
+               (0xFF26, 1, 0, 0, 3, 8, False),      # interrupts on, none counted: gives up after 8 HALTs
+               (0xC049, 1, 7, 7, 0, 0, True),
+               (0xC049, 0, 0, 0, 0, 0, True),
+               (TICK_ISR, 0, 5, 6, None, 0, True),
+               (TICK_ISR, 0, 255, 255, None, 0, True))   # saturates
+
+
+def _pace_case(p, pc, iff, tick, speed, rng, counts=True):
+    """One speed / tick site through the original and the hook -> (register differences, RAM differences, tick after,
+    NR 7 after, HALTs, machine state ok)."""
+    regs, mem = _pg_state(rng, pc)
+    regs[26] = iff
+    run = Runner(p)
+    run.halt_ticks = counts
+    run.model.nr[7] = speed
+    run.view.tick[0] = tick
+    ref, ref_w = run.original(mem, regs, pc)
+    got, got_w, n = run.hook(mem, regs, pc)
+    sp = got[12]
+    bad = [a for a in set(got_w) | set(ref_w) if not (sp - 64 <= a < sp) and got_w.get(a) != ref_w.get(a)]
+    m = run.model
+    ok = m.nr.get(0x54) == 4 and m.p123b == P_SHOW and not run.view.bad and io_ok(pc, run.ref_ports.io, m.io)
+    return _regs_differ(ref, got), bad, run.view.tick[0], m.nr[7], run.halts, ok
+
+
+def _pace_unit(p, c, rng, pc, iff, tick, want_tick, want_speed, want_halts, counts):
+    for speed in (0, 3):
+        d, bad, t, nr7, halts, ok = _pace_case(p, pc, iff, tick, speed, rng, counts)
+        if d or bad or not ok:
+            c['pace site 0x%04X ABI!' % pc] += 1
+        if t != want_tick:
+            c['pace site 0x%04X tick!' % pc] += 1
+        if nr7 != (speed if want_speed is None else want_speed):
+            c['pace site 0x%04X speed!' % pc] += 1
+        if halts != want_halts:
+            c['pace wait / HALT limit!'] += 1
+        c['pace cases'] += 1
 
 
 def _pg_state(rng, pc):

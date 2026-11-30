@@ -74,6 +74,15 @@ nothing behind.
 - R: RENTRY / RLEAVE k with k = o - m - 6 (original M1s from site to target minus hook M1s after
   RLEAVE): h_row -8, h_clear and h_title -7, mode hooks -6. Speed is latched and restored with the
   hlib_speed stack forms.
+- Pace hooks (both builds; owner's choice 2026-11-30: slowdown removed, characters at their walking speed):
+  every figure moves 2 units an update, so character speed is updates a second. The original takes 2 frames an
+  update in quiet rooms and up to 20+ in busy ones (mean 3.58 over the recording). h_pg6 (in the IM 2 handler)
+  counts frames in a tick byte on page 38 (bank 19, unused by the game), saturating at 255. h_pace at FF26
+  (`CALL E038`, once an update) waits until 2 frames have passed since the last update, zeroes the count and
+  runs the update at 28 MHz. It HALTs between checks (at most 8); with interrupts off at the site it does not
+  wait. h_snd at C049 (the beeper engine's only entry) sets 3.5 MHz, so sound keeps its pitch; the next
+  update sets 28 MHz again. The room build and screen copy run inside the update at 28 MHz, which is what
+  shortens the black time between rooms.
 - Layer 2: 256x192, bank 16 (pages 32..37), transparency E3, on top of the ULA (NR 0x15 = 0).
 - Body table: 256 entries, `body(attr) ^ TRANS`, filled by the patch at build time.
 
@@ -83,6 +92,9 @@ nothing behind.
   free (`lesson.clash-by-layer-and-no-clash`).
 - DMA / DDMA: the row mirror is per-pixel compositing (owned vs not), so DMA does not apply there.
   The clears are constant fills: plain zxnDMA, one program per 8K page. DDMA is not needed.
+- Pace: fixed 2 frames an update (the quiet rooms' measured pace), not the original's variable pace and not
+  uncapped turbo; the one game-visible timing read is LD A,R at F3DE (random), which counts instructions and
+  so does not change with CPU speed.
 - One body colour per room; per-object colours are a follow-up (a hook at 0xEE8D, where the object
   id is known).
 
@@ -98,17 +110,30 @@ nothing behind.
 | EC3F / EC72 | CD / C3 F3 E3 (HUD text / icons) | h_hud3, mode off | E3F3 |
 | 7C18 / 7C21 / 7C2F (bank 5) | 32 33 B7 D3 FD (LD (B733),A / OUT (FD),A) | h_pg1..3 | 7C1D / 7C26 / 7C34 |
 | 7C46 / 7C4D (bank 5) | 3E 13 / 3E 10, D3 FD | h_pg4, h_pg5 | 7C4A / 7C51 |
-| B709 / B710 (bank 2, IM 2 handler) | 3E 13 / 3A 33 B7, D3 FD | h_pg6, h_pg7 | B70D / B715 |
+| B709 / B710 (bank 2, IM 2 handler) | 3E 13 / 3A 33 B7, D3 FD | h_pg6 (also the frame tick), h_pg7 | B70D / B715 |
+| FF26 (main loop) | CD 38 E0 (CALL E038, one update) | h_pace | E038, returning to FF29 |
+| C049 (bank 0, beeper engine entry) | 21 1D C0 (LD HL,C01D) | h_snd | C04C |
 
-Both builds have the paging rows; the others are Colour only. The bytes a site replaces after its JP are 0x00
+Both builds have the paging and pace rows; the others are Colour only. The bytes a site replaces after its JP are 0x00
 (never run: the verify fails a jump into them).
 
 The patch checks the site bytes (profile signature) and requires 7FFD & 0x17 = 0x10.
 
 ## Pacing measurement
 
-Not measured on hardware. The original renders at its own pace; the hooks run at 28 MHz (speed
-latched and restored), so the added time per row is small. Coverage: none native; the software
+Recording (whole RZX, SkoolKit): updates take 1 to 20+ frames, mean 3.58; quiet rooms 2; 144 room changes
+with a mean of 88 frames of black (49-150). Every figure moves 2 units an update.
+
+JNext 1.4.26 (plain builds, same keys: ENTER at frame 1000, then P, O, A held for 1,500 frames each; the original
+is the build before the pace hooks; the colour build was not timed):
+
+| | start room, P held | start room, O held | next room, A held | the one room change |
+|---|---|---|---|---|
+| original | 4.39 frames an update | 4.55 | 2.22 (1-5) | 60 frames |
+| paced | 2.00 (all 555) | 2.00 (all 750) | 2.01 (745 of 746 at 2) | 10 frames |
+
+Beeper: port 0xFE writes 48 / 52 T apart (3.5 MHz T) in both builds; sound keeps its pitch. Not measured on
+hardware. The figure hooks run at 28 MHz (speed latched and restored), so the added time per row is small. Coverage: none native; the software
 replay counts hook calls only (1,630,453 over the recording; 716 million hook instructions).
 
 ## Dependency investigation
@@ -158,6 +183,16 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
   Demonstrated by single-stepping in CSpect.
 - [local: an interrupt can land inside a hook] The verify runs hooks whole; a hook that remaps a slot the game's
   IM 2 handler uses must hold interrupts off and put IFF back. Found in CSpect (slot 4 left on a Layer 2 page).
+- [local: SkoolKit's LD A,I reads P/V = 0 when an interrupt is accepted at its end] A hook that saves IFF with
+  one LD A,I came back with interrupts off at frame 925 of the quick verify. Read it twice (`ld a,i / jp pe,.on /
+  ld a,i`): a false 1 never happens, and after a false 0 the interrupt is taken before the second read. The
+  hook simulation sets `int_active = 0`, as no interrupt is accepted inside a hook run. Demonstrated by the verify.
+- [local: at 28 MHz a wait loop that holds interrupts off for part of each poll misses interrupts] h_pace's first
+  wait polled TICK with DI around the slot 4 read; JNext showed 3-4 frames an update instead of 2. HALT between
+  checks instead. Demonstrated in JNext.
+- [local: measure pace as frames per update from the recording] Every figure moves 2 units an update, so
+  "the same character speed" means a fixed number of frames an update; the quiet rooms set it (2).
+  Observed over the whole recording.
 - [kb lesson.rzx-own-start-snapshot: the RZX's embedded snapshot is the input] The user chose it; it starts in play, so the recording's first frame is the first verified frame.
 
 ## Technique use
@@ -183,6 +218,8 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
 
 2026-11-29: intake from the RZX's own snapshot, survey of the composer and screen writers, hooks,
 verifier, unit tests with negative controls, boot checks, full-recording verify, record and stamp.
+2026-11-30 (later): slowdown removed (owner's request): pace hooks h_pace / h_snd and the frame tick in h_pg6,
+JNext measurement, re-verify and re-stamp.
 2026-11-30: JNext and CSpect showed both builds crashing (port 1FFD decoding); NR 0x82 paging fix, JNext play
 check, re-stamp. The owner's Next crashed on ENTER with it; replaced by seven paging hooks writing 0x7FFD,
 the verifier taught paging I/O and interrupt-time sites, the DMA clear made interrupt-safe after a CSpect debug
@@ -190,6 +227,7 @@ session, CSpect and JNext play checks of both builds, re-verify and re-stamp.
 
 ## Next session
 
-Stage: software complete, CSpect and JNext play checked. Next: run both builds on a Next past ENTER (figures in colour, no stray pixels when
-figures move, room changes clear, title clean). Then per-object colours (hook at 0xEE8D) if the
+Stage: software complete, CSpect and JNext play checked, pace measured in JNext. Next: run both builds on a Next
+past ENTER (figures in colour, no stray pixels when figures move, room changes clear, title clean, walking at the
+same speed in every room, sound pitch). Then per-object colours (hook at 0xEE8D) if the
 owner wants more than one colour per room.
