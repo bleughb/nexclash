@@ -57,7 +57,8 @@
    "target_renegade.rzx"
   ],
   "auto_record": false,
-  "minutes": 15
+  "minutes": 15,
+  "superseded": "rework v12 (the published .nxc 1.3)"
  },
  "outputs": {
   "plain": {

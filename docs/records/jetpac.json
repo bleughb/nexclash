@@ -52,7 +52,8 @@
   "rzx": [],
   "auto_record": false,
   "minutes": 12,
-  "note": "no recording: differential test on a 6000-frame free run (jetpac.free_keys) + unit tests over every graphic + the rocket routines 26217 / 26419 (37 cases, negative builds neg_rk / neg_pt)"
+  "note": "no recording: differential test on a 6000-frame free run (jetpac.free_keys) + unit tests over every graphic + the rocket routines 26217 / 26419 (37 cases, negative builds neg_rk / neg_pt)",
+  "superseded": "rework v11 (the published .nxc 1.4)"
  },
  "outputs": {
   "plain": {
@@ -131,7 +132,7 @@
   "engine_col": "jetpac (jetpac.md)",
   "build": "jetpac_sprites.nex 3cf8fbd2 + opt-in rework v1.1 (`--altrom-fill whole`; rocket / fuel / flames fix, Enhanced, loading screen)",
   "software": "free run IDENTICAL (no RZX), unit PASS (rocket, fuel, flames: round 2)",
-  "hardware": "round 1: rocket / fuel / flames faults (fixed, round 2 untested)",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; round 1: rocket / fuel / flames faults (fixed)",
   "next": "hardware round 2; a real RZX"
  },
  "checks": [

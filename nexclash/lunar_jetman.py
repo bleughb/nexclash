@@ -1097,6 +1097,7 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
     from . import z80n
     from skoolkit.simulator import Simulator
     from skoolkit.simutils import A, F, B, C, D, E, H, L, SP, REGISTERS
+    from .simpool import machine, copy_back
     LJ = sys.modules[__name__]
     IXh, IXl = REGISTERS['IXh'], REGISTERS['IXl']
     from .hooklib import CMP_R as CMP        # every register, R included (v0.1.7; card patch.preserve-r)
@@ -1235,8 +1236,10 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
 
 
     def mk(mem, regs, patched):
-        sim = Simulator(mem, {})
-        sim.registers[:] = regs
+        # pooled (simpool copy=True, one slot per side): the run is on the pool's copy of mem, so callers read
+        # sim.memory, and copy_back when they keep mem
+        sim = machine(Simulator, mem, regs, slot='lj_p' if patched else 'lj_o', copy=True)
+        mem = sim.memory
         cur = [4, 5]                    # slots 4 and 5 (an upload maps the images at slot 5)
         home = (bytes(mem[0x8000:0xA000]), bytes(mem[0xA000:0xC000]))
 
@@ -1452,10 +1455,10 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
         mem0 = bytes(sim.memory)
         regs0 = list(sim.registers)
         stop = lambda R: R[24] == 34299
-        o_mem = bytearray(mem0)
-        so, _ = mk(o_mem, regs0, False)
-        p_mem = patched_mem(mem0)
-        sp_, _ = mk(p_mem, regs0, True)
+        so, _ = mk(bytearray(mem0), regs0, False)
+        o_mem = so.memory
+        sp_, _ = mk(patched_mem(mem0), regs0, True)
+        p_mem = sp_.memory
         if not (run(so, stop, 5000) and run(sp_, stop, 5000)):
             fail('plot check: run limit!', hex(regs0[24])); return
         d = [i for i in CMP if so.registers[i] != sp_.registers[i]]
@@ -1476,10 +1479,10 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
         sp0 = regs0[SP]
         ret = mem0[sp0] | mem0[(sp0 + 1) & 0xFFFF] << 8
         stop = lambda R: R[24] == ret and R[SP] == (sp0 + 2) & 0xFFFF
-        o_mem = bytearray(mem0)
-        so, _ = mk(o_mem, regs0, False)
-        p_mem = patched_mem(mem0)
-        sp_, cur = mk(p_mem, regs0, True)
+        so, _ = mk(bytearray(mem0), regs0, False)
+        o_mem = so.memory
+        sp_, cur = mk(patched_mem(mem0), regs0, True)
+        p_mem = sp_.memory
         oko = run(so, stop, 20000)
         Rp, ops = sp_.registers, sp_.opcodes
         n = ran = 0
@@ -1568,10 +1571,10 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
             stop = lambda R: R[24] == 35752
         else:
             stop = lambda R: R[24] == 34014 and R[SP] == sp0
-        o_mem = bytearray(mem0)
-        so, _ = mk(o_mem, regs0, False)
-        p_mem = patched_mem(mem0)
-        sp_, cur = mk(p_mem, regs0, True)
+        so, _ = mk(bytearray(mem0), regs0, False)
+        o_mem = so.memory
+        sp_, cur = mk(patched_mem(mem0), regs0, True)
+        p_mem = sp_.memory
         t0 = regs0[25]
         k_in = cnt['speed cases'] & 3           # the hook entered at each clock in turn (patch.restore-speed)
         cnt['speed cases'] += 1
@@ -1711,7 +1714,9 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
             regs[IXl], regs[IXh] = ix & 0xFF, ix >> 8
             ns.nr[0x07] = 0
             sim, cur = mk(m, regs, True)
-            if not run(sim, lambda R: R[24] == 0xFFF0, 200000):
+            ok_ = run(sim, lambda R: R[24] == 0xFFF0, 200000)
+            copy_back(sim, m)                       # m carries over to the next call
+            if not ok_:
                 fail('pool: run limit!', i); return
             if cur != [4, 5]:
                 fail('pool: slots not restored!', i)

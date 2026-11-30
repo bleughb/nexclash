@@ -82,7 +82,7 @@ TGT16 -17 for the 3.5 MHz part. 468b1752 / Enh b38d048f; pace +0.46%.
 
 ## Enhanced (menu set, off by default)
 work/paint128.py, method of paint256.py: master bits must equal the game's, then palette index per bit -> RGB. .256 master: every non-zero byte of banks 0, 3, 4, 6 the same; bank 1 same; bank 2 all but 2. Colours from the MVV package's older Spec256 conversion (SOURCES.txt: mvv_games/Spec256-Games-master/TreeWeeks128k), painter not established. No --colours-by.
-Each family a palette line (15 in use), up to 12 colours in RGB332, nibble 8 black, 15 white, 7 near-white ink so the outline goes black. Items by frame, 5 colours each. Wally's frame 0 painted from 0xCCC6. Mirrors handled for Wally and the spear carrier. While Wally sinks no map fits: he stays whole in his main colour. Keys: figures their address, Wally address - 0x6000 (bank 3 overlaps bank 0's addresses).
+Each family a palette line (15 in use), up to 12 colours in RGB332, nibble 8 black, 15 white, 7 near-white ink; no outline since 360735a. Items by frame, 5 colours each. Wally's frame 0 painted from 0xCCC6. Mirrors handled for Wally and the spear carrier. While Wally sinks no map fits: he stays whole in his main colour. Keys: figures their address, Wally address - 0x6000 (bank 3 overlaps bank 0's addresses).
 Census (work/cens.py, by plot, in recordings): see Results. 0x7115 and 0xDBA0 have no colours in the .256 at all: one fixed ink, whole.
 Limit: quantised to RGB332 and merged to fit lines; a family's rarest colours move to the nearest kept.
 
@@ -120,6 +120,7 @@ Hardware, CSpect. Speed on a board. Colour route for a human painter: RECOLOUR, 
 - [local: a menu key doing two things] 3 selects keyboard and toggles Wally's colour; test bots pressing it hid his colour for a whole session of PNGs. Read the flag.
 - [local: graphics changed in place] Compare in-play graphics with the snapshot before painting: frame 0 differs from its snapshot bytes, the spear carrier mirrors in place; a census by plot found both.
 - [local: test snapshots with a tail] A state saved in play has a room in the buffer, so a tail placed there draws a line on screen. Test builds only.
+- [none: restamp after 360735a's outline modes]
 
 ## Techniques
 Techniques: `optimise.pattern-cache`, `verify.update-locked-pace` (docs/records/three_weeks.json)
@@ -127,7 +128,7 @@ Techniques: `optimise.pattern-cache`, `verify.update-locked-pace` (docs/records/
 ## Friction
 - reuse: [local: rebuild, boot model and records are today's shared code; boot_check wraps nextboot.check]
 - retries: [local: the recolour guard failed on a stale colour_inputs; refreshed in the profile]
-- environment: [local: full verify ~45 min detached (setsid); a selftest's stamp hashes the tree at its start, so no edits while it runs]
+- environment: [local: a selftest's stamp hashes the tree at its start, so no edits while it runs]
 - hand-rolled: [local: per-commit engines.py and views written by a scratch script so each commit holds one game]
 - scratch: [none: scratch build and negative scripts dropped; the negatives are in auto now]
 
