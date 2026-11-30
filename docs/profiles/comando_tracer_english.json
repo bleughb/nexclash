@@ -1,0 +1,120 @@
+{
+ "what": "English text set for Comando Tracer: the text fields of the English release, which differs from the Spanish tape in these ranges only. No game text is stored here; the tapes are read at build time.",
+ "load": "5F88",
+ "block_length": 38369,
+ "spanish_tape": {
+  "name": "Comando Tracer (1989)(Dinamic Software)(es)[48-128K].tzx",
+  "md5": "589028f15b3966805e5881d38c1a84cb",
+  "data_md5": "c4e85cac3d175eeb4cdd02a866507743"
+ },
+ "english_tape": {
+  "name": "Last Commando, The (1992)(Summit Software)[48-128K][aka Comando Tracer].tzx",
+  "md5": "404b5708b5e24f60784239dd051cd3ba",
+  "data_md5": "c3272dcedd9e38d42705a742f2ee48c1"
+ },
+ "language": "English",
+ "code": "en",
+ "game_language": "Spanish",
+ "game_code": "es",
+ "text_by": "Summit Software, 1992",
+ "ranges": [
+  {
+   "at": "CEA8",
+   "len": 7,
+   "es_md5": "3771065ca232fac6e0be6f344c08a1ea",
+   "en_md5": "edb6b1d5a979ab1591fc483a3b71ce76",
+   "what": "menu: the keyboard option"
+  },
+  {
+   "at": "CEF1",
+   "len": 10,
+   "es_md5": "5bdda6622fbcce41de754f66b420500f",
+   "en_md5": "dcaa15e1050b8590e63f78521265b1ba",
+   "what": "menu: define keys (second half)"
+  },
+  {
+   "at": "CF00",
+   "len": 4,
+   "es_md5": "2b85c3b7b02c5e7920e3ceb21dc3cc15",
+   "en_md5": "0131e557be885b02a341cf0d788496d4",
+   "what": "menu: sound (second half)"
+  },
+  {
+   "at": "CF10",
+   "len": 34,
+   "es_md5": "cfff49935a7a38d0bb0040f0147183e8",
+   "en_md5": "97e53603aa8ad0b69ae0158a7fb8dfea",
+   "what": "menu: start line, left and right key labels"
+  },
+  {
+   "at": "CF37",
+   "len": 6,
+   "es_md5": "97f3dc82b160bcda8f8afb78439931b5",
+   "en_md5": "388cb303f9ad3e4d42ae3ff3b48ffb12",
+   "what": "key label: up"
+  },
+  {
+   "at": "CF43",
+   "len": 5,
+   "es_md5": "6d0932a21bea4ffb19ffe8d55fbdce9d",
+   "en_md5": "8b66c0ce51990d9640bb62b60d72b912",
+   "what": "key label: down"
+  },
+  {
+   "at": "CF4F",
+   "len": 7,
+   "es_md5": "68ccb2e1381a840fe73d020fc5c754ea",
+   "en_md5": "bd39b1dbb0a1411ed78ca45decaab27f",
+   "what": "key label: fire"
+  },
+  {
+   "at": "CF5D",
+   "len": 6,
+   "es_md5": "7029f55c7a129acffb97df66f9ec4406",
+   "en_md5": "d178c159f973d35e7b403b2829a4ae44",
+   "what": "key label: restart"
+  },
+  {
+   "at": "CF6B",
+   "len": 1,
+   "es_md5": "7fc56270e7a70fa81a5935b72eacbe29",
+   "en_md5": "3a3ea00cfc35332cedf6e5e9a32e94da",
+   "what": "key label: pause (last letter)"
+  },
+  {
+   "at": "D423",
+   "len": 3,
+   "es_md5": "149f0ea389848f479bd80af6375b383b",
+   "en_md5": "dd2273aaba014c3c2f2406b358c56f03",
+   "what": "phase title word"
+  },
+  {
+   "at": "DAFB",
+   "len": 10,
+   "es_md5": "6d2fd1f6c7f7d3ccc9c862d2d7063aa2",
+   "en_md5": "cdf8ab35df423805b6931d3ec62cd076",
+   "what": "closing message"
+  },
+  {
+   "at": "E2F0",
+   "len": 27,
+   "es_md5": "d55a2bd84ecb198926d294ae0deb752b",
+   "en_md5": "c77417e57d124318fffbe0a78c79bdec",
+   "what": "intro title and byline"
+  },
+  {
+   "at": "E31F",
+   "len": 4,
+   "es_md5": "55b4335e24c017ae40bbefabaa3f157a",
+   "en_md5": "e9c5d6154d05cae87a3d91a411a3e54c",
+   "what": "intro credit: graphics (second half)"
+  },
+  {
+   "at": "E603",
+   "len": 445,
+   "es_md5": "897f60f64e3e0f441bb2e7cae16a5531",
+   "en_md5": "4106578916ae83eecd0c8533da6a73dd",
+   "what": "briefing"
+  }
+ ]
+}

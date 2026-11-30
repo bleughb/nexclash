@@ -322,6 +322,40 @@ def boot_check(nex, z80, patch):
     return bad
 
 
+def _verify_one(patch, rec, stop):
+    """One recording's verify in a worker process (spawn: patch arrives pickled, without site_hits). -> (Counter,
+    examples, states, this recording's site hits, its progress lines)."""
+    import collections
+    lines = []
+    patch.site_hits = collections.Counter()
+    c, ex, st = verify(patch, rec, stop=stop, collect=3, progress=lines.append)
+    return c, ex, st, patch.site_hits, lines
+
+
+def _verify_all(patch, recs, stop, say):
+    """verify on each recording -> (recs, iterator of (Counter, examples, states)) in recording order. The recordings
+    are independent (each from its own replay); with NEXCLASH_WORKERS != 1 they run in a process pool and each one's
+    progress lines and site hits are merged in recording order, so the report, the counters and patch.site_hits equal
+    the serial run's. NEXCLASH_WORKERS=1: serial, progress live."""
+    import collections
+    workers = int(os.environ.get('NEXCLASH_WORKERS', 0)) or min(len(recs), os.cpu_count() or 1)
+
+    def serial():
+        for rec in recs:
+            yield verify(patch, rec, stop=stop, collect=3, progress=lambda s: say('Progress  : ' + s))
+
+    def pooled():
+        import concurrent.futures
+        n = len(recs)
+        with concurrent.futures.ProcessPoolExecutor(min(workers, n)) as pool:
+            for c, ex, st, hits, lines in pool.map(_verify_one, [patch] * n, recs, [stop] * n):
+                for s in lines:
+                    say('Progress  : ' + s)
+                patch.site_hits = getattr(patch, 'site_hits', collections.Counter()) + hits
+                yield c, ex, st
+    return recs, (serial() if workers <= 1 or len(recs) <= 1 else pooled())
+
+
 def auto(a, z80, name, out, say):
     """Plain build (the IM 2 fix only: `--control`) and the colour build, boot checks, the differential verify on
     each `a.rzx` (`a.quick` = frames), unit tests with the negative controls. -> True on PASS."""
@@ -344,9 +378,8 @@ def auto(a, z80, name, out, say):
         say('%-10s: %s %s boot %s' % (label, nex.name, hashlib.md5(nex.read_bytes()).hexdigest(),
                                       'OK' if not bad else str(bad[:3])))
     states = []
-    for rec in list(getattr(a, 'rzx', None) or []):
-        c, ex, st = verify(patch, rec, stop=getattr(a, 'quick', None), collect=3,
-                           progress=lambda s: say('Progress  : ' + s))
+    for rec, (c, ex, st) in zip(*_verify_all(patch, list(getattr(a, 'rzx', None) or []), getattr(a, 'quick', None),
+                                             say)):
         states += st
         ok &= not any(v for k, v in c.items() if k.endswith('!'))
         say('Verify    : %s %s' % (Path(rec).name, dict(c)))
