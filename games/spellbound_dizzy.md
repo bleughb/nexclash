@@ -59,12 +59,17 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 - Hardware checklist (1.1): default Dizzy white; Enhanced coloured, white only in the 8 unpainted poses; dialogue still
   hides him.
 
+## Painting sheet (2026-11-30)
+- `python -m nexclash.dizzy_sheets sheet ENHANCED.nex -o PREFIX`: Dizzy's 37 frames (36 drawn, frame 36 empty), 28 carried from Treasure Island with differences (the wider outline kept black), 8 left to paint (22-25, 32-35); the reference sheet shows each frame both ways (Spellbound mirrors at run time). dizzy5 RECOLOUR (rework v11_enhanced): the unchanged sheet gives the published Enhanced .nex back byte for byte (2805a888); painting left pose 34 changed its 295 pixels only.
+- Left on the ULA: the Yolkfolk (on the title screen: reference picture from the death walk's title, frames 300 / 1950; no recording reaches them in play). The object drawing is not mapped: a blitter at 0x92D0 (rows through the table at 0xB000, a mode table at 0x9303, source in HL'), not the TID object table. Engine plan (not built): find the object list and the Yolkfolk's images (a recording or a poke that reaches them), then the overlay of the TID games' plan (sprites over the ULA draw, hidden on room changes and dialogue); patterns: Dizzy takes 102 of 128.
+
 ## Open / hardware checklist
 1. Dialogue text visible (font-page fix), inventory and dialogue boxes hide Dizzy.
 2. The game writes 7FFD every interrupt: hooks must survive it (altrom: yes by design).
 3. Player animates, mirrored correctly, no clash; room changes clean.
 
 ## Lessons
+- [local: the object drawing is not the TID engine's (no object table by Treasure Island's selector code); the Yolkfolk show on the title screen only in the recordings]
 - [kb lesson.carry-paint-across-series: Spellbound's frames are Treasure Island's drawings with a wider outline and 8 new
   poses: carried by alignment, the extra outline pixels kept black (observed: 28 of 37 frames)]
 - [tool dizzy_series.kinds] The TID-format verifiers read ink as palette index 2: an Enhanced bank is checked through
@@ -87,3 +92,5 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 ## Next session
 1.1 (2026-11-30): default white, Enhanced carried; test copy in ~/nxc-test, waiting on the owner.
 Still wanted: a natural recording with a lost life and game over (the forced-death walk is not the game).
+Painting sheet (2026-11-30): ~/nxc-test/Dizzy series painting sheets; a painting comes back with `nexclash.py recolour`
+on the Enhanced build. The Yolkfolk need the object drawing mapped first (Painting sheet above).

@@ -1986,14 +1986,19 @@ def colour_inputs_md5(peek):
 # The shared half (sheet read-back, .nex layout, outputs, refusals, the selftest guard) is
 # nexclash/recolour.py: `python nexclash.py recolour dizzy1_sprites.nex PAINTED.png`.
 RECOLOUR = {'game': 'dizzy1', 'output': 'sprites', 'colours': 'docs/profiles/dizzy1_colours.json',
-            'clear': True, 'note': NOTE}
+            'clear': True, 'note': NOTE,
+            # the series' Enhanced build too: Dizzy only, in its sprite palette (nexclash/dizzy_sheets.py, 2026-11-30)
+            'rework': 'series', 'rework_outputs': ('enhanced', 'enhanced_loading')}
 
 
 def recolour(nex, cmap):
     """Built dizzy1_sprites.nex bytes + colour map -> (new .nex bytes, info). Refuses a .nex that is
     not this engine's build of the expected snapshot (patch sites, hook code, set-up code, game
-    graphics, interiors)."""
+    graphics, interiors). The Enhanced build: Dizzy's D entries only (dizzy_sheets.D1)."""
     from .recolour import nex_offsets
+    from . import dizzy_sheets as DSH
+    if DSH.d1_is_enhanced(nex):
+        return DSH.D1(nex).recolour(cmap)
     d = bytearray(nex)
     off = nex_offsets(d)
     need = set(COLOUR_BANKS) | {5, 2, 0, 10}
@@ -2048,6 +2053,21 @@ def recolour(nex, cmap):
 
 
 LOADING_SCREEN_MD5 = '05b41890bdaf609aa7815c981edc57d8'   # the picture on the original tape
+def default_map_for_nex(nex):
+    """The map a build holds: the Enhanced build's Dizzy read back from it (its colours are a private input), else the
+    default map."""
+    from . import dizzy_sheets as DSH
+    from . import coloursheet as cs
+    return DSH.D1(nex).build_map() if DSH.d1_is_enhanced(nex) else cs.load(COLOURS)
+
+
+def check_sheet(nex, layout):
+    """An Enhanced build takes only a sheet drawn in its sprite palette (the Enhanced Dizzy sheet)."""
+    from . import dizzy_sheets as DSH
+    if DSH.d1_is_enhanced(nex):
+        DSH.D1(nex).check_sheet(layout)
+
+
 LOADING_BANK = 43                                         # free in both modes, below the hidden ROM's bank 47
 LOADING_PROFILE = os.path.join(_HERE, '..', 'docs', 'profiles', 'dizzy1_loading.json')
 

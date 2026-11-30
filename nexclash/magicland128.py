@@ -32,6 +32,7 @@ import os
 
 from . import build as B
 from . import dizzy_series as DS
+from . import dizzy_sheets as DSH
 from . import sprites as S
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
 
@@ -597,3 +598,34 @@ def auto(a, z80, name, out, say):
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+# ---------------------------------------------------------------------------------------------
+# The Enhanced set's painting sheet and recolour (nexclash/dizzy_sheets.py; docs/COLOURS.md RECOLOUR). Its colours come
+# from Treasure Island Dizzy's colour source, so the build's map is read back from the build, never committed.
+# ---------------------------------------------------------------------------------------------
+TID_SPEC = {'title': 'Magicland Dizzy', 'frames': ('tid', 24644, 24722, 39),
+            'table': (12, B.T['slot1']['syms']['table'] - 0x2000), 'pats': 11,
+            'count': (10, 0x1000 + B.SETUP_NBLOCKS2_OFF), 'palette': None, 'encoder': 'series', 'identity': 'dizzy_series',
+            'inputs': '12b0ce95d667309de054a00c3c2e5e15',  # Dizzy's frames (MD5): another game or version is refused
+            'fixed': ('012bcd0b01bfb37790170d55e5c31fae', {12: []})}  # the hook bank, its table zeroed
+RECOLOUR = {'game': 'magicland_dizzy', 'rework': 'v13_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+            'colours': 'docs/profiles/magicland_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
+            'default_hint': DSH.HINT}
+
+
+def recolour(nex, cmap):
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count only."""
+    return DSH.Tid(nex, TID_SPEC).recolour(cmap)
+
+
+def colour_identity(peek):
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'])
+
+
+def default_map_for_nex(nex):
+    return DSH.Tid(nex, TID_SPEC).build_map()
+
+
+def check_sheet(nex, layout):
+    DSH.Tid(nex, TID_SPEC).check_sheet(layout)

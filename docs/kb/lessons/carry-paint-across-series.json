@@ -12,7 +12,7 @@
   },
   {
    "game": "games/crystal_kingdom_dizzy.md",
-   "text": "Crystal Kingdom's Dizzy, composed in a buffer from 21 source frames: 13 carried from Treasure Island's Enhanced Dizzy, 8 left to paint.",
+   "text": "Crystal Kingdom's Dizzy, composed in a buffer from 21 table entries: 13 carried from Treasure Island's Enhanced Dizzy, 6 Dizzy poses left to paint; 2 entries are not Dizzy frames (painting sheet, 2026-11-30).",
    "quote": "13 of 21 sources carried (7 pixel for pixel, 6 with 2-4 pixels at the default)",
    "shown_on": "simulator"
   },

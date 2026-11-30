@@ -90,7 +90,7 @@
   "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
   "software": "verified; 1.3 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped)",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc 1.3 (8bdbb68; checked by the owner in OverSpec 2026-11-30, good). Next: painting sheets for the Dizzy series (owner, 2026-11-30)."
+  "next": "Published as jattree/nxc 1.3 (8bdbb68; checked by the owner in OverSpec 2026-11-30, good). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints."
  },
  "checked": {
   "deps": {
