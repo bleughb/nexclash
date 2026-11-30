@@ -1,10 +1,23 @@
 # Space Harrier (Elite Systems, 1986)
 
-## Enhanced colours, 1.1 test copy
+## Enhanced colours, 1.2 test copy
+
+Open the NXC and press **5**, then **Enter**, for Enhanced colours. **M** fires. The six player-shot graphics at `$E0D0` through `$E1F8` now take the arcade ring colours on black-ink stages as well. The retail layout already contains the two ink selections. Only the black-ink ring material is exempt from the outline lock. Its holes and silhouette remain protected. The three affected recorded stages are Moot, Vicel and Nark.
+
+Rebuild with the named Elite Systems Z80 and its tape `loading.scr` in the same directory. The second command regenerates the paint profile from the versioned 1.2 sheet and the original retail layout and baseline.
+
+```sh
+python -m nexclash.space_harrier "Space Harrier (1986)(Elite Systems).z80" --enhanced -o "Space Harrier.nxc"
+python -m nexclash.space_harrier_paint "Space Harrier (1986)(Elite Systems).z80" LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_1.2.png --report issues.json -o paint.json
+```
+
+The NXC SHA-256 is `0f8bccf55a1faa8cf197a14b5979dce63e7a5847167a31ec2184bd0a6f25b6d3`. The bare Enhanced NEX MD5 is `1f5563f3f958c5030e59f3c3a18e8574`. All 24 menu selections rebuilt and all default outputs matched 1.0. The atlas occupies 3,588 of 3,712 pattern slots. The pilot's `enhanced/REPORT-6.md` records the shot, display and timing checks, including the open 20-update timing limit. The separately supplied Layer 2 loading artwork uses a 49,152-byte indexed raster and a 512-byte palette. This package displays the original tape screen during patching.
+
+## Version 1.1 painting history
 
 The owner played the published 1.0 on a KS3 Next on 2026-11-29 and reported it good. Version 1.1 adds **Enhanced colours** as menu key 5, initially off. All eight default trainer combinations reproduce the corresponding 1.0 NEX byte for byte. Switching the main clash fix off still produces the same eight retail Z80 outputs.
 
-To rebuild the 1.1 test package, place the original tape `loading.scr` beside the retail snapshot, then run:
+At the published 1.1 revision, to rebuild the test package, place the original tape `loading.scr` beside the retail snapshot, then run:
 
 ```sh
 python -m nexclash.space_harrier RETAIL.z80 --enhanced -o "Space Harrier.nxc"

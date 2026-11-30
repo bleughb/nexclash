@@ -96,6 +96,9 @@ def import_sheet(game, layout, baseline, painted, *, prior=None):
     for comp in lay["composites"]:
         x, y = comp["x"], comp["y"]
         (part,) = comp["parts"]
+        # On black-ink stages the entire energy ring uses the ink bit.
+        # It has no separate outline. Keep its native holes and silhouette.
+        shot_ring = comp["counterpart"] == "Harrier shot / black ring"
         if len(comp["native_parts"]) == 1:
             uid = comp["native_parts"][0]["graphic"]
             size = comp["w"] * comp["h"]
@@ -104,13 +107,16 @@ def import_sheet(game, layout, baseline, painted, *, prior=None):
             pos = x + dx, y + dy
             owned[pos[1] * base.width + pos[0]] = 1
             old, new = base.getpixel(pos), surface.getpixel(pos)
-            if not code or (old == (0, 0, 0) and new != old) or new not in swatches:
+            locked = old == (0, 0, 0) and new != old and (
+                not shot_ring or new == sheet.TRANSP_RGB
+            )
+            if not code or locked or new not in swatches:
                 if new != old:
                     reason = (
                         "hole"
                         if not code
                         else "black line"
-                        if old == (0, 0, 0)
+                        if locked
                         else "off swatch"
                     )
                     refused.append([*pos, comp["counterpart"], reason, list(new)])

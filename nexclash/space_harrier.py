@@ -151,7 +151,7 @@ def package_diagnostic(game, screen_path, output, *, cached=False, release=False
             str(nex),
             dict(file=game.name, title="Space Harrier"),
             dict(
-                **(dict(version="1.1", colours_label="Enhanced colours") if enhanced else {}),
+                **(dict(version="1.2", colours_label="Enhanced colours") if enhanced else {}),
                 title="Space Harrier",
                 fix_label="Colour clash" if release else ("Cached atlas diagnostic" if cached else "Atlas diagnostic"),
                 build_screen="nex",
@@ -196,7 +196,7 @@ if __name__ == "__main__":
         "--release", action="store_true", help="owner test copy labels (needs --cached)"
     )
     parser.add_argument("--enhanced", action="store_true",
-                        help="build 1.1 with the painted set (optional in the NXC)")
+                        help="build 1.2 with the painted set (optional in the NXC)")
     args = parser.parse_args()
     if args.output.suffix.lower() == ".nxc":
         package_diagnostic(
