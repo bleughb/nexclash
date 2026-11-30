@@ -10,19 +10,19 @@ To rebuild the 1.1 test package, place the original tape `loading.scr` beside th
 python -m nexclash.space_harrier RETAIL.z80 --enhanced -o "Space Harrier.nxc"
 ```
 
-Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The Godarni revision has NXC MD5 `96663884d49e97e99296706a2e401797` and bare Enhanced NEX MD5 `ce71ba7dcb277b32004696274e2aad21`.
+Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The third painting pass has NXC MD5 `aeb3332772432e09463eeb15de219233` and bare Enhanced NEX MD5 `ef767456d60b9fa78267de2c146fbe66`.
 
 To reproduce the build profile, import the resolved owner sheet against the retail layout and unpainted baseline. All 575 graphics import with zero refusals.
 
 ```sh
-python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_owner_2026-11-29c.png --report issues.json -o paint.json
+python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_owner_2026-11-29e.png --report issues.json -o paint.json
 ```
 
-The owner's 253 disputed Godarni marks identify 234 native pixels. Erasing them in all views opens 502 sheet positions, including 64 in standalone crowns and 170 in standalone jaws. All 20 locked black marks from the second pass stay black. The atlas uses 11 of 12 actor palette banks, 3,230 actor patterns and 381 additional glyph patterns, leaving 101 of 3,712 pattern slots free. Pen zero is transparent. Black uses a visible pen. The four upper palettes carry glyph colours.
+The owner saved the third-pass sheet at 18:52. Of 4,734 new marks, 4,716 erased figure pixels, 15 fell on locked black outlines and three fell outside the figures. Across all three passes, erased native pixels take transparent pen zero wherever the game draws them. In 21 assembled Moth positions this exposes the rear wing. The importer recognises those pixels from the standalone parts in draw order. The atlas uses 11 of 12 actor palette banks, 3,217 actor patterns and 381 additional glyph patterns, leaving 114 of 3,712 pattern slots free. Black uses a visible pen. The four upper palettes carry glyph colours.
 
-The pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-4.md`, `owner-pixels-4.txt`, `pass4/stage-captures.json` and `CHECKS-4.sha256`. Each of the 15 captures starts the OverSpec menu with Enhanced selected and restores a recorded stage at the first draw. All 56,166 visible sheet pixels matched. The Amar capture shows cyan sky through 15 newly erased pixels.
+The pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-5.md`, `owner-pixels-5.txt`, `pass5/stage-captures.json` and `CHECKS-5.sha256`. Each of the 15 captures starts the OverSpec menu with Enhanced selected and restores a recorded stage at the first draw. All 54,252 visible sheet pixels matched.
 
-All 45 timing runs and their thirds met the 2% limit. Of 900 aligned 20-update windows in the longer runs, 58 exceeded 2%. The largest slowdown was 4.67% in Olisis, updates 441 to 460 on seed 2. The strict short-window gate and hardware play of this test copy remain open.
+All 45 timing runs and their thirds met the 2% limit. Of 900 aligned 20-update windows in the longer runs, 59 exceeded 2%. The largest slowdown was 4.67% in Olisis, updates 441 to 460 on seed 2. The owner played the second-pass build on a Next and reported it looked good. The strict short-window gate and hardware play of this third-pass build remain open.
 
 ## Version 1.0 timing history
 

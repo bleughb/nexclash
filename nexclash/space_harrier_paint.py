@@ -16,6 +16,47 @@ BASELINE = "29f0681b6129dc42ea5999f9c9a40b62d5187f1b03b2db329cad85ccd8dba1ff"
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/space_harrier_paint.json"
 
 
+def _native_surface(image, baseline, composites, swatches):
+    """Recover the front part's pen where a joined view shows a lower part."""
+    singles = {
+        c["native_parts"][0]["graphic"]: c
+        for c in composites
+        if len(c["native_parts"]) == 1
+    }
+    surface = image.copy()
+    for comp in composites:
+        if len(comp["native_parts"]) == 1:
+            continue
+        # The layout names the original frontmost part at each position.
+        # Its erased pen can expose another part's colour on a flattened PNG.
+        # Keep independent brush marks everywhere else in the joined view.
+        visible = {}
+        exposed = set()
+        for part in comp["native_parts"]:
+            source = singles[part["graphic"]]
+            ox, oy = part["offset"]
+            for y in range(source["h"]):
+                for x in range(source["w"]):
+                    pos = source["x"] + x, source["y"] + y
+                    original = baseline.getpixel(pos)
+                    if original == sheet.TRANSP_RGB:
+                        continue
+                    colour = image.getpixel(pos)
+                    if original == (0, 0, 0) or colour not in swatches:
+                        colour = original
+                    dest = comp["x"] + ox + x, comp["y"] + oy + y
+                    if colour == sheet.TRANSP_RGB:
+                        if dest in visible:
+                            exposed.add(dest)
+                    else:
+                        visible[dest] = colour
+                        exposed.discard(dest)
+        for pos in exposed:
+            if image.getpixel(pos) == visible[pos]:
+                surface.putpixel(pos, sheet.TRANSP_RGB)
+    return surface
+
+
 def import_sheet(game, layout, baseline, painted, *, prior=None):
     """Return a compact build profile and every refused location, in sheet coordinates.
 
@@ -45,6 +86,9 @@ def import_sheet(game, layout, baseline, painted, *, prior=None):
     # 0 is transparent. 1..256 are master bytes plus one, including opaque black.
     swatches = {MASTER_RGB888[v]: v + 1 for v in lay["next_master_bytes"][1:]}
     swatches[sheet.TRANSP_RGB] = 0
+    surface = _native_surface(image, base, lay["composites"], swatches)
+    if previous:
+        previous = _native_surface(previous, base, lay["composites"], swatches)
     views = defaultdict(list)
     sprites = {}
     refused = []
@@ -59,7 +103,7 @@ def import_sheet(game, layout, baseline, painted, *, prior=None):
         for dx, dy, ki, bit, code, default in zip(*[iter(part["pixels"])] * 6):
             pos = x + dx, y + dy
             owned[pos[1] * base.width + pos[0]] = 1
-            old, new = base.getpixel(pos), image.getpixel(pos)
+            old, new = base.getpixel(pos), surface.getpixel(pos)
             if not code or (old == (0, 0, 0) and new != old) or new not in swatches:
                 if new != old:
                     reason = (

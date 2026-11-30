@@ -215,14 +215,14 @@
  "test_copy_1_1": {
   "release": false,
   "rebuild": "python -m nexclash.space_harrier <TOSEC snapshot> --enhanced -o \"Space Harrier.nxc\"",
-  "scope": "Owner-approved Godarni erasures. Rebuild, importer, software replay, display, menu and soak.",
-  "painting_sha256": "98abbdd63473d9df1677a3841547657595f308f3e792902a3516d40f9bb33da8",
-  "nxc_sha256": "c01cb1ff0a6a3a7ead2e82fc2f0dd4859d150ad08c0378e4636591989cde085f",
-  "nxc_md5": "96663884d49e97e99296706a2e401797",
+  "scope": "Owner\u2019s 18:52 third painting pass, erasures shared across all views and black outlines protected. Rebuild, importer, software replay, display, menu and soak.",
+  "painting_sha256": "198ad5fc5933614c0c9e5cd4a640773e5ca0a9fdc10e2c45b5c2462d601ffd0b",
+  "nxc_sha256": "b1987aca69345e05a959553a1efa41007eb2320280a2f405fac4e242b560e510",
+  "nxc_md5": "aeb3332772432e09463eeb15de219233",
   "default_bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
   "default_screened_md5": "b5cc0fffaf057152186ab08bd9dafefb",
-  "enhanced_bare_md5": "ce71ba7dcb277b32004696274e2aad21",
-  "enhanced_screened_md5": "88b171cb64b5144a4b459da09724274d",
+  "enhanced_bare_md5": "ef767456d60b9fa78267de2c146fbe66",
+  "enhanced_screened_md5": "598df1051e068b8cac0b857e6e0f1c14",
   "menu_outputs": 24,
   "draws": 27239,
   "screen_pixels_per_replay": 1338851328,
@@ -230,9 +230,9 @@
   "stage_captures": 15,
   "flicker_frames": 300,
   "soak_frames": 45000,
-  "short_window_gate": "Open. 58 of 900 long-run windows exceed 2%.",
-  "hardware": "Godarni revision of 1.1 awaits owner play on a Next.",
-  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-4.md",
+  "short_window_gate": "Open. 59 of 900 long-run windows exceed 2%.",
+  "hardware": "Owner played the second-pass build on a Next. Third-pass hardware play is pending.",
+  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-5.md",
   "checked": {
    "deps": {
     "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
@@ -244,7 +244,7 @@
     "docs/profiles/space_harrier.json": "5bfe85392738598e",
     "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
     "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
-    "docs/profiles/space_harrier_paint.json": "b45a09cc6bb54508",
+    "docs/profiles/space_harrier_paint.json": "ead03d3b8c6cbd6a",
     "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
     "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
     "nexclash.py": "2ac99cf4fa2917e5",
@@ -275,7 +275,7 @@
     "nexclash/simrun.py": "17926b1a6f6a26e0",
     "nexclash/space_harrier.py": "04252362f000f98a",
     "nexclash/space_harrier_atlas.py": "d98299dc622b534e",
-    "nexclash/space_harrier_paint.py": "5a39bd51a85d95da",
+    "nexclash/space_harrier_paint.py": "754bf61264b82aca",
     "nexclash/sprites.py": "899f635303b25706",
     "nexclash/userflow.py": "6779aabcf5d969cf",
     "nexclash/verify.py": "e49b2afbdf721760",
@@ -287,7 +287,7 @@
     "rom": "sinclair"
    },
    "date": "2026-11-29",
-   "evidence_manifest_sha256": "ce49059788829d1aea5949c57fcb1cfffc27bc6c15a874a96c85e6e5e6f14695"
+   "evidence_manifest_sha256": "55f3a5e9b591537fc357c54e8c8d9b8e6379ba3613f2133bd87e52bd488e9238"
   },
   "verified": {
    "deps": {
@@ -300,7 +300,7 @@
     "docs/profiles/space_harrier.json": "5bfe85392738598e",
     "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
     "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
-    "docs/profiles/space_harrier_paint.json": "b45a09cc6bb54508",
+    "docs/profiles/space_harrier_paint.json": "ead03d3b8c6cbd6a",
     "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
     "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
     "nexclash.py": "2ac99cf4fa2917e5",
@@ -331,7 +331,7 @@
     "nexclash/simrun.py": "17926b1a6f6a26e0",
     "nexclash/space_harrier.py": "04252362f000f98a",
     "nexclash/space_harrier_atlas.py": "d98299dc622b534e",
-    "nexclash/space_harrier_paint.py": "5a39bd51a85d95da",
+    "nexclash/space_harrier_paint.py": "754bf61264b82aca",
     "nexclash/sprites.py": "899f635303b25706",
     "nexclash/userflow.py": "6779aabcf5d969cf",
     "nexclash/verify.py": "e49b2afbdf721760",
@@ -343,7 +343,7 @@
     "rom": "sinclair"
    },
    "date": "2026-11-29",
-   "evidence_manifest_sha256": "ce49059788829d1aea5949c57fcb1cfffc27bc6c15a874a96c85e6e5e6f14695"
+   "evidence_manifest_sha256": "55f3a5e9b591537fc357c54e8c8d9b8e6379ba3613f2133bd87e52bd488e9238"
   }
  }
 }
