@@ -274,7 +274,11 @@ hlib_debt_close:
 ; resume came between). AF, BC lost.
 hlib_now:
 .r:     ld de,(HLIB_V_PACE + 14)
+        IFDEF HLIB_PACE_CLOCK
+        call HLIB_PACE_CLOCK    ; foreground clock in line units, modulo HLIB_PACE_NL
+        ELSE
         call hlib_line
+        ENDIF
         push hl
         ld hl,(HLIB_V_PACE + 14)
         or a

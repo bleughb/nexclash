@@ -960,8 +960,30 @@ NEG_PLAN = {'a paint store removed (0xD943 -> NOP: the 0x5B00 overflow lost)': (
 NEG_DEFAULT = ('m1', 0)
 
 
-def auto(a, z80, name, out, say):
+def _replay(patch, rzx, stop, speed, next_rom=None):
+    """One verify run (a pool worker: module level, plain arguments) -> (Counter, examples, seconds)."""
     import time
+    from . import nextboot
+    if next_rom:                                # `--next-rom` sets the module, not the environment
+        nextboot.NEXT_ROM = next_rom
+    t = time.time()
+    c, ex = verify(patch, rzx, stop=stop, speed=speed)
+    return c, ex, time.time() - t
+
+
+def _replays(jobs):
+    """[(patch, rzx, stop, speed)] -> [_replay result] in job order; a process pool (spawned workers inherit
+    os.environ: NEXCLASH_NEXT_ROM), NEXCLASH_WORKERS=1 runs them one after another in this process."""
+    from .nextboot import NEXT_ROM
+    n = min(len(jobs), int(os.environ.get('NEXCLASH_WORKERS', 0)) or os.cpu_count() or 1)
+    if n <= 1:
+        return [_replay(*j) for j in jobs]
+    import concurrent.futures
+    with concurrent.futures.ProcessPoolExecutor(n) as pool:
+        return list(pool.map(_replay, *zip(*[j + (NEXT_ROM,) for j in jobs])))
+
+
+def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : starquake (XOR plotter keeps running without its screen stores; six figures -> sprites; '
         'attribute paint saved and put back)')
@@ -975,17 +997,29 @@ def auto(a, z80, name, out, say):
         u, uf = unit_tests(patch, z80=z80)
         ok = ok and not uf
         say('Unit      : %s %s' % ('PASS' if not uf else 'FAILED', ' '.join('%s=%s' % kv for kv in sorted(u.items()))))
-    for r in rzxs:
-        t = time.time()
-        c, ex = verify(patch, r, stop=stop)
+    # every replay (recordings, speed runs, negatives) is independent: one process pool runs them all, the
+    # results are reported in the serial order (NEXCLASH_WORKERS=1: one after another in this process)
+    jobs = [(patch, r, stop, 0) for r in rzxs]
+    if rzxs:
+        jobs += [(patch, rzxs[0], min(stop or 1500, 1500), sp) for sp in (1, 2, 3)]
+    negs = []
+    if rzxs and not stop:
+        by = fixtures(rzxs)
+        for nm, p in negative_patches(z80):
+            k, n = NEG_PLAN.get(nm, NEG_DEFAULT)
+            negs.append((nm, k, len(jobs) if k in by else None))
+            if k in by:
+                jobs.append((p, by[k], n or None, 0))
+    done = _replays(jobs)
+    for r, (c, ex, secs) in zip(rzxs, done):
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         ok = ok and not fails
         say('Verify    : %s  %s, %.0fs -> %s' % (os.path.basename(r), ', '.join('%s %s' % (k, v) for k, v in sorted(c.items())
                                                                               if not k.endswith('!'))[:700],
-                                               time.time() - t, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+                                               secs, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
     if rzxs:                                    # the caller's speed comes back whatever it is (card patch.restore-speed)
         for sp in (1, 2, 3):
-            c, ex = verify(patch, rzxs[0], stop=min(stop or 1500, 1500), speed=sp)
+            c, ex, _ = done[len(rzxs) + sp - 1]
             fails = {k: v for k, v in c.items() if k.endswith('!')}
             ok = ok and not fails
             say('Speed     : caller at NR 7 = %d, %s, %d frames -> %s' % (sp, os.path.basename(rzxs[0]), c['frames'],
@@ -994,17 +1028,15 @@ def auto(a, z80, name, out, say):
     if rzxs and stop:
         runchecks.add(runchecks.RUN, 'negatives', 'incomplete', '--quick %d: the negatives need whole recordings' % stop)
     if rzxs and not stop:
-        by = fixtures(rzxs)
         det = tot = 0
         unrun = []
-        for nm, p in negative_patches(z80):
-            k, n = NEG_PLAN.get(nm, NEG_DEFAULT)
+        for nm, k, j in negs:                   # run to the end like the serial loop: the line shows the counts
             tot += 1
-            if k not in by:
+            if j is None:
                 say('Negative  : %-62s NOT EXERCISED (no recording with the record\'s %s.rzx MD5)' % (nm, k))
                 unrun.append(nm)
                 continue
-            c, _ = verify(p, by[k], stop=n or None)
+            c = done[j][0]
             f = {x: v for x, v in c.items() if x.endswith('!')}
             det += bool(f)
             say('Negative  : %-62s %s' % (nm, 'DETECTED on %s %s' % (k, str(f)[:120]) if f else 'NOT DETECTED (%s)' % k))
