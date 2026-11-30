@@ -120,8 +120,14 @@
   "engine_col": "seymour (seymour.md)",
   "build": "seymour_sprites_loading.nex (the .nxc's default: packed TOSEC tape fed by the alt ROM; Seymour bright white with his black detail, the objects in their own colours)",
   "software": "replay IDENTICAL on the machine-played recording (94 episodes, 41,530 frames): every hook event; boot -> fed tape loader -> unpack -> sites equal to the recording; unit cases; 7 negatives detected",
-  "hardware": "not tried",
-  "next": "owner play"
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Seymour Goes to Hollywood 1.0.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:seymour"
