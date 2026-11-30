@@ -8,6 +8,12 @@
    "text": "Six recordings surveyed, same engine in every stage, multiload; the 128K IM 2 handler pages with 7FFD and flips the screen; the race loop renders into the linear back buffer 0x6000-0x7AFF; stage blocks come from the tape with --tape-bank 8,9,11.",
    "quote": "Stage 0: six recordings surveyed; same engine in every stage, multiload.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/turrican_2.md",
+   "text": "Limit: every Turrican II level block is a separate assembly of the engine (the HALT limiter at 11 different addresses, two copier forms), so each level needs its own site set; the buffer and state addresses are shared.",
+   "quote": "Every level block is a separate assembly",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -28,5 +34,6 @@
   "per-stage data"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.7",
+ "limit": "Levels that are separate assemblies of the engine (Turrican II) need a site set per level."
 }
