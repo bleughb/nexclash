@@ -603,6 +603,7 @@ draw:   xor a
         ld a,(hl)
         call select_palette
         ld (PALBANK),a
+.paint_rows:
         xor a
         ld (ROW),a
 .row:   xor a
@@ -705,6 +706,7 @@ column: ld a,(ANCHOR)
         ld (hl),0               ; a generated tile invalidates this half-slot
         inc hl
         ld (hl),0
+.paint_live_call:
         call live_tile
         ld hl,PIXBUF
         jr .upload
@@ -948,3 +950,164 @@ setup:  nextreg 0x51,24
 setup_end:
         SAVEBIN "rr_rom.bin",0x2400,rom_end-0x2400
         SAVEBIN "rr_setup.bin",0xd000,setup_end-0xd000
+
+; Optional ROM overlay. Keep the original entry points, setup and register
+; tail identical so the 1.0 NEX remains the empty-map build.
+        ORG draw.first
+        call paint_first
+        ORG draw.anchor+4      ; after LD A,B / LD (ANCHOR),A
+        jp draw.paint_rows
+        ORG column.paint_live_call
+        call paint_tile
+        ORG init_atlas.tile
+        call paint_boot_tile
+        ORG install_palettes
+        jp paint_palettes
+        SAVEBIN "rr_painted.bin",0x2400,rom_end-0x2400
+
+; This extension runs in the private state page under DI. Each atlas tile
+; has a pointer to its paper pens in page 25 or 27. Ink and holes always
+; come from the player's tape. Padded pixels consume no paint.
+TILEPAL EQU 0x1300
+TILEPTR EQU 0x1500
+PALDATA EQU 0x1900
+POSEIDS EQU 0x1c00
+        ORG 0x1a00
+paint_first:
+        ld a,d
+        or e
+        jr nz,.known
+        ; The fast directory missed. Look up the complete geometry before
+        ; decoding live, including the two heights of the impact effects.
+        ld ix,0x1000
+        ld iy,POSEIDS
+.find:  ld hl,(SOURCE)
+        ld a,(ix+1)
+        or a
+        jr z,.unknown
+        cp h
+        jr nz,.next
+        ld a,(ix+0)
+        cp l
+        jr nz,.next
+        ld hl,(W)
+        ld a,(ix+2)
+        cp l
+        jr nz,.next
+        ld a,(ix+3)
+        cp h
+        jr z,.match
+.next:  inc iy
+        inc iy
+        ld bc,4
+        add ix,bc
+        jr .find
+.match: ld e,(iy+0)
+        ld d,(iy+1)
+.known: ld hl,TILEPAL-1
+        add hl,de
+        ld a,(hl)
+        jr .set
+.unknown:
+        ld de,0x8000             ; live source outside the painted sheet
+        ld a,0xf0
+.set:   ld (PALBANK),a
+        ld (FIRST),de
+        ret
+
+paint_palettes:
+        ld a,(0x5b)
+        or a
+        ret nz
+        inc a
+        ld (0x5b),a
+        nextreg 0x43,0x20
+        nextreg 0x40,0
+        ld hl,PALDATA
+        ld b,0
+.loop:  ld a,(hl)
+        nextreg 0x41,a
+        inc hl
+        djnz .loop
+        ret
+
+paint_boot_tile:
+        call paint_tile
+        ld hl,(FIRST)
+        inc hl
+        ld (FIRST),hl
+        ret
+paint_tile:
+        call live_tile
+        ld hl,(FIRST)
+        bit 7,h
+        ret nz
+        add hl,hl
+        ld de,TILEPTR-2
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,25
+        bit 5,d
+        jr z,.map
+        ld a,27
+.map:   set 5,d
+        set 6,d
+        nextreg 0x53,a
+        ld hl,PIXBUF
+        ld b,16
+        ld c,0                   ; zero for next high nibble, one for low
+.row:   push bc
+        ld b,4
+.byte:  ld a,(hl)
+        rlca
+        rlca
+        rlca
+        rlca
+        and 15
+        call .pen
+        rlca
+        rlca
+        rlca
+        rlca
+        push af
+        ld a,(hl)
+        and 15
+        call .pen
+        ld (hl),a
+        pop af
+        or (hl)
+        ld (hl),a
+        inc hl
+        djnz .byte
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,c
+        pop bc
+        ld c,a
+        djnz .row
+        ld a,(0x59)             ; boot atlas destination, or live slot 3
+        nextreg 0x53,a
+        ret
+.pen:   cp 2
+        ret nz
+        ld a,c
+        xor 1
+        ld c,a
+        ld a,(de)
+        jr z,.low
+        rlca
+        rlca
+        rlca
+        rlca
+        and 15
+        ret
+.low:   inc de
+        and 15
+        ret
+paint_end:
+        ASSERT paint_end <= POSEIDS
+        SAVEBIN "rr_extension.bin",0x1a00,paint_end-0x1a00
