@@ -83,7 +83,34 @@ this rework = recorded.
   runs/dean_prince_of_the_yolkfolk/out/yolk_enhanced_mockup.png.
 - Hardware: none.
 
+## Dizzy series colours, v1.3 (2026-11-30, Jon Attree)
+The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make Dizzy better coloured, more uniform across the series". Code: nexclash/dizzy_series.py; proposal sheet and test copies in ~/nxc-test.
+- Default (rework v13, NEXCLASH_DIZZY_WHITE=1): Dizzy's sprite palette index 2 = 0xFF, bright white as the original
+  draws him; Dean's set-up writes 0xB6 (5/7 grey). Hooks, patterns and game bytes as rework v128.
+- Enhanced (rework v13_enhanced; NEXCLASH_DIZZY_COLOURS / _PALETTE name Treasure Island Dizzy's colour-source.256 and
+  source-palette.pal, private inputs): the 39 frames are byte-identical to Treasure Island's, so its Enhanced Dizzy
+  (Jao Paulo's Spec256 colours, 15) is carried whole: 9,529 pixels; the patterns, table and palette read back against
+  the carried colours: 0 wrong. The palette loads after Dean's set-up. Yolkfolk and objects stay on the ULA.
+- Correction: the owner's note "3, 4, 6 already reuse Treasure Island's paint" was wrong: 1.2 had no Enhanced set.
+- Results: the 5 recordings (mirror1 / mirror2 in Double Trouble, walk1-3 from the start) on v13 and v13_enhanced: every hook event identical (8,617 plots, 8,686 erases, 1,022 mirror plots, 989 mirror erases, 18,603 ISR, 90 boxes), but walk1 / walk3 hold the same 5 of 171,382 pixel tests as v128 (the eraser holes), so selftest reports FAILED and the record keeps its 2026-11-05 stamp, as with v128; 8 negatives detected; clock matrix 28 cases PASS.
+- Package: the new builds + 1.2's loading-screen bytes (stub bank 13, bank 5 screen, entry), checked disjoint from the
+  colour change. Test copy ~/nxc-test/Prince of the Yolkfolk 1.3 test (.nxc 29fd6d69). Pace: hook code unchanged, 1.2's measurements hold. The mirrored Dizzy of Double Trouble stays on the ULA in both sets.
+- Hardware checklist (1.3): default Dizzy bright white in every room; Enhanced Dizzy coloured in every pose, no stray
+  pixels, boxes still hide him; a cheat with Enhanced on.
+
+## Painting sheet (2026-11-30)
+- `python -m nexclash.dizzy_sheets sheet ENHANCED.nex -o PREFIX`: Dizzy's 39 frames, all carried exactly, pre-filled with the published Enhanced colours; the same picture as the series sheet (games/tid_engine.md). yolk128 RECOLOUR (rework v13_enhanced): the unchanged sheet gives the published Enhanced .nex back byte for byte (da5a7f80); a painting of one pose changes that frame's pixels only (84 of 84). Selftest: rework_recolour_guard.
+- Left on the ULA: the Yolkfolk, object images 148, 149, 161, 162, 223, 224 and 247 (table 0xAE87, graphics 0xB087; up to 48 x 24, 6 sprites); reference picture in ~/nxc-test/Dizzy series painting sheets.
+  Engine plan (not built): a sprite overlay as Crystal Kingdom's. Hook the object renderer where it selects the image (Treasure Island's selector code, here at 0x8AA5) for those image numbers only; lay sprites over the ULA draw from build-time patterns (the ULA write stays: the pixel test reads the screen); hide them with Dizzy's hide hooks (room wipe, box, ISR) and when the object is drawn again or erased; a sheet group keyed by graphics byte; recordings that reach each Yolkfolk (a room skip). Patterns: Dizzy takes 103 of 128 4-bit patterns, so the Yolkfolk need their own bank or uploads on demand.
+- The mirrored Dizzy of Double Trouble (room 40) draws Dizzy's own frames: the actor picks the opposite pose through the map at 33757 (0-1 kept, 2-8 reversed, 9-16 and 17-24 swapped, 25-31 and 32-38 swapped). Reference picture: mirror1 frames 1500 / 1800 / 2100. Engine plan (not built): at the actor's plot CALL (0x83CD) and erase CALL (0x8390, already hooked to the copy and the trampoline) show and hide sprites 4-7 with Dizzy's own table entry for the mapped frame at X = 58 - X, keep or drop the copy's ULA writes as the pixel tests require (mirror1 shows the original plots over his pixels), verify on mirror1 / mirror2. He then takes Dizzy's paint with no sheet of his own.
+
 ## Lessons
+- [local: the mirrored Dizzy draws Dizzy's own frames through a pose map (33757), so sprites for him would carry his paint with no sheet of their own]
+- [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
+  set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]
+- [tool dizzy_series.kinds] The TID-format verifiers read ink as palette index 2: an Enhanced bank is checked through
+  the pixel kinds kept beside it (9 where a coloured pixel has no kind), so a broken bank still fails (demonstrated:
+  the nibble-swap negative caught).
 - [local: a self-modifying routine copy can run from the alt ROM image when its RAM twin (the stub's copy source page)
   is mapped at slot 1 only around the call, with interrupts already off; identical bytes in both views make the switch
   safe]
@@ -95,8 +122,12 @@ this rework = recorded.
 - verify.update-locked-pace: helped (probe 0x786E)
 
 ## Friction
-- reuse: [tool nextboot.rom_paths] the ROM path and tail checks; the boot check, pace, flicker and soak ran on the 128K build unchanged
-- retries: [kb lesson.recording-room-skip: the room skip needs C held until the room changes and a SPACE tap to leave it] 
-- environment: [none: headless JNext with HOME in the run folder, the read-only card]
-- hand-rolled: [local: bot recorder on SkoolKit's C simulator; pace trials from Fantasy World's script]
-- scratch: [none: scripts stay in the pilot run folder runs/dean_prince_of_the_yolkfolk/work]
+- reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the
+  palette loader after a build's own set-up and the read-back check, shared by the six Dizzy engines
+- retries: [tool dizzy_series.kinds] the first Enhanced replays failed every plot: the verifiers read ink as palette
+  index 2
+- environment: [none: selftest with its own TMPDIR under ~/.cache, the reference folder staged by MD5 as symlinks]
+- hand-rolled: [local: the loading-screen bytes of the published 1.2 builds put on the new builds by a scratch step
+  checked disjoint from the colour change; the patch packaged from the published one]
+- scratch: [none: survey, sheet and packaging scripts stay in the session scratchpad; nothing reusable beyond
+  dizzy_series]

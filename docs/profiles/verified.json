@@ -476,6 +476,30 @@
     }
    ]
   },
+  "567b14cb6be3b9cd0c30bdacbb2be0c0": {
+   "game": "Cabal",
+   "doc": "cabal.md",
+   "nex": {
+    "plain": "12002c3743a4637350f6cda2bcdaba20",
+    "sprites": "d4740a396f58db366d358833d3d0738c",
+    "loading": "61d34110ff8426f76c9ba9bf709002ef"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cabal",
+     "game": "Cabal",
+     "doc": "cabal.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "12002c3743a4637350f6cda2bcdaba20",
+      "sprites": "d4740a396f58db366d358833d3d0738c",
+      "loading": "61d34110ff8426f76c9ba9bf709002ef"
+     }
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",
@@ -494,6 +518,28 @@
      "nex": {
       "plain": "b2de3ca3afe037e39e95d3050cb2d197",
       "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
+     }
+    }
+   ]
+  },
+  "8c6aaadb35bb9811ea5ecf0a4d4325bf": {
+   "game": "Cauldron II: The Pumpkin Strikes Back",
+   "doc": "cauldron_2.md",
+   "nex": {
+    "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+    "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cauldron_2",
+     "game": "Cauldron II: The Pumpkin Strikes Back",
+     "doc": "cauldron_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+      "sprites": "7a506fdcc4c5de00f6523009fd58f313"
      }
     }
    ]
@@ -757,7 +803,7 @@
       "--altrom-fill",
       "whole"
      ],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework series (the published .nxc 1.4))",
      "nex": {
       "plain": "7714c95e4d1c43d37f7b7e292770274a",
       "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
@@ -769,6 +815,29 @@
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
+    },
+    {
+     "record": "dizzy1 rework series",
+     "game": "Dizzy: The Ultimate Cartoon Adventure",
+     "doc": "dizzy_ultimate_cartoon_adventure.md",
+     "args": [
+      "--altrom-fill",
+      "whole"
+     ],
+     "proof": "differential",
+     "nex": {
+      "plain": "7714c95e4d1c43d37f7b7e292770274a",
+      "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
+      "enhanced": "38650f5b7ab5d180e6095aca396cb003",
+      "sprites_loading": "ae15c5dd8e030291febaf13a20a7d1a5",
+      "enhanced_loading": "be4033172f6e3f53888598b35f836397"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+     }
     }
    ]
   },
@@ -779,17 +848,48 @@
     "plain": "11d43878aaea551e4ddc10f76a6b5b38",
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
    "variants": [
     {
      "record": "dizzy5",
      "game": "Spellbound Dizzy (Dizzy V)",
      "doc": "spellbound_dizzy.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
      "nex": {
       "plain": "11d43878aaea551e4ddc10f76a6b5b38",
       "sprites": "3c676bbdae0b762d244240c14da11110"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "25562eb845a32c3eee27abacafb19621"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_WHITE": "1"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11_enhanced",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "572dced2b61fdf043c2171452879faa3"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
      }
     }
    ]
@@ -1795,6 +1895,26 @@
     }
    ]
   },
+  "6a31ea3298d9bd29b14220e631e60811": {
+   "game": "Kosmos",
+   "doc": "kosmos.md",
+   "nex": {
+    "sprites": "10bf37df556fbdd53a92240681f75833"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "kosmos",
+     "game": "Kosmos",
+     "doc": "kosmos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "sprites": "10bf37df556fbdd53a92240681f75833"
+     }
+    }
+   ]
+  },
   "47c265e30f51a9b7eb5c98db6cd994c5": {
    "game": "Lode Runner",
    "doc": "lode_runner.md",
@@ -2577,6 +2697,50 @@
     }
    ]
   },
+  "c74603710b5b034e7b1529249b37c2fe": {
+   "game": "Renegade III - The Final Chapter",
+   "doc": "renegade_3.md",
+   "nex": {
+    "plain": "f1aaee79a6bcb508e3767abeef964bde",
+    "sprites": "9b3ca9a109f460fad4365f343da94780"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "renegade_3",
+     "game": "Renegade III - The Final Chapter",
+     "doc": "renegade_3.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f1aaee79a6bcb508e3767abeef964bde",
+      "sprites": "9b3ca9a109f460fad4365f343da94780"
+     }
+    }
+   ]
+  },
+  "9499cb6ba34aae4f4657dd1372f314b7": {
+   "game": "Rick Dangerous",
+   "doc": "rick_dangerous.md",
+   "nex": {
+    "plain": "dbad3abc75a5233b899fd30497c64e4c",
+    "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "rick_dangerous",
+     "game": "Rick Dangerous",
+     "doc": "rick_dangerous.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dbad3abc75a5233b899fd30497c64e4c",
+      "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+     }
+    }
+   ]
+  },
   "bda2300cc779e088be051c2f51f63500": {
    "game": "Road Runner and Wile E. Coyote (128K)",
    "doc": "road_runner.md",
@@ -2699,6 +2863,36 @@
       "loading": "d0cc766ed1cf99af5b4764d4b35008c1",
       "enhanced": "03425207a4562dc6de85cbee19a2434e",
       "enhanced_loading": "66f664b0198e7beef5ec783513ffdbdd"
+     }
+    }
+   ]
+  },
+  "92e6b93668187ff91320c291aa154151": {
+   "game": "Seymour Goes to Hollywood",
+   "doc": "seymour.md",
+   "nex": {
+    "plain": "930993a3e01a22e7ef6f0348086ac201",
+    "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+    "loading": "d6515946456b408a635866f6cecaf019",
+    "option_orig": "05d7a642038dda59603a14fdc1496193",
+    "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+    "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "seymour",
+     "game": "Seymour Goes to Hollywood",
+     "doc": "seymour.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "930993a3e01a22e7ef6f0348086ac201",
+      "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+      "loading": "d6515946456b408a635866f6cecaf019",
+      "option_orig": "05d7a642038dda59603a14fdc1496193",
+      "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+      "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
      }
     }
    ]

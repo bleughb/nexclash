@@ -1,0 +1,490 @@
+{
+ "name": "space_harrier",
+ "order": 280,
+ "game": "Space Harrier",
+ "doc": "space_harrier.md",
+ "engine": "space_harrier",
+ "representative": false,
+ "reference": "space_harrier",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "Space Harrier (1986)(Elite Systems).z80",
+   "md5": "016f0165b184de742cd25977efa06bfe",
+   "path": "space_harrier/Space Harrier (1986)(Elite Systems).z80"
+  },
+  "recordings": [
+   {
+    "name": "spaceharrier.rzx",
+    "md5": "fdea3c56426094b94c3d259a3c1c3421",
+    "path": "space_harrier/spaceharrier.rzx"
+   },
+   {
+    "name": "redefine.rzx",
+    "md5": "48bcc152959358489a55893b16238623",
+    "path": "space_harrier/redefine.rzx"
+   }
+  ],
+  "recording_start": {
+   "name": "space_harrier.z80",
+   "md5": "b4314905f2d391b4a9ffa965a543062d",
+   "path": "space_harrier/space_harrier.z80"
+  },
+  "tapes": [
+   {
+    "set": "elite_systems",
+    "files": [
+     {
+      "name": "Space Harrier (1986)(Elite Systems).tzx",
+      "md5": "ce9361970e6a05db043656a5baf34022",
+      "path": "space_harrier/Space Harrier (1986)(Elite Systems).tzx"
+     }
+    ]
+   }
+  ],
+  "screen": {
+   "name": "loading.scr",
+   "md5": "61b6ff375cc648d4b36236437597ba1d",
+   "path": "space_harrier/loading.scr"
+  },
+  "pokes": {
+   "name": "Space Harrier (1986)(Elite Systems).pok",
+   "md5": "590387091d89c33f3c63b14c1761e574",
+   "path": "space_harrier/Space Harrier (1986)(Elite Systems).pok"
+  }
+ },
+ "modules": [
+  "z80tonex",
+  "nextboot",
+  "nxc",
+  "machine",
+  "rzx",
+  "simpool",
+  "space_harrier",
+  "space_harrier_atlas",
+  "hard_drivin",
+  "space_harrier_paint"
+ ],
+ "own_modules": [
+  "space_harrier",
+  "space_harrier_atlas",
+  "space_harrier_paint"
+ ],
+ "data": [
+  "asm/space_harrier_boot.asm",
+  "docs/profiles/space_harrier.json",
+  "asm/space_harrier_renderer.asm",
+  "docs/profiles/space_harrier_atlas.json",
+  "docs/profiles/space_harrier_play.json",
+  "asm/space_harrier_cached.asm",
+  "asm/space_harrier_draw_time.inc",
+  "docs/profiles/space_harrier_cached.json",
+  "asm/space_harrier_painted.asm",
+  "docs/profiles/space_harrier_painted.json",
+  "docs/profiles/space_harrier_paint.json"
+ ],
+ "rebuild": null,
+ "verify": null,
+ "outputs": {},
+ "repro": [],
+ "status": {
+  "title": "Space Harrier",
+  "engine_col": "Direct road and depth-ordered figures (space_harrier.md)",
+  "build": "1.1 published. The 1.2 test copy includes the final winged eye and jellyfish painting and all six coloured shot sizes.",
+  "software": "1.2 matched every 1.0 default output and 27,239 recorded draws. All 45 timed runs and their thirds pass. 56 of 900 long-run 20-update windows exceed 2%.",
+  "hardware": "KS3 (System/Next 26.11a): 1.1 Enhanced (second painting pass) played by the owner 2026-11-29, looks good; 1.0 good",
+  "next": "Hardware play of 1.2 is pending. Full-colour loading art is ready for the separate NXC loader change.",
+  "evidence": {
+   "functional": {
+    "level": "host",
+    "scope": "Cached atlas. Two separate OverSpec replays of all 27,239 recorded draws. Each matched 10,094,840 ordered screen reads and all native ULA bytes. One carried both pattern halves, attributes, palette, prior slots and lookup state across 27,238 transitions and 819 generation changes.",
+    "artifact": "round3-atomic-draws.txt and round3-atomic-transitions.txt in the pilot"
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "All eight diagnostic trainer selections rebuilt the expected banks and tape SCR and reached play through the OverSpec menu. All eight loading captures matched the picture and loader progress text. All eight reconstructed games exercised finite or infinite lives and single or repeated shots in 2,800 frames apiece. Forty recorded boss checksum branches passed.",
+    "artifact": "round3-atomic-transport.txt, round3-atomic-menus.txt, round3-atomic-loading.txt, round3-atomic-trainers.txt and round3-atomic-boss.txt in the pilot"
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "JNext. All 34 original stage tests pass. At 600 updates, every third passes on 15 stages and two input sequences. Stage 6 seed 2 busy third +0.96%. Its updates 441 to 460 are 4.67% slow. Stage 15 seed 1 updates 41 to 60 are 3.62% fast. Maximum added interrupt gap 0.00125 ms.",
+    "artifact": "round3-atomic-matrix.txt and round3-atomic-cost.txt in the pilot"
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "Each of those replays compared 1,338,851,328 pixels against the ownership oracle. No mismatches. In 45,000 uninterrupted retail frames, all 20,776 presents completed in the border by line 310. Zero flicker findings in 300 retail frames.",
+    "artifact": "round3-atomic-transitions.txt, round3-atomic-border.txt and round3-atomic-flicker.txt in the pilot"
+   },
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
+ },
+ "checks": [
+  "asm2profile:space_harrier",
+  "asm2profile:space_harrier_atlas",
+  "asm2profile:space_harrier_cached",
+  "asm2profile:space_harrier_painted"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/space_harrier.md#cached-atlas-timing"
+   ],
+   "coverage": "15 stages, two independent 600-update sequences and all 15 original 240-update starts.",
+   "result": "All thirds within 2%. Of the 900 long-run windows, 48 exceed 2%."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/space_harrier.md#dependency-investigation",
+    "games/space_harrier.md#feasibility"
+   ],
+   "coverage": "Full archive and 72-frame redefine recording. Retail free play covers death.",
+   "result": "Native stores and readback retained. 74758 covered samples superseded by text. 820 graphics job/level invalidations gave zero stale atlas hits."
+  },
+  "decision": "1.2 software-verified test copy. The strict short-window pace check remains open.",
+  "next_experiment": "Reduce the measured phase error at the original EI and sound return. Recheck both ends of the 20-update window distribution."
+ },
+ "techniques": [
+  {
+   "application": "space_harrier.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "The halt at $B994 and the $950E render interval before EI.",
+   "phases": []
+  },
+  {
+   "application": "space_harrier.removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "The renderer called from $BA76.",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "space_harrier.pacing",
+   "check": "time.component-budget",
+   "status": "fail",
+   "scope": "Pre-EI owner_byte plus pack_pair path, JNext stage-14 witness. Excess 412378 master ticks before display work.",
+   "evidence": "games/space_harrier.md#pacing-measurement"
+  },
+  {
+   "application": "space_harrier.removal",
+   "check": "state.rzx-differential",
+   "status": "partial",
+   "scope": "Skipping $950E gave zero matching results in 87 trials. Every trial reached the probe runaway/input limit.",
+   "evidence": "games/space_harrier.md#dependency-investigation"
+  },
+  {
+   "application": "space_harrier.pacing",
+   "check": "time.component-budget",
+   "status": "pass",
+   "scope": "Stage 14 frame 48497 on the live DMA build. The native draw to EI took 956928 master ticks versus 940021 patched. The release pace gate separately fails in stage 6.",
+   "evidence": "games/space_harrier.md#live-atlas"
+  }
+ ],
+ "diagnostic": {
+  "release": false,
+  "nxc_md5": "05b21b2d12e579d8bf8a019b553c70a8",
+  "bare_md5": "73e5c68a48e7e753b977993c6e785822",
+  "scope": "Trainer and loading-screen packaging. Original ULA renderer.",
+  "script": "probe_package.py in the pilot evidence folder"
+ },
+ "atlas_diagnostic": {
+  "release": false,
+  "nxc_md5": "0fba480fb6e09f90271797f63bbec23d",
+  "bare_md5": "bc199d25125ec20181f4759f81825740",
+  "scope": "Ahead-of-time native atlas and sparse text overlays. Timing limits exceeded.",
+  "script": "python -m nexclash.space_harrier RETAIL.z80 -o diagnostic.nxc",
+  "soak": "15 emulated minutes on JNext, retail seed 1. No freeze, loop or crash in either run. Build 1691 and stock 1688 distinct pictures from 1801 samples.",
+  "flicker": "300 frames, 150 game updates, zero out-of-step frames, vanishings, one-frame attribute flashes or picture transients."
+ },
+ "shared_data": [
+  "asm/lib/hlib_pace.asm"
+ ],
+ "cached_atlas_diagnostic": {
+  "release": false,
+  "bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
+  "nxc_md5": "3482c24784c6b194bb5a708688e23a64",
+  "script": "python -m nexclash.space_harrier RETAIL.z80 --cached -o diagnostic.nxc",
+  "evidence": "games/space_harrier.md#cached-atlas-timing",
+  "soak": "JNext retail seed 1. Fifteen emulated minutes each. No freeze, loop or crash. Build 1721 distinct pictures in 1801 samples, original 1688."
+ },
+ "test_copy_1_1": {
+  "release": false,
+  "rebuild": "python -m nexclash.space_harrier <TOSEC snapshot> --enhanced -o \"Space Harrier.nxc\"",
+  "scope": "Owner\u2019s 18:52 third painting pass, erasures shared across all views and black outlines protected. Rebuild, importer, software replay, display, menu and soak.",
+  "painting_sha256": "198ad5fc5933614c0c9e5cd4a640773e5ca0a9fdc10e2c45b5c2462d601ffd0b",
+  "nxc_sha256": "b1987aca69345e05a959553a1efa41007eb2320280a2f405fac4e242b560e510",
+  "nxc_md5": "aeb3332772432e09463eeb15de219233",
+  "default_bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
+  "default_screened_md5": "b5cc0fffaf057152186ab08bd9dafefb",
+  "enhanced_bare_md5": "ef767456d60b9fa78267de2c146fbe66",
+  "enhanced_screened_md5": "598df1051e068b8cac0b857e6e0f1c14",
+  "menu_outputs": 24,
+  "draws": 27239,
+  "screen_pixels_per_replay": 1338851328,
+  "screen_reads_per_replay": 10094840,
+  "stage_captures": 15,
+  "flicker_frames": 300,
+  "soak_frames": 45000,
+  "short_window_gate": "Open. 59 of 900 long-run windows exceed 2%.",
+  "hardware": "Owner played the second-pass build on a Next. Third-pass hardware play is pending.",
+  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-5.md",
+  "checked": {
+   "deps": {
+    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+    "asm/space_harrier_boot.asm": "51c2fa35820af940",
+    "asm/space_harrier_cached.asm": "ae891c8201c964e3",
+    "asm/space_harrier_draw_time.inc": "1aa998f8aa742ab2",
+    "asm/space_harrier_painted.asm": "6578134663baa9bf",
+    "asm/space_harrier_renderer.asm": "7f9d0392fec638c2",
+    "docs/profiles/space_harrier.json": "5bfe85392738598e",
+    "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
+    "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
+    "docs/profiles/space_harrier_paint.json": "ead03d3b8c6cbd6a",
+    "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
+    "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
+    "nexclash.py": "2ac99cf4fa2917e5",
+    "nexclash/analyse.py": "6f5b53f1eef456ac",
+    "nexclash/build.py": "e632a2f1f49c8be6",
+    "nexclash/coloursheet.py": "485b2bb1d7e30784",
+    "nexclash/dizzy5.py": "1123c301b84e7cbc",
+    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+    "nexclash/dma.py": "b2bdb6ac2a1d5981",
+    "nexclash/dma_check.py": "00d9acf9992a2488",
+    "nexclash/engines.py": "b24e01a406607173",
+    "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+    "nexclash/hooklib.py": "2c99cebaa18a206a",
+    "nexclash/hookprofile.py": "cac1335153f15daa",
+    "nexclash/identify.py": "578e73ef2ca90c6a",
+    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+    "nexclash/machine.py": "f681f6d4710f2169",
+    "nexclash/master_palette.py": "9a39a8a03ea8367a",
+    "nexclash/nextboot.py": "f67deed5c0603d2a",
+    "nexclash/nxc.py": "085c53b25bb6b406",
+    "nexclash/nxcout.py": "30fce34750b0313b",
+    "nexclash/recolour.py": "9c26165e33697acc",
+    "nexclash/recorder.py": "beda3d9e2cc08ed3",
+    "nexclash/records.py": "6401367eddcf12a0",
+    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+    "nexclash/rzx.py": "90008c9ca09c51bc",
+    "nexclash/simpool.py": "73ed4a6afdf8df3c",
+    "nexclash/simrun.py": "17926b1a6f6a26e0",
+    "nexclash/space_harrier.py": "04252362f000f98a",
+    "nexclash/space_harrier_atlas.py": "d98299dc622b534e",
+    "nexclash/space_harrier_paint.py": "754bf61264b82aca",
+    "nexclash/sprites.py": "899f635303b25706",
+    "nexclash/userflow.py": "6779aabcf5d969cf",
+    "nexclash/verify.py": "e49b2afbdf721760",
+    "nexclash/z80n.py": "7843b0da444ced1d",
+    "nexclash/z80tonex.py": "b1466a71781976fa",
+    "skoolkit": "10.1",
+    "pillow": "13.0.0",
+    "recipe": "c7ecbb2f3e16de05",
+    "rom": "sinclair"
+   },
+   "date": "2026-11-29",
+   "evidence_manifest_sha256": "55f3a5e9b591537fc357c54e8c8d9b8e6379ba3613f2133bd87e52bd488e9238"
+  },
+  "verified": {
+   "deps": {
+    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+    "asm/space_harrier_boot.asm": "51c2fa35820af940",
+    "asm/space_harrier_cached.asm": "ae891c8201c964e3",
+    "asm/space_harrier_draw_time.inc": "1aa998f8aa742ab2",
+    "asm/space_harrier_painted.asm": "6578134663baa9bf",
+    "asm/space_harrier_renderer.asm": "7f9d0392fec638c2",
+    "docs/profiles/space_harrier.json": "5bfe85392738598e",
+    "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
+    "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
+    "docs/profiles/space_harrier_paint.json": "ead03d3b8c6cbd6a",
+    "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
+    "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
+    "nexclash.py": "2ac99cf4fa2917e5",
+    "nexclash/analyse.py": "6f5b53f1eef456ac",
+    "nexclash/build.py": "e632a2f1f49c8be6",
+    "nexclash/coloursheet.py": "485b2bb1d7e30784",
+    "nexclash/dizzy5.py": "1123c301b84e7cbc",
+    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+    "nexclash/dma.py": "b2bdb6ac2a1d5981",
+    "nexclash/dma_check.py": "00d9acf9992a2488",
+    "nexclash/engines.py": "b24e01a406607173",
+    "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+    "nexclash/hooklib.py": "2c99cebaa18a206a",
+    "nexclash/hookprofile.py": "cac1335153f15daa",
+    "nexclash/identify.py": "578e73ef2ca90c6a",
+    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+    "nexclash/machine.py": "f681f6d4710f2169",
+    "nexclash/master_palette.py": "9a39a8a03ea8367a",
+    "nexclash/nextboot.py": "f67deed5c0603d2a",
+    "nexclash/nxc.py": "085c53b25bb6b406",
+    "nexclash/nxcout.py": "30fce34750b0313b",
+    "nexclash/recolour.py": "9c26165e33697acc",
+    "nexclash/recorder.py": "beda3d9e2cc08ed3",
+    "nexclash/records.py": "6401367eddcf12a0",
+    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+    "nexclash/rzx.py": "90008c9ca09c51bc",
+    "nexclash/simpool.py": "73ed4a6afdf8df3c",
+    "nexclash/simrun.py": "17926b1a6f6a26e0",
+    "nexclash/space_harrier.py": "04252362f000f98a",
+    "nexclash/space_harrier_atlas.py": "d98299dc622b534e",
+    "nexclash/space_harrier_paint.py": "754bf61264b82aca",
+    "nexclash/sprites.py": "899f635303b25706",
+    "nexclash/userflow.py": "6779aabcf5d969cf",
+    "nexclash/verify.py": "e49b2afbdf721760",
+    "nexclash/z80n.py": "7843b0da444ced1d",
+    "nexclash/z80tonex.py": "b1466a71781976fa",
+    "skoolkit": "10.1",
+    "pillow": "13.0.0",
+    "recipe": "c7ecbb2f3e16de05",
+    "rom": "sinclair"
+   },
+   "date": "2026-11-29",
+   "evidence_manifest_sha256": "55f3a5e9b591537fc357c54e8c8d9b8e6379ba3613f2133bd87e52bd488e9238"
+  }
+ },
+ "test_copy_1_2": {
+  "release": false,
+  "rebuild": "python -m nexclash.space_harrier <TOSEC snapshot> --enhanced -o \"Space Harrier.nxc\"",
+  "scope": "Final 19:50 winged eye and jellyfish erasures with the coloured shot on all stages. Separate Layer 2 loading assets.",
+  "owner_sha256": "0f4e7624bb4dfd38ebdf19a526cd24da54efd163acdb747f31c5f28d7dbcc29d",
+  "owner_marks": 2064,
+  "native_erasures": 877,
+  "refused_marks": 0,
+  "painting_sha256": "39bb50c3ccce19bc6d435ac1dcfac5cdd8c4ac624c12a631ad7c69260e68e97d",
+  "nxc_sha256": "f4f5f8bc4c4530a6f0fc412e4a0959b17ef0b5fef24fe7c6486e6631295675db",
+  "nxc_md5": "b91224643ea8e01a4f55c2f3da6af49e",
+  "default_bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
+  "default_screened_md5": "b5cc0fffaf057152186ab08bd9dafefb",
+  "enhanced_bare_md5": "d185d1c9a76a5e837f972d80792ffdf5",
+  "enhanced_screened_md5": "b9531130093c9f3d5f3189d76758c66d",
+  "menu_outputs": 24,
+  "draws": 27239,
+  "screen_pixels_per_replay": 1338851328,
+  "screen_reads_per_replay": 10094840,
+  "stage_captures": 15,
+  "stages_with_visible_shot": 13,
+  "flicker_frames": 300,
+  "soak_frames": 45000,
+  "layer2_pixels_sha256": "da6606953629e24bc1eafb67867175d118cec0a98bc69d9901bae085698d43ea",
+  "layer2_palette_sha256": "88021aab3d9ace7170cd7aed0fce86f42247f768dcefefe9a47da8a316be45f6",
+  "short_window_gate": "Open. 56 of 900 long-run windows and 12 of 180 short-run windows exceed 2%.",
+  "hardware": "1.2 hardware play pending.",
+  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-7.md",
+  "checked": {
+   "deps": {
+    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+    "asm/space_harrier_boot.asm": "51c2fa35820af940",
+    "asm/space_harrier_cached.asm": "ae891c8201c964e3",
+    "asm/space_harrier_draw_time.inc": "1aa998f8aa742ab2",
+    "asm/space_harrier_painted.asm": "6578134663baa9bf",
+    "asm/space_harrier_renderer.asm": "7f9d0392fec638c2",
+    "docs/profiles/space_harrier.json": "5bfe85392738598e",
+    "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
+    "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
+    "docs/profiles/space_harrier_paint.json": "4618a7a9c260ea18",
+    "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
+    "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
+    "nexclash.py": "2ac99cf4fa2917e5",
+    "nexclash/analyse.py": "6f5b53f1eef456ac",
+    "nexclash/build.py": "e632a2f1f49c8be6",
+    "nexclash/coloursheet.py": "485b2bb1d7e30784",
+    "nexclash/dizzy5.py": "1123c301b84e7cbc",
+    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+    "nexclash/dma.py": "b2bdb6ac2a1d5981",
+    "nexclash/dma_check.py": "00d9acf9992a2488",
+    "nexclash/engines.py": "b24e01a406607173",
+    "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+    "nexclash/hooklib.py": "2c99cebaa18a206a",
+    "nexclash/hookprofile.py": "cac1335153f15daa",
+    "nexclash/identify.py": "578e73ef2ca90c6a",
+    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+    "nexclash/machine.py": "f681f6d4710f2169",
+    "nexclash/master_palette.py": "9a39a8a03ea8367a",
+    "nexclash/nextboot.py": "f67deed5c0603d2a",
+    "nexclash/nxc.py": "085c53b25bb6b406",
+    "nexclash/nxcout.py": "30fce34750b0313b",
+    "nexclash/recolour.py": "9c26165e33697acc",
+    "nexclash/recorder.py": "beda3d9e2cc08ed3",
+    "nexclash/records.py": "6401367eddcf12a0",
+    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+    "nexclash/rzx.py": "90008c9ca09c51bc",
+    "nexclash/simpool.py": "73ed4a6afdf8df3c",
+    "nexclash/simrun.py": "17926b1a6f6a26e0",
+    "nexclash/space_harrier.py": "7b3099324fbd7bd9",
+    "nexclash/space_harrier_atlas.py": "d98299dc622b534e",
+    "nexclash/space_harrier_paint.py": "5fe24bb7189a8aed",
+    "nexclash/sprites.py": "899f635303b25706",
+    "nexclash/userflow.py": "6779aabcf5d969cf",
+    "nexclash/verify.py": "e49b2afbdf721760",
+    "nexclash/z80n.py": "7843b0da444ced1d",
+    "nexclash/z80tonex.py": "b1466a71781976fa",
+    "skoolkit": "10.1",
+    "pillow": "13.0.0",
+    "recipe": "c7ecbb2f3e16de05",
+    "rom": "sinclair"
+   },
+   "date": "2026-11-29",
+   "evidence_manifest_sha256": "1c55fb8d2b63fb59b6a5dc6b49f1e9f186638f2bb0ec978d603958407f095e0d"
+  },
+  "verified": {
+   "deps": {
+    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+    "asm/space_harrier_boot.asm": "51c2fa35820af940",
+    "asm/space_harrier_cached.asm": "ae891c8201c964e3",
+    "asm/space_harrier_draw_time.inc": "1aa998f8aa742ab2",
+    "asm/space_harrier_painted.asm": "6578134663baa9bf",
+    "asm/space_harrier_renderer.asm": "7f9d0392fec638c2",
+    "docs/profiles/space_harrier.json": "5bfe85392738598e",
+    "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
+    "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
+    "docs/profiles/space_harrier_paint.json": "4618a7a9c260ea18",
+    "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
+    "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
+    "nexclash.py": "2ac99cf4fa2917e5",
+    "nexclash/analyse.py": "6f5b53f1eef456ac",
+    "nexclash/build.py": "e632a2f1f49c8be6",
+    "nexclash/coloursheet.py": "485b2bb1d7e30784",
+    "nexclash/dizzy5.py": "1123c301b84e7cbc",
+    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+    "nexclash/dma.py": "b2bdb6ac2a1d5981",
+    "nexclash/dma_check.py": "00d9acf9992a2488",
+    "nexclash/engines.py": "b24e01a406607173",
+    "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+    "nexclash/hooklib.py": "2c99cebaa18a206a",
+    "nexclash/hookprofile.py": "cac1335153f15daa",
+    "nexclash/identify.py": "578e73ef2ca90c6a",
+    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+    "nexclash/machine.py": "f681f6d4710f2169",
+    "nexclash/master_palette.py": "9a39a8a03ea8367a",
+    "nexclash/nextboot.py": "f67deed5c0603d2a",
+    "nexclash/nxc.py": "085c53b25bb6b406",
+    "nexclash/nxcout.py": "30fce34750b0313b",
+    "nexclash/recolour.py": "9c26165e33697acc",
+    "nexclash/recorder.py": "beda3d9e2cc08ed3",
+    "nexclash/records.py": "6401367eddcf12a0",
+    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+    "nexclash/rzx.py": "90008c9ca09c51bc",
+    "nexclash/simpool.py": "73ed4a6afdf8df3c",
+    "nexclash/simrun.py": "17926b1a6f6a26e0",
+    "nexclash/space_harrier.py": "7b3099324fbd7bd9",
+    "nexclash/space_harrier_atlas.py": "d98299dc622b534e",
+    "nexclash/space_harrier_paint.py": "5fe24bb7189a8aed",
+    "nexclash/sprites.py": "899f635303b25706",
+    "nexclash/userflow.py": "6779aabcf5d969cf",
+    "nexclash/verify.py": "e49b2afbdf721760",
+    "nexclash/z80n.py": "7843b0da444ced1d",
+    "nexclash/z80tonex.py": "b1466a71781976fa",
+    "skoolkit": "10.1",
+    "pillow": "13.0.0",
+    "recipe": "c7ecbb2f3e16de05",
+    "rom": "sinclair"
+   },
+   "date": "2026-11-29",
+   "evidence_manifest_sha256": "1c55fb8d2b63fb59b6a5dc6b49f1e9f186638f2bb0ec978d603958407f095e0d"
+  }
+ }
+}

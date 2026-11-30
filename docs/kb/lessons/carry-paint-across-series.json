@@ -1,0 +1,50 @@
+{
+ "id": "lesson.carry-paint-across-series",
+ "kind": "owner-rule",
+ "claim": "A figure painted in one game of a series is carried to the others by bitmap (exact, then shifted, mirrored or near) and the Enhanced set built at once; only what is left goes on a sheet.",
+ "limit": "Near frames take paint only where pixel kinds agree. A figure left on the ULA needs an engine change. A 'reuses X's paint' note can be wrong: check the build's colour sets.",
+ "evidence": [
+  {
+   "game": "games/fantasy_world_dizzy.md",
+   "text": "Treasure Island's Enhanced Dizzy carried to Fantasy World, Magicland and Prince of the Yolkfolk (39 of 39 frames byte-identical), Spellbound (28 of 37 by alignment), Crystal Kingdom (13 of 21 sources) and Dizzy 1 (39 by alignment); the note that 3, 4 and 6 already reused it was wrong.",
+   "quote": "the owner's note \"3, 4, 6 already reuse Treasure Island's paint\" was wrong",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/crystal_kingdom_dizzy.md",
+   "text": "Crystal Kingdom's Dizzy, composed in a buffer from 21 table entries: 13 carried from Treasure Island's Enhanced Dizzy, 6 Dizzy poses left to paint; 2 entries are not Dizzy frames (painting sheet, 2026-11-30).",
+   "quote": "13 of 21 sources carried (7 pixel for pixel, 6 with 2-4 pixels at the default)",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/spellbound_dizzy.md",
+   "text": "Spellbound: 28 of 37 frames carried by alignment, the wider outline kept black, 8 poses left to paint.",
+   "quote": "Spellbound's frames are Treasure Island's drawings with a wider outline and 8 new poses",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/dizzy_ultimate_cartoon_adventure.md",
+   "text": "Dizzy 1: all 39 frames carried by alignment (no outer outline), 196 of 6,776 pixels at the default; it replaced the game's own yellow Enhanced Dizzy.",
+   "quote": "Dizzy 1's Dizzy is Treasure Island's drawing without the outer outline",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "next_check": "Before an Enhanced set: compare the game's figure bitmaps with every painted set of its series (nexclash.dizzy_series.carry for TID-format frames).",
+ "enforced_by": [
+  "nexclash.dizzy_series.carry"
+ ],
+ "words": [
+  "paint",
+  "carry",
+  "series",
+  "bitmap",
+  "enhanced",
+  "reuse",
+  "dizzy",
+  "sequel"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -1,0 +1,216 @@
+{
+ "game": "platoon",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "6c5cf69d1872d27b62e00b6e5d778eaf",
+  "rzx": [
+   "fa8265948008552111434ce50443e336"
+  ],
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 38624,
+ "model": "Three swappable play overlays. Masked figures feed stack-driven screen copiers.",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 30699,
+ "source_buffers": {},
+ "coverage_gaps": 9,
+ "plain": {
+  "file": "platoon.nex",
+  "tail": "FAILED: snapshot with SP=0xFFFA in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "Intake. Plain diagnostic only.",
+ "routines": [
+  {
+   "routine": 26571,
+   "role": "plotter",
+   "pixel_bytes": 9854720,
+   "attr_bytes": 1235963,
+   "block_copy_bytes": 6910,
+   "calls": 200062,
+   "T_median": 95,
+   "fingerprint": {
+    "n": 6,
+    "full": "8238f066c7",
+    "win": [
+     "8238f066c7"
+    ]
+   },
+   "callers": 41
+  },
+  {
+   "routine": 30383,
+   "role": "plotter",
+   "pixel_bytes": 3454464,
+   "attr_bytes": 435255,
+   "block_copy_bytes": 13820,
+   "calls": 1,
+   "fingerprint": {
+    "n": 48,
+    "full": "ceba670883",
+    "win": [
+     "0beb4fdab9",
+     "10f3beb772",
+     "120e194621",
+     "13a5553806",
+     "148d1f378f",
+     "1c319462ee",
+     "2a18ea5660",
+     "2b7f30dc2b",
+     "33ebd8f911",
+     "34bb6e384c",
+     "3bc3effe58",
+     "491610e8c2",
+     "4bdde686a0",
+     "4d5d22985b",
+     "4ef877aa58",
+     "5093878ab1",
+     "52947037b8",
+     "52f982a2b6",
+     "5334dfa366",
+     "5778fd5b14",
+     "5fb6c60323",
+     "605138b7d7",
+     "6bcdcfbacb",
+     "7360882599",
+     "75ee31603d",
+     "7b359663c3",
+     "8d55ac153c",
+     "9611d1184c",
+     "9b3617f4bf",
+     "a5bf567dfb",
+     "abbfb9e595",
+     "abf805feef",
+     "bbbc9653f1",
+     "bd38bf255e",
+     "c679b3c53a",
+     "cb7767b2c7",
+     "cbbddd918c",
+     "ccfb98a60e",
+     "e3fd507022",
+     "f25a07cfdb",
+     "f83dcc3163",
+     "f9c6f07b8c",
+     "fa45b3bd2e"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 27722,
+   "role": "plotter",
+   "pixel_bytes": 1526360,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 190795,
+   "T_median": 260,
+   "fingerprint": {
+    "n": 44,
+    "full": "94bbcdd6c5",
+    "win": [
+     "03b2c78adf",
+     "64de5e1212",
+     "6b119e57b9",
+     "a1cb278aae",
+     "a1f61623e0",
+     "c50af8dd74",
+     "d98e4211d3",
+     "db1753b875",
+     "df81a7efaa",
+     "e42b62a808",
+     "fe16f0d771"
+    ]
+   },
+   "callers": 4
+  },
+  {
+   "routine": 26834,
+   "role": "plotter",
+   "pixel_bytes": 1238016,
+   "attr_bytes": 155392,
+   "block_copy_bytes": 13820,
+   "calls": 16371,
+   "T_median": 125,
+   "fingerprint": {
+    "n": 14,
+    "full": "a5e753bb03",
+    "win": [
+     "1011ccbacb",
+     "1e10030bee",
+     "215c6c5420",
+     "7128ccc34b",
+     "766ef2c940",
+     "8a0776a618",
+     "90ef75b38b",
+     "b4ff917207",
+     "e142e0805d"
+    ]
+   },
+   "callers": 47
+  },
+  {
+   "routine": 26014,
+   "role": "plotter",
+   "pixel_bytes": 221344,
+   "attr_bytes": 0,
+   "block_copy_bytes": 221344,
+   "calls": 6917,
+   "T_median": 1767,
+   "fingerprint": {
+    "n": 46,
+    "full": "59a02f1906",
+    "win": [
+     "00877a30f7",
+     "140334c59e",
+     "2c02462e01",
+     "361704524d",
+     "3aef6a89f6",
+     "3fb8f7164f",
+     "42fcccd6bf",
+     "4a54459e06",
+     "53f5e9d50b",
+     "544d904095",
+     "55f8172c33",
+     "5911051e6f",
+     "5d9142fefc",
+     "65cf16b01c",
+     "67c006b019",
+     "6f5d59827b",
+     "6fc299d1f9",
+     "7740baa3d3",
+     "795766191f",
+     "8a7a455bf4",
+     "8dfcdb0430",
+     "966016e565",
+     "b22afdffd6",
+     "b47c91dba8",
+     "b73b34f675",
+     "b918e3a1c3",
+     "be4eab51d0",
+     "c465b4889c",
+     "c61ebd1e80",
+     "cede765ca2",
+     "daacfb30d3",
+     "e71e75fc5a",
+     "ed2421e2d7",
+     "edba789333",
+     "ff14aeb316",
+     "ff1dd02c13"
+    ]
+   },
+   "callers": 3
+  }
+ ],
+ "title": "Platoon",
+ "notes": [
+  "0x67CB looks up a word and does not plot. Split figure coverage by the selector at 0x704B."
+ ]
+}

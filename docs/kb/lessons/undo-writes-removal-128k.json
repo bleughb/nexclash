@@ -1,0 +1,31 @@
+{
+ "id": "lesson.undo-writes-removal-128k",
+ "kind": "method",
+ "claim": "To test if a plotter's screen writes are display-only on a 128K recording, undo each write right after it runs: the recorded instruction stream stays, so a reader shows as a desync or a RAM difference.",
+ "limit": "Only the paths the recording takes (lesson.display-only-scope); needs a negative control on writes a known reader uses.",
+ "evidence": [
+  {
+   "game": "games/seymour.md",
+   "text": "Object draws' pixel writes and screen colour fills undone: 94 of 94 episodes identical, 72,525 writes undone; the same writes undone on room scenery: 2 of 2 episodes leave the recording (the floor test reads scenery).",
+   "quote": "identical, 72,525 writes undone. Negative control (the same writes undone on room-scenery draws",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "facts": {
+  "machine": "128K",
+  "draw": "direct"
+ },
+ "next_check": "A 128K mode for tools/probes/routine_skip.py (48K only) that undoes writes instead of skipping the CALL.",
+ "words": [
+  "removal",
+  "display-only",
+  "undo write",
+  "128K",
+  "screen readers",
+  "negative control"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
