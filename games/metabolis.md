@@ -2,7 +2,11 @@
 
 ## Next session
 
-Stage 2, owner test copy. Round 10 composes overlaps from the live bitmap as the original's XOR plot shows them. The owner menu patch comes from `python -m nexclash.metabolis GAME.z80 -o Metabolis.nxc` (the tape picture `metabolis.scr` beside the game). Open: one platform crossing (archive cut 22,438) shows 4 wrong composed samples in 2 of 31 frames; the release record, registry entry, full verify and stamp.
+Published as nxc 1.0 (jattree/nxc 36f4d3c), the round 10 build; the owner played it on a ZX Spectrum Next (KS3), 2026-11-29: good. The menu patch comes from `python -m nexclash.metabolis GAME.z80 -o Metabolis.nxc` (`metabolis.scr` beside the game). Record metabolis (below) rebuilds it from main. Open: one platform crossing (archive cut 22,438) shows 4 wrong composed samples in 2 of 31 frames; the pilot's checks as metabolis.verify, then a verify recipe and stamp.
+
+## Record (2026-11-30)
+
+docs/records/metabolis.json: `nexclash.py auto` (registered in engines.py) builds `metabolis_sprites.nex` (f120facd) and, with `metabolis.scr` beside the snapshot, `metabolis_sprites_loading.nex` (276d0146), the published 1.0 byte for byte (metabolis.build: the patch, automap off, the screen; package() uses it). auto checks the boot, the two trainer bytes and the loading build's banks, and 3 of 3 negative controls are caught (a changed site byte refused, one game byte off fails the boot check, a trainer byte fails the unit test). No differential verify in the toolkit: metabolis.verify reports that as a failure, so the record lists the recordings but has no verify recipe.
 
 ## Inputs and plain boot
 
@@ -105,11 +109,7 @@ Round 3 batched the plotter (a CFF3 fetch from 307 to 85 T-states) and kept all 
 
 ## Round 4
 
-At E010 in frame 97 the original fill took 18 T-states per cell and the round 3 hook took 293.375. Enabling the hooks there gave 17 updates in 1,050 frames and an end screen at 803. Waiting for the original fill gave 73 updates. The original gave 69. An interrupt was missed at EC38 during IM2 setup.
-
-DD2C and F20C updated both colour files by sweep. E00A used the original fill and a guarded native mask loop. Page 28 supplied pristine ROM. The wheel kept its original 256 rotations. D142 committed the drawn room before the next consumer. The TOSEC boot probe restored PC, SP, R and high ROM. The private playable start was E75C.
-
-Round 4 reached 4,175 of 7,344 archive updates. All 32,428 interrupts arrived. The first cumulative deficit was frame 3,477. Ten gaps of at least 1,000 frames consumed 13,969 frames. The cold opening matched 1,192 rows and 30 interrupts. Later attract wipes differed on 110 of 1,656 stack reads. The title differed on six of 138. Pickup first differed by 12 stack bytes at D6DB in frame 206. Contact, rising and wizard exit matched every measured stack window. All four trainer NEX files passed simulated NEXLOAD.
+Superseded by rounds 5 to 10. At E010 the round 3 hook took 293.375 T a cell against the original's 18, which changed whether the game died (17 updates against 69 in 1,050 frames); E00A went back to the original fill, DD2C and F20C to sweeps, D142 committed the room before its next consumer. 4,175 of 7,344 archive updates, first cumulative deficit at frame 3,477.
 
 ## Round 5
 
@@ -180,6 +180,8 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 
 ## Lessons
 
+- [local: the record (2026-11-30)] The owner's menu patch came from a module command, not auto, so no record could rebuild it; one build function behind both package() and auto gives the published bytes in both.
+
 - [local: whole-recording timing] Enabling the same hooks on either side of the first 768-cell fill changed whether the game died. Compare gameplay decisions and the first cumulative shortfall before assigning lost time to an end-screen effect.
 
 - [local: interrupt-stack masks] Returning SP and matching update totals still allowed 21 wrong title wipe masks. Compare corresponding exits on independent clocks, including the actual interrupt return PC, stack and speed.
@@ -216,3 +218,4 @@ All four reached death flag 3 at +354 frames by another route. Eight directed la
 
 - 2026-11-28. Round 8. First room and effects checked. Composed figure overlaps block release.
 - 2026-11-28. Round 9. Source XOR checked. Archive overlaps and timing block release.
+- 2026-11-30. Record metabolis: registered in engines.py, auto builds the published 1.0 byte for byte with boot, unit and negative checks; checked stamp.

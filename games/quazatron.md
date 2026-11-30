@@ -1,14 +1,14 @@
-# Quazatron (Hewson, 1986; 48K) - colourisation, engine not yet built (stages 0-1, emulator only)
+# Quazatron (Hewson, 1986; 48K) - colour engine, nxc 1.5 published
 
 ## Next session
-Stage: 4 (hardware + colour)    State: v1.2 published (jattree/nxc ea2a22f, the pilot clone's 9248a85), upstreamed
-2026-11-07 (engine refactor session 3). The engine now runs the shared pace library (hlib_pace, nested hooks) in place
-of its own limiter: v1.3, a review build only, not published (below, "Shared pace library"). Hardware: the owner
-played v1.3 on a real Next, 2026-11-17: played fine. Open: Centred view's edge cells (821 of 14,765 frames show a few pixels no
-view drew).
-Inputs (pilot run folder runs/quazatron, private): the archive's "Quazatron (1986)(Hewson Consultants)[aka
-Ziggurat].z80", md5 ac51eb58af87fdac9c0c7077db98c90a; recordings work/b1, b2, c1, s3/d1, u2, u3, s8/t5, r6, r7, r8.
-Start with: pilot runs/quazatron/HANDOFF-SESSION10.md; proofs: work/s10/runall10.sh (negs10.py), agg10.py.
+Stage: 4 (hardware + colour)    State: nxc 1.5 published (jattree/nxc 9beb056): the v1.3 engine (shared pace
+library) with the automap-off start and all 128 sprites hidden at set-up, both in main. Record quazatron (below)
+rebuilds all 16 selections from main byte for byte. Hardware: the owner played v1.3 on a real Next, 2026-11-17:
+played fine. Open: a toolkit verify (the colour model is the pilot's); Centred view's edge cells (821 of 14,765 frames
+show a few pixels no view drew).
+Inputs: reference folder quazatron, the archive's .z80 (md5 ac51eb58) and the ten proof recordings (pilot work/b1,
+b2, c1, s3/d1, u2, u3, s8/t5, r6, r7, r8) as quazatron-<run>.rzx. Proofs: pilot runs/quazatron work/s10/runall10.sh
+(negs10.py), agg10.py; v1.3: engine_refactor work/s5/qz runall19.sh.
 
 Techniques: `detect.buffer-layout-producer`, `detect.drawing-parameters`, `verify.model-reconstruction`,
 `verify.paint-follows-drawing`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
@@ -36,28 +36,20 @@ Droids are never occluded: a block = background + the droid's lists.
 ## Clash: kind D (one colour per deck), none
 Figures never change attributes. The owner's ask is colour, not a clash fix.
 
-## Design (proposal; a human would have decided: colours, Layer 2 over sprites)
-Colour shadow: a byte per pixel for the strip, the background, the blocks and the play area, holding the final
-Layer 2 value - paper pixels a colour from the drawing list's role (floor, wall, ramp, arrow panel, fringe, object,
-pad) in the deck's hue, droids a colour per type, ink pixels 0xE3 (transparent: the ULA shows them, black linework
-and the original's blue void unchanged). Layer 2 clipped to the 152-line play area, on at C05A, off at B2C9 and when
-the printer (B1FB) writes into the play area (static, transfer game). Mock-up: pilot out/quazatron_colour_mockup.png.
+## Design (stage 1 proposal, built as sessions 1-10)
+Paper pixels a colour from the drawing list's role (floor, wall, ramp, arrow panel, fringe, object, pad) in the
+deck's hue, droids painted per type, ink transparent (the ULA's black linework and blue void show). Layer 2 clipped to
+the 152-line play area, on at C05A, off at B2C9 and when the printer (B1FB) writes into it. Mock-up: pilot
+out/quazatron_colour_mockup.png.
 
 ## Pace facts
 Not frame-locked: each update ends with a delay DD80-DD91 of (6 - AF09) x 8 x 256 x 16 T (AF09 = droid blocks drawn).
 Any added hook time slows the game unless repaid. B07D is 33.5 % of frame time, C05A 130k T a call (26 calls in
 3,005 frames), B424 5.7 %. R is read in the ISR's path (LD A,R at 46513).
 
-## Build plan (2.5-3 sessions)
-1. Hooks: B07D as a clone of B07D/B07F in the hook page (same instructions at 28 MHz, the same stores to the
-   game's self-modified bytes, the mirror inline, the original's T per part counted, a pace window to that time);
-   post-hooks for C044, C1A5, C20D, B424, C05A and the 4 scroll moves paying into the debt; Layer 2 on/off; set-up
-   converts the stale buffers once (the strip's rows below a short column still hold the snapshot's bytes).
-2. Verifier: lockstep at every site, game memory and registers identical (hooks only read game memory), every
-   shadow byte = the model (work/cmodel.py), every-site clock matrix, negatives.
-3. JNext: pace (10 trials a scene from a probe in E656), flicker, soak, menu; .nxc with the archive's two cheats.
-4. v1.1 smooth scrolling: Layer 2 offset on the in-place moves, 2 px a frame toward the game's offset (one step of
-   lag), droids as sprites from the same offset.
+## Build plan
+Done in sessions 1-10 (Stage log, below): hooks with pace windows, the verifier (lockstep, the colour model
+work/cmodel.py, clock matrix, negatives), JNext pace / flicker / soak / menu, smooth scrolling, Centred view.
 
 ## Cheats (proven in the simulator, same inputs, work/cheats.py)
 Infinite Lives (58347-9 = JP 0xE0DC): the death path is entered and returns to play, no end screen. Infinite Power
@@ -69,12 +61,20 @@ ends. Neither asks for a value.
 0-3 of the first city and the transfer game reached. No bug found, so no fix is proposed.
 
 ## Open
-- (done 2026-11-06) The player and droid classes: keyed from the draw record (A320 byte 1 bit 7 = the player, byte 7
-  = the A000 type); SCOPE.md "Session 1: inventory".
 - Scenery lists of the other decks and cities: unknown lists fall back to the deck's floor tone.
-- Never run on hardware. JNext only.
+- Hardware: v1.3 played on a real Next (owner, 2026-11-17); 1.5 on a Tang board only.
+
+## Record (2026-11-30)
+- docs/records/quazatron.json: `nexclash.py auto` builds 17 .nex (no longer opt-in) and passes on their boot checks,
+  so the finish step starts each with automap off. `quazatron_mono.nex` 2d9d30d4 = the 1.5 base, `_colour` 9c9a9a46 =
+  Colour; `_fastscroll` / `_centred` / `_space` = the toggles. All 16 published selections equal main's builds.
+- 1.4 (automap) and 1.5 (all 128 sprites hidden) were patched into the .nxc; main has both (finish_outputs, 46f5842e).
+  The .nxc's nex_md5 still names the 1.3 base (2d50e9c2).
+- No toolkit verify: quazatron.verify needs the pilot's colour model ($QUAZATRON_MODEL), so the record has no verify
+  recipe; its recordings are the proof matrix's, kept for the port.
 
 ## Lessons
+- [local: the record's target (2026-11-30)] The .nxc's nex_md5 named the 1.3 base after the 1.4 and 1.5 patch rewrites; the target is what applying the patch gives, and an engine whose auto returned False never got nexclash.py's automap-off finish.
 - [local: this engine's history] A branch published from an older main is upstreamed by checking that main's copy of
   the engine equals the branch's base, then taking the branch's files and judging each main-only fix against them
   (#112 here: superseded by iffq); builds and the published .nxc compared byte for byte, the proof matrix rerun.
@@ -132,6 +132,7 @@ ends. Neither asks for a value.
 
 - 2026-11-07 shared engine refactor: the IFF read in qline / mvtick made safe (goal 1); 0 user rounds.
 - 2026-11-07 shared engine refactor session 3: v1.2 upstreamed (builds = the published .nxc, proof matrix rerun); 0 user rounds.
+- 2026-11-30 record quazatron: opt-in dropped, auto passes on boot checks (automap finish); main rebuilds all 16 nxc 1.5 selections byte for byte; checked stamp.
 ## Session 4 (2026-11-06): v1.1, Centred view (opt-in toggle; changes the game logic)
 - Trigger: the edge bursts (E1AF: 8 steps past x 9 / 247, y 24 / 151) never start (E1B3 -> JP E1EC). Before each update
   (E0DC: CALL c_pre, was CALL D5BB) c_pre, pure Z80 at 0x3CAC in the alt ROM image, takes ONE scroll step (the game's
