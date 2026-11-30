@@ -109,8 +109,8 @@
   "engine_col": "cauldron_2 (cauldron_2.md)",
   "build": "cauldron2-start_sprites.nex (7a506fdc): every play-area figure a hardware sprite over the game's XOR pixels, in its own colour (the game's, Cauldron's painting where the bitmap matches, else a proposal); the colour clash off the screen in an attribute delta the collision code still sees; the panel as drawn",
   "software": "replay IDENTICAL on both recordings (70,762 frames, 79,327 plots, 3.08M sprite pixels); unit cases on every graphic; 12 negatives caught; 16 cheat selections rebuild",
-  "hardware": "not tried",
-  "next": "The owner's test of 1.0 (test copy \"Cauldron II 1.0 test\"); the figure colours a proposal; the reference files into specnext.",
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc Cauldron II 1.0 (e387a35; checked by the owner in OverSpec 2026-11-30, good; the proposed colours approved, ghosts cyan). Open: 1.0 on a Spectrum Next; the reference files into specnext (held while specnext is public).",
   "evidence": {
    "functional": {
     "level": "integrated",
