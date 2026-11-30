@@ -39,6 +39,9 @@ k_bgroup EQU $c82b
 k_nnew  EQU $c82c
 k_nold  EQU $c82d
 k_row   EQU $c82e
+k_zx81  EQU $c830               ; the game's COLOUR option is ZX81 ($8AE0)
+k_gzx   EQU $c8d0               ; group -> its ZX81 group (built): bright white
+ZX81_GROUP EQU $e0              ; bright white ink on black: a bolt in ZX81
 k_c0    EQU $d000               ; hash of the figure list when a mixed
 k_c1    EQU $d100               ; tile's pattern was made (24 bits)
 k_c2    EQU $d200
@@ -1390,7 +1393,18 @@ figure_ready:
         jr nz,.kind
         ld a,(k_shimmer)
 .kind:  ld (k_fig),a
-        inc hl
+        ld a,(k_zx81)           ; the player chose black and white
+        or a
+        jr z,.colour
+        ld a,(k_fig)
+        swapnib
+        and 15
+        add a,low k_gzx
+        ld e,a
+        ld d,high k_gzx
+        ld a,(de)
+        ld (k_fig),a
+.colour:inc hl
         push hl
         pop ix
         ld hl,(destination)
@@ -1666,6 +1680,8 @@ compose_cell:
         jp z,.miss
         cp $d0
         jp z,.black
+        cp ZX81_GROUP           ; no coloured pieces: expand the cell
+        jp z,.miss
         push hl
         ld l,(iy+1)
         ld h,(iy+2)
@@ -1994,6 +2010,14 @@ activate_tracking:
         nextreg $40,16*13+1
         nextreg $41,0
         nextreg $41,0
+        nextreg $40,16*14+1     ; offset 14: bright white ink on black
+        nextreg $41,$ff
+        nextreg $41,0
+        ; Latch the game's COLOUR option for this game (set at CHOOSE).
+        ld a,($8ae0)
+        nextreg $56,KINDS_PAGE
+        ld (k_zx81),a
+        nextreg $56,0
         ld hl,late_sites
         ld b,12
 .site:  ld e,(hl)

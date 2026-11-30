@@ -95,6 +95,19 @@ class HysteriaPatch:
             kinds[syms["k_gink"] - 0xC000 + group] = hysteria_atlas.ula_index(attr & 7, bright)
             kinds[syms["k_gpaper"] - 0xC000 + group] = hysteria_atlas.ula_index((attr >> 3) & 7, bright)
         kinds[syms["k_shimmer"] - 0xC000] = shimmer << 4
+        # ZX81 colour option: every kind bright white with its black detail.
+        # A kind with coloured ink (the bolt) uses group 14, which has no
+        # coloured pieces: bright white ink on black.
+        zx81 = hysteria_atlas.ZX81_GROUP
+        white = attributes.index(0x78) + 1 if 0x78 in attributes else None
+        for group, attr in enumerate(attributes, 1):
+            target = zx81 if attr & 7 else white
+            if target is None:
+                raise ValueError("Hysteria's ZX81 mode needs a bright white kind")
+            kinds[syms["k_gzx"] - 0xC000 + group] = target << 4
+        kinds[syms["k_gattr"] - 0xC000 + zx81] = 0x47
+        kinds[syms["k_gink"] - 0xC000 + zx81] = 15
+        kinds[syms["k_gpaper"] - 0xC000 + zx81] = 1
         code = bytes.fromhex(hooks["kinds"])
         at = syms["push_candidate"] - 0xC000
         kinds[at : at + len(code)] = code
@@ -352,6 +365,13 @@ def auto(a, z80, name, out, say):
             for line in colours:
                 say(f"Colours   : {line}")
             runchecks.measured(runchecks.RUN, "Hysteria retail restarts", 3, why=summary)
+            # The game's COLOUR option on ZX81: every figure bright white.
+            colours = []
+            summary = hysteria_verify.compare(binary, work, plain, sprites, "retail-zx81", 14000, colours)
+            say(f"Verify    : retail with the ZX81 colour option, three games -> IDENTICAL ({summary})")
+            for line in colours:
+                say(f"Colours   : {line}")
+            runchecks.measured(runchecks.RUN, "Hysteria retail ZX81 option", 3, why=summary)
     say("Result    : PASSED")
     return True
 

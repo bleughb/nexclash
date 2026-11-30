@@ -1471,8 +1471,8 @@
    "doc": "hysteria.md",
    "nex": {
     "plain": "b436dd5cdfd05500ea312e5da0c11274",
-    "sprites": "c8443ab526fe537a5719c0837e321dec",
-    "loading": "75ea4303f17b2a04b9ad6b28be04b207"
+    "sprites": "95bfbe00f6a82664408a1108d7cd147e",
+    "loading": "c5a8e65cc1a7a4f47d7f6cc9538ffee3"
    },
    "proof": "differential",
    "variants": [
@@ -1484,8 +1484,8 @@
      "proof": "differential",
      "nex": {
       "plain": "b436dd5cdfd05500ea312e5da0c11274",
-      "sprites": "c8443ab526fe537a5719c0837e321dec",
-      "loading": "75ea4303f17b2a04b9ad6b28be04b207"
+      "sprites": "95bfbe00f6a82664408a1108d7cd147e",
+      "loading": "c5a8e65cc1a7a4f47d7f6cc9538ffee3"
      }
     }
    ]

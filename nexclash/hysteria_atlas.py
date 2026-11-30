@@ -19,6 +19,7 @@ KINDS = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria_kinds.json
 # ULA ink and paper of one attribute: black ink on the kind's paper, or the
 # kind's ink on black for a bolt. Group zero holds the complete native palette.
 MAX_GROUPS = 12
+ZX81_GROUP = 14  # bright white ink on black, for a bolt under the ZX81 option
 COLOURS = ("black", "blue", "red", "magenta", "green", "cyan", "yellow", "white")
 # The renderer's RGB332 palette entries 1..15 (asm/hysteria_hooks.asm).
 RGB332 = (0, 0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6,

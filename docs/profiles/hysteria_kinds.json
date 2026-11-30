@@ -1,5 +1,5 @@
 {
- "_note": "Owner-approved figure colours (2026-11-29), one per kind, from Hysteria_PAINTING_SPRITES.png. Figures are 'ADDR WIDTHxHEIGHT mode' (width in bytes). Owned ink bits stay black and the kind's colour fills the figure's other covered pixels (a bolt shows the colour on its ink bits). A figure listed under two kinds must share one colour, except the hit shimmer, which its own draw routine identifies.",
+ "_note": "Owner-approved figure colours (2026-11-29), one per kind (bolt bright red from 2026-11-30), from Hysteria_PAINTING_SPRITES.png. Figures are 'ADDR WIDTHxHEIGHT mode' (width in bytes). Owned ink bits stay black and the kind's colour fills the figure's other covered pixels (a bolt shows the colour on its ink bits). A figure listed under two kinds must share one colour, except the hit shimmer, which its own draw routine identifies. With the game's COLOUR option on ZX81 ($8AE0 set) every kind is bright white, keeping its black detail.",
  "kinds": {
   "Time warrior": {
    "colour": "bright magenta",
@@ -185,7 +185,7 @@
    ]
   },
   "Bolt": {
-   "colour": "bright yellow",
+   "colour": "bright red",
    "figures": [
     "B000 2x3 bolt",
     "B010 2x3 bolt"

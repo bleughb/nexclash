@@ -16,6 +16,9 @@ static uint64_t kind_pixels[KIND_COUNT], black_pixels, unlisted_pixels;
 static uint32_t kind_papers[KIND_COUNT];
 static int kind_shown[KIND_COUNT];
 static const char *dump_dir;
+// Route "retail-zx81" chooses the game's COLOUR option ZX81 (key 5) at CHOOSE first
+// and restarts each game 1,400 fields after its game over.
+static int zx81_route, last_end = -100000;
 
 static void fail(const char *why) {
     fprintf(stderr, "field %d, update %d, PC %04x: %s\n", field, updates, pc, why);
@@ -82,13 +85,14 @@ static void screen_write(uint16_t address) {
 }
 
 // Owned ink stays black and the kind's colour fills the rest; a bolt shows its
-// colour on the ink. Black-on-black cells stay black. A pixel no listed figure
-// covered keeps its cell's ink or paper. Returns a ULA colour 0-15.
-static int expected_colour(int a, int bit, int attr, int kind) {
+// colour on the ink. With the game's COLOUR option on ZX81 every kind is bright
+// white. Black-on-black cells stay black. A pixel no listed figure covered
+// keeps its cell's ink or paper. Returns a ULA colour 0-15.
+static int expected_colour(int a, int bit, int attr, int kind, int zx81) {
     int on = !!(screen[a] & bit);
     if (!(attr & 63)) return 0;
     if (!kind) return (on ? attr & 7 : (attr >> 3) & 7) | ((attr & 64) >> 3);
-    return on == kind_info[kind - 1].bolt ? kind_info[kind - 1].colour : 0;
+    return on == kind_info[kind - 1].bolt ? (zx81 ? 15 : kind_info[kind - 1].colour) : 0;
 }
 
 static void dump_picture(const uint8_t pixels[192][256], const char *why) {
@@ -203,6 +207,10 @@ static void picture(void) {
         if (!used) fail("visible slot with empty pattern");
     }
     uint32_t papers[KIND_COUNT] = {0};
+    int box[KIND_COUNT][4];
+    for (int k = 0; k < KIND_COUNT; k++) box[k][0] = box[k][1] = 999, box[k][2] = box[k][3] = -1;
+    int zx81 = ram[4 * PAGE + 0x0ae0] != 0;     // the game's COLOUR option at $8AE0
+    if (zx81_route && !zx81) fail("the ZX81 colour option was not selected");
     for (int a = 0; a < 6144; a++) {
         int y = ((a & 0x1800) >> 5) + ((a & 0xe0) >> 2) + ((a >> 8) & 7);
         int x = (a & 31) * 8, attr = screen[6144 + (y / 8) * 32 + x / 8];
@@ -210,7 +218,7 @@ static void picture(void) {
             int got = pixels[y][x], kind = picture_kind[a * 8 + i];
             if (!!got != !!(mask[a] & bit)) fail("sprite coverage");
             if (!got) continue;
-            int want = expected_colour(a, bit, attr, kind);
+            int want = expected_colour(a, bit, attr, kind, zx81);
             if (S.pal[2][got] != S.pal[0][want]) {
                 char why[160];
                 snprintf(why, sizeof why, "sprite colour at (%d, %d): sprite index %02x, expected ULA %d "
@@ -222,6 +230,11 @@ static void picture(void) {
             else {
                 kind_pixels[kind - 1]++;
                 papers[kind - 1] |= 1u << (((attr >> 3) & 7) | ((attr & 64) >> 3));
+                int *b = box[kind - 1];
+                if (x < b[0]) b[0] = x;
+                if (y < b[1]) b[1] = y;
+                if (x > b[2]) b[2] = x;
+                if (y > b[3]) b[3] = y;
             }
         }
     }
@@ -236,6 +249,14 @@ static void picture(void) {
         } else if (!kind_shown[k] && papers[k] && !kind_papers[k]) event = "first seen";
         else if (!kind_shown[k] && (papers[k] & ~kind_papers[k]) &&
                  __builtin_popcount(kind_papers[k]) == 1) event = "on another paper";
+        // HYSTERIA_PAPERS=1 lists each kind's first picture on each paper colour;
+        // HYSTERIA_PAPERS=<kind name> lists every picture of that kind.
+        const char *list = getenv("HYSTERIA_PAPERS");
+        int every = list && !strcmp(list, kind_info[k].name);
+        for (int paper = 0; list && paper < 16; paper++)
+            if ((papers[k] & (every ? ~0u : ~kind_papers[k])) & (1u << paper))
+                fprintf(stderr, "paper: %s on paper %d in picture %d at %d,%d-%d,%d\n", kind_info[k].name,
+                        paper, checked, box[k][0], box[k][1], box[k][2], box[k][3]);
         kind_papers[k] |= papers[k];
         if (event && strlen(why) < sizeof why - 80)
             snprintf(why + strlen(why), sizeof why - strlen(why), "%s%s %s", *why ? "; " : "",
@@ -262,7 +283,7 @@ static void observe(void) {
         in_level_end = 1;
         fprintf(events, "L %d\n", field);
     }
-    if (pc == 0x8f61) { endings++; on_title = 1; event('G', 0); }
+    if (pc == 0x8f61) { endings++; on_title = 1; last_end = field; event('G', 0); }
     if (pc == 0x8cf1) on_title = 0;
     if (writer(0xa199, 0xa1d5, 12)) sampled_coverage = ~z.e | z.d;
     if (!sprite_build) figure_entry();
@@ -350,6 +371,15 @@ static void replay_frame(const uint32_t info[7]) {
 }
 
 static void retail_frame(void) {
+    static const int zx81_start[][4] = {{20,28,3,4}, {60,68,3,0}, {100,110,7,0}};
+    for (size_t i = 0; zx81_route && i < 3; i++) {
+        const int *k = zx81_start[i];
+        if (field == k[0] || field == k[1]) nx_key(k[2], k[3], field == k[0]);
+    }
+    if (zx81_route && (field == last_end + 1400 || field == last_end + 1408))
+        nx_key(3, 0, field == last_end + 1400);
+    if (zx81_route && (field == last_end + 1430 || field == last_end + 1440))
+        nx_key(7, 0, field == last_end + 1430);
     static const int keys[][4] = {
         {20,28,3,0}, {50,60,7,0}, {400,700,5,0}, {500,550,7,0},
         {5600,5608,3,0}, {5630,5640,7,0}, {6000,6300,5,0},
@@ -357,7 +387,8 @@ static void retail_frame(void) {
     };
     for (size_t i = 0; i < sizeof keys / sizeof *keys; i++) {
         const int *k = keys[i];
-        if (field == k[0] || field == k[1]) nx_key(k[2], k[3], field == k[0]);
+        if ((field == k[0] || field == k[1]) && !(zx81_route && (field < 100 || field >= 5600)))
+            nx_key(k[2], k[3], field == k[0]);
     }
     nx_frame();
     if (on_title) {
@@ -372,7 +403,8 @@ int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--id")) { puts(PROBE_ID); return 0; }
     if (argc != 8) return 2;
     sprite_build = !strcmp(argv[1], "sprites");
-    replay = strcmp(argv[3], "retail") != 0;
+    zx81_route = !strcmp(argv[3], "retail-zx81");
+    replay = strcmp(argv[3], "retail") != 0 && !zx81_route;
     FILE *nex = fopen(argv[2], "rb"), *rom = fopen(argv[4], "rb");
     pictures = fopen(argv[5], sprite_build ? "rb" : "wb");
     events = fopen(argv[6], "w");
