@@ -29,7 +29,10 @@
   "recorder",
   "machine",
   "rzx",
-  "fwd128"
+  "fwd128",
+  "dizzy_series",
+  "tid128_colour",
+  "sprites"
  ],
  "own_modules": [
   "fwd128"
@@ -84,87 +87,185 @@
  "status": {
   "title": "Fantasy World Dizzy",
   "engine_col": "tid generic (fantasy_world_dizzy.md)",
-  "build": "fantasy_world_dizzy_sprites.nex 9182f2f8 (altrom)",
+  "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
   "software": "verified",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "hardware test"
+  "next": "owner test of the 1.3 test copy (Dizzy series colours, ~/nxc-test)"
  },
  "checked": {
   "deps": {
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy1.py": "80d24c424bfea515",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "bc52adca34c86b99",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
+   "nexclash/engines.py": "14abab0f7b61e08b",
    "nexclash/evidence.json": "a6c823114223e2c3",
-   "nexclash/fwd128.py": "ea8ebafbd02f35be",
-   "nexclash/hooklib.py": "24241497925658d6",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/fwd128.py": "4d99389a0a3ba210",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "02ad925c065d8873",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "0ddf10d36561a922",
+   "recipe": "6e75692afc83e1d0",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy1.py": "80d24c424bfea515",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "bc52adca34c86b99",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
+   "nexclash/engines.py": "14abab0f7b61e08b",
    "nexclash/evidence.json": "a6c823114223e2c3",
-   "nexclash/fwd128.py": "ea8ebafbd02f35be",
-   "nexclash/hooklib.py": "24241497925658d6",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/fwd128.py": "4d99389a0a3ba210",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "02ad925c065d8873",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "0ddf10d36561a922",
+   "recipe": "6e75692afc83e1d0",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-30"
  },
  "rework": [
   {
    "name": "v128",
    "version": "1.0",
+   "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+     "md5": "2f84d85c52046a8b7a2ec6f2ebd415bc",
+     "path": "fantasy_world_dizzy/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80"
+    },
+    {
+     "name": "fwd128_walk1.rzx",
+     "md5": "2ea8320807e3cf4be249466615a71b70",
+     "path": "fantasy_world_dizzy/fwd128_walk1.rzx"
+    },
+    {
+     "name": "fwd128_walk2.rzx",
+     "md5": "0569e9599e83d7d6dfc935e798b88771",
+     "path": "fantasy_world_dizzy/fwd128_walk2.rzx"
+    },
+    {
+     "name": "fwd128_walk3.rzx",
+     "md5": "9ac08c47f585a31db23d38964a41057b",
+     "path": "fantasy_world_dizzy/fwd128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "fwd128",
+     "base": "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks at 0x386E in alt ROM image 1 (Sinclair's ROM + the hook bytes); tail at 0x5B00 and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "fwd128_walk1.rzx",
+     "fwd128_walk2.rzx",
+     "fwd128_walk3.rzx"
+    ],
+    "superseded": "rework v13 (the published .nxc 1.3 default)"
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].nex",
+     "md5": "5c664b76785e20e2d52851aa17da064e"
+    },
+    "sprites": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
+     "md5": "d16b16a0a0eab1a648971be836810257"
+    }
+   },
+   "proof": "3 recordings of the 128K release IDENTICAL on rework v128 (bot walks of 12,010 / 12,007 / 12,004 frames: the dungeon, the troll's dialogue, deaths in the fire, a game over and restart, the inventory, the Smuggler's Hideout): 5,983 plots pixel-perfect, 5,935 erases, 12,122 ISR hide checks (104 on the hide path), 100 room wipes and 96 boxes hiding Dizzy, equal to the original's; the game never touches the tail and latch in the printer buffer nor the alt ROM hook bytes; 4 negative controls detected; clock matrix 5 hook sites x 4 incoming clocks = 20 cases PASS, a forced 3.5 MHz exit detected; ROM paths: every ROM byte as recorded; start-up tail never read before written",
+   "note": "Jon Attree's Fantasy World Dizzy 128K rework (2026-11-05): engine fwd128 (engines.py: the 128K snapshot), Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile: used, not copied) on the 128K release so the AY music plays; whole alt ROM image (the build's own complete image 1 in bank 12); tail and a speed latch in the printer buffer the game never touches; a 128K copy of the generic TID verifier; the plot hook at 28 MHz through a wrapper that restores the incoming speed; the every-site clock matrix. Recordings: bot walks on SkoolKit's C simulator. Published as Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].nxc v1.0 (pilot runs/dean_fantasy_world_dizzy). games/fantasy_world_dizzy.md."
+  },
+  {
+   "name": "v13",
+   "version": "1.3",
    "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
    "args": [],
    "inputs": [
@@ -217,11 +318,87 @@
     },
     "sprites": {
      "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
-     "md5": "d16b16a0a0eab1a648971be836810257"
+     "md5": "5b4b07c46539dd224eac27c60e7a7d16"
     }
    },
-   "proof": "3 recordings of the 128K release IDENTICAL on rework v128 (bot walks of 12,010 / 12,007 / 12,004 frames: the dungeon, the troll's dialogue, deaths in the fire, a game over and restart, the inventory, the Smuggler's Hideout): 5,983 plots pixel-perfect, 5,935 erases, 12,122 ISR hide checks (104 on the hide path), 100 room wipes and 96 boxes hiding Dizzy, equal to the original's; the game never touches the tail and latch in the printer buffer nor the alt ROM hook bytes; 4 negative controls detected; clock matrix 5 hook sites x 4 incoming clocks = 20 cases PASS, a forced 3.5 MHz exit detected; ROM paths: every ROM byte as recorded; start-up tail never read before written",
-   "note": "Jon Attree's Fantasy World Dizzy 128K rework (2026-11-05): engine fwd128 (engines.py: the 128K snapshot), Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile: used, not copied) on the 128K release so the AY music plays; whole alt ROM image (the build's own complete image 1 in bank 12); tail and a speed latch in the printer buffer the game never touches; a 128K copy of the generic TID verifier; the plot hook at 28 MHz through a wrapper that restores the incoming speed; the every-site clock matrix. Recordings: bot walks on SkoolKit's C simulator. Published as Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].nxc v1.0 (pilot runs/dean_fantasy_world_dizzy). games/fantasy_world_dizzy.md."
+   "proof": "3 recordings of the 128K release (the bot walks of rework v128) on rework v13: every hook event against the original (plots pixel-perfect, erases, ISR hides, room wipes, boxes), the negative controls, the every-site clock matrix with its forced 3.5 MHz exit, ROM paths and the start-up tail; the series default: Dizzy bright white, the build otherwise rework v128's",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): the default set with Dizzy bright white (sprite palette index 2 = 0xFF) as the original draws him, where Dean's set-up wrote 0xB6 grey. Hooks, patterns and game bytes as rework v128. games/fantasy_world_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1"
+   }
+  },
+  {
+   "name": "v13_enhanced",
+   "version": "1.3",
+   "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+     "md5": "2f84d85c52046a8b7a2ec6f2ebd415bc",
+     "path": "fantasy_world_dizzy/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80"
+    },
+    {
+     "name": "fwd128_walk1.rzx",
+     "md5": "2ea8320807e3cf4be249466615a71b70",
+     "path": "fantasy_world_dizzy/fwd128_walk1.rzx"
+    },
+    {
+     "name": "fwd128_walk2.rzx",
+     "md5": "0569e9599e83d7d6dfc935e798b88771",
+     "path": "fantasy_world_dizzy/fwd128_walk2.rzx"
+    },
+    {
+     "name": "fwd128_walk3.rzx",
+     "md5": "9ac08c47f585a31db23d38964a41057b",
+     "path": "fantasy_world_dizzy/fwd128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "fwd128",
+     "base": "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks at 0x386E in alt ROM image 1 (Sinclair's ROM + the hook bytes); tail at 0x5B00 and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "fwd128_walk1.rzx",
+     "fwd128_walk2.rzx",
+     "fwd128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
+     "md5": "0c5c2ec7c408f97a4fb84322c84ef7be"
+    }
+   },
+   "proof": "3 recordings of the 128K release (the bot walks of rework v128) on rework v13_enhanced: every hook event against the original (plots pixel-perfect, erases, ISR hides, room wipes, boxes), the negative controls, the every-site clock matrix, ROM paths and the start-up tail; Enhanced: every opaque pixel of every frame read back from the built patterns, table and palette against the carried colours (dizzy_series.check)",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: all 39 frames byte-identical to Treasure Island's, carried whole. The colour source is a private input, never committed. games/fantasy_world_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   }
   }
  ]
 }
