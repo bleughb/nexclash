@@ -108,6 +108,10 @@ def palette_lines(cmap, level):
     """The level's pictures grouped into palette lines of at most 15 colours -> ([characters of each line], {picture: line})."""
     pics = sorted({e[4] for e in cmap['levels'][str(level)]})
     used = {p: {ch for row in cmap['pictures'][p]['rows'] for ch in row if ch != '.'} for p in pics}
+    for p in pics:
+        used[p].update(ch for row in cmap['pictures'][p].get('mirror_rows', ()) for ch in row if ch != '.')
+        if len(used[p]) > 15:
+            raise ValueError(f'picture {p} needs more than 15 colours across its two facings')
     lines, line_of = [], {}
     for p in sorted(pics, key=lambda q: (-len(used[q]), q)):
         for li, ln in enumerate(lines):
@@ -134,20 +138,30 @@ def colour_tables(cmap, level):
             pal[(li + 1) * 16 + 1 + k] = rgb9(cmap['colours'][CH.index(ch)])
     blobs, where, pages = [bytearray()], {}, {}
 
-    def strips(p, hh, y0, mir):
-        key = (p, hh, y0, mir)
+    def strips(p, hh, y0, mir, half_dx=None):
+        key = (p, hh, y0, mir, half_dx)
         if key not in where:
             pic = cmap['pictures'][p]
             w = pic['w']
-            ncols = (w + 15) // 16
+            ncols = 1 if half_dx is not None else (w + 15) // 16
             out = bytearray(ncols * hh * 8)
-            for y, row in enumerate(pic['rows']):
+            rows = pic.get('mirror_rows') if mir else None
+            for y, row in enumerate(rows or pic['rows']):
                 for x, ch in enumerate(row):
                     if ch == '.':
                         continue
-                    xx = w - 1 - x if mir else x
+                    xx = w - 1 - x if mir and rows is None else x
+                    yy = y0 + y
+                    if half_dx is not None:
+                        # The first pair is missing. The left/right halves of successive
+                        # stored rows now share an output row. Reverse after regrouping.
+                        stored_x = half_dx + (w - 1 - xx if mir else xx)
+                        yy, source_x = divmod(yy * 16 + stored_x - 8, 16)
+                        if yy < 0:
+                            continue
+                        xx = 15 - source_x if mir else source_x
                     idx = 1 + lines[line_of[p]].index(ch)
-                    o = (xx >> 4) * hh * 8 + (y0 + y) * 8 + ((xx & 15) >> 1)
+                    o = (xx >> 4) * hh * 8 + yy * 8 + ((xx & 15) >> 1)
                     out[o] |= idx << 4 if not xx & 1 else idx
             if len(blobs[-1]) + len(out) > 8192:
                 blobs.append(bytearray())
@@ -157,6 +171,9 @@ def colour_tables(cmap, level):
 
     index = bytearray(8192)
     at = 0x200
+    # Rare half-row descriptors, keyed by the aligned descriptor's palette address.
+    clip_at = 0x1E00
+    half_rows = cmap.get('half_row_pictures', {}).get(str(level), ())
     for k0, k1, k2, size, p, dx, y0 in sorted(cmap['levels'][str(level)]):
         wb, hh = (size & 3) + 1, size >> 2
         w = cmap['pictures'][p]['w']
@@ -164,7 +181,17 @@ def colour_tables(cmap, level):
         for mir, d in ((False, dx), (True, wb * 8 - dx - w)):
             ncols, pg, ad = strips(p, hh, y0, mir)
             ent += bytes((ncols, d, pg, ad & 255, ad >> 8))
-        if at + len(ent) > 8192:
+        if wb == 2 and p in half_rows:
+            variant = bytearray(((line_of[p] + 1) << 4,))
+            for mir in (False, True):
+                ncols, pg, ad = strips(p, hh, y0, mir, half_dx=dx)
+                variant.extend((ncols, 0, pg, ad & 255, ad >> 8))
+            end = clip_at + 2 + len(variant)
+            if end + 2 > len(index):
+                raise ValueError('too many half-row descriptors')
+            index[clip_at:end] = (0x4000 + at + 5).to_bytes(2, 'little') + variant
+            clip_at = end
+        if at + len(ent) > (0x1E00 if half_rows else 8192):
             raise ValueError('too many painted shapes for the index page')
         index[2 * k0:2 * k0 + 2] = (0x4000 + at).to_bytes(2, 'little')
         index[at:at + len(ent)] = ent
@@ -302,6 +329,13 @@ class Patch:
             self.planes, self.palette = colour_tables(colours, self.level)
             rc = bytearray(self.rom_code)
             rc[sy['ENH'] - ROM_ORG] = 1
+            if colours.get('half_row_pictures', {}).get(str(self.level)):
+                target = sy['half_row']
+                off = target - ROM_ORG
+                block = bytes.fromhex(h['halfrow'])
+                rc[off:off + len(block)] = block
+                off = sy['painted.n_al'] - ROM_ORG
+                rc[off:off + 3] = b'\xc3' + target.to_bytes(2, 'little')
             self.rom_code = bytes(rc)
             page[0:len(rc)] = rc
             self.page = bytes(page)
@@ -500,7 +534,7 @@ def sprite_colours(st, palette):
     return {k: palette[v] for k, v in sprite_bits(st).items()}
 
 
-def figure_at(mem, regs, shape=None, shapes=None, cmap=None):
+def figure_at(mem, regs, shape=None, shapes=None, cmap=None, level=None):
     """The figure the routine is about to draw at site N, by its own rule: -> {'px': {(x, y): 9-bit colour}, 'bit':
     {(x, y): the graphic's bit}, 'screen': 0x4000 or 0xC000, 'code', 'rows', 'data'} (an independent model of the width
     loops). Colours: the graphic's pixels black, the mask's cleared pixels white; with a painted map (shape = the
@@ -514,9 +548,9 @@ def figure_at(mem, regs, shape=None, shapes=None, cmap=None):
     if cmap and shape:
         hh = shape[1] >> 2
         ent = shapes.get(shape_keys(mem[shape[0]:shape[0] + hh * wb * 2]) + (shape[1],))
-        if ent and (sp - shape[0]) % (wb * 2) == 0:     # (the game's top clip steps 6 bytes a row whatever the width: a
-            pic, dx, y0 = cmap['pictures'][ent[4]], ent[5], ent[6]      # figure drawn from the middle of its rows is left unpainted)
-            skip = (sp - shape[0]) // (wb * 2)
+        skip, phase = divmod(sp - shape[0], wb * 2)
+        if ent and (phase == 0 or (wb == 2 and phase == 2 and ent[4] in cmap.get('half_row_pictures', {}).get(str(level), ()))):
+            pic, dx, y0 = cmap['pictures'][ent[4]], ent[5], ent[6]
     for y in range(rows):
         a = mem[de + 2 * y] | mem[de + 2 * y + 1] << 8
         for b in range(wb):
@@ -537,15 +571,23 @@ def figure_at(mem, regs, shape=None, shapes=None, cmap=None):
                 bit = 0x80 >> k
                 if not g & bit and mk & bit:
                     continue
-                if pic and skip + y >= hh:      # clipped at the top the game draws on past the shape's last line:
+                if pic and (sp - shape[0]) // 2 + y * wb + b >= hh * wb:      # clipped at the top the game draws on past the shape's last line:
                     past += 1                   # the painted build leaves those rows to the game's own drawing
                     continue
                 bits[(sx + k, sy)] = 1 if g & bit else 0
                 col = 0x000 if g & bit else 0x1FF
                 if pic:
-                    fx = (wb - 1 - b if mir else b) * 8 + k         # the pixel's place across the figure on the screen
-                    px_, py_ = (wb * 8 - 1 - fx if mir else fx) - dx, skip + y - y0
-                    ch = pic['rows'][py_][px_] if 0 <= py_ < pic['h'] and 0 <= px_ < pic['w'] else '.'
+                    # Follow the actual mask/graphic pair in source order, including
+                    # the top clip's byte displacement. Mirror within that source row.
+                    src_y, src_b = divmod((sp - shape[0]) // 2 + y * wb + b, wb)
+                    xx = src_b * 8 + (7 - k if mir else k) - dx
+                    yy = src_y - y0
+                    ch = '.'
+                    if 0 <= yy < pic['h'] and 0 <= xx < pic['w']:
+                        if mir and 'mirror_rows' in pic:
+                            ch = pic['mirror_rows'][yy][pic['w'] - 1 - xx]
+                        else:
+                            ch = pic['rows'][yy][xx]
                     col = rgb9(cmap['colours'][CH.index(ch)]) if ch != '.' else -1
                 px[(sx + k, sy)] = col
     kind = (mem[ix + 1] & 7, mem[ix] & 4, mem[ix] & 0x10)
@@ -629,7 +671,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, timing=False, o
             box['shp'] = (mem[sp] | mem[sp + 1] << 8, mem[sp + 2])
             return
         if pc == N:
-            f = figure_at(mem, regs, box.get('shp'), shapes, patch.colours)
+            f = figure_at(mem, regs, box.get('shp'), shapes, patch.colours, patch.level)
             c['painted figures'] += f['painted']
             c['pixels of rows drawn past a shape\'s end (left on the screen)'] += f['past']
             if f['past'] and not c['first frame with a row past a shape\'s end']:
@@ -964,6 +1006,9 @@ def boot_check(nex, z80, patch):
 
 
 def auto(a, z80, name, out, say):
+    if getattr(a, 'tape', None):
+        from . import simpsons_single
+        return simpsons_single.auto(a, z80, out, say)
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     os.makedirs(out, exist_ok=True)
@@ -979,7 +1024,7 @@ def auto(a, z80, name, out, say):
     patch = Patch(z80=z80, blank=len(ep.planes) if ep else 0)
     say('Engine    : simpsons, level %s (the game\'s memory and both screens stay the original\'s; each figure the draw routine clips -> '
         'sprites at the screen flip); sites %s' % (patch.level or '?', ', '.join('%s 0x%04X' % (k, patch.lv[k]) for k in 'ASNP')))
-    builds, ok = [], True
+    ok = True
     for label, suffix, pt in (('Plain', '', PlainPatch(z80)), ('Sprites', '_sprites', patch), ('Enhanced', '_enhanced', ep)):
         if pt is None:
             continue
@@ -992,8 +1037,11 @@ def auto(a, z80, name, out, say):
             lines, _ = palette_lines(cmap, patch.level)
             extra = '  (%d painted shapes, %d palette lines, %d colour pages)' % (len(cmap['levels'][str(patch.level)]), len(lines), len(pt.planes))
         say('%-10s: %s  %s  boot %s%s' % (label, os.path.basename(nex), md5(nex), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], extra))
-        if label != 'Plain':
-            builds.append(('Verify' if label == 'Sprites' else 'Painted', pt))
+    return verify_builds(a, patch, ep, say, ok)
+
+
+def verify_builds(a, patch, ep, say, ok=True):
+    builds = [('Verify', patch)] + ([('Painted', ep)] if ep else [])
     states = []
     past_at = 0
     quick = getattr(a, 'quick', None)
