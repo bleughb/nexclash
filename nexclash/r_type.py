@@ -428,7 +428,7 @@ LEVEL_MD5 = ['9bca8d987a56d11fdce4b57997d148f5', '9335023dc9c548d732f0db932b9f47
              'f8a4112d25de5d682696091fb8dcf9b9', 'bccb300bed0f2bfbcdece94a79fba27e']   # each level block, flag and sum off
 LEVEL_BANKS = (1, 3, 4, 6, 58, 59, 60, 61)      # level n in 16K bank LEVEL_BANKS[n-1] from offset 0
 CONVERSION_BANKS = (1, 3, 4, 6, 7)              # the conversion's unpacker and packed levels: replaced
-TAPE_DECODED_SHA256 = '3fe3e46ac315811b650591cc39ce4c8280f7be795baf0c7f3702a6c3142470b1'
+TAPE_DECODED_SHA256 = '66bcb9aac8df485e062cff33aece843881428e8c4fb4e4ebe7d96b12dd31611b'   # with the delivery (8F44, 5C5A)
 TAPE_FETCH = 0x5C5A                             # after RAMFIX's 5C4C code, in the printer-buffer bytes never accessed
 TAPE_SITE = (0x8F44, '3e11ed', 'c3%02x%02x' % (TAPE_FETCH & 255, TAPE_FETCH >> 8))   # LD A,11; OUT -> JP TAPE_FETCH
 TAPE_SCREEN_MD5 = LOAD_MD5                      # the SCREEN$ block, when the tape has one (not the +D multiload)
@@ -465,7 +465,9 @@ def tape_screen(ts):
 
 def tape_start(z80, levels, path=None):
     """The tape route's start: z80 (Rtype.z80) with banks 1/3/4/6 = levels 1-4 and bank 7 zero, as nxc writes a start
-    (start_header + whole pages). path: written there. -> its bytes."""
+    (start_header + whole pages), and the delivery (owner's three layers, 2026-12-01: TAP1 is applied with the fix on
+    and off, SIT1 only on): TAPE_SITE's jump and the fetch, so the start alone loads every level without a tape.
+    path: written there. -> its bytes."""
     from . import nxc
     raw = Path(z80).read_bytes()
     banks = {b: bytes(v) for b, v in nxc.snapshot_of(raw, nxc.KIND_Z80).banks.items()}
@@ -474,6 +476,16 @@ def tape_start(z80, levels, path=None):
     for b, d in zip(LEVEL_BANKS, levels):
         if b < 8:
             banks[b] = bytes(d) + bytes(16384 - len(d))
+    addr, old, new = TAPE_SITE                  # the delivery: the jump and the fetch
+    b2 = bytearray(banks[2])
+    assert b2[addr - 0x8000:addr - 0x8000 + 3] == bytes.fromhex(old), 'R-Type site %04X' % addr
+    b2[addr - 0x8000:addr - 0x8000 + 3] = bytes.fromhex(new)
+    banks[2] = bytes(b2)
+    fetch = fetch_code(levels)
+    assert TAPE_FETCH + len(fetch) <= 0x5CB0, 'R-Type fetch past 5CAF'
+    b5 = bytearray(banks[5])
+    b5[TAPE_FETCH - 0x4000:TAPE_FETCH - 0x4000 + len(fetch)] = fetch
+    banks[5] = bytes(b5)
     out = nxc.start_snapshot(nxc.start_header(raw), banks)
     if path:
         Path(path).write_bytes(out)
@@ -488,7 +500,8 @@ def tape_snapshot(start, levels):
 
 
 class TapePatch(Patch):
-    """The tape route's build: Patch on the tape start, levels 5-8 in their Next banks, the data load at TAPE_FETCH."""
+    """The tape route's build: Patch on the tape start, levels 5-8 in their Next banks. The data load at TAPE_FETCH is
+    the start's own (tape_start, delivery): checked here, not written (SIT1 holds only the clash fix)."""
     name = 'R-Type Layer 2 scroll and sprites, levels from the tape (not verified)'
 
     def __init__(self, start, levels, colours=None):
@@ -506,15 +519,9 @@ class TapePatch(Patch):
         for b, d in zip(LEVEL_BANKS, self.levels):
             if b < 8:
                 assert bytes(snap.banks[b][:len(d)]) == d, 'R-Type tape start: level in bank %d' % b
+        assert _peek(snap, TAPE_SITE[0], 3) == bytes.fromhex(TAPE_SITE[2]), 'R-Type tape start: no jump at 8F44'
+        assert _peek(snap, TAPE_FETCH, len(self.fetch)) == self.fetch, 'R-Type tape start: no fetch at 5C5A'
         super().apply(snap)
-        addr, old, new = TAPE_SITE
-        data = bytearray(snap.banks[2])
-        assert data[addr - 0x8000:addr - 0x8000 + 3] == bytes.fromhex(old), 'R-Type site %04X' % addr
-        data[addr - 0x8000:addr - 0x8000 + 3] = bytes.fromhex(new)
-        snap.banks[2] = bytes(data)
-        data = bytearray(snap.banks[5])
-        data[TAPE_FETCH - 0x4000:TAPE_FETCH - 0x4000 + len(self.fetch)] = self.fetch
-        snap.banks[5] = bytes(data)
 
 
 def build_tape(start, levels, nex, colours=None):
@@ -595,10 +602,11 @@ class _TapeModel(Model):
         return super().write_port(regs, port, value, *args)
 
 
-def fetch_runs(snap, extra, digits=UNPACK_LEVELS, fetch=None):
+def fetch_runs(snap, extra, digits=UNPACK_LEVELS, fetch=None, slot1=SLOT1_BANK):
     """The built game's level loads in the simulator, as FE5B / FE88 call 8F1F: per digit the header load (IX 6000,
     DE 18) then the data load (IX C4AE), each to its RET (a return address 0100 on a stack at 5BFE). snap: the patched
-    start (banks 0-7); extra: {Next bank: 16K}; fetch: other fetch bytes put at TAPE_FETCH (the negative control).
+    start (banks 0-7); extra: {Next bank: 16K}; fetch: other fetch bytes put at TAPE_FETCH (the negative control); slot1:
+    the page in 2000-3FFF when the game calls (the hook page; 255 = ROM, the start alone).
     -> [(digit, bank 0 before, bank 0 after, 600D after the header load, carry both, IFF, MMU after)]"""
     from .dizzy6 import _rw_simulator
     mem = Memory([bytes(snap.banks[i]) for i in range(8)], extra)
@@ -611,7 +619,7 @@ def fetch_runs(snap, extra, digits=UNPACK_LEVELS, fetch=None):
         before = bytes(mem.pages[0] + mem.pages[1])
         res = []
         for ix, de in ((0x6000, 18), (UNPACK_IX, 0)):
-            mem.mmu = [255, SLOT1_BANK, 10, 11, 4, 5, 0, 1]
+            mem.mmu = [255, slot1, 10, 11, 4, 5, 0, 1]
             mem[0x5BFE], mem[0x5BFF] = 0x00, 0x01
             regs = [0] * 30
             regs[4:6] = [de >> 8, de & 255]
@@ -675,6 +683,49 @@ def check_levels(levels):
     """ValueError unless levels are the 8 level blocks this build knows (LEVEL_MD5)."""
     if len(levels) != 8 or [hashlib.md5(bytes(d)).hexdigest() for d in levels] != LEVEL_MD5:
         raise ValueError('not the R-Type level blocks this build knows')
+
+
+def delivery_tests(start, tapes, neg=True):
+    """docs/ENGINE_CONTRACT.md delivery_tests: start + TAP1 alone (no SIT1: the fix off) loads every level without a
+    tape. start: the tape start (.z80 path or bytes); tapes: a tape set (paths), for levels 5-8 in their banks as TAP1
+    rebuilds them. Each UNPACK_LEVELS load runs on the start's own bytes (8F1F, ROM in 2000-3FFF, no hook page):
+    C4AE..+length = the block, the rest of bank 0 unchanged, 600D = the digit, carry, interrupts on, ROM back.
+    Negative control: the same start with 8F44's original bytes back (no jump to the fetch) must fail. -> Counter, ! = failure"""
+    import collections
+    from . import nxc
+    levels, _ = tape_levels(tapes)
+    raw = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    extra = {b: bytes(d) + bytes(16384 - len(d)) for b, d in zip(LEVEL_BANKS, levels) if b >= 8}
+
+    def loads(raw_start):
+        banks = nxc.snapshot_of(bytes(raw_start), nxc.KIND_Z80).banks
+        snap = type('Start', (), {'banks': [bytes(banks[i]) for i in range(8)]})
+        try:
+            runs = fetch_runs(snap, extra, slot1=255)
+        except RuntimeError:
+            return 0
+        good = 0
+        for digit, before, after, hdr, carry, iff, mmu in runs:
+            block = levels[digit - 0x31]
+            lo, hi = UNPACK_IX - 0xC000, UNPACK_IX - 0xC000 + len(block)
+            good += (after[lo:hi] == block and after[:lo] == before[:lo] and after[hi:] == before[hi:] and
+                     hdr == digit and bool(carry) and bool(iff) and mmu == [255, 255, 10, 11, 4, 5, 0, 1])
+        return good
+    c = collections.Counter()
+    n = loads(raw)
+    c['delivery: level loads from the start alone'] += n
+    if n != len(UNPACK_LEVELS):
+        c['delivery: level loads from the start alone failed!'] += len(UNPACK_LEVELS) - n
+    if neg:
+        snap = nxc.snapshot_of(bytes(raw), nxc.KIND_Z80)
+        banks = {b: bytearray(v) for b, v in snap.banks.items()}
+        addr, old, new = TAPE_SITE
+        assert bytes(banks[2][addr - 0x8000:addr - 0x8000 + 3]) == bytes.fromhex(new), 'R-Type start: no delivery'
+        banks[2][addr - 0x8000:addr - 0x8000 + 3] = bytes.fromhex(old)
+        bare = nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
+        c['negative: start without the 8F44 jump fails' if loads(bare) < len(UNPACK_LEVELS)
+          else 'negative: start without the 8F44 jump loaded every level!'] += 1
+    return c
 
 
 # colour sheets and recolour work on the game build (NAME_game.nex): the intro build carries the game's banks as data
@@ -782,8 +833,12 @@ def tape_route(z80, name, out, say, tapes):
         ' + '.join(Path(p).name for p in tapes), sum(len(d) for d in levels)))
     start = out / (name + '_tape_start.z80')
     tape_start(z80, levels, start)
-    say('Tape start: %s  %s  (Rtype.z80, banks 1/3/4/6 = levels 1-4, bank 7 zero; levels 5-8 in banks 58-61)' % (
-        start.name, hashlib.md5(start.read_bytes()).hexdigest()))
+    say('Tape start: %s  %s  (Rtype.z80, banks 1/3/4/6 = levels 1-4, bank 7 zero, 8F44 JP 5C5A + fetch; levels 5-8 '
+        'in banks 58-61)' % (start.name, hashlib.md5(start.read_bytes()).hexdigest()))
+    dl = delivery_tests(start, tapes)
+    say('Delivery  : %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
+    if any(k.endswith('!') for k in dl):
+        return False
     game = out / (name + '_tape_game.nex')
     p = build_tape(start, levels, game)
     say('Tape game : %s  %s' % (game.name, hashlib.md5(game.read_bytes()).hexdigest()))

@@ -74,14 +74,17 @@ Rtype.z80 is a conversion: 8F40 jumps to an unpacker in bank 1; the tapes hold t
 MD5s on Rtype.tap = TOSEC [a2].tap, MCM A+B, +D multiload; C4AE; = the conversion's output inside each
 block). `auto Rtype.z80 --tape T...` also writes r_type_tape_*: start r_type_tape_start.z80 = Rtype.z80 with
 banks 1/3/4/6 = levels 1-4, bank 7 zero; levels 5-8 in banks 58-61 (the only free ones: LEVEL_BANKS); 8F44
-JP 5C5A, a 78-byte fetch (unused printer bytes) maps the level's pages to slots 2-3, LDIRs to IX, JP 8F4E.
-Snapshot outputs unchanged. Owner: the second level 1 reloads it whole; the tape build is its own patch.
-- Unit (tape_unit_tests): 9 loads in the simulator = tape block = conversion; 600D, carry, IFF, MMU; negatives:
-  swapped table caught, changed level / site byte refused. JNext 1.4.26 (script: 9 injected 8F1F calls,
-  dump_mem): all 9 = block = conversion; a flipped bank-58 byte fails level 5; the tape .nex fetches level 1, plays.
+JP 5C5A, a 78-byte fetch (unused printer bytes) maps the level's pages to slots 0-1, LDIRs to IX, JP 8F4E.
+Owner: the second level 1 reloads it whole; the tape build is its own patch.
+Owner's layers: start + delivery = TAP1 (fix on and off), SIT1 / BNK1 / sets fix on only; jump and fetch are
+in the start: `delivery_tests` (auto, selftest) loads all 9 from it alone, fails without the jump.
+- Unit (tape_unit_tests): 9 simulator loads = block = conversion; 600D, carry, IFF, MMU; negatives: swapped table,
+  changed level / site byte. JNext 1.4.26 (9 injected 8F1F calls, dump_mem): all 9 = block = conversion, a flipped
+  bank-58 byte fails level 5; the tape .nex fetches level 1 and plays.
 - NXC: `nxc.py make r_type_tape_sprites.nex T --start r_type_tape_start.z80 --tape-bank 58,59,60,61`; residual
-  587 B / 9 sites (Rtype.tap, MCM), 1,189 / 14 (+D); every set the same banks. +D has no SCREEN$: SCR1.
-- Fix off crashes at the first level load (bank 1 holds level 1, not the unpacker). Recolour: snapshot build.
+  665 B / 10 sites (Rtype.tap, MCM), 1,267 / 15 (+D); every set the same banks. +D has no SCREEN$: SCR1.
+- Fix off (JNext, start + banks 58-61 as a plain .nex): 9 injected loads = conversion; tape prompts and keys stay
+  (NOTAPE, Kempston: SIT1). Recolour: snapshot build.
 ## Inputs
 Rtype.z80 was extracted from the RZX (`nexclash.py rzx extract`). Game files stay in specnext.
 
@@ -138,9 +141,8 @@ no hardware scrolling and its per-update identity work cost about 93% of the CPU
 
 ## Checks
 - Full recordings replayed by both caller censuses: 90,102 frames each, no desync.
-- Prototype vs same-speed ULA control, eight RZX snapshots (2000..75000), 300-600 updates, no input
-  and scripted input: pacing equal (297-299 of 301 updates at 3 frames), pictures differ by stars
-  and see-through overlaps only. Full build: start, title, attract timing (title->scores 621 vs
+- Prototype vs same-speed ULA control, eight RZX snapshots: pacing equal (297-299 of 301 updates at
+  3 frames), pictures differ by stars and see-through overlaps only. Full build: start, title, attract timing (title->scores 621 vs
   original 597 frames), game over, name entry same as the original. Colour import: recolour with
   {} gives the build back byte for byte; painted and outlined sprites shown in JNext.
 
@@ -151,12 +153,12 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
 ## Technique use
 - patch.hybrid-display-replacement: helped: the original runs the logic; Layer 2 + sprites own the display.
 - optimise.pattern-cache: corrected: keyed by ink, flash colours filled it; see optimise.flash-palette-offset.
-- patch.pace-limiter: no help: the owner dropped slowdown; a fixed frames-per-update count (PACE 4) instead.
-- optimise.pattern-cache: no help: protected union exceeds128; immutability/invalidation warning reused, staged single-bank protocol retained.
-- patch.display-atomic-switch: helped: checks require complete old/new pictures; single-bank publication remains a measured alternative outside the play area.
-- patch.preserve-r: used: actual copier M1 span repairs return R; isolated assembled bridge passes, IRQ consumers remain a separate proof.
+- patch.pace-limiter: no help: the owner dropped slowdown; PACE 4 instead.
+- optimise.pattern-cache: no help: protected union exceeds128.
+- patch.display-atomic-switch: helped: checks require complete old/new pictures.
+- patch.preserve-r: used: copier M1 span repairs return R.
 - detect.pacing-structure: used: preliminary census locates the three-interrupt wait and beeper writers.
-- detect.routine-removal: helped: identifies the required dependency experiment; existing probe is 48K only.
+- detect.routine-removal: helped: names the dependency experiment; the probe is 48K only.
 - detect.buffer-layout-producer: helped: separated final copier, nonlinear source cells and non-pixel holes.
 
 ## Open
@@ -224,6 +226,8 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
 - [doc docs/NXC_PATCHES.md §2. A tape target] A conversion that unpacks what the tape holds raw: put the raw
   blocks where the unpacker's banks were (the rest in free banks), a copy at the unpack call; the build's own
   images from tape and conversion compared equal first (corpus, masks, colours). 587 bytes carried, not 79,829.
+- [doc docs/ENGINE_CONTRACT.md §Module names] The jump and fetch were in SIT1 first: the fix-off output (TAP1 only)
+  ran into level 1 data. Loading belongs in the start (delivery_tests). Follow-up: Seymour's t_feed is in SIT1.
 - [card patch.loading-screen-from-tape §Failure lookup] Owner's Next 2026-11-22: the new .nxc with the
   old /dot/NEXCLASH showed noise (`nex` read as offset 0); with both copied the screen and dots work.
 - [deferred Open: reconsider when jattree/nxc PR 9 is merged] auto does not set build_screen=nex;
@@ -265,8 +269,9 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   in specnext/reference/r_type/intake; none added as an untested shared toolkit probe.
 
 ## Stage log
-- 2026-12-01 Tape route (branch r-type-tape, jattree/nxc #18): r_type_tape_sprites e93916e0 / _loading 16e4645e,
-  start 28113403, the same from all 3 tape sets; tape unit tests + JNext level-load proof; snapshot MD5s unchanged.
+- 2026-12-01 Delivery moved into the start: ec634942, residual +78 B (the fetch); fix-on MD5s unchanged.
+- 2026-12-01 Tape route (jattree/nxc #18): tape_sprites e93916e0 / _loading 16e4645e, start 28113403, the
+  same from all 3 sets; unit tests + JNext load proof.
 - 2026-12-01 Merged with main (480 commits); specnext #113 merged; auto runs unit tests (18 sites, 7 fixes,
   negative control: a changed site byte is refused). Outputs restamped for main's automap off (undo gives the
   old builds); recolour guard fixed (reference snapshot fallback, reveal-skipped hook code, sites()).

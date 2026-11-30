@@ -130,14 +130,14 @@
   },
   "tape_start": {
    "file": "r_type_tape_start.z80",
-   "md5": "281134038b0258b690e750540fdad14f"
+   "md5": "ec634942ec225b81fc746df5b9ce1118"
   }
  },
  "repro": [],
  "status": {
   "title": "R-Type (128K)",
   "engine_col": "r_type (r_type.md)",
-  "build": "r_type_sprites.nex aa2444ed / _loading 0d89f7d7 (automap off at start since the 2026-12-01 merge; the game: play area on Layer 2 with scenery colours, figures as hardware sprites, ship glide, level 3 battleship tilemap; the original specification screen, no high-resolution picture); .nxc option \"Advanced intro screen\" = r_type_intro[_loading].nex (animated R-9 specification screen, stick-turned ship every 8 of 256); game alone r_type_game.nex 9d5bab81; tape route (NXC tape targets, own patch): r_type_tape_sprites.nex e93916e0 / _loading 16e4645e from start r_type_tape_start.z80 28113403, levels 5-8 in banks 58-61",
+  "build": "r_type_sprites.nex aa2444ed / _loading 0d89f7d7 (automap off at start since the 2026-12-01 merge; the game: play area on Layer 2 with scenery colours, figures as hardware sprites, ship glide, level 3 battleship tilemap; the original specification screen, no high-resolution picture); .nxc option \"Advanced intro screen\" = r_type_intro[_loading].nex (animated R-9 specification screen, stick-turned ship every 8 of 256); game alone r_type_game.nex 9d5bab81; tape route (NXC tape targets, own patch): r_type_tape_sprites.nex e93916e0 / _loading 16e4645e from start r_type_tape_start.z80 ec634942 (with the delivery: 8F44 jump, 5C5A fetch), levels 5-8 in banks 58-61",
   "software": "NOT VERIFIED: emulator evidence only (CSpect smoke, level 1 sweep, intro flow)",
   "hardware": "untested",
   "next": "hardware test of the .nxc builds and the tape-target patch, simulator proof (Layer 2 / sprite model)"
