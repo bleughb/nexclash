@@ -1,0 +1,12 @@
+{
+ "name": "Batman keyboard play",
+ "start": [[300,"enter",8],[450,"enter",8],[700,"enter",8],[940,"enter",8],[1180,"enter",8]],
+ "play_from": 1250,
+ "dirs": ["o","p","q","a",["p","q"],["o","a"]],
+ "jump": ["space"],
+ "restart": [["enter",8]],
+ "restart_every": 900,
+ "probe": "0x65be",
+ "state": ["0x658b","0x658c","0x8f1d","0x8f1e","0x8f1f"],
+ "reach": ["0x8f1d","0x8f1e","0x8f1f"]
+}
