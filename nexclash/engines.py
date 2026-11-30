@@ -141,6 +141,7 @@ ENGINES = [
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
     ('great_escape', 'is_great_escape', None),                           # The Great Escape (48K), optional Enhanced
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
+    ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
 ]
