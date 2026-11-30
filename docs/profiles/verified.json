@@ -590,6 +590,30 @@
     }
    ]
   },
+  "61c124653c2c389fe483992517441933": {
+   "game": "Comando Tracer",
+   "doc": "comando_tracer.md",
+   "nex": {
+    "plain": "ef30f4332766ee0f515b8cf6ad171587",
+    "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
+    "loading": "6b8d30a7c56e602c18098876e97b9a6a"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "comando_tracer",
+     "game": "Comando Tracer",
+     "doc": "comando_tracer.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef30f4332766ee0f515b8cf6ad171587",
+      "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
+      "loading": "6b8d30a7c56e602c18098876e97b9a6a"
+     }
+    }
+   ]
+  },
   "c9af5668191462d77c5859900268c24b": {
    "game": "Commando",
    "doc": "commando.md",
@@ -1438,6 +1462,30 @@
       "enhanced": "120660f84965bfedc4d9c55df33a7bc7",
       "loading": "d67f82c483459c4c10b94b4d7730cea0",
       "enhanced_loading": "fccadbf8626aed9c9c92778f84a3a2ec"
+     }
+    }
+   ]
+  },
+  "744a9304515fb959cc2cc2abdef7eb80": {
+   "game": "Hysteria",
+   "doc": "hysteria.md",
+   "nex": {
+    "plain": "b436dd5cdfd05500ea312e5da0c11274",
+    "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
+    "loading": "9398796031ae499bf3c32e5dbe08e015"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "hysteria",
+     "game": "Hysteria",
+     "doc": "hysteria.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b436dd5cdfd05500ea312e5da0c11274",
+      "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
+      "loading": "9398796031ae499bf3c32e5dbe08e015"
      }
     }
    ]
@@ -3022,6 +3070,28 @@
      "nex": {
       "plain": "8b57d05dd0dff7c43d5f461076957237",
       "sprites": "e45d07f5650fc6b718092e611cd5d9e7"
+     }
+    }
+   ]
+  },
+  "2435c5b4870ee326f7ebab0de5efa4c2": {
+   "game": "Wanted! Monty Mole",
+   "doc": "wanted_monty_mole.md",
+   "nex": {
+    "plain": "0d8d704da79d5220664fa54ff19cc1b4",
+    "sprites": "1de678300cc8c7868bcf469af434dba8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "wanted_monty_mole",
+     "game": "Wanted! Monty Mole",
+     "doc": "wanted_monty_mole.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0d8d704da79d5220664fa54ff19cc1b4",
+      "sprites": "1de678300cc8c7868bcf469af434dba8"
      }
     }
    ]
