@@ -146,6 +146,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Alien Highway (alien_highway): `alien_highway.nex` 5e81768e428adca7fedd571d184e5ee9, `alien_highway_sprites.nex` 4169efbd290b4c136b4023d46ffb68b4; verified 2026-11-28
 - Batman (batman): `Batman.nex` 0d606cdd8fddf6d61e7bc5add1c6d0cf, `Batman_loading.nex` b09d9c7fa45c4a25df8102c73dbbc780, `Batman_enhanced.nex` 3608b680e7dd95453e2734b2b3337377, `Batman_enhanced_loading.nex` 3382e888d7047f2d31927cdf80e69256; verified 2026-11-29
 - Comando Tracer (comando_tracer): `Comando Tracer (1989)(Dinamic Software)(es).nex` ef30f4332766ee0f515b8cf6ad171587, `Comando Tracer (1989)(Dinamic Software)(es)_sprites.nex` a70ebf33d22b2f2d7708c130a0cea65b, `Comando Tracer (1989)(Dinamic Software)(es)_sprites_loading.nex` 6b8d30a7c56e602c18098876e97b9a6a; verified 2026-11-29
+- Cyberun (cyberun): `cyberun_trainer_baseline.nex` a96f34ce8f491dee4f27e9e12cf721f5; verified never (no automated rebuild yet)
 - Darkman (darkman): `darkman_memory_loader.nex` d17768d88cd5f9cd42d7c1cce8f0746a, `darkman_sprites.nex` cce7b152dd3aeaabef9ec0ebc326ad5e; verified 2026-11-29
 - Double Dragon (double_dragon): `double_dragon_start.nex` 34cba67385395864db8818e020f18d97, `double_dragon_start_sprites.nex` db4bc831a4bf171efbf59ba1801775f7; verified 2026-11-28
 - Fairlight (fairlight): `fairlight.nex` 53c1d2e831f9901cc057941cce989909, `fairlight_colour.nex` 07b0a4ad792807e4cbec606e7de2d41b; verified 2026-11-30
@@ -171,6 +172,8 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Impossamole (impossamole): `impossamole-tape-entry.nex` 6efa5ef1570236a18b16e36b1ce6d000, `impossamole-tape-entry_sprites.nex` 5f705c8398ed2c168792661d1b4edf21; verified 2026-11-30
 - Seymour Goes to Hollywood (seymour): `seymour.nex` 930993a3e01a22e7ef6f0348086ac201, `seymour_sprites.nex` e9ccd76fc7a9ea1741657a30b97ca744, `seymour_sprites_loading.nex` d6515946456b408a635866f6cecaf019, `seymour_sprites_loading_orig.nex` 05d7a642038dda59603a14fdc1496193, `seymour_sprites_loading_lives.nex` f1a7c43ee65426db5daec93c1659aefa, `seymour_sprites_loading_energy.nex` d56d3e17c33b5823e7774b2e6696fd12; verified 2026-11-29
 - Super Tank Simulator (super_tank_simulator): `super_tank_simulator.nex` 4a2b31422108212c9c0a6913d9dd9d27, `super_tank_simulator_sprites.nex` 8c0108dbc12e7e94855c4bc95867f67b, `super_tank_simulator_sprites_enhanced.nex` 403f83d1d80148b36e37606ccb7fbb1a, `super_tank_simulator_sprites_scenery.nex` ea4c0b36a2c6ccb4f6fc3a36c2a56de8, `super_tank_simulator_sprites_lives.nex` 755243e54a4b8e056cd6b8c85971c0df, `super_tank_simulator_sprites_immunity.nex` 2ee8c80bc8bec24e3c64f7111e721cc6, `super_tank_simulator_sprites_level2.nex` 89325a0687863f61889a30f271d54065; verified 2026-11-30
+- Renegade III - The Final Chapter (renegade_3): `renegade_3.nex` f1aaee79a6bcb508e3767abeef964bde, `renegade_3_sprites.nex` 9b3ca9a109f460fad4365f343da94780; verified 2026-11-30
+- Cauldron II: The Pumpkin Strikes Back (cauldron_2): `cauldron2-start.nex` 1f6c4364e2ae2f2f4fedd483194cd77e, `cauldron2-start_sprites.nex` 7a506fdcc4c5de00f6523009fd58f313; verified 2026-11-30
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

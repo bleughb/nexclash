@@ -522,6 +522,28 @@
     }
    ]
   },
+  "8c6aaadb35bb9811ea5ecf0a4d4325bf": {
+   "game": "Cauldron II: The Pumpkin Strikes Back",
+   "doc": "cauldron_2.md",
+   "nex": {
+    "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+    "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cauldron_2",
+     "game": "Cauldron II: The Pumpkin Strikes Back",
+     "doc": "cauldron_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+      "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+     }
+    }
+   ]
+  },
   "cedb31d5860815ef7e871ee249744de5": {
    "game": "Chase H.Q.",
    "doc": "chase_hq.md",
@@ -2671,6 +2693,28 @@
       "sprites_nooutline": "99f6d3abbb8f34ff8d6c1d28e6497b53",
       "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
       "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
+     }
+    }
+   ]
+  },
+  "c74603710b5b034e7b1529249b37c2fe": {
+   "game": "Renegade III - The Final Chapter",
+   "doc": "renegade_3.md",
+   "nex": {
+    "plain": "f1aaee79a6bcb508e3767abeef964bde",
+    "sprites": "9b3ca9a109f460fad4365f343da94780"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "renegade_3",
+     "game": "Renegade III - The Final Chapter",
+     "doc": "renegade_3.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f1aaee79a6bcb508e3767abeef964bde",
+      "sprites": "9b3ca9a109f460fad4365f343da94780"
      }
     }
    ]

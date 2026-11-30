@@ -85,7 +85,11 @@ rebuilds them and this rework = recorded.
   v11_enhanced re-verified unchanged.
 - Test copy ~/nxc-test/Treasure Island Dizzy 1.5 test (.nxc 1aed4bf9): the published default + the patch's ULA screen.
 
+## Painting sheet (2026-11-30)
+tid128_colour RECOLOUR (v11_enhanced), the series sheet: games/tid_engine.md. Round trip byte for byte (c5b7fe4c).
+
 ## Lessons
+- [tool recolour.pick] An engine needing a file to check (Ghosts 'n Goblins) stopped the search; now a refusal.
 - [kb lesson.carry-paint-across-series: the series' Dizzy is this game's Enhanced Dizzy, read from its colour source by
   frame, its 15 colours sorted as tid128_colour does, so every carried game shares one palette order (observed)]
 - [local: printer ownership] ROM startup writes 0x5B89; do not expand a previously proved 0x5B00-0x5B61

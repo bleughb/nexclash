@@ -154,6 +154,8 @@ ENGINES = [
     ('rick_dangerous', 'is_rick_dangerous', None),                        # Rick Dangerous (the 128K run)
     ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
+    ('renegade_3', 'is_renegade_3', None),                                # Renegade III - The Final Chapter (128K)
+    ('cauldron_2', 'is_cauldron_2', None),                                # Cauldron II (48K): sprites over the XOR figures
     ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
     ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
     ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
