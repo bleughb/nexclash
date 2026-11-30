@@ -1,0 +1,273 @@
+{
+ "name": "rick_dangerous",
+ "order": 281,
+ "game": "Rick Dangerous",
+ "doc": "rick_dangerous.md",
+ "engine": "rick_dangerous",
+ "representative": true,
+ "reference": "rick_dangerous",
+ "inputs": {
+  "snapshot": {
+   "name": "rick_dangerous.z80",
+   "md5": "9499cb6ba34aae4f4657dd1372f314b7",
+   "path": "rick_dangerous/rick1-start.z80",
+   "note": "the RZX archive recording's own start: 128K, ROM 0, PC 0xFF00 in the IM 2 handler, at the control menu (the code of the TOSEC Firebird release)"
+  },
+  "recordings": [
+   {
+    "name": "rick1.rzx",
+    "md5": "49479f2db12f4772e4c8e5f3e919470c",
+    "path": "rick_dangerous/rick1.rzx",
+    "role": "RZX archive rick1.rzx: 59,869 frames (20 min), the whole game from its own start snapshot"
+   },
+   {
+    "name": "Rick Dangerous (1989)(Firebird Software).scr",
+    "md5": "c378fbc295882f391a28936795d34157",
+    "path": "rick_dangerous/Rick Dangerous (1989)(Firebird Software).scr",
+    "role": "the loading screen, taken from the TOSEC TZX by SkoolKit's simulated load (tap2sna --tape-stop 56: the loader's clean copy at 0xCF00); auto builds the _loading variant from it"
+   },
+   {
+    "name": "Rick Dangerous (1989)(Firebird Software)[48-128K].tap",
+    "md5": "84ec8a54ad8c36fcb2017d007662f769",
+    "path": "rick_dangerous/Rick Dangerous (1989)(Firebird Software)[48-128K].tap",
+    "role": "the .nxc target (TOSEC); nxc.py make with the start above takes 42,105 bytes from it"
+   },
+   {
+    "name": "rick_dangerous-checked.pok",
+    "md5": "dc831cf503270603fa688d827ac1b194",
+    "path": "rick_dangerous/rick_dangerous-checked.pok",
+    "role": "the five trainers of the .nxc, original bytes checked (games/rick_dangerous.md Cheats)"
+   }
+  ]
+ },
+ "modules": [
+  "rick_dangerous"
+ ],
+ "own_modules": [
+  "rick_dangerous"
+ ],
+ "data": [
+  "docs/profiles/rick_dangerous.json",
+  "asm/rick_dangerous_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rick1.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "Lockstep replay of the original and the patched machine (hook fetches uncounted, so interrupts land at the same game instruction): every register but R / T and all RAM but the screen bitmap and the composite cells at every frame end; at every copier return the original's screen bitmap against the patched ULA under the sprites (body over ink, black line over paper, ULA unchanged elsewhere), every figure the copier shows on screen in its model colour; no draw store writes. Units: every site at the four CPU speeds, the commit after a dirty-map reset; nine negative controls, each by its own failure."
+ },
+ "outputs": {
+  "plain": {
+   "file": "rick_dangerous.nex",
+   "md5": "dbad3abc75a5233b899fd30497c64e4c"
+  },
+  "sprites": {
+   "file": "rick_dangerous_sprites.nex",
+   "md5": "ed28d56e50b0fbe94a8d1870137c6167"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rick Dangerous",
+  "engine_col": "rick_dangerous (rick_dangerous.md)",
+  "build": "Rick Dangerous 1.0 (TAP target), sprite build ed28d56e: every figure a 4-bit sprite in one colour (the scenery's ink at its centre), black lines, clipped at foreground and HUD cells as the game does",
+  "software": "Lockstep replay of the whole recording (59,867 frames): registers, RAM and every picture; JNext pace +0.00% over 600 updates, soak and flicker clean; 11 negative controls detected; 5 trainers checked in play",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Rick Dangerous 1.0. Open: game over and lost-life paths unrecorded; colour sheets.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
+ },
+ "checks": [
+  "asm2profile:rick_dangerous"
+ ],
+ "techniques": [
+  {
+   "application": "rick_dangerous.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "HALT-locked updates of 2-3 frames: the compose waits for an interrupt before the copy; 1% of updates have under 12,400 T to spare",
+   "phases": []
+  },
+  {
+   "application": "rick_dangerous.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "nothing reads the screen; composite cells read only by the drawer, the cell copy and the copiers",
+   "phases": []
+  },
+  {
+   "application": "rick_dangerous.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook gives back the caller's NR 7",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "rick_dangerous.iff",
+   "id": "patch.iff-safe-read",
+   "revision": 1,
+   "target": "the copier and scroll hooks save IFF with the double LD A,I and restore it",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "rick_dangerous.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "probe 0xA749 (the figure walk, once an update), cursor-key play, 600 updates",
+   "phases": []
+  },
+  {
+   "application": "rick_dangerous.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "JNext frames 1200-1499, cursor-key play",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rick_dangerous.md#engine-static-reading-scan-census-over-the-whole-recording"
+   ],
+   "coverage": "15,000 frames of the recording (6,593 updates) for the slack; JNext 600 updates for the pace",
+   "result": "the compose and the logic each end before an interrupt the game waits for; the hooks fit the waits: pace +0.00%"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rick_dangerous.md#engine-static-reading-scan-census-over-the-whole-recording"
+   ],
+   "coverage": "scan --writers over 3,000 frames; the ROM and printer buffer scans over the whole recording; the lockstep verify",
+   "result": "no logic reads figure pixels or the screen; R never read; the ROM never read"
+  },
+  "decision": "Draw stores turned into loads (the composites keep the scenery); 4-bit sprites recorded at the draw, committed at the copier; alt ROM code, state page at slot 6 with interrupts off.",
+  "next_experiment": "physical Spectrum Next"
+ },
+ "results": [
+  {
+   "application": "rick_dangerous.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "ed28d56e",
+   "scope": "JNext, 600 updates in lockstep, cursor-key play: +0.00% all, quiet and busy thirds and worst window; interrupts taken and AY writes equal; longest interrupt gap 40.5 ms in both",
+   "evidence": "games/rick_dangerous.md#status"
+  },
+  {
+   "application": "rick_dangerous.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "ed28d56e",
+   "scope": "JNext frames 1200-1499: no out-of-step picture, vanished figure or transient; 15-minute soak: no freeze, loop or crash",
+   "evidence": "games/rick_dangerous.md#status"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/rick_dangerous_hooks.asm": "2b3a77299a47f0ff",
+   "docs/profiles/rick_dangerous.json": "c0e5bc09f99c222d",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "23b104030f6bd8e9",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/rick_dangerous.py": "42cbcd1d957292e8",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "ec0825fe3016ee88",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/rick_dangerous_hooks.asm": "2b3a77299a47f0ff",
+   "docs/profiles/rick_dangerous.json": "c0e5bc09f99c222d",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "23b104030f6bd8e9",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/rick_dangerous.py": "42cbcd1d957292e8",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "ec0825fe3016ee88",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ }
+}
