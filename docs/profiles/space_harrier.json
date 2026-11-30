@@ -1,0 +1,12 @@
+{
+ "name": "Space Harrier",
+ "scope": "Retail resume diagnostic. The sprite renderer is under investigation.",
+ "hooks": {
+  "source": "asm/space_harrier_boot.asm",
+  "syms": {
+   "resume_setup": "0xD000"
+  },
+  "setup": "218F87110E95010300EDB0C9",
+  "assembled_with": "sjasmplus 1.24.0"
+ }
+}
