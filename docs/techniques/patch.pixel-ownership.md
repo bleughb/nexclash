@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.pixel-ownership",
-  "revision": 3,
+  "revision": 4,
   "kind": "patch",
   "title": "Keep pixel owners through destructive draws and screen saves",
   "question": "How can sprites follow a game that overwrites parts of figures or saves them with the scenery?",
@@ -23,61 +23,62 @@
 ```
 
 ## Use / do not use
-Track an owner and a palette index beside every pixel written by the game's producers.
-Scenery has owner zero. Each engine supplies actor identities, source colours, mask
-polarity, address layout and the game's transfer order.
+Track an owner and palette index beside every pixel the game's producers write. Scenery is
+owner zero. Each engine supplies actor identities, source colours, mask polarity, address
+layout and transfer order.
 
-**Cheap form.** A tile showing exactly the ULA picture can hide on any later write (games/cabal.md, Round 5).
-
-**Assumptions.** The starting ownership is known or replayable, and the engine identifies
+**Assumptions.** Starting ownership is known or replayable, and the engine identifies
 every writer, printers, clears and copies included.
 
-**Validation gap.** A correct ownership map says nothing about on-screen freshness or pace:
-check runtime publication separately.
+**Cheap forms.** A tile equal to the ULA picture can hide at any later write (games/cabal.md).
+A game that rebuilds its buffer and adds figures only by masked draws: rerun the masked
+routine on scratch planes, no owner plane (games/platoon.md).
+
+**Validation gap.** A correct map proves nothing about freshness or pace: check publication
+separately, and rerun planes against the game's buffer.
 
 ## Recognise
-A blank plot restores saved pixels. An OR claims ink over an already lit destination. A
-save holds ink from several producers.
+A blank plot restores saved pixels. An OR claims ink over lit pixels. A save holds
+several producers' ink.
 
 ## Probe and stop
 Trace the mask and image before composition and both ends of every transfer. Include the
 same-colour overlap, partial erase and a save made with a figure visible.
-Stop the proof if the owner or the colour of a visible sample is unknown.
+Stop if a visible sample's owner or colour is unknown.
 
 ## Contract
-- State: keep the game's logical bitmap and attributes readable at the original addresses.
+- State: keep the game's bitmap and attributes readable at their original addresses.
 - Masked draw: select the new owner's ink or paper on set mask bits. On clear bits take
   the owner and colour from the game's actual source, which can be an older save.
-- Scenery writes replace owners. A copy transfers its source labels in machine order,
-  including overlaps. A later restore can legitimately revive a removed figure's pixels.
-- Time: measure the complete hook including page changes, pattern uploads, slot retirement
-  and interrupt work against the original update.
+- Scenery writes replace owners. A copy moves its source labels in machine order, overlaps
+  included; a later restore can revive removed figure pixels.
+- Time: measure the whole hook (page changes, uploads, slot retirement, interrupt work)
+  against the original update.
 - Display: software = return/boundary only; hardware = checklist item "partial erases, restores and room changes leave exactly the surviving figure pixels"
-- Leaving play: turn sprites and any shadow screen off at each exit from the draw loop that
-  draws over the field (game over, level end).
+- Leaving play: turn sprites and any shadow screen off at each exit from the draw loop
+  (game over, level end).
 
 ## Resources owned
-Live and saved owner planes, the sprite pattern cache and its slots. Reserve palette
-transparency separately from opaque black. A shared particle tile can hold the final
-samples from several particles after the game's XOR cancellations. Pass
-`group_owners=True` to `sprite_tiles` when these samples share a palette and layer.
-Compare each tile against the original after cancellation before counting the slots.
+Owner planes (live and saved), the pattern cache and its slots. Reserve transparency apart
+from opaque black. A shared particle tile can hold samples from several particles after the
+game's XOR cancellations: pass `group_owners=True` to `sprite_tiles` when they share a
+palette and layer, and compare each tile with the original before counting slots.
 
 ## Failure lookup
 | Symptom | Test | Correction |
 |---|---|---|
-| Ghost in a firebolt crossing | Compare the old owner's surviving mask | Apply the entire written rectangle, including its saved background |
-| Correct ink, wrong actor after restore | Compare identities even when colours match | Copy the saved owner together with colour |
-| Sprite remains after the final pixel is erased | Read back enabled slots | Hide keys missing from the new set |
-| Wrong colours during a correct erase | Stop before the first bitmap store and after the last | Stage patterns off screen and coordinate publication with the affected scanlines |
-| Room appears in the figure's ink | Compare scenery attributes outside the mask | Track scenery paints independently of actor paints |
-| Old field stays up at game over or level end | Compare the shown picture with the original screen when the game draws outside its loop | Present the native screen at each exit |
+| Ghost in a firebolt crossing | Compare the old owner's surviving mask | Apply the whole written rectangle, saved background included |
+| Right ink, wrong actor after restore | Compare identities | Copy the saved owner with its colour |
+| Sprite stays after its last pixel is erased | Read back enabled slots | Hide keys not in the new set |
+| Wrong colours during a correct erase | Stop before the first and after the last bitmap store | Stage patterns off screen; publish in step with the scanlines |
+| Room appears in the figure's ink | Compare scenery attributes outside the mask | Track scenery and actor paints apart |
+| Old field stays up at game over or level end | Compare the shown picture with the original's outside the loop | Show the native screen at each exit |
+| Ghost or wrong shape, rerun planes | Planes against the buffer | Clear after uncopied pauses; copy slot-read graphics each section |
 
 ## Verification
-Compare the source-level reconstruction with the game's stores and an independent label
-oracle. Decode the published patterns, coordinates, colours and enabled slots. Check screen
-reads, pace and interim display separately. Inject each of the three ownership faults above.
-Record game over and a level end.
+Compare the reconstruction with the game's stores and an independent oracle. Decode
+the published patterns, coordinates, colours and slots. Check reads, pace and interim
+display separately. Inject the three ownership faults above. Record game over and a level end.
 
 ## Evidence
 `nexclash/pixel_ownership.py`, `nexclash/pixel_ownership_test.py` and the Heartbroken game notes.
