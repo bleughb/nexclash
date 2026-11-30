@@ -175,6 +175,18 @@ def site_bytes(patch, flag):
     return out
 
 
+def site_pairs(patch, flag):
+    """{(installed byte, original byte)} of the level's site bytes: a copy of a site byte the game makes as data
+    (3.3's map copier runs past its map into the code, the snapshot site's CALL operand among it) shows as such a
+    pair."""
+    mem = patch.levels[flag][0] if flag in patch.levels else None
+    out = set()
+    for mask, addr, data in patch.lists.get(flag, []):
+        if addr >= 0x4000 and not mask and mem is not None:
+            out |= {(v, mem[addr + k]) for k, v in enumerate(data) if v != mem[addr + k]}
+    return out
+
+
 def compare(nx, og, patch, redirect):
     """-> list of differences (register name or RAM offset) between the NEX run and the original run."""
     bad = []
@@ -742,7 +754,8 @@ class Sprites:
 REF = {'m16': (2, 16, 'own2'), 'm16_left': (2, 16, 'own2'), 'm16_right': (2, 16, 'own2'), 'n24': (3, 24, 'own3'),
        'n24_wide': (3, 24, 'own3'), 'm24': (3, 24, 'own3'), 'm24_wide': (3, 24, 'own3'), 'o16': (2, 16, 'entry'),
        'o16_n': (2, 16, 'entry'), 'small': (1, 8, (6, 1)),
-       'small_n': (1, 8, (6, 1)), 'shot': (1, 8, (6, 1)), 'player': (3, 32, (7, 1))}
+       'small_n': (1, 8, (6, 1)), 'shot': (1, 8, (6, 1)), 'player': (3, 32, (7, 1)), 'ship': (4, 16, (7, 1)),
+       'ship_t': (4, 16, (7, 1))}
 MIRRORED = ('n24_wide', 'm24_wide')
 OPAQUE = ('o16', 'o16_n')
 
@@ -761,6 +774,8 @@ def ref_entry(kind, regs, peek, site, rowtab):
         return (kind, ((regs[SP] - rowtab) & 0xFFFF) >> 1 & 0xFF, peek(site + 15), word(site + 5), False, 0)
     if kind == 'player':
         return (kind, ((regs[SP] - rowtab) & 0xFFFF) >> 1 & 0xFF, peek(site + 13), de, peek(word(site + 1)) == 0xFF, 0)
+    if kind in ('ship', 'ship_t'):
+        return (kind, l, (h >> 3) + 1, word(site + (0x1D if kind == 'ship_t' else 0x17)), False, 0)
     return (kind, h, l >> 3, de, kind in MIRRORED, 0)
 
 
@@ -994,6 +1009,7 @@ class FetchRun:
         self.copier = lay.get('copier')
         self.copier_ret = lay['copier_call'] + 3 if flag in self.patch.fix_on else -1
         self.cop_sp = T._word(mem64, lay['copier'] + 2) if 'copier' in lay else None
+        self.cop_src = T.copier_source(mem64, lay) if 'copier' in lay else (None, None)
 
     def frame(self, fetch, feed):
         R, mem, ops = self.R, self.mem, self.ops
@@ -1236,11 +1252,11 @@ JUNK = {3: (0x949A, 0x950C)}   # 1.2 falls through a table as code (0x94E8): A, 
 
 def compare2(nx, og, patch, attr_skip):
     """Differences between the NEX and the original at a frame end: registers (R included), PC, all 128K RAM but the
-    installed site bytes, the play area's screen attributes while a present shows the scenery's (v_shown), the
-    copier's saved SP and its attribute source operand while it runs from the present (the hook puts the original's
-    back before the game goes on;
-    R and SP there too: the hook sets R as the original's at its return) and, before the installer ran, the
-    redirected handover JP."""
+    installed site bytes, the play area's screen attributes while a present shows the scenery's (v_shown) or its
+    copier writes them, the copier's saved SP, its attribute source operand and the stored form's source variable
+    while it runs from the present (the hook puts the original's back before the game goes on; R and SP there too:
+    the hook sets R as the original's at its return), a byte the game copied from a site as data (site_pairs,
+    counted) and, before the installer ran, the redirected handover JP."""
     bad = []
     names = (('A', A), ('F', F), ('B', B), ('C', C), ('D', D), ('E', E), ('H', H), ('L', L), ('IXH', IXH),
              ('IXL', IXL), ('IYH', IYH), ('IYL', IYL), ('SP', SP), ('I', I), ('R', RR), ('IFF', IFF), ('IM', IM))
@@ -1266,19 +1282,27 @@ def compare2(nx, og, patch, attr_skip):
     a, b = nx.ram(), og.ram()
     if a != b:
         skip = set(site_bytes(patch, nx.cur))
-        if nx.m.pages[21][patch.sym['v_shown'] - 0x2000]:
-            skip |= attr_skip
+        if nx.m.pages[21][patch.sym['v_shown'] - 0x2000] or nx.in_copier:
+            skip |= attr_skip           # (inside the present's copier: written from S as it goes)
         if nx.in_copier and nx.cop_sp is not None:
-            skip |= {bank_addr(nx.cop_sp), bank_addr(nx.cop_sp + 1), bank_addr(nx.copier + 9),
-                     bank_addr(nx.copier + 10)}
+            src, var = nx.cop_src
+            skip |= {bank_addr(nx.cop_sp), bank_addr(nx.cop_sp + 1), bank_addr(src), bank_addr(src + 1)}
+            if var is not None:             # the stored form's source variable, moved by S - 0xD000 (checked)
+                v = lambda m: m[bank_addr(var)] | m[bank_addr(var + 1)] << 8
+                if (v(a) - v(b)) & 0xFFFF in (0, moved):
+                    skip |= {bank_addr(var), bank_addr(var + 1)}
         if not getattr(nx, 'installed', True):
             skip |= {bank_addr(T.HANDOVER + 1), bank_addr(T.HANDOVER + 2)}
         a2, b2 = bytearray(a), bytearray(b)
         for k in skip:
             a2[k] = b2[k]
         if a2 != b2:
+            pairs = site_pairs(patch, nx.cur)
             for k in range(len(a2)):
                 if a2[k] != b2[k]:
+                    if (a2[k], b2[k]) in pairs:
+                        nx.site_copies = getattr(nx, 'site_copies', 0) + 1
+                        continue
                     bad.append(('ram', k, a2[k], b2[k]))
                     if len(bad) > 40:
                         break
@@ -1423,6 +1447,7 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
             break
     res['short'] = nx.ports.short + og.ports.short
     res['dma_copies'] = nm.dma_runs
+    res['site_copies'] = getattr(nx, 'site_copies', 0)    # frame-bytes equal only as a copy of a site byte
     res['ref_counts'] = ref.counts
     res['text_presents'], res['text_px'] = ref.text_presents, ref.text_px
     return res
@@ -1540,9 +1565,52 @@ def unit2(patch, nex, rzx12):
         nm.mmu[0] == 0xFF
     out['pattern half full: 64 sprites, other half untouched' + ('' if ok else '!')] += 1
 
+    # the present's window counts a build that passes its start line (in JNext a busy update's 64 patterns took up
+    # to 0.99 frames; the window read 55 lines where 366 had passed and waited a frame more): the line counter
+    # advances with every instruction so that the build lasts 1.3 frames; the window's lines after it must be the
+    # beam's, and with the build's tick taken out (the round 4 window) a frame short
+    class Beam(dict):
+        n, k, line0 = 0, 0.0, 100
+        def line(self):
+            return int(self.line0 + self.n * self.k) % 311
+        def get(self, key, default=None):
+            return self.line() >> 8 if key == 0x1E else self.line() & 255 if key == 0x1F else \
+                super().get(key, default)
+    def call(addr, beam):
+        regs = start_regs(snap)
+        regs[PC], regs[SP] = addr, 0x37C0
+        hp[0x37C0 - 0x2000:0x37C2 - 0x2000] = b'\x00\x00'
+        r = FetchRun('next', patch, list(regs), machine=nm)
+        r.set_level(3)
+        while not (r.R[PC] == 0 and r.R[SP] == 0x37C2):
+            r.ops[r.mem[r.R[PC]]]()
+            beam.n += 1
+    tick = sym['build.tick'] - 0x2000
+    keep = bytes(hp[tick:tick + 3])
+    beam = nm.nr = Beam(nm.nr)
+    call(sym['build'], beam)
+    per = 1.3 * 311 / beam.n
+    for broken in (False, True):
+        hp[tick:tick + 3] = b'\x00\x00\x00' if broken else keep
+        beam.n, beam.k = 0, 0.0
+        call(sym['hlib_pace_open'], beam)
+        beam.n, beam.k = 0, per
+        call(sym['build'], beam)
+        call(sym['hlib_pace_tick'], beam)
+        lines = int(beam.n * per)
+        got = struct.unpack_from('<H', hp, sym['v_pace'] + 2 - 0x2000)[0]
+        if broken:
+            out['negative control window without the build\'s tick %s' % ('caught' if got < lines - 300 else
+                                                                         'passed!')] += 1
+        else:
+            out['window across its start line (%d of %d lines)' % (got, lines) +
+                ('' if abs(got - lines) <= 2 else '!')] += 1
+    hp[tick:tick + 3] = keep
+    nm.nr = dict(nm.nr)
+
     # the HALT hook's interrupt taken at once (the original's HALT came before an interrupt the hooks ran past):
     # from a state at the loop's limiter call, the original's HALT + IM 1 interrupt + ROM routine back to the
-    # loop, against the NEX with a large debt: the line interrupt armed two lines on at the limiter's entry, then
+    # loop, against the NEX with a large debt: the line interrupt armed three lines on at the limiter's entry, then
     # (the model's interrupt for it) every register but R and all RAM equal at the return; with no debt the line
     # interrupt stays off.
     call_at = lay['loop_halt_call']
@@ -1562,7 +1630,8 @@ def unit2(patch, nex, rzx12):
                     og.R[PC] += 1
                 og.sim.accept_interrupt(og.R, og.mem, 0)
     st_regs, st_ram = list(og.R), og.ram()
-    for debt, want in ((0x4000, 'slip'), (0, 'halt')):
+    # (a third case: no debt, but the next interrupt comes before this build's own EI: the original took it)
+    for debt, want, line in ((0x4000, 'slip', 0), (0, 'halt', 0), (0, 'next', sym['INT_LINE'] - 1)):
         o2 = FetchRun('orig', patch, list(st_regs), ram_banks=[list(st_ram[b * 16384:(b + 1) * 16384]) for b in range(8)])
         o2.ports.feed = []
         while o2.mem[o2.R[PC]] != 0x76:
@@ -1579,6 +1648,7 @@ def unit2(patch, nex, rzx12):
         nm2.mmu[1] = 21
         nm2.remap()
         struct.pack_into('<H', nm2.pages[21], sym['v_x'] - 0x2000, debt)
+        nm2.nr[0x1E], nm2.nr[0x1F] = line >> 8, line & 255
         n2 = FetchRun('next', patch, list(st_regs), machine=nm2)
         n2.set_level(3)
         n2.ports.feed = []
@@ -1596,11 +1666,11 @@ def unit2(patch, nex, rzx12):
         sk = site_bytes(patch, 3)
         a2, b2 = n2.ram(), o2.ram()
         same = same and all(a2[k] == b2[k] for k in range(len(a2)) if k not in sk)
-        line = (armed[2] + 2) % 311 if armed else None
-        took = 'slip' if armed and armed[0] & 2 and armed[1] == line & 255 and armed[0] & 1 == line >> 8 else \
+        at = (armed[2] + 3) % 311 if armed else None
+        took = 'slip' if armed and armed[0] & 2 and armed[1] == at & 255 and armed[0] & 1 == at >> 8 else \
             'halt' if armed and armed[0] == 0 else '?'
         out['HALT hook (%s: line interrupt %s)' % (want, 'armed' if took == 'slip' else 'off') +
-            ('' if same and took == want else '!')] += 1
+            ('' if same and took == ('halt' if want == 'halt' else 'slip') else '!')] += 1
 
     # the snapshot copy's CPU path (a core under 3.0: hlib_dma_init leaves the DMA alone)
     def old_core(m):
@@ -1613,7 +1683,7 @@ def unit2(patch, nex, rzx12):
 
     # negative controls
     def r_off(m):
-        m.pages[21][sym['plot_out'] + 5 - 0x2000] = 15          # sub 16 -> sub 15
+        m.pages[21][sym['plot_rd'] + 1 - 0x2000] = 15           # sub 16 -> sub 15
     def colour(m):
         m.pages[21][sym['kinds'] + 8 * 8 + 6 - 0x2000] = 14     # the player's index: bright white -> bright yellow
     def no_switch(m):

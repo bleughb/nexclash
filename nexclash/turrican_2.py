@@ -59,7 +59,7 @@ PLOTTERS = (
     ('player', 'ED 73 ?? ?? 7B E6 F8 1F 1F 1F 3C 32 ?? ?? 32 ?? ?? C6 02 32 ?? ?? 21 ?? ?? 7A 87 4F 06 00 09 F9'),
     ('ship', 'ED 73 ?? ?? 7C E6 F8 1F 1F 1F 3C 32 ?? ?? 26 00 11 ?? ?? 29 19 F9 11 ?? ?? 3E 10 08 E1 01 00 00'),
     ('ship', 'ED 73 ?? ?? 7C E6 F8 1F 1F 1F 3C 32 ?? ?? 11 ?? ?? 26 00 29 19 F9 11 ?? ?? 3E 10 08 E1 01 00 00'),
-    ('ship', 'ED 73 ?? ?? 7C E6 F8 1F 1F 1F 3C 32 ?? ?? 11 ?? ?? 3A ?? ?? A7 20 00 26 00 29 19 F9 11 ?? ?? 3E 10'),
+    ('ship_t', 'ED 73 ?? ?? 7C E6 F8 1F 1F 1F 3C 32 ?? ?? 11 ?? ?? 3A ?? ?? A7 20 00 26 00 29 19 F9 11 ?? ?? 3E 10'),
     ('shot', 'ED 73 ?? ?? 21 ?? ?? 3E 08 32 ?? ?? D1 EB 01 00 00 09 1A 4F 13 1A A6 B1 77 13 EB 3E 00 3D 20 E9'),
     ('small', 'ED 73 ?? ?? DD 7E 00 6F 26 00 29 11 ?? ?? 19 F9 DD 7E 01 E6 F8 1F 1F 1F 3C 32 ?? ?? 11 00 00 3E 08'),
     ('small_n', 'ED 73 ?? ?? DD 7E 00 6F 26 00 29 11 ?? ?? 19 F9 DD 7E 01 E6 FC 1F 1F 1F 3C 32 ?? ?? 11 00 00 3E 08'),
@@ -75,7 +75,7 @@ PLOTTERS = (
     ('o16', 'ED 73 ?? ?? 1A 32 ?? ?? 7C E6 F8 32 ?? ?? 7D E6 F8 1F 1F 1F 32 ?? ?? 5F 16 00 01 ?? ?? 21 00 00'),
     ('o16_n', 'ED 73 ?? ?? 1A 32 ?? ?? 7C E6 F8 32 ?? ?? 7D E6 FC 1F 1F 1F 32 ?? ?? 5F 16 00 01 ?? ?? 21 00 00'),
 )
-NO_COLOUR = ('player', 'ship', 'shot', 'small', 'small_n')     # the plotters that write no attribute (Q1: option 2)
+NO_COLOUR = ('player', 'ship', 'ship_t', 'shot', 'small', 'small_n')   # the plotters that write no attribute (Q1)
 MASKED = re.compile(rb'\xA6(?:[\xB0-\xB7]|\xF6.)\x77', re.S)  # AND (HL) ; OR r / OR n ; LD (HL),A
 
 
@@ -194,12 +194,16 @@ def level_layout(mem, flag):
     if lay['text'] < 0 or find(mem, TEXT_HEAD, lay['text'])[:1] != [lay['text']]:
         raise ValueError('Turrican II: no text printer entry before %04X' % font)
     # The message loop (text printer, then tile, scroll and attribute passes, then figures; the printer's tail jumps
-    # to the copier): its CALL after the attribute pass and that JP. Not found in 3.3 (a later step).
+    # to the copier): its CALL after the attribute pass and that JP. 3.3's loop has no scroll or attribute pass
+    # (the buffer's attributes stay as the last update left them): its CALL after the tile pass.
     t, tl, at = lay['text'], tile, attr
     ms = find(mem, 'CD %02X %02X CD %02X %02X CD ?? ?? CD %02X %02X CD ?? ??' % (t & 255, t >> 8, tl & 255, tl >> 8,
                                                                                 at & 255, at >> 8))
     jp = find(mem, 'C3 %02X %02X' % (lay['copier'] & 255, lay['copier'] >> 8))
     lay['msg_snap'] = ms[0] + 12 if len(ms) == 1 else None
+    if not ms:
+        ms = find(mem, 'CD %02X %02X CD %02X %02X CD ?? ??' % (t & 255, t >> 8, tl & 255, tl >> 8))
+        lay['msg_snap'] = ms[0] + 6 if len(ms) == 1 else None
     lay['text_jp'] = jp[0] if len(jp) == 1 and 0 < jp[0] - t < 0x80 else None
     lay['counter'] = _one(mem, COUNTER, 'digit counter') + 3
     if lay['counter'] != POK[flag]:
@@ -214,7 +218,7 @@ def level_layout(mem, flag):
     for need in ('m16', 'm16_left', 'm16_right'):
         if need not in kinds:
             raise ValueError('Turrican II level %s: no %s plotter' % (LEVELS[flag], need))
-    if len([k for k in plot.values() if k in ('player', 'ship')]) != 1:
+    if len([k for k in plot.values() if k in ('player', 'ship', 'ship_t')]) != 1:
         raise ValueError('Turrican II level %s: not exactly one player or ship plotter' % LEVELS[flag])
     # Completeness: every masked write lies in a found plotter (the nearest LD (nn),SP before it).
     for m in MASKED.finditer(mem, 0x5000):
@@ -299,10 +303,16 @@ WORK_BANK = 42                      # pages 84 (attribute copies, zero) and 85 (
 TRAINERS = (('Infinite lives, time and specials', 1),)
 TRAINER_BYTE = 0x4040               # bank 5: the trainer bits, copied to the hooks at boot (asm TRAINER_BYTE); a TRN1
                                     # POKE here; the main block's prefix overwrites it with its unpacker at once
-FIX_ON = (2, 3, 4, 5)               # levels with the clash fix (worlds 1 and 2); the others play as the original
+FIX_ON = tuple(range(2, 13))        # levels with the clash fix: all 11
+# The original copier call's time (CALL to the instruction after it) depends on the line it starts on (the screen
+# writes meet the ULA's fetches): two models, the EXX form (uncontended code) and the stored form (its code in bank
+# 5), fitted to 1,500 to 4,500 calls in JNext's 128K timing (run folder tmp/r5/copfit.py; asm cop_time). The
+# present's window lasts that long. (A fixed 1.1 time made 2.2's updates about 4 lines late at each HALT; in
+# worlds 4 and 5 the call starts on any line: 85,840 to 92,180 T.)
+COPIER_MODEL = {'exx': 'cmod_exx', 'stored': 'cmod_stored'}
 # Locator kind -> the hooks' figure kind (asm/turrican_2_hooks.asm K_*)
 KINDS = {'m16': 0, 'm16_left': 0, 'm16_right': 0, 'n24': 1, 'n24_wide': 2, 'm24': 3, 'm24_wide': 4, 'o16': 5,
-         'o16_n': 5, 'small': 6, 'small_n': 6, 'shot': 7, 'player': 8}
+         'o16_n': 5, 'small': 6, 'small_n': 6, 'shot': 7, 'player': 8, 'ship': 9, 'ship_t': 10}
 PLAYER_SITE = '3A ?? ?? FE FF CA ?? ?? 3E 20 08 E1 01 ?? 00'   # the player plotter's mirror test (graphic in DE)
 HIDE_SITES = ('wipe_in', 'wipe_out')
 NEW_GAME = '3E 02 32 00 40'         # the main block's new game and continue: LD A,2 (the first level's flag); LD (4000),A
@@ -381,6 +391,18 @@ def copier_m1(mem, lay):
     raise RuntimeError('Turrican II copier did not return')
 
 
+def copier_source(mem, lay):
+    """The copier's attribute source: (its LD HL,0xD002 operand, the variable the stored form keeps it in, or None for
+    the EXX form, which keeps it in HL')."""
+    c = lay['copier']
+    if lay['copier_form'] == 'exx':
+        return c + 9, None
+    var = _word(mem, c + 14)                    # LD (nn),HL after LD HL,0xD002; LD DE,0x5802
+    if mem[c + 13] != 0x22 or bytes(mem[var - 1:var + 2]) != b'\x21\x00\x00':
+        raise ValueError('Turrican II level %s: the stored copier\'s variable is not its LD HL,nn' % lay['name'])
+    return c + 8, var
+
+
 def stub(at, target, info, displaced, ret, sym):
     """A site stub at `at` (hook page): ld (v_hsp),sp; ld sp,svc_stack; push hl; ld hl,info; call target; pop hl;
     ld sp,(v_hsp); the displaced instruction; jp ret; then the info bytes. -> bytes."""
@@ -405,12 +427,11 @@ def level_pokes(mem, lay, sym, flag, fix_on=FIX_ON):
         params = (bytes([1]) + w(rowtab(mem, lay)) + bytes([copier_m1(mem, lay)]) + w(_word(mem, nxt + 1)) +
                   w(_word(mem, msg + 1)) + w(lay['copier_call'] + 3))
         form, *tv = text_vars(mem, lay)
-        params += b''.join(w(v) for v in tv) + bytes([form])
+        src, cvar = copier_source(mem, lay)
+        params += b''.join(w(v) for v in tv) + bytes([form]) + w(sym[COPIER_MODEL[lay['copier_form']]])
+        params += w(cvar or 0) + bytes([lay['loop_halt_call'] is None])
         entries.append((0, sym['lv_on'], params))
         sp_op = _word(mem, lay['copier'] + 2)
-        if lay['copier_form'] != 'exx':
-            raise ValueError('Turrican II level %s: the hooks know the EXX copier only' % lay['name'])
-        src = lay['copier'] + 9             # its LD HL,0xD002 operand: the attribute source
         entries += [(0, sym['cop_call'] + 1, w(lay['copier'])), (0, sym['cop_jp'] + 1, w(lay['copier'])),
                     (0, sym['cop_sp'] + 1, w(sp_op)), (0, sym['cop_src'] + 1, w(src)),
                     (0, sym['cop_src2'] + 1, w(src))]

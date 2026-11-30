@@ -12,7 +12,7 @@
   {
    "game": "games/turrican_2.md",
    "text": "Limit: every Turrican II level block is a separate assembly of the engine (the HALT limiter at 11 different addresses, two copier forms), so each level needs its own site set; the buffer and state addresses are shared.",
-   "quote": "Every level block is a separate assembly of the engine",
+   "quote": "Every level block is a separate assembly",
    "shown_on": "simulator"
   }
  ],

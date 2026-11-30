@@ -17,7 +17,10 @@
 
 HOOK_PAGE EQU 21                ; this page (z80tonex.STUB_PAGE_HI); the alt ROM's 0x2000-0x3FFF hold its boot copy
 POKE_PAGE EQU 19                ; 8K page of poke lists (bank 9, upper half): a word per flag, then the lists
-WORK_PAGE EQU 84                ; bank 42 low: S, the scenery attributes (0x0000), B, the buffer's own (0x0200)
+WORK_PAGE EQU 84                ; bank 42 low: S, the scenery attributes (0x0000), B, the buffer's own (0x0200);
+                                ; in slot 0 for the copy (interrupts off), else through slot 3 (WORK_AT)
+WORK_AT EQU $6000               ; slot 3, bank 5's upper half (page BANK5_HI) the rest of the time
+BANK5_HI EQU 11
 TABLE_PAGE EQU 85               ; bank 42 high: conversion tables, 512 bytes per colour index (turrican_2.tables)
 BORDCR  EQU $5C48
 SCREEN_JP EQU $4075             ; the unpacker's copy of its handover JP target, in screen memory
@@ -29,12 +32,21 @@ DMAX    EQU 48                  ; draw list entries
 SMAX    EQU 64                  ; sprites (and patterns: one 4-bit pattern half)
 SAFE_LO EQU 128                 ; the beam may be from line 128 (below the play area) ...
 SAFE_HI EQU 296                 ; ... to here when the sprites switch; the copy then outruns it
-COP_LINES16 EQU 5709            ; the original copier's time on the Next, 1/16 lines (JNext, 137 copies of 1.1)
 INT_LINE EQU 248                ; the frame interrupt's video line (NR 0x1E/0x1F numbering; JNext, 128K timing)
-PLOT_SLOW16 EQU 22              ; a plot stub's parts at the game's clock (about 310 T), 1/16 lines
-SNAP_SLOW16 EQU 13              ; the snapshot's (about 180 T)
-COP_SLOW16 EQU 12               ; the copier hook's outside its window (about 170 T)
-LINT_LATE16 EQU 24              ; the line interrupt comes up to two lines after the halt hook
+; Hook time before the HALT, 1/16 lines of the game's clock (constants: a line reading per stub added more noise
+; than the stub's own time varies; JNext, run folder tmp/r5): a plot stub's by kind (table kcost), the snapshot's,
+; a hide stub's and its attribute copy's, the halt hook's up to its line reading, the copier hook's outside its
+; window. The window's target is the original copier's time for the line it starts on (cop_time).
+SNAP_COST16 EQU 52
+SNAP_CPU16 EQU 94               ; the snapshot's LDIR on cores without the DMA
+HIDE_COST16 EQU 33
+HIDE_COPY16 EQU 84
+HALT_PRE16 EQU 13               ; the halt hook from its CALL to its line reading, less the original's to its EI
+HALT_POST16 EQU 34              ; the halt hook from its line reading to the limiter's EI (18), and the reading's
+                                ; place in its line (up to 16)
+COP_SLOW16 EQU 22
+LINT_LATE16 EQU 40              ; the line interrupt comes two to three lines after the halt hook's reading: after
+                                ; its EI (two lines on, a reading late in its line lost the interrupt in JNext)
 
 ; Figure kinds (turrican_2.KINDS): the plot stubs' info byte
 K_M16   EQU 0                   ; H row, L x, DE graphic: 16 rows of 2 (pix, mask) pairs, 2 x 2 colours at +64
@@ -46,6 +58,8 @@ K_O16   EQU 5                   ; opaque 16 x 16, graphic at site+0x26, colour b
 K_SMALL EQU 6                   ; IX: row, x; graphic at site+29; 8 rows of 1 pair
 K_SHOT  EQU 7                   ; laser segment: row pointer in SP, column at site+15, graphic at site+5
 K_PLAYER EQU 8                  ; stub at the mirror test: row pointer in SP, DE graphic, column at site+13
+K_SHIP  EQU 9                   ; world 3's ship, 32 x 16: L row, H x (column (H >> 3) + 1), graphic at site+0x17
+K_SHIPT EQU 10                  ; the same, graphic at site+0x1D (3.3's form, with a flag test before it)
 
         ORG $2000
 begin:
@@ -239,9 +253,7 @@ plot_common:
         push bc
         HLIB_SPEED_IN_ABC v_pspeed      ; 28 MHz for the body (the caller's speed latched, put back at plot_out)
         push de
-        push hl
-        call debt_in
-        pop hl
+        ld (v_info),hl
         ld a,(v_dcnt)
         cp DMAX
         jp nc,plot_out
@@ -258,13 +270,17 @@ plot_common:
         ld (ix+5),0             ; not mirrored
         ld (ix+6),0
         cp K_O16
-        jr z,.o16
+        jp z,.o16
         cp K_SMALL
-        jr z,.small
+        jp z,.small
         cp K_SHOT
-        jr z,.shot
+        jp z,.shot
         cp K_PLAYER
         jp z,.player
+        cp K_SHIP
+        jp z,.ship
+        cp K_SHIPT
+        jp z,.shipt
         cp K_N24M
         jr z,.mir
         cp K_M24M
@@ -280,6 +296,27 @@ plot_common:
         rrca
         and $1f
         ld (ix+2),a             ; column = L >> 3
+        jp .next
+.shipt: ld hl,$1D - $17
+        add hl,bc
+        ld b,h
+        ld c,l
+.ship:  ld hl,$17
+        add hl,bc
+        ld a,(hl)
+        ld (ix+3),a
+        inc hl
+        ld a,(hl)
+        ld (ix+4),a             ; graphic: the LD DE,nn operand at site+0x17 (+0x1D)
+        call game_hl
+        ld (ix+1),l             ; row = L
+        ld a,h
+        rrca
+        rrca
+        rrca
+        and $1f
+        inc a
+        ld (ix+2),a             ; column = (H >> 3) + 1
         jp .next
 .o16:   ld a,(de)
         ld (ix+6),a             ; its colour byte
@@ -357,11 +394,19 @@ plot_common:
         ld (v_lptr),ix
         pop ix
 plot_out:
-        ld de,PLOT_SLOW16
-        call debt_out
+        ld hl,(v_info)          ; the stub's cost by kind
+        ld a,(hl)
+        ld hl,kcost
+        add hl,a
+        ld e,(hl)
+        ld d,0
+plot_add:                       ; v_x += DE
+        ld hl,(v_x)
+        add hl,de
+        ld (v_x),hl
         ld a,(v_r)
         ld b,a
-        sub 16
+plot_rd: sub 16                 ; R: the reading - 16
         and $7f
         ld c,a
         ld a,b
@@ -410,7 +455,6 @@ hide_common:
         HLIB_SPEED_IN_ABC v_pspeed
         push de
         push hl
-        call debt_in
         nextreg $22,0
         nextreg $15,0
         ld a,1
@@ -420,13 +464,16 @@ hide_common:
         jr z,.r
         xor a
         ld (v_shown),a
-        nextreg $50,WORK_PAGE
-        ld hl,$0200
+        nextreg $53,WORK_PAGE   ; slot 3: interrupts may be on here, and the ROM's IM 1 routine never uses it
+        ld hl,WORK_AT + $0200
         ld de,SCR_ATTR
         call copy_rows
-        nextreg $50,$ff
-.r:     pop hl
-        jp plot_out
+        nextreg $53,BANK5_HI
+        ld de,HIDE_COST16 + HIDE_COPY16
+        jr .r2
+.r:     ld de,HIDE_COST16
+.r2:    pop hl
+        jp plot_add
 
 ; 16 rows of 28 bytes: HL compact source or buffer (32 a row) as set by the caller's routine below
 copy_rows:                      ; HL compact (28 a row) -> DE screen or buffer rows (32 a row)
@@ -494,12 +541,13 @@ snap_go:
         push hl
         HLIB_SPEED_IN_ABC v_speed
         nextreg $22,0
-        call debt_in
+        ld de,SNAP_COST16
         ld a,(lv_on)
         or a
         jr z,.out
-        ld hl,$D000             ; S: the scenery's attributes, the buffer's whole 512 bytes (DMA, else LDIR)
-        ld de,scenery
+        nextreg $53,WORK_PAGE   ; S: the scenery's attributes, the buffer's whole 512 bytes (DMA, else LDIR), into
+        ld hl,$D000             ; WORK_PAGE through slot 3 (interrupts may be on: the IM 1 routine needs slot 0)
+        ld de,WORK_AT + scenery
         ld bc,512
         call hlib_dma_backend
         or a
@@ -510,9 +558,11 @@ snap_go:
         ld hl,hlib_dma_row
         ld bc,(hlib_dma_row_end - hlib_dma_row) * 256 + $6b
         otir
+        ld de,SNAP_COST16
         jr .cp
 .cpu:   ldir
-.cp:
+        ld de,SNAP_COST16 + SNAP_CPU16
+.cp:    nextreg $53,BANK5_HI
         xor a
         ld (v_dcnt),a
         ld (v_off),a
@@ -520,8 +570,9 @@ snap_go:
         ld (v_lptr),hl
         inc a
         ld (v_valid),a
-.out:   ld de,SNAP_SLOW16
-        call debt_out
+.out:   ld hl,(v_x)
+        add hl,de
+        ld (v_x),hl
         HLIB_SPEED_OUT_A v_speed
         ld a,-10
         call r_target
@@ -548,38 +599,15 @@ r_target:
         ld (v_cr+1),a
         ret
 
-; Hook time before the HALT (worlds 1-3: one HALT an update). Each hook before it adds its time, measured on the
-; video line at 28 MHz, plus its parts at the game's clock (DE, 1/16 lines), to v_x; the halt hook reads it.
-debt_in:                        ; v_l0 = the line now. AF, BC, HL lost; DE kept.
-        call hlib_line
-        ld (v_l0),hl
-        ret
-
-debt_out:                       ; v_x += 16 x (lines since v_l0) + DE. AF, BC, HL lost; DE kept.
-        call hlib_line
-        ld bc,(v_l0)
-        or a
-        sbc hl,bc
-        jr nc,.p
-        ld bc,311
-        add hl,bc
-.p:     add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,de
-        ld bc,(v_x)
-        add hl,bc
-        ld (v_x),hl
-        ret
-
 ; The update loop's call of the HALT limiter (LD IY,n; EI; HALT; DI; ...) enters here. This build reaches it
 ; D = v_carry + v_x later than the original (1/16 lines): v_x the hooks' time since the last HALT, v_carry how
 ; late the last one left it. If the original was before the interrupt that came while the hooks ran (D more than
-; the lines since INT_LINE), it took that interrupt: so does this build, at once, as a real interrupt: the line
-; interrupt armed two lines on, the limiter's own EI; HALT meets it, the ROM's IM 1 routine runs and returns to the
+; the lines since INT_LINE), it took that interrupt; if the next one comes before this build's own EI, the
+; original took that one (HALT_POST16). Either way so does this build, at once, as a real interrupt: the line
+; interrupt armed three lines on, the limiter's own EI; HALT meets it, the ROM's IM 1 routine runs and returns to the
 ; limiter's DI as the original's does; disarmed by the next hook (before any later HALT). The lines since the
-; interrupt carry. Otherwise the limiter's HALT meets the same interrupt as the original's.
+; interrupt carry to the copier window, which repays them. Otherwise the limiter's HALT meets the same interrupt
+; as the original's.
 ; R: as the snapshot (reading - 10 at the limiter's entry); the HALT's own R count follows the wait in both.
 halt_hook:
         ld (v_csp),sp
@@ -595,6 +623,8 @@ halt_hook:
         ld hl,(v_x)
         ld de,(v_carry)
         add hl,de
+        ld de,HALT_PRE16        ; the original was at its HALT this much before this reading
+        add hl,de
         ld (v_d),hl             ; D
         ld hl,0
         ld (v_x),hl
@@ -603,14 +633,20 @@ halt_hook:
         ld hl,(v_d)
         or a
         sbc hl,de
-        jr c,.go
-        jr z,.go
+        jr z,.nx
+        ld hl,LINT_LATE16
+        jr nc,.slip             ; D more: the original took the last interrupt
+.nx:    ld hl,311 * 16 - HALT_POST16
+        or a
+        sbc hl,de
+        jr nc,.go               ; this build's EI comes before the next interrupt: both take it
+        ld hl,LINT_LATE16 - 311 * 16    ; it would come after it: the original took that one
+.slip:  add hl,de
+        ld (v_carry),hl         ; late by the lines since that interrupt, and the line interrupt's own
         ld hl,v_slips
         inc (hl)
-        ld hl,LINT_LATE16
-        add hl,de
-        ld (v_carry),hl         ; late by the lines since the interrupt, and the line interrupt's own
         call hlib_line
+        inc hl
         inc hl
         inc hl
         ld de,311
@@ -654,7 +690,9 @@ since_int:                      ; DE = 16 x ((line - INT_LINE) mod 311). AF, BC,
 ; ---------------------------------------------------------------------------------------------------------------
 ; The copier call, and the text printer's JP to the copier (message loop), enter here (the copier's return address
 ; on the game's stack as the original's; the site's one M1 either way).
-; Clash fix on and a snapshot this update: the present (window of the original copier's time). Otherwise the game's
+; Clash fix on and a snapshot this update: the present (window of the original copier's time, less how late the
+; HALT left this build; ticked once a figure, as the build can pass the window's start line). The original's time
+; comes from the line it would have started on (cop_time). Otherwise the game's
 ; copier at the game's clock, as the original (sprites off).
 ; R: E = 7; the original returns with R = site + 1 + K (K: the copier's M1s with its RET, cop_k); after LD R,A, 4
 ; (pop af, ld sp,(nn), ret): reading + K - 10. Plain path: at the copier's entry R = site + 1, 4 after: reading - 10.
@@ -679,15 +717,34 @@ copier_hook:
         or a
         jp z,cop_plain
         call hlib_pace_open
+        ld hl,(v_carry)         ; how late this build is: what the HALT left (worlds without a HALT: and the
+        ld a,(lv_nohalt)        ; hooks' time since the last window); the window repays it (the library's debt)
+        or a
+        jr z,.dh
+        ld de,(v_x)
+        add hl,de
+        ld de,0
+        ld (v_x),de
+.dh:    ld (HLIB_V_PACE + 4),hl
+        call since_int          ; when the original made this call: now (the line's middle) less that
+        ld hl,8
+        add hl,de
+        ld de,(HLIB_V_PACE + 4)
+        or a
+        sbc hl,de
+        jr nc,.s
+.wrap:  ld de,311 * 16
+        add hl,de
+        jr nc,.wrap
+.s:     ld (v_cs),hl
         call text_hole
         call build
         call safe
         call show
-        nextreg $50,WORK_PAGE   ; B = the buffer's attributes (the original's screen ones, for a later hide)
-        ld hl,BUF_ATTR
+        nextreg $50,WORK_PAGE   ; B = the buffer's attributes (the original's screen ones, for a later hide); the
+        ld hl,BUF_ATTR          ; page stays for the copy (interrupts are off)
         ld de,$0200
         call rows_out
-        nextreg $50,$ff
         ld hl,scenery + 2       ; the copier's attribute source: S, for this copy only
 cop_src: ld (0),hl              ; operand poked: the copier's LD HL,0xD002 operand
         pop hl
@@ -695,6 +752,7 @@ cop_src: ld (0),hl              ; operand poked: the copier's LD HL,0xD002 opera
         pop bc
         pop af
 cop_call: call 0                ; the game's copier at 28 MHz, the game's registers (operand poked)
+        nextreg $50,$ff
         push af
         push bc
         push de
@@ -703,21 +761,39 @@ cop_call: call 0                ; the game's copier at 28 MHz, the game's regist
 cop_sp: ld (0),hl               ; the SP the copier saved, as the original's (operand: the copier's own, poked)
         ld hl,BUF_ATTR
 cop_src2: ld (0),hl             ; its attribute source back to the buffer (operand poked)
-        exx                     ; HL' (where its attribute source ended) as the original's
+        ld hl,(lv_cvar)         ; where its attribute source ended, as the original's: the stored form's
+        ld a,h                  ; variable and HL, else HL'
+        or l
+        jr z,.exx
+        ld bc,$D000 - scenery
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ex de,hl
+        add hl,bc
+        ex de,hl
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        pop hl
+        add hl,bc
+        push hl
+        jr .fixed
+.exx:   exx
         push bc
         ld bc,$D000 - scenery
         add hl,bc
         pop bc
         exx
+.fixed:
         ld a,1
         ld (v_shown),a
         call hlib_pace_tick
-        ld hl,COP_LINES16
+        ld bc,(v_cs)            ; the original copier's time for that start
+        call cop_time
         ld a,(v_speed)
         call hlib_pace_wait
-        ld hl,(v_carry)         ; the window's overrun (the library's debt) and its slow parts carry to the HALT
-        ld de,(HLIB_V_PACE + 4)
-        add hl,de
+        ld hl,(HLIB_V_PACE + 4) ; what the window could not repay, and its slow parts, carry to the HALT
         ld de,COP_SLOW16
         add hl,de
         ld (v_carry),hl
@@ -752,6 +828,80 @@ cop_plain:
         ld sp,(v_csp)
 cop_jp: jp 0                    ; the game's copier (operand poked)
 
+; HL = the original copier call's time (1/16 lines) for a call BC = 1/16 lines after INT_LINE: the level's model
+; (lv_cmod -> cmod_exx / cmod_stored, turrican_2.COPIER_MODEL): from r0 up from lo to hi over lr, high to rf,
+; down over lf, then lo; slopes kr, kf in 1/256 of (hi - lo) a sixteenth. IX kept, IY saved.
+cop_time:
+        push iy
+        ld iy,(lv_cmod)
+        ld l,c
+        ld h,b
+        ld e,(iy+0)
+        ld d,(iy+1)
+        or a
+        sbc hl,de
+        jr nc,.d
+        ld de,311 * 16
+        add hl,de
+.d:     ld e,(iy+2)             ; HL = d, since r0
+        ld d,(iy+3)
+        push hl
+        or a
+        sbc hl,de
+        pop hl
+        jr nc,.up
+        ld a,(iy+4)             ; rising: lo + d x kr / 256
+        call .mul
+        ld e,(iy+10)
+        ld d,(iy+11)
+        add hl,de
+        pop iy
+        ret
+.up:    ld e,(iy+5)             ; rf
+        ld d,(iy+6)
+        or a
+        sbc hl,de
+        jr c,.hi                ; between the rise and the fall: hi
+        ld e,(iy+7)             ; lf
+        ld d,(iy+8)
+        push hl
+        sbc hl,de
+        pop hl
+        jr nc,.lo
+        ld a,(iy+9)             ; falling: hi - e x kf / 256
+        call .mul
+        ex de,hl
+        ld l,(iy+12)
+        ld h,(iy+13)
+        or a
+        sbc hl,de
+        pop iy
+        ret
+.hi:    ld l,(iy+12)
+        ld h,(iy+13)
+        pop iy
+        ret
+.lo:    ld l,(iy+10)
+        ld h,(iy+11)
+        pop iy
+        ret
+.mul:   ld d,h                  ; HL = HL x A / 256 (HL under 0x800)
+        ld e,a
+        mul d,e
+        push de
+        ld d,l
+        ld e,a
+        mul d,e
+        ld l,d
+        ld h,0
+        pop de
+        add hl,de
+        ret
+; The copier time models (JNext, run folder tmp/r5/copfit.py: 600 to 1,500 calls a level, residual 31 to 33 T rms):
+; r0, lr, kr, rf, lf, kf, lo, hi. The stored form's copier runs in contended bank 5 (3.1, 3.3, 4.1, 4.2, 5.2).
+cmod_exx:    dw 398, 606 : db 54 : dw 2942, 726 : db 45 : dw 5588, 5715
+cmod_stored: dw 4926, 1056 : db 106 : dw 2637, 1491 : db 75 : dw 6025, 6463
+
 ; Wait until the beam is below the play area (lines SAFE_LO to SAFE_HI), keeping the window's count.
 safe:   ld de,0
 .poll:  push de
@@ -781,13 +931,6 @@ safe:   ld de,0
 ; Each figure: W byte columns of graphic, rows R, at column col and row-table row y (screen line y - 24); colour
 ; index per cell from the kind (turrican_2.KINDS; index = 1 black, 2-8 inks 1-7, 9-15 bright).
 build:
-        ld hl,pbyte             ; the pattern bytes with or without the text's hole (one choice a present)
-        ld a,(v_hole)
-        or a
-        jr z,.pb
-        ld hl,pbyte_h
-.pb:    ld (pattern.c1 + 1),hl
-        ld (pattern.c2 + 1),hl
         ld a,(v_half)
         ld (v_pat),a
         xor a
@@ -801,15 +944,26 @@ build:
         ret z
         ld b,a
         push ix
+        exx                     ; the game's alternate registers (the patterns use them)
+        push bc
+        push de
+        push hl
+        exx
         ld ix,dlist
         nextreg $50,TABLE_PAGE
 .fig:   push bc
         call figure
+.tick:  call hlib_pace_tick     ; the window counts every line: a long build may pass its start line
         ld de,8
         add ix,de
         pop bc
         djnz .fig
         nextreg $50,$ff
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
         pop ix
         ret
 
@@ -1047,37 +1201,359 @@ index:  push bc
         ret
 
 ; One 16 x 16 pattern: sprite row B (figure rows B to B+15), byte columns C, C+1. Pattern f_pn = v_pat++.
+; Set up once a pattern: each column's place in the graphic (DE for the first, the alternate DE for the second),
+; its colour's table page (H, H') and its conversion (conv: masked pairs, convm: the same mirrored, convo: opaque
+; bytes, blank4: outside the figure); then each row is two calls, the table page changing at the cell rows. Rows
+; past the figure are blank. In a text present a column inside the text's columns is blank on the text's lines.
 pattern:
         ld a,(v_pat)
         ld (f_pn),a
         inc a
         ld (v_pat),a
         dec a
-        push bc
         ld e,a                  ; upload index: 256-byte slot n >> 1, bit 7 = the odd half
         srl a
         bit 0,e
         jr z,.ev
         or $80
-.ev:    ld bc,$303b
+.ev:    push bc
+        ld bc,$303b
         out (c),a
         pop bc
         ld a,b
         ld (p_r0),a
+        ld a,(f_w)              ; rows of the graphic a row apart: W pairs (W bytes opaque)
+        ld e,a
+        ld a,(f_pair)
+        cp 2
+        ld a,e
+        ld hl,convo
+        jr nz,.op
+        add a,a
+        ld hl,conv
+        bit 0,(ix+5)
+        jr z,.op
+        ld hl,convm
+.op:    ld (p_step),a
+        cp e
+        jr z,.o1                ; opaque: the conversion leaves DE on the byte
+        dec a                   ; masked: on the mask byte
+.o1:    ld (conv.sk + 1),a
+        ld (convm.sk + 1),a
+        ld (convo.sk + 1),a
+        ld (.c0 + 1),hl
+        ld (p_conv),hl
         ld a,c
-        ld (p_c0),a
-        ld d,16                 ; rows
-.row:   push de
-        ld a,(p_c0)
-.c1:    call pbyte              ; operand: pbyte or pbyte_h (build)
-        ld a,(p_c0)
         inc a
-.c2:    call pbyte
-        ld hl,p_r0
-        inc (hl)
+        cp e
+        jr c,.in1
+        ld hl,blank4            ; the second column is outside the figure
+.in1:   ld (.c1 + 1),hl
+        ld (p_conv1),hl
+        ld a,(f_rows)           ; rows of the figure in this pattern
+        sub b
+        cp 16
+        jr c,.nr
+        ld a,16
+.nr:    ld (p_nrow),a
+        ld a,(ix+1)             ; the first row's screen line (text) and cell row
+        ld l,a
+        ld h,0
+        ld a,b
+        add hl,a
+        push hl
+        ld de,-24
+        add hl,de
+        ld (p_line),hl
+        pop hl
+        ld a,l
+        and 7
+        neg
+        add a,8
+        ld (p_left),a           ; rows to the next cell row
+        ld a,l
+        srl h
+        rra
+        rra
+        rra
+        and $3f
+        ld e,a                  ; (y + B) >> 3
+        ld a,(ix+1)
+        rrca
+        rrca
+        rrca
+        and $1f
+        neg
+        add a,e
+        ld (p_cr),a             ; the cell row (clamped in .cells)
+        ld hl,f_ci
+        ld a,c
+        add hl,a
+        ld (p_ci),hl
+        ld e,0                  ; text columns: bit 0 the first column, bit 1 the second
+        ld a,(v_hole)
+        or a
+        jr z,.nh
+        ld a,(ix+2)
+        add a,c
+        inc a
+        call .inh
+        rl e
+        ld a,(ix+2)
+        add a,c
+        call .inh
+        rl e
+.nh:    ld a,e
+        ld (p_hc),a
+        ld a,c                  ; sources: the second column's in the alternate DE, the first's in DE
+        inc a
+        call .src
+        push hl
+        exx
         pop de
-        dec d
-        jr nz,.row
+        exx
+        ld a,c
+        call .src
+        ex de,hl
+        ld a,(p_cr)
+        call .cells
+        ld a,(p_nrow)
+        ld b,a
+.row:   ld a,(p_hc)
+        or a
+        call nz,.hrow
+.c0:    call 0                  ; operand: the first column's conversion
+        exx
+.c1:    call 0                  ; the second's
+        exx
+        ld a,(p_left)
+        dec a
+        jr nz,.nb
+        ld a,(p_cr)
+        inc a
+        call .cells
+        ld a,8
+.nb:    ld (p_left),a
+        djnz .row
+        ld a,(p_nrow)
+        sub 16
+        ret z
+        neg
+        ld b,a
+        xor a
+.bl:    out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        djnz .bl
+        ret
+; HL = the graphic's address of figure row B (p_r0), screen column A of the figure (mirrored: W - 1 - A)
+.src:   ld l,a
+        bit 0,(ix+5)
+        jr z,.nm
+        ld a,(f_w)
+        dec a
+        sub l
+        ld l,a
+.nm:    ld a,(f_w)
+        ld d,a
+        ld a,(p_r0)
+        ld e,a
+        mul d,e
+        ld a,l
+        add de,a
+        ld a,(f_pair)
+        cp 2
+        jr nz,.s1
+        ex de,hl
+        add hl,hl
+        ex de,hl
+.s1:    ld hl,(f_g)
+        add hl,de
+        ret
+; Cell row A (clamped to the figure's colour rows): H = the first column's table page, H' the second's. B, DE
+; and the alternate DE kept.
+.cells: ld hl,f_crows
+        cp (hl)
+        jr c,.ck
+        ld a,(hl)
+        dec a
+.ck:    ld (p_cr),a
+        ld l,a
+        add a,a
+        add a,l
+        ld hl,(p_ci)
+        add hl,a
+        ld a,(hl)
+        inc hl
+        ld l,(hl)
+        sla l
+        add a,a
+        ld h,a
+        ld a,l
+        exx
+        ld h,a
+        exx
+        ret
+; Carry set when screen column A is inside the text (h_c0 to h_c1 - 1)
+.inh:   ld hl,h_c0
+        cp (hl)
+        ccf
+        ret nc
+        inc hl
+        cp (hl)
+        ret
+; A text present's row: on a text line (h_map) its text columns are blank. H, B, DE kept.
+.hrow:  push hl
+        ld hl,(p_line)
+        inc hl
+        ld (p_line),hl
+        dec hl
+        ld a,h
+        or a
+        jr nz,.nt
+        ld a,l
+        cp 128
+        jr nc,.nt
+        ld c,a
+        rrca
+        rrca
+        rrca
+        and $0f
+        ld hl,h_map
+        add hl,a
+        ld a,c
+        and 7
+        ld c,(hl)
+        jr z,.tb
+.sh:    rrc c
+        dec a
+        jr nz,.sh
+.tb:    bit 0,c
+        jr z,.nt
+        ld a,(p_hc)
+        ld hl,(p_conv)
+        rra
+        jr nc,.h0
+        ld hl,hole4
+.h0:    ld (.c0 + 1),hl
+        ld hl,(p_conv1)
+        rra
+        jr nc,.h1
+        ld hl,hole4
+.h1:    ld (.c1 + 1),hl
+        pop hl
+        ret
+.nt:    ld hl,(p_conv)
+        ld (.c0 + 1),hl
+        ld hl,(p_conv1)
+        ld (.c1 + 1),hl
+        pop hl
+        ret
+
+; 8 pixels (4 bytes to the pattern port) from the (pix, mask) pair at DE through table page H (the 4-pixel table:
+; index pix nibble << 4 | mask nibble, byte 0 at +0, byte 1 at +256); DE then steps to the next row's pair.
+conv:   ld a,(de)               ; pix
+        ld c,a
+        inc de
+        ld a,(de)               ; mask
+        swapnib
+        xor c
+        and $0f
+        xor c                   ; pixels 7-4: pix high nibble, mask high nibble
+        ld l,a
+        ld a,(hl)
+        out ($5b),a
+        inc h
+        ld a,(hl)
+        out ($5b),a
+        dec h
+        ld a,c
+        swapnib
+        ld c,a
+        ld a,(de)
+        xor c
+        and $0f
+        xor c                   ; pixels 3-0
+        ld l,a
+        ld a,(hl)
+        out ($5b),a
+        inc h
+        ld a,(hl)
+        out ($5b),a
+        dec h
+.sk:    ld a,0                  ; operand: to the next row's pair
+        add de,a
+        ret
+convm:  ld a,(de)               ; the same, mirrored
+        mirror a
+        ld c,a
+        inc de
+        ld a,(de)
+        mirror a
+        swapnib
+        xor c
+        and $0f
+        xor c
+        ld l,a
+        ld a,(hl)
+        out ($5b),a
+        inc h
+        ld a,(hl)
+        out ($5b),a
+        dec h
+        ld a,c
+        swapnib
+        ld c,a
+        ld a,(de)
+        mirror a
+        xor c
+        and $0f
+        xor c
+        ld l,a
+        ld a,(hl)
+        out ($5b),a
+        inc h
+        ld a,(hl)
+        out ($5b),a
+        dec h
+.sk:    ld a,0
+        add de,a
+        ret
+convo:  ld a,(de)               ; opaque: no mask (cleared pixels black)
+        ld c,a
+        and $f0
+        ld l,a
+        ld a,(hl)
+        out ($5b),a
+        inc h
+        ld a,(hl)
+        out ($5b),a
+        dec h
+        ld a,c
+        swapnib
+        and $f0
+        ld l,a
+        ld a,(hl)
+        out ($5b),a
+        inc h
+        ld a,(hl)
+        out ($5b),a
+        dec h
+.sk:    ld a,0
+        add de,a
+        ret
+hole4:  ld a,(p_step)           ; a column under the text: transparent, DE to the next row
+        add de,a
+blank4: xor a                   ; outside the figure: transparent
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
+        out ($5b),a
         ret
 
 ; A text present (entered from the text printer's JP, not from the loop's CALL): the hole is the printed text, byte
@@ -1190,172 +1666,6 @@ text_hole:
         pop hl
         ret
 
-; pbyte, but blank where the text is: figure row (p_r0) on line (ix+1) + (p_r0) - 24, byte column A at screen
-; column (ix+2) + A.
-pbyte_h:
-        ld c,a
-        ld a,(p_r0)
-        add a,(ix+1)
-        jr c,.out               ; row 256 or more: below the play area
-        sub 24
-        jr c,.out
-        cp 128
-        jr nc,.out
-        ld e,a
-        rrca
-        rrca
-        rrca
-        and $0f
-        ld hl,h_map
-        add hl,a
-        ld a,e
-        and 7
-        ld b,a
-        ld a,(hl)
-        jr z,.t
-.sh:    rrca
-        djnz .sh
-.t:     rrca
-        jr nc,.out              ; not a text line
-        ld a,(ix+2)
-        add a,c
-        ld hl,h_c0
-        cp (hl)
-        jr c,.out
-        inc hl
-        cp (hl)                 ; h_c1
-        jr nc,.out
-        jp pbyte.blank
-.out:   ld a,c
-        ; fall into pbyte
-
-; 8 pixels (4 bytes) for figure byte column A at figure row (p_r0): transparent outside the figure.
-pbyte:  ld c,a
-        ld a,(f_w)
-        dec a
-        cp c
-        jp c,.blank
-        ld a,(p_r0)
-        ld b,a
-        ld a,(f_rows)
-        dec a
-        cp b
-        jp c,.blank
-        ld a,(ix+5)             ; mirrored: column W-1-c, bits reversed
-        or a
-        ld a,c
-        jr z,.nm
-        ld a,(f_w)
-        dec a
-        sub c
-.nm:    ld e,a                  ; E = graphic column
-        ld a,(f_w)
-        ld d,a
-        ld a,e
-        ld e,b
-        mul d,e                 ; DE = row x W
-        add a,e
-        ld e,a
-        adc a,d
-        sub e
-        ld d,a                  ; DE = row x W + column
-        ld a,(f_pair)
-        cp 2
-        jr nz,.op
-        ex de,hl
-        add hl,hl
-        ex de,hl                ; x 2: (pix, mask) pairs
-.op:    ld hl,(f_g)
-        add hl,de
-        ld a,(hl)               ; pix
-        ld d,a
-        ld e,0                  ; mask (opaque: none)
-        ld a,(f_pair)
-        cp 2
-        jr nz,.o2
-        inc hl
-        ld e,(hl)
-.o2:    ld a,(ix+5)
-        or a
-        jr z,.cell
-        ld a,d
-        mirror a
-        ld d,a
-        ld a,e
-        mirror a
-        ld e,a
-.cell:  ; colour index: cell row min(((y + r) >> 3) - (y >> 3), crows-1), cell column c
-        push de
-        ld a,(ix+1)
-        ld e,a
-        add a,b
-        rra                     ; carry in from the add: 9-bit sum
-        rrca
-        rrca
-        and $3f
-        ld d,a                  ; (y + r) >> 3
-        ld a,e
-        rrca
-        rrca
-        rrca
-        and $1f
-        ld e,a
-        ld a,d
-        sub e                   ; cell row
-        ld e,a
-        ld a,(f_crows)
-        dec a
-        cp e
-        jr nc,.cr
-        ld e,a
-.cr:    ld a,e                  ; index = row x 3 + c
-        add a,a
-        add a,e
-        add a,c
-        ld e,a
-        ld d,0
-        ld hl,f_ci
-        add hl,de
-        ld a,(hl)
-        add a,a                 ; table page offset: index x 512 = (index x 2) << 8
-        ld h,a
-        pop de
-        ; bytes: pixels 7-4 of (pix, mask), then 3-0; each 2 bytes from the table (byte 0 at +0, byte 1 at +256)
-        ld a,d
-        and $f0
-        ld l,a
-        ld a,e
-        swapnib
-        and $0f
-        or l
-        ld l,a
-        ld a,(hl)
-        out ($5b),a
-        inc h
-        ld a,(hl)
-        out ($5b),a
-        dec h
-        ld a,d
-        swapnib
-        and $f0
-        ld l,a
-        ld a,e
-        and $0f
-        or l
-        ld l,a
-        ld a,(hl)
-        out ($5b),a
-        inc h
-        ld a,(hl)
-        out ($5b),a
-        ret
-.blank: xor a
-        out ($5b),a
-        out ($5b),a
-        out ($5b),a
-        out ($5b),a
-        ret
-
 ; Sprite attributes for this update's list (sprites 0 to ns-1), the rest of the last update's hidden; then the
 ; other pattern half for the next update and the sprites on.
 show:   ld bc,$303b
@@ -1416,6 +1726,10 @@ show:   ld bc,$303b
         ld (v_half),a
         ret
 
+; A plot stub's time by kind, 1/16 lines of the game's clock (JNext: the stub's whole time less the instruction
+; it displaces; run folder tmp/r5)
+kcost:  db 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29
+
 ; Kind table (8 bytes each): W, rows, colour mode, colour offset (word), colour rows, fixed index, bytes a pair
 kinds:  db 2, 16, 0 : dw 64 : db 2, 0, 2         ; K_M16
         db 3, 24, 1 : dw 144 : db 3, 0, 2        ; K_N24
@@ -1426,6 +1740,8 @@ kinds:  db 2, 16, 0 : dw 64 : db 2, 0, 2         ; K_M16
         db 1, 8, 3 : dw 0 : db 1, 14, 2          ; K_SMALL: bright yellow
         db 1, 8, 3 : dw 0 : db 1, 14, 2          ; K_SHOT: bright yellow
         db 3, 32, 3 : dw 0 : db 1, 15, 2         ; K_PLAYER: bright white
+        db 4, 16, 3 : dw 0 : db 1, 15, 2         ; K_SHIP: bright white
+        db 4, 16, 3 : dw 0 : db 1, 15, 2         ; K_SHIPT
 
         DEFINE HLIB_NO_BLITTER
         INCLUDE "lib/hlib_dma.asm"
@@ -1449,7 +1765,7 @@ code_end:
 
 ; The page starts as the ROM's own 0x2000-0x3FFF: the game reads ROM bytes in 0x3800-0x3FFF (the font, and two
 ; table walks in 1.2 and 3.2), so nothing of the hooks may go above 0x37FF. Below are RAM only (zero at start).
-tramp   EQU $3000               ; per level (the installer's list): parameters, then the site stubs
+tramp   EQU $3200               ; per level (the installer's list): parameters, then the site stubs
 lv_on   EQU tramp               ; 1 = clash fix on in this level
 lv_rowtab EQU tramp + 1         ; its row table
 cop_k   EQU tramp + 3           ; the copier's M1s with its RET (mod 128)
@@ -1461,9 +1777,13 @@ lv_tcol EQU tramp + 12          ; its column variable,
 lv_tstr EQU tramp + 14          ; its string address variable,
 lv_tptr EQU tramp + 16          ; its string pointer (an operand in its code)
 lv_tform EQU tramp + 18         ; its form (turrican_2.TEXT_FORMS): bit 0 row x 2 as 16 bits, bit 1 a line below each
-lv_stubs EQU tramp + 19
-tramp_end EQU $3200
-scenery EQU $3200               ; S: the scenery's attributes at the snapshot, 16 rows of 32 (columns 2-29 used)
+lv_cmod EQU tramp + 19          ; the level's copier time model (cmod_exx or cmod_stored)
+lv_cvar EQU tramp + 21          ; the stored-form copier's source variable (0: the EXX form, HL')
+lv_nohalt EQU tramp + 23        ; 1: no HALT in the update loop (worlds 4 and 5): the copier window repays v_x
+lv_stubs EQU tramp + 24
+tramp_end EQU $3400
+scenery EQU $0000               ; S: the scenery's attributes at the snapshot, 16 rows of 32 (columns 2-29 used),
+                                ; at 0x0000 of WORK_PAGE (mapped in slot 0 for the snapshot and the copy)
 dlist   EQU $3400               ; DMAX entries of 8: kind, row, column, graphic (2), mirrored, colour byte, spare
 sprlist EQU dlist + 8 * DMAX    ; SMAX entries of 5: x (2), y (2), pattern
 vars    EQU sprlist + 5 * SMAX
@@ -1497,12 +1817,12 @@ f_col   EQU vars + 34
 f_pn    EQU vars + 36
 f_fallback EQU vars + 37
 p_r0    EQU vars + 38
-p_c0    EQU vars + 39
+p_hc    EQU vars + 39           ; the pattern's text columns (bit 0 first, bit 1 second)
 f_raw   EQU vars + 40           ; 12
 f_ci    EQU vars + 52           ; 12
 v_pace  EQU vars + 64           ; 26
 v_x     EQU vars + 90           ; 1/16 lines of hook time since the last HALT
-v_l0    EQU vars + 92
+v_info  EQU vars + 92            ; a plot stub's info (its kind first)
 v_slips EQU vars + 94           ; interrupts taken at once through the line interrupt (a count, for the checks)
 v_skips EQU vars + 95           ; interrupts let pass first (early)
 v_carry EQU vars + 96           ; how late the last HALT left this build (and the copier window's overrun)
@@ -1511,7 +1831,16 @@ v_hole  EQU vars + 100          ; this present is the text printer's: no sprite 
 h_c0    EQU vars + 101          ; the text's first byte column
 h_c1    EQU vars + 102          ; one past its last
 h_map   EQU vars + 103          ; 16: the lines it writes (bit = line 0-127)
-vars_end EQU vars + 119
+p_step  EQU vars + 119           ; the graphic's bytes a row
+p_conv  EQU vars + 120          ; 2: the first column's conversion
+p_conv1 EQU vars + 122          ; 2: the second's
+p_nrow  EQU vars + 124          ; rows of the figure in the pattern
+p_line  EQU vars + 125          ; 2: the screen line of the next row
+p_left  EQU vars + 127          ; rows to the next cell row
+p_cr    EQU vars + 128          ; the cell row
+p_ci    EQU vars + 129          ; 2: f_ci + the first column
+v_cs    EQU vars + 131          ; 2: 1/16 lines after INT_LINE when the original made this copier call
+vars_end EQU vars + 133
 svc_stack EQU $37E0             ; top of the hook stack (grows down to vars_end)
 regblock EQU $37E0              ; the stub's 20-byte register block (written at boot only)
         ASSERT vars_end + 96 <= svc_stack

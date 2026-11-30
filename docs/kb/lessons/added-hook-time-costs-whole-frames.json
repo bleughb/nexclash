@@ -11,8 +11,8 @@
   },
   {
    "game": "games/turrican_2.md",
-   "text": "Turrican II world 1: about 1,300 T of hooks lost a frame each update where the original waited 484-1,764 T (JNext); counting it and taking the passed interrupt at once (one-shot line interrupt, the game's own EI; HALT) cut the worst window from +12.87% to +7.54%.",
-   "quote": "the HALT hook cut the worst window from +12.87% to +7.54%",
+   "text": "Turrican II: about 1,300 T of hooks lost a frame where the original waited 484-1,764 T (JNext); counting it and taking the passed interrupt at once (one-shot line interrupt) helped; calibrated hook costs and the line interrupt three lines on brought 2.2 from 103 late updates of 1,500 to 3.",
+   "quote": "brought 2.2 from 103 late updates to 3",
    "shown_on": "jnext"
   }
  ],
