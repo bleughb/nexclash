@@ -7,6 +7,12 @@
    "game": "games/olli_and_lissa_2.md",
    "text": "New room, title and end of game start with an attribute fade to black, and a lost life plays a scene on a black screen; the figures on the screen fade or go black with it.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/crystal_kingdom_dizzy.md",
+   "text": "Crystal Kingdom's game-over wipe cleared the screen under shown sprites (120 writes at frame 1990); a hide-all hook at 0xFB41 fixed it, 13 wipes replayed identical.",
+   "quote": "the game-over wipe (0xFB41) cleared the screen under shown sprites",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 from skoolkit.simulator import Simulator
-from . import tid128 as old, dizzy_patch as DP, hooklib
+from . import tid128 as old, dizzy_patch as DP, hooklib, dizzy_series as DS
 from .verify import _M
 
 CMP = hooklib.CMP_R
@@ -142,6 +142,8 @@ class TidPatch128V11(old.TidPatch128):
         hp[0x1000:0x1000+len(budgets)]=budgets;self.hook_page_data=bytes(hp)
         self.stub_extra=self.stub_extra[:-256]+prn
         self.enhanced=os.environ.get('NEXCLASH_TID128_ENHANCED')
+        if DS.white() and not self.enhanced:      # the series' default (dizzy_series): Dizzy bright white
+            self.stub_extra=DS.white_setup(self.stub_extra)
         if self.enhanced:
             from . import tid128_colour
             tid128_colour.apply(self,snap,original,self.enhanced,
@@ -339,6 +341,8 @@ def auto(a,z80,name,out,say):
     bad=old.boot_check(target,z80,patch,(conv[1],conv[1]+len(conv[2])))
     say('Engine    : tid128_v11 (128K, original-pace hardware sprites'+(', Enhanced scenery)'if patch.enhanced else')'))
     say('Sprites   : %s  %s  boot %s'%(os.path.basename(target),hashlib.md5(Path(target).read_bytes()).hexdigest(),'OK'if not bad else'MISMATCH '+str(bad)))
+    if DS.white() and not patch.enhanced:
+        DS.report(say,None,None,None,None)
     for screen in sorted(Path(z80).resolve().parent.glob('*.scr')):
         if hashlib.md5(screen.read_bytes()).hexdigest()==LOADING_SCREEN_MD5:
             loaded=Path(target).with_name(Path(target).stem+'_loading.nex')

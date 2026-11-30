@@ -1,0 +1,388 @@
+{
+ "name": "cabal",
+ "order": 282,
+ "game": "Cabal",
+ "doc": "cabal.md",
+ "engine": "cabal",
+ "representative": false,
+ "reference": "cabal",
+ "inputs": {
+  "snapshot": {
+   "name": "Cabal (1988)(Ocean)[128K].z80",
+   "md5": "567b14cb6be3b9cd0c30bdacbb2be0c0",
+   "path": "cabal/Cabal (1988)(Ocean)[128K].z80"
+  },
+  "recordings": [
+   {
+    "name": "cabal.rzx",
+    "md5": "5811924f8836d9cb5d4f8ac758a10b4d",
+    "path": "cabal/cabal.rzx"
+   },
+   {
+    "name": "cabal-gameover.rzx",
+    "md5": "ef4b4f7e7a971b6737f0963a33c88f08",
+    "path": "cabal/cabal-gameover.rzx",
+    "role": "Machine-played from the TOSEC start (2026-11-30): play to the last life, CONTINUE Y/N, the high-score entry, the table and a second game."
+   },
+   {
+    "name": "cabal_loading.scr",
+    "md5": "5c1221b6c4d63bf9fa87f0695d159010",
+    "path": "cabal/cabal_loading.scr",
+    "role": "Tape loading picture, 6,912 bytes at offset 730 of the TOSEC TAP."
+   },
+   {
+    "name": "boss-silhouettes.json",
+    "md5": "d1d934377535098e052ef783688f7f24",
+    "path": "cabal/boss-silhouettes.json",
+    "role": "Owner-approved silhouettes of the 17 raw boss images (2026-11-29); checked against the snapshot's art at build time."
+   }
+  ]
+ },
+ "paired_starts": {
+  "cabal.rzx": {
+   "name": "cabal.z80",
+   "md5": "c6a59faf1619e08b2ae621b04c6b8642",
+   "path": "cabal/cabal.z80"
+  },
+  "cabal-gameover.rzx": {
+   "name": "Cabal (1988)(Ocean)[128K].z80",
+   "md5": "567b14cb6be3b9cd0c30bdacbb2be0c0",
+   "path": "cabal/Cabal (1988)(Ocean)[128K].z80"
+  }
+ },
+ "diagnostic_inputs": [
+  {
+   "name": "Cabal (1988)(Ocean)[128K].tap",
+   "md5": "76c5e8a03ff562d2c89908b0586e6247",
+   "path": "cabal/Cabal (1988)(Ocean)[128K].tap"
+  },
+  {
+   "name": "Cabal (1988)(Ocean Software)(128k).pok",
+   "md5": "5379d423bb306570999a49c0eb1705ad",
+   "path": "cabal/Cabal (1988)(Ocean Software)(128k).pok"
+  },
+  {
+   "name": "Cabal - 128k.pok",
+   "md5": "e4ea9b362792c81c83f2a1e4d8991165",
+   "path": "cabal/Cabal - 128k.pok"
+  },
+  {
+   "name": "cabal_checked.pok",
+   "md5": "fb80679f35d217dcca7acf9b82d3e2f4",
+   "path": "cabal/cabal_checked.pok"
+  }
+ ],
+ "modules": [
+  "cabal",
+  "cabal_verify",
+  "z80tonex",
+  "nextboot",
+  "nxc",
+  "rzx",
+  "hooklib",
+  "phantis",
+  "pixel_ownership"
+ ],
+ "own_modules": [
+  "cabal",
+  "cabal_verify"
+ ],
+ "data": [
+  "asm/cabal_hooks.asm",
+  "docs/profiles/cabal.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "cabal.rzx",
+   "cabal-gameover.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 50,
+  "note": "Sandbox per hooked site (original code and built hooks to the same continuation: registers, game memory, the original's writes), and every sprite slot and pattern at every wait against a model of the game's own draws; sampled texels against the ULA. Negative control: blank colour lookups."
+ },
+ "outputs": {
+  "plain": {
+   "file": "Cabal (1988)(Ocean)[128K].nex",
+   "md5": "12002c3743a4637350f6cda2bcdaba20"
+  },
+  "sprites": {
+   "file": "Cabal (1988)(Ocean)[128K]_sprites.nex",
+   "md5": "d4740a396f58db366d358833d3d0738c"
+  },
+  "loading": {
+   "file": "Cabal (1988)(Ocean)[128K]_sprites_loading.nex",
+   "md5": "61d34110ff8426f76c9ba9bf709002ef"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:cabal"
+ ],
+ "status": {
+  "build": "1.0 test copy: every moving figure a hardware sprite in its own colour (proposed, waiting for the owner), five optional trainers (one new), the tape's loading picture while patching.",
+  "software": "Archive recording (84,718 frames, all five levels, the ending, the high-score entry) and a game-over route: hooked code, game memory and every sprite slot checked against the game's own draws.",
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, fine",
+  "next": "Published as jattree/nxc Cabal 1.0 (f274c7c; checked by the owner in OverSpec 2026-11-30, fine). Next: a colour run with the figure colours taken from the arcade original (owner, 2026-11-30), bosses 3 to 5 with their own colours too; 1.0 on a Spectrum Next."
+ },
+ "techniques": [
+  {
+   "application": "cabal.strip",
+   "id": "patch.pixel-ownership",
+   "revision": 3,
+   "target": "Strip cover plane from the masked plots, boss 2 stamps, foreground copies and restores; tiles at the strip copy",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "cabal.limiter",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "The strip copy, strip restore, foreground copies, masked plots and boss 1's long routines (helicopter draw and restore, player draw, 32 x 40 restore, plain XORs) run at 28 MHz in windows of their JNext-measured time",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "cabal.direct",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 2,
+   "target": "Shots, explosions and the top-band helicopter: the XOR result stays on the ULA, the figure is a sprite above it",
+   "phases": []
+  },
+  {
+   "application": "cabal.cursor",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "The cursor's four attribute cells keep their scenery colour on screen; $8BCF reads the cursor colour",
+   "phases": []
+  },
+  {
+   "application": "cabal.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Street (three input seeds) and boss 1-5 bookmarks in JNext",
+   "phases": []
+  },
+  {
+   "application": "cabal.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Street and boss 1 bookmarks in JNext",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "cabal.strip",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "d4740a39",
+   "scope": "cabal.rzx 84,718 frames + cabal-gameover.rzx 12,480 (machine-played); every hooked site to the same continuation (registers but R, game memory, the original's writes); every sprite slot at every wait against a model of the game's draws; texels against the ULA every 16th wait (432 of 2.6 million differ at 12 waits, explained); negative control 3,793 failures; no hardware",
+   "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.direct",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "d4740a39",
+   "scope": "as cabal.strip; 94,708 direct slots compared",
+   "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.cursor",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "d4740a39",
+   "scope": "as cabal.strip; 63,439 cursor colour writes kept in the shadow, $8BCF reads the cursor colour",
+   "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.limiter",
+   "check": "time.pace",
+   "status": "partial",
+   "build": "d4740a39",
+   "scope": "JNext, nexclash.pace against the plain build, lockstep: street +0.07 / +0.01 / +0.03% (seeds 1-3, 60-140 updates to the first R change), boss 1 +1.23% (worst 20 updates +13.14%), bosses 2-5 +0.00 / +0.41 / +0.01 / +0.24% over 300; partial: boss 1's quiet third +2.66%",
+   "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "d4740a39",
+   "scope": "street and boss 1-5 bookmarks, probe per update, longest interrupt gap 182.3 ms as the original (boss 1 182.3 against 162.1)",
+   "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "d4740a39",
+   "scope": "street and boss 1, 300 frames each: no out-of-step frame; boss 1's 49 one-frame vanishings are bombs the original blinks too (frames kept side by side)",
+   "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.limiter",
+   "check": "soak",
+   "status": "pass",
+   "build": "d4740a39",
+   "scope": "retail start, 15 emulated minutes with continues: no freeze, loop or crash, 1,611 against 1,564 distinct pictures",
+   "evidence": "games/cabal.md#round-6-checks"
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/cabal.md#round-6-checks",
+    "games/cabal.md#recording-and-pacing"
+   ],
+   "coverage": "Street, boss 1-5 bookmarks in JNext (240-300 updates each); the original's routine times measured in JNext; boss 1's three-slice updates",
+   "result": "Updates wait for the next interrupt ($A145, boss 1 also two HALTs). The strip copy, strip restore, foreground copies, masked plots, boss 1's helicopter routines, the player's draw, the 32 x 40 restore and plain XORs run at 28 MHz in windows of their original time and repay the other hooks' debt."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/cabal.md#round-6-every-other-moving-figure"
+   ],
+   "coverage": "Whole archive recording and a game-over route; every writer of the strip buffer and the screen (scan --writers); every attribute reader",
+   "result": "The game reads its own picture only through the strip buffer and its restores; the cursor's colour is read back at $8BCF (kept through a shadow read); R bit 0 at $95B0 picks a soldier's side (not restored)."
+  },
+  "decision": "Strip figures from a cover plane at the strip copy, direct figures from their own graphics at each draw, own colours per kind (proposal), the game's bulk copies in pace windows.",
+  "next_experiment": "Owner play on a Next: no figure in the wrong colour or left behind at any boss, level change or game over; owner's colour answers."
+ },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x39B9",
+   "to": "0x39B9",
+   "why": "The top-band helicopter's XOR loop ($9286-$92C6, called at $9282) reads and writes rows above screen row 0 when it flies off the top: ROM 1 addresses there (frames 10,543-17,011 of cabal.rzx). Its writes are discarded on both machines (the alt ROM is read-only, NR $8C = $80) and A is recomputed from H before any use, so the bytes read (hook code here, BASIC ROM recorded) change nothing; the verifier runs this loop with equal registers and memory."
+  },
+  {
+   "image": 1,
+   "from": "0x3A6E",
+   "to": "0x3A6E",
+   "why": "The top-band helicopter's XOR loop ($9286-$92C6, called at $9282) reads and writes rows above screen row 0 when it flies off the top: ROM 1 addresses there (frames 10,543-17,011 of cabal.rzx). Its writes are discarded on both machines (the alt ROM is read-only, NR $8C = $80) and A is recomputed from H before any use, so the bytes read (hook code here, BASIC ROM recorded) change nothing; the verifier runs this loop with equal registers and memory."
+  },
+  {
+   "image": 1,
+   "from": "0x3AC6",
+   "to": "0x3AC6",
+   "why": "The top-band helicopter's XOR loop ($9286-$92C6, called at $9282) reads and writes rows above screen row 0 when it flies off the top: ROM 1 addresses there (frames 10,543-17,011 of cabal.rzx). Its writes are discarded on both machines (the alt ROM is read-only, NR $8C = $80) and A is recomputed from H before any use, so the bytes read (hook code here, BASIC ROM recorded) change nothing; the verifier runs this loop with equal registers and memory."
+  },
+  {
+   "image": 1,
+   "from": "0x3AD3",
+   "to": "0x3AD3",
+   "why": "The top-band helicopter's XOR loop ($9286-$92C6, called at $9282) reads and writes rows above screen row 0 when it flies off the top: ROM 1 addresses there (frames 10,543-17,011 of cabal.rzx). Its writes are discarded on both machines (the alt ROM is read-only, NR $8C = $80) and A is recomputed from H before any use, so the bytes read (hook code here, BASIC ROM recorded) change nothing; the verifier runs this loop with equal registers and memory."
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/cabal_hooks.asm": "4932206313deccae",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/cabal.json": "5c359e6e2110c403",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/cabal.py": "8daa3c8a5d0964fb",
+   "nexclash/cabal_verify.py": "25d10b8fcab15fc5",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "3746ccac4eb55073",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/phantis.py": "5a2bde9e45c3350a",
+   "nexclash/phantis_art.py": "c903ffba20ccf4d0",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "ba11425be8d0dc03",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/cabal_hooks.asm": "4932206313deccae",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/cabal.json": "5c359e6e2110c403",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/cabal.py": "8daa3c8a5d0964fb",
+   "nexclash/cabal_verify.py": "25d10b8fcab15fc5",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "3746ccac4eb55073",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/phantis.py": "5a2bde9e45c3350a",
+   "nexclash/phantis_art.py": "c903ffba20ccf4d0",
+   "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "ba11425be8d0dc03",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ }
+}
