@@ -54,7 +54,8 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - Three layers (owner, 2026-12-01): start + delivery = TAP1, applied with the fix on AND off; SIT1, BNK1 and sets
   only with it on. Whatever loads the game without the tape (a feeder, a fetch, the jump to it, the tape prompts' removal) goes in the start,
   carried as residual sites, never in SIT1: the engine's `delivery_tests` proves the start alone (ENGINE_CONTRACT;
-  R-Type). Seymour 1.0 has its feeder t_feed in SIT1: a follow-up.
+  R-Type). A feeder with no absolute jump can be the build's own bytes copied into the start at RAM the game
+  overwrites later, the builds unchanged (SIT1 puts their bytes back): Seymour 1.1, t_feed at 0x5E00.
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 - Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as

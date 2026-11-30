@@ -21,12 +21,6 @@
     "role": "machine-played recording (nexclash.py record from seymour-loaded.z80, 94 episodes each from its own snapshot, 41,530 frames)"
    },
    {
-    "name": "Seymour at the Movies (1991)(Codemasters)[128K].tzx",
-    "md5": "c1d1e7fea23bc9543064d17ee3ecc917",
-    "path": "seymour/Seymour at the Movies (1991)(Codemasters)[128K].tzx",
-    "role": "the patch target (TOSEC): its blocks are the build's banks 16-20"
-   },
-   {
     "name": "seymour-loaded.z80",
     "md5": "4e632265fb3bd35f43f7d5adef3166fb",
     "path": "seymour/seymour-loaded.z80",
@@ -43,6 +37,18 @@
     "md5": "02a609589660b30be52995c10b5ed735",
     "path": "seymour/Seymour at the Movies (1991)(Code Masters Ltd).pok",
     "role": "archive cheats (both kept, as .nxc options)"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "TOSEC",
+    "files": [
+     {
+      "name": "Seymour at the Movies (1991)(Codemasters)[128K].tzx",
+      "md5": "c1d1e7fea23bc9543064d17ee3ecc917",
+      "path": "seymour/Seymour at the Movies (1991)(Codemasters)[128K].tzx"
+     }
+    ]
    }
   ]
  },
