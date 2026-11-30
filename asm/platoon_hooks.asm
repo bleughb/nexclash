@@ -5,17 +5,23 @@
 ; address, 32 bytes, return address), draws its figures into it with masks, waits for the
 ; interrupt and copies the buffer to the screen with interrupts off (games/platoon.md).
 ;
-; Draws: the game's OWN routine runs three times: on the game's buffer at the caller's speed (the
+; Draws: the game's OWN routine runs four times: on the game's buffer at the caller's speed (the
 ; original draw and time, so the screen stays the original's), then at 28 MHz with MMU slot 7
-; (0xE000-0xFFFF, where the buffer is) mapped to plane Z (buffer area zero) and to plane F (buffer
-; area 0xFF). Z ends as the image bits and F as mask | image: a pixel is figure ink where Z = 1,
-; opaque paper where F = 0 and transparent elsewhere, later draws over earlier ones as in the
-; original. The 28 MHz runs go to the pace debt.
+; (0xE000-0xFFFF, where the buffer is) mapped to each of three colour planes P0-P2 (buffer area
+; 0xFF). A pixel's three plane bits are its state: 7 transparent, 0 black, 1, 2, 4, 5, 6 the
+; section's figure colours (each has a 0 in P0 or P1, so two planes show a touched pixel).
+; Each figure kind has one colour (owner, 2026-11-29; nexclash/platoon.py KINDS): a plane whose
+; bit is set in the draw's colour gets the routine as it is ((old & mask) | image), a plane whose
+; bit is clear gets it with the image OR switched off (old & mask: the image never falls on a set
+; mask bit in Platoon's graphics). So image pixels take the draw's colour, mask holes go black and
+; later draws cover earlier ones per pixel, as in the original. The 28 MHz runs go to the pace debt.
 ; An interrupt during a run arrives through the plane's vector at 0xFDFD: isr_w maps the game
-; page back and runs the game's handler on the game stack, then maps the plane again.
+; page back and runs the game's handler on the game stack, then maps the plane again. The inputs
+; are kept apart (V_SAVE) and copied back before each run: an interrupt while SP is inside the
+; saved inputs (between runs) pushes over them.
 ;
 ; Copy: the hook builds the sprites from the planes (one 16x16 tile per touched screen square,
-; each pixel in its 8x8 cell's ink or paper, as the original shows it), waits for the bottom
+; each pixel's state through one table to a palette index), waits for the bottom
 ; border, copies the threaded rows to the screen at 28 MHz, shows the new sprites, and waits
 ; until the original copy would have ended (pace window). Interrupts stay off throughout, as in
 ; the original copy. Sprites go off when no copy has come for IDLE_MAX frames (menus, panels).
@@ -41,17 +47,20 @@ HLIB_V_PACE  EQU 0xFE40         ; 26 bytes, game bank 0 (IM 2 table bytes 0xFE0A
 HLIB_PACE_NL EQU 311            ; 128K timing, 50 Hz
         INCLUDE "lib/hlib_speed.asm"
 
-ZPG     EQU 32                  ; plane Z (Next 8K pages)
-TPG     EQU 40                  ; 16 pages of nibble tables (attribute / 16)
-FPG     EQU 33                  ; plane F
+P0PG    EQU 32                  ; colour planes P0-P2 (Next 8K pages)
+P1PG    EQU 33
+P2PG    EQU 35
+TPG     EQU 40                  ; state tables, one page per overlay: three plane nibbles -> four 4-bit pixels (nexclash/platoon.py)
 HPG     EQU 34                  ; hook work page, MMU slot 0 inside the copy hook only
 GPG7    EQU 1                   ; the game's page at slot 7 (bank 0 upper half)
+GPG6    EQU 0                   ; the game's page at slot 6 (bank 0 lower half)
 IDLE_MAX EQU 8                  ; frames without a copy before the sprites go off
 MAXT    EQU 64                  ; tiles a picture (one pattern half)
-K_RUN2  EQU 10                  ; runs 2 + 3 debt: run 1 lines x 10 / 2 (28 MHz is about 6.5x the original)
-A_HOOK  EQU 14                  ; a draw hook's fixed extra time, 1/16 lines (calibrated on the JNext pace run)
+K_RUN2  EQU 15                  ; runs 2-4 debt: run 1 lines x 15 / 2 (28 MHz is about 6.5x the original)
+A_HOOK  EQU 18                  ; a draw hook's fixed extra time, 1/16 lines (calibrated on the JNext pace run)
 A_ISRW  EQU 8                   ; isr_w's extra time, 1/16 lines
 LATE    EQU 330                 ; window lines after which the picture is shown at once (no border wait)
+GAP     EQU 6                   ; interrupts between two draws with no copy between: a new draw cycle
 
 ; ---- game bank 0, 0xFE60-0xFE7F (slot 7 = game page; 0xFE00-0xFE09 is the start's key wait) ----
 V_GSP   EQU 0xFE60              ; game SP at a draw hook's entry (the saved inputs)
@@ -61,6 +70,14 @@ V_NSPR  EQU 0xFE64              ; sprites shown
 V_IDLE  EQU 0xFE65              ; frames since the last copy
 V_SPD   EQU 0xFE66              ; draw hook speed latch
 V_L0    EQU 0xFE67              ; line before run 1 (2 bytes)
+V_COL   EQU 0xFE69              ; draw hook: the draw's colour state (1-6)
+V_RUN   EQU 0xFE6A              ; draw hook: planes this pass runs (bits)
+V_MODE  EQU 0xFE6B              ; draw hook: overlay 1's 0x8C1F (00 or OR C) while switched
+V_FRM   EQU 0xFE6C              ; interrupts taken (isr_h), wrapping
+V_DRAWF EQU 0xFE6D              ; V_FRM at the last draw or copy
+V_PEND  EQU 0xFE6E              ; a draw since the last copy
+V_FCNT  EQU 0xFEA0              ; newcyc: pushes per plane (2 bytes, game page)
+V_FST   EQU 0xFEA2              ; newcyc: buffer area start (2 bytes)
 V_BUF   EQU 0xFE70              ; copy: buffer start
 V_END   EQU 0xFE72              ; copy: the original's exit (LD SP,nn / EI ...)
 V_CSP   EQU 0xFE74              ; copy: game SP
@@ -69,11 +86,28 @@ V_SPC   EQU 0xFE78              ; copy speed latch
 V_LAST  EQU 0xFE79              ; section of the last copy (planes emptied when it changes)
 V_IH    EQU 0xFE7A              ; isr_w: HL
 V_MAGIC EQU 0xFE7E              ; 0xA55A once the state above is zeroed
-; ---- planes Z and F, same address in both ----
+V_SAVE  EQU 0xFE88              ; draw hook: the inputs (12 bytes: AF', IX, HL, DE, BC, AF), game page
+V_OAF   EQU 0xFE94              ; draw hook: run 1's AF, BC, DE, HL, IX, AF' (the hook's results)
+V_OBC   EQU 0xFE96
+V_ODE   EQU 0xFE98
+V_OHL   EQU 0xFE9A
+V_OIX   EQU 0xFE9C
+V_OAF2  EQU 0xFE9E
+; ---- planes P0-P2, same address in all ----
 V_ZSP   EQU 0xFE80              ; isr_w: SP inside the plane
 V_ZHL   EQU 0xFE82              ; draw hook: HL across the map
+; ---- colour data (alt ROM page, written by nexclash/platoon.py): states 1-6 ----
+T0      EQU 0x3E00              ; jungle graphic id -> state (direct draws)
+T1      EQU 0x3E40              ; overlay 1 id -> state
+T2      EQU 0x3E80              ; overlay 2 id -> state
+C_SQUAD EQU 0x3EC0              ; jungle pose drawn for the squad (0x724D)
+C_PATROL EQU 0x3EC1             ; jungle pose drawn for the opponent (0x82D3), 0x5F9C = 0
+C_VILL  EQU 0x3EC2              ; the same, 0x5F9C = 1 (villager)
+C_SHOT  EQU 0x3EC3              ; jungle rounds (0x7BF9)
+C_ROUND EQU 0x3EC4              ; overlay 2 small figure 0x8D97
+C_GREN  EQU 0x3EC5              ; overlay 2 small figures 0x8D89, 0x8D7C, 0x8D6D
+C_NONE  EQU 0x3EC6              ; an id or pointer not on the owner's sheet (never seen)
 ; ---- page HPG at slot 0 (copy hook) ----
-CTABS   EQU 0x0000              ; attribute x 16: pixel pair z1 z0 f1 f0 -> two nibbles (nexclash/platoon.py)
 ROWADDR EQU 0x1000              ; 192 x 2: buffer address of each screen pixel row (0 = none)
 ATTROW  EQU 0x1180              ; 24 x 2: buffer address of each cell row's attributes
 DIRTY   EQU 0x1200              ; 12 x 16 tiles: 1 = touched
@@ -86,8 +120,10 @@ V_ROW   EQU 0x1603              ; pixel row inside the tile
 V_SPS   EQU 0x1604              ; SP while the scan pops the planes
 V_WBUF  EQU 0x1606              ; buffer start the row tables were walked for
 V_WROWS EQU 0x1608              ; rows counted by that walk
-V_T     EQU 0x160A              ; byte 0: page, table high; byte 1: page, table high
 V_SL    EQU 0x160E              ; next sprite list entry
+V_TPG   EQU 0x1610              ; the section's state table page
+V_RP    EQU 0x1612              ; onetile: ROWADDR entry of the row being built
+V_COFF  EQU 0x1614              ; onetile: P0 offset of the tile's byte 1
 HSTK    EQU 0x1FF0              ; copy hook stack
 
         ORG 0x2000
@@ -101,7 +137,7 @@ t_8ba6: push af
         ld hl,0x8323
         jp 0x8BAA
 
-; ---- one draw hook: the routine at tramp twice, Z at the caller's speed, F at 28 MHz ----
+; ---- one draw hook: the routine at tramp at the caller's speed, then on the colour planes ----
         MACRO POPIN
         ex af,af'
         pop af
@@ -112,10 +148,41 @@ t_8ba6: push af
         pop bc
         pop af
         ENDM
-; One draw hook: the routine at tramp three times. Run 1 at the caller's speed on the game's buffer
-; (the original's draw and time), runs 2 and 3 at 28 MHz on planes Z and F (their time goes to the
-; debt). The inputs stay on the game stack at V_GSP between the runs.
-        MACRO DRAWHOOK tramp, r0, ra, rb
+; One plane run (plane k of the draw, page pg) when bit k of V_RUN is set: the inputs copied back
+; from V_SAVE with SP below them, then the routine with slot 7 on the plane.
+        MACRO RUNPLANE tramp, k, pg, back
+        ld a,(V_RUN)
+        bit k,a
+        jr z,back
+        ld sp,(V_GSP)
+        ld hl,V_SAVE
+        ld de,(V_GSP)
+        ld bc,12
+        ldir
+        ld a,pg
+        ld (V_CUR),a
+        POPIN
+        nextreg 0x57,pg
+        ld (V_ZHL),hl
+        ld hl,back
+        push hl
+        ld hl,(V_ZHL)
+        jp tramp
+back:   nextreg 0x57,GPG7
+        ENDM
+; One draw hook: run 1 at the caller's speed on the game's buffer (the original's draw and time,
+; with the entry registers), then the colour runs at 28 MHz (their time goes to the debt): pass 1
+; the planes whose bit is set in the draw's colour (colr: A = state), pass 2 the others with the
+; routine's image OR switched off (patch / unpat).
+        MACRO DRAWHOOK tramp, colr, patch, unpat, b0, b1, b2, pass
+        push af
+        push bc
+        push hl
+        call hlib_line          ; keeps DE
+        ld (V_L0),hl
+        pop hl
+        pop bc
+        pop af
         push af
         push bc
         push de
@@ -125,53 +192,74 @@ t_8ba6: push af
         push af
         ex af,af'
         ld (V_GSP),sp
-        call hlib_line
-        ld (V_L0),hl
-        POPIN
-        ld sp,(V_GSP)           ; run 1 pushes below the saved inputs
-        call tramp
-r0:     ld sp,(V_GSP)
-        call run1_done          ; debt for runs 2 and 3 from run 1's lines; 28 MHz
-        ld a,ZPG
-        ld (V_CUR),a
-        POPIN
-        nextreg 0x57,ZPG
-        ld (V_ZHL),hl
-        ld hl,ra
-        push hl
-        ld hl,(V_ZHL)
-        jp tramp
-ra:     nextreg 0x57,GPG7
-        ld sp,(V_GSP)
-        ld a,FPG
-        ld (V_CUR),a
-        POPIN
-        nextreg 0x57,FPG
-        ld (V_ZHL),hl
-        ld hl,rb
-        push hl
-        ld hl,(V_ZHL)
-        jp tramp
-rb:     nextreg 0x57,GPG7
+        call tramp              ; run 1 pushes below the saved inputs
+        HLIB_SPEED_IN V_SPD     ; 28 MHz, every register kept (SP = V_GSP)
+        ld (V_OHL),hl           ; run 1's results, returned at the end
         push af
+        pop hl
+        ld (V_OAF),hl
+        ld (V_OBC),bc
+        ld (V_ODE),de
+        ld (V_OIX),ix
+        ex af,af'
+        push af
+        pop hl
+        ld (V_OAF2),hl
+        ex af,af'
+        call run1_done          ; debt for the colour runs from run 1's lines
+        call newcyc
+        ld hl,(V_GSP)
+        ld de,V_SAVE
+        ld bc,12
+        ldir
+        call colr
+        ld (V_COL),a
+        ld (V_RUN),a
+pass:   RUNPLANE tramp, 0, P0PG, b0
+        RUNPLANE tramp, 1, P1PG, b1
+        RUNPLANE tramp, 2, P2PG, b2
+        ld sp,(V_GSP)
+        ld a,(V_COL)
+        ld hl,V_RUN
+        cp (hl)
+        jr nz,1F
+        call patch
+        ld a,(V_COL)
+        xor 7
+        ld (V_RUN),a
+        jp pass
+1:      call unpat
         xor a
         ld (V_CUR),a
-        ld a,(V_SPD)
-        nextreg 0x07,a
+        ld hl,(V_GSP)
+        ld de,12
+        add hl,de
+        ld sp,hl                ; the entry SP: the caller's return address on top
+        ld ix,(V_OIX)
+        ld hl,(V_OAF2)
+        push hl
         pop af
+        ex af,af'
+        ld bc,(V_OBC)
+        ld de,(V_ODE)
+        ld hl,(V_OAF)
+        push hl
+        pop af
+        ld hl,(V_OHL)
+        HLIB_SPEED_OUT V_SPD
         ENDM
 
-h_82f9: DRAWHOOK t_82f9, h_82f9_0, h_82f9_a, h_82f9_b
+h_82f9: DRAWHOOK t_82f9, col_82f9, pat0, unp0, h_82f9_0, h_82f9_1, h_82f9_2, h_82f9_p
         ret
-h_8ba6: DRAWHOOK t_8ba6, h_8ba6_0, h_8ba6_a, h_8ba6_b
+h_8ba6: DRAWHOOK t_8ba6, col_8ba6, pat1, unp1, h_8ba6_0, h_8ba6_1, h_8ba6_2, h_8ba6_p
         ret
-h_84ed: DRAWHOOK 0x84F2, h_84ed_0, h_84ed_a, h_84ed_b
+h_84ed: DRAWHOOK 0x84F2, col_ov2, pat2, unp2, h_84ed_0, h_84ed_1, h_84ed_2, h_84ed_p
         ei
         ret
-h_8659: DRAWHOOK 0x865E, h_8659_0, h_8659_a, h_8659_b
+h_8659: DRAWHOOK 0x865E, col_ov2, pat2, unp2, h_8659_0, h_8659_1, h_8659_2, h_8659_p
         ei
         ret
-h_7a6a: DRAWHOOK 0x7A6F, h_7a6a_0, h_7a6a_a, h_7a6a_b
+h_7a6a: DRAWHOOK 0x7A6F, col_7a6a, pat2, unp2, h_7a6a_0, h_7a6a_1, h_7a6a_2, h_7a6a_p
         ei
         ret
 ; jungle shots: the cell test that ends a shot stays the original's; the draw loop is the hook's
@@ -182,11 +270,275 @@ h_7bf9: ld a,(ix+0)
         jr nc,.d
         ld ix,0x5F90
         jp 0x7CC7
-.d:     DRAWHOOK 0x7C0B, h_7bf9_0, h_7bf9_a, h_7bf9_b
+.d:     DRAWHOOK 0x7C0B, col_shot, pat0, unp0, h_7bf9_0, h_7bf9_1, h_7bf9_2, h_7bf9_p
         ret
 
-; run1_done: game page mapped, inputs under SP + 2. Debt += run 1 lines x K_RUN2 / 2 + A_HOOK;
-; then 28 MHz with the caller's speed latched. AF, BC, DE, HL lost.
+; ---- each draw's colour state (A), from its inputs in V_SAVE (AF', IX, HL, DE, BC, AF) ----
+; Jungle 0x82F9: A = graphic id. A pose list (return 0x82F4) takes its caller's kind: the squad
+; soldier (0x724D) or the opponent (0x82D3: villager when 0x5F9C is set, else patrol or sniper);
+; the legs they share follow. Direct draws (tripwire, TNT, blasts, sniper hatch) by id.
+col_82f9:
+        ld hl,(V_GSP)
+        ld de,12
+        add hl,de               ; the entry SP
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,e
+        cp 0xF4
+        jr nz,.tab
+        ld a,d
+        cp 0x82
+        jr nz,.tab
+        ld de,5
+        add hl,de               ; entry SP + 6: the pose list's caller
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,0x724D
+        or a
+        sbc hl,de
+        ld a,(C_SQUAD)
+        ret z
+        ld hl,0x82D3
+        or a
+        sbc hl,de
+        jr nz,.tab
+        ld a,(0x5F9C)
+        or a
+        ld a,(C_PATROL)
+        ret z
+        ld a,(C_VILL)
+        ret
+.tab:   ld a,(V_SAVE + 11)
+        ld hl,T0
+        cp 0x3F
+        jr c,col_t
+        ld a,(C_NONE)
+        ret
+col_t:  add a,l
+        ld l,a
+        ld a,(hl)
+        ret
+col_8ba6:
+        ld a,(V_SAVE + 11)
+        ld hl,T1
+        cp 0x26
+        jr c,col_t
+        ld a,(C_NONE)
+        ret
+col_ov2:
+        ld a,(V_SAVE + 11)
+        ld hl,T2
+        cp 0x39
+        jr c,col_t
+        ld a,(C_NONE)
+        ret
+col_shot:
+        ld a,(C_SHOT)
+        ret
+; overlay 2 small figures: HL = the graphic's mask
+col_7a6a:
+        ld de,(V_SAVE + 4)
+        ld hl,0x8D97
+        or a
+        sbc hl,de
+        ld a,(C_ROUND)
+        ret z
+        ld a,(C_GREN)
+        ld hl,0x8D89
+        or a
+        sbc hl,de
+        ret z
+        ld hl,0x8D7C
+        or a
+        sbc hl,de
+        ret z
+        ld hl,0x8D6D
+        or a
+        sbc hl,de
+        ret z
+        ld a,(C_NONE)
+        ret
+
+; ---- the image OR off (pass 2) and back on: (address, original, switched) ----
+pat0:   ld hl,PT0
+        jr patch
+unp0:   ld hl,PT0
+        jr unpatch
+pat2:   ld hl,PT2
+        jr patch
+unp2:   ld hl,PT2
+unpatch:
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        ret z
+        ld a,(hl)
+        inc hl
+        inc hl
+        ld (de),a
+        jr unpatch
+patch:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        ret z
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld (de),a
+        jr patch
+; overlay 1: 0x8C1F is 00 (masked) or OR C (the bunker: old | image). Masked: OR (HL) off. OR C:
+; old, OR (HL), XOR (HL) = old AND NOT image.
+pat1:   ld a,(0x8C1F)
+        ld (V_MODE),a
+        cp 0xB1
+        jr z,.or
+        xor a
+        ld (0x8C1D),a
+        ret
+.or:    xor a
+        ld (0x8C1B),a
+        ld a,0xAE
+        ld (0x8C1E),a
+        ld a,0x23
+        ld (0x8C1F),a
+        ret
+unp1:   ld a,(V_MODE)
+        cp 0xB1
+        jr z,.or
+        ld a,0xB6
+        ld (0x8C1D),a
+        ret
+.or:    ld a,0xA6
+        ld (0x8C1B),a
+        ld a,0x23
+        ld (0x8C1E),a
+        ld a,0xB1
+        ld (0x8C1F),a
+        ret
+PT0:    DW 0x83F9
+        DB 0xB6, 0x00           ; jungle figure: OR (HL)
+        DW 0x8512
+        DB 0xB1, 0x79           ; jungle mirrored figure: OR C -> LD A,C
+        DW 0x7C2E
+        DB 0xB6, 0x00           ; jungle round, both bytes
+        DW 0x7C35
+        DB 0xB6, 0x00
+        DW 0
+PT2:    DW 0x860F
+        DB 0xB0, 0x00           ; overlay 2 figure: OR B / C / D / E (alternate set)
+        DW 0x8616
+        DB 0xB1, 0x00
+        DW 0x861D
+        DB 0xB2, 0x00
+        DW 0x8624
+        DB 0xB3, 0x00
+        DW 0x8788
+        DB 0xB6, 0x00           ; overlay 2 mirrored figure: OR (HL)
+        DW 0x8794
+        DB 0xB6, 0x00
+        DW 0x87A0
+        DB 0xB6, 0x00
+        DW 0x87AC
+        DB 0xB6, 0x00
+        DW 0x7B14
+        DB 0xB0, 0x00           ; overlay 2 small figure: OR B / C
+        DW 0x7B1B
+        DB 0xB1, 0x00
+        DW 0
+
+; newcyc: a draw GAP or more interrupts after the previous one, with no copy between, starts a new draw
+; cycle: the game left the earlier draws unshown (a hit or a message pause) and rebuilds its buffer, so
+; the planes go back to transparent. Game page mapped, 28 MHz, SP below the saved inputs. All registers
+; but IY lost.
+newcyc: ld hl,V_PEND
+        ld a,(hl)
+        ld (hl),1
+        or a
+        ld a,(V_FRM)
+        ld hl,V_DRAWF
+        ld b,(hl)
+        ld (hl),a
+        ret z                   ; no draw since the last copy: the planes are empty
+        sub b
+        cp GAP
+        ret c
+nc_go:  ld a,(0x704B)           ; the buffer area starts where the section's graphics end
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,GEND
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = buffer area start
+        ld (V_FST),de
+        ld hl,0xFD00
+        or a
+        sbc hl,de
+        srl h
+        rr l
+        dec hl                  ; pushes: the lowest word is written without PUSH (an interrupt there pushes below SP)
+        ld (V_FCNT),hl
+        ld a,P0PG
+        call .fill
+        ld a,P1PG
+        call .fill
+        ld a,P2PG
+        call .fill
+        xor a
+        ld (V_CUR),a
+        ret
+.fill:  ld ix,0                 ; A = plane page. IX = SP (the return address, game page)
+        add ix,sp
+        ld (V_CUR),a
+        ld bc,(V_FCNT)
+        ld de,(V_FST)
+        ld hl,0xFFFF
+        nextreg 0x57,a          ; plane mapped: no stack use but the fill (an interrupt goes through isr_w)
+        ld sp,0xFD00
+.f8:    ld a,b
+        or a
+        jr nz,.d8
+        ld a,c
+        cp 8
+        jr c,.f1
+.d8:    push hl
+        push hl
+        push hl
+        push hl
+        push hl
+        push hl
+        push hl
+        push hl
+        ld a,c
+        sub 8
+        ld c,a
+        jr nc,.f8
+        dec b
+        jr .f8
+.f1:    or a
+        jr z,.f0
+.f2:    push hl
+        dec c
+        jr nz,.f2
+.f0:    ex de,hl
+        ld (hl),e
+        inc hl
+        ld (hl),e               ; the lowest word: E = 0xFF
+        ld sp,ix
+        nextreg 0x57,GPG7
+        ret
+GEND:   DW 0xE624, 0xE634, 0xE5CE       ; buffer area start (graphics end) of overlays 0, 1, 2
+
+; run1_done: game page mapped, 28 MHz. Debt += run 1 lines x K_RUN2 / 2 + A_HOOK. AF, BC, DE, HL lost.
 run1_done:
         call hlib_line
         ld de,(V_L0)
@@ -210,9 +562,7 @@ run1_done:
         rr l
         ld de,A_HOOK
         add hl,de
-        call hlib_debt_add
-        HLIB_SPEED_IN_ABC V_SPD
-        ret
+        jp hlib_debt_add
 
 ; ---- interrupt during a run (vector of planes Z and F): the game's handler on the game page ----
 isr_w:  ld (V_ZSP),sp           ; in the plane
@@ -229,19 +579,24 @@ isr_w:  ld (V_ZSP),sp           ; in the plane
 .back:  di
         push af                 ; game page: decide, restore AF, then map the plane
         ld a,(V_CUR)
-        cp ZPG
-        jr nz,.f
+        cp P0PG
+        jr z,.p0
+        cp P1PG
+        jr z,.p1
         pop af
-        nextreg 0x57,ZPG
+        nextreg 0x57,P2PG
         jr .t
-.f:     pop af
-        nextreg 0x57,FPG
+.p0:    pop af
+        nextreg 0x57,P0PG
+        jr .t
+.p1:    pop af
+        nextreg 0x57,P1PG
 .t:     ld sp,(V_ZSP)
         ei
         ret
 
 ; ---- bunker: a nine-row opaque column (0x8523 LDI loop) drawn after the figures covers them ----
-; The original loop, then the same nine bytes leave the figure planes (Z = 0, F = 0xFF).
+; The original loop, then the same nine bytes leave the figure planes (transparent, 0xFF in all three).
 h_851f: ld b,9
         ld c,0xFF
         push de
@@ -258,11 +613,12 @@ h_851f: ld b,9
         push bc
         push de
         ld (V_GSP),sp           ; an interrupt while a plane is mapped runs the handler under this
-        ld a,ZPG
-        ld c,0
-        call .pl
-        ld a,FPG
         ld c,0xFF
+        ld a,P0PG
+        call .pl
+        ld a,P1PG
+        call .pl
+        ld a,P2PG
         call .pl
         pop de
         pop bc
@@ -292,6 +648,8 @@ h_panel:
 ; ---- interrupt handler hook: count frames since the last copy, sprites off when idle ----
 isr_h:  push af
         push hl
+        ld hl,V_FRM
+        inc (hl)
         ld hl,V_IDLE
         ld a,(hl)
         cp IDLE_MAX
@@ -336,8 +694,14 @@ copyhook:
         ldir
         ld hl,0xA55A
         ld (V_MAGIC),hl
+        ld a,0xFF               ; a new game (the game refilled the table): the planes may hold another
+        ld (V_LAST),a           ; section's graphics, so the next copy is a section start
 .ready: pop de
         pop hl
+        xor a
+        ld (V_PEND),a           ; a new draw cycle starts after the copy
+        ld a,(V_FRM)
+        ld (V_DRAWF),a
         ld (V_BUF),hl
         ld (V_END),de
         ld (V_CSP),sp
@@ -345,20 +709,22 @@ copyhook:
         HLIB_SPEED_IN_ABC V_SPC
         nextreg 0x50,HPG
         ld sp,HSTK
-        nextreg 0x54,ZPG
-        nextreg 0x55,FPG
+        nextreg 0x54,P0PG       ; planes at 0x8000, 0xA000, 0xC000 (buffer address - 0x6000 / 0x4000 / 0x2000)
+        nextreg 0x55,P1PG
+        nextreg 0x56,P2PG
         call newsec             ; a section change: the planes hold the last section's figures
 cp_m:   call walk
         call hlib_pace_tick
         call tiles
+        call stale
         call hlib_pace_tick
-        call mirror
 cp_t:   call bottom
 cp_b:   call publish            ; sprites first: the copy then stays ahead of the beam
         call ulacopy
 cp_p:   call hlib_pace_tick
         nextreg 0x54,4
         nextreg 0x55,5
+        nextreg 0x56,GPG6
         nextreg 0x50,0xFF
         ld sp,(V_CSP)
         xor a
@@ -463,9 +829,13 @@ walk:   ld hl,(V_BUF)
         ret
 
 ; tiles: mark touched 16x16 squares, build their patterns into the hidden half, reset the planes.
-; Planes: Z at 0x8000 (buffer address - 0x6000), F at 0xA000 (- 0x4000). Interrupts are off: the
-; row test pops the planes with SP.
-tiles:  ld hl,DIRTY
+; Planes: P0 at buffer address - 0x6000 (high byte 0x85-0x9C), P1 and P2 the same with bit 5 / bit 6
+; of the high byte set. A pixel is touched when any plane bit is 0. Interrupts are off: the row test
+; pops the planes with SP.
+tiles:  ld a,(0x704B)            ; the section's state table
+        add a,TPG
+        ld (V_TPG),a
+        ld hl,DIRTY
         ld de,DIRTY + 1
         ld bc,191
         ld (hl),0
@@ -479,17 +849,7 @@ tiles:  ld hl,DIRTY
         or l
         jp z,.ny
         ld de,0x10000 - 0x6000
-        add hl,de               ; Z row
-        ld sp,hl
-        xor a
-        DUP 16
-        pop de
-        or d
-        or e
-        EDUP
-        jr nz,.det
-        ld de,0x2000
-        add hl,de               ; F row
+        add hl,de               ; P0 row
         ld sp,hl
         ld a,0xFF
         DUP 16
@@ -497,28 +857,33 @@ tiles:  ld hl,DIRTY
         and d
         and e
         EDUP
+        set 5,h                 ; P1 row (every touched pixel has a 0 in P0 or P1)
+        ld sp,hl
+        DUP 16
+        pop de
+        and d
+        and e
+        EDUP
+        res 5,h
         inc a
-        jr z,.ny
-        ld de,0x10000 - 0x2000
-        add hl,de               ; Z row again
+        jp z,.ny
 .det:   ld a,b
         and 0xF0
         ld e,a
         ld d,DIRTY >> 8         ; DIRTY + row * 16
         ld c,16
-.x:     ld a,(hl)               ; Z, two bytes
+.x:     ld a,(hl)               ; P0, two bytes
         inc hl
-        or (hl)
-        jr nz,.mk
-        set 5,h                 ; F
-        ld a,(hl)
+        and (hl)
+        set 5,h                 ; P1
+        and (hl)
         dec hl
         and (hl)
         inc hl
         res 5,h
         inc a
         jr z,.nm
-.mk:    ld a,1
+        ld a,1
         ld (de),a
 .nm:    inc hl
         inc e
@@ -560,106 +925,91 @@ cp_s:   ld sp,(V_SPS)
         ret
 
 ; onetile: pattern of tile V_TILE, uploaded; sprite entry at IX (+5); planes reset. The pattern is
-; written backwards with PUSH (interrupts are off), from row 15 to row 0, right to left. A nibble pair
-; (z, f) of a cell with attribute a looks up page TPG + a / 16 at slot 3: two bytes at
-; 0x6000 + (a & 15) * 0x200 + (z << 4 | f) and + 0x100 (four pixels, left first).
+; written backwards with PUSH (interrupts are off), from row 15 to row 0, right to left. Four pixels
+; look up the state table at slot 3 by their three plane nibbles: 0x6000 + P2 * 256 + P1 * 16 + P0,
+; two bytes at that address and + 0x1000 (left pair first).
 onetile:
         ld (V_SPS),sp
         ld sp,PATBUF + 128
+        ld a,(V_TPG)
+        nextreg 0x53,a
         ld a,15
         ld (V_ROW),a
-.r:     ld a,(V_TILE)
+        ld a,(V_TILE)           ; ROWADDR entry of the tile's row 15, then one entry back a row
         and 0xF0
-        ld b,a
-        ld a,(V_ROW)
-        add a,b                 ; y
-        ld b,a
-        and 7
-        cp 7
-        jr nz,.same
-        ; cell row: attributes of the tile's two cells -> pages and table bases
-        ld a,b
-        rrca
-        rrca
-        and 0x3E
+        add a,15
         ld l,a
-        ld h,0
-        ld de,ATTROW
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld a,d
-        or e
-        ld hl,0x0707
-        jr z,.at
-        ld a,(V_TILE)
-        and 15
-        add a,a
-        add a,e
-        ld e,a
-        adc a,d
-        sub e
-        ld d,a
-        ex de,hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ex de,hl                ; L = attribute of byte 0, H = byte 1
-.at:    ld a,l
-        call tsel
-        ld (V_T),de             ; E = page, D = table high, byte 0
-        ld a,h
-        call tsel
-        ld (V_T + 2),de         ; byte 1
-.same:  ld l,b
         ld h,0
         add hl,hl
         ld de,ROWADDR
         add hl,de
+        ld (V_RP),hl
+        ld a,(V_TILE)           ; P0 offset of byte 1: column * 2 + 1 - 0x6000
+        and 15
+        add a,a
+        inc a
+        ld l,a
+        ld h,0
+        ld de,0x10000 - 0x6000
+        add hl,de
+        ld (V_COFF),hl
+.r:     ld hl,(V_RP)
         ld e,(hl)
         inc hl
         ld d,(hl)
+        dec hl
+        dec hl
+        dec hl
+        ld (V_RP),hl
         ld a,d
         or e
         jr nz,.have
-        ld b,a                  ; no row: eight transparent bytes
-        ld c,a
-        push bc
-        push bc
-        push bc
-        push bc
-        jp .next
-.have:  ld a,(V_TILE)
-        and 15
-        add a,a
-        inc a                   ; byte 1
-        add a,e
+        ld h,a                  ; no row: eight transparent bytes
         ld l,a
-        adc a,d
-        sub l
-        ld h,a
-        ld de,0x10000 - 0x6000
-        add hl,de               ; Z of byte 1
-        ld d,(hl)
-        ld (hl),0
+        push hl
+        push hl
+        push hl
+        push hl
+        jp .next
+.have:  ld hl,(V_COFF)
+        add hl,de               ; P0 of byte 1
+        ld e,(hl)
+        ld (hl),0xFF
         set 5,h
-        ld e,(hl)               ; F of byte 1
+        ld d,(hl)               ; P1 of byte 1
+        ld (hl),0xFF
+        res 5,h
+        set 6,h
+        ld c,(hl)               ; P2 of byte 1
         ld (hl),0xFF
         dec hl
-        ld a,(hl)               ; F of byte 0
+        ld b,(hl)               ; P2 of byte 0
+        ld (hl),0xFF
+        res 6,h
+        set 5,h
+        ld a,(hl)               ; P1 of byte 0
+        ld (hl),0xFF
+        ld ixh,a
+        res 5,h
+        ld a,(hl)               ; P0 of byte 0
         ld (hl),0xFF
         ld ixl,a
-        res 5,h
-        ld a,(hl)               ; Z of byte 0
-        ld (hl),0
-        ld ixh,a
-        ; byte 1
-        ld a,(V_T + 2)
-        nextreg 0x53,a
-        ld a,(V_T + 3)
+        ld a,e                  ; byte 1 untouched: four transparent bytes
+        and d
+        and c
+        inc a
+        jr nz,.b1
         ld h,a
-        ld a,d                  ; low nibbles
+        ld l,a
+        push hl
+        push hl
+        jp .b0
+.b1:    ; byte 1: E = P0, D = P1, C = P2. Low nibbles (pixels 12-15), then high (8-11)
+        ld a,c
+        and 0x0F
+        or 0x60
+        ld h,a
+        ld a,d
         add a,a
         add a,a
         add a,a
@@ -669,63 +1019,77 @@ onetile:
         and 0x0F
         or l
         ld l,a
-        ld c,(hl)
-        inc h
-        ld b,(hl)
-        dec h
-        push bc
-        ld a,e                  ; high nibbles
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0x0F
+        ld a,(hl)
+        set 4,h
+        ld h,(hl)
         ld l,a
+        push hl
+        ld a,c
+        swapnib
+        and 0x0F
+        or 0x60
+        ld h,a
         ld a,d
         and 0xF0
+        ld l,a
+        ld a,e
+        swapnib
+        and 0x0F
         or l
         ld l,a
-        ld c,(hl)
-        inc h
-        ld b,(hl)
-        push bc
-        ; byte 0
-        ld a,(V_T)
-        nextreg 0x53,a
-        ld a,(V_T + 1)
+        ld a,(hl)
+        set 4,h
+        ld h,(hl)
+        ld l,a
+        push hl
+.b0:    ld a,ixl                ; byte 0: IXL = P0, IXH = P1, B = P2; untouched: four transparent bytes
+        and ixh
+        and b
+        inc a
+        jr nz,.b0f
         ld h,a
-        ld d,ixh
-        ld e,ixl
-        ld a,d
+        ld l,a
+        push hl
+        push hl
+        jp .next
+.b0f:
+        ld a,b
+        and 0x0F
+        or 0x60
+        ld h,a
+        ld a,ixh
         add a,a
         add a,a
         add a,a
         add a,a
         ld l,a
-        ld a,e
+        ld a,ixl
         and 0x0F
         or l
         ld l,a
-        ld c,(hl)
-        inc h
-        ld b,(hl)
-        dec h
-        push bc
-        ld a,e
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0x0F
+        ld a,(hl)
+        set 4,h
+        ld h,(hl)
         ld l,a
-        ld a,d
+        push hl
+        ld a,b
+        swapnib
+        and 0x0F
+        or 0x60
+        ld h,a
+        ld a,ixh
         and 0xF0
+        ld l,a
+        ld a,ixl
+        swapnib
+        and 0x0F
         or l
         ld l,a
-        ld c,(hl)
-        inc h
-        ld b,(hl)
-        push bc
+        ld a,(hl)
+        set 4,h
+        ld h,(hl)
+        ld l,a
+        push hl
 .next:  ld a,(V_ROW)
         sub 1
         ld (V_ROW),a
@@ -779,52 +1143,140 @@ onetile:
         ld (V_SL),ix
         ret
 
-; tsel: A = attribute -> E = its table page, D = table high byte at slot 3
-tsel:   ld e,a
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0x0F
-        add a,TPG
-        ld d,a                  ; page
-        ld a,e
-        and 0x0F
+; stale: a copy whose buffer starts after the section's graphics end (the bunker's 0xEC88 rows 40-143)
+; leaves rows out; the game restores figures drawn there before the next copy that shows them, so their
+; plane bytes go back to transparent now (every 36-byte record from GEND to the buffer start: the 32
+; data bytes cleared in all three planes when P0 or P1 holds a pixel). Interrupts are off: pops scan.
+stale:  ld a,(0x704B)
         add a,a
-        add a,0x60
-        ld e,d
-        ld d,a
+        ld e,a
+        ld d,0
+        ld hl,GEND
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = graphics end
+        ld hl,(V_BUF)
+        or a
+        sbc hl,de
+        ret z
+        ret c
+        ld b,h
+        ld c,l
+        push de
+        call div36              ; DE lost
+        pop de
+        ld a,c
+        ld (V_ROW),a            ; records
+        ld hl,0x10000 - 0x6000 + 2
+        add hl,de               ; P0 of the first record's data
+        ld (V_SPS),sp
+.r:     ld sp,hl
+        ld a,0xFF
+        DUP 16
+        pop de
+        and d
+        and e
+        EDUP
+        set 5,h
+        ld sp,hl
+        DUP 16
+        pop de
+        and d
+        and e
+        EDUP
+        res 5,h
+        inc a
+        jr z,.n
+        ld sp,(V_SPS)
+        push hl
+        ld d,h                  ; P0
+        ld e,l
+        inc de
+        ld (hl),0xFF
+        ld bc,31
+        ldir
+        pop hl
+        push hl
+        set 5,h                 ; P1
+        ld d,h
+        ld e,l
+        inc de
+        ld (hl),0xFF
+        ld bc,31
+        ldir
+        pop hl
+        push hl
+        set 6,h                 ; P2
+        ld d,h
+        ld e,l
+        inc de
+        ld (hl),0xFF
+        ld bc,31
+        ldir
+        pop hl
+.n:     ld de,36
+        add hl,de
+        ld a,(V_ROW)
+        dec a
+        ld (V_ROW),a
+        jp nz,.r
+        ld sp,(V_SPS)
         ret
 
-; newsec: on the first copy of a section, both planes back to empty (its pictures start from the ULA).
+; newsec: on the first copy of a section, the planes back to transparent (its pictures start from the
+; ULA) and the section's graphics at 0xE000 up to its buffer area (GEND) copied into them: the draw
+; routines read them through slot 7 (overlay 1's water ambush, overlay 2's figures, the jungle's
+; opponents and sniper). They do not change within a section (games/platoon.md).
 newsec: ld a,(0x704B)
         ld hl,V_LAST
         cp (hl)
         ret z
         ld (hl),a
-        ld hl,0x85CE            ; Z: buffer area 0xE5CE-0xFCFF
-        ld de,0x85CF
-        ld bc,0x1731
-        ld (hl),0
-        ldir
-        ld hl,0xA5CE            ; F
-        ld de,0xA5CF
-        ld bc,0x1731
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,GEND
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld de,0xE000
+        or a
+        sbc hl,de
+        ld (V_FST),hl           ; graphics length (GEND - 0xE000); game page scratch
+        ld a,0x80
+        call .one
+        ld a,0xA0
+        call .one
+        ld a,0xC0
+.one:   ld d,a                  ; plane at A * 256: the graphics, then the buffer area to 0xFCFF
+        ld e,0
+        push de
+        ld hl,0xE000
+        ld bc,(V_FST)
+        ldir                    ; DE = the buffer area start in the plane
+        ld h,d
+        ld l,e
+        inc de
         ld (hl),0xFF
-        ldir
-        ret
-
-; mirror: overlay 2 reads graphics at 0xE000-0xE5CD (slot 7): copy them into both planes.
-mirror: ld a,(0x704B)
-        cp 2
-        ret nz
-        ld hl,0xE000
-        ld de,0x8000
-        ld bc,0x05CE
-        ldir
-        ld hl,0xE000
-        ld de,0xA000
-        ld bc,0x05CE
+        pop bc
+        ld a,b
+        add a,0x1C
+        ld b,a
+        ld c,0xFF               ; BC = the plane's 0xFCFF
+        push hl
+        ld h,b
+        ld l,c
+        pop bc
+        or a
+        sbc hl,bc               ; bytes after the first
+        ld b,h
+        ld c,l
+        ld h,d
+        ld l,e
+        dec hl
         ldir
         ret
 
@@ -969,8 +1421,7 @@ rom_end:
         ASSERT rom_end <= 0x3CE0
 REGS    EQU 0x3CE0              ; the stub's 20-byte register block (no code)
 
-; ---- colour tables (data, written by nexclash/platoon.py): attribute -> palette index ----
-INKT    EQU 0x3E00              ; ink (0x3F00: paper); black 1, normal 2-8, bright 9-15
+; ---- colour data at 0x3E00-0x3EC6 (T0 ... C_NONE above), written by nexclash/platoon.py ----
 
 ; ---- setup (stub page, called once before the game starts) ----
         ORG 0xD000

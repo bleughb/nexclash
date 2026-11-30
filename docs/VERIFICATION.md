@@ -144,7 +144,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
 - Heartbroken (heartbroken): `heartbroken.nex` 7edf42d593bfdfab3f93c2939570314b, `heartbroken_sprites.nex` f205cc013390f38571ab188dcef8a70e; verified 2026-11-28
-- Platoon (platoon): `Platoon (1988)(Ocean)[128K].nex` 567929e12d7de6d7fefd45b888b085d6, `Platoon (1988)(Ocean)[128K]_sprites.nex` d31b573178b5bc2587e62fc81525aace, `Platoon (1988)(Ocean)[128K]_sprites_loading.nex` 0d2965328fca87216f4c920243cb080e; verified 2026-11-29
+- Platoon (platoon): `Platoon (1988)(Ocean)[128K].nex` 9abb8642076ec91c4274ce26edd7ff7d, `Platoon (1988)(Ocean)[128K]_sprites.nex` 56a5bda3edc748353b902a9f65b2ef7c, `Platoon (1988)(Ocean)[128K]_sprites_loading.nex` 12e1be58b8e6cee053261ff5e1116bd5; verified 2026-11-29
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

@@ -27,15 +27,15 @@ Track an owner and a palette index beside every pixel written by the game's prod
 Scenery has owner zero. Each engine supplies actor identities, source colours, mask
 polarity, address layout and the game's transfer order.
 
-Do not use an owner plane when the game rebuilds its whole buffer every update and only masked
-draws put figures in it (Platoon): run the game's own masked routine on two scratch planes filled
-with 0x00 and 0xFF; the first keeps the image bits, the second mask OR image.
+No owner plane is needed when the game rebuilds its buffer and only masked draws add figures
+(Platoon): rerun its masked routine on scratch planes; a colour per kind: three 0xFF planes, image OR
+off where the colour's bit is clear (games/platoon.md).
 
 **Assumptions.** The starting ownership is known or can be replayed from a known start.
 The engine can identify each writer, including printers, clears and copies.
 
-**Validation gap.** Host reconstruction and runtime publication have separate checks.
-A correct ownership map alone gives no evidence about on-screen freshness or pace.
+**Validation gap.** Host reconstruction and runtime publication need separate checks: a correct
+map proves nothing about freshness or pace, and rerun planes need checking against the game's buffer.
 
 ## Recognise
 A blank plot restores saved pixels. An OR claims ink even when the destination was
@@ -71,6 +71,7 @@ Compare each tile against the original after cancellation before counting the sl
 | Sprite remains after the final pixel is erased | Read back enabled slots | Hide keys missing from the new set |
 | Wrong colours during a correct erase | Stop before the first bitmap store and after the last | Stage patterns off screen and coordinate publication with the affected scanlines |
 | Room appears in the figure's ink | Compare scenery attributes outside the mask | Track scenery paints independently of actor paints |
+| Ghost or wrong shape (Platoon 1.0) | Planes against the game's buffer | Clear after uncopied pauses; copy slot-read graphics per section |
 
 ## Verification
 Compare the source-level reconstruction with the game's stores and an independent label

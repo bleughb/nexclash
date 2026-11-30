@@ -136,30 +136,30 @@
   "rzx": [
    "platoon.rzx"
   ],
-  "note": "Host replay of the archive checks every masked figure store and the plane composition at every copy. With NEXCLASH_JNEXT_CARD set, the built NEX runs in JNext and every published picture is compared with its planes; the site guards and a negative control (ink and paper exchanged) run too. The nine supplementary recordings start mid-game (their own snapshots), so they stay intake evidence: games/platoon.md."
+  "note": "Host replay of the archive checks every masked figure store, each draw's kind and the colour planes at every copy: each pixel's state is the colour of the last draw over it and the planes compose to the game's buffer. With NEXCLASH_JNEXT_CARD set, the built NEX runs in JNext: every draw's colour matches its kind, the planes agree with the game's buffer and every published picture matches its planes; the site and switched-byte guards and a negative control (squad and patrol colours exchanged, state table rotated) run too. The nine supplementary recordings start mid-game (their own snapshots), so they stay intake evidence: games/platoon.md."
  },
  "outputs": {
   "plain": {
    "file": "Platoon (1988)(Ocean)[128K].nex",
-   "md5": "567929e12d7de6d7fefd45b888b085d6"
+   "md5": "9abb8642076ec91c4274ce26edd7ff7d"
   },
   "sprites": {
    "file": "Platoon (1988)(Ocean)[128K]_sprites.nex",
-   "md5": "d31b573178b5bc2587e62fc81525aace"
+   "md5": "56a5bda3edc748353b902a9f65b2ef7c"
   },
   "loading": {
    "file": "Platoon (1988)(Ocean)[128K]_sprites_loading.nex",
-   "md5": "0d2965328fca87216f4c920243cb080e"
+   "md5": "12e1be58b8e6cee053261ff5e1116bd5"
   }
  },
  "repro": [],
  "status": {
   "title": "Platoon",
   "engine_col": "platoon (platoon.md)",
-  "build": "Platoon 1.0, sprite build d31b5731",
-  "software": "Archive: all 1,135,043 masked stores and 6,904 copies compose exactly. JNext: every published picture in seven starts matches its planes. Pace -0.18% (quiet +0.63%, busy -1.07%), flicker and soak clean; per-window pace needs lockstep (R-timed random numbers).",
+  "build": "Platoon 1.0, colours build 56a5bda3",
+  "software": "Owner's colours (2026-11-29), one per kind. Archive: all 1,135,043 masked stores and 6,904 copies give each pixel the last draw's colour and compose exactly. JNext: 21 archive states, a 24,000-frame route (game overs, second games), the tunnel entry and a game after the 3D jungle: every picture matches its planes and the buffer, every draw's colour its kind. Pace +0.28% (quiet +0.26%, busy +0.53%), flicker and soak clean; per-window pace needs lockstep (R-timed random numbers).",
   "hardware": "Untested",
-  "next": "Owner test on a physical Next (games/platoon.md)."
+  "next": "Owner test on a physical Next: colours and the hardware checklist (games/platoon.md)."
  },
  "checks": [
   "asm2profile:platoon"
@@ -187,8 +187,8 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/platoon_hooks.asm": "425e9c82383a10e0",
-   "docs/profiles/platoon.json": "f38f373abd9e1ed7",
+   "asm/platoon_hooks.asm": "8a3c7e145d89e37e",
+   "docs/profiles/platoon.json": "32dd633b1a1b2b44",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -210,7 +210,7 @@
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/platoon.py": "9c6b2926675401e5",
+   "nexclash/platoon.py": "d089e0adb1162fc3",
    "nexclash/recolour.py": "9c26165e33697acc",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
@@ -225,7 +225,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "eaf4c9e52b90f2a9",
+   "recipe": "cd815eb58341e1e1",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-29"
@@ -234,8 +234,8 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/platoon_hooks.asm": "425e9c82383a10e0",
-   "docs/profiles/platoon.json": "f38f373abd9e1ed7",
+   "asm/platoon_hooks.asm": "8a3c7e145d89e37e",
+   "docs/profiles/platoon.json": "32dd633b1a1b2b44",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -257,7 +257,7 @@
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/platoon.py": "9c6b2926675401e5",
+   "nexclash/platoon.py": "d089e0adb1162fc3",
    "nexclash/recolour.py": "9c26165e33697acc",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
@@ -272,7 +272,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "eaf4c9e52b90f2a9",
+   "recipe": "cd815eb58341e1e1",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-29"
@@ -282,7 +282,7 @@
    "application": "platoon.planes",
    "id": "patch.pixel-ownership",
    "revision": 1,
-   "target": "Masked figure routines of all three overlays run again on scratch planes Z (0x00) and F (0xFF); no owner plane",
+   "target": "Masked figure routines of all three overlays run again on three colour planes (one colour per kind; image OR switched off where the colour's bit is clear); no owner plane",
    "phases": [
     "entry",
     "exit",
@@ -319,31 +319,31 @@
    "application": "platoon.planes",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "d31b5731",
-   "scope": "Archive: 1,135,043 masked stores and 6,904 copies compose exactly (4,806,675 figure pixels). JNext: 455 pictures in seven starts plus 54 from the target, zero wrong sprite pixels.",
+   "build": "56a5bda3",
+   "scope": "Archive: 1,135,043 masked stores and 6,904 copies: every pixel the last draw's colour (2,838,794 image, 1,967,881 black), planes compose exactly. JNext: 21 archive states, the tunnel entry, a game after the 3D jungle and a 24,000-frame route: zero wrong sprite pixels, plane and buffer agree, every draw's colour its kind.",
    "evidence": "games/platoon.md#verification"
   },
   {
    "application": "platoon.pace",
    "check": "pace.update-locked",
    "status": "partial",
-   "build": "d31b5731",
-   "scope": "600 updates: all -0.18%, quiet +0.63%, busy -1.07% against the original; worst 20-update window +6.27% (native NEX without hooks +6.45%): the game's R-timed random numbers prevent lockstep.",
+   "build": "56a5bda3",
+   "scope": "600 updates: all +0.28%, quiet +0.26%, busy +0.53% against the original; worst 20-update window +13.83% (native NEX without hooks +6.45%): the game's R-timed random numbers prevent lockstep.",
    "evidence": "games/platoon.md#timing"
   },
   {
    "application": "platoon.flicker",
    "check": "flicker.frame-layer",
    "status": "pass",
-   "build": "d31b5731",
-   "scope": "300 frames, 54 updates: zero out of step on screen, vanished figures or transients.",
+   "build": "56a5bda3",
+   "scope": "300 frames, 53 updates: zero out of step on screen, vanished figures or transients.",
    "evidence": "games/platoon.md#verification"
   }
  ],
  "release": {
   "version": "1.0",
   "file": "Platoon.nxc",
-  "md5": "2231023551c9dc65fce329f8cad4c2b0",
+  "md5": "4e8e0af4bc05cee196207492b9d5fd5b",
   "input": {
    "name": "Platoon (1988)(Ocean)[128K].z80",
    "path": "platoon/Platoon (1988)(Ocean)[128K].z80",
