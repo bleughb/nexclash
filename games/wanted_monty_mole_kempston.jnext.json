@@ -1,0 +1,25 @@
+{
+ "name": "Mine checkpoint, Kempston jump and climb",
+ "start": [],
+ "dirs": [
+  "K:up",
+  "K:down"
+ ],
+ "fire": [
+  "K:fire"
+ ],
+ "state": [
+  "0x9649",
+  "0x964a",
+  "0x5c7b",
+  "0x5c7c",
+  "0xc528",
+  "0xc5a2"
+ ],
+ "reach": [
+  "0xc5a2",
+  "0xc528"
+ ],
+ "play_from": 0,
+ "probe": "0x943d"
+}

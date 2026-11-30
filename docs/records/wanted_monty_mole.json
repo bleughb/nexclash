@@ -1,0 +1,427 @@
+{
+ "name": "wanted_monty_mole",
+ "order": 280,
+ "game": "Wanted! Monty Mole",
+ "doc": "wanted_monty_mole.md",
+ "engine": "wanted_monty_mole",
+ "representative": false,
+ "reference": "wanted_monty_mole",
+ "inputs": {
+  "snapshot": {
+   "name": "wanted_monty_mole.z80",
+   "md5": "2435c5b4870ee326f7ebab0de5efa4c2",
+   "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).z80",
+   "role": "48K start. All 40,960 bytes above 0x5FFF match the unmodified Gremlin tape, including both life initializers and the decrement."
+  },
+  "recordings": [
+   {
+    "name": "wanted.rzx",
+    "md5": "ce1d095fb60fe61819b4954a49a9e3a2",
+    "path": "wanted_monty_mole/wanted.rzx",
+    "role": "archive completion, 32965 frames"
+   },
+   {
+    "name": "wantedold.rzx",
+    "md5": "b000db958867bcd4b873b6cbc18701d1",
+    "path": "wanted_monty_mole/wantedold.rzx",
+    "role": "archive completion with an enemy death, 32088 frames"
+   },
+   {
+    "name": "scripted.rzx",
+    "md5": "99b61ddd5d9e5a2acf8f903c1f662d59",
+    "path": "wanted_monty_mole/scripted.rzx",
+    "role": "keyboard play and death, 2870 frames"
+   },
+   {
+    "name": "options.rzx",
+    "md5": "68d471680d3ff5514e80c6f956568d99",
+    "path": "wanted_monty_mole/options.rzx",
+    "role": "keyboard menu choices, three lost lives and game over, 10969 frames"
+   },
+   {
+    "name": "fall.rzx",
+    "md5": "71a93947aa283ed2d48dcd24c2f25624",
+    "path": "wanted_monty_mole/fall.rzx",
+    "role": "Kempston fall from the state at wanted.rzx frame 2600, 352 frames"
+   },
+   {
+    "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).pok",
+    "md5": "d73cc82a028d65513861b279976bbde6",
+    "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).pok",
+    "role": "Archive trainer list used in the original-game tests."
+   },
+   {
+    "name": "Wanted! Monty Mole.pok",
+    "md5": "1a9186a6112976691403565463c4e6eb",
+    "path": "wanted_monty_mole/Wanted! Monty Mole.pok",
+    "role": "Archive trainer list used in the original-game tests."
+   },
+   {
+    "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap",
+    "md5": "b0e0ce98a04c2372e679698f25fd56e1",
+    "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap",
+    "role": "Original Gremlin player tape. CRC32 a50a88cc. Loading screen at offset 258."
+   },
+   {
+    "name": "Wanted! Monty Mole.SCR",
+    "md5": "cd97095afb65334ee71ab150bb235981",
+    "path": "wanted_monty_mole/Wanted! Monty Mole.SCR",
+    "role": "Independent 6912-byte loading screen for comparison with the tape."
+   }
+  ]
+ },
+ "modules": [
+  "wanted_monty_mole"
+ ],
+ "own_modules": [
+  "wanted_monty_mole"
+ ],
+ "data": [
+  "docs/profiles/wanted_monty_mole.json",
+  "asm/wanted_monty_mole_hooks.asm",
+  "games/wanted_monty_mole.jnext.json",
+  "games/wanted_monty_mole_kempston.jnext.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "wanted.rzx",
+   "wantedold.rzx",
+   "scripted.rzx",
+   "options.rzx",
+   "fall.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "Five recordings, renderer and interrupt fixtures, two 2,000-update independent reference runs, and a 600-transition Kempston jump. Both input routes gate every 20-update pace window. Requires NEXCLASH_JNEXT_CARD."
+ },
+ "outputs": {
+  "plain": {
+   "file": "wanted_monty_mole.nex",
+   "md5": "0d8d704da79d5220664fa54ff19cc1b4"
+  },
+  "sprites": {
+   "file": "wanted_monty_mole_sprites.nex",
+   "md5": "1de678300cc8c7868bcf469af434dba8"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:wanted_monty_mole"
+ ],
+ "status": {
+  "title": "Wanted! Monty Mole",
+  "engine_col": "wanted_monty_mole (wanted_monty_mole.md)",
+  "build": "1.0 sprite overlay and five optional trainers",
+  "software": "29,261 recorded budgets met. All three reference routes match. Every 20-update Kempston window is within 0.121%.",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Wanted! Monty Mole 1.0.",
+  "evidence": {
+   "functional": {
+    "level": "assembled",
+    "scope": "1,737,886 ULA checks and 249,911 figure checks across five recordings. All 30 callers exercised in synthetic tests."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "Final NXC started from the OverSpec menu. All 32 fix-on and 32 fix-off loader combinations checked."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "Two 2,000-update runs and 601 Kempston samples match the original screen, sampled state and interrupt counts. All 581 overlapping 20-update Kempston windows fall between -0.121% and +0.100%."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "All 29,266 displayed scenery planes match the original-writer oracle. No flicker warnings in 300 video frames."
+   },
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
+ },
+ "techniques": [
+  {
+   "application": "collision",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "0x9228 point collision test",
+   "phases": []
+  },
+  {
+   "application": "pace",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "0x943C game loop wait",
+   "phases": []
+  },
+  {
+   "application": "skip",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "Enemy update CALL at 0x943D",
+   "phases": []
+  },
+  {
+   "application": "overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 2,
+   "target": "Apply the retained-ULA concept to an OR plot with destructive rectangle writes. The XOR composition predicate does not hold.",
+   "phases": [
+    "entry",
+    "clear"
+   ]
+  },
+  {
+   "application": "iff",
+   "id": "patch.iff-safe-read",
+   "revision": 1,
+   "target": "Save and restore IFF at all MMU hooks.",
+   "phases": []
+  },
+  {
+   "application": "speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "Return the original programmed clock after all MMU hooks.",
+   "phases": []
+  },
+  {
+   "application": "pace-meter",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "0x943D title, movement, jump and restart",
+   "phases": []
+  },
+  {
+   "application": "video",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Moving figures and scenery",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "collision",
+   "status": "pass",
+   "check": "Live versus background-only point reads",
+   "scope": "wantedold.rzx, unpatched game",
+   "evidence": "11 of 84,604 tested bits differed, including a fatal contact."
+  },
+  {
+   "application": "pace",
+   "status": "pass",
+   "check": "HALT slack in original game",
+   "scope": "wanted.rzx, first 2,000 frames",
+   "evidence": "459 updates. Minimum 456 T, median 19,716 T."
+  },
+  {
+   "application": "skip",
+   "status": "fail",
+   "check": "Omit enemy update and compare live RAM",
+   "scope": "wanted.rzx, first 2,000 frames",
+   "evidence": "0 of 459 updates equal. Removing this call changes game state."
+  },
+  {
+   "application": "overlay",
+   "status": "pass",
+   "check": "Final hardware pattern and visibility checks at writer and update exits",
+   "scope": "wanted.rzx, first 2,000 frames",
+   "evidence": "The 2,000-frame check exercises 459 intervals. The full check also hashes the complete visible scenery attribute plane at each update."
+  },
+  {
+   "application": "overlay",
+   "status": "pass",
+   "check": "Original scenery ink at a settled pixel outside the enemy",
+   "scope": "wantedold.rzx, room 19 frame 26,433",
+   "evidence": "The enemy painter stores 0x43. The adjacent pixel at (134,51) keeps bright white on the separate display plane. All five full-recording SHA-256 values match the independent original-write trace."
+  },
+  {
+   "application": "pace",
+   "status": "pass",
+   "check": "Paired JNext execution from the same title and indoor starts",
+   "scope": "2,000 indoor samples, 2,000 title samples and 601 Kempston samples",
+   "evidence": "All 6,912 screen bytes, 320 state bytes and both interrupt counts match at each sample. Final counts were 4,003 indoors, 4,306 from the title and 1,210 on the Kempston route."
+  },
+  {
+   "application": "iff",
+   "status": "pass",
+   "check": "Clock, IFF and slot restoration",
+   "scope": "Synthetic plot contexts",
+   "evidence": "All 8 combinations of four starting speeds and two interrupt states pass."
+  },
+  {
+   "application": "speed",
+   "status": "pass",
+   "check": "Restore programmed speed after plotting",
+   "scope": "Synthetic plot contexts",
+   "evidence": "All 8 speed/IFF cases restore clock and mapping."
+  },
+  {
+   "application": "overlay",
+   "status": "pass",
+   "check": "Hardware sprite patterns, ULA and live state from original recording inputs",
+   "scope": "All five replays, 79,244 frames",
+   "evidence": "All 249,911 figure checks agree. A corrupted upload is detected separately on every recording."
+  },
+  {
+   "application": "pace",
+   "status": "pass",
+   "check": "Hook time versus original HALT slack",
+   "scope": "29,261 measured update intervals across all five recordings",
+   "evidence": "All 29,261 intervals fit. Minimum margin 461.125 base T-states."
+  },
+  {
+   "application": "pace-meter",
+   "status": "pass",
+   "check": "0x943D title, movement, jump and restart",
+   "scope": "2,000 update-locked transitions, seed 1",
+   "evidence": "All -0.07%, quiet -0.07%, busy -0.13%, worst +0.10%. Maximum interrupt gap 199.7 ms against 259.6 ms."
+  },
+  {
+   "application": "video",
+   "status": "pass",
+   "check": "Moving figures and scenery",
+   "scope": "Frames 800 through 1099, keyboard, seed 1",
+   "evidence": "No out-of-step frames, vanished figures, attribute reversals or one-frame transients."
+  },
+  {
+   "application": "pace-meter",
+   "status": "pass",
+   "check": "Indoor Kempston jump and climb",
+   "scope": "600 transitions at 0x943D, seed 1",
+   "evidence": "24.14 seconds on both machines. All 581 overlapping 20-update windows between -0.121% and +0.100%. Crusher Y 167 at sample 38."
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/wanted_monty_mole.md#feasibility"
+   ],
+   "coverage": "Five complete recordings, three independent routes and a 15-minute soak.",
+   "result": "At Kempston update 38 both crushers reach Y 167. All 600 transitions fit the two-percent pace tolerance in every 20-update window."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/wanted_monty_mole.md#feasibility"
+   ],
+   "coverage": "Two completions and three scripted recordings reach 20/30 main caller sites. All 30 sites execute the shared hook in synthetic contexts.",
+   "result": "Replacing the visible screen by scenery changes 11 point tests. Skipping the actor update changes live RAM in 459/459 comparisons."
+  },
+  "decision": "Keep the original bitmap and game-readable attributes. Draw background colours from a separate Timex attribute plane. Use bright white for the matching Monty masks.",
+  "next_experiment": "Check movement, beeper and colour on hardware, including jump timing near the mine crusher."
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/wanted_monty_mole_hooks.asm": "b0f263cb90b50aa5",
+   "docs/profiles/wanted_monty_mole.json": "201230eef63cd182",
+   "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "games/wanted_monty_mole_kempston.jnext.json": "ca0a316f629b24ac",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "ee3392f52a1d5545",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "fb73d647c33bdd5e",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pace.py": "349f7749a27bce36",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "34727ccc754ba7be",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wanted_monty_mole.py": "8eda2b0120362495",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "78fb5dede6874851",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/wanted_monty_mole_hooks.asm": "b0f263cb90b50aa5",
+   "docs/profiles/wanted_monty_mole.json": "201230eef63cd182",
+   "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "games/wanted_monty_mole_kempston.jnext.json": "ca0a316f629b24ac",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "ee3392f52a1d5545",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "fb73d647c33bdd5e",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pace.py": "349f7749a27bce36",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "6401367eddcf12a0",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "34727ccc754ba7be",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wanted_monty_mole.py": "8eda2b0120362495",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "78fb5dede6874851",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-28"
+ }
+}
