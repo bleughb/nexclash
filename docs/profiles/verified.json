@@ -400,6 +400,28 @@
     }
    ]
   },
+  "54806bd3eb71452ae2342a5d034ac015": {
+   "game": "BraveStarr",
+   "doc": "bravestarr.md",
+   "nex": {
+    "plain": "501885aeb33805e4ad66ec9b77cd38da",
+    "sprites": "be574f299977ab6a30192e916d35136b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bravestarr",
+     "game": "BraveStarr",
+     "doc": "bravestarr.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "501885aeb33805e4ad66ec9b77cd38da",
+      "sprites": "be574f299977ab6a30192e916d35136b"
+     }
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
