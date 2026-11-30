@@ -178,6 +178,14 @@ def level_layout(mem, flag):
     lay['text'] = mem.rfind(b'\xED\x73', font - 0x40, font)
     if lay['text'] < 0 or find(mem, TEXT_HEAD, lay['text'])[:1] != [lay['text']]:
         raise ValueError('Turrican II: no text printer entry before %04X' % font)
+    # The message loop (text printer, then tile, scroll and attribute passes, then figures; the printer's tail jumps
+    # to the copier): its CALL after the attribute pass and that JP. Not found in 3.3 (a later step).
+    t, tl, at = lay['text'], tile, attr
+    ms = find(mem, 'CD %02X %02X CD %02X %02X CD ?? ?? CD %02X %02X CD ?? ??' % (t & 255, t >> 8, tl & 255, tl >> 8,
+                                                                                at & 255, at >> 8))
+    jp = find(mem, 'C3 %02X %02X' % (lay['copier'] & 255, lay['copier'] >> 8))
+    lay['msg_snap'] = ms[0] + 12 if len(ms) == 1 else None
+    lay['text_jp'] = jp[0] if len(jp) == 1 and 0 < jp[0] - t < 0x80 else None
     lay['counter'] = _one(mem, COUNTER, 'digit counter') + 3
     if lay['counter'] != POK[flag]:
         raise ValueError('Turrican II counter at %04X, the archive POKE says %04X' % (lay['counter'], POK[flag]))
@@ -245,7 +253,7 @@ def layouts(raw):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# The build (stage 2 step 1: block service, installer, trampolines at every site)
+# The build: block service, installer, the clash fix's hooks in the FIX_ON levels
 # ---------------------------------------------------------------------------------------------------------------
 import hashlib
 import json
@@ -253,9 +261,14 @@ import json
 START = 'turrican_2_start.z80'      # tap2sna's 128K load of the TZX up to the main block's unpacker (make_start)
 TAIL_ADDR = 0xA000                  # unpacked over by the main block before anything reads it
 ALT_LOW_BANK, BLOCK_BANK = 9, 16    # bank 9: alt ROM low image (page 18), poke lists (page 19); blocks from bank 16
-JP_SITES = ('wipe_in', 'wipe_out', 'text', 'delay')   # plus every plotter head: JP to a trampoline
-CALL_SITES = ('copier_call', 'attr_call')            # CALL a trampoline that jumps to the original target
+WORK_BANK = 42                      # pages 84 (attribute copies, zero) and 85 (conversion tables)
 TRAINERS = (('Infinite lives, time and specials', 1),)
+FIX_ON = (2, 3)                     # levels with the clash fix (world 1: 1.1, 1.2); the others play as the original
+# Locator kind -> the hooks' figure kind (asm/turrican_2_hooks.asm K_*)
+KINDS = {'m16': 0, 'm16_left': 0, 'm16_right': 0, 'n24': 1, 'n24_wide': 2, 'm24': 3, 'm24_wide': 4, 'o16': 5,
+         'o16_n': 5, 'small': 6, 'small_n': 6, 'shot': 7, 'player': 8}
+PLAYER_SITE = '3A ?? ?? FE FF CA ?? ?? 3E 20 08 E1 01 ?? 00'   # the player plotter's mirror test (graphic in DE)
+HIDE_SITES = ('wipe_in', 'wipe_out')
 
 
 def _profile_path():
@@ -281,11 +294,6 @@ def make_start(tzx, out):
     tap2sna.main(['-c', 'machine=128', '--start', '0x5DC0', '--tape-stop', '7', str(tzx), str(out)])
 
 
-def instr_len(op):
-    """Lengths of the instructions a site displaces (only these occur): LD (nn),SP; LD A,(nn); LD BC,nn."""
-    return {0xED: 4, 0x3A: 3, 0x01: 3}[op]
-
-
 def handover_restores(data, target_word):
     """Bytes the redirected handover leaves different from the original once the block has unpacked: the block's own
     copy of the JP target survives when the unpacked data does not cover it (the main block). -> [(addr, bytes)]
@@ -306,32 +314,110 @@ def handover_restores(data, target_word):
     return out
 
 
-def level_pokes(mem, lay, sym):
+def rowtab(mem, lay):
+    """The level's row table (row-table row -> back buffer line address): the copier's LD SP,nn points at its row 24."""
+    return _word(mem, lay['copier'] + 5) - 48
+
+
+def player_site(mem, lay):
+    """The player plotter's mirror test, where DE holds the graphic and SP the first row's table entry."""
+    head = [a for a, k in lay['plotters'] if k == 'player']
+    if not head:
+        return None
+    hits = [h for h in find(mem, PLAYER_SITE, head[0]) if h - head[0] < 0x80]
+    if len(hits) != 1:
+        raise ValueError('Turrican II level %s: player mirror test %s' % (lay['name'], hits))
+    return hits[0]
+
+
+def copier_m1(mem, lay):
+    """M1 cycles of one copier call, its RET included, mod 128 (R: the copier hook leaves R as the original)."""
+    from skoolkit.simulator import Simulator
+    m = bytearray(mem)
+    m[0x3FFE:0x4000] = b'\x00\x00'
+    sim = Simulator(m, {'PC': lay['copier'], 'SP': 0x3FFE, 'R': 0})
+    r, ops = sim.registers, sim.opcodes
+    for _ in range(200000):
+        if r[24] == 0 and r[12] == 0x4000:
+            return r[15] & 0x7F
+        ops[m[r[24]]]()
+    raise RuntimeError('Turrican II copier did not return')
+
+
+def stub(at, target, info, displaced, ret, sym):
+    """A site stub at `at` (hook page): ld (v_hsp),sp; ld sp,svc_stack; push hl; ld hl,info; call target; pop hl;
+    ld sp,(v_hsp); the displaced instruction; jp ret; then the info bytes. -> bytes."""
+    w = lambda v: struct.pack('<H', v)
+    code = (b'\xED\x73' + w(sym['v_hsp']) + b'\x31' + w(sym['svc_stack']) + b'\xE5' + b'\x21' + w(0) +
+            b'\xCD' + w(target) + b'\xE1' + b'\xED\x7B' + w(sym['v_hsp']) + displaced + b'\xC3' + w(ret))
+    code = bytearray(code)
+    code[9:11] = w(at + len(code))
+    return bytes(code) + info
+
+
+def level_pokes(mem, lay, sym, flag, fix_on=FIX_ON):
     """One level's installer list and what the verifier needs about it.
-    -> (entries [(mask, addr, bytes)], jp_sites {addr}, displaced {hook page addr}, neutral jumps {hook page addr})."""
-    entries, jp_sites, displaced, neutral = [], set(), set(), set()
-    t = sym['tramp']
-    named = [(n, lay[n]) for n in JP_SITES if lay.get(n) is not None] + [('plot', a) for a, _ in lay['plotters']]
-    for name, a in named:
-        n = instr_len(mem[a])
-        code = bytes(mem[a:a + n]) + b'\xC3' + struct.pack('<H', a + n)
-        entries.append((0, t, code))
-        entries.append((0, a, b'\xC3' + struct.pack('<H', t)))
-        jp_sites.add(a)
-        displaced.add(t)
-        neutral.add(t + n)
-        t += len(code)
-    for name in CALL_SITES:
-        a = lay[name]
-        target = _word(mem, a + 1)
-        entries.append((0, t, b'\xC3' + struct.pack('<H', target)))
-        entries.append((0, a, b'\xCD' + struct.pack('<H', t)))
-        neutral.add(t)
-        t += 3
-    if t > sym['tramp_end']:
-        raise ValueError('Turrican II level %s: trampolines overflow' % lay['name'])
+    -> (entries [(mask, addr, bytes)], sites {addr: name}). Levels outside fix_on get only the trainer byte."""
+    entries, sites = [], {}
+    if flag in fix_on:
+        w = lambda v: struct.pack('<H', v)
+        t = sym['lv_stubs']
+        nxt, msg = lay['attr_call'] + 3, lay['msg_snap']
+        if mem[nxt] != 0xCD or msg is None or mem[msg] != 0xCD or lay['text_jp'] is None:
+            raise ValueError('Turrican II level %s: no snapshot sites or no message copy' % lay['name'])
+        params = (bytes([1]) + w(rowtab(mem, lay)) + bytes([copier_m1(mem, lay)]) + w(_word(mem, nxt + 1)) +
+                  w(_word(mem, msg + 1)))
+        entries.append((0, sym['lv_on'], params))
+        sp_op = _word(mem, lay['copier'] + 2)
+        if lay['copier_form'] != 'exx':
+            raise ValueError('Turrican II level %s: the hooks know the EXX copier only' % lay['name'])
+        src = lay['copier'] + 9             # its LD HL,0xD002 operand: the attribute source
+        entries += [(0, sym['cop_call'] + 1, w(lay['copier'])), (0, sym['cop_jp'] + 1, w(lay['copier'])),
+                    (0, sym['cop_sp'] + 1, w(sp_op)), (0, sym['cop_src'] + 1, w(src)),
+                    (0, sym['cop_src2'] + 1, w(src))]
+        entries += [(0, nxt, b'\xCD' + w(sym['snap'])), (0, msg, b'\xCD' + w(sym['snap2'])),
+                    (0, lay['copier_call'], b'\xCD' + w(sym['copier_hook'])),
+                    (0, lay['text_jp'], b'\xC3' + w(sym['copier_hook']))]
+        sites[nxt], sites[msg], sites[lay['copier_call']], sites[lay['text_jp']] = \
+            'snap', 'snap2', 'copier_call', 'text_jp'
+        if lay['loop_halt_call'] is not None:     # worlds 1-3: the HALT hook keeps the original's interrupts
+            entries += [(0, sym['halt_jp'] + 1, w(lay['limiter'])),
+                        (0, lay['loop_halt_call'], b'\xCD' + w(sym['halt_hook']))]
+            sites[lay['loop_halt_call']] = 'halt_call'
+        hooks = [(name, lay[name], sym['hide_common'], 0) for name in HIDE_SITES]
+        for a, kind in lay['plotters']:
+            if kind not in KINDS:
+                raise ValueError('Turrican II level %s: no hook for the %s plotter' % (lay['name'], kind))
+            if kind == 'player':
+                a = player_site(mem, lay)
+            hooks.append(('plot_' + kind, a, sym['plot_common'], KINDS[kind]))
+        for name, a, target, kind in hooks:
+            n = 3 if mem[a] == 0x3A else 4 if mem[a] == 0xED else 0
+            if not n or (mem[a] == 0xED and mem[a + 1] != 0x73):
+                raise ValueError('Turrican II level %s %s at %04X: unexpected %s' % (lay['name'], name, a,
+                                                                                    bytes(mem[a:a + 4]).hex()))
+            code = stub(t, target, bytes([kind]) + w(a), bytes(mem[a:a + n]), a + n, sym)
+            entries += [(0, t, code), (0, a, b'\xC3' + w(t))]
+            sites[a] = name
+            t += len(code)
+        if t > sym['tramp_end']:
+            raise ValueError('Turrican II level %s: stubs overflow' % lay['name'])
     entries.append((TRAINERS[0][1], lay['counter'], b'\x00'))
-    return entries, jp_sites, displaced, neutral
+    return entries, sites
+
+
+def tables():
+    """The conversion page: for colour index c (0-15) and (pix nibble << 4 | mask nibble) i, the 4 pixels as two bytes
+    (left pixel in the high nibble) at c x 512 + i and c x 512 + 256 + i. Pixel: pix bit -> c, else mask bit clear ->
+    1 (black), else 0 (transparent)."""
+    page = bytearray(8192)
+    for c in range(16):
+        for i in range(256):
+            p, m = i >> 4, i & 15
+            px = [c if p >> b & 1 else 0 if m >> b & 1 else 1 for b in (3, 2, 1, 0)]
+            page[c * 512 + i] = px[0] << 4 | px[1]
+            page[c * 512 + 256 + i] = px[2] << 4 | px[3]
+    return bytes(page)
 
 
 def encode_pokes(lists):
@@ -371,13 +457,18 @@ class TurricanPatch:
     altrom = (0x2000, 0x4000)
     ram_slot1_after_alt = True
 
-    def __init__(self, tzx):
+    def __init__(self, tzx, fix_on=FIX_ON, options=0):
+        self.fix_on, self.options = tuple(fix_on), options
+        self.setup_call = 0xD000
         self.tzx = Path(tzx)
         self.raw = self.tzx.read_bytes()
         if hashlib.md5(self.raw).hexdigest() != TZX:
             raise ValueError('not the original Rainbow Arts TZX (MD5 %s)' % TZX)
         self.hooks = load_profile()['hooks']
         self.sym = {k: int(v, 16) for k, v in self.hooks['syms'].items()}
+        self.stub_extra = bytes.fromhex(self.hooks['setup'])
+        if self.sym['WORK_PAGE'] != 2 * WORK_BANK or self.sym['TABLE_PAGE'] != 2 * WORK_BANK + 1:
+            raise ValueError('Turrican II: the hooks\' work pages are not bank %d' % WORK_BANK)
         self.slot1 = (21, self.sym['regblock'])
         self.blocks = tape_blocks(self.raw)
         self.levels = layouts(self.raw)
@@ -400,18 +491,18 @@ class TurricanPatch:
             for k in range(0, len(data), 8192):
                 pages[page] = data[k:k + 8192]
                 page += 1
-        if page > 2 * 48:
-            raise ValueError('Turrican II block pages pass bank 47')
+        if page > 2 * WORK_BANK:
+            raise ValueError('Turrican II block pages reach the work bank')
         for p, data in pages.items():
             bank = self.extra_banks.setdefault(p // 2, bytearray(16384))
             bank[(p & 1) * 8192:(p & 1) * 8192 + len(data)] = data
-        # Poke lists: every level's sites and trampolines; the main block's surviving JP target.
+        # Poke lists: every level's sites, stubs and parameters; the main block's surviving JP target.
         for flag, (mem, target, lay) in self.levels.items():
             entries = [(0, a, b) for a, b in handover_restores(self.blocks[flag], sym['installer'])]
             if flag > 1:
-                more, jp_sites, displaced, neutral = level_pokes(mem, lay, sym)
+                more, sites = level_pokes(mem, lay, sym, flag, self.fix_on)
                 entries += more
-                self.harness[flag] = dict(jp_sites=jp_sites, displaced=displaced, neutral=neutral)
+                self.harness[flag] = dict(sites=sites)
             self.lists[flag] = entries
         alt = bytearray(16384)
         low = bytearray(Path(ROM128[1]).read_bytes()[:8192])
@@ -427,14 +518,18 @@ class TurricanPatch:
         hp = bytearray(rom[0x2000:0x4000])     # ROM bytes wherever the hooks have nothing (games/turrican_2.md)
         code = bytes.fromhex(self.hooks['code'])
         hp[:len(code)] = code
+        ram = sym['tramp'] - 0x2000
+        hp[ram:sym['regblock'] - 0x2000] = bytes(sym['regblock'] - sym['tramp'])   # stubs, lists, variables: zero
         for flag in range(1, 13):
             struct.pack_into('<BH', hp, sym['block_table'] - 0x2000 + 3 * flag, self.block_pages[flag],
                              len(self.blocks[flag]))
         hp[sym['cur_flag'] - 0x2000] = 1
+        hp[sym['options'] - 0x2000] = self.options          # trainer bits (bit 0: lives, time and specials)
         struct.pack_into('<H', hp, sym['orig_target'] - 0x2000, self.levels[1][1])
         if hp[0x1800:] != rom[0x3800:0x4000]:
             raise ValueError('Turrican II hook page: 0x3800-0x3FFF must stay the ROM\'s')
         self.hook_page_data = self.page = bytes(hp)
+        self.extra_banks[WORK_BANK] = bytes(8192) + tables()
         self.extra_banks = {b: bytes(v) for b, v in self.extra_banks.items()}
         # The start: the main block's handover goes to the installer.
         b5 = bytearray(snap.banks[5])
@@ -445,10 +540,11 @@ class TurricanPatch:
         snap.banks[5] = bytes(b5)
 
 
-def build(src, tzx, nex):
-    """The NEX from the start snapshot and the player's TZX. -> the patch object (its tables feed the verifier)."""
+def build(src, tzx, nex, fix_on=FIX_ON, options=0):
+    """The NEX from the start snapshot and the player's TZX; fix_on=() gives the plain control (the tape service
+    only), options = the trainer bits. -> the patch object (its tables feed the verifier)."""
     from . import z80tonex
-    patch = TurricanPatch(tzx)
+    patch = TurricanPatch(tzx, fix_on, options)
     z80tonex.convert(str(src), str(nex), quiet=True, patch=patch)
     Path(nex).write_bytes(z80tonex.automap_off(Path(nex).read_bytes()))
     patch.output = Path(nex).resolve()

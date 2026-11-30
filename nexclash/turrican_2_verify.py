@@ -46,6 +46,12 @@ class Ports:
 
     def write_port(self, regs, port, value, *x):
         m = self.m
+        if m is not None and (port == 0x303B or port & 0xFF in (0x57, 0x5B)):
+            m.spr.port(port, value)
+            return
+        if m is not None and port & 0xFF == 0x6B:
+            m.dma(value)
+            return
         if m is not None and port == 0x243B:
             m.sel = value
             return
@@ -89,7 +95,30 @@ class NextMachine:
         self.boot_regs = list(st['R'])
         self.log7ffd = []
         self.slot = [None] * 8
+        self.spr = Sprites()
+        self.nr.setdefault(0x01, 0x32)      # core 3.02: ordinary zxnDMA (hlib_dma_init)
+        self.dma_prog, self.dma_runs = [], 0
         self.remap()
+
+    def dma(self, v):
+        """zxnDMA as the hooks program it: hlib_dma_row's block copy (memory to memory, both incrementing,
+        continuous), run on its ENABLE through the CPU's mapping. Any other program is refused."""
+        p = self.dma_prog
+        if v == 0x83 and not p:
+            p.append(v)
+            return
+        p.append(v)
+        if v == 0x87 and len(p) == 15:
+            if p[:3] != [0x83, 0xC3, 0x7D] or p[7:10] != [0x14, 0x10, 0xAD] or p[12:15] != [0x82, 0xCF, 0x87]:
+                raise ValueError('Turrican II: unexpected DMA program %s' % p)
+            src, n, dst = p[3] | p[4] << 8, p[5] | p[6] << 8, p[10] | p[11] << 8
+            mem = self.memory()
+            for k in range(n):
+                mem[(dst + k) & 0xFFFF] = mem[(src + k) & 0xFFFF]
+            self.dma_runs += 1
+            self.dma_prog = []
+        elif len(p) > 15:
+            raise ValueError('Turrican II: unexpected DMA program %s' % p)
 
     def remap(self):
         for s in range(8):
@@ -98,6 +127,8 @@ class NextMachine:
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
+        if reg == 0x15:
+            self.spr.on = bool(val & 1)
         if 0x50 <= reg <= 0x57:
             self.mmu[reg - 0x50] = val
             self.remap()
@@ -124,102 +155,6 @@ def start_regs(snap):
     from skoolkit.simutils import from_snapshot
     sim = from_snapshot(Simulator, snap)
     return list(sim.registers)
-
-
-class Run:
-    """One machine stepping frame by frame. kind 'next' (the NEX) or 'orig' (the 128K original with served loads)."""
-
-    def __init__(self, kind, tzx_blocks, regs, ram_banks=None, machine=None, patch=None, held=None):
-        self.kind, self.blocks, self.patch, self.m = kind, tzx_blocks, patch, machine
-        self.held = held if held is not None else [set()]
-        self.log = []
-        if kind == 'next':
-            from .dizzy6 import _rw_simulator
-            self.sim = _rw_simulator()(machine.memory(), {}, config={'int_active': 0})
-            self.ports = Ports(self.held, machine)
-            z80n.install(self.sim, machine.nextreg, strict=False)
-            self.sym = patch.sym
-            self.cur = 1
-        else:
-            from skoolkit.pagingtracer import Memory
-            mem = Memory(list(ram_banks), 0x10)
-            self.sim = Simulator(mem, {}, config={'int_active': 0})
-            self.ports = Ports(self.held)
-            self.ports.mem = mem
-        self.sim.registers[:] = regs
-        self.sim.set_tracer(self.ports)
-        self.R, self.mem, self.ops = self.sim.registers, self.sim.memory, self.sim.opcodes
-
-    def _serve(self):
-        """The original's LD-BYTES under the service's contract (asm/turrican_2_hooks.asm ld_bytes)."""
-        R, mem = self.R, self.mem
-        flag, ix, de = R[A], R[IXH] << 8 | R[IXL], R[D] << 8 | R[E]
-        data = self.blocks.get(flag)
-        self.log.append(('load', self.frame, flag, ix))
-        sp = R[SP]
-        R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
-        R[SP] = (sp + 2) & 0xFFFF
-        R[IFF] = 1
-        self.ports.border = (mem[0x5C48] & 0x38) >> 3
-        if data is None:
-            R[A], R[F] = flag | 1, (flag | 1) & 0xA8 | 0x00
-            return
-        for k, b in enumerate(data):
-            mem[(ix + k) & 0xFFFF] = b
-        n = len(data)
-        R[IXH], R[IXL] = (ix + n) >> 8 & 255, (ix + n) & 255
-        R[D], R[E] = (de - n) >> 8 & 255, (de - n) & 255
-        R[H], R[L] = (ix + n) >> 8 & 255, (ix + n) & 255
-        R[B], R[C] = n >> 8, n & 255
-        R[A], R[F] = 0, 0x44
-
-    def step_frame(self, frame):
-        self.frame = frame
-        R, mem, ops = self.R, self.mem, self.ops
-        nxt = self.kind == 'next'
-        if nxt:
-            sym, h = self.sym, self.patch.harness
-            installer, ldb = sym['installer'], sym['ld_bytes']
-            code_end, tramp, tramp_end = sym['code_end'], sym['tramp'], sym['tramp_end']
-        while R[TS] < FRAME:
-            pc = R[PC]
-            if not nxt:
-                if pc == 0x0556:
-                    self._serve()
-                    continue
-                ops[mem[pc]]()
-                continue
-            if pc == ldb:
-                self.log.append(('load', frame, R[A], R[IXH] << 8 | R[IXL]))
-            elif pc == installer:
-                self.cur = self.m.pages[21][sym['cur_flag'] - 0x2000]
-                self.log.append(('install', frame, self.cur))
-                hz = h.get(self.cur, {})
-                self.jp_sites, self.displaced = hz.get('jp_sites', set()), hz.get('displaced', set())
-            t, r = R[TS], R[RR]
-            ops[mem[pc]]()
-            if ((0x2000 <= pc < code_end or tramp <= pc < tramp_end) and pc not in getattr(self, 'displaced', ())) \
-                    or pc == 0x0556 or pc in getattr(self, 'jp_sites', ()):
-                R[TS], R[RR] = t, r         # hook code: no time, no R (the ROM's own code at 0x3800+ counts)
-        R[TS] -= FRAME
-        if R[IFF]:
-            if mem[R[PC]] == 0x76:
-                R[PC] = (R[PC] + 1) & 0xFFFF
-            self.sim.accept_interrupt(R, mem, 0)
-
-    def ram(self):
-        if self.kind == 'next':
-            return self.m.ram()
-        return b''.join(bytes(self.mem.banks[b]) for b in range(8))
-
-    def game_pc(self):
-        """PC as the original would show it: a trampoline's JP back (or a CALL trampoline's JP) is followed."""
-        pc = self.R[PC]
-        if self.kind == 'next' and self.sym['tramp'] <= pc < self.sym['tramp_end'] and self.mem[pc] == 0xC3 and \
-                pc not in getattr(
-                self, 'displaced', ()):
-            return self.mem[pc + 1] | self.mem[pc + 2] << 8
-        return pc
 
 
 def bank_addr(a, b0=0):
@@ -289,6 +224,7 @@ def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_onl
     """Boot the NEX, then run it and the original side by side for `frames` frames with the key schedule
     (simrun.parse_keys) and optional pokes 'F:addr=val,...;F:...' applied to both. init = (registers, 8-bank RAM):
     both start there instead (a recording's end at LD-BYTES; the NEX keeps its own pages for the rest).
+    Every frame compared (compare2) and, in the clash fix's levels, every present against the reference (RefModel).
     -> dict of counters and logs."""
     import os
     nm = NextMachine(nex)
@@ -307,7 +243,7 @@ def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_onl
         nm.remap()
     banks = [list(ram[b * 16384:(b + 1) * 16384]) for b in range(8)]
     held = [set()]
-    og = Run('orig', patch.blocks, regs, ram_banks=banks, held=held)
+    og = Run('orig', patch.blocks, regs, ram_banks=banks, patch=patch, held=held)
     nx = None if orig_only else Run('next', patch.blocks, regs, machine=nm, patch=patch, held=held)
     sched = simrun.parse_keys(keys)
     plan = {}
@@ -315,36 +251,79 @@ def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_onl
         if part.strip():
             f, kv = part.split(':', 1)
             plan[int(f)] = [(int(a, 0), int(v, 0)) for a, v in (x.split('=') for x in kv.split(','))]
-    redirect = (T.HANDOVER + 1, T.HANDOVER + 2, T.HANDOVER_SRC + 1, T.HANDOVER_SRC + 2)
-    res = {'frames': 0, 'equal_frames': 0, 'diff_frames': 0, 'first_diff': None, 'examples': []}
+    redirect = {bank_addr(a) for a in (T.HANDOVER + 1, T.HANDOVER + 2, T.HANDOVER_SRC + 1, T.HANDOVER_SRC + 2)}
+    attr_skip = scr_attr_offsets()
+    res = {'frames': 0, 'equal_frames': 0, 'diff_frames': 0, 'first_diff': None, 'examples': [], 'presents': 0,
+           'shown': 0, 'off': 0, 'attr_bad': 0, 'px_bad': 0, 'px_checked': 0, 'first_px_bad': None}
     for f in range(frames):
         held[0] = simrun.held_at(sched, f)
         for a, v in plan.get(f, []):
             og.mem[a] = v
             if nx:
                 nx.mem[a] = v
+        np0, op0 = (len(nx.presents) if nx else 0), len(og.presents)
         og.step_frame(f)
         if nx:
             nx.step_frame(f)
-            bad = compare(nx, og, patch, redirect)
+            bad = [b for b in compare2(nx, og, patch, attr_skip) if not (b[0] == 'ram' and b[1] in redirect)]
             if bad:
                 res['diff_frames'] += 1
                 if res['first_diff'] is None:
                     res['first_diff'] = f
                 if len(res['examples']) < max_bad:
-                    res['examples'].append((f, bad[:8]))
+                    res['examples'].append((f, '%04X' % og.R[PC], bad[:8]))
             else:
                 res['equal_frames'] += 1
+            check_presents(res, nx.presents[np0:], og.presents[op0:], f)
+            check_off(res, nm, og.ref, f)
         res['frames'] = f + 1
         if outdir and f in shots:
             screen_png(og.ram(), os.path.join(outdir, 'orig_%06d.png' % f))
             if nx:
-                screen_png(nx.ram(), os.path.join(outdir, 'next_%06d.png' % f))
+                next_png(nm, os.path.join(outdir, 'next_%06d.png' % f))
     res['orig_loads'] = og.log
     if nx:
         res['next_log'] = nx.log
         res['7ffd'] = nm.log7ffd
     return res
+
+
+def check_off(res, nm, ref, f):
+    """At a frame end where the reference shows no sprites (not a clash fix level, or a wipe or message since the
+    last snapshot), the NEX must show none."""
+    if ref is None or ref.off:
+        res['off_frames'] = res.get('off_frames', 0) + 1
+        if nm.spr.layer():
+            res['off_bad'] = res.get('off_bad', 0) + 1
+            res.setdefault('first_off_bad', f)
+
+
+def check_presents(res, mine_list, want_list, f):
+    """Count the presents of one frame against the reference: sprites off where the reference has them off; else the
+    screen attributes equal to the scenery's and the sprite layer equal to the reference figures."""
+    if len(mine_list) != len(want_list):
+        res['present_count_bad'] = res.get('present_count_bad', 0) + 1
+    for mine, want in zip(mine_list, want_list):
+        res['presents'] += 1
+        attrs, layer, shown = mine
+        if want is None:
+            res['off'] += 1
+            if layer:
+                res['px_bad'] += len(layer)
+                if res['first_px_bad'] is None:
+                    res['first_px_bad'] = (f, 'sprites on')
+            continue
+        res['shown'] += 1
+        wlayer, wattrs = want
+        if attrs != wattrs or not shown:
+            res['attr_bad'] += 1
+        keys = set(layer) | set(wlayer)
+        nb = sum(1 for p in keys if layer.get(p) != wlayer.get(p))
+        res['px_checked'] += len(keys)
+        if nb:
+            res['px_bad'] += nb
+            if res['first_px_bad'] is None:
+                res['first_px_bad'] = (f, nb)
 
 
 def main(argv=None):
@@ -380,7 +359,7 @@ def main(argv=None):
     res = route(a.nex, patch, a.frames, a.keys, a.pokes, shots, a.out, a.orig_only, init=init)
     print(json.dumps({k: v for k, v in res.items() if k != 'examples'}, default=str))
     for f, bad in res['examples'][:10]:
-        print('frame', f, bad)
+        print('frame', f, bad, 'pc', res.get('pcs', {}).get(f))
     if a.json:
         json.dump(res, open(a.json, 'w'), default=str)
 
@@ -635,12 +614,18 @@ def unit_tests(patch, nex):
                     for a, d in zip(range(a0, a0 + len(data)), data))
         sites_ok = True
         if flag > 1:
-            for name, a, orig in T.sites(lay):
-                if name == 'counter':
-                    sites_ok &= mem[a] == (0x00 if options & 1 else 0x3D)
-                elif name not in ('halt',):
-                    sites_ok &= mem[a] in (0xC3, 0xCD) and 0x2000 <= (mem[a + 1] | mem[a + 2] << 8) < 0x3800
-        return regs_ok and ram_ok and hp_ok and sites_ok and nm.mmu[0] == 0xFF
+            sites_ok &= mem[lay['counter']] == (0x00 if options & 1 else 0x3D)
+            installed = patch.harness[flag]['sites'] if flag in patch.fix_on else {}
+            for a in installed:                     # the level's own sites (its list was made for this block)
+                sites_ok &= mem[a] in (0xC3, 0xCD) and 0x2000 <= (mem[a + 1] | mem[a + 2] << 8) < 0x3800
+            if flag not in patch.fix_on:           # the original's code everywhere but the trainer byte
+                sites_ok &= all(mem[a] == mem64[a] for a in range(0x4000, 0x10000) if a != lay['counter'] and
+                                a not in (T.HANDOVER + 1, T.HANDOVER + 2))
+        state = [hp[sym[k] - 0x2000] for k in ('v_dcnt', 'v_valid', 'v_off', 'v_shown')]
+        state_ok = state == [0, 0, 0, 0] and hp[sym['lv_on'] - 0x2000] == (1 if list_flag in patch.fix_on and
+                                                                          list_flag > 1 else 0)
+        return regs_ok and ram_ok and hp_ok and sites_ok and state_ok and nm.mmu[0] == 0xFF and \
+            not nm.nr.get(0x15, 0) & 1
     for flag in range(1, 13):
         for options in (0, 1):
             if install(flag, flag, options):
@@ -655,10 +640,922 @@ def unit_tests(patch, nex):
     return out
 
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# Step 2: the clash fix. Sprite hardware model, the reference figures (an independent reading of the design from the
+# original's own plot calls), and the lockstep run with a recording's input (frames by the RZX fetch counts, so both
+# machines follow the recording's timing; hook code takes no time and no fetches, but counts R as on the hardware).
+# ---------------------------------------------------------------------------------------------------------------
+INK = {1: (0, 0)}
+INK.update({1 + k: (k, 0) for k in range(1, 8)})
+INK.update({8 + k: (k, 1) for k in range(1, 8)})        # sprite palette index -> (ink, bright); 1 = black (0, 0)
+CLIP = (16, 239, 0, 127)                                  # the play area in ULA pixels (the hooks' NR 0x19)
+
+
+class Sprites:
+    """Next sprites as the hooks drive them: 0x303B (attribute slot and pattern index), 0x57 (4 or 5 attribute
+    bytes), 0x5B (pattern bytes), NR 0x15 bit 0 (on). Palette 0 as the set-up writes it (INK); index 0 transparent."""
+
+    def __init__(self):
+        self.pat = bytearray(16384)
+        self.attr = [[0] * 5 for _ in range(128)]
+        self.aslot = self.abyte = self.pidx = 0
+        self.on = False
+
+    def port(self, port, v):
+        if port == 0x303B:
+            self.aslot, self.abyte = v & 0x7F, 0
+            self.pidx = (v & 0x3F) * 256 + (128 if v & 0x80 else 0)
+        elif port & 0xFF == 0x57:
+            a = self.attr[self.aslot]
+            a[self.abyte] = v
+            self.abyte += 1
+            if self.abyte == 4 and not v & 0x40:
+                a[4] = 0
+                self.abyte = 5
+            if self.abyte == 5:
+                self.abyte, self.aslot = 0, (self.aslot + 1) & 127
+        elif port & 0xFF == 0x5B:
+            self.pat[self.pidx & 0x3FFF] = v
+            self.pidx += 1
+
+    def layer(self):
+        """{(x, y): (ink, bright)} of the opaque sprite pixels inside the clip window (later sprites on top)."""
+        out = {}
+        if not self.on:
+            return out
+        for a in self.attr:
+            if not a[3] & 0x80:
+                continue
+            x, y = a[0] | (a[2] & 1) << 8, a[1] | (a[4] & 1 if a[3] & 0x40 else 0) << 8
+            if not (a[3] & 0x40 and a[4] & 0x80):
+                raise ValueError('Turrican II: an 8-bit sprite pattern %s' % a)
+            base = (a[3] & 0x3F) * 256 + (128 if a[4] & 0x40 else 0)
+            off = a[2] & 0xF0
+            for py in range(16):
+                for px in range(16):
+                    b = self.pat[(base + py * 8 + px // 2) & 0x3FFF]
+                    v = b >> 4 if px % 2 == 0 else b & 15
+                    if v == 0:
+                        continue
+                    sx, sy = x - 32 + px, y - 32 + py
+                    if CLIP[0] <= sx <= CLIP[1] and CLIP[2] <= sy <= CLIP[3]:
+                        out[(sx, sy)] = INK.get(off | v, ('index', off | v))
+        return out
+
+
+# The design per figure kind, read independently of the hooks' table: graphic bytes per row (W), rows, how its
+# colour is found, and whether it is mirrored or opaque. Colours: 'own2' = W x 2 bytes after the 64-byte graphic
+# (0 = none written: the figure's own colour from its other cells), 'own3' = 3 x 3 after 144 bytes (0 = black ink),
+# 'entry' = the colour byte the o16 plotter reads at DE, or a fixed (ink, bright).
+REF = {'m16': (2, 16, 'own2'), 'm16_left': (2, 16, 'own2'), 'm16_right': (2, 16, 'own2'), 'n24': (3, 24, 'own3'),
+       'n24_wide': (3, 24, 'own3'), 'o16': (2, 16, 'entry'), 'o16_n': (2, 16, 'entry'), 'small': (1, 8, (6, 1)),
+       'small_n': (1, 8, (6, 1)), 'shot': (1, 8, (6, 1)), 'player': (3, 32, (7, 1))}
+MIRRORED = ('n24_wide',)
+OPAQUE = ('o16', 'o16_n')
+
+
+def ref_entry(kind, regs, peek, site, rowtab):
+    """The figure a plot call draws, from the original's registers and memory at its first instruction (the player:
+    at its mirror test): (kind, row, column, graphic, mirrored, colour byte)."""
+    h, l, de = regs[H], regs[L], regs[D] << 8 | regs[E]
+    word = lambda a: peek(a) | peek(a + 1) << 8
+    if kind in ('o16', 'o16_n'):
+        return (kind, h & 0xF8, l >> 3, word(site + 0x26), False, peek(de))
+    if kind in ('small', 'small_n'):
+        ix = regs[IXH] << 8 | regs[IXL]
+        return (kind, peek(ix), (peek(ix + 1) >> 3) + 1, word(site + 29), False, 0)
+    if kind == 'shot':
+        return (kind, ((regs[SP] - rowtab) & 0xFFFF) >> 1 & 0xFF, peek(site + 15), word(site + 5), False, 0)
+    if kind == 'player':
+        return (kind, ((regs[SP] - rowtab) & 0xFFFF) >> 1 & 0xFF, peek(site + 13), de, peek(word(site + 1)) == 0xFF, 0)
+    return (kind, h, l >> 3, de, kind in MIRRORED, 0)
+
+
+def _col(v):
+    return (0, 0) if not v & 7 else (v & 7, v >> 6 & 1)
+
+
+def ref_pixels(entry, peek):
+    """{(x, y): (ink, bright)} of the figure's opaque pixels (screen coordinates, unclipped)."""
+    kind, row, col, g, mirrored, cbyte = entry
+    w, rows, how = REF[kind]
+    opaque = kind in OPAQUE
+    if how == 'own2':
+        raw = [[peek(g + 64 + 2 * r + c) for c in range(2)] for r in range(2)]
+    elif how == 'own3':
+        raw = [[peek(g + 144 + 3 * r + c) for c in range(3)] for r in range(3)]
+    elif how == 'entry':
+        raw = [[cbyte] * 2]
+    else:
+        raw = None
+    if raw is not None:
+        first = next((v for line in raw for v in line if v), 0x47)
+        cells = [[_col(v) if v or how == 'own3' else _col(first) for v in line] for line in raw]
+    out = {}
+    for fr in range(rows):
+        cr = min(((row + fr) >> 3) - (row >> 3), (len(cells) - 1) if raw is not None else 0)
+        for c in range(w):
+            gc = w - 1 - c if mirrored else c
+            if opaque:
+                p, m = peek(g + fr * w + gc), 0
+            else:
+                p, m = peek(g + 2 * (fr * w + gc)), peek(g + 2 * (fr * w + gc) + 1)
+            if mirrored:
+                p, m = MIR[p], MIR[m]
+            colour = cells[cr][c] if raw is not None else how
+            for b in range(8):
+                x, y = (col + c) * 8 + b, row + fr - 24
+                if p & 0x80 >> b:
+                    out[(x, y)] = colour
+                elif not m & 0x80 >> b:
+                    out[(x, y)] = (0, 0)
+    return out
+
+
+MIR = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
+
+
+class RefModel:
+    """What the clash fix should show, from the original run: the plot calls since the snapshot, the scenery
+    attributes, the wipe and message entries (sprites off), the draw-list and pattern limits of the hooks."""
+
+    def __init__(self, patch, flag, dmax=48, smax=64):
+        mem, target, lay = patch.levels[flag]
+        self.lay, self.flag = lay, flag
+        self.rowtab = T.rowtab(mem, lay)
+        self.sites = {a: k for a, k in lay['plotters'] if k != 'player'}
+        ps = T.player_site(mem, lay)
+        if ps is not None:
+            self.sites[ps] = 'player'
+        self.snap_at = {lay['attr_call'] + 3, lay['msg_snap']}
+        self.copier_call = lay['copier_call']
+        self.copier = lay['copier']
+        self.hide = {lay[n] for n in T.HIDE_SITES}
+        self.dmax, self.smax = dmax, smax
+        self.entries, self.scenery, self.valid, self.off = [], None, False, False
+        self.shown = None           # at each copier call: (layer, scenery attributes) or None (sprites off)
+        self.counts = {}
+
+    def step(self, pc, regs, peek):
+        k = self.sites.get(pc)
+        if k is not None:
+            if len(self.entries) < self.dmax:
+                e = ref_entry(k, regs, peek, pc, self.rowtab)
+                self.entries.append((e, ref_pixels(e, peek)))
+                self.counts[k] = self.counts.get(k, 0) + 1
+        elif pc in self.snap_at:
+            self.scenery = bytes(peek(0xD002 + 32 * r + c) for r in range(16) for c in range(28))
+            self.entries, self.valid, self.off = [], True, False
+        elif pc in self.hide:
+            self.off = True
+        elif pc == self.copier:                  # entered by the loop's CALL or the text printer's JP
+            self.last_entries = list(self.entries)
+            if self.valid and not self.off:
+                self.shown = (self.layer(), self.scenery)
+            else:
+                self.shown = None
+
+    def layer(self):
+        out, pats, last = {}, 0, None
+        nspr = 0
+        for e, px in self.entries:
+            kind = e[0]
+            w, rows, how = REF[kind]
+            single = isinstance(how, tuple) and w < 3 and rows <= 16
+            n = ((w + 1) // 2) * ((rows + 15) // 16)
+            if single and last == (e[3], kind):
+                n_new = 0
+            else:
+                n_new = n
+            if pats + n_new > self.smax or nspr >= self.smax:
+                break                   # the hooks stop at the first figure that does not fit
+            pats += n_new
+            nspr += n
+            last = (e[3], kind) if single else None
+            for (x, y), c in px.items():
+                if CLIP[0] <= x <= CLIP[1] and CLIP[2] <= y <= CLIP[3]:
+                    out[(x, y)] = c
+        return out
+
+
+def scr_attr_offsets():
+    """8-bank RAM offsets of the play area's screen attributes (rows 0-15, columns 2-29)."""
+    return {bank_addr(0x5802 + 32 * r + c) for r in range(16) for c in range(28)}
+
+
+def rzx_frames(path):
+    """(first snapshot, [(fetch count, [IN values])] of every input block in order)."""
+    from skoolkit.rzxplay import parse_rzx, InputRecording
+    from skoolkit.snapshot import Snapshot
+    snap, frames, prev = None, [], []
+    for b in parse_rzx(str(path)):
+        if isinstance(b.obj, Snapshot):
+            snap = snap or b.obj
+        elif isinstance(b.obj, InputRecording):
+            for fr in b.obj.frames:
+                vals = list(b.obj.data[fr.start:fr.end]) if fr.end > fr.start else prev
+                frames.append((fr.fetch_counter, vals))
+                prev = vals
+    return snap, frames
+
+
+class FeedPorts(Ports):
+    """Ports whose game reads come from the recording, in order, frame by frame (the NextReg ports from the model)."""
+
+    def __init__(self, machine=None):
+        Ports.__init__(self, [set()], machine)
+        self.feed, self.i, self.short = [], 0, 0
+
+    def read_port(self, regs, port):
+        m = self.m
+        if m is not None and port in (0x243B, 0x253B):
+            return Ports.read_port(self, regs, port)
+        if self.i < len(self.feed):
+            self.i += 1
+            return self.feed[self.i - 1]
+        self.short += 1
+        return 0xFF
+
+
+class FetchRun:
+    """A machine stepping RZX frames: each frame ends after its fetch count of game instructions (R increments);
+    then the interrupt as SkoolKit's rzxplay accepts it. kind 'next' (the NEX: hook code and the site JPs take no
+    fetches and no time, the stubs' displaced original instructions do; R counts in every hook but the tape service
+    and the installer) or 'orig'."""
+
+    def __init__(self, kind, patch, regs, ram_banks=None, machine=None, ref=None):
+        self.kind, self.patch, self.m, self.ref = kind, patch, machine, ref
+        if kind == 'next':
+            from .dizzy6 import _rw_simulator
+            self.sim = _rw_simulator()(machine.memory(), {}, config={'int_active': 0})
+            self.ports = FeedPorts(machine)
+            z80n.install(self.sim, machine.nextreg, strict=False)
+            sym = self.sym = patch.sym
+            self.hook_lo, self.hook_hi = 0x2000, 0x3800
+            self.frozen = (sym['ld_bytes'], sym['plot_common'])
+            self.frozen2 = (sym['hlib_dma_init'], sym['hlib_dma_backend'])     # the installer's call
+            self.skip = {sym[k] for k in ('safe', 'hlib_pace_open', 'hlib_pace_tick', 'hlib_pace_wait')}
+            self.cur = 1
+        else:
+            from skoolkit.pagingtracer import Memory
+            mem = Memory(list(ram_banks), 0x10)
+            self.sim = Simulator(mem, {}, config={'int_active': 0})
+            self.ports = FeedPorts()
+            self.ports.mem = mem
+        self.sim.registers[:] = regs
+        self.sim.set_tracer(self.ports)
+        self.R, self.mem, self.ops = self.sim.registers, self.sim.memory, self.sim.opcodes
+        self.in_copier = False
+        self.ref = ref
+        self.pending = None
+        self.presents = []          # NEX: (attributes, sprite layer, v_shown) at each return from the copier call
+
+    def set_level(self, flag):
+        h = self.patch.harness.get(flag, {})
+        self.sites = h.get('sites', {})
+        self.displaced = set()
+        mem64, target, lay = self.patch.levels[flag]
+        for mask, addr, data in self.patch.lists.get(flag, []):
+            if self.hook_lo <= addr < self.hook_hi and data[:2] == b'\xED\x73' and len(data) > 22 and \
+                    data[11] == 0xCD:
+                self.displaced.add(addr + 19)        # a stub's displaced original instruction
+        self.copier = lay.get('copier')
+        self.copier_ret = lay['copier_call'] + 3 if flag in self.patch.fix_on else -1
+        self.cop_sp = T._word(mem64, lay['copier'] + 2) if 'copier' in lay else None
+
+    def frame(self, fetch, feed):
+        R, mem, ops = self.R, self.mem, self.ops
+        self.ports.feed, self.ports.i = feed, 0
+        nxt = self.kind == 'next'
+        ref = self.ref
+        pc = R[PC]
+        while fetch > 0:
+            pc = R[PC]
+            if nxt:
+                if pc in self.skip:
+                    sp = R[SP]
+                    R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
+                    R[SP] = (sp + 2) & 0xFFFF
+                    continue
+                if pc == self.sym['installer']:
+                    self.installed = True
+                    self.cur = self.m.pages[21][self.sym['cur_flag'] - 0x2000]
+                    self.set_level(self.cur)
+                if self.hook_lo <= pc < self.hook_hi:
+                    hook = pc not in self.displaced
+                elif pc in self.sites:
+                    hook = mem[pc] == 0xC3 and self.sites[pc] != 'text_jp'   # a JP for the original's JP counts
+                else:
+                    hook = False
+                if pc == self.copier and self.prev_pc == self.sym['cop_call']:
+                    self.in_copier = True
+                if pc == self.sym['copier_hook'] and self.copier_ret != -1:
+                    self.pending = (mem[R[SP]] | mem[(R[SP] + 1) & 0xFFFF] << 8, (R[SP] + 2) & 0xFFFF)
+                t, r = R[TS], R[RR]
+                ops[mem[pc]]()
+                self.prev_pc = pc
+                npc = R[PC]
+                if self.pending and npc == self.pending[0] and R[SP] == self.pending[1]:
+                    self.pending = None
+                    self.on_present()
+                if self.in_copier and npc == self.sym['cop_call'] + 3:
+                    self.in_copier = False
+                if hook:
+                    R[TS] = t
+                    if self.frozen[0] <= pc < self.frozen[1] or self.frozen2[0] <= pc < self.frozen2[1]:
+                        R[RR] = r
+                    continue
+                fetch -= (R[RR] - r) & 0x7F
+                if fetch <= 0:
+                    self.finish_stub()
+            else:
+                if pc == 0x0556:
+                    self.at_ldbytes = True
+                    return False
+                if ref is not None:
+                    ref.step(pc, R, lambda a: mem[a & 0xFFFF])
+                    if pc == ref.copier:
+                        self.pending = (mem[R[SP]] | mem[(R[SP] + 1) & 0xFFFF] << 8, (R[SP] + 2) & 0xFFFF)
+                r = R[RR]
+                ops[mem[pc]]()
+                fetch -= (R[RR] - r) & 0x7F
+                if self.pending and R[PC] == self.pending[0] and R[SP] == self.pending[1]:
+                    self.pending = None
+                    self.presents.append(ref.shown)
+        R[TS] = 0
+        if R[IFF]:
+            if mem[pc] == 0x76:
+                R[PC] = (R[PC] + 1) & 0xFFFF
+            self.sim.accept_interrupt(R, mem, 0)
+        return True
+
+    def finish_stub(self):
+        """A frame that ends inside hook code (just after a site's CALL, or on a stub's displaced instruction): the
+        hook instructions run now (no time; R counts as everywhere), up to the game code where the original
+        stands, so both are compared at the same point."""
+        R, mem, sym = self.R, self.mem, self.sym
+        for _ in range(2000000):
+            pc = R[PC]
+            if pc in self.skip:
+                sp = R[SP]
+                R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
+                R[SP] = (sp + 2) & 0xFFFF
+                continue
+            if not (self.hook_lo <= pc < self.hook_hi) or pc in self.displaced:
+                return
+            if pc == sym['copier_hook'] and self.copier_ret != -1:
+                self.pending = (mem[R[SP]] | mem[(R[SP] + 1) & 0xFFFF] << 8, (R[SP] + 2) & 0xFFFF)
+            t, r = R[TS], R[RR]
+            self.ops[mem[pc]]()
+            self.prev_pc = pc
+            R[TS] = t
+            if self.frozen[0] <= pc < self.frozen[1] or self.frozen2[0] <= pc < self.frozen2[1]:
+                R[RR] = r
+            npc = R[PC]
+            if self.pending and npc == self.pending[0] and R[SP] == self.pending[1]:
+                self.pending = None
+                self.on_present()
+            if npc == self.copier and pc == sym['cop_call']:
+                self.in_copier = True
+        raise RuntimeError('Turrican II harness: hook code did not return to the game')
+
+    def on_present(self):
+        hp = self.m.pages[21]
+        shown = hp[self.sym['v_shown'] - 0x2000]
+        attrs = bytes(self.mem[0x5802 + 32 * r + c] for r in range(16) for c in range(28))
+        self.presents.append((attrs, self.m.spr.layer(), shown))
+
+    def ram(self):
+        if self.kind == 'next':
+            return self.m.ram()
+        return b''.join(bytes(self.mem.banks[b]) for b in range(8))
+
+    def game_pc(self):
+        return self.R[PC]
+
+
+
+class Run(FetchRun):
+    """One machine stepping 128K frames of 70,908 T with the held keys (the scripted route, the level runs): kind
+    'next' (the NEX, hook accounting as FetchRun: no time, R counted but in the tape service and the installer) or
+    'orig' (the 128K original, each ROM LD-BYTES served by flag under the service's contract; its RefModel follows
+    the level it unpacks)."""
+
+    def __init__(self, kind, tzx_blocks, regs, ram_banks=None, machine=None, patch=None, held=None):
+        FetchRun.__init__(self, kind, patch, regs, ram_banks, machine)
+        self.held = held if held is not None else [set()]
+        self.blocks, self.log = tzx_blocks, []
+        self.ports = Ports(self.held, machine)
+        if kind != 'next':
+            self.ports.mem = self.sim.memory
+        self.sim.set_tracer(self.ports)
+        self.prev_pc, self.installed, self.loaded = None, True, None
+        if kind == 'next':
+            self.cur = 1
+            self.set_level(1)
+
+    def _serve(self):
+        """The original's LD-BYTES under the service's contract (asm/turrican_2_hooks.asm ld_bytes)."""
+        R, mem = self.R, self.mem
+        flag, ix, de = R[A], R[IXH] << 8 | R[IXL], R[D] << 8 | R[E]
+        data = self.blocks.get(flag)
+        self.log.append(('load', self.frame_no, flag, ix))
+        sp = R[SP]
+        R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
+        R[SP] = (sp + 2) & 0xFFFF
+        R[IFF] = 1
+        self.ports.border = (mem[0x5C48] & 0x38) >> 3
+        if data is None:
+            R[A], R[F] = flag | 1, (flag | 1) & 0xA8 | 0x00
+            return
+        for k, b in enumerate(data):
+            mem[(ix + k) & 0xFFFF] = b
+        n = len(data)
+        R[IXH], R[IXL] = (ix + n) >> 8 & 255, (ix + n) & 255
+        R[D], R[E] = (de - n) >> 8 & 255, (de - n) & 255
+        R[H], R[L] = (ix + n) >> 8 & 255, (ix + n) & 255
+        R[B], R[C] = n >> 8, n & 255
+        R[A], R[F] = 0, 0x44
+        self.loaded = flag
+
+    def step_frame(self, frame):
+        self.frame_no = frame
+        R, mem, ops = self.R, self.mem, self.ops
+        if self.kind != 'next':
+            starts = {self.patch.levels[f][1]: f for f in self.patch.levels}
+            while R[TS] < FRAME:
+                pc = R[PC]
+                if pc == 0x0556:
+                    self._serve()
+                    continue
+                if self.loaded is not None and starts.get(pc) == self.loaded:
+                    f = self.loaded
+                    self.ref = RefModel(self.patch, f) if f in self.patch.fix_on else None
+                    self.loaded = None
+                ref = self.ref
+                if ref is not None:
+                    ref.step(pc, R, lambda a: mem[a & 0xFFFF])
+                    if pc == ref.copier:
+                        self.pending = (mem[R[SP]] | mem[(R[SP] + 1) & 0xFFFF] << 8, (R[SP] + 2) & 0xFFFF)
+                ops[mem[pc]]()
+                if self.pending and R[PC] == self.pending[0] and R[SP] == self.pending[1]:
+                    self.pending = None
+                    if ref is not None:
+                        self.presents.append(ref.shown)
+        else:
+            sym = self.sym
+            while R[TS] < FRAME:
+                pc = R[PC]
+                if pc in self.skip:
+                    sp = R[SP]
+                    R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
+                    R[SP] = (sp + 2) & 0xFFFF
+                    continue
+                if pc == sym['ld_bytes']:
+                    self.log.append(('load', frame, R[A], R[IXH] << 8 | R[IXL]))
+                elif pc == sym['installer']:
+                    self.cur = self.m.pages[21][sym['cur_flag'] - 0x2000]
+                    self.log.append(('install', frame, self.cur))
+                    self.installed = True
+                    self.set_level(self.cur)
+                if self.hook_lo <= pc < self.hook_hi:
+                    hook = pc not in self.displaced
+                elif pc in self.sites:
+                    hook = mem[pc] == 0xC3 and self.sites[pc] != 'text_jp'   # a JP for the original's JP counts
+                else:
+                    hook = pc == 0x0556
+                if pc == self.copier and self.prev_pc == sym['cop_call']:
+                    self.in_copier = True
+                if pc == sym['copier_hook'] and self.copier_ret != -1:
+                    self.pending = (mem[R[SP]] | mem[(R[SP] + 1) & 0xFFFF] << 8, (R[SP] + 2) & 0xFFFF)
+                t, r = R[TS], R[RR]
+                ops[mem[pc]]()
+                self.prev_pc = pc
+                npc = R[PC]
+                if self.pending and npc == self.pending[0] and R[SP] == self.pending[1]:
+                    self.pending = None
+                    self.on_present()
+                if self.in_copier and npc == sym['cop_call'] + 3:
+                    self.in_copier = False
+                if hook:
+                    R[TS] = t
+                    if self.frozen[0] <= pc < self.frozen[1] or self.frozen2[0] <= pc < self.frozen2[1] or \
+                            pc == 0x0556:
+                        R[RR] = r
+            self.finish_stub()
+        R[TS] -= FRAME
+        if R[IFF]:
+            if mem[R[PC]] == 0x76:
+                R[PC] = (R[PC] + 1) & 0xFFFF
+            self.sim.accept_interrupt(R, mem, 0)
+
+    def game_pc(self):
+        return self.R[PC]
+
+JUNK = {3: (0x949A, 0x950C)}   # 1.2 falls through a table as code (0x94E8): A, E, H, F dead until reloaded in this loop
+
+
+def compare2(nx, og, patch, attr_skip):
+    """Differences between the NEX and the original at a frame end: registers (R included), PC, all 128K RAM but the
+    installed site bytes, the play area's screen attributes while a present shows the scenery's (v_shown), the
+    copier's saved SP and its attribute source operand while it runs from the present (the hook puts the original's
+    back before the game goes on;
+    R and SP there too: the hook sets R as the original's at its return) and, before the installer ran, the
+    redirected handover JP."""
+    bad = []
+    names = (('A', A), ('F', F), ('B', B), ('C', C), ('D', D), ('E', E), ('H', H), ('L', L), ('IXH', IXH),
+             ('IXL', IXL), ('IYH', IYH), ('IYL', IYL), ('SP', SP), ('I', I), ('R', RR), ('IFF', IFF), ('IM', IM))
+    moved = (patch.sym['scenery'] - 0xD000) & 0xFFFF
+    pair = lambda m, i: m.R[i] << 8 | m.R[i + 1]
+    shifted = set()
+    if nx.in_copier:                    # the copier reads the attributes from S: its source pointer (HL, HL', or DE
+        for i in (H, 22, D, 20):        # between its EX DE,HL pair) moved by S - 0xD000
+            if (pair(nx, i) - pair(og, i)) & 0xFFFF == moved:
+                shifted |= {i, i + 1}
+    junk = JUNK.get(nx.cur)
+    for name, i in names + tuple(('alt%d' % j, j) for j in range(16, 24)):
+        if nx.R[i] != og.R[i]:
+            if nx.in_copier and (name == 'R' or i in shifted or name == 'SP' and 0x3000 <= nx.R[i] < 0x3800 or
+                                 name == 'F' and not (nx.R[i] ^ og.R[i]) & ~0x28):
+                continue        # inside the present's copier: the hook sets R, SP and HL' as the original's at its
+                                # return; LDI's flag bits 3 and 5 follow the copied scenery attribute
+            if junk and junk[0] <= og.R[PC] < junk[1] and name in ('A', 'F', 'E', 'H'):
+                continue        # 1.2's fall through a table: dead registers loaded from the hook page (step 1)
+            bad.append((name, nx.R[i], og.R[i]))
+    if nx.R[PC] != og.R[PC]:
+        bad.append(('PC', nx.R[PC], og.R[PC]))
+    a, b = nx.ram(), og.ram()
+    if a != b:
+        skip = set(site_bytes(patch, nx.cur))
+        if nx.m.pages[21][patch.sym['v_shown'] - 0x2000]:
+            skip |= attr_skip
+        if nx.in_copier and nx.cop_sp is not None:
+            skip |= {bank_addr(nx.cop_sp), bank_addr(nx.cop_sp + 1), bank_addr(nx.copier + 9),
+                     bank_addr(nx.copier + 10)}
+        if not getattr(nx, 'installed', True):
+            skip |= {bank_addr(T.HANDOVER + 1), bank_addr(T.HANDOVER + 2)}
+        a2, b2 = bytearray(a), bytearray(b)
+        for k in skip:
+            a2[k] = b2[k]
+        if a2 != b2:
+            for k in range(len(a2)):
+                if a2[k] != b2[k]:
+                    bad.append(('ram', k, a2[k], b2[k]))
+                    if len(bad) > 40:
+                        break
+    return bad
+
+
+def install_level(nm, patch, flag, ram):
+    """A recording that starts with its level already unpacked: the installer's work done on its RAM (bank 0 at
+    0xC000) and on the hook page, as the NEX's own installer leaves them. -> the new 8-bank RAM."""
+    sym = patch.sym
+    ram = bytearray(ram)
+    hp = nm.pages[21]
+    for k in ('lv_on',):
+        hp[sym[k] - 0x2000] = 0
+    for mask, addr, data in patch.lists[flag]:
+        if mask and not hp[sym['options'] - 0x2000] & mask:
+            continue
+        if addr < 0x4000:
+            hp[addr - 0x2000:addr - 0x2000 + len(data)] = data
+        else:
+            for k, v in enumerate(data):
+                ram[bank_addr(addr + k)] = v
+    struct.pack_into('<H', hp, sym['v_lptr'] - 0x2000, sym['dlist'])
+    hp[sym['cur_flag'] - 0x2000] = flag
+    hp[sym['hlib_dma_cap'] - 0x2000] = 1 if nm.nr.get(0x01, 0) >= 0x30 else 0     # as hlib_dma_init leaves it
+    return bytes(ram)
+
+
+def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(), outdir=None, mutate=None):
+    """The NEX and the original from a recording's start with its input (frames by its fetch counts), every frame
+    compared (compare2) and every present's picture against the reference (RefModel): the screen attributes equal
+    the scenery's and the sprite layer equals the reference figures, pixel for pixel. -> dict of counters."""
+    import os
+    snap, rec = rzx_frames(rzx)
+    if frames:
+        rec = rec[:frames]
+    nm = NextMachine(nex)
+    regs = start_regs(snap)
+    ram = bytes(snap.ram(-1))
+    in_unpacker = 0x4000 <= snap.pc < 0x4081
+    nram = ram if in_unpacker else install_level(nm, patch, flag, ram)
+    for b in range(8):
+        nm.pages[2 * b][:] = nram[b * 16384:b * 16384 + 8192]
+        nm.pages[2 * b + 1][:] = nram[b * 16384 + 8192:(b + 1) * 16384]
+    nm.mmu[1] = 21
+    nm.remap()
+    if mutate is not None:
+        mutate(nm)
+    banks = [list(ram[b * 16384:(b + 1) * 16384]) for b in range(8)]
+    ref = RefModel(patch, flag)
+    og = FetchRun('orig', patch, regs, ram_banks=banks, ref=ref)
+    nx = FetchRun('next', patch, regs, machine=nm)
+    nx.prev_pc = None
+    nx.cur = flag
+    nx.set_level(flag)
+    if in_unpacker:
+        nm.pages[21][patch.sym['cur_flag'] - 0x2000] = flag
+        hp = nm.pages[21]
+        target = patch.levels[flag][1]
+        struct.pack_into('<H', hp, patch.sym['orig_target'] - 0x2000, target)
+        for a in (T.HANDOVER + 1,):
+            nx.mem[a], nx.mem[a + 1] = patch.sym['installer'] & 255, patch.sym['installer'] >> 8
+    attr_skip = scr_attr_offsets()
+    res = dict(frames=0, equal=0, diff=0, first_diff=None, examples=[], presents=0, shown=0, off=0,
+               attr_bad=0, px_bad=0, px_checked=0, first_px_bad=None, short=0, pics=[])
+    nx.installed = not in_unpacker
+    for f, (fetch, feed) in enumerate(rec):
+        np0, op0 = len(nx.presents), len(og.presents)
+        if not og.frame(fetch, feed):
+            res['end'] = 'the original waits in LD-BYTES (the level ended) at frame %d' % f
+            break
+        nx.frame(fetch, feed)
+        bad = compare2(nx, og, patch, attr_skip)
+        if bad:
+            res.setdefault('pcs', {})[f] = '%04X' % og.R[PC]
+            res['diff'] += 1
+            if res['first_diff'] is None:
+                res['first_diff'] = f
+            if len(res['examples']) < max_bad:
+                res['examples'].append((f, bad[:8]))
+        else:
+            res['equal'] += 1
+        check_off(res, nm, ref, f)
+        for k in range(min(len(nx.presents) - np0, len(og.presents) - op0)):
+            mine, want = nx.presents[np0 + k], og.presents[op0 + k]
+            res['presents'] += 1
+            attrs, layer, shown = mine
+            if want is None:
+                res['off'] += 1
+                if layer:
+                    res['px_bad'] += len(layer)
+                    res['first_px_bad'] = res['first_px_bad'] if res['first_px_bad'] is not None else (f, 'on')
+                continue
+            res['shown'] += 1
+            wlayer, wattrs = want
+            if attrs != wattrs or not shown:
+                res['attr_bad'] += 1
+            keys = set(layer) | set(wlayer)
+            nb = sum(1 for p in keys if layer.get(p) != wlayer.get(p))
+            res['px_checked'] += len(keys)
+            if nb:
+                res['px_bad'] += nb
+                if res['first_px_bad'] is None:
+                    res['first_px_bad'] = (f, nb)
+                if os.environ.get('T2_ASCII') and not res.get('ascii'):
+                    dif = [p for p in keys if layer.get(p) != wlayer.get(p)]
+                    x0, y0 = min(p[0] for p in dif) - 2, min(p[1] for p in dif) - 2
+                    rows = []
+                    for yy in range(y0, y0 + 36):
+                        line = ''
+                        for lay_ in (layer, wlayer):
+                            for xx in range(x0, x0 + 30):
+                                v = lay_.get((xx, yy))
+                                line += '.' if v is None else '#' if v != (0, 0) else 'o'
+                            line += '   '
+                        rows.append(line)
+                    res['ascii'] = '\n'.join(rows)
+                if len(res.setdefault('px_examples', [])) < 6:
+                    dif = sorted(p for p in keys if layer.get(p) != wlayer.get(p))
+                    xs, ys = [p[0] for p in dif], [p[1] for p in dif]
+                    pairs = {}
+                    for p in dif:
+                        k2 = (layer.get(p), wlayer.get(p))
+                        pairs[str(k2)] = pairs.get(str(k2), 0) + 1
+                    res['px_examples'].append((f, nb, (min(xs), min(ys), max(xs), max(ys)), pairs,
+                                               [e for e, _ in ref.last_entries]))
+        if len(nx.presents) - np0 != len(og.presents) - op0:
+            res['diff'] += 0
+            res.setdefault('present_count_bad', 0)
+            res['present_count_bad'] = res.get('present_count_bad', 0) + 1
+        if outdir and f in shots:
+            pic = os.path.join(outdir, 'next_%s_%06d.png' % (T.LEVELS[flag], f))
+            next_png(nm, pic)
+            screen_png(og.ram(), os.path.join(outdir, 'orig_%s_%06d.png' % (T.LEVELS[flag], f)))
+            res['pics'].append(pic)
+        res['frames'] = f + 1
+        if res['diff'] > 200 and res['equal'] == 0:
+            break
+    res['short'] = nx.ports.short + og.ports.short
+    res['dma_copies'] = nm.dma_runs
+    res['ref_counts'] = ref.counts
+    return res
+
+
+def next_png(nm, path, scale=2):
+    """The NEX's picture: the ULA (bank 5) with the sprite layer on top."""
+    from PIL import Image
+    pal = [(0, 0, 0), (0, 0, 192), (192, 0, 0), (192, 0, 192), (0, 192, 0), (0, 192, 192), (192, 192, 0),
+           (192, 192, 192)]
+    palb = [(0, 0, 0), (0, 0, 255), (255, 0, 0), (255, 0, 255), (0, 255, 0), (0, 255, 255), (255, 255, 0),
+            (255, 255, 255)]
+    scr = nm.ram()[5 * 16384:5 * 16384 + 6912]
+    im = Image.new('RGB', (256, 192))
+    px = im.load()
+    for y in range(192):
+        for cx in range(32):
+            b = scr[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | cx]
+            at = scr[6144 + (y >> 3) * 32 + cx]
+            p = palb if at & 64 else pal
+            ink, pap = p[at & 7], p[(at >> 3) & 7]
+            for bit in range(8):
+                px[cx * 8 + bit, y] = ink if b & (0x80 >> bit) else pap
+    for (x, y), (ink, br) in nm.spr.layer().items():
+        px[x, y] = (palb if br else pal)[ink]
+    im = im.resize((256 * scale, 192 * scale), Image.NEAREST)
+    im.save(path)
+
+
+def rzx_main(argv=None):
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(description='Turrican II step 2: NEX vs original with a recording\'s input')
+    ap.add_argument('--start', required=True)
+    ap.add_argument('--tzx', required=True)
+    ap.add_argument('--nex', required=True)
+    ap.add_argument('--rzx', required=True)
+    ap.add_argument('--flag', type=int, required=True)
+    ap.add_argument('--frames', type=int, default=0)
+    ap.add_argument('--shots', default='')
+    ap.add_argument('--out', default=None)
+    ap.add_argument('--json', default=None)
+    a = ap.parse_args(argv)
+    patch = T.build(a.start, a.tzx, a.nex)
+    shots = {int(x) for x in a.shots.split(',') if x}
+    res = rzx_check(a.nex, patch, a.rzx, a.flag, a.frames or None, shots=shots, outdir=a.out)
+    print(json.dumps({k: v for k, v in res.items() if k not in ('examples', 'pics', 'px_examples')}, default=str))
+    print(res.get('ascii', ''))
+    for e in res.get('px_examples', [])[:4]:
+        print('pixels', e[:4])
+        print('   entries', ['%s r%d c%d g%04X m%d' % (x[0], x[1], x[2], x[3], x[4]) for x in e[4]])
+    for f, bad in res['examples'][:10]:
+        print('frame', f, bad, 'pc', res.get('pcs', {}).get(f))
+    if a.json:
+        json.dump(res, open(a.json, 'w'), default=str)
+
+
+def unit2(patch, nex, rzx12):
+    """Step 2 paths the recordings do not reach, and negative controls made from the patch's own tables.
+    - A full draw list: a plot stub adds nothing and leaves every register and R as the original instruction would.
+    - A full pattern half: 48 player draws (4 patterns each) stop at 64 sprites and patterns, the other half
+      untouched.
+    - Negative controls on 400 frames of 1.2 (presents from frame 253): R one off in the plot stubs' delta, the
+      player's colour index changed, the copier's attribute source not switched to the scenery copy: each must
+      fail the lockstep or the picture check. -> Counter; failures end in '!'."""
+    from collections import Counter
+    out = Counter()
+    sym = patch.sym
+    mem64, target, lay = patch.levels[3]
+    snap, rec = rzx_frames(rzx12)
+    # full draw list: run frames up to a present, then call a plot stub with v_dcnt = DMAX
+    nm = NextMachine(nex)
+    ram = install_level(nm, patch, 3, bytes(snap.ram(-1)))
+    for b in range(8):
+        nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
+        nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+    nm.mmu[1] = 21
+    nm.remap()
+    hp = nm.pages[21]
+    head = [a for a, k in lay['plotters'] if k == 'm16'][0]
+    for count, want_added in ((sym['DMAX'], 0), (5, 1)):
+        hp[sym['v_dcnt'] - 0x2000] = count
+        struct.pack_into('<H', hp, sym['v_lptr'] - 0x2000, sym['dlist'] + 8 * count)
+        regs = start_regs(snap)
+        regs[PC], regs[SP] = head, 0x5D00
+        regs[H], regs[L], regs[D], regs[E], regs[RR] = 40, 64, 0xDF, 0x70, 0x55
+        run = FetchRun('next', patch, list(regs), machine=nm)
+        run.set_level(3)
+        R_ = run.R
+        while R_[PC] != head + 4:
+            run.ops[run.mem[R_[PC]]]()
+        ok = all(R_[i] == regs[i] for i in (A, F, B, C, D, E, H, L, IXH, IXL, IYH, IYL, SP)) and \
+            R_[RR] == (regs[RR] & 0x80) | (regs[RR] + 2) & 0x7F and \
+            hp[sym['v_dcnt'] - 0x2000] == count + want_added
+        if want_added:
+            e = bytes(hp[sym['dlist'] - 0x2000 + 8 * count:sym['dlist'] - 0x2000 + 8 * count + 8])
+            ok = ok and e[:5] == bytes([0, 40, 8, 0x70, 0xDF])
+        out['plot stub (list %s)' % ('full' if count == sym['DMAX'] else 'open') + ('' if ok else '!')] += 1
+    # full pattern half
+    hp[sym['v_dcnt'] - 0x2000] = sym['DMAX']
+    for k in range(sym['DMAX']):
+        at = sym['dlist'] - 0x2000 + 8 * k
+        hp[at:at + 8] = bytes([8, 60, 4 + (k % 20), 0x98, 0xD7, 0, 0, 0])
+    hp[sym['v_half'] - 0x2000] = 0
+    nm.spr.pat[8192:] = bytes([0xA5]) * 8192
+    regs = start_regs(snap)
+    regs[PC], regs[SP] = sym['build'], 0x37C0
+    hp[0x37C0 - 0x2000:0x37C2 - 0x2000] = b'\x00\x00'
+    run = FetchRun('next', patch, list(regs), machine=nm)
+    run.set_level(3)
+    R_ = run.R
+    while not (R_[PC] == 0 and R_[SP] == 0x37C2):
+        run.ops[run.mem[R_[PC]]]()
+    ok = hp[sym['v_ns'] - 0x2000] == sym['SMAX'] and nm.spr.pat[8192:] == bytes([0xA5]) * 8192 and \
+        nm.mmu[0] == 0xFF
+    out['pattern half full: 64 sprites, other half untouched' + ('' if ok else '!')] += 1
+
+    # the HALT hook's interrupt taken at once (the original's HALT came before an interrupt the hooks ran past):
+    # from a state at the loop's limiter call, the original's HALT + IM 1 interrupt + ROM routine back to the
+    # loop, against the NEX with a large debt: the line interrupt armed two lines on at the limiter's entry, then
+    # (the model's interrupt for it) every register but R and all RAM equal at the return; with no debt the line
+    # interrupt stays off.
+    call_at = lay['loop_halt_call']
+    og = FetchRun('orig', patch, start_regs(snap), ram_banks=[list(bytes(snap.ram(-1))[b * 16384:(b + 1) * 16384])
+                                                               for b in range(8)])
+    og.ports.feed = []
+    n = 0
+    while og.R[PC] != call_at or n < 200000:
+        if og.R[PC] == call_at and n >= 200000:
+            break
+        og.ops[og.mem[og.R[PC]]]()
+        n += 1
+        if og.R[TS] >= FRAME:
+            og.R[TS] -= FRAME
+            if og.R[IFF]:
+                if og.mem[og.R[PC]] == 0x76:
+                    og.R[PC] += 1
+                og.sim.accept_interrupt(og.R, og.mem, 0)
+    st_regs, st_ram = list(og.R), og.ram()
+    for debt, want in ((0x4000, 'slip'), (0, 'halt')):
+        o2 = FetchRun('orig', patch, list(st_regs), ram_banks=[list(st_ram[b * 16384:(b + 1) * 16384]) for b in range(8)])
+        o2.ports.feed = []
+        while o2.mem[o2.R[PC]] != 0x76:
+            o2.ops[o2.mem[o2.R[PC]]]()
+        o2.R[PC] += 1
+        o2.sim.accept_interrupt(o2.R, o2.mem, 0)
+        while o2.R[PC] != call_at + 3:
+            o2.ops[o2.mem[o2.R[PC]]]()
+        nm2 = NextMachine(nex)
+        ram2 = install_level(nm2, patch, 3, st_ram)
+        for b in range(8):
+            nm2.pages[2 * b][:] = ram2[b * 16384:b * 16384 + 8192]
+            nm2.pages[2 * b + 1][:] = ram2[b * 16384 + 8192:(b + 1) * 16384]
+        nm2.mmu[1] = 21
+        nm2.remap()
+        struct.pack_into('<H', nm2.pages[21], sym['v_x'] - 0x2000, debt)
+        n2 = FetchRun('next', patch, list(st_regs), machine=nm2)
+        n2.set_level(3)
+        n2.ports.feed = []
+        armed = None
+        while n2.R[PC] != call_at + 3:
+            if n2.R[PC] == lay['limiter'] and armed is None:
+                armed = (nm2.nr.get(0x22, 0), nm2.nr.get(0x23, 0), nm2.nr.get(0x1F, 0))
+            if n2.mem[n2.R[PC]] == 0x76:
+                n2.R[PC] += 1
+                n2.sim.accept_interrupt(n2.R, n2.mem, 0)
+                continue
+            n2.ops[n2.mem[n2.R[PC]]]()
+        same = all(n2.R[i] == o2.R[i] for i in (A, F, B, C, D, E, H, L, IXH, IXL, IYH, IYL, SP, IFF, IM) +
+                   tuple(range(16, 24)))
+        sk = site_bytes(patch, 3)
+        a2, b2 = n2.ram(), o2.ram()
+        same = same and all(a2[k] == b2[k] for k in range(len(a2)) if k not in sk)
+        line = (armed[2] + 2) % 311 if armed else None
+        took = 'slip' if armed and armed[0] & 2 and armed[1] == line & 255 and armed[0] & 1 == line >> 8 else \
+            'halt' if armed and armed[0] == 0 else '?'
+        out['HALT hook (%s: line interrupt %s)' % (want, 'armed' if took == 'slip' else 'off') +
+            ('' if same and took == want else '!')] += 1
+
+    # the snapshot copy's CPU path (a core under 3.0: hlib_dma_init leaves the DMA alone)
+    def old_core(m):
+        m.nr[0x01] = 0x24
+        m.pages[21][sym['hlib_dma_cap'] - 0x2000] = 0
+    res = rzx_check(nex, patch, rzx12, 3, 400, mutate=old_core)
+    ok = res['diff'] == 0 and res['px_bad'] == 0 and res['attr_bad'] == 0 and res['presents'] > 20 and \
+        res['dma_copies'] == 0
+    out['snapshot copy without DMA (%d presents)' % res['presents'] + ('' if ok else '!')] += 1
+
+    # negative controls
+    def r_off(m):
+        m.pages[21][sym['plot_out'] + 5 - 0x2000] = 15          # sub 16 -> sub 15
+    def colour(m):
+        m.pages[21][sym['kinds'] + 8 * 8 + 6 - 0x2000] = 14     # the player's index: bright white -> bright yellow
+    def no_switch(m):
+        at = sym['cop_src'] - 3 - 0x2000                          # ld hl,scenery+2 -> ld hl,0xD002
+        m.pages[21][at + 1:at + 3] = b'\x02\xD0'
+    for name, mut, key in (('R delta', r_off, 'diff'), ('player colour', colour, 'px_bad'),
+                           ('attribute source', no_switch, 'attr_bad')):
+        res = rzx_check(nex, patch, rzx12, 3, 400, mutate=mut)
+        caught = res[key] > 0
+        out['negative control %s %s' % (name, 'caught' if caught else 'passed!')] += 1
+    return out
+
+
+def unit2_main(argv):
+    patch = T.build(argv[0], argv[1], argv[2])
+    print(dict(unit2(patch, argv[2], argv[3])))
+
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'chain':
         chain_main(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'unit2':
+        unit2_main(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'rzx':
+        rzx_main(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == 'unit':
         _p = T.build(sys.argv[2], sys.argv[3], sys.argv[4])
         print('boot', boot_check(sys.argv[4], sys.argv[2], _p)[:10] or 'PASS')

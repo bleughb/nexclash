@@ -8,6 +8,12 @@
    "text": "Copier calls the 9907 limiter after row 6 (97FB); slack after 9907, p10, is 2.9-13.2 k T, so +10 ms of hook work slips 56-81 % of updates a frame; \"10 ms total\" is no gate.",
    "shown_on": "analysis",
    "quote": "2.9-13.2 k T, so +10 ms of hook work slips 56-81 % of updates a frame; \"10 ms total\" is no gate."
+  },
+  {
+   "game": "games/turrican_2.md",
+   "text": "Turrican II world 1: about 1,300 T of hooks lost a frame each update where the original waited 484-1,764 T (JNext); counting it and taking the passed interrupt at once (one-shot line interrupt, the game's own EI; HALT) cut the worst window from +12.87% to +7.54%.",
+   "quote": "the HALT hook cut the worst window from +12.87% to +7.54%",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
@@ -20,7 +26,9 @@
   "limiter",
   "slack",
   "budget",
-  "copier"
+  "copier",
+  "line interrupt",
+  "HALT"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"

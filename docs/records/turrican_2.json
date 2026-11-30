@@ -1,0 +1,120 @@
+{
+ "name": "turrican_2",
+ "order": 281,
+ "game": "Turrican II - The Final Fight",
+ "doc": "turrican_2.md",
+ "engine": "turrican_2",
+ "representative": true,
+ "reference": "turrican_2",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "turrican_2_start.z80",
+   "path": "turrican_2/turrican_2_start.z80",
+   "md5": "52d99942c924d1c88a61dd08037bee6e"
+  },
+  "recordings": [
+   {
+    "name": "1.1.rzx",
+    "path": "turrican_2/recordings/1.1.rzx",
+    "md5": "f4232177ae620eac9f3460683c70ff60"
+   },
+   {
+    "name": "1.2.rzx",
+    "path": "turrican_2/recordings/1.2.rzx",
+    "md5": "0c92b94baff7fbd4e855c8073b127daa"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "Rainbow Arts TZX",
+    "files": [
+     {
+      "name": "Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].tzx",
+      "path": "turrican_2/Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].tzx",
+      "md5": "fa0fc0af32703563f3038e9698d89bae"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "turrican_2",
+  "turrican_2_verify"
+ ],
+ "own_modules": [
+  "turrican_2",
+  "turrican_2_verify"
+ ],
+ "data": [
+  "asm/turrican_2_hooks.asm",
+  "docs/profiles/turrican_2.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_dma.asm"
+ ],
+ "outputs": {
+  "sprites": {
+   "file": "turrican_2_start_sprites.nex",
+   "md5": "80205437025de83fa6cd9d6f5ebb672c"
+  },
+  "plain": {
+   "file": "turrican_2_start.nex",
+   "md5": "be126f1d6cc5c94b98dcbbd19cce6979"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:turrican_2"
+ ],
+ "status": {
+  "title": "Turrican II - The Final Fight",
+  "engine_col": "turrican_2 (turrican_2.md)",
+  "build": "80205437",
+  "software": "World 1 (1.1, 1.2) clash fix: both recordings and a route through game over and a second game in lockstep, every present's picture checked; JNext pace +0.51%. Worlds 2-5 play as the original. No rebuild recipe yet.",
+  "hardware": "Not yet: owner's world 1 test build",
+  "next": "Step 3: worlds 2 and 3, then 4 and 5; step 4: NXC, full verify and stamp.",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "Assembled hooks in the harness's Next model against the original: 1.1 and 1.2 recordings to their level ends (31,838 frames), registers with R and all 128K RAM."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); recording chains into 1.1, 1.2 and 2.1."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "JNext 1.1.104, trainer builds, 1,500 updates keyed to 0x6022: +0.51%, quiet +1.10%, busy +0.28%, interrupt gap equal."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "Harness: 6,342 presents, 6,507,977 sprite pixels against an independent reference, 0 wrong; JNext flicker 300 frames clean."
+   },
+   "hardware": {
+    "level": "not assessed",
+    "scope": ""
+   }
+  }
+ },
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/turrican_2.md#stage-2-step-2-world-1-with-the-clash-fix-2026-11-29-brief-3"
+   ],
+   "coverage": "World 1 in JNext, 1,500 updates.",
+   "result": "One HALT an update: the copier window keeps the original copier's time; the HALT hook takes an interrupt the hooks ran past at once through a one-shot line interrupt."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/turrican_2.md#stage-2-step-2-world-1-with-the-clash-fix-2026-11-29-brief-3"
+   ],
+   "coverage": "Every plot call of both world 1 recordings decoded from its inputs.",
+   "result": "The game's buffer and screen keep every write; sprites from the plotters' inputs, the scenery's attributes from a snapshot after the attribute pass."
+  },
+  "decision": "Owner's option 2: player bright white, shots bright yellow, other figures their own colours per cell; opaque black detail; no outline.",
+  "next_experiment": "The owner's test of world 1 on a Spectrum Next."
+ }
+}
