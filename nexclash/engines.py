@@ -160,6 +160,7 @@ ENGINES = [
     ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
     ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
     ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
+    ('r_type', 'is_r_type', None),                                        # R-Type (128K): Layer 2 scroll, sprites, glide, intro (not verified)
     ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
     ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
 ]

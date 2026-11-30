@@ -2,8 +2,8 @@
 is engine 'renegade1', Target Renegade engine 'renegade'. Facts, design and results: games/renegade.md (record renegade).
 
 The same design as renegade1, at this release's addresses: the composer's two masked stores (38673, 38812) become LD A,(DE), so the screen only
-gets scenery, and sprites follow the part records each game tick. New here: a one-pixel outline in the patterns (the owner's standing preference;
-nibble 3, not part of the figure), the state page at slot 2, which the handler never touches, pattern pages in its place while uploading, interrupts on throughout, and a start at
+gets scenery, and sprites follow the part records each game tick. The default omits the added outline. The optional black ring uses nibble 3.
+The build uses the state page at slot 2, which the handler never touches, pattern pages in its place while uploading, interrupts on throughout, and a start at
 31814, just after the game's unpack, with the snapshot's loading screen held by a stub in the alt ROM. Levels are unpacked bank by bank (40536).
 """
 import collections
@@ -319,9 +319,9 @@ def join_faults(states, drops):
     return bad
 
 
-def patterns(item, base=None, cmap=None, outline=True, drop=()):
+def patterns(item, base=None, cmap=None, outline=False, drop=()):
     """cols * rows patterns of 128 bytes, top row first, the graphic one pixel in from the left and top. Pixel: data bit = ink, mask and data clear =
-    the body, else clear; a clear pixel beside a drawn one is the outline, which the figure never loses. The map overrides per (key, bit)."""
+    the body, else clear. Only the outline option adds a ring. The map overrides per (key, bit)."""
     name, g, w, r, raw = item
     cols, rows = shape(w, r)
     can = [[0] * (cols * 16) for _ in range(rows * 16)]
@@ -363,7 +363,7 @@ def patterns(item, base=None, cmap=None, outline=True, drop=()):
     return bytes(out)
 
 
-def build_tables(states, cmap=None, outline=True):
+def build_tables(states, cmap=None, outline=False):
     """-> (state page 8K, {page: 8K}). The layout does not depend on the map, so recolour changes pattern pages only."""
     hsh = bytearray(3072)
     pages = {}
@@ -410,7 +410,7 @@ class PlainPatch:
 class RenegadePatch:
     name = 'Renegade 128K: figures -> hardware sprites (altrom hooks, tables in Next pages at slots 2 and 6)'
 
-    def __init__(self, start, prof=None, rom_code=None, colours=None, stores=STORES, outline=True):
+    def __init__(self, start, prof=None, rom_code=None, colours=None, stores=STORES, outline=False):
         self.start = start
         self.outline = outline
         self.prof = prof or load_profile()
@@ -1085,6 +1085,16 @@ def unit_tests(patch, states, neg=None):
         return c
     _, R0, mem0, _ns = tick[0]
     lvs = patch.states
+    if not patch.outline and not patch.colours:
+        # The unpainted patterns reserve index 3 exclusively for the exterior ring.
+        def ring_count(pages):
+            return sum((b >> 4 == OUTLINE) + ((b & 15) == OUTLINE) for page in pages.values() for b in page)
+        if ring_count(patch.pages):
+            c['white ring in the default patterns!'] += 1
+        _, restored = build_tables(lvs, outline=True)
+        c['restored ring pixels detected'] = ring_count(restored)
+        if not c['restored ring pixels detected']:
+            c['white ring control missed!'] += 1
     REC = 0xBF00 + 15
 
     def one(pt, psite_, alt_, mem, x, y, mir):
@@ -1250,7 +1260,7 @@ def start_from_banks(bank, path):
     open(path, 'wb').write(out)
 
 
-def recolour(nex, cmap, outline=True):
+def recolour(nex, cmap, outline=False):
     """Built sprite .nex bytes + colour map -> (new .nex bytes, info). Refuses a .nex that is not this engine's build."""
     import tempfile
     from .recolour import banks, splice
@@ -1410,7 +1420,7 @@ def enhanced_colours(z80):
     return p if os.path.isfile(p) else None
 
 
-def enhanced_nex(nex, cmap, outline=True):
+def enhanced_nex(nex, cmap, outline=False):
     """The sprite build + the Enhanced map -> the Enhanced .nex (work/paint.py's last step): recolour(), then
     the sprite palette entries 4-15 in the setup stub's palette (bank 10) and the floors table (bank 12) from
     the profile's "enhanced" section. -> (bytes, info)."""
@@ -1482,18 +1492,18 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr),
                                           'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     ok = not bad and not bad2
-    # Outline toggles (issue jattree/nxc#8): the base build is unchanged. "Outline off" = the same build with no outline pixels in the
-    # patterns; "Black outline" = palette bytes only. The Enhanced set leaves the outline out, so the .nxc keeps it apart from both
-    # (nxc.py make --toggle "Outline off=NEX" --toggle "Black outline=NEX" --excludes "Enhanced colours=Outline off" --excludes "Enhanced colours=Black outline").
-    pn = RenegadePatch(z80, outline=False)
+    # The default is the outline-off build. Black needs the ring geometry as well as its palette.
     spn = os.path.join(out, name + '_sprites_nooutline.nex')
-    zt.convert(z80, spn, TAIL_ADDR, True, quiet=True, patch=pn)
-    bad3 = check(spn, z80, pn, (conv[1], conv[1] + len(conv[2])))
-    ok = ok and not bad3
-    say('No outline: %s  %s  boot %s' % (os.path.basename(spn), md5(spn), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200]))
+    with open(spr, 'rb') as f, open(spn, 'wb') as target:
+        target.write(f.read())
     sbo = os.path.join(out, name + '_sprites_blackoutline.nex')
-    open(sbo, 'wb').write(black_outline_nex(open(spr, 'rb').read()))
-    say('Black outl.: %s  %s  (palette bytes only)' % (os.path.basename(sbo), md5(sbo)))
+    pb = RenegadePatch(z80, outline=True)
+    zt.convert(z80, sbo, TAIL_ADDR, True, quiet=True, patch=pb)
+    with open(sbo, 'rb') as f:
+        black = black_outline_nex(f.read())
+    with open(sbo, 'wb') as f:
+        f.write(black)
+    say('Black outl.: %s  %s' % (os.path.basename(sbo), md5(sbo)))
     ec = enhanced_colours(z80)
     if ec is None:
         say('Enhanced  : no %s beside the snapshot: no Enhanced build' % ENH_COLOURS)

@@ -26,6 +26,8 @@
 ;   0x6FC8 CD CC 93  CALL 0x9478   -> CALL e_ov: room build, scenery done: the Bridge's seated crew, drawn in the room
 ;                                     graphics, get sprite tiles over their ULA ink (own colours per pixel, page 27)
 ;   0x68A8 01 (LD A,1: PLAYER ATTRIBUTE UPDATE) -> 00: figures have their own colours in either option
+;   0x6807 01 (LD A,1 at load) and 23705 = 1 in the snapshot -> 00: the game starts in UPDATE, which paints each
+;          figure's colour into the scenery cells it covers; held at IGNORE (1.2b, owner's report 2026-11-29)
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"    ; macros only: HLIB_SPEED_IN

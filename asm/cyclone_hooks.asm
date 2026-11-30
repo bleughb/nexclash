@@ -858,7 +858,7 @@ centry: ld hl,CACHE                 ; HL = CACHE + A * 312
         jr nz,.m
         ret
 
-; slow path: W (26 x 26 bytes) from PH, dilate, fill, pack into a cache entry; HL = its mask rows
+; slow path: W (26 x 26 bytes) from PH, fill, pack into a cache entry; HL = its mask rows
 slowmask:
         ld hl,W                     ; padded plane 28 x 28: ring 4 (outside), interior 0
         ld a,28
@@ -904,7 +904,6 @@ slowmask:
         djnz .ur
         ld hl,W
         ld bc,28
-        call dilate
         call fill
         ; entry = CRR; key = PH; mask rows = every window pixel not outside
         ld a,(CRR)
@@ -1053,55 +1052,11 @@ pinit:  ld (PWID),a
         djnz .r
         ret
 
-; dilate: HL = plane, BC = width (N + 2) (= PWID set by pinit): 0 next to a 1 -> 2.
-; CPIR finds the ink pixels; each marks its 4 neighbours.
-dilate: ld (PL),hl
-        ld (PWIDW),bc
-        ld a,(PWID)
-        ld d,a
-        ld e,a
-        mul d,e                     ; Z80N
-        ld b,d
-        ld c,e                      ; BC = count
-        ld de,(PWIDW)
-.l:     ld a,1
-        cpir
-        ret nz                      ; no more ink
-        push hl
-        dec hl                      ; the ink pixel
-        dec hl
-        ld a,(hl)
-        or a
-        jr nz,.a
-        ld (hl),2
-.a:     inc hl
-        inc hl
-        ld a,(hl)
-        or a
-        jr nz,.b
-        ld (hl),2
-.b:     dec hl
-        add hl,de
-        ld a,(hl)
-        or a
-        jr nz,.c
-        ld (hl),2
-.c:     or a
-        sbc hl,de
-        sbc hl,de
-        ld a,(hl)
-        or a
-        jr nz,.d
-        ld (hl),2
-.d:     pop hl
-        ld a,b
-        or c
-        jr nz,.l
-        ret
-
 ; fill: 0 pixels 4-connected to the ring (4) -> 4. Rows from both ends first, then forward (CPIR)
 ; and backward (CPDR) sweeps over the remaining zeros until stable.
-fill:   ld hl,(PL)
+fill:   ld (PL),hl                  ; fill only closed paper inside the original ink
+        ld (PWIDW),bc
+        ld hl,(PL)
         ld de,(PWIDW)
         add hl,de
         inc hl                      ; row 1, col 1
@@ -1248,7 +1203,6 @@ aircraft:
         ld (AY0),de
         ld hl,AP
         ld bc,34
-        call dilate
         call fill
         ld hl,AIW
         ld (P_I),hl
