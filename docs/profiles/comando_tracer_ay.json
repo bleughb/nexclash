@@ -1,0 +1,93 @@
+{
+ "name": "Comando Tracer Alfard AY",
+ "probe": "0xac33",
+ "start": [
+  [
+   1920,
+   "6",
+   12
+  ],
+  [
+   1950,
+   "0",
+   14
+  ],
+  [
+   2020,
+   "0",
+   10
+  ],
+  [
+   2070,
+   "6",
+   12
+  ],
+  [
+   2130,
+   "0",
+   10
+  ],
+  [
+   2310,
+   "p",
+   75
+  ],
+  [
+   2310,
+   "q",
+   33
+  ],
+  [
+   2388,
+   "space",
+   50
+  ]
+ ],
+ "play_from": 2700,
+ "dirs": [
+  "o",
+  "p",
+  "q",
+  "a"
+ ],
+ "fire": [
+  "space"
+ ],
+ "hold_min": 4,
+ "hold_max": 16,
+ "state": [
+  "0xb9fc",
+  "0xcc4f",
+  "0xcc50",
+  "0xb9d1",
+  "0xc504",
+  "0xcfc6",
+  "0xbb25",
+  "0xbb2d"
+ ],
+ "reach": [
+  "0xcc4f",
+  "0xcc50",
+  "0xc504"
+ ],
+ "restart": [
+  [
+   "0",
+   8
+  ],
+  [
+   "p",
+   49
+  ],
+  [
+   "space",
+   9
+  ]
+ ],
+ "restart_every": 800,
+ "waits": [
+  "0xe02e-0xe05f",
+  "0xccb4-0xccec",
+  "0xdd8e-0xdd97"
+ ]
+}

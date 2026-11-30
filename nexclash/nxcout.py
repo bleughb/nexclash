@@ -425,6 +425,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     who, where = patch_by(a)
     tfile, tnote = target(a, z80)
     prf = proof(rep, h, spr_md5, getattr(a, 'quick', None), checks)
+    if getattr(a, 'display_model', None):
+        prf['display_model'] = a.display_model
     for i, n in enumerate([k for k, x in toggles.items() if x[1]], 1):     # nxc.py: a logic toggle's toggle_N line
         prf['toggle_%d' % i] = _ascii('%s; %s' % (toggles[n][2] or n, 'not verified' if prf['replay'] == 'not verified'
                                                   else 'its builds checked with the others (replay%s)' % (
@@ -432,6 +434,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     ver = version_of(h, spr_md5)
     dst = os.path.join(out, name + '.nxc')
     argv = ['make', spr, z80, '-o', dst, '--file', tfile, '--patch-version', ver]
+    if getattr(a, 'nxc_rom', None):
+        argv += ['--rom', str(a.nxc_rom)]
     for k, f in colours.items():
         argv += ['--colours', '%s=%s' % (k, f)]
     for k, (f, logic, _what, _cs) in toggles.items():
@@ -524,7 +528,8 @@ def package(a):
     -> the .nxc path or None."""
     if getattr(a, 'no_nxc', False):
         return None
-    if getattr(a, 'tape', None):                # a tape-set build: the .nxc's targets are the tapes, not the start state
+    maker = getattr(a, 'tape_packager', make)
+    if getattr(a, 'tape', None) and maker is make:  # a tape-set build: the .nxc's targets are the tapes, not the start state
         print('.nxc      : not made for a tape-set build (its targets are the tapes): make it with the nxc repository\'s '
               'tools/nxc.py make SPRITES.nex SIDE_A --also SIDE_B --start START.z80 (games/new_zealand_story.md)')
         return None
@@ -551,7 +556,7 @@ def package(a):
         lines.append('NXC       : not made - the build failed its checks (its .nex files are kept)')
     else:
         try:
-            dst = make(a, z80, out, name, os.path.join(out, main), rep, lines.append,
+            dst = maker(a, z80, out, name, os.path.join(out, main), rep, lines.append,
                        {k: os.path.join(out, f) for k, f in sets.items()},
                        {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
                         for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))

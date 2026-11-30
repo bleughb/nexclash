@@ -70,7 +70,7 @@ def reference_dir(pos):
                                                 os.path.join(HERE, '..', 'specnext', 'reference')) if d and os.path.isdir(d)), '')
 
 
-def stage(rec, src, work):
+def stage(rec, src, work, *, verify=False):
     """Copy the record's inputs from the reference folder under their canonical names; MD5-checked.
     -> (dir, None) or (None, why)."""
     d = os.path.join(work, rec['name'])
@@ -83,6 +83,11 @@ def stage(rec, src, work):
         why = _stage_one(it, src, d)
         if why:
             return None, why
+    if verify:
+        for fixture in (rec.get('verify') or {}).get('files', []):
+            why = _stage_one(fixture, src, d)
+            if why:
+                return None, why
     staged = set()
     for k, ts in enumerate(rec['inputs'].get('tapes', [])):   # tape sets (nexclash/tapeset.py): every file of every set
         for it in ts['files']:
@@ -503,7 +508,7 @@ def _reverify_reworks(rec, jobs, lines, name):
 def run_one(rec, action, src, work, human):
     """-> (record, action, failures, lines, skipped-why)"""
     lines = []
-    d, why = stage(rec, src, work)
+    d, why = stage(rec, src, work, verify=action == 'reverify')
     if d is None:
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)

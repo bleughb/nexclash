@@ -7,6 +7,7 @@ the 32 x 20 play window up by its 8 bytes and its attribute and shows a painted 
 (asm/gauntlet_hooks.asm); the copies run at 28 MHz and their own time is waited out. "Steady speed" (an option of the
 build) runs the game at 28 MHz and shows every update a fixed number of frames after the last.
 """
+from . import gauntlet_art as art
 from . import l2pal
 import collections
 import hashlib
@@ -36,9 +37,6 @@ SIGNATURE = (0x9CD7, bytes.fromhex('76f3cdfbb83e402100c0cd3b9d3e282100d8cda39d3e
 KIND, WIDE, ROCK = 0x8CB6, 0x8DFB, 0x8EBF
 SHOT_SITES = {KIND: ('ddcb0376', 'e_kind'), WIDE: ('f3f97a', 'e_wide'), ROCK: ('f3f97a', 'e_rock')}
 SHOTPAGE = 58
-# RGB samples from the painted character palette, then fire and stone.
-SHOT_RGB = [(219, 73, 36), (146, 219, 219), (255, 219, 73), (146, 219, 109),
-            (255, 146, 36), (182, 182, 146)]
 ISR = 0xDADA
 FRAMES = 0x8497                         # the game's frame counter
 ROWS, COLS = 20, 32                     # the play window, in cells
@@ -50,13 +48,24 @@ EPAGE4 = 57                             # the cell table's fourth page, at 0xE00
 NLOW = 3 * 8192 // 15                   # cell entries in the three pages at 0x6000; the rest from 0xE000
 
 
+NMAIN = NLOW + 8192 // 15
+# Panel cache lines use columns 0x80..0xFF. The 128 unused bytes
+# immediately after the bucket heads can hold eight additional entries.
+EXTRA_TABLE = 0x1800
+EXTRA_ENTRIES = 8
+
+
 def ent_addr(n):
     """Where cell entry n sits during a tile pass."""
+    if n >= NMAIN:
+        return EXTRA_TABLE + (n - NMAIN) * ENTRY
     return 0x6000 + n * ENTRY if n < NLOW else 0xE000 + (n - NLOW) * ENTRY
 
 
 def ent_at(a):
     """(page, offset) of a table address."""
+    if EXTRA_TABLE <= a < EXTRA_TABLE + EXTRA_ENTRIES * ENTRY:
+        return WORK, a
     return (EPAGE4, a - 0xE000) if a >= 0xE000 else (EPAGE + (a - 0x6000) // 8192, (a - 0x6000) % 8192)
 
 
@@ -178,7 +187,7 @@ def colour_tables(cmap, syms):
         for k, ch in enumerate(ln):
             pal[li * 16 + 1 + k] = rgb9(cmap['colours'][CH.index(ch)])
     heads = bytearray(2048)
-    table = bytearray(4 * 8192)                 # entry n at n * ENTRY here; split over the pages below
+    table = bytearray((NMAIN + EXTRA_ENTRIES) * ENTRY)                 # entry n at n * ENTRY here; split over the pages below
     defs = bytearray()
     panel, panel_at = bytearray(), []
     nd = 0
@@ -189,7 +198,7 @@ def colour_tables(cmap, syms):
         k = cell_keys(cell, attr)
         if k is None:
             continue
-        if n >= NLOW + 8192 // ENTRY:
+        if n >= NMAIN + EXTRA_ENTRIES:
             raise ValueError('too many painted cells for the cell table')
         if attr == ANY:                 # a panel cell: 64 pixels of Layer 2 (colour number + 1; 0 is the transparent one)
             at = n * ENTRY
@@ -223,16 +232,17 @@ def colour_tables(cmap, syms):
     if len(panel) > 8192:
         raise ValueError('too many painted panel cells for one page')
     for at in panel_at:
-        table[at] = DPAGE + ndp
+        table[at] = 59 if DPAGE + ndp >= LPAGE else DPAGE + ndp
     low = bytes(table[:NLOW * ENTRY]).ljust(3 * 8192, b'\0')
     pages = {EPAGE + i: low[i * 8192:(i + 1) * 8192] for i in range(3)}
-    pages[EPAGE4] = bytes(table[NLOW * ENTRY:NLOW * ENTRY + 8192]).ljust(8192, b'\0')
+    pages[EPAGE4] = bytes(table[NLOW * ENTRY:NMAIN * ENTRY]).ljust(8192, b'\0')
     for i in range(ndp):
         pages[DPAGE + i] = bytes(defs[i * 8192:(i + 1) * 8192]).ljust(8192, b'\0')
     if panel:
-        pages[DPAGE + ndp] = bytes(panel).ljust(8192, b'\0')
+        pages[59 if DPAGE + ndp >= LPAGE else DPAGE + ndp] = bytes(panel).ljust(8192, b'\0')
     pal2 = [0x1C7] + [rgb9(c) for c in cmap['colours']]          # colour 0: the transparent magenta (0xE3)
     pal2 = l2pal.fix(pal2, '9bit', keep=(0,))                 # opaque 0xE3 -> 0xE7 (a Next shows it see-through)
+    heads.extend(table[NMAIN * ENTRY:n * ENTRY])
     return bytes(heads), pages, pal, want, pal2 + [0] * (256 - len(pal2))
 
 
@@ -292,25 +302,37 @@ class Patch:
         pal = [0] * 256
         pal2 = [0x1C7] + [0] * 255
         if colours:
-            heads, self.planes, pal, self.want, pal2 = colour_tables(colours, sy)
+            font = main[0][0x77B0-B81_AT:] if self.title else mem[0x77B0:0x7B00]
+            tiles = main[1][0xD080-MAIN_AT:] if self.title else mem[0xE000:]
+            self.colours = art.play_colours(colours, font, tiles)
+            heads, self.planes, pal, self.want, pal2 = colour_tables(self.colours, sy)
             work[sy['BKT']:sy['BKT'] + len(heads)] = heads
         self.planes.update(lpages)
         self.planes[SHOTPAGE] = bytes(8192)
+        materials = art.shot_styles().ljust(16384, b"\0")
+        self.planes[60], self.planes[61] = materials[:8192], materials[8192:]
         self.work = bytes(work)
         self.palette = pal
         st = bytearray(bytes.fromhex(h['setup']))
         o = sy['pal9'] - 0xD000
         for i, c in enumerate(pal):
             st[o + 2 * i], st[o + 2 * i + 1] = c >> 1, c & 1
+        front = {}
+        if self.title and colours:
+            folder = os.path.join(os.path.dirname(str(z80)), 'gauntlet_front') if z80 else None
+            front = art.front_banks(mem, pal2, len(colours['colours'])+1, folder)
+            start = sy['front_setup'] - 0xD000
+            st[start+3], st[start+7] = art.FIRST_BANK, 0x80
         o = sy['pal2'] - 0xD000
         for i, c in enumerate(pal2):
             st[o + 2 * i], st[o + 2 * i + 1] = c >> 1, c & 1
         self.palette2 = pal2
         o = sy['shotpal'] - 0xD000
-        for colour in SHOT_RGB:
-            value = rgb9(colour)
-            st[o:o + 2] = bytes((value >> 1, value & 1))
-            o += 2
+        for line in art.SHOT_COLOURS:
+            for colour in line:
+                value = rgb9(bytes.fromhex(colour))
+                st[o:o + 2] = bytes((value >> 1, value & 1))
+                o += 2
         o = sy['pbuf'] - 0xD000
         st[o:o + 256] = mem[0x5B00:0x5C00]
         if steady:
@@ -346,6 +368,20 @@ class Patch:
             self.page = bytes(page)
             self.sites = [(TITLE_SITE[0], bytes.fromhex(TITLE_SITE[1]), b'\xC3' + sy[TITLE_SITE[2]].to_bytes(2, 'little'))]
         self.extra_banks = {12: self.page + bytes(8192), 13: self.work + bytes(8192)}
+        if front:
+            for a, orig, symbol, op in (
+                (0xCE3E, '210040', 'front_clear', 0xC3),
+                (0xC83C, '111800', 'front_text_start', 0xC3),
+                (0xC859, '3a05c9', 'front_text_done', 0xCD),
+                (0xC2FB, 'cdc9c5', 'front_players', 0xCD),
+                (0xC41E, 'cd21c7', 'front_heroes', 0xCD),
+                (0xC4DA, 'cd21c7', 'front_heroes', 0xCD),
+                (0xC79C, 'cd4ecc', 'front_pointer', 0xCD),
+                (0xC7BB, 'dd21fbc8', 'front_unpoint', 0xC3),
+                (0xC44F, 'cd42c6', 'front_second', 0xCD),
+            ):
+                self.sites.append((a, bytes.fromhex(orig), (bytes([op])+sy[symbol].to_bytes(2,'little')).ljust(len(orig)//2, b'\0')))
+        self.extra_banks.update(front)
         for pg, data in self.planes.items():
             cur = self.extra_banks.get(pg // 2, bytes(16384))
             o = (pg & 1) * 8192
@@ -374,6 +410,7 @@ class State:
         self.work = bytearray(patch.work)
         self.tpage = bytearray(b'\xAA' * 8192)      # (bank 7 as the 128K left it: anything)
         self.table = {pg: bytearray(patch.planes.get(pg, bytes(8192))) for pg in (EPAGE, EPAGE + 1, EPAGE + 2, EPAGE4)}
+        self.table[WORK] = self.work
         self.l2 = bytearray(b'\x55' * 8192)        # Layer 2's last page (lines 160-191), as anything left it
         self.l2x = bytearray(8192)                  # (its other pages: only cleared)
         self.shadow = bytearray(patch.planes[SHOTPAGE])
@@ -501,7 +538,8 @@ def run_hook(patch, st, rom, mem, regs, site, stop, sp_stop, limit=6000000, on_h
     st.sprite_select = model.nr[0x34]
     model.n = n
     for a, old, new in patch.sites:
-        m2[a:a + len(old)] = old
+        if site != TITLE_SITE[0] or not MAIN_AT <= a < MAIN_AT + len(patch.image):
+            m2[a:a + len(old)] = old
     return list(R), m2, model
 
 
@@ -566,7 +604,10 @@ def original_shot(rom, mem, regs, rock):
             mask[start:start + 8] = bytes((v >> bit) & 1 for bit in range(7, -1, -1))
     owner = regs[8] * 256 + regs[9]
     colour = mem[0xFFFF] if owner == 0x8430 else mem[0xFFFE] if owner == 0x8450 else 4 + int(rock)
-    return (col * 8, row * 8, colour, bytes(mask)), cells
+    source = regs[6] * 256 + regs[7]
+    direction = ((source >> 5) & 3) + ((source >> 8) & 1) * 4
+    ink = art.shot_paint(colour, direction, compact=colour == 5, impact=mem[owner + 2] == 0x20)
+    return (col * 8, row * 8, colour, bytes(i * bit for i, bit in zip(ink, mask))), cells
 
 
 def shot_sprites(st):
@@ -588,7 +629,9 @@ def want_panel(patch, mem):
         for col in range(COLS):
             cell, at = cell_at(mem, 0x4000, row, col)
             blk = patch.want.get((cell, ANY))
-            if blk and (col >= 16 or at & 7 != at >> 3 & 7):     # (ink = paper: the game hides the cell; the logo's half is shown steady)
+            cursor = row == 20 and any(mem[actor+14] and mem[actor+25] < 3 and col == x+mem[actor+25]
+                                       for actor,x in ((0x8420,6),(0x8440,23)))
+            if blk and not cursor and (col >= 16 or at & 7 != at >> 3 & 7):     # (ink = paper: the game hides the cell; the logo's half is shown steady)
                 n += 1
                 for k in range(8):
                     o = ((row - 20) * 8 + k) * 256 + col * 8
@@ -982,11 +1025,13 @@ def unit_tests(patch, states, neg=None):
             regs[PC_] = KIND
             mem[owner + 3] = 0xC0 if rock else 0x80 if index >= 2 else 0
             run_hook(patch, st, rom, mem, regs, KIND, KIND + 4, regs[SP_])
+            impact = index >= 2 and site == WIDE and index % 4 in (0, 1)
+            mem[owner + 2] = 0x20 if impact else 0
             mem[owner + 3] &= ~64                # impact can discard the shooter's kind
             for hero in (range(4) if index < 2 else (0,)):
                 mem[0xFFFF - min(index, 1)] = hero
                 regs[PC_] = site
-                regs[6:8] = divmod(0xDD79 if site == ROCK else 0xD081, 256)
+                regs[6:8] = divmod(0xDD59 if impact else 0xDD79 if site == ROCK else 0xD081, 256)
                 regs[4:6] = divmod(0xC0FE, 256)  # right edge, crosses a screen third
                 if index < 2 and hero < 3:
                     trial = State(patch)
@@ -1138,7 +1183,7 @@ def auto(a, z80, name, out, say):
         say('Engine    : gauntlet: %s' % e)
         say('Result    : FAILED')
         return False
-    lines, _ = palette_lines(cmap)
+    lines, _ = palette_lines(patch.colours)
     say('Engine    : gauntlet (nothing of the game changes; each cell of the play window the game is about to show -> a painted tile of the '
         'tile layer: %d painted cells, %d palette lines, %d pages)' % (len(patch.want), len(lines), len(patch.planes)))
     ok = True
