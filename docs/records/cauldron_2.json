@@ -1,0 +1,346 @@
+{
+ "name": "cauldron_2",
+ "order": 296,
+ "game": "Cauldron II: The Pumpkin Strikes Back",
+ "doc": "cauldron_2.md",
+ "engine": "cauldron_2",
+ "representative": true,
+ "reference": "cauldron_2",
+ "inputs": {
+  "snapshot": {
+   "name": "cauldron2-start.z80",
+   "md5": "8c6aaadb35bb9811ea5ecf0a4d4325bf",
+   "path": "cauldron_2/cauldron2-start.z80",
+   "note": "cauldron2.rzx's start state (the title, IM 2): the game body equals the TOSEC Palace TAP's headerless block; 42 game bytes are run-time state, carried by the .nxc"
+  },
+  "recordings": [
+   {
+    "name": "cauldron2.rzx",
+    "md5": "af6ab07c3967fd824266bb497c59ad94",
+    "path": "cauldron_2/cauldron2.rzx",
+    "role": "the source recording (66,252 frames: a whole game to the WELL DONE screen; it desyncs at frame 65,952, so its last 301 frames do not replay); cauldron2-play.rzx is its replayable part"
+   },
+   {
+    "name": "cauldron2-play.rzx",
+    "md5": "2f95c1656fa5f1af6f10657ec263d7d0",
+    "path": "cauldron_2/cauldron2-play.rzx",
+    "role": "cauldron2.rzx's frames 1-65,951 (the same snapshot and input, the part that replays; rzx.write_rzx, run folder): the title, 334 room changes, one death, the witch and WELL DONE"
+   },
+   {
+    "name": "cauldron2-gameover.rzx",
+    "md5": "35c33c1943893580700807fbdfbd1eef",
+    "path": "cauldron_2/cauldron2-gameover.rzx",
+    "role": "machine-played (4,811 frames): from cauldron2.rzx frame 48,300 with the lives set to 0, the death, GAME OVER and its message, the title, a new game and play"
+   },
+   {
+    "name": "Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software).tap",
+    "md5": "96a4417aac819d1c40b4ee70280fc506",
+    "path": "cauldron_2/Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software).tap",
+    "role": "the patch target (TOSEC, Palace's own loader): its headerless block is the game body from 0x3C18, the loading picture at .tap offset 1149"
+   },
+   {
+    "name": "Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software).pok",
+    "md5": "e25bbd120977edc7129a14731990aa7b",
+    "path": "cauldron_2/Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software).pok",
+    "role": "archive cheats: Infinite lives (one of its two writes kept), Immunity (both writes); the third entry does nothing"
+   }
+  ]
+ },
+ "modules": [
+  "cauldron_2",
+  "cauldron_2_verify",
+  "build",
+  "z80tonex",
+  "nextboot",
+  "hooklib",
+  "z80n",
+  "rzx",
+  "simpool",
+  "simrun",
+  "dizzy6",
+  "runchecks",
+  "nxc",
+  "nxcout",
+  "recolour",
+  "coloursheet"
+ ],
+ "own_modules": [
+  "cauldron_2",
+  "cauldron_2_verify"
+ ],
+ "data": [
+  "asm/cauldron_2_hooks.asm",
+  "docs/profiles/cauldron_2.json",
+  "docs/profiles/cauldron_2_colours.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "cauldron2-play.rzx",
+   "cauldron2-gameover.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "both recordings replayed (cauldron2-play.rzx: cauldron2.rzx to frame 65,951, where it desyncs); at every plot, clipped plot, attribute read, room clear, screen clear and room fade the original and the build run to the caller's return (Next model: MMU pages, alt ROM, Z80N, sprite ports): registers but R, memory, the attribute delta against an independent model, and after each plot the sprites it wrote against the pixels the original changed, each in its colour; the whole sprite layer every 500 frames; screen writers outside the hooks traced. Unit cases: all 155 graphics on both plotters at the screen edges and four CPU speeds, the attribute XOR past 0x5AFF, panel plots, a full figure table, the pattern cache running out, the attribute read with a delta, the three clears with 16 figures shown. 12 negative controls. The .nxc: all 16 cheat selections rebuild their builds."
+ },
+ "outputs": {
+  "plain": {
+   "file": "cauldron2-start.nex",
+   "md5": "1f6c4364e2ae2f2f4fedd483194cd77e"
+  },
+  "sprites": {
+   "file": "cauldron2-start_sprites.nex",
+   "md5": "7a506fdcc4c5de00f6523009fd58f313"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Cauldron II: The Pumpkin Strikes Back",
+  "engine_col": "cauldron_2 (cauldron_2.md)",
+  "build": "cauldron2-start_sprites.nex (7a506fdc): every play-area figure a hardware sprite over the game's XOR pixels, in its own colour (the game's, Cauldron's painting where the bitmap matches, else a proposal); the colour clash off the screen in an attribute delta the collision code still sees; the panel as drawn",
+  "software": "replay IDENTICAL on both recordings (70,762 frames, 79,327 plots, 3.08M sprite pixels); unit cases on every graphic; 12 negatives caught; 16 cheat selections rebuild",
+  "hardware": "not tried",
+  "next": "The owner's test of 1.0 (test copy \"Cauldron II 1.0 test\"); the figure colours a proposal; the reference files into specnext.",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "Both recordings: every hooked event against the original, sprites against the pixels each plot changed."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "The .nxc from the TOSEC TAP with 16 cheat selections rebuilt; JNext boot to play."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "JNext update-locked pace +0.72% against the plain control, 600 updates in lockstep."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "JNext flicker over 300 fields of play: no out-of-step, vanished or one-frame transients."
+   },
+   "hardware": {
+    "level": "none",
+    "scope": "Awaiting the owner on a Spectrum Next."
+   }
+  }
+ },
+ "checks": [
+  "asm2profile:cauldron_2"
+ ],
+ "techniques": [
+  {
+   "application": "cauldron_2.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 2,
+   "target": "the plotters 0xDF6A and 0xDEF2 (clipped body): every ULA write kept, a sprite set per key (graphic, X, y), a plot toggles it; the clears forget every figure",
+   "phases": [
+    "entry",
+    "exit",
+    "clear"
+   ]
+  },
+  {
+   "application": "cauldron_2.attributes",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "delta form: the plotter's attribute XOR into a 768-byte delta in the work page; 0xDFEE, the only attribute reader (the collision code's solid colours), returns screen XOR delta; the clears zero it",
+   "phases": [
+    "entry",
+    "exit",
+    "clear"
+   ]
+  },
+  {
+   "application": "cauldron_2.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "a draw's sprites shown at the plot's entry, an erase's hidden after its body",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "cauldron_2.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "pixels read at 0xD6A2 / 0xD753 (collisions), attributes at 0xDFFB (0xDFEE) against the list at 0xE1D0",
+   "phases": []
+  },
+  {
+   "application": "cauldron_2.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E (1,007 bytes); the interrupt routine reads 36 ROM bytes, as recorded",
+   "phases": []
+  },
+  {
+   "application": "cauldron_2.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the plot and clear hooks: the caller's NR 7 on the stack, 28 MHz inside; 0xDFEE at the caller's speed",
+   "phases": []
+  },
+  {
+   "application": "cauldron_2.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "no frame wait in the main loop 0xCCCE: an update is its CPU time (about 5.5 frames); the shifter 0xE047 holds interrupts off",
+   "phases": []
+  },
+  {
+   "application": "cauldron_2.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "main loop 0xCCCE against the plain control, Interface II keys",
+   "phases": []
+  },
+  {
+   "application": "cauldron_2.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "300 fields of play from frame 2000",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/cauldron_2.md#feasibility"
+   ],
+   "coverage": "the whole recording's code: no HALT or frame counter in the main loop",
+   "result": "unlocked: hook time is slowdown; hooks small at 28 MHz, the plot bodies at the caller's speed: +0.72% measured"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/cauldron_2.md#feasibility"
+   ],
+   "coverage": "the survey's readers over 65,951 frames",
+   "result": "the collision code reads figure pixels and painted attributes: the ULA pixels kept, the attributes through the delta"
+  },
+  "decision": "overlay with an attribute delta; panel plots (y < 32) stay the game's",
+  "next_experiment": "hardware: the owner's play on the Next"
+ },
+ "results": [
+  {
+   "application": "cauldron_2.overlay",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "7a506fdc",
+   "scope": "cauldron2.rzx 65,951 frames and cauldron2-gameover.rzx 4,811: 79,327 plots, 3,079,791 sprite pixels against the pixels each plot changed, 140 whole-layer checks, 0 differences. Build: see games/cauldron_2.md#results.",
+   "evidence": "games/cauldron_2.md#results"
+  },
+  {
+   "application": "cauldron_2.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "ca63747d",
+   "scope": "+0.72% over 600 updates in lockstep (quiet +0.49%, busy +0.59%); interrupts 37.24 against 36.88 a second; the same hooks as 7a506fdc (automap off at start the only difference).",
+   "evidence": "games/cauldron_2.md#pace"
+  },
+  {
+   "application": "cauldron_2.flicker",
+   "check": "display.frame-layer-capture",
+   "status": "partial",
+   "build": "ca63747d",
+   "scope": "frames 2000-2299: 0 out of step, 0 vanished, 0 one-frame transients; warns 3.08 picture changes a game update against 2.45 (a draw's show and an erase's hide are separate switches)",
+   "evidence": "games/cauldron_2.md#pace"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/cauldron_2_hooks.asm": "b76b6146a67f2616",
+   "docs/profiles/cauldron_2.json": "5a2912392d026450",
+   "docs/profiles/cauldron_2_colours.json": "17392c2f9fb43be6",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/cauldron_2.py": "07418e5c323ac796",
+   "nexclash/cauldron_2_verify.py": "da1c206078136c70",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "43990e337b685247",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "0e713d9c4f030343",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/cauldron_2_hooks.asm": "b76b6146a67f2616",
+   "docs/profiles/cauldron_2.json": "5a2912392d026450",
+   "docs/profiles/cauldron_2_colours.json": "17392c2f9fb43be6",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/cauldron_2.py": "07418e5c323ac796",
+   "nexclash/cauldron_2_verify.py": "da1c206078136c70",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "43990e337b685247",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "0e713d9c4f030343",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ }
+}

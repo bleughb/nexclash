@@ -476,6 +476,28 @@
     }
    ]
   },
+  "8c6aaadb35bb9811ea5ecf0a4d4325bf": {
+   "game": "Cauldron II: The Pumpkin Strikes Back",
+   "doc": "cauldron_2.md",
+   "nex": {
+    "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+    "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cauldron_2",
+     "game": "Cauldron II: The Pumpkin Strikes Back",
+     "doc": "cauldron_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+      "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+     }
+    }
+   ]
+  },
   "cedb31d5860815ef7e871ee249744de5": {
    "game": "Chase H.Q.",
    "doc": "chase_hq.md",
