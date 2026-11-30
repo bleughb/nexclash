@@ -38,14 +38,12 @@
      {
       "name": "R-Type (1989)(MCM)(ES)(en)(Side A).tzx",
       "md5": "9d87b903a12ebea32b575494ae1e275e",
-      "path": "r_type/R-Type (1989)(MCM)(ES)(en)(Side A).tzx",
-      "missing": "not in the references: the same 8 level blocks (MD5) as Rtype.tap; rebuilt the same outputs 2026-12-01 from D: copies"
+      "path": "r_type/R-Type (1989)(MCM)(ES)(en)(Side A).tzx"
      },
      {
       "name": "R-Type (1989)(MCM)(ES)(en)(Side B).tzx",
       "md5": "123545eb9a7cce74379add94c06fe5e7",
-      "path": "r_type/R-Type (1989)(MCM)(ES)(en)(Side B).tzx",
-      "missing": "not in the references: the same 8 level blocks (MD5) as Rtype.tap; rebuilt the same outputs 2026-12-01 from D: copies"
+      "path": "r_type/R-Type (1989)(MCM)(ES)(en)(Side B).tzx"
      }
     ]
    },
@@ -55,8 +53,7 @@
      {
       "name": "R-Type (1988)(Electric Dreams)[+D multiload].tap",
       "md5": "d6139fbb3f7fb6f803b63c2f34a6a9da",
-      "path": "r_type/R-Type (1988)(Electric Dreams)[+D multiload].tap",
-      "missing": "not in the references: the same 8 level blocks (MD5) as Rtype.tap; rebuilt the same outputs 2026-12-01 from D: copies"
+      "path": "r_type/R-Type (1988)(Electric Dreams)[+D multiload].tap"
      }
     ]
    }
