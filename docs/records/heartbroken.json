@@ -134,8 +134,14 @@
   "engine_col": "heartbroken (heartbroken.md)",
   "build": "Heartbroken 1.0, sprite build f205cc01",
   "software": "Zero display errors on archive and death. Archive pace -0.97%, free-running -0.71%, 600 JNext updates +0.82%. All eight trainer combinations reach play.",
-  "hardware": "Untested",
-  "next": "Test the tape patch on a physical Spectrum Next."
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Heartbroken 1.0.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "feasibility": {
   "pacing": {

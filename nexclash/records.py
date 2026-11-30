@@ -37,7 +37,8 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   rebuild         auto args (no recording), rzx used by the build, decisions (stored analysis facts)
                   or {"cmd": "convert"} for plain-only games
   verify          auto args, rzx (recordings verified against), auto_record, minutes (rough cost),
-                  differential false + note for games verified only by analysis
+                  differential false + note for games verified only by analysis; superseded = the build that
+                  replaced this one (also in a rework's verify): still rebuilt (its MD5s), no longer replayed
   outputs         {plain|sprites: {file, md5}} the rebuild must reproduce
   repro           extra builds (old strategies) with their own outputs
   status          STATUS.md columns: title, engine_col, build, software, hardware, next
@@ -590,6 +591,8 @@ def _proof(r):
     v = r.get('verify')
     if not v:
         return 'rebuild only'
+    if v.get('superseded'):
+        return 'rebuild only (superseded by %s)' % v['superseded']
     return 'not differential' if v.get('differential') is False else 'differential'
 
 

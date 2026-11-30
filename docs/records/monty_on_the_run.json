@@ -73,7 +73,7 @@
   "engine_col": "monty_on_the_run (monty_on_the_run.md)",
   "build": "monty_on_the_run_sprites.nex (as published in nxc 1.0: enemies in their own ink and Monty in white as sprites over the two XOR plotters, the attribute painter off; four cheats)",
   "software": "replay IDENTICAL on 61,198 frames (57,105 figure checks, 13.7M pixels); unit cases incl. four CPU speeds; 10 negatives detected",
-  "hardware": "Tang board: loads with automap on, reaches the menu (play through the Sinclair keys 6-0)",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, the text line under the play area is garbled (to be fixed); Tang board: loads with automap on, reaches the menu (play through the Sinclair keys 6-0)",
   "next": "owner play"
  },
  "checks": [
