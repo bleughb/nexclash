@@ -93,8 +93,8 @@
   "engine_col": "dedicated (treasure_island_dizzy.md)",
   "build": "1.5 test copy: rework v15_default (Dizzy bright white); Enhanced v11_enhanced unchanged",
   "software": "verified",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "owner test of the 1.5 test copy (Dizzy series colours, ~/nxc-test)"
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.5 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc 1.5 (ce045ee; checked by the owner in OverSpec 2026-11-30, good). Next: painting sheets for the Dizzy series (owner, 2026-11-30)."
  },
  "checked": {
   "deps": {

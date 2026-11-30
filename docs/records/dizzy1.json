@@ -100,8 +100,8 @@
   "engine_col": "dizzy1 (dizzy_ultimate_cartoon_adventure.md)",
   "build": "1.4 test copy: default as 1.3 (built from main, hook fixes since 1.3); rework series: Enhanced Dizzy from Treasure Island Dizzy",
   "software": "Full 6346-frame replay in both modes; 126/136 unit cases, 15/15 and 22/22 fault controls. Native pace within 2%, sound, five-minute soak and byte-exact real-loader tests in three modes passed.",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "owner test of the 1.4 test copy (Dizzy series colours, ~/nxc-test)"
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.4 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc 1.4 (e81dd7c; checked by the owner in OverSpec 2026-11-30, good). Next: painting sheets for the Dizzy series (owner, 2026-11-30)."
  },
  "checks": [
   "asm2profile:dizzy1_ultimate_cartoon_adventure",

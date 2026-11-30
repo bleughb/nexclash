@@ -103,8 +103,8 @@
   "engine_col": "crystal_kingdom_dizzy_sprites (crystal_kingdom_dizzy.md)",
   "build": "1.3 test copy: the default with a screen-wipe hook (1.2 left the sprites over the game-over screen); rework v13_enhanced: Dizzy from Treasure Island Dizzy (13 of 21 frames), hooks ENHANCED",
   "software": "replay IDENTICAL on 5 walks (42,197 frames, a game over among them), default and Enhanced; unit cases (five routines, window, room drawn, screen wipe, four CPU speeds); 10 negatives detected (12 with Enhanced)",
-  "hardware": "plain runs (the generic converter, before this engine); sprite build: Tang board run",
-  "next": "owner test of the 1.3 test copy (Dizzy series colours, ~/nxc-test)"
+  "hardware": "plain runs (the generic converter, before this engine); sprite build: Tang board run; 1.3 checked by the owner in OverSpec 2026-11-30, fine",
+  "next": "Published as jattree/nxc 1.3 (00beb7e; checked by the owner in OverSpec 2026-11-30, fine). Next: painting sheets for the Dizzy series (owner, 2026-11-30)."
  },
  "checks": [
   "asm2profile:crystal_kingdom_dizzy_sprites"

@@ -89,8 +89,8 @@
   "engine_col": "tid generic (fantasy_world_dizzy.md)",
   "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
   "software": "verified",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "owner test of the 1.3 test copy (Dizzy series colours, ~/nxc-test)"
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc 1.3 (38ea2a2; checked by the owner in OverSpec 2026-11-30, good). Next: painting sheets for the Dizzy series (owner, 2026-11-30)."
  },
  "checked": {
   "deps": {

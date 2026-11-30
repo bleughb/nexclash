@@ -102,8 +102,8 @@
   "engine_col": "tid_mirror (prince_of_the_yolkfolk.md)",
   "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
   "software": "verified (try1.rzx + mirror selftest); 1.3 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped)",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "owner test of the 1.3 test copy (Dizzy series colours, ~/nxc-test); mirror-room RZX"
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, fine",
+  "next": "Published as jattree/nxc 1.3 (b907388; checked by the owner in OverSpec 2026-11-30, fine). Next: painting sheets for the Dizzy series (owner, 2026-11-30). Mirror-room RZX still open."
  },
  "checked": {
   "deps": {
