@@ -2492,7 +2492,7 @@
    "doc": "rick_dangerous_2.md",
    "nex": {
     "plain": "ec9e41fd3bc47d8adb62816261acdf76",
-    "sprites": "7f70ced103b2c4a7a6f91e962bfcc451"
+    "sprites": "6de819ff3cb6e4ec005b660a1ed623fb"
    },
    "proof": "differential",
    "variants": [
@@ -2504,7 +2504,7 @@
      "proof": "differential",
      "nex": {
       "plain": "ec9e41fd3bc47d8adb62816261acdf76",
-      "sprites": "7f70ced103b2c4a7a6f91e962bfcc451"
+      "sprites": "6de819ff3cb6e4ec005b660a1ed623fb"
      }
     }
    ]

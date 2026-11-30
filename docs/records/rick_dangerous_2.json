@@ -128,7 +128,7 @@
   },
   "sprites": {
    "file": "rick_dangerous_2_sprites.nex",
-   "md5": "7f70ced103b2c4a7a6f91e962bfcc451"
+   "md5": "6de819ff3cb6e4ec005b660a1ed623fb"
   }
  },
  "repro": [],
@@ -222,15 +222,15 @@
    "application": "rick_dangerous_2.pace",
    "check": "pace.update-locked",
    "status": "pass",
-   "build": "7f70ced1",
-   "scope": "JNext, 600 updates in lockstep against the build with no sites (same boot), keyboard play from the level's first update: +1.89% all, +1.67% quiet third, +1.46% busy third, worst window +20.4% (u81-100); interrupts taken 43.56 / 44.15 a second; interrupts off 15.8% both; longest interrupt gap 60.8 ms (original 81.0 ms)",
+   "build": "6de819ff",
+   "scope": "JNext, 600 updates in lockstep against the build with no sites (same boot), keyboard play on level 1 (the lightning screen): +0.41% all, +0.37% quiet third, +0.19% busy third, worst window +5.0% (u241-260); interrupts taken 44.12 / 44.15 a second, AY writes 485 / 486; the same updates lose an interrupt in 564 of 586 (153 / 152 lost); longest gap 40 ms both in play, 61 / 81 ms in a death; levels 2-5 from frame 2,000 of each recording (Sinclair keys) measured, not gated: games/rick_dangerous_2.md#status",
    "evidence": "games/rick_dangerous_2.md#status"
   },
   {
    "application": "rick_dangerous_2.flicker",
    "check": "display.frame-layer-capture",
    "status": "pass",
-   "build": "7f70ced1",
+   "build": "6de819ff",
    "scope": "JNext frames 2100-2399: no out-of-step picture, vanished figure or transient; 15-minute soak: no freeze, loop or crash",
    "evidence": "games/rick_dangerous_2.md#status"
   }
@@ -239,8 +239,8 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rick_dangerous_2_hooks.asm": "5d44f37cf89bf34f",
-   "docs/profiles/rick_dangerous_2.json": "066d2634e02974ab",
+   "asm/rick_dangerous_2_hooks.asm": "b3629c10f1cdb745",
+   "docs/profiles/rick_dangerous_2.json": "a5f29f96405faa81",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -261,7 +261,7 @@
    "nexclash/recolour.py": "b97150d677eae013",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
-   "nexclash/rick_dangerous_2.py": "829f55b5a96be0da",
+   "nexclash/rick_dangerous_2.py": "a4f9e2cdf090cb75",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simrun.py": "b9710e765c351772",
@@ -272,7 +272,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "1a00f25d495e6274",
+   "recipe": "17464c5b0943a29c",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
@@ -281,8 +281,8 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rick_dangerous_2_hooks.asm": "5d44f37cf89bf34f",
-   "docs/profiles/rick_dangerous_2.json": "066d2634e02974ab",
+   "asm/rick_dangerous_2_hooks.asm": "b3629c10f1cdb745",
+   "docs/profiles/rick_dangerous_2.json": "a5f29f96405faa81",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -303,7 +303,7 @@
    "nexclash/recolour.py": "b97150d677eae013",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
-   "nexclash/rick_dangerous_2.py": "829f55b5a96be0da",
+   "nexclash/rick_dangerous_2.py": "a4f9e2cdf090cb75",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simrun.py": "b9710e765c351772",
@@ -314,7 +314,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "1a00f25d495e6274",
+   "recipe": "17464c5b0943a29c",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"

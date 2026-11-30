@@ -22,9 +22,11 @@
 ;   kind's: a table by level and graphics slot) and its 32 x 32 4-bit pattern set, built from the game's graphics and
 ;   mask with the cells not shown cleared, uploaded into the half of pattern RAM not on show (skipped when that half
 ;   already holds the same image); the first figure of an update (index 2) drops the records of the last;
-; - at the copier's entry (0x76D4; the displaced LD A,0xFF / LD (0x6A00),A replayed) the commit shows the figures
-;   recorded since the last copy (object i = sprites 4i..4i+3: later objects on top), hides the rest, and drops the
-;   records;
+; - the main loop's wait for its two interrupts (0x7D8B CALL 0x7A53) becomes CALL e_wt: the commit runs in the wait,
+;   in the bottom border before the interrupt that ends it, and shows the figures recorded since the last copy
+;   (object i = sprites 4i..4i+3: later objects on top), hides the rest and drops the records; the copier after the
+;   wait (0x7D8E) runs unhooked, so the time from the interrupt to the walk's interrupts-off draws is the original's
+;   and the same frame interrupts are lost (the music's pace); the copier's other callers (CALL e_cq) commit first;
 ; - a room change scrolls in three passes of 0x77B1, each showing the dirty map from DE (2, 6, then 8 rows on, up or
 ;   down): the hook there shows the recorded figures moved with their composites (cell states derived again for that
 ;   window), records kept;
@@ -67,6 +69,10 @@ V_IDX   EQU 0x400D              ; composite index of the block's first cell
 V_ALLOC EQU 0x400E              ; (2) bit column * 4 + row = the cell got a composite
 V_LEV   EQU 0x4010              ; the level block in memory (0xC20C) at the draw (V_X .. here: the record's inputs)
 EXTSZ   EQU 12
+V_QIX   EQU 0x4012              ; (2) record: the queued draw's object (the game's IX at the draw)
+V_QIY   EQU 0x4014              ; (2) record: its first composite byte (the game's IY)
+V_QN    EQU 0x4016              ; draws queued (QBUF)
+V_QBK   EQU 0x401C              ; (2) record: the queued draw's copy of its block's dirty values
 V_FY0   EQU 0x4018              ; clip: first and last figure row and column
 V_FY1   EQU 0x4019
 V_FX0   EQU 0x401A
@@ -96,6 +102,9 @@ OBJ     EQU 0x4100              ; NOBJ x 16: +0 flags (bit 0 recorded, bit 1 sho
                                 ; +10 the pattern half of its image, +11 1 = kept (not derived) at this commit,
                                 ; +12 1 = derived, its sprites not written yet
 KEYS    EQU 0x4200              ; 26 x 8: half h, object i at KEYS + (h*13+i)*8: the 8-byte key of its slots
+QBUF    EQU 0x4C00              ; QMAX x 32: the draws queued since the last flush: IX, IY, columns, IX+1 .. IX+6, (0xC20C),
+                                ; the block's dirty values at the draw (16: row r, column c at +4r+c)
+QMAX    EQU 32
 BUF     EQU 0x4400              ; 512: patterns P0 (rows 0-15, x 0-15), P1 (x 16-31), P2 (rows 16-31), P3
 HSTK    EQU 0x4700              ; hook stack top (0x0600-0x06FF)
 CELLV   EQU 0x4700              ; 16: cell k*4+r: 0 unused, 1 shown, 2 clipped (no composite, or row 0), 3 off the screen
@@ -114,26 +123,34 @@ rom_start:
 
 ; ---- the masked draw's entry: record the figure, the displaced LD (nn),SP, back ----
         MACRO DRAWHOOK spv, ncol, back
-        ld (spv),sp
-        nextreg 0x52,HP
+        push af                 ; on the game's stack (below its SP: dead; the draw borrows SP after)
+        ld a,0x25
+        in a,(0x3B)             ; NR 7 (every hook and the set-up leave 0x243B on it)
+        nextreg 0x07,3          ; 28 MHz first: what the hook adds to the game's time is kept small (the draws'
+        nextreg 0x52,HP         ; interrupts-off windows decide which frame interrupts the game loses, as the original)
+        and 3
+        ld (V_SPD),a            ; the caller's speed (hlib_speed's latch)
         ld (V_SP),sp
         ld sp,HSTK
-        HLIB_SPEED_IN V_SPD
-        push af
         push bc
         push de
         push hl
-        ei                      ; the record can be interrupted: the game's DI guards the SP borrowing after the hook,
+        ld hl,(V_SP)
+        inc hl
+        inc hl
+        ld (spv),hl             ; the displaced LD (nn),SP: the SP the draw had
+        ei                      ; the queueing can be interrupted: the game's DI guards the SP borrowing after the hook,
         ld a,ncol               ; and the draw ends with EI whatever came before (the handler never touches slot 2)
-        call record
+        call enq                ; the record itself runs at the next flush, out of the walk's time
         di
         pop hl
         pop de
         pop bc
-        pop af
-        HLIB_SPEED_OUT V_SPD
         ld sp,(V_SP)
+        ld a,(V_SPD)
         nextreg 0x52,GP2
+        nextreg 0x07,a
+        pop af
         jp back
         ENDM
 
@@ -165,15 +182,103 @@ e_sh:   DRAWHOOK 0x76D0, 4, 0x75E1
         pop af
         ENDM
 
-; ---- the copier's entry: commit (records dropped), then the displaced LD A,0xFF / LD (0x6A00),A, back ----
-e_cp:   ENTER
-        call iffon              ; the derive, build and upload run with the caller's interrupts: this game paces itself by
-        call cpbody             ; counting them, and a late update's commit can fall anywhere in a frame
+; ---- the copier's callers but the main loop's (CALL e_cq in place of CALL 0x76D4: the room scrolls, the title, the
+; deaths): commit (records dropped), then the copier. The main loop's copier (0x7D8E) runs unhooked: its commit is in
+; the wait before it (e_wl) ----
+e_cq:   ENTER
+        call iffon              ; the derive and the sprite writes run with the caller's interrupts
+        call cpbody
         di
         LEAVE
-        ld a,0xFF
-        ld (0x6A00),a
-        jp 0x76D9
+        jp 0x76D4
+
+; ---- the main loop's wait (0x7D8B CALL e_wt in place of CALL 0x7A53, C = 2 interrupts) ----
+; The commit moves into the wait, to the bottom border before the interrupt that ends it, so the copier after the wait
+; runs unhooked and the update's time up to the walk is the original's: the walk's interrupts-off draws then swallow the
+; same frame interrupts as the original's (the AY music's pace on busy screens; the game counts the same interrupts).
+; e_wt points the loop's LD A,(0x7A60) at e_wl; e_wl gives the loop its LD back after the commit, so the loop's last
+; turns and its exit are the game's own.
+e_wt:   push hl                 ; every register and flag kept
+        ld hl,e_wl
+        ld (0x7A55),hl
+        ld hl,0x7A54
+        ld (hl),0xC3            ; JP e_wl
+        pop hl
+        jp 0x7A53
+
+; e_wl: one turn of the armed loop. Interrupts stay on (the loop's EI): a DI here could swallow the one it waits for.
+; Back at 0x7A57 with A and F as the game's LD leaves them (A the count, F the last CP C's).
+e_wl:   push af                 ; F as the loop's last CP C left it (its LD keeps the flags)
+        ld a,(0x7A60)           ; the displaced LD A,(0x7A60): the count
+        inc a
+        cp c
+        jr c,.no                ; two or more still to come
+        nextreg 0x52,HP
+        ld (V_SP),sp
+        ld sp,HSTK
+        HLIB_SPEED_IN V_SPD
+        push bc
+        push de
+        push hl
+        ld a,(0x7A60)
+        cp c
+        jr nc,.now              ; none to come (the update ran late): now
+        call line
+        ld a,h
+        or a
+        jr nz,.out              ; 256-310: the top border, after the last interrupt: not yet
+        ld a,l
+        cp 192
+        jr c,.out               ; the paper: not yet
+        cp 247
+        jr nc,.out              ; 247: the interrupt is a line away (the next turn finds it counted)
+.now:   call cpbody
+        ld a,0x3A               ; the loop's own LD A,(0x7A60) back
+        ld (0x7A54),a
+        ld hl,0x7A60
+        ld (0x7A55),hl
+        or a                    ; NC: committed
+        jr .lv
+.out:   scf                     ; C: not yet
+.lv:    pop hl
+        pop de
+        pop bc
+        HLIB_SPEED_OUT V_SPD
+        ld sp,(V_SP)
+        nextreg 0x52,GP2
+        jr c,.ny
+        ld a,(0x7A60)           ; the loop is the game's again: A as its LD leaves it
+        jr .af
+.ny:    ld a,c
+        dec a                   ; C - 1: CP C carries, the loop turns back here
+        jr .af
+.no:    dec a                   ; the count (C - 2 or less): the loop turns back here
+.af:    push hl                 ; A into the AF saved at entry, then that F back
+        ld hl,3
+        add hl,sp
+        ld (hl),a
+        pop hl
+        pop af
+        jp 0x7A57
+
+; line: HL = the raster line (NR 0x1E / 0x1F: 0 = the first paper row, the frame interrupt at 248); 0x243B back on
+; NR 7. A, BC lost.
+line:   ld bc,0x243B
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        and 1
+        ld h,a
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        ld a,7
+        out (c),a
+        ret
 
 ; ---- the main loop after the walk (0x7D82 LD A,(0x7A76)): every recorded figure derived (cells, colour, its image into
 ; the half its sprites do not show) before the game waits for its interrupts, which absorbs the time; the commit after the
@@ -187,7 +292,8 @@ e_pr:   ENTER
         ld a,(0x7A76)
         jp 0x7D85
 
-prbody: xor a
+prbody: call flushq             ; the draws queued since the last flush recorded first
+        xor a
         call window
         xor a
 .dl:    ld (V_I),a
@@ -308,7 +414,8 @@ e_go:   ENTER
 
 ; cpbody: every recorded figure derived (cells, colour, image) for the copier's picture, then the commit (records
 ; dropped). In play the copier runs right after the interrupt the game waited for: the build has the frame.
-cpbody: xor a
+cpbody: call flushq             ; the draws queued since the last flush recorded first
+        xor a
         call window
         xor a
 .dl:    ld (V_I),a
@@ -328,7 +435,8 @@ cpbody: xor a
         ld a,1
         jp commit
 
-clsbody: ld hl,OBJ
+clsbody: call flushq             ; the draws queued since the last flush recorded first
+        ld hl,OBJ
         ld b,NOBJ
 .c:     ld (hl),0
         ld a,l
@@ -339,7 +447,10 @@ clsbody: ld hl,OBJ
         jp commit
 
 ; ---- rdbody: DE = the dirty address the pass shows at screen row 1; shift = (DE - 0x6720) / 32 rows ----
-rdbody: ex de,hl
+rdbody: push de
+        call flushq             ; the draws queued since the last flush recorded first
+        pop de
+        ex de,hl
         ld de,0x10000-0x6720
         add hl,de
         ld b,5
@@ -568,8 +679,7 @@ cstate: push de
         ret
 
 ; objidx: IX -> A = object index (walk order), CF clear; CF set = not an object record
-objidx: push ix
-        pop hl
+objidx: ld hl,(V_QIX)
         ld a,h
         cp 0x9B
         jr nz,.lists
@@ -621,36 +731,175 @@ objidx: push ix
         ret
 
 ; ---- record: A = columns; IX = the object, IY = its block's first composite byte + (y AND 7) ----
-record: ld (V_COLS),a
+; enq: queue a draw (A = 3 aligned, 4 shifted; IX the object, IY its first composite byte) for the next flush; a full
+; queue is flushed first. A, F, BC, DE, HL lost.
+enq:    ld c,a
+        ld a,(V_QN)
+        cp QMAX
+        jr c,.room
+        push bc
+        call flushq
+        pop bc
+        xor a
+.room:  ld l,a
+        inc a
+        ld (V_QN),a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,QBUF
+        add hl,de
+        ex de,hl                ; DE = the entry
+        push ix
+        pop hl
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        inc de
+        push hl
+        push iy
+        pop hl
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        pop hl
+        inc hl
+        ldi                     ; IX+1 .. IX+6
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ld a,(0xC20C)
+        ld (de),a
+        inc de
+        ; the block's dirty values now: a later figure can give its cells new indices before the flush
+        ld a,(ix+2)
+        and 0xF8
+        ld l,a
+        ld a,(ix+3)
+        and 1
+        ld h,a
+        add hl,hl
+        add hl,hl               ; (y AND 0x1F8) x 4
+        ld a,(ix+1)
+        rrca
+        rrca
+        rrca
+        and 31
+        or l
+        ld l,a
+        ld bc,0x6600
+        add hl,bc               ; the first cell's dirty address (as setbase)
+        ldi
+        ldi
+        ldi
+        ldi
+        ld bc,28
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        ldi
+        ld bc,28
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        ldi
+        ld bc,28
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        ldi
+        ret
+
+; flushq: every queued draw recorded, in the game's order. A, F, BC, DE, HL lost.
+flushq: ld a,(V_QN)
+        or a
+        ret z
+        ld b,a
+        ld hl,QBUF
+.f:     push bc
+        push hl
+        call record
+        pop hl
+        ld de,32
+        add hl,de
+        pop bc
+        djnz .f
+        xor a
+        ld (V_QN),a
+        ret
+
+; record: one queued draw (HL = its entry): the object, its cells that got a composite, the record's inputs kept
+record: push hl
+        ld de,12
+        add hl,de
+        ld (V_QBK),hl
+        pop hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (V_QIX),de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (V_QIY),de
+        ld a,(hl)
+        inc hl
+        ld (V_COLS),a
+        push hl
         call objidx
+        pop hl
         jr nc,.ok
         ld hl,V_DROP
         inc (hl)
         ret
 .ok:    ld (V_I),a
-        ld a,(ix+1)
+        ld a,(hl)               ; IX+1
+        inc hl
         ld (V_X),a
-        ld l,(ix+2)
-        ld h,(ix+3)
-        ld (V_Y),hl
-        ld e,(ix+4)
-        ld d,(ix+5)
-        ld (V_G),de
-        ld a,(ix+6)
+        ld e,(hl)               ; IX+2, IX+3
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (V_Y),de
+        ld a,(hl)               ; IX+4, IX+5
+        inc hl
+        ld (V_G),a
+        ld a,(hl)
+        inc hl
+        ld (V_G+1),a
+        ld a,(hl)               ; IX+6
+        inc hl
         rlca
         and 1
         ld (V_MIR),a
-        ld a,(0xC20C)
+        ld a,(hl)               ; (0xC20C) at the draw
         ld (V_LEV),a
-        ld a,l
+        ld a,e
         and 4
         ld a,3
         jr z,.r3
         inc a
 .r3:    ld (V_ROWS),a
         ; first index = (IY - (y AND 7) - 0x5DF0) / 8
-        push iy
-        pop hl
+        ld hl,(V_QIY)
         ld a,(V_Y)
         and 7
         ld e,a
@@ -680,6 +929,7 @@ record: ld (V_COLS),a
 .same:  xor a
         call window
         call setbase
+        ld hl,(V_QBK)           ; the block's dirty values as the draw saw them
         ; the cells that got a composite (dirty entry = the cell's index), column by column as the game numbers them
         ld de,0
         call mask1
@@ -700,7 +950,7 @@ record: ld (V_COLS),a
         ld (V_CUR),a
         call masknext
         push de
-        ld de,32
+        ld de,4                 ; the next row of the copy
         add hl,de
         pop de
         inc b
@@ -1699,6 +1949,9 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         dec d
         jr nz,.cs
         nextreg 0x15,0x01       ; sprites on, over the ULA, sprite 127 on top
+        ld bc,0x243B            ; 0x243B on NR 7: the draw hooks read the caller's speed from 0x253B alone
+        ld a,7
+        out (c),a
         ret
 spec:   ds 16                   ; the 16 banks' figure colours (RRRGGGBB), written by rick_dangerous_2.py
 setup_end:

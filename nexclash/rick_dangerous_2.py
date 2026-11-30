@@ -6,9 +6,11 @@ docs/profiles/rick_dangerous_2.json, `python tools/asm2profile.py rick_dangerous
 
 The renderer is Rick Dangerous's at other addresses (the game composes figures into private composite cells and a
 copier puts the dirty cells on the screen), so the method is that engine's: the seven stores of the masked draw become
-loads (same T-states), the composites keep the scenery, each figure is recorded at the draw's entry (pattern set built
-from the game's graphics and mask, cells the copier will not show cleared) and the recorded figures are shown at the
-copier's entry. New here: a figure's colour is its kind's (a table by level and graphics slot, COLOURS), the room
+loads (same T-states), the composites keep the scenery, each figure is queued at the draw's entry (with its block's
+dirty values) and recorded and derived after the walk (pattern set built from the game's graphics and mask, cells the
+copier will not show cleared), and the figures are shown in the main loop's wait for its interrupts, in the bottom
+border before the copier (the copier's other callers commit first): the time the hooks add before the walk's
+interrupts-off draws stays small, so the same frame interrupts are lost as in the original (the AY music). New here: a figure's colour is its kind's (a table by level and graphics slot, COLOURS), the room
 change's three scroll passes (0x77B1) show the figures moved with their composites, and the level loader's CALL serves
 the level from the build's pages.
 
@@ -18,8 +20,10 @@ machine does not count the hooks' instruction fetches (a site's JP counts as the
 so interrupts land at the same game instruction in both. At every frame end the registers (all but R, T) and all RAM
 but the screen bitmap and the composite cells must be equal; at every copier return the original's screen bitmap must
 equal the patched ULA under the sprites (a sprite's body pixel over an original ink pixel, its black line over an
-original paper pixel, elsewhere the ULA bit unchanged) and each shown figure's palette bank must be its model colour;
-no draw store may write in the patched machine.
+original paper pixel, elsewhere the ULA bit unchanged) and each shown figure's palette bank must be its model colour
+(not at a frame end in the main loop's wait: the build has committed there, the original's copier has not run yet);
+no draw store may write in the patched machine. The wait's loop is armed at run time (WAIT_LD): its JP counts as the
+LD it replaces, and its three bytes are the build's while armed.
 """
 import collections
 import hashlib
@@ -53,23 +57,29 @@ LEVEL_WANTED = 0x7EF1           # the level the game plays
 # the seven stores of the masked draw: LD (IY+d),A (FD 77 d) -> LD A,(IY+d) (FD 7E d)
 STORES = (0x749B, 0x74A3, 0x74AB, 0x76AD, 0x76B6, 0x76BE, 0x76C6)
 DRAW_STORE_PCS = tuple(a - 1 for a in STORES)
-SITES_ORIG = {0x7443: 'ed73b374', 0x75DD: 'ed73d076', 0x76D4: '3eff32006a', 0x77B1: 'd9112040', 0x7A61: '210040',
-              0x7CD8: 'cd0c84', 0x7E2C: 'cd8589', 0x7D82: '3a767a'}
-SITE_SYM = {0x7443: 'e_al', 0x75DD: 'e_sh', 0x76D4: 'e_cp', 0x77B1: 'e_rd', 0x7A61: 'e_cl', 0x7CD8: 'e_lv', 0x7E2C: 'e_go',
-            0x7D82: 'e_pr'}
-SITE_OPCODE = {0x7CD8: 0xCD, 0x7E2C: 0xCD}  # a CALL site keeps its opcode (the rest: JP)
-# the site's JP counts as the original instructions it replaces (RZX fetches): LD (nn),SP = 2; LD A,n + LD (nn),A = 2;
-# EXX + LD DE,nn = 2
-SITE_FETCH = {0x7443: 2, 0x75DD: 2, 0x76D4: 2, 0x77B1: 2, 0x7A61: 1, 0x7CD8: 1, 0x7E2C: 1, 0x7D82: 1}
-SITE_BACK = {0x7443: 0x7447, 0x75DD: 0x75E1, 0x76D4: 0x76D9, 0x77B1: 0x77B5, 0x7A61: 0x7A64, 0x7CD8: 0x7CDB,
-             0x7E2C: 0x8985, 0x7D82: 0x7D85}
-LEVEL_CALL = 0x7CD8             # the lockstep replay ends here: the rest is the tape load (notape_check)
 COPIER_CALLS = (0x7901, 0x7961, 0x7968, 0x7D8E, 0x8153, 0x82E7, 0x8319, 0x8AE0, 0x8B30, 0x8B37)   # CALL 0x76D4
+MAIN_COPY = 0x7D8E              # the main loop's copier call: unhooked (its commit runs in the wait before it, e_wl)
+WAIT_CALL = 0x7D8B              # the main loop's CALL 0x7A53 (C = 2): CALL e_wt
+WAIT_LD = 0x7A54                # the wait loop's LD A,(0x7A60): e_wt makes it JP e_wl, e_wl puts it back after the commit
+SITES_ORIG = {0x7443: 'ed73b374', 0x75DD: 'ed73d076', 0x77B1: 'd9112040', 0x7A61: '210040',
+              0x7CD8: 'cd0c84', 0x7E2C: 'cd8589', 0x7D82: '3a767a', WAIT_CALL: 'cd537a'}
+SITE_SYM = {0x7443: 'e_al', 0x75DD: 'e_sh', 0x77B1: 'e_rd', 0x7A61: 'e_cl', 0x7CD8: 'e_lv', 0x7E2C: 'e_go',
+            0x7D82: 'e_pr', WAIT_CALL: 'e_wt'}
+SITE_OPCODE = {0x7CD8: 0xCD, 0x7E2C: 0xCD, WAIT_CALL: 0xCD}  # a CALL site keeps its opcode (the rest: JP)
+# the site's JP counts as the original instructions it replaces (RZX fetches): LD (nn),SP = 2; EXX + LD DE,nn = 2
+SITE_FETCH = {0x7443: 2, 0x75DD: 2, 0x77B1: 2, 0x7A61: 1, 0x7CD8: 1, 0x7E2C: 1, 0x7D82: 1, WAIT_CALL: 1}
+SITE_BACK = {0x7443: 0x7447, 0x75DD: 0x75E1, 0x77B1: 0x77B5, 0x7A61: 0x7A64, 0x7CD8: 0x7CDB,
+             0x7E2C: 0x8985, 0x7D82: 0x7D85, WAIT_CALL: 0x7A53}
+for _a in COPIER_CALLS:         # the copier's other callers: CALL e_cq (commit, then on to the copier)
+    if _a != MAIN_COPY:
+        SITES_ORIG[_a], SITE_SYM[_a], SITE_OPCODE[_a], SITE_FETCH[_a], SITE_BACK[_a] = 'cdd476', 'e_cq', 0xCD, 1, 0x76D4
+COMMIT_SITES = (WAIT_CALL, 0x77B1) + tuple(a for a in COPIER_CALLS if a != MAIN_COPY)   # sites whose hooks commit
+LEVEL_CALL = 0x7CD8             # the lockstep replay ends here: the rest is the tape load (notape_check)
 PASS_CALLS = (0x78C3, 0x78D5, 0x78E7, 0x7923, 0x7935, 0x7947)                                  # CALL 0x77B1
 COPY_RETURNS = {a + 3 for a in COPIER_CALLS + PASS_CALLS}
 NO_PICTURE = ((0x76D4, 0x7755), (0x77B1, 0x783F), (0x7A61, 0x7A76))   # a frame ending inside a copy or the clear: the
                                                                      # ULA is half written (no frame-end picture check)
-PAIR_SITES = (0x76D4, 0x77B1)   # replace two 1-fetch instructions: a frame can end between them
+PAIR_SITES = (0x77B1,)         # replaces two 1-fetch instructions: a frame can end between them
 INTERIORS = tuple(a + k for a, o in SITES_ORIG.items() for k in range(1, len(o) // 2))
 FRAME_PICTURE = 2                   # every 2nd frame end with no copier return: the picture checked
 # A frame can end inside the figure walk (its cell copies and the draw) or a copy of composite cells: A / F then hold a
@@ -372,13 +382,16 @@ def build(z80, levels, out, name, say=print):
 # Lockstep verification
 # ---------------------------------------------------------------------------------------------
 
+LINE_SIM = 200                  # the raster line NR 0x1E / 0x1F read as in the simulators (192-246: e_wl's window)
+
+
 class NextState:
     """The Next as the hooks drive it: NextRegs (NR 7 read back as the hardware composes it), the pattern port
     (0x303B selects, 0x5B writes on) and the attribute port (0x57: attribute 4 only when attribute 3 bit 6 is set)."""
 
     def __init__(s):
         s.nr = {7: 0}
-        s.sel = 0
+        s.sel = 7                   # the set-up leaves 0x243B on NR 7
         s.pat = bytearray(16384)
         s.patp = 0
         s.attr = bytearray(640)
@@ -393,6 +406,8 @@ class NextState:
     def read(s, port):
         if port == 0x243B:
             return s.sel
+        if s.sel in (0x1E, 0x1F):   # the raster line: the bottom border (no raster here: e_wl commits at once)
+            return 0 if s.sel == 0x1E else LINE_SIM
         v = s.nr.get(s.sel, 0)
         return (v & 3) << 4 | (v & 3) if s.sel == 0x07 else v
 
@@ -684,7 +699,7 @@ def _run_frame(sim, tr, fc, patched, on_pc=None, stop_pc=None):
             on_pc(pc)
         op = mem[pc]
         last = pc
-        if patched and pc in SITE_FETCH:
+        if patched and (pc in SITE_FETCH or (pc == WAIT_LD and op == 0xC3)):    # WAIT_LD: armed by e_wt
             t0 = R[25]
             HOOK_SP[0] = R[12]
             ops[op]()
@@ -696,7 +711,7 @@ def _run_frame(sim, tr, fc, patched, on_pc=None, stop_pc=None):
                     raise RuntimeError('hook at site 0x%04X did not return (PC 0x%04X)' % (pc, R[24]))
             HOOK_T[pc] += R[25] - t0
             HOOK_T[pc, 'n'] += 1
-            fc -= SITE_FETCH[pc]
+            fc -= SITE_FETCH.get(pc, 1)
             continue
         if op == 0xDD or op == 0xFD:
             r0 = R[15]
@@ -845,10 +860,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixel_every=1):
             else:
                 c['site %04X' % pc] += 1
                 shows = any(pmem.state[0x100 + 16 * i] & 1 for i in range(NOBJ))    # a commit with figures recorded
-                if collect and (shows or pc not in (0x76D4, 0x77B1)) and sum(1 for st in states if st[0] == pc) < collect:
+                if collect and (shows or pc not in COMMIT_SITES) and sum(1 for st in states if st[0] == pc) < collect:
                     states.append((pc, list(PR), [list(b) for b in pmem.banks], pmem.o7ffd, list(pmem.state), ns.copy()))
     ow, pw = OWatch(), PWatch()
     site_bytes = {_bank_of(a + k) for a, old, new in patch.sites for k in range(len(new))}
+    site_bytes |= {_bank_of(WAIT_LD + k) for k in range(3)}     # the wait loop's LD while e_wt has it armed
     frame = 0
     carry = 0
     total = sum(len(r.frames) for r in recs)
@@ -896,8 +912,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixel_every=1):
                 _picture(c, fail, frame, oscr, pscr, pns, model, pcache, frozen[0], stamp)
             # a frame end with no copier return in it, outside a copy or the clear: the picture again (screens the copier
             # does not draw: the menus, the level text, the ending)
-            if not split and not ended and not events and not any(lo <= OR[24] < hi for lo, hi in NO_PICTURE) \
-                    and frame % FRAME_PICTURE == 0:
+            # (not in the main loop's wait: the build commits there, before the original's copier draws the picture)
+            in_wait = 0x7A53 <= OR[24] < 0x7A60 and omem[OR[12]] | omem[(OR[12] + 1) & 0xFFFF] << 8 == MAIN_COPY
+            c['frame ends in the main loop\'s wait (the build commits there: no picture)'] += in_wait and not events
+            if not split and not ended and not events and not in_wait \
+                    and not any(lo <= OR[24] < hi for lo, hi in NO_PICTURE) and frame % FRAME_PICTURE == 0:
                 c['frame-end pictures'] += 1
                 _picture(c, fail, frame, list(omem.banks[5][0:6144]), list(pmem.banks[5][0:6144]), ns, shown_model, pcache,
                          frozen[0], (wstamp, kc[0]))
@@ -1075,7 +1094,7 @@ def negative_patches(patch):
         ('the mirror ignored', _patched_rom(patch, [(b'\x3A' + sb['V_MIR'].to_bytes(2, 'little') + b'\xB7\x20', 4, b'\x00\x00')]), None),
         ('one colour for every figure', _at_sym(patch, 'bank', b'\x3E\x00\xC9'), 'figure colour differs from the model!'),
         ('the image cache never misses', _keycmp_never_misses(patch), None),
-        ('the caller\'s speed not given back', _patched_rom(patch, [(b'\xED\x92\x07\xF1\xED\x7B' + sb['V_SP'].to_bytes(2, 'little') + b'\xED\x91\x52' + bytes([GP2]) + b'\xC3\x47\x74', 0, b'\x00\x00\x00')]),
+        ('the caller\'s speed not given back', _patched_rom(patch, [(b'\xED\x92\x07\xF1\xC3\x47\x74', 0, b'\x00\x00\x00')]),
          'CPU speed left changed!'),
         ('a room pass does not move the figures', _patched_rom(patch, [(b'\x10\xFA\x7D\xCD', 2, b'\xAF')]), None),
         ('row 0 not clipped', _patched_rom(patch, [(b'\xD1\x3E\x02\xD8', 3, b'\x00')]), None),
@@ -1154,6 +1173,29 @@ def _run_hook(sim, limit=4000000):
     return R[24] == SITE_BACK[start]
 
 
+def _run_commit(sim, limit=4000000):
+    """_run_hook, but from the main loop's wait (CALL e_wt): e_wt, the loop's EI, then one armed turn with one interrupt
+    still to come (e_wl commits: the simulators read the raster as the bottom border) -> True when it lands on the
+    loop's CP C with the loop's own LD back."""
+    R, mem, ops = sim.registers, sim.memory, sim.opcodes
+    if R[24] != WAIT_CALL:
+        return _run_hook(sim, limit)
+    if not _run_hook(sim, limit):
+        return False
+    mem[0x7A60] = (R[3] - 1) & 0xFF
+    ops[mem[R[24]]]()                       # EI
+    if R[24] != WAIT_LD or mem[WAIT_LD] != 0xC3:
+        return False
+    ops[mem[R[24]]]()                       # JP e_wl
+    n = 0
+    while R[24] < 0x4000:
+        ops[mem[R[24]]]()
+        n += 1
+        if n > limit:
+            return None
+    return R[24] == 0x7A57 and mem[WAIT_LD] == 0x3A
+
+
 def _shown(ns):
     return sum(1 for n in range(4 * NOBJ) if ns.attr[5 * n + 3] & 0x80)
 
@@ -1161,7 +1203,7 @@ def _shown(ns):
 def _after_commit(patch, st):
     """The NextState after a captured copier state's commit."""
     sim, mem, ns = _restore(patch, st)
-    _run_hook(sim)
+    _run_commit(sim)
     return ns
 
 
@@ -1181,7 +1223,7 @@ def unit_tests(patch, states):
             for speed in (0, 1, 2, 3):
                 sim, mem, ns = _restore(patch, st)
                 ns.nr[7] = speed
-                ok = _run_hook(sim)
+                ok = _run_commit(sim)
                 c['speed cases'] += 1
                 if not ok:
                     c['hook did not return to its site\'s next instruction!'] += 1
@@ -1195,12 +1237,12 @@ def unit_tests(patch, states):
                     ref = got
                 elif got != ref:
                     c['result depends on the CPU speed!'] += 1
-    cps = by.get(0x76D4, [])[:3]
+    cps = by.get(WAIT_CALL, [])[:3]
     for st in cps:
         sim, mem, ns = _restore(patch, st)
         for a in range(0x6600, 0x6B00):
             mem.banks[5][a - 0x4000] = 1            # what 0x8969 leaves: every cell restored from its tile
-        if not _run_hook(sim):
+        if not _run_commit(sim):
             c['hook did not return to its site\'s next instruction!'] += 1
             continue
         c['dirty-reset cases'] += 1
@@ -1208,7 +1250,7 @@ def unit_tests(patch, states):
             c['a figure shown after a dirty-map reset!'] += 1
     for st in cps:                                    # the screen clear after a commit that shows figures
         sim, mem, ns = _restore(patch, st)
-        if not _run_hook(sim):
+        if not _run_commit(sim):
             c['hook did not return to its site\'s next instruction!'] += 1
             continue
         shown = _shown(ns)
@@ -1227,7 +1269,7 @@ def unit_tests(patch, states):
         for lev in range(1, 6):
             for speed in (0, 3):
                 sim, mem, ns = _restore(patch, st)
-                if not _run_hook(sim):
+                if not _run_commit(sim):
                     c['hook did not return to its site\'s next instruction!'] += 1
                     continue
                 shown = _shown(ns)
@@ -1386,7 +1428,8 @@ def auto(a, z80, name, out, say):
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     say('Game      : %s' % name)
     say('Engine    : rick_dangerous_2 (Rick Dangerous\'s renderer: draw stores turned into loads; figures as 4-bit '
-        'sprites in their kind\'s colour, recorded at the draw, shown at the copier; levels from memory, no tape messages)')
+        'sprites in their kind\'s colour, queued at the draw, derived after the walk, shown in the wait before the '
+        'copier; levels from memory, no tape messages)')
     levels = level_blocks(os.path.join(os.path.dirname(os.path.abspath(z80)), SIDE_B))
     plain, spr, bad = build(z80, levels, out, name, say)
     ok = not bad
