@@ -400,6 +400,28 @@
     }
    ]
   },
+  "54806bd3eb71452ae2342a5d034ac015": {
+   "game": "BraveStarr",
+   "doc": "bravestarr.md",
+   "nex": {
+    "plain": "501885aeb33805e4ad66ec9b77cd38da",
+    "sprites": "be574f299977ab6a30192e916d35136b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bravestarr",
+     "game": "BraveStarr",
+     "doc": "bravestarr.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "501885aeb33805e4ad66ec9b77cd38da",
+      "sprites": "be574f299977ab6a30192e916d35136b"
+     }
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -1536,6 +1558,28 @@
     }
    ]
   },
+  "87f938a8549d43f723bb63bfd3e9af55": {
+   "game": "Impossamole",
+   "doc": "impossamole.md",
+   "nex": {
+    "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+    "sprites": "5f705c8398ed2c168792661d1b4edf21"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "impossamole",
+     "game": "Impossamole",
+     "doc": "impossamole.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+      "sprites": "5f705c8398ed2c168792661d1b4edf21"
+     }
+    }
+   ]
+  },
   "fc8e7535fc42afb60c12625b5fdfd064": {
    "game": "The Incredible Shrinking Fireman",
    "doc": "incredible_shrinking_fireman-add-OPUS.md",
@@ -1970,6 +2014,30 @@
      "nex": {
       "plain": "6d489652889fcfbadb7980c4fe92806e",
       "sprites": "f28fbbc0e861c5aebcfd47b9de583837"
+     }
+    }
+   ]
+  },
+  "3a40c5f27fb88a7f36553d75e059d732": {
+   "game": "Moley Christmas",
+   "doc": "moley_christmas.md",
+   "nex": {
+    "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+    "sprites": "d9d24db1042374a3647a28c55a787774",
+    "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "moley_christmas",
+     "game": "Moley Christmas",
+     "doc": "moley_christmas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+      "sprites": "d9d24db1042374a3647a28c55a787774",
+      "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
      }
     }
    ]
@@ -2895,6 +2963,38 @@
     }
    ]
   },
+  "4043b03c0cd83a6efc95f597393f4873": {
+   "game": "Super Tank Simulator",
+   "doc": "super_tank_simulator.md",
+   "nex": {
+    "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+    "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+    "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+    "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+    "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+    "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+    "option_level2": "89325a0687863f61889a30f271d54065"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "super_tank_simulator",
+     "game": "Super Tank Simulator",
+     "doc": "super_tank_simulator.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+      "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+      "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+      "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+      "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+      "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+      "option_level2": "89325a0687863f61889a30f271d54065"
+     }
+    }
+   ]
+  },
   "1895877d638a4a5f37a9402bed18f59a": {
    "game": "Target Renegade (128K)",
    "doc": "target_renegade.md",
@@ -2978,6 +3078,30 @@
       "plain": "40e4041f450f383f993cb1b230d403f2",
       "sprites": "c2f5da785e7019deaefffc79fbe56b61",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     }
+    }
+   ]
+  },
+  "50c665e674e5831125889f5e89ff2eec": {
+   "game": "Trantor - The Last Stormtrooper",
+   "doc": "trantor.md",
+   "nex": {
+    "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+    "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+    "loading": "ef270e801843d826eac56bf41afbc7d8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "trantor",
+     "game": "Trantor - The Last Stormtrooper",
+     "doc": "trantor.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+      "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+      "loading": "ef270e801843d826eac56bf41afbc7d8"
      }
     }
    ]

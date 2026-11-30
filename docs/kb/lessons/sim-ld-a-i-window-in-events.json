@@ -1,0 +1,32 @@
+{
+ "id": "lesson.sim-ld-a-i-window-in-events",
+ "kind": "pitfall",
+ "claim": "A per-event verifier run without interrupts must close SkoolKit's LD A,I window (int_active 0): a hook entered in a frame's first 32 T reads IFF as off twice and seems to lose it.",
+ "limit": "Only the verifier's model; on the machine the interrupt is taken between the two reads.",
+ "evidence": [
+  {
+   "game": "games/super_tank_simulator.md",
+   "text": "3 of 12,942 plot events entered in a frame's first 32 T returned IFF off in the patched run; with int_active 0 in the event simulators all agree.",
+   "quote": "they began within a frame's first 32 T, where",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "48K",
+  "interrupts": "on"
+ },
+ "next_check": "hooklib's verifier helpers could set int_active 0 on every event simulator they build.",
+ "words": [
+  "LD A,I",
+  "IFF",
+  "int_active",
+  "SkoolKit",
+  "verifier",
+  "interrupt window",
+  "NMOS"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
