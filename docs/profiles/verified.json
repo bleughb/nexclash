@@ -1270,6 +1270,28 @@
     }
    ]
   },
+  "eabd89a2fd007bccfd3dddb7aecf558b": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "7edf42d593bfdfab3f93c2939570314b",
+    "sprites": "f205cc013390f38571ab188dcef8a70e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "heartbroken",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7edf42d593bfdfab3f93c2939570314b",
+      "sprites": "f205cc013390f38571ab188dcef8a70e"
+     }
+    }
+   ]
+  },
   "07bfa8f74d60a53ab64e5b092ffd6cca": {
    "game": "Heartland",
    "doc": "heartland.md",
