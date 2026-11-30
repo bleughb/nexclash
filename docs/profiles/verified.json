@@ -2142,6 +2142,28 @@
     }
    ]
   },
+  "632999640fb999ab04a9326708117487": {
+   "game": "Match Day II",
+   "doc": "match_day_2.md",
+   "nex": {
+    "plain": "18789c671a998d3c79ce652269f18a59",
+    "sprites": "2feebffefc0f0b298d4055471a910806"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "match_day_2",
+     "game": "Match Day II",
+     "doc": "match_day_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "18789c671a998d3c79ce652269f18a59",
+      "sprites": "2feebffefc0f0b298d4055471a910806"
+     }
+    }
+   ]
+  },
   "3ed7616a0f06647a0a97e0027291d897": {
    "game": "Metabolis",
    "doc": "metabolis.md",
