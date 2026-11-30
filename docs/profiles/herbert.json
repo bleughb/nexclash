@@ -3,6 +3,10 @@
   "publisher": "Mikro-Gen, 1985",
   "target": "Herbert's Dummy Run (1985)(Mikro-Gen).z80",
   "md5": "b5570016396fc2ec823da33a2a095ba3",
+  "signature": {
+    "addr": 36003,
+    "bytes": "d9f5ed73a99d6f2600292929292931b0f439f93aa49d47e6"
+  },
   "family": "Mikro-Gen stack-fed plotters and clean linear room buffer",
   "colours": {
     "40124": 15,
