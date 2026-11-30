@@ -27,9 +27,9 @@
    },
    {
     "name": "Batman_PAINTING_SPRITES.png",
-    "path": "batman/1.3/Batman_PAINTING_SPRITES_owner_2026-11-29.png",
-    "md5": "2f28d7ad0108166971b00261ca810c93",
-    "role": "Owner-approved 1.3 painting, 2026-11-29"
+    "path": "batman/1.3/doorways/Batman_PAINTING_SPRITES_painted.png",
+    "md5": "006a3d9c4e1677c81ade69fc0b922e6d",
+    "role": "Doorway and room-piece cleanup of the owner painting, 2026-11-29"
    },
    {
     "name": "Batman_PAINTING_SPRITES_layout.json",
@@ -39,14 +39,14 @@
    },
    {
     "name": "batman-target.pictures",
-    "path": "batman/1.3/batman-target.pictures",
-    "md5": "fb47e9a3f292a5beaf90da086f562ccc",
+    "path": "batman/1.3/doorways/batman-target.pictures",
+    "md5": "762f896feb4d51f8d5567b6ab075a9ca",
     "role": "Independent update picture hashes for the player recording"
    },
    {
     "name": "batman1.pictures",
-    "path": "batman/1.3/batman1.pictures",
-    "md5": "1b1fbe7bb8a22f0be4a8991c5caf197c",
+    "path": "batman/1.3/doorways/batman1.pictures",
+    "md5": "7583111419417eb072f28a5ebf6f9cca",
     "role": "Independent update picture hashes for the archive recording"
    }
   ],
@@ -113,11 +113,11 @@
   },
   "enhanced": {
    "file": "Batman_enhanced.nex",
-   "md5": "ee705aa07e91ac41faf80a95a4c231e1"
+   "md5": "3608b680e7dd95453e2734b2b3337377"
   },
   "enhanced_loading": {
    "file": "Batman_enhanced_loading.nex",
-   "md5": "b049a5119e1e195a18c09718165becc3"
+   "md5": "3382e888d7047f2d31927cdf80e69256"
   }
  },
  "repro": [],
@@ -179,10 +179,10 @@
  "status": {
   "title": "Batman",
   "engine_col": "batman (batman.md)",
-  "build": "Batman 1.3, original display by default, owner-painted Enhanced colours, Ocean tape and two cheats",
+  "build": "Batman 1.3, original display by default, repainted Enhanced doorways and room pieces, Ocean tape and two cheats",
   "software": "The 1.3 artwork is covered by both recorded routes, the 300-frame flicker check and all 16 loader selections.",
-  "hardware": "Owner played 1.2 on a physical Next and reported good results. The 1.3 painting awaits hardware review.",
-  "next": "Review the 1.3 colours on a physical Next"
+  "hardware": "Owner played 1.2 on a physical Next. The cleaned 1.3 painting awaits hardware review.",
+  "next": "Play the two stone doorways in the starting room on a physical Next"
  },
  "results": [
   {
@@ -229,7 +229,7 @@
    "check": "painted pictures",
    "status": "pass",
    "scope": "Two full recordings",
-   "note": "Compare room, XYZ, Layer 2 enable, palette, Layer 2 indices and ULA at all 23,245 updates against the 1.3 painting.",
+   "note": "Match room, XYZ and complete pictures at all 23,245 updates. In OverSpec, match doorway graphics in both orientations and all 33 owner-edited pixels.",
    "evidence": "games/batman.md#batman-13-release-checks",
    "application": "batman.plots"
   },
@@ -323,7 +323,7 @@
    "tools/probes/batman_replay.c": "a45f0da2d9410224",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d721bb82a4c9ce09",
+   "recipe": "56a063fe39a43190",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-29"
@@ -371,7 +371,7 @@
    "tools/probes/batman_replay.c": "a45f0da2d9410224",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d721bb82a4c9ce09",
+   "recipe": "56a063fe39a43190",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-29"

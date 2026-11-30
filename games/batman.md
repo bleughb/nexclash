@@ -122,19 +122,19 @@ The assembled NXC loader on a simulated 1 MB Next produced the expected files fo
 
 ## Batman 1.3 release checks
 
-The record stages the approved PNG from `batman/1.3/` as `Batman_PAINTING_SPRITES.png` beside the snapshot. Use the build and upgrade commands above with the 1.2 layout and the approved tape NXC. The same reference folder holds the new picture hashes for both recordings.
+The cleaned sheet has SHA-256 `7def812f6c5142979157f6f1c308667d6feb60cc324b39d9f292d29ffc61099e`. The record stages it as `Batman_PAINTING_SPRITES.png` from `batman/1.3/doorways/`, which also holds both picture references. Use the build commands above, the 1.2 layout and the approved tape NXC.
 
-All 45,680 opaque sheet pixels imported exactly. The 20,342 changed pixels in 82 graphics account for all 40,684 changed NEX bytes, one per orientation. Batman's eight frames, game code, renderer, timing and Ocean loading picture match 1.2.
+In room 8A40, three limestone tones follow the faces and inner edges of arches 0A and 0B. Beam 5F uses the same stone. The cleanup covers 14 doorway pictures and 16 other room pieces. All 45,680 opaque pixels imported exactly. The 8,509 source pixels changed from the first 1.3 painting account for all 17,018 changed bytes in each Enhanced NEX, one per orientation.
 
-| 1.3 output | MD5 |
+| 1.3 doorway cleanup output | MD5 |
 |---|---|
-| Enhanced NEX | `ee705aa07e91ac41faf80a95a4c231e1` |
-| Enhanced NEX with loading picture | `b049a5119e1e195a18c09718165becc3` |
-| Batman.nxc, 67,957 bytes | `4709ae857db0561196aee7cd0c19d21f` |
+| Enhanced NEX | `3608b680e7dd95453e2734b2b3337377` |
+| Enhanced NEX with loading picture | `3382e888d7047f2d31927cdf80e69256` |
+| Batman.nxc, 64,156 bytes | `27f55b303691df7dffddb51564afbb25` |
 
-The assembled loader rebuilt all 16 selections. OverSpec displayed the Ocean picture while patching. Across 118 archive rooms and all 90 graphics, the painter found zero wrong or stale pixels. The release matched all 23,245 update pictures and positions across both recordings. The 300-frame flicker check found no transients, vanished figures, attribute reversals or out-of-step frames.
+All 16 loader selections rebuilt. Seven OverSpec rooms matched 27,566 opaque pixels on 48 complete placements. Equipment 32 in A740 and bench 59 in 5C60 showed all 33 owner edits. The registered play-test crop traced every changed pixel to the arches. Room 8940 showed both pieces in both orientations.
 
-From the delivered NXC menu, six native screenshots matched 26,272 opaque sheet pixels on 46 complete placements, including five enemy graphics and two Batcraft parts. Room A740 shows all seven owner edits on equipment 0x32. In room 5C60, six benches each show all 26 edits on fixture 0x59. The debugger selected rooms and recorded player coordinates through the normal room-entry code.
+The independent painter found zero wrong or stale pixels across 118 archive rooms and all 90 graphics. Both recordings check pictures and positions at all 23,245 updates. The 300-frame flicker check found zero transients, vanished figures, attribute reversals or out-of-step frames.
 
 ## Hardware checklist and open work
 
@@ -177,3 +177,4 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 - 2026-11-28, tape and Enhanced trials. Verified tape reconstruction, animated boot painting and all 584 walk intervals. Traced the archive timing differences with elapsed-time and recorded-read inputs.
 - 2026-11-28, 1.2. Stamped the painted renderer after the pace, soak, flicker, full replay and ROM checks. Delivered the patch, tape, 12 captures, artwork and player instructions. The owner played this version on his Next and reported good results.
 - 2026-11-29, 1.3. Verified and stamped all four outputs. Delivered the approved painting from the same tape package, with the menu, loading picture and six room captures for hardware review.
+- 2026-11-29, 1.3 doorway cleanup. Repainted the starting-room arches and related room pieces after the owner’s OverSpec play test. Preserved all 33 edits to the equipment and bench.
