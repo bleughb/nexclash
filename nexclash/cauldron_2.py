@@ -503,7 +503,6 @@ def negative_patches(patch):
 def auto(a, z80, name, out, say):
     """Plain control and sprite build with boot checks, every recording through the differential check, unit cases,
     negative controls, the .nxc with its 16 cheat selections rebuilt."""
-    import collections
     import hashlib
     import tempfile
     from . import runchecks
