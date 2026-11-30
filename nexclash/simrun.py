@@ -153,11 +153,15 @@ def play_rzx(path, hooks, stop=None, keep_snapshots=False):
     """Replay an RZX (autosave snapshots stripped to a temp copy first) with the hooks.
     keep_snapshots: replay each segment from its own snapshot instead (a recording made of several, each a
     new start state: Knight Tyme's kt_rooms, a room per segment entered by poke); on_sim runs per segment.
+    'auto' keeps them unless they are emulator autosaves: the analysis commands' choice (run()), since the
+    recorder writes one snapshot per episode. Engines keep the default.
     Returns the number of frames played."""
     import skoolkit.rzxplay as rz
     from skoolkit.snapshot import Snapshot
     from . import rzx as RZ
     tmp, name = None, os.path.basename(path)
+    if keep_snapshots == 'auto':                # analysis commands: keep the recorder's episode snapshots
+        keep_snapshots = not RZ.autosave_snapshots(path)
     if not keep_snapshots and sum(1 for b in rz.parse_rzx(path) if isinstance(b.obj, Snapshot)) > 1:
         fd, tmp = tempfile.mkstemp(suffix='.rzx')
         os.close(fd)
@@ -272,7 +276,7 @@ def run(z80, rzx=None, hooks=None, frames=None, keys=None, stop=None):
     """One entry point: each RZX in `rzx` (list) is played (stop = frames per RZX); without an
     RZX the snapshot free-runs `frames` frames (default 500) with `keys`. Returns frames run."""
     if rzx:
-        return sum(play_rzx(r, hooks, stop or frames) for r in rzx)
+        return sum(play_rzx(r, hooks, stop or frames, keep_snapshots='auto') for r in rzx)
     return free_run(z80, frames or 500, hooks, keys)[0]
 
 

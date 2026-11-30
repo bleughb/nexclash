@@ -18,6 +18,7 @@ enter sym+X caps+X left right up down; Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:
   start / start_orig      [[frame, key, frames held], ...] to reach play (the original's own if it differs)
   play_from / play_from_orig  frame random play begins
   dirs, fire, jump        key choices (a list in dirs = keys held together); p_fire, p_jump (0.35, 0.2)
+  update_holds            optional [[zero-based update, [keys], duration], ...] for a scripted pace route
   hold_min, hold_max      frames (or updates) a random input is held (6, 40)
   restart, restart_every  [[key, frames], ...] pressed every N frames (game over -> new game; 600)
   probe                   address executed once per game update (pace, flicker), e.g. "0xA8ED"
@@ -78,6 +79,10 @@ def nex_pc(prog):
 def schedule(prof, length, seed=1, orig=False, unit='frame'):
     """Random play after the start keys: [(t, keys, held)]. t / held in frames (unit 'frame') or game updates
     ('update', pace); the same profile, length and seed give the same list for every build."""
+    if unit == 'update' and 'update_holds' in prof:
+        # Same zero-based hold convention as the generated schedule. A zero
+        # duration releases a key carried over from the frame-based start.
+        return [(t, keys, held) for t, keys, held in prof['update_holds'] if t < length]
     rnd = random.Random(seed)
     t0 = 0 if unit == 'update' else prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
     dirs, fire, jump = prof.get('dirs', []), prof.get('fire', []), prof.get('jump', [])

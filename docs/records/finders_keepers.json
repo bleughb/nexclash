@@ -94,7 +94,7 @@
   "engine_col": "finders_keepers (finders_keepers.md)",
   "build": "finders_keepers_sprites.nex (as published in nxc: figures as sprites over the XOR plotter, the painter skipped for them)",
   "software": "replay IDENTICAL on 4 recordings (52,127 frames); unit cases incl. four CPU speeds; 9 negatives detected",
-  "hardware": "Tang board: loads with automap on and leftover sprites, plays",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; Tang board: loads with automap on and leftover sprites, plays",
   "next": "owner play"
  },
  "checks": [
