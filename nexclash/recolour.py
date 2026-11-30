@@ -454,6 +454,10 @@ def selfcheck():
     nex = bytes(hdr) + b''.join(bytes([i]) * 16384 for i in range(len(order)))
     if nex_offsets(nex) != {b: 512 + 16384 * i for i, b in enumerate(order)}:
         bad.append('offsets')
+    hdr[10] = 2
+    loading = bytes(hdr) + bytes(6912) + nex[512:]
+    if banks(loading) != banks(nex):
+        bad.append('ULA screen before the banks')
     new, ch = splice(nex, {order[1]: b'\x07' * 16384, order[2]: b'\x02' * 16384})
     if ch != [order[1]] or banks(new)[order[1]] != b'\x07' * 16384 or banks(new)[order[0]] != banks(nex)[order[0]]:
         bad.append('splice')

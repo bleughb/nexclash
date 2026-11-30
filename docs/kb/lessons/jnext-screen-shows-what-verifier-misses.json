@@ -14,6 +14,12 @@
    "text": "The copy pops a table of screen addresses and adds 1 before use, so work column 0 is screen column 3; the verifier checked its own idea of the column and only the JNext screen showed the overlay one column left.",
    "quote": "Part 1's copy pops a table of screen addresses and adds 1 before use, so work column 0 is screen column 3.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/rick_dangerous.md",
+   "text": "Rick Dangerous: picture checks only at copier returns missed stale figures the JNext soak sheet showed",
+   "quote": "The verifier compared",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

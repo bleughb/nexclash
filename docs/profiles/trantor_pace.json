@@ -1,0 +1,94 @@
+{
+ "name": "Trantor Kempston play",
+ "probe": "0xea39",
+ "start": [
+  [
+   2700,
+   "a",
+   3
+  ],
+  [
+   2760,
+   "a",
+   3
+  ],
+  [
+   2820,
+   "a",
+   3
+  ],
+  [
+   2945,
+   "enter",
+   3
+  ]
+ ],
+ "play_from": 2970,
+ "dirs": [
+  "K:LEFT",
+  "K:RIGHT",
+  "K:UP",
+  "K:DOWN"
+ ],
+ "fire": [
+  "K:FIRE"
+ ],
+ "hold_min": 3,
+ "hold_max": 12,
+ "restart": [
+  [
+   "a",
+   3
+  ],
+  [
+   "a",
+   3
+  ],
+  [
+   "a",
+   3
+  ],
+  [
+   "enter",
+   3
+  ]
+ ],
+ "restart_every": 700,
+ "state": [
+  "0xfbaa",
+  "0xfbab",
+  "0xfb58",
+  "0xfb9c",
+  "0xfbb8",
+  "0xfbc6",
+  "0xfbd4",
+  "0xfbe2",
+  "0xfbf0"
+ ],
+ "reach": [
+  "0xfbaa",
+  "0xfbab"
+ ],
+ "start_orig": [
+  [
+   2700,
+   "a",
+   3
+  ],
+  [
+   2760,
+   "a",
+   3
+  ],
+  [
+   2820,
+   "a",
+   3
+  ],
+  [
+   2961,
+   "enter",
+   3
+  ]
+ ]
+}
