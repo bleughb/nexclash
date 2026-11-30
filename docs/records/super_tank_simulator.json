@@ -133,8 +133,8 @@
   "engine_col": "super_tank_simulator (super_tank_simulator.md)",
   "build": "super_tank_simulator_sprites.nex (the .nxc's default: the TOSEC tape fed through ROM LD-BYTES in the alt ROM; every figure a sprite in the owner's Default colours; Enhanced (colours line) and Military scenery (ULA+) as options)",
   "software": "replay IDENTICAL on both machine-played recordings (16,063 frames): every hook event; boot -> tape loader -> fed blocks -> sites as tap2sna's load; unit cases; 5 negatives detected",
-  "hardware": "not tried",
-  "next": "The owner's hardware test of 1.0 (test copy \"Super Tank Simulator 1.0 test\").",
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc Super Tank Simulator 1.0 (0966bb4; checked by the owner in OverSpec 2026-11-30, good). Next: the painted Layer 2 scenery and panel round; 1.0 on a Spectrum Next.",
   "evidence": {}
  },
  "checks": [
