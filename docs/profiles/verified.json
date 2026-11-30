@@ -2487,6 +2487,28 @@
     }
    ]
   },
+  "1ea8e2db5aa8d72a98dcc1c4d3a9c2fb": {
+   "game": "Rick Dangerous 2",
+   "doc": "rick_dangerous_2.md",
+   "nex": {
+    "plain": "ec9e41fd3bc47d8adb62816261acdf76",
+    "sprites": "7f70ced103b2c4a7a6f91e962bfcc451"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "rick_dangerous_2",
+     "game": "Rick Dangerous 2",
+     "doc": "rick_dangerous_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ec9e41fd3bc47d8adb62816261acdf76",
+      "sprites": "7f70ced103b2c4a7a6f91e962bfcc451"
+     }
+    }
+   ]
+  },
   "bda2300cc779e088be051c2f51f63500": {
    "game": "Road Runner and Wile E. Coyote (128K)",
    "doc": "road_runner.md",

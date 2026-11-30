@@ -33,6 +33,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   banks that hold a multiload's blocks, so the tape supplies them too. The tool prints what comes from
   the tape and what is carried (sites, at most 8,192 bytes). Cisco Heat: 61,044 bytes from the tape,
   3,096 carried; the rest the patch carries is the engine (stub, hook page, alt ROM) and SCR1.
+- A plain-block TAP of an original release can differ from the original tape: Rick Dangerous 2's (the
+  Super Collection's) has another level loader call and 72 other bytes in two level blocks. Compare it
+  with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 

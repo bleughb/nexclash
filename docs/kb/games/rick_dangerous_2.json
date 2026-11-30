@@ -1,0 +1,301 @@
+{
+ "game": "rick_dangerous_2",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "7df9acd6bf71339ef9178e372853c680",
+  "rzx": [
+   "054cd54042ae58c481615eee627dea40"
+  ],
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 26685,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 19466,
+ "source_buffers": {
+  "30420": [
+   [
+    26368,
+    27135,
+    6788127
+   ],
+   [
+    24064,
+    24639,
+    2144512
+   ],
+   [
+    43520,
+    43647,
+    89240
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "rick2-1.nex",
+  "tail": "tail at 0x5B00 (printer buffer never used by the game)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 30420,
+   "role": "screen copier",
+   "pixel_bytes": 2398704,
+   "attr_bytes": 0,
+   "block_copy_bytes": 2398704,
+   "calls": 9224,
+   "T_median": 26325,
+   "fingerprint": {
+    "n": 96,
+    "full": "7c4eedc632",
+    "win": [
+     "01f80d8734",
+     "0200d3d5ce",
+     "02145b6a9c",
+     "044ee66e1d",
+     "08cdc7f904",
+     "08e70198ca",
+     "0c7bb052f8",
+     "0cd7766d70",
+     "11c692213c",
+     "2904cc95c4",
+     "2e8491ba98",
+     "3c664bd7e7",
+     "40973f3c2a",
+     "5ae6bf330f",
+     "5bb9f3ace1",
+     "649c4d9352",
+     "685e5a88f8",
+     "6f94d2509b",
+     "73ea137d13",
+     "765ea88533",
+     "774947feab",
+     "8192b479bd",
+     "81a93c26e6",
+     "8bf4aabdda",
+     "8c50089d7f",
+     "8c516f845e",
+     "8e09ca2f01",
+     "91b6510123",
+     "97e8d563a4",
+     "9afcd5e24c",
+     "b60215ea9d",
+     "b681ed6390",
+     "bbd3db421a",
+     "be8940f114",
+     "c311afacd6",
+     "c84327f7d7",
+     "cf6d4dfc7d",
+     "d8466119f7",
+     "db78663fc2",
+     "dca15cb658",
+     "e1570b0eba",
+     "e21184f253",
+     "e27be1c971",
+     "e29f1f5e9c",
+     "e74098f216",
+     "e89b53d457",
+     "ecbc80d77b",
+     "ece540b26b",
+     "eef816e991",
+     "f03dd73067",
+     "f29f335dfa",
+     "f9ddd59776"
+    ]
+   },
+   "callers": 7
+  },
+  {
+   "routine": 30641,
+   "role": "plotter",
+   "pixel_bytes": 579168,
+   "attr_bytes": 72396,
+   "block_copy_bytes": 579168,
+   "calls": 174,
+   "T_median": 224744,
+   "fingerprint": {
+    "n": 41,
+    "full": "c28975148e",
+    "win": [
+     "03e348593a",
+     "1d6bfa963f",
+     "20e0fafa6a",
+     "25fd3a73b3",
+     "284538b264",
+     "344898df9d",
+     "35adacaa84",
+     "3b741da366",
+     "4436dd9720",
+     "4ab4d83bc5",
+     "4b1af190c1",
+     "50943dd1b3",
+     "5646d2d8b4",
+     "5b9120bb1d",
+     "5c52696608",
+     "64285da33a",
+     "7d5a95f5f4",
+     "8438a8a19f",
+     "8b57b91ff7",
+     "8e0f6c575e",
+     "9032c9a2f8",
+     "9127ab23cf",
+     "9464f3a2ec",
+     "a05db8ca4d",
+     "a53ebeab47",
+     "a9cc0430af",
+     "b71962be98",
+     "b74aae5d39",
+     "bae03462a5",
+     "bbc2da1c69",
+     "c21e85d0f7",
+     "c8791c7b4b",
+     "ead7f4f15a",
+     "ef8a47fa4d",
+     "f2eca89f4d",
+     "fcb10df511"
+    ]
+   },
+   "callers": 6
+  },
+  {
+   "routine": 30783,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 8832,
+   "block_copy_bytes": 0,
+   "calls": 12,
+   "T_median": 43611,
+   "fingerprint": {
+    "n": 32,
+    "full": "390936d138",
+    "win": [
+     "231df27d52",
+     "27d6811653",
+     "285b71e48e",
+     "287b9ca8d2",
+     "65e64bdaa2",
+     "9c352eec59",
+     "9dd9ec2cd6",
+     "af11ec62a6",
+     "bdf33cc2d4",
+     "da879fe2a6",
+     "db4c9d4e39",
+     "dc1bad1bf9",
+     "ee99b72da4",
+     "f00adbc758"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 34037,
+   "role": "plotter",
+   "pixel_bytes": 6144,
+   "attr_bytes": 769,
+   "block_copy_bytes": 6911,
+   "calls": 1,
+   "T_median": 145233,
+   "fingerprint": {
+    "n": 27,
+    "full": "c2bba19b52",
+    "win": [
+     "00dd761736",
+     "115c75aae8",
+     "281eed32db",
+     "283bd36e46",
+     "2dc96a5c0f",
+     "45180274bd",
+     "4d5c2e3977",
+     "7c76dfed0d",
+     "8a91a8a04e",
+     "8dc58e9e72",
+     "95390dd693",
+     "a8fdfb8975",
+     "b50f66aaf9",
+     "de2c2ed1f0",
+     "df66986bda",
+     "e082c748ec",
+     "e0ad099aa0",
+     "e4e237fcc2",
+     "eabb703d4f",
+     "f48f2b4f05",
+     "fbccd565fb",
+     "ff4cd48916"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 31276,
+   "role": "plotter",
+   "pixel_bytes": 6048,
+   "attr_bytes": 0,
+   "block_copy_bytes": 6048,
+   "calls": 756,
+   "T_median": 208,
+   "fingerprint": {
+    "n": 23,
+    "full": "e704c7fac1",
+    "win": [
+     "0705c3e386",
+     "8c50089d7f",
+     "c84327f7d7",
+     "e21184f253"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 31087,
+   "role": "plotter",
+   "pixel_bytes": 3072,
+   "attr_bytes": 420,
+   "block_copy_bytes": 3444,
+   "calls": 12,
+   "T_median": 10759,
+   "fingerprint": {
+    "n": 45,
+    "full": "2d90f840f8",
+    "win": [
+     "00bf463e3e",
+     "1212f16850",
+     "1553d5a96c",
+     "164885b279",
+     "1fce972576",
+     "2449b8fd35",
+     "30e067644a",
+     "4014af414b",
+     "559edb5fe6",
+     "585d9c09d6",
+     "5e6fde5ac6",
+     "63fbd731ab",
+     "6d6105cb85",
+     "6de980f6bc",
+     "8ccb2c8c7c",
+     "8df9b966ef",
+     "a1a91fdf5b",
+     "aa9b21c705",
+     "ae4e3bb3aa",
+     "b2d75ec5e3",
+     "dfc1113eeb",
+     "e1055abd71",
+     "e98ab8f4c7",
+     "fc0e8cc19b",
+     "fd17681001",
+     "ff21416d08"
+    ]
+   },
+   "callers": 1
+  }
+ ]
+}

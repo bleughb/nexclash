@@ -686,9 +686,9 @@ Grouped by question; add a new lesson to its group.
 - SkoolKit `Snapshot.get(...).memory[0:0x4000]` is ZEROS for .z80: take ROM bytes from
   `skoolkit.ROM48` (a Dizzy V slot-1 page built from it: blank font, empty dialogue boxes on
   hardware). Verify the page against ROM48 at every ROM byte the game reads.
-- SkoolKit's Simulator silently drops writes below 0x4000; on the Next a slot-1 RAM page takes
-  them (ROM writes: dizzy6._rw_simulator()). Store-opcode wrappers must cover every form hooks
-  use (Jack the Nipper II: CALL cc missed).
+- SkoolKit's Simulator drops writes below 0x4000; a slot-0/1 RAM page takes them (dizzy6.
+  _rw_simulator(), in verifiers too: Rick Dangerous 2's hook never returned).
+  Store-opcode wrappers must cover every form hooks use (Jack the Nipper II: CALL cc missed).
 - SkoolKit snap.ram() is a 48K view even for 128K; snap.ram(-1) is all 8 banks (0x20000 bytes,
   banks 0-7). Test snap.machine or len(snap.ram(-1)).
 - 128K Python-sim hooks: in a Simulator subclass set memory.__class__ to a pagingtracer.Memory
