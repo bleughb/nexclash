@@ -1,5 +1,8 @@
-"""Metabolis 48K. Assembled attribute-shadow component; private diagnostic build."""
+"""Metabolis 48K engine 'metabolis' (nxc 1.0): figures as sprites over the original scenery, an attribute shadow for the
+game's own colour reads. Facts: games/metabolis.md; hooks: asm/metabolis_hooks.asm."""
+import collections
 import json
+import os
 from pathlib import Path
 from .build import rom48
 
@@ -412,8 +415,7 @@ def package(game, screen_path, output):
     """The owner's menu patch: the clash fix built from the original dump, both trainers (off), the loading picture."""
     import hashlib
     import tempfile
-    from . import nxc, z80tonex
-    from .hard_drivin import with_screen
+    from . import nxc
     game, output = Path(game), Path(output)
     if hashlib.md5(game.read_bytes()).hexdigest() != TARGET_MD5:
         raise ValueError('expected the original Gremlin Graphics dump')
@@ -422,9 +424,7 @@ def package(game, screen_path, output):
         raise ValueError('expected the original tape loading picture')
     with tempfile.TemporaryDirectory() as directory:
         nex = Path(directory) / 'metabolis.nex'
-        z80tonex.convert(str(game), str(nex), patch=AttributePatch(), quiet=True)
-        nex.write_bytes(z80tonex.automap_off(nex.read_bytes()))
-        with_screen(nex, nex, screen)
+        build(game, nex, screen)
         banks = nxc.nex_banks(nex.read_bytes())
         blocks = []
         for name, pc, old, new in TRAINERS:
@@ -444,6 +444,145 @@ def package(game, screen_path, output):
         if nxc.nex_banks(result) != banks | {0: bytes(bank)} or nxc.nex_screen(result) != screen:
             raise ValueError(f'menu patch reconstruction failed for selection {mask}')
     output.write_bytes(patch)
+
+
+def build(game, nex, screen=None):
+    """The build as published: the patch, DivMMC automap off, then the loading screen (when given). -> (patch, tail)"""
+    from . import z80tonex
+    from .hard_drivin import with_screen
+    patch = AttributePatch()
+    _, tail_addr, tail, _ = z80tonex.convert(str(game), str(nex), patch=patch, quiet=True)
+    Path(nex).write_bytes(z80tonex.automap_off(Path(nex).read_bytes()))
+    if screen is not None:
+        with_screen(nex, nex, screen)
+    return patch, (tail_addr, tail_addr + len(tail))
+
+
+# --- the engine contract (docs/ENGINE_CONTRACT.md): nexclash.py auto builds the published nxc 1.0 ------------------
+# The differential proof (attribute boundaries, wipes, overlaps, pace) is the pilot's and not ported
+# (games/metabolis.md): verify reports that as a failure, so a run with recordings never passes. The unit tests and
+# negative controls below cover what auto itself checks.
+LOAD_SCREEN = 'metabolis.scr'           # the tape's 6,912-byte screen, beside the snapshot: game data, never in this repo
+CMP = list(range(0, 24)) + [26, 27]     # every register, R included, not T / MEMPTR
+
+
+def _profile_path():
+    return PROFILE
+
+
+def load_profile():
+    return json.loads(PROFILE.read_text())
+
+
+def is_metabolis(snap):
+    """The Gremlin Graphics 48K release: every patch site holds its original instructions."""
+    return snap.machine == '48K' and all(bytes(snap.memory[pc:pc + len(old) // 2]) == bytes.fromhex(old)
+                                         for pc, (old, _, _) in SITES.items())
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """Not ported: the boundary, wipe, overlap and pace checks are the pilot's scripts (games/metabolis.md)."""
+    return collections.Counter({'differential verifier not in the toolkit (games/metabolis.md)!': 1}), {}
+
+
+def unit_tests(builds, screen=None):
+    """builds: (label, .nex bytes): the trainer bytes the menu patch offers hold their originals, and a build with the
+    loading screen has the banks of the first build and the screen given. -> Counter, failures end in '!'"""
+    from . import nxc
+    c = collections.Counter()
+    first = nxc.nex_banks(builds[0][1])
+    for label, d in builds:
+        banks = nxc.nex_banks(d)
+        for name, pc, old, _ in TRAINERS:
+            ok = banks[0][pc - 0xC000] == old
+            c['%s: %s byte original%s' % (label, name, '' if ok else '!')] += 1
+        if nxc.nex_screen(d):
+            ok = banks == first and nxc.nex_screen(d) == screen
+            c['%s: the first build\'s banks and the loading screen%s' % (label, '' if ok else ' differ!')] += 1
+    return c
+
+
+def _one_byte_off(d, bank, offset):
+    """The .nex d with one byte of a bank inverted."""
+    from .nxc import nex_banks, screen_size, ORDER
+    at = 512 + screen_size(d[10]) + 16384 * [b for b in ORDER if d[18 + b]].index(bank) + offset
+    assert nex_banks(d)[bank][offset] == d[at]
+    return d[:at] + bytes([d[at] ^ 0xFF]) + d[at + 1:]
+
+
+def negative_controls(nex, z80, tail):
+    """Broken inputs the checks must catch: a snapshot with one site byte changed is refused; one game byte inverted
+    (0x9000) fails the boot check; a trainer byte changed fails the unit test. -> {control: caught}"""
+    from . import z80tonex
+    from .nextboot import check
+    snap = z80tonex.Z80Snapshot(str(z80))
+    b0 = snap.banks[0]
+    snap.banks[0] = b0[:0x0FBB] + bytes([b0[0x0FBB] ^ 0xFF]) + b0[0x0FBC:]
+    try:
+        AttributePatch().apply(snap)
+        site = False
+    except ValueError:
+        site = True
+    d = Path(nex).read_bytes()
+    neg = Path(str(nex) + '.negative')
+    neg.write_bytes(_one_byte_off(d, 2, 0x1000))
+    try:
+        boot = bool(check(str(neg), str(z80), AttributePatch(), tail=tail, nexload=True)) and \
+            not check(str(nex), str(z80), AttributePatch(), tail=tail, nexload=True)
+    finally:
+        neg.unlink()
+    unit = any(k.endswith('!') for k in unit_tests([('negative', _one_byte_off(d, 0, TRAINERS[0][1] - 0xC000))]))
+    return {'site check, CFBB changed': site, 'boot check, one byte off': boot, 'unit test, trainer byte': unit}
+
+
+def auto(a, z80, name, out, say):
+    """nexclash.py auto: the published build (with the loading screen when LOAD_SCREEN is beside the snapshot; also
+    without), boot-checked, then the unit tests and negative controls."""
+    import hashlib
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    say('Game      : %s' % name)
+    say('Engine    : metabolis (Metabolis, Gremlin Graphics 48K; nxc 1.0: figures as sprites, attribute shadow)')
+    if hashlib.md5(Path(z80).read_bytes()).hexdigest() != TARGET_MD5:
+        raise ValueError('expected the original Gremlin Graphics dump (MD5 %s)' % TARGET_MD5)
+    p = Path(z80).resolve().parent / LOAD_SCREEN
+    screen = p.read_bytes() if p.is_file() else None
+    if screen is None:
+        say('Loading   : no %s beside the snapshot: builds without the loading screen' % LOAD_SCREEN)
+    elif hashlib.md5(screen).hexdigest() != SCREEN_MD5:
+        raise ValueError('%s is not the original tape loading picture (MD5 %s)' % (LOAD_SCREEN, SCREEN_MD5))
+    from .nextboot import check
+    ok, built = True, []
+    for label, scr, stem in [('Sprites', None, name + '_sprites')] + ([('Spr+scr', screen, name + '_sprites_loading')]
+                                                                        if screen else []):
+        path = out / (stem + '.nex')
+        patch, tail = build(z80, path, scr)
+        d = path.read_bytes()
+        built.append((label, d))
+        say('%-10s: %s  %s' % (label, path.name, hashlib.md5(d).hexdigest()))
+        if scr is None:                 # nextboot reads a .nex without a screen; the other has the same banks (unit)
+            bad = check(str(path), str(z80), AttributePatch(), tail=tail, nexload=True)
+            ok = ok and not bad
+            say('Boot      : %s' % ('simulated, OK (registers, RAM, slots; NEXLOAD\'s printer buffer)' if not bad
+                                    else 'MISMATCH %s' % str(bad[:3])[:300]))
+            first = (path, tail)
+    counts = unit_tests(built, screen)
+    fail = {k: v for k, v in counts.items() if k.endswith('!')}
+    ok = ok and not fail
+    say('Unit      : %s' % dict(counts))
+    neg = negative_controls(first[0], z80, first[1])
+    missed = [k for k, v in neg.items() if not v]
+    ok = ok and not missed
+    say('Negatives : %d of %d broken inputs caught%s' % (len(neg) - len(missed), len(neg), '; MISSED %s' % missed if missed else ''))
+    rzxs = list(getattr(a, 'rzx', None) or [])
+    for r in rzxs:
+        c, _ = verify(patch, r)
+        say('Verify    : %s: %s' % (os.path.basename(r), dict(c)))
+    if not rzxs:
+        say('Verify    : not requested; boot evidence only (the differential proof is the pilot\'s: games/metabolis.md)')
+    ok = ok and not rzxs
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
 
 
 if __name__ == '__main__':

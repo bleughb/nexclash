@@ -1,0 +1,127 @@
+{
+ "name": "herberts_dummy_run",
+ "order": 297,
+ "game": "Herbert's Dummy Run",
+ "doc": "herbert.md",
+ "engine": "herbert",
+ "representative": true,
+ "reference": "herberts_dummy_run",
+ "inputs": {
+  "snapshot": {
+   "name": "herberts_dummy_run.z80",
+   "path": "herberts_dummy_run/Herbert's Dummy Run (1985)(Mikro-Gen).z80",
+   "md5": "b5570016396fc2ec823da33a2a095ba3",
+   "note": "TOSEC Herbert's Dummy Run (1985)(Mikro-Gen).z80, the target of the published nxc 1.5"
+  },
+  "recordings": [
+   {
+    "name": "herbert_loading.scr",
+    "path": "herberts_dummy_run/herbert_loading.scr",
+    "md5": "9cf7ce8c786899f9aff11745d6c4a3fe",
+    "role": "the tape's loading screen beside the snapshot (herbert.LOAD_SCREEN), not a recording: bytes 551-7462 of TOSEC Herbert's Dummy Run (1985)(Mikro-Gen).tzx (MD5 e43b1a149c9bd60310a107cad730f7f8), the first 6,912 bytes of its third data block"
+   }
+  ]
+ },
+ "modules": [
+  "herbert"
+ ],
+ "own_modules": [
+  "herbert",
+  "herbert_colours",
+  "herbert_scenery"
+ ],
+ "data": [
+  "asm/herbert_hooks.asm",
+  "docs/profiles/herbert.json",
+  "docs/profiles/herbert_colours.json",
+  "docs/profiles/herbert_parts.json",
+  "docs/profiles/herbert_scenery.json"
+ ],
+ "shared_data": [
+  "tools/sjasmplus/pin.json",
+  "tools/sjasmplus/sjasmplus-1.24.0-linux-x86_64"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null,
+  "note": "the hooks are assembled at build time from the snapshot (pinned sjasmplus): no hook profile to check"
+ },
+ "verify": null,
+ "outputs": {
+  "sprites": {
+   "file": "herberts_dummy_run_sprites.nex",
+   "md5": "78f48913cb93258ef6289255f4e85bd9"
+  },
+  "sprites_loading": {
+   "file": "herberts_dummy_run_sprites_loading.nex",
+   "md5": "7df91b7cfde9eefb8d4b484ebde02ca0"
+  },
+  "enhanced": {
+   "file": "herberts_dummy_run_enhanced.nex",
+   "md5": "d845854b1012156d78c6c366de822f09"
+  },
+  "enhanced_loading": {
+   "file": "herberts_dummy_run_enhanced_loading.nex",
+   "md5": "f568c81d95d812fc52eaf5fd8c53f831"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Herbert's Dummy Run",
+  "engine_col": "herbert (herbert.md)",
+  "build": "nxc 1.5 from main byte for byte: default herberts_dummy_run_sprites_loading.nex (7df91b7c), Enhanced herberts_dummy_run_enhanced_loading.nex (f568c81d); the .nxc's nex_md5 field (537f88c7) is the 1.3 build, kept through the 1.4 automap and 1.5 E3 -> E7 rewrites of the patch",
+  "software": "pilot (games/herbert.md): v1.3 both sets 30,133 frames IDENTICAL, 114,651 calls, 18/18 negatives, 512 clock/R, 1,072 pattern and 7,490 scenery cases; toolkit auto: boot checks, default and Enhanced differ only in the Enhanced flag, 2/2 negative controls; no recordings kept (the pilot run folder was deleted 2026-11-27)",
+  "hardware": "1.5 played by the owner on a ZX Spectrum Next (KS3), 2026-11-27: good",
+  "next": "Published as jattree/nxc Herbert's Dummy Run 1.5 (8cffcb9; the current file 353200a adds the loading picture while patching, same builds). Open: new recordings and a toolkit verifier; the reference files into specnext."
+ },
+ "checks": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/herbert.md#v12-whole-artwork-pass"
+   ],
+   "coverage": "30 room starts in replay, ten JNext trials each of quiet, busy, sound and cube scenes",
+   "result": "the game is not frame-locked; hook time is repaid by a limiter outside the copy window: quiet -0.12%, busy +1.21%, sound -0.14%, cubes +1.76% (v1.2; v1.3 changes colours only)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/herbert.md#rendering-and-state"
+   ],
+   "coverage": "both recordings (30,133 frames), every graphics address seen; the panel-only XOR path 8D02",
+   "result": "the original drawing and logic still run into the back buffer; the displayed screen is the frozen clean room plus the plots as sprites; attributes through a shadow"
+  },
+  "decision": "figures as sprites from intercepted plots over the frozen clean room (the Wally / Three Weeks plotter family); Enhanced paints figures and scenery from the owner's paintings stored without the game's pixels",
+  "next_experiment": "new natural and room recordings, then the pilot's replay ported as herbert.verify: zero differences over both builds"
+ },
+ "checked": {
+  "deps": {
+   "asm/herbert_hooks.asm": "2248b18b88ca8773",
+   "docs/profiles/herbert.json": "3d34a24b773c6da5",
+   "docs/profiles/herbert_colours.json": "6565e8849033035b",
+   "docs/profiles/herbert_parts.json": "47c873a8927815bc",
+   "docs/profiles/herbert_scenery.json": "37221baf1ad4d5a3",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "2cf22a06b034c1b9",
+   "nexclash/herbert.py": "d060b8ff38012f50",
+   "nexclash/herbert_colours.py": "f406174805d4d8ae",
+   "nexclash/herbert_scenery.py": "425c9af95c671b44",
+   "nexclash/nextboot.py": "bbb5fd5bfad56c9b",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/sjasmplus/pin.json": "f713de264030dc17",
+   "tools/sjasmplus/sjasmplus-1.24.0-linux-x86_64": "9dd415406e0a4a5a",
+   "skoolkit": "10.1",
+   "recipe": "2c44d3db1a6d3dd1",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ }
+}
