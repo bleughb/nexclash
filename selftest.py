@@ -262,6 +262,7 @@ def rebuild(rec, d, lines):
     os.makedirs(out, exist_ok=True)
     bad = checks(rec, lines)
     env, alog = _audit_env(d, 'rebuild')
+    env['NEXCLASH_BUILD_ONLY'] = '1'           # a rebuild proves the bytes; an engine that tests on every build (Winter Sports) leaves that to verify
     if rb.get('cmd') == 'convert':
         o = next(iter(rec['outputs'].values()))['file']
         bad += _run([sys.executable, NEXCLASH, 'convert', z80, '-o', os.path.join(out, o)] + rb.get('args', []), env, lines)
@@ -343,21 +344,25 @@ def recolour_guard(rec, out, lines, cmd, d):
     mod = rc.engines().get(rec['name'])
     if not mod:
         return 0
-    o = rec['outputs'][mod.RECOLOUR['output']]['file']
     bo = os.path.join(d, 'rebuild_nocolours')
     os.makedirs(bo, exist_ok=True)
     empty = os.path.join(d, 'empty_colours.json')
     cs.save({}, empty, 'selftest: empty colour map')
     if _run(cmd + ['-o', bo], dict(os.environ, NEXCLASH_COLOURS=empty), lines):
         return 1
-    p, pb = os.path.join(out, o), os.path.join(bo, o)
-    if not (os.path.exists(p) and os.path.exists(pb)):
-        lines.append('FAIL %s recolour: %s not built %s' % (rec['name'], o, 'with an empty map' if os.path.exists(p)
+    bad = 0
+    for key in mod.RECOLOUR.get('outputs', (mod.RECOLOUR['output'],)):
+        o = rec['outputs'][key]['file']
+        p, pb = os.path.join(out, o), os.path.join(bo, o)
+        if not (os.path.exists(p) and os.path.exists(pb)):
+            lines.append('FAIL %s recolour: %s not built %s' % (rec['name'], o, 'with an empty map' if os.path.exists(p)
                                                                  else 'with its map'))
-        return 1
-    ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
-    lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
-    return 0 if ok else 1
+            bad += 1
+            continue
+        ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
+        lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
+        bad += not ok
+    return bad
 
 
 def _checks_status(out, name, label, lines, had_rzx, rec=None):
@@ -413,17 +418,21 @@ def reverify(rec, d, lines, human=False):
         cmd += ['--rzx', os.path.join(d, r)]
     env, alog = _audit_env(d, 'verify')
     name = _snapname(rec)
+    jobs = _reworks_start(rec, d, z80)     # the reworks' runs: beside the base build's, not after it
     gone = [r for r in rz if r in rec.get('_gone', [])]
     if gone:                                    # inputs the record marks "missing": no base verification, no stamp
         rec['_vskip'] = gone
         lines.append('SKIP %s verification: %s not in the reference folder (record: "missing"); its reworks run' % (
             rec['name'], ', '.join(gone)))
-        return _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
     if rec['inputs'].get('tapes') and not _tapes(rec, d):         # the primary tape set missing (rebuild said so and
         lines.append('SKIP %s verification: tape set %s (a file the record marks missing); its reworks run' % (
             rec['name'], rec['inputs']['tapes'][0]['set']))         # marked the run incomplete): no base verification
         rec.setdefault('_incomplete', []).append('verification without the primary tape set')
-        return _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
+    if v.get('superseded'):                     # a build another one replaced: rebuilt (its MD5s), not replayed
+        lines.append('SKIP %s verification: superseded by %s (record); its reworks run' % (rec['name'], v['superseded']))
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
     bad = _run(cmd + ['-o', out], env, lines)
     bad += _check_outputs(rec, out, lines, stage_='verify') + _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
@@ -447,22 +456,47 @@ def reverify(rec, d, lines, human=False):
         bad += _check_outputs(rec, ro, lines, {'repro': x}, 'verify')
         bad += _verify_report(_report(ro, name), '%s --strategy %s' % (rec['name'], x['strategy']), lines)
         bad += _checks_status(ro, name, '%s --strategy %s' % (rec['name'], x['strategy']), lines, True, rec)
-    return bad + _reverify_reworks(rec, d, lines, z80, name, env) + _audit_check(rec, alog, lines, 'verify')
+    return bad + _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
 
 
-def _reverify_reworks(rec, d, lines, z80, name, env):
-    """Each opt-in rework: auto with its args, environment and verify recipe (its own recordings)."""
+def _reworks_start(rec, d, z80):
+    """Start every replayed rework's verify run now, each in its own process with its own output folder and input
+    audit log, so they run beside the base build's verification and each other (a game's builds used to be verified
+    one after another: Match Day's three took 131 minutes). -> {rework name: (out folder, its lines, audit log, future)}"""
+    todo = [x for x in rec.get('rework', []) if not x.get('_missing') and not (x.get('verify') or {}).get('superseded')]
+    jobs = {}
+    if todo:
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=len(todo))
+        for x in todo:
+            ro = os.path.join(d, 'verify_rework_' + x['name'])
+            xenv, xlog = _audit_env(d, 'verify_rework_' + x['name'])
+            xl = []
+            cmd = _rework_cmd(z80, x, 'verify', d) + ['-o', ro]
+            jobs[x['name']] = (ro, xl, xlog, ex.submit(_run, cmd, dict(xenv, **x.get('env', {})), xl))
+        ex.shutdown(wait=False)
+    return jobs
+
+
+def _reverify_reworks(rec, jobs, lines, name):
+    """Each opt-in rework: auto with its args, environment and verify recipe (its own recordings), started by
+    _reworks_start; here each is waited for and checked, in the record's order (the lines read as a serial run's)."""
     bad = 0
     for x in rec.get('rework', []):
         if x.get('_missing'):
             continue                            # said by rebuild()
-        ro = os.path.join(d, 'verify_rework_' + x['name'])
-        bad += _run(_rework_cmd(z80, x, 'verify', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
+        if (x.get('verify') or {}).get('superseded'):
+            lines.append('SKIP %s rework %s verification: superseded by %s (record)' % (
+                rec['name'], x['name'], x['verify']['superseded']))
+            continue
+        ro, xl, xlog, fut = jobs[x['name']]
+        bad += fut.result()
+        lines.extend(xl)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name'])
         xn = os.path.splitext(x['snapshot'])[0] if x.get('snapshot') else name
         bad += _verify_report(_report(ro, xn), '%s rework %s' % (rec['name'], x['name']), lines)
         bad += _checks_status(ro, xn, '%s rework %s' % (rec['name'], x['name']), lines,
                               bool((x.get('verify') or {}).get('rzx')), rec)
+        bad += _audit_check(rec, xlog, lines, 'verify rework %s' % x['name'])
     return bad
 
 
@@ -704,6 +738,27 @@ def tape_stage_check():
                     bad.append('primary set missing: ran %s, incomplete %s' % (runs, r.get('_incomplete')))
         finally:
             g['_run'] = real
+        # superseded builds (verify "superseded"): never replayed, and not counted as a skipped verification (the
+        # run may be stamped); the build that replaced them is replayed
+        r = rec()
+        r['inputs'].pop('tapes')
+        r.update(rebuild={'args': []}, verify={'rzx': [], 'superseded': 'rework y'}, outputs={},
+                 rework=[{'name': 'x', 'args': [], 'outputs': {}, 'verify': {'superseded': 'rework y'}},
+                         {'name': 'y', 'args': [], 'outputs': {}}])
+        d, why = stage(r, src, os.path.join(t, 'w6'))
+        calls = []
+        real, g['_run'] = g['_run'], lambda cmd, env=None, lines=None: calls.append(cmd[-1]) or 0
+        try:
+            if d is None:
+                bad.append('superseded: not staged (%s)' % why)
+            else:
+                lines = []
+                reverify(r, d, lines)
+                runs = sorted(os.path.basename(c) for c in calls)
+                if runs != ['verify_rework_y'] or r.get('_vskip') or                         sum(x.startswith('SKIP') and 'superseded by rework y' in x for x in lines) != 2:
+                    bad.append('superseded: ran %s, lines %s' % (runs, lines))
+        finally:
+            g['_run'] = real
     return bad
 
 
@@ -739,6 +794,11 @@ def tools_check(src):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    from nexclash import rzx as _rzx
+    rb = _rzx.selfcheck()
+    print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
+        'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
+    bad = list(bad) + rb
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
@@ -1318,6 +1378,28 @@ def coloursheet_check():
     img = Image.open(png).convert('RGB')
     L = json.load(open(lay))
     res = []
+    # Two figures may share a pattern nibble while taking different RGB colours.
+    groups = [pal, list(pal)]
+    groups[1][10] = (212, 111, 19)
+    group_parts = []
+    for bank in range(2):
+        fig = cs.Collector()
+        fig.add_frame([dict(part(str(bank), 0, 0, 0), group=bank)])
+        group_parts.extend(fig.composites())
+    gp, gl = os.path.join(work, 'banks.png'), os.path.join(work, 'banks.json')
+    cs.write(group_parts, gp, gl, pal, group_palettes=groups)
+    layout = cs.load_layout(gl)
+    image = Image.open(gp).convert('RGB')
+    for comp in layout['composites']:
+        image.putpixel((comp['x'] + 1, comp['y']), groups[comp['group']][10])
+    image.save(gp)
+    cmap, _ = cs.read(gp, gl)
+    _, chg, _, conflicts, _ = cs.changes(gp, gl)
+    cs.redraw(gl, cmap, gp, gl)
+    res.append(('4-bit banks: local swatches, nibble imports and exact redraw',
+                chg == {('00', 1): ('C', 10), ('10', 1): ('C', 10)} and not conflicts and
+                image.tobytes() == Image.open(gp).convert('RGB').tobytes() and
+                all(image.getpixel((x, y)) == groups[g][n] for x, y, n, g in layout['swatches'])))
     widepal = pal + [(123, 45, 67), (17, 181, 91)]
     wp = dict(part('wide', 0, 0, 0))
     wp['pixels'] = [(c,r,k,b,code,16 if code else 0) for c,r,k,b,code,d in wp['pixels']]
