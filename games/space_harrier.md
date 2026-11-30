@@ -11,7 +11,9 @@ python -m nexclash.space_harrier "Space Harrier (1986)(Elite Systems).z80" --enh
 python -m nexclash.space_harrier_paint "Space Harrier (1986)(Elite Systems).z80" LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_1.2.png --report issues.json -o paint.json
 ```
 
-The NXC SHA-256 is `0f8bccf55a1faa8cf197a14b5979dce63e7a5847167a31ec2184bd0a6f25b6d3`. The bare Enhanced NEX MD5 is `1f5563f3f958c5030e59f3c3a18e8574`. All 24 menu selections rebuilt and all default outputs matched 1.0. The atlas occupies 3,588 of 3,712 pattern slots. The pilot's `enhanced/REPORT-6.md` records the shot, display and timing checks, including the open 20-update timing limit. The separately supplied Layer 2 loading artwork uses a 49,152-byte indexed raster and a 512-byte palette. This package displays the original tape screen during patching.
+The final 19:50 sheet removes 869 native winged-eye pixels and eight jellyfish pixels. The shared parts use the erasures in every view. The six shot sizes retain their arcade colours.
+
+The NXC SHA-256 is `f4f5f8bc4c4530a6f0fc412e4a0959b17ef0b5fef24fe7c6486e6631295675db`. The bare Enhanced NEX MD5 is `d185d1c9a76a5e837f972d80792ffdf5`. The atlas occupies 3,579 of 3,712 pattern slots. See the pilot's `enhanced/REPORT-7.md` for the painting decisions, captures, menu checks and timing measurements. The separately supplied Layer 2 loading artwork uses a 49,152-byte indexed raster and a 512-byte palette. This package displays the original tape screen during patching.
 
 ## Version 1.1 painting history
 

@@ -90,8 +90,8 @@
  "status": {
   "title": "Space Harrier",
   "engine_col": "Direct road and depth-ordered figures (space_harrier.md)",
-  "build": "1.1 published. Version 1.2 test copy colours all six player-shot sizes in Enhanced.",
-  "software": "1.2 matched every 1.0 default output and 27,239 recorded draws. All 45 timed runs and their thirds pass. 56 of 900 long-run short windows exceed 2%.",
+  "build": "1.1 published. The 1.2 test copy includes the final winged eye and jellyfish painting and all six coloured shot sizes.",
+  "software": "1.2 matched every 1.0 default output and 27,239 recorded draws. All 45 timed runs and their thirds pass. 56 of 900 long-run 20-update windows exceed 2%.",
   "hardware": "KS3 (System/Next 26.11a): 1.1 Enhanced (second painting pass) played by the owner 2026-11-29, looks good; 1.0 good",
   "next": "Hardware play of 1.2 is pending. Full-colour loading art is ready for the separate NXC loader change.",
   "evidence": {
@@ -349,14 +349,18 @@
  "test_copy_1_2": {
   "release": false,
   "rebuild": "python -m nexclash.space_harrier <TOSEC snapshot> --enhanced -o \"Space Harrier.nxc\"",
-  "scope": "Published 1.1 painting plus six player-shot sizes on black-ink stages. Separate Layer 2 loading assets.",
-  "painting_sha256": "aa654d4f7bc4ab3fbc4c61fce58fa16cc60548966f9c9c21145b2ca4f7f76e16",
-  "nxc_sha256": "0f8bccf55a1faa8cf197a14b5979dce63e7a5847167a31ec2184bd0a6f25b6d3",
-  "nxc_md5": "9ea9301b08c117a7967db3aaf59111c9",
+  "scope": "Final 19:50 winged eye and jellyfish erasures with the coloured shot on all stages. Separate Layer 2 loading assets.",
+  "owner_sha256": "0f4e7624bb4dfd38ebdf19a526cd24da54efd163acdb747f31c5f28d7dbcc29d",
+  "owner_marks": 2064,
+  "native_erasures": 877,
+  "refused_marks": 0,
+  "painting_sha256": "39bb50c3ccce19bc6d435ac1dcfac5cdd8c4ac624c12a631ad7c69260e68e97d",
+  "nxc_sha256": "f4f5f8bc4c4530a6f0fc412e4a0959b17ef0b5fef24fe7c6486e6631295675db",
+  "nxc_md5": "b91224643ea8e01a4f55c2f3da6af49e",
   "default_bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
   "default_screened_md5": "b5cc0fffaf057152186ab08bd9dafefb",
-  "enhanced_bare_md5": "1f5563f3f958c5030e59f3c3a18e8574",
-  "enhanced_screened_md5": "5aaec2547792ef35e35e10e2baae4d73",
+  "enhanced_bare_md5": "d185d1c9a76a5e837f972d80792ffdf5",
+  "enhanced_screened_md5": "b9531130093c9f3d5f3189d76758c66d",
   "menu_outputs": 24,
   "draws": 27239,
   "screen_pixels_per_replay": 1338851328,
@@ -367,9 +371,9 @@
   "soak_frames": 45000,
   "layer2_pixels_sha256": "da6606953629e24bc1eafb67867175d118cec0a98bc69d9901bae085698d43ea",
   "layer2_palette_sha256": "88021aab3d9ace7170cd7aed0fce86f42247f768dcefefe9a47da8a316be45f6",
-  "short_window_gate": "Open. 56 of 900 long-run windows and 13 of 180 short-run windows exceed 2%.",
+  "short_window_gate": "Open. 56 of 900 long-run windows and 12 of 180 short-run windows exceed 2%.",
   "hardware": "1.2 hardware play pending.",
-  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-6.md",
+  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-7.md",
   "checked": {
    "deps": {
     "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
@@ -381,7 +385,7 @@
     "docs/profiles/space_harrier.json": "5bfe85392738598e",
     "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
     "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
-    "docs/profiles/space_harrier_paint.json": "7cc36f96e4f6d49c",
+    "docs/profiles/space_harrier_paint.json": "4618a7a9c260ea18",
     "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
     "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
     "nexclash.py": "2ac99cf4fa2917e5",
@@ -424,7 +428,7 @@
     "rom": "sinclair"
    },
    "date": "2026-11-29",
-   "evidence_manifest_sha256": "c11373169b12c1a29218b08a10c9805fe6faaa6ed1d88022d728935d15477e29"
+   "evidence_manifest_sha256": "1c55fb8d2b63fb59b6a5dc6b49f1e9f186638f2bb0ec978d603958407f095e0d"
   },
   "verified": {
    "deps": {
@@ -437,7 +441,7 @@
     "docs/profiles/space_harrier.json": "5bfe85392738598e",
     "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
     "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
-    "docs/profiles/space_harrier_paint.json": "7cc36f96e4f6d49c",
+    "docs/profiles/space_harrier_paint.json": "4618a7a9c260ea18",
     "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
     "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
     "nexclash.py": "2ac99cf4fa2917e5",
@@ -480,7 +484,7 @@
     "rom": "sinclair"
    },
    "date": "2026-11-29",
-   "evidence_manifest_sha256": "c11373169b12c1a29218b08a10c9805fe6faaa6ed1d88022d728935d15477e29"
+   "evidence_manifest_sha256": "1c55fb8d2b63fb59b6a5dc6b49f1e9f186638f2bb0ec978d603958407f095e0d"
   }
  }
 }
