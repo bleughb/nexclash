@@ -143,6 +143,7 @@ ld_bytes:
         sbc hl,bc
         ex de,hl                ; DE = length asked for - bytes stored
         call border
+.fast:                          ; no tape messages: LD A,(svc_speed) here becomes LD A,3 (the unpack at 28 MHz)
         HLIB_SPEED_OUT svc_speed
         ld sp,(svc_sp)
         xor a                   ; Z, NC
@@ -177,6 +178,7 @@ installer:
         push bc
         push de
         push hl
+.latch:                         ; no tape messages: its LD (svc_speed),A becomes NOPs (ld_bytes latched the speed)
         HLIB_SPEED_IN svc_speed
         nextreg $15,0           ; sprites off
         nextreg $22,0           ; no line interrupt
@@ -232,6 +234,7 @@ installer:
 .done:  nextreg $50,$ff
         ld hl,dlist
         ld (v_lptr),hl
+.out:                           ; steady speed: its LD A,(svc_speed) becomes CALL st_speed (28 MHz in a level)
         HLIB_SPEED_OUT svc_speed
         pop hl
         pop de
@@ -741,7 +744,7 @@ copier_hook:
 .s:     ld (v_cs),hl
         call text_hole
         call build
-        call safe
+.safe:  call safe               ; steady speed: CALL st_wait
         call show
         nextreg $50,WORK_PAGE   ; B = the buffer's attributes (the original's screen ones, for a later hide); the
         ld hl,BUF_ATTR          ; page stays for the copy (interrupts are off)
@@ -794,7 +797,7 @@ cop_src2: ld (0),hl             ; its attribute source back to the buffer (opera
         ld bc,(v_cs)            ; the original copier's time for that start
         call cop_time
         ld a,(v_speed)
-        call hlib_pace_wait
+.pwait: call hlib_pace_wait     ; steady speed: three NOPs (no original copier time to wait out)
         ld hl,(HLIB_V_PACE + 4) ; what the window could not repay, and its slow parts, carry to the HALT
         ld de,COP_SLOW16
         add hl,de
@@ -817,7 +820,7 @@ cop_plain:
         nextreg $15,0
         xor a
         ld (v_shown),a
-        ld (v_valid),a
+.valid: ld (v_valid),a          ; steady speed: CALL st_plain
         HLIB_SPEED_OUT_A v_speed
         ld a,-10
         call r_target
@@ -954,7 +957,7 @@ build:
         ld ix,dlist
         nextreg $50,TABLE_PAGE
 .fig:   push bc
-        call figure
+.fcall: call figure             ; Enhanced colours: CALL en_figure
 .tick:  call hlib_pace_tick     ; the window counts every line: a long build may pass its start line
         ld de,8
         add ix,de
@@ -1088,7 +1091,7 @@ add_sprite:
         add hl,bc
         pop bc
         ex de,hl
-        ld (hl),e
+.x:     ld (hl),e               ; Enhanced colours: CALL en_x (the pattern's palette slice in x's high byte)
         inc hl
         ld (hl),d
         inc hl
@@ -1309,13 +1312,13 @@ pattern:
         ld (p_hc),a
         ld a,c                  ; sources: the second column's in the alternate DE, the first's in DE
         inc a
-        call .src
+.sa:    call .src               ; Enhanced colours: both CALL en_src
         push hl
         exx
         pop de
         exx
         ld a,c
-        call .src
+.sb:    call .src
         ex de,hl
         ld a,(p_cr)
         call .cells
@@ -1689,7 +1692,7 @@ show:   ld bc,$303b
         ld e,(hl)               ; y bit 8
         inc hl
         ld a,c
-        and 1
+.pal:   and 1                   ; Enhanced colours: AND $F1 (the palette offset add_sprite put there)
         out ($57),a             ; palette offset 0, no mirror, X8
         ld a,(hl)               ; pattern
         inc hl
@@ -1764,6 +1767,379 @@ block_table: ds 3 * 13          ; per flag 1-12: first 8K page, length (data and
 code_end:
         ASSERT code_end <= tramp
         SAVEBIN "t2_code.bin",begin,code_end-begin
+
+; ---------------------------------------------------------------------------------------------------------------
+; Steady speed (1.1, a menu choice, off by default; games/turrican_2.md "Round 7"). The build without it holds the
+; ROM's bytes here; with it, this block and five changes to the code above (turrican_2.steady_changes): the game at
+; 28 MHz in every level (the installer's exit, st_speed); no interrupt in play (the update loop's HALT call only
+; sets IY as the limiter's LD IY,n does, st_halt); each present st_beats' lines after the last one's target time
+; (st_wait), the level's beat: the original's pace in its quiet scenes (turrican_2.STEADY_BEAT), so busy scenes no
+; longer slow down. Time is read from the line counter at the snapshot (st_snap), each figure of the build, the
+; present's waits and after the copy (st_tick, at hlib_pace_tick's head: the window it keeps is not used); each
+; stretch between two readings must be under a frame (at 28 MHz: JNext, Round 7).
+        ORG code_end
+st_begin:
+st_speed:                       ; A = the speed the installer leaves: 28 MHz in a level, 3.5 MHz in the main block
+        ld a,(cur_flag)         ; (title, menus, name entry, ending: the game's own speed; the latch would hold the
+        cp 2                    ; level's 28 MHz after a game over)
+        ld a,3
+        ret nc
+        xor a
+        ret
+st_halt:                        ; the HALT hook's head jumps here: IY as the limiter leaves it, nothing else
+        push hl
+        push de
+        ld hl,(halt_jp + 1)     ; the level's limiter: LD IY,n; EI; HALT; DI; LD (n),IY; RET
+        inc hl
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        pop iy
+        pop de
+        pop hl
+        ret
+st_plain:                       ; the plain present (A = 0): no target to keep
+        ld (v_valid),a
+        ld (st_ok),a
+        ret
+st_wait:                        ; in the present for safe: the beat, then the beam below the play area
+        ld a,(st_ok)
+        or a
+        jr z,.first
+        call hlib_line
+        call .adv               ; st_acc: lines since the last target
+.loop:  ld a,(cur_flag)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,st_beats
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = the level's beat (lines)
+        ld hl,(st_acc)
+        or a
+        sbc hl,de
+        jr nc,.due
+        call hlib_line
+        call .adv
+        jr .loop
+.due:   ld de,ST_CATCH          ; past the target: the next one counts from it, by at most ST_CATCH lines
+        push hl
+        sbc hl,de
+        pop hl
+        jr c,.keep
+        ex de,hl
+.keep:  ld (st_acc),hl
+        call safe
+        call hlib_line
+        jr .adv
+.first: ld a,1
+        ld (st_ok),a
+        ld hl,0
+        ld (st_acc),hl
+        call safe
+        call hlib_line
+        ld (st_prev),hl
+        ret
+.adv:   ex de,hl                ; HL = the line now: st_acc += lines since st_prev (under a frame), st_prev = now
+        ld hl,(st_prev)
+        ld (st_prev),de
+        ex de,hl
+        or a
+        sbc hl,de
+        jr nc,.p
+        ld de,HLIB_PACE_NL
+        add hl,de
+.p:     ld de,(st_acc)
+        add hl,de
+        ld (st_acc),hl
+        ret
+st_tick:                        ; hlib_pace_tick's head jumps here (a figure in the build, the safe wait, after
+        call hlib_line          ; the copy): the lines so far to st_acc; it loses what the tick loses
+        jp st_wait.adv
+st_snap:                        ; the snapshot hook's LD HL,(v_x): mid-update, the lines so far (DE kept)
+        push de
+        call hlib_line
+        call st_wait.adv
+        pop de
+        ld hl,(v_x)
+        ret
+ST_CATCH EQU 155                ; half a frame
+st_ok:    db 0                  ; a present since the last plain one (a target to count from)
+st_prev:  dw 0                  ; the line at the last reading
+st_acc:   dw 0                  ; lines from the last target to st_prev
+st_beats: ds 2 * 13             ; per flag: the level's beat in lines (the build writes STEADY_BEAT)
+st_end:
+        ASSERT st_end <= tramp
+        SAVEBIN "t2_steady.bin",st_begin,st_end-st_begin
+
+; ---------------------------------------------------------------------------------------------------------------
+; Enhanced colours (1.2, a menu choice, off by default; games/turrican_2.md "Round 8"). The owner's painted sheet:
+; every figure the sheet holds is shown from a painted 4-bit picture made ahead of time (turrican_2.enhanced_images),
+; in a palette slice of its own (index 0 clear, 1 black, 2-15 its colours); a figure the sheet does not hold keeps
+; the per-cell colours. Without it the build is 1.1's: this block takes the first 512 bytes of TABLE_PAGE (colour
+; index 0's tables, which no figure uses) and runs from slot 0 during the build only (TABLE_PAGE is there, interrupts
+; off); the pictures and each level's index are in their own pages (EN_INDEX_PAGE, the image pages), mapped in slot 7
+; for one figure and put back after it (en_figure). Seven changes to the code above (turrican_2.enhanced_changes).
+EN_INDEX_PAGE EQU 82            ; bank 41 low: palettes at 0xE000, their loader at 0xE200 (en_palette), the
+EN_DIR  EQU $E300               ; directory: per flag, the level's index address (0: none); an index: 64 bucket heads (entry + 1),
+EN_ENT  EQU 9                   ; then entries: g (2), W, colour (0xFF any), page, image (2), palette slice << 4, next
+        ORG $0000
+en_begin:
+en_figure:                      ; build's CALL figure: the figure, then slot 7 back if a picture page was there
+        call figure
+        ld a,(en_on)
+        or a
+        ret z
+        xor a
+        ld (en_on),a
+        ld a,(en_g7)
+        nextreg $57,a
+        ret
+en_fig:                         ; figure's CALL colours: the colours, then the figure's picture if the sheet has it
+        call colours
+        ld bc,$243B             ; the game's slot 7 page (put back by en_figure)
+        ld a,$57
+        out (c),a
+        inc b
+        in a,(c)
+        ld (en_g7),a
+        nextreg $57,EN_INDEX_PAGE
+        ld a,(en_pl)            ; the first time: the palette slices after slice 0
+        or a
+        call z,en_palette
+        ld a,(cur_flag)
+        add a,a
+        ld l,a
+        ld h,high EN_DIR
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,d
+        or e
+        jp z,.none
+        ld (en_base),de
+        ld hl,(f_g)
+        ld a,l
+        xor h
+        and 63
+        ex de,hl
+        add hl,a
+        ld a,(hl)               ; bucket: entry + 1
+.walk:  or a
+        jp z,.none
+        dec a
+        ld e,a
+        ld d,EN_ENT
+        mul d,e
+        ld hl,(en_base)
+        add hl,de
+        ld de,64
+        add hl,de               ; HL = the entry
+        ld de,(f_g)
+        ld a,(hl)
+        cp e
+        jr nz,.nx
+        inc hl
+        ld a,(hl)
+        cp d
+        jr nz,.nx1
+        inc hl
+        ld a,(f_w)
+        cp (hl)
+        jr nz,.nx2
+        inc hl
+        ld a,(hl)               ; colour: 0xFF any, else the o16 entry's ink and bright
+        inc a
+        jr z,.hit
+        ld a,(ix+0)
+        cp 5                    ; K_O16
+        jr nz,.hit
+        ld a,(ix+6)
+        and $47
+        cp (hl)
+        jr z,.hit
+        jr .nx3
+.nx:    inc hl
+.nx1:   inc hl
+.nx2:   inc hl
+.nx3:   ld de,5
+        add hl,de
+        ld a,(hl)               ; next
+        jr .walk
+.hit:   inc hl
+        ld a,(hl)               ; page
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (en_img),de
+        ld e,a
+        ld a,(hl)
+        ld (en_pal),a
+        ld a,(f_w)
+        add a,a
+        add a,a
+        ld (en_step),a
+        sub 4
+        ld (en_skip),a
+        add a,5
+        ld (en_skipm),a
+        ld a,(ix+5)
+        and 1
+        ld (en_mir),a
+        ld a,1
+        ld (en_on),a
+        ld a,e
+        nextreg $57,a
+        ret
+.none:  ld a,(en_g7)
+        nextreg $57,a
+        ret
+en_op:                          ; pattern's LD (p_step),A: as the original, and this pattern's slice; a painted
+        ld (p_step),a           ; figure's conversion (HL) and step (A) are the picture's
+        push af
+        push hl
+        ld a,(f_pn)
+        ld hl,en_patpal
+        add hl,a
+        ld a,(en_on)
+        or a
+        jr nz,.img
+        ld (hl),a
+        pop hl
+        pop af
+        ret
+.img:   ld a,(en_pal)
+        ld (hl),a
+        pop hl
+        pop af
+        ld hl,convI
+        ld a,(en_mir)
+        or a
+        jr z,.n
+        ld hl,convIm
+.n:     ld a,(en_step)
+        ld (p_step),a
+        ret
+en_src:                         ; pattern's CALL .src (A = the screen column): a painted figure's picture row
+        ld l,a
+        ld a,(en_on)
+        or a
+        ld a,l
+        jp z,pattern.src
+        ld a,(en_mir)
+        or a
+        ld a,l
+        jr z,.nm
+        ld a,(f_w)
+        dec a
+        sub l
+.nm:    add a,a
+        add a,a
+        ld l,a
+        ld a,(p_r0)
+        ld d,a
+        ld a,(en_step)
+        ld e,a
+        mul d,e
+        ld a,l
+        add de,a
+        ld hl,(en_img)
+        add hl,de
+        ret
+convI:  ld a,(de)               ; 8 pixels of the picture (4 bytes), DE to the next row
+        out ($5b),a
+        inc de
+        ld a,(de)
+        out ($5b),a
+        inc de
+        ld a,(de)
+        out ($5b),a
+        inc de
+        ld a,(de)
+        out ($5b),a
+        ld a,(en_skip)
+        inc a
+        add de,a
+        ret
+convIm: ld a,3                  ; the same, mirrored: the bytes backwards, each pair swapped
+        add de,a
+        ld a,(de)
+        swapnib
+        out ($5b),a
+        dec de
+        ld a,(de)
+        swapnib
+        out ($5b),a
+        dec de
+        ld a,(de)
+        swapnib
+        out ($5b),a
+        dec de
+        ld a,(de)
+        swapnib
+        out ($5b),a
+        ld a,(en_skipm)
+        dec a
+        add de,a
+        ret
+en_x:                           ; add_sprite's x: the pattern's slice in its high byte (show passes it on)
+        ld (hl),e
+        inc hl
+        push hl
+        ld a,(f_pn)
+        ld hl,en_patpal
+        add hl,a
+        ld a,(hl)
+        pop hl
+        or d
+        ld (hl),a
+        ret
+en_on:    db 0                  ; this figure is painted
+en_pl:    db 0                  ; the palette slices are loaded
+en_g7:    db 0                  ; the game's slot 7 page
+en_mir:   db 0
+en_pal:   db 0
+en_step:  db 0                  ; picture bytes a row (W x 4)
+en_skip:  db 0                  ; to the next row after a column (convI)
+en_skipm: db 0                  ; the same from the column's first byte - 1 (convIm)
+en_img:   dw 0
+en_base:  dw 0
+en_patpal: ds 128               ; per pattern: its palette slice << 4
+en_end:
+        ASSERT en_end <= $0200
+        SAVEBIN "t2_enh.bin",en_begin,en_end-en_begin
+        ORG $E200                       ; in the index page (mapped in slot 7 when en_fig calls it)
+en_palette:                     ; slices 1 to N (N at 0xE000, then each slice's 16 entries, 2 bytes each)
+        inc a
+        ld (en_pl),a
+        nextreg $43,$20         ; sprite palette 0, auto-increment
+        nextreg $40,16
+        ld hl,$E000
+        ld a,(hl)
+        inc hl
+        add a,a
+        add a,a
+        add a,a
+        add a,a                 ; entries
+        ld b,a
+.e:     ld a,(hl)
+        inc hl
+        nextreg $44,a
+        ld a,(hl)
+        inc hl
+        nextreg $44,a
+        djnz .e
+        nextreg $43,$00
+        ret
+en_pal_end:
+        ASSERT en_pal_end <= EN_DIR
+        SAVEBIN "t2_enpal.bin",en_palette,en_pal_end-en_palette
 
 ; The page starts as the ROM's own 0x2000-0x3FFF: the game reads ROM bytes in 0x3800-0x3FFF (the font, and two
 ; table walks in 1.2 and 3.2), so nothing of the hooks may go above 0x37FF. Below are RAM only (zero at start).

@@ -25,7 +25,7 @@
   {
    "game": "games/turrican_2.md",
    "text": "Turrican II: the main block's 128K memory test writes 7FFD with interrupts off; the tape service and the installer map their RAM page into slot 1 as their first instruction (the alt ROM upper half holds the same code), checked in the simulator model and on JNext.",
-   "quote": "the main block's 7FFD write maps ROM over",
+   "quote": "Every hook entry maps its slot 1 page first",
    "shown_on": "jnext"
   }
  ],

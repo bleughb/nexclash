@@ -129,6 +129,15 @@ class NextMachine:
         self.nr[reg] = val
         if reg == 0x15:
             self.spr.on = bool(val & 1)
+        if reg == 0x40:                     # the palette as the hooks write it (NR 0x43 selects; 0x44 twice an entry)
+            self.pal_at, self.pal_first = val, None
+        elif reg == 0x44 and (self.nr.get(0x43, 0) >> 4 & 7) == 2:
+            if getattr(self, 'pal_first', None) is None:
+                self.pal_first = val
+            else:
+                self.spr_pal = getattr(self, 'spr_pal', {})
+                self.spr_pal[self.pal_at] = (self.pal_first, val)
+                self.pal_at, self.pal_first = (self.pal_at + 1) & 255, None
         if 0x50 <= reg <= 0x57:
             self.mmu[reg - 0x50] = val
             self.remap()
@@ -823,6 +832,36 @@ def ref_pixels(entry, peek):
 MIR = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 
 
+def en_picture(entry, paint):
+    """An entry's Enhanced picture: the level's (g, W, colour) key, the o16 boxes by their ink and bright, others any
+    colour (as en_fig looks it up). -> (rows of local indices, slice) or None"""
+    kind, row, col, g, mirrored, cbyte = entry
+    w = REF[kind][0]
+    if kind in OPAQUE:
+        hit = paint.get((g, w, cbyte & 0x47))
+        if hit is not None:
+            return hit
+    return paint.get((g, w, 0xFF))
+
+
+def en_pixels(entry, paint):
+    """ref_pixels with Enhanced colours: a painted figure's pixels from its picture as the sprite layer reads them
+    (INK for palette slice 0, else ('index', slice x 16 + local)); a figure the sheet does not hold as ref_pixels."""
+    hit = en_picture(entry, paint)
+    if hit is None:
+        return None
+    img, si = hit
+    kind, row, col, g, mirrored, cbyte = entry
+    out = {}
+    for fr, line in enumerate(img):
+        n = len(line)
+        for c in range(n):
+            v = line[n - 1 - c if mirrored else c]
+            if v:
+                out[(col * 8 + c, row + fr - 24)] = INK.get(si * 16 + v, ('index', si * 16 + v))
+    return out
+
+
 def text_writes(mem, lay):
     """The text printer's two buffer writes (LD (HL),A after OR B, and after ADD HL,BC or INC H), found in its own
     code."""
@@ -868,13 +907,15 @@ class RefModel:
         self.entries, self.scenery, self.valid, self.off = [], None, False, False
         self.shown = None           # at each copier call: (layer, scenery attributes) or None (sprites off)
         self.counts = {}
+        self.paint = (getattr(patch, 'en_pics', None) or {}).get(flag, {})     # Enhanced colours' pictures
 
     def step(self, pc, regs, peek):
         k = self.sites.get(pc)
         if k is not None:
             if len(self.entries) < self.dmax:
                 e = ref_entry(k, regs, peek, pc, self.rowtab)
-                self.entries.append((e, ref_pixels(e, peek)))
+                px = en_pixels(e, self.paint) if self.paint else None
+                self.entries.append((e, px if px is not None else ref_pixels(e, peek)))
                 self.counts[k] = self.counts.get(k, 0) + 1
         elif pc in self.snap_at:
             self.scenery = bytes(peek(0xD002 + 32 * r + c) for r in range(16) for c in range(28))
@@ -981,7 +1022,8 @@ class FetchRun:
             self.hook_lo, self.hook_hi = 0x2000, 0x3800
             self.frozen = (sym['ld_bytes'], sym['plot_common'])
             self.frozen2 = (sym['hlib_dma_init'], sym['hlib_dma_backend'])     # the installer's call
-            self.skip = {sym[k] for k in ('safe', 'hlib_pace_open', 'hlib_pace_tick', 'hlib_pace_wait')}
+            self.skip = {sym[k] for k in ('safe', 'hlib_pace_open', 'hlib_pace_tick', 'hlib_pace_wait', 'st_wait')
+                         if k in sym}           # waits on the beam: time only (st_wait: Steady speed's beat)
             self.cur = 1
         else:
             from skoolkit.pagingtracer import Memory
@@ -996,6 +1038,12 @@ class FetchRun:
         self.ref = ref
         self.pending = None
         self.presents = []          # NEX: (attributes, sprite layer, v_shown) at each return from the copier call
+
+    def en_code(self, pc):
+        """Enhanced colours' code: in slot 0 while TABLE_PAGE is there (the build), en_palette in the index page."""
+        m = self.m
+        return (pc < 0x200 and m.mmu[0] == self.sym['TABLE_PAGE']) or \
+            (0xE200 <= pc < 0xE300 and m.mmu[7] == T.EN_INDEX_PAGE)
 
     def set_level(self, flag):
         h = self.patch.harness.get(flag, {})
@@ -1029,7 +1077,7 @@ class FetchRun:
                     self.installed = True
                     self.cur = self.m.pages[21][self.sym['cur_flag'] - 0x2000]
                     self.set_level(self.cur)
-                if self.hook_lo <= pc < self.hook_hi:
+                if self.hook_lo <= pc < self.hook_hi or self.en_code(pc):
                     hook = pc not in self.displaced
                 elif pc in self.sites:
                     hook = mem[pc] == 0xC3 and self.sites[pc] != 'text_jp'   # a JP for the original's JP counts
@@ -1089,7 +1137,7 @@ class FetchRun:
                 R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
                 R[SP] = (sp + 2) & 0xFFFF
                 continue
-            if not (self.hook_lo <= pc < self.hook_hi) or pc in self.displaced:
+            if not (self.hook_lo <= pc < self.hook_hi or self.en_code(pc)) or pc in self.displaced:
                 return
             if pc == sym['copier_hook'] and self.copier_ret != -1:
                 self.pending = (mem[R[SP]] | mem[(R[SP] + 1) & 0xFFFF] << 8, (R[SP] + 2) & 0xFFFF)
@@ -1144,6 +1192,7 @@ class Run(FetchRun):
             self.ports.mem = self.sim.memory
         self.sim.set_tracer(self.ports)
         self.prev_pc, self.installed, self.loaded = None, True, None
+        self.watch, self.watched = frozenset(), None     # NEX: stop before these PCs (Watch; notape_check)
         if kind == 'next':
             self.cur = 1
             self.set_level(1)
@@ -1201,6 +1250,9 @@ class Run(FetchRun):
             sym = self.sym
             while R[TS] < FRAME:
                 pc = R[PC]
+                if pc in self.watch and self.watched != (frame, R[TS], pc):
+                    self.watched = (frame, R[TS], pc)
+                    raise Watch(pc)
                 if pc in self.skip:
                     sp = R[SP]
                     R[PC] = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
@@ -1213,7 +1265,7 @@ class Run(FetchRun):
                     self.log.append(('install', frame, self.cur))
                     self.installed = True
                     self.set_level(self.cur)
-                if self.hook_lo <= pc < self.hook_hi:
+                if self.hook_lo <= pc < self.hook_hi or self.en_code(pc):
                     hook = pc not in self.displaced
                 elif pc in self.sites:
                     hook = mem[pc] == 0xC3 and self.sites[pc] != 'text_jp'   # a JP for the original's JP counts
@@ -1246,6 +1298,14 @@ class Run(FetchRun):
 
     def game_pc(self):
         return self.R[PC]
+
+class Watch(Exception):
+    """Run.step_frame stopped before a watched PC (call step_frame again with the same frame to go on)."""
+
+    def __init__(self, pc):
+        Exception.__init__(self, '%04X' % pc)
+        self.pc = pc
+
 
 JUNK = {3: (0x949A, 0x950C)}   # 1.2 falls through a table as code (0x94E8): A, E, H, F dead until reloaded in this loop
 
@@ -1331,10 +1391,12 @@ def install_level(nm, patch, flag, ram):
     return bytes(ram)
 
 
-def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(), outdir=None, mutate=None):
+def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(), outdir=None, mutate=None,
+              keep=None):
     """The NEX and the original from a recording's start with its input (frames by its fetch counts), every frame
     compared (compare2) and every present's picture against the reference (RefModel): the screen attributes equal
-    the scenery's and the sprite layer equals the reference figures, pixel for pixel. -> dict of counters."""
+    the scenery's and the sprite layer equals the reference figures, pixel for pixel. keep: a frame whose starting
+    state (the original's) is returned as kept_state. -> dict of counters."""
     import os
     snap, rec = rzx_frames(rzx)
     if frames:
@@ -1370,6 +1432,8 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
                attr_bad=0, px_bad=0, px_checked=0, first_px_bad=None, short=0, pics=[])
     nx.installed = not in_unpacker
     for f, (fetch, feed) in enumerate(rec):
+        if f == keep:                               # the original's state at this frame (notape_check's start)
+            res['kept_state'] = (list(og.R), og.ram())
         np0, op0 = len(nx.presents), len(og.presents)
         if not og.frame(fetch, feed):
             res['end'] = 'the original waits in LD-BYTES (the level ended) at frame %d' % f
@@ -1443,10 +1507,12 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
             next_png(nm, pic)
             screen_png(og.ram(), os.path.join(outdir, 'orig_%s_%06d.png' % (T.LEVELS[flag], f)))
             res['pics'].append(pic)
+            res.setdefault('shot_pcs', {})[f] = og.R[PC]     # mid-copy (the copier's PC): the screen half new
         res['frames'] = f + 1
         if res['diff'] > 200 and res['equal'] == 0:
             break
     res['short'] = nx.ports.short + og.ports.short
+    res['spr_pal'] = dict(getattr(nm, 'spr_pal', {}))          # the sprite palette entries the hooks wrote
     res['dma_copies'] = nm.dma_runs
     res['site_copies'] = getattr(nx, 'site_copies', 0)    # frame-bytes equal only as a copy of a site byte
     res['ref_counts'] = ref.counts
@@ -1472,8 +1538,13 @@ def next_png(nm, path, scale=2):
             ink, pap = p[at & 7], p[(at >> 3) & 7]
             for bit in range(8):
                 px[cx * 8 + bit, y] = ink if b & (0x80 >> bit) else pap
+    spr_pal = getattr(nm, 'spr_pal', {})
     for (x, y), (ink, br) in nm.spr.layer().items():
-        px[x, y] = (palb if br else pal)[ink]
+        if ink == 'index':                  # an Enhanced colours slice: the entry the hooks wrote (9-bit)
+            hi, lo = spr_pal.get(br, (0xE3, 1))
+            px[x, y] = tuple(round(v * 255 / 7) for v in (hi >> 5, hi >> 2 & 7, (hi & 3) << 1 | lo & 1))
+        else:
+            px[x, y] = (palb if br else pal)[ink]
     im = im.resize((256 * scale, 192 * scale), Image.NEAREST)
     im.save(path)
 
@@ -1956,6 +2027,291 @@ def plain_main(argv):
 # time out with the time POKEd low, continue, game over with the lives POKEd to 0, the title and a second game) and
 # the fix-off trainer's play inputs.
 # ---------------------------------------------------------------------------------------------------------------
+# ---------------------------------------------------------------------------------------------------------------
+# No tape messages (1.1, games/turrican_2.md "Round 7"): the default build against 1.0's from one state
+# ---------------------------------------------------------------------------------------------------------------
+def notape_points(patch):
+    """{flag: (sync PC, {message site PCs})}. The sync point is where play goes on in both builds after a block's
+    start (a level: the return of its STOP TAPE call; the main block: past its STOP TAPE message and fade); a message
+    site is where 1.0 starts a message the default build skips."""
+    out = {}
+    for flag, (mem, target, lay) in patch.levels.items():
+        sites = T.notape_sites(mem, flag, target)
+        stop = [a for a, n, o, w in sites if w == 'stop'][0]
+        if flag == 1:
+            out[flag] = (stop + 18, {a for a, n, o, w in sites})
+        else:
+            calls = T.find(mem, 'CD %02X %02X' % (stop & 255, stop >> 8))
+            if len(calls) != 1:
+                raise ValueError('Turrican II %s: STOP TAPE calls %s' % (lay['name'], calls))
+            out[flag] = (calls[0] + 3, {a for a, n, o, w in sites})
+    return out
+
+
+def notape_offsets(flag, levels):
+    """The no-tape-messages bytes of block `flag` as RAM offsets (both builds hold that block's code)."""
+    mem, target, lay = levels[flag]
+    return {bank_addr(a + k) for a, new, old, w in T.notape_sites(mem, flag, target) for k in range(len(new))}
+
+
+class _NtSide:
+    """One build in notape_check: its Next machine and Run, its frame count and the shift to 1.0's frames."""
+
+    def __init__(self, nex, patch, regs, ram, flag):
+        nm = NextMachine(nex)
+        if regs is None:
+            regs = list(nm.boot_regs)
+            regs[TS] = 0
+        else:
+            ram = install_level(nm, patch, flag, ram)
+            for b in range(8):
+                nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
+                nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+            nm.mmu[1] = 21
+            nm.remap()
+        self.nm, self.held = nm, [set()]
+        self.run = Run('next', patch.blocks, list(regs), machine=nm, patch=patch, held=self.held)
+        if flag:
+            self.run.cur = flag
+            self.run.set_level(flag)
+        self.f, self.shift, self.mid, self.installs, self.need = 0, 0, False, 0, False
+        self.messages, self.last_sync = [], 0
+
+    def step(self, sync, msgs, sched, plan):
+        """One frame, or up to the sync point of a block just installed. -> 'sync' or None (the frame done)."""
+        run = self.run
+        if not self.mid:
+            self.held[0] = simrun.held_at(sched, self.f + self.shift)
+            for a, v in plan.get(self.f + self.shift, []):
+                run.mem[a] = v
+        while True:
+            try:
+                run.step_frame(self.f)
+                self.f += 1
+                self.mid = False
+                return None
+            except Watch as w:
+                self.mid = True
+                n = sum(1 for e in run.log if e[0] == 'install')
+                if n > self.installs:
+                    self.installs, self.need = n, True
+                if self.need and w.pc == sync.get(run.cur):
+                    self.need = False
+                    return 'sync'
+                if w.pc in msgs.get(run.cur, ()):
+                    self.messages.append((self.f, run.cur, w.pc))
+
+
+def notape_ok(r):
+    """A notape_check result passes: every divergence at a message 1.0 shows, every sync followed by lockstep with no
+    register left different, every present's picture equal. -> (ok, counts)"""
+    trs = r['transitions']
+    ok = bool(trs) and all(d['at_message'] for d in r['diverged']) and r['present_bad'] == 0 and \
+        all(t['lock'] > 0 and not [x for x in (t['left'] or []) if not isinstance(x, (tuple, list))] for t in trs)
+    return ok, dict(changes=len(trs), skipped=sum(t['skipped'] for t in trs), lock=r['lock_frames'],
+                    presents=r['presents'], left=sum(len(t['left'] or []) for t in trs))
+
+
+def _nt_diff(a, b, skip):
+    """Registers and 128K RAM offsets that differ between two _NtSide runs (offsets in skip left out)."""
+    bad = [k for k in (A, F, B, C, D, E, H, L, IXH, IXL, IYH, IYL, SP, I, RR, IFF, IM, PC, TS) + tuple(range(16, 24))
+           if a.run.R[k] != b.run.R[k]]
+    ra, rb = a.nm.ram(), b.nm.ram()
+    if ra != rb:
+        bad += [('ram', k) for k in range(len(ra)) if ra[k] != rb[k] and k not in skip]
+    return bad
+
+
+NT_ROM_COUNTS = ((0x5B88, 0x5B8B), (0x5C78, 0x5C7B))   # the 128K ROM 1's keypad scan state and FRAMES: its
+                                                        # interrupt routine counts them (no level reads them)
+
+
+def _nt_align(ma, mb, sym):
+    """The time-kept state of A copied to B at a sync point: the hooks' own (the draw and sprite lists, the
+    variables and the hooks' stack, the NextREGs, the sprite hardware) and the ROM interrupt's counts (NT_ROM_COUNTS):
+    both followed 1.0's messages, which B skipped."""
+    import copy
+    lo = sym['dlist'] - 0x2000
+    mb.pages[21][lo:0x1800] = ma.pages[21][lo:0x1800]
+    mb.nr = dict(ma.nr)
+    mb.spr = copy.deepcopy(ma.spr)
+    for x, y in NT_ROM_COUNTS:
+        for a in range(x, y):
+            k = bank_addr(a)
+            mb.pages[k >> 13][k & 0x1FFF] = ma.pages[k >> 13][k & 0x1FFF]
+
+
+def notape_check(nex_a, patch_a, nex_b, patch_b, frames, keys='', pokes='', z80=None, flag=None, init=None):
+    """1.0's build (A) and the default build (B, no tape messages) from one state: the boot (z80 None) or a level's
+    state from a .z80 or init = (registers, 8-bank RAM) (`flag`'s code unpacked: install_level for each build; a
+    recording's state shortly before its START TAPE, NT_PRE). Both take the same input: B's key and
+    poke frames are A's, moved by the frames it skipped. In lockstep (every frame end: all registers, all 128K but
+    the current block's no-tape bytes, every present's picture) up to a message B skips; then each runs to the
+    block's next sync point, where the two states are compared and listed; B's R and its place in the frame are then
+    set to A's (a test-only alignment: the skipped frames move the beam and R) and the lockstep goes on, where only
+    what the sync left may still differ, each until it is equal (a new difference ends the lockstep).
+    -> dict: transitions (block, frames, skipped, the differences at the sync, those still left), lockstep counts,
+    divergences (each should be at a message 1.0 shows), 1.0's message starts, both builds' loads. The alignment
+    also copies the hooks' state (_nt_align): it is the hooks' timing, and the lockstep then shows the game's."""
+    from skoolkit.snapshot import Snapshot
+    regs, ram = init if init is not None else (None, None)
+    if z80 is not None:
+        snap = Snapshot.get(str(z80))
+        regs, ram = start_regs(snap), bytes(snap.ram(-1))
+    pts = notape_points(patch_a)
+    sync = {f: v[0] for f, v in pts.items()}
+    msgs = {f: v[1] for f, v in pts.items()}
+    sa, sb = _NtSide(nex_a, patch_a, regs, ram, flag), _NtSide(nex_b, patch_b, regs, ram, flag)
+    sa.run.watch = frozenset(sync.values()) | frozenset(a for v in msgs.values() for a in v)
+    sb.run.watch = frozenset(sync.values())
+    sched = simrun.parse_keys(keys)
+    plan = {}
+    for part in pokes.split(';'):
+        if part.strip():
+            fr, kv = part.split(':', 1)
+            plan[int(fr)] = [(int(x, 0), int(v, 0)) for x, v in (y.split('=') for y in kv.split(','))]
+    res = dict(lock_frames=0, presents=0, present_bad=0, transitions=[], diverged=[], loads_a=[], loads_b=[])
+    lock, at_a, at_b, left, tr = True, False, False, set(), None
+    while sa.f < frames:
+        if lock:
+            np_a, np_b = len(sa.run.presents), len(sb.run.presents)
+            ra = sa.step(sync, msgs, sched, plan)
+            rb = sb.step(sync, msgs, sched, plan)
+            if ra is None and rb is None:
+                bad = set(_nt_diff(sa, sb, notape_offsets(sa.run.cur, patch_a.levels)))
+                pa, pb = sa.run.presents[np_a:], sb.run.presents[np_b:]
+                if not bad - left and len(pa) == len(pb):     # only what the last sync left, going away
+                    left &= bad
+                    res['lock_frames'] += 1
+                    res['presents'] += len(pa)
+                    res['present_bad'] += sum(1 for x, y in zip(pa, pb) if x[:2] != y[:2])
+                    if tr is not None:
+                        tr['lock'] += 1
+                        tr['left'] = sorted(left, key=str)
+                    continue
+                new = sorted(bad - left, key=str)
+                last = sa.messages[-1][0] if sa.messages else None
+                res['diverged'].append(dict(frame_a=sa.f, frame_b=sb.f, at_message=last in (sa.f - 1, sa.f),
+                                            new=len(new), first=new[:6]))
+                lock, tr = False, None
+                continue
+            at_a, at_b, lock = ra == 'sync', rb == 'sync', False
+            if not (at_a and at_b):
+                res['diverged'].append(dict(frame_a=sa.f, frame_b=sb.f, new=0, first=['sync A' if at_a else 'sync B'],
+                                            at_message=bool(sa.messages and sa.messages[-1][0] >= sa.f - 1)))
+        else:
+            while not at_a and sa.f < frames:
+                at_a = sa.step(sync, msgs, sched, plan) == 'sync'
+            while not at_b and sb.f < frames + 5000:
+                at_b = sb.step(sync, msgs, sched, plan) == 'sync'
+            if not (at_a and at_b):
+                break
+            if sa.run.cur != sb.run.cur:
+                raise RuntimeError('notape_check: the two builds reached different blocks')
+            bad = _nt_diff(sa, sb, notape_offsets(sa.run.cur, patch_a.levels))
+            na, nb = sa.f - sa.last_sync, sb.f - sb.last_sync
+            tr = dict(block=T.LEVELS[sa.run.cur], frame_a=sa.f, frame_b=sb.f, frames_a=na, frames_b=nb,
+                      skipped=na - nb, diff=bad, lock=0, left=None)
+            res['transitions'].append(tr)
+            sb.run.R[RR], sb.run.R[TS] = sa.run.R[RR], sa.run.R[TS]
+            _nt_align(sa.nm, sb.nm, patch_a.sym)
+            left = set(bad) - {RR, TS}
+            sb.shift = sa.f - sb.f
+            sa.last_sync, sb.last_sync = sa.f, sb.f
+            lock, at_a, at_b = True, False, False
+    res['messages_a'] = sa.messages
+    res['loads_a'] = [e for e in sa.run.log if e[0] == 'load']
+    res['loads_b'] = [e for e in sb.run.log if e[0] == 'load']
+    res['frames_a'], res['frames_b'] = sa.f, sb.f
+    return res
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Steady speed (1.1): the game's own work per update unchanged
+# ---------------------------------------------------------------------------------------------------------------
+STEADY_START = '450-456:3;1100-1106:SPACE'      # Kempston, then a new game (test builds: it loads the level first)
+STEADY_MOVES = (('K:RIGHT',), ('K:LEFT',), ('K:RIGHT', 'K:UP'), ('K:UP',), ('K:RIGHT',), ('K:DOWN',))
+
+
+def steady_keys(k, seed):
+    """The keys held for update k of a run: a hold of 6 to 30 updates, a move and fire half the time (seeded)."""
+    import random
+    rnd, u = random.Random(seed), 0
+    while True:
+        n = rnd.randint(6, 30)
+        keys = set(rnd.choice(STEADY_MOVES)) | ({'K:FIRE'} if rnd.random() < 0.5 else set())
+        if k < u + n:
+            return keys
+        u += n
+
+
+def steady_check(nex_a, patch_a, nex_b, patch_b, flag, updates, seed=1):
+    """The default build (A) and the same with Steady speed (B), test builds whose new game loads level `flag` first
+    (the trainer on: no game over), from the boot: the menu keys by frame (STEADY_START, the same frames in both: Steady speed changes nothing
+    before a level), then in play the same keys for the same update (steady_keys). At each arrival at the level's
+    update loop copier call (one an update) all registers but R and T and all 128K but the ROM interrupt's counts
+    (NT_ROM_COUNTS: B takes no interrupt in play) and the stack below SP are compared, and every present's picture;
+    then B's R is set to A's (A's HALT counts R through its wait). -> dict: updates compared, those equal, frames
+    each build took, examples."""
+    lay = patch_a.levels[flag][2]
+    site = lay['copier_call']
+    sides = [_NtSide(nex_a, patch_a, None, None, None), _NtSide(nex_b, patch_b, None, None, None)]
+    for sd in sides:
+        sd.run.watch = frozenset([site])
+    sched = simrun.parse_keys(STEADY_START)
+    skip = {bank_addr(a) for x, y in NT_ROM_COUNTS for a in range(x, y)}
+    res = dict(updates=0, equal=0, present_bad=0, examples=[], frames=[0, 0])
+    marks = [0, 0]
+
+    def to_sync(sd, k):
+        limit = sd.f + 3000                     # a death or a message takes a few hundred frames; a stall ends it
+        while sd.f < limit:
+            if not sd.mid:
+                sd.held[0] = simrun.held_at(sched, sd.f) if k is None else steady_keys(k, seed)
+            while True:
+                try:
+                    sd.run.step_frame(sd.f)
+                    sd.f += 1
+                    sd.mid = False
+                    break
+                except Watch:
+                    sd.mid = True
+                    if sd.run.cur == flag:
+                        return True
+        return False
+
+    for k in [None] + list(range(updates)):
+        np = [len(sd.run.presents) for sd in sides]
+        if not all(to_sync(sd, k) for sd in sides):
+            break
+        if k is None:
+            marks = [sd.f for sd in sides]
+            continue
+        a, b = sides
+        sp = a.run.R[SP]
+        below = {bank_addr(x) for x in range(max(0x5C00, sp - 96), sp)} if 0x5C00 <= sp <= 0x5E00 else set()
+        bad = [x for x in _nt_diff(a, b, skip | below) if x not in (RR, TS)]
+        pa, pb = a.run.presents[np[0]:], b.run.presents[np[1]:]
+        res['updates'] += 1
+        if len(pa) != len(pb) or any(x[:2] != y[:2] for x, y in zip(pa, pb)):
+            res['present_bad'] += 1
+        if bad:
+            if len(res['examples']) < 8:
+                res['examples'].append((k, bad[:8]))
+        else:
+            res['equal'] += 1
+        b.run.R[RR] = a.run.R[RR]
+    res['frames'] = [sd.f - m for sd, m in zip(sides, marks)]
+    return res
+
+
+# Each level recording's frame two before its START TAPE message (the message routine's string variable names that
+# string at the next-but-one frame; one before in 4.2 and 5.1, whose level ends on the player's last input): the
+# no-tape check's start (run folder tmp/r7/probes/prestart.py).
+NT_PRE = {'1.1': 14239, '1.2': 17168, '2.1': 16719, '2.2': 13915, '3.1': 16267, '3.2': 6241, '3.3': 10665,
+          '4.1': 28151, '4.2': 19477, '5.1': 26144, '5.2': 9372}
+NT_FRAMES = 1800                    # a level change and over 1,000 frames of lockstep after it
+STEADY_UPDATES = 600                # updates compared a level (steady_check)
 ROUTE_FRAMES = 9800
 ROUTE_KEYS = ('450-456:3;1100-1106:SPACE;1600-2150:K:RIGHT;1650-1660:K:FIRE;1700-1710:K:FIRE;1800-1830:K:FIRE;'
               '1900-1960:K:FIRE+K:RIGHT;3600-3608:K:LEFT;3700-3708:K:FIRE;4300-4700:K:RIGHT;4400-4420:K:FIRE+K:UP;'
@@ -1973,8 +2329,22 @@ def run_job(spec):
     kind, name = spec[:2]
     if kind == 'rzx':
         patch, nex, rzx, flag, frames = spec[2:]
-        res = rzx_check(nex, patch, rzx, flag, frames)
+        res = rzx_check(nex, patch, rzx, flag, frames, keep=NT_PRE.get(T.LEVELS[flag]))
         res.pop('pics', None)
+    elif kind == 'steady':                     # test builds whose new game loads the level first, trainer on
+        import tempfile
+        z80, tzx, flag, n = spec[2:]
+        with tempfile.TemporaryDirectory(prefix='turrican2-steady-') as d:
+            a, b = d + '/default.nex', d + '/steady.nex'
+            pa = T.build(z80, tzx, a, options=1, start_flag=flag, notape=True)
+            pb = T.build(z80, tzx, b, options=1, start_flag=flag, notape=True, steady=True)
+            res = steady_check(a, pa, b, pb, flag, n)
+    elif kind == 'notape':
+        patch, nex, patch_b, nex_b, init, flag = spec[2:]
+        if init is None:
+            res = notape_check(nex, patch, nex_b, patch_b, ROUTE_FRAMES, ROUTE_KEYS, ROUTE_POKES)
+        else:
+            res = notape_check(nex, patch, nex_b, patch_b, NT_FRAMES, init=init, flag=flag)
     elif kind == 'route':
         patch, nex = spec[2:]
         res = route(nex, patch, ROUTE_FRAMES, ROUTE_KEYS, ROUTE_POKES, say=lambda *x: None)

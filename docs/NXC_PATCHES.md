@@ -26,6 +26,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - A whole other build of the same length and bank layout can be a toggle too: `auto` packages what the
   engine declares in NAME_outputs.json "toggles" (Hard Drivin': the smooth route, 3 sites, over the steps
   default, 20; the .nxc 28,861 bytes).
+- A new default and a new toggle on a verified release (Turrican II 1.1): build the old default as a check
+  (its MD5 the release's, so the old stamp's proof stands), the new default as it plus only its own bytes
+  (counted by place), and the toggle's code in space the old build leaves free (ROM bytes in the hook page),
+  written with its site changes only when chosen: the base stays the release byte for byte.
 
 ## 2. A tape target
 - `nxc.py make BASE.nex GAME.tap --start START.z80 --tape-bank N,N -o OUT.nxc`: the start is the

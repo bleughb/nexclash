@@ -12,7 +12,7 @@
   {
    "game": "games/turrican_2.md",
    "text": "Turrican II step 1: a NEX with trampolines at 14-15 sites per level and its own tape service ran beside the original from the boot (5,000 frames) and from 12 recording ends (12 x 1,500 frames); registers including R and all 128K RAM equal in all but one frame (dead registers in a junk-code path).",
-   "quote": "T-states or R steps, the displaced original instructions count",
+   "quote": "every present against `RefModel`; hook code counts no time",
    "shown_on": "simulator"
   }
  ],

@@ -6,7 +6,7 @@
   {
    "game": "games/turrican_2.md",
    "text": "Turrican II 1.0: every level unpack writes 0x507E-0xFFFF, the printer buffer included; the routine lives in bank 1 of the fix-off start, 24 TRN1 POKEs arm it; 22 runs, 57,200 frames in lockstep with the archive POKE written at each level start; a broken table caught.",
-   "quote": "The routine lives in bank 1, which",
+   "quote": "so the routine lives in bank 1 (`plain_bank1` in the fix-off start)",
    "shown_on": "simulator"
   }
  ],

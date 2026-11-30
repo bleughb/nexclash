@@ -143,7 +143,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
-- Turrican II - The Final Fight (turrican_2): `turrican_2_start_sprites.nex` c23c413f66f145fe0716639534f5a04d, `turrican_2_start.nex` 258962977f154ddc803ddebfda811220; verified 2026-11-29
+- Turrican II - The Final Fight (turrican_2): `turrican_2_start_sprites.nex` c23c413f66f145fe0716639534f5a04d, `turrican_2_start.nex` 258962977f154ddc803ddebfda811220, `turrican_2_start_default.nex` 967242018809fca89e81de087e1c28af, `turrican_2_start_steady.nex` 571f9199fb75b3a208df558121405bc8, `turrican_2_start_enhanced.nex` dec66944a8692363cad0aa08ec2c388a, `turrican_2_start_enhanced_check.nex` 197c9a8bd2c44d7a4de0f3045e126d45; verified 2026-11-30
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

@@ -78,6 +78,18 @@
       "name": "Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].tzx",
       "path": "turrican_2/Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].tzx",
       "md5": "fa0fc0af32703563f3038e9698d89bae"
+     },
+     {
+      "name": "Turrican_II_PAINTING_SPRITES.png",
+      "path": "turrican_2/Turrican_II_PAINTING_SPRITES.png",
+      "md5": "c567e233630751b3279dc5f78beb3309",
+      "note": "The owner's approved painted sheet (Enhanced colours, 1.2); passed to auto as --tape, read by name"
+     },
+     {
+      "name": "Turrican_II_PAINTING_SPRITES_layout.json",
+      "path": "turrican_2/Turrican_II_PAINTING_SPRITES_layout.json",
+      "md5": "e3cbdba0c7de0114b1bd07e408dabe29",
+      "note": "The sheet's layout (which graphics byte and bit each sheet pixel is)"
      }
     ]
    }
@@ -125,8 +137,8 @@
    "5.2.rzx"
   ],
   "auto_record": false,
-  "minutes": 20,
-  "note": "All 11 level recordings in lockstep (registers with R, all 128K, every present's sprite picture), the scripted route from the boot through game over and a second game, unit tests with negative controls, and the trainer with the clash fix off (a new game into each level and each recording end's next load, in lockstep with the archive POKE). Jobs run in a process pool (NEXCLASH_WORKERS)."
+  "minutes": 45,
+  "note": "All 11 level recordings in lockstep (registers with R, all 128K, every present's sprite picture), the scripted route from the boot through game over and a second game, unit tests with negative controls, the trainer with the clash fix off (a new game into each level and each recording end's next load, in lockstep with the archive POKE), the default build (no tape messages) against 1.0's through every level change (from each recording's state before its START TAPE, and the route), Steady speed against the default build update by update in all 11 levels, and Enhanced colours (1.0's build with them) on all 11 recordings and the route, every sprite pixel against the painted pictures. Jobs run in a process pool (NEXCLASH_WORKERS)."
  },
  "outputs": {
   "sprites": {
@@ -136,6 +148,22 @@
   "plain": {
    "file": "turrican_2_start.nex",
    "md5": "258962977f154ddc803ddebfda811220"
+  },
+  "default": {
+   "file": "turrican_2_start_default.nex",
+   "md5": "967242018809fca89e81de087e1c28af"
+  },
+  "steady": {
+   "file": "turrican_2_start_steady.nex",
+   "md5": "571f9199fb75b3a208df558121405bc8"
+  },
+  "enhanced": {
+   "file": "turrican_2_start_enhanced.nex",
+   "md5": "dec66944a8692363cad0aa08ec2c388a"
+  },
+  "enhanced_check": {
+   "file": "turrican_2_start_enhanced_check.nex",
+   "md5": "197c9a8bd2c44d7a4de0f3045e126d45"
   }
  },
  "repro": [],
@@ -153,10 +181,10 @@
  "status": {
   "title": "Turrican II - The Final Fight",
   "engine_col": "turrican_2 (turrican_2.md)",
-  "build": "c23c413f",
-  "software": "All 11 levels (worlds 1-5) clash fix: all 11 recordings and a route through game over and a second game in lockstep, every present's picture checked, message text over the figures as the original; the cheat with the fix on and off (off: a routine in bank 1, in lockstep with the archive POKE over every load path); JNext pace within 0.12% in every level, longest interrupt gap the original's, flicker clean, 15-minute soak clean. NXC 1.0.",
+  "build": "96724201",
+  "software": "1.2: Enhanced colours (a menu choice, off by default) from the owner's painted sheet: 370 painted pictures, 7 palette slices; 1.0's build with them in lockstep with all 11 recordings (180,710 frames) and the route, 34,886,213 sprite pixels against the painted pictures, 0 wrong; the default stays 1.1's byte for byte (96724201). 1.1: no tape messages with the fix on (17 changes against 1.0's, 5,680 message frames skipped, the state after each equal), Steady speed (a menu choice, 6,600 updates equal to the default's); the cheat with the fix on and off; JNext pace of the default and of Enhanced -0.12% to +0.05%; flicker clean. NXC 1.2.",
   "hardware": "KS3 (System/Next 26.11a): the 0.9 test (worlds 1-2) played by the owner 2026-11-29, good; worlds 3-5 emulators only",
-  "next": "Published as jattree/nxc Turrican II 1.0. Next: 1.1 with Steady speed, Enhanced colours (owner-approved sheet) and the tape messages skipped.",
+  "next": "NXC 1.2 test in the owner's folder (Enhanced colours on the menu). Next: the owner's play of 1.2; the 25 direct playfield graphics on the sheet stay unpainted (ULA).",
   "evidence": {
    "functional": {
     "level": "integrated",
@@ -164,15 +192,15 @@
    },
    "integration": {
     "level": "integrated",
-    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); the fix-off trainer: a new game into each level and each recording end's next load, 57,200 frames in lockstep with the archive POKE, a negative control caught; the NXC's four selections rebuilt; OverSpec from the NXC menu into each world, the cheat with the fix on and off."
+    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); the fix-off trainer: 57,200 frames in lockstep with the archive POKE, a negative control caught; 1.1's default against 1.0 through 17 block changes (12 runs) and Steady speed against the default, 600 updates in each level; the NXC's ten selections rebuilt (Enhanced colours, Steady speed, the trainer); OverSpec from the NXC 1.1 and 1.2 menus (Steady speed, Enhanced colours)."
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext 1.3.5, trainer builds, 1,500 updates in each of the 11 levels: -0.12% to +0.06%, thirds within +0.70%; longest interrupt gap the original's in all 11; 0 to 3.4% of updates a frame early or late; 15-minute soak against the plain build: no freeze, loop or crash."
+    "scope": "JNext 1.3.5, trainer builds, 1,500 updates in each of the 11 levels: 1.0 -0.12% to +0.06%; 1.1's default against the original without tape messages -0.12% to +0.05%, thirds within 0.70%, longest interrupt gap equal; Steady speed at its beat in quiet and busy thirds (busy: 1.1 6.19 to 5.00 frames, 3.1 7.31 to 6.04), 0 to 12 steps of 1,500 over it; Enhanced -0.12% to +0.05%, gaps equal; 15-minute soaks of the default, Steady speed and Enhanced, no freeze."
    },
    "display": {
     "level": "integrated",
-    "scope": "Harness: 29,800 presents (457 from the text printer, 27,025 sprite pixels under text), 34,886,213 sprite pixels against an independent reference, 0 wrong; JNext flicker clean in all 11 levels."
+    "scope": "Harness: 29,800 presents of the 11 recordings, 34,886,213 sprite pixels against an independent reference, 0 wrong, with the per-cell colours and again with Enhanced colours against the painted pictures; the Enhanced palette as written = the sheet's colours; JNext flicker clean in all 11 levels, default, Steady speed and Enhanced."
    },
    "hardware": {
     "level": "played",
@@ -203,8 +231,8 @@
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/turrican_2_hooks.asm": "a0b93c203d1f7236",
-   "docs/profiles/turrican_2.json": "06bb002bd3f1d9a0",
+   "asm/turrican_2_hooks.asm": "6d82ee8d631e3fa3",
+   "docs/profiles/turrican_2.json": "98e3a00b5909dcdf",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -230,26 +258,26 @@
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tapeset.py": "86542e1752fb3110",
-   "nexclash/turrican_2.py": "8493ee956ed4e64b",
-   "nexclash/turrican_2_verify.py": "947a9a00acb22c4f",
+   "nexclash/turrican_2.py": "81b73fed1df9b8f6",
+   "nexclash/turrican_2_verify.py": "57ba5b717d49fd2c",
    "nexclash/userflow.py": "6779aabcf5d969cf",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "60929b49f563f4f2",
+   "recipe": "c693516558004c96",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
    "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/turrican_2_hooks.asm": "a0b93c203d1f7236",
-   "docs/profiles/turrican_2.json": "06bb002bd3f1d9a0",
+   "asm/turrican_2_hooks.asm": "6d82ee8d631e3fa3",
+   "docs/profiles/turrican_2.json": "98e3a00b5909dcdf",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -275,17 +303,17 @@
    "nexclash/simrun.py": "17926b1a6f6a26e0",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tapeset.py": "86542e1752fb3110",
-   "nexclash/turrican_2.py": "8493ee956ed4e64b",
-   "nexclash/turrican_2_verify.py": "947a9a00acb22c4f",
+   "nexclash/turrican_2.py": "81b73fed1df9b8f6",
+   "nexclash/turrican_2_verify.py": "57ba5b717d49fd2c",
    "nexclash/userflow.py": "6779aabcf5d969cf",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "60929b49f563f4f2",
+   "recipe": "c693516558004c96",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  }
 }
