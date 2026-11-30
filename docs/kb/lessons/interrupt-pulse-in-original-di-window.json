@@ -8,6 +8,12 @@
    "text": "Original sound-bank DI window: trace the actual interrupted PC, then recover the pending pulse between companion drawing spans; do not change the sound routine.",
    "quote": "sound-bank DI window. Trace the actual interrupted PC, then recover the pending",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/super_tank_simulator.md",
+   "text": "CPU-paced game, beeper notes and a 55,000 T blit with interrupts off: the hooks' 0.65 ms an update made one more interrupt lost in 200 updates; letting it in before the show did not help.",
+   "quote": "the longest interrupt gap 59.9 ms against the original's 39.9",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
