@@ -2275,6 +2275,28 @@
     }
    ]
   },
+  "bda2300cc779e088be051c2f51f63500": {
+   "game": "Road Runner and Wile E. Coyote (128K)",
+   "doc": "road_runner.md",
+   "nex": {
+    "plain": "0b1500112af17ef8c1bc490cdde1bff2",
+    "sprites": "41946de3d125e1ebc1f817383a1a1565"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "road_runner",
+     "game": "Road Runner and Wile E. Coyote (128K)",
+     "doc": "road_runner.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0b1500112af17ef8c1bc490cdde1bff2",
+      "sprites": "41946de3d125e1ebc1f817383a1a1565"
+     }
+    }
+   ]
+  },
   "d2fa7f2eeb8ccb75c30edbacb432a8b5": {
    "game": "Robin of the Wood (128K)",
    "doc": "robin_of_the_wood.md",
