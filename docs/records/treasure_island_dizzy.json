@@ -248,7 +248,8 @@
      "tid128_walk2.rzx",
      "tid128_walk3.rzx",
      "tid128_water4.rzx"
-    ]
+    ],
+    "superseded": "rework v11_default (the published 128K .nxc 1.4)"
    },
    "outputs": {
     "plain": {

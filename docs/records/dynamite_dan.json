@@ -61,7 +61,8 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "Random-play recordings, no human: t1 from the TOSEC .z80's own BASIC start (2026-11-05), n1 from the derived start; the pilot's 50 further recordings (census, a1, c1) verified outside the record. Ported from Jon Attree's .nxc work (pilot runs/dynamite_dan), 2026-11-05."
+  "note": "Random-play recordings, no human: t1 from the TOSEC .z80's own BASIC start (2026-11-05), n1 from the derived start; the pilot's 50 further recordings (census, a1, c1) verified outside the record. Ported from Jon Attree's .nxc work (pilot runs/dynamite_dan), 2026-11-05.",
+  "superseded": "rework v11 (the published .nxc 1.2 default)"
  },
  "outputs": {
   "plain": {

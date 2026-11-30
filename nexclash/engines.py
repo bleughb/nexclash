@@ -15,8 +15,11 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('heartbroken', 'is_heartbroken', None),
+    ('road_runner', 'is_road_runner', None),
     ('cisco_heat', 'is_cisco_heat', None),                               # Cisco Heat (128K), smooth engine
     ('winter_sports', 'is_winter_sports', None),                        # Winter Sports (48K), six tape events embedded; plain build
+    ('yie_ar_kung_fu', 'is_yie_ar_kung_fu', None),                        # Yie Ar Kung-Fu, 128K edition
     ('stock_car_3d', 'is_stock_car_3d', None),                           # 3D Stock Car Championship (48K)
     ('highway_encounter', 'is_highway_encounter', None),             # Highway Encounter (48K), optional Enhanced
     ('exolon', 'is_exolon', None),                                   # Exolon (128K), optional Enhanced
@@ -124,14 +127,17 @@ ENGINES = [
     ('jsw', 'is_jsw', None),                                              # Jet Set Willy (48K)
     ('altered_beast', 'is_altered_beast', None),                          # Altered Beast (128K)
     ('bomb_jack', 'is_bomb_jack', None),                                  # Bomb Jack (48K)
+    ('double_dragon', 'is_double_dragon', None),                         # Double Dragon (128K, original TAP)
     ('manic_miner', 'is_manic_miner', None),                              # Manic Miner (48K)
     ('arkanoid', 'is_arkanoid', None),                                    # Arkanoid (48K)
     ('cybernoid', 'is_cybernoid', None),                                  # Cybernoid (48K)
     ('pentagram', 'is_pentagram', None),                                 # Pentagram (48K), original presentation + optional Enhanced
     ('elite_std', 'is_elite_std', None),                                  # Elite (48K, standard Firebird release): the original from its real start (M2)
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
+    ('great_escape', 'is_great_escape', None),                           # The Great Escape (48K), optional Enhanced
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
 ]
 
 

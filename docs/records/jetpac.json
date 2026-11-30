@@ -52,7 +52,8 @@
   "rzx": [],
   "auto_record": false,
   "minutes": 12,
-  "note": "no recording: differential test on a 6000-frame free run (jetpac.free_keys) + unit tests over every graphic + the rocket routines 26217 / 26419 (37 cases, negative builds neg_rk / neg_pt)"
+  "note": "no recording: differential test on a 6000-frame free run (jetpac.free_keys) + unit tests over every graphic + the rocket routines 26217 / 26419 (37 cases, negative builds neg_rk / neg_pt)",
+  "superseded": "rework v11 (the published .nxc 1.4)"
  },
  "outputs": {
   "plain": {
