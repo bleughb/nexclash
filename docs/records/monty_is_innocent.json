@@ -73,7 +73,7 @@
   "engine_col": "monty_is_innocent (monty_is_innocent.md)",
   "build": "monty_is_innocent_sprites.nex (as published in nxc 1.2 with automap off: Sam Stoat, Monty and the guards as sprites over the XOR plotter, the guard painter off; two cheats)",
   "software": "replay IDENTICAL on 6,241 frames (7,531 figure plots, 1.0M pixels); unit cases incl. the gun's call and four CPU speeds; 8 negatives detected",
-  "hardware": "Tang board: plays from the menu into the prison (1.1)",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; Tang board: plays from the menu into the prison (1.1)",
   "next": "a longer recording (later rooms, the gun); owner play"
  },
  "checks": [

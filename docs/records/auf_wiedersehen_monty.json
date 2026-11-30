@@ -73,7 +73,7 @@
   "engine_col": "auf_wiedersehen_monty (auf_wiedersehen_monty.md)",
   "build": "auf_wiedersehen_monty_sprites.nex (as published in nxc: Monty and the aliens as sprites in the game's own colours over the composite cells, the attribute paint off; five cheats)",
   "software": "replay IDENTICAL on the whole playthrough (321,820 frames); unit cases incl. four CPU speeds; 8 negatives detected",
-  "hardware": "untested on the board",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
   "next": "board run; owner play"
  },
  "checks": [
