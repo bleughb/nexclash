@@ -1,5 +1,6 @@
 """Quazatron (Hewson, 1986, 48K) engine 'quazatron': colour v1.0, built around a scrolling Layer 2 canvas.
-Opt-in (unproven): NEXCLASH_REWORK=quazatron. Facts and design: games/quazatron.md; hooks: asm/quazatron_hooks.asm.
+Facts and design: games/quazatron.md; hooks: asm/quazatron_hooks.asm. Published as nxc 1.5 (2026-11-30: the default
+engine for this snapshot, no longer opt-in; its differential proof is the pilot's matrix, not this module's verify).
 
 Session 1 (2026-11-06) builds the scenery path: the game's background has a colour twin on a 320 x 256 Layer 2
 canvas that wraps; scroll moves become an origin change; colour = the role of the drawing list that last cleared a
@@ -23,7 +24,6 @@ L2BANK = 18                 # Layer 2 canvas: banks 18-22 (cleared by setup, not
 TAIL_ADDR = None            # z80tonex picks (checked below 0xC000)
 SETUP = 0xD000
 CMP = list(range(0, 24)) + [26, 27]     # all but T, MEMPTR (R compared: hooklib.CMP_R style)
-REWORK = 'quazatron'
 
 # sites: address -> (original bytes, instruction to write: opcode, hook symbol)
 SITES = {
@@ -220,9 +220,7 @@ def load_profile():
 
 
 def is_quazatron(snap):
-    """Quazatron's signature (B07D, the list drawer), 48K, and the opt-in: NEXCLASH_REWORK=quazatron."""
-    if os.environ.get('NEXCLASH_REWORK') != REWORK:
-        return False
+    """Quazatron's signature (B07D, the list drawer), 48K."""
     try:
         sg = load_profile()['signature']
     except FileNotFoundError:
@@ -1238,15 +1236,20 @@ def unit_tests(patch, states, neg=None):
 
 
 def auto(a, z80, name, out, say):
+    """Every build with its boot check. Recordings: this verify needs the pilot's colour model ($QUAZATRON_MODEL) and
+    is not the published proof (games/quazatron.md), so a run with recordings never passes."""
     say('Game      : %s' % name)
-    say('Engine    : quazatron (session 1: scenery canvas on Layer 2; UNPROVEN)')
+    say('Engine    : quazatron (nxc 1.5: the base is the monochrome build, Colour its colour set; scenery canvas on Layer 2)')
     ok, paths = build(z80, out, name, say)
-    for r in list(getattr(a, 'rzx', None) or []):
+    rzxs = list(getattr(a, 'rzx', None) or [])
+    for r in rzxs:
         cc, ex, st = verify(QuazatronPatch(), r, stop=getattr(a, 'quick', None))
         say('Verify    : %s -> %s' % (os.path.basename(r), dict(cc)))
-        ok = False
-    say('Result    : %s' % ('FAILED (not verified: session 2)' if True else 'PASSED'))
-    return False
+    if not rzxs:
+        say('Verify    : not requested; boot evidence only (the differential proof is the pilot\'s: games/quazatron.md)')
+    ok = ok and not rzxs
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED (no differential verify in the toolkit)' if rzxs else 'FAILED'))
+    return ok
 
 
 # --- droid sprites: painted by parts (our own design; pilot runs/quazatron/work/s1/paint2.py, mock-up v2) ----------
