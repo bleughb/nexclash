@@ -32,6 +32,12 @@
    "text": "Layers hidden at a new room (818B), the title (80F7), game over or giving up (8B45, 8B79, FD75) and LEVEL COMPLETE (D42B); without the D42B hide figures stayed over the message, and giving up in the pause left the overlay over the title until FD75 was hidden too.",
    "shown_on": "unknown",
    "quote": "Hidden at a new room (818B), the title (80F7), at game over or giving up (8B45, 8B79, FD75) and for a message such as LEVEL COMPLETE (D42B)."
+  },
+  {
+   "game": "games/rick_dangerous.md",
+   "text": "Rick Dangerous: stale figures on the level text, the menu and over the game over box until the clear and the box hid them",
+   "quote": "The first build left the last",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

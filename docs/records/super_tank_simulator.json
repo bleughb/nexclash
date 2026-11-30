@@ -1,0 +1,303 @@
+{
+ "name": "super_tank_simulator",
+ "order": 289,
+ "game": "Super Tank Simulator",
+ "doc": "super_tank_simulator.md",
+ "engine": "super_tank_simulator",
+ "representative": true,
+ "reference": "super_tank_simulator",
+ "inputs": {
+  "snapshot": {
+   "name": "super_tank_simulator.z80",
+   "md5": "4043b03c0cd83a6efc95f597393f4873",
+   "path": "super_tank_simulator/super_tank_simulator-start.z80",
+   "note": "the patch's start state: tap2sna.py --tape-stop 5 --start 24576 on the TOSEC TZX (the tape's 62-byte loader at 0x6000; BASIC and system variables, no game code)"
+  },
+  "recordings": [
+   {
+    "name": "super_tank_simulator-bot.rzx",
+    "md5": "6ae0d00c92975fce993f29ff00adb65e",
+    "path": "super_tank_simulator/super_tank_simulator-bot.rzx",
+    "role": "machine-played recording (3 segments, 13,117 frames: the desert, the front view, level 3 and the fortress with the archive POKEs in segment B, three deaths, game over, the title, a new game)"
+   },
+   {
+    "name": "super_tank_simulator-hiscore.rzx",
+    "md5": "f0e6ba57de07936261ff6fb0fcbab86e",
+    "path": "super_tank_simulator/super_tank_simulator-hiscore.rzx",
+    "role": "machine-played recording (one segment, 2,946 frames, from segment B's end at the fortress with the POKEs put back and the score set to 1,500: three deaths, game over, the high-score entry (NXC), the table, the title and a new game)"
+   },
+   {
+    "name": "Super Tank Simulator (1989)(Codemasters).tap",
+    "md5": "3ae7b167f53fc2e0e2bd45bb48cbd5d0",
+    "path": "super_tank_simulator/Super Tank Simulator (1989)(Codemasters).tap",
+    "role": "the patch target (TOSEC): its SCREEN$ and main block are the build's banks 16-18"
+   },
+   {
+    "name": "super_tank_simulator-loaded.z80",
+    "md5": "99470652edf60d1fa4afcec9cd02bd82",
+    "path": "super_tank_simulator/super_tank_simulator-loaded.z80",
+    "role": "the tape loaded to its end (tap2sna.py, title menu): the recordings' first state"
+   },
+   {
+    "name": "super_tank_simulator_loading.scr",
+    "md5": "6148a66b5d9c16a4087d4ee69ad1a279",
+    "path": "super_tank_simulator/super_tank_simulator_loading.scr",
+    "role": "the loading picture (the tape's SCREEN$ block, .tap offset 191): shown while patching"
+   },
+   {
+    "name": "Super Tank Simulator (1989)(Code Masters Ltd).pok",
+    "md5": "77638ddbf4fbe3d6c925b8c83e95ce9f",
+    "path": "super_tank_simulator/Super Tank Simulator (1989)(Code Masters Ltd).pok",
+    "role": "archive cheats (both kept, as .nxc toggles)"
+   }
+  ]
+ },
+ "modules": [
+  "super_tank_simulator",
+  "build",
+  "z80tonex",
+  "nextboot",
+  "tapeset",
+  "hooklib",
+  "z80n",
+  "dma",
+  "rzx",
+  "runchecks",
+  "simpool",
+  "recolour"
+ ],
+ "own_modules": [
+  "super_tank_simulator"
+ ],
+ "data": [
+  "asm/super_tank_simulator_hooks.asm",
+  "docs/profiles/super_tank_simulator.json",
+  "docs/profiles/super_tank_simulator_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "super_tank_simulator-bot.rzx",
+   "super_tank_simulator-hiscore.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 40,
+  "note": "every hook event of both machine-played recordings (original vs patched: registers, RAM, the figure's pixels against the original plot rerun on 0x00 / 0xFF, each show's sprites and their opaque pixels against the original screen); boot -> tape loader -> fed blocks -> sites against tap2sna's own load at 0x9045; unit cases (4 speeds, IFF, unknown descriptor, list full, cache full, clears with 128 sprites, the scenery option, the installer in 32 option combinations and with a site changed); 5 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "super_tank_simulator.nex",
+   "md5": "4a2b31422108212c9c0a6913d9dd9d27"
+  },
+  "sprites": {
+   "file": "super_tank_simulator_sprites.nex",
+   "md5": "8c0108dbc12e7e94855c4bc95867f67b"
+  },
+  "option_enhanced": {
+   "file": "super_tank_simulator_sprites_enhanced.nex",
+   "md5": "403f83d1d80148b36e37606ccb7fbb1a"
+  },
+  "option_scenery": {
+   "file": "super_tank_simulator_sprites_scenery.nex",
+   "md5": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8"
+  },
+  "option_lives": {
+   "file": "super_tank_simulator_sprites_lives.nex",
+   "md5": "755243e54a4b8e056cd6b8c85971c0df"
+  },
+  "option_immunity": {
+   "file": "super_tank_simulator_sprites_immunity.nex",
+   "md5": "2ee8c80bc8bec24e3c64f7111e721cc6"
+  },
+  "option_level2": {
+   "file": "super_tank_simulator_sprites_level2.nex",
+   "md5": "89325a0687863f61889a30f271d54065"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Super Tank Simulator",
+  "engine_col": "super_tank_simulator (super_tank_simulator.md)",
+  "build": "super_tank_simulator_sprites.nex (the .nxc's default: the TOSEC tape fed through ROM LD-BYTES in the alt ROM; every figure a sprite in the owner's Default colours; Enhanced (colours line) and Military scenery (ULA+) as options)",
+  "software": "replay IDENTICAL on both machine-played recordings (16,063 frames): every hook event; boot -> tape loader -> fed blocks -> sites as tap2sna's load; unit cases; 5 negatives detected",
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc Super Tank Simulator 1.0 (0966bb4; checked by the owner in OverSpec 2026-11-30, good). Next: the painted Layer 2 scenery and panel round; 1.0 on a Spectrum Next.",
+  "evidence": {}
+ },
+ "checks": [
+  "asm2profile:super_tank_simulator"
+ ],
+ "techniques": [
+  {
+   "application": "super_tank_simulator.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "no wait in the main loop 0x90D0: an update every 3 to 8 frames, its CPU time",
+   "phases": []
+  },
+  {
+   "application": "super_tank_simulator.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no code reads figure pixels; the hit tests 0xCDEA compare record coordinates",
+   "phases": []
+  },
+  {
+   "application": "super_tank_simulator.figure-writes",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "the eight figure stores replaced by CP (HL) over 13,120 frames: game RAM outside the buffer and the stack equal at every frame end (34 frames: 0x6F41 mid-update, the overrun restored by the save-under); control: the tile class writes replaced, differs from frame 281, desync at 800",
+   "phases": []
+  },
+  {
+   "application": "super_tank_simulator.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1 with LD-BYTES 0x0556 jumping to the feeder (altrom_low), hooks at 0x386E",
+   "phases": []
+  },
+  {
+   "application": "super_tank_simulator.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook: the caller's NR 7 on the stack, 28 MHz inside",
+   "phases": []
+  },
+  {
+   "application": "super_tank_simulator.iff",
+   "id": "patch.iff-safe-read",
+   "revision": 1,
+   "target": "every hook: IFF read twice, interrupts off while the hook page and atlas pages are mapped",
+   "phases": []
+  },
+  {
+   "application": "super_tank_simulator.atomic",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "a shape slot shown now or by the last show is never overwritten; all attributes in one burst after the blit",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/super_tank_simulator.md#feasibility"
+   ],
+   "coverage": "stage 0 census (2,346 updates); JNext pace on the build",
+   "result": "unlocked: an update is its CPU time; the plot keeps running at 3.5 MHz with its stores as CP (HL) (same T-states and memory cycle), hooks small at 28 MHz"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/super_tank_simulator.md#feasibility"
+   ],
+   "coverage": "the whole bot recording with the stores replaced; the control",
+   "result": "the figures' buffer pixels are display-only"
+  },
+  "decision": "every plot of 0xCA77 and 0xD956 listed and shown as sprites at the blit's end from an atlas of the game's own descriptors and the owner's sheets; the buffer keeps only scenery",
+  "next_experiment": "hardware: the owner's play on the Next"
+ },
+ "results": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/super_tank_simulator_hooks.asm": "bd078f37f6869c66",
+   "docs/profiles/super_tank_simulator.json": "f40175277d46a098",
+   "docs/profiles/super_tank_simulator_colours.json": "18e569aa00405626",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "6b7faff407c45ad2",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/super_tank_simulator.py": "7453ff658fe9d970",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "68acb16313e38808",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/super_tank_simulator_hooks.asm": "bd078f37f6869c66",
+   "docs/profiles/super_tank_simulator.json": "f40175277d46a098",
+   "docs/profiles/super_tank_simulator_colours.json": "18e569aa00405626",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "6b7faff407c45ad2",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/super_tank_simulator.py": "7453ff658fe9d970",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "68acb16313e38808",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ }
+}
