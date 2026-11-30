@@ -392,6 +392,13 @@ def unit_tests(patch, states):
                 r[8], r[9] = divmod(ix, 256)
                 m[ix:ix + 4] = bytes((x, y, frame, mirror))
                 check(FIG, m, r)
+    negative_controls(patch, states, counts)
+    return counts
+
+
+def negative_controls(patch, states, counts):
+    """The broken builds unit_tests runs after its cases; each must be detected (counts 'negatives' /
+    'missed negative!')."""
     # Mutate the actual executable or lookup table, leaving the oracle alone.
     import copy
     for pc, (mem, r) in states.items():
@@ -435,7 +442,6 @@ def unit_tests(patch, states):
         counts['negatives'] += 1
         if not any(reason in msg for msg in failures):
             counts['missed negative!'] += 1
-    return counts
 
 
 def auto(a, z80, name, out, say):

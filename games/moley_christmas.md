@@ -47,6 +47,8 @@ The first release calls for hardware sprites for all moving figures, effects and
 
 For a future patched build, test cold and dirty-sprite boot, movement past coloured scenery in all six rooms, disappearing pickups, both deaths and the ending. Check the timer and music against the original and watch for flicker or stale sprites at room changes. Exercise trainer off and on through the actual NXC menu. Patched gameplay, loading-screen selection and board behaviour remain untested.
 
+Techniques: `detect.graphics-record-layout`. The build recipe is in `docs/records/moley_christmas.json`.
+
 ## Lessons
 
 - [local: renderer] A shared shift ladder survives across these Monty games while record stride, row layout, masking and colour ownership change.
