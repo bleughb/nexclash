@@ -217,7 +217,8 @@
      "lr128_trap14.rzx",
      "lr128_trap12.rzx",
      "lr128_trap16.rzx"
-    ]
+    ],
+    "superseded": "rework v3 (the published 128K .nxc 1.2)"
    },
    "outputs": {
     "plain": {
