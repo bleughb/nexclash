@@ -146,6 +146,7 @@ ENGINES = [
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
 ]
 

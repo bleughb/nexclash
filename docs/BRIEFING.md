@@ -447,9 +447,8 @@ Designs not built yet (use when a game needs them)
 41. survey: compare the RZX's embedded snapshot with the delivered .z80 and WARN when they differ
    (Cauldron 2026-10-26: 11,283 bytes, the code shifted; found only at tool call ~60, after a stale
    disassembly). Both start states are at hand in survey.analyse.
-42. inspect: the "loader snapshot" WARNING fires when PC is in ROM only because an IM 1 interrupt was
-   just taken (Cauldron: PC 0x0038, stacked return 0x613E = game code). Check the stacked return
-   address before warning; add a tools_check case.
+42. inspect: the "loader snapshot" WARNING fires when PC is in ROM because an IM 1 interrupt was just
+   taken (Cauldron 0x0038, Turrican II 0x003A). Check the stacked return; tools_check case.
 43. coloursheet.write crashes (max() of an empty sequence) on a figure with no opaque pixel (Cauldron
    2026-10-27: image D710 3 x 24 is all zero bytes; the engine now leaves such images off). Skip them
    in write / choose and report them; add a tools_check case.
@@ -460,7 +459,8 @@ Designs not built yet (use when a game needs them)
    stub runs only in its engine's loading_check.
 46. scan with several --rzx keeps one first access over all of them, so "write-first" means first in the
    run, not in every recording. A tail site needs bytes no recording reads before writing (Green Beret
-   2026-11-23: four scans by hand plus a scratch intersection). Add a per-recording view; tools_check case.
+   2026-11-23: four scans by hand). Add a per-recording view; tools_check case.
+48. scan --range --writers: give each writer's routine and caller as survey does (Turrican II).
 
 ### C3b. Two verification levels (agreed with Dean 2026-09-29; how to run them: PLAYBOOK 6)
 - ITERATE (per change): original bytes at every site, boot check, unit tests (with negative
