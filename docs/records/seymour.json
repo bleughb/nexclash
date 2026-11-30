@@ -1,0 +1,300 @@
+{
+ "name": "seymour",
+ "order": 288,
+ "game": "Seymour Goes to Hollywood",
+ "doc": "seymour.md",
+ "engine": "seymour",
+ "representative": true,
+ "reference": "seymour",
+ "inputs": {
+  "snapshot": {
+   "name": "seymour.z80",
+   "md5": "92e6b93668187ff91320c291aa154151",
+   "path": "seymour/seymour-start.z80",
+   "note": "the patch's start state: tap2sna.py -c machine=128 --start 32932 on the TOSEC TZX (the tape loader's entry 0x80A4)"
+  },
+  "recordings": [
+   {
+    "name": "seymour-bot.rzx",
+    "md5": "cde19574f1eb67a767252b1cf8f8b3a9",
+    "path": "seymour/seymour-bot.rzx",
+    "role": "machine-played recording (nexclash.py record from seymour-loaded.z80, 94 episodes each from its own snapshot, 41,530 frames)"
+   },
+   {
+    "name": "Seymour at the Movies (1991)(Codemasters)[128K].tzx",
+    "md5": "c1d1e7fea23bc9543064d17ee3ecc917",
+    "path": "seymour/Seymour at the Movies (1991)(Codemasters)[128K].tzx",
+    "role": "the patch target (TOSEC): its blocks are the build's banks 16-20"
+   },
+   {
+    "name": "seymour-loaded.z80",
+    "md5": "4e632265fb3bd35f43f7d5adef3166fb",
+    "path": "seymour/seymour-loaded.z80",
+    "role": "the end of the tape (tap2sna.py -c machine=128, byte for byte): the recording's start and the atlas's game state"
+   },
+   {
+    "name": "seymour_loading.scr",
+    "md5": "a8e188e85ca400bd35e8c07e0ae7c06d",
+    "path": "seymour/seymour_loading.scr",
+    "role": "the game's loading picture (unpacked; packed on the tape): the loading build's header screen"
+   },
+   {
+    "name": "Seymour at the Movies (1991)(Code Masters Ltd).pok",
+    "md5": "02a609589660b30be52995c10b5ed735",
+    "path": "seymour/Seymour at the Movies (1991)(Code Masters Ltd).pok",
+    "role": "archive cheats (both kept, as .nxc options)"
+   }
+  ]
+ },
+ "modules": [
+  "seymour",
+  "build",
+  "z80tonex",
+  "nextboot",
+  "tapeset",
+  "machine",
+  "hooklib",
+  "z80n",
+  "dma",
+  "rzx",
+  "runchecks"
+ ],
+ "own_modules": [
+  "seymour"
+ ],
+ "data": [
+  "asm/seymour_hooks.asm",
+  "docs/profiles/seymour.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "seymour-bot.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "every hook event of the machine-played recording (original vs patched, registers, 128K RAM, screen, sprite pixels against the original's drawn pixels); boot -> fed tape loader -> unpack -> sites against the recording; unit cases (4 CPU speeds, IFF on/off, no slot free, XOR show, room clear, installer); 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "seymour.nex",
+   "md5": "930993a3e01a22e7ef6f0348086ac201"
+  },
+  "sprites": {
+   "file": "seymour_sprites.nex",
+   "md5": "e9ccd76fc7a9ea1741657a30b97ca744"
+  },
+  "loading": {
+   "file": "seymour_sprites_loading.nex",
+   "md5": "d6515946456b408a635866f6cecaf019"
+  },
+  "option_orig": {
+   "file": "seymour_sprites_loading_orig.nex",
+   "md5": "05d7a642038dda59603a14fdc1496193"
+  },
+  "option_lives": {
+   "file": "seymour_sprites_loading_lives.nex",
+   "md5": "f1a7c43ee65426db5daec93c1659aefa"
+  },
+  "option_energy": {
+   "file": "seymour_sprites_loading_energy.nex",
+   "md5": "d56d3e17c33b5823e7774b2e6696fd12"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Seymour Goes to Hollywood",
+  "engine_col": "seymour (seymour.md)",
+  "build": "seymour_sprites_loading.nex (the .nxc's default: packed TOSEC tape fed by the alt ROM; Seymour bright white with his black detail, the objects in their own colours)",
+  "software": "replay IDENTICAL on the machine-played recording (94 episodes, 41,530 frames): every hook event; boot -> fed tape loader -> unpack -> sites equal to the recording; unit cases; 7 negatives detected",
+  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
+  "next": "Published as jattree/nxc Seymour Goes to Hollywood 1.0.",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
+ },
+ "checks": [
+  "asm2profile:seymour"
+ ],
+ "techniques": [
+  {
+   "application": "seymour.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "the update 0xABF2 waits for 4 ticks of the handler's counter 0x88FC; Seymour plotted and erased by the IM 2 handler",
+   "phases": []
+  },
+  {
+   "application": "seymour.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no code reads Seymour's drawn pixels; nothing reads the screen attributes; the floor test reads screen pixels in cells whose attribute-buffer byte is not BRIGHT",
+   "phases": []
+  },
+  {
+   "application": "seymour.object-writes",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "the object plotter's pixel writes and screen colour fills on 0xB3FB draws undone after each write: game RAM identical in 94 of 94 episodes; the scenery control left the recording in 2 of 2",
+   "phases": []
+  },
+  {
+   "application": "seymour.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E (the handler's 7FFD writes reset slots 0/1 every frame)",
+   "phases": []
+  },
+  {
+   "application": "seymour.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook: the caller's NR 7 on the stack, 28 MHz inside, the same speed back",
+   "phases": []
+  },
+  {
+   "application": "seymour.iff",
+   "id": "patch.iff-safe-read",
+   "revision": 1,
+   "target": "every hook: IFF read twice, interrupts off while the hook page and atlas are mapped and the sprite ports written",
+   "phases": []
+  },
+  {
+   "application": "seymour.atomic",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "Seymour and each object: the new picture uploaded into the other pattern half, then the attributes",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/seymour.md#feasibility"
+   ],
+   "coverage": "pacing census on episode 42 (66 updates); plot and erase cost on episodes 1 and 42 (133 runs each); JNext pace on the build",
+   "result": "an update every 4 handler ticks (65 of 66), about 285,000 T; Seymour's plot median 11,364 T, erase 19,169 T, the handler 5,024 T median; hooks at 28 MHz with uploads of at most 6 patterns"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/seymour.md#feasibility"
+   ],
+   "coverage": "all 94 episodes with the object writes undone; screen and attribute readers on 4 episodes (rooms 12, 21, 22, 23); the floor test 0x8D22-0x8DAB read in the code",
+   "result": "objects' ULA pixels and screen colours are display-only; the attribute buffer (object fills included) stays for the floor test; Seymour's pixels are read by no code"
+  },
+  "decision": "Seymour and every object drawn by 0xB3FB as sprites from an atlas built ahead from the game's own plotters; their ULA writes removed; scenery, text and HUD stay on the ULA; the packed tape replayed from the loader entry with an alt ROM feeder and installer",
+  "next_experiment": "hardware: the owner's play on the Next; success = Seymour white with black detail everywhere, objects in their colours, no stale or missing figure, speed as the original"
+ },
+ "results": [
+  {
+   "application": "seymour.object-writes",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "d6515946",
+   "scope": "the machine-played recording (94 episodes, 41,530 frames, rooms 12, 21, 22, 23 and the title): 6,465 plots, 6,448 erases, 41,248 handler calls, 918 object draws, 160 room clears, 173 attribute copies; sprite pixels against the original's drawn pixels; unit cases; 7 negatives; no human recording; no hardware",
+   "evidence": "games/seymour.md \"Verification\""
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/seymour_hooks.asm": "2f40277fc0c6c8b9",
+   "docs/profiles/seymour.json": "f2e24e998613de65",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "7c0594da5d179ae3",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/seymour.py": "6d7415386939fd0b",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "0610bd4167f953cf",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/seymour_hooks.asm": "2f40277fc0c6c8b9",
+   "docs/profiles/seymour.json": "f2e24e998613de65",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "7c0594da5d179ae3",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/seymour.py": "6d7415386939fd0b",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "0610bd4167f953cf",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ }
+}

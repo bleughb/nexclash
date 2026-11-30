@@ -31,7 +31,9 @@
   "rzx",
   "dizzy1",
   "recolour",
-  "dizzy1_art"
+  "dizzy1_art",
+  "dizzy_series",
+  "tid128_colour"
  ],
  "own_modules": [
   "dizzy1",
@@ -96,10 +98,10 @@
  "status": {
   "title": "Dizzy: The Ultimate Cartoon Adventure (Dizzy 1)",
   "engine_col": "dizzy1 (dizzy_ultimate_cartoon_adventure.md)",
-  "build": "Version 1.2 (published as .nxc 1.2): published default appearance, approved Enhanced option off by default; original loading screen, full hidden ROM, caller-speed restore, per-hook R checks and original-pace drawing windows.",
+  "build": "1.4 test copy: default as 1.3 (built from main, hook fixes since 1.3); rework series: Enhanced Dizzy from Treasure Island Dizzy",
   "software": "Full 6346-frame replay in both modes; 126/136 unit cases, 15/15 and 22/22 fault controls. Native pace within 2%, sound, five-minute soak and byte-exact real-loader tests in three modes passed.",
-  "hardware": "No hardware claim for version 1.2.",
-  "next": "Physical test and later-room/full-game recording remain."
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.4 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc 1.4 (e81dd7c; checked by the owner in OverSpec 2026-11-30, good). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints."
  },
  "checks": [
   "asm2profile:dizzy1_ultimate_cartoon_adventure",
@@ -150,7 +152,8 @@
     ],
     "auto_record": false,
     "minutes": 20,
-    "note": "auto: full differential verify of dizzy1.rzx (every hooked routine, Layer 2 against the shadow model) + unit tests with negative controls"
+    "note": "auto: full differential verify of dizzy1.rzx (every hooked routine, Layer 2 against the shadow model) + unit tests with negative controls",
+    "superseded": "rework series (the published .nxc 1.4)"
    },
    "outputs": {
     "plain": {
@@ -176,114 +179,224 @@
    },
    "proof": "Enhanced colours: Jao Paulo (Spec256). Approved colour map; original executable code unchanged.",
    "note": "The privately derived map and the tape are inputs, never distributed with engine source. nexclash.dizzy1_art reproduces the map from the matching .256 and palette (python -m nexclash.dizzy1 enhanced). The _loading outputs are the published .nxc 1.2 reconstructions (nxc.py PATCH GAME --bare [--colours Enhanced])."
+  },
+  {
+   "name": "series",
+   "version": "1.4",
+   "args": [
+    "--altrom-fill",
+    "whole"
+   ],
+   "env": {
+    "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   },
+   "inputs": [
+    {
+     "name": "dizzy1-enhanced-art.json",
+     "md5": "2ff3c3c3333cc3590f70f37945114c9b",
+     "path": "dizzy_ultimate_cartoon_adventure/dizzy1-enhanced-art.json"
+    },
+    {
+     "name": "dizzy1.tzx",
+     "md5": "8e405b0255997bcc3714cb26e7359160",
+     "path": "dizzy_ultimate_cartoon_adventure/Dizzy - The Ultimate Cartoon Adventure (1987)(Code Masters).tzx",
+     "role": "Original tape, staged beside the snapshot for the loading screen; not a recording."
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [],
+    "rzx": [],
+    "decisions": {
+     "stack_low_water": 65518,
+     "rom_used": true,
+     "printer_buffer_touched": true,
+     "pb_5b00_5b50_touched": false,
+     "altrom_hooks_read": false
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "dizzy1.rzx"
+    ],
+    "auto_record": false,
+    "minutes": 20,
+    "note": "auto: full differential verify of dizzy1.rzx (every hooked routine, Layer 2 against the shadow model) + unit tests with negative controls"
+   },
+   "outputs": {
+    "plain": {
+     "file": "dizzy1.nex",
+     "md5": "7714c95e4d1c43d37f7b7e292770274a"
+    },
+    "sprites": {
+     "file": "dizzy1_sprites.nex",
+     "md5": "90e4ce0e37bdd1f9f542dd4066450172"
+    },
+    "enhanced": {
+     "file": "dizzy1_enhanced.nex",
+     "md5": "38650f5b7ab5d180e6095aca396cb003"
+    },
+    "sprites_loading": {
+     "file": "dizzy1_sprites_loading.nex",
+     "md5": "ae15c5dd8e030291febaf13a20a7d1a5"
+    },
+    "enhanced_loading": {
+     "file": "dizzy1_enhanced_loading.nex",
+     "md5": "be4033172f6e3f53888598b35f836397"
+    }
+   },
+   "proof": "Enhanced colours: Jao Paulo (Spec256), Dizzy's from Treasure Island Dizzy's set. Both modes: the full recording, every hooked routine, Layer 2 against the shadow model, unit tests with negative controls (as rework enhanced); Enhanced Dizzy: every opaque pixel of the 39 frames read back from the built sprites against the carried colours",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: Dizzy 1's frames are Treasure Island's drawings without the outer black outline, so every frame is carried with differences (the pixels whose kind differs keep white ink or black paper); the scenery keeps Jao Paulo's Dizzy 1 colours (dizzy1-enhanced-art.json); the default build is the record's. The colour source is a private input, never committed. games/dizzy_ultimate_cartoon_adventure.md."
   }
  ],
  "checked": {
   "deps": {
    "asm/dizzy1_enhanced_hooks.asm": "dca18fad83d9dd2a",
-   "asm/dizzy1_hooks.asm": "e9f8f56e5bf374c9",
-   "asm/dizzy1_loading.asm": "1ded2ae90a828ffb",
+   "asm/dizzy1_hooks.asm": "f182f8e847940367",
+   "asm/dizzy1_loading.asm": "2a35bcaa515a40b7",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/loading_stub.inc": "2ca4747044498a14",
    "docs/profiles/dizzy1_colours.json": "55c7299b572b23bc",
-   "docs/profiles/dizzy1_enhanced.json": "7aab5b25ef8e5915",
+   "docs/profiles/dizzy1_enhanced.json": "f1b6386180f8222b",
    "docs/profiles/dizzy1_loading.json": "44560aa4d080efa9",
-   "docs/profiles/dizzy1_ultimate_cartoon_adventure.json": "9de1b2f24b5ffb17",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy1.py": "285d2d6f6fc6029d",
+   "docs/profiles/dizzy1_ultimate_cartoon_adventure.json": "aa6615d57d6412bf",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
+   "nexclash/engines.py": "14abab0f7b61e08b",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/flicker.py": "acbeab18d2daf133",
-   "nexclash/hooklib.py": "24241497925658d6",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/jnext.py": "2b318ab7bf0fd785",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/pace.py": "0f020f8809becb3a",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "98f855fe8a9db243",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "b9710e765c351772",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "76ad3a5eac247747",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "5114985adf9ec693",
+   "rom": "sinclair"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
    "asm/dizzy1_enhanced_hooks.asm": "dca18fad83d9dd2a",
-   "asm/dizzy1_hooks.asm": "e9f8f56e5bf374c9",
-   "asm/dizzy1_loading.asm": "1ded2ae90a828ffb",
+   "asm/dizzy1_hooks.asm": "f182f8e847940367",
+   "asm/dizzy1_loading.asm": "2a35bcaa515a40b7",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/loading_stub.inc": "2ca4747044498a14",
    "docs/profiles/dizzy1_colours.json": "55c7299b572b23bc",
-   "docs/profiles/dizzy1_enhanced.json": "7aab5b25ef8e5915",
+   "docs/profiles/dizzy1_enhanced.json": "f1b6386180f8222b",
    "docs/profiles/dizzy1_loading.json": "44560aa4d080efa9",
-   "docs/profiles/dizzy1_ultimate_cartoon_adventure.json": "9de1b2f24b5ffb17",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy1.py": "285d2d6f6fc6029d",
+   "docs/profiles/dizzy1_ultimate_cartoon_adventure.json": "aa6615d57d6412bf",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
+   "nexclash/engines.py": "14abab0f7b61e08b",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/flicker.py": "acbeab18d2daf133",
-   "nexclash/hooklib.py": "24241497925658d6",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/jnext.py": "2b318ab7bf0fd785",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/pace.py": "0f020f8809becb3a",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "98f855fe8a9db243",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "b9710e765c351772",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "76ad3a5eac247747",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "5114985adf9ec693",
+   "rom": "sinclair"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-30"
  }
 }

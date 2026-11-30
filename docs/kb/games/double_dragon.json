@@ -1,0 +1,199 @@
+{
+ "game": "double_dragon",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "97c71aea32101bd2ed04581e377e5e68",
+  "rzx": [
+   "21993330c5b800a068d06c6cda185ef3"
+  ],
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "Masked figures saved to a linear back buffer, copied after HALT, then restored in reverse order.",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2262,
+ "source_buffers": {},
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "double_dragon.nex",
+  "tail": "FAILED: could not find a place for the start-up tail; use --tail ADDR",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "Cyan and black native figures passed seven-mission pixel and interval checks. All three trainers survive original tape and native mission loads. Physical Spectrum Next testing remains open.",
+ "routines": [
+  {
+   "routine": 47785,
+   "role": "plotter",
+   "pixel_bytes": 433072,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 54134,
+   "T_median": 225,
+   "fingerprint": {
+    "n": 11,
+    "full": "66480056dc",
+    "win": [
+     "30f7315857",
+     "65aaf07f1a",
+     "79b5bc9787",
+     "aa56038ded",
+     "cac48bc5f2",
+     "dd0bf26529"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 47733,
+   "role": "plotter",
+   "pixel_bytes": 215616,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 35938,
+   "T_median": 476,
+   "fingerprint": {
+    "n": 28,
+    "full": "d1b4587453",
+    "win": [
+     "01ad2cd229",
+     "12f8a2b151",
+     "178984036e",
+     "1c1aa005fe",
+     "1db01a7496",
+     "30ec3e82ee",
+     "386b780026",
+     "3d7b2e3719",
+     "3e4c2bc23d",
+     "446538cd08",
+     "4ae76d594f",
+     "5062f561fd",
+     "5b1b60ff52",
+     "6f8b7cdbd9",
+     "7d8c052744",
+     "9e9cb6f69c",
+     "a12641fc11",
+     "a8cbf8ae0f",
+     "bc26cd076c",
+     "c46325f30e",
+     "cf2b88f39c",
+     "e3c896ff84",
+     "f5e361b120"
+    ]
+   },
+   "callers": 6
+  },
+  {
+   "routine": 61304,
+   "role": "plotter",
+   "pixel_bytes": 30720,
+   "attr_bytes": 3840,
+   "block_copy_bytes": 34555,
+   "calls": 5,
+   "T_median": 145192,
+   "fingerprint": {
+    "n": 96,
+    "full": "54ef813a42",
+    "win": [
+     "881887346a"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 47490,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 24706,
+   "block_copy_bytes": 22460,
+   "calls": 2246,
+   "T_median": 821,
+   "fingerprint": {
+    "n": 40,
+    "full": "d84786b8fc",
+    "win": [
+     "01225337d0",
+     "0671bc7811",
+     "0b36b47640",
+     "0bec02dce6",
+     "0ff0de1c61",
+     "195c856529",
+     "1f64fba567",
+     "2f9fc24b7c",
+     "32cabedfb8",
+     "3528fe1d1a",
+     "4211623eca",
+     "487ec4c415",
+     "5754ef6067",
+     "6e96427a51",
+     "8bac38ff20",
+     "a28dab4aea",
+     "a6ef729607",
+     "ae08ec0a2b",
+     "b7ca18beae",
+     "baa651a352",
+     "c970ad0687",
+     "cad5db2b01",
+     "d1b720fe07",
+     "d6e7b7f6a2",
+     "d6e8fdce7e",
+     "df6b60ef1e",
+     "e3c51b874a",
+     "e708fa4bb4",
+     "e7204db9c2",
+     "eb30d8c6ae",
+     "eed0a372b2",
+     "f0244f573a",
+     "f02c7ea94f",
+     "f5764fc567",
+     "fd011cfba0"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47532,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 24706,
+   "block_copy_bytes": 22460,
+   "calls": 2246,
+   "T_median": 300,
+   "fingerprint": {
+    "n": 22,
+    "full": "3ea51c229b",
+    "win": [
+     "01225337d0",
+     "0b36b47640",
+     "0bec02dce6",
+     "1f64fba567",
+     "2f9fc24b7c",
+     "32cabedfb8",
+     "3528fe1d1a",
+     "4211623eca",
+     "5754ef6067",
+     "6e96427a51",
+     "8bac38ff20",
+     "a6ef729607",
+     "baa651a352",
+     "cad5db2b01",
+     "d6e7b7f6a2",
+     "f5764fc567",
+     "fd011cfba0"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "Double Dragon",
+ "notes": [
+  "Seven snapshots begin seven missions. Replaying each separately preserves all 69,103 recorded frames. Figure masks write pixels only, with no actor ink."
+ ]
+}

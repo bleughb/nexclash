@@ -30,6 +30,9 @@ import json
 import os
 
 from . import build as B
+from . import dizzy_series as DS
+from . import dizzy_sheets as DSH
+from . import sprites as S
 from .identify import identify
 from .sprites import patterns_for
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
@@ -96,6 +99,11 @@ class FwdPatch128(B.TidPatch):
                 raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
         self.max_tail = LATCH - 0x5B00
         pats, table, n = patterns_for(lambda a: ram[a - 0x4000], self.prof['frame_table'], self.prof['frame_base'])
+        self.frames = S.read_frames(lambda a: ram[a - 0x4000])
+        self.colours = DS.tid_build(self.frames, DS.tid_raws(lambda a: ram[a - 0x4000], self.prof['frame_table'],
+                                                             self.prof['frame_base']))   # the series' Enhanced Dizzy
+        if self.colours:
+            pats, table, n = self.colours['pats'], self.colours['table'], self.colours['n']
         self.num_patterns = n
         self.table = table
         org = B.T['slot1']['org']
@@ -123,7 +131,7 @@ class FwdPatch128(B.TidPatch):
             pats = pats + bytes(8192 - len(pats))
         setup = bytearray(B.SETUP)
         setup[B.SETUP_NBLOCKS2_OFF] = (len(pats) - 8192) // 256
-        self.stub_extra = bytes(setup)
+        self.stub_extra, self.setup_call = DS.finish_setup(bytes(setup), self.setup_call, self.colours)
         self.extra_banks = {11: pats, 12: self.page + self.altrom_low[1]}
 
 
@@ -148,7 +156,7 @@ def verify(prof, patch, rzx_path, stop=None, collect=0):
     excl.update(range(PRINTER[0], PRINTER[1]))
     page = list(patch.page)
     hook = [0] * 8192
-    pats = patch.extra_banks[11]
+    pats = DS.kinds(patch, patch.extra_banks[11])     # ink / black per pixel (Enhanced: from the frames)
     A, Bm = _M(True, hook), _M(False, hook)
     A.mem.lo, A.mem.hi = lo, hi
     st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False}
@@ -241,7 +249,7 @@ def verify(prof, patch, rzx_path, stop=None, collect=0):
                         miss += 1
             for (x, y), c in sp.items():
                 a = 0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)
-                if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0):
+                if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0) or c == 9:
                     wrong += 1
             stats['sprite pixel-perfect' if not (miss or wrong) else 'SPRITE PIXEL MISMATCH'] += 1
         elif kind in ('box', 'wipe'):
@@ -469,6 +477,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : fwd128 (Fantasy World Dizzy 128K: Dean\'s generic TID build on the 128K release; whole alt ROM '
         'image; plot hook at 28 MHz)')
+    DS.resolve(z80)
     s = zt.Z80Snapshot(z80)
     prof = load_profile(s)
     plain = os.path.join(out, name + '.nex')
@@ -484,6 +493,7 @@ def auto(a, z80, name, out, say):
         os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300], patch.num_patterns,
         conv[1], conv[1] + len(conv[2]) - 1, patch.hooks[0], patch.hooks[1] - 1))
     ok = not bad and not bad2
+    ok = DS.report(say, patch.frames, patch.colours, patch.extra_banks[11], patch.table) and ok
     json.dump(DECISIONS, open(os.path.join(out, name + '_decisions.json'), 'w'))
     if getattr(a, 'decisions', None):
         say('Result    : %s (rebuild from stored decisions, no verification)' % ('PASSED' if ok else 'FAILED'))
@@ -534,3 +544,34 @@ def auto(a, z80, name, out, say):
                                                                  'DETECTED' if c2 else 'NOT DETECTED!'))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+# ---------------------------------------------------------------------------------------------
+# The Enhanced set's painting sheet and recolour (nexclash/dizzy_sheets.py; docs/COLOURS.md RECOLOUR). Its colours come
+# from Treasure Island Dizzy's colour source, so the build's map is read back from the build, never committed.
+# ---------------------------------------------------------------------------------------------
+TID_SPEC = {'title': 'Fantasy World Dizzy', 'frames': ('tid', 57183, 57261, 39),
+            'table': (12, B.T['slot1']['syms']['table'] - 0x2000), 'pats': 11,
+            'count': (10, 0x1000 + B.SETUP_NBLOCKS2_OFF), 'palette': None, 'encoder': 'series', 'identity': 'dizzy_series',
+            'inputs': '12b0ce95d667309de054a00c3c2e5e15',  # Dizzy's frames (MD5): another game or version is refused
+            'fixed': ('5310bebaac6826f57f272d2c98d2897f', {12: []})}  # the hook bank, its table zeroed
+RECOLOUR = {'game': 'fantasy_world_dizzy', 'rework': 'v13_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+            'colours': 'docs/profiles/fantasy_world_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
+            'default_hint': DSH.HINT}
+
+
+def recolour(nex, cmap):
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count only."""
+    return DSH.Tid(nex, TID_SPEC).recolour(cmap)
+
+
+def colour_identity(peek):
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'])
+
+
+def default_map_for_nex(nex):
+    return DSH.Tid(nex, TID_SPEC).build_map()
+
+
+def check_sheet(nex, layout):
+    DSH.Tid(nex, TID_SPEC).check_sheet(layout)

@@ -71,7 +71,7 @@ def reference_dir(pos):
     return pos[0] if pos else (common.reference_dir() if os.path.isdir(common.reference_dir()) else '')
 
 
-def stage(rec, src, work):
+def stage(rec, src, work, *, verify=False):
     """Copy the record's inputs from the reference folder under their canonical names; MD5-checked.
     -> (dir, None) or (None, why)."""
     d = os.path.join(work, rec['name'])
@@ -84,6 +84,11 @@ def stage(rec, src, work):
         why = _stage_one(it, src, d)
         if why:
             return None, why
+    if verify:
+        for fixture in (rec.get('verify') or {}).get('files', []):
+            why = _stage_one(fixture, src, d)
+            if why:
+                return None, why
     staged = set()
     for k, ts in enumerate(rec['inputs'].get('tapes', [])):   # tape sets (nexclash/tapeset.py): every file of every set
         for it in ts['files']:
@@ -319,6 +324,28 @@ def _rebuild_reworks(rec, d, lines, z80, env):
         bad += _run(_rework_cmd(z80, x, 'rebuild', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'rebuild rework %s:' % x['name'])
         bad += _boot_ok(_report(ro, _xname(rec, x)), lines, '%s rework %s' % (rec['name'], x['name']))
+        bad += rework_recolour_guard(rec, x, ro, lines)
+    return bad
+
+
+def rework_recolour_guard(rec, x, out, lines):
+    """An engine whose recolour reads an opt-in rework's build (RECOLOUR 'rework', 'rework_outputs': the Dizzy series'
+    Enhanced sets, whose colours are a private input read back from the build): the map read back reproduces the build,
+    and the build recoloured to every pixel's default comes back with it (nexclash/recolour.guard_rework)."""
+    from nexclash import recolour as rc
+    mod = rc.engines().get(rec['name'])
+    if not mod or mod.RECOLOUR.get('rework') != x['name']:
+        return 0
+    bad = 0
+    for key in mod.RECOLOUR['rework_outputs']:
+        p = os.path.join(out, x['outputs'][key]['file'])
+        if not os.path.exists(p):
+            lines.append('FAIL %s rework %s recolour: %s not built' % (rec['name'], x['name'], os.path.basename(p)))
+            bad += 1
+            continue
+        ok, info = rc.guard_rework(open(p, 'rb').read(), mod)
+        lines.append('%-4s %s rework %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], x['name'], key, info))
+        bad += not ok
     return bad
 
 
@@ -349,23 +376,27 @@ def recolour_guard(rec, out, lines, cmd, d):
     from nexclash import recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
-    if not mod:
-        return 0
-    o = rec['outputs'][mod.RECOLOUR['output']]['file']
+    if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
+        return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')
     os.makedirs(bo, exist_ok=True)
     empty = os.path.join(d, 'empty_colours.json')
     cs.save({}, empty, 'selftest: empty colour map')
     if _run(cmd + ['-o', bo], dict(os.environ, NEXCLASH_COLOURS=empty), lines):
         return 1
-    p, pb = os.path.join(out, o), os.path.join(bo, o)
-    if not (os.path.exists(p) and os.path.exists(pb)):
-        lines.append('FAIL %s recolour: %s not built %s' % (rec['name'], o, 'with an empty map' if os.path.exists(p)
+    bad = 0
+    for key in mod.RECOLOUR.get('outputs', (mod.RECOLOUR['output'],)):
+        o = rec['outputs'][key]['file']
+        p, pb = os.path.join(out, o), os.path.join(bo, o)
+        if not (os.path.exists(p) and os.path.exists(pb)):
+            lines.append('FAIL %s recolour: %s not built %s' % (rec['name'], o, 'with an empty map' if os.path.exists(p)
                                                                  else 'with its map'))
-        return 1
-    ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
-    lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
-    return 0 if ok else 1
+            bad += 1
+            continue
+        ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
+        lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
+        bad += not ok
+    return bad
 
 
 def _checks_status(out, name, label, lines, had_rzx, rec=None):
@@ -506,11 +537,15 @@ def _reverify_reworks(rec, jobs, lines, name):
 def run_one(rec, action, src, work, human):
     """-> (record, action, failures, lines, skipped-why)"""
     lines = []
-    d, why = stage(rec, src, work)
+    d, why = stage(rec, src, work, verify=action == 'reverify')
     if d is None:
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
     if action == 'reverify' and rec.get('verify'):
+        for item in rec['verify'].get('files', []):
+            why = _stage_one(item, src, d)
+            if why:
+                return rec, action, bad, lines, why
         bad += reverify(rec, d, lines, human)
     else:
         action = 'rebuild'                      # no verify recipe: only a rebuild was proven
@@ -797,6 +832,11 @@ def tools_check(src):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    from nexclash import rzx as _rzx
+    rb = _rzx.selfcheck()
+    print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
+        'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
+    bad = list(bad) + rb
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
@@ -984,6 +1024,12 @@ def tools_check(src):
             print('SKIP tools: play checks in JNext (no jnext or no $NEXCLASH_JNEXT_CARD)')
         from nexclash import survey
         from types import SimpleNamespace
+        flags = bytearray(0x10000)
+        flags[0xD9D5] = memscan.EXEC
+        flags[0xE37D] = memscan.READ
+        ok('survey: nearby 48K upper RAM execution counts, data reads and ambiguous 128K banks do not',
+           survey._code_ran_near(flags, 0xD9DB, False) and not survey._code_ran_near(flags, 0xE37D, False)
+           and not survey._code_ran_near(flags, 0xD9DB, True), '48K figure call at D9DB')
         tracker = survey.PlotTracker()
         memory, registers = [0] * 65536, [0] * 29
         memory[0x8000:0x8003] = [0xCD, 0, 0x81]
@@ -1376,6 +1422,28 @@ def coloursheet_check():
     img = Image.open(png).convert('RGB')
     L = json.load(open(lay))
     res = []
+    # Two figures may share a pattern nibble while taking different RGB colours.
+    groups = [pal, list(pal)]
+    groups[1][10] = (212, 111, 19)
+    group_parts = []
+    for bank in range(2):
+        fig = cs.Collector()
+        fig.add_frame([dict(part(str(bank), 0, 0, 0), group=bank)])
+        group_parts.extend(fig.composites())
+    gp, gl = os.path.join(work, 'banks.png'), os.path.join(work, 'banks.json')
+    cs.write(group_parts, gp, gl, pal, group_palettes=groups)
+    layout = cs.load_layout(gl)
+    image = Image.open(gp).convert('RGB')
+    for comp in layout['composites']:
+        image.putpixel((comp['x'] + 1, comp['y']), groups[comp['group']][10])
+    image.save(gp)
+    cmap, _ = cs.read(gp, gl)
+    _, chg, _, conflicts, _ = cs.changes(gp, gl)
+    cs.redraw(gl, cmap, gp, gl)
+    res.append(('4-bit banks: local swatches, nibble imports and exact redraw',
+                chg == {('00', 1): ('C', 10), ('10', 1): ('C', 10)} and not conflicts and
+                image.tobytes() == Image.open(gp).convert('RGB').tobytes() and
+                all(image.getpixel((x, y)) == groups[g][n] for x, y, n, g in layout['swatches'])))
     widepal = pal + [(123, 45, 67), (17, 181, 91)]
     wp = dict(part('wide', 0, 0, 0))
     wp['pixels'] = [(c,r,k,b,code,16 if code else 0) for c,r,k,b,code,d in wp['pixels']]

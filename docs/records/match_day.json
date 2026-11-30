@@ -178,7 +178,7 @@
   "engine_col": "matchday (match_day.md)",
   "build": "rework v21 (`--altrom-fill whole` + NEXCLASH_REWORK=matchday_v21; the published .nxc 2.2): sprites c2af178d. Superseded, rebuilt only: match_day_sprites.nex f7a8e6ad (1.0), rework v2 fc855f72 (2.0)",
   "software": "RZX IDENTICAL (2 recordings), unit PASS",
-  "hardware": "round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
   "next": "hardware round 2"
  },
  "checks": [

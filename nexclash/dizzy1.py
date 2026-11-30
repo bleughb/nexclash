@@ -1986,14 +1986,19 @@ def colour_inputs_md5(peek):
 # The shared half (sheet read-back, .nex layout, outputs, refusals, the selftest guard) is
 # nexclash/recolour.py: `python nexclash.py recolour dizzy1_sprites.nex PAINTED.png`.
 RECOLOUR = {'game': 'dizzy1', 'output': 'sprites', 'colours': 'docs/profiles/dizzy1_colours.json',
-            'clear': True, 'note': NOTE}
+            'clear': True, 'note': NOTE,
+            # the series' Enhanced build too: Dizzy only, in its sprite palette (nexclash/dizzy_sheets.py, 2026-11-30)
+            'rework': 'series', 'rework_outputs': ('enhanced', 'enhanced_loading')}
 
 
 def recolour(nex, cmap):
     """Built dizzy1_sprites.nex bytes + colour map -> (new .nex bytes, info). Refuses a .nex that is
     not this engine's build of the expected snapshot (patch sites, hook code, set-up code, game
-    graphics, interiors)."""
+    graphics, interiors). The Enhanced build: Dizzy's D entries only (dizzy_sheets.D1)."""
     from .recolour import nex_offsets
+    from . import dizzy_sheets as DSH
+    if DSH.d1_is_enhanced(nex):
+        return DSH.D1(nex).recolour(cmap)
     d = bytearray(nex)
     off = nex_offsets(d)
     need = set(COLOUR_BANKS) | {5, 2, 0, 10}
@@ -2048,6 +2053,21 @@ def recolour(nex, cmap):
 
 
 LOADING_SCREEN_MD5 = '05b41890bdaf609aa7815c981edc57d8'   # the picture on the original tape
+def default_map_for_nex(nex):
+    """The map a build holds: the Enhanced build's Dizzy read back from it (its colours are a private input), else the
+    default map."""
+    from . import dizzy_sheets as DSH
+    from . import coloursheet as cs
+    return DSH.D1(nex).build_map() if DSH.d1_is_enhanced(nex) else cs.load(COLOURS)
+
+
+def check_sheet(nex, layout):
+    """An Enhanced build takes only a sheet drawn in its sprite palette (the Enhanced Dizzy sheet)."""
+    from . import dizzy_sheets as DSH
+    if DSH.d1_is_enhanced(nex):
+        DSH.D1(nex).check_sheet(layout)
+
+
 LOADING_BANK = 43                                         # free in both modes, below the hidden ROM's bank 47
 LOADING_PROFILE = os.path.join(_HERE, '..', 'docs', 'profiles', 'dizzy1_loading.json')
 
@@ -2113,10 +2133,26 @@ def auto(a, z80, sprites, say, rzxs, boot):
         if art['source_md5'] != hashlib.md5(open(z80, 'rb').read()).hexdigest():
             raise ValueError('Enhanced map was made for a different game file')
         target = sprites[:-len('_sprites.nex')] + '_enhanced.nex'
+        from . import dizzy_series as DS
+        src = DS.source(os.path.dirname(os.path.abspath(z80)))
+        carried = None
+        if src:                                 # the series' Dizzy (dizzy_series): Treasure Island's Enhanced Dizzy
+            art, carried = DS.dizzy1_art(art, _mem(z80).__getitem__, DS.tid_frames(*src))
+            say('Colours   : Enhanced Dizzy: Treasure Island Dizzy\'s Enhanced Dizzy carried (source %s): %s' % (
+                hashlib.md5(open(src[0], 'rb').read()).hexdigest()[:8], DS.summary(carried)))
         say('Enhanced  : ' + art['credit'])
         if not getattr(a, 'colours_by', None):
             a.colours_by = 'Jao Paulo'
         ok = _auto_variant(a, z80, target, say, rzxs, boot, art) and ok
+        if carried is not None:
+            from . import nxc
+            banks = nxc.nex_banks(open(target, 'rb').read())
+            syms = {k: int(v, 16) for k, v in json.load(open(os.path.join(_HERE, '..', 'docs/profiles/dizzy1_enhanced.json')))['hooks']['syms'].items()}
+            t = syms['dztab'] - 0x2000
+            n, px, bad = DS.dizzy1_check(_mem(z80).__getitem__, art, carried, banks[12][t:t + 9 * 39], banks[SPB])
+            say('Read-back : Enhanced Dizzy, %d frames, %d pixels: every opaque pixel the game\'s own, its colour the '
+                'carried one: %d wrong' % (n, px, bad))
+            ok = ok and not bad
     return ok
 
 
