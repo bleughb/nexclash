@@ -2697,6 +2697,28 @@
     }
    ]
   },
+  "c74603710b5b034e7b1529249b37c2fe": {
+   "game": "Renegade III - The Final Chapter",
+   "doc": "renegade_3.md",
+   "nex": {
+    "plain": "f1aaee79a6bcb508e3767abeef964bde",
+    "sprites": "9b3ca9a109f460fad4365f343da94780"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "renegade_3",
+     "game": "Renegade III - The Final Chapter",
+     "doc": "renegade_3.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f1aaee79a6bcb508e3767abeef964bde",
+      "sprites": "9b3ca9a109f460fad4365f343da94780"
+     }
+    }
+   ]
+  },
   "9499cb6ba34aae4f4657dd1372f314b7": {
    "game": "Rick Dangerous",
    "doc": "rick_dangerous.md",
