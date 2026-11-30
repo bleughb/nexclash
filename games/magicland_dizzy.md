@@ -1,5 +1,11 @@
 # Magicland Dizzy (Dizzy 4, Codemasters) - TID engine, generic builder
 
+## Next session
+2026-11-30: 1.4 test copy in ~/nxc-test/Magicland Dizzy 1.4 test (rework v14_enhanced: Enhanced colours every graphic the game shares
+with Treasure Island Dizzy, on Layer 2; the default is 1.3's). Sheets, inventory and the left-to-paint list in
+~/nxc-test/Dizzy full colour. Open: the owner's look on hardware (the 1.4 checklist below), the painting round (most
+object images and every Yolkfolk image are left to paint), the room-change flash (Lessons).
+
 48K. Engine facts shared with Treasure Island / Fantasy World: games/tid_engine.md.
 Builder: generic (nexclash/build.py, identify.py, templates.json; strategy altrom by default).
 Profile: docs/profiles/dizzy4_magicland_dizzy.json; signatures.json (`tid_engine`).
@@ -84,6 +90,35 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 - Left on the ULA: the Yolkfolk, object images 35-37 and 247-251 (table 0xC20F, graphics 0xC40F; 24 x 15 to 24 x 21); reference picture in ~/nxc-test/Dizzy series painting sheets.
   Engine plan (not built): a sprite overlay as Crystal Kingdom's. Hook the object renderer where it selects the image (Treasure Island's selector code, here at 0x8D63) for those image numbers only; lay sprites over the ULA draw from build-time patterns (the ULA write stays: the pixel test reads the screen); hide them with Dizzy's hide hooks (room wipe, box, ISR) and when the object is drawn again or erased; a sheet group keyed by graphics byte; recordings that reach each Yolkfolk (a room skip). Patterns: Dizzy takes 103 of 128 4-bit patterns, so the Yolkfolk need their own bank or uploads on demand.
 
+## Every graphic in colour, v1.4 (2026-11-30, Jon Attree)
+The owner: "the ask was for more sprites, items etc. so its a real colour enhanced". Rework v14_enhanced (version 1.4;
+NEXCLASH_DIZZY_OBJECTS=1 with the series' colour source): v13_enhanced plus the Layer 2 colour surface of
+nexclash/tid_layer2.py over everything the object renderer (its self-modified XOR / mirror bytes read at each row),
+the room wipe and the box clear draw (games/tid_engine.md "Every graphic in colour"). The default set stays v13.
+- Colours carried from Treasure Island Dizzy's Spec256 source by bitmap: 54 of 242 images (10 byte for byte, 37 moved,
+  1 mirrored, 6 a few pixels apart): 39 of the 43 letters and digits, the water, the torch, branches, grass tufts,
+  cherries and two more;
+  187 left to paint (the Yolkfolk, images 35-37 and 247-251, among them), 1 blank. 36 images appear in the three walks.
+  Inventory: ~/nxc-test/Dizzy full colour/Magicland_Dizzy_inventory.txt.
+- Proof, the 3 walks (36,061 frames): every colour event IDENTICAL: 648,301 whole-byte rows, 295,288 half-byte rows,
+  18,296 wipe rows, 1,984 box rows (registers, memory, speed, MMU; 963,869 Layer 2 rows as the model; 2,435,183 ULA
+  bytes as its 1-bit image); no ULA write under a coloured pixel (the energy bar never lies under colour); 95,990
+  renderer entries at 28 MHz. Unit and broken-build cases as games/tid_engine.md. The 5 pixel tests of v128 / v13 (the
+  original eraser's holes) are untouched by this work: the colour surface never changes the ULA or Dizzy's handling, so
+  it neither fixes nor worsens them; the rework stays PARTIAL as before.
+- Pace, OverSpec headless (the plain .nex as control, the build's input keyed to the control's updates, every frame
+  sampled; 6 seeds x 5000 frames + the packaged Enhanced 2 seeds): lockstep to the end in 2 (987 and 922 updates:
+  -0.02 / -0.12 %, busy -0.30 %), 159-290 updates in the rest: +0.09 to +1.08 % overall, quiet +0.00 / -0.28 %, busy
+  +0.29 to +2.31 % (the 1.3 build: +0.00 to +0.45 %, busy to +1.39 %, also parting from the control in 2 of 3).
+  Interrupts served in lockstep: as the control, or 1-4 fewer in a busy span (788 frames). Flicker (every frame, 2
+  windows of 300): no one-frame transients, 2.36-2.46 picture changes a game update (1.3: 2.44-2.62). Soak 45,000
+  frames: no still picture, PC loop or update stall. End to end (the 1.4 .nxc, menu 0, ENTER): Layer 2 on, playing.
+  JNext 1.3.5 (cycles, AY writes): -4.17 to +1.16 % overall, busy -10 % (room changes) to +3 %, AY 750 a second in both.
+- Sheet: as Fantasy World's (object rows, Layer 2 palette swatches; the unchanged sheet gives the build back byte for byte).
+- Hardware checklist (1.4): Enhanced: letters, digits, the water and the carried items in colour; the rest in the game's
+  own colours; no coloured remains after a room change, the inventory or a death; music and speed as before; a cheat
+  with Enhanced on. Default: as 1.3.
+
 ## Lessons
 - [tool dizzy_sheets.tid_identity] Identity game 'dizzy_series' for the shared frames, so the series sheet validates against this build (demonstrated).
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
@@ -95,10 +130,23 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
   magicland128 restores 0x5B00-0x5BFF in its own set-up because keep_printer_buffer is 48K only.
 - [deferred Open: reconsider when the owner rules on the 5 tests: a virtual read for the TID pixel test that reproduces the original's ghost
   holes] more recordings found 5 pixel tests that depend on them; Dean's single recording had none.
+- [card patch.isr-deferral §Failure lookup] r2: a hook under DI reads the interrupt latch (NR 0xC8) just before its EI,
+  after the speed restore: JNext's ULA pulse is 32 T at the current clock, so the first colour hooks, which read it
+  before restoring registers and speed, lost interrupts (Prince: AY 688 of 700 a second; after: 700 of 700)
+- [local: per-row colour hooks spent most of their time in the 3.5 MHz preamble before NEXTREG 7: 28 MHz from the
+  stub's fourth instruction and the renderer under a 28 MHz scope took Magicland from +2.2-4.2 % to +0.16-0.28 %]
+- [local: the colour verifier keyed an event by (site, T); the replay restarts T each frame, so an event at the same T
+  a frame later was skipped (8 unpredicted ULA writes on Fantasy World walk2): the key holds the frame too]
+- [deferred Open: reconsider when the owner reports it on hardware: Layer 2 shows the colours black attributes hide while
+  a room is drawn (under a second a room change); a fix needs a second Layer 2 copy and hooks on the attribute writers]
+- [kb lesson.carry-paint-across-series: by bitmap about a quarter of each game's object images match Treasure Island's
+  (53-59 of 196-242: the fonts, water, branches and a few items; no Yolkfolk), so most of the painting is still to do]
 
 ## Technique use
 - patch.restore-speed: used (head / tail latch round Dean's plot hook)
 - verify.update-locked-pace: helped (probe 0x9DFD, the player plot site)
+- patch.isr-deferral: corrected (r2: the latch read just before EI)
+- patch.restore-speed: used (the renderer's 28 MHz scope keeps the caller's speed on the stack)
 
 ## Friction
 - reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the
@@ -110,3 +158,10 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
   checked disjoint from the colour change; the patch packaged from the published one]
 - scratch: [none: survey, sheet and packaging scripts stay in the session scratchpad; nothing reusable beyond
   dizzy_series]
+- reuse: [tool nexclash.tid_layer2] one colour surface, one asm (assembled per game), one verifier for the three
+  engines; Treasure Island's tid128_colour design (row hooks, IM 2 servicing at the exit) read, not copied
+- retries: [local: the stub's push depth (AF, BC, DE) checked against each game's stack low water first]
+- environment: [local: JNext 1.3.5 on PATH; Fantasy World's pace profile keeps 60-200 updates in lockstep in 1.3.5 and
+  1.1.104, for the 1.3 build too]
+- hand-rolled: [local: the 1.4 test copies packaged from the published 1.3 patch by a scratch script: its loading-screen
+  bytes transplanted onto the new Enhanced build, checked disjoint from the colour change]

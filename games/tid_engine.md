@@ -69,3 +69,47 @@ eraser), wipe (LD IX,nn / LD A,136 / LD DE,1), box (LD A,(nn) / ADD A,4 /
 SRL A / LD (nn),A), ISR (IM2 vector -> handler; the CALL after the logic-tick
 CALL is the hide slot), pixel test (LD C,A / LD B,0 / SRL C / JR C).
 Verify every site's original bytes before building.
+
+## Every graphic in colour (2026-11-30)
+The owner: "the ask was for more sprites, items etc. so its a real colour enhanced". Treasure Island's Enhanced build
+(tid128_colour) already colours every image its renderer draws (items, creatures, scenery, text) on Layer 2 from its
+Spec256 source; the other three coloured only Dizzy. nexclash/tid_layer2.py + asm/tid_layer2.asm (one source,
+assembled per game: profile tid_layer2.json, sections hooks / ml_hooks / yolk_hooks) give Fantasy World, Magicland and
+Prince of the Yolkfolk the same kind of surface in their Enhanced set only (NEXCLASH_DIZZY_OBJECTS=1 with the series'
+colour source; rework v14_enhanced, version 1.4). The default builds are untouched (1.3's bytes).
+- Renderer (FWD / ML / Yolk addresses): entry 0xBC60 / 0x8E4A / 0x8B8C; whole-byte row 0xBDB4 / 0x8F9E / 0x8CE0 (DEC
+  HL / LD A,(count)); half-byte row 0xBE1C / 0x9006 / 0x8D48 (the CALL target at +5 picks XOR / replace, forward /
+  mirrored); count 0xBC5B / 0x9B30 / 0x95BF, half flag +1; mirror flag (JP) 0xBDBA / 0x8FA4 / 0x8CE6, XOR op +3.
+  Room wipe row 0xF1B2 / 0x90EC / 0x8E2E, box clear row 0xF3A5 / 0x9358 / 0x909A (LD L,(IX+0)). Image table 0xBEF9 /
+  0xC20F / 0xAE87 (+0x200 = graphics base). Treasure Island's renderer is another version (0x7A9A, OR mode too).
+- Colours: each image matched against Treasure Island's by bitmap: exact, the same picture shifted or mirrored, or a few
+  pixels apart; carried pixels take Treasure Island's Spec256 index (ink black = 255, opaque; paper black and Spec256
+  255 = 0, see-through), any other pixel 0. Layer 2 above the ULA, index 0 see-through: no colour = the game's own.
+  Carried: Fantasy World 59 of 196 images, Magicland 54 of 242, Prince 53 of 218 (fonts, coins, keys, branches, water,
+  some items); every Yolkfolk image is left to paint.
+- Hooks: each row hook repeats that row on Layer 2 (XOR or replace, mirrored, half-byte offsets) from the expanded
+  source (8 bytes a graphics byte, pages 41+; 40 and the page after are zero); wipe and box rows clear. The ULA write is
+  the game's own. The renderer runs at 28 MHz (a scope at its entry; the caller's speed back at its RET), which pays
+  for the hooks (pace below). Each hook: 28 MHz from its fourth instruction, interrupts off; the interrupt
+  latch (NextREG 0xC8) is read in the exit stub just before EI at the caller's speed (an interrupt that starts after
+  the read is still asserted at EI); latched -> the game ISR is entered through its IM 2 vector as if it came after the
+  displaced instructions; the ISR hide call goes through isr_wrap, which clears the latch (so a latch set at a hook's
+  entry is stale: cleared while interrupts are still on). XOR rows of a source with no colour return early
+  (granule flags, 32 bytes each, in the code page; recolour rewrites them). Stubs at 0x3000 in alt ROM image 1.
+- Proof (tid_layer2.verify, every recording): each row, wipe and box event's hook run against the original's displaced
+  instructions (registers, memory, speed, MMU), its Layer 2 pixels against an independent model on a persistent
+  canvas, the model's 1-bit image against what the game then writes to the ULA, and every other screen write against
+  the canvas (a ULA change under a coloured pixel would be hidden: none in any recording). Unit cases: 4 clocks x 2
+  interrupt states, a latched interrupt (serviced / left latched), a stale latch, the LD A,I glitch, the renderer scope
+  at 4 clocks against the original renderer. Negatives: source one pixel late, XOR as replace, mirrored forward, clears
+  that leave colour, no stale clear, scope not restoring the speed, a latch never serviced.
+- Pace, OverSpec headless (updates and interrupts counted by breakpoints that never stop, every frame; the build keyed
+  to the control's updates): Prince +0.00 % in 8 runs, all in lockstep to the end; Magicland -0.12 to +1.08 % overall,
+  busy to +2.31 %; Fantasy World +0.00 % until its first death box, which draws a frame later (7 frames, not 6), as
+  does the redraw after it (17, not 16). Interrupts served as the control's, or up to 4 fewer in a busy span. No
+  flicker; 15-minute soaks clean. JNext 1.3.5 (cycles, AY writes; OverSpec counts neither): Prince +0.00 %, Magicland
+  -4.17 to +1.16 %, AY equal. Before the latch moved to the exit stub: interrupts lost (Prince AY 688 of 700).
+- Known issue: Layer 2 shows the colours the ULA's attributes hide (ink = paper). While a room is drawn the original's
+  cells are black and the build's coloured pictures already show: in the first walk of each game, 195 / 200 / 45 of
+  12,000 frames (Fantasy World / Magicland / Prince), in spans of under a second, all room changes (measured every 5th
+  frame).

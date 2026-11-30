@@ -41,6 +41,8 @@ HINT = ('(the build default stays the carried colours: this map derives from Tre
         'it stays private, and the builders do not read a map yet: making a painting the build default is a separate task)')
 CARRIED, SOURCE, LEFT, OTHER = ('Dizzy: carried from Treasure Island', 'Dizzy: Treasure Island\'s Enhanced colours',
                                 'Dizzy: left to paint', 'Other figures: left to paint (shown white by this build)')
+OBJ_SOURCE, OBJ_CARRIED, OBJ_LEFT = ('Objects: Treasure Island\'s Enhanced colours', 'Objects: carried from Treasure Island',
+                                     'Objects: left to paint')
 
 
 def md5(b):
@@ -127,10 +129,12 @@ def tkey(f, r, bx):
     return 'F%02dR%02dB%d' % (f, r, bx)
 
 
-def tid_identity(raws, game):
-    """game: 'dizzy_series' for the four games with Treasure Island's 39 frames (one map for all), else the record."""
-    return {'schema': 1, 'game': game, 'engine': 'dizzy_sheets', 'keys': TID_KEYS, 'inputs': md5(b''.join(raws)),
-            'geometry': None}
+def tid_identity(raws, game, objects=False):
+    """game: 'dizzy_series' for the four games with Treasure Island's 39 frames (one map for all), else the record.
+    objects: the build colours its object images too (tid_layer2 / Treasure Island's Layer 2): their keys as well."""
+    from .tid_layer2 import OBJ_KEYS
+    return {'schema': 1, 'game': game, 'engine': 'dizzy_sheets', 'keys': TID_KEYS + ('; ' + OBJ_KEYS if objects else ''),
+            'inputs': md5(b''.join(raws)), 'geometry': None}
 
 
 def decode4(table, pats, f, h, quads=DP.QUADS, stride=8, head=0, top=None):
@@ -328,15 +332,17 @@ def tid_comps(frames, rows, pal, groups, mirror):
     return comps
 
 
-def write_sheets(comps, prefix, pal, cmap, identity, labels, notes, paint_clear=False):
+def write_sheets(comps, prefix, pal, cmap, identity, labels, notes, paint_clear=False, group_palettes=None):
     """PREFIX_PAINTING_SPRITES.png (each pixel once) and PREFIX_REFERENCE_ALL_SPRITES.png (every figure whole, mirrored
-    too where the game mirrors), their layouts with a label per figure ('label') and the groups' meaning ('notes')."""
+    too where the game mirrors), their layouts with a label per figure ('label') and the groups' meaning ('notes').
+    group_palettes: {group: RGB list}, each group with its own swatches (the object images' Layer 2 palette)."""
     from . import coloursheet as cs
     out = []
     for suffix, unique in (('_PAINTING_SPRITES', True), ('_REFERENCE_ALL_SPRITES', False)):
         png = prefix + suffix + '.png'
         lay = prefix + suffix + '_layout.json'
-        n = cs.write(comps, png, lay, rgb8(pal), cmap, unique=unique, paint_clear=paint_clear, identity=identity)
+        n = cs.write(comps, png, lay, rgb8(pal), cmap, unique=unique, paint_clear=paint_clear, identity=identity,
+                     group_palettes=group_palettes, all_swatches=bool(group_palettes))
         d = json.load(open(lay))
         for c in d['composites']:
             c['label'] = labels.get(c['parts'][0]['id'], '') + (' (mirrored, as the game draws it facing the other way)'
@@ -377,6 +383,12 @@ def tid_labels(frames, pix, pal, carried=None, source=False):
 
 
 NOTES = {
+    OBJ_SOURCE: 'Treasure Island Dizzy\'s object images in its own Enhanced colours (Jao Paulo\'s Spec256 conversion): the '
+                'source the other games carry. White = the game\'s own colour (the build shows the Spectrum screen there).',
+    OBJ_CARRIED: 'Object images whose colours are carried by bitmap from Treasure Island\'s (nexclash/tid_layer2.py). White '
+                 'ink and black paper = the game\'s own colours there (see-through to the Spectrum screen).',
+    OBJ_LEFT: 'Object images nobody has painted: the build shows them in the game\'s own colours (shown here as white '
+              'ink on black). Paint them to colour them.',
     SOURCE: 'Treasure Island Dizzy\'s own Enhanced Dizzy (Jao Paulo\'s Spec256 colours): the source the other games carry.',
     CARRIED: 'Treasure Island Dizzy\'s Enhanced colours, carried by bitmap (nexclash/dizzy_series.py).',
     LEFT: 'Nobody has painted these: the build shows them white with black detail.',
@@ -391,16 +403,131 @@ def source_frames(source=None, palette=None):
     return DS.tid_frames(*src) if src else None
 
 
-def tid_sheet(nex, spec, prefix, tid=None):
+def tid_sheet(nex, spec, prefix, tid=None, objects=None, source=None):
+    """objects: the build's tid_layer2.Objects (its object images on the sheet too); source: (.256, .pal) to label how
+    each object image was carried."""
     t = Tid(nex, spec)
     pix = t.pixels()
     carried = DS.carry(DS.tid_kind(t.frames, t.raws if spec['frames'][0] == 'tid' else None), tid) if tid else None
     groups, labels = tid_labels(t.frames, pix, t.pal, carried, source=spec.get('source', False))
     comps = tid_comps(t.frames, t.rows, t.pal, groups, spec.get('mirror', False))
-    order = [SOURCE, CARRIED, LEFT]
+    order = [SOURCE, CARRIED, LEFT, OBJ_SOURCE, OBJ_CARRIED, OBJ_LEFT]
+    cmap, gp = t.build_map(), None
+    if objects is not None:
+        oc, ol, opal = obj_comps(objects, source, spec.get('source', False))
+        comps += oc
+        labels.update(ol)
+        cmap.update(objects.build_map())
+        gp = {g: rgb8(t.pal) for g in (SOURCE, CARRIED, LEFT)}
+        gp.update({g: rgb8(opal) for g in (OBJ_SOURCE, OBJ_CARRIED, OBJ_LEFT)})
     comps.sort(key=lambda c: order.index(c['group']))           # stable: frame order within a group
-    notes = {g: NOTES[g] for g in set(groups)}
-    return write_sheets(comps, prefix, t.pal, t.build_map(), t.identity(), labels, notes)
+    notes = {c['group']: NOTES[c['group']] for c in comps}
+    ident = t.identity()
+    if objects is not None:
+        ident = tid_identity(t.raws, spec['identity'], objects=True)
+    return write_sheets(comps, prefix, t.pal, cmap, ident, labels, notes, group_palettes=gp)
+
+
+def obj_comps(objects, source=None, own=False):
+    """The object images as sheet figures: (composites, labels, the common Layer 2 palette as RGB333). Groups: own =
+    Treasure Island's source; else carried (any colour in the build) or left to paint, Yolkfolk first."""
+    from . import tid_layer2 as TL
+    opal = TL.common_palette(objects)
+    white = next(i for i in range(1, 255) if opal[i] == DS.WHITE)
+    how = {}
+    if source and not own:
+        how = TL.carry(objects.imgs, TL.tid_images(*source))
+    have = objects.build_map()
+    folk = set(TL.GAMES.get(objects.game, {}).get('yolkfolk', ()))
+    comps, labels = [], {}
+    for n, iid, pixels, entries, w, h in TL.sheet_parts(objects, white):
+        painted = any(k in have for k in entries)
+        what = 'image %d%s' % (n, ' (Yolkfolk)' if n in folk else '')
+        if own:
+            g, t = OBJ_SOURCE, what + ': Treasure Island\'s Enhanced colours'
+        elif painted:
+            c = how.get(n)
+            t = what + (': carried from Treasure Island image %d (%s)' % (c['from'][0], {'exact': 'byte for byte', 'shift':
+                        'the same picture, shifted', 'mirror': 'the same picture, mirrored', 'near': 'a few pixels '
+                        'apart'}[c['how']]) if c and c.get('from') else ': carried from Treasure Island')
+            g = OBJ_CARRIED
+        else:
+            g, t = OBJ_LEFT, what + ': left to paint'
+        pid = 'O%03d' % n
+        comps.append(dict(group=g, count=1, parts=[part(pid, w, h, pixels, entries, g)], folk=n in folk))
+        labels[pid] = t
+    comps.sort(key=lambda c: not c.pop('folk'))
+    return comps, labels, opal
+
+
+OBJ_GAMES = {'treasure_island_dizzy': 'tid', 'fantasy_world_dizzy': 'fwd', 'magicland_dizzy': 'ml', 'dizzy6': 'yolk'}
+GAME_TITLES = {'tid': 'Treasure Island', 'fwd': 'Fantasy World', 'ml': 'Magicland', 'yolk': 'Prince of the Yolkfolk'}
+
+
+def series_sheet(builds, prefix):
+    """The series sheet: Dizzy's 39 frames (Treasure Island's build, one picture for the four games) and every object
+    image two or more of the four games hold byte for byte (one key for all of them: painted once, read into each).
+    builds: {'tid': nex, 'fwd': nex, 'ml': nex, 'yolk': nex} (the Enhanced builds with object colours)."""
+    from . import tid_layer2 as TL
+    from .tid128_colour import TID_SPEC
+    t = Tid(builds['tid'], TID_SPEC)
+    pix = t.pixels()
+    groups, labels = tid_labels(t.frames, pix, t.pal, None, source=True)
+    comps = tid_comps(t.frames, t.rows, t.pal, groups, False)
+    cmap = t.build_map()
+    objs = {g: TL.Objects(builds[g], g) for g in ('tid', 'fwd', 'ml', 'yolk')}
+    where = {}
+    for g, o in objs.items():
+        for n, iid in TL.idents(o.imgs).items():
+            where.setdefault(iid, []).append((g, n))
+    opal = TL.common_palette(objs['tid'])
+    white = next(i for i in range(1, 255) if opal[i] == DS.WHITE)
+    maps = {g: o.build_map() for g, o in objs.items()}
+    done = set()
+    for g, o in objs.items():
+        for n, iid, pixels, entries, w, h in TL.sheet_parts(o, white):
+            if len(where[iid]) < 2 or iid in done:
+                continue
+            done.add(iid)
+            painted = any(k in maps[g] for k in entries)
+            cmap.update({k: maps[g][k] for k in entries if k in maps[g]})
+            grp = OBJ_CARRIED if painted else OBJ_LEFT
+            pid = 'O%s' % iid
+            comps.append(dict(group=grp, count=1, parts=[part(pid, w, h, pixels, entries, grp)]))
+            labels[pid] = '%s: %s' % (', '.join('%s image %d' % (GAME_TITLES[x], m) for x, m in where[iid]),
+                                      'coloured' if painted else 'left to paint')
+    order = [SOURCE, CARRIED, LEFT, OBJ_SOURCE, OBJ_CARRIED, OBJ_LEFT]
+    comps.sort(key=lambda c: order.index(c['group']))
+    notes = {c['group']: NOTES[c['group']] for c in comps}
+    notes[OBJ_CARRIED] = ('Object images two or more of the four games hold byte for byte, coloured (Treasure Island\'s own, '
+                          'or carried from it): one key for all of them. White ink and black paper = the game\'s own colour.')
+    notes[OBJ_LEFT] = ('Object images two or more of the four games hold byte for byte, not painted yet: paint once here, '
+                       'read into each game. Images only one game has are on that game\'s own sheet.')
+    gp = {g: rgb8(t.pal) for g in (SOURCE, CARRIED, LEFT)}
+    gp.update({g: rgb8(opal) for g in (OBJ_SOURCE, OBJ_CARRIED, OBJ_LEFT)})
+    return write_sheets(comps, prefix, t.pal, cmap, tid_identity(t.raws, 'dizzy_series', objects=True), labels, notes,
+                        group_palettes=gp)
+
+
+def l2_spec_map(nex, spec, game):
+    """A build with object colours: Dizzy's map and the objects' map, one dict."""
+    from . import tid_layer2 as TL
+    m = Tid(nex, spec).build_map()
+    m.update(TL.Objects(nex, game).build_map())
+    return m
+
+
+def l2_recolour(nex, spec, game, cmap):
+    """Dizzy's keys through Tid, the object keys into the object colour banks."""
+    from . import tid_layer2 as TL
+    from .recolour import splice
+    dizzy = {k: v for k, v in cmap.items() if not TL.OBJ_KEY.match(k)}
+    out, info = Tid(nex, spec).recolour(dizzy)
+    new = TL.Objects(out, game).recolour({k: v for k, v in cmap.items() if TL.OBJ_KEY.match(k)})
+    out, changed = splice(out, new)
+    info['banks changed'] = sorted(set(info['banks changed']) | set(changed))
+    info['object map entries'] = sum(1 for k in cmap if TL.OBJ_KEY.match(k))
+    return out, info
 
 
 # ---------------------------------------------------------------------------------------------
@@ -831,6 +958,12 @@ def _main(argv=None):
     p.add_argument('--source', help='Treasure Island Dizzy\'s colour-source.256 (labels how each frame was carried)')
     p.add_argument('--palette', help='its source-palette.pal')
     p.add_argument('--capture', help='Crystal Kingdom: the other figures (capture output)')
+    p = sub.add_parser('series', help='the four TID-engine Enhanced builds -> the series sheet (Dizzy + shared objects)')
+    p.add_argument('tid')
+    p.add_argument('fwd')
+    p.add_argument('ml')
+    p.add_argument('yolk')
+    p.add_argument('-o', '--output', required=True, help='prefix')
     p = sub.add_parser('capture', help='Crystal Kingdom recordings -> the other figures they reach (json)')
     p.add_argument('rzx', nargs='+')
     p.add_argument('-o', '--output', required=True)
@@ -840,7 +973,13 @@ def _main(argv=None):
         json.dump(figs, open(a.output, 'w'), indent=0)
         print('%d figures -> %s' % (len(figs), a.output))
         return
+    if a.cmd == 'series':
+        res = series_sheet({g: open(getattr(a, g), 'rb').read() for g in ('tid', 'fwd', 'ml', 'yolk')}, a.output)
+        for png, n in res:
+            print('%d figures -> %s' % (n, png))
+        return
     from . import recolour as rc
+    from . import tid_layer2 as TL
     nex = open(a.nex, 'rb').read()
     name, mod = rc.pick(nex, a.game)
     tid = source_frames(a.source, a.palette) if a.source else None
@@ -849,7 +988,12 @@ def _main(argv=None):
     elif name == 'crystal_kingdom_dizzy':
         res = ck_sheet(nex, mod.CK_SPEC, a.output, json.load(open(a.capture)) if a.capture else ())
     else:
-        res = tid_sheet(nex, mod.TID_SPEC, a.output, tid)
+        g, objs, spec = OBJ_GAMES.get(name), None, mod.TID_SPEC
+        if g == 'tid' or (g and TL.is_l2(nex, g)):              # object images coloured too (Layer 2)
+            objs = TL.Objects(nex, g)
+            spec = getattr(mod, 'TID_SPEC_L2', mod.TID_SPEC)
+        res = tid_sheet(nex, spec, a.output, tid, objects=objs, source=(a.source, a.palette or
+                        os.path.splitext(a.source)[0] + '.pal') if a.source else None)
     for png, n in res:
         print('%d figures -> %s' % (n, png))
 

@@ -33,6 +33,7 @@ from . import build as B
 from . import dizzy_series as DS
 from . import dizzy_sheets as DSH
 from . import sprites as S
+from . import tid_layer2 as TL
 from .identify import identify
 from .sprites import patterns_for
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
@@ -92,6 +93,7 @@ class FwdPatch128(B.TidPatch):
         if not snap.is128:
             raise ValueError('this rework is for the 128K release')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        ram0 = bytes(ram)
         orig = [(a, old) for a, old, new in self.sites]
         for a, old in orig:
             cur = bytes(ram[a - 0x4000:a - 0x4000 + len(old)])
@@ -133,6 +135,9 @@ class FwdPatch128(B.TidPatch):
         setup[B.SETUP_NBLOCKS2_OFF] = (len(pats) - 8192) // 256
         self.stub_extra, self.setup_call = DS.finish_setup(bytes(setup), self.setup_call, self.colours)
         self.extra_banks = {11: pats, 12: self.page + self.altrom_low[1]}
+        self.l2 = None
+        if self.colours and TL.enabled():                             # Enhanced + every graphic on Layer 2
+            TL.apply(self, snap, 'fwd', lambda a: ram0[a - 0x4000], DS.source())
 
 
 # ---------------------------------------------------------------------------------------------
@@ -494,6 +499,8 @@ def auto(a, z80, name, out, say):
         conv[1], conv[1] + len(conv[2]) - 1, patch.hooks[0], patch.hooks[1] - 1))
     ok = not bad and not bad2
     ok = DS.report(say, patch.frames, patch.colours, patch.extra_banks[11], patch.table) and ok
+    if patch.l2:
+        TL.report(say, patch.l2)
     json.dump(DECISIONS, open(os.path.join(out, name + '_decisions.json'), 'w'))
     if getattr(a, 'decisions', None):
         say('Result    : %s (rebuild from stored decisions, no verification)' % ('PASSED' if ok else 'FAILED'))
@@ -542,6 +549,8 @@ def auto(a, z80, name, out, say):
                 'restore) caught at %d cases -> %s' % (len(sts), ', '.join('0x%04X' % x for x in sts), cm['cases'],
                                                                  'PASS' if not badc else 'FAIL %s' % badc, c2,
                                                                  'DETECTED' if c2 else 'NOT DETECTED!'))
+    if patch.l2 and a.rzx:                                         # the Layer 2 colour surface (tid_layer2)
+        ok = TL.check(say, patch, a.rzx, getattr(a, 'quick', None)) and ok
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 
@@ -555,23 +564,31 @@ TID_SPEC = {'title': 'Fantasy World Dizzy', 'frames': ('tid', 57183, 57261, 39),
             'count': (10, 0x1000 + B.SETUP_NBLOCKS2_OFF), 'palette': None, 'encoder': 'series', 'identity': 'dizzy_series',
             'inputs': '12b0ce95d667309de054a00c3c2e5e15',  # Dizzy's frames (MD5): another game or version is refused
             'fixed': ('5310bebaac6826f57f272d2c98d2897f', {12: []})}  # the hook bank, its table zeroed
-RECOLOUR = {'game': 'fantasy_world_dizzy', 'rework': 'v13_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+# The v1.4 Enhanced build (rework v14_enhanced) colours every object image too (nexclash/tid_layer2.py): its hook bank
+# also holds the colour stubs, and its object images' colours are in their own banks; v13_enhanced's builds still read.
+TID_SPEC_L2 = dict(TID_SPEC, fixed=('26b4d0b453226754a49256bd7f6f1b1a', {12: []}))
+RECOLOUR = {'game': 'fantasy_world_dizzy', 'rework': 'v14_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/fantasy_world_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}
 
 
 def recolour(nex, cmap):
-    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count only."""
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count; on a
+    v1.4 build also the object images' colour banks."""
+    if TL.is_l2(nex, 'fwd'):
+        return DSH.l2_recolour(nex, TID_SPEC_L2, 'fwd', cmap)
     return DSH.Tid(nex, TID_SPEC).recolour(cmap)
 
 
 def colour_identity(peek):
-    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'])
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'], TL.is_l2_peek(peek, 'fwd'))
 
 
 def default_map_for_nex(nex):
+    if TL.is_l2(nex, 'fwd'):
+        return DSH.l2_spec_map(nex, TID_SPEC_L2, 'fwd')
     return DSH.Tid(nex, TID_SPEC).build_map()
 
 
 def check_sheet(nex, layout):
-    DSH.Tid(nex, TID_SPEC).check_sheet(layout)
+    DSH.Tid(nex, TID_SPEC_L2 if TL.is_l2(nex, 'fwd') else TID_SPEC).check_sheet(layout)

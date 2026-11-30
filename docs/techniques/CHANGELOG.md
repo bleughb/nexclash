@@ -108,3 +108,9 @@ scripts are in specnext reference/castle_master/build (not shared code). No runt
 | Before | After | Why |
 |---|---|---|
 | patch.pixel-ownership r1 | r2: the presentation goes off at every exit from the draw loop; failure row and a verification line for it | 1.0 kept the last playfield and its sprites over the GAME OVER box, the score table and the end-of-planet screens: the hooks hid them only at full-screen clears, and no recording reached game over |
+
+## Dizzy games, every graphic in colour (2026-11-30)
+
+| Before | After | Why |
+|---|---|---|
+| patch.isr-deferral r1 | r2: a failure row: a hook under DI reads the interrupt latch (NR 0xC8) just before its EI | the first Layer 2 colour hooks read it before restoring the registers and the speed; JNext's interrupt pulse is 32 T at the current clock, so pulses that began after the read were lost (Prince of the Yolkfolk: AY 688 of 700 writes a second, quiet scenes +2 %; after: 700 of 700, +0.00 %) |
