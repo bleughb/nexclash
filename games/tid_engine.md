@@ -103,13 +103,38 @@ colour source; rework v14_enhanced, version 1.4). The default builds are untouch
   interrupt states, a latched interrupt (serviced / left latched), a stale latch, the LD A,I glitch, the renderer scope
   at 4 clocks against the original renderer. Negatives: source one pixel late, XOR as replace, mirrored forward, clears
   that leave colour, no stale clear, scope not restoring the speed, a latch never serviced.
-- Pace, OverSpec headless (updates and interrupts counted by breakpoints that never stop, every frame; the build keyed
-  to the control's updates): Prince +0.00 % in 8 runs, all in lockstep to the end; Magicland -0.12 to +1.08 % overall,
-  busy to +2.31 %; Fantasy World +0.00 % until its first death box, which draws a frame later (7 frames, not 6), as
-  does the redraw after it (17, not 16). Interrupts served as the control's, or up to 4 fewer in a busy span. No
-  flicker; 15-minute soaks clean. JNext 1.3.5 (cycles, AY writes; OverSpec counts neither): Prince +0.00 %, Magicland
-  -4.17 to +1.16 %, AY equal. Before the latch moved to the exit stub: interrupts lost (Prince AY 688 of 700).
+- Pace: see "Painted Enhanced" below (OverSpec, the painted builds). JNext 1.3.5 on the carried builds (cycles, AY
+  writes; OverSpec counts neither): Prince +0.00 %, Magicland -4.17 to +1.16 %, Fantasy World +0.00 to +0.65 %, AY
+  equal. Fantasy World's death box and the redraw after it take a frame more (OverSpec: 7 / 17 frames, plain 6 / 16).
+  Before the latch moved to the exit stub: interrupts lost (Prince AY 688 of 700).
 - Known issue: Layer 2 shows the colours the ULA's attributes hide (ink = paper). While a room is drawn the original's
   cells are black and the build's coloured pictures already show: in the first walk of each game, 195 / 200 / 45 of
   12,000 frames (Fantasy World / Magicland / Prince), in spans of under a second, all room changes (measured every 5th
   frame).
+
+## Painted Enhanced (2026-11-30; test copies Treasure Island 1.6, the others 1.4)
+- Input: the owner's painting run (~/nxc-test/Dizzy Amiga colours: all pictures and Dizzy's poses, squares only). Read
+  in with recolour, the Series sheet first (Treasure Island, Magicland, Prince with --onto <game>_enhanced_base.json:
+  the build's map plus starting colours for Series pictures the game lacks; each checked to reproduce its stock build
+  byte for byte), then the game's own sheet. No pixel "not near a palette colour"; no conflict; the own sheet alone
+  gives the same build. The letters and digits (images 48-90) of Fantasy World, Magicland and Prince are left
+  see-through (the owner: each game's own font colours; the painting gave them Treasure Island's): 274 map entries.
+- Proof: the record's verification (nexclash.py auto, every recording, negatives, unit cases, the colour layer) run
+  with the painted colours swapped in (Dizzy's patterns re-encoded from the painted build, the object colours from its
+  banks): the rebuilt build equals the painted one in every bank the painting changed. Treasure Island: 5 recordings
+  IDENTICAL (7,167 plots, 7,138 erases, 28,512 ISR, 132 wipes, 280 bubble reads; colour 143,624 rows, 77,323 halves,
+  17,952 wipe and 5,618 box rows), 1,024 routine cases, 16 faults caught: PASSED. Fantasy World: 3 IDENTICAL, PASSED.
+  Magicland, Prince: colour IDENTICAL on every recording; the same 5 pixel tests as v13 (PARTIAL), nothing else. The
+  three: the event counts of their records' proofs (the painting changes colours, not events); 7 colour faults caught.
+- OverSpec (headless, the build keyed to the control's updates, 6 seeds x 5000 frames): Treasure Island against its
+  1.5 default -7.14 to +0.00 % overall, busy -1.34 to +0.00 %, the handler entered at the default's rate; Fantasy
+  World against the plain build -3.56 to +0.42 %, busy -6.86 to +1.74 %; Magicland +0.00 to +1.08 %, busy to +2.31 %;
+  Prince +0.00 to +0.10 %, busy to +0.30 %, 5 of 6 in lockstep to the end. Interrupts in lockstep: 0-4 fewer a run
+  than frames (the plain build 0-2; one plain run 190 in 3,769 frames, the build 75). Flicker, every frame, 2 windows
+  of 300: none; Fantasy World's flagged one-frame changes (17 / 23) are the dungeon fire's own A-B-A shapes, whose
+  attribute flashing the painted flame now covers (each layer captured alone; JNext flags the same 10). Soak 45,000
+  frames: no still picture, PC loop or update stall (Treasure Island: 7 player-update pauses, the same in the stock
+  1.5 with that input). Each .nxc from its menu with Enhanced on: Layer 2 on, playing.
+- Harness: state bytes are read only with the PC at 0x4000 or above (a frame can end in a colour hook, whose pages
+  hide 0xC000-0xFFFF) and taken at each update's end; every run gets a fresh data folder (a used one carries a session
+  on). The earlier OverSpec lockstep spans of the carried builds were cut short by mid-hook reads.

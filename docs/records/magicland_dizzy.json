@@ -90,10 +90,10 @@
  "status": {
   "title": "Magicland Dizzy",
   "engine_col": "tid generic (magicland_dizzy.md)",
-  "build": "1.4 test copy: rework v13 (the default, 1.3's) + v14_enhanced (Dizzy and every graphic shared with Treasure Island Dizzy in its colours, on Layer 2)",
+  "build": "1.4 test copy: rework v13 (the default, 1.3's) + v14_enhanced recoloured with the owner's painted sheets (every picture; letters and digits in the game's own colours; no record rebuilds the painting)",
   "software": "verified; 1.3 / 1.4 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped); 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "1.4 test copy in ~/nxc-test (2026-11-30): Enhanced colours every graphic shared with Treasure Island; sheets with the object images, inventory and left-to-paint list in ~/nxc-test/Dizzy full colour. Published: jattree/nxc 1.3 (8bdbb68). Next: the owner's look, then the painting round."
+  "next": "1.4 test copy, painted (2026-11-30): ~/nxc-test/Magicland Dizzy 1.4 test. Published: jattree/nxc 1.3 (8bdbb68). Next: the owner's look, then hardware."
  },
  "checked": {
   "deps": {

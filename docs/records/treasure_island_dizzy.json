@@ -92,10 +92,10 @@
  "status": {
   "title": "Treasure Island Dizzy",
   "engine_col": "dedicated (treasure_island_dizzy.md)",
-  "build": "1.5 test copy: rework v15_default (Dizzy bright white); Enhanced v11_enhanced unchanged",
+  "build": "1.6 test copy: rework v15_default (the default, 1.5's) + v11_enhanced recoloured with the owner's painted sheets (every picture; no record rebuilds the painting)",
   "software": "verified",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.5 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc 1.5 (ce045ee; checked by the owner in OverSpec 2026-11-30, good). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Object images on the sheet too (2026-11-30, ~/nxc-test/Dizzy full colour/sheets; build unchanged). Next: the owner paints."
+  "next": "1.6 test copy, painted (2026-11-30): ~/nxc-test/Treasure Island Dizzy 1.6 test. Published: jattree/nxc 1.5 (ce045ee; checked by the owner in OverSpec 2026-11-30, good). Next: the owner's look, then hardware."
  },
  "checked": {
   "deps": {

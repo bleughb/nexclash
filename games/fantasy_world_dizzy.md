@@ -1,10 +1,11 @@
 # Fantasy World Dizzy (Dizzy 3, Codemasters) - TID engine, generic builder
 
 ## Next session
-2026-11-30: 1.4 test copy in ~/nxc-test/Fantasy World Dizzy 1.4 test (rework v14_enhanced: Enhanced colours every graphic the game shares
-with Treasure Island Dizzy, on Layer 2; the default is 1.3's). Sheets, inventory and the left-to-paint list in
-~/nxc-test/Dizzy full colour. Open: the owner's look on hardware (the 1.4 checklist below), the painting round (most
-object images and every Yolkfolk image are left to paint), the room-change flash (Lessons).
+2026-11-30: 1.4 test copy in ~/nxc-test/Fantasy World Dizzy 1.4 test: Enhanced = rework v14_enhanced recoloured with the
+owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
+for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
+is a separate task): proof, pace and pictures in games/tid_engine.md "Painted Enhanced". Open: the owner's look,
+hardware (the 1.4 checklist below), the room-change flash (Lessons).
 
 48K. Engine facts shared with Treasure Island / Magicland: games/tid_engine.md.
 Builder: generic (nexclash/build.py, identify.py, templates.json; strategy altrom by default).
@@ -113,23 +114,16 @@ games/tid_engine.md "Every graphic in colour"). The default set stays v13 (1.3's
   the independent model (1,715,502 Layer 2 rows; 3,939,496 ULA bytes the game wrote as the model's 1-bit image); no ULA
   write under a coloured pixel; 148,749 renderer entries at 28 MHz. Unit: 64 clock / interrupt-state cases, the
   latched-interrupt, stale-latch, LD A,I glitch and renderer-scope (4 clocks) cases; 7 broken builds caught.
-- Pace, OverSpec headless (the plain .nex as control, the build's input keyed to the control's updates, every frame
-  sampled; 6 seeds x 5000 frames + the packaged Enhanced 2 seeds): in lockstep until the first death box in each seed
-  (37-101 updates): +0.00 % in five, +1.48 % (busy +4.44 %) in one; the packaged Enhanced +0.37 / +1.11 %. Timed alone
-  (walk into the fire, wait, SPACE): the death box draws in 7 frames (plain and 1.3: 6), the wipe and the room redrawn
-  in 17 (16), and the first room 1-2 frames later: a frame later is enough for a held key to land elsewhere, so the
-  random walks part there (the 1.3 build stays in lockstep in 2 of 3). Interrupts served in lockstep: as the control,
-  or up to 4 fewer in a death span (363 frames; the 1.3 build 1 fewer). Flicker (OverSpec, every frame, 3 windows of
-  280-300): no one-frame transients, 2.35-2.62 picture changes a game update (1.3: 2.93-3.09). Soak 45,000 frames
-  (15 min): no still picture, PC loop or update stall (the plain .nex the same). End to end (the 1.4 .nxc, menu 9 =
-  Enhanced, ENTER, 6000 frames): Layer 2 on, 1,402 updates; default: Layer 2 off, 1,372. JNext 1.3.5 (cycle counts and
-  AY writes, which OverSpec does not count): +0.00, -0.00, +0.65 % over 60-200 updates, AY 550 writes a second in both.
+- Pace, flicker, soak, pictures: games/tid_engine.md "Painted Enhanced" (OverSpec, the painted test copy; the
+  carried build's earlier OverSpec lockstep spans were cut short by state reads inside colour hooks); JNext 1.3.5 on
+  the carried build: games/tid_engine.md "Pace".
 - Sheet: the painting sheet now has the object images too (carried and left to paint in their own rows, the Layer 2
   palette as swatches; keys I<image MD5>R<row>B<byte>, so a painting reaches every game with the same image); the
   unchanged sheet gives the build back byte for byte; one Yolkfolk image painted changed its 12 pixels and 2 skip flags.
-- Hardware checklist (1.4): Enhanced: letters, digits, the coin and the carried items in colour in every room; the
-  rooms and the uncoloured objects in the game's own colours; no coloured remains after a room change or a dialogue box;
-  the music and the game at their usual speed; a cheat with Enhanced on. Default: as 1.3.
+- Hardware checklist (1.4, painted): Enhanced: every picture in its painted colours (Dizzy, the Yolkfolk, items,
+  creatures, scenery), black outlines kept; the letters and digits in the game's own colours; flames keep their
+  painted colours (they move, no colour flashing); no painted remains after a room change, the inventory or a death;
+  music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
 ## Lessons
 - [tool dizzy_sheets.Tid] The four TID-frame games hold the same 39 frames in the same order, so one sheet and one map serve all four (demonstrated: one painting recoloured each build).
@@ -138,9 +132,16 @@ games/tid_engine.md "Every graphic in colour"). The default set stays v13 (1.3's
   updates and interrupts counted by breakpoints that never stop (hits 10^9, read back as 'met' counts), keys a frame
   at a time, the build keyed to the control's updates, save_state / load_state for the same frame with Layer 2
   hidden and shown; it has no cycle counter or AY write count, so cycles and music tempo stayed in JNext.
-- [local: in OverSpec the random walks part from the plain build at this game's first death: the death box and the
-  redraw after it take a frame more each with the colour layer (7 / 17 frames, plain 6 / 16), enough for a held key
-  to land elsewhere; pace is compared over the span in lockstep and the death sequence timed on its own]
+- [local: OverSpec lockstep: a frame can end inside a colour hook, whose pages hide 0xC000-0xFFFF, so a state read
+  there is not the game's: read with the PC at 0x4000 or above only, take each update's last read, and give every run
+  a fresh data folder (a used one carries a session on); some earlier partings at the first death were these]
+- [local: a one-frame change the flicker check flags can be the game's own animation: this fire's shapes go A, B, A
+  while its attributes flash; the painted flame covers the flash, so A-B-A shows (each layer captured alone)]
+- [local: the owner's painting gave all four games Treasure Island's font; the letters and digits (images 48-90) of
+  the other three are left see-through, so each shows its own text colours (274 map entries left out)]
+- [deferred Open: reconsider when a Series painting next goes into a game lacking some of its pictures] recolour
+  refuses it (those pictures' pixels conflict as "the build now has default"); --onto a map with starting colours
+  for them, checked to reproduce the build, works.
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
   set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]
 - [tool dizzy_series.kinds] The TID-format verifiers read ink as palette index 2: an Enhanced bank is checked through

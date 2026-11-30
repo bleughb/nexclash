@@ -1,10 +1,11 @@
 # Prince of the Yolkfolk (Dizzy 6) - engine `tid_mirror`
 
 ## Next session
-2026-11-30: 1.4 test copy in ~/nxc-test/Prince of the Yolkfolk 1.4 test (rework v14_enhanced: Enhanced colours every graphic the game shares
-with Treasure Island Dizzy, on Layer 2; the default is 1.3's). Sheets, inventory and the left-to-paint list in
-~/nxc-test/Dizzy full colour. Open: the owner's look on hardware (the 1.4 checklist below), the painting round (most
-object images and every Yolkfolk image are left to paint), the room-change flash (Lessons).
+2026-11-30: 1.4 test copy in ~/nxc-test/Prince of the Yolkfolk 1.4 test: Enhanced = rework v14_enhanced recoloured with the
+owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
+for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
+is a separate task): proof, pace and pictures in games/tid_engine.md "Painted Enhanced". Open: the owner's look,
+hardware (the 1.4 checklist below), the room-change flash (Lessons).
 
 48K. Code: nexclash/dizzy6.py (TidPatch slot1 + unpatched plotter/eraser copy at 0x2000 for the
 mirror calls; nexclash.py _auto_dizzy6). Profile: docs/profiles/dizzy6_prince_of_the_yolkfolk.json.
@@ -124,20 +125,18 @@ nexclash/tid_layer2.py over everything the object renderer, the room wipe and th
   1-bit image); no ULA write under a coloured pixel, the mirrored Dizzy of Double Trouble and the energy bar included;
   141,186 renderer entries at 28 MHz. The 5 pixel tests on walk1 / walk3 (the original eraser's holes) are untouched:
   the colour surface never changes the ULA or Dizzy's handling, so it neither fixes nor worsens them (PARTIAL as before).
-- Pace, OverSpec headless (the plain .nex as control, the build's input keyed to the control's updates, every frame
-  sampled; 6 seeds x 5000 frames + the packaged Enhanced 2 seeds): lockstep to the end in all 8 (1,074-1,149 updates),
-  +0.00 % overall, quiet and busy; interrupts served equal to the control's in every run (as the 1.3 build). Flicker
-  (every frame, 2 windows of 300): no one-frame transients, 2.00 picture changes a game update (1.3: 2.01). Soak
-  45,000 frames: no still picture, PC loop or update stall. End to end (the 1.4 .nxc, menu 0, ENTER): Layer 2 on,
-  playing. JNext 1.3.5 (cycles, AY writes): +0.00 % in six runs, AY 700 a second in both. The first design (the
-  interrupt latch read before the exit's register and speed restore) measured +1.7 to +2.1 % with AY 686-689 in JNext:
-  interrupts lost (lesson below).
+- Pace, flicker, soak, pictures: games/tid_engine.md "Painted Enhanced" (OverSpec, the painted test copy; the
+  carried build's earlier OverSpec lockstep spans were cut short by state reads inside colour hooks); JNext 1.3.5 on
+  the carried build: games/tid_engine.md "Pace".
 - The mirrored Dizzy of Double Trouble stays on the ULA (its frames are Dizzy's; sprites for him: games notes above).
-- Hardware checklist (1.4): Enhanced: letters, digits and the water in colour; the Yolkfolk and the rest in the game's own
-  colours; Double Trouble's mirrored Dizzy whole; no coloured remains after a room change or a box; music and speed as
-  before; a cheat with Enhanced on. Default: as 1.3.
+- Hardware checklist (1.4, painted): Enhanced: every picture in its painted colours (Dizzy, the Yolkfolk, items,
+  creatures, scenery), black outlines kept; the letters and digits in the game's own colours; flames keep their
+  painted colours (they move, no colour flashing); Double Trouble's mirrored Dizzy whole (as the game draws him); no
+  painted remains after a room change, the inventory or a death;
+  music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
 ## Lessons
+- [none: the painted round's findings are in games/fantasy_world_dizzy.md Lessons (the same engine and harness)]
 - [local: the mirrored Dizzy draws Dizzy's own frames through a pose map (33757), so sprites for him would carry his paint with no sheet of their own]
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
   set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]

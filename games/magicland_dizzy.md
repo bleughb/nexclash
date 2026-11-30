@@ -1,10 +1,11 @@
 # Magicland Dizzy (Dizzy 4, Codemasters) - TID engine, generic builder
 
 ## Next session
-2026-11-30: 1.4 test copy in ~/nxc-test/Magicland Dizzy 1.4 test (rework v14_enhanced: Enhanced colours every graphic the game shares
-with Treasure Island Dizzy, on Layer 2; the default is 1.3's). Sheets, inventory and the left-to-paint list in
-~/nxc-test/Dizzy full colour. Open: the owner's look on hardware (the 1.4 checklist below), the painting round (most
-object images and every Yolkfolk image are left to paint), the room-change flash (Lessons).
+2026-11-30: 1.4 test copy in ~/nxc-test/Magicland Dizzy 1.4 test: Enhanced = rework v14_enhanced recoloured with the
+owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
+for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
+is a separate task): proof, pace and pictures in games/tid_engine.md "Painted Enhanced". Open: the owner's look,
+hardware (the 1.4 checklist below), the room-change flash (Lessons).
 
 48K. Engine facts shared with Treasure Island / Fantasy World: games/tid_engine.md.
 Builder: generic (nexclash/build.py, identify.py, templates.json; strategy altrom by default).
@@ -106,20 +107,17 @@ the room wipe and the box clear draw (games/tid_engine.md "Every graphic in colo
   renderer entries at 28 MHz. Unit and broken-build cases as games/tid_engine.md. The 5 pixel tests of v128 / v13 (the
   original eraser's holes) are untouched by this work: the colour surface never changes the ULA or Dizzy's handling, so
   it neither fixes nor worsens them; the rework stays PARTIAL as before.
-- Pace, OverSpec headless (the plain .nex as control, the build's input keyed to the control's updates, every frame
-  sampled; 6 seeds x 5000 frames + the packaged Enhanced 2 seeds): lockstep to the end in 2 (987 and 922 updates:
-  -0.02 / -0.12 %, busy -0.30 %), 159-290 updates in the rest: +0.09 to +1.08 % overall, quiet +0.00 / -0.28 %, busy
-  +0.29 to +2.31 % (the 1.3 build: +0.00 to +0.45 %, busy to +1.39 %, also parting from the control in 2 of 3).
-  Interrupts served in lockstep: as the control, or 1-4 fewer in a busy span (788 frames). Flicker (every frame, 2
-  windows of 300): no one-frame transients, 2.36-2.46 picture changes a game update (1.3: 2.44-2.62). Soak 45,000
-  frames: no still picture, PC loop or update stall. End to end (the 1.4 .nxc, menu 0, ENTER): Layer 2 on, playing.
-  JNext 1.3.5 (cycles, AY writes): -4.17 to +1.16 % overall, busy -10 % (room changes) to +3 %, AY 750 a second in both.
+- Pace, flicker, soak, pictures: games/tid_engine.md "Painted Enhanced" (OverSpec, the painted test copy; the
+  carried build's earlier OverSpec lockstep spans were cut short by state reads inside colour hooks); JNext 1.3.5 on
+  the carried build: games/tid_engine.md "Pace".
 - Sheet: as Fantasy World's (object rows, Layer 2 palette swatches; the unchanged sheet gives the build back byte for byte).
-- Hardware checklist (1.4): Enhanced: letters, digits, the water and the carried items in colour; the rest in the game's
-  own colours; no coloured remains after a room change, the inventory or a death; music and speed as before; a cheat
-  with Enhanced on. Default: as 1.3.
+- Hardware checklist (1.4, painted): Enhanced: every picture in its painted colours (Dizzy, the Yolkfolk, items,
+  creatures, scenery), black outlines kept; the letters and digits in the game's own colours; flames keep their
+  painted colours (they move, no colour flashing); no painted remains after a room change, the inventory or a death;
+  music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
 ## Lessons
+- [none: the painted round's findings are in games/fantasy_world_dizzy.md Lessons (the same engine and harness)]
 - [tool dizzy_sheets.tid_identity] Identity game 'dizzy_series' for the shared frames, so the series sheet validates against this build (demonstrated).
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
   set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]

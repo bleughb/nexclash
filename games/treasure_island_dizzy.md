@@ -1,7 +1,7 @@
 # Treasure Island Dizzy (Dizzy 2, Codemasters) - TID engine, dedicated builder
 
 ## Next session
-2026-11-30: object images on the sheet (build unchanged); sheets in ~/nxc-test/Dizzy full colour.
+2026-11-30: 1.6 test copy (~/nxc-test): Enhanced painted (games/tid_engine.md "Painted Enhanced").
 1.5 test copy (2026-11-30, ~/nxc-test): rework v15_default = v11_default with Dizzy bright white (supersedes it);
 Enhanced v11_enhanced unchanged, now the Dizzy carried to the other Dizzy games. 1.4 (published): v11_default's
 `_sprites_published.nex` (Enhanced's banks reserved) and v11_enhanced's `_sprites_loading.nex`, each + the patch's ULA
@@ -86,14 +86,12 @@ rebuilds them and this rework = recorded.
   v11_enhanced re-verified unchanged.
 - Test copy ~/nxc-test/Treasure Island Dizzy 1.5 test (.nxc 1aed4bf9): the published default + the patch's ULA screen.
 
-## Painting sheet (2026-11-30)
-tid128_colour RECOLOUR (v11_enhanced), the series sheet: games/tid_engine.md. Round trip byte for byte (c5b7fe4c).
-
-## Every graphic in colour (2026-11-30)
-Build unchanged (its Spec256 source colours all 225 images); sheet and recolour take the object images too
-(games/tid_engine.md).
+## Painting sheet, painted 1.6 (2026-11-30)
+Sheet + recolour: Dizzy and all 225 images (unchanged sheet = build, c5b7fe4c). 1.6 = the painted sheets read in:
+games/tid_engine.md "Painted Enhanced".
 
 ## Lessons
+- [none: painted round's findings: games/fantasy_world_dizzy.md Lessons]
 - [tool dizzy_sheets.l2_recolour] object images in recolour (this build's 255 / 0 = the common 0 / 255)
 - [tool recolour.pick] An engine needing a file to check (Ghosts 'n Goblins) stopped the search; now a refusal.
 - [kb lesson.carry-paint-across-series: the series' Dizzy is this game's Enhanced Dizzy, read from its colour source by
