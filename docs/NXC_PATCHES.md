@@ -44,8 +44,17 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   moves its code (Seymour: the installer at the jump writes a second jump into the entry code, after its copy into
   place). Check it in the simulator: the fed run must reach that point with every RAM byte equal to the end-of-tape
   start's own run (Seymour Goes to Hollywood, 2026-11-29: 565 bytes carried instead of 19,936; games/seymour.md).
+- A packed tape whose unpacker is simple, added to a build that keeps its start (Kosmos 1.1): model the unpacker
+  and copy every literal byte from where it reads it (a copy may be one byte); take runs of one byte in code from a
+  run of that byte on the tape; carry only the rest. Kosmos: the 16-byte search left 8,307 bytes, the model 4,352,
+  no code among them (`kosmos.packed_table`, `add_tapes`). Tapes whose block numbers differ need a table each.
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
+- Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as
+  downloaded: by name and MD5 in the newest TOSEC DAT pack (tosecdev.org; the Spectrum [Z80], [TAP], [TZX] DATs),
+  named as that set names it, or in the game's Spectrum Computing (ZXDB) download. A snapshot extracted from a
+  recording, a conversion or anything needing a tool first is never a target, and a snapshot made here may be
+  an extra target, never the only one (Kosmos 1.0's was, and was called TOSEC: jattree/nxc issue 16).
 
 ## 3. The loading screen at ENTER
 - `nxc.py set PATCH GAME build_screen OFFSET`: the SCREEN$ data's offset in the .tap. A .tap block is

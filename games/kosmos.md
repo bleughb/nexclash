@@ -2,26 +2,46 @@
 
 ## Next session
 
-Kosmos 1.0. The masked figures are bright white with their opaque black detail over every scenery colour (owner, 2026-11-29). ROM-printed figures, shots and launch stars keep the colour their printer requests. `selftest.py --game kosmos --verify --stamp` passed and stamped the record. Physical Spectrum Next testing is the next step (hardware checklist below). Open: 11 of 634 changed plots finish one frame off the original; each ends within 1.76 ms of a frame edge in the original.
+Kosmos 1.1 (2026-11-30). The build is 1.0's, unchanged: masked figures bright white with their opaque black detail (owner, 2026-11-29), sprite build `10bf37df`. Only the patch changed: 1.0 accepted one snapshot that no TOSEC set holds (jattree/nxc issue 16); 1.1 accepts the eight files under "Accepted files" and rebuilds exactly the 1.0 game from each. Next: the owner publishes 1.1 from `nxc-test/Kosmos 1.1 test`, then loads the original tape on a Next (the patch makes the game from 1,157 tape copies there; the time on a real card is not measured). Maintainer: add `tosec/` (eight TOSEC files), `kosmos-pace.json` and `kosmos-soak.json` to specnext. Open from 1.0: 11 of 634 changed plots end a frame off, within 1.76 ms of a frame edge.
 
-The private evidence directory is `2026-11-02-nexclash/pilot/runs/kosmos/to-test` (the round 6 logs and captures; the round 6 report is below). The inputs, pace and soak profiles are under `NEXCLASH_REFERENCE/kosmos`. Rebuild with the staged original and the pinned assembler.
+The private evidence directory is `2026-11-02-nexclash/pilot/runs/kosmos/to-test`. The inputs, the TOSEC files (`tosec/`, named as TOSEC 2025-03-13 names them; the build finds them by MD5), pace and soak profiles are under `NEXCLASH_REFERENCE/kosmos`. Rebuild with the staged start and the pinned assembler; packaging needs the zx0 compressor (`NXC_ZX0_DIR`).
 
 ```sh
 python tools/asm2profile.py kosmos --check
 python -m nexclash.kosmos "$NEXCLASH_REFERENCE/kosmos/Kosmos (1989)(Atlantis Software).z80" kosmos-title.nex --reference "$NEXCLASH_REFERENCE/kosmos" --package "Kosmos.nxc"
 ```
 
-The release package `Kosmos.nxc` is 46,866 bytes, MD5 `c9f511a9b37108469fb5a2039f1d09ae`. It reconstructs the title build with the tape screen, MD5 `10bf37df556fbdd53a92240681f75833`. A newly encrypted package has a new nonce.
+The toolkit package is 68,827 bytes; with the published text fields (1.0's, 1.1's checks added, `nxc.py set`) the release is 70,954 bytes, MD5 `742455805a4f2c426e9e12daa1c14b18`. Each reconstructs the title build with the tape screen, MD5 `10bf37df556fbdd53a92240681f75833`. A newly encrypted package has a new nonce.
+
+## Accepted files
+
+| TOSEC 2025-03-13 name | MD5 | TOSEC 2012 name | How the patch makes the start |
+|---|---|---|---|
+| `Kosmos (1989)(Atlantis).z80` (target 0) | `4065615456fa92b7f5eb0372828cfa00` | `(Atlantis Software).z80` | SIT1 |
+| `Kosmos (1989)(Atlantis)[a].z80` | `fc23e88a05b8df159941a062ed3e6530` | `(Atlantis Software)[a].z80` | SIT1 |
+| `Kosmos (1989)(Atlantis Software).z80` | `6a31ea3298d9bd29b14220e631e60811` | not in TOSEC: 1.0's target, the build's start | as it is |
+| `Kosmos (1989)(Atlantis)[a].tzx` | `7a0d70c3f3800685944e4ba1fab0603c` | `(Atlantis Software).tzx` | unpacker table |
+| `Kosmos (1989)(Atlantis)[a3].tap` | `233daab99713289f0edd132c36a74481` | `(Atlantis Software)[a].tap` | the same table |
+| `Kosmos (1989)(Atlantis)[a].tap` | `07d6f420979a917f291f0b83dbd794fe` | not in 2012 | its own unpacker table (no last BASIC block) |
+| `Kosmos (1989)(Atlantis).tzx` | `259d90d83b30a590f4c2e969f988e232` | `(Atlantis Software)[a].tzx` | standard table; ZXDB 2760's TZX |
+| `Kosmos (1989)(Atlantis).tap` | `0659cf9de38630962d0cb45fb3db77ab` | not in 2012 | standard table; ZXDB 2760's TAP |
+
+Not accepted: `[a2].tap`, `01d3ad2f919fd78a0b6b53740c4c66a3` (2012: the main .tap), the `[a3].tap` with 257 zero bytes after it, 128 empty blocks and a stray byte, which NXC-FORMAT refuses as a damaged tape. TOSEC 2023 numbers the three .taps differently; the loader finds a file under any name by length and MD5.
+
+Two releases. The `[a].tzx`, `[a3].tap` and `[a].tap` are the original Atlantis tape: K$ unpacks the picture, Kc (at 24500) copies its unpacker to $5B8C and unpacks the game backwards to $FFFF (a run is $B7, a count, a byte), and Kp runs USR 41154 (title tune) then USR 42496; the `[a].tap` lacks Kp. The `.tzx` and `.tap` are a re-save of the loaded game: the picture plain at $61E8 and $6098-$FFFF in one block. Both TOSEC .z80s were taken from the re-save at the title tune; 1.0's snapshot from the original tape, also at the title tune. Against 1.0's snapshot the .z80s differ in 373 and 371 bytes, none of them game code and none executed in any run (archive, directed starts, title runs): each loader's routine in the printer buffer (64: the re-save's 12-byte screen copy, the original's 55-byte unpacker, which 1.0's stub bank already carried), system variables and each loader's BASIC with its variables (197), stack and loader leftovers at $5FB4-$6097 (102), the title tune's position at $9E18-$9E20 (5), $A5F7-$A5F8 (stack, one file), and three pointers at $EB13/$EB15/$EB19 that the game's runtime keeps into its workspace in the BASIC area. The screen and $A600-$FFFF are otherwise equal. SIT1 now writes 1.0's values for those 373 bytes, so every file gives the 1.0 start and the same build.
+
+The standard tape table (runs of 16 or more) leaves 8,307 bytes of the packed tape's start, 6,474 of them unpacked game, over the 8,192 limit and carrying code. `kosmos.packed_table` models the unpacker instead: all 34,571 literal bytes come from where it reads them (920 runs); the unpacked runs of one byte from $9E00 up (code, 30 of their bytes executed, such as OR A, whose byte is the marker) come from runs of that byte on the tape. Carried: 2,660 bytes of one-byte runs in $6098-$9DFF (graphics and tables: no byte there executes in any run), the screen as drawn (1,410), system variables, BASIC and stack (272; 302 without Kp), the title tune and runtime state (10). Table 19,430 bytes, 1,157 copies. The re-save's standard tables carry the screen as drawn (841), system variables, BASIC, stack and its 12-byte screen copy (232 to 252) and state (19).
 
 ## Inputs and stage log
 
-- Stage 0. The main TOSEC 48K snapshot has MD5 `6a31ea3298d9bd29b14220e631e60811`. The recording starts with `1f0cfabc02d5dbc6d6be1a79c54ca442`. All 15,616 bytes from $A600 through $E2FF agree. A RAM comparison found 371 differing bytes, including five title-music bytes and three pointers above $6100. The main dump already has the game loaded. Build directly from it and require it to open the patch. The archive recording and directed starts are test inputs.
+- Stage 0. The build's start, `Kosmos (1989)(Atlantis Software).z80`, MD5 `6a31ea3298d9bd29b14220e631e60811`, is a snapshot of the original tape at the title tune; no TOSEC set holds it (it was wrongly called the main TOSEC snapshot until 1.1; see "Accepted files"). The recording starts with `1f0cfabc02d5dbc6d6be1a79c54ca442`. All 15,616 bytes from $A600 through $E2FF agree. A RAM comparison found 371 differing bytes, including five title-music bytes and three pointers above $6100. The start already has the game loaded. Build directly from it. The archive recording and directed starts are test inputs.
 - Stage 0. The tape loads and expands its picture. Executing its loader produced 6,912 bytes, MD5 `308453ff92b8636d8dd02730d8f364b0`. The trial carries this picture with build_screen=nex. OverSpec showed the helmet while patching. The standard tape start table would require 8,324 residual bytes against an 8,192-byte limit.
 - Stage 1. The original recording had 55,747 input frames and 55,748 survey boundaries. It reached 17 of the 19 calls to $F8DD. The original program dispatches through HL there. A directed start from captured play with keyboard control selected exercised $BD76 13 times in 50 frames. A second with the flash event selected reached $BD24 twice in 500 frames. Each pass inverted 6,144 bitmap bytes, kept all 768 attributes, and the pair restored the full screen.
 - Stage 2. Built an immediate-presentation sprite trial, then a border-DMA trial. The latter was the first owner copy. Both matched the five watched game-state bytes at each of 240 keyed updates. The complete register set, RAM and display still require differential verification.
 - Round 2 passed pace with a synchronous store hook, checked the four cheats again and replaced the owner copy. Stage 3 release verification and hardware sign-off remain open. The first trial used checkout base dfa67b63. Used the shared pixel-ownership assembly from 2c75d4e6 unchanged and adapted Heartbroken's integration at source level. Git operations that modify the checkout were outside the brief.
 - Round 5 (unfinished, committed as WIP 2bb8e75c) added the per-shift native plot clock, the OverSpec differential verifier and release recipes. Round 6 reviewed it: kept all three, finished the verifier (bright white model, unit tests, colour control, clock regeneration) and set aside only the round 5 timing variants, which stayed in the evidence folder.
 - Round 6. The owner saw clash on the round 4 copy (2026-11-29) and chose bright white figures. Release 1.0 verified, stamped and delivered.
+- Release 1.1 (2026-11-30). A player found no TOSEC set with 1.0's target (jattree/nxc issue 16). The patch now accepts the newest TOSEC set's eight files and 1.0's snapshot; the build is unchanged.
 
 ## Feasibility
 
@@ -79,15 +99,17 @@ Round 5 left a WIP commit. Its per-shift native clock (`docs/profiles/kosmos_clo
 
 The 11 plots off by a frame all end close to a frame edge in the original: plots 165, 513 and 521 within 0.022 ms before the edge, the others within 0.65 ms before or 1.76 ms after it. The build lands 0.17 to 2.32 ms away. A player sees that figure step one 50 Hz frame early or late at those 11 moments; the sprite and the screen under it still change together.
 
-## Round 6 report
+## Release 1.1
 
-Stage 3: Kosmos 1.0 verified and stamped (`selftest.py --game kosmos --verify --stamp`: 4 PASSED, ROM paths pass, 7 min 53 s) and delivered to the owner's test folder (`Kosmos 1.0 test`: `Kosmos.nxc`, the original `.z80`, README.txt and four pictures: patch menu, loading screen while patching, first room, a figure over coloured scenery with the original above).
+Round 6 delivered 1.0 (verify and stamp 4 PASSED in 7 min 53 s; round 5's clock and verifier kept). 1.1 changes only the package (`kosmos.make_package`, `packed_table`, `add_tapes`) and the record's inputs. Checks, 2026-11-30:
 
-- Round 5 review. Kept the per-shift native clock (regenerates exactly; 623 of 634 against round 4's 621; 0 of 80 scanout crops differ against 10). Kept and finished the OverSpec verifier: bright white model, `CMP`, `verify`, `unit_tests`, the cyan colour negative control, the clock check, Unit and Result lines in `auto`. The generator left `tools/probes` (it failed the probe rules) for `kosmos_verify.clock_table`. Set aside the round 5 timing variants (evidence folder only; none reached 634).
-- Changed: `asm/kosmos_hooks.asm` (`FIGURE_INK`, `cell_info`, `compose_fragment`), the profile, `nexclash/kosmos.py` (contract functions, fix label "Colour clash fix", version 1.0, `build(patch=)`), `nexclash/kosmos_verify.py` (white model, `clock_table`, `check_clock`, `hooks=`), the record (release block, no longer excluded), this file, PLAYBOOK design default 4, the three generated views (CRLF, `views --check` clean). Removed the old clock probe script.
-- Reference folder: `kosmos-pace.json` and `kosmos-soak.json` added; the maintainer adds them to the reference set.
-- Package checks: all 16 trainer combinations reconstruct the expected banks and picture; 64 encounters on the reconstructed bytes and 64 on the assembled renderer (7,680 frames each); all 16 OverSpec menu boots reach the first room, 64 switch states, eight wallets 0 and eight 1,000. Guards: 33 game and 6 ROM sites refused; the NXC refuses the archive start. IM 1 at 109 boundaries: zero errors. Canary passed; the Heartbroken rebuild after the round 5 registry line is unchanged.
-- Unproven: physical Next, the 11 knife-edge plots, first publication of the two money cheats.
+| Check | Result |
+|---|---|
+| Rebuild | Every accepted file with each of the 16 cheat choices gives 1.0's .nex for that choice byte for byte (128 builds). Fix off: a .z80 hands over itself; the original tape writes 1.0's start, the re-save the TOSEC .z80's (memory and registers). |
+| Real loader | `.NEXCLASH` on the nxc repo's Z80 test machine (`tests/nexclash_harness.py`): each file under its name, the original tape under another, the main .z80 under its 2012 name; ENTER, all four cheats, fix off: 30 runs byte for byte, the picture up while patching. The `[a2].tap` is refused, nothing written. The original tape takes 5.9 emulated seconds, a .z80 3.8. |
+| OverSpec | Headless from the .nxc menu, one fresh library per file: menu, picture while patching, title and play are the same pictures from all eight and from 1.0 on its own file (bar the menu's version). The launch stars after the keyboard choice vary from run to run with when the keys land. |
+| Verify | `selftest.py --game kosmos --verify --stamp`: 4 PASSED, boot OK, stamped: archive 55,747 fields and 58,086 ATTR reads, keyboard 50, flash 500, clock regenerated, cyan control refused. |
+| Unit (`auto`) | The unpacker table from the original tape rebuilds the start; 79 changed loader bytes refused; one copy moved a byte fails the reader's checksum. |
 
 ## Cheats and package
 
@@ -127,6 +149,9 @@ Techniques: `detect.pacing-structure`, `patch.whole-altrom-image`, `patch.pace-l
 - [doc docs/PLAYBOOK.md §3c. Preview and the design question (design approval BEFORE building)] Demonstrated: giving each masked figure its destination cell's ink reproduced the clash (owner on hardware, 2026-11-29). A figure that takes the scenery's ink keeps its plain-ground colour; default 4 now says so.
 - [local: Kosmos frame edge] Observed: the 11 plots still a frame off all end within 1.76 ms of a frame edge in the original, three within 0.022 ms. Matching them needs sub-scanline commit timing; the round 5 clock already gives 623 of 634.
 - [local: Kosmos frame deadlines] The synchronous trial met the ±2% pace gate and finished each measured tile in under 0.58 ms. Its last drawing write still missed the original frame on 220 of 634 visibly changed plots.
+- [doc docs/NXC_PATCHES.md §2. A tape target] Observed: 1.0's only target was a snapshot made from the tape and called TOSEC; no TOSEC set holds it (jattree/nxc issue 16). The targets rule now says: check MD5s against the newest TOSEC DAT pack, name targets as it does.
+- [doc docs/NXC_PATCHES.md §2. A tape target] Demonstrated: modelling the packed tape's unpacker kept 1.0's start and carried 4,352 bytes, no code; the 16-byte search left 8,307.
+- [local: Kosmos TOSEC names] Observed: TOSEC renamed the Kosmos files between 2012 and 2025 and renumbered the .taps between 2023 and 2025.
 
 ## Friction
 
@@ -135,3 +160,5 @@ Techniques: `detect.pacing-structure`, `patch.whole-altrom-image`, `patch.pace-l
 - environment: [none: staged media, JNext, OverSpec and the pinned tools were available]
 - hand-rolled: [local: Kosmos figure colour] The colour count over coloured cells used the kept flicker frames and `jnext.Frame`; no shared command measures figure colour by cell ink.
 - scratch: [local: Kosmos round 6] The colour, timing-miss and menu scripts stay with the private evidence; the clock generator moved into `kosmos_verify`.
+- environment: [local: Kosmos 1.1] The TOSEC DAT pack (tosecdev.org, 2025-03-13) and files (archive.org, TOSEC September 2023) were fetched; the loader harness's `z80` package went into a scratch venv.
+- hand-rolled: [local: Kosmos 1.1] The rebuild, loader-harness and OverSpec scripts are in the evidence folder (`round7`); `kosmos.tape_unit_tests` keeps the table checks in `auto`.
