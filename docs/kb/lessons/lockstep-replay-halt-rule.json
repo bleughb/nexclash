@@ -1,0 +1,29 @@
+{
+ "id": "lesson.lockstep-replay-halt-rule",
+ "kind": "pitfall",
+ "claim": "A replay loop of one's own (a lockstep verifier) must end each RZX frame as rzxplay does: step past a HALT only when the last instruction run was that HALT, not when the next PC holds one.",
+ "limit": "SkoolKit 10.1 rzxplay with playback flags 0; other players may differ.",
+ "evidence": [
+  {
+   "game": "games/rick_dangerous.md",
+   "text": "Testing the next PC skipped a HALT the frame reached early; the original and the patched machine both desynced from the recording at frame 32,869 of 59,869.",
+   "quote": "testing the next PC skipped a HALT and both machines desynced at frame 32,869",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "facts": {},
+ "next_check": "A verifier's own replay loop can be run on its original machine alone against rzxplay's port-read counts.",
+ "words": [
+  "rzx",
+  "replay",
+  "halt",
+  "lockstep",
+  "verifier",
+  "desync",
+  "frame"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}
