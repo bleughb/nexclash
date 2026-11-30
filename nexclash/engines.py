@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('super_tank_simulator', 'is_super_tank_simulator', None),    # Super Tank Simulator (48K), tape target
     ('bravestarr', 'is_bravestarr', None),
     ('heartbroken', 'is_heartbroken', None),
     ('comando_tracer', 'is_comando_tracer', None),

@@ -2919,6 +2919,38 @@
     }
    ]
   },
+  "4043b03c0cd83a6efc95f597393f4873": {
+   "game": "Super Tank Simulator",
+   "doc": "super_tank_simulator.md",
+   "nex": {
+    "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+    "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+    "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+    "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+    "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+    "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+    "option_level2": "89325a0687863f61889a30f271d54065"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "super_tank_simulator",
+     "game": "Super Tank Simulator",
+     "doc": "super_tank_simulator.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+      "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+      "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+      "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+      "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+      "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+      "option_level2": "89325a0687863f61889a30f271d54065"
+     }
+    }
+   ]
+  },
   "1895877d638a4a5f37a9402bed18f59a": {
    "game": "Target Renegade (128K)",
    "doc": "target_renegade.md",
