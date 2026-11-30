@@ -226,7 +226,8 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   blocks where the unpacker's banks were (the rest in free banks), a copy at the unpack call; the build's own
   images from tape and conversion compared equal first (corpus, masks, colours). 587 bytes carried, not 79,829.
 - [doc docs/ENGINE_CONTRACT.md §Module names] The jump and fetch were in SIT1 first: the fix-off output (TAP1 only)
-  ran into level 1 data; NOTAPE there kept the prompts. Both belong in the start (delivery_tests). Follow-up: Seymour's t_feed is in SIT1.
+  ran into level 1 data; NOTAPE there kept the prompts. Both belong in the start (delivery_tests). Seymour 1.1
+  (2026-12-01) has its feeder in the start too.
 - [card patch.loading-screen-from-tape §Failure lookup] Owner's Next 2026-11-22: the new .nxc with the
   old /dot/NEXCLASH showed noise (`nex` read as offset 0); with both copied the screen and dots work.
 - [deferred Open: reconsider when jattree/nxc PR 9 is merged] auto does not set build_screen=nex;
