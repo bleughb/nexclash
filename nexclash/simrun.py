@@ -68,23 +68,35 @@ def _watch(memory, hooks, regs_ref, ack=None):
     # hooks.read_filter = (limit, addresses): on_read is wanted only for addresses below limit or in the set. Most
     # reads are RAM a ROM check never looks at, and the call costs more than the read (rom_paths: 23 M per 1,500 frames).
     limit, wanted = getattr(hooks, 'read_filter', None) or (0x10000, ())
-    from skoolkit.pagingtracer import Memory
+    # hooks.write_filter = addresses: on_write is wanted only for these (rom_paths: the watched tail bytes).
+    wf = getattr(hooks, 'write_filter', None)
+    wall = wf is None
+    from skoolkit.pagingtracer import Memory, SliceableMemory
     if isinstance(memory, Memory):
         base = type(memory)
         MG, MS = base.__getitem__, base.__setitem__
+        # SkoolKit's own Memory: its int lookup inline (the same expression), not a second Python call per access
+        flat = MG in (Memory.__getitem__, SliceableMemory.__getitem__) and MS is Memory.__setitem__
 
         class W(base):
             def __getitem__(s, a):
-                if rd and type(a) is int and (a < limit or a in wanted) and regs_ref:
-                    if a == ack[0]:
-                        ack[0] = None           # SkoolKit's EI test, once; an IM 2 vector read there still counts
-                    else:
-                        rd(a, regs_ref[0][24], s)
+                if type(a) is int:
+                    if rd and (a < limit or a in wanted) and regs_ref:
+                        if a == ack[0]:
+                            ack[0] = None       # SkoolKit's EI test, once; an IM 2 vector read there still counts
+                        else:
+                            rd(a, regs_ref[0][24], s)
+                    if flat:
+                        return s.memory[a // 0x4000][a % 0x4000]
                 return MG(s, a)
 
             def __setitem__(s, a, v):
-                if wr and type(a) is int and regs_ref:
-                    wr(a, v, regs_ref[0][24], s)
+                if type(a) is int:
+                    if wr and (wall or a in wf) and regs_ref:
+                        wr(a, v, regs_ref[0][24], s)
+                    if flat:
+                        s.memory[a // 0x4000][a % 0x4000] = v
+                        return
                 MS(s, a, v)
         memory.__class__ = W
         return memory
@@ -105,7 +117,7 @@ def _watch(memory, hooks, regs_ref, ack=None):
             return s.m[a]
 
         def __setitem__(s, a, v):
-            if wr and type(a) is int and regs_ref:
+            if wr and type(a) is int and (wall or a in wf) and regs_ref:
                 wr(a, v, regs_ref[0][24], s)
             s.m[a] = v
     return L(memory)
