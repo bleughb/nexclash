@@ -790,6 +790,11 @@ def tools_check(src):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    from nexclash import rzx as _rzx
+    rb = _rzx.selfcheck()
+    print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
+        'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
+    bad = list(bad) + rb
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
