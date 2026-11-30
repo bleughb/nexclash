@@ -10,19 +10,19 @@ To rebuild the 1.1 test package, place the original tape `loading.scr` beside th
 python -m nexclash.space_harrier RETAIL.z80 --enhanced -o "Space Harrier.nxc"
 ```
 
-Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The second-pass NXC and bare Enhanced NEX have MD5s `9ea7a49707382e15c152c5fc0bace5fd` and `dfcd0c1996a975d12a4d428ea07cf514`.
+Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The Godarni revision has NXC MD5 `96663884d49e97e99296706a2e401797` and bare Enhanced NEX MD5 `ce71ba7dcb277b32004696274e2aad21`.
 
-The importer uses the retail layout, the unpainted baseline and the dated second owner sheet. If views disagree about a shared pixel, it retains the colour in the accepted first-pass painting. The pilot's `pass3/tmp/previous-accepted.png` reconstructs that painting from the first owner sheet, its refusal register and the original readback. To reproduce the checked profile, run the importer with that accepted painting as the prior.
+To reproduce the build profile, import the resolved owner sheet against the retail layout and unpainted baseline. All 575 graphics import with zero refusals.
 
 ```sh
-python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_owner_2026-11-29b.png --prior previous-accepted.png --report issues.json -o paint.json
+python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_owner_2026-11-29c.png --report issues.json -o paint.json
 ```
 
-The second painting pass added 6,156 erasures. The test uses 5,882. It retains 20 black outline pixels and the previous colour at 253 conflicting appearances of shared Godarni art. One mark fell outside the figures. The atlas uses 11 of 12 actor palette banks, 3,230 actor patterns and 381 additional glyph patterns, leaving 101 of 3,712 pattern slots free. Pen zero is transparent. Black uses a visible pen. The four upper palettes carry glyph colours.
+The owner's 253 disputed Godarni marks identify 234 native pixels. Erasing them in all views opens 502 sheet positions, including 64 in standalone crowns and 170 in standalone jaws. All 20 locked black marks from the second pass stay black. The atlas uses 11 of 12 actor palette banks, 3,230 actor patterns and 381 additional glyph patterns, leaving 101 of 3,712 pattern slots free. Pen zero is transparent. Black uses a visible pen. The four upper palettes carry glyph colours.
 
-The pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-3.md`, `owner-pixels-3.txt`, `pass3/stage-captures.json` and `CHECKS-3.sha256`. Each of the 15 captures starts the OverSpec menu with Enhanced selected and restores a recorded stage at the first draw. All 56,181 visible sheet pixels matched. The full replay checks cover 27,239 draws with carried and with fresh renderer state.
+The pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-4.md`, `owner-pixels-4.txt`, `pass4/stage-captures.json` and `CHECKS-4.sha256`. Each of the 15 captures starts the OverSpec menu with Enhanced selected and restores a recorded stage at the first draw. All 56,166 visible sheet pixels matched. The Amar capture shows cyan sky through 15 newly erased pixels.
 
-All 30 long timing runs and the corresponding thirds met the 2% limit. On 58 of 900 short windows, the difference exceeded 2%. The largest slowdown was 4.67% in Olisis, updates 441 to 460 on seed 2. The strict short-window gate and hardware play for this second-pass test copy remain open.
+All 45 timing runs and their thirds met the 2% limit. Of 900 aligned 20-update windows in the longer runs, 58 exceeded 2%. The largest slowdown was 4.67% in Olisis, updates 441 to 460 on seed 2. The strict short-window gate and hardware play of this test copy remain open.
 
 ## Version 1.0 timing history
 

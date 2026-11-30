@@ -215,14 +215,14 @@
  "test_copy_1_1": {
   "release": false,
   "rebuild": "python -m nexclash.space_harrier <TOSEC snapshot> --enhanced -o \"Space Harrier.nxc\"",
-  "scope": "Second owner painting pass. Rebuild, importer, software replay, display, menu and soak.",
-  "painting_sha256": "24a8f49cdcbf49b17db4151b46b5adb6220373f81fbd608bb72e658d734c74db",
-  "nxc_sha256": "8ea330c57191da6c60d20a424d73544827f6e5d8ee0e164d2d78117f69ef3996",
-  "nxc_md5": "9ea7a49707382e15c152c5fc0bace5fd",
+  "scope": "Owner-approved Godarni erasures. Rebuild, importer, software replay, display, menu and soak.",
+  "painting_sha256": "98abbdd63473d9df1677a3841547657595f308f3e792902a3516d40f9bb33da8",
+  "nxc_sha256": "c01cb1ff0a6a3a7ead2e82fc2f0dd4859d150ad08c0378e4636591989cde085f",
+  "nxc_md5": "96663884d49e97e99296706a2e401797",
   "default_bare_md5": "ac7e24fefab53b7b89891fc578f1d303",
   "default_screened_md5": "b5cc0fffaf057152186ab08bd9dafefb",
-  "enhanced_bare_md5": "dfcd0c1996a975d12a4d428ea07cf514",
-  "enhanced_screened_md5": "3f39e25cc3d81efdf72ab9258a621f94",
+  "enhanced_bare_md5": "ce71ba7dcb277b32004696274e2aad21",
+  "enhanced_screened_md5": "88b171cb64b5144a4b459da09724274d",
   "menu_outputs": 24,
   "draws": 27239,
   "screen_pixels_per_replay": 1338851328,
@@ -231,8 +231,8 @@
   "flicker_frames": 300,
   "soak_frames": 45000,
   "short_window_gate": "Open. 58 of 900 long-run windows exceed 2%.",
-  "hardware": "Second-pass 1.1 awaits owner play on a Next.",
-  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-3.md",
+  "hardware": "Godarni revision of 1.1 awaits owner play on a Next.",
+  "evidence": "pilot/runs/space_harrier/enhanced/REPORT-4.md",
   "checked": {
    "deps": {
     "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
@@ -244,7 +244,7 @@
     "docs/profiles/space_harrier.json": "5bfe85392738598e",
     "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
     "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
-    "docs/profiles/space_harrier_paint.json": "ae3cf693a65b7d26",
+    "docs/profiles/space_harrier_paint.json": "b45a09cc6bb54508",
     "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
     "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
     "nexclash.py": "2ac99cf4fa2917e5",
@@ -287,7 +287,7 @@
     "rom": "sinclair"
    },
    "date": "2026-11-29",
-   "evidence_manifest_sha256": "b468d56814abb4680ea8c9ecb03a9c1a7063659ded94bcd13b59851c235f509d"
+   "evidence_manifest_sha256": "ce49059788829d1aea5949c57fcb1cfffc27bc6c15a874a96c85e6e5e6f14695"
   },
   "verified": {
    "deps": {
@@ -300,7 +300,7 @@
     "docs/profiles/space_harrier.json": "5bfe85392738598e",
     "docs/profiles/space_harrier_atlas.json": "76eaceeb14639b53",
     "docs/profiles/space_harrier_cached.json": "43d742d76f7361b2",
-    "docs/profiles/space_harrier_paint.json": "ae3cf693a65b7d26",
+    "docs/profiles/space_harrier_paint.json": "b45a09cc6bb54508",
     "docs/profiles/space_harrier_painted.json": "2c21062b6c11f3ee",
     "docs/profiles/space_harrier_play.json": "7b9824ec0d537e48",
     "nexclash.py": "2ac99cf4fa2917e5",
@@ -343,7 +343,7 @@
     "rom": "sinclair"
    },
    "date": "2026-11-29",
-   "evidence_manifest_sha256": "b468d56814abb4680ea8c9ecb03a9c1a7063659ded94bcd13b59851c235f509d"
+   "evidence_manifest_sha256": "ce49059788829d1aea5949c57fcb1cfffc27bc6c15a874a96c85e6e5e6f14695"
   }
  }
 }
