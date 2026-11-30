@@ -155,8 +155,8 @@
   "engine_col": "turrican_2 (turrican_2.md)",
   "build": "c23c413f",
   "software": "All 11 levels (worlds 1-5) clash fix: all 11 recordings and a route through game over and a second game in lockstep, every present's picture checked, message text over the figures as the original; the cheat with the fix on and off (off: a routine in bank 1, in lockstep with the archive POKE over every load path); JNext pace within 0.12% in every level, longest interrupt gap the original's, flicker clean, 15-minute soak clean. NXC 1.0.",
-  "hardware": "Not yet: owner's NXC 1.0",
-  "next": "The owner's play of 1.0 on a Spectrum Next; then new cheats (infinite energy; time, lives, specials apart).",
+  "hardware": "KS3 (System/Next 26.11a): the 0.9 test (worlds 1-2) played by the owner 2026-11-29, good; worlds 3-5 emulators only",
+  "next": "Published as jattree/nxc Turrican II 1.0. Next: 1.1 with Steady speed, Enhanced colours (owner-approved sheet) and the tape messages skipped.",
   "evidence": {
    "functional": {
     "level": "integrated",
@@ -175,8 +175,8 @@
     "scope": "Harness: 29,800 presents (457 from the text printer, 27,025 sprite pixels under text), 34,886,213 sprite pixels against an independent reference, 0 wrong; JNext flicker clean in all 11 levels."
    },
    "hardware": {
-    "level": "not assessed",
-    "scope": ""
+    "level": "played",
+    "scope": "The owner played the 0.9 test copy (worlds 1 and 2 with the fix) on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
  },
