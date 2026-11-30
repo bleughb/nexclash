@@ -1514,6 +1514,28 @@
     }
    ]
   },
+  "87f938a8549d43f723bb63bfd3e9af55": {
+   "game": "Impossamole",
+   "doc": "impossamole.md",
+   "nex": {
+    "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+    "sprites": "5f705c8398ed2c168792661d1b4edf21"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "impossamole",
+     "game": "Impossamole",
+     "doc": "impossamole.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+      "sprites": "5f705c8398ed2c168792661d1b4edf21"
+     }
+    }
+   ]
+  },
   "fc8e7535fc42afb60c12625b5fdfd064": {
    "game": "The Incredible Shrinking Fireman",
    "doc": "incredible_shrinking_fireman-add-OPUS.md",

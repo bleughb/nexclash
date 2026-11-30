@@ -1,0 +1,278 @@
+{
+ "name": "impossamole",
+ "order": 282,
+ "game": "Impossamole",
+ "doc": "impossamole.md",
+ "engine": "impossamole",
+ "representative": true,
+ "reference": "impossamole",
+ "inputs": {
+  "snapshot": {
+   "name": "impossamole-tape-entry.z80",
+   "path": "impossamole/impossamole-tape-entry.z80",
+   "md5": "87f938a8549d43f723bb63bfd3e9af55",
+   "note": "The tape entry: SkoolKit 128K LOAD of the TZX to the BASIC USR $CC25"
+  },
+  "recordings": [
+   {
+    "name": "impossamole-level-1.rzx",
+    "path": "impossamole/impossamole-level-1.rzx",
+    "md5": "ced14507f66bf9d6dc98df100e4a83cf",
+    "role": "Level 1 section of the archive recording (its own snapshot)"
+   },
+   {
+    "name": "impossamole-level-2.rzx",
+    "path": "impossamole/impossamole-level-2.rzx",
+    "md5": "dff8b1ca590185992ca43fde626f3d66",
+    "role": "Level 2 section of the archive recording (its own snapshot)"
+   },
+   {
+    "name": "impossamole-level-3.rzx",
+    "path": "impossamole/impossamole-level-3.rzx",
+    "md5": "8a4331d1ffcec78974f1cdb491ad67fa",
+    "role": "Level 3 section of the archive recording (its own snapshot)"
+   },
+   {
+    "name": "impossamole-level-4.rzx",
+    "path": "impossamole/impossamole-level-4.rzx",
+    "md5": "9548fee5fa52b53d169ec641c8fa04b2",
+    "role": "Level 4 section of the archive recording (its own snapshot)"
+   },
+   {
+    "name": "impossamole-level-5.rzx",
+    "path": "impossamole/impossamole-level-5.rzx",
+    "md5": "8f0157c29efeb59636e98baa12245096",
+    "role": "Level 5 section of the archive recording (its own snapshot)"
+   },
+   {
+    "name": "impossamole-gameover.rzx",
+    "path": "impossamole/impossamole-gameover.rzx",
+    "md5": "cb37c4ae69d8458d5aa39d66e93e672e",
+    "role": "Machine-played: level 1 start, no input until game over, the title with LAST SCORE"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "Gremlin TZX",
+    "files": [
+     {
+      "name": "Impossamole (1990)(Gremlin Graphics Software).tzx",
+      "path": "impossamole/Impossamole (1990)(Gremlin Graphics Software).tzx",
+      "md5": "66208dd233f9b994ef743f50f97428d7"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "impossamole",
+  "impossamole_verify"
+ ],
+ "own_modules": [
+  "impossamole",
+  "impossamole_verify"
+ ],
+ "data": [
+  "asm/impossamole_hooks.asm",
+  "docs/profiles/impossamole.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "impossamole-level-1.rzx",
+   "impossamole-level-2.rzx",
+   "impossamole-level-3.rzx",
+   "impossamole-level-4.rzx",
+   "impossamole-level-5.rzx",
+   "impossamole-gameover.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 45,
+  "note": "Each recording replayed; at every hooked call and every publish the original and the build run to the same return (Next model: MMU pages, alt ROM, Z80N, sprite ports). Registers but R, memory, the scenery written into published glyphs, the ULA after each publish and every committed sprite pixel against an owner model from the original mask and ink registers. Level loads against the tape. Menu: all eight trainer selections rebuild exactly. Unit: guarded bytes, four CPU speeds, the clear with all sprites shown. Negative controls: blank ink table, scenery phase skipped."
+ },
+ "outputs": {
+  "plain": {
+   "file": "impossamole-tape-entry.nex",
+   "md5": "6efa5ef1570236a18b16e36b1ce6d000"
+  },
+  "sprites": {
+   "file": "impossamole-tape-entry_sprites.nex",
+   "md5": "5f705c8398ed2c168792661d1b4edf21"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Impossamole",
+  "engine_col": "impossamole (impossamole.md)",
+  "build": "5f705c83",
+  "software": "Five level sections and a game-over run: every published sprite pixel against an owner model from the original mask and ink, the ULA after each publish, level loads against the tape. JNext pace +0.51%, flicker and 15-minute soak clean.",
+  "hardware": "Not yet tested on a Spectrum Next",
+  "next": "Owner test copy 1.0 (nxc-test/Impossamole 1.0 test); maintainer: commit and the reference files into specnext.",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "Five level sections and a game-over run: sprite pixels against an independent owner model, ULA, memory and registers at every hooked event."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "Levels from memory against the tape; the NXC with all eight cheat selections; OverSpec from the nxc menu to play."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "JNext update-locked pace +0.51% against the plain control with levels from memory."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "JNext flicker over 300 fields of play; 15-minute soak in both builds."
+   },
+   "hardware": {
+    "level": "none",
+    "scope": "Awaiting the owner on a Spectrum Next."
+   }
+  }
+ },
+ "checks": [
+  "asm2profile:impossamole"
+ ],
+ "techniques": [
+  {
+   "application": "impossamole.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 2,
+   "target": "Glyph cells: owned and ink bits per actor from the graphic, earlier glyphs per cell, scenery tile paper for holes",
+   "phases": [
+    "entry",
+    "commit"
+   ]
+  },
+  {
+   "application": "impossamole.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Main loop $CCC9 against the plain control with levels from memory",
+   "phases": []
+  },
+  {
+   "application": "impossamole.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Video fields 1200-1499 of level 1 play",
+   "phases": []
+  },
+  {
+   "application": "impossamole.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 3,
+   "target": "Missed interrupts in the kernels DI windows set the pace",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/impossamole.md#pace"
+   ],
+   "coverage": "JNext update-locked runs of six variants against the plain control",
+   "result": "Pace is set by interrupts missed in the kernels DI windows. Work after the frame wait moved it by -3%; work between the composition and the wait, and none after it: +0.5%."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/impossamole.md#feasibility"
+   ],
+   "coverage": "Five level sections of the archive recording, 54,404 published pictures",
+   "result": "Only the two publishers read glyphs after the composition; no gameplay code reads the screen. The owner model and the runtime model agreed on every owned cell."
+  },
+  "decision": "Glyph cells as 16x16 4-bit sprite tiles built after the composition; the published glyphs carry their scenery tile, so the original publishers write a clean ULA with unchanged timing.",
+  "next_experiment": "Play on a physical Next: scroll steps, crossings, foreground cells, pause, game over and each cheat."
+ },
+ "results": [
+  {
+   "application": "impossamole.owners",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "5f705c83",
+   "scope": "Owner model against the runtime model on all five levels: 54,404 pictures, 1,383,329 owned cells equal. Build: see games/impossamole.md#results.",
+   "evidence": "games/impossamole.md#results"
+  },
+  {
+   "application": "impossamole.pace",
+   "check": "pace.update-locked",
+   "status": "pass",
+   "build": "5f705c83",
+   "scope": "+0.51% over 160 updates (lockstep to 174); quiet +0.01%, busy -0.02%; interrupts 42.71 against 42.66 a second.",
+   "evidence": "games/impossamole.md#pace"
+  },
+  {
+   "application": "impossamole.flicker",
+   "check": "display.frame-layer",
+   "status": "pass",
+   "build": "5f705c83",
+   "scope": "300 fields of level 1 play: no out-of-step, vanished, attribute or transient frames.",
+   "evidence": "games/impossamole.md#results"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/impossamole_hooks.asm": "20a1f26985f86cb1",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/impossamole.json": "3395a22abff8a7da",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "5a26b928644f5c09",
+   "nexclash/impossamole.py": "c75502779a86255f",
+   "nexclash/impossamole_verify.py": "2f9acbfbb102a8c3",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "8d223a374c3eda4e",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/impossamole_hooks.asm": "20a1f26985f86cb1",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/impossamole.json": "3395a22abff8a7da",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "5a26b928644f5c09",
+   "nexclash/impossamole.py": "c75502779a86255f",
+   "nexclash/impossamole_verify.py": "2f9acbfbb102a8c3",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "8d223a374c3eda4e",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-30"
+ }
+}

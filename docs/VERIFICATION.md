@@ -156,6 +156,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Wanted! Monty Mole (wanted_monty_mole): `wanted_monty_mole.nex` 0d8d704da79d5220664fa54ff19cc1b4, `wanted_monty_mole_sprites.nex` 1de678300cc8c7868bcf469af434dba8; verified 2026-11-28
 - Hysteria (hysteria): `hysteria.nex` b436dd5cdfd05500ea312e5da0c11274, `hysteria_sprites.nex` ddf4d510cdeaf5181584a7b98d370e34, `hysteria_sprites_loading.nex` 9398796031ae499bf3c32e5dbe08e015; verified 2026-11-28
 - Yie Ar Kung-Fu (128K) (yie_ar_kung_fu): `yie_ar_kung_fu.nex` fa391314578494bfd3ec58e784cc8489, `yie_ar_kung_fu_sprites.nex` 8e1c14c4ba53051e47157d93d235a753, `yie_ar_kung_fu_enhanced.nex` 08202f53b44b02d0ea78fc34c67191d2, `yie_ar_kung_fu_sprites_loading.nex` eb58ab251db00cd1ea508b41dc08a2b2, `yie_ar_kung_fu_enhanced_loading.nex` 82ff5e89b13f10a27864405403765741; verified 2026-11-28
+- Impossamole (impossamole): `impossamole-tape-entry.nex` 6efa5ef1570236a18b16e36b1ce6d000, `impossamole-tape-entry_sprites.nex` 5f705c8398ed2c168792661d1b4edf21; verified 2026-11-30
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

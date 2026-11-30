@@ -144,6 +144,7 @@ ENGINES = [
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
+    ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
 ]
 
 
