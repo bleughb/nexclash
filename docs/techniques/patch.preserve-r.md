@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.preserve-r",
-  "revision": 2,
+  "revision": 3,
   "kind": "patch",
   "title": "Leave R as the original code would, so the game's randomness is unchanged",
   "question": "Does the game take random numbers from R, so that a hook's different instruction count changes the game?",
@@ -34,6 +34,8 @@ version bump. No R readers need no preservation. Equivalence is extremely close,
 windows, lost-IRQ accounting), a replay feeds the recorded `LD A,R` values instead (detect.routine-removal;
 Inferno: R is only a random source). Record consumer evidence and validation limits for that exception;
 supplied-R replay proves behaviour under those values, so also validate natural gameplay.
+An interrupt routine that loads R (`ED 4F`; Cabal $9A15) makes R a count of M1s since the interrupt: no
+hook constant restores that once hooks change time. Take the exception.
 
 **Assumptions.** R counts one per M1 cycle in bits 6:0 (prefixed opcodes two); bit 7 changes only by LD R,A;
 the original's M1 count from the site to the return point is a constant or a simple function of its

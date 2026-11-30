@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "detect.pacing-structure",
-  "revision": 2,
+  "revision": 3,
   "kind": "detect",
   "title": "Pacing structure: what sets the game's speed, where is the slack, who makes the sound?",
   "question": "Where does the original wait, how much usable time is left per update, and does the code hooks would touch also play sound?",
@@ -17,9 +17,10 @@
   "phases": [],
   "order": {},
   "owns": {},
-  "examples": ["inferno", "rainbow_islands"],
+  "examples": ["inferno", "rainbow_islands", "impossamole"],
   "sources": ["specnext reference/inferno/build/copier_window.md section 1-2 (pacing census, 449,659 frames)",
-              "specnext reference/inferno/build/copier_window/probe_inferno.py, probe_copier_out.py"]
+              "specnext reference/inferno/build/copier_window/probe_inferno.py, probe_copier_out.py",
+              "games/impossamole.md 'Pace' (missed interrupts set the pace)"]
 }
 ```
 
@@ -41,6 +42,7 @@ on L1 (2,500 frames); Chuckie Egg's loop is not frame-locked (43-109k T, 0-2 fra
 - The frame wait or limiter is called from inside drawing code (Inferno `CALL Z,9907` at 97FB).
 - OUT 254 inside a drawing loop (the copier is also the beeper player).
 - Timing gates fail repeatedly while each component gets faster.
+- More frames than accepted interrupts per update: DI windows swallow interrupts (Impossamole).
 
 ## Probe and stop
 1. `python tools/probes/pacing_census.py GAME.rzx --update LOOP [--limiter WAIT]` over every
@@ -66,6 +68,7 @@ None.
 | Hooks faster, game still slow | added work lands before the wait | slack census | move work after the wait or replace displaced work | more optimisation |
 | Sound shorter or garbled | hooks ate the filler's slack or sped a sound loop | OUT census | replay OUTs at original T (patch.timed-side-effect-replay) | turbo alone |
 | Game runs too fast | replaced work finished early | pace meter | pad to original time (patch.pace-limiter) | - |
+| A small hook shifts the pace by % | it moved DI windows against the interrupts | frames vs interrupts per update | no time added between the wait and the last DI window | a compensating delay |
 
 ## Verification
 Negative control: add a fixed delay before the wait in a replay; the census must report the slip rate
@@ -74,3 +77,4 @@ the slack table predicts.
 ## Evidence
 - copier_window.md section 1 table (observed, six levels); games/inferno.md "Copier window".
 - LEARNINGS 2.1 Rainbow limiter lines; games/rainbow_islands.md.
+- r3: games/impossamole.md "Pace".
