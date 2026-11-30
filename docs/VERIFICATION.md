@@ -143,6 +143,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-28
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-27
+- Alien Highway (alien_highway): `alien_highway.nex` 5e81768e428adca7fedd571d184e5ee9, `alien_highway_sprites.nex` 4169efbd290b4c136b4023d46ffb68b4; verified 2026-11-28
 - Batman (batman): `Batman.nex` 0d606cdd8fddf6d61e7bc5add1c6d0cf, `Batman_loading.nex` b09d9c7fa45c4a25df8102c73dbbc780, `Batman_enhanced.nex` 3608b680e7dd95453e2734b2b3337377, `Batman_enhanced_loading.nex` 3382e888d7047f2d31927cdf80e69256; verified 2026-11-29
 - Double Dragon (double_dragon): `double_dragon_start.nex` 34cba67385395864db8818e020f18d97, `double_dragon_start_sprites.nex` db4bc831a4bf171efbf59ba1801775f7; verified 2026-11-28
 - Fairlight (fairlight): `fairlight.nex` 53c1d2e831f9901cc057941cce989909, `fairlight_colour.nex` 07b0a4ad792807e4cbec606e7de2d41b; verified 2026-11-30
