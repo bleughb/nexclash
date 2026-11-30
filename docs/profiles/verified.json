@@ -590,6 +590,30 @@
     }
    ]
   },
+  "61c124653c2c389fe483992517441933": {
+   "game": "Comando Tracer",
+   "doc": "comando_tracer.md",
+   "nex": {
+    "plain": "ef30f4332766ee0f515b8cf6ad171587",
+    "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
+    "loading": "6b8d30a7c56e602c18098876e97b9a6a"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "comando_tracer",
+     "game": "Comando Tracer",
+     "doc": "comando_tracer.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef30f4332766ee0f515b8cf6ad171587",
+      "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
+      "loading": "6b8d30a7c56e602c18098876e97b9a6a"
+     }
+    }
+   ]
+  },
   "c9af5668191462d77c5859900268c24b": {
    "game": "Commando",
    "doc": "commando.md",

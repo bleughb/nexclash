@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('comando_tracer', 'is_comando_tracer', None),
     ('north_star', 'is_north_star', None),
     ('batman', 'is_batman', None),                                      # Batman (Ocean, 48K), original picture
     ('heartbroken', 'is_heartbroken', None),
