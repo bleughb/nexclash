@@ -1,10 +1,32 @@
 # Space Harrier (Elite Systems, 1986)
 
-## Next session
+## Enhanced colours, 1.1 test copy
 
-Stage 2. The cached atlas brings stage 6's busy third within 2%. Stage 6 updates 441 to 460 are still 4.67% slow on input seed 2. The release record and hardware test remain open.
+The owner played the published 1.0 on a KS3 Next on 2026-11-29 and reported it good. Version 1.1 adds **Enhanced colours** as menu key 5, initially off. All eight default trainer combinations reproduce the corresponding 1.0 NEX byte for byte. Switching the main clash fix off still produces the same eight retail Z80 outputs.
 
-Run `python -m nexclash.space_harrier RETAIL.z80 --cached -o diagnostic.nxc` with the original tape SCR named `loading.scr` beside the retail snapshot. A .nex output builds the bare diagnostic. Omit `--cached` to reproduce the earlier atlas diagnostic in the owner's test folder. The pilot evidence lives in `2026-11-02-nexclash/pilot/runs/space_harrier/to-test`. Its `REPORT.md` and `round3-atomic-matrix.txt` identify the failing windows on each input.
+To rebuild the 1.1 test package, place the original tape `loading.scr` beside the retail snapshot, then run:
+
+```sh
+python -m nexclash.space_harrier RETAIL.z80 --enhanced -o "Space Harrier.nxc"
+```
+
+Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The package and bare Enhanced build have MD5s `f34b5690a784f46d80df0d12008a9894` and `31f48758753436bf58c6b60a3d8705d9`.
+
+The retail importer reads the original layout, unpainted baseline and dated owner sheet. It writes a profile of changed colour runs and an issue register in sheet coordinates. To reproduce the test profile, use the previous painting as the tie-breaker for conflicting views:
+
+```sh
+python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png OWNER.png --prior readback.png --report issues.json -o paint.json
+```
+
+The dated sheet added 3,034 grey marks. The test uses 2,426 as transparent. The importer retained 44 locked black lines and ignored 19 marks outside figure geometry. Another 545 erased appearances conflict with retained colours in other views of the same 469 Squilla texels. These keep the previous agreed colour. Pen zero is transparent in all 11 actor palettes. Opaque black uses a visible pen. The four upper palette banks retain the native glyph colours. Static actor palettes and cached sprite attributes preserve the original ordering and glyph crossings. Both graphics-job and stage invalidation remain active.
+
+The 1.1 pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-2.md`, `owner-pixels.txt`, `stage-captures.json` and `CHECKS-2.log`. Every stage capture came through the OverSpec menu with Enhanced selected. Recorded stage checkpoints supply the individual draws. Both the fresh and carried replays matched every one of 1,338,851,328 pixels and 10,094,840 ordered screen reads. On JNext, 150 updates produced 150 picture changes without detected flicker. The retail 15-minute soak finished without a freeze, loop or crash.
+
+The record's `test_copy_1_1` stamp covers the exact outputs and software evidence. All 30 full 600-update measurements and all 90 thirds stayed within 2% of native timing. In 59 of 900 short windows, the difference exceeded 2%, compared with 48 in 1.0. The slowest was +4.67% in Olisis, updates 441 to 460 on seed 2. The strict short-window release gate and the owner's 1.1 hardware test remain open.
+
+## Version 1.0 timing history
+
+The cached atlas brought stage 6's busy third within 2%. See the earlier pilot in `2026-11-02-nexclash/pilot/runs/space_harrier/to-test`, particularly `REPORT.md` and `round3-atomic-matrix.txt`.
 
 Techniques: `detect.pacing-structure`, `detect.routine-removal`
 

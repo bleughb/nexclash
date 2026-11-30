@@ -20,8 +20,10 @@ class AtlasPatch:
     uses_printer_buffer = True
     hook_page_data = b""
 
-    def __init__(self, pages, cached=False):
+    def __init__(self, pages, cached=False, painted=False):
         profile = "space_harrier_cached" if cached else "space_harrier_atlas"
+        if painted:
+            profile = "space_harrier_painted"
         hooks = json.loads(
             (ROOT / "docs/profiles" / f"{profile}.json").read_text()
         )["hooks"]
@@ -76,7 +78,7 @@ class AtlasPatch:
             snap.banks[bank_number] = bytes(bank)
 
 
-def build_diagnostic(game, output, *, cached=False):
+def build_diagnostic(game, output, *, cached=False, enhanced=False):
     if hashlib.md5(game.read_bytes()).hexdigest() != RETAIL_MD5:
         raise ValueError(
             "This diagnostic requires the original 1986 Elite Systems .z80"
@@ -95,18 +97,24 @@ def build_diagnostic(game, output, *, cached=False):
     with tempfile.TemporaryDirectory() as directory:
         resume = Path(directory) / "resume.z80"
         resume.write_bytes(machine.z80_bytes())
+        paint = None
+        if enhanced:
+            from .space_harrier_paint import PROFILE
+            paint = json.loads(PROFILE.read_bytes())
         z80tonex.convert(
             str(resume),
             str(output),
             tail_req=0x5FD8,
-            patch=AtlasPatch(build(resume), cached),
+            patch=AtlasPatch(build(resume, paint), cached, enhanced),
             quiet=True,
         )
     output.write_bytes(z80tonex.automap_off(output.read_bytes()))
 
 
-def package_diagnostic(game, screen_path, output, *, cached=False, release=False):
-    """Make the menu patch against the retail dump and verify all eight selections."""
+def package_diagnostic(game, screen_path, output, *, cached=False, release=False, enhanced=False):
+    """Build the retail menu and check each colour set with every trainer selection."""
+    cached = cached or enhanced
+    release = release or enhanced
     screen = screen_path.read_bytes()
     if hashlib.md5(screen).hexdigest() != "61b6ff375cc648d4b36236437597ba1d":
         raise ValueError("Expected the original Elite Systems tape loading screen")
@@ -121,6 +129,12 @@ def package_diagnostic(game, screen_path, output, *, cached=False, release=False
         build_diagnostic(game, nex, cached=cached)
         with_screen(nex, nex, screen)
         banks = nxc.nex_banks(nex.read_bytes())
+        painted = None
+        if enhanced:
+            painted = Path(directory) / "enhanced.nex"
+            build_diagnostic(game, painted, enhanced=True)
+            with_screen(painted, painted, screen)
+            enhanced_banks = nxc.nex_banks(painted.read_bytes())
         blocks = []
         for name, changes in choices:
             for address, expected, _ in changes:
@@ -137,28 +151,32 @@ def package_diagnostic(game, screen_path, output, *, cached=False, release=False
             str(nex),
             dict(file=game.name, title="Space Harrier"),
             dict(
+                **(dict(version="1.1", colours_label="Enhanced colours") if enhanced else {}),
                 title="Space Harrier",
                 fix_label="Colour clash" if release else ("Cached atlas diagnostic" if cached else "Atlas diagnostic"),
                 build_screen="nex",
                 notes="Figures as hardware sprites over the original scenery." if release
                 else "Experimental sprite renderer. Timing under test.",
             ),
+            colours={"Enhanced": str(painted)} if enhanced else None,
             trainer_blocks=blocks,
             nonce=bytes(range(16)),
             master=bytes(range(nxc.MASTER_SIZE)),
         )
-    for mask in range(8):
-        trainers = [i for i in range(3) if mask & (1 << i)]
-        result = nxc.apply(patch, str(game), chosen=[i + 1 for i in trainers])
-        expected_bank = bytearray(banks[2])
-        for i in trainers:
-            for address, _, value in choices[i][1]:
-                expected_bank[address - 0x8000] = value
-        if (
-            nxc.nex_banks(result) != banks | {2: bytes(expected_bank)}
-            or nxc.nex_screen(result) != screen
-        ):
-            raise ValueError(f"Retail NXC reconstruction failed for selection {mask}")
+        for use_paint in ([False, True] if enhanced else [False]):
+            expected = enhanced_banks if use_paint else banks
+            for mask in range(8):
+                trainers = [i for i in range(3) if mask & (1 << i)]
+                result = nxc.apply(patch, str(game), chosen=[i+1 for i in trainers],
+                                   colours="Enhanced" if use_paint else None)
+                bank = bytearray(expected[2])
+                for i in trainers:
+                    for address, _, value in choices[i][1]:
+                        bank[address-0x8000] = value
+                if nxc.nex_banks(result) != expected | {2:bytes(bank)} or nxc.nex_screen(result) != screen:
+                    raise ValueError(f"Retail NXC reconstruction failed for {use_paint=} {mask=}")
+                if not trainers and result != (painted if use_paint else nex).read_bytes():
+                    raise ValueError("Retail NEX differs from its direct build")
     output.write_bytes(patch)
 
 
@@ -177,16 +195,18 @@ if __name__ == "__main__":
     parser.add_argument(
         "--release", action="store_true", help="owner test copy labels (needs --cached)"
     )
+    parser.add_argument("--enhanced", action="store_true",
+                        help="build 1.1 with the painted set (optional in the NXC)")
     args = parser.parse_args()
     if args.output.suffix.lower() == ".nxc":
         package_diagnostic(
             args.game,
             args.screen or args.game.with_name("loading.scr"),
             args.output,
-            cached=args.cached or args.release,
-            release=args.release,
+            cached=args.cached or args.release or args.enhanced,
+            release=args.release or args.enhanced, enhanced=args.enhanced,
         )
     elif args.output.suffix.lower() == ".nex":
-        build_diagnostic(args.game, args.output, cached=args.cached)
+        build_diagnostic(args.game, args.output, cached=args.cached, enhanced=args.enhanced)
     else:
         parser.error("Choose a .nex or .nxc output")

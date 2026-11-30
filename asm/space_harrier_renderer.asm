@@ -340,7 +340,30 @@ resolve_figure:
         ld (hl),d
         ex de,hl
 .pose:  nextreg $51,a
+        IFDEF PAINTED
+        ; Ring descriptors carry both stage variants. The resolver cache stores
+        ; their common address, so a change of sky ink takes effect on a hit.
+        bit 7,(hl)
+        jr z,.ordinary
+        ld a,(native_attr)
+        and 7
+        jr z,.ordinary
+        ld a,(hl)
+        and 127
+        add a,a
+        add a,a
+        add a,2
+        add hl,a
+.ordinary:
+        ld a,(hl)
+        and 127
+        ld b,a
+        inc hl
+        ld a,(hl)
+        ld (native_attr),a
+        ELSE
         ld b,(hl)
+        ENDIF
         inc hl
         inc b
         dec b
@@ -672,10 +695,18 @@ publish:
 .palette:
         ld a,(ngroups)
         or a
+        IFDEF PAINTED
+        jr z,.swap
+        ELSE
         jr z,.show
+        ENDIF
         ld b,a
         ld hl,groups
+        IFDEF PAINTED
+        ld d,$f1
+        ELSE
         ld d,1
+        ENDIF
 .pair:  ld a,d
         nextreg $40,a
         ld a,(hl)
@@ -700,9 +731,14 @@ publish:
 .figure: call palette_value
         inc hl
         ld a,d
+        IFDEF PAINTED
+        sub 16
+        ELSE
         add a,16
+        ENDIF
         ld d,a
         djnz .pair
+.swap:
         IFDEF CACHE_SPRITES
         ld a,(back)
         xor 64
@@ -739,6 +775,11 @@ encode: ld a,(ix+0)
         ld a,(ix+1)
         ld (iy+1),a
         push hl
+        IFDEF PAINTED
+        ld a,(ix+4)
+        bit 7,a
+        jr z,.bank_selected
+        ENDIF
         ld a,(ngroups)
         ld b,a
         ld hl,groups
@@ -754,7 +795,11 @@ encode: ld a,(ix+0)
 .newgroup:
         ld (hl),c
         ld a,(ngroups)
+        IFDEF PAINTED
+        cp 4                     ; upper four banks are native glyph colour pairs
+        ELSE
         cp 16
+        ENDIF
         jp nc,.overflow
         inc a
         ld (ngroups),a
@@ -762,6 +807,10 @@ encode: ld a,(ix+0)
         or a
         sbc hl,de
         ld a,l
+        IFDEF PAINTED
+        xor 15
+.bank_selected:
+        ENDIF
         swapnib
         pop hl
         or h
@@ -835,7 +884,11 @@ encode: ld a,(ix+0)
         add a,36
         cp 92
         jr c,.bank
+        IFDEF PAINTED
+        sub 70
+        ELSE
         add a,12
+        ENDIF
 .bank:  nextreg $51,a
         ld a,l
         and 63
@@ -1161,6 +1214,20 @@ setup:
         nextreg $50,$ff
         nextreg $4b,0
         nextreg $43,$20
+        IFDEF PAINTED
+        ; Sprite pen zero is transparent in each bank. The table stores the
+        ; exact RRRGGGBB byte for each opaque pen, including black.
+        nextreg $51,35
+        nextreg $40,0
+        ld hl,$2800
+        ld b,192
+.actor_palette:
+        ld a,(hl)
+        nextreg $41,a
+        inc hl
+        djnz .actor_palette
+        nextreg $51,$ff
+        ENDIF
         xor a
 .hide:  nextreg $34,a
         nextreg $38,0

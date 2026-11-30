@@ -252,20 +252,34 @@ def resolver(group, poses, arena):
     )
 
 
-def build(snapshot):
+def build(snapshot, paint=None):
     machine = Machine(str(snapshot))
     memory = bytes(machine.sim.memory)
     lookup, poses, pats = native_atlas(machine)
-    shapes = sorted(poses, key=poses.__getitem__)
     pages = {DIR: bytearray(8192), FONT: bytearray(8192)}
     arena = Arena(pages)
-    desc = [
-        arena.put(
-            bytes([len(shape)])
-            + b"".join(pack("<bbH", x // 8, y, i) for x, y, i in shape)
-        )
-        for shape in shapes
-    ]
+
+    def tiles(shape):
+        return b"".join(pack("<bbH", x // 8, y, i) for x, y, i in shape)
+
+    if paint is None:
+        desc = [arena.put(bytes([len(shape)]) + tiles(shape))
+                for shape in sorted(poses, key=poses.__getitem__)]
+    else:
+        from .space_harrier_paint import compile_paint
+        lookup, descriptors, pats, palettes = compile_paint(lookup, poses, pats, paint)
+        desc = []
+        for variants in descriptors:
+            data = bytearray()
+            for bank, shape in variants:
+                data.extend([len(shape), bank])
+                data.extend(tiles(shape))
+            if len(variants) == 2:
+                data[0] |= 128
+            desc.append(arena.put(data))
+        for i, palette in enumerate(palettes):
+            offset = 2048 + 16 * i
+            pages[FONT][offset:offset + len(palette)] = bytes(palette)
     grouped = defaultdict(dict)
     for (k, raw), v in lookup.items():
         grouped[k][raw] = v
@@ -301,7 +315,12 @@ def build(snapshot):
             pages[FONT][n : n + 2] = pack("<H", i)
     for raw, i in pats.items():
         pg = PAT + i // 64
-        if pg >= 92:
+        if paint is not None and pg >= 92:
+            # Two overflow pages in bank 11 keep this set within a 1 MB Next.
+            if pg >= 94:
+                raise ValueError("Painted tiles exceed the 1 MB atlas")
+            pg -= 70
+        elif pg >= 92:
             pg += 12
         assert pg < 112
         data = pages.setdefault(pg, bytearray(8192))
