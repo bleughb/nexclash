@@ -1580,6 +1580,32 @@
     }
    ]
   },
+  "b5570016396fc2ec823da33a2a095ba3": {
+   "game": "Herbert's Dummy Run",
+   "doc": "herbert.md",
+   "nex": {
+    "sprites": "78f48913cb93258ef6289255f4e85bd9",
+    "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
+    "enhanced": "d845854b1012156d78c6c366de822f09",
+    "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
+   },
+   "proof": "rebuild only",
+   "variants": [
+    {
+     "record": "herberts_dummy_run",
+     "game": "Herbert's Dummy Run",
+     "doc": "herbert.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "78f48913cb93258ef6289255f4e85bd9",
+      "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
+      "enhanced": "d845854b1012156d78c6c366de822f09",
+      "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
+     }
+    }
+   ]
+  },
   "ecfe7da10ba9aa395ae54c44301be1af": {
    "game": "Highway Encounter",
    "doc": "highway_encounter.md",
@@ -2112,6 +2138,28 @@
      "rework": true,
      "env": {
       "NEXCLASH_REWORK": "matchday_v21"
+     }
+    }
+   ]
+  },
+  "3ed7616a0f06647a0a97e0027291d897": {
+   "game": "Metabolis",
+   "doc": "metabolis.md",
+   "nex": {
+    "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
+    "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
+   },
+   "proof": "rebuild only",
+   "variants": [
+    {
+     "record": "metabolis",
+     "game": "Metabolis",
+     "doc": "metabolis.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
+      "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
      }
     }
    ]

@@ -41,7 +41,7 @@ ENGINES = [
     ('underwurlde', 'is_underwurlde', None),                              # Underwurlde (48K)
     ('martianoids', 'is_martianoids', None),                            # Martianoids (48K)
     ('gng', 'is_gng', None),                                            # Ghosts 'n Goblins (48K)
-    ('quazatron', 'is_quazatron', None),                                  # Quazatron colour (48K): opt-in, unproven (NEXCLASH_REWORK=quazatron)
+    ('quazatron', 'is_quazatron', None),                                  # Quazatron (48K): monochrome base, Colour set (nxc 1.5)
     ('rainbow_z80n_sky', 'is_rainbow_sky', None),                          # Rainbow Islands sky fix: opt-in rework of rainbow_z80n (NEXCLASH_REWORK)
     ('nodes_of_yesod', 'is_nodes_of_yesod', None),
     ('arc_of_yesod', 'is_arc_of_yesod', None),
@@ -160,6 +160,8 @@ ENGINES = [
     ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
     ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
     ('r_type', 'is_r_type', None),                                        # R-Type (128K): Layer 2 scroll, sprites, glide, intro (not verified)
+    ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
+    ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
 ]
 
 
