@@ -10,6 +10,8 @@ own flip routine (0xE353) on a copy of memory, so at run time the game's own plo
 exactly as it places the ink: a flip or a shift cannot misplace a colour.
 """
 from skoolkit.simulator import Simulator
+from skoolkit.simutils import get_registers
+from .simpool import machine
 
 GTAB = 28318
 FLIPR = 58195                 # LD A,(IX+0) ... flips the graphic in place to (IX+7) bits 7, 6
@@ -203,7 +205,10 @@ def _orient(mem, t, g, data, o):
     m[rec] = t
     m[rec + 7] = o
     m[stop - 2], m[stop - 1] = stop & 255, stop >> 8
-    sim = Simulator(m, {'PC': FLIPR, 'SP': stop - 2, 'IX': rec})
+    # pooled (simpool copy=True: the run is on the pool's copy of m), registers as Simulator(m, {...}) sets them
+    sim = machine(Simulator, m, get_registers({'PC': FLIPR, 'SP': stop - 2, 'IX': rec}, None, False),
+                  slot='nightshade_orient', copy=True)
+    m = sim.memory
     R = sim.registers
     k = 0
     while R[24] != stop:

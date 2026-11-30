@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.pixel-ownership",
-  "revision": 1,
+  "revision": 2,
   "kind": "patch",
   "title": "Keep pixel owners through destructive draws and screen saves",
   "question": "How can sprites follow a game that overwrites parts of figures or saves them with the scenery?",
@@ -51,6 +51,8 @@ Stop the proof if the owner or the colour of a visible sample is unknown.
 - Time: measure the complete hook including page changes, pattern uploads, slot retirement
   and interrupt work against the original update.
 - Display: software = return/boundary only; hardware = checklist item "partial erases, restores and room changes leave exactly the surviving figure pixels"
+- Leaving play: turn sprites and any shadow screen off at each exit from the draw loop that
+  draws over the field (game over, level end).
 
 ## Resources owned
 Live and saved owner planes, the sprite pattern cache and its slots. Reserve palette
@@ -67,11 +69,14 @@ Compare each tile against the original after cancellation before counting the sl
 | Sprite remains after the final pixel is erased | Read back enabled slots | Hide keys missing from the new set |
 | Wrong colours during a correct erase | Stop before the first bitmap store and after the last | Stage patterns off screen and coordinate publication with the affected scanlines |
 | Room appears in the figure's ink | Compare scenery attributes outside the mask | Track scenery paints independently of actor paints |
+| Old field stays up at game over or level end | Compare the shown picture with the original screen when the game draws outside its loop | Present the native screen at each exit |
 
 ## Verification
 Compare the source-level reconstruction with the game's stores and an independent label
 oracle. Decode the published patterns, coordinates, colours and enabled slots. Check screen
 reads, pace and interim display separately. Inject each of the three ownership faults above.
+Record game over and a level end.
 
 ## Evidence
 `nexclash/pixel_ownership.py`, `nexclash/pixel_ownership_test.py` and the Heartbroken game notes.
+r2: games/comando_tracer.md.

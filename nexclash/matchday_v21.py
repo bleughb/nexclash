@@ -1208,7 +1208,16 @@ class Verifier:
             return None
         ro, rp = so.registers, sp_.registers
         if kind == 'obj':
-            s.pace_check(get, R)
+            if figk_of(get, R[8] << 8 | R[9]) is None and s.tm['bd'] is not None:
+                # e_bd's .out: an object that is no figure builds at the caller's speed and sets no target
+                # (LASTBD left 0xFFFF): nothing to compare; the draw's target (pl) is still checked
+                s.note('pace model: build of an object that is no figure (no target, by design)')
+                stp = s.ns.pages[STATE_PG]
+                if stp[LASTBD - 0xC000] != 0xFF or stp[LASTBD - 0xC000 + 1] != 0xFF:
+                    s.fail('pace model: build target set for an object that is no figure')
+                s.pace_check(get, R, (('pl', LASTPL, None),))
+            else:
+                s.pace_check(get, R)
         elif kind == 'frame':
             s.tm['cr'] = ro[25] - R[25] - 17       # the crowd copier (the CALL's 17 T aside)
             s.pace_check(get, R, (('cr', LASTCR_A, None),))
