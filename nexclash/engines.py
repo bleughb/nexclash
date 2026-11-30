@@ -17,9 +17,15 @@ import importlib
 ENGINES = [
     ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites
     ('heartbroken', 'is_heartbroken', None),
+    ('comando_tracer', 'is_comando_tracer', None),
+    ('north_star', 'is_north_star', None),
+    ('batman', 'is_batman', None),                                      # Batman (Ocean, 48K), original picture
+    ('road_runner', 'is_road_runner', None),
     ('cisco_heat', 'is_cisco_heat', None),                               # Cisco Heat (128K), smooth engine
     ('winter_sports', 'is_winter_sports', None),                        # Winter Sports (48K), six tape events embedded; plain build
+    ('yie_ar_kung_fu', 'is_yie_ar_kung_fu', None),                        # Yie Ar Kung-Fu, 128K edition
     ('stock_car_3d', 'is_stock_car_3d', None),                           # 3D Stock Car Championship (48K)
+    ('alien_highway', 'is_alien_highway', None),                     # Alien Highway (48K), tape target
     ('highway_encounter', 'is_highway_encounter', None),             # Highway Encounter (48K), optional Enhanced
     ('exolon', 'is_exolon', None),                                   # Exolon (128K), optional Enhanced
     ('bruce_lee', 'is_bruce_lee', None),                                # Bruce Lee (48K), optional Enhanced
@@ -107,6 +113,7 @@ ENGINES = [
     ('olli_and_lissa_2', 'is_olli_and_lissa_2', None),                    # Olli and Lissa II: Halloween (48K): default and Enhanced
     ('chase_hq', 'is_chase_hq', None),                                    # Chase H.Q. (128K): Speed, Enhanced in two sets (local art)
     ('auf_wiedersehen_monty', 'is_auf_wiedersehen_monty', None),          # Auf Wiedersehen Monty (128K): figures as sprites
+    ('wanted_monty_mole', 'is_wanted_monty_mole', None),                    # Wanted! Monty Mole (48K)
     ('monty_is_innocent', 'is_monty_is_innocent', None),                  # Monty is Innocent (48K): figures as sprites
     ('atom_ant', 'is_atom_ant', None),                                    # Atom Ant (128K tape form): default and Enhanced
     ('silkworm', 'is_silkworm', None),                                    # Silkworm (128K): default and Enhanced
@@ -126,14 +133,18 @@ ENGINES = [
     ('jsw', 'is_jsw', None),                                              # Jet Set Willy (48K)
     ('altered_beast', 'is_altered_beast', None),                          # Altered Beast (128K)
     ('bomb_jack', 'is_bomb_jack', None),                                  # Bomb Jack (48K)
+    ('double_dragon', 'is_double_dragon', None),                         # Double Dragon (128K, original TAP)
     ('manic_miner', 'is_manic_miner', None),                              # Manic Miner (48K)
     ('arkanoid', 'is_arkanoid', None),                                    # Arkanoid (48K)
     ('cybernoid', 'is_cybernoid', None),                                  # Cybernoid (48K)
     ('pentagram', 'is_pentagram', None),                                 # Pentagram (48K), original presentation + optional Enhanced
     ('elite_std', 'is_elite_std', None),                                  # Elite (48K, standard Firebird release): the original from its real start (M2)
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
+    ('great_escape', 'is_great_escape', None),                           # The Great Escape (48K), optional Enhanced
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
+    ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
 ]
 
 
