@@ -148,6 +148,7 @@ ENGINES = [
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('rick_dangerous', 'is_rick_dangerous', None),                        # Rick Dangerous (the 128K run)
     ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
     ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
