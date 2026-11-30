@@ -1,0 +1,6 @@
+# Check every file out byte-for-byte as committed, on every platform.
+# Records, profiles and stamps hash raw file bytes (nexclash/records.py), and tools/merge_contribution.py
+# compares on-disk hashes: with Git for Windows' default core.autocrlf=true a fresh clone rewrote LF to
+# CRLF and every record looked changed (selftest --plan: 107 reverify). Some files are committed with
+# CRLF on purpose or by history; they must stay as they are too, so no normalisation either way.
+* -text

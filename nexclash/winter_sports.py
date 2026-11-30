@@ -484,18 +484,21 @@ def auto(a, z80, name, out, say):
         say('Result    : FAILED')
         return False
     ok = True
-    C, ex = verify(patch, z80)
-    say('Verify    : %s' % ', '.join('%s x%d' % kv for kv in sorted(C.items())))
-    U, fails = unit_tests(patch, z80)
-    say('Unit      : %d cases, %d failed' % (sum(U.values()), len([k for k in U if k.endswith('!')])))
-    ok = not any(k.endswith('!') for k in list(C) + list(U))
-    for tag in ('sprites', 'origpace'):                  # every plugin, both paces (enhanced differs from the default in picture bytes only)
-        pt = built[tag][1]
-        for pl in PLUGINS:
-            pok, lines = pl.tests(pt, z80, say)
-            for ln in lines:
-                say('%s [%s]' % (ln, tag))
-            ok = ok and pok
+    if os.environ.get('NEXCLASH_BUILD_ONLY'):   # selftest's rebuild stage: the bytes only (its verify stage runs every test below)
+        say('Verify    : not run (NEXCLASH_BUILD_ONLY: a rebuild; the tests run in the verify stage)')
+    else:
+        C, ex = verify(patch, z80)
+        say('Verify    : %s' % ', '.join('%s x%d' % kv for kv in sorted(C.items())))
+        U, fails = unit_tests(patch, z80)
+        say('Unit      : %d cases, %d failed' % (sum(U.values()), len([k for k in U if k.endswith('!')])))
+        ok = not any(k.endswith('!') for k in list(C) + list(U))
+        for tag in ('sprites', 'origpace'):                  # every plugin, both paces (enhanced differs from the default in picture bytes only)
+            pt = built[tag][1]
+            for pl in PLUGINS:
+                pok, lines = pl.tests(pt, z80, say)
+                for ln in lines:
+                    say('%s [%s]' % (ln, tag))
+                ok = ok and pok
     EP = built['enhanced'][1]
     diff = {k for k in EP.extra_banks if k in built['sprites'][1].extra_banks and EP.extra_banks[k] != built['sprites'][1].extra_banks[k]}
     planned = {b for pl in PLUGINS for b in BANK_PLAN[pl.INDEX]}
