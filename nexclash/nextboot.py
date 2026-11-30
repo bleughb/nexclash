@@ -53,11 +53,22 @@ NEXT_ROM = None             # set by `nexclash.py ... --next-rom PATH`; else $NE
 _ROM3 = {}
 
 
+def next_rom(required=False):
+    """The NextZXOS ROM path: the explicit override (--next-rom, else $NEXCLASH_NEXT_ROM), else None; required=True:
+    else reference/_common/enNextZX.rom (common.common_file: MD5-checked, missing -> where to get and place it). Games
+    that model Sinclair's ROM without an override keep it (system_rom3)."""
+    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    if path or not required:
+        return path
+    from . import common
+    return common.common_file('enNextZX.rom')
+
+
 def system_rom3():
     """-> (16K ROM3 the Next pages as ROM 3, label). NextZXOS's when a path is given, else Sinclair's."""
     import hashlib
     import os
-    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    path = next_rom()
     if path not in _ROM3:
         if not path:
             _ROM3[path] = (rom48(), "Sinclair's 48K ROM (no --next-rom / NEXCLASH_NEXT_ROM: NextZXOS's ROM3 NOT modelled)")
@@ -91,7 +102,7 @@ def alt_image(patch, sysrom=None):
 def system_roms():
     """NextZXOS's four ROMs (enNextZX.rom, 64K) when given, else None (only ROM3 is modelled)."""
     import os
-    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    path = next_rom()
     if path and os.path.getsize(path) == 65536:
         d = open(path, 'rb').read()
         return [d[k * 16384:(k + 1) * 16384] for k in range(4)]
@@ -102,7 +113,7 @@ def system_rom0():
     """-> (16K ROM 0 the Next pages as ROM 0, label): NextZXOS's (the first 16K of the 64K file) when
     given, else the 128K ROM 0 (SkoolKit's) stands in."""
     import os
-    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    path = next_rom()
     if path and os.path.getsize(path) == 65536:
         return open(path, 'rb').read()[:16384], 'ROM0 of %s' % os.path.basename(path)
     return zt.rom128_0(), 'the 128K ROM 0 (NextZXOS ROM0 NOT modelled)'
