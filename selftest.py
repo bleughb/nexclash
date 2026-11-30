@@ -513,6 +513,10 @@ def run_one(rec, action, src, work, human):
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
     if action == 'reverify' and rec.get('verify'):
+        for item in rec['verify'].get('files', []):
+            why = _stage_one(item, src, d)
+            if why:
+                return rec, action, bad, lines, why
         bad += reverify(rec, d, lines, human)
     else:
         action = 'rebuild'                      # no verify recipe: only a rebuild was proven

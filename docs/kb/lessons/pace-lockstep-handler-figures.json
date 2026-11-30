@@ -1,0 +1,20 @@
+{
+ "id": "lesson.pace-lockstep-handler-figures",
+ "kind": "pitfall",
+ "claim": "When the player moves in the interrupt handler, two builds that boot a frame apart differ in position from the first game update, so the pace check's lockstep state fails at once; measure without state bytes.",
+ "limit": "Without lockstep the same work per update is not proven; the update count and the keyed input still match.",
+ "evidence": [
+  {
+   "game": "games/seymour.md",
+   "text": "Pace with the player's x, y and room as state: 0 updates in lockstep (y 129 against 128 at the first update, the two builds' first updates a frame apart).",
+   "quote": "lockstep state: 0 updates in lockstep (y 129 against",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {"machine": "128K"},
+ "words": ["pace", "lockstep", "interrupt handler", "boot frame", "state bytes"],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

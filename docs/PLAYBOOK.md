@@ -160,8 +160,8 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   1. Every figure a sprite (Dean 2026-10-13), from every caller of each plotter.
   2. Scenery, HUD, score and text stay on the ULA.
   3. Depth: the game's own rule (behind what the original draws in front).
-  4. Colours: the game's own (the figure's cell ink) until the user paints the sheet sent with
-     the first sprite build (docs/COLOURS.md, stage 3); the painting is applied by recolour.
+  4. Colours: the figure's own; one with none (it shows each cell's ink) never copies the cell:
+     ask the owner (one colour, one per type, or a sheet for recolour; 2026-11-29).
   5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions and other effects;
   solid or see-through figures; outlines; anything the hooks cannot convert.
