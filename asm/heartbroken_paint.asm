@@ -50,6 +50,28 @@ paint_row:
         ld hl,zeroes
         jr paint_flat
 .saved: set 5,h                 ; same offset in the saved packed plane
+        IFDEF HB_TIMING
+        ld a,c
+        or a
+        jr nz,.mask
+        ; Reuse the four packed saved colour bytes along with the saved IDs.
+        ld b,0
+        DUP 4
+        ld a,(de)
+        xor (hl)
+        or b
+        ld b,a
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        EDUP
+        ld a,b
+        or a
+        ret z
+        jp paint_dirty
+.mask:
+        ENDIF
         ld a,(rows_left)
         cp 9
         jr c,paint_flat
@@ -154,6 +176,7 @@ paint_tables:
         ld a,(changed)
         or a
         ret z
+paint_dirty:
         ld a,(paint_tile)
         ld e,a
         ld d,0
