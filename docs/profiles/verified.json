@@ -400,6 +400,28 @@
     }
    ]
   },
+  "54806bd3eb71452ae2342a5d034ac015": {
+   "game": "BraveStarr",
+   "doc": "bravestarr.md",
+   "nex": {
+    "plain": "501885aeb33805e4ad66ec9b77cd38da",
+    "sprites": "be574f299977ab6a30192e916d35136b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bravestarr",
+     "game": "BraveStarr",
+     "doc": "bravestarr.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "501885aeb33805e4ad66ec9b77cd38da",
+      "sprites": "be574f299977ab6a30192e916d35136b"
+     }
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -1952,6 +1974,30 @@
     }
    ]
   },
+  "3a40c5f27fb88a7f36553d75e059d732": {
+   "game": "Moley Christmas",
+   "doc": "moley_christmas.md",
+   "nex": {
+    "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+    "sprites": "d9d24db1042374a3647a28c55a787774",
+    "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "moley_christmas",
+     "game": "Moley Christmas",
+     "doc": "moley_christmas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+      "sprites": "d9d24db1042374a3647a28c55a787774",
+      "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
+     }
+    }
+   ]
+  },
   "cc90fbe7e7b6568e5f9d00c3226f215b": {
    "game": "Monty is Innocent",
    "doc": "monty_is_innocent.md",
@@ -2956,6 +3002,30 @@
       "plain": "40e4041f450f383f993cb1b230d403f2",
       "sprites": "c2f5da785e7019deaefffc79fbe56b61",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     }
+    }
+   ]
+  },
+  "50c665e674e5831125889f5e89ff2eec": {
+   "game": "Trantor - The Last Stormtrooper",
+   "doc": "trantor.md",
+   "nex": {
+    "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+    "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+    "loading": "ef270e801843d826eac56bf41afbc7d8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "trantor",
+     "game": "Trantor - The Last Stormtrooper",
+     "doc": "trantor.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+      "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+      "loading": "ef270e801843d826eac56bf41afbc7d8"
      }
     }
    ]
