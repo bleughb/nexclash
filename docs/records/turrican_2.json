@@ -183,8 +183,8 @@
   "engine_col": "turrican_2 (turrican_2.md)",
   "build": "96724201",
   "software": "1.2: Enhanced colours (a menu choice, off by default) from the owner's painted sheet: 370 painted pictures, 7 palette slices; 1.0's build with them in lockstep with all 11 recordings (180,710 frames) and the route, 34,886,213 sprite pixels against the painted pictures, 0 wrong; the default stays 1.1's byte for byte (96724201). 1.1: no tape messages with the fix on (17 changes against 1.0's, 5,680 message frames skipped, the state after each equal), Steady speed (a menu choice, 6,600 updates equal to the default's); the cheat with the fix on and off; JNext pace of the default and of Enhanced -0.12% to +0.05%; flicker clean. NXC 1.2.",
-  "hardware": "KS3 (System/Next 26.11a): the 0.9 test (worlds 1-2) played by the owner 2026-11-29, good; worlds 3-5 emulators only",
-  "next": "NXC 1.2 test in the owner's folder (Enhanced colours on the menu). Next: the owner's play of 1.2; the 25 direct playfield graphics on the sheet stay unpainted (ULA).",
+  "hardware": "KS3 (System/Next 26.11a): the 0.9 test (worlds 1-2) played by the owner 2026-11-29, good; worlds 3-5 emulators only; 1.1 and 1.2 checked by the owner in OverSpec (2026-11-29, 2026-11-30), good",
+  "next": "Published as jattree/nxc Turrican II 1.2 (02350d6; checked by the owner in OverSpec 2026-11-30, good). Open: 1.2 on a Spectrum Next; the 25 direct playfield graphics on the sheet stay unpainted (ULA).",
   "evidence": {
    "functional": {
     "level": "integrated",
