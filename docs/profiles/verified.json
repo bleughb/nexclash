@@ -2638,6 +2638,28 @@
     }
    ]
   },
+  "5a2179b4006d7888a1f7f821a4316bf5": {
+   "game": "R-Type",
+   "doc": "r_type.md",
+   "nex": {
+    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+    "loading": "0d89f7d7f57f068dd627187a39574f3a"
+   },
+   "proof": "not differential",
+   "variants": [
+    {
+     "record": "r_type",
+     "game": "R-Type",
+     "doc": "r_type.md",
+     "args": [],
+     "proof": "not differential",
+     "nex": {
+      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+      "loading": "0d89f7d7f57f068dd627187a39574f3a"
+     }
+    }
+   ]
+  },
   "4c98b980b1726af545fccc99665ef29b": {
    "game": "Rainbow Islands (128K, Z80N)",
    "doc": "rainbow_z80n.md",
