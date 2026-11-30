@@ -149,6 +149,7 @@ ENGINES = [
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
     ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
+    ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
     ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
     ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
 ]

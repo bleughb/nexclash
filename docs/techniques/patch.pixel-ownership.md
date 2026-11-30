@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.pixel-ownership",
-  "revision": 2,
+  "revision": 3,
   "kind": "patch",
   "title": "Keep pixel owners through destructive draws and screen saves",
   "question": "How can sprites follow a game that overwrites parts of figures or saves them with the scenery?",
@@ -27,19 +27,21 @@ Track an owner and a palette index beside every pixel written by the game's prod
 Scenery has owner zero. Each engine supplies actor identities, source colours, mask
 polarity, address layout and the game's transfer order.
 
-**Assumptions.** The starting ownership is known or can be replayed from a known start.
-The engine can identify each writer, including printers, clears and copies.
+**Cheap form.** A tile showing exactly the ULA picture can hide on any later write (games/cabal.md, Round 5).
 
-**Validation gap.** Host reconstruction and runtime publication have separate checks.
-A correct ownership map alone gives no evidence about on-screen freshness or pace.
+**Assumptions.** The starting ownership is known or replayable, and the engine identifies
+every writer, printers, clears and copies included.
+
+**Validation gap.** A correct ownership map says nothing about on-screen freshness or pace:
+check runtime publication separately.
 
 ## Recognise
-A blank plot restores saved pixels. An OR claims ink even when the destination was
-already lit. A save contains ink from more than one producer.
+A blank plot restores saved pixels. An OR claims ink over an already lit destination. A
+save holds ink from several producers.
 
 ## Probe and stop
-Trace the mask and image before composition. Trace both ends of every transfer. Include
-the same-colour overlap, partial erase and a save made with a figure still visible.
+Trace the mask and image before composition and both ends of every transfer. Include the
+same-colour overlap, partial erase and a save made with a figure visible.
 Stop the proof if the owner or the colour of a visible sample is unknown.
 
 ## Contract
