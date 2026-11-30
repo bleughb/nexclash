@@ -316,12 +316,14 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                        'about %d min. First look: --stop %d.' % (os.path.basename(r), nfr, nfr // 3000, nfr // 3000, FIRST_LOOK))
                 log('survey: WARNING ' + msg)
                 say('- WARNING ' + msg)
-            if nsnap > 1:          # analyse() (the plain build's tail proof) desyncs on autosave snapshots
+            auto = RZ.autosave_snapshots(r)
+            if auto:               # analyse() (the plain build's tail proof) desyncs on autosave snapshots
                 r2 = os.path.join(out, os.path.splitext(os.path.basename(r))[0] + '_stripped.rzx')
                 RZ.strip(r, r2)
-            say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (nsnap - 1, os.path.basename(r2))
-                              if nsnap > 1 else 'no autosave snapshots'))
-            rz.append(r2 if nsnap > 1 else r)
+            say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (auto, os.path.basename(r2))
+                              if auto else 'no autosave snapshots' + (
+                                  ' (%d recorder episodes, each from its own snapshot)' % nsnap if nsnap > 1 else '')))
+            rz.append(r2 if auto else r)
         say('')
 
     # plain conversion + boot

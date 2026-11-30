@@ -102,3 +102,9 @@ scripts are in specnext reference/castle_master/build (not shared code). No runt
 | Before | After | Why |
 |---|---|---|
 | patch.ink-rectangle-sprites r1 | r2: the figure's outline cleared on the shown screen after the copy; its test and negative | The owner's KS3 play test: the car see-through (no mask: road lines and other cars showed in its holes) |
+
+## Comando Tracer 1.1 (2026-11-29)
+
+| Before | After | Why |
+|---|---|---|
+| patch.pixel-ownership r1 | r2: the presentation goes off at every exit from the draw loop; failure row and a verification line for it | 1.0 kept the last playfield and its sprites over the GAME OVER box, the score table and the end-of-planet screens: the hooks hid them only at full-screen clears, and no recording reached game over |
