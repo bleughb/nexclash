@@ -92,8 +92,8 @@
   "engine_col": "Direct road and depth-ordered figures (space_harrier.md)",
   "build": "1.0 published. Version 1.1 test copy adds optional Enhanced colours.",
   "software": "1.1 matched 27,239 recorded draws, all 15 stage captures and every 1.0 default output. All 90 timing thirds pass. 59 of 900 short windows exceed 2%.",
-  "hardware": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good",
-  "next": "Owner to play the 1.1 test copy on the Next and review disputed Squilla pixels. Strict short-window timing remains open.",
+  "hardware": "KS3 (System/Next 26.11a): 1.1 Enhanced (second painting pass) played by the owner 2026-11-29, looks good; 1.0 good",
+  "next": "Published as jattree/nxc Space Harrier 1.1 (third pass, erasures only, added after the owner played).",
   "evidence": {
    "functional": {
     "level": "host",
@@ -215,7 +215,7 @@
  "test_copy_1_1": {
   "release": false,
   "rebuild": "python -m nexclash.space_harrier <TOSEC snapshot> --enhanced -o \"Space Harrier.nxc\"",
-  "scope": "Owner\u2019s 18:52 third painting pass, erasures shared across all views and black outlines protected. Rebuild, importer, software replay, display, menu and soak.",
+  "scope": "Owner’s 18:52 third painting pass, erasures shared across all views and black outlines protected. Rebuild, importer, software replay, display, menu and soak.",
   "painting_sha256": "198ad5fc5933614c0c9e5cd4a640773e5ca0a9fdc10e2c45b5c2462d601ffd0b",
   "nxc_sha256": "b1987aca69345e05a959553a1efa41007eb2320280a2f405fac4e242b560e510",
   "nxc_md5": "aeb3332772432e09463eeb15de219233",
