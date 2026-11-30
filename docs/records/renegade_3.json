@@ -1,0 +1,206 @@
+{
+ "name": "renegade_3",
+ "order": 290,
+ "game": "Renegade III - The Final Chapter",
+ "doc": "renegade_3.md",
+ "engine": "renegade_3",
+ "representative": true,
+ "reference": "renegade_3",
+ "inputs": {
+  "snapshot": {
+   "name": "renegade_3.z80",
+   "md5": "c74603710b5b034e7b1529249b37c2fe",
+   "path": "renegade_3/renegade_3.z80",
+   "note": "The recording's own start (renegade3.rzx's embedded snapshot): the menu, PC $6064 inside the interrupt routine; game code and data equal to the SpeedLock 4 and TAP loads"
+  },
+  "recordings": [
+   {
+    "name": "renegade3.rzx",
+    "md5": "738a8107fca790ffe274b54fe074caf1",
+    "path": "renegade_3/renegade3.rzx",
+    "role": "SPIN 0.5, human: the menu, all four zones, every zone-complete card, the ending"
+   },
+   {
+    "name": "renegade3-gameover.rzx",
+    "md5": "af511c489158450fdb78c021f8dd1840",
+    "path": "renegade_3/renegade3-gameover.rzx",
+    "role": "Machine-played from the start: no input until four lives are lost, GAME OVER, the hi-score table, the menu, a second game"
+   },
+   {
+    "name": "renegade3-timeup.rzx",
+    "md5": "6b00e2146e2967b69a6b8d87ecb77d38",
+    "path": "renegade_3/renegade3-timeup.rzx",
+    "role": "Machine-played from renegade3.rzx frame 30,000 with the clock poked to 0:05 in its snapshot: OUT OF TIME, GAME OVER, the hi-score name entry, the table, the menu, a second game"
+   }
+  ]
+ },
+ "modules": [
+  "renegade_3"
+ ],
+ "own_modules": [
+  "renegade_3"
+ ],
+ "data": [
+  "asm/renegade_3_hooks.asm",
+  "docs/profiles/renegade_3.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "renegade3.rzx",
+   "renegade3-gameover.rzx",
+   "renegade3-timeup.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "Each recording replayed; at every hooked call the original and the build run to the same end (Next model: MMU pages, alt ROM images, Z80N, sprite ports, a line clock): registers with R, memory, MMU, speed and stack; at every copy the figure model rebuilds the original's composed buffer from the restored one, the sprite layer equals the model's opaque pixels in the kind's colours and the ULA play area the restored buffer. Unit cases (sites, trainer bytes, four incoming speeds, the clear with 128 sprites, the start zones, no free pattern slot) and five negative controls."
+ },
+ "outputs": {
+  "plain": {
+   "file": "renegade_3.nex",
+   "md5": "f1aaee79a6bcb508e3767abeef964bde"
+  },
+  "sprites": {
+   "file": "renegade_3_sprites.nex",
+   "md5": "9b3ca9a109f460fad4365f343da94780"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Renegade III - The Final Chapter",
+  "engine_col": "renegade_3 (renegade_3.md)",
+  "build": "9b3ca9a1",
+  "software": "Three recordings (menu, all four zones and the ending; game over; out of time with the hi-score entry): every sprite pixel against the figure model, the ULA, memory and registers with R at every hooked event; JNext pace by the copy's measured time",
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc Renegade III 1.0 (b924050; checked by the owner in OverSpec 2026-11-30, good; the proposed colours approved). Open: 1.0 on a Spectrum Next; the people blend into the castle walls (same grey); the reference files into specnext (held while specnext is public)."
+ },
+ "checks": [
+  "asm2profile:renegade_3"
+ ],
+ "techniques": [
+  {
+   "application": "renegade_3.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "The copy at 28 MHz in a window with the original copy's measured time; the early restore held out of it",
+   "phases": []
+  },
+  {
+   "application": "renegade_3.r",
+   "id": "patch.preserve-r",
+   "revision": 2,
+   "target": "Every hook leaves R as the original; the early restore's M1s handed to the loop top",
+   "phases": []
+  },
+  {
+   "application": "renegade_3.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "e_copy latches the caller's speed; the restore and the wait run at it",
+   "phases": []
+  },
+  {
+   "application": "renegade_3.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "No frame sync: the update is its work; the copy is a constant ~101,000 T in JNext",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/renegade_3.md#design"
+   ],
+   "coverage": "JNext: the original's copy timed by probes at $87AD and $87B0 over 40 updates; update-locked runs of the build against the plain control",
+   "result": "No frame sync; the copy is constant work (99,800-104,300 T in JNext with interrupts and contention). A window over the commit and the copy waits for that time; the restore moved before the copy is held out of it."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/renegade_3.md#facts"
+   ],
+   "coverage": "scan --writers of the buffer over all 58,440 frames",
+   "result": "Only the figure blits (background under the figure) and the copy read the buffer; no gameplay pixel test."
+  },
+  "decision": "Run the game's own restore before its copy so the ULA gets scenery only; sprites from the draw list and object records at the copy; the restore's registers and M1s handed to the loop top.",
+  "next_experiment": "Play on a physical Next: figures over every zone's scenery, flips, deaths, game over, the ending, speed and music against the original."
+ },
+ "results": [
+  {
+   "application": "renegade_3.r",
+   "check": "state.rzx-differential",
+   "scope": "Three recordings, every hooked event: sprite pixels against the figure model, ULA, memory, registers with R",
+   "evidence": "games/renegade_3.md#results",
+   "status": "pass",
+   "build": "9b3ca9a1"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/renegade_3_hooks.asm": "77abf1e69cfdd00d",
+   "docs/profiles/renegade_3.json": "231fe6b67a2c80a3",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "c8106f04a4c63ece",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/renegade_3.py": "a4cc3b92a2abc34d",
+   "nexclash/renegade_3_verify.py": "cec27dbcfdde80e7",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "a600a6bc6a80b168",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/renegade_3_hooks.asm": "77abf1e69cfdd00d",
+   "docs/profiles/renegade_3.json": "231fe6b67a2c80a3",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "c8106f04a4c63ece",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/renegade_3.py": "a4cc3b92a2abc34d",
+   "nexclash/renegade_3_verify.py": "cec27dbcfdde80e7",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "a600a6bc6a80b168",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ }
+}

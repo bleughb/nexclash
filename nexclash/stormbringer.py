@@ -44,7 +44,14 @@ SITES = [  # (addr, original, kind, symbol)
     (0x9334, '210000', 'c3', 'e_wp'),
     (0x6FC8, 'cd7894', 'cd', 'e_ov'),
 ]
-DATA_SITES = [(0xA829, 0x05, 0x65), (0x68A8, 0x01, 0x00)]
+# PLAYER ATTRIBUTE: 23705 = 1 (UPDATE) paints each figure's colour into the scenery cells it covers (Knight 0xA8DD,
+# characters 0x7187, objects 0x94DB); 0 (IGNORE) leaves the cells alone. Knight Tyme starts at 0; Stormbringer starts
+# at 1 (0x6806 LD A,1 at load, and the snapshot holds 1), so 1.0-1.2 kept the option menu's LD A,1 (0x68A7) as the
+# only change and the scenery took the figures' colours (owner, 2026-11-29). The build holds IGNORE: menu, load and the
+# stored value. The verifier's original holds it too (the game's own IGNORE mode is the reference).
+OPTION_SITES = [(0x68A8, 0x01, 0x00), (0x6807, 0x01, 0x00), (23705, 0x01, 0x00)]
+PAINTERS = {0xA8DD: 'Knight', 0xA93A: 'Knight (cells put back)', 0x7187: 'character', 0x94DB: 'object'}
+DATA_SITES = [(0xA829, 0x05, 0x65)] + OPTION_SITES
 TABLE_CHECK = ((38938, bytes.fromhex('041b0414')),)      # first entry of the window table (Stormbringer's own windows)
 SCREEN_PIX = (0x4000, 0x5800)
 GTAB = 0xC0F8
@@ -146,7 +153,7 @@ def store_pages(colours):
 class StormbringerPatch:
     name = 'Stormbringer figures -> hardware sprites (alt ROM stubs, page 26 at slot 4, plots undone, room copy clean)'
 
-    def __init__(self, prof=None, colours=None, rom_code=None, page_code=None, outline=True, sites=None, data_sites=None,
+    def __init__(self, prof=None, colours=None, rom_code=None, page_code=None, outline=False, sites=None, data_sites=None,
                  crew=None):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -259,7 +266,7 @@ def outline_of(ink):
     return (CBLACK, True) if ink & 7 == 7 else (CWHITE, False)
 
 
-def figure_pixels(get, g, m, wb, h, attr, outline=True, colours=None):
+def figure_pixels(get, g, m, wb, h, attr, outline=False, colours=None):
     """{(x, y) relative to the figure's box: index}; x, y from -1. Ink in the figure's colour, the game's knocked-out
     paper black, then a one-pixel ring: white, or black on the ink of a white figure (the mask is its halo)."""
     ink = ink_index(attr)
@@ -463,7 +470,7 @@ def use_game(path):
     return _CREW['tiles']
 
 
-def expected_layer(get, plots, kn, colours=None, outline=True):
+def expected_layer(get, plots, kn, colours=None, outline=False):
     """Plots in plot order (kind 0 char, 1 object; idx, row, col, attr), then the Knight: {(x, y): index}, and a code per
     pixel: 'i' ink, 'k' knocked-out black, 'r' ring over nothing, 'R' ring over a lower figure."""
     lay, code = {}, {'rings': set()}
@@ -622,13 +629,23 @@ class _Ports:
         self.ins = []
         self.i = 0
         self.bad = 0
+        self.extra = 0
+        self.last = {}
 
     def read_port(self, registers, port):
         if port == 0x253B and self.ns is not None and self.ns.sel is not None:
             return self.ns.nr_read()        # a hook reading NR 7 (HLIB_SPEED_IN): no recorded input consumed
         if self.i < len(self.ins):
             self.i += 1
+            self.last[port] = self.ins[self.i - 1]
             return self.ins[self.i - 1]
+        if port & 0xFF == 0xFE:
+            # The recordings were made in UPDATE; held at IGNORE the game does less per frame, so in a few frames its
+            # own key reads (0x6BA7, 0xB20B-0xB22F) land before the frame ends instead of after (sb_rooms only: 256
+            # reads in 8,820 frames).
+            # They get the keyboard row as last recorded (the ISR's scan of the same row), the same in both machines.
+            self.extra += 1
+            return self.last.get(port, 255)
         self.bad += 1
         return 255
 
@@ -814,6 +831,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=4, colour
         if patch.prof.get('overlay') and patch.crew is None:
             patch.set_crew(crew_tiles(snap, patch.prof))
         so = game_machine(snap)
+        for a, old, new in OPTION_SITES:            # the original in its own IGNORE mode, as the build holds it
+            so.memory[a] = new
         po = _Ports(so, snap)
         so.set_tracer(po)
         err = []
@@ -890,6 +909,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=4, colour
                         c['crew overlays'] += 1
                         if len(ex['crew overlay frames']) < 20:
                             ex['crew overlay frames'].append(st['frame'])
+            elif pc in PAINTERS:
+                # PLAYER ATTRIBUTE UPDATE: the game is about to write a figure's colour into the scenery cells
+                fail('a figure paints its colour into the scenery', PAINTERS[pc], hex(mp[23705]))
             elif pc == 0x6E1B or pc == 0x9334:
                 plots.clear()
                 c['room builds' if pc == 0x6E1B else 'wipes'] += 1
@@ -959,7 +981,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=4, colour
                     fc -= 2 if o in (0xCB, 0xED) else 1
             st['r0'] = r0
             return pc
-        WATCH = site_set | {0x9122, 0x717A, 0x94CD}
+        WATCH = site_set | {0x9122, 0x717A, 0x94CD} | set(PAINTERS)
 
         def compare_memory():
             bad = []
@@ -1094,6 +1116,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, every=4, colour
             if po.bad or pp.bad:
                 fail('port reads ran out', po.bad, pp.bad)
                 po.bad = pp.bad = 0
+            if po.extra or pp.extra:
+                if po.extra != pp.extra:
+                    fail('key reads past the recorded frame differ between the machines', po.extra, pp.extra)
+                c['key reads past the recorded frame (IGNORE replay of UPDATE recordings; last recorded row)'] += po.extra
+                po.extra = pp.extra = 0
             for e in err:
                 if e[0] == 'read of ROM 0' and len(e) > 2 and e[2] in (0xC10D, 0xC114) and e[3] & 7 == 1:
                     c['star map reads of ROM 0 (bank 1 code; alt image 0)'] += 1
@@ -1187,7 +1214,7 @@ def loaded_palette(nrlog):
     return out[:16]
 
 
-def build(z80, out, name, say=print, outline=True):
+def build(z80, out, name, say=print, outline=False):
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
@@ -1195,7 +1222,7 @@ def build(z80, out, name, say=print, outline=True):
     bad = boot_check(plain, z80)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
     patch = StormbringerPatch(outline=outline)
-    spr = os.path.join(out, name + ('_sprites.nex' if outline else '_noring_sprites.nex'))
+    spr = os.path.join(out, name + ('_ring_sprites.nex' if outline else '_sprites.nex'))
     zt.convert(z80, spr, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, StormbringerPatch(outline=outline))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300]))
@@ -1205,7 +1232,8 @@ def build(z80, out, name, say=print, outline=True):
 
 
 # Negatives that must fail for their own reason: a control that breaks something else proves nothing about it.
-NEG_EXPECT = {'speed not restored': 'MMU / speed not restored!', 'speed given back as 3.5 MHz': 'MMU / speed not restored!'}
+NEG_EXPECT = {'speed not restored': 'MMU / speed not restored!', 'speed given back as 3.5 MHz': 'MMU / speed not restored!',
+              'figures paint the scenery (1.2 build)': 'a figure paints its colour into the scenery!'}
 
 
 def _neg_fails(name, c):
@@ -1256,7 +1284,9 @@ def negative_patches():
         rom_mod(name, f)
 
     # 1 the blit shows the composed box: the original's byte kept
-    out.append(('Knight blit from the composed box', StormbringerPatch(colours={}, data_sites=[DATA_SITES[1]])))
+    out.append(('Knight blit from the composed box', StormbringerPatch(colours={}, data_sites=OPTION_SITES)))
+    # 1b 1.0-1.2: only the option menu's LD A,1 changed; the game starts with UPDATE and paints the scenery
+    out.append(('figures paint the scenery (1.2 build)', StormbringerPatch(colours={}, data_sites=DATA_SITES[:2])))
     # 2 stub leaves DE as the clean blit left it
     rep_rom('DE not put back after the Knight blit', bytes.fromhex('11655D'), bytes.fromhex('000000'), 'e_kn2')
     # 3 A not put back
@@ -1269,8 +1299,8 @@ def negative_patches():
     rep_page('wrong ink index', bytes.fromhex('C608'), bytes.fromhex('C607'), 'setcol')
     # 7 black paper transparent: game mask dropped
     rep_page('knocked-out paper not black', bytes.fromhex('3E08'), bytes.fromhex('3E00'), 'build')
-    # 8 no outline pass
-    rep_page('outline flag ignored', bytes.fromhex('3A0A80B7C8'), bytes.fromhex('3A0A80AFC9'), 'build')
+    # A broken hook ignores the off flag and draws the old ring.
+    rep_page('white ring restored', bytes.fromhex('3A0A80B7C8'), bytes.fromhex('3A0A80B700'), 'build')
     # 9 wrong X
     rep_page('Knight X off by one', bytes.fromhex('111F0019'), bytes.fromhex('11200019'), 'c_kn')
     # 10 room figures not cleared on a new room
@@ -1435,7 +1465,7 @@ def unit_tests(patch, states, negatives=()):
                 exp = {}
                 g = lambda a_: m[a_]
                 gg, mm = gfx_of(g, idx)
-                for (x, y), v in figure_pixels(g, gg, mm, 2, 32 if kind == 0 else 16, a, True, p.colours).items():
+                for (x, y), v in figure_pixels(g, gg, mm, 2, 32 if kind == 0 else 16, a, p.outline, p.colours).items():
                     exp[(col * 8 + x, row * 8 + y)] = v
                 lay = {}
                 sav = ns.attr[KSLOT:]

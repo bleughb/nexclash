@@ -1,0 +1,31 @@
+{
+ "id": "lesson.store-to-load-neutralise",
+ "kind": "method",
+ "claim": "When a figure plotter's few stores feed only the copier, turn each store into a load of the same address (LD (IY+d),A 0x77 -> LD A,(IY+d) 0x7E): same T-states and contention, nothing written, no scratch buffer.",
+ "limit": "Only when the stored register is dead after the store and nothing but the copier reads the target.",
+ "evidence": [
+  {
+   "game": "games/rick_dangerous.md",
+   "text": "Seven stores of the masked draw turned into loads; the composite cells keep the scenery; whole-recording lockstep replay and JNext pace +0.00%.",
+   "quote": "Turning the masked draw's seven stores into loads of the same",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "facts": {
+  "draw": "cell-copier"
+ },
+ "next_check": "A verifier can count writes by the plotter's store instructions in the patched build (must be zero).",
+ "words": [
+  "store",
+  "load",
+  "opcode",
+  "plotter",
+  "scratch",
+  "composite",
+  "neutralise"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

@@ -317,6 +317,9 @@ def variant(wd, smooth=0, bd=0, neg=None):
     fill, v210 = _altrom_fill_v210(SETUP, G.ALTPG, 0x2000, 0x2000 + len(code))
     open(os.path.join(wd, 'altfill.bin'), 'wb').write(fill)
     if not bd:
+        # Backdrops uses page 81. Both sides of a menu toggle need the same bank list,
+        # even when the smaller outline-free pattern table ends before bank 40.
+        pages.setdefault(81, bytes(8192))
         setup, _ = assemble('new_zealand_story_setup.asm', 'setup', {}, wd)
         return pages, info, code, syms, _with_v210(setup, v210)
     from . import new_zealand_story_backdrops as BD
@@ -385,6 +388,50 @@ class Patch:
         snap.banks[7] = self.pages[14] + self.pages[15]
 
 
+def check_figure_programs(nex, directory):
+    """Compare every sprite program in a finished NEX with the source figure, including transparent space."""
+    from . import new_zealand_story_paint as G
+    from .recolour import banks
+    from struct import unpack_from
+
+    image = banks(nex)
+    def page(number):
+        start = (number % 2) * 8192
+        return image[number // 2][start:start + 8192]
+
+    table = page(G.ALTPG)
+    cases = pixels = 0
+    for set_id, name, frame in G.frame_list():
+        mem = G.memory(name)
+        for mirror in (0, 1):
+            expected, desc = G.figure_indices(mem, frame, name, mirror, outline=False)
+            expected = expected or {}
+            width = desc['w'] * 8
+            hot = width - desc['hx'] if mirror else desc['hx']
+            origin = 2 * ((hot + 1) // 2)
+            pos = directory - 0x2000 + 4 * G.dir_index(set_id, frame, mirror)
+            prog, offset, count = unpack_from('<BHB', table, pos)
+            program = page(prog)
+            actual = {}
+            for part in range(count):
+                dx, dy, pattern, attr, hy = unpack_from('<hbHBB', program, offset + 7 * part)
+                if (attr >> 4, bool(attr & 8), hy) != (G.palette_plan()[0][name, frame], bool(mirror), desc['hy']):
+                    raise ValueError('sprite attributes differ for %s frame %d' % (name, frame))
+                data = page(G.PTBASE + pattern // 64)
+                start = 128 * (pattern % 64)
+                for y in range(16):
+                    for x in range(16):
+                        byte = data[start + 8 * y + x // 2]
+                        colour = (byte if x % 2 else byte >> 4) & 15
+                        if colour:
+                            actual[dx + origin + (15 - x if mirror else x), dy + y] = colour
+            if actual != expected:
+                raise ValueError('sprite pixels differ for %s frame %d mirror %d' % (name, frame, mirror))
+            cases += 1
+            pixels += len(actual)
+    return cases, pixels
+
+
 def build(z80, tapes, out, name, say, variants=VARIANTS):
     """Every variant from the start state z80 and the tape files (in order) -> {key: path}. ValueError on the wrong
     tapes or start state."""
@@ -417,6 +464,9 @@ def build(z80, tapes, out, name, say, variants=VARIANTS):
             p = os.path.join(out, '%s_%s.nex' % (name, key))
             with _stage1_tail():
                 z80tonex.convert(z80, p, None, patch=Patch(pages, syms, setup, s1banks, s1stub), quiet=True)
+            with open(p, 'rb') as built:
+                cases, pixels = check_figure_programs(built.read(), syms['DIRT'])
+            say('Figures   : %s, %d sprite programs, %d opaque pixels match the outline-free source' % (key, cases, pixels))
             res[key] = p
             say('%-10s: %s  %s  (hooks %d bytes%s)' % (
                 {'sprites': 'Sprites', 'smooth': 'Smooth', 'backdrops': 'Backdrops'}.get(key, 'Both'), os.path.basename(p),
@@ -446,8 +496,8 @@ def auto(a, z80, name, out, say):
     if getattr(a, 'rzx', None):
         say('Verify    : not run: this engine has no RZX verifier; the proof is the run-folder replay suite '
             '(games/new_zealand_story.md "Evidence"), which these byte-identical builds inherit')
-    say('Unit      : none in this engine (see Verify)')
-    say('Result    : BUILT (byte-for-byte builds; no differential verification in this run)')
+    say('Unit      : every packed figure and mirror matches the source art on every build')
+    say('Result    : BUILT (all figure programs checked; no gameplay replay in this run)')
     return True
 
 

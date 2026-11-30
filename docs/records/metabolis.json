@@ -1,0 +1,238 @@
+{
+ "name": "metabolis",
+ "order": 299,
+ "game": "Metabolis",
+ "doc": "metabolis.md",
+ "engine": "metabolis",
+ "representative": true,
+ "reference": "metabolis",
+ "inputs": {
+  "snapshot": {
+   "name": "metabolis.z80",
+   "path": "metabolis/Metabolis (1985)(Gremlin Graphics Software).z80",
+   "md5": "3ed7616a0f06647a0a97e0027291d897",
+   "note": "TOSEC Metabolis (1985)(Gremlin Graphics Software).z80, the target of the published nxc 1.0 (its IM 1 stack returns to the title wipe at E8A9)"
+  },
+  "recordings": [
+   {
+    "name": "metabolis.scr",
+    "path": "metabolis/metabolis.scr",
+    "md5": "2aa792ea0cd7ab9e16cd47402caf48db",
+    "role": "the tape's loading screen beside the snapshot (metabolis.LOAD_SCREEN), not a recording: the TAP's 6,912-byte screen from file offset 180"
+   },
+   {
+    "name": "metabolis.rzx",
+    "path": "metabolis/metabolis.rzx",
+    "md5": "cf63bd37e8b6e3e3eeac42ed31528849",
+    "role": "the archive recording, 32,428 frames from the BASIC loader, zero desyncs; its own start is metabolis-rzx-start.z80; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-rzx-start.z80",
+    "path": "metabolis/metabolis-rzx-start.z80",
+    "md5": "2e60d9c35a83857a4d6c0781522954e5",
+    "role": "metabolis.rzx's embedded snapshot; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-title-start.z80",
+    "path": "metabolis/metabolis-title-start.z80",
+    "md5": "84dc18c09112b2b5ea0b0c41d9b91800",
+    "role": "the target resumed after its title wipe at E75C (the private diagnostic start); not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-attract.rzx",
+    "path": "metabolis/metabolis-attract.rzx",
+    "md5": "b7f5d60529229c1b24f7d6779946888e",
+    "role": "the original title with no input, 2,089 frames (its own start); not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-wizard-exit.rzx",
+    "path": "metabolis/metabolis-wizard-exit.rzx",
+    "md5": "c1485b5f7dc1100d7aa25f469b119a56",
+    "role": "archive frame 4,063 with Q+O, 76 frames: the wizard erase at D9DB; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-wizard-exit-start.z80",
+    "path": "metabolis/metabolis-wizard-exit-start.z80",
+    "md5": "b103942ff2ef0f249990e093839dec87",
+    "role": "metabolis-wizard-exit.rzx's start; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-contact.rzx",
+    "path": "metabolis/metabolis-contact.rzx",
+    "md5": "1a500c69e65d76eb158b96d2322d2b09",
+    "role": "archive frame 16,870, no input, 125 frames: C7DA after contact; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-contact-start.z80",
+    "path": "metabolis/metabolis-contact-start.z80",
+    "md5": "388268db8d2de934ef939ad0caa1d17d",
+    "role": "metabolis-contact.rzx's start; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-rising.rzx",
+    "path": "metabolis/metabolis-rising.rzx",
+    "md5": "112b3a1341373e156d981d941656a137",
+    "role": "archive frame 20,714, no input, 605 frames: F19F with a modified row count; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-rising-start.z80",
+    "path": "metabolis/metabolis-rising-start.z80",
+    "md5": "8e16208fd9667a5978156884c91b9eb2",
+    "role": "metabolis-rising.rzx's start; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-pickup.rzx",
+    "path": "metabolis/metabolis-pickup.rzx",
+    "md5": "eea1b47321b161a9ff62cb539d1133e2",
+    "role": "archive frame 17,944, O for 184 frames, 429 frames: C9D9 and C9EF in room 60; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "metabolis-pickup-start.z80",
+    "path": "metabolis/metabolis-pickup-start.z80",
+    "md5": "bd119febce7f3dec3258ef0b360e40ac",
+    "role": "metabolis-pickup.rzx's start; not replayed by selftest (no toolkit verifier)"
+   },
+   {
+    "name": "Metabolis (1985)(Gremlin Graphics Software).tap",
+    "path": "metabolis/Metabolis (1985)(Gremlin Graphics Software).tap",
+    "md5": "847624804c9cd25ef7fc5e8c901fd722",
+    "role": "the TOSEC tape: the source of metabolis.scr and of the game block compared with the target"
+   },
+   {
+    "name": "Metabolis (1985)(Gremlin Graphics Software).pok",
+    "path": "metabolis/Metabolis (1985)(Gremlin Graphics Software).pok",
+    "md5": "2b2405862cca23f8aee6ca0921e0efd9",
+    "role": "the archive POKE (Immunity at D7A2), dropped: games/metabolis.md#trainers"
+   }
+  ]
+ },
+ "modules": [
+  "metabolis"
+ ],
+ "own_modules": [
+  "metabolis"
+ ],
+ "data": [
+  "asm/metabolis_hooks.asm",
+  "asm/metabolis_effects.inc",
+  "asm/metabolis_irq.inc",
+  "asm/metabolis_masks.inc",
+  "asm/metabolis_title_mix.inc",
+  "docs/profiles/metabolis.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": null,
+ "outputs": {
+  "sprites": {
+   "file": "metabolis_sprites.nex",
+   "md5": "f120facd7d0b2f40f9a58765a0dba0e0"
+  },
+  "sprites_loading": {
+   "file": "metabolis_sprites_loading.nex",
+   "md5": "276d0146b6bdf48f1e581b20336392e1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Metabolis",
+  "engine_col": "metabolis (metabolis.md)",
+  "build": "nxc 1.0 from main byte for byte: metabolis_sprites_loading.nex (276d0146); without the loading screen metabolis_sprites.nex (f120facd, round 10's TOSEC build)",
+  "software": "pilot (games/metabolis.md round 10): overlaps zero wrong but 4 samples at one platform crossing, wipes, boot, pace -0.01% (worst window +0.21%), flicker, 15-minute soak, four trainer builds; toolkit auto: boot check, unit tests, 3/3 negative controls",
+  "hardware": "1.0 played by the owner on a ZX Spectrum Next (KS3), 2026-11-29: good",
+  "next": "Published as jattree/nxc Metabolis 1.0 (36f4d3c). Open: the 4 wrong samples at archive cut 22,438; the pilot's checks into the toolkit verify; the reference files into specnext."
+ },
+ "checks": [
+  "asm2profile:metabolis"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/metabolis.md#round-10",
+    "games/metabolis.md#round-6"
+   ],
+   "coverage": "600 update-locked updates against the original; 104 complete pickup updates at the D3D1 wait",
+   "result": "the next interrupt is 23,836 to 54,712 T after the wait; the build runs -0.01% overall, worst 20-update window +0.21%, longest interrupt gap 39.9 ms in both"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/metabolis.md#feasibility"
+   ],
+   "coverage": "the full archive and five supplemental recordings, 35,752 frames, 5,110 placement reads",
+   "result": "the game reads its painted attributes for placement and brightness, so the display and the game-read colours are separate (attribute shadow); the XOR plot stays"
+  },
+  "decision": "figures as sprites over the original scenery with an attribute shadow for the game's reads; no white outline",
+  "next_experiment": "the platform crossing at archive cut 22,438: zero wrong composed samples, then the pilot's boundary checks ported as metabolis.verify"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/metabolis_effects.inc": "1ad1c6acdefd68da",
+   "asm/metabolis_hooks.asm": "4a6878161d42c21e",
+   "asm/metabolis_irq.inc": "2a41fa3aaedbd1d9",
+   "asm/metabolis_masks.inc": "c883ef924d5c390c",
+   "asm/metabolis_title_mix.inc": "8127ff66f917c42a",
+   "docs/profiles/metabolis.json": "b12dd410011dd6b0",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "2cf22a06b034c1b9",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hard_drivin.py": "e619062ee0f0ac97",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/lunar_jetman.py": "86879dffe649f5bb",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/metabolis.py": "3af0c253d4c11cd0",
+   "nexclash/nextboot.py": "bbb5fd5bfad56c9b",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "8995696e8be2dd1c",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ }
+}

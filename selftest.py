@@ -317,6 +317,28 @@ def _rebuild_reworks(rec, d, lines, z80, env):
         bad += _run(_rework_cmd(z80, x, 'rebuild', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'rebuild rework %s:' % x['name'])
         bad += _boot_ok(_report(ro, _xname(rec, x)), lines, '%s rework %s' % (rec['name'], x['name']))
+        bad += rework_recolour_guard(rec, x, ro, lines)
+    return bad
+
+
+def rework_recolour_guard(rec, x, out, lines):
+    """An engine whose recolour reads an opt-in rework's build (RECOLOUR 'rework', 'rework_outputs': the Dizzy series'
+    Enhanced sets, whose colours are a private input read back from the build): the map read back reproduces the build,
+    and the build recoloured to every pixel's default comes back with it (nexclash/recolour.guard_rework)."""
+    from nexclash import recolour as rc
+    mod = rc.engines().get(rec['name'])
+    if not mod or mod.RECOLOUR.get('rework') != x['name']:
+        return 0
+    bad = 0
+    for key in mod.RECOLOUR['rework_outputs']:
+        p = os.path.join(out, x['outputs'][key]['file'])
+        if not os.path.exists(p):
+            lines.append('FAIL %s rework %s recolour: %s not built' % (rec['name'], x['name'], os.path.basename(p)))
+            bad += 1
+            continue
+        ok, info = rc.guard_rework(open(p, 'rb').read(), mod)
+        lines.append('%-4s %s rework %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], x['name'], key, info))
+        bad += not ok
     return bad
 
 
@@ -347,8 +369,8 @@ def recolour_guard(rec, out, lines, cmd, d):
     from nexclash import recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
-    if not mod:
-        return 0
+    if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
+        return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')
     os.makedirs(bo, exist_ok=True)
     empty = os.path.join(d, 'empty_colours.json')
@@ -513,6 +535,10 @@ def run_one(rec, action, src, work, human):
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
     if action == 'reverify' and rec.get('verify'):
+        for item in rec['verify'].get('files', []):
+            why = _stage_one(item, src, d)
+            if why:
+                return rec, action, bad, lines, why
         bad += reverify(rec, d, lines, human)
     else:
         action = 'rebuild'                      # no verify recipe: only a rebuild was proven
@@ -991,6 +1017,12 @@ def tools_check(src):
             print('SKIP tools: play checks in JNext (no jnext or no $NEXCLASH_JNEXT_CARD)')
         from nexclash import survey
         from types import SimpleNamespace
+        flags = bytearray(0x10000)
+        flags[0xD9D5] = memscan.EXEC
+        flags[0xE37D] = memscan.READ
+        ok('survey: nearby 48K upper RAM execution counts, data reads and ambiguous 128K banks do not',
+           survey._code_ran_near(flags, 0xD9DB, False) and not survey._code_ran_near(flags, 0xE37D, False)
+           and not survey._code_ran_near(flags, 0xD9DB, True), '48K figure call at D9DB')
         tracker = survey.PlotTracker()
         memory, registers = [0] * 65536, [0] * 29
         memory[0x8000:0x8003] = [0xCD, 0, 0x81]

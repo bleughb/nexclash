@@ -40,7 +40,10 @@
   "machine",
   "rzx",
   "dizzy6",
-  "yolk128"
+  "yolk128",
+  "dizzy_series",
+  "tid128_colour",
+  "sprites"
  ],
  "own_modules": [
   "dizzy6",
@@ -97,10 +100,10 @@
  "status": {
   "title": "Prince of the Yolkfolk (Dizzy 6)",
   "engine_col": "tid_mirror (prince_of_the_yolkfolk.md)",
-  "build": "Dizzy6_sprites.nex f491e1f6 (slot1)",
-  "software": "verified (try1.rzx + mirror selftest)",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "hardware test; mirror-room RZX"
+  "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
+  "software": "verified (try1.rzx + mirror selftest); 1.3 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped)",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, fine",
+  "next": "Published as jattree/nxc 1.3 (b907388; checked by the owner in OverSpec 2026-11-30, fine). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints. Mirror-room RZX still open."
  },
  "checked": {
   "deps": {
@@ -211,7 +214,8 @@
      "yolk128_walk1.rzx",
      "yolk128_walk2.rzx",
      "yolk128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v13 (the published .nxc 1.3 default)"
    },
    "outputs": {
     "plain": {
@@ -226,6 +230,169 @@
    "proof": "5 recordings of the 128K release on rework v128 (bot walks: mirror1 6,013 / mirror2 6,330 frames in room 40 'DOUBLE TROUBLE!' through the game's own room skip, walk1-3 12,008 / 12,015 / 12,163 frames from the start): every hook event identical: 8,182 player plots (8,779 sprite pictures pixel-perfect), 8,686 erases, 18,603 ISR, 130 wipes and 90 boxes hiding Dizzy, 1,022 mirror plots and 989 mirror erases (the original routine on the patched-screen model against the copy); mirror1, mirror2, walk2 IDENTICAL; walk1 and walk3 FAILED on 5 of 171,382 pixel tests (cells 0x48C5 / 0x4DC6 in the start room, PC 0x9B78 / 0x9B7D), where the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (Dean's 48K build has the same design); 2 player plots in mirror1 differ only in register B (the original plots over the mirrored Dizzy's pixels), dead by a 20,000-instruction run with either value; 8 negative controls detected; clock matrix 7 hook sites x 4 incoming clocks = 28 cases PASS, a forced 3.5 MHz exit detected; ROM paths pass; start-up tail never read before written; R never read; hook stack low water 0x9C5F (code ends 0x9C32)",
    "note": "Jon Attree's Prince of the Yolkfolk 128K rework (2026-11-06): engine yolk128 (engines.py: the 128K snapshot), Dean's tid_mirror build (build.TidPatch altrom, dizzy6.layout / relocated_copy: used, not copied) on the 128K release so the AY music plays; whole alt ROM image 1 with his hooks at 0x386E and the mirror copy at 0x2000; the mirror erase through NEXTREG 0x51,24 (RAM page 24, the alt ROM's copy source); tail in the undo buffer 0x5C00; printer buffer put back after NEXLOAD; plot hook at 28 MHz, incoming speed restored; a 128K TID verifier with the mirror events. Recordings: bot walks on SkoolKit's C simulator (the mirror ones poke the game's room-skip flag 0x77C2 = 0 into their first snapshot). Packaged as a v1.0 .nxc candidate (pilot runs/dean_prince_of_the_yolkfolk). games/prince_of_the_yolkfolk.md.",
    "status": "partial"
+  },
+  {
+   "name": "v13",
+   "version": "1.3",
+   "snapshot": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+     "md5": "292c1b1ca9f78dac32045533c9ba5361",
+     "path": "prince_of_the_yolkfolk/Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80"
+    },
+    {
+     "name": "yolk128_mirror1.rzx",
+     "md5": "799703ff63220929af245dbbcf75aeea",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror1.rzx"
+    },
+    {
+     "name": "yolk128_mirror2.rzx",
+     "md5": "08eed9332c80ee1a05c65a9222a33195",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror2.rzx"
+    },
+    {
+     "name": "yolk128_walk1.rzx",
+     "md5": "c9fbe93155bdbcdd8985057c88638e12",
+     "path": "prince_of_the_yolkfolk/yolk128_walk1.rzx"
+    },
+    {
+     "name": "yolk128_walk2.rzx",
+     "md5": "2310ad59c3765fb38bbeb2fb17705ed2",
+     "path": "prince_of_the_yolkfolk/yolk128_walk2.rzx"
+    },
+    {
+     "name": "yolk128_walk3.rzx",
+     "md5": "2cf991742abda5d53090066658407881",
+     "path": "prince_of_the_yolkfolk/yolk128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "yolk128",
+     "base": "Dean's tid_mirror build (dizzy6.py: build.TidPatch + the mirror copy)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E and the mirror copy at 0x2000 in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; the mirror erase through a slot-1 map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "yolk128_mirror1.rzx",
+     "yolk128_mirror2.rzx",
+     "yolk128_walk1.rzx",
+     "yolk128_walk2.rzx",
+     "yolk128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].nex",
+     "md5": "60a5a9ebaaa317c09cc74a8c1662b364"
+    },
+    "sprites": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
+     "md5": "27ac649017af927ae7b0d77aabb2b252"
+    }
+   },
+   "proof": "5 recordings of the 128K release (the bot walks and Double Trouble walks of rework v128) on rework v13: every hook event against the original (plots, mirror plots and erases, ISR hides, wipes, boxes), the negative controls, the clock matrix, ROM paths and the start-up tail (the 5 pixel tests of rework v128 as there); the series default: Dizzy bright white, the build otherwise rework v128's",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): the default set with Dizzy bright white (sprite palette index 2 = 0xFF) as the original draws him, where Dean's set-up wrote 0xB6 grey. Hooks, patterns and game bytes as rework v128. games/prince_of_the_yolkfolk.md.",
+   "status": "partial",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1"
+   }
+  },
+  {
+   "name": "v13_enhanced",
+   "version": "1.3",
+   "snapshot": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+     "md5": "292c1b1ca9f78dac32045533c9ba5361",
+     "path": "prince_of_the_yolkfolk/Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80"
+    },
+    {
+     "name": "yolk128_mirror1.rzx",
+     "md5": "799703ff63220929af245dbbcf75aeea",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror1.rzx"
+    },
+    {
+     "name": "yolk128_mirror2.rzx",
+     "md5": "08eed9332c80ee1a05c65a9222a33195",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror2.rzx"
+    },
+    {
+     "name": "yolk128_walk1.rzx",
+     "md5": "c9fbe93155bdbcdd8985057c88638e12",
+     "path": "prince_of_the_yolkfolk/yolk128_walk1.rzx"
+    },
+    {
+     "name": "yolk128_walk2.rzx",
+     "md5": "2310ad59c3765fb38bbeb2fb17705ed2",
+     "path": "prince_of_the_yolkfolk/yolk128_walk2.rzx"
+    },
+    {
+     "name": "yolk128_walk3.rzx",
+     "md5": "2cf991742abda5d53090066658407881",
+     "path": "prince_of_the_yolkfolk/yolk128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "yolk128",
+     "base": "Dean's tid_mirror build (dizzy6.py: build.TidPatch + the mirror copy)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E and the mirror copy at 0x2000 in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; the mirror erase through a slot-1 map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "yolk128_mirror1.rzx",
+     "yolk128_mirror2.rzx",
+     "yolk128_walk1.rzx",
+     "yolk128_walk2.rzx",
+     "yolk128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
+     "md5": "e82c498b45233124d592870edd6e6304"
+    }
+   },
+   "proof": "5 recordings of the 128K release on rework v13_enhanced: every hook event against the original (plots, mirror plots and erases, ISR hides, wipes, boxes), the negative controls, the clock matrix, ROM paths and the start-up tail (the 5 pixel tests of rework v128 as there); Enhanced: every opaque pixel of every frame read back from the built patterns, table and palette against the carried colours (dizzy_series.check); the mirrored Dizzy of Double Trouble stays on the screen",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: all 39 frames byte-identical to Treasure Island's, carried whole. The colour source is a private input, never committed. games/prince_of_the_yolkfolk.md.",
+   "status": "partial",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   }
   }
  ]
 }

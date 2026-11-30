@@ -1,0 +1,220 @@
+{
+ "game": "cauldron_2",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "8c6aaadb35bb9811ea5ecf0a4d4325bf",
+  "rzx": [
+   "af6ab07c3967fd824266bb497c59ad94"
+  ],
+  "args": [
+   65951,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 65952,
+ "model": "several routines draw to the screen directly",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 62290,
+ "source_buffers": {},
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "cauldron2-start.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 57194,
+   "role": "plotter",
+   "pixel_bytes": 2614618,
+   "attr_bytes": 203022,
+   "block_copy_bytes": 0,
+   "calls": 38462,
+   "T_median": 4267,
+   "fingerprint": {
+    "n": 81,
+    "full": "a6268f5cfc",
+    "win": [
+     "0013050966",
+     "073e4fd165",
+     "07cd93f32e",
+     "09f41eba74",
+     "0dc8169908",
+     "0f64b3fbc1",
+     "1743213a56",
+     "1b625fde46",
+     "1bbdf2d485",
+     "2bb5ac21c1",
+     "2fa2ab9520",
+     "33712cf114",
+     "350687f070",
+     "3897978fd4",
+     "3d2e1a939b",
+     "3e39d0de36",
+     "3e69ad91da",
+     "3fad9e885f",
+     "3feb4653e1",
+     "430a0427ac",
+     "4395ff4375",
+     "473a026ec9",
+     "4b41014533",
+     "51001b5307",
+     "512084757b",
+     "598789c3cc",
+     "5e2f68370a",
+     "5e34af6d0a",
+     "6008d7dbeb",
+     "6840aecf2c",
+     "6c9a253641",
+     "7834343edd",
+     "7a7e5dd68e",
+     "7b43bf70d9",
+     "83855573dc",
+     "843112396e",
+     "84a2c82e74",
+     "886c7aa966",
+     "9c529e41c0",
+     "9df7385815",
+     "9e55b60727",
+     "9e8b938f92",
+     "a14f7ebe52",
+     "a5975c8c64",
+     "a5de5723f4",
+     "a819831c10",
+     "a8c8b6510a",
+     "af4e332e46",
+     "b297404867",
+     "b5970e8c58",
+     "bc4dfef314",
+     "bda4fd77d4",
+     "be0c206fa3",
+     "bf7f75ccac",
+     "c05b58dde2",
+     "c0b4cd1aa3",
+     "c1cf2238ac",
+     "c4fdae2665",
+     "cc58058fd0",
+     "ccd459b4f3",
+     "cd70c0842e",
+     "cf36ea4964",
+     "d1ec45d92a",
+     "d486ed1fc4",
+     "da10196a58",
+     "e23e77a760",
+     "e2ebbb32f9",
+     "e69ae4d940",
+     "e7801f5cd6",
+     "ebf59885ab",
+     "ef8d51c76b",
+     "efb437500b",
+     "f344afc395",
+     "f652caa343",
+     "f70c4ab0ee",
+     "fb4d979ae0"
+    ]
+   },
+   "callers": 10
+  },
+  {
+   "routine": 54464,
+   "role": "plotter",
+   "pixel_bytes": 1738288,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 217318,
+   "T_median": 579,
+   "fingerprint": {
+    "n": 27,
+    "full": "db586ec00f",
+    "win": [
+     "2cccd9db79",
+     "2fd35fa997",
+     "3d7b2e3719",
+     "4342b6dbe4",
+     "51d0855bdd",
+     "731c4e4ec8",
+     "7588a0a653",
+     "77c971f3ed",
+     "7d8c052744",
+     "83fb6a8def",
+     "8c8c3980f4",
+     "a0e851f326",
+     "a1e750ecc6",
+     "a8cbf8ae0f",
+     "a8f8ea9f38",
+     "c4b60f1e27",
+     "d8418ec80e",
+     "dcd5d0c244",
+     "e5e7c2604f",
+     "ee4f7fa7e9",
+     "f5e361b120",
+     "f67512dfca"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 57058,
+   "role": "plotter",
+   "pixel_bytes": 1430428,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 77766,
+   "T_median": 5702,
+   "fingerprint": {
+    "n": 9,
+    "full": "12930ce768",
+    "win": [
+     "6640d65b54",
+     "722e6dd5df",
+     "7bc2378fbd",
+     "e2adfc0dae"
+    ]
+   },
+   "callers": 6
+  },
+  {
+   "routine": 54499,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 213120,
+   "block_copy_bytes": 213120,
+   "calls": 333,
+   "T_median": 54831,
+   "fingerprint": {
+    "n": 7,
+    "full": "69257fc013",
+    "win": [
+     "6ed388abfc",
+     "7cde9707cc"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 54213,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 212480,
+   "block_copy_bytes": 212148,
+   "calls": 333,
+   "T_median": 46840,
+   "fingerprint": {
+    "n": 8,
+    "full": "adf8700018",
+    "win": [
+     "2d41cb31c9",
+     "7eabdd91fa",
+     "d0b84a875d"
+    ]
+   },
+   "callers": 2
+  }
+ ]
+}

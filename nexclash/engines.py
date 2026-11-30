@@ -15,10 +15,16 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
+    ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken
+    ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites
+    ('seymour', 'is_seymour', None),                                     # Seymour Goes to Hollywood (128K), packed tape start
+    ('super_tank_simulator', 'is_super_tank_simulator', None),    # Super Tank Simulator (48K), tape target
+    ('bravestarr', 'is_bravestarr', None),
+    ('heartbroken', 'is_heartbroken', None),
     ('comando_tracer', 'is_comando_tracer', None),
     ('north_star', 'is_north_star', None),
     ('batman', 'is_batman', None),                                      # Batman (Ocean, 48K), original picture
-    ('heartbroken', 'is_heartbroken', None),
     ('road_runner', 'is_road_runner', None),
     ('cisco_heat', 'is_cisco_heat', None),                               # Cisco Heat (128K), smooth engine
     ('winter_sports', 'is_winter_sports', None),                        # Winter Sports (48K), six tape events embedded; plain build
@@ -35,7 +41,7 @@ ENGINES = [
     ('underwurlde', 'is_underwurlde', None),                              # Underwurlde (48K)
     ('martianoids', 'is_martianoids', None),                            # Martianoids (48K)
     ('gng', 'is_gng', None),                                            # Ghosts 'n Goblins (48K)
-    ('quazatron', 'is_quazatron', None),                                  # Quazatron colour (48K): opt-in, unproven (NEXCLASH_REWORK=quazatron)
+    ('quazatron', 'is_quazatron', None),                                  # Quazatron (48K): monochrome base, Colour set (nxc 1.5)
     ('rainbow_z80n_sky', 'is_rainbow_sky', None),                          # Rainbow Islands sky fix: opt-in rework of rainbow_z80n (NEXCLASH_REWORK)
     ('nodes_of_yesod', 'is_nodes_of_yesod', None),
     ('arc_of_yesod', 'is_arc_of_yesod', None),
@@ -114,6 +120,7 @@ ENGINES = [
     ('auf_wiedersehen_monty', 'is_auf_wiedersehen_monty', None),          # Auf Wiedersehen Monty (128K): figures as sprites
     ('wanted_monty_mole', 'is_wanted_monty_mole', None),                    # Wanted! Monty Mole (48K)
     ('monty_is_innocent', 'is_monty_is_innocent', None),                  # Monty is Innocent (48K): figures as sprites
+    ('moley_christmas', 'is_moley_christmas', None),                      # Moley Christmas (48K)
     ('atom_ant', 'is_atom_ant', None),                                    # Atom Ant (128K tape form): default and Enhanced
     ('silkworm', 'is_silkworm', None),                                    # Silkworm (128K): default and Enhanced
     ('ruff_and_reddy', 'is_ruff_and_reddy', None),                        # Ruff and Reddy (128K): default and Enhanced
@@ -123,6 +130,7 @@ ENGINES = [
     ('comando_quatro', 'is_comando_quatro', None),                        # Comando Quatro (48K): figures on Layer 2
     ('gunrunner', 'is_gunrunner', None),                                  # Gunrunner (48K): default and Enhanced
     ('scooby_doo', 'is_scooby_doo', None),                                # Scooby Doo in the Castle Mystery (48K): default, Enhanced (local set)
+    ('trantor', 'is_trantor', None),                                  # Trantor (48K Go!)
     ('booty', 'is_booty', None),                                          # Booty (48K): default and Enhanced
     ('page_pharaoh', 'is_page', None),                                    # Page and the Curse of the Pharaoh (48K): default and Enhanced
     ('mad_mix_2', 'is_mad_mix_2', None),                                  # Mad Mix 2 (128K): default, Enhanced stages 1-3 (local table)
@@ -143,8 +151,18 @@ ENGINES = [
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
+    ('rick_dangerous', 'is_rick_dangerous', None),                        # Rick Dangerous (the 128K run)
+    ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
     ('match_day_2', 'is_match_day_2', None),                              # Match Day II (48K): every figure as sprites
+    ('renegade_3', 'is_renegade_3', None),                                # Renegade III - The Final Chapter (128K)
+    ('cauldron_2', 'is_cauldron_2', None),                                # Cauldron II (48K): sprites over the XOR figures
+    ('cabal', 'is_cabal', None),                                          # Cabal (128K): every moving figure a sprite
+    ('dynamite_dan_2', 'is_dynamite_dan_2', None),                        # Dynamite Dan II (48K): Dan as sprites
+    ('impossamole', 'is_impossamole', None),                              # Impossamole (128K tape entry): glyph cells as sprites
+    ('r_type', 'is_r_type', None),                                        # R-Type (128K): Layer 2 scroll, sprites, glide, intro (not verified)
+    ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
+    ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
 ]
 
 

@@ -400,6 +400,28 @@
     }
    ]
   },
+  "54806bd3eb71452ae2342a5d034ac015": {
+   "game": "BraveStarr",
+   "doc": "bravestarr.md",
+   "nex": {
+    "plain": "501885aeb33805e4ad66ec9b77cd38da",
+    "sprites": "be574f299977ab6a30192e916d35136b"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bravestarr",
+     "game": "BraveStarr",
+     "doc": "bravestarr.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "501885aeb33805e4ad66ec9b77cd38da",
+      "sprites": "be574f299977ab6a30192e916d35136b"
+     }
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -454,6 +476,30 @@
     }
    ]
   },
+  "567b14cb6be3b9cd0c30bdacbb2be0c0": {
+   "game": "Cabal",
+   "doc": "cabal.md",
+   "nex": {
+    "plain": "12002c3743a4637350f6cda2bcdaba20",
+    "sprites": "d4740a396f58db366d358833d3d0738c",
+    "loading": "61d34110ff8426f76c9ba9bf709002ef"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cabal",
+     "game": "Cabal",
+     "doc": "cabal.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "12002c3743a4637350f6cda2bcdaba20",
+      "sprites": "d4740a396f58db366d358833d3d0738c",
+      "loading": "61d34110ff8426f76c9ba9bf709002ef"
+     }
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",
@@ -472,6 +518,28 @@
      "nex": {
       "plain": "b2de3ca3afe037e39e95d3050cb2d197",
       "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
+     }
+    }
+   ]
+  },
+  "8c6aaadb35bb9811ea5ecf0a4d4325bf": {
+   "game": "Cauldron II: The Pumpkin Strikes Back",
+   "doc": "cauldron_2.md",
+   "nex": {
+    "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+    "sprites": "7a506fdcc4c5de00f6523009fd58f313"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "cauldron_2",
+     "game": "Cauldron II: The Pumpkin Strikes Back",
+     "doc": "cauldron_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
+      "sprites": "7a506fdcc4c5de00f6523009fd58f313"
      }
     }
    ]
@@ -687,7 +755,7 @@
    "doc": "cyclone.md",
    "nex": {
     "plain": "0497202d81162430984beb99d2903794",
-    "sprites": "75110dbddf06df41baad6f8d3ca81905"
+    "sprites": "3df74d9cf0af961091deac17c7cb2594"
    },
    "proof": "differential",
    "variants": [
@@ -699,7 +767,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0497202d81162430984beb99d2903794",
-      "sprites": "75110dbddf06df41baad6f8d3ca81905"
+      "sprites": "3df74d9cf0af961091deac17c7cb2594"
      }
     }
    ]
@@ -735,7 +803,7 @@
       "--altrom-fill",
       "whole"
      ],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework series (the published .nxc 1.4))",
      "nex": {
       "plain": "7714c95e4d1c43d37f7b7e292770274a",
       "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
@@ -747,6 +815,29 @@
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
+    },
+    {
+     "record": "dizzy1 rework series",
+     "game": "Dizzy: The Ultimate Cartoon Adventure",
+     "doc": "dizzy_ultimate_cartoon_adventure.md",
+     "args": [
+      "--altrom-fill",
+      "whole"
+     ],
+     "proof": "differential",
+     "nex": {
+      "plain": "7714c95e4d1c43d37f7b7e292770274a",
+      "sprites": "90e4ce0e37bdd1f9f542dd4066450172",
+      "enhanced": "38650f5b7ab5d180e6095aca396cb003",
+      "sprites_loading": "ae15c5dd8e030291febaf13a20a7d1a5",
+      "enhanced_loading": "be4033172f6e3f53888598b35f836397"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+     }
     }
    ]
   },
@@ -757,17 +848,48 @@
     "plain": "11d43878aaea551e4ddc10f76a6b5b38",
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
-   "proof": "differential",
+   "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
    "variants": [
     {
      "record": "dizzy5",
      "game": "Spellbound Dizzy (Dizzy V)",
      "doc": "spellbound_dizzy.md",
      "args": [],
-     "proof": "differential",
+     "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
      "nex": {
       "plain": "11d43878aaea551e4ddc10f76a6b5b38",
       "sprites": "3c676bbdae0b762d244240c14da11110"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "25562eb845a32c3eee27abacafb19621"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_WHITE": "1"
+     }
+    },
+    {
+     "record": "dizzy5 rework v11_enhanced",
+     "game": "Spellbound Dizzy (Dizzy V)",
+     "doc": "spellbound_dizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "sprites": "572dced2b61fdf043c2171452879faa3"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+      "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
      }
     }
    ]
@@ -864,6 +986,28 @@
      "rework": true,
      "env": {
       "NEXCLASH_REWORK": "dynamite_dan_v14"
+     }
+    }
+   ]
+  },
+  "f2e0362acd3fc5df433c4de7c80ece22": {
+   "game": "Dynamite Dan II",
+   "doc": "dynamite_dan_2.md",
+   "nex": {
+    "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
+    "sprites": "970de29cb522cc0f003d2002f24ef766"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "dynamite_dan_2",
+     "game": "Dynamite Dan II",
+     "doc": "dynamite_dan_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
+      "sprites": "970de29cb522cc0f003d2002f24ef766"
      }
     }
    ]
@@ -1436,6 +1580,32 @@
     }
    ]
   },
+  "b5570016396fc2ec823da33a2a095ba3": {
+   "game": "Herbert's Dummy Run",
+   "doc": "herbert.md",
+   "nex": {
+    "sprites": "78f48913cb93258ef6289255f4e85bd9",
+    "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
+    "enhanced": "d845854b1012156d78c6c366de822f09",
+    "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
+   },
+   "proof": "rebuild only",
+   "variants": [
+    {
+     "record": "herberts_dummy_run",
+     "game": "Herbert's Dummy Run",
+     "doc": "herbert.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "78f48913cb93258ef6289255f4e85bd9",
+      "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
+      "enhanced": "d845854b1012156d78c6c366de822f09",
+      "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
+     }
+    }
+   ]
+  },
   "ecfe7da10ba9aa395ae54c44301be1af": {
    "game": "Highway Encounter",
    "doc": "highway_encounter.md",
@@ -1510,6 +1680,28 @@
       "plain": "ac6de2c937b824f92167616d3aad6960",
       "sprites": "3a063dfb187e60010525ea2528dd0985",
       "enhanced": "def27c350118aaee48b4216a3418d6da"
+     }
+    }
+   ]
+  },
+  "87f938a8549d43f723bb63bfd3e9af55": {
+   "game": "Impossamole",
+   "doc": "impossamole.md",
+   "nex": {
+    "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+    "sprites": "5f705c8398ed2c168792661d1b4edf21"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "impossamole",
+     "game": "Impossamole",
+     "doc": "impossamole.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6efa5ef1570236a18b16e36b1ce6d000",
+      "sprites": "5f705c8398ed2c168792661d1b4edf21"
      }
     }
    ]
@@ -1712,7 +1904,7 @@
    "doc": "knight_tyme.md",
    "nex": {
     "plain": "ec43a9c6bd1ac6631ab7c8dde3ee36dd",
-    "sprites": "8baef8197af76204c12356931837daf5"
+    "sprites": "5c8c9d657225adab30cea7a16eea16f6"
    },
    "proof": "differential",
    "variants": [
@@ -1724,7 +1916,27 @@
      "proof": "differential",
      "nex": {
       "plain": "ec43a9c6bd1ac6631ab7c8dde3ee36dd",
-      "sprites": "8baef8197af76204c12356931837daf5"
+      "sprites": "5c8c9d657225adab30cea7a16eea16f6"
+     }
+    }
+   ]
+  },
+  "6a31ea3298d9bd29b14220e631e60811": {
+   "game": "Kosmos",
+   "doc": "kosmos.md",
+   "nex": {
+    "sprites": "10bf37df556fbdd53a92240681f75833"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "kosmos",
+     "game": "Kosmos",
+     "doc": "kosmos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "sprites": "10bf37df556fbdd53a92240681f75833"
      }
     }
    ]
@@ -1952,6 +2164,28 @@
     }
    ]
   },
+  "3ed7616a0f06647a0a97e0027291d897": {
+   "game": "Metabolis",
+   "doc": "metabolis.md",
+   "nex": {
+    "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
+    "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
+   },
+   "proof": "rebuild only",
+   "variants": [
+    {
+     "record": "metabolis",
+     "game": "Metabolis",
+     "doc": "metabolis.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
+      "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
+     }
+    }
+   ]
+  },
   "67bf05d356d51b2b402d88c5f0cdfb21": {
    "game": "Midnight Resistance (128K)",
    "doc": "midnight_resistance.md",
@@ -1970,6 +2204,30 @@
      "nex": {
       "plain": "6d489652889fcfbadb7980c4fe92806e",
       "sprites": "f28fbbc0e861c5aebcfd47b9de583837"
+     }
+    }
+   ]
+  },
+  "3a40c5f27fb88a7f36553d75e059d732": {
+   "game": "Moley Christmas",
+   "doc": "moley_christmas.md",
+   "nex": {
+    "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+    "sprites": "d9d24db1042374a3647a28c55a787774",
+    "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "moley_christmas",
+     "game": "Moley Christmas",
+     "doc": "moley_christmas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
+      "sprites": "d9d24db1042374a3647a28c55a787774",
+      "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
      }
     }
    ]
@@ -2402,6 +2660,28 @@
     }
    ]
   },
+  "5a2179b4006d7888a1f7f821a4316bf5": {
+   "game": "R-Type",
+   "doc": "r_type.md",
+   "nex": {
+    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+    "loading": "0d89f7d7f57f068dd627187a39574f3a"
+   },
+   "proof": "not differential",
+   "variants": [
+    {
+     "record": "r_type",
+     "game": "R-Type",
+     "doc": "r_type.md",
+     "args": [],
+     "proof": "not differential",
+     "nex": {
+      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
+      "loading": "0d89f7d7f57f068dd627187a39574f3a"
+     }
+    }
+   ]
+  },
   "4c98b980b1726af545fccc99665ef29b": {
    "game": "Rainbow Islands (128K, Z80N)",
    "doc": "rainbow_z80n.md",
@@ -2486,7 +2766,7 @@
    "doc": "renegade.md",
    "nex": {
     "plain": "59c50d991f292728f95a59170196959c",
-    "sprites": "10070d06abbc98f25160b119e2f9cc80",
+    "sprites": "99f6d3abbb8f34ff8d6c1d28e6497b53",
     "sprites_nooutline": "99f6d3abbb8f34ff8d6c1d28e6497b53",
     "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
     "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
@@ -2501,10 +2781,54 @@
      "proof": "differential",
      "nex": {
       "plain": "59c50d991f292728f95a59170196959c",
-      "sprites": "10070d06abbc98f25160b119e2f9cc80",
+      "sprites": "99f6d3abbb8f34ff8d6c1d28e6497b53",
       "sprites_nooutline": "99f6d3abbb8f34ff8d6c1d28e6497b53",
       "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
       "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
+     }
+    }
+   ]
+  },
+  "c74603710b5b034e7b1529249b37c2fe": {
+   "game": "Renegade III - The Final Chapter",
+   "doc": "renegade_3.md",
+   "nex": {
+    "plain": "f1aaee79a6bcb508e3767abeef964bde",
+    "sprites": "9b3ca9a109f460fad4365f343da94780"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "renegade_3",
+     "game": "Renegade III - The Final Chapter",
+     "doc": "renegade_3.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f1aaee79a6bcb508e3767abeef964bde",
+      "sprites": "9b3ca9a109f460fad4365f343da94780"
+     }
+    }
+   ]
+  },
+  "9499cb6ba34aae4f4657dd1372f314b7": {
+   "game": "Rick Dangerous",
+   "doc": "rick_dangerous.md",
+   "nex": {
+    "plain": "dbad3abc75a5233b899fd30497c64e4c",
+    "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "rick_dangerous",
+     "game": "Rick Dangerous",
+     "doc": "rick_dangerous.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dbad3abc75a5233b899fd30497c64e4c",
+      "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
      }
     }
    ]
@@ -2631,6 +2955,36 @@
       "loading": "d0cc766ed1cf99af5b4764d4b35008c1",
       "enhanced": "03425207a4562dc6de85cbee19a2434e",
       "enhanced_loading": "66f664b0198e7beef5ec783513ffdbdd"
+     }
+    }
+   ]
+  },
+  "92e6b93668187ff91320c291aa154151": {
+   "game": "Seymour Goes to Hollywood",
+   "doc": "seymour.md",
+   "nex": {
+    "plain": "930993a3e01a22e7ef6f0348086ac201",
+    "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+    "loading": "d6515946456b408a635866f6cecaf019",
+    "option_orig": "05d7a642038dda59603a14fdc1496193",
+    "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+    "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "seymour",
+     "game": "Seymour Goes to Hollywood",
+     "doc": "seymour.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "930993a3e01a22e7ef6f0348086ac201",
+      "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
+      "loading": "d6515946456b408a635866f6cecaf019",
+      "option_orig": "05d7a642038dda59603a14fdc1496193",
+      "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
+      "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
      }
     }
    ]
@@ -2830,8 +3184,8 @@
    "doc": "spellbound_magic_knight.md",
    "nex": {
     "plain": "a3a71c4bc642afb58842e368ebf64682",
-    "sprites": "9e1cf675b59a4c1f555b0870d414818b",
-    "enhanced": "1fa636cdb0c2c2a1f36a2a29eb880b42"
+    "sprites": "9c89ad385253830e0e073e3ed782a002",
+    "enhanced": "0e325f510a58f5b366faffb759ec18ec"
    },
    "proof": "differential",
    "variants": [
@@ -2843,8 +3197,8 @@
      "proof": "differential",
      "nex": {
       "plain": "a3a71c4bc642afb58842e368ebf64682",
-      "sprites": "9e1cf675b59a4c1f555b0870d414818b",
-      "enhanced": "1fa636cdb0c2c2a1f36a2a29eb880b42"
+      "sprites": "9c89ad385253830e0e073e3ed782a002",
+      "enhanced": "0e325f510a58f5b366faffb759ec18ec"
      }
     }
    ]
@@ -2878,7 +3232,7 @@
    "doc": "stormbringer.md",
    "nex": {
     "plain": "74f64c674eda981e940da907018aa9b2",
-    "sprites": "218f92e530c6c658f37e51d6c24ce641"
+    "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
    },
    "proof": "differential",
    "variants": [
@@ -2890,7 +3244,39 @@
      "proof": "differential",
      "nex": {
       "plain": "74f64c674eda981e940da907018aa9b2",
-      "sprites": "218f92e530c6c658f37e51d6c24ce641"
+      "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
+     }
+    }
+   ]
+  },
+  "4043b03c0cd83a6efc95f597393f4873": {
+   "game": "Super Tank Simulator",
+   "doc": "super_tank_simulator.md",
+   "nex": {
+    "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+    "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+    "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+    "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+    "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+    "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+    "option_level2": "89325a0687863f61889a30f271d54065"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "super_tank_simulator",
+     "game": "Super Tank Simulator",
+     "doc": "super_tank_simulator.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4a2b31422108212c9c0a6913d9dd9d27",
+      "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
+      "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
+      "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
+      "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
+      "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
+      "option_level2": "89325a0687863f61889a30f271d54065"
      }
     }
    ]
@@ -2963,7 +3349,7 @@
    "doc": "three_weeks.md",
    "nex": {
     "plain": "40e4041f450f383f993cb1b230d403f2",
-    "sprites": "c2f5da785e7019deaefffc79fbe56b61",
+    "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
     "enhanced": "0c7ca78122a257696323d86e90170957"
    },
    "proof": "differential",
@@ -2976,8 +3362,32 @@
      "proof": "differential",
      "nex": {
       "plain": "40e4041f450f383f993cb1b230d403f2",
-      "sprites": "c2f5da785e7019deaefffc79fbe56b61",
+      "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     }
+    }
+   ]
+  },
+  "50c665e674e5831125889f5e89ff2eec": {
+   "game": "Trantor - The Last Stormtrooper",
+   "doc": "trantor.md",
+   "nex": {
+    "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+    "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+    "loading": "ef270e801843d826eac56bf41afbc7d8"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "trantor",
+     "game": "Trantor - The Last Stormtrooper",
+     "doc": "trantor.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
+      "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
+      "loading": "ef270e801843d826eac56bf41afbc7d8"
      }
     }
    ]
