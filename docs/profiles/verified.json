@@ -1873,6 +1873,26 @@
     }
    ]
   },
+  "6a31ea3298d9bd29b14220e631e60811": {
+   "game": "Kosmos",
+   "doc": "kosmos.md",
+   "nex": {
+    "sprites": "10bf37df556fbdd53a92240681f75833"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "kosmos",
+     "game": "Kosmos",
+     "doc": "kosmos.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "sprites": "10bf37df556fbdd53a92240681f75833"
+     }
+    }
+   ]
+  },
   "47c265e30f51a9b7eb5c98db6cd994c5": {
    "game": "Lode Runner",
    "doc": "lode_runner.md",

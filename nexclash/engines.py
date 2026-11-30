@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken
     ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites
     ('seymour', 'is_seymour', None),                                     # Seymour Goes to Hollywood (128K), packed tape start
     ('super_tank_simulator', 'is_super_tank_simulator', None),    # Super Tank Simulator (48K), tape target
