@@ -27,9 +27,9 @@
    },
    {
     "name": "Batman_PAINTING_SPRITES.png",
-    "path": "batman/Batman_PAINTING_SPRITES.png",
-    "md5": "3384d2e17dcb67800605c41ad418d0a4",
-    "role": "Owner painting"
+    "path": "batman/1.3/Batman_PAINTING_SPRITES_owner_2026-11-29.png",
+    "md5": "2f28d7ad0108166971b00261ca810c93",
+    "role": "Owner-approved 1.3 painting, 2026-11-29"
    },
    {
     "name": "Batman_PAINTING_SPRITES_layout.json",
@@ -39,14 +39,14 @@
    },
    {
     "name": "batman-target.pictures",
-    "path": "batman/batman-target.pictures",
-    "md5": "fa32d8a928e52d2b3b2be567e5b455a5",
+    "path": "batman/1.3/batman-target.pictures",
+    "md5": "fb47e9a3f292a5beaf90da086f562ccc",
     "role": "Independent update picture hashes for the player recording"
    },
    {
     "name": "batman1.pictures",
-    "path": "batman/batman1.pictures",
-    "md5": "76764d73732c5a4f4c87988e30dd1c60",
+    "path": "batman/1.3/batman1.pictures",
+    "md5": "1b1fbe7bb8a22f0be4a8991c5caf197c",
     "role": "Independent update picture hashes for the archive recording"
    }
   ],
@@ -113,11 +113,11 @@
   },
   "enhanced": {
    "file": "Batman_enhanced.nex",
-   "md5": "fb765ffe9577b778cd31f20fa3f35c28"
+   "md5": "ee705aa07e91ac41faf80a95a4c231e1"
   },
   "enhanced_loading": {
    "file": "Batman_enhanced_loading.nex",
-   "md5": "e93a7c2baec03d320e09d3447dfbfc7f"
+   "md5": "b049a5119e1e195a18c09718165becc3"
   }
  },
  "repro": [],
@@ -179,10 +179,10 @@
  "status": {
   "title": "Batman",
   "engine_col": "batman (batman.md)",
-  "build": "Batman 1.2, original ULA by default, optional painted Layer 2, Ocean tape and two cheats",
-  "software": "Enhanced passes 600 update intervals, flicker and soak. Two recordings cover 23,245 painted pictures. All 16 loader combinations reproduce the expected files.",
-  "hardware": "Owner approved the original display on KS3. Enhanced 1.2 awaits hardware testing.",
-  "next": "Check Enhanced masking, pace and beeper on a physical Next"
+  "build": "Batman 1.3, original display by default, owner-painted Enhanced colours, Ocean tape and two cheats",
+  "software": "The 1.3 artwork is covered by both recorded routes, the 300-frame flicker check and all 16 loader selections.",
+  "hardware": "Owner played 1.2 on a physical Next and reported good results. The 1.3 painting awaits hardware review.",
+  "next": "Review the 1.3 colours on a physical Next"
  },
  "results": [
   {
@@ -213,7 +213,7 @@
    "application": "batman.pace",
    "check": "pace",
    "status": "pass",
-   "scope": "600 intervals, 20-update windows, JNext 1.3.5, batman_play.json, seed 1",
+   "scope": "1.2 renderer, 600 intervals, 20-update windows, JNext 1.3.5, batman_play.json, seed 1",
    "note": "Overall -0.00114%, quiet -0.00348%, busy +0.00006%, worst +0.00061%. Maximum interrupt gap 19.971 ms against 19.973 ms.",
    "evidence": "games/batman.md#batman-12-release-checks"
   },
@@ -223,20 +223,20 @@
    "status": "pass",
    "scope": "300 consecutive frames starting at 1500, batman_play.json, seed 1",
    "note": "Zero one-frame picture transients and zero one-frame attribute changes. Enhanced 63 changes / 75 updates, original 66 / 75.",
-   "evidence": "games/batman.md#batman-12-release-checks"
+   "evidence": "games/batman.md#batman-13-release-checks"
   },
   {
    "check": "painted pictures",
    "status": "pass",
    "scope": "Two full recordings",
-   "note": "23,245 positions, complete Layer 2 and ULA pictures match the independent reference. Wrong palette control fails.",
-   "evidence": "games/batman.md#batman-12-release-checks",
+   "note": "Compare room, XYZ, Layer 2 enable, palette, Layer 2 indices and ULA at all 23,245 updates against the 1.3 painting.",
+   "evidence": "games/batman.md#batman-13-release-checks",
    "application": "batman.plots"
   },
   {
    "check": "soak",
    "status": "pass",
-   "scope": "Three 15-minute soaks per look, keyboard and Kempston, seeds 1 and 2",
+   "scope": "1.2 renderer, Three 15-minute soaks per look, keyboard and Kempston, seeds 1 and 2",
    "note": "Enhanced finished all 45,000 frames in each run with no freeze, loop or crash. The two Kempston runs sampled 1307 and 1338 distinct Enhanced pictures. The original logged repeated sequences in its four-tick wait.",
    "evidence": "games/batman.md#batman-12-release-checks",
    "application": "batman.pace"
@@ -246,7 +246,7 @@
    "status": "pass",
    "scope": "Ocean tape, simulated 1 MB Next",
    "note": "All 16 menu combinations produced the expected files. Four original-display builds match the approved NXC byte for byte.",
-   "evidence": "games/batman.md#batman-12-release-checks",
+   "evidence": "games/batman.md#batman-13-release-checks",
    "application": "batman.screen"
   }
  ],
@@ -286,7 +286,7 @@
    "docs/profiles/batman.json": "e0de89bcb9b2a6dc",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/batman.py": "ddc6f3bd01645fa0",
+   "nexclash/batman.py": "ea7b1bd9e1f7945d",
    "nexclash/batman_art.py": "d352e97708e63a2d",
    "nexclash/batman_layer2.py": "65fe98966fc05102",
    "nexclash/batman_replay.py": "2343e62a4f33005d",
@@ -323,10 +323,10 @@
    "tools/probes/batman_replay.c": "a45f0da2d9410224",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "4c94661d042fdbd4",
+   "recipe": "d721bb82a4c9ce09",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "verified": {
   "deps": {
@@ -334,7 +334,7 @@
    "docs/profiles/batman.json": "e0de89bcb9b2a6dc",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/batman.py": "ddc6f3bd01645fa0",
+   "nexclash/batman.py": "ea7b1bd9e1f7945d",
    "nexclash/batman_art.py": "d352e97708e63a2d",
    "nexclash/batman_layer2.py": "65fe98966fc05102",
    "nexclash/batman_replay.py": "2343e62a4f33005d",
@@ -371,10 +371,10 @@
    "tools/probes/batman_replay.c": "a45f0da2d9410224",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "4c94661d042fdbd4",
+   "recipe": "d721bb82a4c9ce09",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-28"
+  "date": "2026-11-29"
  },
  "checks": [
   "asm2profile:batman"

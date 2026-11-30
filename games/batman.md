@@ -2,7 +2,7 @@
 
 ## Next session
 
-The owner approved the original-display tape package on KS3. Batman 1.2 adds the owner's painting as an optional Enhanced colour set. The checkout renderer passes the toolkit pace, flicker and soak checks. The next hardware check is to launch 1.2 from the NXC menu on the owner's Next and compare busy rooms, masking and beeper sound in both looks.
+The owner played 1.2 on his Next and reported good results. Batman 1.3 adds the approved painting for enemies, equipment, Batcraft parts and room fixtures. Open the 1.3 test NXC with Next compatibility on and press 4 for Enhanced colours. The next hardware check is the new painting in play.
 
 ## Intake and build target
 
@@ -104,9 +104,7 @@ JNext 1.3.5, seed 1, docs/profiles/batman_play.json, 600 update intervals. The c
 
 A separate OverSpec replay supplied inputs in archive read order and summed the actual frame lengths. Across 23,115 matching positions, elapsed time differed by +0.00645%. Its largest 20-update window (9001 to 9020) took 1.77716 s against 1.73722 s, or +2.299%. Enhanced entered that window two video frames earlier and left it in the same video frame as the original. The documented release gate above uses input keyed to updates.
 
-Enhanced completed the 15-minute keyboard soak without a freeze, loop or crash. Both runs visited the game and its menus. The original control logged one repeated PC sequence. A second 15-minute soak used Kempston directions and Enter to restart. It also found no freeze, loop or crash, with 1,307 distinct Enhanced pictures and 1,372 original pictures out of 1,801 samples per run. The Enhanced contact sheet shows play in several rooms before returning to the key menu.
-
-A third 15-minute soak used both loading-screen builds, Kempston seed 2 and keys to leave Batkeys and restart. Both reached frame 45,000. Enhanced had 1,338 distinct pictures, the original 1,361. Enhanced had no freeze, loop or crash and was in play at the final minute sample. The original logged two repeated sequences in its four-tick wait at 0x663E.
+Three 15-minute Enhanced soaks completed without a freeze, loop or crash. The keyboard run reached play and the menus. The Kempston run sampled 1,307 distinct Enhanced pictures and 1,372 original pictures out of 1,801 each. With the loading screens and restart keys, seed 2 reached frame 45,000 in both looks (1,338 and 1,361 pictures). Enhanced was in play at the last minute sample. The original logged one repeated keyboard sequence and two in its four-tick wait during the restart test.
 
 The 300-frame flicker run (1500-1799) found zero out-of-step frames, vanished figures, one-frame attribute changes or picture transients. Enhanced changed the picture 63 times in 75 updates, the original 66 times. Batman uses Layer 2 and the ULA. The full update-picture comparison covers the painted layer separately.
 
@@ -121,6 +119,22 @@ python -m nexclash.batman --upgrade "$APPROVED_NXC" "$TAPE" Batman.z80 build/Bat
 ```
 
 The assembled NXC loader on a simulated 1 MB Next produced the expected files for all 16 combinations of both trainers, Enhanced and Next compatibility. OverSpec opened the 1.2 NXC from its menu for all eight colour and trainer combinations with compatibility on. The Ocean loading picture and four rooms were captured in both looks.
+
+## Batman 1.3 release checks
+
+The record stages the approved PNG from `batman/1.3/` as `Batman_PAINTING_SPRITES.png` beside the snapshot. Use the build and upgrade commands above with the 1.2 layout and the approved tape NXC. The same reference folder holds the new picture hashes for both recordings.
+
+All 45,680 opaque sheet pixels imported exactly. The 20,342 changed pixels in 82 graphics account for all 40,684 changed NEX bytes, one per orientation. Batman's eight frames, game code, renderer, timing and Ocean loading picture match 1.2.
+
+| 1.3 output | MD5 |
+|---|---|
+| Enhanced NEX | `ee705aa07e91ac41faf80a95a4c231e1` |
+| Enhanced NEX with loading picture | `b049a5119e1e195a18c09718165becc3` |
+| Batman.nxc, 67,957 bytes | `4709ae857db0561196aee7cd0c19d21f` |
+
+The assembled loader rebuilt all 16 selections. OverSpec displayed the Ocean picture while patching. Across 118 archive rooms and all 90 graphics, the painter found zero wrong or stale pixels. The release matched all 23,245 update pictures and positions across both recordings. The 300-frame flicker check found no transients, vanished figures, attribute reversals or out-of-step frames.
+
+From the delivered NXC menu, six native screenshots matched 26,272 opaque sheet pixels on 46 complete placements, including five enemy graphics and two Batcraft parts. Room A740 shows all seven owner edits on equipment 0x32. In room 5C60, six benches each show all 26 edits on fixture 0x59. The debugger selected rooms and recorded player coordinates through the normal room-entry code.
 
 ## Hardware checklist and open work
 
@@ -158,15 +172,8 @@ Techniques: `patch.whole-altrom-image`, `patch.loader-screen-from-game-file`, `d
 
 ## Stage log
 
-- 2026-11-28, stages 0 and 1, about 23 minutes, roughly 90 tool calls, no owner rounds. Investigated the Head Over Heels code for its display target, geometry and boot restoration. Recorded the feasibility blocker and delivered the separately labelled plain diagnostic.
-- 2026-11-28, stages 2 and 3. The maintainer chose the original presentation for 1.0. Both full recordings passed. The 371-second ROM audit found all four used ROM bytes correct on both outputs for each recording. The rebuild and verification were stamped. Delivered the NXC, target, player instructions and four captures for hardware review.
-
-- 2026-11-28, tape target and Enhanced experiment. Verified original-display reconstruction, painted all four graphic tables and measured native room changes and contact. Held Enhanced at the timing check.
-
-- 2026-11-28, live boot animation and render timing. Checked the full recorded route, staged the eight menu combinations and reproduced the fixed-time input divergence at update 644. The owner test copy retains the stamped original-display package.
-
-- 2026-11-28, interrupt and paint timing. Reproduced the 50 earlier differences, matched all 584 walk intervals twice, and traced the first archive timing and controller discrepancies. The Enhanced stamp and owner installation remain pending.
-
-- 2026-11-28, elapsed-time input and pacing. Rebuilt the controller timeline through the final native port read, checked the prototype against the full picture oracle and traced the first archive interval failure. The Enhanced release is held at the timing check.
-
-- 2026-11-28, Batman 1.2 release. The checkout renderer passed the toolkit pace, soak and flicker checks. Full verification matched 23,245 pictures and positions and all four used ROM bytes on both recordings for each build. The rebuild and verification were stamped. Delivered the NXC, Ocean tape, 12 menu and play captures, artwork and player instructions for hardware review.
+- 2026-11-28, stages 0 and 1. Compared the Head Over Heels renderer and boot restoration and delivered the plain diagnostic.
+- 2026-11-28, stages 2 and 3. Stamped the original-display 1.0 package after both recordings and the 371-second ROM audit passed. Delivered four captures.
+- 2026-11-28, tape and Enhanced trials. Verified tape reconstruction, animated boot painting and all 584 walk intervals. Traced the archive timing differences with elapsed-time and recorded-read inputs.
+- 2026-11-28, 1.2. Stamped the painted renderer after the pace, soak, flicker, full replay and ROM checks. Delivered the patch, tape, 12 captures, artwork and player instructions. The owner played this version on his Next and reported good results.
+- 2026-11-29, 1.3. Verified and stamped all four outputs. Delivered the approved painting from the same tape package, with the menu, loading picture and six room captures for hardware review.

@@ -123,7 +123,7 @@ def upgrade_patch(approved, tape_path, start, enhanced_loading, output):
                                nonce=nonce, master=opened.master)
     colour, = [block for block in nxc.blocks(with_set)[1] if block[0] == nxc.BIG_TAG]
     merged = nxc.seal(original[:nxc.CHECK_AT], [*opened[1], colour], opened[0])
-    release = nxc.set_version(merged, tape, '1.2')
+    release = nxc.set_version(merged, tape, '1.3')
     painted = Path(enhanced_loading).read_bytes()
     banks = list(nxc.nex_banks(painted))
     base = 512 + len(nxc.nex_screen(painted)) + banks.index(2) * 16384
@@ -135,7 +135,7 @@ def upgrade_patch(approved, tape_path, start, enhanced_loading, output):
                 expected[base + trainer['address'] - 0x8000] = trainer['value']
         for look, wanted in ((None, nxc.apply(original, game=tape, chosen=chosen)), ('Enhanced', expected)):
             if nxc.apply(release, game=tape, colours=look, chosen=chosen, ram_top=nxc.NEXT_1MB) != wanted:
-                raise ValueError(f'Batman 1.2 does not reproduce {look} with trainers {chosen}')
+                raise ValueError(f'Batman 1.3 does not reproduce {look} with trainers {chosen}')
     Path(output).write_bytes(release)
 
 
