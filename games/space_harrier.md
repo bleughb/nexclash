@@ -10,19 +10,19 @@ To rebuild the 1.1 test package, place the original tape `loading.scr` beside th
 python -m nexclash.space_harrier RETAIL.z80 --enhanced -o "Space Harrier.nxc"
 ```
 
-Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The package and bare Enhanced build have MD5s `f34b5690a784f46d80df0d12008a9894` and `31f48758753436bf58c6b60a3d8705d9`.
+Use the TOSEC snapshot filename from the game record for the distributed patch. With a NEX output, the same command builds the painted game directly. The second-pass NXC and bare Enhanced NEX have MD5s `9ea7a49707382e15c152c5fc0bace5fd` and `dfcd0c1996a975d12a4d428ea07cf514`.
 
-The retail importer reads the original layout, unpainted baseline and dated owner sheet. It writes a profile of changed colour runs and an issue register in sheet coordinates. To reproduce the test profile, use the previous painting as the tie-breaker for conflicting views:
+The importer uses the retail layout, the unpainted baseline and the dated second owner sheet. If views disagree about a shared pixel, it retains the colour in the accepted first-pass painting. The pilot's `pass3/tmp/previous-accepted.png` reconstructs that painting from the first owner sheet, its refusal register and the original readback. To reproduce the checked profile, run the importer with that accepted painting as the prior.
 
 ```sh
-python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png OWNER.png --prior readback.png --report issues.json -o paint.json
+python -m nexclash.space_harrier_paint RETAIL.z80 LAYOUT.json UNPAINTED.png Space_Harrier_PAINTING_SPRITES_owner_2026-11-29b.png --prior previous-accepted.png --report issues.json -o paint.json
 ```
 
-The dated sheet added 3,034 grey marks. The test uses 2,426 as transparent. The importer retained 44 locked black lines and ignored 19 marks outside figure geometry. Another 545 erased appearances conflict with retained colours in other views of the same 469 Squilla texels. These keep the previous agreed colour. Pen zero is transparent in all 11 actor palettes. Opaque black uses a visible pen. The four upper palette banks retain the native glyph colours. Static actor palettes and cached sprite attributes preserve the original ordering and glyph crossings. Both graphics-job and stage invalidation remain active.
+The second painting pass added 6,156 erasures. The test uses 5,882. It retains 20 black outline pixels and the previous colour at 253 conflicting appearances of shared Godarni art. One mark fell outside the figures. The atlas uses 11 of 12 actor palette banks, 3,230 actor patterns and 381 additional glyph patterns, leaving 101 of 3,712 pattern slots free. Pen zero is transparent. Black uses a visible pen. The four upper palettes carry glyph colours.
 
-The 1.1 pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-2.md`, `owner-pixels.txt`, `stage-captures.json` and `CHECKS-2.log`. Every stage capture came through the OverSpec menu with Enhanced selected. Recorded stage checkpoints supply the individual draws. Both the fresh and carried replays matched every one of 1,338,851,328 pixels and 10,094,840 ordered screen reads. On JNext, 150 updates produced 150 picture changes without detected flicker. The retail 15-minute soak finished without a freeze, loop or crash.
+The pilot directory `2026-11-02-nexclash/pilot/runs/space_harrier/enhanced` holds `REPORT-3.md`, `owner-pixels-3.txt`, `pass3/stage-captures.json` and `CHECKS-3.sha256`. Each of the 15 captures starts the OverSpec menu with Enhanced selected and restores a recorded stage at the first draw. All 56,181 visible sheet pixels matched. The full replay checks cover 27,239 draws with carried and with fresh renderer state.
 
-The record's `test_copy_1_1` stamp covers the exact outputs and software evidence. All 30 full 600-update measurements and all 90 thirds stayed within 2% of native timing. In 59 of 900 short windows, the difference exceeded 2%, compared with 48 in 1.0. The slowest was +4.67% in Olisis, updates 441 to 460 on seed 2. The strict short-window release gate and the owner's 1.1 hardware test remain open.
+All 30 long timing runs and the corresponding thirds met the 2% limit. On 58 of 900 short windows, the difference exceeded 2%. The largest slowdown was 4.67% in Olisis, updates 441 to 460 on seed 2. The strict short-window gate and hardware play for this second-pass test copy remain open.
 
 ## Version 1.0 timing history
 
