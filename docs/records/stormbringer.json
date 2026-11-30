@@ -89,7 +89,13 @@
   "engine_col": "stormbringer (stormbringer.md)",
   "build": "1.2b test build: PLAYER ATTRIBUTE held at IGNORE, so figures no longer paint their colour into the scenery (owner's report, 2026-11-29); no added white outline.",
   "software": "Four recordings matched over 62,450 frames against the original in its own IGNORE mode; no figure reached a scenery painter. All 42 figure cases and 18 broken-build controls passed, including the 1.2 build that paints the scenery.",
-  "hardware": "Tang board smoke before release"
+  "hardware": "KS3 (System/Next 26.11a): 1.2 (PLAYER ATTRIBUTE held at IGNORE, no white outline) played by the owner 2026-11-29, good",
+  "evidence": {
+   "hardware": {
+    "level": "played",
+    "scope": "The owner played the 1.2 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:stormbringer"
