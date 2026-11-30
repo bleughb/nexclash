@@ -156,6 +156,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Wanted! Monty Mole (wanted_monty_mole): `wanted_monty_mole.nex` 0d8d704da79d5220664fa54ff19cc1b4, `wanted_monty_mole_sprites.nex` 1de678300cc8c7868bcf469af434dba8; verified 2026-11-28
 - Hysteria (hysteria): `hysteria.nex` b436dd5cdfd05500ea312e5da0c11274, `hysteria_sprites.nex` ddf4d510cdeaf5181584a7b98d370e34, `hysteria_sprites_loading.nex` 9398796031ae499bf3c32e5dbe08e015; verified 2026-11-28
 - Yie Ar Kung-Fu (128K) (yie_ar_kung_fu): `yie_ar_kung_fu.nex` fa391314578494bfd3ec58e784cc8489, `yie_ar_kung_fu_sprites.nex` 8e1c14c4ba53051e47157d93d235a753, `yie_ar_kung_fu_enhanced.nex` 08202f53b44b02d0ea78fc34c67191d2, `yie_ar_kung_fu_sprites_loading.nex` eb58ab251db00cd1ea508b41dc08a2b2, `yie_ar_kung_fu_enhanced_loading.nex` 82ff5e89b13f10a27864405403765741; verified 2026-11-28
+- Super Tank Simulator (super_tank_simulator): `super_tank_simulator.nex` 4a2b31422108212c9c0a6913d9dd9d27, `super_tank_simulator_sprites.nex` 8c0108dbc12e7e94855c4bc95867f67b, `super_tank_simulator_sprites_enhanced.nex` 403f83d1d80148b36e37606ccb7fbb1a, `super_tank_simulator_sprites_scenery.nex` ea4c0b36a2c6ccb4f6fc3a36c2a56de8, `super_tank_simulator_sprites_lives.nex` 755243e54a4b8e056cd6b8c85971c0df, `super_tank_simulator_sprites_immunity.nex` 2ee8c80bc8bec24e3c64f7111e721cc6, `super_tank_simulator_sprites_level2.nex` 89325a0687863f61889a30f271d54065; verified 2026-11-30
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

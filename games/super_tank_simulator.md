@@ -1,17 +1,20 @@
 # Super Tank Simulator (Code Masters, 1989, 48K)
 
-Techniques: `detect.pacing-structure`
+Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect.routine-removal`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.iff-safe-read`, `patch.display-atomic-switch`
 
 ## Next session
-Stage: 0 done, stage 1 (design) next   State: intake and a machine-played recording only; no engine code
-Inputs (private, nexclash-upstream/reference-local/super_tank_simulator): the TOSEC .tap / .tzx / .z80, the archive .pok,
-super_tank_simulator-loaded.z80, super_tank_simulator-start.z80, super_tank_simulator_loading.scr,
-super_tank_simulator-bot.rzx (MD5s below)
-Branch: add-super-tank-simulator   Commit: the maintainer's   Checks: survey run, kb entry; no doccheck of an engine yet
-Pending user answers: the colour question (Colour answer below) and the stage-1 design question
-Start with: the design question; then the removal experiment on the figure plotter's pixel writes
-Read: "Rendering model", "Colour answer", "Design notes" below
-Open: how figure pixels leave the buffer; a longer or human recording (later levels, pickups); Enhanced painting round
+Stage: 4 (hardware)   State: 1.0 built, verified and stamped 2026-11-30; test copy in
+"/home/jon/nxc-test/Super Tank Simulator 1.0 test"; not on hardware
+Inputs (private, nexclash-upstream/reference-local/super_tank_simulator): the TOSEC .tap, the .pok,
+super_tank_simulator-start.z80, super_tank_simulator-loaded.z80, super_tank_simulator_loading.scr,
+super_tank_simulator-bot.rzx, super_tank_simulator-hiscore.rzx (MD5s below); the owner's two painted sheets (their
+MD5s are in docs/profiles/super_tank_simulator_colours.json)
+Branch: add-super-tank-simulator   Commit: the maintainer's   Checks: selftest --game super_tank_simulator --verify
+--stamp, doccheck, JNext pace / flicker / soak
+Pending user answers: none
+Start with: the owner's hardware notes
+Read: "Design", "Build", "Verification", "Hardware checklist" below
+Open: hardware; the painted scenery round (Layer 2, notes below); rapid fire left out (the menu holds 4 toggles)
 
 ## Inputs
 | Private reference file | Bytes | MD5 |
@@ -24,180 +27,250 @@ Open: how figure pixels leave the buffer; a longer or human recording (later lev
 | super_tank_simulator-start.z80: `tap2sna.py --tape-stop 5 --start 24576 TZX`, the BASIC loader at the 62-byte loader's entry | 1,481 | 4043b03c0cd83a6efc95f597393f4873 |
 | super_tank_simulator_loading.scr: the SCREEN$ block (data at .tap offset 191) | 6,912 | 6148a66b5d9c16a4087d4ee69ad1a279 |
 | super_tank_simulator-bot.rzx: 3 episodes, 13,117 frames (the survey analyses 13,120) | 272,205 | 6ae0d00c92975fce993f29ff00adb65e |
+| super_tank_simulator-hiscore.rzx: 1 segment, 2,946 frames (stage 2, run folder scripts/segD.py): from segment B's end with the two POKEs put back and the score set to 1,500 (a test state: the beam found no score past 900 at the fortress), three deaths, GAME OVER, the high-score entry (N, X, C, ENTER), the table, the title, a new game | 616,347 | f0e6ba57de07936261ff6fb0fcbab86e |
 
-## Original release (stage 0 step 1)
-TOSEC holds one release: the 1989 Code Masters tape (no Kixx / Hit Squad / MCM, no [a] [t] [h] [m] flags). The
-.tap and .tzx load to the same memory (24 stack and clock bytes differ). The TOSEC .z80 and the archive's .z80 differ
-from the tape-loaded state in 45 and 43 bytes (stack, BASIC and system variables, interrupt state): both are title-menu
-snapshots of the same code, not a game in progress. The 2011 Super Collection folder holds the same .tap and .tzx
-byte for byte, a .sna, a second .z80 and the .pok.
+## Original release and tape (stage 0)
+TOSEC holds one release, the 1989 Code Masters tape (the .tap and .tzx load the same memory; the TOSEC and archive
+.z80 files are title-menu snapshots of the same code). BASIC `CLEAR 24575: LOAD ""CODE: RUN USR 24576`; a 62-byte
+loader at 0x6000 clears the screen and loads the SCREEN$ (to 0x4000) and the plain main block (35,764 bytes to 0x6F40)
+with ROM LD-BYTES, then JP 0x9045. The third block (1,972 bytes) is read only on a 128K machine (0x9AFD pages bank 4
+through 7FFD and reads 0xFD4E back; then 0x9060 loads it into bank 4 for its tune): the 48K NEX locks 7FFD, so the
+game never asks for it. Loading picture: the SCREEN$ block, .tap offset 191.
 
-Tape: BASIC `CLEAR 24575: LOAD ""CODE: RUN USR 24576`; a 62-byte loader at 0x6000 (clears the screen, loads the
-SCREEN$ 6,912 bytes to 0x4000 and the main block 35,764 bytes to 0x6F40 with ROM LD-BYTES, JP 0x9045). The main block
-is plain, not packed (984 of its bytes differ in the loaded state, game variables). The game itself loads a third
-block, 1,972 bytes to 0xC000 (more game code: JP 0xC76E / 0xC081 entries), with ROM LD-BYTES at 0x9071 (`CALL 1366`).
-Keyboard controls are the default (the menu says CONTROL: KEYBOARD; a Kempston test at 0x9083 reads port 0x1F).
+## Facts (stage 0, stage 2 additions)
+- Survey (13,120 frames, no desync): one unreached CALL, 0x9FDB -> 0xA745 (the screen wipe, not a figure path). Known
+  code: none (kb entry docs/kb/games/super_tank_simulator.json).
+- 48K, IM 2 (I 0xFE, handler 0xFDFD -> 0x9BFD): DI, every note played with ROM BEEPER, EI, RETI; 85% of interrupts
+  taken (notes and the blit hold them off). Unlocked: the main loop 0x90D0 runs every 3 to 8 frames, its CPU time.
+- No reader of figure pixels; the hit tests 0xCDEA compare coordinates. No LD A,R / LD R,A in the main block.
+- The game's options: CONTROL keyboard (default) / Sinclair joystick / Kempston (found on the Next: port 0x1F reads 0
+  when idle). No colour option. Z during play returns to the title. Records: objects 0xD1CF (10 x 12), shells 0xD8F6
+  (8 x 8), the player's shots 0xD8D6 (4 x 8); player 0x8FB8 / 0x8FB9, heading 0x901A (16 = exploding), lives 0x8FB4,
+  score 0x8FB1-0x8FB3 (BCD), level 0x8FB5.
 
-Packaging for the patch (the target is the tape plus a start snapshot, no game code carried): the start state is
-super_tank_simulator-start.z80 (BASIC and system variables, 1,246 non-zero bytes, no game code); the SCREEN$,
-main block and the 1,972-byte block come from the tape. The game's own LD-BYTES call at 0x9071 needs a fed loader as
-in Seymour. The loading picture is on the tape as a plain SCREEN$ block: `build_screen` = .tap offset 191.
+## Rendering model
+- Back buffer 0x5E00-0x6F3F, 168 rows of 23 bytes (0xCA0F: 0x5E00 + 46 * y + x / 4, y and x clamped to 0-0x54 and
+  0-0x5C; visible rows 24-167, columns 3-22). A figure at the bottom clamp writes up to 0x6F43 (descriptor 0x6F40).
+- Figures: the masked plotter 0xCA77 (DE descriptor: mask pointer, flag, 72 picture bytes inline or, flag 1, a picture
+  pointer with rows backwards; 0xC86F set = the second picture; HL buffer; A 24 rows, B 3 bytes, C bit 0 the 4-pixel
+  shift); stores 0xCAA7, 0xCB10, 0xCB13, 0xCB3D. Callers: 0xC95E (objects), JP 0xC841 (the player). Shots and shells:
+  0xD956 (4 rows of one byte), stores 0xD972, 0xD97A, 0xD994, 0xD99C. They carry no colour: a figure shows the ink of
+  the cell it stands on (black on the desert, blue in the wire bands, red at the brick base): the clash.
+- Save-under: each update 0x912F saves the bytes under the player, objects and shots, 0x911D draws them, the blit runs,
+  0x9126 restores. All saves come before all draws: outside that window the buffer holds scenery only.
+- Copiers: 0x946E (the blit, 144 rows of 20 LDI and the attributes, ends at 0x951D; its 0xD617 path fills the play
+  area's colours, the front view's hit flash), 0x944A (the menu's pixel copy), 0xA745 (wipes). 0xABAF clears the buffer.
+- Scenery: 8 x 8 tiles at 0xABF8 (overhead, levels 1 / 3 / 5 / 7) and 0xB1E0 (front view, 2 / 4 / 6 / 8), 4 x 4
+  metatiles at 0xB3E0 / 0xBD40, per-level colour tables (0xAABA, 6 bytes a level; 255 bytes to 0xF600), classes 0xF500
+  (the collision map 0x89BC), maps of 9 metatiles a row; the front view scrolls two bands in 4-pixel steps.
+- Figure shapes: 69 descriptors, 85 pictures (the owner's sheet lists them); the recording draws 75.
 
-## Facts (stage 0)
-- Survey (survey/, `--full`, 3 recorder episodes, 13,120 frames, no desync): GATE CHECK, one unreached CALL site,
-  0x9FDB -> 0xA745: `LD A,1; CALL 0xA745` in the high-scores / credits path of the menu. 0xA745 is a wait /
-  text routine (T max 1.4 M, over 20 frames, no pixel plotter): text or one-off, not a figure path.
-- Known code: no match in docs/kb; engine unknown. kb entry: docs/kb/games/super_tank_simulator.json.
-- Machine 48K. IM 2, I 0xFE, table 0xFE00 of 0xFD, vector 0xFEFF, handler 0xFDFD -> JP 0x9BFD: DI, saves all
-  registers, steps a note table and plays each note with ROM BEEPER (`CALL 949`), EI, RETI. 11,180 interrupts accepted
-  in 13,120 frames (85%): the beeper note and the blit's DI hold interrupts off. IX is read by the handler (the
-  interrupted value is saved), SP up to 18 bytes below the interrupted SP.
-- Pacing: unlocked. The main loop (0x90D0, 0xCDEA hit test, 0xA176) runs once every 3 to 8 frames (gaps of 4: 767,
-  5: 536, 6: 362, 3: 337, 7: 234, 8: 75; 2,346 updates), there is no HALT or counter wait: the speed of the game is the
-  CPU time of one update. Measure with `cost` before any hook (restore speed).
-- Screen readers: the survey lists one reader of the screen range, 0x94BF (the attribute fill's LDIR in the flash path);
-  no game logic read of the figures' pixels was seen. The hit tests (0xCDEA) compare record coordinates.
-- No `LD A,R` / `LD R,A` pair in the game code (to confirm by `scan` in the engine round).
+## Recording (machine-played; none exists in the RZX archive)
+A look-ahead beam over saved machine states (run folder scripts/beam.py, segC.py): segment A (4,336 frames, no POKEs,
+the desert), B (6,200 frames from A's end with the archive's Infinite Lives and Immunity POKEs: the front view, level
+3, the blue fortress, 900 points), C (2,581 frames from A's end, no POKEs: three deaths, GAME OVER, the title, a new
+game). Not reached: levels 4-8, pickups collected, the Kempston path; the high-score entry is in the stage 2 recording
+super_tank_simulator-hiscore.rzx (Inputs).
 
-## Rendering model (observed)
-- Back buffer. Pixel buffer 0x6000-0x6D1F: 144 rows of 23 bytes (20 visible + 3 margin; blit sources 0x602B ...
-  0x6D04, a 23-byte stride). Attribute buffer 0x8CF8-0x8F6C: 18 rows of 23 bytes.
-- 0x946E (38000): `DI`, SP saved, `LD SP,0x9563` (a table of screen row addresses), 144 rows x 20 `LDI` into the
-  screen, then 18 rows x 20 `LDI` of attributes into 0x5841-: the whole play area (x 8-167, y 16-159) every update
-  (2,346 times). Scrolling uses LDIR row slices: 0xA85C / 0xA8D9 (3,959 calls, 332,584 pixel bytes, y 16-159).
-- The HUD (score, lives, top, y 168-183) is drawn straight to the screen: 0xA419 (7,248 calls) and 0xA3B5 (digits).
-- Figures: one masked plotter, 0xCA77 (51831), 12,942 calls over 75 shapes. Entry: DE = descriptor {mask pointer
-  (2 bytes), flag (1 byte), then 72 bytes of picture inline, or when the flag is 1 a 2-byte picture pointer}, HL =
-  address in the pixel buffer, A = 24 rows, B = 3 bytes, C bit 0 = a 4-pixel shift (nibble shift through
-  `RLD`-style code at 0xCABA and 0xCB59). Byte 0xC86F (51311) set = the second picture (+72) of the descriptor.
-  Per byte: `AND (HL)` with the mask, OR the picture, `LD (HL),A` at 0xCAA7 (and 0xCB10 / 0xCB13 / 0xCB3D for the
-  shifted and flag-1 paths). Callers seen: 0xC95E (RET 0xC961), 0x90E7, 0xDC63 / 0xDCAB, and a JP at 0xC841.
-- Object records seen in code: 0xD1CF (53711) 10 records of 12 bytes (loops at 0xC9DD, 0xCDEA), 0xD8F6 (55542)
-  8 records of 8 bytes (shells; hit test 0xCE9E 52899), 0xD8D6 (55510) 4 of 8 (the player's shots), the hero's
-  position 0x8FB8 / 0x8FB9 (36792 / 36793), heading 0x901A (36890, 0-15; 16 = exploding, then a life goes about 32
-  frames later), lives 0x8FB4 (BCD), score text 0x9CCE.
-- Pixel-buffer writers other than the figure plotter: tile pixels 0x9AB0-0x9AE8 (scroll-in rows), the fine scroll
-  0xCC02-0xCD66 (RLD / LDI passes), the edge copy 0xCBB5, the HUD 0xA423 / 0xABBA, text 0xD972-. How the old figure
-  pixels leave the buffer before the next update is not established (a clean copy? the scroll passes?): the first
-  thing to settle in stage 1 (`scan --writers` on the buffer, one update).
-- Scenery: a tile map; each tile's attribute comes from a table (pages 0xF5 / 0xF6: `LD D,245`, `LD D,246`) written by
-  0x9A62 / 0x99CA as rows scroll in (0xCD8C and 0xDF5E fill a whole zone).
-
-## Colour answer (owner's question 4)
-Figures (the player's tank, enemies, shots, explosions) carry no colour of their own: they take each cell's colour.
-- The figure plotter writes no attribute. The attribute buffer (0x8CF8-0x8F6C) has only these writers over the 13,120
-  frames: 0xCD8C 138,380 writes (260 frames, a zone fill at area start), 0x9A62 61,522 (2,665 frames, tile attributes as
-  rows scroll in), 0xDF5E 54,720 (200 frames, the front-view scenes), 0xABD4 8,177 and 0xAB10 / 0xAB18 2,094 (text and
-  title screens), 0x99CA 3,916. Every writer is scenery or text code; none is called from the figure code.
-- In 13,119 frame steps only 735 change any attribute in the play area (rows scrolling in or a scene change), while
-  figures move in about 1,300 of the 13,119: moving figures never change a cell colour. The small changes (1 to 6
-  cells) are two-cell tile columns sliding across (0x72 / 0x70, 0x68 / 0x78), scenery.
-- So a figure shows in the ink of the tile it stands on: black (0x70) over the yellow desert, blue (0x71) in the
-  blue-ink wire bands, red ink (0x72), white / green in the base scenes. This is the colour clash the patch removes.
-  Pictures: work/attrsheet.png (eight frames, screen above and its attribute map below), work/recording_overview.png
-  (24 frames across the recording), work/shapes_sheet.png (the shapes; blue = see-through).
-- Decision for the owner at stage 1: sprites in the colour the original shows at that spot (the cell ink changes with
-  position, so a sprite would need a per-frame colour) or one colour per shape (the usual rule). Enhanced colours
-  (a painted sheet later) need the shape list below.
-
-## Figure shapes (every shape the recording draws: 75 shapes, 65 descriptors, all 24x24 with a mask)
-Descriptors (hex address; the picture is 3 + 72 bytes after it; the flag-1 ones point to a shared picture). Grouped by
-eye from shapes_sheet.png; numbers in brackets are plot calls.
-- Player's tank and turret turns: E5E0 (469, body, ret 0x90E7), E148, ECDB, E54D, E1DB, E4BA, E26E, E427, E301 (1,089,
-  the turret that moves most), E394, and the hull / turret set E6BB, E796, EC00, EB25, E94C, EA4A, E871 (rotations).
-- Hull overlays (flag 1, picture pointer): EA27, EA2C, EA31, EA36, EA3B, EA40, EA45. Shown dark on the sheet: the
-  picture is drawn with its own mask, to be checked when the atlas is built.
-- Enemy tanks and cars: 7C36, 7C81, 7CCC (tracked), 7D62, 7DAD, 7DF8 (cars / trucks), 7BEB, 7D17 (turret towers).
-- Aircraft and missiles: 6F40, 6F8B, 7021, 706C, 70B7, 714D, 7102, 743B, 6FD6, 7486 (the last four are guns / shells).
-- Scenery pieces and installations: 72C4 (shield), 730F (cross-shaped target), 7FBA (iron cross), 7A2C, 7A77, 7AC2, 7B0D
-  (gun emplacements), 7B58 (bridge or rail), 79E1, 829C.
-- Explosions and bursts: 7198, 71E3, 722E, 7279, 7E43, 7E8E, 7ED9, 7F24, 8005.
-- Intro banner pieces (frames 308-338 and 12,424-12,436 only): 8050, 80E3, 8176, 8209.
-No pickup was recognised (72C4 and 7FBA may be bonuses; not confirmed). The list is what the recording reaches.
-
-## Recording (owner's choice: machine-played; no human recording exists anywhere, none in the RZX archive)
-Made without `nexclash.py record`'s random explorer: the tank is killed within about 300 frames of plain driving, so a
-look-ahead driver was used (scripts in the run folder, scripts/beam.py and scripts/segC.py), on the same Machine class.
-Keys: Q forward, A reverse, O / P turn left / right, SPACE fire, 1 starts a game; the start key is `1` at frame 100.
-- Segment A (4,336 frames, from super_tank_simulator-loaded.z80, no POKEs): 100 idle, `1` for 6 frames, 594 idle (the level
-  banner), then a beam search: from each saved machine state, 9 key macros of 12 frames are run (each a combination of
-  Q, O, P, A, SPACE), children where the explosion flag (0x901A = 16) or lives change are dropped, up to 40 nodes are
-  kept by world progress (vertical scroll measured on the screen) plus score plus novelty of (scroll, x, y) cells, each
-  kept node must survive a 40-frame probe, and a dead end backs the search up 5 generations. The best node's frames are
-  the recording. Score 25, three lives kept.
-- Segment B (6,200 frames, from A's end): the same search with the archive's Infinite Lives (0xA24C = 0) and Immunity
-  (0xCE07 = 0xC3) POKEs applied to the snapshot, no death filter. It reaches the later scenes and 900 points, then
-  stalls at the fortress (two gun tanks and a central building). The POKEs change the game's code in this segment.
-- Segment C (2,581 frames, from A's end, no POKEs): drive with Q and random O / P turns and SPACE until all three lives
-  are lost (3 deaths, frames 277, 608, 974), GAME OVER, 600 idle (the title), `1`, 700 idle (the banner), 300 frames of play
-  (one more death).
-Reaches (recording_overview.png): the desert with bunker towers, trench lines and wire bands, the red-brick base, three
-front-view assault scenes (green hills with a tank, a white wall with a truck, a red building), a yellow fort with
-turrets, a blue grid base, the blue tiled fortress; 75 shapes; the player's shots and the enemies' shells and many
-explosions; the player's death (segment C only), GAME OVER, the title and the start of a second game.
-Not reached: later levels past the fortress, a boss, any pickup, the high-score entry, the Kempston path, redefined keys.
-Replay: the survey replays all three episodes end to end with no desync (13,120 frames).
-
-## Cheats (archive .pok; checked against the code and in play)
-| Name | POKE | Original | Instruction | In play |
+## Cheats (archive .pok; checked in the code and in play)
+| Name | POKE | Original | Code | In play |
 |---|---|---|---|---|
-| Infinite Lives | 0xA24C (41548) = 0 | 0x01 (the .pok guard is 0, none) | the operand of `SUB 1` at 0xA24B, before `DAA` and `LD (0x8FB4),A` | from A's end, 1,500 frames: without it 3 explosions, lives 3 -> 0; with it 5 explosions, lives stay 3 |
-| Immunity | 0xCE07 (52743) = 195 | 0xC2 (guard 0, none) | `JP NZ,0xCE3F` -> `JP 0xCE3F` in the hit test 0xCDEA after the player-shot loop: skips the enemy-shell and contact loops always (the game does it for 50 updates after a respawn) | same drive: 0 explosions; the player's own shots still score |
-The main block is plain on the tape, so the original bytes at both addresses are 0x01 and 0xC2 in the tape, in the
-TOSEC and archive snapshots and in the loaded state. Both are kept as candidates. As in Seymour the POKEs cannot be
-trainers on the start state (the loader overwrites them): the installer applies them after the main block loads. An
-immunity-only search run lost a few branches near the road between the brick bases; the cause was not checked. New
-cheats not looked for yet (a fuel / time limit is not in the HUD: score, lives, top only).
+| Infinite Lives | 0xA24C = 0 | 0x01 | the operand of `SUB 1` on the lives | 1,500 frames: lives stay 3 (3 -> 0 without) |
+| Immunity | 0xCE07 = 0xC3 | 0xC2 | `JP NZ,0xCE3F` -> `JP` in the hit test: shells and contact skipped | 0 explosions |
+Both are .nxc toggles the installer writes over their checked originals after the main block loads (a tape target's
+trainers cannot reach the game code). New (not in the archive), checked in play: Start at level 2 (0xABF7, the last of
+the start values 0xAB6D copies, 1 -> 2: the game opens in the front view; 3 would open level 3; run folder
+s2/levelcheat.py), a toggle. Rapid fire (0x93C7 `RET NZ` -> NOP, the reload 0x93D2 4 -> 1: fire held gives 124 shots
+in 1,000 frames against 50 tapped in the original; s2/rapid.py) is left out: the menu holds 4 toggles.
 
-## Plain conversion
-survey/stank-loaded.nex: tail at 0x5B00 (converter default, checked safe), simulated boot OK (registers, RAM, ROM view,
-paging). The start is the title menu with keyboard controls. Not tried on hardware.
+## Design (approved 2026-11-29: the owner's answers)
+1. Sprites: every plot of the masked plotter 0xCA77 and of the shot plotter 0xD956 (the player, enemies, aircraft,
+   emplacements, pickups, explosions, the gunsight, the opening transport, shots and shells).
+2. Default colours: one per figure kind, as on the approved sheet Super_Tank_Simulator_PAINTING_SPRITES.png (copied
+   again from the owner's folder before the build: MD5s in docs/profiles/super_tank_simulator_colours.json); black
+   lines and mask holes kept; no white outline.
+3. Enhanced colours: a menu choice (the .nxc's colours line), off; per pixel from
+   Super_Tank_Simulator_ENHANCED_PAINTING_SPRITES.png (the `_previous` sheet is rejected, never read).
+4. Scenery (changed 2026-11-29 by the owner): A, a "Military scenery" option, off, recolours the play area's scenery
+   and the panel through the Next's palette; B, a painted Layer 2 scenery, is a later round: Layer 2 stays unused.
+5. Standing rules: the loading picture while patching; every archive cheat checked and offered, off; a new cheat;
+   the second tape block served from memory (moot on the 48K build: the game never asks for it); the recordings reach
+   game over, the high-score entry, level ends and the title; pace held.
+Depth: figures in plot order, the later on top (higher sprite number); the original's last opaque writer wins too.
 
-## Design notes for the engine round
-1. Sprites: every shape drawn by 0xCA77 (player, enemies, shots, explosions). Scenery, HUD, text stay on the ULA.
-   Each 24x24 figure = 4 hardware sprites (16x16 x 2 x 2) or a 32x32 with a transparent margin; atlas built ahead from
-   the game's own plotter on a blank buffer (as Seymour), 75 shapes x up to 2 pictures x the 4-pixel shift.
-2. Remove the plot's pixel writes (0xCAA7, 0xCB10, 0xCB13, 0xCB3D) with the removal experiment before trusting it
-   (`detect.routine-removal`): only the buffer pixels are display-only if nothing reads them back; the survey saw no
-   reader, the hit test uses record coordinates.
-3. Depth: figures over scenery; among figures by slot. Check whether any scene draws scenery over a figure (the
-   front-view scenes) with the pixel-ownership renderer's test.
-4. Timing: the loop is unlocked; hooks must keep the update at 3 to 8 frames as the original (restore speed, the
-   pace gate); the handler plays beeper notes through ROM BEEPER with interrupts off: the alt ROM must keep that path.
-5. The second tape block (1,972 bytes to 0xC000) is read by the game with ROM LD-BYTES: the tape target feeds it like
-   Seymour's loader (or the game would wait for a real tape).
-6. DDMA / DMA: evaluate per the repo rules for the patterns (up to 4 sprites a figure, about 14 figures at most in sight).
-7. Unknown: the buffer's figure removal; a second recording (a human, later levels) before the engine is final.
+## Feasibility
+- Pacing (card detect.pacing-structure): unlocked, the update is its CPU time (3-8 frames). So the plotters keep
+  running at 3.5 MHz and only their stores change: `LD (HL),A` -> `CP (HL)` (1 byte, 7 T, one read cycle at HL; the
+  flags after each store are dead) and, at 0xD99C
+  whose flags live on to the caller, `LD B,(HL)` (B is POPped at once). The hooks add list and show work at 28 MHz.
+- Removal experiment (card detect.routine-removal; run folder s2/removal.py, C simulator): the bot recording replayed
+  as recorded and with the eight figure stores replaced, every frame end compared. Game RAM outside the buffer
+  (0x5E00-0x6F3F), the stack area (0x8800-0x893F: the handler pushes the interrupted flags, which CP (HL) changes)
+  and the sites: equal at 13,086 of 13,120 frame ends; the other 34 differ only at 0x6F41 mid-update (the original's
+  bottom-edge overrun into descriptor 0x6F40, put back by its own restore). No desync. Control: the tile-class writes
+  at 0x99BD / 0x9A55 replaced the same way: differs from frame 281, desync at frame 800. The buffer differs in 2,327
+  runs of at most 24 frames (the draw-to-restore windows): no ghost figures. The figures' pixels are display-only.
+- Screen readers (card detect.gameplay-screen-readers): none of figure pixels; the hit tests compare coordinates.
+- DMA / DDMA (docs/DDMA.md): a show writes at most 280 attribute bytes and uploads a 512-byte shape only when not
+  cached; zxnDMA would save under 0.1% of a frame and add core gating: the CPU route only (no core requirement).
+
+## Build (asm/super_tank_simulator_hooks.asm, nexclash/super_tank_simulator.py, docs/profiles/super_tank_simulator.json)
+- Start: the tape's loader (super_tank_simulator-start.z80, PC 0x6000). Alt ROM image 1 = Sinclair's ROM with
+  `JP t_feed` at LD-BYTES 0x0556 (patch.altrom_low) + 774 bytes of hooks at 0x386E. t_feed copies the SCREEN$ (page
+  32) or the main block (pages 33-37: banks 16-18 from the player's tape) to IX and leaves what LD-BYTES leaves (IX past
+  the data, DE 0, H 0, A 0, F 0x93, AF' the flag and LOAD carry, the border, EI); after the main block the installer
+  checks all 15 game sites against their original bytes, writes them (none on any difference), then the options. Tail
+  at 0x8840 (the main block's load writes it first; no recording touches 0x883F-0x8912).
+- Hook page = Next page 26 at slot 2 while a hook runs, interrupts off: the list, the descriptor hash (open
+  addressing), the atlas index, the shape cache, the site table, shot patterns, both sprite palettes, the ULA+ palette,
+  755 bytes of code. Every hook keeps the registers, reads IFF twice, keeps the caller's NR 7, runs at 28 MHz. R is
+  not preserved (the game never reads it).
+- t_plot (0xCA77): descriptor and selector -> atlas entry; listed with X (from 0xC7BB) and Y ((address - 0x5E00 -
+  column) / 46); the four stores CP (HL), or LD (HL),A when the atlas lacks the descriptor or the list is full (drawn
+  as the original). t_shot (0xD96E): the shot by its record and alignment.
+- t_bend (0x951D, the blit's end) and t_b2 (0x944A): the show: each shape in one of 31 cached slots of four 4-bit
+  16 x 16 patterns (shots resident in slot 0); a missing shape replaces the slot shown longest ago, never one shown now
+  or last time; every attribute in one burst (4 sprites a figure, 1 a shot), the rest hidden. t_clr (0xABAF) and
+  t_wipe (0xA745) hide every sprite.
+- Atlas: 85 pictures (69 descriptors) from the descriptors' bytes as the plotter reads them, 4 shot pictures from its
+  immediates; 9 palette rows (0 clear, 1 black, 2-15 pairs of Default and Enhanced colours); pages 40-45. Default and
+  Enhanced differ only in the sprite palette. `python -m nexclash.super_tank_simulator colours SHEET_DIR` re-reads
+  the sheets into docs/profiles/super_tank_simulator_colours.json.
+- Military scenery: the installer sets FLASH on every cell outside the play area (never written by the game) and
+  turns ULA+ on, palettes 0 / 1 the Spectrum's, 2 / 3 the military set; t_attr (0xAA56) sets FLASH on the level's 255
+  tile colours at 0xF600. Scenery and panel use 2 / 3; title, LEVEL, GAME OVER text and the hit flash keep 0 / 1. The
+  game reads neither (it never uses FLASH).
+- Memory: banks 5, 2, 0, 10 (stub), 12-13, 16-18 (tape), 20-22 (atlas): a 1MB Next has it.
+
+## Scenery recolour (option "Military scenery", approved 2026-11-29 as proposed)
+Proposal picture and the colour list: the owner's folder "Super Tank Simulator colours" (Scenery recolour
+proposal.png, README.txt). Next 8-bit values, palettes 2 (FLASH) / 3 (FLASH + BRIGHT), ink then paper 0-7:
+normal ink 00 49 84 85 70 52 B1 96, paper 00 49 84 85 4C 52 B1 96; bright ink 00 6D A8 A9 D9 FE F9 DA, paper 00 72 A8
+A9 70 97 D5 DA (nexclash/super_tank_simulator.py SCENERY).
+
+## Painted scenery round (B, later; Layer 2 kept free)
+- Exported 2026-11-29 (folder "Super Tank Simulator scenery", READY.txt): every tile by level colour set with a
+  layout JSON (addresses, classes, levels, metatiles, maps), each level rebuilt from the tiles (every scenery frame of
+  the recording found in its picture: level 1 64 frames, median 98.6% of pixels equal, level 2 37 frames 97.4%, level 3
+  12 frames 97.5%; the rest are figures), the panel at 1:1 and the font with the live text's places.
+- Needs: Layer 2 (3 banks, or 320 wide for the scroll margin), the painted tiles at 8 bpp (about 32K), the maps as they
+  are. Overhead scrolls 4 rows a step (0xCCFF / 0xCC8D) and 8 pixels across (0x93F3); the front view 4 pixels a step in
+  two bands. A renderer follows the tile draws (0x9AB0), the scroll passes and 0xABAF, or redraws at the blit's end.
+- Frame time: none spare (CPU-paced): take it from the blit (about 55,000 T of LDI) by copying at 28 MHz and keeping
+  the rest as a pace wait (patch.pace-limiter). Free: banks 23 up, Layer 2 and its palette; ULA+ is the Military option's.
+
+## Verification (selftest --game super_tank_simulator --verify --stamp)
+- Both recordings, each segment from its own snapshot: at every hook site the original and the patched code from the
+  same state to the same return (a shot: past the caller's POP BC): registers but R and T, all RAM but the sites, the
+  figure's own buffer bytes and the dead stack; the patched plot leaves the buffer as it was (an unlisted figure draws
+  as the original); each figure against the original plot rerun on its bytes filled 0x00 and 0xFF (ink, black, holes;
+  a figure at the bottom edge on its bytes below 0x6F40); each show's sprites as listed (position, palette, the slot's
+  patterns = the atlas) and every opaque sprite pixel against the original's screen after its blit; all sprites hidden
+  at clears and wipes; the alt ROM never written; no upload into a shown pattern.
+  bot (13,117 frames): 12,942 plots exact (141 at the bottom edge), 1,024 shots, 2,345 shows (13,960 figures), 13
+  clears, 11 wipes, 4 tile-colour copies. hiscore (2,946): 1,277 plots, 57 shots, 349 shows (1,333 figures), 6 clears,
+  6 wipes, 1 menu copy. IDENTICAL.
+- Three plots first returned IFF off: they began within a frame's first 32 T, where SkoolKit's LD A,I reads IFF off
+  (the NMOS quirk) and an event, taking no interrupt, read it off twice; events now run with that window closed.
+- Loader (both builds, with and without NEXLOAD): boot -> loader -> fed blocks -> installer -> 0x9045: all RAM as
+  tap2sna's own load with the sites written, FRAMES and the dead stack apart; registers but F (the ROM's CP 1: 0x93),
+  HL (H 0, the ROM's parity) and R. ROM paths (every build, both recordings): pass; tail never read before written.
+- Unit cases: every hook at 4 speeds, IFF on and off; an unknown descriptor; the list full; the cache full; a clear and
+  a wipe with 128 sprites shown; the scenery option's FLASH; the installer in all 32 option combinations (sites,
+  cheats, palette, ULA+'s 130 port writes, the panel) and with a site changed (nothing written).
+- Negative controls (each caught): the stores left on; Y two lines low; old sprites not hidden; the clear keeping the
+  sprites; the tanks' pictures with their halves swapped.
+
+## Play checks (JNext, docs/CHECKS.md; profile checks/super_tank_simulator-play.json in the run folder)
+- Pace (`python -m nexclash.pace`, sprites against the plain build, probe 0x946E, input keyed to updates, seed 1;
+  lockstep on position, score and lives): +1.29% over 200 updates (quiet third +1.14%, busy +1.37%, worst window
+  +1.70%); game state equal at every update to 218; hooks 0.65 ms an update; interrupts taken 49.82 a second in both.
+  Warning explained: the longest interrupt gap 59.9 ms against the original's 39.9. The game already loses
+  interrupts (its handler plays each beeper note with interrupts off, the blit holds them off for about 55,000 T);
+  the hooks' time moves those windows and once in 200 updates two met: one interrupt more lost, one music step 20 ms
+  late. Letting the interrupt in before the show when the blit ends near line 248 did not change it and cost 0.3%
+  (+1.62%): not kept.
+- Flicker (frames 2400-2699): no flicker (0 out of step, 0 vanished, 0 one-frame transients, 0 attribute flashes;
+  1.08 picture changes an update, the original 1.21).
+- Soak (15 emulated minutes each, seed 1): no freeze, loop or crash; 1,524 distinct pictures of 1,801 (the original
+  1,490); the sheet shows play.
+
+## NXC and test copy
+- `python -m nexclash.super_tank_simulator nxc REFERENCE_DIR BUILD_DIR OUT.nxc`: base _sprites.nex, the TOSEC .tap
+  with --start super_tank_simulator-start.z80 and --tape-bank 16..18; Enhanced as the colours line; toggles Military
+  scenery (display), Infinite lives, Immunity, Start at level 2 (logic); build_screen = .tap offset 191. All 31
+  combinations rebuild their builds exactly.
+- OverSpec captures from the nxc menu (--headless --ui-script): menu, loading picture, title; level 1, the front view
+  (option 6), game over, each in three colour modes; the blue fortress on level 3 (options 4-6 and an open-loop zigzag
+  drive, 3 of 8 schedules reached it).
+- OverSpec attract preview (previews/9434): the existing reel (segment A, desert play, no cheats) is kept; the hiscore
+  recording is mostly deaths, game over and the name entry, not a better reel.
+
+## Hardware checklist
+Open the .nxc with the TOSEC .tap beside it on a Next (1MB). Check: the patch menu (options 2-6); the loading picture
+while patching; the title; level 1: the cyan tank over sand and the blue wire bands, gun emplacements, jets, road
+vehicles, shots and shells, explosions; nothing left on screen after a level end, game over or the menu; the front
+view (option 6): the helicopter, the jeep, the gunsight, the red hit flash with the figures in their colours; level 3
+(option 6 + 5, let the front view run out); Enhanced colours; Military scenery alone and with Enhanced (title and
+GAME OVER text in the original colours); each cheat; GAME OVER and the high-score entry; speed and sound as the
+original; F8 speed choices kept.
 
 ## Open
-- The colour decision and the stage-1 design question for the owner.
-- A longer or human recording: later levels past the fortress, bosses, pickups, the high-score entry.
-- Enhanced painting round (the shape list above).
-- New cheats nobody has published.
+- Hardware: not tried.
+- The painted scenery (Layer 2) round: the export is done, the painting is the owner's.
+- Rapid fire: a fifth toggle needs the menu's limit raised (nxc TOGGLES_MAX 4) or one option given up.
+- Later levels (4-8) are not in any recording: their tiles are exported and their figures are the same descriptors.
 
 ## Lessons
 - [local: a random explorer cannot play this game] The stock recorder's random keys die in about 300 frames; a
   look-ahead beam over saved machine states plus a survival probe and backing up on dead ends played 4,336 frames
   without a death (observed; scripts in the run folder).
 - [local: a poked segment is a new snapshot] A recording of several segments can carry a POKE in one segment's snapshot
-  (Immunity, Infinite Lives) to reach further scenes and still replay in step (observed, survey no desync).
+  (Immunity, Infinite Lives) to reach further scenes and still replay in step (observed: no desync).
 - [local: unlocked game, no lockstep counter] The game is unlocked and CPU-paced, so pace lockstep has no
   counter to read: measure the update period (3 to 8 frames) with a free run (observed).
 - [local: SkoolKit's view(lo, hi) takes an end address] Passing a length returns nothing and breaks a search in a
   worker only (observed).
+- [kb lesson.nop-stores-keep-timing: the figure stores as CP (HL), the last one as LD B,(HL)] A store whose flags live
+  on to the caller needs a flag-neutral read of the same length and T: LD r,(HL) with r dead (0xD99C, B popped next)
+  (demonstrated: shot events equal past the caller's POP BC).
+- [kb lesson.sim-ld-a-i-window-in-events: three plot events] An event run without interrupts must close SkoolKit's
+  LD A,I window (int_active): a hook entered in a frame's first 32 T reads IFF off twice (observed: 3 of 12,942 plots).
+- [kb lesson.interrupt-pulse-in-original-di-window: the show after the blit] In a CPU-paced game with long DI windows
+  (beeper notes, a 55,000 T blit) the hooks' time moves them, and two can meet: one more lost interrupt in 200 updates
+  (59.9 against 39.9 ms); letting the interrupt in before the show did not change it and cost 0.3% (observed in JNext).
+- [local: the menu holds 4 toggles] A colour set is the menu's colours line, not a toggle: Enhanced there left room
+  for four toggles; rapid fire waits (observed: nxc make refused 7 toggles).
+- [local: a tape target's cheats are installer options] With the game code fed from the tape, the archive POKEs must be
+  applied by the installer after the load (as Seymour), never trainers on the start state (observed in the code).
+- [local: the fortress reached by trial, not by a replayed path] Open-loop zigzag schedules in OverSpec reached the
+  blue fortress in 3 of 8 tries; the same keys with Military scenery on took another path (the game is CPU-paced, so
+  a little hook time moves where a held key lands) (observed).
 
 ## Technique use
-- detect.pacing-structure: helped (no wait in the loop: unlocked 3 to 8 frame updates)
+- detect.pacing-structure: helped (no wait in the loop: unlocked 3 to 8 frame updates; the stores kept, not skipped)
+- detect.routine-removal: helped (the figure stores display-only; the class-map control left the recording)
+- detect.gameplay-screen-readers: helped (no reader of figure pixels)
+- patch.whole-altrom-image: used (with altrom_low: LD-BYTES 0x0556 to the feeder)
+- patch.restore-speed: used (every hook; unit cases at four speeds)
+- patch.iff-safe-read: used (every hook; the verifier's LD A,I window lesson)
+- patch.display-atomic-switch: used (a slot shown now or last time never overwritten; one attribute burst)
+- verify.update-locked-pace: used (JNext pace with lockstep on position, score and lives)
 
 ## Friction
-- reuse: [tool nexclash.simrun] the census scripts (writers, shapes, attribute changes) are hooks on the shared runner
-  and the shared Machine; nothing new in the toolkit
-- environment: [none: SkoolKit 10.1 tap2sna, the C simulator, as other runs]
-- hand-rolled: [local: the look-ahead recording driver (scripts/beam.py, segC.py) and the census hooks in the run folder]
-- retries: [local: the first search stalled in a trench field and in a turret gate; a novelty term, a survival probe
-  and backtracking fixed it]
-- scratch: [local: kept in the pilot run folder runs/super_tank_simulator/to-test/scripts and work]
+- reuse: [tool nexclash.hooklib] NextModel under the verifier with an MMU; simpool for every event simulator;
+  nextboot.boot carried the loader check to 0x9045 unchanged; the colour sheets' own checker read for the proposal
+- retries: [local: the installer's unit case first watched ports through a replaced method the simulator had bound at
+  set_tracer; the ULA+ writes appeared once the tracer was set again]
+- environment: [none: OverSpec headless with --ui-script and JNext with the 26.11a card, as other runs]
+- hand-rolled: [local: the tape .nxc chain is nexclash.super_tank_simulator make_nxc (TAP1 with tape banks, a colours
+  line, toggles, build_screen)]
+- scratch: [local: kept in the pilot run folder runs/super_tank_simulator/to-test/s2 (removal, export, proposal,
+  OverSpec scripts) and checks/]
 
 ## Stage log
 - 2026-11-29: stage 0 (original release, start state, machine-played recording, survey, intake, cheats, colour
   census), about 3 h, about 150 tool calls, 0 user rounds.
+- 2026-11-29/30: stages 1-3 (design answers, scenery and panel export, removal experiment, engine, atlas from the
+  sheets, Military scenery option, high-score recording, verifier, record, .nxc, OverSpec, JNext checks, test copy),
+  about 5 h, about 300 tool calls, 3 owner messages through the coordinator.

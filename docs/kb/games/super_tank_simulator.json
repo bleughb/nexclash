@@ -17,7 +17,7 @@
   ]
  },
  "frames": 13120,
- "model": "back buffer, full play-area blit each update (pixels + attributes), masked 24x24 sprite plotter into the buffer",
+ "model": "back buffer with save-under, masked 24x24 plotter and a shot plotter, full play-area blit each update",
  "pacing": "interrupts on",
  "interrupts_accepted": 11180,
  "source_buffers": {},
@@ -27,7 +27,7 @@
   "tail": "tail at 0x5B00 (converter default, checked safe)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "stage 0 intake; engine not built",
+ "outcome": "1.0 built and verified 2026-11-30: every figure a sprite (save-under back buffer, stores as CP (HL)); tape target",
  "routines": [
   {
    "routine": 43225,
