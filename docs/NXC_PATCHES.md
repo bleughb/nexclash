@@ -48,6 +48,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   and copy every literal byte from where it reads it (a copy may be one byte); take runs of one byte in code from a
   run of that byte on the tape; carry only the rest. Kosmos: the 16-byte search left 8,307 bytes, the model 4,352,
   no code among them (`kosmos.packed_table`, `add_tapes`). Tapes whose block numbers differ need a table each.
+- A conversion whose unpacker makes what the tape holds raw (R-Type: Rtype.z80 unpacks levels the tapes store
+  plain): a start with the raw blocks in the unpacker's banks and the rest as extra banks, a copy at the unpack
+  call; first check the build's own art from both is equal (R-Type 2026-12-01: 587 bytes carried, not 79,829).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 - Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as

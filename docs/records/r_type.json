@@ -20,6 +20,46 @@
     "path": "r_type/r_type_loading.scr",
     "role": "The 6,912-byte loading screen from Rtype.tap (MD5 2d1e17ef), block scr, staged beside the snapshot; shown while the .nex loads. Not a recording."
    }
+  ],
+  "tapes": [
+   {
+    "set": "Rtype.tap",
+    "files": [
+     {
+      "name": "R-Type (1988)(Electric Dreams)[a2].tap",
+      "md5": "2d1e17efa08a303dc4bb783278f8cfd9",
+      "path": "r_type/Rtype.tap"
+     }
+    ]
+   },
+   {
+    "set": "MCM",
+    "files": [
+     {
+      "name": "R-Type (1989)(MCM)(ES)(en)(Side A).tzx",
+      "md5": "9d87b903a12ebea32b575494ae1e275e",
+      "path": "r_type/R-Type (1989)(MCM)(ES)(en)(Side A).tzx",
+      "missing": "not in the references: the same 8 level blocks (MD5) as Rtype.tap; rebuilt the same outputs 2026-12-01 from D: copies"
+     },
+     {
+      "name": "R-Type (1989)(MCM)(ES)(en)(Side B).tzx",
+      "md5": "123545eb9a7cce74379add94c06fe5e7",
+      "path": "r_type/R-Type (1989)(MCM)(ES)(en)(Side B).tzx",
+      "missing": "not in the references: the same 8 level blocks (MD5) as Rtype.tap; rebuilt the same outputs 2026-12-01 from D: copies"
+     }
+    ]
+   },
+   {
+    "set": "plusd",
+    "files": [
+     {
+      "name": "R-Type (1988)(Electric Dreams)[+D multiload].tap",
+      "md5": "d6139fbb3f7fb6f803b63c2f34a6a9da",
+      "path": "r_type/R-Type (1988)(Electric Dreams)[+D multiload].tap",
+      "missing": "not in the references: the same 8 level blocks (MD5) as Rtype.tap; rebuilt the same outputs 2026-12-01 from D: copies"
+     }
+    ]
+   }
   ]
  },
  "modules": [
@@ -82,16 +122,28 @@
   "loading": {
    "file": "r_type_sprites_loading.nex",
    "md5": "0d89f7d7f57f068dd627187a39574f3a"
+  },
+  "tape_sprites": {
+   "file": "r_type_tape_sprites.nex",
+   "md5": "e93916e042b91d57a4292bd874ede9de"
+  },
+  "tape_loading": {
+   "file": "r_type_tape_sprites_loading.nex",
+   "md5": "16e4645ef701f4678d4de7d4fb915cac"
+  },
+  "tape_start": {
+   "file": "r_type_tape_start.z80",
+   "md5": "281134038b0258b690e750540fdad14f"
   }
  },
  "repro": [],
  "status": {
   "title": "R-Type (128K)",
   "engine_col": "r_type (r_type.md)",
-  "build": "r_type_sprites.nex aa2444ed / _loading 0d89f7d7 (automap off at start since the 2026-12-01 merge; the game: play area on Layer 2 with scenery colours, figures as hardware sprites, ship glide, level 3 battleship tilemap; the original specification screen, no high-resolution picture); .nxc option \"Advanced intro screen\" = r_type_intro[_loading].nex (animated R-9 specification screen, stick-turned ship every 8 of 256); game alone r_type_game.nex 9d5bab81",
+  "build": "r_type_sprites.nex aa2444ed / _loading 0d89f7d7 (automap off at start since the 2026-12-01 merge; the game: play area on Layer 2 with scenery colours, figures as hardware sprites, ship glide, level 3 battleship tilemap; the original specification screen, no high-resolution picture); .nxc option \"Advanced intro screen\" = r_type_intro[_loading].nex (animated R-9 specification screen, stick-turned ship every 8 of 256); game alone r_type_game.nex 9d5bab81; tape route (NXC tape targets, own patch): r_type_tape_sprites.nex e93916e0 / _loading 16e4645e from start r_type_tape_start.z80 28113403, levels 5-8 in banks 58-61",
   "software": "NOT VERIFIED: emulator evidence only (CSpect smoke, level 1 sweep, intro flow)",
   "hardware": "untested",
-  "next": "hardware test of the .nxc builds, simulator proof (Layer 2 / sprite model)"
+  "next": "hardware test of the .nxc builds and the tape-target patch, simulator proof (Layer 2 / sprite model)"
  },
  "checks": [
   "asm2profile:r_type"

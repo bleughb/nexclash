@@ -60,23 +60,30 @@ Mechanics, details in reference continuation/history-2026-11.md:
 - Full build: technical-spec screen held 5 s or a key; FE03 tape prompts patched out; level unpack
   return (8F4E) maps the hook page back (7FFD maps ROM over slot 1); Kempston enabled (7A8B cleared,
   NR 05 mode 001); high-score check (92E8) turns Layer 2 / sprites off.
-Next: play through a level change (untested in play); outline companion weapons / pickups (IDs from
-the identification sheets); use registry layers in publication; then stage 6 promotion (record,
-engine, profile, retire the parked cell-recognition route, full-recording verification, release).
-Animated spec-screen intro: built here since 2026-11-22 (r_type_intro.py); RC1's: "Spec-screen intro".
-Setup and tests: specnext reference r_type/intake/tools/README.md (duplicate the owner's Windows
-setup or use the /workspace layout; emulator order CSpect then JNext; CSpect's control server needs
-its paid Builder tier). Before pushing prototype changes run smoke.py and compare.py, plus
-gameover.py when titles, game over or speed change; each prints PASS / FAIL, exit 1 on failure.
+Next: outline companion weapons / pickups (identification sheets); registry layers in publication.
+Prototype tests (smoke.py, compare.py, gameover.py; emulator order CSpect then JNext;): specnext reference
+r_type/intake/tools/README.md.
+Tape route (branch r-type-tape, 2026-12-01): "Tape route" below; next the .nxc (nxc.py make, its 3 targets).
 
 ## Spec-screen intro (2026-11-20)
 RC1's standalone front end (R-Type_SpecNext_V1.2.NEX, owner hardware PASS; owner's r9-wireframe
 sources, its own loader reading the game from its file): reference continuation/history-2026-11.md.
 Since 2026-11-22 the intro is built here (Next session; card patch.optional-front-end-in-free-banks).
+## Tape route (2026-12-01, jattree/nxc #18)
+Rtype.z80 is a conversion: 8F40 jumps to an unpacker in bank 1; the tapes hold the 8 level blocks raw (same
+MD5s on Rtype.tap = TOSEC [a2].tap, MCM A+B, +D multiload; C4AE; = the conversion's output inside each
+block). `auto Rtype.z80 --tape T...` also writes r_type_tape_*: start r_type_tape_start.z80 = Rtype.z80 with
+banks 1/3/4/6 = levels 1-4, bank 7 zero; levels 5-8 in banks 58-61 (the only free ones: LEVEL_BANKS); 8F44
+JP 5C5A, a 78-byte fetch (unused printer bytes) maps the level's pages to slots 2-3, LDIRs to IX, JP 8F4E.
+Snapshot outputs unchanged. Owner: the second level 1 reloads it whole; the tape build is its own patch.
+- Unit (tape_unit_tests): 9 loads in the simulator = tape block = conversion; 600D, carry, IFF, MMU; negatives:
+  swapped table caught, changed level / site byte refused. JNext 1.4.26 (script: 9 injected 8F1F calls,
+  dump_mem): all 9 = block = conversion; a flipped bank-58 byte fails level 5; the tape .nex fetches level 1, plays.
+- NXC: `nxc.py make r_type_tape_sprites.nex T --start r_type_tape_start.z80 --tape-bank 58,59,60,61`; residual
+  587 B / 9 sites (Rtype.tap, MCM), 1,189 / 14 (+D); every set the same banks. +D has no SCREEN$: SCR1.
+- Fix off crashes at the first level load (bank 1 holds level 1, not the unpacker). Recolour: snapshot build.
 ## Inputs
-The attached TAP is a tape, not a snapshot. The build start state was extracted from the
-attached RZX with `nexclash.py rzx extract`, as MAINTAIN specifies. Originals and derived
-game files stay in specnext, never this repository.
+Rtype.z80 was extracted from the RZX (`nexclash.py rzx extract`). Game files stay in specnext.
 
 | File | Bytes | MD5 |
 |---|---|---|
@@ -99,21 +106,15 @@ game files stay in specnext, never this repository.
   The shared 8EC2 path also performs collision-related cell checks; 8EA2 changes cell maps.
   Removing original plotter effects has NOT been proven safe.
 - Observed: full caller census reaches 8979 18,202 times and 8842 18,576 times;
-  C290 (the level-transition caller) eight times. The initial survey falsely marked the
-  CALL at 8979 unreached: its tracker skipped CALLs at routine entry. The tracker is fixed.
-- Plain: Rtype.nex, MD5 657362a108b54e5080cb88ccf2dcfdc6, 147,968 bytes; tail 5B00..5B4E.
-  `intake/plain.py` restores printer data in the stub before copying the tail. Rainbow's 128K
-  checker and nextboot pass with/without NEXLOAD, including a separate R check. Removing restoration
-  from the built stub catches 176 RAM differences (5B4F onward). Owner reports this supplied plain
-  build working in JNext and on real hardware, 2026-11-10. No sprite build yet.
+  C290 (the level-transition caller) eight times.
+- Plain: Rtype.nex 657362a1 (tail 5B00..5B4E; intake/plain.py restores printer data in the stub);
+  owner: JNext and real hardware PASS, 2026-11-10.
 - Full access scan: 90,102 frames; ROM 1F00..3FFF never accessed; printer spans 5B00..5B63 and
   5C4C..5CAF never accessed. Tail 5B00..5B4E fits. Full ISR proof below.
 
 ## Coverage
 Full C-simulator census: 90,102 frames, no desync, all 17 static CALL candidates to the
-four figure plotters reached. Initial-only gaps A540, 9183 and 9A11 are covered by later play.
-This establishes observed caller coverage, not an assertion that every game branch was visited.
-Banked high-address PC counts do not distinguish code images; hook-site byte validation remains required.
+four figure plotters reached (caller coverage, not every branch).
 
 | Plotter | Calls | Static caller candidates (all reached) |
 |---|---|---|
@@ -122,11 +123,8 @@ Banked high-address PC counts do not distinguish code images; hook-site byte val
 | 8DD3 | 30591 | 918C, 959F, 9A09 |
 | 8E29 | 9147 | 9191, 9A19 |
 
-The corrected bounded survey covers the first 2,501 frames; the buffer scan covers 500
-original frames from 2000. The full survey started with the old tracker was cancelled when
-its defect was found; a separate full-recording access scan subsequently completed (Facts above).
-921E / 9227 / 9230 call the memory clearer, not a figure plotter; none runs in the full RZX.
-The corresponding clear sequence needs a later unit test; it is not missing figure coverage.
+921E / 9227 / 9230 call the memory clearer, not a figure plotter; none runs in the full RZX
+(a later unit test; not missing figure coverage).
 
 ## Design approval (2026-11-10)
 Approved together: every figure (ship, Force, enemies, bosses); scenery/HUD/text on ULA;
@@ -135,10 +133,8 @@ Explicit answer: all effects as sprites, see-through figures, no outlines.
 The original-recording contact sheet is the intake preview, not a simulation of a sprite build.
 
 ## Feasibility
-Earlier feasibility work (pace ledgers, ISR footprint, DMA publication, native tilemap, cell
-recognition with identity caches) is in reference continuation/history-2026-11.md and the intake
-reviews. It established the facts above; its cell-recognition route is parked: it could not give
-hardware scrolling and its per-update identity work cost about 93% of the CPU.
+Earlier feasibility work: reference continuation/history-2026-11.md. Cell recognition is parked:
+no hardware scrolling and its per-update identity work cost about 93% of the CPU.
 
 ## Checks
 - Full recordings replayed by both caller censuses: 90,102 frames each, no desync.
@@ -149,10 +145,8 @@ hardware scrolling and its per-update identity work cost about 93% of the CPU.
   {} gives the build back byte for byte; painted and outlined sprites shown in JNext.
 
 ## Hardware checklist
-Plain above: owner reports JNext and real hardware PASS (2026-11-10); issue/core versions and
-individual checklist items were not supplied. Sprite pace, music, controls,
-level transitions, death/restart and display
-checks belong to the eventual sprite build; no hardware result is claimed.
+Plain: owner PASS (2026-11-10). Sprite build: pace, music, controls, level transitions, death/restart,
+display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untested in play.
 
 ## Technique use
 - patch.hybrid-display-replacement: helped: the original runs the logic; Layer 2 + sprites own the display.
@@ -226,7 +220,10 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   length: the intro's banks are in both builds, the option only changes the stub's start.
 - [card patch.loading-screen-from-tape §Use / do not use] Observed: Rtype.z80 holds no loading screen
   (0 of 107 64-byte pieces); the tape's SCREEN$ (offset 247) is an MD5-checked side input. add-dump
-  of Rtype.tap refused (79,829 bytes not on it): level blocks load at C4AE, stored converted.
+  of Rtype.tap refused (79,829 bytes not on it): the conversion stores levels packed (now: Tape route).
+- [doc docs/NXC_PATCHES.md §2. A tape target] A conversion that unpacks what the tape holds raw: put the raw
+  blocks where the unpacker's banks were (the rest in free banks), a copy at the unpack call; the build's own
+  images from tape and conversion compared equal first (corpus, masks, colours). 587 bytes carried, not 79,829.
 - [card patch.loading-screen-from-tape §Failure lookup] Owner's Next 2026-11-22: the new .nxc with the
   old /dot/NEXCLASH showed noise (`nex` read as offset 0); with both copied the screen and dots work.
 - [deferred Open: reconsider when jattree/nxc PR 9 is merged] auto does not set build_screen=nex;
@@ -268,6 +265,8 @@ checks belong to the eventual sprite build; no hardware result is claimed.
   in specnext/reference/r_type/intake; none added as an untested shared toolkit probe.
 
 ## Stage log
+- 2026-12-01 Tape route (branch r-type-tape, jattree/nxc #18): r_type_tape_sprites e93916e0 / _loading 16e4645e,
+  start 28113403, the same from all 3 tape sets; tape unit tests + JNext level-load proof; snapshot MD5s unchanged.
 - 2026-12-01 Merged with main (480 commits); specnext #113 merged; auto runs unit tests (18 sites, 7 fixes,
   negative control: a changed site byte is refused). Outputs restamped for main's automap off (undo gives the
   old builds); recolour guard fixed (reference snapshot fallback, reveal-skipped hook code, sites()).
