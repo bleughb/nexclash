@@ -722,6 +722,28 @@
     }
    ]
   },
+  "4d0e210215d820b31a5d9f4d2809585f": {
+   "game": "Double Dragon",
+   "doc": "double_dragon.md",
+   "nex": {
+    "plain": "34cba67385395864db8818e020f18d97",
+    "sprites": "db4bc831a4bf171efbf59ba1801775f7"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "double_dragon",
+     "game": "Double Dragon",
+     "doc": "double_dragon.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "34cba67385395864db8818e020f18d97",
+      "sprites": "db4bc831a4bf171efbf59ba1801775f7"
+     }
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",

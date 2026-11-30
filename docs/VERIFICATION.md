@@ -143,6 +143,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - Jack the Nipper (jack_the_nipper): `jack_the_nipper.nex` e16cf411e852104abab355c4757ed0f5, `jack_the_nipper_sprites.nex` dfee03ae40053a4dcaced7e2b762d3b9, `jack_the_nipper_enhanced.nex` 645fdaf327d95fc2b7591ef99af5d423; verified 2026-11-26
 - Jack the Nipper II - In Coconut Capers (jack_the_nipper_2): `jack_the_nipper_2.nex` e63f00da62e1ac853765bf7825f2241a, `jack_the_nipper_2_sprites.nex` 24d8b204ec3948616bd372dbc2e497f2, `jack_the_nipper_2_enhanced.nex` bc99c10512829195519e0179f19847bb; verified 2026-11-26
+- Double Dragon (double_dragon): `double_dragon_start.nex` 34cba67385395864db8818e020f18d97, `double_dragon_start_sprites.nex` db4bc831a4bf171efbf59ba1801775f7; verified 2026-11-28
 - Fairlight (fairlight): `fairlight.nex` 53c1d2e831f9901cc057941cce989909, `fairlight_colour.nex` 07b0a4ad792807e4cbec606e7de2d41b; verified 2026-11-30
 - Road Runner and Wile E. Coyote (128K) (road_runner): `rzx-start-128.nex` 0b1500112af17ef8c1bc490cdde1bff2, `rzx-start-128_sprites.nex` 41946de3d125e1ebc1f817383a1a1565; verified 2026-11-28
 - The Simpsons: Bart vs. the Space Mutants (simpsons_single): `simpsons_sprites.nex` 87610d5d4efdf50a309c864a2a5f8b60, `simpsons_enhanced.nex` 7bfed266ccafdc1296cd3508445c2bd5; verified 2026-11-29
