@@ -69,7 +69,8 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: differential verify at every hook site (rows, setups, clear, room line, 5 drawers, text, op writers, figure painter): all registers incl. AF', memory outside the screen / attributes / hook RAM / dead stack, ULA ^ shadow = the original's screen, attributes (painter's skipped cells tracked, never read by the game), interrupt safety (IY / I / alternates / IFF, hook stack, slots 3 / 6 / 7 and CPU speed given back); at every setup and clear the entry table vs the group model from the original's plots, pair bitmap, visible sprites, shadow vs the converted rows, every shown image's pixels and colour vs expected_map of the original's plotted pixels; globally no unhooked read / write of a figure byte or skipped attribute, no patch-site write, no jump into a patched instruction; every plot's graphic bytes = the snapshot's. + unit tests (every stored image at edges, slices, death / appear sequences, random masks, panel, full table, clear, writers over figures, text off-screen) with 3 negative controls on their own tables / code"
+  "note": "auto: differential verify at every hook site (rows, setups, clear, room line, 5 drawers, text, op writers, figure painter): all registers incl. AF', memory outside the screen / attributes / hook RAM / dead stack, ULA ^ shadow = the original's screen, attributes (painter's skipped cells tracked, never read by the game), interrupt safety (IY / I / alternates / IFF, hook stack, slots 3 / 6 / 7 and CPU speed given back); at every setup and clear the entry table vs the group model from the original's plots, pair bitmap, visible sprites, shadow vs the converted rows, every shown image's pixels and colour vs expected_map of the original's plotted pixels; globally no unhooked read / write of a figure byte or skipped attribute, no patch-site write, no jump into a patched instruction; every plot's graphic bytes = the snapshot's. + unit tests (every stored image at edges, slices, death / appear sequences, random masks, panel, full table, clear, writers over figures, text off-screen) with 3 negative controls on their own tables / code",
+  "superseded": "rework v14 (the published .nxc 1.7)"
  },
  "outputs": {
   "plain": {
@@ -144,7 +145,8 @@
      "walk1.rzx",
      "walk2.rzx",
      "t.rzx"
-    ]
+    ],
+    "superseded": "rework v14 (the published .nxc 1.7)"
    },
    "outputs": {
     "sprites": {
@@ -253,7 +255,7 @@
   "engine_col": "atic_atac (atic_atac.md)",
   "build": "atic_atac_sprites.nex 59493b75 (every figure an outlined, solid hardware-sprite image; image groups with row masks for the appear / death effect; XOR shadow screen; hooks: alt ROM + pages 26 / 28, 28 MHz) + opt-in rework v1.3 (`NEXCLASH_REWORK=atic_atac_v13`): sprites b87774a2, Enhanced 47f0e72c, QAOP toggle 19318e4f / 1f58e936",
   "software": "full RZX IDENTICAL (18,279 frames: registers, memory, ULA ^ shadow, attributes, entries, 47.3M sprite pixels vs the original's plots), unit 1,473 cases + negative controls 3/3 PASS (2026-10-26; not yet stamped by selftest)",
-  "hardware": "untested",
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
   "next": "stage 3: selftest --verify --stamp, colour sheets, hardware checklist"
  },
  "checks": [
