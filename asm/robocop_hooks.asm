@@ -103,6 +103,16 @@ V_LL    EQU 0x403F              ; 1: the last part entry was logged
 V_SPD   EQU 0x40A2              ; the speed the commit found
 V_CMF   EQU 0x40A3              ; 1: a commit's window is open
 V_DEBT  EQU 0x40A4              ; 2: sixteenths of a line the small hooks took since the last window
+V_CPEND EQU 0x40A6              ; 1: a commit's attributes wait for the blit's return
+V_IMGP  EQU 0x40A7              ; the part's painted image: its page (0 = none, the default colours)
+V_IMGO  EQU 0x40A8              ; 2: its offset in the page
+V_ITEM  EQU 0x40AA              ; 2: the graphics byte pair being converted
+V_B4    EQU 0x40AC              ; 4: its default pattern bytes
+V_NIMG  EQU 0x40B0              ; 1 = this build has painted images (Python), 0 = none: no lookups
+V_IMGI  EQU 0x40B1              ; 2: the painted image's directory entry (its pattern cache key)
+V_KS    EQU 0x40B3              ; the painted part's own slice << 4: its unpainted pixels' body colour
+DIRPG   EQU 28                  ; image directory, at slot 7 for the lookup: 1024 x 8 bytes [level, graphic lo,
+                                ;   hi, 0, page, offset lo, hi, 0], level 0xFF = empty (Python fills it)
 V_LP    EQU 0x40A0              ; 2: its flags byte
 KEYS    EQU 0x4A00              ; 128 x 4: each pattern's key (0xFF: none)
 STAMP   EQU 0x4C00              ; 128: the update each pattern was last used
@@ -502,6 +512,7 @@ e_h4:   HIDEHOOK
         jp 0x62EB
 
 hideall:xor a
+        ld (V_CPEND),a
         ld (V_NP),a
         ld (V_NB),a
         ld (V_XF),a
@@ -600,7 +611,15 @@ e_cx2:  nextreg 0x52,HPG                ; 0x61EF LD A,(0x9CCD)
         nextreg 0x52,SPG
         ld a,(0x9CCD)
         jp 0x61F2
-pace:   ld a,(V_CMF)
+pace:   ld a,(V_CPEND)          ; the commit's attributes, in one burst, right after the game's blit
+        or a
+        jr z,.nc
+        xor a
+        ld (V_CPEND),a
+        ld hl,SPRTAB
+        ld a,(V_NS)
+        call hlib_commit
+.nc:    ld a,(V_CMF)
         or a
         ret z
         xor a
@@ -658,9 +677,9 @@ build:  ld hl,V_UPD             ; this update's stamp: patterns used now or show
         ld (V_NP),a
         ld (V_NB),a
         ld (V_XF),a
-        ld hl,SPRTAB
-        ld a,(V_NS)
-        jp hlib_commit
+        inc a
+        ld (V_CPEND),a          ; the attribute burst waits for the blit's return (e_cx): the new sprites
+        ret                     ; then switch with the screen the blit has just drawn
 
 ; part: HL = log entry [record lo, hi, D, E, flags, palette slice, head rows] -> its 16x16 tiles
 part:   ld e,(hl)
@@ -719,6 +738,7 @@ part:   ld e,(hl)
         ld (V_W),a
         inc hl
         ld (V_G),hl
+        call imgfind
         ld a,(V_FL)
         rrca
         jr nc,tiles
@@ -765,7 +785,11 @@ tiles:  xor a
 ; tile: the tile's pattern from the cache (key: graphic, tile row and column, mirrored, head rows) or built,
 ; then its sprite at (V_SX, V_SY). Dissolving tiles are built every time (the static changes).
 tile:   ld hl,(V_GR)
-        ld (V_K),hl
+        ld a,(V_IMGP)
+        or a
+        jr z,.k0
+        ld hl,(V_IMGI)          ; painted: the image's entry instead of the graphic (a kind's own painting)
+.k0:    ld (V_K),hl
         ld a,(V_TY)
         and 0xF0
         ld b,a
@@ -781,7 +805,13 @@ tile:   ld hl,(V_GR)
         rlca
         rlca
         or b
-        ld (V_K + 3),a          ; head rows << 2 | flags
+        ld b,a
+        ld a,(V_IMGP)
+        or a
+        ld a,b
+        jr z,.k1
+        or 0x80                 ; painted
+.k1:    ld (V_K + 3),a          ; painted << 7 | head rows << 2 | flags
         ld a,(V_FL)
         and 2
         jr nz,.build            ; dissolving: no cache
@@ -968,7 +998,11 @@ emit:   ld hl,(V_SPT)
         ret
 
 ; pattern: rows V_TY.. (16), columns V_TX, V_TX + 1 -> 128 bytes to port 0x5B
-pattern:ld a,(V_W)              ; the two columns' item offsets in even and odd rows (0xFF: past the part)
+pattern:ld a,(V_IMGP)           ; a painted image: its page at slot 7 for this tile (the buffer is not read here)
+        or a
+        jr z,.p0
+        nextreg 0x57,a
+.p0:    ld a,(V_W)              ; the two columns' item offsets in even and odd rows (0xFF: past the part)
         ld b,a
         ld a,(V_TX)
         call coloff
@@ -1040,6 +1074,10 @@ pattern:ld a,(V_W)              ; the two columns' item offsets in even and odd 
         ld (V_R),a
         pop bc
         djnz .row
+        ld a,(V_IMGP)
+        or a
+        ret z
+        nextreg 0x57,GPG7
         ret
 
 ; coloff: A = column c, B = W -> E = item byte offset in even rows, D = in odd rows (0xFF both: c >= W)
@@ -1072,7 +1110,10 @@ pb:     cp 0xFF
         ld l,a
         jr nc,.n1
         inc h
-.n1:    ld d,(hl)               ; mask
+.n1:    ld a,(V_IMGP)
+        or a
+        jp nz,pbp
+        ld d,(hl)               ; mask
         inc hl
         ld e,(hl)               ; data
         ld a,(V_FL)
@@ -1133,6 +1174,212 @@ pb:     cp 0xFF
         out (0x5B),a
         ret
 
+; pbp: pb for a painted part: the default 4 bytes, then each nibble the painting sets over them (HL = the pair)
+pbp:    ld (V_ITEM),hl
+        ld d,(hl)
+        inc hl
+        ld e,(hl)
+        ld a,(V_FL)
+        rrca
+        jr nc,.nm
+        ld h,0x80
+        ld l,d
+        ld d,(hl)
+        ld l,e
+        ld e,(hl)
+.nm:    ld a,(V_TP)
+        ld h,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        xor d
+        and 0x0F
+        xor d
+        ld l,a
+        ld a,(hl)
+        ld (V_B4),a
+        inc h
+        ld a,(hl)
+        ld (V_B4 + 1),a
+        dec h
+        ld a,d
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a
+        xor e
+        and 0x0F
+        xor c
+        ld l,a
+        ld a,(hl)
+        ld (V_B4 + 2),a
+        inc h
+        ld a,(hl)
+        ld (V_B4 + 3),a
+        ld hl,(V_ITEM)          ; image byte = offset + 2 x (pair - data start), 4 bytes a pair, at slot 7
+        ld de,(V_G)
+        or a
+        sbc hl,de
+        add hl,hl
+        ld de,(V_IMGO)
+        add hl,de
+        ld de,0xE000
+        add hl,de
+        ld de,V_B4
+        ld a,(V_FL)
+        rrca
+        jr c,.mr
+        ld b,4
+.lp:    ld c,(hl)
+        inc hl
+        call merge
+        djnz .lp
+        pop hl
+        ret
+.mr:    inc hl                  ; mirrored: the image's bytes the other way, each byte's two pixels swapped
+        inc hl
+        inc hl
+        ld b,4
+.lm:    ld a,(hl)
+        swapnib
+        ld c,a
+        dec hl
+        call merge
+        djnz .lm
+        pop hl
+        ret
+
+; merge: C = painted byte (nibble 0 = not painted), (DE) = default byte (nibbles 0 clear, 1 ink, 2 body, 3 skin)
+; -> the byte in palette slice 0 out to 0x5B (clear stays clear, ink 1, skin 2, body = the kind's slice number),
+; DE + 1. B kept.
+merge:  ld a,(de)
+        inc de
+        push de
+        ld d,a
+        and 0xF0
+        jr z,.h                 ; clear
+        ld a,c
+        and 0xF0
+        jr nz,.h                ; painted
+        ld a,d
+        and 0xF0
+        cp 0x20
+        jr c,.h                 ; ink
+        jr nz,.hs
+        ld a,(V_KS)             ; body
+        jr .h
+.hs:    ld a,0x20               ; skin
+.h:     ld e,a
+        ld a,d
+        and 0x0F
+        jr z,.l
+        ld a,c
+        and 0x0F
+        jr nz,.l
+        ld a,d
+        and 0x0F
+        cp 2
+        jr c,.l
+        jr nz,.ls
+        ld a,(V_KS)
+        rrca
+        rrca
+        rrca
+        rrca
+        jr .l
+.ls:    ld a,2
+.l:     or e
+        out (0x5B),a
+        pop de
+        ret
+
+; imgfind: the painted image of (level 0x9CCD, graphic V_GR) -> V_IMGP page (0 = none), V_IMGO, V_IMGI;
+; found: V_KS = the kind's slice, V_PAL = slice 0 (the painting's palette). Dissolving parts: none (static, own colour).
+; Commit only (interrupts off): the directory page at slot 7 for the search.
+imgfind:xor a
+        ld (V_IMGP),a
+        ld a,(V_NIMG)
+        or a
+        ret z
+        ld a,(V_FL)
+        and 2
+        ret nz
+        nextreg 0x57,DIRPG
+        ld a,(0x9CCD)
+        ld c,a
+        ld de,(V_GR)
+        ld a,e
+        xor c
+        ld l,a
+        ld a,d
+        and 3
+        ld h,a                  ; entry (g lo ^ level) | (g hi & 3) << 8, 8 bytes each from 0xE000
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        or 0xE0
+        ld h,a
+.p:     ld a,(hl)
+        cp 0xFF
+        jr z,.out               ; an empty entry: not painted
+        cp c
+        jr nz,.nx
+        inc l
+        ld a,(hl)
+        cp e
+        jr nz,.n1
+        inc l
+        ld a,(hl)
+        cp d
+        jr nz,.n2
+        inc l
+        inc l
+        ld a,(hl)
+        ld (V_IMGP),a
+        inc l
+        ld a,(hl)
+        ld (V_IMGO),a
+        inc l
+        ld a,(hl)
+        ld (V_IMGO + 1),a
+        ld a,l
+        and 0xF8
+        ld l,a
+        ld a,h
+        and 0x1F
+        srl a
+        rr l
+        srl a
+        rr l
+        srl a
+        rr l
+        ld h,a
+        ld a,(V_PAL)
+        ld (V_KS),a
+        or h                    ; the key: entry | the kind's slice (unpainted pixels take its colour)
+        ld h,a
+        ld (V_IMGI),hl
+        xor a
+        ld (V_PAL),a
+        jr .out
+.n2:    dec l
+.n1:    dec l
+.nx:    ld a,l
+        add a,8
+        ld l,a
+        jr nc,.p
+        inc h
+        ld a,h
+        or 0xE0                 ; past 0xFFFF: back to 0xE000
+        ld h,a
+        jr .p
+.out:   nextreg 0x57,GPG7
+        ret
+
 rnd:    ld a,(V_RND)
         ld c,a
         add a,a
@@ -1177,6 +1424,7 @@ shot:   ld e,(hl)
         xor a
         ld (V_FL),a
         ld (V_HR),a
+        ld (V_IMGP),a
         ld a,PALS << 4
         ld (V_PAL),a
         jp tiles

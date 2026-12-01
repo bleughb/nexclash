@@ -11,7 +11,6 @@ at the blit.
 import collections
 import json
 import os
-import sys
 
 from . import enginekit
 from .hooklib import CMP_R
@@ -67,6 +66,102 @@ TYPES = {0: (4, 8), 1: (5, 8), 2: (6, 8), 3: (7, 8), 4: (8, 8), 5: (9, 8), 6: (1
 DEFAULT_TYPE = (14, 0)
 PLAYER = (3, 0)
 LEVEL_SLICE = 11
+# The painting (docs/COLOURS.md; games/robocop.md "Painting"): one palette for every painted figure, sprite palette
+# slice 0 = [-, ink, skin, the slices' colours 3-15], so a pixel left unpainted keeps its kind's colour by index.
+# Painted images: per (level, graphic) in pages the game never maps; the commit merges them (asm imgfind / pbp). One
+# painting per graphic (the enemy types share most graphics); a pixel left unpainted keeps the kind's own colour.
+DIRPG, IMG_PAGE0 = 28, 29                       # the image directory page, the first image page
+DIR_N = 1024
+COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'robocop_colours.json')
+IMAGES = os.path.join(_HERE, '..', 'docs', 'profiles', 'robocop_images.json')
+NOTE = 'RoboCop painting: palette slice 0 indices (1 ink, 2 skin, 3-15 the kinds\' colours) per graphics byte pair'
+
+
+def paint_palette(slices=None):
+    """The painting's 16 colours (RRRGGGBB): 0 unused, 1 ink, 2 skin, 3-15 the slices' colours."""
+    sl = dict((k, v[1]) for k, v in SLICES.items())
+    sl.update(slices or {})
+    return [0, INK_C, SKIN_C] + [sl[k] for k in range(3, 16)]
+
+
+def pair_key(pre, g, a):
+    """The colour-map key of the graphics byte pair at a in graphic g: shared by every level whose graphic at g has
+    the same bytes (pre ''), else 'L<the first such level>:'."""
+    return '%sG%04X:%04X' % (pre, g, a)
+
+
+def load_images(path=IMAGES):
+    """The image list (docs/profiles/robocop_images.json): [[level, graphic, rows, width, key prefix, md5]]."""
+    if not os.path.exists(path):
+        return []
+    return [tuple(e) for e in json.load(open(path))['images']]
+
+
+def images_md5(imgs=None):
+    import hashlib
+    imgs = load_images() if imgs is None else imgs
+    return hashlib.md5(json.dumps([list(e) for e in imgs]).encode()).hexdigest()
+
+
+def load_colours(path=None):
+    from . import coloursheet as cs
+    from .recolour import build_colours_path
+    return cs.load(path or build_colours_path(COLOURS))
+
+
+def image_slots(imgs):
+    """{(prefix, graphic): (page, offset)}: a fixed place for every image the list can paint (a recolour rewrites
+    bytes in place), and the number of pages."""
+    slots, page, off = {}, IMG_PAGE0, 0
+    for lv, g, B, W, pre, md5 in sorted(imgs, key=lambda e: (e[4], e[1], e[0])):
+        k = (pre, g)
+        if k in slots:
+            continue
+        n = 4 * B * W
+        if off + n > 8192:
+            page, off = page + 1, 0
+        slots[k] = (page, off)
+        off += n
+    return slots, page - IMG_PAGE0 + 1
+
+
+def dir_index(lv, g):
+    return ((g & 0xFF) ^ lv) | ((g >> 8) & 3) << 8
+
+
+def colour_pages(cmap, imgs=None):
+    """Colour map -> ({page: 8192 bytes} directory + image pages, painted images): every image with a painted pixel
+    gets a directory entry (asm imgfind); image bytes = 4 a pair, 2 pixels a byte, palette slice 0 indices, 0 =
+    the kind's own colour."""
+    imgs = load_images() if imgs is None else imgs
+    slots, npg = image_slots(imgs)
+    pages = {DIRPG: bytearray(b'\xff' * 8192)}
+    for k in range(npg):
+        pages[IMG_PAGE0 + k] = bytearray(8192)
+    painted, ents = {}, []
+    for lv, g, B, W, pre, md5 in imgs:
+        pg, off = slots[(pre, g)]
+        b = bytearray(4 * B * W)
+        for i in range(B * W):
+            e = cmap.get(pair_key(pre, g, g + 2 + 2 * i))
+            if e:
+                nib = e[2]
+                if any(n > 15 for n in nib):
+                    raise ValueError('a colour beyond the 16 of the painting palette at %s' % pair_key(pre, g, g + 2 + 2 * i))
+                b[4 * i:4 * i + 4] = bytes(nib[2 * j] << 4 | nib[2 * j + 1] for j in range(4))
+        if any(b):
+            pages[pg][off:off + len(b)] = b
+            painted[(lv, g)] = bytes(b)
+            ents.append((lv, g, pg, off))
+    if len(ents) > DIR_N // 2:
+        raise ValueError('%d painted images: the directory holds %d' % (len(ents), DIR_N // 2))
+    d = pages[DIRPG]
+    for lv, g, pg, off in ents:
+        i = dir_index(lv, g)
+        while d[8 * i] != 0xFF:
+            i = (i + 1) % DIR_N
+        d[8 * i:8 * i + 8] = bytes([lv, g & 0xFF, g >> 8, 0, pg, off & 0xFF, off >> 8, 0])
+    return {k: bytes(v) for k, v in pages.items()}, painted
 ZX = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF]
 
 
@@ -109,10 +204,11 @@ def cross_patterns():
 
 
 def palette(slices=None):
-    """256 bytes: 16 slices of 16 (entries 1-3 used)."""
+    """256 bytes: 16 slices of 16 (entries 1-3 used); slice 0 the painting's palette."""
     sl = dict((k, v[1]) for k, v in SLICES.items())
     sl.update(slices or {})
     p = bytearray(256)
+    p[0:16] = bytes(paint_palette(slices))
     p[16 + 1], p[16 + 2] = 0x00, 0xFF                  # crosshair: ink, paper (set at run time)
     p[32 + 1] = p[32 + 2] = SHOT_C
     for s, c in sl.items():
@@ -120,10 +216,15 @@ def palette(slices=None):
     return bytes(p)
 
 
-def hook_page(types=None):
+H_IDENT = 0xC0                          # page H: the image list's MD5 (16 bytes; the build's colour identity)
+
+
+def hook_page(types=None, painted=False):
     """Page H (0x4000 at slot 2 while a hook runs): variables, logs, the attribute table, the colour tables."""
     types = TYPES if types is None else types
     h = bytearray(8192)
+    h[0xB0] = int(bool(painted))            # V_NIMG
+    h[H_IDENT:H_IDENT + 16] = bytes.fromhex(images_md5())
     h[0x18], h[0x19], h[0x1A] = PLAYER[0], PLAYER[1], LEVEL_SLICE
     h[0x12] = 0x5A                          # V_RND seed
     for t in range(256):
@@ -138,8 +239,10 @@ def hook_page(types=None):
 class RobocopPatch:
     name = 'RoboCop figures, shots and crosshair -> hardware sprites (alt ROM image 0, page 26 at slot 2, scratch 27 at slot 7)'
 
-    def __init__(self, prof=None, types=None, colours=None):
+    def __init__(self, prof=None, types=None, colours=None, cmap=None, imgs=None):
         self.prof = prof or load_profile()
+        self.cmap = load_colours() if cmap is None else cmap
+        self.cpages, self.painted = colour_pages(self.cmap, imgs)
         h = self.prof['hooks']
         self.rom_code = bytes.fromhex(h['rom'])
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -164,7 +267,7 @@ class RobocopPatch:
         pg[0x400:0x500] = cross_patterns()
         pg[CODE_ORG - 0x2000:CODE_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = pg
-        self.hpage = bytearray(hook_page(types))
+        self.hpage = bytearray(hook_page(types, self.painted))
         self.sites = []
         for a, (old, sym) in SITES.items():
             n = len(old) // 2
@@ -174,6 +277,8 @@ class RobocopPatch:
 
     def _banks(self):
         self.extra_banks = {12: bytes(self.page) + bytes(8192), 13: bytes(self.hpage) + bytes(8192)}
+        for pg in range(DIRPG, max(self.cpages) + 1, 2):        # the directory and image pages, in banks
+            self.extra_banks[pg // 2] = self.cpages.get(pg, bytes(8192)) + self.cpages.get(pg + 1, bytes(8192))
 
     @staticmethod
     def matches(cur, old):
@@ -223,10 +328,11 @@ class RobocopPatch:
             snap.banks[b] = bytes(banks[b])
 
 
-def build(z80, out, quiet=True, types=None, colours=None):
-    """The sprite build of z80 -> out (.nex, DivMMC automap off at the start). -> (patch, tail address)."""
+def build(z80, out, quiet=True, types=None, colours=None, cmap=None):
+    """The sprite build of z80 -> out (.nex, DivMMC automap off at the start), painted with cmap (default: the
+    record's colour map, docs/profiles/robocop_colours.json). -> (patch, tail address)."""
     from . import z80tonex as zt
-    p = RobocopPatch(types=types, colours=colours)
+    p = RobocopPatch(types=types, colours=colours, cmap=cmap)
     snap, tail_addr, tail, _ = zt.convert(z80, out, patch=p, quiet=quiet)
     if tail_addr + len(tail) > TAIL_END:
         raise ValueError('tail reaches 0x%04X' % (tail_addr + len(tail)))
@@ -490,9 +596,11 @@ def expected_layer(parts, shots, cross, paper=0xFF):
     for p in parts:
         ink, opq, top, hr = p['ink'], p['opq'], p['top'], p['skin']
         body = SLICES[p['slice']][1]
+        paint = p.get('paint') or {}
         ys, xs = np.nonzero(opq)
         for y, x in zip(ys, xs):
-            img[y + 8, x] = INK_C if ink[y, x] else (SKIN_C if hr and 0 <= y - top < hr else body)
+            c = paint.get((int(y), int(x)))
+            img[y + 8, x] = c if c is not None else (INK_C if ink[y, x] else (SKIN_C if hr and 0 <= y - top < hr else body))
             loose[y + 8, x] = p['diss']
     for sh in shots:
         ys, xs = np.nonzero(sh['opq'])
@@ -533,13 +641,16 @@ class Verifier(object):
         self.alt = bytes(alt)
         self.c = collections.Counter()
         self.ex = collections.defaultdict(list)
-        self.state = {'pages': {HPG: bytearray(patch.hpage), SCRPG: bytearray(8192)},
+        pages = {HPG: bytearray(patch.hpage), SCRPG: bytearray(8192)}
+        pages.update((k, bytearray(v)) for k, v in patch.cpages.items())
+        self.state = {'pages': pages,
                       'pattern': bytearray(16384), 'attrs': [[0] * 5 for _ in range(128)],
                       'palette': {}, 'pidx': 0, 'o7': 0}
         # the setup's palette (stub) as the build writes it
         for i, v in enumerate(patch.stub_extra[-256:]):
             self.state['palette'][i] = v
         self.parts, self.shots, self.cross = [], [], None
+        self.cmp_pend = None
         self.pending = {}
         self.collect = collect
         self.states = []
@@ -669,6 +780,10 @@ class Verifier(object):
                 self.bad('speed not given back at the blit return!', (hex(pc), frame, nm.nm.nr[7]))
             self.state['speed'] = nm.nm.nr[7] & 3
             self.c['blit returns'] += 1
+            if nm.into_shown:
+                self.bad('upload into a shown pattern!', frame)
+            if self.cmp_pend is not None:
+                self.layer_check()
         elif pc in CROSS_STOP:
             old = SITES[pc][0]
             if mem[pc] != int(old[:2], 16) or mem[pc + 1] != int(old[2:4], 16):
@@ -693,7 +808,6 @@ class Verifier(object):
         pbuf = bytes(psim.memory[BUF:BUF + 4096])
         if pbuf != bytes(buf):
             self.bad('the plot wrote the buffer!', (hex(pc), frame))
-        scr = self.state['pages'][SCRPG]
         # the scratch's content before this plot is the previous plot's: rerun the check on equal starts
         t = {}
         for fill in (0x00, 0xFF):
@@ -721,7 +835,7 @@ class Verifier(object):
         diss = (m[0x8C21] == 0xAD) if not cy else (m[0x8E3C] == 0x02 and m[0x8E3D] == 0x8D)
         g = m[hl + 2] | m[hl + 3] << 8
         w = m[g + 1]
-        x0 = (e - m[hl + 1] + 1) if not cy else (e + m[hl + 1] + 1 - (w - 1))
+        x0 = ((e - m[hl + 1] + 1) if not cy else (e + m[hl + 1] + 1 - (w - 1))) & 0xFF    # 8-bit, as the hooks
         x0 = x0 - 256 if x0 >= 128 else x0
         box = None
         if diss and (x0 < 1 or x0 + w - 1 > 27):
@@ -736,8 +850,27 @@ class Verifier(object):
                        min(box[2], int(xs.min())), max(box[3], int(xs.max()) + 1)]
             box = tuple(box)
             self.c['dissolving part clipped at a side: box not compared (game bug)'] += 1
+        paint = None
+        img = None if diss else self.p.painted.get((m[0x9CCD], g))
+        if img is not None:                   # painted: each opaque pixel's nibble, 0 = the kind's own colour
+            paint, pal, B = {}, paint_palette(self.p.slices), m[g]
+            ys, xs = np.nonzero(opq)
+            for y, x in zip(ys, xs):
+                r, cpos = int(y) - top, int(x) - x0 * 8
+                kc, b = cpos >> 3, cpos & 7
+                if cy:
+                    kc, b = w - 1 - kc, 7 - b
+                if not (0 <= r < B and 0 <= kc < w):
+                    self.bad('painted pixel outside its graphic!', (frame, hex(g)))
+                    continue
+                i = r * w + (kc if r % 2 == 0 else w - 1 - kc)
+                v = img[4 * i + b // 2]
+                n = v >> 4 if b % 2 == 0 else v & 15
+                if n:                         # a clear pixel stays clear (opq: drawn pixels only)
+                    paint[(int(y), int(x))] = pal[n]
+            self.c['painted plots'] += 1
         self.parts.append({'ink': ink, 'opq': opq, 'slice': slice_, 'skin': hr, 'top': top, 'diss': diss, 'box': box,
-                           'kind': (ret, ty)})
+                           'kind': (ret, ty), 'paint': paint})
         self.c['figure plots'] += 1
         if diss:
             self.c['dissolving plots'] += 1
@@ -775,11 +908,18 @@ class Verifier(object):
         at = banks[5][0x1821]
         paper = ZX[((at >> 3) & 7) | (8 if at & 0x40 else 0)]
         exp, loose = expected_layer(self.parts, self.shots, self.cross, paper)
+        self.cmp_pend = (exp, loose, [p for p in self.parts if p.get('box')], frame)   # compared at the blit's return
+        self.parts, self.shots, self.cross = [], [], None
+        self.pending.pop('part', None)
+
+    def layer_check(self):
+        """The sprite layer after the attribute burst (the blit's return) against the figures of the last commit."""
+        exp, loose, boxed, frame = self.cmp_pend
+        self.cmp_pend = None
         got = sprite_layer(self.state)
-        for p in self.parts:
-            if p.get('box'):
-                y0, y1, x0, x1 = p['box']
-                got[max(0, y0 + 8):max(0, y1 + 8), max(0, x0):max(0, x1)] = -1
+        for p in boxed:
+            y0, y1, x0, x1 = p['box']
+            got[max(0, y0 + 8):max(0, y1 + 8), max(0, x0):max(0, x1)] = -1
         got = np.where((np.arange(256)[None, :] >= CLIPX[0]) & (np.arange(256)[None, :] < CLIPX[1]) &
                        (np.arange(192)[:, None] >= CLIPY[0]) & (np.arange(192)[:, None] < CLIPY[1]), got, -1)
         diff = (exp != got) & ~(loose & (exp >= 0) & (got >= 0))
@@ -789,9 +929,8 @@ class Verifier(object):
         if n:
             ys, xs = np.nonzero(diff)
             self.bad('sprite layer differs from the figures!', (frame, n, [(int(y), int(x), int(exp[y, x]), int(got[y, x])) for y, x in zip(ys[:4], xs[:4])]))
-        self.parts, self.shots, self.cross = [], [], None
-        self.pending.pop('part', None)
         self.c['sprites shown (max)'] = max(self.c['sprites shown (max)'], sum(1 for a in self.state['attrs'] if a[3] & 0x80))
+
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
@@ -869,9 +1008,6 @@ def unit_tests(patch, states, z80):
     if st:
         v = Verifier(patch)
         h = v.state['pages'][HPG]
-        big = None
-        for p in st['parts']:
-            pass
         # a record of the recording's largest part: from the commit state's own log (first entry, repeated)
         h[:] = st['hpage']
         if h[V_NP]:
@@ -882,8 +1018,12 @@ def unit_tests(patch, states, z80):
             r = list(st['regs'])
             om = flat(st['banks'], o7, v.rom)
             o_mem, o_regs, psim, nm = v.run_pair(COMMIT, r, st['banks'], o7, _ret_stop(r, om))
+            r2 = list(o_regs)
+            r2[24] = 0x857D
+            v.state['line'] = 'end'
+            o_mem, o_regs, psim, nm2 = v.run_pair(0x857D, r2, st['banks'], o7, lambda R: R[24] == 0x8580)
             shown = sum(1 for a in v.state['attrs'] if a[3] & 0x80)
-            if shown > MAXS or nm.into_shown:
+            if shown > MAXS or nm.into_shown or nm2.into_shown:
                 fail('pattern budget')
             c['pattern budget (%d sprites shown, %d dropped)' % (shown, v.state['pages'][HPG][V_DROP])] += 1
     # U3 every hide hook with every sprite shown (and the commit's own count saying so)
@@ -934,6 +1074,10 @@ def unit_tests(patch, states, z80):
             sp = 0x9FF0
             r2[12], r2[13] = sp & 255, sp >> 8
             v.run_pair(COMMIT, r2, b2, 0, lambda R: R[24] == 0x95C1)
+            r3 = list(r2)
+            r3[24] = 0x857D
+            v.state['line'] = 'end'
+            v.run_pair(0x857D, r3, b2, 0, lambda R: R[24] == 0x8580)
             at = b2[5][0x1821]
             exp, loose = expected_layer([], [], v.cross, ZX[((at >> 3) & 7) | (8 if at & 0x40 else 0)])
             got = sprite_layer(v.state)
@@ -969,6 +1113,11 @@ def negative_patches(patch=None):
     q.hpage[0x700:0x800] = bytes(256)
     q._banks()
     out.append(('faces not skin', q))
+    if p.painted:                             # a painted build: the painting left out (V_NIMG 0)
+        q = copy.deepcopy(p)
+        q.hpage[0xB0] = 0
+        q._banks()
+        out.append(('painting ignored', q))
     return out
 
 
@@ -1009,15 +1158,214 @@ def auto(a, z80, name, out, say):
         runchecks.measured(runchecks.RUN, 'unit cases', sum(n for k, n in u.items() if not k.endswith('!')),
                            sum(n for k, n in u.items() if k.endswith('FAIL!')))
         runchecks.measured(runchecks.RUN, 'negative controls', len(negs), len(missed))
-        say('Verify    : %s  %d frames, %d figure plots (%d dissolving), %d shot plots, %d commits, %d hook events, '
-            '%d sprite pixels compared -> %s' % (
-                os.path.basename(r), c['frames'], c['figure plots'], c['dissolving plots'], c['shot plots'],
-                c['commits'], c['events'], c['sprite pixels compared'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('Verify    : %s  %d frames, %d figure plots (%d dissolving, %d painted), %d shot plots, %d commits, %d hook '
+            'events, %d sprite pixels compared -> %s' % (
+                os.path.basename(r), c['frames'], c['figure plots'], c['dissolving plots'], c['painted plots'],
+                c['shot plots'], c['commits'], c['events'], c['sprite pixels compared'],
+                'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('            game bug kept: %d dissolving parts clipped at a side, box not compared (games/robocop.md)'
+            % c['dissolving part clipped at a side: box not compared (game bug)'])
         for k, e in ex.items():
             say('            %s: %s' % (k, str(e)[:220]))
         ok = ok and not fails
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Colour sheets (docs/COLOURS.md): every figure part the recording draws, keyed per graphics byte and level
+# ---------------------------------------------------------------------------------------------------------------
+
+def kind_name(ret, ty):
+    s_, hr = part_kind(ret, ty)
+    if ret in (0x891E, 0x8928, 0x8513):
+        return 'RoboCop', s_, hr
+    if ret in (0x876A, 0x8784):
+        return 'type %d' % ty, s_, hr
+    return 'level objects', s_, hr
+
+
+HOSTAGE_LEVELS = {1: 'hostage scene 1 (captor: object type 2 or 0; hostage: type 17)',
+                  8: 'final hostage scene (captor: object type 2 or 0; President: type 21)'}
+
+
+def sheet_part(get, ret, ty, d, e, hl, cy, level, pre):
+    """One plot as a coloursheet part: staging = the graphic as stored (rows serpentine undone), key per graphics
+    byte pair pair_key(), code 1 ink / 2 body / 0 clear, default = the painting palette's index of today's colour
+    (1 ink, 2 skin, the kind's slice for the body). pre(level, graphic) -> the key prefix (image list)."""
+    yoff, xoff = get(hl), get(hl + 1)
+    g = get(hl + 2) | get(hl + 3) << 8
+    B, W = get(g), get(g + 1)
+    top = (d - yoff) & 0xFF
+    top = top - 256 if top >= 128 else top
+    if top < 0:
+        top &= ~1
+    left = ((e - xoff + 1) if not cy else (e + xoff + 1 - (W - 1))) & 0xFF
+    left = left - 256 if left >= 128 else left
+    name, s_, hr = kind_name(ret, ty)
+    role = ret
+    if ret in (0x876A, 0x8784) and level in HOSTAGE_LEVELS:
+        name, role = HOSTAGE_LEVELS[level], (ret, ty)     # captor and hostage: one picture, each painted apart
+    upper = ret in (0x891E, 0x876A)
+    px, ent = [], {}
+    p_ = pre(level, g)
+    for r in range(B):
+        for k in range(W):
+            a = g + 2 + 2 * (r * W + k)
+            m, dd = get(a), get(a + 1)
+            col = k if r % 2 == 0 else W - 1 - k
+            key = pair_key(p_, g, a)
+            ent[key] = [m << 8 | dd, 'mask, data']
+            for b in range(8):
+                bit = 0x80 >> b
+                code = 1 if dd & bit else (2 if not m & bit else 0)
+                dflt = 0 if not code else (1 if code == 1 else (2 if upper and r < hr else s_))
+                px.append((col * 8 + b, r, key, b, code, dflt))
+    return {'id': '%sG%04X %s' % (p_, g, 'type %d' % ty if name.startswith(('type', 'hostage', 'final')) else name),
+            'size': B, 'w': W * 8, 'h': B, 'x': left * 8, 'y': top + 8,
+            'mir': cy, 'role': role, 'group': name, 'pixels': px, 'entries': ent}
+
+
+def _log_part(m, R, pc):
+    """At a log site: (ret, type, D, E, record, mirrored, dissolving)."""
+    sp = R[12] | R[13] << 8
+    ret = m[sp] | m[(sp + 1) & 0xFFFF] << 8
+    iy = R[10] << 8 | R[11]
+    diss = (m[0x8C21] == 0xAD) if pc == 0x8B52 else (m[0x8E3C] == 0x02)
+    return ret, m[(iy + 10) & 0xFFFF], R[4], R[5], R[6] << 8 | R[7], int(pc == 0x8D58), diss
+
+
+def capture_images(rzx_path, stop=None):
+    """The image list: every (level, graphic) the recording draws (not dissolving) with its size and the MD5 of its
+    bytes; key prefix '' for a graphic whose bytes are the same in every level that draws it, else 'L<n>:' (the
+    first level with those bytes). Graphics bytes stay out of it (docs/COLOURS.md: reference only)."""
+    import hashlib
+    from . import rzx
+    seen = {}
+
+    def on_pc(pc, sim):
+        m = sim.memory
+        ret, ty, d, e, hl, cy, diss = _log_part(m, sim.registers, pc)
+        if diss:
+            return
+        g = m[(hl + 2) & 0xFFFF] | m[(hl + 3) & 0xFFFF] << 8
+        B, W = m[g], m[g + 1]
+        k = (m[0x9CCD], g)
+        if k not in seen:
+            seen[k] = (B, W, hashlib.md5(bytes(m[g + i] for i in range(2 + 2 * B * W))).hexdigest())
+    rzx.trace(rzx_path, set(LOG_SITES), on_pc, stop=stop)
+    first = {}
+    for (lv, g), (B, W, md5) in sorted(seen.items()):
+        first.setdefault((g, md5), lv)
+    variants = collections.defaultdict(set)
+    for (lv, g), (B, W, md5) in seen.items():
+        variants[g].add(md5)
+    out = []
+    for (lv, g), (B, W, md5) in sorted(seen.items()):
+        pre = '' if len(variants[g]) == 1 else 'L%d:' % first[(g, md5)]
+        out.append((lv, g, B, W, pre, md5))
+    return out
+
+
+def save_images(imgs, path=IMAGES):
+    import hashlib
+    body = json.dumps([list(e) for e in imgs])
+    json.dump({'note': 'RoboCop painted images: [level, graphic, rows, width, key prefix, MD5 of the graphic bytes] '
+                       'from the reference recording (python -m nexclash.robocop images RZX)',
+               'md5': hashlib.md5(body.encode()).hexdigest(), 'images': [list(e) for e in imgs]},
+              open(path, 'w'), indent=0)
+
+
+def colour_identity(peek=None):
+    """What a colour map / sheet layout means (docs/COLOURS.md "Identity"): keys per graphics byte pair of an image in
+    the image list, whose MD5 is the input (a build holds it in page H: nex_peek)."""
+    inputs = images_md5() if peek is None else bytes(peek(0x4000 + H_IDENT + i) for i in range(16)).hex()
+    return {'schema': 1, 'game': RECORD, 'engine': 'robocop',
+            'keys': 'robocop-pair-1: [L<n>:]G<graphic>:<pair address>, bit = pixel, painting palette (slice 0)',
+            'inputs': inputs, 'geometry': None}
+
+
+def nex_peek(nex):
+    """Page H of a build (bank 13 low) at 0x4000-0x5FFF, for colour_identity."""
+    from .recolour import banks
+    h = banks(nex).get(13, bytes(16384))
+    return lambda a: h[a - 0x4000] if 0x4000 <= a < 0x6000 else 0
+
+
+RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': 'docs/profiles/robocop_colours.json', 'clear': False,
+            'note': NOTE}
+
+
+def recolour(nex, cmap):
+    """Built robocop_sprites.nex bytes + colour map -> (new .nex bytes, info): the directory and image pages (banks 14
+    up) and page H's painted flag rewritten; the game's banks and the hook code untouched. Refuses a .nex that is not
+    this engine's build of this image list (hook code, page H, the patch sites)."""
+    from .recolour import banks, splice
+    bk = banks(nex)
+    p0 = RobocopPatch(cmap={})
+    for b, o, old, new in p0.bank_sites():
+        if b in bk and o + len(new) <= 16384 and not (b == 5 and o + 0x4000 in LEVEL_SITES) and \
+                bytes(bk[b][o:o + len(new)]) != new:
+            raise ValueError('patch site in bank %d at %04X does not hold this build\'s hook jump' % (b, o))
+    n = p0.regblock - 0x2000
+    if 12 not in bk or bk[12][:n] != bytes(p0.page[:n]):
+        raise ValueError('hook code differs from this version\'s (rebuild with nexclash.py auto)')
+    h = bytearray(bk.get(13, b''))
+    want = bytearray(p0.hpage)
+    if len(h) != 16384 or h[:0xB0] + h[0xB1:8192] != want[:0xB0] + want[0xB1:]:
+        raise ValueError('page H differs from this version\'s (another image list or engine version)')
+    p = RobocopPatch(cmap=cmap)
+    new = {b: v for b, v in p.extra_banks.items() if b >= DIRPG // 2}
+    if set(new) - set(bk):
+        raise ValueError('image banks %s missing from this .nex' % sorted(set(new) - set(bk)))
+    h[0xB0] = p.hpage[0xB0]
+    new[13] = bytes(h)
+    out, changed = splice(nex, new)
+    return out, {'banks changed': changed, 'painted images': len(p.painted), 'map entries': len(cmap)}
+
+
+def capture(rzx_path, stop=None, imgs=None):
+    """The recording's figure parts, frame by frame (between commits) -> coloursheet.Collector."""
+    from . import rzx, coloursheet
+    imgs = load_images() if imgs is None else imgs
+    pres = {(lv, g): pre for lv, g, B, W, pre, md5 in imgs}
+    col = coloursheet.Collector()
+    cur = []
+
+    def on_pc(pc, sim):
+        m = sim.memory
+        if pc in LOG_SITES:
+            ret, ty, d, e, hl, cy, diss = _log_part(m, sim.registers, pc)
+            if not diss:
+                cur.append(sheet_part(lambda a: m[a & 0xFFFF], ret, ty, d, e, hl, cy, m[0x9CCD],
+                                      lambda lv, g: pres[(lv, g)]))
+        elif pc == COMMIT:
+            if cur:
+                col.add_frame(list(cur))
+            cur[:] = []
+    rzx.trace(rzx_path, set(LOG_SITES) | {COMMIT}, on_pc, stop=stop)
+    return col
+
+
+def sheets(rzx_path, out_dir, prefix='RoboCop', stop=None, colours=None):
+    """<prefix>_PAINTING_SPRITES.png (the fewest whole figures showing every graphics pixel, docs/COLOURS.md) and
+    _REFERENCE_ALL_SPRITES.png (every figure), with their layouts, in the painting palette (one for all figures:
+    1 ink, 2 skin, 3-15 the kinds' colours), the build's colour map shown. -> (figures, painting figures)."""
+    from . import coloursheet as cs
+    col = capture(rzx_path, stop)
+    order = ['RoboCop'] + ['type %d' % t for t in sorted(TYPES) + [t for t in range(256) if t not in TYPES]] + \
+        sorted(HOSTAGE_LEVELS.values()) + ['level objects']
+    comps = col.composites(order)
+    rgb = cs.palette_rgb(paint_palette())
+    cmap = load_colours() if colours is None else colours
+    os.makedirs(out_dir, exist_ok=True)
+    ident = colour_identity()
+    n = []
+    for suffix in ('_PAINTING_SPRITES', '_REFERENCE_ALL_SPRITES'):
+        pp = os.path.join(out_dir, prefix + suffix)
+        n.append(cs.write(comps, pp + '.png', pp + '_layout.json', rgb, cmap, unique=False, identity=ident))
+    lay = cs.load_layout(os.path.join(out_dir, prefix + '_PAINTING_SPRITES_layout.json'))
+    return len(comps), len(lay['composites'])
 
 
 def _main(argv=None):
@@ -1031,14 +1379,31 @@ def _main(argv=None):
     vv.add_argument('rzx')
     vv.add_argument('--stop', type=int)
     vv.add_argument('--start', type=int, default=0)
+    sh = sub.add_parser('sheet')
+    sh.add_argument('rzx')
+    sh.add_argument('-o', '--out', required=True)
+    sh.add_argument('--stop', type=int)
+    im = sub.add_parser('images', help='the image list (docs/profiles/robocop_images.json) from the recording')
+    im.add_argument('rzx')
+    im.add_argument('--stop', type=int)
+    vv.add_argument('--colours', help='a colour map json to build and verify with (default: the record\'s)')
     a = ap.parse_args(argv)
+    if a.cmd == 'images':
+        imgs = capture_images(a.rzx, a.stop)
+        save_images(imgs)
+        print('%d images, %d to paint' % (len(imgs), len({(e[4], e[1]) for e in imgs})))
+        return
+    if a.cmd == 'sheet':
+        print('figures %d, on the painting sheet %d' % sheets(a.rzx, a.out, stop=a.stop))
+        return
     if a.cmd == 'build':
         p, tail = build(a.z80, a.out, quiet=False)
         print('boot check:', boot_check(a.out, a.z80, p, tail) or 'OK')
     else:
         def prog(f, c):
             print('frame %d: %s' % (f, ', '.join('%s %d' % kv for kv in sorted(c.items()) if kv[0].endswith('!') or kv[0] in ('commits', 'figure plots'))), flush=True)
-        c, ex, _ = verify(RobocopPatch(), a.rzx, stop=a.stop, progress=prog, start=a.start)
+        cm = load_colours(a.colours) if a.colours else None
+        c, ex, _ = verify(RobocopPatch(cmap=cm), a.rzx, stop=a.stop, progress=prog, start=a.start)
         for k, n in sorted(c.items()):
             print('%-40s %d' % (k, n))
         for k, e in ex.items():
