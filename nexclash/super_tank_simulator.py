@@ -513,10 +513,9 @@ def loader_reference(ref_dir):
     from skoolkit.snapshot import get_snapshot
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, 'ref.z80')
-        exe = os.path.join(os.path.dirname(sys.executable), 'tap2sna.py')
-        cmd = ([exe] if os.path.exists(exe) else [sys.executable, '-m', 'skoolkit.tap2sna'])
-        subprocess.run(cmd + ['--start', str(ENTRY), os.path.join(ref_dir, TAP), out], check=True,
-                       capture_output=True)
+        cmd = [sys.executable, '-c', 'import sys; from skoolkit.tap2sna import main; main(sys.argv[1:])']
+        subprocess.run(cmd + ['--start', str(ENTRY), TAP, out], check=True, capture_output=True,
+                       cwd=ref_dir)     # the bare name: tap2sna reads 'C:\...' as a URL (scheme c)
         from . import z80tonex as zt
         s = zt.Z80Snapshot(out)
         return bytearray(get_snapshot(out)[0:65536]), s
@@ -553,6 +552,195 @@ def loader_check(nex, patch, ref_dir, nexload=False):
     if R[1] != 0x93:
         bad.append(('F after LD-BYTES', R[1]))
     return bad
+
+
+# ---------------------------------------------------------------------------------------------
+# The tape start: the delivery in the start state (docs/NXC_PATCHES.md 2, three layers)
+# ---------------------------------------------------------------------------------------------
+
+FEED = 0x5E00                   # the tape start's feeder: the back buffer, which the game clears first (0xABAF)
+FEED_SITE = (0x6034, 'cd5605')  # the loader's one CALL 0x0556 (from 0x6021 the SCREEN$, from 0x602E the main block)
+CLEARED = 0xABBC                # after the buffer clear's LDIR (0x9045 ... CALL 0x9AFD ... CALL 0xABAF): 0x5E00-0x6F3F
+TAIL = (0x5B00, 88)             # where jattree/nxc's plain .nex builds its start-up tail (0x5B00: zero in the start)
+FEED_CODE = (                   # feed_code: t_feed without the speed macros and the installer, at FEED
+    'f3e5c5f57a0e20fe1b28060e21fe8b2057d5dde5d1e1e579ed92507cfe203816e5c5210000010020edb0c1e17cd620670cb520e3180b'
+    '7cb52807444d210000edb0ed9150ffd1dd19110000c10e01c5f108c1e126003a485ce6380f0f0fd3fec5019300c5f1c1fbc9f1c1e1b7'
+    'fbc9')
+
+
+def feed_code():
+    """The start's own feeder (at FEED): t_feed in RAM, so TAP1 alone (the fix off: no alt ROM) loads the game. The
+    loader's CALL at 0x6034 comes here (LD-BYTES's entry: IX destination, DE length, A 0xFF, carry = LOAD); the block
+    by its length (D 0x1B the SCREEN$ from page TAPE_P0, D 0x8B the main block from TAPE_P0+1, else carry clear as
+    t_feed's .no); each 8K page at 0x0000 through MMU slot 0, LDIR; slot 0 back to the ROM; then what LD-BYTES leaves
+    (IX past the data, DE 0, H 0, AF 0x0093, AF' = A and carry, border from BORDCR, EI), as t_feed:
+        di / push hl / push bc / push af / ld a,d / ld c,32 / cp 0x1B / jr z,k / ld c,33 / cp 0x8B / jr nz,no
+     k: push de / push ix / pop de / pop hl / push hl
+    pg: ld a,c / nextreg 0x50,a / ld a,h / cp 0x20 / jr c,last / push hl / push bc / ld hl,0 / ld bc,0x2000 / ldir /
+        pop bc / pop hl / ld a,h / sub 0x20 / ld h,a / inc c / or l / jr nz,pg / jr done
+  last: ld a,h / or l / jr z,done / ld b,h / ld c,l / ld hl,0 / ldir
+  done: nextreg 0x50,0xFF / pop de / add ix,de / ld de,0 / pop bc / ld c,1 / push bc / pop af / ex af,af' / pop bc /
+        pop hl / ld h,0 / ld a,(23624) / and 0x38 / rrca / rrca / rrca / out (0xFE),a / push bc / ld bc,0x0093 /
+        push bc / pop af / pop bc / ei / ret
+    no: pop af / pop bc / pop hl / or a / ei / ret
+    asm/super_tank_simulator_hooks.asm t_feed is the same code with HLIB_SPEED and CALL Z,install (the installer is
+    enhancement: SIT1). Relative jumps only."""
+    code = bytes.fromhex(FEED_CODE)
+    assert len(code) == 110 and code[6] == TAPE_P0 and code[12] == TAPE_P0 + 1 and code[-1] == 0xC9
+    return code
+
+
+def _edit_start(raw, edits, check=None):
+    """A 48K start (.z80 bytes) with [(address, bytes)] written, as nxc writes a start (start_header + whole pages)."""
+    from . import nxc
+    banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+
+    def at(a):
+        bank, base = (5, 0x4000) if a < 0x8000 else (2, 0x8000) if a < 0xC000 else (0, 0xC000)
+        return banks[bank], a - base
+    if check:
+        b, o = at(check[0])
+        if bytes(b[o:o + len(check[1])]) != check[1]:
+            raise ValueError('Super Tank Simulator start: unexpected code at 0x%04X' % check[0])
+    for a, new in edits:
+        b, o = at(a)
+        b[o:o + len(new)] = new
+    return nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
+
+
+def tape_start(start_z80, path=None):
+    """The tape route's start (owner's three layers, 2026-12-01: TAP1 is applied with the fix on and off, SIT1 only
+    with it on): super_tank_simulator-start.z80 with the delivery, feed_code at FEED and the loader's CALL 0x0556 at
+    0x6034 -> CALL FEED, as nxc writes a start. The installer (t_feed's CALL Z,install) stays the build's (SIT1: the
+    alt ROM). The builds keep the original start, their bytes unchanged: SIT1 puts CALL 0x0556 and FEED's original
+    bytes back. -> bytes."""
+    raw = open(start_z80, 'rb').read()
+    if _md5(raw) != START_MD5:
+        raise ValueError('start state: expected %s (MD5 %s)' % (START, START_MD5))
+    out = _edit_start(raw, [(FEED, feed_code()), (FEED_SITE[0], b'\xCD' + FEED.to_bytes(2, 'little'))],
+                      check=(FEED_SITE[0], bytes.fromhex(FEED_SITE[1])))
+    if path:
+        open(path, 'wb').write(out)
+    return out
+
+
+class _TapeWait(Exception):
+    pass
+
+
+def _snap(raw):
+    """A .z80 (bytes) -> z80tonex.Z80Snapshot."""
+    import tempfile
+    from . import z80tonex as zt
+    fd, path = tempfile.mkstemp(suffix='.z80')
+    with os.fdopen(fd, 'wb') as f:
+        f.write(bytes(raw))
+    try:
+        return zt.Z80Snapshot(path)
+    finally:
+        os.remove(path)
+
+
+def _regs_of(s):
+    """A Z80Snapshot's registers in the Simulator's order."""
+    from skoolkit.simulator import Simulator
+    r = list(Simulator(bytearray(65536), {}).registers)
+    for i, v in enumerate((s.a, s.f, s.bc >> 8, s.bc & 255, s.de >> 8, s.de & 255, s.hl >> 8, s.hl & 255,
+                           s.ix >> 8, s.ix & 255, s.iy >> 8, s.iy & 255, s.sp)):
+        r[i] = v
+    r[14], r[15] = s.i, s.r
+    for i, v in enumerate((s.a_, s.f_, s.bc_ >> 8, s.bc_ & 255, s.de_ >> 8, s.de_ & 255, s.hl_ >> 8, s.hl_ & 255), 16):
+        r[i] = v
+    r[24], r[26], r[27] = s.pc, s.iff1, s.im
+    return r
+
+
+def fed_run(ram, regs, extra, stop=ENTRY, limit=20_000_000, guard=True, fill=None):
+    """48K RAM (0x4000-0xFFFF) and registers on the Next model (NextMem) with Sinclair's 48K ROM in 0000-3FFF and no
+    alt ROM, extra = {page: 8K} (TAPE_P0.., as TAP1 places the blocks), from the registers' PC to PC stop. guard: a
+    tape wait raises _TapeWait (PC in the ROM's LD-BYTES 0x0556-0x05E2). fill: (address, n) written 0xAA first (the
+    plain .nex's tail, which stays in the game's memory). No interrupts (the expected state's FRAMES and the stack
+    below SP 0 are LOADER_DEAD). -> (48K RAM, registers)."""
+    from .build import rom48
+    mem = NextMem(ram, rom48(), extra)
+    if fill:
+        for a in range(fill[0], fill[0] + fill[1]):
+            mem[a] = 0xAA
+    sim, _ = _machine(mem, regs, slot='feed')
+    R, ops = sim.registers, sim.opcodes
+    n = 0
+    while R[24] != stop:
+        pc = R[24]
+        if guard and 0x0556 <= pc <= 0x05E2:
+            raise _TapeWait('tape wait at 0x%04X' % pc)
+        ops[mem[pc]]()
+        n += 1
+        if n > limit:
+            raise _TapeWait('no 0x%04X in %d instructions (PC 0x%04X)' % (stop, limit, R[24]))
+    if mem.mmu != [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]:
+        raise _TapeWait('MMU %s at 0x%04X' % (mem.mmu, stop))
+    return mem.ram(), list(R)
+
+
+def delivery_tests(start, tapes, neg=True):
+    """docs/ENGINE_CONTRACT.md delivery_tests: start + TAP1 alone (no SIT1: the fix off) loads the game without a tape.
+    start: the tape start (.z80 path or bytes); tapes: [the TOSEC .tap]. The start with the two blocks as pages
+    TAPE_P0.. (as TAP1 places them), Sinclair's ROM and no alt ROM, from 0x6000 to ENTRY, never waiting for the tape;
+    there all RAM as tap2sna's own load of the .tap to ENTRY (loader_reference: the start with both blocks written as
+    the ROM leaves them) but LOADER_DEAD (FRAMES, dead stack), our own bytes (feed_code at FEED, the CALL's operand at
+    0x6035) and the plain .nex's tail (0xAA here, TAIL), and every register but F, HL and R (tap2sna's fast loader
+    leaves its own; the feeder the ROM's, as t_feed: loader_check). Then both run on, on the same machine, to CLEARED
+    (the game's first act after its 48K test clears the buffer 0x5E00-0x6F3F): every RAM byte equal but FRAMES, dead
+    stack and the tail, so the feeder and the CALL are gone before the game could read them. The tail: no recording or
+    free run from ENTRY touches 0x5B00-0x5B57 (games/super_tank_simulator.md "Tape start"). Negative controls: the
+    start with CALL 0x0556 back at 0x6034 (no feed) must wait for the tape; with the feeder's main-block page one off
+    it must differ. -> Counter, ! = failure"""
+    import collections
+    tap = tapes[0]
+    pages = {}
+    for b, data in tape_banks(tape_blocks(open(tap, 'rb').read())).items():
+        pages[2 * b], pages[2 * b + 1] = data[:8192], data[8192:]
+    ram, s = loader_reference(os.path.dirname(os.path.abspath(tap)))
+    exp = bytes(ram[0x4000:])
+    dead = lambda a: any(lo <= a < hi for lo, hi in LOADER_DEAD)
+    tail = lambda a: TAIL[0] <= a < TAIL[0] + TAIL[1]
+    ours = set(range(FEED, FEED + len(feed_code()))) | {FEED_SITE[0] + 1, FEED_SITE[0] + 2}
+    w = lambda R, h, l: R[h] * 256 + R[l]
+    raw = start if isinstance(start, (bytes, bytearray)) else open(start, 'rb').read()
+
+    def differs(raw_start, cleared=False):          # -> None (a tape wait) or the count of differences
+        sn = _snap(raw_start)
+        try:
+            got, R = fed_run(b''.join(bytes(sn.banks[b]) for b in (5, 2, 0)), _regs_of(sn), pages, fill=TAIL)
+        except _TapeWait:
+            return None
+        d = sum(1 for a in range(0x4000, 0x10000) if got[a - 0x4000] != exp[a - 0x4000]
+                and not (dead(a) or tail(a) or a in ours))
+        g = [R[0], w(R, 2, 3), w(R, 4, 5), w(R, 8, 9), w(R, 10, 11), w(R, 18, 19), w(R, 20, 21), w(R, 22, 23),
+             w(R, 16, 17), R[12], R[14], R[27], R[26], R[24]]
+        e = [s.a, s.bc, s.de, s.ix, s.iy, s.bc_, s.de_, s.hl_, s.a_ * 256 + s.f_, s.sp, s.i, s.im, s.iff1, ENTRY]
+        d += sum(1 for x, y in zip(g, e) if x != y)
+        if cleared:
+            a1, _ = fed_run(got, R, pages, stop=CLEARED)
+            a2, _ = fed_run(exp, _regs_of(s), pages, stop=CLEARED)
+            d += sum(1 for a in range(0x4000, 0x10000) if a1[a - 0x4000] != a2[a - 0x4000]
+                     and not (dead(a) or tail(a)))
+        return d
+    c = collections.Counter()
+    d = differs(raw, cleared=True)
+    c['delivery: the start alone to 0x%04X as the real tape (2 blocks; RAM, registers), equal after the buffer clear'
+      % ENTRY if d == 0 else
+      'delivery: the start alone %s!' % ('waits for the tape' if d is None else 'differs in %d places' % d)] += 1
+    if neg:
+        c['negative: start without the 0x6034 CALL waits for the tape'
+          if differs(_edit_start(raw, [(FEED_SITE[0], bytes.fromhex(FEED_SITE[1]))])) is None
+          else 'negative: start without the 0x6034 CALL loaded the game!'] += 1
+        code = bytearray(feed_code())
+        code[12] += 1
+        d = differs(_edit_start(raw, [(FEED, bytes(code))]))
+        c['negative: feeder with the main block a page off differs or fails' if d != 0
+          else 'negative: feeder with the main block a page off matched!'] += 1
+    return c
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1233,7 +1421,16 @@ def auto(a, z80, name, out, say):
             os.path.basename(vp), _md5(open(vp, 'rb').read()), o, diff))
         ok = ok and diff == 1
     json.dump(DECISIONS, open(os.path.join(out, name + '_decisions.json'), 'w'))
-    a.no_nxc = True                              # the .nxc is a tape target: make_nxc (games/super_tank_simulator.md)
+    ts = os.path.join(out, name + '_tape_start.z80')     # the .nxc's start: the delivery in it (three layers)
+    tape_start(z80, ts)
+    say('Tape start: %s  %s  (%s + the feeder at 0x%04X, CALL 0x%04X at 0x%04X)' % (
+        os.path.basename(ts), _md5(open(ts, 'rb').read()), START, FEED, FEED, FEED_SITE[0]))
+    dl = delivery_tests(ts, [os.path.join(d, TAP)])
+    ok = ok and not any(k.endswith('!') for k in dl)
+    say('Delivery  : %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
+    json.dump({'tape': {'start': os.path.basename(ts), 'tape_banks': list(TAPE_BANKS)}},
+              open(os.path.join(out, name + '_tape_outputs.json'), 'w'), indent=1)
+    a.no_nxc = True                             # the .nxc is a tape target: make_nxc (games/super_tank_simulator.md)
     if getattr(a, 'decisions', None):
         say('Result    : %s (rebuild, no verification)' % ('PASSED' if ok else 'FAILED'))
         return ok
@@ -1287,10 +1484,15 @@ TOGGLES = (('Military scenery', 'scenery', False), ('Infinite lives', 'lives', T
 SCREEN_OFFSET = 191                         # the SCREEN$ data in the .tap (build_screen: shown while patching)
 
 
+PATCH_VERSION = '1.1'           # 1.1: the feeder in the start (the fix off runs without a tape); 1.0: t_feed only
+
+
 def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
-    """GAME.nxc from the auto outputs and the player's TAP: TAP1 from the loader start with the tape's blocks as banks
-    16-18, the loading picture from the player's own file while patching, Enhanced as the colours line, the other
-    options as toggles; every combination rebuilt and compared. -> (path, lines, combinations)."""
+    """GAME.nxc from the auto outputs and the player's TAP: TAP1 from the tape start (tape_start: the loader entry with
+    the feeder; the fix off runs from it alone, delivery_tests on what the .nxc writes with the fix off) with the
+    tape's blocks as banks 16-18, the loading picture from the player's own file while patching, Enhanced as the
+    colours line, the other options as toggles; every combination rebuilt and compared. -> (path, lines,
+    combinations)."""
     import itertools
     from . import nxc, nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
@@ -1298,8 +1500,10 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
     start = os.path.join(ref_dir, START)
     base = os.path.join(build_dir, name + '_sprites.nex')
     game = open(tap, 'rb').read()
-    argv = ['make', base, tap, '--start', start, '-o', out, '--file', TAP, '--title', 'Super Tank Simulator',
-            '--publisher', 'Code Masters, 1989', '--patch-version', '1.0', '--no-cap', '--zxdb', '9434',
+    tstart = os.path.join(build_dir, name + '_tape_start.z80')   # the delivery in TAP1 (with the fix on and off)
+    tape_start(start, tstart)
+    argv = ['make', base, tap, '--start', tstart, '-o', out, '--file', TAP, '--title', 'Super Tank Simulator',
+            '--publisher', 'Code Masters, 1989', '--patch-version', PATCH_VERSION, '--no-cap', '--zxdb', '9434',
             '--colours', '%s=%s' % (COLOUR_SET[0], os.path.join(build_dir, '%s_sprites_%s.nex' % (name, COLOUR_SET[1])))]
     for b in TAPE_BANKS:
         argv += ['--tape-bank', str(b)]
@@ -1319,9 +1523,17 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
     open(out, 'wb').write(f)
     if nxc.apply(f, game=game) != open(base, 'rb').read():
         raise ValueError('the .nxc does not rebuild the default build')
+    checked = []
+    off = nxc.original_with_pokes(f, game, [])                    # the clash fix off: TAP1 alone
+    have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
+    if off != open(tstart, 'rb').read() or any(bytes(have[b]) != v for b, v in tape_banks(tape_blocks(game)).items()):
+        raise ValueError('the .nxc with the fix off is not the tape start and the two blocks')
+    dl = delivery_tests(off, [tap])
+    if any(k.endswith('!') for k in dl):
+        raise ValueError('the .nxc with the fix off: %s' % dict(dl))
+    checked.append('fix off: %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
     blocks = tape_blocks(game)
     atlas = build_atlas(game_memory(blocks), load_colours())
-    checked = []
     for enh in (False, True):
         for r in range(0, len(TOGGLES) + 1):
             for combo in itertools.combinations(TOGGLES, r):

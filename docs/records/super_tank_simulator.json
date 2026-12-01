@@ -27,12 +27,6 @@
     "role": "machine-played recording (one segment, 2,946 frames, from segment B's end at the fortress with the POKEs put back and the score set to 1,500: three deaths, game over, the high-score entry (NXC), the table, the title and a new game)"
    },
    {
-    "name": "Super Tank Simulator (1989)(Codemasters).tap",
-    "md5": "3ae7b167f53fc2e0e2bd45bb48cbd5d0",
-    "path": "super_tank_simulator/Super Tank Simulator (1989)(Codemasters).tap",
-    "role": "the patch target (TOSEC): its SCREEN$ and main block are the build's banks 16-18"
-   },
-   {
     "name": "super_tank_simulator-loaded.z80",
     "md5": "99470652edf60d1fa4afcec9cd02bd82",
     "path": "super_tank_simulator/super_tank_simulator-loaded.z80",
@@ -49,6 +43,18 @@
     "md5": "77638ddbf4fbe3d6c925b8c83e95ce9f",
     "path": "super_tank_simulator/Super Tank Simulator (1989)(Code Masters Ltd).pok",
     "role": "archive cheats (both kept, as .nxc toggles)"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "TOSEC",
+    "files": [
+     {
+      "name": "Super Tank Simulator (1989)(Codemasters).tap",
+      "md5": "3ae7b167f53fc2e0e2bd45bb48cbd5d0",
+      "path": "super_tank_simulator/Super Tank Simulator (1989)(Codemasters).tap"
+     }
+    ]
    }
   ]
  },
