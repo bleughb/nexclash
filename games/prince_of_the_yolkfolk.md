@@ -1,5 +1,12 @@
 # Prince of the Yolkfolk (Dizzy 6) - engine `tid_mirror`
 
+## Next session
+2026-11-30: 1.4 test copy in ~/nxc-test/Prince of the Yolkfolk 1.4 test: Enhanced = rework v14_enhanced recoloured with the
+owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
+for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
+is a separate task): proof, pace and pictures in games/tid_engine.md "Painted Enhanced". Open: the owner's look,
+hardware (the 1.4 checklist below), the room-change flash (Lessons).
+
 48K. Code: nexclash/dizzy6.py (TidPatch slot1 + unpatched plotter/eraser copy at 0x2000 for the
 mirror calls; nexclash.py _auto_dizzy6). Profile: docs/profiles/dizzy6_prince_of_the_yolkfolk.json.
 Reference files (private repo,
@@ -83,20 +90,96 @@ this rework = recorded.
   runs/dean_prince_of_the_yolkfolk/out/yolk_enhanced_mockup.png.
 - Hardware: none.
 
+## Dizzy series colours, v1.3 (2026-11-30, Jon Attree)
+The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make Dizzy better coloured, more uniform across the series". Code: nexclash/dizzy_series.py; proposal sheet and test copies in ~/nxc-test.
+- Default (rework v13, NEXCLASH_DIZZY_WHITE=1): Dizzy's sprite palette index 2 = 0xFF, bright white as the original
+  draws him; Dean's set-up writes 0xB6 (5/7 grey). Hooks, patterns and game bytes as rework v128.
+- Enhanced (rework v13_enhanced; NEXCLASH_DIZZY_COLOURS / _PALETTE name Treasure Island Dizzy's colour-source.256 and
+  source-palette.pal, private inputs): the 39 frames are byte-identical to Treasure Island's, so its Enhanced Dizzy
+  (Jao Paulo's Spec256 colours, 15) is carried whole: 9,529 pixels; the patterns, table and palette read back against
+  the carried colours: 0 wrong. The palette loads after Dean's set-up. Yolkfolk and objects stay on the ULA.
+- Correction: the owner's note "3, 4, 6 already reuse Treasure Island's paint" was wrong: 1.2 had no Enhanced set.
+- Results: the 5 recordings (mirror1 / mirror2 in Double Trouble, walk1-3 from the start) on v13 and v13_enhanced: every hook event identical (8,617 plots, 8,686 erases, 1,022 mirror plots, 989 mirror erases, 18,603 ISR, 90 boxes), but walk1 / walk3 hold the same 5 of 171,382 pixel tests as v128 (the eraser holes), so selftest reports FAILED and the record keeps its 2026-11-05 stamp, as with v128; 8 negatives detected; clock matrix 28 cases PASS.
+- Package: the new builds + 1.2's loading-screen bytes (stub bank 13, bank 5 screen, entry), checked disjoint from the
+  colour change. Test copy ~/nxc-test/Prince of the Yolkfolk 1.3 test (.nxc 29fd6d69). Pace: hook code unchanged, 1.2's measurements hold. The mirrored Dizzy of Double Trouble stays on the ULA in both sets.
+- Hardware checklist (1.3): default Dizzy bright white in every room; Enhanced Dizzy coloured in every pose, no stray
+  pixels, boxes still hide him; a cheat with Enhanced on.
+
+## Painting sheet (2026-11-30)
+- `python -m nexclash.dizzy_sheets sheet ENHANCED.nex -o PREFIX`: Dizzy's 39 frames, all carried exactly, pre-filled with the published Enhanced colours; the same picture as the series sheet (games/tid_engine.md). yolk128 RECOLOUR (rework v13_enhanced): the unchanged sheet gives the published Enhanced .nex back byte for byte (da5a7f80); a painting of one pose changes that frame's pixels only (84 of 84). Selftest: rework_recolour_guard.
+- Left on the ULA: the Yolkfolk, object images 148, 149, 161, 162, 223, 224 and 247 (table 0xAE87, graphics 0xB087; up to 48 x 24, 6 sprites); reference picture in ~/nxc-test/Dizzy series painting sheets.
+  Engine plan (not built): a sprite overlay as Crystal Kingdom's. Hook the object renderer where it selects the image (Treasure Island's selector code, here at 0x8AA5) for those image numbers only; lay sprites over the ULA draw from build-time patterns (the ULA write stays: the pixel test reads the screen); hide them with Dizzy's hide hooks (room wipe, box, ISR) and when the object is drawn again or erased; a sheet group keyed by graphics byte; recordings that reach each Yolkfolk (a room skip). Patterns: Dizzy takes 103 of 128 4-bit patterns, so the Yolkfolk need their own bank or uploads on demand.
+- The mirrored Dizzy of Double Trouble (room 40) draws Dizzy's own frames: the actor picks the opposite pose through the map at 33757 (0-1 kept, 2-8 reversed, 9-16 and 17-24 swapped, 25-31 and 32-38 swapped). Reference picture: mirror1 frames 1500 / 1800 / 2100. Engine plan (not built): at the actor's plot CALL (0x83CD) and erase CALL (0x8390, already hooked to the copy and the trampoline) show and hide sprites 4-7 with Dizzy's own table entry for the mapped frame at X = 58 - X, keep or drop the copy's ULA writes as the pixel tests require (mirror1 shows the original plots over his pixels), verify on mirror1 / mirror2. He then takes Dizzy's paint with no sheet of his own.
+
+## Every graphic in colour, v1.4 (2026-11-30, Jon Attree)
+The owner: "the ask was for more sprites, items etc. so its a real colour enhanced". Rework v14_enhanced (version 1.4;
+NEXCLASH_DIZZY_OBJECTS=1 with the series' colour source): v13_enhanced plus the Layer 2 colour surface of
+nexclash/tid_layer2.py over everything the object renderer, the room wipe and the box clear draw (games/tid_engine.md
+"Every graphic in colour"). The default set stays v13.
+- Colours carried from Treasure Island Dizzy's Spec256 source by bitmap: 53 of 218 images (10 byte for byte, 37 moved,
+  1 mirrored, 5 a few pixels apart): 39 of the 43 letters and digits, the water, branches, grass tufts, cherries and two
+  more; 164 left to paint (the Yolkfolk, images 148, 149, 161, 162, 223, 224 and 247, among them), 1 blank. 45 images
+  appear in the five recordings. Inventory: ~/nxc-test/Dizzy full colour/Prince_of_the_Yolkfolk_inventory.txt.
+- Proof, the 5 recordings: every colour event IDENTICAL: 1,145,149 whole-byte rows, 276,712 half-byte rows, 17,680 wipe
+  rows, 3,584 box rows (registers, memory, speed, MMU; 1,443,125 Layer 2 rows as the model; 2,997,807 ULA bytes as its
+  1-bit image); no ULA write under a coloured pixel, the mirrored Dizzy of Double Trouble and the energy bar included;
+  141,186 renderer entries at 28 MHz. The 5 pixel tests on walk1 / walk3 (the original eraser's holes) are untouched:
+  the colour surface never changes the ULA or Dizzy's handling, so it neither fixes nor worsens them (PARTIAL as before).
+- Pace, flicker, soak, pictures: games/tid_engine.md "Painted Enhanced" (OverSpec, the painted test copy; the
+  carried build's earlier OverSpec lockstep spans were cut short by state reads inside colour hooks); JNext 1.3.5 on
+  the carried build: games/tid_engine.md "Pace".
+- The mirrored Dizzy of Double Trouble stays on the ULA (its frames are Dizzy's; sprites for him: games notes above).
+- Hardware checklist (1.4, painted): Enhanced: every picture in its painted colours (Dizzy, the Yolkfolk, items,
+  creatures, scenery), black outlines kept; the letters and digits in the game's own colours; flames keep their
+  painted colours (they move, no colour flashing); Double Trouble's mirrored Dizzy whole (as the game draws him); no
+  painted remains after a room change, the inventory or a death;
+  music and speed as before; a cheat with Enhanced on. Default: as 1.3.
+
 ## Lessons
+- [none: the painted round's findings are in games/fantasy_world_dizzy.md Lessons (the same engine and harness)]
+- [local: the mirrored Dizzy draws Dizzy's own frames through a pose map (33757), so sprites for him would carry his paint with no sheet of their own]
+- [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
+  set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]
+- [tool dizzy_series.kinds] The TID-format verifiers read ink as palette index 2: an Enhanced bank is checked through
+  the pixel kinds kept beside it (9 where a coloured pixel has no kind), so a broken bank still fails (demonstrated:
+  the nibble-swap negative caught).
 - [local: a self-modifying routine copy can run from the alt ROM image when its RAM twin (the stub's copy source page)
   is mapped at slot 1 only around the call, with interrupts already off; identical bytes in both views make the switch
   safe]
 - [local: the TOSEC main 128K dump carries the Infinite Lives POKE (0x78AB = 0xB6): diff dumps before choosing]
 - [kb lesson.recording-room-skip: a game's developer room skip (0x77C2 = 0, C + direction) reaches a far room for a recording honestly] 
+- [card patch.isr-deferral §Failure lookup] r2: a hook under DI reads the interrupt latch (NR 0xC8) just before its EI,
+  after the speed restore: JNext's ULA pulse is 32 T at the current clock, so the first colour hooks, which read it
+  before restoring registers and speed, lost interrupts (Prince: AY 688 of 700 a second; after: 700 of 700)
+- [local: per-row colour hooks spent most of their time in the 3.5 MHz preamble before NEXTREG 7: 28 MHz from the
+  stub's fourth instruction and the renderer under a 28 MHz scope took Magicland from +2.2-4.2 % to +0.16-0.28 %]
+- [local: the colour verifier keyed an event by (site, T); the replay restarts T each frame, so an event at the same T
+  a frame later was skipped (8 unpredicted ULA writes on Fantasy World walk2): the key holds the frame too]
+- [deferred Open: reconsider when the owner reports it on hardware: Layer 2 shows the colours black attributes hide while
+  a room is drawn (under a second a room change); a fix needs a second Layer 2 copy and hooks on the attribute writers]
+- [kb lesson.carry-paint-across-series: by bitmap about a quarter of each game's object images match Treasure Island's
+  (53-59 of 196-242: the fonts, water, branches and a few items; no Yolkfolk), so most of the painting is still to do]
 
 ## Technique use
 - patch.restore-speed: used (the plot hook's head / tail, Magicland's: the incoming speed latched on the stack)
 - verify.update-locked-pace: helped (probe 0x786E)
+- patch.isr-deferral: corrected (r2: the latch read just before EI)
+- patch.restore-speed: used (the renderer's 28 MHz scope keeps the caller's speed on the stack)
 
 ## Friction
-- reuse: [tool nextboot.rom_paths] the ROM path and tail checks; the boot check, pace, flicker and soak ran on the 128K build unchanged
-- retries: [kb lesson.recording-room-skip: the room skip needs C held until the room changes and a SPACE tap to leave it] 
-- environment: [none: headless JNext with HOME in the run folder, the read-only card]
-- hand-rolled: [local: bot recorder on SkoolKit's C simulator; pace trials from Fantasy World's script]
-- scratch: [none: scripts stay in the pilot run folder runs/dean_prince_of_the_yolkfolk/work]
+- reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the
+  palette loader after a build's own set-up and the read-back check, shared by the six Dizzy engines
+- retries: [tool dizzy_series.kinds] the first Enhanced replays failed every plot: the verifiers read ink as palette
+  index 2
+- environment: [none: selftest with its own TMPDIR under ~/.cache, the reference folder staged by MD5 as symlinks]
+- hand-rolled: [local: the loading-screen bytes of the published 1.2 builds put on the new builds by a scratch step
+  checked disjoint from the colour change; the patch packaged from the published one]
+- scratch: [none: survey, sheet and packaging scripts stay in the session scratchpad; nothing reusable beyond
+  dizzy_series]
+- reuse: [tool nexclash.tid_layer2] one colour surface, one asm (assembled per game), one verifier for the three
+  engines; Treasure Island's tid128_colour design (row hooks, IM 2 servicing at the exit) read, not copied
+- retries: [local: the stub's push depth (AF, BC, DE) checked against each game's stack low water first]
+- environment: [local: JNext 1.3.5 on PATH; Fantasy World's pace profile keeps 60-200 updates in lockstep in 1.3.5 and
+  1.1.104, for the 1.3 build too]
+- hand-rolled: [local: the 1.4 test copies packaged from the published 1.3 patch by a scratch script: its loading-screen
+  bytes transplanted onto the new Enhanced build, checked disjoint from the colour change]

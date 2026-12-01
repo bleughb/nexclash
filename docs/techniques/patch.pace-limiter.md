@@ -36,15 +36,14 @@ hook faster than the timed work it replaces waits: `hlib_pace_open` at the start
 Hooks outside a window put their time in the debt (`hlib_debt_open` / `_tick` / `_close`, `hlib_debt_add`); the
 next window repays it, overrun carries (HLIB_PACE_CAP). A game routine at 28 MHz: open, CALL it,
 `hlib_pace_waitk` (K = original / 28 MHz time x 16, JNext). Hooks inside an open window (its routine's
-callees, its own work before the wait): `hlib_nest_open` / `_close`, out of the window (never x K), into
-its debt (IFUSED). `hlib_debt_repay` shortens the game's own delay; the ISR wrapper calls `hlib_pace_hold` /
+callees, its work before the wait): `hlib_nest_open` / `_close`, into its debt (IFUSED). `hlib_debt_repay` shortens the game's own delay; the ISR wrapper calls `hlib_pace_hold` /
 `_resume`. Not for untimed code (a menu wait) or sound (patch.timed-side-effect-replay).
 
-**Assumptions.** The window's original time is measured and near constant; NR 0x1E / 0x1F give the
-line.
+**Assumptions.** Measured window time: constant, or fitted to its start line (contention: Turrican II's copier
+85,840-92,180 T); NR 0x1E / 0x1F give the line.
 
-**Validation gap.** Three Weeks (LEAN) in JNext +0.50%; Cyclone within 1%; Quazatron, Match Day: own copies (within
-2%). No board run.
+**Validation gap.** JNext: Three Weeks +0.50%; Cyclone, Turrican II within 1%; Match Day II -0.25%;
+Quazatron, Match Day: own copies. No board run.
 
 ## Recognise
 The pace meter reads a negative penalty (Atic Atac v1.1: -0.8 to -2.8%).
@@ -52,7 +51,7 @@ The pace meter reads a negative penalty (Atic Atac v1.1: -0.8 to -2.8%).
 ## Probe and stop
 1. `python -m nexclash.pace` on the build without the wait: the penalty (negative = faster).
 2. The window's original time, less the hook's fixed parts (T_FIX).
-3. With the wait: about 0 in quiet and busy thirds.
+3. With the wait: about 0, quiet and busy.
 
 ## Contract
 - State: none of the game's; the waits keep IX, IY, the alternate set; the caller saves the rest.
@@ -69,7 +68,7 @@ HLIB_V_PACE, 26 bytes (14: HLIB_PACE_V1, the first library: Cauldron 1.1, Beyond
 |---|---|---|---|---|
 | faster than the original | no wait / target too small | pace | the limiter | slowing the game's code |
 | slower by outside hooks | no debt | pace busy third | debt open / close | - |
-| long room build measured short | no tick in a frame | debt lines | hlib_debt_tick | - |
+| long build measured short | no tick in a frame | debt / window lines | hlib_debt_tick / _pace_tick | - |
 | interrupt time in a window | no hold / resume | _t_hold | hold / resume in the ISR wrapper | DI round the wait |
 | waits long after a wrap | frame length learned from a poll | _t_wrap | +6 / HLIB_PACE_NL | learning it |
 | K window slow, routine calls a hook | nested time x K | _t_nest | hlib_nest_* | debt window |

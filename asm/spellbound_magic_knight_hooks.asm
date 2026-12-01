@@ -593,7 +593,7 @@ c_bb:   ld a,(V_A)
         ld de,64
         add ix,de
         djnz .r
-        call rings
+        call maybe_rings
         ld de,0
         call pack
         ld a,(V_L)
@@ -637,6 +637,7 @@ setcol: ld b,a
 ; build: V_G, V_M, V_WB, V_HL, V_INK, V_OC -> the canvas
 build:  call bldm
         call fillh
+maybe_rings:
         ld a,(V_OL)
         or a
         ret z

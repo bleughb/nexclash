@@ -615,3 +615,41 @@ def unit_tests(patch,states):
     for a,name,_ in SITES:
         if a not in states:stats['missing colour '+name+' case!']+=1
     return stats
+
+
+# ---------------------------------------------------------------------------------------------
+# The Enhanced set's painting sheet and recolour (nexclash/dizzy_sheets.py; docs/COLOURS.md RECOLOUR). Its colours come
+# from the colour source, so the build's map is read back from the build, never committed. Treasure Island's 39 frames
+# are Fantasy World's, Magicland's and Prince of the Yolkfolk's: one sheet and one map for the four (identity).
+# ---------------------------------------------------------------------------------------------
+from . import dizzy_sheets as DSH                # noqa: E402 (the recolour half only)
+_SETUP = len(bytes.fromhex(json.loads((ROOT / 'docs/profiles/tid128_colour.json').read_text())['hooks']['setup']))
+TID_SPEC = {'title': 'Treasure Island Dizzy', 'frames': ('tid', DP.FRAME_TABLE, DP.FRAME_BASE, DP.NUM_FRAMES),
+            'table': (10, 0x2000 + len(DP.HOOKS)), 'pats': 11,       # the table in the hook page (stub bank, 0x2000)
+            'count': (10, 0x1000 + DP.SETUP_NBLOCKS2_OFF),
+            'palette': (10, 0x1000 + 0x200 + _SETUP + 512),           # after the Layer 2 palette (apply's set-up)
+            'encoder': 'tid128', 'identity': 'dizzy_series', 'source': True,
+            'inputs': '12b0ce95d667309de054a00c3c2e5e15',  # Dizzy's frames (MD5): another game or version is refused
+            'fixed': ('f49d03202e27c47ca05d24321cb103a4', {10: [(0, 0x2000)], 12: [], 14: []})}   # hook banks, table zeroed
+RECOLOUR = {'game': 'treasure_island_dizzy', 'rework': 'v11_enhanced', 'rework_outputs': ('sprites', 'loading'),
+            'outputs': (), 'colours': 'docs/profiles/treasure_island_dizzy_colours.json', 'clear': False,
+            'note': DSH.NOTE, 'default_hint': DSH.HINT}
+
+
+def recolour(nex, cmap):
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count, and
+    the object images' colours in the Layer 2 colour banks (nexclash/tid_layer2.py Objects: the same keys as the other
+    three games, so a series painting reaches every image they share)."""
+    return DSH.l2_recolour(nex, TID_SPEC, 'tid', cmap)
+
+
+def colour_identity(peek):
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'], True)
+
+
+def default_map_for_nex(nex):
+    return DSH.l2_spec_map(nex, TID_SPEC, 'tid')
+
+
+def check_sheet(nex, layout):
+    DSH.Tid(nex, TID_SPEC).check_sheet(layout)

@@ -26,6 +26,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - A whole other build of the same length and bank layout can be a toggle too: `auto` packages what the
   engine declares in NAME_outputs.json "toggles" (Hard Drivin': the smooth route, 3 sites, over the steps
   default, 20; the .nxc 28,861 bytes).
+- A new default and a new toggle on a verified release (Turrican II 1.1): build the old default as a check
+  (its MD5 the release's, so the old stamp's proof stands), the new default as it plus only its own bytes
+  (counted by place), and the toggle's code in space the old build leaves free (ROM bytes in the hook page),
+  written with its site changes only when chosen: the base stays the release byte for byte.
 
 ## 2. A tape target
 - `nxc.py make BASE.nex GAME.tap --start START.z80 --tape-bank N,N -o OUT.nxc`: the start is the
@@ -33,11 +37,35 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   banks that hold a multiload's blocks, so the tape supplies them too. The tool prints what comes from
   the tape and what is carried (sites, at most 8,192 bytes). Cisco Heat: 61,044 bytes from the tape,
   3,096 carried; the rest the patch carries is the engine (stub, hook page, alt ROM) and SCR1.
+- A packed tape (its loader unpacks the game, so the unpacked game is on no tape): a start at the end of the tape
+  carries everything the unpackers made. Start at the loader's own entry instead (`tap2sna.py --start ENTRY`), keep
+  the loader's blocks as extra banks from the tape, replace its block-load routine by a feeder that copies the next
+  block, and install the hooks at the loader's final jump into the game, or later if the game's own entry still
+  moves its code (Seymour: the installer at the jump writes a second jump into the entry code, after its copy into
+  place). Check it in the simulator: the fed run must reach that point with every RAM byte equal to the end-of-tape
+  start's own run (Seymour Goes to Hollywood, 2026-11-29: 565 bytes carried instead of 19,936; games/seymour.md).
+- A packed tape whose unpacker is simple, added to a build that keeps its start (Kosmos 1.1): model the unpacker
+  and copy every literal byte from where it reads it (a copy may be one byte); take runs of one byte in code from a
+  run of that byte on the tape; carry only the rest. Kosmos: the 16-byte search left 8,307 bytes, the model 4,352,
+  no code among them (`kosmos.packed_table`, `add_tapes`). Tapes whose block numbers differ need a table each.
+- A conversion whose unpacker makes what the tape holds raw (R-Type: Rtype.z80 unpacks levels the tapes store
+  plain): a start with the raw blocks in the unpacker's banks and the rest as extra banks, a copy at the unpack
+  call; first check the build's own art from both is equal (R-Type 2026-12-01: 587 bytes carried, not 79,829).
+- Three layers (owner, 2026-12-01): start + delivery = TAP1, applied with the fix on AND off; SIT1, BNK1 and sets
+  only with it on. Whatever loads the game without the tape (a feeder, a fetch, the jump to it, the tape prompts' removal) goes in the start,
+  carried as residual sites, never in SIT1: the engine's `delivery_tests` proves the start alone (ENGINE_CONTRACT;
+  R-Type). A feeder with no absolute jump can be the build's own bytes copied into the start at RAM the game
+  overwrites later, the builds unchanged (SIT1 puts their bytes back): Seymour 1.1, t_feed at 0x5E00.
 - A plain-block TAP of an original release can differ from the original tape: Rick Dangerous 2's (the
   Super Collection's) has another level loader call and 72 other bytes in two level blocks. Compare it
   with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
+- Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as
+  downloaded: by name and MD5 in the newest TOSEC DAT pack (tosecdev.org; the Spectrum [Z80], [TAP], [TZX] DATs),
+  named as that set names it, or in the game's Spectrum Computing (ZXDB) download. A snapshot extracted from a
+  recording, a conversion or anything needing a tool first is never a target, and a snapshot made here may be
+  an extra target, never the only one (Kosmos 1.0's was, and was called TOSEC: jattree/nxc issue 16).
 
 ## 3. The loading screen at ENTER
 - `nxc.py set PATCH GAME build_screen OFFSET`: the SCREEN$ data's offset in the .tap. A .tap block is
@@ -57,11 +85,23 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   Cisco Heat, `Machine.run(0x8BE1)` returns at once when already there, so step one instruction between
   updates). Leave out a POKE that does not help the player and say why in `trainers_played` (Cisco Heat:
   No Time Bonus only skips the stage-end bonus).
+- A packed start (section 2): a trainer pokes the start state, where the game is still packed. Give each cheat a
+  byte of its own as a logic toggle and let the installer write it over its checked original after unpacking
+  (Seymour Goes to Hollywood 1.0).
 - `nxc.py import-pok PATCH GAME.pok GAME -o OUT --only "Name"`; a POKE in bank 8 at 0xC000+ on a 128K
   game needs `--top-bank`, or the bank named in the .pok (Hard Drivin': code at 0xC000 up runs from bank 0,
   the snapshot is saved with bank 3 there). An engine that writes the .pok (exolon, hard_drivin
   `trainer_pok`) checks each original byte first; compare `nxc.apply(..., chosen=[T])` with the engine's
   own trainer-on build.
+- A tape target with the fix off writes only the start's machine banks with the POKEs, and refuses a POKE elsewhere:
+  a trainer the hooks read goes in a byte of those banks (Turrican II: bank 5's 0x4040, which the game overwrites
+  before reading it, copied to the hooks at boot). The same POKEs land in the fix-on build: any that serve only
+  the fix off must be undone by the build's set-up at boot (Turrican II: the main block's handover, pl_p's bytes).
+- A cheat in code a tape load replaces needs, with the fix off, code the original runs after every load: carry it
+  in a machine bank the game never pages, in the start `make` is given (Turrican II 1.0: bank 1 of the fix-off
+  start, `plain_start`; the fix-on build keeps the start's bank and SIT1 puts it back), entered through a stub
+  patch and a screen trampoline, with only the arm as TRN1 POKEs (24; a loader holds at least 128). Prove it in
+  lockstep against the archive POKE written at each level start, every load path (Double Dragon 1.0: bank 1).
 
 ## 5. Text and order
 - `--proof-file` takes PRF1 keys only (replay, emulator, hardware, coverage, pace...). INF1 notes

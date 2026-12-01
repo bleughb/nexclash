@@ -27,7 +27,9 @@
   "dizzy_patch",
   "tid128",
   "tid128_v11",
-  "tid128_colour"
+  "tid128_colour",
+  "dizzy_series",
+  "tid_layer2"
  ],
  "own_modules": [
   "dizzy_patch",
@@ -90,110 +92,144 @@
  "status": {
   "title": "Treasure Island Dizzy",
   "engine_col": "dedicated (treasure_island_dizzy.md)",
-  "build": "treasure_island_dizzy_sprites.nex 8b4d0847",
+  "build": "1.6 test copy: rework v15_default (the default, 1.5's) + v11_enhanced recoloured with the owner's painted sheets (every picture; no record rebuilds the painting)",
   "software": "verified",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
-  "next": "recorder start/keys"
+  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.5 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "1.6 test copy, painted (2026-11-30): ~/nxc-test/Treasure Island Dizzy 1.6 test. Published: jattree/nxc 1.5 (ce045ee; checked by the owner in OverSpec 2026-11-30, good). Next: the owner's look, then hardware."
  },
  "checked": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/loading_stub.inc": "2ca4747044498a14",
    "asm/tid128_colour.asm": "ec98bfa2fb17a95e",
-   "asm/tid128_loading.asm": "cb3a3f6b795df018",
+   "asm/tid128_loading.asm": "30f1462f05fabce5",
    "asm/tid128_v11_hooks.asm": "0c733e7ba45b4b17",
    "docs/profiles/tid128_colour.json": "74b599906a60264f",
    "docs/profiles/tid128_loading.json": "12b2a313caae6420",
    "docs/profiles/tid128_v11.json": "6f85496a175ddfb6",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
+   "nexclash/engines.py": "6e410249e20d3e83",
    "nexclash/evidence.json": "a6c823114223e2c3",
-   "nexclash/hooklib.py": "24241497925658d6",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/nxc.py": "d4c135babd8cd53e",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "bbb5fd5bfad56c9b",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "d3a60ad773c7754c",
-   "nexclash/tid128_v11.py": "e2f7d4eb73dd2fe7",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "830051b491b45e87",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "699637c8b951dea3",
+   "rom": "sinclair"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
-   "asm/lib/hlib_speed.asm": "573544bd5964af2d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/loading_stub.inc": "2ca4747044498a14",
    "asm/tid128_colour.asm": "ec98bfa2fb17a95e",
-   "asm/tid128_loading.asm": "cb3a3f6b795df018",
+   "asm/tid128_loading.asm": "30f1462f05fabce5",
    "asm/tid128_v11_hooks.asm": "0c733e7ba45b4b17",
    "docs/profiles/tid128_colour.json": "74b599906a60264f",
    "docs/profiles/tid128_loading.json": "12b2a313caae6420",
    "docs/profiles/tid128_v11.json": "6f85496a175ddfb6",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
+   "nexclash/engines.py": "6e410249e20d3e83",
    "nexclash/evidence.json": "a6c823114223e2c3",
-   "nexclash/hooklib.py": "24241497925658d6",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/nxc.py": "d4c135babd8cd53e",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/rzx.py": "e018e000440e0274",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "bbb5fd5bfad56c9b",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "d3a60ad773c7754c",
-   "nexclash/tid128_v11.py": "e2f7d4eb73dd2fe7",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "830051b491b45e87",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "699637c8b951dea3",
+   "rom": "sinclair"
   },
-  "date": "2026-11-21"
+  "date": "2026-11-30"
  },
  "rework": [
   {
@@ -330,7 +366,8 @@
      "tid128_walk3.rzx",
      "tid128_water4.rzx",
      "tid128_room_route.rzx"
-    ]
+    ],
+    "superseded": "rework v15_default (the published .nxc 1.5 default)"
    },
    "outputs": {
     "sprites": {
@@ -441,6 +478,92 @@
    },
    "proof": "Five declared original-game recordings compare registers including R, game memory and absolute player pixels. Routine matrices cover clocks, interrupt states and positions; deliberate faults must be detected. Enhanced additionally compares an independent colour canvas and injected interrupts. Completion is recorded by the verified stamp; measured native pace and coverage limits are in the game document.",
    "note": "Approved Enhanced colours: Jao Paulo (Spec256). Exact original 128K executable, AY music and loading screen retained; no hardware claim. The loading output is the .nxc 1.1 Enhanced (nxc.py PATCH GAME --bare --colours Enhanced). colour-source.256, source-palette.pal and DIZZY2.scr are local inputs, never in this repository: Enhanced rebuilds only with them, and the rework is skipped without them."
+  },
+  {
+   "name": "v15_default",
+   "version": "1.5",
+   "snapshot": "Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K).z80",
+   "env": {
+    "NEXCLASH_REWORK": "tid128_v11",
+    "NEXCLASH_DIZZY_WHITE": "1"
+   },
+   "args": [
+    "--altrom-fill",
+    "whole"
+   ],
+   "inputs": [
+    {
+     "name": "Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K).z80",
+     "md5": "db6ccbeb2f9c601476efab3cfd28b131",
+     "path": "treasure_island_dizzy/Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K).z80"
+    },
+    {
+     "name": "tid128_walk1.rzx",
+     "md5": "43ccde8a7c7e8dfc83106c3e231b0e8a",
+     "path": "treasure_island_dizzy/tid128_walk1.rzx"
+    },
+    {
+     "name": "tid128_walk2.rzx",
+     "md5": "b4f0d8e56c6c239d956d119fee62204d",
+     "path": "treasure_island_dizzy/tid128_walk2.rzx"
+    },
+    {
+     "name": "tid128_walk3.rzx",
+     "md5": "e599381fdc08d9f997f6d7f2534dc489",
+     "path": "treasure_island_dizzy/tid128_walk3.rzx"
+    },
+    {
+     "name": "tid128_water4.rzx",
+     "md5": "8e8f8765f2cb7a0e6de346252133b598",
+     "path": "treasure_island_dizzy/tid128_water4.rzx"
+    },
+    {
+     "name": "tid128_room_route.rzx",
+     "md5": "faed5ab14cc5190967836607d374768f",
+     "path": "treasure_island_dizzy/tid128_room_route.rzx"
+    },
+    {
+     "name": "DIZZY2.scr",
+     "md5": "91b2df45ff454c507e7563f66fa6a29b",
+     "path": "treasure_island_dizzy/DIZZY2.scr"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "tid128_v11"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "tid128_walk1.rzx",
+     "tid128_walk2.rzx",
+     "tid128_walk3.rzx",
+     "tid128_water4.rzx",
+     "tid128_room_route.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K)_sprites.nex",
+     "md5": "9c7a8c063cf4d5fbea08008bc225ac17"
+    },
+    "loading": {
+     "file": "Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K)_sprites_loading.nex",
+     "md5": "819afd2f3cc2123aa82f81ebc2e9be36"
+    },
+    "published": {
+     "file": "Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K)_sprites_published.nex",
+     "md5": "eb45ce99c094cc36ef88a10dc8b06185"
+    }
+   },
+   "proof": "Five declared original-game recordings compare registers including R, game memory and absolute player pixels; routine matrices cover clocks, interrupt states and positions; deliberate faults must be detected (as rework v11_default); the series default: Dizzy bright white, the build otherwise rework v11_default's",
+   "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): the default set with Dizzy bright white (sprite palette index 2 = 0xFF) as the original draws him, where Dean's set-up wrote 0xB6 grey. Hooks, patterns and game bytes as rework v11_default. games/treasure_island_dizzy.md. The published output is the .nxc 1.5 default (Enhanced's banks reserved, as 1.1); Enhanced is rework v11_enhanced, unchanged."
   }
  ],
  "checks": [

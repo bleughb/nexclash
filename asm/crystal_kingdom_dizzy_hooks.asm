@@ -6,10 +6,16 @@
 ; (record flag bit 5: never restored, the game paints its cells white; left to the ULA).
 ; Objects are monochrome on the screen and take the cells' ink: the colour clash. The build keeps every screen and
 ; attribute write and lays white sprites over each masked object's graphics bits:
-;   0xF433 (the restore pass starts), 0xF8DD (the room drawn again), 0xFBE1 (a window): every object sprite hidden;
+;   0xF433 (the restore pass starts), 0xF8DD (the room drawn again), 0xFBE1 (a window), 0xFB41 (the whole screen
+;   wiped: game over and the other wipes, 2026-11-30): every object sprite hidden;
 ;   0xF508 (before the CALL that draws one object): that object's sprites (record (IX >> 5) & 15, 4 sprites of
 ;   16 x 16, up to 32 x 32) from the bytes the game is about to OR in; a plain copy hides them.
 ; Hooks in alt ROM image 1 at 0x386E, stateless (locals on the dead stack below SP, IX as frame pointer), 28 MHz.
+; ENHANCED (assembled with -DENHANCED: the profile's enhanced_hooks; the default bytes are unchanged): Dizzy, drawn
+; from his buffer at 0x8200, in Treasure Island Dizzy's Enhanced colours (nexclash/dizzy_series.py): the buffer's
+; signature and the mirror flag looked up in a table the build writes (CTAB in the cache page), whose entry names a
+; 512-byte block of 4 coloured patterns (pages from COLPG, 16 blocks a page), drawn in palette offset 14. A buffer the
+; table does not hold (a pose nobody painted) stays white.
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -30,12 +36,16 @@ F_Y     EQU 5
 F_DATA  EQU 6
 F_NEW   EQU 8               ; 1: the patterns must be sent (the object's graphics, routine or height changed)
 F_SUM   EQU 9               ; signature of the data: sum, xor (2 bytes)
+F_COL   EQU 15              ; ENHANCED: the colour block + 1 of this draw (0: white)
 F_K     EQU 11              ; per tile: data offsets (2 x column, bit 6 = mirrored, 0xFF blank) of the tile's two
                             ; columns on even rows, then on odd rows (4 bytes)
 FRAME   EQU 16
 SHOWN   EQU 0x0800          ; in the cache page: 16-bit mask of the records whose sprites are shown
 STPAGE  EQU 26              ; 8K page of the pattern cache (bank 13), at 0x0000 inside the hook only
 EXPT    EQU 0x1000          ; in that page: 256 x 4 pattern bytes, one byte's 8 pixels as 4-bit values 1
+CTAB    EQU 0x1400          ; ENHANCED, in that page: entries (mirror, sum, xor, block + 1); mirror 0xFF ends it
+COLPG   EQU 28              ; ENHANCED: first 8K page of the colour blocks (bank 14)
+COLOFS  EQU 0xE0            ; ENHANCED: Dizzy's palette offset 14 << 4
 
         MACRO SPD_IN                    ; the caller's speed (NR 7 bits 1:0) kept on the stack, then 28 MHz (card
         ld bc,0x243B                    ; patch.restore-speed); A and BC are saved by the hook first
@@ -106,6 +116,19 @@ neg_wn:
         ld a,(hl)
         ld ixl,a
         jp 0xFBE4
+
+; ---- 0xFB41 LD HL,0x4000 -> JP e_wp: the whole screen is wiped (FB3E falls in here; game over at DF20), every
+; object sprite hidden (1.2 left them over the black screen and the title after a game over) -----------------
+e_wp:   push af
+        push bc
+        SPD_IN
+neg_wp:
+        call hidall
+        SPD_OUT
+        pop bc
+        pop af
+        ld hl,0x4000
+        jp 0xFB44
 
 ; ---- 0xF508 LD BC,(33771) -> JP e_ob -------------------------------------------------------------------
 e_ob:   push af
@@ -231,6 +254,11 @@ ob_hit: inc de
         ld a,(ix+F_SUM+1)
         cp (hl)
         jr nz,ob_new
+    IFDEF ENHANCED
+        inc l                   ; the record's colour block (byte 6)
+        ld a,(hl)
+        ld (ix+F_COL),a
+    ENDIF
         xor a
         jr ob_same
 ob_new: ld l,e
@@ -251,6 +279,12 @@ ob_new: ld l,e
         inc l
         ld a,(ix+F_SUM+1)
         ld (hl),a
+    IFDEF ENHANCED
+        inc l
+        call colkey             ; Dizzy's buffer: its colour block, else 0 (white)
+        ld (hl),a
+        ld (ix+F_COL),a
+    ENDIF
 neg_new:
         ld a,1
 ob_same:
@@ -316,6 +350,11 @@ tile:   ld a,c
         ld bc,0x303B
         out (c),a
         pop bc
+    IFDEF ENHANCED
+        ld a,(ix+F_COL)
+        or a
+        jp nz,tl_col
+    ENDIF
         ld a,c                  ; the tile's column offsets for even and odd rows
         and 1
         add a,a
@@ -397,8 +436,20 @@ tl_x:   add a,32
         jr nc,tl_x2
         inc h
 tl_x2:  nextreg 0x35,a
+    IFDEF ENHANCED
+        ld a,(ix+F_COL)
+        or a
+        ld a,h
+        jr z,tl_w
+neg_ofs:
+        or COLOFS
+        jr tl_p
+tl_w:   or WHITE
+tl_p:
+    ELSE
         ld a,h
         or WHITE
+    ENDIF
         nextreg 0x37,a
         ld a,c
         and 2
@@ -419,6 +470,83 @@ tl_hide:
         ld a,(ix+F_SPR)
         add a,c
         jp hide
+
+    IFDEF ENHANCED
+; A = block + 1, C = tile: its 128 pattern bytes from page COLPG + block / 16, offset (block & 15) x 512 + C x 128
+tl_col: dec a
+        push bc
+        ld l,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        add a,COLPG
+        nextreg 0x50,a
+        ld a,l
+        and 15
+        add a,a
+        ld h,a
+        ld a,c
+        rrca
+        and 0x80
+        ld l,a
+        ld a,c
+        and 2
+        rrca
+        add a,h
+        ld h,a
+        ld bc,0x805B            ; 128 bytes to the pattern port
+        otir
+        nextreg 0x50,STPAGE
+        pop bc
+        jp tl_attr
+
+; -> A = Dizzy's colour block + 1 for this draw (data at 0x8200; signature and mirror flag in CTAB), else 0. Keeps
+; BC, DE, HL
+colkey:
+neg_col:
+        ld a,(ix+F_DATA)
+        or a
+        jr nz,ck_none
+        ld a,(ix+F_DATA+1)
+        cp 0x82
+        jr nz,ck_none
+        push hl
+        push bc
+        ld hl,CTAB
+ck_l:   ld a,(hl)
+        cp 0xFF
+        jr z,ck_end
+        ld b,a
+        ld a,(ix+F_MIR)
+        and 1
+        cp b
+        jr nz,ck_n3
+        inc hl
+        ld a,(hl)
+        cp (ix+F_SUM)
+        jr nz,ck_n2
+        inc hl
+        ld a,(hl)
+        cp (ix+F_SUM+1)
+        jr nz,ck_n1
+        inc hl
+        ld a,(hl)
+        jr ck_out
+ck_n3:  inc hl
+ck_n2:  inc hl
+ck_n1:  inc hl
+        inc hl
+        jr ck_l
+ck_end: xor a
+ck_out: pop bc
+        pop hl
+        ret
+ck_none:
+        xor a
+        ret
+    ENDIF
 
 ; D = row -> HL = data + 2 x row x width + 1 (the row's first graphics byte). Keeps BC, DE
 rowb:   push bc

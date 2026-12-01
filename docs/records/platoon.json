@@ -1,0 +1,366 @@
+{
+ "name": "platoon",
+ "order": 280,
+ "game": "Platoon",
+ "doc": "platoon.md",
+ "engine": "platoon",
+ "representative": false,
+ "reference": "platoon",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "Platoon (1988)(Ocean)[128K].z80",
+   "path": "platoon/Platoon (1988)(Ocean)[128K].z80",
+   "md5": "d797e389ac1885bda1fda3998fbacf6e",
+   "role": "Original Ocean player target."
+  },
+  "recordings": [
+   {
+    "name": "platoon.rzx",
+    "path": "platoon/platoon.rzx",
+    "md5": "fa8265948008552111434ce50443e336",
+    "role": "38624 original frames through victory."
+   },
+   {
+    "name": "platoon_start.z80",
+    "path": "platoon/platoon_start.z80",
+    "md5": "6c5cf69d1872d27b62e00b6e5d778eaf",
+    "role": "RZX start. All eight RAM banks match the player target."
+   },
+   {
+    "name": "Platoon (1988)(Ocean)[48-128K].tzx",
+    "path": "platoon/Platoon (1988)(Ocean)[48-128K].tzx",
+    "md5": "83c7fc43dc36c8df4d9fd1c9fe11b716",
+    "role": "Original TOSEC Ocean tape supplying the loading screen."
+   },
+   {
+    "name": "loading.scr",
+    "path": "platoon/loading.scr",
+    "md5": "fbd7815d275e476af3afa86d275f8060",
+    "role": "Screen captured from the original tape loader."
+   },
+   {
+    "name": "Platoon (1988)(Ocean Software).pok",
+    "path": "platoon/Platoon (1988)(Ocean Software).pok",
+    "md5": "4b8c1edad70dc362d0b4cf981ab38f2a",
+    "role": "128K trainer source."
+   },
+   {
+    "name": "Platoon - 128k.pok",
+    "path": "platoon/Platoon - 128k.pok",
+    "md5": "ef35ff3af726eb6121c3796adb66f900",
+    "role": "128K trainer source."
+   },
+   {
+    "name": "final_7c62.rzx",
+    "path": "platoon/final_7c62.rzx",
+    "md5": "cc9c708dcee2d2cfbf703ec23332cf35",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "final_7c85.rzx",
+    "path": "platoon/final_7c85.rzx",
+    "md5": "89485a5bba6b3c88f9180c56c77c5f36",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "final_7d9a.rzx",
+    "path": "platoon/final_7d9a.rzx",
+    "md5": "d1485c54377446639abe2411263fbec9",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "final_7e59.rzx",
+    "path": "platoon/final_7e59.rzx",
+    "md5": "ce866f946e403fd890625e6684f761fd",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "final_7e90.rzx",
+    "path": "platoon/final_7e90.rzx",
+    "md5": "fbe6df01309680b5d4898312d8236e82",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "final_7ec7.rzx",
+    "path": "platoon/final_7ec7.rzx",
+    "md5": "7138d8888265b592c64365dc35fb9f70",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "jungle_8258.rzx",
+    "path": "platoon/jungle_8258.rzx",
+    "md5": "cf5680eaff4ebdb439d52d2ab2bc7ecd",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "status_panel.rzx",
+    "path": "platoon/status_panel.rzx",
+    "md5": "508815428e67c95859a11818373f6f72",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   },
+   {
+    "name": "tunnel_7c19.rzx",
+    "path": "platoon/tunnel_7c19.rzx",
+    "md5": "2982afd3d039e3afc63be836824aa31c",
+    "role": "Original-input branch for the squad panel or overlay-specific plot caller named in the file."
+   }
+  ]
+ },
+ "modules": [
+  "z80tonex",
+  "nextboot",
+  "platoon",
+  "rzx",
+  "jnext"
+ ],
+ "own_modules": [
+  "platoon"
+ ],
+ "data": [
+  "docs/profiles/platoon.json",
+  "asm/platoon_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "platoon.rzx"
+  ],
+  "note": "Host replay of the archive checks every masked figure store, each draw's kind and the colour planes at every copy: each pixel's state is the colour of the last draw over it and the planes compose to the game's buffer. With NEXCLASH_JNEXT_CARD set, the built NEX runs in JNext: every draw's colour matches its kind, the planes agree with the game's buffer and every published picture matches its planes; the site and switched-byte guards and a negative control (squad and patrol colours exchanged, state table rotated) run too. The nine supplementary recordings start mid-game (their own snapshots), so they stay intake evidence: games/platoon.md."
+ },
+ "outputs": {
+  "plain": {
+   "file": "Platoon (1988)(Ocean)[128K].nex",
+   "md5": "9abb8642076ec91c4274ce26edd7ff7d"
+  },
+  "sprites": {
+   "file": "Platoon (1988)(Ocean)[128K]_sprites.nex",
+   "md5": "56a5bda3edc748353b902a9f65b2ef7c"
+  },
+  "loading": {
+   "file": "Platoon (1988)(Ocean)[128K]_sprites_loading.nex",
+   "md5": "12e1be58b8e6cee053261ff5e1116bd5"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Platoon",
+  "engine_col": "platoon (platoon.md)",
+  "build": "Platoon 1.0, colours build 56a5bda3",
+  "software": "Owner's colours (2026-11-29), one per kind. Archive: all 1,135,043 masked stores and 6,904 copies give each pixel the last draw's colour and compose exactly. JNext: 21 archive states, a 24,000-frame route (game overs, second games), the tunnel entry and a game after the 3D jungle: every picture matches its planes and the buffer, every draw's colour its kind. Pace +0.28% (quiet +0.26%, busy +0.53%), flicker and soak clean; per-window pace needs lockstep (R-timed random numbers).",
+  "hardware": "Untested",
+  "next": "Owner test on a physical Next: colours and the hardware checklist (games/platoon.md)."
+ },
+ "checks": [
+  "asm2profile:platoon"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/platoon.md#feasibility-and-standing-decisions"
+   ],
+   "coverage": "Three original 240-frame slices, one per overlay. Full-archive interrupt count.",
+   "result": "139 update intervals. Minimum wait-to-interrupt times 2000, 5799 and 621 T. The resident IM 2 routine calls the bank 1 sound player."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/platoon.md#intake-and-reachability",
+    "games/platoon.md#feasibility-and-standing-decisions"
+   ],
+   "coverage": "38624 original frames, nine supplementary RZXs. Source masks checked for 12418 byte stores across three overlays. Village trap animation remains uncovered.",
+   "result": "Screen copiers receive precomposed bytes. Before/after bitmap differences miss 31534 of 60421 opaque pixels among sampled source masks."
+  },
+  "decision": "Keep intake open for the real CALL at 0x7A93. Preserve the original logical composition and use source masks when investigating sprite ownership.",
+  "next_experiment": "Replay the village trap from original input. Require at least one CALL at 0x7A93 to 0x82F9 in overlay 0, the type 0x0F object dispatch, and the animation through return to control without desync."
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/platoon_hooks.asm": "8a3c7e145d89e37e",
+   "docs/profiles/platoon.json": "32dd633b1a1b2b44",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "b58ea5f10db56a18",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "b4d3ef0d86bd493d",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/platoon.py": "d089e0adb1162fc3",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "cd815eb58341e1e1",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/platoon_hooks.asm": "8a3c7e145d89e37e",
+   "docs/profiles/platoon.json": "32dd633b1a1b2b44",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "b58ea5f10db56a18",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "b4d3ef0d86bd493d",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/platoon.py": "d089e0adb1162fc3",
+   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "cd815eb58341e1e1",
+   "rom": "e50ee485fb4a21d2"
+  },
+  "date": "2026-11-29"
+ },
+ "techniques": [
+  {
+   "application": "platoon.planes",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "Masked figure routines of all three overlays run again on three colour planes (one colour per kind; image OR switched off where the colour's bit is clear); no owner plane",
+   "phases": [
+    "entry",
+    "exit",
+    "commit"
+   ]
+  },
+  {
+   "application": "platoon.limiter",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "Copy window at the original copy's time, less the plane runs' debt",
+   "phases": [
+    "entry",
+    "exit"
+   ]
+  },
+  {
+   "application": "platoon.pace",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "Jungle copy at 0x812A",
+   "phases": []
+  },
+  {
+   "application": "platoon.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "Jungle play, frames 1300-1599",
+   "phases": []
+  }
+ ],
+ "results": [
+  {
+   "application": "platoon.planes",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "56a5bda3",
+   "scope": "Archive: 1,135,043 masked stores and 6,904 copies: every pixel the last draw's colour (2,838,794 image, 1,967,881 black), planes compose exactly. JNext: 21 archive states, the tunnel entry, a game after the 3D jungle and a 24,000-frame route: zero wrong sprite pixels, plane and buffer agree, every draw's colour its kind.",
+   "evidence": "games/platoon.md#verification"
+  },
+  {
+   "application": "platoon.pace",
+   "check": "pace.update-locked",
+   "status": "partial",
+   "build": "56a5bda3",
+   "scope": "600 updates: all +0.28%, quiet +0.26%, busy +0.53% against the original; worst 20-update window +13.83% (native NEX without hooks +6.45%): the game's R-timed random numbers prevent lockstep.",
+   "evidence": "games/platoon.md#timing"
+  },
+  {
+   "application": "platoon.flicker",
+   "check": "flicker.frame-layer",
+   "status": "pass",
+   "build": "56a5bda3",
+   "scope": "300 frames, 53 updates: zero out of step on screen, vanished figures or transients.",
+   "evidence": "games/platoon.md#verification"
+  }
+ ],
+ "release": {
+  "version": "1.0",
+  "file": "Platoon.nxc",
+  "md5": "4e8e0af4bc05cee196207492b9d5fd5b",
+  "input": {
+   "name": "Platoon (1988)(Ocean)[128K].z80",
+   "path": "platoon/Platoon (1988)(Ocean)[128K].z80",
+   "md5": "d797e389ac1885bda1fda3998fbacf6e",
+   "role": "Original Ocean player target."
+  },
+  "build_screen": "nex",
+  "build_screen_md5": "fbd7815d275e476af3afa86d275f8060",
+  "trainers": [
+   "Infinite ammo",
+   "Infinite grenades",
+   "Infinite hits",
+   "Infinite morale",
+   "Infinite time",
+   "Barnes falls in one hit",
+   "Five-minute airstrike"
+  ],
+  "trainer_combinations": 128
+ }
+}

@@ -1,0 +1,263 @@
+{
+ "name": "quazatron",
+ "order": 298,
+ "game": "Quazatron",
+ "doc": "quazatron.md",
+ "engine": "quazatron",
+ "representative": true,
+ "reference": "quazatron",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "quazatron.z80",
+   "path": "quazatron/Quazatron (1986)(Hewson Consultants)[aka Ziggurat].z80",
+   "md5": "ac51eb58af87fdac9c0c7077db98c90a",
+   "note": "TOSEC Quazatron (1986)(Hewson Consultants)[aka Ziggurat].z80 at CONTROL SELECTION, the target of the published nxc 1.5"
+  },
+  "recordings": [
+   {
+    "name": "quazatron-c1.rzx",
+    "path": "quazatron/quazatron-c1.rzx",
+    "md5": "50337166a31d83c806304a95b98ae48d",
+    "role": "v1.0 recording c1 (pilot work/c1): the proof matrix's first recording, 3,004 frames replayed in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-b1.rzx",
+    "path": "quazatron/quazatron-b1.rzx",
+    "md5": "bb9741aaba7a874699c6ea60e160b743",
+    "role": "v1.0 bot recording b1 (pilot work/b1), 3,016 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-b2.rzx",
+    "path": "quazatron/quazatron-b2.rzx",
+    "md5": "c536eb67a0b6c3d06545cdae3468621d",
+    "role": "v1.0 bot recording b2 (pilot work/b2), 4,085 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-d1.rzx",
+    "path": "quazatron/quazatron-d1.rzx",
+    "md5": "dd231867886ffd979b3a605b59375f8b",
+    "role": "v1.0 recording d1 (pilot work/s3/d1), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-u2.rzx",
+    "path": "quazatron/quazatron-u2.rzx",
+    "md5": "fd342b75a76c60bd8f9bddd506d89309",
+    "role": "v1.0 recording u2 (pilot work/s3/u2), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-u3.rzx",
+    "path": "quazatron/quazatron-u3.rzx",
+    "md5": "253d5a5b2852fd1a3da5f537ccdbaec2",
+    "role": "v1.0 recording u3 (pilot work/s3/u3), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-t5.rzx",
+    "path": "quazatron/quazatron-t5.rzx",
+    "md5": "1de474dcd3a66fc7062e653f03b40700",
+    "role": "bot recording t5 against the Centred reference game (pilot work/s8/t5), 2,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-r6.rzx",
+    "path": "quazatron/quazatron-r6.rzx",
+    "md5": "ea43f892ec385f2e22460c60b55a0272",
+    "role": "bot recording r6 against the Centred reference game (pilot work/s8/r6), 5,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-r7.rzx",
+    "path": "quazatron/quazatron-r7.rzx",
+    "md5": "4190c2d786819c6f23d803f8b28fcc19",
+    "role": "bot recording r7 against the Centred reference game (pilot work/s8/r7), 5,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   },
+   {
+    "name": "quazatron-r8.rzx",
+    "path": "quazatron/quazatron-r8.rzx",
+    "md5": "c6a31d30152bb416ae02667c8e754380",
+    "role": "bot recording r8 against the Centred reference game, no cheats (pilot work/s8/r8), 4,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+   }
+  ]
+ },
+ "modules": [
+  "quazatron"
+ ],
+ "own_modules": [
+  "quazatron"
+ ],
+ "data": [
+  "asm/quazatron_hooks.asm",
+  "docs/profiles/quazatron.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": null,
+ "outputs": {
+  "plain": {
+   "file": "quazatron.nex",
+   "md5": "4ac54e20b9a5ef1f68f3ac2e563fd401"
+  },
+  "mono": {
+   "file": "quazatron_mono.nex",
+   "md5": "2d9d30d4d464cc1f678d328e173f3c91"
+  },
+  "mono_space": {
+   "file": "quazatron_mono_space.nex",
+   "md5": "f3a2ea1609cdef53921331a4240fab76"
+  },
+  "mono_centred": {
+   "file": "quazatron_mono_centred.nex",
+   "md5": "32264ec75de1a504814f52b86ed29a28"
+  },
+  "mono_centred_space": {
+   "file": "quazatron_mono_centred_space.nex",
+   "md5": "8242be7408b6fb1b79385d12bdc756b3"
+  },
+  "mono_fastscroll": {
+   "file": "quazatron_mono_fastscroll.nex",
+   "md5": "ba98da8d1bbb8ff24ee7da37b7f008b8"
+  },
+  "mono_fastscroll_space": {
+   "file": "quazatron_mono_fastscroll_space.nex",
+   "md5": "9ffcdd7f89ee2d12dff65ea5616d2e69"
+  },
+  "mono_fastscroll_centred": {
+   "file": "quazatron_mono_fastscroll_centred.nex",
+   "md5": "9d58ced51188ed763722c5983703825d"
+  },
+  "mono_fastscroll_centred_space": {
+   "file": "quazatron_mono_fastscroll_centred_space.nex",
+   "md5": "c1cb84777d4ccbcb87195f99a8cc302a"
+  },
+  "colour": {
+   "file": "quazatron_colour.nex",
+   "md5": "9c9a9a468c5591a6a5a9851c0105e78e"
+  },
+  "colour_space": {
+   "file": "quazatron_colour_space.nex",
+   "md5": "1522d19f5d45a736d2e84d62d7ed566f"
+  },
+  "colour_centred": {
+   "file": "quazatron_colour_centred.nex",
+   "md5": "0c0730f78eee71a07ca9ae99eeffdaba"
+  },
+  "colour_centred_space": {
+   "file": "quazatron_colour_centred_space.nex",
+   "md5": "f22503c140a0291e9ee9052a442cf847"
+  },
+  "colour_fastscroll": {
+   "file": "quazatron_colour_fastscroll.nex",
+   "md5": "a969c7006afaeaf2c24358fa192af572"
+  },
+  "colour_fastscroll_space": {
+   "file": "quazatron_colour_fastscroll_space.nex",
+   "md5": "257a1ebf799956f01bb32890d8874c90"
+  },
+  "colour_fastscroll_centred": {
+   "file": "quazatron_colour_fastscroll_centred.nex",
+   "md5": "e6dbbf6881e73647bbabb4fb42d0cfd6"
+  },
+  "colour_fastscroll_centred_space": {
+   "file": "quazatron_colour_fastscroll_centred_space.nex",
+   "md5": "0a11c134a45c2b4730b3805cbfc441ab"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Quazatron",
+  "engine_col": "quazatron (quazatron.md)",
+  "build": "nxc 1.5 from main byte for byte, all 16 selections: base quazatron_mono.nex (2d9d30d4), Colour set quazatron_colour.nex (9c9a9a46), toggles Smooth scrolling (_fastscroll), Centred view (_centred), Space also fires (_space); the .nxc's nex_md5 field (2d50e9c2) is the 1.3 build, kept through the 1.4 automap and 1.5 hide-all-sprites rewrites of the patch",
+  "software": "pilot matrix (games/quazatron.md): 43 replays game state IDENTICAL, 175,717 frames, 8,664 clock cases, 16/16 negatives (v1.3 logs equal to v1.2's); toolkit auto: builds and boot checks only (its verify needs the pilot's colour model)",
+  "hardware": "v1.3 played by the owner on a real Next, 2026-11-17: played fine; 1.5 on a Tang board: no stray sprites",
+  "next": "Published as jattree/nxc Quazatron 1.5 (9beb056). Open: the colour model and proof matrix into the toolkit verify; Centred view's edge cells; the reference files into specnext."
+ },
+ "checks": [
+  "asm2profile:quazatron"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/quazatron.md#pace-facts",
+    "games/quazatron.md#shared-pace-library-2026-11-08-engine-refactor-goal-2-v13-review-build"
+   ],
+   "coverage": "JNext pace fixture, 10 trials a scene (quiet, busy, scroll) in each state, lockstep against the original",
+   "result": "not frame-locked: the update delay DD80 scales with the droid count, so hook time is repaid from it; v1.3 every trial -1.14% .. +1.95%"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/quazatron.md#rendering-model-playbook-2"
+   ],
+   "coverage": "the strip, background and block buffers and their producers; R read in the ISR path",
+   "result": "figures never change attributes; masks over an ink fill draw the surfaces, so colour follows the drawing list that cleared a pixel; R preserved at every hook"
+  },
+  "decision": "scenery on a wrapping Layer 2 canvas in the deck's colours, droids as painted sprites; the .nxc base is the monochrome build, Colour its colour set",
+  "next_experiment": "the pilot's colour model into the toolkit and the 43-replay matrix through quazatron.verify: game state IDENTICAL and 16/16 negatives"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/quazatron_hooks.asm": "9e5f928015266db1",
+   "docs/profiles/quazatron.json": "ebbd7ff230ef1cea",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "2cf22a06b034c1b9",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "bbb5fd5bfad56c9b",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/quazatron.py": "045e7b38ff8c62c9",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "a9a54471557c5796",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ }
+}

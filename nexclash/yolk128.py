@@ -40,6 +40,10 @@ import json
 import os
 
 from . import build as B
+from . import dizzy_series as DS
+from . import dizzy_sheets as DSH
+from . import sprites as S
+from . import tid_layer2 as TL
 from . import dizzy6 as D6
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
 
@@ -152,6 +156,7 @@ class YolkPatch128(B.TidPatch):
         if snap.port7ffd & 7 != 0 or not snap.port7ffd & 0x10:
             raise ValueError('expected bank 0 and ROM 1 paged in the snapshot (7FFD 0x%02X)' % snap.port7ffd)
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        ram0 = bytes(ram)
         P = self.lay['start']
         if bytes(ram[P - 0x4000:self.lay['end'] - 0x4000]) != D6.relocated_copy_src(ram, self.lay):
             raise ValueError('plotter bytes changed')
@@ -167,6 +172,11 @@ class YolkPatch128(B.TidPatch):
         self.max_tail = TAIL_MAX
         from .sprites import patterns_for
         pats, table, n = patterns_for(lambda a: ram[a - 0x4000], prof['frame_table'], prof['frame_base'])
+        self.frames = S.read_frames(lambda a: ram[a - 0x4000])
+        self.colours = DS.tid_build(self.frames, DS.tid_raws(lambda a: ram[a - 0x4000], prof['frame_table'],
+                                                             prof['frame_base']))   # the series' Enhanced Dizzy
+        if self.colours:
+            pats, table, n = self.colours['pats'], self.colours['table'], self.colours['n']
         self.num_patterns = n
         syms = B.T['slot1']['syms']
         org = B.T['slot1']['org']
@@ -215,7 +225,11 @@ class YolkPatch128(B.TidPatch):
         setup[B.SETUP_NBLOCKS2_OFF] = (len(pats) - 8192) // 256
         self.setup_call = B.SETUP_ORG + len(setup)
         self.stub_extra = bytes(setup) + printer_back(snap, self.setup_call, B.SETUP_ORG)
+        self.stub_extra, self.setup_call = DS.finish_setup(self.stub_extra, self.setup_call, self.colours)
         self.extra_banks = {11: pats, 12: self.page + bytes(8192)}
+        self.l2 = None
+        if self.colours and TL.enabled():                             # Enhanced + every graphic on Layer 2
+            TL.apply(self, snap, 'yolk', lambda a: ram0[a - 0x4000], DS.source())
 
 
 # ---------------------------------------------------------------------------------------------
@@ -318,7 +332,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
     for a, new in sites:
         excl.update(range(a, a + len(new)))
     hook = [0] * 8192
-    pats = patch.extra_banks[11]
+    pats = DS.kinds(patch, patch.extra_banks[11])     # ink / black per pixel (Enhanced: from the frames)
     A, B_ = _M(True, hook), _rw_machine(patch.hooks)
     A2 = _M(False, hook)
     A.mem.lo, A.mem.hi = lo, hi
@@ -432,7 +446,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
                         miss += 1
             for (x, y), c in sp.items():
                 a = 0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)
-                if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0):
+                if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0) or c == 9:
                     wrong += 1
             stats['sprite pixel-perfect' if not (miss or wrong) else 'SPRITE PIXEL MISMATCH'] += 1
         elif kind in ('box', 'wipe'):
@@ -703,6 +717,7 @@ def auto(a, z80, name, out, say):
     from . import z80tonex as zt
     from .nextboot import check
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    DS.resolve(z80)
     say('Game      : %s' % name)
     say("Engine    : yolk128 (Prince of the Yolkfolk 128K: Dean's tid_mirror build on the 128K release; whole alt ROM "
         'image with the mirror copy; plot hook at 28 MHz)')
@@ -722,6 +737,9 @@ def auto(a, z80, name, out, say):
         os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300], patch.num_patterns,
         conv[1], len(conv[2]), D6.COPY_ORG, D6.COPY_ORG + len(patch.copy) - 1, patch.hooks[0], patch.hooks[1] - 1))
     ok = not bad and not bad2
+    ok = DS.report(say, patch.frames, patch.colours, patch.extra_banks[11], patch.table) and ok
+    if patch.l2:
+        TL.report(say, patch.l2)
     say('Boot      : simulated stub + alt ROM fill + tail, printer buffer as NEXLOAD leaves it: %s' % (
         'OK (registers, RAM, ROM view, paging, $8C; plain and sprites)' if ok else 'MISMATCH %s' % str((bad + bad2)[:3])[:300]))
     json.dump(DECISIONS, open(os.path.join(out, name + '_decisions.json'), 'w'))
@@ -770,5 +788,46 @@ def auto(a, z80, name, out, say):
                 'restore) caught at %d cases -> %s' % (len(st), ', '.join('0x%04X' % x for x in st), cm['cases'],
                                                        'PASS' if not badc else 'FAIL %s' % badc, c2,
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
+    if patch.l2 and a.rzx:                                         # the Layer 2 colour surface (tid_layer2)
+        ok = TL.check(say, patch, a.rzx, getattr(a, 'quick', None)) and ok
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+# ---------------------------------------------------------------------------------------------
+# The Enhanced set's painting sheet and recolour (nexclash/dizzy_sheets.py; docs/COLOURS.md RECOLOUR). Its colours come
+# from Treasure Island Dizzy's colour source, so the build's map is read back from the build, never committed.
+# ---------------------------------------------------------------------------------------------
+TID_SPEC = {'title': 'Prince of the Yolkfolk', 'frames': ('tid', 25849, 25927, 39),
+            'table': (12, B.T['slot1']['syms']['table'] - 0x2000), 'pats': 11,
+            'count': (10, 0x1000 + B.SETUP_NBLOCKS2_OFF), 'palette': None, 'encoder': 'series', 'identity': 'dizzy_series',
+            'inputs': '12b0ce95d667309de054a00c3c2e5e15',  # Dizzy's frames (MD5): another game or version is refused
+            'fixed': ('7e4cab4426f4b8c07b3f4c6e67c74bf4', {12: []})}  # the hook bank, its table zeroed
+# The v1.4 Enhanced build (rework v14_enhanced) colours every object image too (nexclash/tid_layer2.py): its hook bank
+# also holds the colour stubs, and its object images' colours are in their own banks; v13_enhanced's builds still read.
+TID_SPEC_L2 = dict(TID_SPEC, fixed=('1c3881b25d94625a174afb8451c5fa7b', {12: []}))
+RECOLOUR = {'game': 'dizzy6', 'rework': 'v14_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+            'colours': 'docs/profiles/dizzy6_colours.json', 'clear': False, 'note': DSH.NOTE,
+            'default_hint': DSH.HINT}
+
+
+def recolour(nex, cmap):
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count; on a
+    v1.4 build also the object images' colour banks."""
+    if TL.is_l2(nex, 'yolk'):
+        return DSH.l2_recolour(nex, TID_SPEC_L2, 'yolk', cmap)
+    return DSH.Tid(nex, TID_SPEC).recolour(cmap)
+
+
+def colour_identity(peek):
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'], TL.is_l2_peek(peek, 'yolk'))
+
+
+def default_map_for_nex(nex):
+    if TL.is_l2(nex, 'yolk'):
+        return DSH.l2_spec_map(nex, TID_SPEC_L2, 'yolk')
+    return DSH.Tid(nex, TID_SPEC).build_map()
+
+
+def check_sheet(nex, layout):
+    DSH.Tid(nex, TID_SPEC_L2 if TL.is_l2(nex, 'yolk') else TID_SPEC).check_sheet(layout)

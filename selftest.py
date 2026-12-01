@@ -289,6 +289,7 @@ def rebuild(rec, d, lines):
     rep = _report(out, _snapname(rec))
     bad += _check_outputs(rec, out, lines) + _boot_ok(rep, lines, rec['name'])
     bad += recolour_guard(rec, out, lines, cmd, d)
+    bad += delivery_check(rec, out, lines, _tapes(rec, d)[1::2])
     for k, ts in enumerate(rec['inputs'].get('tapes', [])[1:], 1):   # every other tape set: the same outputs
         targs = _tapes(rec, d, k)
         if not targs:
@@ -317,6 +318,28 @@ def _rebuild_reworks(rec, d, lines, z80, env):
         bad += _run(_rework_cmd(z80, x, 'rebuild', d) + ['-o', ro], dict(env, **x.get('env', {})), lines)
         bad += _check_outputs(rec, ro, lines, x['outputs'], 'rebuild rework %s:' % x['name'])
         bad += _boot_ok(_report(ro, _xname(rec, x)), lines, '%s rework %s' % (rec['name'], x['name']))
+        bad += rework_recolour_guard(rec, x, ro, lines)
+    return bad
+
+
+def rework_recolour_guard(rec, x, out, lines):
+    """An engine whose recolour reads an opt-in rework's build (RECOLOUR 'rework', 'rework_outputs': the Dizzy series'
+    Enhanced sets, whose colours are a private input read back from the build): the map read back reproduces the build,
+    and the build recoloured to every pixel's default comes back with it (nexclash/recolour.guard_rework)."""
+    from nexclash import recolour as rc
+    mod = rc.engines().get(rec['name'])
+    if not mod or mod.RECOLOUR.get('rework') != x['name']:
+        return 0
+    bad = 0
+    for key in mod.RECOLOUR['rework_outputs']:
+        p = os.path.join(out, x['outputs'][key]['file'])
+        if not os.path.exists(p):
+            lines.append('FAIL %s rework %s recolour: %s not built' % (rec['name'], x['name'], os.path.basename(p)))
+            bad += 1
+            continue
+        ok, info = rc.guard_rework(open(p, 'rb').read(), mod)
+        lines.append('%-4s %s rework %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], x['name'], key, info))
+        bad += not ok
     return bad
 
 
@@ -341,14 +364,41 @@ def _rework_cmd(z80, x, stage_, d):
     return cmd
 
 
+def delivery_check(rec, out, lines, tapes):
+    """docs/ENGINE_CONTRACT.md delivery_tests: a build that declares a tape start (NAME_outputs.json "tape") must load
+    every level from start + TAP1 alone (the fix off: no SIT1): the engine's delivery_tests(start, tapes) on the
+    rebuilt start, its negative control included. -> failures"""
+    import glob
+    import importlib
+    bad = 0
+    for f in sorted(glob.glob(os.path.join(out, '*_outputs.json'))):
+        tape = json.load(open(f)).get('tape')
+        if not tape:
+            continue
+        mod = importlib.import_module('nexclash.' + rec['engine'])
+        if not hasattr(mod, 'delivery_tests') or not tapes:
+            lines.append('FAIL %s delivery: %s' % (rec['name'], 'no tape set staged' if hasattr(mod, 'delivery_tests')
+                                                    else 'a tape start without delivery_tests (docs/ENGINE_CONTRACT.md)'))
+            bad += 1
+            continue
+        c = mod.delivery_tests(os.path.join(out, tape['start']), tapes)
+        neg = any(k.startswith('negative') for k in c)
+        ok = neg and not any(k.endswith('!') for k in c)
+        lines.append('%-4s %s delivery %s: %s%s' % ('OK' if ok else 'FAIL', rec['name'], tape['start'],
+                                                    ', '.join('%s %d' % kv for kv in sorted(c.items())),
+                                                    '' if neg else ' (no negative control)'))
+        bad += not ok
+    return bad
+
+
 def recolour_guard(rec, out, lines, cmd, d):
     """Engines with recolour (nexclash/recolour.py guard): the game built again with an empty colour
     map; recolour must turn each build into the other byte for byte, so it never drifts from the builder."""
     from nexclash import recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
-    if not mod:
-        return 0
+    if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
+        return 0                                # none, or only a rework's build (rework_recolour_guard)
     bo = os.path.join(d, 'rebuild_nocolours')
     os.makedirs(bo, exist_ok=True)
     empty = os.path.join(d, 'empty_colours.json')
@@ -513,6 +563,10 @@ def run_one(rec, action, src, work, human):
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
     if action == 'reverify' and rec.get('verify'):
+        for item in rec['verify'].get('files', []):
+            why = _stage_one(item, src, d)
+            if why:
+                return rec, action, bad, lines, why
         bad += reverify(rec, d, lines, human)
     else:
         action = 'rebuild'                      # no verify recipe: only a rebuild was proven
@@ -991,6 +1045,12 @@ def tools_check(src):
             print('SKIP tools: play checks in JNext (no jnext or no $NEXCLASH_JNEXT_CARD)')
         from nexclash import survey
         from types import SimpleNamespace
+        flags = bytearray(0x10000)
+        flags[0xD9D5] = memscan.EXEC
+        flags[0xE37D] = memscan.READ
+        ok('survey: nearby 48K upper RAM execution counts, data reads and ambiguous 128K banks do not',
+           survey._code_ran_near(flags, 0xD9DB, False) and not survey._code_ran_near(flags, 0xE37D, False)
+           and not survey._code_ran_near(flags, 0xD9DB, True), '48K figure call at D9DB')
         tracker = survey.PlotTracker()
         memory, registers = [0] * 65536, [0] * 29
         memory[0x8000:0x8003] = [0xCD, 0, 0x81]
