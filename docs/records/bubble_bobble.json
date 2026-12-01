@@ -143,7 +143,7 @@
   "title": "Bubble Bobble (128K)",
   "engine_col": "bubble_bobble (bubble_bobble.md)",
   "build": "stage 2 build: every moving figure as 4-bit sprites over the original ULA (the figure engine in the handler; objects, OR figures and 32 x 32 items in the main loop with interrupts on); two looks: one colour a kind, and Enhanced colours from the owner's painting (recolour, sheets); NXC 1.0 on the TOSEC tape: the Bleepload loader fed from the tape, an installer after the controls menu, Enhanced by default, seven cheats as trainers, the fix off as the plain .nex",
-  "software": "Lockstep replay of three recordings (154,944 frames) in both looks: registers, RAM, every draw's pixels and the sprite layer at every frame end, IDENTICAL; unit cases and 12 negative controls; recolour both ways; OverSpec pace +0.00% and 15-minute soak clean in both looks; NXC 1.0: loader check against the real tape load, every menu combination on the loader's harness, OverSpec from the .nxc menu to round 1 play",
+  "software": "Lockstep replay of three recordings (154,944 frames) in both looks: registers, RAM, every draw's pixels and the sprite layer at every frame end, IDENTICAL; unit cases and 12 negative controls; recolour both ways; OverSpec pace +0.00% and 15-minute soak clean in both looks; NXC 1.0: loader check against the real tape load, every menu combination on the loader's harness, every controls menu path to round 1 play, one and two players, fix on and off (the engine's tape gate, OverSpec, JNext)",
   "hardware": "not tested",
   "next": "hardware test of the 1.0 test copy; the high-score entry recording (games/bubble_bobble.md Next session)"
  },
@@ -238,15 +238,16 @@
  ],
  "checked": {
   "deps": {
-   "asm/bubble_bobble_hooks.asm": "8f14f9b8b7fdb046",
+   "asm/bubble_bobble_hooks.asm": "ff7207526a3c0804",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bubble_bobble.json": "21854bfa87243013",
+   "docs/profiles/bubble_bobble.json": "17505fb4c40b427d",
    "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/bubble_bobble.py": "57cfdfcda160744f",
+   "nexclash/bubble_bobble.py": "75079f119fbe6d38",
    "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
+   "nexclash/bubble_bobble_tape.py": "267c032a840967e8",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "d752603751b152cd",
    "nexclash/common.py": "465aabcf23e90bd9",
@@ -279,10 +280,12 @@
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/seymour.py": "fbef33693bf3add2",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
    "nexclash/tid128_colour.py": "ce66058671a99ff5",
    "nexclash/tid128_v11.py": "51639ccea704b091",
@@ -294,21 +297,22 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "be09aa1d0551b7c0",
-   "rom": "sinclair"
+   "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
  },
  "verified": {
   "deps": {
-   "asm/bubble_bobble_hooks.asm": "8f14f9b8b7fdb046",
+   "asm/bubble_bobble_hooks.asm": "ff7207526a3c0804",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bubble_bobble.json": "21854bfa87243013",
+   "docs/profiles/bubble_bobble.json": "17505fb4c40b427d",
    "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/bubble_bobble.py": "57cfdfcda160744f",
+   "nexclash/bubble_bobble.py": "75079f119fbe6d38",
    "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
+   "nexclash/bubble_bobble_tape.py": "267c032a840967e8",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "d752603751b152cd",
    "nexclash/common.py": "465aabcf23e90bd9",
@@ -341,10 +345,12 @@
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/seymour.py": "fbef33693bf3add2",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "86542e1752fb3110",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
    "nexclash/tid128_colour.py": "ce66058671a99ff5",
    "nexclash/tid128_v11.py": "51639ccea704b091",
@@ -356,7 +362,7 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "be09aa1d0551b7c0",
-   "rom": "sinclair"
+   "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
  }

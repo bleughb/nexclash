@@ -4,17 +4,14 @@ Techniques: `patch.xor-overlay-keep-ula`, `patch.whole-altrom-image`, `patch.res
 Planned for the rest: `detect.pacing-structure`
 
 ## Next session
-Stage: 3 (delivered)   State: 2026-11-30 round 4: NXC 1.0 on the TOSEC tape (05d19da3): the Bleepload loader fed from
-the tape, the installer after the controls menu, Enhanced (the owner's painting) by default with One colour as the
-option, seven cheats as trainers (off). Every path a sprite in both looks, verified in lockstep on three recordings;
-selftest --verify PASSED and stamped. Test copy: ~/nxc-test/Bubble Bobble 1.0 test/. Not on hardware yet.
-Inputs (private, nexclash-upstream/reference-local/bubble_bobble): as the record lists them (the snapshot, three
-recordings, the loading picture, the painting, the TZX, the tape start and loaded states, the archive .pok).
-Branch: add-bubble-bobble (pushed; no PR)
-Start with: the owner's hardware report on the test copy; then Open below.
-Read: "NXC", "Cheats", "Open" below; nexclash/bubble_bobble_tape.py (make_nxc, loader_check, installer_case).
-Scratch (this round): the session scratch folder bb/ (nx/:
-.nxc builds; e2e/: OverSpec runs; cont/: cheat tests; nxcrepo/tests/bb_harness_check.py)
+Stage: 3 (delivered)   State: 2026-11-30 round 5: NXC 1.0 on the TOSEC tape (05d19da3): the Bleepload loader fed from
+the tape, the installer after the controls menu, Enhanced by default, One colour the option, seven cheats (off).
+Round 5 (the owner's report): the controls menu's player 2 heading, the fix off's keys and exit, every controls path
+gated. Selftest --verify PASSED and stamped. Test copy: ~/nxc-test/Bubble Bobble 1.0 test/. Not on hardware yet.
+Inputs (private, reference-local/bubble_bobble): as the record lists them. Branch: add-bubble-bobble (pushed; no PR)
+Start with: the owner's report on the test copy; then Open below.
+Read: "NXC", "Cheats", "Open" below; nexclash/bubble_bobble_tape.py (checks, make_nxc).
+Scratch: the session scratch folder bb/ (nx/ builds, ovmatrix.py, jnmatrix.py, nxcrepo/tests/bb_harness_check.py)
 
 ## Inputs
 | File | Bytes | MD5 |
@@ -60,41 +57,30 @@ Every moving figure a hardware sprite over the unchanged ULA (scenery, text and 
 path A figures over E over B and C; no white outline; colours: "Colours" below.
 
 ## Colours
-- One look a build: V_MODE in the hook page. The one-colour look (the default; never called "arcade colours"): each kind
-  one colour, the most frequent colour other than black of its figures in the owner's painting (the owner's rule: the
-  arcade figure's main colour): KINDS for paths A, A', D (enemies now named: Mighta, Monsta, Pulpul, Banebou, Hidegons,
-  Drunk, Invader), PLAIN for the main-loop groups (the pop lettering and burst ring, black lines only: white).
-- Enhanced colours: the owner's painting (/home/jon/nxc-test/Bubble Bobble Enhanced painting/; 268 boxes, 63 kinds),
-  read back into docs/profiles/bubble_bobble_colours.json (8,880 keys).
+- One look a build (V_MODE in the hook page). One colour a kind (never called "arcade colours"): the most frequent
+  non-black colour of its figures in the owner's painting; KINDS for paths A, A', D, PLAIN for the main-loop groups.
+- Enhanced: the owner's painting (/home/jon/nxc-test/Bubble Bobble Enhanced painting/; 268 boxes, 63 kinds), read back
+  into docs/profiles/bubble_bobble_colours.json (8,880 keys).
 
 ## Enhanced colours (nexclash/bubble_bobble_art.py)
-- Box table: the painting's 268 boxes (path, graphic, copy, shift, variant, size, group, ink default, the copy's bytes),
-  stored in the build (pages 37-39). check_layout recomputes all 97,792 layout pixels' key, bit, role and default;
-  image() reproduces every box pixel of the painted PNG (0 differ).
-- Palette: the 63 kinds' palettes packed into 15 banks (a seeded search; greedy needed 18); bank 15 is the fallback
-  (1 black, 2 white). The banks follow from the layout, so a repaint never moves them.
-- Paths A, A', D: enh_pick looks a draw up in the hook page's directory (256 heads by copy >> 4; 217 records: copy, mode,
-  variant (A Bub 0 / Bob 1; A' the round's selector 32270), store place, bank, check bytes for the Baron's three poses);
-  the cache keys by record; a miss copies the painted patterns from the store (pages 30-36 at MMU slot 2: the ULA reads
-  bank 5 directly). No record: converted in bank 15 (none in the recordings).
-- Paths B, C, E: every image resident in both looks (slots 26-63, uploaded by the set-up from pages 28-29); alt ROM
-  tables BTAB / CGTAB / ETAB give pattern and bank (the same in both looks).
-- The Enhanced build = the one-colour build with banks 13-18 rewritten: a SET2 for the .nxc.
-- Recolour: RECOLOUR (output 'enhanced'); recolour(nex, cmap) rewrites the hook page and the store banks from the build's
-  own box table; colour_identity from the box table (keys bubble_bobble-1); sheets(BUILD, DIR) writes the painting's
-  layout with the identity converted (the painting carried a schema of its own). Sheet pixels that cannot work: none.
+- Box table: the painting's 268 boxes (path, graphic, copy, shift, variant, size, group, default ink, the copy's bytes),
+  in pages 37-39; check_layout recomputes all 97,792 layout pixels; image() reproduces the painted PNG (0 differ).
+- Palette: 63 kinds packed into 15 banks (seeded search; greedy needed 18); bank 15 the fallback. Set by the layout.
+- Paths A, A', D: enh_pick finds a draw in the hook page's directory (256 heads by copy >> 4; 217 records: copy, mode,
+  variant, store place, bank, the Baron's pose bytes); the cache keys by record; a miss copies the painted patterns
+  from the store (pages 30-36 at MMU slot 2). No record: converted in bank 15 (none in the recordings).
+- Paths B, C, E: every image resident (slots 26-63, uploaded at set-up from pages 28-29); tables BTAB / CGTAB / ETAB.
+- The Enhanced build = the one-colour build with banks 13-18 rewritten: a SET2. Recolour: RECOLOUR (output
+  'enhanced'), from the build's own box table; sheets(BUILD, DIR) in the painting's layout. Unworkable pixels: none.
 
 ## Main-loop paths (B, C, E; interrupts on)
-- No page, no stack, no speed change: code and tables in the alt ROM, output through NEXTREG 0x34 (its own sprite index;
-  the handler uses port 0x303B) and 0x35-0x39 / 0x75-0x79. Sprites: B 0-31 by the object's index (entry 38403 + 2i, from
-  the object loop's frame: (SP) 34478 -> (SP+4), the collection's (SP) 34807 -> (SP+6)); C 32-36 by struct (0x5B00,
-  0x5B0A, 49246, 0xFDEE, 0xFDF8); E 37-40 (2 x 2).
-- Registers: each hook uses registers its routine sets before reading them: 41670 B D E H L (A, F as 41666's XOR A left
-  them), 41685 F B D E H L, 41748 F B C D E H L, 43204 F B C H L (DE, the source, kept), 43482 F B C D E H L. R is taken
-  3 M1s in and set at the exit. An interrupt inside such a routine saves and restores them (dead stack differs only).
-- 41670 (not 41666): one displaced instruction; at 41666 a frame boundary between XOR A and LD (nn),A made the lockstep
-  take the recorded interrupt late (two chunks desynced). 43204 (not 43201): 43202 is self-modified. 43474 hides the
-  giant item when collected (interrupts off; NEXTREG and a pad). 32539 / 38891 hide sprites 0-40 themselves.
+- No page, stack or speed change: code and tables in the alt ROM, NEXTREG 0x34 (its own sprite index) and 0x35-0x39 /
+  0x75-0x79. Sprites: B 0-31 by the object's index (entry 38403 + 2i, from the loop's frame), C 32-36 by struct, E
+  37-40 (2 x 2).
+- Registers: those the routine sets before reading (41670 B D E H L, 41685 F B D E H L, 41748 F B C D E H L, 43204 F B
+  C H L, 43482 F B C D E H L); R taken 3 M1s in and set at the exit.
+- 41670, not 41666 (a frame end between XOR A and LD (nn),A took the interrupt late); 43204, not 43201 (43202 is
+  self-modified). 43474 hides the giant item when collected; 32539 / 38891 hide sprites 0-40 themselves.
 
 ## Build
 Hooks: asm/bubble_bobble_hooks.asm, alt ROM image 1 from 0x2000 (the game runs no ROM code; the font stays). Each site
@@ -140,12 +126,12 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 | Pace, OverSpec | interrupts a frame, 2 seeds of about 6,000 frames: +0.00% in both looks; main-loop hooks 1,310 T a frame at 3.5 MHz (1.8%), 4,230 in the boss round |
 | Soak, OverSpec | 15 emulated minutes each look (45,777 frames, a new game every 900): every frame ran, no still stretch, 169 / 170 distinct screens of 180 |
 | Selftest | `--game bubble_bobble --verify --stamp`: rebuild MD5s, the recolour guard, the verify above, ROM paths on all three recordings: PASSED, stamped |
-| NXC 1.0 | 1df2338e1506d8db468efab6eb03aa4a, 50,965 bytes: the Enhanced tape build, One colour (SET2, `colours_label`), 7 trainers, SCR1, build_screen nex, nexclash / nex_md5 / notes / proof fields |
-| Loader check | the fed loader to the controls menu against the real tape's run: 114,688 bytes equal, with and without NEXLOAD |
-| Installer | from the real menu state: no cheat, two, Continue, all seven; the fix on and off: PASS |
-| Combinations | `make_nxc`: 256 rebuilt by nxc.apply; the loader's Z80 harness (jattree/nxc main): 384 of 384 equal to nxc.py, the fix off's 128 plain .nex included |
-| Menu tests (jattree/nxc) | RealLoaderMenuNex PASS; RealPatches fails by one stack byte (bank 10, 0xDFFD), as it does on Cabal 1.1 and Renegade III 1.1: the test's, not this patch's |
-| OverSpec from the .nxc menu | a fresh data dir each: the default, One colour, Infinite lives: round 1 play; Pause skip and Continue: 3 skips to round 4, game over, the next game on round 4; the fix off (OverSpec's menu keeps the fix on): the plain .nex run directly, with and without cheats, to round 1 in the original look |
+| NXC 1.0 | ab07a9c81d6e3b1aa4c22da1a9ecb21c: the Enhanced tape build, One colour (SET2, `colours_label`), 7 trainers, SCR1, build_screen nex, nexclash / nex_md5 / notes / proof fields |
+| Tape gate (`checks`, every whole verify) | loader check 114,688 bytes equal (with and without NEXLOAD); 26 controls paths to round 1 play with the installer fix on and off; 2 negative controls caught; the ROM exits in the alt ROM, Sinclair's and NextZXOS's ROM 3 (NEXCLASH_NEXT_ROM) |
+| Combinations | `make_nxc`: 256 rebuilt by nxc.apply; the loader's Z80 harness (jattree/nxc main): 384 of 384 equal to nxc.py, the fix off's 128 plain .nex included; RealLoaderMenuNex PASS (RealPatches fails by one stack byte, 0xDFFD, on every patch tried: the test's) |
+| Controls, OverSpec (headless) | 13 paths x 1 and 2 players on 6 builds (fix on: Enhanced, One colour, all cheats; fix off: none, all cheats; the menu .nex): 156 of 156 at round 1 with the right players |
+| Controls, JNext (NextZXOS) | 26 paths each on the fix on, the fix off and the fix off with all cheats: 78 of 78 (before the fixes the fix off counted no key: 0 of 26) |
+| OverSpec from the .nxc menu | the default, One colour, Infinite lives, keyboard defined: round 1; the owner's path started through NextZXOS (keyboard, keys, Y, player 2's menu with its heading, Sinclair): round 1; 3 pause skips to round 4, game over, the next game on round 4 |
 
 ## NXC (1.0: nexclash/bubble_bobble_tape.py, `make_nxc`)
 - Why a feeder: the TZX's blocks are encoded (`nxc.py make` finds no game bytes on them). Tape: BASIC (USR 52480), the
@@ -161,19 +147,28 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
   |---|---|---|
   | fp_feed1 | 52596 | block k to 0xFE00 (its page at slot 1), BC DE HL kept, A 0 / F 0x44; k = 44: the plant XORed in (53 bytes, checksum balanced by dead byte 64204); k = 47: 52596's bytes back (the stage-2 key reads them); out through ROM 0x03F6 (EI / RET) |
   | fp_feed2 | 64144, planted (port I/O maps page 8, CALL 3) | the same for stage 2 (DE 265, IX 0xFF09, interrupts off) |
-  | fp_end2 | 64106, planted (JP 64168: CALL 6, then the replaced LD A,2 / LD (23659),A, JP 64111) | 36035 checked (FP_OLD2), DI / NEXTREG 0x50,8 / JP 9 written there |
-  | fp_inst | 36035, after the controls menu | the cheats whose flags are set (FP_CHEATS: flag, address, n, old, new; old checked); with the fix on (the alt ROM's first 4 bytes at 0x2300 = FP_SIG) the game's sites from STAB, all checked first; 36035 back; out through ROM 0x04C1 (RET), registers kept |
+  | fp_end2 | 64106, planted (JP 64168: CALL 6, then the replaced LD A,2 / LD (23659),A, JP 64111) | its table FP_END, each entry checked first: DI / NEXTREG 0x50,8 / JP 9 at 36035; after the last block (k = 191, the second call; before it the loader still changes those bytes) the menu's heading fix |
+  | fp_inst | 36035, after the controls menu | the cheats whose flags are set (FP_CHEATS: flag, address, n, old, new; old checked); with the fix on (the alt ROM's first 4 bytes at 0x2300 = FP_SIG) the game's sites from STAB, all checked first; 36035 back; out through ROM 0x0D6A (TEMPS' RET, the same in NextZXOS's ROM 3; its 0x04C1 is a NOP), registers kept |
 - Hooks at 0x2300 (ORG): the loader's prints call the ROM's colour routines at 0x2211-0x2272.
+- DivMMC automap off at the feeder's first call (NextReg 0x0A bit 4): the fix off's plain .nex starts with NextZXOS's
+  automap on (its stub clears 0x06 bit 4 only), so the menu's RST 56 ran NextZXOS's handler and no key counted (JNext).
+- The controls menu's heading (MENU_FIX, 62995-63022): its print routine 63499 skips the line whose count is player 1's
+  choice, and the count is put back by one between "1. KEYBOARD" and the heading, so with the keyboard taken player 2's
+  menu had no "CHOOSE CONTROL FOR PLAYER 2" (the original too). The owner defined keys, met that screen and took the
+  game for stuck (2026-11-30, his resume picture). Now the count goes back first, then the heading, then the keyboard
+  line: the options keep their counts, the count ends where it did.
 - Fix off: the loader writes the plain .nex (start, tape banks, stub) only if the start leaves its tail a place; SP
   0xC339 does not and 0x5B00 held the 128K ROM's routines, so it got a .z80 without the tape banks. The start zeroes
   0x5B00-0x5B57 (never called; the loader's code covers all 88 bytes by the menu: the loader check).
-- Cheats: trainers (TRN1), each POKEs 1 to its writes' flags (bank 4 offsets 43, 49, 55, 61, 67, 77, and 97 + 109 for
-  Continue; FP_CHEATS 96 bytes): the same with the fix on and off; no four-toggle limit.
+- Cheats: trainers (TRN1), each POKEs 1 to its writes' flags (bank 4 offsets, FP_CHEATS 96 bytes, and for
+  Continue: 131, 137, 143, 149, 155, 165, 185 + 197): the same with the fix on and off; no four-toggle limit.
 - Enhanced by default with no loader change (the owner's choice): the Enhanced tape build the base, the one-colour build
   the set, its line named "One colour" (`colours_label`).
 - Checks: `loader_check` (booted with and without NEXLOAD to the menu: every RAM byte as the real tape's run, but FRAMES,
-  dead stack, stage 2's dead stack 0x60C0-0x60FC and the trampoline); `installer_case`; `make_nxc` rebuilds 2 looks x
-  128 cheat sets.
+  dead stack, stage 2's dead stack 0x60C0-0x60FC, the trampoline and the heading fix); `controls_check`: every controls
+  path (13, keyboards with different keys), one and two players, to round 1 play on the original with the installer's
+  cheats, `installer_case` from each, 2 negative controls; `checks` runs both in every whole verify and in `make_nxc`,
+  which rebuilds 2 looks x 128 cheat sets.
 - Dean's note (2026-11-30): all of it lives in this engine (the tape module, the .asm's feeder block); no shared delivery
   or multiload code changed. One pass, no inter-level screens; the loading picture shows while patching (SCR1).
 
@@ -209,6 +204,7 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
 
 ## Open
 - Hardware: the test copy on the Next (the fix on and off, a cheat, Continue).
+- jattree/nxc: firmware/plain_stub.asm leaves DivMMC automap on (clears 0x06 bit 4, not 0x0A bit 4): every plain .nex.
 - The high-score entry recording; flicker beyond the frame-end check (OverSpec has no per-frame sprite-layer capture).
 - The continued round is drawn in round 1's red and white (the game's first round of a game); the rounds after it
   have their own colours. Cosmetic; the owner's call.
@@ -216,33 +212,31 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
   the test copy's .nfo has the line corrected by hand.
 
 ## Lessons
-- [local: check which recording an analysis file covers] A whole-recording census of every draw path answered coverage.
+- [local: a census per recording; struct addresses at the entry (0xFED8 + 10j)] A whole-recording census of every draw
+  path answered coverage.
 - [deferred Open: reconsider when the engine converts the shifted copies (a line for patch.xor-overlay-keep-ula)]
   Pre-shifted copies are not always shifts of the aligned image: convert the copy the game draws.
-- [local: the census key] Read struct addresses at the entry before writing a figure table (0xFED8 + 10j).
-- [local: BRIEFING already names it (dizzy6._rw_simulator); read before writing a verifier] A hook page at slot 0 needs
-  dizzy6._rw_simulator in the verifier.
-- [local: a figure removed without its erase] The Baron, a defeated enemy turning into an item, and (round 3) the giant
-  item collected at 43441 have no erase call; the "not shown for 50 frames" check found each.
-- [local: Bleepload] The TOSEC tape's blocks are encoded: the .nxc needs the loader feeder (NXC_PATCHES 2).
-- [local: OverSpec for pace] OverSpec has no execution counter; interrupts taken a frame is its pace measure here.
-- [doc docs/LEARNINGS.md §2.5 Verification method] A JP over two displaced instructions in interrupts-on code let a frame
-  boundary fall between them; the lockstep took the interrupt late. The B hook moved to the one-instruction 41670.
+- [local: BRIEFING names dizzy6._rw_simulator] A hook page at slot 0 needs it in the verifier.
+- [local: figures removed without an erase] The Baron, an enemy turned item and the collected giant item (43441): the
+  "not shown for 50 frames" check found each.
+- [local: OverSpec for pace] It has no execution counter: interrupts taken a frame is its pace measure here.
+- [doc docs/LEARNINGS.md §2.5 Verification method] A JP over two displaced instructions with interrupts on let a frame
+  boundary fall between them: the B hook moved to the one-instruction 41670.
 - [doc docs/LEARNINGS.md §2.1b Hook design and safety] Registers the routine sets before reading are free, but an
   interrupt moves them into the stack and the alternates: prove deadness per call (dead_probe) and sync.
-- [local: model what the set-up uploads] The verifier's Next model needs the resident patterns the set-up uploads.
-- [local: the painting layout's own identity] sheets() converts the painting's identity to the engine's.
-- [local: BRIEFING A2 already says auto proves new builds' tails; round 2 never ran it] The tail at 0x6200 sat on
-  level data read at round 3; the ROM-paths check caught it; `scan` over every recording placed it.
-- [local: OverSpec recording] Its replay recorder takes the game named on the command line, not one a scenario loads;
-  an unknown flag (`--list-tools`) opened the windowed program (stopped at once): only documented flags.
-
+- [local: the model; the painting's identity] The verifier's Next model needs the resident patterns the set-up
+  uploads; sheets() converts the painting's identity to the engine's.
+- [local: BRIEFING A2 says auto proves tails; round 2 never ran it] The tail at 0x6200 sat on round 3's level data.
+- [local: OverSpec] Its recorder takes the game on the command line; an unknown flag opened a window: documented only.
 - [doc docs/NXC_PATCHES.md §4. Cheats] The archive PAUSE skip left 4 stack bytes a pause: a crash at game over.
 - [doc docs/NXC_PATCHES.md §4. Cheats] Tape banks with the fix off need the plain .nex, so a place for its tail.
 - [doc docs/NXC_PATCHES.md §4. Cheats] Seven cheats: trainers POKE flags in the feeder page (no toggle limit).
 - [deferred Open: reconsider when jattree/nxc is next changed] make_nfo calls a renamed set's default "the game's
   own"; RealPatches compares a stack byte (bank 10, 0xDFFD) on every patch.
-- [local: Bleepload] Stage 2's key is read from the loader's code page: the stage-1 trampoline goes first.
+- [local: Bleepload] Encoded blocks need the feeder; stage 2's key reads the loader's page: the trampoline goes first.
+- [doc docs/NXC_PATCHES.md §6. Checks before committing] The owner hung on player 2's controls menu: the game's own
+  set-up menus were never gated; every path is now (`controls_check`, OverSpec, JNext).
+- [doc docs/NXC_PATCHES.md §4. Cheats] The fix off counted no key (automap) and saved (0x04C1 is a NOP in ROM 3).
 
 ## Technique use
 - detect.gameplay-screen-readers: helped (the ULA kept whole); detect.pacing-structure: helped (hooks in the handler)
@@ -271,3 +265,4 @@ hooks at 0x2300 since round 4 (the loader's prints need the ROM at 0x2211); ever
   reads: bubble_bobble.py and its asm.
 - 2026-11-30, round 4 (NXC 1.0: feeder, installer, trainers, fix-off plain .nex, checks, test copy), about 7 h,
   ~250 tool calls, 0 owner rounds; whole reads: none new.
+- 2026-11-30, round 5 (the owner's report: controls paths, the heading, automap, the ROM exit, the gate), ~150 tool calls.

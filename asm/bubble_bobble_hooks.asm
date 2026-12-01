@@ -1399,7 +1399,7 @@ rom_end:
 ; - 36035 (the game's entry after the controls menu): DI / NEXTREG 0x50,8 / JP 9: fp_inst writes the chosen cheats
 ;   (FP_CHEATS: the .nxc's trainers POKE their flags here) and, when the alt ROM holds this build's hooks (the clash
 ;   fix on), the game's sites (STAB in the alt ROM, each checked first), puts the game's 8 bytes back and leaves
-;   through fp_out2 and ROM 0x04C1's RET to 36035.
+;   through fp_out2 and ROM 0x0D6A's RET to 36035.
 ; The tape's blocks: Next pages 40-51 (banks 20-25), a 512-byte slot each (the flag first), at slot 1 for the copy.
 FPAGE   EQU 8
 TPAGE   EQU 40
@@ -1414,13 +1414,21 @@ FP_STAB: DW 0                   ; STAB (the alt ROM's site table; written by nex
 FP_SIG: DS 4, 0                 ; the alt ROM's first hook bytes in this build (rom_start): the clash fix is on
 FP_OLD1: DS 8, 0                ; the loader's bytes at 52596 (the trampoline's place)
 FP_OLD2: DS 8, 0                ; the game's bytes at 36035
-FP_T2:  DS 8, 0                 ; the trampoline written at 36035
+FP_END: DS 96, 0                ; stage 2's end: n, first block, address (2), n original, n new (0 ends): the trampoline at
+                                ; 36035, the controls menu's player 2 heading
 FP_CHEATS: DS 96, 0xFF          ; flag (a trainer POKEs 1), address (2), n, n original, n new; 0xFF ends
 FP_PLANT: DS 1 + 3 * 64, 0      ; count, then (buffer offset (2), XOR) pairs: block 44's plant
 fp_feed1:
         push bc
         push de
         push hl
+        ld bc,0x243B            ; DivMMC automap off (NextReg 0x0A bit 4): the clash fix off's plain .nex is started
+        ld a,0x0A               ; with NextZXOS's automap on (its stub clears 0x06 bit 4, which current cores leave
+        out (c),a               ; to the NMI button), so the controls menu's RST 56 ran NextZXOS's handler, not the
+        inc b                   ; ROM's key scan, and no key ever counted (JNext). The fix on's boot does it too
+        in a,(c)
+        and 0xEF
+        out (c),a
         ld a,(65301)
         ld c,a
         ld b,0
@@ -1506,19 +1514,52 @@ fp_end2:
         push bc
         push de
         push hl
-        ld hl,36035
-        ld de,FP_OLD2
-        ld b,8
+        ld hl,FP_END
+.e:     ld a,(hl)               ; n (0 ends), first block, address (2), n original, n new: written where the original
+        or a                    ; is, once that many blocks are fed (the loader changes some bytes until its last)
+        jr z,.out
+        ld b,a
+        inc hl
+        ld a,(FP_K)
+        cp (hl)
+        inc hl
+        jr c,.skip
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push bc
+        push de
+        push hl
 .s:     ld a,(de)
         cp (hl)
-        jr nz,.out
-        inc hl
+        jr nz,.no
         inc de
+        inc hl
         djnz .s
-        ld hl,FP_T2
-        ld de,36035
-        ld bc,8
+        pop hl
+        pop de
+        pop bc
+        push bc
+        ld c,b
+        ld b,0
+        add hl,bc               ; to the new bytes
         ldir
+        pop bc
+        jr .e
+.no:    pop hl
+        pop de
+        pop bc
+        jr .n2
+.skip:  inc hl                  ; past the address
+        inc hl
+.n2:    ld a,b
+        add a,b
+        add a,l
+        ld l,a
+        jr nc,.e
+        inc h
+        jr .e
 .out:   pop hl
         pop de
         pop bc
@@ -1632,12 +1673,13 @@ fp_inst:
         DS 0x03F2 - $, 0
 fp_out1:
         nextreg 0x50,0xFF       ; the ROM back at slot 0: the next fetch is ROM 0x03F6, BEEPER's EI / RET
-        DS 0x04BD - $, 0
+        DS 0x0D66 - $, 0
 fp_out2:
-        nextreg 0x50,0xFF       ; the next fetch is ROM 0x04C1's RET: to 36035
+        nextreg 0x50,0xFF       ; the next fetch is ROM 0x0D6A's RET (TEMPS' end): to 36035. Not 0x04C1: NextZXOS's ROM
+                                ; 3 (the clash fix off's) has a NOP there, so it fell into SA-BYTES and saved (JNext)
 fp_end:
         ASSERT fp_out1 == 0x03F2
-        ASSERT fp_out2 == 0x04BD
+        ASSERT fp_out2 == 0x0D66
         SAVEBIN "bb_feed.bin", fp_start, fp_end - fp_start
 
 ; ---- set-up, CALLed by the stub at 3.5 MHz: palette from the hook page, sprites hidden, clip window ----

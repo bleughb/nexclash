@@ -105,6 +105,14 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - A tape whose table makes banks above 7 gets, with the fix off, the plain .nex (NXC-FORMAT "Clash fix off") only if
   the start leaves its tail a place (88 zero bytes at 0x5B00, or room below SP under 0xC000); else the .z80 without
   them (Bubble Bobble: SP 0xC339, the 128K ROM's routines at 0x5B00, which its start zeroes; the nxc repo's plain_room).
+  The plain stub (the nxc repo's firmware/plain_stub.asm) clears NextReg 0x06 bit 4, which on current cores is the
+  NMI button only, so NextZXOS's DivMMC automap (0x0A bit 4) stays on: a game that reads keys through the ROM's
+  RST 56 / IM 1 scan gets NextZXOS's handler instead and no key counts (Bubble Bobble 1.0's controls menu, JNext).
+  Until the stub clears 0x0A bit 4, the game's own code must (Bubble Bobble: the feeder's first call).
+  Code that leaves through a ROM byte (a RET after NEXTREG 0x50,0xFF) must find the same byte in NextZXOS's ROM 3,
+  which the plain .nex pages, as in Sinclair's: NextZXOS changes the tape routines (0x04AA-0x04C1 among them), so
+  Bubble Bobble's exit at 0x04C1 fell into SA-BYTES and saved; 0x0D6A (TEMPS' RET) is the same in both. Model it
+  with NEXCLASH_NEXT_ROM set.
 - A tape target with the fix off and no plain .nex writes only the start's machine banks with the POKEs, and
   refuses a POKE elsewhere: a trainer the hooks read goes in a byte of those banks (Turrican II: bank 5's
   0x4040, which the game overwrites before reading it, copied to the hooks at boot). The same POKEs land in the fix-on build: any that serve only
@@ -125,6 +133,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 ## 6. Checks before committing
 - `nxc.py PATCH GAME --bare [--toggle T]...` must equal each variant's MD5; try toggles together, a
   trainer, the menu .nex and `--original`.
+- The game's own set-up menus, every choice (controls, define keys, one and two players), to play on the builds,
+  the fix on and off, and the fix off started from NextZXOS (JNext): Bubble Bobble 1.0's define-keys path hid player
+  2's heading (the owner took it for a hang), and its plain .nex counted no key (above). Gate it in the engine.
 - The real loader on the nxc repo's Z80 harness (tests/nexclash_harness.py, as
   tests/test_nexclash_build_screen.py does): the menu's lines, the screen before the game check, each
   toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH.

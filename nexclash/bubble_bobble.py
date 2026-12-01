@@ -1971,6 +1971,8 @@ def auto(a, z80, name, out, say):
         if not stop:
             neg_ok, _ = negative_results(states, [x for x in a.rzx if x.lower().endswith('.rzx')][0], say=say)
             ok = ok and neg_ok
+            from . import bubble_bobble_tape as TAPE           # the .nxc's tape route: loader, controls, installer
+            ok = TAPE.checks(os.path.dirname(os.path.abspath(z80)), out, say) and ok
     elif any(x.lower().endswith('.rzx') for x in (getattr(a, 'rzx', None) or [])):
         ok = False
         say('Unit      : no states from the recordings: FAIL')

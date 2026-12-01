@@ -29,7 +29,19 @@ NBLOCKS = 191
 FEED1 = 52596
 FEED1_OLD = bytes.fromhex('d5e5dde5dd2100fecd25ce3eff37')
 ENTRY, ENTRY_OLD = 36035, bytes.fromhex('f331dd96cdf395fb')     # DI / LD SP,38621 / CALL 38387 / EI
-TRAMP2 = bytes.fromhex('f3ed915008c30900')    # DI / NEXTREG 0x50,8 / JP 9 (fp_inst; out through ROM 0x04C1's RET)
+TRAMP2 = bytes.fromhex('f3ed915008c30900')    # DI / NEXTREG 0x50,8 / JP 9 (fp_inst; out through ROM 0x0D6A's RET)
+# The feeder's ways back to the ROM: the byte after its NEXTREG 0x50,0xFF, the same in Sinclair's 48K ROM (the alt
+# ROM's base, the fix on) and in NextZXOS's ROM 3 (the fix off's plain .nex): BEEPER's EI / RET, TEMPS' RET
+ROM_EXITS = {0x03F6: b'\xFB\xC9', 0x0D6A: b'\xC9'}
+# The controls menu's player 2 heading. Its print routine (63499) counts the lines it is asked to print and leaves out
+# the one whose count is player 1's choice (that choice is not offered again); the count is put back by one between
+# the "1. KEYBOARD" line and the heading, so the heading shares the keyboard's count and is left out with it: after
+# player 1 chose the keyboard and defined keys, player 2's menu showed no "CHOOSE CONTROL FOR PLAYER 2" and looked
+# stuck (the owner, 2026-11-30; the original does it too). The heading printed first, the count put back before it:
+# every option keeps its count, the heading never matches one, and the count ends where it did.
+MENU_FIX = (62995,
+            bytes.fromhex('dd2134f93e09210048cd0bf8' '2129f835' 'dd2118f93e02218040cd0bf8'),   # keyboard line, DEC, heading
+            bytes.fromhex('2129f835' 'dd2118f93e02218040cd0bf8' 'dd2134f93e09210048cd0bf8'))   # DEC, heading, keyboard
 TRAMP1 = bytes.fromhex('f3ed915008c30000')    # DI / NEXTREG 0x50,8 / JP 0 (out through ROM 0x03F6's EI / RET)
 MENU = 62908                                    # the controls menu: the loader's work done
 # stage 2 (decrypted): the bytes the plant replaces, from 64106 and 64144
@@ -132,7 +144,12 @@ def feeder_page(prof=None, options=()):
     put('FP_SIG', bytes.fromhex(h['rom'])[:4])
     put('FP_OLD1', FEED1_OLD[:len(TRAMP1)])
     put('FP_OLD2', ENTRY_OLD)
-    put('FP_T2', TRAMP2)
+    end = bytearray()                                 # fp_end2's table: the trampoline, the menu's heading
+    for k, (a, old, new) in ((0, (ENTRY, ENTRY_OLD, TRAMP2)), (NBLOCKS, MENU_FIX)):   # the menu once every block
+        end += bytes([len(old), k, a & 255, a >> 8]) + old + new                      # is in (the loader changes it)
+    if len(end) + 1 > syms['FP_CHEATS'] - syms['FP_END']:
+        raise ValueError('the end table outgrew its space')
+    put('FP_END', bytes(end) + b'\0')
     ct = bytearray()
     for o, _, _, writes in CHEATS:
         for a, old, new in writes:
@@ -257,7 +274,7 @@ def loader_check(nex, loaded_z80, limit=80_000_000):
     """The NEX booted (with and without NEXLOAD's printer buffer) through the fed loader to the controls menu (62908):
     every RAM byte of the 8 banks against the real tape's run to the same point (loaded_z80 run on), the system
     variable FRAMES (the load is instant here) and 32 bytes of dead stack below SP apart; bank 4 is the feeder's.
-    The installer's trampoline at 36035 and stage 2's dead stack (0x60C0-0x60FC, below its SP 0x60FD;
+    The installer's trampoline at 36035, the menu's heading fix (MENU_FIX) and stage 2's dead stack (0x60C0-0x60FC, below its SP 0x60FD;
     the game writes its graphics there later) are the only other differences allowed. -> (problems, counts)."""
     from skoolkit.snapshot import Snapshot
     from skoolkit.simulator import Simulator
@@ -287,9 +304,13 @@ def loader_check(nex, loaded_z80, limit=80_000_000):
                  and not (b == 5 and base + i in (23672, 23673, 23674))
                  and not (base + i < sp and sp - 32 <= base + i)
                  and not (b == 5 and 0x60C0 <= base + i < 0x60FD)     # stage 2's dead stack (SP 0x60FD): the
-                 and not (b == 2 and ENTRY <= base + i < ENTRY + 8)]  # game's graphics later; the installer's
-            if b == 2 and cur[ENTRY - base:ENTRY + 8 - base] != TRAMP2:    # trampoline
+                 and not (b == 2 and ENTRY <= base + i < ENTRY + 8)   # game's graphics later; the installer's
+                 and not (b == 0 and MENU_FIX[0] <= base + i < MENU_FIX[0] + len(MENU_FIX[1]))]   # trampoline; the
+            if b == 2 and cur[ENTRY - base:ENTRY + 8 - base] != TRAMP2:      # menu's heading
                 bad.append(('the installer\'s trampoline not at 36035', 'NEXLOAD' if nexload else ''))
+            mf = MENU_FIX[0] - base
+            if b == 0 and (cur[mf:mf + len(MENU_FIX[2])] != MENU_FIX[2] or exp[b][mf:mf + len(MENU_FIX[1])] != MENU_FIX[1]):
+                bad.append(('the menu\'s heading fix not in place', 'NEXLOAD' if nexload else ''))
             equal += 16384 - len(d)
             if d:
                 bad.append(('bank %d: %d bytes differ' % (b, len(d)), [hex(base + i) for i in d[:6]],
@@ -300,35 +321,136 @@ def loader_check(nex, loaded_z80, limit=80_000_000):
     return bad, counts
 
 
-def menu_state(loaded_z80):
-    """The real load run on (the end of the tape), Sinclair chosen for both players in the controls menu, to the game's
-    entry 36035: (registers, banks, 7FFD)."""
-    import tempfile
-    from skoolkit.snapshot import Snapshot
-    from skoolkit.simutils import from_snapshot
-    from skoolkit.simulator import Simulator
-    from .machine import Machine
+# The controls menu (62908): player 1, then player 2, each 1 keyboard (four keys defined, then Y at "ALL OK ?"), 2
+# Sinclair, 3 Kempston, 4 cursor; player 2 is not offered player 1's choice but Sinclair. Every path, with a different
+# set of keys for each keyboard, ends at the game's entry 36035.
+KEYSETS = (('Q', 'A', 'O', 'P'), ('Z', 'X', 'N', 'M'), ('K', 'L', 'S', 'D'), ('ENTER', 'SPACE', 'B', 'V'),
+           ('6', '7', '8', '9'), ('W', 'E', 'R', 'T'))
+CONTROLS = tuple((p1, p2) for p1 in '1234' for p2 in '1234' if p2 != p1 or p2 == '2')
+HEADING = (0x4080, 27)            # "CHOOSE CONTROL FOR PLAYER n": row 4, from column 0 (its 27 characters)
+
+
+def _heading_shown(m):
+    """Whether the controls menu's heading has ink on the screen (row 4)."""
+    a, n = HEADING
+    return any(m.sim.memory[a + 256 * line + c] for line in range(8) for c in range(n))
+
+
+def controls_state(loaded_z80, p1='2', p2='2', k1=0, k2=1, fix=True):
+    """The real load run on (the end of the tape) with the menu's heading fix as fp_end2 makes it, controls p1 and p2
+    chosen (a keyboard defined with KEYSETS[k1] / [k2]), to the game's entry 36035: (machine stopped there with the
+    game's 8 bytes in place, (registers, banks, 7FFD), [problems]). 36035 holds DI / JR $ until the machine is there,
+    so the state is that of the game's own first instruction."""
+    from .machine import Machine, PC
     m = Machine(loaded_z80)
-    for f in range(354):
-        m.frame(frozenset(['2']) if (50 <= f < 56 or 90 <= f < 96) else frozenset())
-    fd, path = tempfile.mkstemp(suffix='.z80')
-    os.close(fd)
-    try:
-        open(path, 'wb').write(m.z80_bytes())
-        s = from_snapshot(Simulator, Snapshot.get(path), config={'int_active': 0})
-    finally:
-        os.remove(path)
-    R, mem, ops = s.registers, s.memory, s.opcodes
-    n = 0
-    while R[24] != 36035 and n < 2_000_000:
-        ops[mem[R[24]]]()
-        n += 1
-    if R[24] != 36035:
-        raise ValueError('the menu never reached the game entry 36035')
-    return list(R), [list(mem.banks[b]) for b in range(8)], mem.o7ffd
+    mem, bad = m.sim.memory, []
+    if bytes(mem[ENTRY + i] for i in range(8)) != ENTRY_OLD:
+        raise ValueError('the loaded state has no game entry at 36035')
+    for i, v in enumerate(b'\xF3\x18\xFE'):
+        mem[ENTRY + i] = v
+    plan, f = {}, 50
+
+    def press(key, hold=6, gap=30):
+        nonlocal f
+        for i in range(hold):
+            plan[f + i] = key
+        f += gap
+
+    def choose(c, k):
+        press(c)
+        if c == '1':
+            for key in KEYSETS[k % len(KEYSETS)]:
+                press(key)
+            press('Y')
+    choose(p1, k1)
+    heading_at = f - 4
+    choose(p2, k2)
+    end, f0 = f + 150, f
+    for f in range(end + 1500):
+        if f == 40 and fix:                           # the menu's heading fix, as fp_end2 writes it before the menu
+            a, old, new = MENU_FIX
+            if 62908 not in m.cov or bytes(mem[a + i] for i in range(len(old))) != old:
+                raise ValueError('the controls menu is not where the fix expects it')
+            for i, v in enumerate(new):
+                mem[a + i] = v
+        if f == heading_at and not _heading_shown(m):
+            bad.append(('no heading on player 2\'s menu', p1, p2))
+        m.frame(frozenset([plan[f]]) if f in plan else frozenset())
+        if f > f0 and m.sim.registers[PC] == ENTRY + 1:
+            break
+    else:
+        return m, None, bad + [('the game\'s entry 36035 never reached', p1, p2)]
+    for i, v in enumerate(ENTRY_OLD):
+        mem[ENTRY + i] = v
+    m.sim.registers[PC] = ENTRY
+    state = (list(m.sim.registers), [list(mem.banks[b]) for b in range(8)], m.out7ffd)
+    return m, state, bad
 
 
-def installer_case(patch, state, options=(), fix_on=True):
+def menu_state(loaded_z80):
+    """controls_state's (registers, banks, 7FFD) for Sinclair for both players."""
+    m, state, bad = controls_state(loaded_z80)
+    if state is None or bad:
+        raise ValueError('the menu never reached the game entry 36035: %s' % bad)
+    return state
+
+
+def play_case(m, options=(), players=1):
+    """The machine from controls_state played on as the clash fix off runs it (the installer's cheats written, the
+    original code): the title's 1 or 2, then round 1 must be in play with that many players. -> [problems]."""
+    mem, bad = m.sim.memory, []
+    for o, _, _, writes in CHEATS:
+        if o in options:
+            for a, old, new in writes:
+                if bytes(mem[a + i] for i in range(len(bytes.fromhex(old)))) != bytes.fromhex(old):
+                    return [('cheat %s: original bytes not there' % o, a)]
+                for i, v in enumerate(bytes.fromhex(new)):
+                    mem[a + i] = v
+    key = frozenset([str(players)] if players else [])
+    for f in range(1100):
+        m.frame(key if f in range(500, 506) or f in range(700, 706) else frozenset())
+    if mem[34313] != 1:
+        bad.append(('not round 1', mem[34313]))
+    bob = mem[0xFD8C] or mem[0xFD8D]                  # player 2's struct (0xFD8A) placed: two players
+    if not mem[65220] or (players == 2) != bool(bob):
+        bad.append(('players in play', mem[65220], bob, players))
+    return bad
+
+
+def controls_check(patch, loaded_z80, say=None):
+    """Every controls path (CONTROLS, keyboards with different keys), each started with one player and with two: the
+    heading on player 2's menu, the game's entry reached, the installer there (fix on and off; no cheat, all), and
+    the game played on to round 1 with those players. -> (problems, paths checked)."""
+    from . import nextboot
+    all_cheats = tuple(c[0] for c in CHEATS)
+    bad, n = [], 0
+    for name, rom in (('the alt ROM', patch.rom_image()), ("Sinclair's ROM", B._rom48()),
+                      (nextboot.system_rom3()[1], nextboot.system_rom3()[0])):
+        for a, want in ROM_EXITS.items():             # the feeder's ways back to the ROM
+            if bytes(rom[a:a + len(want)]) != want:
+                bad.append(('%s at %d is not the exit the feeder needs' % (name, a),))
+    for i, (p1, p2) in enumerate(CONTROLS):
+        for players in (1, 2):
+            m, state, b = controls_state(loaded_z80, p1, p2, k1=2 * i, k2=2 * i + 1)
+            if state is not None:
+                for opts in ((), all_cheats):
+                    for fix in (True, False):
+                        b += [x + (p1, p2) for x in installer_case(patch, state, opts, fix_on=fix)]
+                b += [x + (p1, p2) for x in play_case(m, ('lives', 'continue') if i % 2 else (), players)]
+            bad += b
+            n += 1
+            if say:
+                say('controls %s / %s, %d player%s: %s' % (p1, p2, players, 's' if players == 2 else '',
+                                                          'PASS' if not b else 'FAIL %s' % b[:3]))
+    m, _, b = controls_state(loaded_z80, '1', '2', fix=False)       # negative controls: the menu as the original
+    if not any('heading' in x[0] for x in b):                     # draws it, and a game never started
+        bad.append(('negative: the missing heading not caught',))
+    if not play_case(m, (), 0):
+        bad.append(('negative: a game not started not caught',))
+    return bad, n
+
+
+def installer_case(patch, state, options=(), fix_on=True, rom=None):
     """The game's entry from the state at 36035 (menu_state) with the installer's trampoline there: fp_inst writes each
     chosen cheat (only those), with the fix on every site as the verified build has it (with it off none: the alt ROM
     not this build's), puts the game's bytes back and goes on at 36035 with every register kept. -> [problems]."""
@@ -339,8 +461,10 @@ def installer_case(patch, state, options=(), fix_on=True):
     banks[2][ENTRY - 0x8000:ENTRY - 0x8000 + 8] = TRAMP2
     p2 = copy.copy(patch)
     p2.sites = []
-    if not fix_on:
-        p2.rom_image = lambda: bytes(B._rom48())
+    if not fix_on:                                    # the ROM the plain .nex pages: NextZXOS's ROM 3 when the
+        from . import nextboot                        # toolkit is given it (NEXCLASH_NEXT_ROM), else Sinclair's
+        r = bytes(rom or nextboot.system_rom3()[0])
+        p2.rom_image = lambda: r
     sim, mem, ns = B._hook_machine(p2, regs, banks, o7)
     mem.pages[FPAGE] = bytes(banks[FBANK][:8192])
     R, ops = sim.registers, sim.opcodes
@@ -372,6 +496,23 @@ def installer_case(patch, state, options=(), fix_on=True):
     if ns.nr[0x50] != 0xFF:
         bad.append(('slot 0 left mapped',))
     return bad
+
+
+def checks(ref_dir, out, say=print):
+    """The tape route's gate, run with every whole verify (bubble_bobble.auto) and by make_nxc: the Enhanced tape
+    build booted through the fed loader to the controls menu against the real tape's run (loader_check), then every
+    controls path to round 1 with one and two players and the installer from each (controls_check). -> passed."""
+    if not all(os.path.exists(os.path.join(ref_dir, f)) for f in (START, LOADED, TZX)):
+        say('Tape      : the tape inputs are not in %s: SKIPPED' % ref_dir)
+        return True
+    tzx = open(os.path.join(ref_dir, TZX), 'rb').read()
+    patch, nex = build(os.path.join(ref_dir, START), tzx, os.path.join(out, 'bubble_bobble_tape_check.nex'))
+    bad, counts = loader_check(nex, os.path.join(ref_dir, LOADED))
+    say('Tape      : loader check, %s -> %s' % (counts, 'PASS' if not bad else 'FAIL %s' % bad[:4]))
+    cbad, n = controls_check(patch, os.path.join(ref_dir, LOADED))
+    say('Tape      : %d controls paths (every menu choice, one and two players, the installer fix on and off) to '
+        'round 1 play, 2 negative controls -> %s' % (n, 'PASS' if not cbad else 'FAIL %s' % cbad[:4]))
+    return not bad and not cbad
 
 
 ONE = 'One colour'
@@ -425,6 +566,8 @@ def make_nxc(ref_dir, build_dir, out, patch_by='Jon Attree', say=print):
         argv += ['--tape-bank', str(b)]
     for k, v in PROOF.items():
         argv += ['--proof', '%s=%s' % (k, v)]
+    if not checks(ref_dir, build_dir, say):
+        raise ValueError('the tape route\'s checks failed')
     lines = nxcout._run(nxc, argv)
     flags = cheat_flags()
     pok = os.path.join(build_dir, 'bubble_bobble_cheats.pok')
