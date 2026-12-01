@@ -25,6 +25,10 @@
 ;   0xB54C 3E 47 11   LD A,71 / LD DE,193 (panel)                  -> JP e_pnl
 ;   0x9D37 AF 32 01   XOR A / LD (0xE401),A (fade)                 -> JP e_fad
 ;   0xB105 DC 0C B1   CALL C,0xB10C (mirror a type's graphics)     -> CALL C,e_mir
+;   0xAA23 FD 21 00 62 LD IY,0x6200 (the figures' bullets)        -> JP e_bul (0xAA26's 62 left, never reached)
+;   0xAA8C 36 FF / 0xAAC1 36 00  a bullet's dash drawn / erased   -> 1E FF / 1E 00 LD E,n (one M1 as the original; E
+;                     dead: the caller loads DE; 3 T less, no screen access)
+;   0xAA99, 0xAADA 77  a bullet's ink set / the room's put back  -> 7E LD A,(HL) (A dead)
 ;   0xB03E.. 0xB0C8 (ten), 0xAE56, 0xAE87, 0xA8F9: 77 LD (HL),A    -> 7E LD A,(HL)
 ; R: the game takes random numbers from R (19 LD A,R), so every hook leaves R as the original would (card
 ; patch.preserve-r): the wrappers set R before they enter the original and again on the way out, with the M1
@@ -42,8 +46,12 @@ CTP     EQU 26          ; the colour table's first page (bank 13), at slot 0 ins
 DRAWF   EQU 0x6296      ; the compositor's draw flag (25238)
 SPRTAB  EQU 0xCF00      ; type -> graphics lo, hi - 209, width (bytes), height (lines)
 SHOTS   EQU 0x6299      ; the wall guns' shot pool: +0 flags (bit 7 drawn), +1 y, +2 x byte, +3 direction
-SPR_SHOT EQU 36         ; sprites 36-38: the shots; patterns 40-43 (4-bit): the four shot shapes
-PAT_SHOT EQU 40
+SPR_SHOT EQU 36         ; sprites 36-38: the shots
+PAT_SH  EQU 48          ; the shots' patterns 48-58 (even), one per shot and set
+BULLETS EQU 0x6200      ; the figures' bullets: 10 x 10 bytes (+0 active, +1 L row bits, +2 screen H, +3..+6 x trail
+                        ; (bit 6 not drawn, bit 7 ended), +7 ink 5 or 7)
+SPR_BUL EQU 40          ; sprites 40-69: three dashes a bullet; patterns 44 (ink 5) and 45 (ink 7)
+PAT_BUL EQU 44
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -118,17 +126,40 @@ back11: ld b,a
         ret
 
 ; ---- 0x9CEB CALL 0xAE33: the shots, then their sprites ------------------------------------------------------------
-; CALL 1, push 1, push 1, LD A,R 2: read = R(site) + 5. After LD R,A: pop bc, pop af, push hl, ld hl,nn, ex (sp),hl,
-; jp = 6; the original is at 0xAE33 after the CALL's 1: set read - 10.
+; The table (12 bytes) is saved on the stack first: a later shot's erase (AND NOT at its old cell) can wipe an earlier
+; shot's fresh drawing there (two shots one step apart on one path), so each shot shows its shape less what later
+; shots erased at its cell this pass. CALL 1, push 1, push 1, LD A,R 2: read = R(site) + 5. After LD R,A: pop bc,
+; pop af, 6 x (push hl, ld hl,(nn), ex (sp),hl) = 18, push hl, ld hl,nn, ex (sp),hl, jp = 4; the original is at
+; 0xAE33 after 1: set read - 28.
 e_sh:   push af
         push bc
-        RSET 10
+        RSET 28
         pop bc
         pop af
+        push hl
+        ld hl,(SHOTS + 10)
+        ex (sp),hl
+        push hl
+        ld hl,(SHOTS + 8)
+        ex (sp),hl
+        push hl
+        ld hl,(SHOTS + 6)
+        ex (sp),hl
+        push hl
+        ld hl,(SHOTS + 4)
+        ex (sp),hl
+        push hl
+        ld hl,(SHOTS + 2)
+        ex (sp),hl
+        push hl
+        ld hl,(SHOTS)
+        ex (sp),hl              ; the saved table: SP .. SP + 11 in the table's own order
         push hl
         ld hl,postsh
         ex (sp),hl
         jp 0xAE33
+; the original's RET lands here, SP at the saved table. push x4, LD A,R: read = R0 + 6; after LD R,A: pop x4,
+; inc sp x12, ret = 17: set read - 23.
 postsh: push af
         push bc
         push de
@@ -141,7 +172,58 @@ neg_sh: call shots
         nextreg 0x54,GAME4
         HLIB_SPEED_OUT_SP
         pop af
-        jr back11
+        ld b,a
+        sub 23
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        inc sp
+        ret
+
+; ---- 0xAA23 LD IY,0x6200: the figures' bullets, then their dashes as sprites ------------------------------------------
+; JP 1, push 1, push 1, LD A,R 2: read = R(site) + 5. After LD R,A: pop bc, pop af, ld iy (2), push hl, ld hl,nn,
+; ex (sp),hl, jp = 8; the original is at 0xAA27 after 2 (LD IY,nn): set read - 11.
+e_bul:  push af
+        push bc
+        RSET 11
+        pop bc
+        pop af
+        ld iy,BULLETS
+        push hl
+        ld hl,postbul
+        ex (sp),hl
+        jp 0xAA27
+postbul:
+        push af
+        push bc
+        push de
+        push hl
+        ld a,r
+        push af
+        HLIB_SPEED_IN_SP
+        nextreg 0x54,STATE
+neg_bul:
+        call bullets
+        nextreg 0x54,GAME4
+        HLIB_SPEED_OUT_SP
+        pop af
+        jp back11
 
 ; ---- hide every sprite, then the original instruction(s) --------------------------------------------------------------
 ; JP 1, push 1, push 1, LD A,R 2: read = R(site) + 5; the tail after LD R,A is HIDE_OUT's pops (2) + the emulated
@@ -590,62 +672,340 @@ line:   ld a,(V_H)
         djnz .z
         ret
 
-; shots: the three wall-gun shots shown where the original has them drawn (bit 7 of +0), shape by direction & 3
-shots:  ld hl,SHOTS
-        ld e,SPR_SHOT
-        ld b,3
-.l:     push bc
-        ld a,e
+; shots: the three wall-gun shots shown where the original has them drawn (bit 7 of +0): shape by direction & 3,
+; less the rows of every later shot (j > k) that was drawn before this pass at the same cell (its saved flags, y, x)
+; and so erased it there with its saved direction's shape. A pattern per shot, double buffered (sets 0 / 1: patterns
+; 48 + 2 k and 54 + 2 k, each the first half of a slot of its own), colours from SHOTCT. The saved table is at SP + 14.
+shots:  ld hl,14
+        add hl,sp
+        ld de,OLDT
+        ld bc,12
+        ldir
+        ld c,0                  ; k
+sh_k:   ld a,c
+        add a,SPR_SHOT
         nextreg 0x34,a
+        ld a,c
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,SHOTS
+        add hl,de               ; HL = the shot's entry now
         bit 7,(hl)
-        jr z,.hid
+        jp z,sh_hide
+        push hl
+        ld hl,ER
+        ld b,8
+        xor a
+sh_z:   ld (hl),a
+        inc hl
+        djnz sh_z
+        pop hl
+        ld b,c
+sh_j:   inc b
+        ld a,b
+        cp 3
+        jr nc,sh_build
+        push hl
+        push bc
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,OLDT
+        add hl,de
+        ex de,hl                ; DE = the later shot's saved entry
+        pop hl
+        ld a,(de)
+        bit 7,a
+        jr z,sh_jn
+        inc hl
+        inc de
+        ld a,(de)
+        cp (hl)                 ; the same y
+        jr nz,sh_jn
+        inc hl
+        inc de
+        ld a,(de)
+        cp (hl)                 ; the same x
+        jr nz,sh_jn
+        inc de
+        ld a,(de)
+        call shape              ; HL = its shape's 8 bytes
+        ld de,ER
+        ld b,8
+sh_or:  ld a,(de)
+        or (hl)
+        ld (de),a
+        inc hl
+        inc de
+        djnz sh_or
+sh_jn:  pop bc
+        pop hl
+        jr sh_j
+sh_build:
+        push hl
+        ld hl,V_SHS             ; the set not shown
+        ld e,c
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        xor 1
+        ld (hl),a
+        ld b,a
+        add a,a
+        add a,b                 ; 3 set
+        add a,c                 ; + k
+        add a,a
+        add a,PAT_SH            ; pattern 48 + 2 (3 set + k): the first half of slot 24 + 3 set + k
+        ld (V_SHP),a
+        srl a
+        push bc
+        ld bc,0x303B
+        out (c),a
+        pop bc
+        pop hl
+        push hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)               ; direction
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a                 ; 32 d
+        ld e,a
+        ld d,0
+        ld hl,SHOTCT
+        add hl,de               ; the shape's colour rows
+        ld de,ER
+        ld b,8
+sh_r:   push bc
+        ld a,(de)               ; erased bits of this row
+        ld c,a
+        ld b,4
+sh_q:   ld a,(hl)
+        rl c
+        jr nc,sh_q1
+        and 0x0F                ; the left pixel erased
+sh_q1:  rl c
+        jr nc,sh_q2
+        and 0xF0                ; the right pixel erased
+sh_q2:  push bc
+        ld bc,0x5B
+        out (c),a
+        pop bc
+        inc hl
+        djnz sh_q
+        xor a
+        push bc
+        ld bc,0x045B            ; the right half of the row
+sh_z4:  out (c),a
+        djnz sh_z4
+        pop bc
+        inc de
+        pop bc
+        djnz sh_r
+        ld b,64                 ; rows 8-15
+        push bc
+        ld bc,0x5B
+        xor a
+        pop bc
+sh_z64: push bc
+        ld bc,0x5B
+        out (c),a
+        pop bc
+        djnz sh_z64
+        ld a,c                  ; the shot's sprite again (port 0x303B also selected sprite 24-29)
+        add a,SPR_SHOT
+        nextreg 0x34,a
+        pop hl
         push hl
         inc hl
         ld d,(hl)               ; y
         inc hl
         ld a,(hl)               ; x byte
-        inc hl
-        ld c,(hl)               ; direction
-        push de
         ld l,a
         ld h,0
         add hl,hl
         add hl,hl
         add hl,hl
-        ld de,32
-        add hl,de
-        pop de
         ld a,l
+        add a,32
         nextreg 0x35,a
+        ld a,h
+        adc a,0
+        and 1
+        ld e,a
         ld a,d
         add a,32
         nextreg 0x36,a
-        ld a,h
-        and 1
+        ld a,e
         nextreg 0x37,a
-        ld a,c
-        and 3
-        add a,PAT_SHOT          ; 4-bit pattern 40 + d: slot 20 + d / 2, N6 = d & 1
-        ld d,a
+        ld a,(V_SHP)
         srl a
         or 0xC0
         nextreg 0x38,a
+        ld a,0x80               ; 4-bit, N6 = 0 (the first half)
+        nextreg 0x39,a
+        pop hl
+        jr sh_n
+sh_hide:
+        nextreg 0x38,0
+sh_n:   inc c
+        ld a,c
+        cp 3
+        jp nz,sh_k
+        ret
+
+; shape: A = direction -> HL = the shot's 8 graphic bytes (the game's table 0xC235, by direction & 3)
+shape:  and 3
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,49717
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ret
+
+OLDT:   ds 12
+ER:     ds 8
+V_SHS:  db 0,0,0
+V_SHP:  db 0
+
+; bullets: per bullet, its trail positions +3, +4, +5 shown as 8 x 1 dashes where the original has them drawn: the
+; bullet active, the position neither 'not drawn' (bit 6) nor 'ended' (bit 7), the cell map's scenery-in-front bit
+; clear (the original neither draws nor erases there). Ink from +7: 5 cyan, 7 white (the game's random pick).
+bullets:
+        ld hl,BULLETS
+        ld e,SPR_BUL
+        ld b,10
+bl_k:   push bc
+        push hl                 ; the entry
+        ld a,(hl)
+        or a
+        jp z,bl_free
+        ld d,3                  ; positions +3, +4, +5
+        inc hl
+        inc hl
+        inc hl
+bl_j:   ld a,e
+        nextreg 0x34,a
+        ld a,(hl)
+        and 0xC0
+        jr nz,bl_hide
+        push hl
+        push de
+        ld a,(hl)
+        and 31
+        ld c,a                  ; x byte
+        ld hl,4
+        add hl,sp
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a                  ; the entry
+        inc hl
+        ld a,(hl)               ; +1: the line's L bits
+        or c
+        ld b,a                  ; screen L
+        inc hl
+        ld d,(hl)               ; +2: screen H
+        ld a,l
+        add a,5
+        ld l,a
+        ld a,h
+        adc a,0
+        ld h,a                  ; +7
+        ld a,(hl)
+        and 2
+        rrca
+        add a,PAT_BUL
+        ld e,a                  ; pattern: 44 ink 5, 45 ink 7
+        ld a,d                  ; the cell map: 0x5C + (H >> 3 & 3), L
+        rrca
+        rrca
+        rrca
+        and 3
+        add a,0x5C
+        ld h,a
+        ld l,b
+        bit 7,(hl)
+        jr nz,bl_hid2
+        ld l,c                  ; x = 8 x byte + 32
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,l
+        add a,32
+        nextreg 0x35,a
+        ld a,h
+        adc a,0
+        and 1
+        ld c,a                  ; X8
+        ld a,b                  ; y = (H & 7) | (L >> 2 & 0x38) | (H << 3 & 0xC0), + 32
+        rrca
+        rrca
+        and 0x38
+        ld l,a
         ld a,d
+        and 7
+        or l
+        ld l,a
+        ld a,d
+        rlca
+        rlca
+        rlca
+        and 0xC0
+        or l
+        add a,32
+        nextreg 0x36,a
+        ld a,c
+        nextreg 0x37,a
+        ld a,e
+        srl a
+        or 0xC0
+        nextreg 0x38,a
+        ld a,e
         and 1
         rrca
         rrca
         or 0x80
         nextreg 0x39,a
+        pop de
         pop hl
-        jr .n
-.hid:   nextreg 0x38,0
-.n:     inc hl
-        inc hl
-        inc hl
-        inc hl
+        jr bl_nx
+bl_hid2:
+        pop de
+        pop hl
+bl_hide:
+        nextreg 0x38,0
+bl_nx:  inc hl
         inc e
+        dec d
+        jp nz,bl_j
+        jr bl_n
+bl_free:
+        ld b,3                  ; a free entry: its three sprites hidden
+bl_h:   ld a,e
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc e
+        djnz bl_h
+bl_n:   pop hl
+        ld bc,10
+        add hl,bc
         pop bc
-        djnz .l
+        dec b
+        jp nz,bl_k
         ret
 
 ; the colour table directory, 3 bytes a type (64): page (from CTP), address in slot 0; DIR2 the mirrored blocks.
@@ -654,9 +1014,11 @@ DIR:    ds 192
 DIR2:   ds 192
 ; bit 0 per type: its graphics are mirrored now (the game flips them in place when a figure turns)
 MIRB:   ds 64
-; the four shot patterns (4-bit, 128 bytes each), uploaded by the setup. Written by the build.
-SHOTPAT:
-        ds 512
+; the bullets' two dash patterns (4-bit, 128 bytes each), uploaded by the setup; the shots' colour rows (4 directions x
+; 8 rows x 4 pattern bytes). Written by the build.
+DASHPAT:
+        ds 256
+SHOTCT: ds 128
 page_end:
 
 ; ---- setup (stub bank, 0xD000; the state page is at 0xE000 here) -----------------------------------------------------
@@ -676,12 +1038,11 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, written from index 0
         inc a
         cp 128
         jr nz,.h
-        ld a,PAT_SHOT >> 1      ; the shot patterns: 4-bit 40-43 = slots 20, 21
+        ld a,PAT_BUL >> 1       ; the dash patterns: 4-bit 44-45 = slot 22
         ld bc,0x303B
         out (c),a
-        ld hl,SHOTPAT - 0x8000 + 0xE000
-        ld bc,0x005B            ; 512 bytes
-        otir
+        ld hl,DASHPAT - 0x8000 + 0xE000
+        ld bc,0x005B            ; 256 bytes
         otir
         nextreg 0x1C,2          ; the sprite clip window: the whole screen
         nextreg 0x19,0

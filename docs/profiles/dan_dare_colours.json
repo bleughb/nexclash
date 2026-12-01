@@ -1,5 +1,5 @@
 {
- "note": "Dan Dare colours, proposal 1 (2026-12-01): Dan in Spacefleet green with a dark green cap, skin face, grey gun, brown boots; the Treens alien green-skinned with red tunics and dark red legs; the Mekon green with a gold chair; the flying mines steel with red lights; the wall guns' shots yellow; the flash frames (the game's white) white. palette: 16 sprite colours, RRRGGGBB hex, index 0 transparent. types: each figure type's default index (64 = the shots). map: graphics byte (hex, as the tape has it) -> 8 indexes, bit 7 first, 0 = the type's default.",
+ "note": "Dan Dare colours, proposal 1 (2026-12-01): Dan in Spacefleet green with a dark green cap, skin face, grey gun, brown boots; the Treens alien green-skinned with red tunics and dark red legs; the Mekon green with a gold chair; the flying mines steel with red lights; the wall guns' shots yellow; the flash frames (the game's white) white; the figures' bullets the game's own cyan or white (types 65, 66). palette: 16 sprite colours, RRRGGGBB hex, index 0 transparent. types: each figure type's default index (64 = the shots). map: graphics byte (hex, as the tape has it) -> 8 indexes, bit 7 first, 0 = the type's default.",
  "palette": [
   "00",
   "31",
@@ -7,7 +7,7 @@
   "2C",
   "92",
   "49",
-  "B6",
+  "1F",
   "C0",
   "80",
   "9C",
@@ -72,7 +72,9 @@
   "50": 12,
   "51": 12,
   "52": 12,
-  "64": 14
+  "64": 14,
+  "65": 6,
+  "66": 15
  },
  "map": {
   "D104": "00033330",

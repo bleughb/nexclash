@@ -20,7 +20,8 @@ ALT_PAGE = 24                   # the alt ROM image's page (bank 12)
 STATE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, at slot 4 (0x8000) inside the hooks
 CTP = 26                        # colour table pages 26-30 (banks 13-15), at slot 0 inside the figure hook
 CT_PAGES = 5
-TAIL_ADDR = 0x5B00              # the converter's default: the printer buffer, untouched in the recording
+TAIL_ADDR = 0x6500              # untouched from the tape start (scan, 4,000 frames into play) and in the recording;
+                                # 0x5B00 is NEXLOAD's: the plain and sprite builds hung in JNext with it there
 SPRTAB, GFX0 = 0xCF00, 0xD100
 DRAWF, SHOTS = 0x6296, 0x6299
 SLOTS = (0xC011, 0xC03B, 0xC065)          # Dan, enemy 1, enemy 2
@@ -30,7 +31,7 @@ FORCE = 0xA8D8                            # the ink forcing routine (43160)
 STORES = (45133, 45143, 45153, 45163, 45173,     # the erase pass's LD (HL),A (0xB03E)
           45220, 45229, 45238, 45247, 45256,     # the draw pass's (0xB096)
           44630, 44679, 43257)                   # the shots' erase and draw, the forced ink
-SPR_SHOT, PAT_SHOT = 36, 40
+SPR_SHOT = 36
 COLOURS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'profiles', 'dan_dare_colours.json')
 
 SITES = {   # addr: (original, new opcode or None, hook symbol, kind, continuation)
@@ -41,11 +42,19 @@ SITES = {   # addr: (original, new opcode or None, hook symbol, kind, continuati
     0xB54C: ('3e4711', 0xC3, 'e_pnl', 'panel', 0xB551),
     0x9D37: ('af3201', 0xC3, 'e_fad', 'fade', 0x9D3B),
     0xB105: ('dc0cb1', 0xDC, 'e_mir', 'mirror', 0xB108),
+    0xAA23: ('fd210062', 0xC3, 'e_bul', 'bullets', None),       # the 4th byte (0x62) stays, never reached
 }
+CMP = [i for i in list(range(0, 24)) + [26, 27]]              # all but T, MEMPTR; R (15) included (patch.preserve-r)
+BUL = 0xAA23
+BUL_STORES = {43660: ('36ff', '1eff'), 43713: ('3600', '1e00'),   # dash drawn / erased -> LD E,n (one M1, E dead)
+              43673: ('77', '7e'), 43738: ('77', '7e')}           # the bullet's ink / the room's put back -> LD A,(HL)
+SPR_BUL, PAT_BUL = 40, 44
+BUL_CMP = [i for i in CMP if i != 0]     # A at 0xAA23's return: the last entry's restore left the attribute in A (the
+                                         # patch: the unrestored one); dead at all three returns (0xB41C, 0xBA5E, a HALT
+                                         # then 0xBE8C load A first)
 # interior addresses the original's own flow reaches inside a site (expected counts: the site's) and the rest (never)
 SEQUELS = {0xAF38: (E_ERASE,), 0xAF3C: (E_ERASE, E_DRAW), 0xB54E: (0xB54C,), 0x9D38: (0x9D37,)}
 INTERIORS = tuple(a + k for a, s in SITES.items() for k in (1, 2))
-CMP = [i for i in list(range(0, 24)) + [26, 27]]              # all but T, MEMPTR; R (15) included (patch.preserve-r)
 
 
 def load_profile():
@@ -123,20 +132,26 @@ def colour_table(mem, cols):
 SHOT_TYPE = 64                  # the colour table's key for the shots' default colour
 
 
+BUL_TYPES = (65, 66)            # the colour table's keys for the bullets' dashes: ink 5, ink 7
+
+
 def shot_patterns(mem, cols):
-    """The four shot shapes (direction & 3) as 4-bit 16 x 16 patterns, 8 x 8 at the top left."""
-    out = bytearray()
+    """-> (the bullets' two dash patterns, 4-bit 16 x 16, 8 x 1 at the top left: 256 bytes; the shots' colour rows:
+    4 directions x 8 rows x 4 pattern bytes, 128 bytes)."""
+    dash = bytearray()
+    for t in BUL_TYPES:
+        c = cols['types'].get(t, 15)
+        dash += bytes([c << 4 | c] * 4) + bytes(124)
+    ct = bytearray()
     for d in range(4):
         g = mem[49717 + 2 * d] | mem[49718 + 2 * d] << 8
-        pat = bytearray(128)
         for r in range(8):
             b = mem[g + r]
             for q in range(4):
                 hi, lo = 7 - 2 * q, 6 - 2 * q
-                pat[r * 8 + q] = (colour_of(cols, SHOT_TYPE, g + r, hi) if b >> hi & 1 else 0) << 4 | \
-                    (colour_of(cols, SHOT_TYPE, g + r, lo) if b >> lo & 1 else 0)
-        out += pat
-    return bytes(out)
+                ct.append((colour_of(cols, SHOT_TYPE, g + r, hi) if b >> hi & 1 else 0) << 4 |
+                          (colour_of(cols, SHOT_TYPE, g + r, lo) if b >> lo & 1 else 0))
+    return bytes(dash), bytes(ct)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -174,6 +189,8 @@ class DanDarePatch:
             self.sites.append((a, bytes.fromhex(old), bytes([op]) + self.syms[sym].to_bytes(2, 'little')))
         for a in STORES:
             self.sites.append((a, b'\x77', b'\x7e'))
+        for a, (old, new) in BUL_STORES.items():
+            self.sites.append((a, bytes.fromhex(old), bytes.fromhex(new)))
         self.hook_page_data = self.page_code
         self.ct = b''
         self.extra_banks = {}
@@ -185,7 +202,9 @@ class DanDarePatch:
         s = self.syms
         p[s['DIR'] - 0x8000:s['DIR'] - 0x8000 + 192] = dirb
         p[s['DIR2'] - 0x8000:s['DIR2'] - 0x8000 + 192] = dir2
-        p[s['SHOTPAT'] - 0x8000:s['SHOTPAT'] - 0x8000 + 512] = shot_patterns(mem, self.cols)
+        dash, sct = shot_patterns(mem, self.cols)
+        p[s['DASHPAT'] - 0x8000:s['DASHPAT'] - 0x8000 + 256] = dash
+        p[s['SHOTCT'] - 0x8000:s['SHOTCT'] - 0x8000 + 128] = sct
         p[s['PALETTE'] - 0x8000:s['PALETTE'] - 0x8000 + 16] = bytes(self.cols['palette'])
         return bytes(p), ct
 
@@ -234,6 +253,34 @@ class _Ov:
 
     def __len__(self):
         return 65536
+
+
+class _OvS(_Ov):
+    """The live memory with the pixel screen replaced by a shadow {address: byte} (0 elsewhere)."""
+
+    def __init__(self, get, shadow):
+        _Ov.__init__(self, get)
+        self.shadow = shadow
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        if v is not None:
+            return v
+        if 0x4000 <= a < 0x5800:
+            return self.shadow.get(a, 0)
+        return self.get(a)
+
+
+class _OvSw(_Ov):
+    """The live memory with some code bytes swapped (the stores alone, no hook)."""
+
+    def __init__(self, get, sw):
+        _Ov.__init__(self, get)
+        self.sw = sw
+
+    def __getitem__(self, a):
+        v = self.sw.get(a)
+        return v if v is not None else _Ov.__getitem__(self, a)
 
 
 class _OvP(_Ov):
@@ -484,6 +531,62 @@ def call_event(patch, pc, R, get, nm, state, alt, psite, ct, stop, blank=False, 
     return fl, truth
 
 
+def bullet_event(patch, R, get, nm, state, alt, psite, ct, shadow):
+    """At 0xAA23 (the bullets): original, original over the dash shadow, patched, each to the caller's return.
+    -> (failures, the shadow's new bytes, attribute writes of the original {address: value})"""
+    from .simpool import machine
+    Sim = _rw()
+    fl = []
+    sp0 = R[12]
+    ret = get(sp0) | get(sp0 + 1) << 8
+    o = _Ov(get)
+    so = machine(Sim, o, list(R), 'o')
+    so.set_tracer(_NoPorts())
+    if not _run_to(so, ret, (sp0 + 2) & 0xFFFF, 100000):
+        return ['original did not return'], {}, {}
+    ob = _OvS(get, shadow)
+    sb = machine(Sim, ob, list(R), 'b')
+    sb.set_tracer(_NoPorts())
+    _run_to(sb, ret, (sp0 + 2) & 0xFFFF, 100000)
+    p = _OvP(get, alt, psite, nm, state, ct)
+    sp = machine(Sim, p, list(R), 'p')
+    _bind(nm, sp)
+    speed = nm.nr.get(7, 0)
+    try:
+        if not _run_to(sp, ret, (sp0 + 2) & 0xFFFF, 100000):
+            return ['hook did not return'], {}, {}
+    except Exception as x:
+        return ['hook crashed: %s' % str(x)[:80]], {}, {}
+    _compare(fl, so, sp, o, p, get, attr_ok=True, cmp=BUL_CMP)
+    if fl and all(f.startswith('register') for f in fl):
+        # the dash stores write nothing, so a later bullet of this pass can read the byte unwritten and take the other
+        # path (no recolour of a full byte: 14 M1s). The original with only the stores swapped (no hook) must then
+        # match the patch exactly: the difference is the stores', not the hook's (games/dan_dare.md "R").
+        sw = _OvSw(get, {a + k: v for a, (old, new) in BUL_STORES.items() for k, v in enumerate(bytes.fromhex(new))})
+        s2 = machine(Sim, sw, list(R), 'w')
+        s2.set_tracer(_NoPorts())
+        _run_to(s2, ret, (sp0 + 2) & 0xFFFF, 100000)
+        if all(s2.registers[i] == sp.registers[i] for i in BUL_CMP):
+            fl = ['explained: a dash read unwritten in the same pass']
+    if nm.nr.get(7, 0) != speed:
+        fl.append('speed not restored')
+    if nm.nr.get(0x54) != 4 or nm.nr.get(0x50) != 0xFF:
+        fl.append('slots left mapped')
+    new = {a: v for a, v in ob.ov.items() if 0x4000 <= a < 0x5800}
+    attrs = {a: v for a, v in o.ov.items() if 0x5800 <= a < 0x5B00}
+    return fl, new, attrs
+
+
+def shadow_pixels(shadow):
+    out = set()
+    for a, v in shadow.items():
+        x, y = screen_xy(a)
+        for k in range(8):
+            if v & (0x80 >> k):
+                out.add((x + k, y))
+    return out
+
+
 def force_event(patch, R, get, nm, state, alt, psite, ct):
     """At 0xA8D8 (the ink forcing): original and patched to its return; the patched writes no attribute, the rest
     equal. -> (failures, cells the original forced)"""
@@ -529,6 +632,15 @@ SHOT_CMP = [i for i in CMP if i != 0]    # A at 0x9CEE: the shots' last LD (HL),
                                          # the old byte); dead: 0x9CEE CALL 0xB93F loads A first
 
 
+def _cleared(pc, a):
+    """The screen byte a is cleared by the play-area clear (0xB556: rows 1-18, columns 1-30) or the panel (0xB54C:
+    rows 6-20, columns 1-30)."""
+    x, y = screen_xy(a)
+    r, col = y // 8, x // 8
+    r0, r1 = (1, 19) if pc == 0xB556 else (6, 21)
+    return r0 <= r < r1 and 1 <= col <= 30
+
+
 def slot_sprites(k):
     return range(12 * k, 12 * k + 12)
 
@@ -551,7 +663,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
     nm = nm or _nm()
     states = []
-    cur = {'frame': 0, 'truth': [set(), set(), set()], 'shots': set(), 'diff': {}}
+    cur = {'frame': 0, 'truth': [set(), set(), set()], 'shots': set(), 'diff': {}, 'dash': {}}
     seen = collections.Counter()
     prep = {}
 
@@ -582,6 +694,20 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
         got = set(sprite_pixels(nm, range(SPR_SHOT, SPR_SHOT + 3)))
         if got != cur['shots']:
             fail('%s: shot sprites != the shots drawn' % where, (sorted(got)[:3], sorted(cur['shots'])[:3]))
+        got = set(sprite_pixels(nm, range(SPR_BUL, SPR_BUL + 30)))
+        want = shadow_pixels(cur['dash'])
+        if got != want:
+            fail('%s: bullet sprites != the dashes drawn' % where, (sorted(got - want)[:3], sorted(want - got)[:3]))
+
+    def attr_diff(get, written):
+        """The original wrote these attributes and the patch did not: the cells where the patch keeps another value."""
+        d = cur['diff']
+        for a, v in written.items():
+            pv = d.get(a, get(a))
+            if pv == v:
+                d.pop(a, None)
+            else:
+                d[a] = pv
 
     def on_pc(pc, sim):
         R = list(sim.registers)
@@ -619,6 +745,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             c['max sprites shown'] = max(c['max sprites shown'], len(nm.visible()))
         elif pc == SHOT_CALL:
             c['shots'] += 1
+            if collect and c['shots'] % 173 == 5 and sum(1 for x in states if x[0] == 'shot') < 2:
+                states.append(('shot', pc, R, bytes(mem[0:65536]), bytes(state), [list(a) for a in nm.attrs]))
             fl, truth = call_event(patch, pc, R, get, nm, state, alt, psite, ct, SHOT_RET, blank=True, cmp=SHOT_CMP)
             for f in fl:
                 fail('shots: %s' % f)
@@ -630,9 +758,38 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             fl, forced = force_event(patch, R, get, nm, state, alt, psite, ct)
             for f in fl:
                 fail('forcing: %s' % f)
-            for a, v in forced.items():
-                c['forced cells left with the scenery\'s colour'] += 1
-                cur['diff'].setdefault(a, get(a))
+            c['forced cells left with the scenery\'s colour'] += len(forced)
+            attr_diff(get, forced)
+        elif pc == BUL:
+            c['bullets'] += 1
+            if collect and c['bullets'] % 211 == 3 and sum(1 for x in states if x[0] == 'bullet') < 3:
+                states.append(('bullet', pc, R, bytes(mem[0:65536]), bytes(state), [list(a) for a in nm.attrs]))
+            fl, new, attrs = bullet_event(patch, R, get, nm, state, alt, psite, ct, cur['dash'])
+            for f in fl:
+                if f.startswith('explained'):
+                    c['bullets: ' + f] += 1
+                else:
+                    fail('bullets: %s' % f)
+            for a, v in new.items():
+                if v:
+                    cur['dash'][a] = v
+                else:
+                    cur['dash'].pop(a, None)
+            attr_diff(get, attrs)
+            c['dash pixels compared'] += len(cur['dash']) * 8
+            layer_check('bullets')
+        elif pc == 43658:                                 # a bullet reads its new byte: zero or not picks a path
+            a = R[6] << 8 | R[7]
+            v = get(a)
+            x0, y = screen_xy(a)
+            fig = 0
+            for k in range(8):
+                xy = (x0 + k, y)
+                if xy in cur['shots'] or any(xy in t for t in cur['truth']):
+                    fig |= 0x80 >> k
+            pv = v & ~fig & ~cur['dash'].get(a, 0)
+            if (v == 0) != (pv == 0):
+                c['bullet byte zero in one build only (R may part from here)'] += 1
         elif pc == 0xB105:
             if R[1] & 1:                                  # CALL C taken: a type's graphics mirrored
                 c['mirror'] += 1
@@ -651,6 +808,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
                 fail('%s: %d sprites left shown' % (kind, len(nm.visible())))
             cur['truth'] = [set(), set(), set()]
             cur['shots'] = set()
+            if kind in ('play-area clear', 'panel'):
+                cur['dash'] = {a: v for a, v in cur['dash'].items() if not _cleared(pc, a)}
             if kind == 'fade':
                 def mx(g):
                     return max(max(g(0x5800 + 32 * r + q) & 7, g(0x5800 + 32 * r + q) >> 3 & 7)
@@ -663,7 +822,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             if kind == 'play-area clear':
                 cur['diff'] = {}
 
-    pcs = set(SITES) | {FORCE} | set(INTERIORS) | set(SEQUELS)
+    pcs = set(SITES) | {FORCE, 43658} | set(INTERIORS) | set(SEQUELS)
     frames, desync = rzx.trace(rzx_path, pcs, on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = cur['frame']
     if desync:
@@ -777,9 +936,92 @@ def unit_tests(patch, states):
             if fl and c['  example'] < 6:
                 c['  example'] += 1
                 c['  hide %04X: %s' % (pc, fl[:2])] += 1
+    # bullets: a fresh bullet in entry 9 stepped six times from captured states (both directions, the edges, both
+    # inks, scenery in front of its path, the range running out); the sprites against the original's dashes on a shadow
+    buls = [s for s in states if s[0] == 'bullet'][:2]
+    for n, (_, pc, R, mem, stt, attrs) in enumerate(buls):
+        if ct is None:
+            _, ct = patch.tables(list(mem))
+        for k, (d, x, ink, rng, front) in enumerate(((1, 10, 5, 20, None), (129, 20, 7, 20, None), (1, 28, 7, 20, None),
+                                                    (129, 2, 5, 20, None), (1, 12, 5, 2, None), (1, 8, 7, 20, 11))):
+            m = bytearray(mem)
+            e = 0x6200 + 90
+            row, line = 9, 3                                   # character row 9, pixel line 3
+            m[e:e + 10] = bytes([d, (row & 7) << 5, 0x40 | (row & 0x18) | line, x | 64, x | 64, x | 64, x | 64, ink, 0, rng])
+            if front is not None:
+                m[0x5C00 + row * 32 + front] |= 0x80
+            nm = _nm((k + n) % 4)
+            state = bytearray(stt)
+            fl = run_setup(patch, nm, state)            # the dash patterns, as at boot
+            for q in range(128):
+                nm.attrs[q] = list(attrs[q])
+            shadow = {}
+            for step in range(6):
+                f1, new, _ = bullet_event(patch, R, m.__getitem__, nm, state, alt, psite, ct, shadow)
+                fl += [f for f in f1 if not f.startswith('explained')]
+                for a, v in new.items():
+                    if v:
+                        shadow[a] = v
+                    else:
+                        shadow.pop(a, None)
+                got = set(sprite_pixels(nm, range(SPR_BUL + 27, SPR_BUL + 30)))
+                want = {xy for xy in shadow_pixels(shadow)}
+                if got != want:
+                    fl.append('step %d: sprites != dashes (%d / %d)' % (step, len(got), len(want)))
+                o = _Ov(m.__getitem__)                        # step the original's state on: run it for real
+                so = _machine_for(o, R)
+                sp0 = R[12]
+                _run_to(so, m[sp0] | m[sp0 + 1] << 8, (sp0 + 2) & 0xFFFF, 100000)
+                for a, v in o.ov.items():
+                    if a >= 0x5B00:
+                        m[a] = v
+            c['bullet case' + (' FAIL!' if fl else ' ok')] += 1
+            if fl and c['  example'] < 8:
+                c['  example'] += 1
+                c['  bullet d %d x %d ink %d: %s' % (d, x, ink, fl[:2])] += 1
+    if not buls:
+        c['no bullet state captured FAIL!'] += 1
+    # shots: a later shot erasing an earlier one's cell with the same or another shape, three at once, the right edge;
+    # the sprites against the original's shots on a blank screen
+    shs = [s for s in states if s[0] == 'shot'][:2]
+    for n, (_, pc, R, mem, stt, attrs) in enumerate(shs):
+        if ct is None:
+            _, ct = patch.tables(list(mem))
+        for k, (d0, d1, y, x, third) in enumerate(((2, 2, 64, 8, False), (2, 3, 64, 8, False), (3, 0, 72, 12, False),
+                                                  (2, 2, 64, 8, True), (2, 2, 96, 30, False))):
+            m = bytearray(mem)
+            dy, dx = (m[49725 + 2 * d0] ^ 0x80) - 0x80, m[49726 + 2 * d0]
+            t = [8, y, x, d0, 136, (y + dy) & 255, x + dx, d1, 0, 0, 0, 0]       # shot 1 drawn where shot 0 will move
+            if third:
+                t[8:12] = [136, (y + dy) & 255, x + dx, d0]                     # and shot 2 too
+            m[0x6299:0x6299 + 12] = bytes(t)
+            nm = _nm((k + n) % 4)
+            state = bytearray(stt)
+            fl = run_setup(patch, nm, state)
+            for q in range(128):
+                nm.attrs[q] = list(attrs[q])
+            f1, truth = call_event(patch, pc, R, m.__getitem__, nm, state, alt, psite, ct, SHOT_RET, blank=True,
+                                   cmp=SHOT_CMP)
+            fl += f1
+            got = set(sprite_pixels(nm, range(SPR_SHOT, SPR_SHOT + 3)))
+            if got != truth:
+                fl.append('sprites != shots (%d / %d pixels)' % (len(got), len(truth)))
+            c['shot case' + (' FAIL!' if fl else ' ok')] += 1
+            if fl and c['  example'] < 8:
+                c['  example'] += 1
+                c['  shot %d %d y %d x %d: %s' % (d0, d1, y, x, fl[:2])] += 1
+    if not shs:
+        c['no shot state captured FAIL!'] += 1
     if not figs:
         c['no figure state captured FAIL!'] += 1
     return c
+
+
+def _machine_for(o, R):
+    from .simpool import machine
+    sm = machine(_rw(), o, list(R), 'u')
+    sm.set_tracer(_NoPorts())
+    return sm
 
 
 def _broken(patch, sym, new, page=False):
@@ -802,6 +1044,8 @@ def negative_patches(patch):
     import copy
     stores = copy.copy(patch)
     stores.sites = [s for s in patch.sites if s[0] not in STORES]
+    bstores = copy.copy(patch)
+    bstores.sites = [s for s in patch.sites if s[0] not in BUL_STORES]
     wrong_r = _broken(patch, 'back11', bytes([0x47, 0xD6, 10]))   # SUB 11 -> SUB 10: R one off
     return [('figure makes no sprite', _broken(patch, 'neg_fig', b'\0\0\0')),
             ('new set never shown', _broken(patch, 'neg_show', b'\0\0\0', page=True)),
@@ -811,7 +1055,9 @@ def negative_patches(patch):
             ('fade leaves the sprites', _broken(patch, 'neg_fad', b'\0\0\0')),
             ('mirror not tracked', _broken(patch, 'neg_mir', b'\0')),
             ('R one off on the way out', wrong_r),
-            ('pixel stores left writing', stores)]
+            ('pixel stores left writing', stores),
+            ('bullets make no sprite', _broken(patch, 'neg_bul', b'\0\0\0')),
+            ('bullet stores left writing', bstores)]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -882,11 +1128,16 @@ def auto(a, z80, name, out, say):
         say('Units     : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(negs) - len(missed), len(negs)))
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d figure calls (%d drawn), %d shot calls, %d mirrors, %d forcings (%d cells keep '
-            'the scenery\'s colour), clears %d / panels %d / fades %d, %d sprite pixels, %d shot pixels, max %d sprites -> %s' % (
-                os.path.basename(r), c['frames'], c['figure'], c['drawn'], c['shots'], c['mirror'], c['forcing'],
+        say('Verify    : %s  %d frames, %d figure calls (%d drawn), %d shot calls, %d bullet passes (%d same-pass reads '
+            'explained), %d mirrors, %d forcings (%d cells keep the scenery\'s colour), clears %d / panels %d / fades %d '
+            '(%d of the same length), %d sprite pixels, %d shot pixels, %d dash pixels, max %d sprites, %d bullet bytes '
+            'zero in one build only -> %s' % (
+                os.path.basename(r), c['frames'], c['figure'], c['drawn'], c['shots'], c['bullets'],
+                c['bullets: explained: a dash read unwritten in the same pass'], c['mirror'], c['forcing'],
                 c['forced cells left with the scenery\'s colour'], c['play-area clear'], c['panel'], c['fade'],
-                c['sprite pixels compared'], c['shot pixels compared'], c['max sprites shown'],
+                c['fades of the same length'], c['sprite pixels compared'], c['shot pixels compared'],
+                c['dash pixels compared'], c['max sprites shown'],
+                c['bullet byte zero in one build only (R may part from here)'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
