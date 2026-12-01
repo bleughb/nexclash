@@ -889,6 +889,19 @@ setup:
         nextreg $19,0
         nextreg $19,191
         nextreg $43,$20
+        IFDEF ENHANCED
+        nextreg $50,33           ; all 16 sprite palettes (nexclash/cabal_paint.py)
+        nextreg $40,0
+        ld hl,E_PALS
+        ld de,512
+.pal:   ld a,(hl)
+        nextreg $44,a
+        inc hl
+        dec de
+        ld a,d
+        or e
+        jr nz,.pal
+        ELSE
         nextreg $40,1
         nextreg $44,$b6          ; normal Spectrum white, RGB333 = (5,5,5)
         nextreg $44,1
@@ -902,6 +915,7 @@ setup:
         nextreg $44,a
         inc hl
         djnz .pal
+        ENDIF
         ld bc,$303b
         xor a
         out (c),a
@@ -968,6 +982,9 @@ st_rmax    EQU $0c1f
 st_table   EQU $0d00             ; MAX_TILES x (x, y, attr3 hidden, visible)
 st_pend    EQU $0e00             ; MAX_PEND x (strip address, image record)
 LEVELS     EQU $0f00             ; dw descriptors for levels 3, 4, 5 (nexclash/cabal.py)
+        IFDEF ENHANCED
+st_pal     EQU $0c20             ; the loaded level's tile palette (offset << 4)
+        ENDIF
 
         ORG $a000
 strip:
@@ -1423,7 +1440,11 @@ one_tile:
         ld a,(st_tx)
         add a,32
         nextreg $35,a
+        IFDEF ENHANCED
+        ld a,(st_pal)            ; the level's painted palette (LD keeps the carry)
+        ELSE
         ld a,0
+        ENDIF
         adc a,0
         nextreg $37,a
         ld a,(st_ty)
@@ -1587,6 +1608,64 @@ bbox_hit:
 ; (126 on after 30, as 120-125 hold the player's repair copies).
 upload:
         ld (st_loaded),a
+        IFDEF ENHANCED
+; Head: entries, tiles, page, offset / 128 of the painted 4-bit tiles (nexclash/cabal_paint.py). Tiles
+; 0-29 go to patterns 90-119, 30-31 to 126-127, 32-35 to 35-38 (the grid stops at 34 meanwhile).
+        add a,6
+        swapnib
+        ld (st_pal),a            ; palettes 9, 10, 11 for bosses 3, 4, 5
+        ld a,(st_loaded)
+        sub 3
+        add a,a
+        ld l,a
+        ld h,high LEVELS
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        inc hl
+        ld b,(hl)                ; distinct tiles
+        inc hl
+        ld a,(hl)
+        nextreg $51,a            ; their page at slot 1
+        inc hl
+        ld e,(hl)
+        ld d,0
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,$20
+        ld h,a                   ; HL = the first tile at slot 1
+        ld a,b
+        or a
+        jr z,.edone
+        ld d,0
+        ld a,45
+        call .select
+.et:    ld a,d
+        cp 30
+        jr nz,.e32
+        ld a,63
+        call .select
+.e32:   cp 32
+        jr nz,.ego
+        ld a,$91                 ; pattern 35 (4-bit, second half of slot 17)
+        call .select
+.ego:   push bc
+        ld bc,$805b
+        otir
+        pop bc
+        inc d
+        djnz .et
+.edone: nextreg $51,$ff
+        ret
+        ELSE
         sub 3
         add a,a
         ld l,a
@@ -1621,6 +1700,7 @@ upload:
         inc d
         djnz .t
         ret
+        ENDIF
 .select:
         push bc
         ld bc,$303b
@@ -1749,6 +1829,9 @@ xor2_body:
 xor4_body:
         ld a,4
 xor_common:
+        IFDEF ENHANCED
+        ret                      ; the shot or explosion sprite covers what its XOR changes: painted tiles stay
+        ENDIF
         push bc
         push de
         push hl
@@ -1885,14 +1968,37 @@ strip_end:
 ; the rectangle under it, copies the strip over it or XORs it away. Page 33 holds the colour lookups.
 FIG_PAGE   EQU 32
 LUT_PAGE   EQU 33
-F_OBJ      EQU $0efc              ; 19 objects x OBJ_SIZE, to $0FE0
 OBJ_SIZE   EQU 12
 N_OBJ      EQU 19
 F_DEC      EQU $3000              ; a direct figure's (cover, ink) rows, 512 bytes (page 33 at slot 1)
-F_VARS     EQU $0e40              ; 128 bytes (the code ends below)
-F_DIRTY    EQU $0ec0              ; 60 tile flags
 F_COV      EQU $1000              ; strip cover, mirrors $E500-$ECFF
 F_KIND     EQU $1800              ; strip kind of the last writer, per byte
+        IFDEF ENHANCED
+; Enhanced colours (games/cabal.md "Version 1.1"): no kind plane. The colour plane (page 25, 4 bytes =
+; 8 pens per strip byte) holds each covered pixel's pen, resolved when its figure is drawn, and is zero
+; wherever the cover is zero. Vars, flags and objects move above the cover; the tables follow.
+F_VARS     EQU $1800              ; 128 bytes
+F_DIRTY    EQU $1880              ; 60 tile flags (bit 1: the level's vehicle drew here)
+F_OBJ      EQU $18c0              ; 19 objects x OBJ_SIZE
+E_DIRK     EQU $1a00              ; per kind: dw its frame list (addr, page, offset / 32; addr 0 ends)
+E_DIR      EQU $1a10
+E_KEEP     EQU $1f00              ; new pens -> the plane bits they leave (256 bytes)
+E_PALS     EQU $0a00              ; page 33: the 16 sprite palettes (setup, page 33 at slot 0)
+E_HELI     EQU $3940              ; page 33 ($1940) at slot 1: 4 x (dw sum, page, offset / 128)
+PLANE_PAGE EQU 25
+PLANE      EQU $4000              ; the plane at slot 2
+PAL_B      EQU $c0                ; palette 12: the strip palette of tiles the vehicle drew in
+f_pflag    EQU F_VARS+75          ; the tile's palette, written by grid
+f_psrc     EQU F_VARS+76          ; word: source pointer (plane passes)
+f_tmp      EQU F_VARS+78          ; 4 bytes
+f_sst      EQU F_VARS+82          ; word: the boss 2 stamp's strip address
+f_tp       EQU F_VARS+84          ; word: table pointer (ports)
+f_gcap     EQU F_VARS+86          ; the grid's pattern cap
+        ELSE
+F_OBJ      EQU $0efc              ; 19 objects x OBJ_SIZE, to $0FE0
+F_VARS     EQU $0e40              ; 128 bytes (the code ends below)
+F_DIRTY    EQU $0ec0              ; 60 tile flags
+        ENDIF
 P_GRID     EQU 6                  ; patterns 6-45
 GRID_MAX   EQU 33
 SLOT_GRID  EQU 6                  ; after the boss tiles in use
@@ -2045,6 +2151,9 @@ plotw:  ld (f_k),a
         ld c,a
         ld a,(f_kind)
         call plot_body
+        IFDEF ENHANCED
+        call plane_plot
+        ENDIF
         xor a
         ld (f_flash),a
         ; the game's loop at 28 MHz: its LD SP,($8F22) / RET come back to plot_trap
@@ -2128,9 +2237,11 @@ plot_body:
         ex de,hl
         or (hl)
         ld (hl),a
+        IFNDEF ENHANCED
         set 3,h
         ld (hl),c
         res 3,h
+        ENDIF
         ex de,hl
 .e0:    inc de
         djnz .e
@@ -2151,9 +2262,11 @@ plot_body:
         ex de,hl
         or (hl)
         ld (hl),a
+        IFNDEF ENHANCED
         set 3,h
         ld (hl),c
         res 3,h
+        ENDIF
         ex de,hl
 .o0:    dec de
         djnz .o
@@ -2217,9 +2330,11 @@ pl_img: or (hl)                 ; image (OR A for the vehicle flash)
         ex de,hl
         or (hl)
         ld (hl),a
+        IFNDEF ENHANCED
         set 3,h
         ld (hl),c
         res 3,h
+        ENDIF
         ex de,hl
         ret
 
@@ -2367,7 +2482,17 @@ any_dirty:
         or a
         ret
 op_flag:
+        IFDEF ENHANCED
+        ld a,(f_kind)           ; the level's vehicle also sets bit 1 (grid: palette 12)
+        cp K_TRUCK
+        ld a,1
+        jr nz,.o
+        ld a,3
+.o:     or (hl)
+        ld (hl),a
+        ELSE
         ld (hl),1
+        ENDIF
         ret
 op_test:
         ld a,(hl)
@@ -2380,7 +2505,11 @@ op_test:
 stamp:  nextreg $51,LUT_PAGE
         call stamp33
         nextreg $51,$ff
+        IFDEF ENHANCED
+        jp plane_stamp
+        ELSE
         ret
+        ENDIF
 
 ; ---- foreground copy ($8B15, A = rectangle index), a pace window: the cover under it returns to the
 ; scenery, then the game's copy runs at 28 MHz (its RET comes back to fg_trap) and the wait.
@@ -2459,6 +2588,9 @@ fg_clear:
         ex de,hl
         ld bc,F_COV-$e500
         add hl,bc
+        IFDEF ENHANCED
+        nextreg $52,PLANE_PAGE  ; the plane under the cleared cover goes too
+        ENDIF
         ld a,(f_rows)
         ld c,a
 .row:   ld a,h
@@ -2467,16 +2599,36 @@ fg_clear:
         cp high F_KIND
         jr nc,.nr
         push hl
+        IFDEF ENHANCED
+        push hl
+        call cov_plane
+        ex de,hl                ; DE = plane
+        pop hl
+        ENDIF
         ld a,(f_w)
         ld b,a
 .b:     ld (hl),0
         inc hl
+        IFDEF ENHANCED
+        xor a
+        ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ENDIF
         djnz .b
         pop hl
 .nr:    ld de,32
         add hl,de
         dec c
         jr nz,.row
+        IFDEF ENHANCED
+        nextreg $52,10
+        ENDIF
         ret
 
 ; ---- strip restore ($9899), a pace window: tiles still flagged become scenery again, then the
@@ -2545,6 +2697,34 @@ reset:  push af
         push bc
         push de
         push hl
+        IFDEF ENHANCED
+        nextreg $52,PLANE_PAGE  ; the plane is zero where the cover is: clear it under any cover
+        ld hl,F_COV
+        ld de,PLANE
+.c:     ld a,(hl)
+        or a
+        jr z,.cn
+        xor a
+        ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ld (de),a
+        inc de
+        ld (de),a
+        dec de
+        dec de
+        dec de
+.cn:    inc de
+        inc de
+        inc de
+        inc de
+        inc hl
+        ld a,h
+        cp high F_KIND
+        jr nz,.c
+        nextreg $52,10
+        ENDIF
         ld hl,F_COV
         ld de,F_COV+1
         ld bc,2047
@@ -2649,6 +2829,18 @@ grid:   ld a,(f_bused)
         jr c,.mx
         ld a,GRID_MAX
 .mx:    ld (f_max),a
+        IFDEF ENHANCED
+        nextreg $51,30          ; boss 5's tiles 32-35 sit in patterns 35-38: the grid stops at 34
+        ld a,($2000+st_loaded)
+        cp 5
+        jr nz,.cap
+        ld a,(f_max)
+        cp 29
+        jr c,.cap
+        ld a,29
+        ld (f_max),a
+.cap:
+        ENDIF
         xor a
         ld (f_n),a
         nextreg $51,LUT_PAGE
@@ -2659,6 +2851,13 @@ grid:   ld a,(f_bused)
         ld a,(hl)
         or a
         jp z,.next
+        IFDEF ENHANCED
+        and 2                   ; the level's vehicle drew here: palette 12
+        ld a,PAL_STRIP
+        jr z,.pa
+        ld a,PAL_B
+.pa:    ld (f_pflag),a
+        ENDIF
         ld (hl),0
         push bc
         call tile_cover         ; HL = cover of the first byte
@@ -2701,7 +2900,11 @@ grid:   ld a,(f_bused)
         add a,a
         add a,8+32
         nextreg $35,a
+        IFDEF ENHANCED
+        ld a,(f_pflag)
+        ELSE
         ld a,PAL_STRIP
+        ENDIF
         adc a,0                 ; x bit 8
         nextreg $37,a
         ld a,(f_ty)
@@ -2756,6 +2959,22 @@ grid:   ld a,(f_bused)
 
 ; HL = cover address of a tile's first byte: its 16 x 2 bytes cleared.
 tile_zero:
+        IFDEF ENHANCED
+        push hl                 ; and its plane, 16 x 8 bytes
+        call cov_plane
+        nextreg $52,PLANE_PAGE
+        ld b,16
+        ld de,120
+.p:     xor a
+        REPT 8
+        ld (hl),a
+        inc hl
+        ENDR
+        add hl,de
+        djnz .p
+        nextreg $52,10
+        pop hl
+        ENDIF
         ld b,16
         ld de,31
 .r:     ld (hl),0
@@ -2764,6 +2983,17 @@ tile_zero:
         add hl,de
         djnz .r
         ret
+        IFDEF ENHANCED
+; HL = cover address -> HL = its plane address at slot 2. DE lost.
+cov_plane:
+        ld de,-F_COV
+        add hl,de
+        add hl,hl
+        add hl,hl
+        ld de,PLANE
+        add hl,de
+        ret
+        ENDIF
 
 ; ---- direct figures ----
 ; IX = object; DE = screen address; HL = graphic; A = its pattern group; f_w, f_rows, f_fmt set: show it.
@@ -2810,9 +3040,17 @@ obj_show:
         jr nz,.place
         dec hl
         ld (hl),1
+        IFDEF ENHANCED
+        ld a,(f_grp)            ; the helicopters: their painted patterns when the graphic is the expected one
+        cp 27
+        jr c,.gen
+        call heli_paint
+        jr nc,.made
+.gen:
+        ENDIF
         call decode
         call gen_tiles
-        ld a,(f_grp)
+.made:  ld a,(f_grp)
         cp 27                   ; the helicopters use the boss tiles' patterns: those reload
         jr c,.place
         nextreg $51,30
@@ -3701,10 +3939,200 @@ debt_close:
         pop af
         ret
 
+        IFDEF ENHANCED
+; ---- Enhanced: the colour plane (page 25 at slot 2) ----
+; plane_plot, after plot_body: f_hl source pairs, f_de strip address, f_rp row pairs, f_w, f_kind,
+; f_flash. A frame in the kind's E_DIR list has a table (four new-pen bytes a pair, zero where the
+; pair covers nothing); another frame, or the vehicle flash, takes the kind's lookup in page 33.
+; Each new pen replaces the plane's (E_KEEP keeps the rest), as the masked draw replaces its bits.
+plane_plot:
+        push ix
+        ld hl,(f_de)
+        call strip_plane
+        push hl
+        ld a,(f_rp)
+        ld (f_n),a
+        ld a,(f_flash)
+        or a
+        jr nz,.lut
+        ld hl,(f_hl)
+        ld a,(f_kind)
+        call dir_find           ; NC: A = page, DE = table at slot 1
+        jr c,.lut
+        nextreg $51,a
+        pop hl
+        nextreg $52,PLANE_PAGE
+        call walk_t
+        jr .done
+.lut:   ld hl,(f_hl)
+        ld (f_psrc),hl
+        nextreg $51,LUT_PAGE
+        pop hl
+        nextreg $52,PLANE_PAGE
+        call walk_l
+.done:  nextreg $52,10
+        nextreg $51,$ff
+        pop ix
+        ret
+
+; plane_stamp, after stamp33 (boss 2): the hull's AND (a table: its pens where it clears bits) or a
+; firing port's XOR (its pens where the XOR sets a bit, black where it clears one). An unknown graphic
+; leaves the plane alone.
+plane_stamp:
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        ld hl,(f_sst)
+        call strip_plane
+        push hl
+        ld a,(f_rows)
+        srl a
+        ld (f_n),a
+        ld hl,(f_gfx)
+        ld (f_psrc),hl
+        ld a,($b417)
+        cp $ae
+        ld a,K_PORT
+        jr z,.k
+        ld a,K_HULL
+.k:     ld (f_kind),a
+        call dir_find
+        pop hl
+        jr c,.out
+        nextreg $51,a
+        nextreg $52,PLANE_PAGE
+        ld a,(f_kind)
+        cp K_PORT
+        jr z,.p
+        call walk_t
+        jr .done
+.p:     ld (f_tp),de
+        call walk_p
+.done:  nextreg $52,10
+        nextreg $51,$ff
+.out:   pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+; HL = strip address -> HL = its plane address. DE lost.
+strip_plane:
+        ld de,F_COV-$e500
+        add hl,de
+        jp cov_plane
+
+; A = kind, HL = graphic -> NC: A = the table's page, DE = the table at slot 1; carry: not listed.
+dir_find:
+        add a,a
+        ld e,a
+        ld d,0
+        ld ix,E_DIRK
+        add ix,de
+        ld e,(ix+0)
+        ld d,(ix+1)
+        ld a,d
+        or e
+        scf
+        ret z
+        push de
+        pop ix
+.l:     ld a,(ix+0)
+        or (ix+1)
+        scf
+        ret z
+        ld a,(ix+0)
+        cp l
+        jr nz,.n
+        ld a,(ix+1)
+        cp h
+        jr nz,.n
+        ld l,(ix+3)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,$20
+        ld h,a
+        ex de,hl
+        ld a,(ix+2)
+        or a
+        ret
+.n:     ld de,4
+        add ix,de
+        jr .l
+
+; The serpentine walk of a draw over the plane (HL): even rows forward, odd rows back from their last
+; byte, f_n row pairs of f_w bytes; m_one does one byte and leaves HL 4 on.
+        MACRO WALK m_lab, m_one
+m_lab:  ld b,high E_KEEP
+.pair:  ld a,(f_w)
+        ld ixl,a
+.e:     call m_one
+        dec ixl
+        jr nz,.e
+        ld a,124
+        add hl,a
+        ld a,(f_w)
+        ld ixl,a
+.o:     call m_one
+        ld a,l
+        sub 8
+        ld l,a
+        jr nc,.k
+        dec h
+.k:     dec ixl
+        jr nz,.o
+        ld a,132
+        add hl,a
+        ld a,(f_n)
+        dec a
+        ld (f_n),a
+        jr nz,.pair
+        ret
+        ENDM
+        WALK walk_t, pl_tbyte
+        WALK walk_l, pl_lbyte
+        WALK walk_p, pl_pbyte
+
+; One byte from a table: DE = four new-pen bytes, HL = plane, B = high E_KEEP. HL and DE 4 on.
+pl_tbyte:
+        ld a,h
+        sub high PLANE
+        cp $20
+        jr nc,.skip
+        REPT 4
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,(bc)
+        and (hl)
+        or c
+        ld (hl),a
+        inc hl
+        ENDR
+        ret
+.skip:  ld a,4
+        add de,a
+        add hl,a
+        ret
+
+        ENDIF
+
         DEFINE HLIB_PACE_LEAN
         INCLUDE "lib/hlib_pace.asm"
 fig_code_end:
+        IFDEF ENHANCED
+        ASSERT fig_code_end <= F_COV
+        ELSE
         ASSERT fig_code_end <= F_VARS
+        ENDIF
         BLOCK F_OBJ-fig_code_end, 0
 ; objects: visible, first sprite, first pattern, palette, x, y, w, rows, graphic, cached rows, shown
 fig_objects:
@@ -3946,6 +4374,118 @@ emit:   ld a,e
         out ($5b),a
         ret
 
+        IFDEF ENHANCED
+; HL = cover address of a tile's first byte: its 16 rows of 8 plane bytes into the pattern port (the
+; pens as drawn; zero where nothing covers), plane and cover cleared. The plane at slot 2.
+grid_tile:
+        push hl
+        call cov_plane
+        ex de,hl                ; DE = plane
+        pop hl
+        nextreg $52,PLANE_PAGE
+        ld b,16
+.r:     push bc
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        ld bc,31
+        add hl,bc
+        ex de,hl
+        ld bc,$085b
+        otir
+        xor a
+        ld b,8
+.z:     dec hl
+        ld (hl),a
+        djnz .z
+        ld a,128
+        add hl,a
+        ex de,hl
+        pop bc
+        djnz .r
+        nextreg $52,10
+        ret
+
+; The helicopters (groups 27-30): when the live graphic's byte sum is the build's, the painted patterns
+; (page and offset in E_HELI) go to the group's patterns. Carry: not the expected graphic.
+heli_paint:
+        push ix                 ; the object
+        ld a,(f_grp)
+        sub 27
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld ix,E_HELI
+        add ix,de
+        ld a,(f_rows)           ; bytes: w x rows, twice for the (mask, image) format
+        ld e,a
+        ld a,(f_w)
+        ld d,a
+        mul d,e
+        ld a,(f_fmt)
+        cp 3
+        jr nz,.n
+        ex de,hl
+        add hl,hl
+        ex de,hl
+.n:     ld hl,(f_gfx)
+        ld bc,0
+.s:     ld a,(hl)
+        inc hl
+        add a,c
+        ld c,a
+        jr nc,.c
+        inc b
+.c:     dec de
+        ld a,d
+        or e
+        jr nz,.s
+        ld a,(ix+0)
+        cp c
+        jr nz,.no
+        ld a,(ix+1)
+        cp b
+        jr nz,.no
+        ld a,(ix+2)
+        nextreg $52,a
+        ld l,(ix+3)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,high PLANE
+        ld h,a                  ; the painted patterns at slot 2
+        ld a,(f_tw)
+        ld e,a
+        ld a,(f_th)
+        ld d,a
+        mul d,e
+        ld b,e                  ; tiles
+        ld de,(f_plist)
+.t:     push bc
+        ld a,(de)
+        inc de
+        rrca
+        ld bc,$303b
+        out (c),a
+        ld bc,$805b
+        otir
+        pop bc
+        djnz .t
+        nextreg $52,10
+        pop ix
+        or a
+        ret
+.no:    pop ix
+        scf
+        ret
+        ELSE
 ; HL = cover address of a tile's first byte: 16 rows x 2 bytes into the pattern port, cover cleared.
 grid_tile:
         ld b,16
@@ -4010,6 +4550,8 @@ grid_byte:
         out ($5b),a
         out ($5b),a
         ret
+
+        ENDIF
 
 ; IX = object: hide its sprites (page 33 in slot 1).
 obj_hide:
@@ -4106,6 +4648,11 @@ stamp33:
         add a,$de
         ld h,a
         ex de,hl
+        IFDEF ENHANCED
+        ld (f_sst),de           ; for plane_stamp
+        ld a,K_HULL             ; no vehicle flag (op_flag reads the kind)
+        ld (f_kind),a
+        ENDIF
         push de
         call mark_dirty
         pop hl
@@ -4140,9 +4687,11 @@ stamp33:
         ex de,hl
         or (hl)
         ld (hl),a
+        IFNDEF ENHANCED
         set 3,h
         ld (hl),c
         res 3,h
+        ENDIF
         ex de,hl
 .nb:    ld a,(f_n)              ; the stamp counts rows down from an even total: odd = second of a pair
         rra
@@ -4184,14 +4733,144 @@ stamp33:
         pop af
         ret
 
+        IFDEF ENHANCED
+; Page 33 (slot 1) parts of the plane walks: the lookup and firing-port bytes (their tables are here).
+; One (mask, image) pair at f_src through the kind's page-33 lookup (cover, image nibbles -> pens).
+pl_lbyte:
+        push hl
+        ld hl,(f_psrc)
+        ld a,(hl)
+        cpl
+        ld c,a
+        inc hl
+        ld a,(f_flash)
+        or a
+        ld a,0
+        jr nz,.f
+        ld a,(hl)
+.f:     inc hl
+        ld (f_psrc),hl
+        ld e,a                  ; image
+        or c
+        ld c,a                  ; cover
+        ld a,(f_kind)
+        add a,a
+        add a,$20
+        ld h,a
+        ld a,e
+        swapnib
+        and $0f
+        ld l,a
+        ld a,c
+        and $f0
+        or l
+        ld l,a
+        ld a,(hl)
+        ld (f_tmp),a
+        inc h
+        ld a,(hl)
+        ld (f_tmp+1),a
+        dec h
+        ld a,c
+        swapnib
+        and $f0
+        ld l,a
+        ld a,e
+        and $0f
+        or l
+        ld l,a
+        ld a,(hl)
+        ld (f_tmp+2),a
+        inc h
+        ld a,(hl)
+        ld (f_tmp+3),a
+        pop hl
+        ld de,f_tmp
+        jp pl_tbyte
+
+; One firing-port byte (f_psrc) and its table (f_tp: its pens at the graphic's set bits): the strip
+; byte before the XOR decides, pixel by pixel, the port's pen (set after the XOR) or black (cleared).
+pl_pbyte:
+        ld a,h
+        sub high PLANE
+        cp $20
+        jr nc,.skip
+        push hl
+        ld de,-PLANE
+        add hl,de
+        srl h
+        rr l
+        srl h
+        rr l
+        ld de,$e500
+        add hl,de
+        ld a,(hl)
+        ld hl,(f_psrc)
+        xor (hl)
+        ld c,(hl)
+        inc hl
+        ld (f_psrc),hl
+        ld e,a
+        and c
+        ld d,a                  ; set by the XOR
+        ld a,e
+        cpl
+        and c
+        ld e,a                  ; cleared by the XOR
+        ld hl,(f_tp)
+        call pp_pair
+        ld (f_tmp),a
+        call pp_pair
+        ld (f_tmp+1),a
+        call pp_pair
+        ld (f_tmp+2),a
+        call pp_pair
+        ld (f_tmp+3),a
+        ld (f_tp),hl
+        pop hl
+        ld de,f_tmp
+        jp pl_tbyte
+.skip:  ld de,(f_psrc)
+        inc de
+        ld (f_psrc),de
+        ld de,(f_tp)
+        ld a,4
+        add de,a
+        ld (f_tp),de
+        add hl,a
+        ret
+; D, E: the next pixel pair in their top bits (set, cleared) -> A = its new-pen byte; D, E, HL on.
+pp_pair:
+        xor a
+        sla d
+        jr nc,.a
+        or $f0
+.a:     sla d
+        jr nc,.b
+        or $0f
+.b:     and (hl)
+        inc hl
+        ld c,a
+        xor a
+        sla e
+        jr nc,.c
+        or $10
+.c:     sla e
+        jr nc,.d
+        or $01
+.d:     or c
+        ret
+        ENDIF
 figx_code_end:
         ASSERT figx_code_end <= $3800
         ENT
 figx_end:
 
+        IFNDEF ENHANCED                 ; asm/cabal_enhanced.asm saves its own
         SAVEBIN "cabal_rom.bin",rom,rom_end-rom
         SAVEBIN "cabal_setup.bin",setup,setup_end-setup
         SAVEBIN "cabal_strip.bin",strip,strip_end-strip
         SAVEBIN "cabal_p28.bin",p28,p28_end-p28
         SAVEBIN "cabal_fig.bin",fig,fig_end-fig
         SAVEBIN "cabal_figx.bin",figx,figx_end-figx
+        ENDIF
