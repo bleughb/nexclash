@@ -457,10 +457,10 @@
    "doc": "bubble_bobble.md",
    "nex": {
     "plain": "0361edf3c8f7aa408467518718480f83",
-    "sprites": "0f4dcf22361129e9dd1182580b9c8f10",
-    "loading": "79d5b6cb8c55265870fa007ea978ae03",
-    "enhanced": "a01ec8fe93514ec4ddada25a4903d147",
-    "enhanced_loading": "63ed4c10fe92bb59eca2e7a31747f551"
+    "sprites": "a0d4e90d1e001cc2e07bca414a7c8801",
+    "loading": "2788435271e04090d5cf37394e99e697",
+    "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
+    "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
    },
    "proof": "differential",
    "variants": [
@@ -472,10 +472,10 @@
      "proof": "differential",
      "nex": {
       "plain": "0361edf3c8f7aa408467518718480f83",
-      "sprites": "0f4dcf22361129e9dd1182580b9c8f10",
-      "loading": "79d5b6cb8c55265870fa007ea978ae03",
-      "enhanced": "a01ec8fe93514ec4ddada25a4903d147",
-      "enhanced_loading": "63ed4c10fe92bb59eca2e7a31747f551"
+      "sprites": "a0d4e90d1e001cc2e07bca414a7c8801",
+      "loading": "2788435271e04090d5cf37394e99e697",
+      "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
+      "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
      }
     }
    ]

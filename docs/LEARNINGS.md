@@ -811,7 +811,7 @@ Grouped by question; add a new lesson to its group.
 - Entry-point proof: interior bytes of patched instructions never executed as instruction starts.
   A JP over TWO instructions covers one's start (Smash TV 53868): check it runs only after the
   site's 1st byte (previous PC), not by counts. Interrupts ON: a frame end between them takes
-  the interrupt late: desync (Bubble Bobble 41666).
+  it late: desync (Bubble Bobble 41666).
 - A code path no RZX reaches can be proven by a unit differential test (original vs patched code
   from the same state) plus a negative control that must fail.
 - Unit tests must include a negative control (e.g. a broken nibble table) or they prove nothing.

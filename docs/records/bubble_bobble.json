@@ -49,6 +49,30 @@
     "md5": "07c9faa2a26e5b25c0adfcac0afd012e",
     "path": "bubble_bobble/Bubble_Bobble_PAINTING_SPRITES_painted.png",
     "role": "the owner's painting (approved 2026-11-30); read back into docs/profiles/bubble_bobble_colours.json"
+   },
+   {
+    "name": "Bubble Bobble (1987)(Firebird Software)[48-128K].tzx",
+    "md5": "05d19da37f3af12f91b1aa8f7a069809",
+    "path": "bubble_bobble/Bubble Bobble (1987)(Firebird Software)[48-128K].tzx",
+    "role": "the TOSEC tape, the .nxc's target: its loader's 191 blocks go to the tape banks (nexclash/bubble_bobble_tape.py)"
+   },
+   {
+    "name": "bubble_bobble_tape_start.z80",
+    "md5": "1c2185ffb54f5fa936e3082859c3d1d7",
+    "path": "bubble_bobble/bubble_bobble_tape_start.z80",
+    "role": "tap2sna -c machine=128 --start 52480 of the TZX (SkoolKit 10.1): the loader's entry, the .nxc's start"
+   },
+   {
+    "name": "bubble_bobble_loaded.z80",
+    "md5": "03310ad57fb9cddbc9c6b61191a5fb5e",
+    "path": "bubble_bobble/bubble_bobble_loaded.z80",
+    "role": "tap2sna -c machine=128 of the TZX: the end of the real tape, run on to the controls menu by the loader check"
+   },
+   {
+    "name": "Bubble Bobble (1987)(Firebird Software).pok",
+    "md5": "f8385027c602d190ed25086eb1c28d69",
+    "path": "bubble_bobble/Bubble Bobble (1987)(Firebird Software).pok",
+    "role": "the archive cheats (Spectrum Computing): the .nxc's trainers"
    }
   ]
  },
@@ -58,7 +82,8 @@
  ],
  "own_modules": [
   "bubble_bobble",
-  "bubble_bobble_art"
+  "bubble_bobble_art",
+  "bubble_bobble_tape"
  ],
  "data": [
   "docs/profiles/bubble_bobble.json",
@@ -98,29 +123,29 @@
   },
   "sprites": {
    "file": "bubble_bobble_sprites.nex",
-   "md5": "0f4dcf22361129e9dd1182580b9c8f10"
+   "md5": "a0d4e90d1e001cc2e07bca414a7c8801"
   },
   "loading": {
    "file": "bubble_bobble_sprites_loading.nex",
-   "md5": "79d5b6cb8c55265870fa007ea978ae03"
+   "md5": "2788435271e04090d5cf37394e99e697"
   },
   "enhanced": {
    "file": "bubble_bobble_enhanced.nex",
-   "md5": "a01ec8fe93514ec4ddada25a4903d147"
+   "md5": "10756ff45a0acab5dfd4c8c555f90865"
   },
   "enhanced_loading": {
    "file": "bubble_bobble_enhanced_loading.nex",
-   "md5": "63ed4c10fe92bb59eca2e7a31747f551"
+   "md5": "ce436856001851b94c63ae6505e850d9"
   }
  },
  "repro": [],
  "status": {
   "title": "Bubble Bobble (128K)",
   "engine_col": "bubble_bobble (bubble_bobble.md)",
-  "build": "stage 2 build: every moving figure as 4-bit sprites over the original ULA (the figure engine in the handler; objects, OR figures and 32 x 32 items in the main loop with interrupts on); two looks: one colour a kind, and Enhanced colours from the owner's painting (recolour, sheets)",
-  "software": "Lockstep replay of three recordings (154,944 frames) in both looks: registers, RAM, every draw's pixels and the sprite layer at every frame end, IDENTICAL; unit cases and 12 negative controls; recolour both ways; OverSpec pace +0.00% and 15-minute soak clean in both looks",
+  "build": "stage 2 build: every moving figure as 4-bit sprites over the original ULA (the figure engine in the handler; objects, OR figures and 32 x 32 items in the main loop with interrupts on); two looks: one colour a kind, and Enhanced colours from the owner's painting (recolour, sheets); NXC 1.0 on the TOSEC tape: the Bleepload loader fed from the tape, an installer after the controls menu, Enhanced by default, seven cheats as trainers, the fix off as the plain .nex",
+  "software": "Lockstep replay of three recordings (154,944 frames) in both looks: registers, RAM, every draw's pixels and the sprite layer at every frame end, IDENTICAL; unit cases and 12 negative controls; recolour both ways; OverSpec pace +0.00% and 15-minute soak clean in both looks; NXC 1.0: loader check against the real tape load, every menu combination on the loader's harness, OverSpec from the .nxc menu to round 1 play",
   "hardware": "not tested",
-  "next": "the .nxc: Bleepload feeder and installer, NXC 1.0 with the Enhanced set and cheats, the test copy (games/bubble_bobble.md Next session)"
+  "next": "hardware test of the 1.0 test copy; the high-score entry recording (games/bubble_bobble.md Next session)"
  },
  "checks": [
   "asm2profile:bubble_bobble"
@@ -208,22 +233,23 @@
    "scope": "bubble.rzx 145,152 + bubblelevel80.rzx 5,889 + bubble_2p_gameover.rzx 3,903 frames in lockstep, each look: 0 differences",
    "evidence": "games/bubble_bobble.md#results",
    "status": "pass",
-   "build": "0f4dcf22 / a01ec8fe"
+   "build": "a0d4e90d / 10756ff4"
   }
  ],
  "checked": {
   "deps": {
-   "asm/bubble_bobble_hooks.asm": "c6efb47b2c43e6ae",
+   "asm/bubble_bobble_hooks.asm": "8f14f9b8b7fdb046",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bubble_bobble.json": "ebe50eb3da4d907f",
+   "docs/profiles/bubble_bobble.json": "21854bfa87243013",
    "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/bubble_bobble.py": "36799944e3c1f0fa",
+   "nexclash/bubble_bobble.py": "57cfdfcda160744f",
    "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/common.py": "465aabcf23e90bd9",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
    "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
@@ -231,10 +257,10 @@
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "199cd6382fa71cad",
+   "nexclash/engines.py": "bbd51e9052744895",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
@@ -244,7 +270,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "67d9b485eb6d6b94",
+   "nexclash/nextboot.py": "a88c838d0c4f1062",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/pace.py": "fc8b7e607f998821",
@@ -254,36 +280,38 @@
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
    "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "86c2f0f337b860e5",
+   "recipe": "be09aa1d0551b7c0",
    "rom": "sinclair"
   },
   "date": "2026-11-30"
  },
  "verified": {
   "deps": {
-   "asm/bubble_bobble_hooks.asm": "c6efb47b2c43e6ae",
+   "asm/bubble_bobble_hooks.asm": "8f14f9b8b7fdb046",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/bubble_bobble.json": "ebe50eb3da4d907f",
+   "docs/profiles/bubble_bobble.json": "21854bfa87243013",
    "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/bubble_bobble.py": "36799944e3c1f0fa",
+   "nexclash/bubble_bobble.py": "57cfdfcda160744f",
    "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/common.py": "465aabcf23e90bd9",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
    "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
@@ -291,10 +319,10 @@
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "199cd6382fa71cad",
+   "nexclash/engines.py": "bbd51e9052744895",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
@@ -304,7 +332,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "67d9b485eb6d6b94",
+   "nexclash/nextboot.py": "a88c838d0c4f1062",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/pace.py": "fc8b7e607f998821",
@@ -314,19 +342,20 @@
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
    "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "86c2f0f337b860e5",
+   "recipe": "be09aa1d0551b7c0",
    "rom": "sinclair"
   },
   "date": "2026-11-30"

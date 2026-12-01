@@ -26,7 +26,7 @@ CMP = CMP_R
 
 ALT_PAGE = 24                   # the alt ROM image's 0x2000-0x3FFF copy source (bank 12 low)
 HP = 26                         # the hook page, MMU slot 0 while a hook runs (bank 13 low)
-ROM_ORG = 0x2000
+ROM_ORG = 0x2300                # 0x2000-0x22FF stay Sinclair's (the tape's loader prints colour codes through 0x2211-0x2272)
 TAIL_ADDR = 0x9644              # the stack space below its low-water mark (scan: untouched or write-first in all three recordings)
 NENT = 26
 SPR_A = 64
@@ -368,7 +368,7 @@ class BubblePatch:
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (ROM_ORG, self.regblock + 20)
         pg = bytearray(zt.rom48()[0x2000:0x4000])
-        pg[0:len(self.rom_code)] = self.rom_code
+        pg[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = pg
         self.hpage = bytearray(page if page is not None else hook_page(self.look))
         self.store = store_banks(self.look, self.table)
@@ -472,7 +472,7 @@ def recolour(nex, cmap):
     prof = load_profile()
     rom = bytes.fromhex(prof['hooks']['rom'])
     syms = {k: int(v, 16) for k, v in prof['hooks']['syms'].items()}
-    code = bk[12][:len(rom)]
+    code = bk[12][ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(rom)]
     tabs = set()
     for name in ('BTAB', 'CSPR', 'CGTAB', 'ETAB'):
         tabs.update(range(syms[name] - ROM_ORG, syms[name] - ROM_ORG + 112))
@@ -616,6 +616,8 @@ class PMem:
         if a < 0x4000:
             if a < 0x2000 and self.ns.nr[0x50] == HP:
                 return self.H[a]
+            if a < 0x2000 and self.ns.nr[0x50] in self.pages:
+                return self.pages[self.ns.nr[0x50]][a]
             return self.rom[a]
         if a < 0x8000:
             if a < 0x6000 and self.ns.nr[0x52] != 10:

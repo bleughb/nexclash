@@ -89,7 +89,7 @@ HSTK    EQU 0x1F00              ; hook stack top (0x1E00-0x1EFF)
 
         INCLUDE "lib/hlib_speed.asm"     ; macros only
 
-        ORG 0x2000
+        ORG 0x2300              ; 0x2000-0x22FF stay Sinclair's: the tape's loader and menu print colour codes (0x2211-0x2272)
 rom_start:
         INCLUDE "lib/hlib_r.asm"
 
@@ -1382,11 +1382,263 @@ BTAB:   DS N_BT * 4, 0          ; graphic (2), pattern, bank << 4
 CSPR:   DS 3 * 6, 0             ; IY (2), sprite; high 0 ends
 CGTAB:  DS 4 * 16, 0            ; graphic (2), pattern, bank << 4; high 0 ends
 ETAB:   DS 5 * 9, 0             ; source (2), checksum, first pattern, bank << 4; high 0 ends
+STAB:   DS 16 * 11, 0           ; the game sites: address (2), n, n original bytes, the 3 bytes of the JP; 0 0 ends
 
 rom_end:
         ASSERT rom_end <= 0x3D00
         ASSERT low CKW == low CKLO
         SAVEBIN "bb_rom.bin", rom_start, rom_end - rom_start
+
+; ==== the feeder page (the tape route, with the clash fix on and off): Next page 8, 128K bank 4 (neither the loader
+; nor the game uses it), assembled for MMU slot 0. Entered by trampolines in the loader's and the game's own code:
+; - 52596 (stage 1's block routine; in the start): DI / NEXTREG 0x50,8 / JP 0; fp_feed1 leaves through fp_out1 and
+;   ROM 0x03F6's EI / RET (the trampoline's bytes are key material for stage 2's decryption: fp_feed1 puts the
+;   loader's own bytes back on stage 1's last block, 47);
+; - 64144 and 64168, planted through block 44's encrypted bytes into stage 2 (port I/O, CALL 3 / CALL 6): its block
+;   routine and its end; fp_end2 writes the installer's trampoline over the game's entry 36035;
+; - 36035 (the game's entry after the controls menu): DI / NEXTREG 0x50,8 / JP 9: fp_inst writes the chosen cheats
+;   (FP_CHEATS: the .nxc's trainers POKE their flags here) and, when the alt ROM holds this build's hooks (the clash
+;   fix on), the game's sites (STAB in the alt ROM, each checked first), puts the game's 8 bytes back and leaves
+;   through fp_out2 and ROM 0x04C1's RET to 36035.
+; The tape's blocks: Next pages 40-51 (banks 20-25), a 512-byte slot each (the flag first), at slot 1 for the copy.
+FPAGE   EQU 8
+TPAGE   EQU 40
+        ORG 0x0000
+fp_start:
+        jp fp_feed1
+        jp fp_feed2
+        jp fp_end2
+        jp fp_inst
+FP_K:   DB 0                    ; the next block
+FP_STAB: DW 0                   ; STAB (the alt ROM's site table; written by nexclash/bubble_bobble_tape.py)
+FP_SIG: DS 4, 0                 ; the alt ROM's first hook bytes in this build (rom_start): the clash fix is on
+FP_OLD1: DS 8, 0                ; the loader's bytes at 52596 (the trampoline's place)
+FP_OLD2: DS 8, 0                ; the game's bytes at 36035
+FP_T2:  DS 8, 0                 ; the trampoline written at 36035
+FP_CHEATS: DS 96, 0xFF          ; flag (a trainer POKEs 1), address (2), n, n original, n new; 0xFF ends
+FP_PLANT: DS 1 + 3 * 64, 0      ; count, then (buffer offset (2), XOR) pairs: block 44's plant
+fp_feed1:
+        push bc
+        push de
+        push hl
+        ld a,(65301)
+        ld c,a
+        ld b,0
+        ld hl,265
+        add hl,bc
+        ld b,h
+        ld c,l
+        call fp_copy
+        cp 44
+        call z,fp_plant
+        cp 47
+        jr nz,.f1
+        ld hl,FP_OLD1           ; stage 1's last block: the loader's own bytes back at 52596
+        ld de,52596
+        ld bc,8
+        ldir
+.f1:    pop hl
+        pop de
+        pop bc
+        xor a                   ; A 0, F 0x44: as the routine's LD A,D / OR E leaves them
+        jp fp_out1
+fp_feed2:
+        push bc
+        push de
+        push hl
+        ld bc,265
+        call fp_copy
+        pop hl
+        pop de
+        pop bc
+        ld ix,0xFF09
+        xor a
+        ret
+; fp_copy: BC bytes of block FP_K (after its flag) to 0xFE00; FP_K + 1; A = the block's number
+fp_copy:
+        ld a,(FP_K)
+        ld e,a
+        inc a
+        ld (FP_K),a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        add a,TPAGE
+        nextreg 0x51,a
+        ld a,e
+        and 15
+        add a,a
+        add a,0x20
+        ld h,a
+        ld l,1
+        push de
+        ld de,0xFE00
+        ldir
+        pop de
+        nextreg 0x51,0xFF
+        ld a,e
+        ret
+fp_plant:
+        ld hl,FP_PLANT
+        ld b,(hl)
+        inc hl
+.p:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ld hl,0xFE00
+        add hl,de
+        ex de,hl
+        pop hl
+        ld a,(de)
+        xor (hl)
+        ld (de),a
+        inc hl
+        djnz .p
+        ret
+; fp_end2: stage 2 done (DI): the game's entry 36035 (its bytes checked) gets the installer's trampoline
+fp_end2:
+        push af
+        push bc
+        push de
+        push hl
+        ld hl,36035
+        ld de,FP_OLD2
+        ld b,8
+.s:     ld a,(de)
+        cp (hl)
+        jr nz,.out
+        inc hl
+        inc de
+        djnz .s
+        ld hl,FP_T2
+        ld de,36035
+        ld bc,8
+        ldir
+.out:   pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+; fp_inst: at 36035 (interrupts off, slot 0 this page): the chosen cheats and, with the clash fix on, the sites
+fp_inst:
+        push af
+        push bc
+        push de
+        push hl
+        ld hl,FP_CHEATS
+.ch:    ld a,(hl)               ; flag (0xFF ends)
+        inc hl
+        cp 0xFF
+        jr z,.sites
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)               ; length
+        inc hl
+        or a
+        jr z,.skip
+        push de
+        push bc
+        push hl
+.c2:    ld a,(de)
+        cp (hl)
+        jr nz,.bad
+        inc de
+        inc hl
+        djnz .c2
+        pop hl
+        pop bc
+        pop de
+        push bc
+.n1:    inc hl                  ; to the new bytes
+        djnz .n1
+        pop bc
+        ld c,b
+        ld b,0
+        ldir
+        jr .ch
+.bad:   pop hl
+        pop bc
+        pop de
+.skip:  ld a,b
+        add a,b
+        add a,l
+        ld l,a
+        jr nc,.ch
+        inc h
+        jr .ch
+.sites: ld hl,rom_start         ; the clash fix on: the alt ROM holds this build's hooks
+        ld de,FP_SIG
+        ld b,4
+.g:     ld a,(de)
+        cp (hl)
+        jr nz,.done
+        inc hl
+        inc de
+        djnz .g
+        ld hl,(FP_STAB)
+.chk:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,.ok
+        ld b,(hl)               ; old bytes
+        inc hl
+.c1:    ld a,(de)
+        cp (hl)
+        jr nz,.done
+        inc de
+        inc hl
+        djnz .c1
+        inc hl
+        inc hl
+        inc hl                  ; past the 3 new bytes
+        jr .chk
+.ok:    ld hl,(FP_STAB)
+.wr:    ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,.done
+        ld b,(hl)
+        inc hl
+.sk:    inc hl
+        djnz .sk
+        ld bc,3
+        ldir
+        jr .wr
+.done:  ld hl,FP_OLD2           ; the game's own bytes back at 36035
+        ld de,36035
+        ld bc,8
+        ldir
+        pop hl
+        pop de
+        pop bc
+        pop af
+        push hl                 ; 36035 as the return address, HL kept
+        ld hl,36035
+        ex (sp),hl
+        jp fp_out2
+        DS 0x03F2 - $, 0
+fp_out1:
+        nextreg 0x50,0xFF       ; the ROM back at slot 0: the next fetch is ROM 0x03F6, BEEPER's EI / RET
+        DS 0x04BD - $, 0
+fp_out2:
+        nextreg 0x50,0xFF       ; the next fetch is ROM 0x04C1's RET: to 36035
+fp_end:
+        ASSERT fp_out1 == 0x03F2
+        ASSERT fp_out2 == 0x04BD
+        SAVEBIN "bb_feed.bin", fp_start, fp_end - fp_start
 
 ; ---- set-up, CALLed by the stub at 3.5 MHz: palette from the hook page, sprites hidden, clip window ----
         ORG 0xD000
