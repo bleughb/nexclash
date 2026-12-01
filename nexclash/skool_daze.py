@@ -277,7 +277,7 @@ class SkoolPatch:
         self.extra_banks = {PAGE // 2 + i: pages[2 * i] + pages[2 * i + 1] for i in range(len(pages) // 2)}
 
 
-TAIL_ADDR = 0x5DA0              # zeros in the snapshot, untouched by the recording (survey scan 0x5D50-0x5E43)
+TAIL_ADDR = 0x5E58              # never read in the whole recording, the RNG walk included (work/rngwalk.py: 0x5E51-0x5ECC)
 
 
 # ---------------------------------------------------------------------------------------------

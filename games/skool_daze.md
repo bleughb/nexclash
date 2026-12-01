@@ -57,7 +57,9 @@ Open: Enhanced painting (sheet in ~/nxc-test/Skool Daze colours/); Back to Skool
 - Start-up question: v_cut = 32 at boot, one less per view-right step; the clip window starts at column v_cut (the
   start scrolls the school in over the names question). Clip y 0-167: the panel never covered.
 - Memory: hook page = page 24 at slot 1 for the whole game (a copy of ROM 0x2000-0x3FFF, hooks + state at 0x386E-0x3B4x);
-  alt ROM = Sinclair's (slot 0); keep_printer_buffer (the RNG reads 0x5B4C); tail 0x5DA0.
+  alt ROM = Sinclair's (slot 0); keep_printer_buffer (the RNG reads 0x5B4C); tail 0x5E58: the RNG walks all memory 0x0101 a call, so
+  each page has one run it never reached in the recording (work/rngwalk.py: 0x5E51-0x5ECC unread); 0x5DA0 was read
+  at frame 132,744 (the full ROM-path check).
 - Every game address is in docs/profiles/skool_daze.json "skool" (and the asm EQUs); the shared parts are named:
   frame_pixels / frame_patterns / frame_store (12 tiles -> sprite image), asm/skool_hooks.inc commit/spr (placement),
   frame_key / sheets (painting sheet).
@@ -78,8 +80,33 @@ frame_pixels (with a mirror flag), the frame store and pool upload, the commit's
 the sites, the record layout, the mirror and the scroll hooks are new. 68 of its 118 frames are Skool Daze frames byte
 for byte; frame_key is canonical over mirroring, so one painting serves both.
 
-## Results
-(filled at the end of the round)
+## Hardware risk review (PLAYBOOK 6b, 2026-12-01)
+- DivMMC automap: every output starts with automap off (finish_outputs; boot check from $0A = 0x11 passed).
+- Sprites left shown by a previous program: setup hides all 128 and sets transparency 0, clip, palette.
+- Interrupts inside hooks: the verifier checks IX, IY, I, IFF at every hook instruction and the stack depth; the
+  hooks never DI. MMU slot 3 is remapped only for a 512-byte copy; the IM 1 handler uses slots 0 and 2 (survey isr).
+- Speed: the commit at 28 MHz, the caller's NR 7 restored (verified at four incoming speeds); e_fin runs at the
+  caller's speed. Hook code ends below 0x3D00.
+- Not covered by a check: the real Next (not played); raster tearing of a sprite moved mid-frame (the commit is after
+  the refresh: a character can be one frame ahead of a cell redrawn under it).
+
+## Results (2026-12-01)
+- Builds (automap off): skool_daze.nex 82fae375..., skool_daze_sprites.nex 09180740..., skool_daze_sprites_loading.nex
+  24403ce2... (= the .nxc applied to the TAP, byte for byte); control (no sites) fe317722...
+- Replay (the stamp run, whole recording): REPLAY_RESULT
+- Quick runs: 3,000 frames IDENTICAL (2,049 refreshes, 112 scroll steps, 51,768 sprites, 216 screen checks of 144,549
+  cells, 603 non-composer cells counted); unit cases: composer under a character 68, refresh edges 186 (four speeds,
+  cut columns 0/5/32, pool turnover), scroll steps 3; negative controls 9 of 9 caught.
+- RNG: 2 of 48 screen reads hit a character pixel in 3,000 frames (Equivalence).
+- Pace (JNext, 600 updates keyed to 0x67BF, against the control): quiet third -0.02%, all -8.50% (busy -21.50%), hook
+  1.06 ms an update (5.2% of the time, worst second 9.3%); interrupts 50/s both, none held off. Not lockstep (RNG):
+  the busy windows hold different events; beeper writes 9,630 control, 9,286 build. The plain .nex never got past the
+  names question in JNext (keys); in OverSpec it plays.
+- OverSpec (headless, the .nxc and the TAP): menu (Infinite lines, No lines, Colour clash fix), loading picture while
+  patching, the names question, play with the view scrolling; the plain build plays too.
+- Cheats: Infinite Lines (archive, 0xF9BF/0xF9C1) kept; No lines (new, 0x7737 ADD HL,DE -> NOP: lines 0 -> 0 instead
+  of 50, score 150 -> 200 either way) added; Immunity, the four letters and the other dump's No lines left out.
+- Sheets: 71 distinct frames (canonical over mirroring) from 253 character/state pairs in the recording.
 
 ## Open
 - Enhanced colours: the painting sheet is ready (~/nxc-test/Skool Daze colours/).
@@ -95,6 +122,8 @@ for byte; frame_key is canonical over mirroring, so one painting serves both.
   store built with the patch, not from the hook.
 - [doc docs/NXC_PATCHES.md §3. The loading screen at ENTER] A TAP target with no screen block, the screen only on the
   release's TZX: the patch carries it (SCR1, build_screen nex).
+- [local: this game's RNG] A tail left in RAM is read by an RNG that walks all memory; the walk's step (0x0101) leaves
+  one unread run per page, found from the recording. The 3,000-frame check passed, the full one did not.
 - [deferred Open: reconsider when a second game's RNG reads the screen] pace.py's lockstep and keyed input assume the same
   random choices; this game's RNG reads screen bytes, so the two runs cannot stay in lockstep.
 
