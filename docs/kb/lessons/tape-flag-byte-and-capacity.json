@@ -1,0 +1,31 @@
+{
+ "id": "lesson.tape-flag-byte-and-capacity",
+ "kind": "pitfall",
+ "claim": "A tape loader replacement must follow the ROM routine's rules: the flag byte consumes a byte of the block (compensate DEC DE), and the length is the block's actual length, not the requested capacity.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "The tape flag consumes a byte, not the DE capacity; compensate DEC DE.",
+   "quote": "Tape flag consumes a byte, not DE capacity; compensate DEC DE.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "Keep actual TZX lengths and the ROM routine's behaviour, not capacities.",
+   "quote": "Preserve actual TZX lengths and 0562 behaviour, not capacities.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "tape loader",
+  "flag byte",
+  "DEC DE",
+  "actual length",
+  "capacity",
+  "0562"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

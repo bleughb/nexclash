@@ -1,0 +1,25 @@
+{
+ "id": "lesson.owned-cache-rules",
+ "kind": "method",
+ "claim": "Rules for a cache in private RAM: append whole streams, publish the valid flag last, validate live bytes, and never reset while a current or pending owner exists.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Append whole streams, publish valid last, validate live bytes; no reset with current or pending owners.",
+   "quote": "Append whole streams in 136–215, publish valid last, validate live",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "cache",
+  "publish last",
+  "valid flag",
+  "live bytes",
+  "pending owner",
+  "reset"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

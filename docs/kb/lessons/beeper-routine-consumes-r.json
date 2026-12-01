@@ -1,0 +1,25 @@
+{
+ "id": "lesson.beeper-routine-consumes-r",
+ "kind": "pitfall",
+ "claim": "A beeper routine that reads R consumes it on each call. When feeding a continuation or replacement, count the R inputs it takes and guard reads of the dead stack, or the replay diverges.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Beeper 7C37 consumes R; count inputs and guard dead stack reads.",
+   "quote": "Beeper 7C37 consumes R; count inputs, guard dead stack reads.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "beeper",
+  "R register",
+  "inputs",
+  "dead stack",
+  "continuation",
+  "replay"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

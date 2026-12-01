@@ -1,0 +1,24 @@
+{
+ "id": "lesson.reused-builder-variable-overwrote-loader",
+ "kind": "pitfall",
+ "claim": "A ROM-image variable reused between two build steps silently overwrote the bank loader. After a surprising behaviour change, diff the built image against the previous build before blaming the game.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Pressing S and Enter restarted the game and showed the Kempston question; a reused variable in the ROM builder had overwritten the bank loader. Source: notes of the Inferno sessions, 2026-11-09; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "builder variable",
+  "overwrote",
+  "bank loader",
+  "restart",
+  "diff image",
+  "Kempston question"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

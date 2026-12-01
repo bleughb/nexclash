@@ -1,0 +1,25 @@
+{
+ "id": "lesson.tape-pulse-oracle-return-state",
+ "kind": "pitfall",
+ "claim": "A byte-level tape loader replacement can end with the wrong C or AF'. Run the real ROM loader on the actual TZX pulses as an oracle and copy its return state (Inferno: canonical C=7E).",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "The actual TZX pulse oracle caught a wrong C/AF'; the canonical value is C=7E.",
+   "quote": "Actual TZX pulse oracle caught wrong C/AF'; canonical C=7E.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "TZX",
+  "pulse oracle",
+  "return state",
+  "loader",
+  "AF alternate",
+  "C register"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

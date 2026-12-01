@@ -1,0 +1,30 @@
+{
+ "id": "lesson.lost-irq-in-entry-di-span",
+ "kind": "fact",
+ "claim": "A fast replacement for a routine can lose interrupts in its entry DI span (Inferno: 76, 0.09 % of frames, found with NextReg 0xC8). Count and compensate them, and report any gap left in the model.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "76 IRQs (0.09 %) were lost in the entry DI span of the first copier window; one gap remained in the model after compensation. Source: notes of the Inferno sessions, 2026-11-07; not kept in this repository.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "Hooks shift the game, so a wall-time IRQ meets other instructions.",
+   "quote": "Hooks shift the game, so a wall-time IRQ meets other instructions;",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "lost interrupt",
+  "DI span",
+  "NextReg 0xC8",
+  "compensate",
+  "entry",
+  "frame IRQ"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
