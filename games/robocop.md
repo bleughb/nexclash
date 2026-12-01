@@ -146,7 +146,15 @@ sheet2/: the colour pictures). Intake: ../model-test/robocop/sonnet/INTAKE.md.
   0xF6; shots yellow.
 
 ## Results
-STAMP_RESULTS
+- `selftest.py REF --game robocop --verify --stamp` (auto on the TOSEC .z80): plain a7e85f6c and sprites 50db2e3d,
+  boot OK (and as NEXLOAD loads it: the printer buffer, where the game keeps its font, put back); Verify
+  robocop.rzx 38,881 frames, 42,244 figure plots (2,106 dissolving), 10,300 shot plots, 10,309 commits, 122,359
+  hook events, 11,315,258 sprite pixels compared: IDENTICAL; dead-probe passes for A at plot / shot returns;
+  dissolving parts clipped at a side compared only for drawn or not (88); unit cases (log full; 96 sprites, none
+  dropped; four hide hooks with every sprite shown; the speed at four clocks; 60 crosshair positions) PASS;
+  negative controls 5 of 5 caught (plot not redirected, mirror table skipped, R one short, hide hook hiding nothing,
+  faces in the clothes' colour); ROM paths: no ROM byte used, the tail never read before written.
+  Stamped 2026-12-01 on source 98aaf733 (record robocop, checked deps in docs/records/robocop.json).
 - Pace (JNext, `nexclash.pace`, probe 0x84F8, against the plain .nex): play from the title, 600 updates: +0.87%
   (busy third +0.91%); scene bookmarks cut from the recording, 300 updates each: level 2 +0.15%, hostage scene 1
   0.00%, level 3 0.00%, level 4 0.00%, level 5 0.00%, ED-209 +0.08%, final hostage scene 0.00%. Earlier builds:
@@ -157,7 +165,16 @@ STAMP_RESULTS
   sprites; trainers 1, 4 and 5 on: the clock stays at 4:00 and the ammunition at 50 while firing.
 
 ## NXC
-NXC_LINES
+- Test copy ~/nxc-test/RoboCop 1.0 test: `Robocop (1988)(Ocean)[128K].nxc` 34,171 bytes, MD5
+  3526cf52983b3b1128ab9ca119450022; its target the TOSEC .z80 (117,752 bytes); applied it gives the sprite build with
+  the tape's loading picture in its header (220,416 bytes, f226ff4aec1573c1c73cd3bd43baafb3; without the picture
+  the record's robocop_sprites.nex 50db2e3d, 213,504 bytes), checked with nxc.apply. The loading picture is the
+  Ocean tape's screen (robocop_loading.scr, 4bbf5e9d36138e54de272fbdbad04b97, from the intake), shown while the
+  Next patches (build_screen=nex, SCR1). Six trainers, off. The .nfo from make_nfo.py.
+- Made by the notes folder's scripts/make_nxc.py (nxc.py make, import-pok with robocop_cheats.pok whose guards are
+  the game's bytes, the INF1 fields in nxc_fields.json, the PRF1 lines on its command line).
+- OverSpec from the menu (os4/): the menu, the loading picture while patching, the title, play; trainers 1, 4 and
+  5 on: the clock stays at 4:00, the ammunition at 50.
 
 ## Cheats
 - Kept (the intake's tests, the build's bytes at each address being the original's; each trainer changes exactly
@@ -173,6 +190,8 @@ NXC_LINES
 ## Hardware checklist (PLAYBOOK 6b; BRIEFING A1)
 - DivMMC automap: the build starts with NextReg 0x0A bit 4 cleared (z80tonex.automap_off), the stub clears
   0x06 bit 4.
+- NEXLOAD: the printer buffer holds the game's font; the stub puts it back (keep_printer_buffer), checked by a
+  boot as NEXLOAD loads.
 - Sprites left by a previous program: the setup hides all 128 and sets the clip window, transparency index 0,
   the palette and NR 0x15 = 0x01.
 - Interrupts inside hooks: the part log and the hide hooks may run with interrupts on; they map page H at slot
@@ -212,6 +231,9 @@ NXC_LINES
   pattern" per 256-byte slot and on any 0x303B write, so a 4-bit pattern beside a shown one, and the sprite select
   of an attribute burst, count as uploads into shown patterns; the engine checks the 128-byte pattern at its first
   byte instead.
+- [local: game facts; the rule is ENGINE_TEMPLATES checklist item 5] The game keeps its font at 0x5B00 (the glyph
+  printer 0x9B90 reads it): the ROM-path check's printer-buffer warning caught the missing keep_printer_buffer
+  after the first full run; the boot check now also boots as NEXLOAD loads and compares 0x5B00-0x5BFF.
 - [local: verifier facts] A dead-register probe must page memory as the game does: the plot's caller goes on into
   the music call (bank 3 at 0xC000); a flat 64K probe ran bank 0's bytes there and called A live.
 

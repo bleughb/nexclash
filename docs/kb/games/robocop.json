@@ -27,7 +27,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "feasibility done (3d): figures and shots plotted into a scratch page, parts logged, sprites at the blit; build not started",
+ "outcome": "engine robocop: plots into a scratch page at slot 7, parts logged at 0x8B52 / 0x8D58, sprites at the blit, blit at 28 MHz padded to its own time; test copy 1.0",
  "routines": [
   {
    "routine": 25099,
@@ -345,8 +345,9 @@
   }
  ],
  "title": "RoboCop (Ocean, 1988)",
- "family": "Ocean / Target Renegade style part plotter (serpentine mask/data rows, mirror table)",
  "notes": [
-  "removal experiment: plots into scratch, whole recording in sync (38,881 frames); plot model exact on 46,093 of 46,304 plots (211 at clipped edges)"
- ]
+  "removal experiment: plots into scratch, whole recording in sync (38,881 frames); plot model exact on 46,093 of 46,304 plots (211 at clipped edges)",
+  "removal experiment: plots into scratch, whole recording in sync (38,881 frames); verified IDENTICAL over the whole recording, JNext pace +0.87%"
+ ],
+ "family": "Ocean / Target Renegade style part plotter (serpentine mask/data rows, mirror table)"
 }

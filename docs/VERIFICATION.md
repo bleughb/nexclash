@@ -182,7 +182,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Metabolis (metabolis): `metabolis_sprites.nex` f120facd7d0b2f40f9a58765a0dba0e0, `metabolis_sprites_loading.nex` 276d0146b6bdf48f1e581b20336392e1; verified never
 - Bubble Bobble (bubble_bobble): `bubble_bobble.nex` 0361edf3c8f7aa408467518718480f83, `bubble_bobble_sprites.nex` a0d4e90d1e001cc2e07bca414a7c8801, `bubble_bobble_sprites_loading.nex` 2788435271e04090d5cf37394e99e697, `bubble_bobble_enhanced.nex` 10756ff45a0acab5dfd4c8c555f90865, `bubble_bobble_enhanced_loading.nex` ce436856001851b94c63ae6505e850d9; verified 2026-11-30
 - Inferno (inferno_nxc_1_2): `english/Inferno_full_game.nex` c7ed3328f2caf49291329f82671f34a9, `czech/Inferno_full_game.nex` 9aec889372bf8133e430f21e608882f5; verified never
-- RoboCop (Ocean, 1988, 128K) (robocop): `robocop.nex` a7e85f6c3177e29c47ea365921253c72, `robocop_sprites.nex` 50db2e3dec3a0de299ea9076d6135018; verified never
+- RoboCop (Ocean, 1988, 128K) (robocop): `robocop.nex` a7e85f6c3177e29c47ea365921253c72, `robocop_sprites.nex` 50db2e3dec3a0de299ea9076d6135018; verified 2026-12-01
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
