@@ -30,6 +30,8 @@ does not; counted, and a run of two checks fails. OverSpec from the .nxc menu,
 the same 60 s of flying for 1.4 and 1.5: 1.4 shows sprite pixels in columns 0 / 31 in 12 of 119 captures (the rover's
 front, aliens), 1.5 in none; neither in the border. Software trimming instead of the clip would need a pattern per cut
 (the pool shares patterns by content); the window is exact, and both earlier tests clipped the wrong rectangle.
+Test package: 66,513 bytes, MD5 4f21e451; its default .nex 0e6d3fe0 (1.4's recipe: the `auto` build with the tape
+screen in the NEX header, comando_quatro.loading_nex).
 
 ## Hardware checklist
 Tape screen, a key or 5 s; menu 1 / 3 / 6. Jetman, aliens, bombs, items and the rover solid sprites in their own
