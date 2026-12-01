@@ -2423,3 +2423,884 @@ tc_dummy: db 0
 PL_TC_LEN EQU $ - plain_t
         ASSERT $ <= $5C00
         SAVEBIN "t2_pl_t.bin",plain_t,PL_TC_LEN
+
+; ---------------------------------------------------------------------------------------------------------------
+; ST music (1.4, a menu choice, off by default; games/turrican_2.md "Round 9"): the Atari ST score (Chris Huelsbeck,
+; ST conversion by Jochen Hippel) on the second AY chip, the game's sound effects left on the first; the ST's
+; digidrums as samples on the DACs, timed by the Copper. The streams, the samples and this player are in banks the
+; build lists and the game never pages (turrican_2_music). The game runs with interrupts off, so the 50 Hz tick is
+; the CTC (channels 0-2 cascaded: 7 kHz, 50 Hz, a frame count): polls in the tile, scroll and attribute passes and
+; after the limiter's HALT (level trampolines, turrican_2_music.tramps), in every line reading of the hooks (the copier
+; window's wait among them: hlib_line's head), and the main block's own music tick (its CALL 0x82D0) read channel 2;
+; when a frame is due the player runs: the due frames' streams, the AY, the Drums. Requests: the installer's list
+; writes mu_req (a level's tune); in the main block the player follows the game's own tune (on, off, its fade) and
+; mutes the first chip, whose music it replaces. Without it the build is 1.3's.
+MU_PAGE  EQU 12                 ; bank 6 low: the player, its state and tables, in slot 0 while it runs
+MU_RINGA EQU 13                 ; bank 6 high: the rings of streams 0-3, slot 6 while it runs
+MU_RINGB EQU 6                  ; bank 3 low: the rings of streams 4-7, slot 7 while it runs
+MU_N     EQU $F0                ; CTC channel 2's reload: it reads MU_N until the next 50 Hz edge
+MU_RK    EQU 20                 ; mu_poll's R: the reading less this (a trampoline with three NOPs, or mu_main)
+MU_RS    EQU 23                 ; the player's R at its exit: its reading less this (mu_poll's reading then as fast)
+MU_GLUE  EQU $339C              ; the glue (100 bytes to tramp_end, after the stubs and the music trampolines)
+AY2_SEL  EQU $FE                ; TurboSound: 1, left on, right on, 111, chip 10 (the second AY)
+AY1_ON   EQU $FF                ; the first AY, left and right on
+AY1_MUTE EQU $9F                ; the first AY, left and right off (the main block: the game's tune, replaced)
+MU_T_TITLE EQU 1                ; turrican_2_music.TUNES order (checked by the build)
+MU_T_END EQU 14
+MU_SLOTS EQU 121                ; drum samples a frame: 121 Copper moves (6,050 Hz at 50 Hz)
+
+        ORG st_end              ; 0x31EB: mu_main (the steady block before it, the stubs after it)
+mu_main:                        ; the main block's music tick, its CALL 0x82D0 (interrupts on), comes here
+        nextreg $51,HOOK_PAGE   ; its 128K test left the ROM in slot 1
+        ld (mu_tsp),sp
+        ld sp,svc_stack         ; no hook runs in the game's own code: their stack is free
+        call mu_poll
+        jp mu_main2
+mu_head_end:
+        ASSERT mu_head_end <= tramp
+        SAVEBIN "t2_mhead.bin",mu_main,mu_head_end-mu_main
+
+        ORG MU_GLUE
+mu_main2:
+        ld sp,(mu_tsp)
+        ei                      ; as the game called its tick (mu_enter turned interrupts off)
+        jp $82D0                ; the game's own player, as the original (its chip muted)
+mu_poll:                        ; a trampoline or mu_main, on svc_stack: a frame due on the CTC -> the player
+        push af
+        ld a,$1A
+        in a,($3B)              ; CTC channel 2
+        cp MU_N
+        call nz,mu_enter
+mu_poll_ret:
+        ld a,r                  ; R as the game would have it after the displaced instruction (MU_RK)
+        sub MU_RK
+        and $7F
+        ld r,a
+        pop af
+        ret
+mu_enter:                       ; interrupts off, slot 0 -> the player (A, F, B, C kept on the stack)
+        push af
+        push bc
+        di
+        ld bc,$243B
+        ld a,$50
+        out (c),a
+        inc b
+        in a,(c)                ; slot 0 as it is
+        nextreg $50,MU_PAGE
+        jp mu_entry
+mu_exit:                        ; the player's end: A = slot 0's page as it was
+        nextreg $50,a
+        pop bc
+        pop af
+        ret
+mu_wpoll:                       ; the copier window's wait calls its line reading here: a frame due -> the player
+        push af                 ; (the wait's time is the original copier's anyway)
+        ld a,$1A
+        in a,($3B)
+        cp MU_N
+        call nz,mu_enter
+mu_wpoll_ret:
+        pop af
+mu_wread: jp 0                  ; operand: the reading the wait called (turrican_2.music_changes)
+mu_line:                        ; hlib_line's head: from Steady speed's wait, the same (other readings are the
+        pop hl                  ; hooks' own timing: no player there)
+        push hl
+mu_w2:  ld bc,0                 ; operand: st_wait's return from hlib_line
+        or a
+        sbc hl,bc
+        jr nz,mu_line_ret
+        ld a,$1A
+        in a,($3B)
+        cp MU_N
+        call nz,mu_enter
+mu_line_ret:
+        ld bc,$243B
+        jp hlib_line + 3
+mu_req:  db 0                   ; the installer's list: bit 7 a new request, bits 0-6 the tune (0: none)
+mu_tsp:  dw 0
+mu_limt: dw 0                   ; the list: the limiter trampoline's return from mu_poll
+mu_lret: dw 0                   ; the list: the update loop's limiter call's return (worlds 1-3; 0: none)
+mu_glue_end:
+        ASSERT mu_glue_end <= tramp_end
+        SAVEBIN "t2_mglue.bin",MU_GLUE,mu_glue_end-MU_GLUE
+
+; The player (MU_PAGE in slot 0). Its tables (written by turrican_2_music.pages): MU_TUNES, a tune each (MU_TSIZE):
+; loop segment (0xFF none), next tune (0 none), segments, then each segment's frames (2) and its 8 streams (page,
+; address in slot 5); MU_SAMP: per drum sample its page, address (slot 5), length; mu_cbuf: the Copper list (121
+; slots: WAIT its line and place, MOVE NR 0x2D its sample; then a HALT); mu_l2s: a line's first slot after it.
+MU_TSIZE EQU 55
+LZ_MIN   EQU 3
+        ORG $0000
+mu_entry:
+        ld (mu_s0),a
+        ld a,r
+        ld (mu_rd),a
+        ld (mu_sp),sp
+        ld sp,mu_stack
+        push de
+        push hl
+        push ix
+        ld hl,(mu_sp)           ; the caller: mu_poll (the game's code) or mu_line (a hook)
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (mu_from),hl
+        ld bc,$243B
+        ld a,$07
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (mu_spd),a
+        dec b
+        nextreg $07,3
+        ld a,$55
+        out (c),a
+        inc b
+        in a,(c)
+        ld (mu_s5),a
+        dec b
+        ld a,$56
+        out (c),a
+        inc b
+        in a,(c)
+        ld (mu_s6),a
+        dec b
+        ld a,$57
+        out (c),a
+        inc b
+        in a,(c)
+        ld (mu_s7),a
+        nextreg $56,MU_RINGA
+        nextreg $57,MU_RINGB
+        call mu_tick
+        ld a,(mu_s5)
+        nextreg $55,a
+        ld a,(mu_s6)
+        nextreg $56,a
+        ld a,(mu_s7)
+        nextreg $57,a
+        ld a,(mu_spd)
+        nextreg $07,a
+        pop ix
+        pop hl
+        pop de
+        ld sp,(mu_sp)
+        ld a,(mu_rd)
+        sub MU_RS
+        and $7F
+        ld r,a
+        ld a,(mu_s0)
+        jp mu_exit
+
+mu_tick:
+        ld hl,(mu_from)         ; mu_poll's return: then the trampoline's is at the caller's SP + 4
+        ld de,mu_poll_ret
+        or a
+        sbc hl,de
+        jr nz,.go
+        ld hl,(mu_sp)
+        ld de,8
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a                  ; HL = the trampoline's return from mu_poll
+        ld de,(mu_limt)
+        or a
+        sbc hl,de
+        jr nz,.go
+        ld hl,(mu_tsp)          ; the limiter's trampoline: the game's SP holds the limiter's return
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld de,(mu_lret)
+        or a
+        sbc hl,de
+        ret z                   ; the update loop's HALT: the copier window, next, plays the frame (its time repaid)
+.go:    ld bc,$243B
+        call hlib_line + 3      ; the line now (the player's own time, for the hooks' total below)
+        ld (mu_l0),hl
+        ld a,(mu_init)
+        or a
+        call z,mu_setup
+        ld bc,$1A3B
+        in a,(c)
+        ld e,a
+        ld a,MU_N
+        sub e                   ; frames due
+        cp 9
+        jr c,.d
+        ld a,8                  ; a long gap (a load): from here at the tune's tempo
+.d:     ld (mu_due),a
+        ld a,$57                ; channel 2: counter, rising edge, a constant follows, reset
+        out (c),a
+        ld a,MU_N
+        out (c),a
+        ld a,(mu_req)
+        bit 7,a
+        jr z,.q
+        and $7F
+        ld (mu_req),a
+        call mu_start
+.q:     ld a,(cur_flag)
+        dec a
+        ld a,AY1_ON
+        jr nz,.lv
+        call mu_mainblk
+        ld a,AY1_MUTE
+.lv:    ld (mu_pan1),a
+        ld a,(mu_due)
+        or a
+        jr z,.w
+        ld b,a
+.f:     push bc
+        call mu_frame
+        pop bc
+        djnz .f
+.w:     call mu_write
+        call mu_drums
+        ld a,(cur_flag)         ; the game's own code was stopped for the player: its time to the hooks' (v_x)
+        dec a
+        ret z
+        ld hl,(mu_from)
+        ld de,mu_poll_ret
+        or a
+        sbc hl,de
+        ret nz                  ; a hook's wait: the window keeps its own time
+        ld bc,$243B
+        call hlib_line + 3
+        ld de,(mu_l0)
+        or a
+        sbc hl,de               ; lines the player took
+        jr nc,.p
+        ld de,311
+        add hl,de
+.p:     add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,(v_x)
+        add hl,de
+        ld a,(mu_due)
+        or a
+        jr z,.s
+        ld b,a
+        ld de,MU_POLL16
+.c:     add hl,de
+        djnz .c
+.s:     ld (v_x),hl
+        ret
+MU_POLL16 EQU 120               ; 1/16 lines a due frame: the polls that found no frame due (JNext pace, Round 9:
+                                ; 0, 56, 120, 180 tried; 120 kept every level within 0.7%)
+
+mu_setup:                       ; once: TurboSound and the DACs on, the CTC, the second AY silent, the Copper
+        ld bc,$243B
+        ld a,$08
+        out (c),a
+        inc b
+        in a,(c)
+        and $7F                 ; never bit 7 (it would unlock 7FFD)
+        or $0A                  ; TurboSound, DACs
+        nextreg $08,a
+        ld bc,$183B
+        ld a,$07                ; channel 0: timer, prescaler 16, constant follows, reset
+        out (c),a
+        ld a,250                ; 28 MHz / 16 / 250 = 7 kHz
+        out (c),a
+        inc b
+        ld a,$57                ; channel 1: counter of channel 0, 140: 50 Hz
+        out (c),a
+        ld a,140
+        out (c),a
+        inc b
+        ld a,$57                ; channel 2: counter of channel 1, the frames
+        out (c),a
+        ld a,MU_N
+        out (c),a
+        xor a
+        ld (mu_cur),a
+        call mu_silent
+        nextreg $2D,0           ; DACs A and D at rest (a drum's silence: the YM's level 0)
+        xor a
+        ld (mu_dact),a
+        call mu_cupload         ; the Copper stopped (A = 0): the list at rest
+        nextreg $62,$C0         ; then from its start every frame
+        ld a,1
+        ld (mu_init),a
+        ret
+
+mu_mainblk:                     ; the main block: the game's tune on, off, its fade (master volume)
+        ld a,($82DA)            ; its player's LD A,n: 0xFF playing, 0 stopped
+        or a
+        jr z,.off
+        ld a,(mu_cur)
+        or a
+        jr nz,.att
+        ld a,($5DD3)            ; 0xFF: the game completed (the end screen follows)
+        inc a
+        ld a,MU_T_TITLE
+        jr nz,.st
+        ld a,MU_T_END
+.st:    call mu_start
+.att:   ld a,($87A7)            ; its LD A,n: the master volume, 15 down to 0 as it fades
+        cpl
+        and 15
+        ld (mu_att),a
+        ret
+.off:   ld a,(mu_cur)
+        or a
+        ret z
+        xor a
+        jp mu_start
+
+mu_start:                       ; A = the tune (0: none)
+        ld (mu_cur),a
+        xor a
+        ld (mu_att),a
+        ld a,(mu_dact)
+        or a
+        jr z,.d
+        ld a,2
+        ld (mu_dact),a          ; a drum playing: the rest written once
+.d:     ld a,(mu_cur)
+        or a
+        jr z,mu_silent
+        dec a
+        ld e,a
+        ld d,MU_TSIZE
+        mul d,e
+        ld hl,MU_TUNES
+        add hl,de
+        ld (mu_tune),hl
+        xor a
+mu_seg:                         ; A = the segment of the tune at mu_tune: its streams from their start
+        ld hl,(mu_tune)
+        ld e,a
+        ld d,26
+        mul d,e
+        add hl,de
+        inc hl
+        inc hl
+        inc hl                  ; the segment
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (mu_left),de
+        ld ix,mu_st
+        ld de,mu_rb
+        ld b,8
+.s:     ld a,(hl)
+        ld (ix+0),a             ; page
+        inc hl
+        ld a,(hl)
+        ld (ix+1),a
+        inc hl
+        ld a,(hl)
+        ld (ix+2),a             ; address
+        inc hl
+        ld a,(de)
+        ld (ix+9),a             ; its ring
+        inc de
+        xor a
+        ld (ix+3),a
+        ld (ix+4),a
+        ld (ix+7),a
+        ld (ix+8),a
+        push de
+        ld de,10
+        add ix,de
+        pop de
+        djnz .s
+        ld hl,0
+        ld (mu_per),hl
+        ld (mu_per + 2),hl
+        ld (mu_per + 4),hl
+        ld a,1
+        ld (mu_force),a
+        ret
+
+mu_silent:                      ; no tune: volumes 0, tone and noise off, the drum stopped
+        xor a
+        ld (mu_regs + 8),a
+        ld (mu_regs + 9),a
+        ld (mu_regs + 10),a
+        ld (mu_left),a
+        ld (mu_left + 1),a
+        ld a,$3F
+        ld (mu_regs + 7),a
+        ld a,$FF
+        ld (mu_shape),a
+        ld a,(mu_dact)
+        or a
+        ret z
+        ld a,2
+        ld (mu_dact),a          ; write the rest once
+        ret
+
+mu_frame:                       ; one frame of the tune
+        ld hl,(mu_left)
+        ld a,h
+        or l
+        ret z                   ; none playing
+        ld ix,mu_st
+        ld hl,mu_fb
+        ld de,mu_nb             ; bytes a frame per stream
+        ld b,8
+.s:     ld a,(ix+0)
+        nextreg $55,a           ; the stream's page in slot 5 for its bytes
+        ld a,(de)
+        inc de
+        push bc
+        push de
+        ld b,a
+.b:     push hl
+        push bc
+        call mu_getb
+        pop bc
+        pop hl
+        ld (hl),a
+        inc hl
+        djnz .b
+        ld de,10
+        add ix,de
+        pop de
+        pop bc
+        djnz .s
+        ld hl,mu_fb             ; the periods: deltas
+        ld de,mu_per
+        ld b,3
+.p:     ld a,(de)
+        add a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(de)
+        adc a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        djnz .p
+        ld hl,mu_per
+        ld de,mu_regs
+        ld b,3
+.q:     ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(hl)
+        and 15
+        ld (de),a
+        inc hl
+        inc de
+        djnz .q
+        ld hl,mu_fb + 6         ; volume, tone off (bit 5), noise off (bit 6) per channel
+        ld de,mu_regs + 8
+        ld c,0                  ; the mixer
+        ld b,1                  ; channel bit
+.v:     ld a,(hl)
+        and $1F
+        ld (de),a
+        ld a,(hl)
+        bit 5,a
+        jr z,.t
+        ld a,c
+        or b
+        ld c,a
+.t:     ld a,(hl)
+        bit 6,a
+        jr z,.n
+        ld a,b
+        rlca
+        rlca
+        rlca
+        or c
+        ld c,a
+.n:     inc hl
+        inc de
+        sla b
+        ld a,b
+        cp 8
+        jr nz,.v
+        ld a,c
+        ld (mu_regs + 7),a
+        ld a,(mu_fb + 9)
+        ld (mu_regs + 6),a
+        ld a,(mu_fb + 10)
+        ld (mu_regs + 11),a
+        ld a,(mu_fb + 11)
+        ld (mu_regs + 12),a
+        ld a,(mu_fb + 12)
+        cp $FF
+        jr z,.e
+        ld (mu_shape),a         ; written (it restarts the envelope)
+.e:     ld a,(mu_fb + 13)       ; the drum: 0 none, 0xFF stop, k sample k
+        or a
+        jr z,.l
+        inc a
+        jr nz,.go
+        ld a,(mu_dact)
+        or a
+        jr z,.l
+        ld a,2
+        ld (mu_dact),a
+        jr .l
+.go:    ld a,(mu_fb + 13)
+        call mu_dstart
+.l:     ld hl,(mu_left)
+        dec hl
+        ld (mu_left),hl
+        ld a,h
+        or l
+        ret nz
+        ld hl,(mu_tune)         ; the segment's end: loop, the next tune, or none
+        ld a,(hl)
+        cp $FF
+        jp nz,mu_seg
+        inc hl
+        ld a,(hl)
+        jp mu_start
+
+mu_getb:                        ; IX = a stream: its next byte (A), kept in its ring
+        ld a,(ix+3)
+        or a
+        jr nz,.lit
+        ld a,(ix+4)
+        or a
+        jr nz,.cp
+        call .src               ; a token
+        cp $80
+        jr nc,.m
+        inc a
+        ld (ix+3),a
+.lit:   dec (ix+3)
+        call .src
+        jr .put
+.m:     sub $80 - LZ_MIN
+        ld (ix+4),a
+        call .src
+        ld e,a
+        call .src
+        ld d,a                  ; the distance
+        ld l,(ix+7)
+        ld h,(ix+8)
+        or a
+        sbc hl,de
+        ld a,h
+        and 7
+        ld (ix+6),a
+        ld (ix+5),l
+.cp:    dec (ix+4)
+        ld l,(ix+5)
+        ld h,(ix+6)
+        ld a,h
+        add a,(ix+9)
+        ld d,a
+        ld e,l
+        ld a,(de)               ; the ring's byte
+        inc hl
+        ld e,a
+        ld a,h
+        and 7
+        ld (ix+6),a
+        ld (ix+5),l
+        ld a,e
+.put:   ld c,a
+        ld l,(ix+7)
+        ld h,(ix+8)
+        ld a,h
+        add a,(ix+9)
+        ld d,a
+        ld e,l
+        ld a,c
+        ld (de),a
+        inc hl
+        ld a,h
+        and 7
+        ld (ix+8),a
+        ld (ix+7),l
+        ld a,c
+        ret
+.src:   ld l,(ix+1)
+        ld h,(ix+2)
+        ld a,(hl)
+        inc hl
+        ld (ix+1),l
+        ld (ix+2),h
+        ret
+
+mu_write:                       ; the second AY: the registers that changed (all after a start), then the first
+        ld hl,mu_regs           ; chip selected again (muted in the main block)
+        ld de,mu_out
+        ld bc,8
+        ldir
+        ld b,3                  ; volumes less the fade (an envelope volume: fixed, less the fade)
+.a:     ld a,(mu_att)
+        ld c,a
+        ld a,(hl)
+        or a
+        jr z,.z
+        bit 4,a
+        jr z,.k
+        ld a,c
+        or a
+        ld a,(hl)
+        jr z,.z
+        ld a,15
+.k:     sub c
+        jr nc,.z
+        xor a
+.z:     ld (de),a
+        inc hl
+        inc de
+        djnz .a
+        ld bc,2
+        ldir                    ; R11, R12
+        ld bc,$FFFD
+        ld a,AY2_SEL
+        out (c),a
+        ld hl,mu_out
+        ld de,mu_shadow
+        ld a,(mu_force)
+        ld (mu_fl),a
+        xor a
+        ld (mu_force),a
+.r:     ld (mu_reg),a
+        ld a,(mu_fl)
+        or a
+        ld a,(de)
+        jr nz,.wr
+        cp (hl)
+        jr z,.nx
+.wr:    ld a,(mu_reg)
+        out (c),a
+        ld a,(hl)
+        ld (de),a
+        ld b,$BF
+        out (c),a
+        ld b,$FF
+.nx:    inc hl
+        inc de
+        ld a,(mu_reg)
+        inc a
+        cp 13
+        jr nz,.r
+        ld a,(mu_shape)
+        cp $FF
+        jr z,.p
+        ld e,a
+        ld a,13
+        out (c),a
+        ld b,$BF
+        out (c),e
+        ld b,$FF
+        ld a,$FF
+        ld (mu_shape),a
+.p:     ld a,(mu_pan1)
+        out (c),a
+        ret
+
+; Drums: on DACs A and D (left, right), a sample's 121 slots a frame in the Copper's list (a WAIT and a MOVE to
+; NR 0x2D each), from the slot the beam is at now (mu_l2s), each tick;
+; the slots it has passed this frame hold the next frame's. A tick passes ((now - then) mod 121) slots and the due
+; frames' whole ones (the video frame and the CTC's 50 Hz differ by a few percent: the nearer count).
+mu_dstart:                      ; A = sample (1..): from its first byte at the slot the beam is at
+        dec a
+        ld e,a
+        ld d,5
+        mul d,e
+        ld hl,MU_SAMP
+        add hl,de
+        ld de,mu_dsmp
+        ld bc,5
+        ldir                    ; page, address, length
+        ld hl,0
+        ld (mu_di),hl
+        ld a,1
+        ld (mu_dact),a
+        ld (mu_dnew),a
+        ret
+
+mu_drums:
+        ld a,(mu_dact)
+        or a
+        ret z
+        ld bc,$243B
+        call hlib_line + 3      ; HL = the line (past hlib_line's head: no poll)
+        ld de,mu_l2s
+        add hl,de
+        ld a,(hl)               ; the first slot not yet run
+        ld (mu_pnow),a
+        ld a,(mu_dnew)
+        or a
+        jr nz,.st
+        ld a,(mu_due)
+        or a
+        jr z,.st                ; no frame passed
+        ld b,a
+        ld a,(mu_pnow)          ; slots passed: (now - then) mod 121, then whole frames, the nearer count
+        ld hl,mu_pprev
+        sub (hl)
+        jr nc,.m
+        add a,MU_SLOTS
+.m:     ld e,a
+        ld d,0
+        cp 60
+        jr nc,.w
+        ld hl,MU_SLOTS
+        add hl,de
+        ex de,hl
+.w:     dec b
+        jr z,.o
+.wf:    ld hl,MU_SLOTS
+        add hl,de
+        ex de,hl
+        djnz .wf
+.o:     ld hl,(mu_di)
+        add hl,de
+        ld (mu_di),hl
+.st:    xor a
+        ld (mu_dnew),a
+        ld a,(mu_pnow)
+        ld (mu_pprev),a
+        ld a,(mu_dact)
+        cp 2
+        jr z,.rest
+        ld a,(mu_dsmp)
+        nextreg $55,a
+        ld hl,(mu_dlen)
+        ld de,(mu_di)
+        or a
+        sbc hl,de               ; samples left
+        jr c,.rest
+        jr z,.rest
+        ld b,h
+        ld c,l                  ; BC = samples left
+        ld hl,(mu_daddr)
+        add hl,de               ; HL = its next byte
+        jr .fill
+.rest:  ld a,2                  ; at rest: written once
+        ld (mu_dact),a
+        ld bc,0
+.fill:  push hl
+        ld a,(mu_pnow)
+        ld e,a
+        ld d,4
+        mul d,e
+        ld hl,mu_cbuf + 3
+        add hl,de
+        ex de,hl                ; DE = the slot's value
+        pop hl
+        ld a,MU_SLOTS
+        ld (mu_dn),a
+.f:     ld a,b
+        or c
+        ld a,0
+        jr z,.v
+        ld a,(hl)
+        inc hl
+        dec bc
+.v:     ld (de),a               ; NR 0x2D: DACs A (left) and D (right)
+        inc de
+        inc de
+        inc de
+        inc de
+        ld a,(mu_pnow)
+        inc a
+        cp MU_SLOTS
+        jr nz,.n
+        xor a
+        ld de,mu_cbuf + 3
+.n:     ld (mu_pnow),a
+        ld a,(mu_dn)
+        dec a
+        ld (mu_dn),a
+        jr nz,.f
+        ld a,(mu_dact)
+        cp 2
+        ld a,$C0
+        jr nz,mu_cupload
+        xor a
+        ld (mu_dact),a
+        ld a,$C0
+mu_cupload:                     ; A = the Copper's mode ($C0 running: kept, no restart): the list from index 0
+        nextreg $61,0
+        nextreg $62,a
+        ld bc,$243B
+        ld a,$60
+        out (c),a
+        inc b
+        ld hl,mu_cbuf
+        ld de,MU_SLOTS          ; 4 bytes a slot, then the HALT
+.u:     outinb
+        outinb
+        outinb
+        outinb
+        dec de
+        ld a,d
+        or e
+        jr nz,.u
+        outinb
+        outinb
+        ret
+
+mu_nb:   db 2, 2, 2, 1, 1, 1, 4, 1      ; a frame's bytes per stream (turrican_2_music.STREAM_BYTES)
+mu_rb:   db $C0, $C8, $D0, $D8, $E0, $E8, $F0, $F8   ; the rings' pages (slots 6 and 7)
+mu_vars:
+mu_init:  db 0
+mu_s0:    db 0
+mu_rd:    db 0
+mu_sp:    dw 0
+mu_from:  dw 0
+mu_spd:   db 0
+mu_s5:    db 0
+mu_s6:    db 0
+mu_s7:    db 0
+mu_due:   db 0
+mu_pan1:  db AY1_ON
+mu_cur:   db 0
+mu_att:   db 0
+mu_tune:  dw 0
+mu_left:  dw 0
+mu_per:   ds 6
+mu_force: db 0
+mu_fl:    db 0
+mu_reg:   db 0
+mu_shape: db $FF
+mu_regs:  ds 14
+mu_out:   ds 13
+mu_shadow: ds 13
+mu_fb:    ds 14
+mu_st:    ds 80             ; 8 streams: page, address (2), literals, match left, match source (2), position (2), ring
+mu_dact:  db 0              ; 0 at rest, 1 a sample, 2 the rest to write once
+mu_dnew:  db 0
+mu_dsmp:  db 0              ; page
+mu_daddr: dw 0
+mu_dlen:  dw 0
+mu_di:    dw 0              ; the sample's byte at the slot the beam was at
+mu_pnow:  db 0
+mu_pprev: db 0
+mu_dn:    db 0
+mu_dptr:  dw 0
+mu_l0:    dw 0
+mu_vars_end:
+        ds 64
+mu_stack:
+mu_code_end:
+        ASSERT mu_code_end <= MU_TABLES
+MU_TABLES EQU $1000             ; the build's tables from here: MU_TUNES, MU_SAMP, mu_cbuf, mu_l2s
+MU_TUNES EQU MU_TABLES
+MU_SAMP  EQU MU_TUNES + 16 * MU_TSIZE
+mu_cbuf  EQU MU_SAMP + 5 * 32
+mu_l2s   EQU mu_cbuf + 4 * MU_SLOTS + 2
+MU_END   EQU mu_l2s + 320
+        ASSERT MU_END <= $2000
+        SAVEBIN "t2_music.bin",mu_entry,mu_code_end-mu_entry
