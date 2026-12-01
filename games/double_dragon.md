@@ -4,6 +4,8 @@
 
 The owner chose cyan and black for moving figures on 2026-11-28. The Stage 3 software build was verified and stamped on 2026-11-28. It is Double Dragon 1.0, sprite NEX MD5 `db4bc831a4bf171efbf59ba1801775f7`. The next round is Stage 4 on a physical Spectrum Next. Start with the original Mastertronic Plus tape and `Double Dragon.nxc` in the owner's test folder. The hardware checks are below. The Stage 1 observations are retained as the original-game baseline.
 
+Double Dragon 1.1 (2026-12-01, built, not on hardware): the fix off runs without a tape. See "Tape start". The fix-on and plain MD5s are unchanged.
+
 ## Target and start
 
 The specified TOSEC TAP is 172,027 bytes, MD5 `11bdbca5dedd65688699b1a646ccd36c`. Its 20 blocks include a 6,912-byte display at file offset 4,128, MD5 `260999cf3f031e93c6fe722f435f7143`. Block 5 has extra trailing bytes. The game asks for exactly 6,912. Use `build_screen=4128`.
@@ -91,11 +93,43 @@ For the verifier set `NEXCLASH_OVERSPEC_CORE` to OverSpec's `classic/` directory
 
 ## Round 3 trainer persistence
 
-With Cyan fighters off, the 128K snapshot still reads the player's original tape. The menu puts the trainer routine in unmapped RAM bank 1. All eight selections retain the original startup register header. With no trainer selected the entire visible 48K is byte-identical to the original start. With a trainer selected, the first IM 2 interrupt restores its original handler and the adjoining graphics from the player's tape. The native NEX already repairs this part of the printer buffer on boot.
+Superseded on 2026-12-01 (owner's three layers, "Tape start"): the fix off no longer reads the tape. The trainer design below is unchanged. With Cyan fighters off, the 128K snapshot still read the player's original tape. The menu puts the trainer routine in unmapped RAM bank 1. All eight selections retain the original startup register header. With no trainer selected the entire visible 48K is byte-identical to the original start. With a trainer selected, the first IM 2 interrupt restores its original handler and the adjoining graphics from the player's tape. The native NEX already repairs this part of the printer buffer on boot.
 
 The original code checks the next stub's mission number. Only the successful branch and the rewind handoffs enter the trainer. It arms the actual relocation stub's final jump and applies the three chosen instruction values after the overlay arrives. The final stub gets to load and relocate its ending data first. Two jumps use seven bytes above the game's stack and the eight-byte gap between the graphics and the overlay. Bank 1 keeps a copy of the original IM 2 vectors during paging. The temporary worker saves and restores its bank-2 workspace. Each callback restores the original Z80 refresh seed used for enemies and sound. Gameplay, screen copying and input polling use their original instructions.
 
 The release unit test boots each colour-off menu selection and executes all six cassette handovers. The pilot also checks the three actual event branches on every installed mission in both colour modes. Event checkpoints fork the game at a death, credit spend or timer tick with the installed trainer opcodes retained. The original tape and both standalone NEX hashes are unchanged. On hardware, try Infinite lives alone with Cyan fighters off, pass two tape loads, and rewind after a later mission. Verify that credits and seconds still decrease.
+
+## Tape start
+
+The owner reversed the earlier decision on 2026-12-01. Round 3 let the fix off read the player's tape. Now it does not (docs/NXC_PATCHES.md, three layers). Start and delivery are TAP1, applied with the fix on and off. The enhancement is SIT1/BNK1, fix on only. No game code is in a patch. Fix off is one plain .nex that never runs the ROM's LD-BYTES or the loader's $F02A reader.
+
+- The start. `tape_start()` builds `NAME_tape_start.z80` from `double_dragon_start.z80` plus our own code in RAM the game does not use:
+  - Bank 1 holds the trainer worker (as in round 3) and a feeder at $E310 with its tables. Block 3's 16 header bytes are copied by TAP1 into bank 1.
+  - The existing portal (904E, 8 bytes) is in bank 2. Mission 1's stub call at $91BD points at the gate (5B54, 7 bytes).
+  - The start's PC is `tape_init` ($E700, bank 1 paged at C000, 52 bytes). It copies the gate to 5B54 and leaves through the ROM tail 1E7D, 0CF6 and 0554 to the original PC $EA9C with the original registers, R less its 39 fetches, and 7FFD back to $10.
+  - Why the gate is written at run time: the plain .nex (jattree/nxc#22 `--original`) needs 5B00-5B57 zero for its start-up tail, because SP is 5B54. A gate in the start would leave no place for the tail.
+  - `package` checks `original_with_pokes` = this start.
+- Telling a load from a trainer callback. Every tape call jumps to the same gate. The feeder compares the gate CALL's return address with `f_armed`:
+  - 4 entries for the overlay;
+  - 4 entries for the stub or the opening loader.
+- Serving a block. The feeder serves the next block on the "virtual tape" with the length asked for (DE). It searches from `f_pos` and wraps, as a tape would.
+  - The data comes from banks 16-30 (TAP1, `extra_banks`) in 8K chunks through MMU1.
+  - The block's own tape calls are patched to the gate and their returns armed: stub and main calls to $0556, and the opening loader's three calls to $F02A after a rewind.
+  - It returns as the ROM does: A=0, carry set, IX past the block, DE=0. It leaves through the ROM tails 1E7D, 0CF6 and 0554.
+  - The 7FFD write in the tail puts bank 0 back at C000.
+  - A length no block has returns carry clear, as a failed load.
+- Block lengths. The game asks for 2 bytes fewer than each tape block holds (bytes after the checksum), so a block's length is its extent in the tape banks.
+- Writes below $4000. The feeder runs at 0000 in bank 1's upper page but writes nothing there. It uses the game's stack, as LD-BYTES does, and writes its state through the same page mapped at E000 after the copy. SkoolKit's CPU drops every write below $4000, so only this version can be checked in the model.
+- Prompts. "HIT P1 FIRE TO BEGIN OR CAPS TO LOAD MISSION" and the brief "REWIND TO START" are the game's own screens. They stay, as with the fix on. Nothing waits for a tape.
+- `delivery_tests` (selftest `delivery_check`):
+  - Positive. The tape start on the Next model with Sinclair's ROM and the tape banks. It makes six stub requests, each to the stub's jump to $9056, and mission 7's rewind to the opening loader after its three loads ($EA9C).
+  - At each event the 48K equal the original start on the real tape (SkoolKit's LoadTracer), except the gate, the portal, the armed call operands and dead stack.
+  - Negatives: the start with mission 1's call back on the ROM waits for the tape; the feeder with mission 2's first page one off differs.
+  - The start's registers (R included) at $EA9C equal the original start's, after `tape_init`.
+  - Result: 9 checks pass (the registers, 7 events equal, both negatives caught).
+- JNext (1.1.104, fix-off plain .nex from #22 `--original`, md5 `efcd90bc2cf03c059c397764028696cd`, headless, no tape): `tape_init` ran at frame 500 and the title screen followed. The script set PC to the mission request ($91B3) 50 frames later. Mission 2 was handed over at $9056 seven frames after that (5B13 = 2, stub byte 2, MMU6/7 = 0/1). The screen showed "MISSION 2" and "HIT P1 FIRE TO BEGIN". $F02A and ROM LD-BYTES ($0556-$05E2) never ran. Mission 1 was not played through.
+- `unit_tests`. The fix-off base is the tape start. All 8 menu choices are run through the same model with `fed_trainers`: the first IRQ, six handovers and the rewind, with each mission's choices and paging. That makes 56 handovers.
+- Fix on. Byte-identical: sprites `db4bc831a4bf171efbf59ba1801775f7`, plain `34cba67385395864db8818e020f18d97`. `PATCH_VERSION` is 1.1.
 
 ## Lessons
 
@@ -104,6 +138,8 @@ The release unit test boots each colour-off menu selection and executes all six 
 - [local: Double Dragon trainers] Test the firmware's colour-off snapshot across real tape handovers. Opening snapshot POKEs alone disappear when the tape replaces an overlay.
 - [local: Double Dragon loader] The short IM 2 handler has an exact source on the tape. An explicit two-byte copy preserves that origin below the automatic matcher's minimum run length.
 
+- [local: Double Dragon tape start] SkoolKit's simulators keep the 48K ROM read-only by address: every write below $4000 is dropped, whatever the Next MMU maps there. A feeder must not keep its stack or state there, or the Next model cannot check it.
+- [local: Double Dragon tape start] The original start sits before the title screen, which waits for a key. Compare fed and real-tape runs from the same synthetic point: the mission counter set and PC on the stub request.
 - [local: Double Dragon timing] Exercise two-player input from the busiest original draws. Recording-only interval equality missed a one-field stall after player two joined.
 
 ## Technique use
@@ -130,3 +166,5 @@ The release unit test boots each colour-off menu selection and executes all six 
 2026-11-28. Stages 2 and 3, about 70 minutes. The owner selected cyan at the start of the round. The full seven-mission verification stamped the uncommitted build on base `8c0f1b87`. The local main reference was `e759250f`. The brief reserves Git writes for the maintainer. The owner's test copy contains the original tape, menu patch, instructions and seven captures. Next is the physical hardware round.
 
 2026-11-28. Round 3, Stage 3. Added original-tape trainer persistence and repeated the seven-mission checks. The maintainer owns the commit.
+
+2026-12-01. Tape start (1.1): the feeder in the start (TAP1). Fix off runs with no tape: delivery_tests 9/9 with both negatives, unit 16 selections and 56 handovers. Fix-on MD5s unchanged. The #22 plain .nex reaches mission 2 in JNext with no tape.

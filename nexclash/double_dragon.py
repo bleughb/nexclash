@@ -28,6 +28,10 @@ OPERANDS = (
     'row_return',
 )
 CONFIG = OPERANDS + ('lives_site', 'credit_site', 'timer_site')
+FEED_BLOCKS = range(3, 21)      # the tape blocks the fix off's feeder serves, in tape order (1-based)
+FEED_FIRST = 8                  # the next one on the tape at the start: mission 2's stage stub
+PATCH_VERSION = '1.1'           # 1.1: the feeder in the start (the fix off runs without a tape); 1.0: it read the tape
+INIT_FETCHES = 39               # tape_init's M1 fetches to $EA9C, the ROM's tails included
 
 
 def _profile_path():
@@ -154,9 +158,9 @@ class DragonPatch:
             out[offset : offset + 3] = bytes([opcode]) + _word(target)
         return out
 
-    def apply(self, snap):
-        if not snap.is128 or snap.pc != 0xEA9C or snap.port7ffd != 0x10:
-            raise ValueError('expected the normalized Double Dragon tape start')
+    def plan(self):
+        """The tape copies into banks 16-30 (extra_origins) and the seven missions' layouts, with no snapshot. -> the
+        seven mission images with their native tape calls."""
         self.layouts.clear()
         self.extra_banks.clear()
         self.extra_origins.clear()
@@ -172,9 +176,6 @@ class DragonPatch:
             (4, 0, 30, 0x214C, 4000),
         ):
             self._copy(bank, dst, block, src, size)
-        for game, source in ((5, 28), (2, 29), (0, 30)):
-            if snap.banks[game] != self.extra_banks[source]:
-                raise ValueError('start bank %d differs from original tape' % game)
         levels = [
             self._mission(i, self.blocks[block - 1][1:20727])
             for i, block in enumerate((6, 9, 11, 13, 15, 17, 19), 1)
@@ -184,11 +185,22 @@ class DragonPatch:
             self._copy(b, 0, game, 0, 16384)
             self._copy(b + 1, 0, game, 16384, 4342)
             self._copy(b + 1, 0x1800, stub, 0, 150)
+        self._copy(27, 8192, 20, 0, 1360)
+        return levels
+
+    def apply(self, snap):
+        if not snap.is128 or snap.pc != 0xEA9C or snap.port7ffd != 0x10:
+            raise ValueError('expected the normalized Double Dragon tape start')
+        levels = self.plan()
+        for game, source in ((5, 28), (2, 29), (0, 30)):
+            if snap.banks[game] != self.extra_banks[source]:
+                raise ValueError('start bank %d differs from original tape' % game)
+        for i in range(6):
+            b, stub = 16 + 2 * i, 8 + 2 * i
             stub_call = _unique(self.blocks[stub - 1][1:151], 'cd5605')
             self.extra_banks[b + 1][0x1801 + stub_call : 0x1803 + stub_call] = _word(self.sym['block_load'])
             self.extra_banks[b][:] = levels[i + 1][:16384]
             self.extra_banks[b + 1][:4342] = levels[i + 1][16384:]
-        self._copy(27, 8192, 20, 0, 1360)
         for game, source in ((2, 29), (0, 30)):
             bank = self.extra_banks[source]
             if game == 2:
@@ -261,10 +273,141 @@ class DragonPatch:
         sites = [(1, 0, bytes(page[:saved])), (1, saved + length, bytes(page[saved + length :]))]
         return copies, sites
 
+    def feed_support(self):
+        """The fix off's tape delivery (the owner's three layers, 2026-12-01; games/double_dragon.md "Tape start"): the
+        feeder in bank 1 with its tables, the gate and portal, and mission 1's stub load pointed at the gate. Every later
+        tape block comes from the tape banks TAP1 fills (blocks 3-20 in tape order; block 3's 16 header bytes in bank 1).
+        Needs plan(). -> (copies, sites): TAP1 copies (block, source, length, bank, offset) and (bank, offset, bytes)."""
+        feed = bytearray.fromhex(self.hooks['feed'])
+        at = self.sym['feed_at']
+
+        def put(addr, data):                    # addr: the feeder's own (0000-1FFF) view
+            o = addr + 0xE000 - at
+            if o < 0 or o + len(data) > len(feed):
+                raise ValueError('feeder table overflow at $%04X' % addr)
+            feed[o : o + len(data)] = data
+
+        table, chunks, sites, armed = [], [], [], None
+        for n in FEED_BLOCKS:
+            data = self.blocks[n - 1][1:-1]
+            if n == 3:
+                length, runs = 16, [(2 * 1 + 1, self.sym['f_header'], 16)]
+            else:
+                length = self._extent(n - 1)            # the game's DE: two tape bytes follow each checksum
+                runs = self._chunks(n - 1, length)
+            calls, region = [], 0xFF
+            if n == 4:
+                calls, region = [i + 1 for i in range(length) if data[i : i + 3] == bytes.fromhex('cd2af0')], 1
+            elif n in (6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):  # mission 1, then stub and main pairs
+                calls = [i + 1 for i in range(length) if data[i : i + 3] == bytes.fromhex('cd5605')]
+                region = 1 if n % 2 == 0 and n != 6 else 0
+            if len(calls) > 4 or (region != 0xFF and not calls):
+                raise ValueError('tape block %d: %d tape calls' % (n, len(calls)))
+            if n == 6:
+                armed = [(0x9056 + c + 2) for c in calls]
+            table += [length & 255, length >> 8, len(chunks), len(runs), region, len(calls),
+                      (self.sym['f_sites'] + 2 * len(sites)) & 255, (self.sym['f_sites'] + 2 * len(sites)) >> 8]
+            chunks += runs
+            sites += calls
+        if len(table) > 20 * 8 or len(chunks) > 48 or len(sites) > 32:
+            raise ValueError('feeder tables too large')
+        put(self.sym['f_pos'], bytes([FEED_FIRST - FEED_BLOCKS[0], len(FEED_BLOCKS)]))
+        put(self.sym['f_armed'], b''.join(_word(a) for a in armed) + bytes(16 - 2 * len(armed)))
+        put(self.sym['f_blocks'], bytes(table))
+        put(self.sym['f_chunks'], b''.join(bytes([p]) + _word(o) + _word(n) for p, o, n in chunks))
+        put(self.sym['f_sites'], b''.join(_word(c) for c in sites))
+        bank1 = at - 0xC000
+        header = self.sym['f_header'] + 0xE000 - at
+        copies = [(2, 1, 16, 1, bank1 + header)]
+        lit = [(1, bank1, bytes(feed[:header])), (1, bank1 + header + 16, bytes(feed[header + 16 :])),
+               (1, self.sym['f_tail'] + 0x2000, bytes.fromhex(self.hooks['tail']))]
+        portal = bytes.fromhex(self.hooks['portal'])
+        lit += [(2, self.sym['plain_page'] - 0x8000, portal)]    # the gate: tape_init writes it (start_header)
+        lit += [(2, a - 2 - 0x8000, _word(self.sym['plain_gate'])) for a in armed]
+        return copies, lit
+
+    def _extent(self, k):
+        """Data bytes of block k (0-based) held from its first byte on in the tape banks: the length the game loads."""
+        d = 0
+        while any(kk == k and bank >= 16 and src <= d + 1 < src + n for kk, src, n, bank, _ in self.extra_origins):
+            d = max(src + n - 1 for kk, src, n, bank, _ in self.extra_origins
+                    if kk == k and bank >= 16 and src <= d + 1 < src + n)
+        return d
+
+    def _chunks(self, k, length):
+        """Block k's (0-based) data bytes 0..length-1 as [(8K page, offset, length)] within single pages of the tape
+        banks (extra_origins), longest origin first."""
+        out, d = [], 0
+        while d < length:
+            best = None
+            for kk, src, n, bank, dst in self.extra_origins:
+                if kk == k and bank >= 16 and src <= d + 1 < src + n:
+                    run = src + n - (d + 1)
+                    if best is None or run > best[0]:
+                        best = (run, bank, dst + d + 1 - src)
+            if best is None:
+                raise ValueError('tape block %d byte %d is in no tape bank' % (k + 1, d))
+            run, bank, off = best
+            while run and d < length:
+                page, po = 2 * bank + off // 8192, off % 8192
+                n = min(run, 8192 - po, length - d)
+                out.append((page, po, n))
+                d, off, run = d + n, off + n, run - n
+        return out
+
+    def start_header(self, original):
+        """The tape start's header: original's (double_dragon_start.z80 bytes) entered at tape_init in bank 1 (7FFD
+        $11), its R lowered by tape_init's INIT_FETCHES, and tape_init with the registers it restores. The plain .nex
+        (fix off) builds its start-up tail in the 88 bytes at $5B00, which must stay zero in the start, so the gate at
+        $5B54 is written by tape_init. -> (header, tape_init's bytes)"""
+        head = bytearray(nxc.start_header(original))
+        if head[32] | head[33] << 8 != 0xEA9C or head[35] != 0x10 or head[8] | head[9] << 8 != 0x5B54:
+            raise ValueError('expected the normalized Double Dragon tape start')
+        init = bytearray.fromhex(self.hooks['init'])
+
+        def put(sym, data):
+            at = self.sym[sym] - self.sym['tape_init']
+            init[at : at + len(data)] = data
+
+        put('init_af', bytes([0x21, head[1], head[0]]))           # LD HL,AF / PUSH HL ... POP AF
+        put('init_bc', bytes([0x21]) + head[2:4])
+        put('init_hl', bytes([0x21]) + head[4:6])
+        put('init_de', bytes([0x11]) + head[13:15])
+        put('init_gate', bytes.fromhex(self.hooks['gate']))
+        head[32:34] = _word(self.sym['tape_init'])
+        head[35] = 0x11
+        head[11] = ((head[11] & 0x7F) - INIT_FETCHES) & 0x7F
+        return bytes(head), bytes(init)
+
+    def tape_start(self, original):
+        """The fix off's start (TAP1 with the fix on and off): original (double_dragon_start.z80 bytes) with bank 1's
+        trainer worker, feeder and tape_init, the portal and mission 1's call to the gate (start_header). Needs plan().
+        -> (start bytes, TAP1 copies, TAP1 sites), the copies and sites for bank 1 and the start's literals only."""
+        support, literals = self.plain_support()
+        fcopies, fsites = self.feed_support()
+        header, init = self.start_header(original)
+        fsites = fsites + [(1, self.sym['tape_init'] - 0xC000, init)]
+        snap = nxc.snapshot_of(original, nxc.KIND_Z80)
+        banks = {b: bytearray(v) for b, v in snap.banks.items()}
+        _expect(banks[1], 0, bytes(len(banks[1])))
+        _expect(banks[2], 0x104E, bytes(8))
+        _expect(banks[5], 0x1B00, bytes(0x5B))                  # the plain .nex's tail (88 bytes) and the gate
+        for bank, dst, data in fsites:
+            if bank == 2 and data == _word(self.sym['plain_gate']):
+                _expect(banks[2], dst - 1, bytes.fromhex('cd5605'))
+        copies = support + fcopies
+        sites = literals + fsites
+        for k, pos, n, bank, dst in copies:
+            banks[bank][dst : dst + n] = self.blocks[k][pos : pos + n]
+        for bank, dst, data in sites:
+            banks[bank][dst : dst + len(data)] = data
+        sites.sort(key=lambda x: (nxc.ORDER.index(x[0]), x[1]))
+        return nxc.start_snapshot(header, {b: bytes(v) for b, v in banks.items()}), copies, sites
+
     def package(self, src, bare, dest):
         fields = dict(file=self.tape.name, title='Double Dragon', zxdb_entry='1456')
         info = dict(
-            version='1.0',
+            version=PATCH_VERSION,
             fix_label='Cyan fighters',
             publisher='Mastertronic Plus',
             build_screen='4128',
@@ -284,23 +427,14 @@ class DragonPatch:
             if b in (28, 29, 30)
         ]
         copies += self.extra_origins
-        support, literals = self.plain_support()
+        # The fix off is the tape start: bank 1's trainer worker and feeder, the gate and mission 1's armed call.
+        tape_start, support, literals = self.tape_start(start)
         copies.extend(support)
-        original = nxc.snapshot_of(start, nxc.KIND_Z80)
-        plain_banks = dict(original.banks)
-        spare = bytearray(plain_banks[1])
-        _expect(spare, 0, bytes(len(spare)))
-        _expect(original.banks[2], 0x104E, bytes(8))
-        _expect(original.banks[5], 0x1B54, bytes(7))
-        for k, pos, n, _, dst in support:
-            spare[dst : dst + n] = self.blocks[k][pos : pos + n]
-        for _, dst, data in literals:
-            spare[dst : dst + len(data)] = data
-        plain_banks[1] = spare
-        header = nxc.start_header(start)
-        plain_start = nxc.start_snapshot(header, plain_banks)
+        header = nxc.start_header(tape_start)
         copies.sort(key=lambda x: (nxc.ORDER.index(x[3]), x[4]))
-        table = nxc.tape_table(header, zlib.crc32(plain_start), copies, literals)
+        table = nxc.tape_table(header, zlib.crc32(tape_start), copies, literals)
+        tstart = Path(dest).with_name(Path(dest).stem + '_tape_start.z80')
+        tstart.write_bytes(tape_start)
         native = Path(bare).read_bytes()
         # nxc.make derives both its bank sources and changed sites from the
         # table. Its standard matcher is allowed to choose short literals.
@@ -310,7 +444,7 @@ class DragonPatch:
             str(bare),
             fields,
             info,
-            start=str(src),
+            start=str(tstart),
             tape_banks=tape_banks,
             trainer_blocks=trainers,
             proof={
@@ -345,8 +479,8 @@ class DragonPatch:
                 data = st.block(tag)(nxc.zx0(sites))
             blocks.append((tag, data))
         f = nxc.seal(f[: nxc.CHECK_AT], blocks, st)
-        if nxc.apply(f, game=self.raw) != native or nxc.original_with_pokes(f, self.raw, []) != plain_start:
-            raise ValueError('packaged NEX or original differs')
+        if nxc.apply(f, game=self.raw) != native or nxc.original_with_pokes(f, self.raw, []) != tape_start:
+            raise ValueError('packaged NEX or the fix off (the tape start) differs')
         Path(dest).write_bytes(f)
         return f
 
@@ -360,6 +494,70 @@ def build(src, tape, bare):
     bare.write_bytes(z80tonex.automap_off(bare.read_bytes()))
     patch.output = bare.resolve()
     return patch
+
+
+def _edit_start(raw, edits):
+    """A start (.z80 bytes) with [(bank, offset, bytes)] written. -> bytes"""
+    banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+    for bank, off, data in edits:
+        banks[bank][off : off + len(data)] = data
+    return nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
+
+
+def delivery_tests(start, tapes, neg=True):
+    """docs/ENGINE_CONTRACT.md delivery_tests: start + TAP1 alone (no SIT1: the fix off) plays through every mission
+    without a tape. start: the tape start (.z80 path or bytes); tapes: [the TAP] (double_dragon_start.z80, the
+    original start, beside it). On the Next model with Sinclair's ROM, the tape banks as TAP1 fills them: the six
+    stub requests (each to the stub's jump into the next overlay at 9056) and mission 7's rewind (to the opening
+    loader's jump into mission 1), never running the ROM's LD-BYTES or the loader's $F02A reader; at each the 48K equal
+    the original start's with the real tape (SkoolKit's tape tracer) but for the gate, the portal and the armed calls.
+    Negative controls: the start with mission 1's call back on the ROM must wait for the tape; the feeder with mission
+    2's first page one off must differ. -> Counter, ! = failure"""
+    from collections import Counter
+
+    from . import double_dragon_verify as V
+
+    tapeset.match(tapes, [[TAPE]])
+    raw = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    original = Path(tapes[0]).with_name('double_dragon_start.z80').read_bytes()
+    if hashlib.md5(original).hexdigest() != START:
+        raise ValueError('double_dragon_start.z80 beside the tape differs')
+    patch = DragonPatch(tapes[0])
+    patch.plan()
+    want = V.tape_handovers(original, patch)
+    gate = set(range(0x5B54, 0x5B5B)) | set(range(0x904E, 0x9056))
+
+    regs = V.start_registers(original)
+
+    def run(raw_start):
+        try:
+            got, at = V.fed_handovers(raw_start, patch)
+        except V.TapeWait as e:
+            return str(e)
+        return [('start registers', [i for i in range(len(regs)) if at[i] != regs[i]])] + V.delivery_compare(got, want, gate)
+
+    c = Counter()
+    res = run(raw)
+    if isinstance(res, str):
+        c['delivery: the start alone %s!' % res] += 1
+    else:
+        for name, bad in res:
+            if bad:
+                c['delivery: %s differs from the real tape at %d places (first %s)!' % (name, len(bad), hex(bad[0]))] += 1
+            else:
+                c['delivery: start, handovers and rewind from the start alone as the real tape'] += 1
+    if neg:
+        snap = nxc.snapshot_of(bytes(raw), nxc.KIND_Z80)       # bank 1 at 0000 in the feeder's view: + 0x2000
+        first = struct.unpack_from('<H', snap.banks[1], patch.sym['f_armed'] + 0x2000)[0]
+        res = run(_edit_start(raw, [(2, first - 2 - 0x8000, bytes.fromhex('5605'))]))
+        c['negative: start without the armed call waits for the tape' if isinstance(res, str) and 'tape wait' in res
+          else 'negative: start without the armed call did not wait for the tape!'] += 1
+        at = patch.sym['f_blocks'] + 8 * (9 - FEED_BLOCKS[0]) + 0x2000
+        chunk = patch.sym['f_chunks'] + 5 * snap.banks[1][at + 2] + 0x2000
+        res = run(_edit_start(raw, [(1, chunk, bytes([snap.banks[1][chunk] + 1]))]))
+        c['negative: feeder with mission 2 a page off differs' if isinstance(res, str) or any(b for _, b in res)
+          else 'negative: feeder with mission 2 a page off matched!'] += 1
+    return c
 
 
 def boot_check(nex, snapshot, patch=None):
@@ -387,11 +585,12 @@ def unit_tests(patch, src, dest):
     """Every tool-menu selection, with and without the fix, against independent expected bytes."""
     from collections import Counter
 
-    from .double_dragon_verify import plain_handovers
+    from .double_dragon_verify import fed_trainers
 
     checks = Counter()
     blob = patch.package(src, patch.output, dest)
     tape, original = patch.raw, Path(src).read_bytes()
+    start = Path(dest).with_name(Path(dest).stem + '_tape_start.z80').read_bytes()
     game = Path(patch.output).read_bytes()
     title = nxc.text_fields(blob, b'INF1')
     if int(title['build_screen']) != 4128:
@@ -412,7 +611,7 @@ def unit_tests(patch, src, dest):
             if banks[bank] != expected:
                 checks['trainer banks!'] += 1
         off = nxc.original_with_pokes(blob, tape, selected)
-        base = nxc.snapshot_of(original, nxc.KIND_Z80)
+        base = nxc.snapshot_of(start, nxc.KIND_Z80)
         result = nxc.snapshot_of(off, nxc.KIND_Z80)
         base.banks[2] = bytearray(base.banks[2])
         for index in selected:
@@ -424,12 +623,11 @@ def unit_tests(patch, src, dest):
             bank[0x1B5B : 0x1B5B + len(arm)] = arm
             base.banks[5] = bank
         if (
-            result.banks[1] == base.banks[1]
-            or any(result.banks[b] != expected for b, expected in base.banks.items() if b != 1)
-            or nxc.start_header(off) != nxc.start_header(original)
+            any(result.banks[b] != expected for b, expected in base.banks.items())
+            or nxc.start_header(off) != nxc.start_header(start)
         ):
             checks['original trainers!'] += 1
-        checks['plain tape handovers'] += plain_handovers(off, patch, selected)
+        checks['fix-off handovers'] += fed_trainers(off, patch, selected)
         checks['menu combinations'] += 2
     return checks
 
@@ -460,16 +658,26 @@ def auto(a, z80, name, out, say):
                 'OK' if not problems else repr(problems[:2]),
             )
         )
+    start = folder / (name + '_tape_start.z80')     # the .nxc's start: the tape delivery in it (three layers)
+    start.write_bytes(patch.tape_start(Path(z80).read_bytes())[0])
+    say('Tape start: %s  %s  (double_dragon_start.z80 + the feeder in bank 1, gate, portal, mission 1 call armed)'
+        % (start.name, hashlib.md5(start.read_bytes()).hexdigest()))
+    delivery = delivery_tests(start, tapes)
+    errors.extend(key for key in delivery if key.endswith('!'))
+    say('Delivery  : %s' % ', '.join('%s %d' % kv for kv in sorted(delivery.items())))
+    (folder / (name + '_tape_outputs.json')).write_text(
+        json.dumps({'tape': {'start': start.name, 'tape_banks': sorted(patch.extra_banks)}}, indent=1) + '\n',
+        newline='\n')
     with tempfile.TemporaryDirectory(prefix='dragon-menu-') as working:
         menu = Path(working) / (name + '.nxc')
         options = unit_tests(patch, z80, menu)
         failures = [key for key in options if key.endswith('!')]
         errors.extend(failures)
         say(
-            'Unit      : %d menu selections, %d plain tape handovers, %s'
+            'Unit      : %d menu selections, %d fix-off handovers (trainers), %s'
             % (
                 options['menu combinations'],
-                options['plain tape handovers'],
+                options['fix-off handovers'],
                 'FAILED ' + repr(failures) if failures else 'PASSED',
             )
         )
