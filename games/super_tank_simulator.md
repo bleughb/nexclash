@@ -4,7 +4,8 @@ Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect
 
 ## Next session
 Stage: 4 (hardware)   State: 1.1 (Painted scenery) built, verified and stamped 2026-11-30; test copy in
-"/home/jon/nxc-test/Super Tank Simulator 1.1 test"; 1.0 published (jattree/nxc 0966bb4); neither on hardware
+"/home/jon/nxc-test/Super Tank Simulator 1.1 test"; 1.0 published (jattree/nxc 0966bb4); neither on hardware.
+1.2: 1.1 + tape start, 2026-12-01
 Inputs: private, nexclash-upstream/reference-local/super_tank_simulator ("Inputs" below; the sprite sheets' MD5s in
 docs/profiles/super_tank_simulator_colours.json)
 Branch: super-tank-scenery (from origin/main 91da3d3b)   Commit: the maintainer's   Checks: selftest --game
@@ -197,9 +198,9 @@ Depth: figures in plot order, the later on top.
   interrupts off; the hooks moved them and two met once in 200 updates); no flicker; soak clean.
 
 ## NXC and test copy
-- `python -m nexclash.super_tank_simulator nxc REFERENCE_DIR BUILD_DIR OUT.nxc`: the TOSEC .tap with --start and
-  --tape-bank 16..18; Enhanced the colours line; toggles Painted scenery (display), Infinite lives, Immunity, Start at
-  level 2 (logic); build_screen = .tap offset 191; version 1.1. All 31 combinations rebuild exactly. The Painted
+- `python -m nexclash.super_tank_simulator nxc REFERENCE_DIR BUILD_DIR OUT.nxc`: the TOSEC .tap, --start tape_start,
+  --tape-bank 16..18; Enhanced the colours line; toggles Painted scenery (display), Infinite lives, Immunity,
+  Start at level 2 (logic); build_screen = .tap offset 191; version 1.2. All 31 combinations rebuild exactly. The Painted
   scenery set: 28,765 bytes in 5 banks, 17,038 stored (the .nxc 48,105 bytes with its notes).
 - Notes (l2/scripts/nxc_finish.py): build, nex_md5 (the default's), nexclash, changes, tested, replay, display and
   pace lines; the .nfo by the patch repo's make_nfo.
@@ -234,6 +235,9 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   DI windows; two can meet (observed in JNext: one more lost interrupt in 200 updates).
 - [local: the menu holds 4 toggles] A colour set is the colours line, not a toggle (observed: nxc make refused 7).
 - [local: a tape target's cheats are installer options] The installer applies them after the load (observed).
+- [doc docs/NXC_PATCHES.md §2. A tape target] A feeder that installs: the start has t_feed less speed, installer
+  and unpack at 0x5E00, CALL 0x5E00 at 0x6034 (observed).
+- [local: tap2sna reads C:\ as a URL] SkoolKit 10.1, Windows: main(), bare name (observed).
 - [local: the fortress reached by trial, not by a replayed path] Open-loop keys reached it 3 times in 8 (observed).
 - [tool nexclash.dma] An overlapping move upwards (the shadow's 0xCCFF / 0xCC8D) needs the zxnDMA's decrement mode;
   the model now takes WR1 0x04 / WR2 0x00 (observed: dma_check passes).
@@ -269,14 +273,12 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   set_tracer; 1.1: shadow_in clobbered the wipe's destination, hlib_debt_open DE (both caught by the verifier)]
 - environment: [local: OverSpec's MCP server: pace with lockstep input (registers set at the control reader's return),
   flicker, soak and captures headless; its keys tool lets go when the debugger stops]
-- hand-rolled: [local: the tape .nxc chain is make_nxc (TAP1 with tape banks, colours line, toggles, build_screen)]
+- hand-rolled: [local: the tape .nxc chain is make_nxc (TAP1, tape banks, colours line, toggles)]
 - scratch: [local: pilot run folder runs/super_tank_simulator/to-test/s2 (1.0) and l2/scripts (1.1)]
 
 ## Stage log
-- 2026-11-29: stage 0 (release, start state, machine-played recording, survey, cheats, colour census), about 3 h,
-  about 150 tool calls, 0 user rounds.
-- 2026-11-29/30: stages 1-3 (design, export, removal experiment, engine, atlas, Military scenery, high-score
-  recording, verifier, record, .nxc, OverSpec, JNext, test copy), about 5 h, about 300 tool calls, 3 owner messages.
+- 2026-11-29/30: stages 0-3 (1.0), about 8 h, about 450 tool calls, 3 owner messages.
 - 2026-11-30: 1.1 Painted scenery (Layer 2 mirror, panel and strip, pace window and debt, model, unit cases, negative
   controls, OverSpec pace / interrupts / flicker / soak / captures, mock-up check, .nxc, test copy), about 7 h,
   about 350 tool calls, 0 owner messages.
+- 2026-12-01: 1.2 (tape start), 1.5 h.

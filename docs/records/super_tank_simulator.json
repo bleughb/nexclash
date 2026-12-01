@@ -27,12 +27,6 @@
     "role": "machine-played recording (one segment, 2,946 frames, from segment B's end at the fortress with the POKEs put back and the score set to 1,500: three deaths, game over, the high-score entry (NXC), the table, the title and a new game)"
    },
    {
-    "name": "Super Tank Simulator (1989)(Codemasters).tap",
-    "md5": "3ae7b167f53fc2e0e2bd45bb48cbd5d0",
-    "path": "super_tank_simulator/Super Tank Simulator (1989)(Codemasters).tap",
-    "role": "the patch target (TOSEC): its SCREEN$ and main block are the build's banks 16-18"
-   },
-   {
     "name": "super_tank_simulator-loaded.z80",
     "md5": "99470652edf60d1fa4afcec9cd02bd82",
     "path": "super_tank_simulator/super_tank_simulator-loaded.z80",
@@ -79,6 +73,18 @@
     "md5": "21f3fae0746b0de3c08f118e8b37df6b",
     "path": "super_tank_simulator/Super_Tank_Simulator_HUD_layout.json",
     "role": "the panel export's layout (2026-11-29): which box holds which character"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "TOSEC",
+    "files": [
+     {
+      "name": "Super Tank Simulator (1989)(Codemasters).tap",
+      "md5": "3ae7b167f53fc2e0e2bd45bb48cbd5d0",
+      "path": "super_tank_simulator/Super Tank Simulator (1989)(Codemasters).tap"
+     }
+    ]
    }
   ]
  },
@@ -172,7 +178,7 @@
   "build": "super_tank_simulator_sprites.nex (the .nxc's default, 1.0 byte for byte: the TOSEC tape fed through ROM LD-BYTES in the alt ROM; every figure a sprite in the owner's Default colours); Enhanced (colours line) and Painted scenery (toggle: the owner's painted scenery, panel and score strip on Layer 2) as options",
   "software": "replay IDENTICAL on both machine-played recordings (16,063 frames): every hook event, and with Painted scenery (alone and with Enhanced) the shadow and both Layer 2 buffers against an independent model after every event; boot -> tape loader -> fed blocks -> sites as tap2sna's load; unit cases; 13 negatives detected; the mock-up frames equal to the painted masters; OverSpec: pace +0.33% / -0.27% in lockstep, flicker and soak clean",
   "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc Super Tank Simulator 1.0 (0966bb4; checked by the owner in OverSpec 2026-11-30, good). 1.1 (Painted scenery) built and verified 2026-11-30, test copy with the owner. Next: the owner's look at 1.1; 1.0 and 1.1 on a Spectrum Next.",
+  "next": "Published as jattree/nxc Super Tank Simulator 1.0 (0966bb4; checked by the owner in OverSpec 2026-11-30, good). 1.1 (Painted scenery) built and verified 2026-11-30, test copy with the owner. 1.2 (1.1 + the tape start: the fix off runs with no tape) built 2026-12-01. Next: the owner's look at 1.1; 1.0 and 1.1 on a Spectrum Next.",
   "evidence": {}
  },
  "checks": [
