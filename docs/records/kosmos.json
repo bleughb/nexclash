@@ -379,7 +379,7 @@
  "release": {
   "version": "1.2",
   "file": "Kosmos (1989)(Atlantis Software).nxc",
-  "md5": null,
+  "md5": "f114390565fa891a6f9484d5130b21ea",
   "build_screen": "nex",
   "build_screen_md5": "308453ff92b8636d8dd02730d8f364b0",
   "trainers": [
@@ -397,7 +397,7 @@
   "checked_encounters": 64,
   "pace_profile": "kosmos/kosmos-pace.json",
   "soak_profile": "kosmos/kosmos-soak.json",
-  "bytes": null,
+  "bytes": 71565,
   "physical_hardware": "untested",
   "figure_colour": "bright white with opaque black detail (owner, 2026-11-29)",
   "soak": {

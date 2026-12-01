@@ -11,7 +11,7 @@ python tools/asm2profile.py kosmos --check
 python -m nexclash.kosmos "$NEXCLASH_REFERENCE/kosmos/Kosmos (1989)(Atlantis Software).z80" kosmos-title.nex --reference "$NEXCLASH_REFERENCE/kosmos" --package "Kosmos.nxc"
 ```
 
-The toolkit package is 69,047 bytes; with the published text fields (1.1's, the 1.2 changes line, build, nexclash and nex_md5 set, `nxc.py set`) the release is RELEASE_BYTES bytes, MD5 `RELEASE_MD5`. Each reconstructs the title build with the tape screen, MD5 `7542545a4ea6bfe4c9b0ca9ea9bd0cfc` (1.1: `10bf37df`). A newly encrypted package has a new nonce.
+The toolkit package is 69,047 bytes; with the published text fields (1.1's, the 1.2 changes line, build, nexclash and nex_md5 set, `nxc.py set`) the release is 71,565 bytes, MD5 `f114390565fa891a6f9484d5130b21ea`. Each reconstructs the title build with the tape screen, MD5 `7542545a4ea6bfe4c9b0ca9ea9bd0cfc` (1.1: `10bf37df`). A newly encrypted package has a new nonce.
 
 ## Accepted files
 
