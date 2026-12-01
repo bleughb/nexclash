@@ -12,6 +12,12 @@
    "game": "games/inferno.md",
    "text": "Black attributes hide stale bitmap bytes; compare visible colours while retaining original bytes.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/kosmos.md",
+   "text": "The frame's sides and margins (ink = paper) hide figures; sprites from the bitmap showed aliens beyond the frame and a killed one left there, and a verifier on the same bitmap agreed (a player's KS2, jattree/nxc#16).",
+   "quote": "the original hides figures by attribute",
+   "shown_on": "hardware"
   }
  ],
  "level": "observed",

@@ -1,8 +1,10 @@
-"""Build Kosmos 1.1: masked figures as bright white hardware sprites; the patch accepts the TOSEC dumps. See games/kosmos.md."""
+"""Build Kosmos 1.2: masked figures as bright white hardware sprites, shown only in cells whose ink and paper differ, as
+the original shows them; the patch accepts the TOSEC dumps. See games/kosmos.md."""
 import argparse
 from hashlib import md5
 import json
 from pathlib import Path
+import re
 import zlib
 
 from . import nextboot, nxc, z80tonex
@@ -32,7 +34,7 @@ PRINTS = (0xb04d, 0xe1aa, 0xe1dc, 0xe21f, 0xe248, 0xb66d, 0xb67a, 0xb6a6, 0xb6b3
 ROOM_WRITES = (0xd9b9, 0xd9d5, 0xd9f1, 0xda0d, 0xdae7, 0xdb0d, 0xdb33, 0xdb59)
 TARGET = '6a31ea3298d9bd29b14220e631e60811'
 SCREEN = '308453ff92b8636d8dd02730d8f364b0'
-VERSION = '1.1'
+VERSION = '1.2'
 
 # The files the patch accepts, in target order: (MD5, name in the patch), named as the newest TOSEC set
 # (2025-03-13) names them, and 1.0's snapshot under its 1.0 name. Each rebuilds the banks of TARGET, the
@@ -328,7 +330,7 @@ def accepted(reference):
 
 
 def make_package(snapshot, nex, reference, package):
-    """Kosmos 1.1's .nxc: the build of snapshot (TARGET) from every accepted file, with the trainers and
+    """Kosmos 1.2's .nxc: the build of snapshot (TARGET) from every accepted file, with the trainers and
     the tape picture shown while patching. Returns each packed tape's table summary."""
     files = accepted(reference)
     snaps, tapes = files[1:1 + len(SNAPSHOTS)], files[1 + len(SNAPSHOTS):]
@@ -413,6 +415,19 @@ def negative_patch():
     return patch
 
 
+def frame_control_patch():
+    """The frame control: the hidden-cell test (asm tile_cells) never finds a cell whose ink and paper
+    match, so the sprites show what the original hides there, as 1.1 did (jattree/nxc#16)."""
+    patch = Patch()
+    work = bytearray(patch.extra_banks[15])
+    test = bytes.fromhex('aee607fe01cb18')          # XOR (HL) / AND 7 / CP 1 / RR B
+    if work.count(test) != 1:
+        raise ValueError('Kosmos hidden-cell test not found')
+    work[work.index(test) + 4] = 0                    # CP 0: never a carry, every cell shown
+    patch.extra_banks[15] = bytes(work)
+    return patch
+
+
 def unit_tests(patch, z80):
     """Original bytes accepted; each guarded game or ROM site, changed, refused."""
     from unittest.mock import patch as replace
@@ -463,6 +478,22 @@ def negative_control(rzx_path, work, archive):
     raise ValueError('the cyan colour control passed the replay')
 
 
+FRAME_FIELDS = 620      # the archive's first alien over the frame's side is at field 549
+
+
+def frame_control(rzx_path, work, archive):
+    """The frame control must fail the archive replay: sprite pixels outside the frame and wrong samples."""
+    try:
+        verify(frame_control_patch(), rzx_path, FRAME_FIELDS, work=work, archive=archive)
+    except ValueError as error:
+        found = re.search(r'replay differences: \[(\d+), (\d+), (\d+),.*outside the frame \[(\d+), (\d+)\]', str(error))
+        if not found or not int(found[2]) or not int(found[4]):
+            raise
+        return dict(fields=int(found[1]), wrong_fields=int(found[2]), wrong=int(found[3]),
+                    outside=int(found[4]), outside_fields=int(found[5]))
+    raise ValueError('the frame control passed the replay')
+
+
 def auto(args, z80, name, out, say):
     from tempfile import TemporaryDirectory
     snapshot = Path(z80)
@@ -500,6 +531,13 @@ def auto(args, z80, name, out, say):
         with TemporaryDirectory(dir=out) as work:
             negative_control(control, work, archive)
             say(f'Unit      : cyan colour control refused by the {control.name} replay')
+        archive_rzx = next((r for r in recordings if r.name == 'kosmos.rzx'), None)
+        if archive_rzx:
+            with TemporaryDirectory(dir=out) as work:
+                found = frame_control(archive_rzx, work, archive)
+                say(f'Unit      : frame control (no hidden cells) refused by the first {FRAME_FIELDS} archive fields: '
+                    f'{found["outside"]} sprite pixels outside the frame in {found["outside_fields"]} fields, '
+                    f'{found["wrong"]} wrong samples in {found["wrong_fields"]}')
     say('Result    : PASSED')
     return True
 

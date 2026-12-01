@@ -325,6 +325,7 @@ display_source  EQU $a500
 shot_print      EQU $a700
 any_split       EQU $a701
 attr_calls      EQU $a702
+cells_changed   EQU $a703           ; interrupts left to check tiles (tile_pass)
 
 attr_print:
         ld de,($5c8f)
@@ -417,6 +418,8 @@ save_attrs:
 restore_attrs:
         push af
         nextreg $55,46
+        ld a,2
+        ld (cells_changed),a
         ld a,(any_split)
         or a
         nextreg $55,5
@@ -444,18 +447,20 @@ attr_fill_row:
         push hl
         push af
         push bc
+        nextreg $55,46
+        ld a,2
+        ld (cells_changed),a
         ld a,h
         cp $59
         jr nz,.native
-        nextreg $55,46
         ld h,high valid
         ld b,e
         xor a
 .clear: ld (hl),a
         inc l
         djnz .clear
-        nextreg $55,5
-.native: pop bc
+.native: nextreg $55,5
+        pop bc
         pop af
         pop hl
         push hl
@@ -473,6 +478,8 @@ attr_reset:
 .clear: ld (hl),a
         inc l
         djnz .clear
+        ld a,2
+        ld (cells_changed),a
         nextreg $55,5
         pop bc
         pop hl
@@ -1502,7 +1509,8 @@ mark_fragment:
         ret nz
         ; Mark the tile before incrementing the count. An interrupt that
         ; lands before the count changes will leave this entry to the producer.
-        ld (hl),1
+        ; Bits 4-7 keep the tile's hidden cells (tile_cells).
+        set 0,(hl)
         ld hl,(queue_end)
         ld (hl),a
         inc hl
@@ -1542,7 +1550,7 @@ flush_queue:
         ld d,0
         ld hl,dirty
         add hl,de
-        ld (hl),0
+        res 0,(hl)
         ld (tile_id),a
         call publish_live
         call publish_bitmap
@@ -1572,6 +1580,7 @@ publish_live:
         ld a,(prefix_mode)
         or a
         jp nz,publish_prefix
+publish_full:
         ld a,(tile_id)
         call tile_address
         ld a,(tile_id)
@@ -1629,6 +1638,11 @@ publish_live:
 publish_off:
         ret
 publish_upload:
+        ; The original shows nothing in a cell whose ink and paper match
+        ; (the frame's sides, the margins, a room being repainted).
+        ld a,(tile_id)
+        call tile_cells
+        jp nz,publish_masked
         ld a,(dma_configured)
         or a
         call z,configure_pattern_dma
@@ -1651,6 +1665,7 @@ publish_upload:
         out (c),a
         ld a,$87
         out (c),a
+show_tile:
         ld a,(tile_id)
         nextreg $34,a
         srl a
@@ -1662,20 +1677,29 @@ publish_on:
  ; texels can be resent, while later texels stay in the hardware pattern.
 publish_prefix:
         ld a,(tile_id)
-        ld e,a
-        ld d,0
-        ld hl,active_tiles
-        add hl,de
-        ld c,(hl)
-        push hl
+        call tile_cells
+        ld b,a                  ; B: hidden cells now, C: when last sent, E: tile
         ld hl,requested_visible
         add hl,de
-        ld b,(hl)
-        pop hl
-        ld (hl),b
-        ld a,b
+        ld a,(hl)
+        ld hl,active_tiles
+        add hl,de
+        ld d,(hl)               ; D: the tile's content before
+        ld (hl),a
         or a
         jr z,.hide
+        ld a,b
+        cp $f0
+        jr z,.hide
+        or a
+        jr nz,.whole            ; some cells hidden: the whole tile without them
+        or c
+        jr z,.plain
+        ld a,d                  ; sent with cells left out: send it whole
+        or a
+        jr nz,.whole
+.plain: ld c,d
+        ld d,0
         ld a,c
         or a
         jr nz,.ready
@@ -1707,6 +1731,7 @@ publish_prefix:
         or $c0
         nextreg $38,a
         jp publish_on
+.whole: jp publish_full           ; the whole tile, its hidden cells left out
 .hide:  ld a,(tile_id)
         nextreg $34,a
         nextreg $38,0
@@ -2260,6 +2285,7 @@ irq_work:
         inc b
         in a,(c)
         push af
+        call tile_pass
         call flush_queue
         pop af
         nextreg $55,a
@@ -2453,6 +2479,153 @@ forget_saved_colour:
         jp strip_back
         ALIGN 256
 bitmap_link: ds 512
+
+; The original shows a pixel only in a cell whose ink and paper differ: the
+; blue frame's sides, the black margins beyond it and a room being repainted
+; hide whatever is drawn there. A tile's sprite leaves such cells out.
+; A = tile: A = its hidden cells (bit 4 top left, 5 top right, 6 bottom left,
+; 7 bottom right), Z when none; C = the cells stored at its last check;
+; DE = tile. The new cells are stored in the tile's dirty byte (bits 4-7).
+tile_cells:
+        ld e,a
+        ld d,0
+        ld b,d
+        and $30
+        add a,a
+        add a,a
+        ld l,a
+        ld a,e
+        and 15
+        add a,a
+        add a,l
+        ld l,a
+        ld a,e
+        rlca
+        rlca
+        and 1
+        or $58
+        ld h,a
+        call .two
+        ld a,l
+        add a,31
+        ld l,a
+        call .two
+        ld hl,dirty
+        add hl,de
+        ld a,(hl)
+        and $f0
+        ld c,a
+        xor (hl)                ; the queued bit
+        or b
+        ld (hl),a
+        ld a,b
+        or a
+        ret
+.two:   call .cell
+        inc l
+.cell:  ld a,(hl)
+        rrca
+        rrca
+        rrca
+        xor (hl)
+        and 7
+        cp 1                    ; carry: ink and paper match
+        rr b
+        ret
+
+; At the two interrupts after the game writes attributes (a room repainted),
+; outside the masked plot: publish again every tile whose cells changed
+; between shown and hidden. Two, in case the first lands inside the fill.
+; Runs from irq_work, which restores slot 5.
+tile_pass:
+        ld a,(prefix_mode)
+        or a
+        ret nz
+        nextreg $55,46
+        ld a,(cells_changed)
+        or a
+        ret z
+        dec a
+        ld (cells_changed),a
+        ld hl,active_tiles
+        ld b,128
+.next:  ld a,(hl)
+        or a
+        jr nz,.check
+.skip:  inc hl
+        djnz .next
+        ret
+.check: push bc
+        push hl
+        ld a,128
+        sub b
+        call tile_cells
+        xor c
+        ld a,e
+        call nz,mark_fragment
+        pop hl
+        pop bc
+        jr .skip
+
+publish_masked:
+        cp $f0
+        jp z,publish_prefix.hide
+        ld hl,(upload_addr)
+        ld e,128
+        call upload_masked
+        jp z,publish_prefix.hide
+        jp show_tile
+
+; Send the tile at HL (slot 5) to its pattern, its hidden cells A left
+; transparent. NZ when a shown cell holds a pixel.
+upload_masked:
+        ld (masked_cells),a
+        ld a,(tile_id)
+        rrca
+        ld bc,$303b
+        out (c),a
+        ld d,e                  ; D: bytes still to send
+        ld e,0                  ; E: the shown bytes ORed
+        ld a,(masked_cells)
+        call .half
+        ld a,(masked_cells)
+        rrca
+        rrca
+        call .half
+        ld a,e
+        or a
+        ret
+.half:  ld b,8
+.row:   push bc
+        push af
+        call .four
+        pop af
+        push af
+        rrca
+        call .four
+        pop af
+        pop bc
+        djnz .row
+        ret
+.four:  and $10
+        ld a,$ff
+        jr z,.keep
+        xor a
+.keep:  ld c,a
+        ld b,4
+.byte:  ld a,(hl)
+        and c
+        inc hl
+        inc d
+        dec d
+        jr z,.held
+        out ($5b),a
+        dec d
+.held:  or e
+        ld e,a
+        djnz .byte
+        ret
+masked_cells: db 0
 work_end:
         ASSERT work_end <= $e000
 
