@@ -4,7 +4,7 @@
  "game": "Trantor - The Last Stormtrooper",
  "doc": "trantor.md",
  "engine": "trantor",
- "representative": false,
+ "representative": true,
  "reference": "trantor",
  "verified_json": true,
  "inputs": {

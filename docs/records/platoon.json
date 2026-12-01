@@ -4,7 +4,7 @@
  "game": "Platoon",
  "doc": "platoon.md",
  "engine": "platoon",
- "representative": false,
+ "representative": true,
  "reference": "platoon",
  "verified_json": false,
  "inputs": {
