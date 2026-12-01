@@ -122,9 +122,9 @@ Open: see "Open"
 | Units | 150 / 100 figure cases (types 11, 12, 37, 45-47, both edges, masks, mirrored, four speeds), 36 / 36 hide cases with every sprite shown, 12 bullet cases, 10 shot cases, the interrupt check catching an IX write and a low stack: pass; 11 of 11 negatives caught on each recording |
 | selftest --game dan_dare --verify --stamp | SELFTEST PASSED, stamped (verified), NEXCLASH_ROM_PATHS_CACHE=off. dandare.rzx, 70,868 frames: 33,945 figure calls (32,452 drawn), 20,493 shot calls, 60,863 bullet passes (44 same-pass dash reads explained), 2,700 mirrors, 1,069 forcings (11,929 cells keep the scenery's colour), 311 clears, 2 panels, 1 fade of the same length, 4,589,880 sprite pixels, 96,951 shot pixels, 80,136 dash pixels, max 26 sprites: IDENTICAL; dandare_mekon.rzx, 1,010 frames: IDENTICAL; units as above, 11 of 11 negatives on each; rom_paths pass, tail 0x6500 never read before written |
 | R and the game's random numbers | 461 bullet passes in 70,868 frames met a byte that is zero in one build and not the other (a figure's pixels or another dash under the bullet's head): R can part from the original's from there (Open) |
-| Pace, JNext 1.1.104 (the meter in lockstep, probe 0x9CD2, sector 1) | seeds 1 / 2 / 3: +0.03 / +0.19 / +0.09 % over 100 / 200 / 80 updates; busy thirds +0.18 / +0.08 / +0.37 %; worst 20-update window +1.68 %; interrupts 50 a second in both; hook time 3.7-3.9 ms an update. Lockstep ends at update 86-215 (the game's random numbers part, Open) |
+| Pace, JNext 1.1.104 (the meter in lockstep, probe 0x9CD2, sector 1; both builds from the start at 39000) | final build e8ea6591, seeds 1 / 2 / 3: +0.04 / +0.02 / +0.08 % over 100 / 200 / 80 updates; busy thirds +0.26 / +0.07 / +0.37 %; worst 20-update window +0.37 %; interrupts 50 a second in both; hook time 4.3-4.4 ms an update (6.6-7.8 % of the time). Lockstep ends at update 88-217 (the game's random numbers part, Open). The build before the dash map (b933164f): +0.03 / +0.19 / +0.09 % |
 | Recolour | empty map and full map recolour into each other's builds byte for byte (also the selftest's guard); an unchanged painting gives the build back |
-| .nxc 1.0 | 34,494 bytes, MD5 9c291095ca1e44c23df5bc04944842bc (~/nxc-test/Dan Dare 1.0 test): two targets, the TOSEC .z80 (b9326752) and .tzx (28e10ee8), each rebuilding the loading variant cbcaa073 exactly; build_screen nex; ZXDB 1235; four trainers, 4 bytes; the clash fix off gives the TOSEC .z80 back byte for byte |
+| .nxc 1.0 | 34,686 bytes, MD5 3f00fdda7a71c4953b3323a4a4bc20dd (~/nxc-test/Dan Dare 1.0 test): two targets, the TOSEC .z80 (b9326752) and .tzx (28e10ee8), each rebuilding the loading variant cbcaa073 exactly; build_screen nex; ZXDB 1235; four trainers, 4 bytes; the clash fix off gives the TOSEC .z80 back byte for byte |
 | OverSpec from the .nxc menu (the .tzx beside it) | menu, all four trainers on, the loading picture while patching, the game's title at once, play; trainer bytes, sites and energy 12 (full) read back |
 | Preview reel | ~/.local/share/overspec/previews/1235.rzx (ZXDB 1235): dandare_mekon.rzx frames 0-1,000 (the Mekon); decoded by OverSpec's preview worker (the range looped three times over) |
 
@@ -147,7 +147,7 @@ Open: see "Open"
 ## DMA / DDMA (CLAUDE.md rule)
 Not used. A figure's patterns are built byte by byte from the colour table with the masked columns zeroed and sent
 with OUTINB (768 bytes at 28 MHz, about 0.4 ms); a DMA burst would need a staging copy first and save little. The hook
-time is 3.7-3.9 ms an update (6-7 % of the time) and the pace within 0.4 % of the original's (Results): no gain worth
+time is 4.3-4.4 ms an update (7-8 % of the time) and the pace within 0.4 % of the original's (Results): no gain worth
 a core gate or a no-blitter route.
 
 ## Hardware checklist (owner's KS3)
@@ -157,7 +157,7 @@ a core gate or a no-blitter route.
    colours where figures pass; figures go behind the pillars as in the original.
 3. Bullets (dashes) and the wall guns' shots as sprites; two shots from one gun follow each other as the original
    shows them (the second wipes the first).
-4. The game's speed against the original (pace +0.03 to +0.19 % in JNext); no flicker or tearing on the figures.
+4. The game's speed against the original (pace +0.02 to +0.08 % in JNext); no flicker or tearing on the figures.
 5. A screen change (lift, door, new room), the panel messages, "Dan falls unconscious" (the fade): no sprites left
    behind.
 6. A dirty start: after another program left sprites or Layer 2 on (the setup hides all 128 sprites).
