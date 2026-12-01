@@ -4,14 +4,13 @@ Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.
 
 ## Next session
 
-Stage: 4 (hardware + colour rounds)   State: 1.0 with the music fix, verified and stamped 2026-11-30; test copy rebuilt
+Stage: 4 (hardware + colour rounds)   State: 1.0 with the approved colours and Enhanced, stamped 2026-11-30; test copy rebuilt
 Inputs: reference-local/rick_dangerous_2 (the Micro Style TAP = the .nxc target, Side A / B TZX = the original tape,
 rick_dangerous_2_start.z80 = the original tape's handover, rick2-1..5.rzx = the RZX archive's five levels, rick2-gates.rzx =
 machine-played title to GAME OVER and a second game, rick_dangerous_2-checked.pok)
 Branch: add-rick-dangerous-2 (base 7940c27a; this work uncommitted, for the maintainer to commit)
 Checks: "Status" below
-Pending: the owner's test of the rebuilt copy; the Amiga colour table as default and the Enhanced line (approved
-2026-11-30: ~/nxc-test/Rick Dangerous 2 colours/Amiga); levels 2-5 pace ("Open")
+Pending: the owner's test of the rebuilt copy; level 3 pace and the lightning screen in OverSpec ("Open")
 Read: this file, docs/records/rick_dangerous_2.json, nexclash/rick_dangerous_2.py (module docstring)
 Open: listed under "Open"
 
@@ -36,20 +35,14 @@ Open: listed under "Open"
   recordings match the TZX in both levels, so the .nxc takes the levels from the TAP and those 72 bytes as its own.
 - The recordings were made on a hacked copy (a trainer BASIC, cheats answered no; another level loader at
   0x846A-0x8510); the game's code is otherwise the original's (rick2-1's start against it after 300 frames).
-- Every recording replays in step to its end (C replay: 26,685, 24,380, 11,739, 20,126, 26,258 frames; no desync). The
-  five are one session: each ends inside the load of the next level and the next starts at STOP TAPE AND PRESS FIRE
-  (end n against start n + 1: only the input byte 0x7253 and that loader's header buffer differ). rick2-5 ends at the
-  ending text.
-- Survey (survey-full/rick2-N, the run folder): 128K, IM 2 (handler 0xFEFE), interrupts on; coverage gate OK in all
-  five; an unknown engine (Rick Dangerous's renderer, below).
-- Multiload: yes. 0x7CC5 compares the level wanted (0x7EF1) with the level block in memory (0xC20C); a different one is
-  loaded by 0x840C: screen clear, START TAPE ON SIDE TWO, the load (custom loader 0x8479, 21,760 bytes at 0xA800), the
-  block's number checked (a wrong one: load the next), STOP TAPE AND PRESS FIRE, a wait for fire. The main block holds
-  level 1, so a game from level 1 loads nothing; a level end loads the next.
+- Every recording replays in step to its end. The five are one session: each ends inside the next level's load and
+  the next starts at STOP TAPE AND PRESS FIRE. rick2-5 ends at the ending text.
+- Survey: 128K, IM 2 (handler 0xFEFE), interrupts on; coverage gate OK in all five; an unknown engine.
+- Multiload: 0x7CC5 compares the level wanted (0x7EF1) with the block in memory (0xC20C); another is loaded by 0x840C
+  (clear, START TAPE ON SIDE TWO, load at 0xA800, number checked, STOP TAPE AND PRESS FIRE, a wait for fire). The main
+  block holds level 1.
 - Loading screen: the TAP's 6,912-byte block (offset 642): the .nxc shows it from the player's own file (build_screen).
-- Plain conversion: rick_dangerous_2.nex from the start; boots to the loading screen, then the title.
-- No high-score table: the game has no name entry or score table (no such text or routine); after GAME OVER it returns
-  to the title.
+- No high-score table; after GAME OVER the title.
 - The game never reads R (no LD A,R in the main block, the levels or bank 6) and never reads the screen.
 
 ## Engine
@@ -57,7 +50,7 @@ Open: listed under "Open"
 - Main loop 0x7D2D: input, 0x865D object logic, 0x85FA the figure walk, 0x7A53 a wait for 2 interrupts since the last
   update, 0x76D4 the copier; room changes 0x78A5 (down) and 0x7905 (up). Interrupt handler 0xFEFE: a frame counter
   (0x7A60), music (bank 6), input.
-- Rick Dangerous's renderer at other addresses (1,487 bytes shared in runs of 10 or more): tile map 0x6B00 (screen 0x6C00-0x6EFF), dirty map = tile - 0x500
+- Rick Dangerous's renderer at other addresses: tile map 0x6B00 (screen 0x6C00-0x6EFF), dirty map = tile - 0x500
   (screen 0x6700-0x69FF; 0 clean, 1 restore from the tile, 2 or more a composite), tile flags 0xA800 + tile (bit 7:
   foreground), tile graphics 0xA900, tile attributes 0xB100, composite cells 0x5DF0 + 8 x index (counter 0x77B0, 2 at
   each update).
@@ -68,9 +61,8 @@ Open: listed under "Open"
   count then 6 bytes a row; slots 0-26 are the same in every level (Rick 0-16, his shot 17, the bomb 18-19, the blast
   20-24, objects 25-26).
 - Copier 0x76D4: rows 1-23 (row 0 is the HUD, never copied); every composite copied and marked 1, every 1 restored.
-- Room change: the walk, 0x786B marks cells 2, 6 and 8 rows on as 1, three passes of 0x77B1 show the dirty and tile maps
-  moved 2, 6 then 8 rows (DE, HL), the camera 8 rows, the objects 64 pixels, the walk and 0x76D4 again. 0x77B1
-  rewrites only cells with a composite or a changed tile: earlier pictures' figure pixels stay in the others.
+- Room change: 0x786B marks cells 2, 6 and 8 rows on as 1, three passes of 0x77B1 show the maps moved 2, 6 then 8
+  rows (DE, HL), then the walk and 0x76D4 again. 0x77B1 rewrites only cells with a composite or a changed tile.
 - Life lost: 0x8A2D (lives 0x8B3B); GAME OVER 0x7E1E: music, the dirty map cleared (0x7E2C CALL 0x8985), a box drawn
   over the play area, the last figures left frozen in the ULA around it, a wait, the title.
 - Death routine 0x93D0 (dying flag 0x9B9C): from enemies 0x8C67, moving objects 0xA475, bomb blasts 0x93B4 and three
@@ -81,19 +73,19 @@ Open: listed under "Open"
 
 - Every figure the walk draws is a hardware sprite: Rick, enemies, shots, the bomb, blasts, traps, lifts and objects.
   Scenery, HUD and text stay on the ULA.
-- Colour: every figure kind its own colour (the 2026-11-29 rule): a table by level and graphics slot (nexclash/
-  rick_dangerous_2.py COLOURS: PALETTE, WALKERS). A PROPOSAL, built in: Rick khaki, his shot yellow, the bomb red, blasts
-  orange, the objects of every level cyan, each level's walkers and objects a colour of their own ("Figure colours").
-  Black lines: the mask's cleared pixels are opaque black. No outline.
+- Colour: every figure kind its own colour (the 2026-11-29 rule): banks by level and graphics slot (COLTAB, WALKERS);
+  the colours are data, docs/profiles/rick_dangerous_2_palette.json: the owner's approved table (2026-11-30, from the
+  Amiga game; "Figure colours"). Black lines: the mask's cleared pixels are opaque black. No outline.
+- Enhanced colours (approved by the owner 2026-11-30, used as painted): the menu line "Enhanced colours", off by
+  default; every figure pixel in the painting's colour (docs/profiles/rick_dangerous_2_enhanced.json, 7,410 graphics
+  bytes, one 16-colour palette).
 - Depth: the game's own rule, cell by cell: the sprite pixels in a cell the copier does not show (a foreground tile, row
   0) are cleared; later objects over earlier ones (sprite 51 on top).
 - Multiload: the five level blocks in banks 16-22 (from the tape); the level loader's CALL serves the level from memory
   with no tape messages and no wait for fire (the 2026-11-29 rule).
-- GAME OVER: every figure hidden while the box is up (default 5; Rick Dangerous's choice). The original leaves the last
-  figures frozen around the box.
+- GAME OVER: every figure hidden while the box is up (default 5; Rick Dangerous's choice).
 - Timing: the game's own code keeps running with its own T-states; DivMMC automap off, 128 sprites cleared at the start.
   Trainers off by default.
-- Enhanced colours: a later round (no colour sheet or recolour yet: open).
 
 ## Design (asm/rick_dangerous_2_hooks.asm, nexclash/rick_dangerous_2.py)
 
@@ -105,10 +97,15 @@ Open: listed under "Open"
   list 3-6, 0x7B8F list 7-12; the cells that got a composite) runs at the next flush: each hook using records flushes.
 - 0x7D82 (LD A,(0x7A76), the main loop right after the walk) -> JP e_pr: the queue flushed, each record derived: the cells the copier will
   show (row 0 and off-screen cells clipped too), the colour (the table by level and graphics slot), a check cell, and
-  the 32 x 32 4-bit image: built from the graphics (first row and count from the slot's header; rows of no shown
-  cell left blank, mixed rows masked by per-cell-row keep-masks) into the pattern half its sprites do not show,
-  unless that half holds the same key (graphics, mirror, clipping, level). A record whose inputs and window equal its
-  last derive's is kept as it is. This runs before the game's wait for its interrupts, which absorbs it.
+  the 4-bit image into the pattern half its sprites do not show, unless that half holds the same key (graphics,
+  mirror, clipping, level). Images: a graphics slot's whole image (21 rows from the slot's header; Enhanced: the kind's
+  pen, then the painted pixels) is built once a level into its cache entry (Next pages 52-60, 136 entries of 512
+  bytes, flags in the state page); a clipped figure's copy is masked per cell row (rows of no shown cell cleared,
+  mixed rows ANDed with keep-masks); uploads by DMA (424 bytes, not in lines 246-255: the frame interrupt at 248 would
+  outlast the transfer's bus hold), else OTIR. The cache and table pages go in MMU slot 0 with interrupts on; the
+  handler's 7FFD writes put the ROM back there, so each piece of slot 0 work (paint's table reads, copied to the state
+  page first; the copy into the cache; the upload from it) runs again when the handler's counter 0x7A60 moved during
+  it. A record whose inputs and window equal its last derive's is kept.
 - 0x7D8B (CALL 0x7A53, the main loop's wait for 2 interrupts) -> CALL e_wt: the loop's LD A,(0x7A60) made JP e_wl.
   With one interrupt left (none: late, at once) e_wl commits in the bottom border (NR 0x1E/0x1F lines 192-246),
   interrupts on, then puts the LD back; the copier after the wait (0x7D8E) runs unhooked. The commit: a figure whose
@@ -124,11 +121,16 @@ Open: listed under "Open"
 - Interrupts: the game paces itself by counting interrupts (0x7A53), holds them off 16% of the time, and plays the AY
   music from the interrupt; on busy screens its draws' interrupts-off windows swallow frame interrupts. Hook time
   before those windows moves which ones (the owner heard the music lag): the draws only queue and the commit is in
-  the wait. The copier, prepare, room-pass and wait hooks keep the caller's interrupts (iffon; e_wl never disables
-  them); the clear, game over and level hooks keep them off (short or rare).
-- DMA / DDMA (docs/DDMA.md): evaluated, not used: 336 bytes a new image by OTIR, the level copy (21,760 bytes, about
-  16 ms once a level) by LDIR at 28 MHz; the pace gate passed with CPU uploads; a DMA upload is open.
-- Memory: code and the colour table in alt ROM images 0 and 1 from 0x2800 (to 0x34AD; tables 0x2000-0x27FF); state,
+  the wait. The copier, prepare, room-pass and wait hooks keep the caller's interrupts; the clear, game over and
+  level hooks keep them off (short or rare).
+- DMA (docs/DDMA.md): ordinary zxnDMA for the uploads (no 2D need), gated by the set-up: legacy interrupts (NR 0xC0
+  bit 0 clear) and core 3.0 or later, else OTIR; the verifier models it (nexclash/dma.py), a unit case per state
+  compares it with OTIR. The level copy (21,760 bytes once a level) stays LDIR.
+- Enhanced tables: pages 46-51 (banks 23-25, empty in the default build): a flag, each bank's pen, an index by
+  level and slot, each painted slot's graphics bytes (row, column, 8 colours); the set-up's palette (bank 10) is the
+  painting's 16 in every bank. recolour (RECOLOUR) splices exactly these: the Enhanced build and the default turn
+  into each other byte for byte.
+- Memory: code and the colour table in alt ROM images 0 and 1 from 0x2800 (to 0x388F; tables 0x2000-0x27FF); state,
   stack, the pattern buffer and the kept derives in Next page 26 at MMU slot 2 while a hook runs (the handler never
   touches slot 2; the graphics at 0xC26D-0xE3ED stay in slots 6 / 7); the caller's CPU speed kept. Start-up tail at
   0x5D20 (0x5B00-0x5DFF never touched); printer buffer kept.
@@ -154,67 +156,61 @@ in the unconverted game from level 1's start (gates recording, frame 1,180; chea
 
 | Trainer | Code (archive address) | Check in play |
 |---|---|---|
-| Infinite lives | 0x8A30 DEC A -> NOP before LD (0x8B3B),A (35376) | holding right + up 3,000 frames: 10 deaths, lives stay 6 (without: 6 deaths, GAME OVER at 1,744) |
-| Infinite ammo | 0x86ED, 0x959F DEC A -> NOP before LD (0x8B3C),A (34541, 38303) | fire + up 1,200 frames: 6 stays 6 (without: 5) |
-| Infinite bombs | 0x870E, 0x9B41 DEC A -> NOP before LD (0x8B3D),A (34574, 39745) | fire + down every 60 frames: 6 stays 6 (without: 5) |
-| 255 ammo and bombs | 0x7CF3: the level start's LD A,6 -> 255 (31987) | a new game: 255 and 255 (each life restart sets 6 again: 0x8A3F) |
-| Immune to enemies | 0x8C67 CALL 0x93D0 -> LD A,(nn) (35943) | with the other three immunities on: the walk's enemy deaths stop |
+| Infinite lives | 0x8A30 DEC A -> NOP (35376) | 3,000 frames right + up: 10 deaths, lives stay 6 (without: GAME OVER) |
+| Infinite ammo | 0x86ED, 0x959F DEC A -> NOP (34541, 38303) | fire + up 1,200 frames: 6 stays 6 |
+| Infinite bombs | 0x870E, 0x9B41 DEC A -> NOP (34574, 39745) | fire + down every 60 frames: 6 stays 6 |
+| 255 ammo and bombs | 0x7CF3 LD A,6 -> 255 (31987) | a new game: 255 and 255 (a life restart sets 6: 0x8A3F) |
+| Immune to enemies | 0x8C67 CALL 0x93D0 -> LD A,(nn) (35943) | with the other immunities on: no enemy deaths |
 | Immune to moving objects | 0xA475 CALL C,0x93D0 -> LD A,(nn) (42101) | the same for moving objects |
-| Immune to bomb blasts | 0x93B4 JP C,0x93D0 -> LD A,(nn) (37812) | fire + down every 60 frames, 1,500 frames: 6 deaths and GAME OVER without, 0 with it (enemy and moving-object immunities alone: 6) |
-| Immunity (new) | 0x93D0 LD A,(0x9B9C) -> RET: the death routine returns at once | the walk: 0 deaths (each archive immunity alone: 6 deaths, GAME OVER); covers the three deadly-tile deaths no archive POKE covers |
+| Immune to bomb blasts | 0x93B4 JP C,0x93D0 -> LD A,(nn) (37812) | own bombs, 1,500 frames: 6 deaths without, 0 with |
+| Immunity (new) | 0x93D0 LD A,(0x9B9C) -> RET | 0 deaths; also the three deadly-tile deaths no archive POKE covers |
 
-All 256 combinations ran 3,000 frames from level 1's start (main loop kept running); from the .nxc each differs from
-the bare build only in its trainer bytes. Dropped: Lives = 255 (0x7CC1): the level start adds a life up to six
-(0x7CE6), so 255 wraps to 0 lives (seen in play); Infinite lives covers it.
+All 256 combinations ran 3,000 frames from level 1's start; from the .nxc each differs from the bare build only in
+its trainer bytes. Dropped: Lives = 255 (0x7CC1): the level start's extra life (0x7CE6) wraps it to 0 (seen in play).
 
 ## Figure colours
 
-A proposal, built in (PALETTE, WALKERS in the module): Rick khaki, his shot yellow, the bomb red, blasts orange, the
-objects every level has cyan, each level's walkers and objects a colour of their own. The original's inks per kind
-(census of six recordings) beside each: ~/nxc-test/Rick Dangerous 2 colours. Kinds come from the game's own lists.
+The owner's approved colours (2026-11-30), from the Amiga game: Rick peach F1, his shot blue 33, the bomb silver 92,
+blasts orange CC (the same in Rick Dangerous 1.1), each level's walkers and objects a shade of their own
+(~/nxc-test/Rick Dangerous 2 colours/Amiga: colour_diff.txt, the painting and its layout). Sheets: `sheets()` writes
+both from the level blocks; `nexclash.py recolour BUILD PAINTED.png` reads one back (identity: the level blocks' MD5s).
 
 ## Status
 
-Rick Dangerous 2 1.0, rebuilt 2026-11-30 with the music fix: plain ec9e41fd3bc47d8adb62816261acdf76, sprites
-6de819ff3cb6e4ec005b660a1ed623fb (after automap off; verified and stamped). `Rick Dangerous 2.nxc` (31,377 bytes, MD5
-5fb84ac033cc717cf14a99128dda91e2) against the Micro Style TAP; test copy ~/nxc-test/Rick Dangerous 2 1.0 test. Attract
-reel ~/.local/share/overspec/previews/4137.rzx (not yet looked at).
+Rick Dangerous 2 1.0, rebuilt 2026-11-30 (the approved colours, Enhanced, images once a level, DMA uploads): plain
+ec9e41fd3bc47d8adb62816261acdf76, sprites 8b05f13d28238ba4131551de0d67adec, Enhanced 132f715d8eb5b37ba24824a7415bb6fc
+(after automap off; stamped). Test copy ~/nxc-test/Rick Dangerous 2 1.0 test.
 
 | Check | Result |
 |---|---|
-| Boot (Next model, with and without NEXLOAD) | plain and sprites: registers, banks, RAM, MMU, paging, $8C, alt images, level banks: OK |
-| Lockstep replay, six recordings | 113,127 frames IDENTICAL (rick2-1..4 to their tape loads, rick2-5 to the ending, the gates recording): 172,474 draws (80,685 clipped), 40,633 copies + 639 room passes, 167,408 figures shown, 45,227,202 sprite and 21,943,603 ULA pixels against the original (fewer than 1.0's: no picture in the main loop's wait); no draw store wrote. Allowed (counted): stack bytes below SP, A / F mid-routine, 72 hook pushes below the entry SP, 223 figures the dirty-map reset hides; pixel allowances (earlier pictures, GAME OVER, wrapped column) inside the picture checks |
-| No tape (level n's end against level n + 1's start) | 4 of 4 PASS: the served block is the tape's; RAM equal but the input byte, the tape message, dead stack, the recordings' loader workspace |
-| Unit cases | every site at the four CPU speeds (100), the dirty-map reset (3), the screen clear after shown figures (3, 8 sprites), the level server for each level at two speeds (10, 40 sprites): PASS |
-| Negative controls | 11 of 11 detected (draw stores kept, commit silent, no clipping, mirror ignored, one colour, cache never misses, speed not given back, room pass not followed, row 0 not clipped; screen clear and level server by unit cases) |
-| Lightning screen, OverSpec headless (frame-keyed play; interrupts = handler hits, AY by frame = its sound export) | standing under the bolts 1,501 frames: interrupts 1,501 / 1,501, AY 11.00 / 11.00 a frame (1.0: 1,494); walking into them: 1,476 / 1,474 (1.0: 1,463) |
-| JNext pace (600 updates, lockstep, keyboard play on that screen, control: the build with no sites) | +0.41% all, +0.37% quiet, +0.19% busy, worst window +5.0%; interrupts 44.12 / 44.15 a second, AY 485 / 486; an interrupt lost in the same updates 564 of 586 (153 / 152 lost; 1.0: 516, 174); longest gap 40 ms both in play, 61 / 81 ms in a death; hooks 4.73 ms an update (1.0: +1.89%, 2.97 ms) |
-| Levels 2-5, JNext pace from frame 2,000 of each recording (Sinclair keys) | in lockstep 34-357 updates (input is read by the interrupt handler); L3 +6.0% (1.0 +5.1%), L4 -3.5% (40 updates), L5 -0.1% (1.0 +5.7%); interrupts L3 34.5 / 33.4, L4 38.7 / 40.2, L5 38.7 / 39.8 a second; longest gap equal (L4 1.0: 81 / 61 ms): "Open" |
-| Soak 15 min (OverSpec, random play, a new game every 900 frames) | no freeze: updates every minute, 15 different pictures, as the original |
-| JNext flicker, frames 2100-2399 | no out-of-step picture, vanished figure or transient; 148 updates as the original (1.0: 137) |
-| .nxc | bare apply to the TAP = the sprite build (start and levels from the tape, 552 + 72 bytes carried); 256 trainer combinations differ only at their bytes |
+| Boot (Next model, with and without NEXLOAD) | plain, sprites and Enhanced: registers, banks, RAM, MMU, paging, $8C, alt images, level and table banks: OK |
+| Lockstep replay, six recordings, both modes | 113,127 frames IDENTICAL each (rick2-1..4 to their tape loads, rick2-5 to the ending, the gates recording): 172,474 draws, 40,633 copies + 639 room passes, 167,408 figures shown, 45,227,202 sprite pixels against the original; Enhanced: all of them in their painted colours; no draw store wrote. Allowed (counted): stack bytes below SP, A / F mid-routine, hook pushes below the entry SP, figures the dirty-map reset hides; pixel allowances (earlier pictures, GAME OVER, wrapped column) |
+| No tape | 4 of 4 PASS: the served block is the tape's; RAM equal but the input byte, the tape message, dead stack |
+| Unit cases, both modes | every site at the four CPU speeds (100), DMA = OTIR (3), a warm cache = a cold one (3), an interrupt inside the slot 0 work (48), the dirty-map reset (3), the screen clear (3), the level server for each level (10): PASS |
+| Negative controls | 15 of 15 (draw stores kept, commit silent, no clipping, cache never builds, no redo after an interrupt, DMA stops at 256 bytes, mirror ignored, one colour, key cache never misses, speed not given back, room pass not followed, row 0 not clipped, painting ignored; screen clear and level server by unit cases) |
+| recolour | the default and the Enhanced build turn into each other byte for byte (banks 10, 23-25); the approved sheet's identity validates |
+| Lightning screen, OverSpec (frame-keyed; interrupts = handler hits, AY = its sound export) | under the bolts, 1,501 frames in 48 phases (level start x walk): original 1,501 in all; 1.0 loses 14-15 in 6, this build in 10 (one every 65 frames at some of Rick's positions; JNext: none in 8); walking into them 1,476 / 1,480 / 1,482 (original / default / Enhanced) |
+| JNext pace vs no sites, 600 updates in lockstep or (n); default / Enhanced / 1.0, same start | L1 (title) -0.33% / +0.02% / +0.41%; L2 from frame 11,000 +3.31% / +3.37% / +3.25% (560), 14,000 +0.90% / +0.86% / +2.18% (40); L3-5 from 2,000: L3 +4.81% / +4.40% (320) / +6.01% (300), L4 -0.89% / -1.78% / -3.52% (40), L5 +0.33% / +0.72% / -0.12% (340); hook time 11-21% below 1.0's |
+| Soak 15 min (OverSpec), flicker frames 2100-2399 (JNext), both modes | no freeze, 15 different pictures as the original; no out-of-step picture, 147 / 148 updates (original 148) |
 
 ## Open
 
-- The owner's figure colours (the proposal is built in) and colour sheets + recolour (Enhanced round).
 - Physical Spectrum Next.
-- A tile-only immunity: no deadly-tile death happened in 35 scenes of the recordings with the three archive immunities
-  on, so only the complete Immunity is offered.
-- Levels 2-5 (busy): the original often reaches its wait with no frame left, so the hooks' image work (about 6 ms
-  an update: build 40%, upload 10%, derive and record 35%) cannot hide there; the same interrupts are lost only in
-  part (the games part within 36-360 updates: input is read by the interrupt handler). Pace L3 +6.0%, L5 -0.1%
-  (1.0: +5.1%, +5.7%). Fix to try: images kept per graphics slot (built once a level), DMA uploads.
+- A tile-only immunity: no deadly-tile death in 35 scenes of the recordings, so only the complete Immunity is offered.
+- Levels 2-5: the original loses 20-33% of its frame interrupts (no frame to spare): L2 +3.3%, L3 +4.8% (1.0: +3.3%,
+  +6.0%); derive and record are most of the hook time; a tighter derive is next.
+- Under the lightning (OverSpec only): one interrupt in 65 frames lost at some of Rick's positions, 1.0 too (fewer
+  phases); the original never. Not found yet: the hook work there equals 1.0's (OverSpec profile).
 - The nxc repo's Z80 loader harness was not run (no `z80` package here); the .nxc was checked by applying it.
-- The OverSpec attract reel (ZXDB 4137) is not yet looked at by eye.
+- The OverSpec attract reel (ZXDB 4137, ~/.local/share/overspec/previews/4137.rzx) is not yet looked at by eye.
 
 ## Hardware checklist
 
 Start "Rick Dangerous 2.nxc" with the TAP beside it; the loading screen shows while it patches. 1 keyboard (Z / X left /
 right, O up, K down, Enter or Space fire; fire + up shoots, fire + down drops a bomb), 0 START GAME, 1-4 the level.
-Check: figures in their colours on every kind of scenery, black lines kept; figures cut at foreground tiles as in
-the original; the music on the lightning screen (no lag); a room change both ways (the scroll in three steps) with figures on the screen; shots,
-bombs, blasts; a level end straight into the next level (no START / STOP TAPE, no fire wait); a lost life; GAME OVER (the
-box with no figures over it) and a new game; the music and effects (AY); each trainer alone and all together.
+Check: figures in their colours (and Enhanced) on all scenery, black lines kept, cut at foreground tiles; the music on
+the lightning screen; a room change both ways with figures; shots, bombs, blasts; a level end straight into the next
+(no tape messages, no fire wait); a lost life; GAME OVER (no figures over the box), a new game; each trainer.
 
 ## Lessons
 
@@ -226,16 +222,14 @@ box with no figures over it) and a new game; the music and effects (AY); each tr
 - [kb lesson.interrupts-taken-is-a-pace: a game that holds interrupts off 16% of the time] Its own draws lose 6 of 50
   frame interrupts a second on the lightning screen, and the AY music runs from them. 1.0's commit after the wait and
   its records in the walk (about 30,000 28 MHz cycles before the walk's interrupts-off draws) moved which interrupts
-  were lost: the owner heard the music lag (JNext: 174 lost against 152, 516 of 587 updates alike; OverSpec 394 of
-  401 taken against 400). The commit moved into the wait (bottom border) and the draws only queued: 153 / 152,
-  564 of 586 alike, OverSpec 400 / 400, pace +0.41% (demonstrated). Count lost interrupts per update against the
-  original, not only the pace.
+  were lost: the owner heard the music lag (JNext: 174 lost against 152). The commit moved into the wait and the
+  draws only queued: 153 / 152 (demonstrated). Count lost interrupts per update against the original, not only the
+  pace, and over many phases (the 2026-11-30 OverSpec scan).
 - [kb lesson.disable-layers-on-nonplay-screens: GAME OVER box] The original leaves its last figures frozen around the
   GAME OVER box (it clears the dirty map, then draws the box); the build hides them (demonstrated: the gates
   recording; the verify allows differences only inside those figures' boxes).
 - [local: the original leaves figure pixels behind] After a room pass; stamping each original screen write with its
   copy separates them from a missing sprite.
-- [local: a figure's column past the right edge] The original puts it on the next row's left edge (rick2-5).
 - [doc docs/LEARNINGS.md §2.3 Our toolkit (nexclash) and host tools] A hook state page in MMU slot 0 or 1 needs the
   writable simulator in the verifier: the commit loop's counter stayed 0 and the hook never returned (observed).
 - [local: unit states with nothing shown prove nothing] The first commit states had no figure, so the hide cases hid
@@ -244,6 +238,11 @@ box with no figures over it) and a new game; the music and effects (AY); each tr
   recording made from the start by searching, per life, the hold that loses it soonest reached GAME OVER and a
   second game and found the frozen-figures box (demonstrated).
 - [local: rows not built still advance the graphics] One build read row 0 for row 18 (pictures caught it).
+- [card optimise.pattern-cache §Evidence] Per-slot whole images in Next RAM (clipping on a copy) cut
+  the hook time an update by 11-21% against 1.0 (JNext pace, same starts, all five levels).
+- [doc docs/NEXT_REGISTERS.md §Ports] The cache in MMU slot 0 with interrupts on:
+  the handler's 7FFD write put the ROM there mid-paint and painted ROM bytes under figures (seen in OverSpec only:
+  the lockstep never lands an interrupt inside a hook). Now redone on the frame counter; a unit case injects it.
 
 ## Friction
 
@@ -252,7 +251,8 @@ box with no figures over it) and a new game; the music and effects (AY); each tr
 - environment: [local: Python 3.14's process pool start method re-imports a script: the engine's pool uses fork]
 - hand-rolled: [local: the TAP-target .nxc by a run-folder script (release.py), as docs/NXC_PATCHES.md describes]
 - scratch: [none: run-folder scripts stay as evidence, OverSpec ones (osbolt, oscount, ossoak) too]
-- environment: [backlog C2 #1] OverSpec scenarios key input to frames, not game updates: pace stayed on JNext
+- environment: [backlog C2 #1] OverSpec scenarios key input to frames, not updates, and save no text answer: pace
+  and pattern dumps stayed on JNext
 
 ## Technique use
 
@@ -261,6 +261,8 @@ box with no figures over it) and a new game; the music and effects (AY); each tr
 - patch.restore-speed: used: every hook keeps the caller's NR 7 (units at the four speeds, a negative control).
 - patch.iff-safe-read: used: the copier, room pass, clear, level and game over hooks save IFF.
 - verify.update-locked-pace: used: probe 0x7D8E, keyboard play, 600 updates; lost interrupts compared per update.
+- optimise.pattern-cache: used: images built once a level per slot (Next pages 52-60), DMA uploads.
+- patch.runtime-colour-map: used: the Enhanced override tables, applied when a cache entry is built.
 
 ## Stage log
 
@@ -268,3 +270,6 @@ box with no figures over it) and a new game; the music and effects (AY); each tr
   (standing decisions applied; colours a proposal). Most time went to pace (interrupts lost to the game's own DI windows).
 - 2026-11-30, the owner's music lag on the lightning screen: lost interrupts per update compared (JNext, OverSpec);
   the commit moved into the wait, the draws queued; re-verified, test copy rebuilt. About 3 hours.
+- 2026-11-30, the approved colours (data files), the Enhanced line from the approved painting, the image cache and DMA
+  uploads, pace on all five levels in both modes; OverSpec showed the slot 0 fault (fixed); both modes verified and
+  stamped. About 5 hours.

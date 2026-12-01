@@ -85,14 +85,20 @@
   "dizzy6",
   "hooklib",
   "z80n",
-  "simrun"
+  "simrun",
+  "dma",
+  "recolour",
+  "coloursheet",
+  "master_palette"
  ],
  "own_modules": [
   "rick_dangerous_2"
  ],
  "data": [
   "docs/profiles/rick_dangerous_2.json",
-  "asm/rick_dangerous_2_hooks.asm"
+  "asm/rick_dangerous_2_hooks.asm",
+  "docs/profiles/rick_dangerous_2_palette.json",
+  "docs/profiles/rick_dangerous_2_enhanced.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -119,7 +125,7 @@
   ],
   "auto_record": false,
   "minutes": 20,
-  "note": "Lockstep replay of the original and the patched machine up to each recording's level load (hook fetches uncounted): every register but R / T and all RAM but the screen bitmap and the composite cells at every frame end; at every copier return and every second frame end the original's screen bitmap against the patched ULA under the sprites, every figure in its model colour; allowed with counts: the GAME OVER box's frozen figures, earlier pictures' pixels no copy rewrote (screen writes stamped by copy), columns wrapped to the left edge. The level loads without the tape: each recording's end against the next one's start. Units at the four CPU speeds, the dirty-map reset, the screen clear and the level server for each level; eleven negative controls."
+  "note": "Lockstep replay of the original and the patched machine up to each recording's level load (hook fetches uncounted): every register but R / T and all RAM but the screen bitmap and the composite cells at every frame end; at every copier return and every second frame end the original's screen bitmap against the patched ULA under the sprites, every figure in its model colour; allowed with counts: the GAME OVER box's frozen figures, earlier pictures' pixels no copy rewrote (screen writes stamped by copy), columns wrapped to the left edge. The level loads without the tape: each recording's end against the next one's start. Units at the four CPU speeds, DMA = OTIR, a warm cache = a cold one, a frame interrupt (counter step and its 7FFD write) inside the slot 0 work, the dirty-map reset, the screen clear and the level server for each level; fifteen negative controls; both modes (default and Enhanced)."
  },
  "outputs": {
   "plain": {
@@ -128,17 +134,21 @@
   },
   "sprites": {
    "file": "rick_dangerous_2_sprites.nex",
-   "md5": "6de819ff3cb6e4ec005b660a1ed623fb"
+   "md5": "8b05f13d28238ba4131551de0d67adec"
+  },
+  "enhanced": {
+   "file": "rick_dangerous_2_enhanced.nex",
+   "md5": "132f715d8eb5b37ba24824a7415bb6fc"
   }
  },
  "repro": [],
  "status": {
   "title": "Rick Dangerous 2",
   "engine_col": "rick_dangerous_2 (rick_dangerous_2.md)",
-  "build": "Rick Dangerous 2 1.0 (TAP target): every figure a 4-bit sprite in its kind's colour (a proposal), black lines, cut at foreground tiles and the HUD row as the game does; the five levels from memory, no tape messages",
-  "software": "Lockstep replay of six recordings (113,127 frames: the five levels to their tape loads and a game played to GAME OVER and a new game): registers, RAM and every picture; 64,697,359 sprite pixels against the original; the four level loads without the tape equal the original's after the player's fire; 11 negative controls detected; JNext pace +1.89% over 600 updates in lockstep, soak and flicker clean; 8 trainers checked in play, 256 combinations",
+  "build": "Rick Dangerous 2 1.0 (TAP target): every figure a 4-bit sprite in its kind's colour (the owner's approved colours), an Enhanced colours line (the approved painting, off by default), black lines, cut at foreground tiles and the HUD row as the game does; images built once a level; the five levels from memory, no tape messages",
+  "software": "Lockstep replay of six recordings in both modes (113,127 frames each: the five levels to their tape loads and a game played to GAME OVER and a new game): registers, RAM and every picture; 45,227,202 sprite pixels against the original, in Enhanced each in its painted colour; the four level loads without the tape equal the original's; 15 negative controls detected; JNext pace level 1 -0.33% / +0.02%, soak and flicker clean; 8 trainers checked in play, 256 combinations",
   "hardware": "untested",
-  "next": "Test copy with the owner (README.txt there). Open: the owner's figure colours (built in as a proposal); colour sheets; physical Spectrum Next.",
+  "next": "Test copy with the owner (README.txt there). Open: physical Spectrum Next; level 3 pace; OverSpec: interrupts lost under the lightning at some positions.",
   "evidence": {
    "hardware": {
     "level": "none",
@@ -215,6 +225,24 @@
    "revision": 1,
    "target": "JNext frames 2100-2399, keyboard play",
    "phases": []
+  },
+  {
+   "application": "rick_dangerous_2.image-cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "each graphics slot's whole image built once a level into Next RAM (pages 52-60, 136 entries), uploaded from there by DMA or copied and masked when clipped",
+   "phases": [
+    "commit"
+   ]
+  },
+  {
+   "application": "rick_dangerous_2.enhanced",
+   "id": "patch.runtime-colour-map",
+   "revision": 1,
+   "target": "the Enhanced set: override tables in pages 46-51 (banks 23-25) applied when a cache entry is built; the default build carries them empty",
+   "phases": [
+    "entry"
+   ]
   }
  ],
  "results": [
@@ -222,16 +250,16 @@
    "application": "rick_dangerous_2.pace",
    "check": "pace.update-locked",
    "status": "pass",
-   "build": "6de819ff",
-   "scope": "JNext, 600 updates in lockstep against the build with no sites (same boot), keyboard play on level 1 (the lightning screen): +0.41% all, +0.37% quiet third, +0.19% busy third, worst window +5.0% (u241-260); interrupts taken 44.12 / 44.15 a second, AY writes 485 / 486; the same updates lose an interrupt in 564 of 586 (153 / 152 lost); longest gap 40 ms both in play, 61 / 81 ms in a death; levels 2-5 from frame 2,000 of each recording (Sinclair keys) measured, not gated: games/rick_dangerous_2.md#status",
+   "build": "8b05f13d",
+   "scope": "JNext, 600 updates in lockstep against the build with no sites (same boot), keyboard play on level 1 (the lightning screen): default -0.33%, Enhanced (132f715d) +0.02% (1.0: +0.41%); interrupts taken 44.42 / 44.15 a second; levels 2-5 from recording starts (Sinclair keys) measured, not gated (the original loses 20-33% of its interrupts there): games/rick_dangerous_2.md#status",
    "evidence": "games/rick_dangerous_2.md#status"
   },
   {
    "application": "rick_dangerous_2.flicker",
    "check": "display.frame-layer-capture",
    "status": "pass",
-   "build": "6de819ff",
-   "scope": "JNext frames 2100-2399: no out-of-step picture, vanished figure or transient; 15-minute soak: no freeze, loop or crash",
+   "build": "8b05f13d",
+   "scope": "JNext frames 2100-2399, default and Enhanced (132f715d): no out-of-step picture, vanished figure or transient; OverSpec 15-minute soak, both: no freeze, loop or crash",
    "evidence": "games/rick_dangerous_2.md#status"
   }
  ],
@@ -239,8 +267,10 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rick_dangerous_2_hooks.asm": "b3629c10f1cdb745",
-   "docs/profiles/rick_dangerous_2.json": "a5f29f96405faa81",
+   "asm/rick_dangerous_2_hooks.asm": "1350ee666c637478",
+   "docs/profiles/rick_dangerous_2.json": "f0dd5c6907f79709",
+   "docs/profiles/rick_dangerous_2_enhanced.json": "7eca252acccc811b",
+   "docs/profiles/rick_dangerous_2_palette.json": "fdaa2213eeef203f",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -255,13 +285,14 @@
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/master_palette.py": "9a39a8a03ea8367a",
    "nexclash/nextboot.py": "1257e15166935cb1",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/recolour.py": "b97150d677eae013",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
-   "nexclash/rick_dangerous_2.py": "a4f9e2cdf090cb75",
+   "nexclash/rick_dangerous_2.py": "93ec377ecbf3a915",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simrun.py": "b9710e765c351772",
@@ -272,7 +303,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "17464c5b0943a29c",
+   "recipe": "8f27f0b55eaf03c0",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
@@ -281,8 +312,10 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/rick_dangerous_2_hooks.asm": "b3629c10f1cdb745",
-   "docs/profiles/rick_dangerous_2.json": "a5f29f96405faa81",
+   "asm/rick_dangerous_2_hooks.asm": "1350ee666c637478",
+   "docs/profiles/rick_dangerous_2.json": "f0dd5c6907f79709",
+   "docs/profiles/rick_dangerous_2_enhanced.json": "7eca252acccc811b",
+   "docs/profiles/rick_dangerous_2_palette.json": "fdaa2213eeef203f",
    "nexclash.py": "2ac99cf4fa2917e5",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -297,13 +330,14 @@
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
    "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/master_palette.py": "9a39a8a03ea8367a",
    "nexclash/nextboot.py": "1257e15166935cb1",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/recolour.py": "b97150d677eae013",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
-   "nexclash/rick_dangerous_2.py": "a4f9e2cdf090cb75",
+   "nexclash/rick_dangerous_2.py": "93ec377ecbf3a915",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simrun.py": "b9710e765c351772",
@@ -314,7 +348,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "17464c5b0943a29c",
+   "recipe": "8f27f0b55eaf03c0",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"

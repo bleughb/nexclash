@@ -38,7 +38,8 @@
 ; Memory: code in alt ROM images 0 and 1 from 0x2800 (tables 0x2000-0x27FF and the colour table, written by
 ; rick_dangerous_2.py; the game never reads the ROM); state, stack and the pattern buffer in Next page HP at MMU slot 2
 ; while a hook runs (the screen's page; the interrupt handler never touches slot 2; slots 3-7 stay the game's: the
-; graphics are at 0xC26D-0xE3ED); the level server maps the level pages at slot 0. The draw hooks run under the game's
+; graphics are at 0xC26D-0xE3ED); the level server maps the level pages at slot 0 (interrupts off), image the cache
+; and table pages (interrupts on: redone when an interrupt's 7FFD write put the ROM back). The draw hooks run under the game's
 ; own DI; the others save IFF and disable interrupts, and the copier and room-pass hooks turn them back on (when the
 ; caller had them on) for their derive, build and upload.
 
@@ -47,6 +48,9 @@
 HP      EQU 26                  ; state page, MMU slot 2 while a hook runs (the interrupt handler never touches slot 2)
 GP2     EQU 10                  ; the game's page at slot 2 (bank 5 low: the screen)
 LVPAGE  EQU 32                  ; the level blocks, packed: level k at (k - 1) x 21,760 from page 32 (bank 16)
+OVPAGE  EQU 46                  ; 6 pages (banks 23-25): the painting's override tables (the Enhanced set; empty by default)
+CPAGE   EQU 52                  ; 9 pages: the image cache, entry e = slot * 2 + mirror at CPAGE + e / 16, (e AND 15) x 512
+NENT    EQU 136                 ; cache entries: 68 graphics slots x 2 mirrors
 NOBJ    EQU 13
 NSLOT   EQU 68                  ; graphics slots 0xC26D + 128 n, n < 68
 DEFBANK EQU 15                  ; the palette bank of a figure the colour table does not name
@@ -73,6 +77,16 @@ V_QIX   EQU 0x4012              ; (2) record: the queued draw's object (the game
 V_QIY   EQU 0x4014              ; (2) record: its first composite byte (the game's IY)
 V_QN    EQU 0x4016              ; draws queued (QBUF)
 V_QBK   EQU 0x401C              ; (2) record: the queued draw's copy of its block's dirty values
+V_ENT   EQU 0x4011              ; image: the cache entry (graphics slot x 2 + mirror)
+V_DMA   EQU 0x4017              ; 1 = uploads by DMA (the set-up: legacy interrupts, core 3.0 or later); 0 = OTIR
+V_CLEV  EQU 0x403E              ; the level block the cache holds (0: none)
+CFLAG   EQU 0x5000              ; NENT: 1 = the cache entry holds its image for level V_CLEV
+DMAPK   EQU 0x5100              ; the DMA program (memory -> port 0x5B, 424 bytes); the set-up writes it, an upload its source
+V_PX    EQU 0x5200              ; paint: the entry's first pixel (column x 8)
+V_NIB   EQU 0x5201              ; paint: the pixel's colour
+V_PEN   EQU 0x5202              ; paint: the kind's pen (the Enhanced set's body colour)
+V_IC    EQU 0x5203              ; image, paint: the handler's frame counter (0x7A60) when the slot 0 work began
+PLIST   EQU 0x5400              ; paint: the flag, the list's page, then the slot's list (a count, 5 bytes an entry)
 V_FY0   EQU 0x4018              ; clip: first and last figure row and column
 V_FY1   EQU 0x4019
 V_FX0   EQU 0x401A
@@ -1173,8 +1187,7 @@ derive: call setbase
         ex de,hl
         ld bc,8
         ldir                    ; the slot's new key
-        call build
-        jp upload
+        jp image
 
 ; key: V_KEY = graphics (2), mirror | 0x80 when clipped, then (x AND 7) | (y AND 7) << 3 and the 16-bit mask of
 ; the cells on the screen not shown (zero when nothing is clipped), the level, 0
@@ -1660,28 +1673,419 @@ pair4:  ld h,TGH
         inc e
         ret
 
-; upload: BUF -> the two 256-byte pattern slots of (build half, object); rows 21-31 are always zero and not sent
-upload: ld a,(V_HALF)
+; image: the figure's image into the build half's pattern slots of object V_I. A level slot's image is built once a
+; level into its cache entry (whole, in the Enhanced set with the painting's colours); then the entry is uploaded as it
+; is (nothing clipped) or copied and masked as the cells show (clipped). Other graphics are built as before.
+; Interrupts stay on. The handler's 7FFD writes put the ROM back in MMU slot 0 (the Next resets slots 0 and 1 at every
+; unlocked 7FFD write), so each piece of slot 0 work (paint's table reads, the copy into the cache, the upload from it)
+; is done again whenever the handler's frame counter (0x7A60) moved during it.
+        MACRO ICHK              ; Z: no interrupt since V_IC was taken. A, B lost
+        ld a,(V_IC)
+        ld b,a
+        ld a,(0x7A60)
+        cp b
+        ENDM
+
+image:  call slotno
+        jp c,.raw
+        add a,a
+        ld b,a
+        ld a,(V_MIR)
+        or b
+        ld (V_ENT),a
+        ld a,(V_LEV)
+        ld hl,V_CLEV
+        cp (hl)
+        jr z,.lev
+        ld (hl),a               ; another level: every entry stale
+        ld hl,CFLAG
+        ld b,NENT
+.cl:    ld (hl),0
+        inc l
+        djnz .cl
+.lev:   ld a,(V_ENT)
+        ld l,a
+        ld h,high CFLAG
+        ld a,(hl)
+        or a
+        jr nz,.hit
+        ld a,(V_CLIP)           ; a miss: the whole image into BUF, its colours, kept
+        push af
+        xor a
+        ld (V_CLIP),a
+        call build
+        pop af
+        ld (V_CLIP),a
+        call paint
+.miss:  ld a,(0x7A60)
+        ld (V_IC),a
+        call centry
+        ex de,hl
+        ld hl,BUF
+        ld bc,424
+        ldir
+        ICHK
+        jr nz,.miss             ; an interrupt came: copied again
+        ld a,(V_ENT)
+        ld l,a
+        ld h,high CFLAG
+        ld (hl),1
+        jr .clip
+.hit:   ld a,(0x7A60)
+        ld (V_IC),a
+        call centry
+        ld a,(V_CLIP)
+        or a
+        jr nz,.hc
+        call uploadhl           ; nothing clipped: straight from the cache
+        ICHK
+        jr nz,.hit
+        nextreg 0x50,0xFF
+        ret
+.hc:    ld de,BUF
+        ld bc,424
+        ldir
+        ICHK
+        jr nz,.hit
+.clip:  nextreg 0x50,0xFF
+        ld a,(V_CLIP)
+        or a
+        call nz,clipbuf
+        ld hl,BUF
+        jp uploadhl
+.raw:   call build
+        ld hl,BUF
+        jp uploadhl
+
+; slotno: A = the figure's graphics slot (0-67); CF set when its graphics are not a slot's start or the level is not
+; 1-5 (then built as before). HL, DE lost.
+slotno: ld a,(V_LEV)
+        dec a
+        cp 5
+        ccf
+        ret c
+        ld hl,(V_G)
+        ld de,0x10000-0xC26D
+        add hl,de
+        ccf
+        ret c                   ; below 0xC26D
+        add hl,hl
+        ret c
+        ld a,l
+        or a
+        scf
+        ret nz                  ; not a slot's start
+        ld a,h
+        cp NSLOT
+        ccf
+        ret
+
+; centry: MMU slot 0 = the cache page of entry V_ENT; HL = its 512 bytes (0x0000-0x1FFF). A lost. The game never
+; touches 0x0000-0x1FFF; the handler's 7FFD writes put the ROM back there (image does the work again then).
+centry: ld a,(V_ENT)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        add a,CPAGE
+        nextreg 0x50,a
+        ld a,(V_ENT)
+        and 15
+        add a,a
+        ld h,a
+        ld l,0
+        ret
+
+; clipbuf: BUF (a whole image) masked as its cells show, as build clips: the rows of a cell row with no cell shown
+; cleared, those of one with some ANDed with its keep-mask
+clipbuf: call kmask
+        ld c,0                  ; row
+.r:     ld a,(V_Y)
+        and 7
+        add a,c
+        rrca
+        rrca
+        rrca
+        and 3
+        ld b,a                  ; its cell row
+        add a,low CRF
+        ld l,a
+        ld h,high CRF
+        ld a,(hl)
+        cp 1
+        jr z,.n                 ; every cell shown: kept
+        push af
+        call rowptr             ; DE = BUF row C
+        pop af
+        or a
+        jr nz,.km
+        ld b,8                  ; no cell shown: cleared
+.z8:    ld (de),a
+        inc e
+        djnz .z8
+        ld a,e
+        add a,0x80-8
+        ld e,a
+        xor a
+        ld b,4
+.z4:    ld (de),a
+        inc e
+        djnz .z4
+        jr .n
+.km:    ld a,b                  ; some shown: ANDed with the row's keep-mask
+        add a,a
+        add a,b
+        add a,a
+        add a,a                 ; 12 x cell row
+        add a,low KM
+        ld l,a
+        ld h,high KM
+        ld b,8
+.m8:    ld a,(de)
+        and (hl)
+        ld (de),a
+        inc e
+        inc l
+        djnz .m8
+        ld a,e
+        add a,0x80-8
+        ld e,a
+        ld b,4
+.m4:    ld a,(de)
+        and (hl)
+        ld (de),a
+        inc e
+        inc l
+        djnz .m4
+.n:     inc c
+        ld a,c
+        cp 21
+        jr nz,.r
+        ret
+
+; paint: the Enhanced set's colours on BUF (a whole image just built). Its tables (OVPAGE: flag, the pen of each bank,
+; an index by level and slot, the painted pixels) are empty in the default build: nothing done. Each body pixel
+; (nibble 2 or 3) takes the figure kind's pen; then each painted pixel of (level, slot) its colour, mirrored with the
+; image. What it needs from the tables (MMU slot 0) is copied to PLIST first, again when an interrupt came in between
+; (the handler's 7FFD write puts the ROM in slot 0); the colours are applied from there. A, BC, DE, HL lost; MMU slot 0
+; left on the ROM.
+paint:  ld a,(0x7A60)
+        ld (V_IC),a
+        nextreg 0x50,OVPAGE
+        ld a,(0)
+        ld (PLIST),a            ; 1: the Enhanced set
+        or a
+        jr z,.got
+        call bank
+        inc a
+        ld l,a
+        ld h,0
+        ld a,(hl)               ; the bank's pen
+        ld (V_PEN),a
+        ld a,(V_LEV)            ; the index entry: 32 + 3 x ((level - 1) x 68 + slot)
+        dec a
+        ld d,a
+        ld e,NSLOT
+        mul d,e
+        ld a,(V_ENT)
+        srl a
+        add de,a
+        ld h,d
+        ld l,e
+        add hl,hl
+        add hl,de
+        ld de,32
+        add hl,de
+        ld a,(hl)
+        ld (PLIST+1),a          ; the list's page (0xFF: nothing painted)
+        cp 0xFF
+        jr z,.got
+        add a,OVPAGE
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        nextreg 0x50,a          ; the list's page
+        ex de,hl
+        ld a,(hl)               ; entries: row x 4 + column, then 8 pixels' colours (4 bytes, high nibble first)
+        inc hl
+        ld (PLIST+2),a
+        or a
+        jr z,.got
+        ld d,a
+        ld e,5
+        mul d,e
+        ld b,d
+        ld c,e
+        ld de,PLIST+3
+        ldir
+.got:   ICHK
+        jr nz,paint             ; an interrupt came: read again
+        nextreg 0x50,0xFF
+        ld a,(PLIST)
+        or a
+        ret z                   ; the default build
+        ld a,(V_PEN)
+        ld l,a
+        rlca
+        rlca
+        rlca
+        rlca
+        ld h,a                  ; H = pen x 16, L = pen
+        ld c,0
+.row:   call rowptr
+        ld b,12
+.byte:  ld a,(de)
+        and 0xE0
+        cp 0x20
+        jr nz,.hn               ; the high nibble is not 2 or 3
+        ld a,(de)
+        and 0x0F
+        or h
+        ld (de),a
+.hn:    ld a,(de)
+        and 0x0E
+        cp 0x02
+        jr nz,.ln
+        ld a,(de)
+        and 0xF0
+        or l
+        ld (de),a
+.ln:    inc e
+        ld a,b
+        cp 5
+        jr nz,.bn
+        ld a,e
+        add a,0x80-8            ; after the 8 bytes of P0 / P2: the 4 of P1 / P3
+        ld e,a
+.bn:    djnz .byte
+        inc c
+        ld a,c
+        cp 21
+        jr nz,.row
+        ld a,(PLIST+1)
+        cp 0xFF
+        ret z                   ; nothing painted
+        ld hl,PLIST+2
+        ld b,(hl)
+        inc hl
+        inc b
+        dec b
+        ret z
+.ent:   push bc
+        ld a,(hl)
+        inc hl
+        ld c,a
+        srl c
+        srl c                   ; C = row
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        ld (V_PX),a             ; the column's first pixel
+        call rowptr             ; DE = BUF row C
+        ld b,0                  ; pixel
+.px:    ld a,b
+        srl a
+        push hl
+        add hl,a
+        ld a,(hl)
+        pop hl
+        bit 0,b
+        jr nz,.lo
+        rrca
+        rrca
+        rrca
+        rrca
+.lo:    and 15
+        jr z,.nx                ; not painted
+        ld (V_NIB),a
+        ld a,(V_PX)
+        add a,b                 ; x
+        ld c,a
+        ld a,(V_MIR)
+        or a
+        ld a,c
+        jr z,.nm
+        neg
+        add a,23                ; mirrored: 23 - x
+.nm:    push de
+        ld c,a
+        srl a
+        cp 8
+        jr c,.p0
+        add a,0x78              ; x 16-23: P1 / P3
+.p0:    add a,e
+        ld e,a
+        ld a,(V_NIB)
+        bit 0,c
+        jr nz,.odd
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a
+        ld a,(de)
+        and 0x0F
+        or c
+        jr .wr
+.odd:   ld c,a
+        ld a,(de)
+        and 0xF0
+        or c
+.wr:    ld (de),a
+        pop de
+.nx:    inc b
+        ld a,b
+        cp 8
+        jr nz,.px
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        pop bc
+        djnz .ent
+        ret
+
+; uploadhl: HL = an image (P0, P1, then P2 and P3's first 40 bytes: 424 bytes) -> the build half's pattern slots of
+; object V_I: by DMA, except within lines 246-255 (the frame interrupt at 248: the DMA holds the bus for longer than
+; the interrupt's pulse lasts), or by OTIR, which an interrupt can stop. A, BC lost.
+uploadhl: ld a,(V_HALF)
         or a
         jr z,.h0
         ld a,NOBJ
-.h0:    ld hl,V_I
+.h0:    push hl
+        ld hl,V_I
         add a,(hl)
         add a,a
         ld bc,0x303B
         out (c),a
-        ld hl,BUF
+        ld a,(V_DMA)
+        or a
+        jr z,.cpu
+        call line
+        ld a,h
+        or a
+        jr nz,.dma
+        ld a,l
+        cp 246
+        jr nc,.cpu
+.dma:   pop hl
+        ld (DMAPK+3),hl
+        push hl
+        ld hl,DMAPK
+        ld bc,15*256+0x6B
+        otir
+        pop hl
+        ret
+.cpu:   pop hl
+        push hl
         ld bc,0x005B
         otir                    ; P0, P1
-        ld b,40
-        otir                    ; P2 rows 0-4 (rows 5-15 of P2 and P3 stay zero: the set-up cleared them, no image has them)
-        inc a
-        or 0x80                 ; P3: the second slot's second half
-        ld bc,0x303B
-        out (c),a
-        ld hl,BUF+0x180
-        ld bc,0x285B
-        otir
+        ld b,168
+        otir                    ; P2, P3's first 40 bytes
+        pop hl
         ret
 
 ; commit: show the recorded figures from the build half; hide the rest. A = 1 (0x76D4): then drop the records.
@@ -1905,21 +2309,12 @@ rom_end:
         ORG 0xD000
 setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
-        ld hl,spec
-        ld d,16
-.pb:    xor a
-        nextreg 0x41,a          ; index 16n: transparent
-        nextreg 0x41,a          ; 16n + 1: the black line
-        ld a,(hl)
-        inc hl
-        nextreg 0x41,a          ; 16n + 2, 16n + 3: the bank's figure colour
+        ld hl,pal
+        ld b,0
+.pb:    ld a,(hl)               ; 16 banks x 16 (the default: transparent, the black line, the bank's colour twice;
+        inc hl                  ; the Enhanced set: the painting's 16 in every bank)
         nextreg 0x41,a
-        xor a
-        ld b,12
-.pz:    nextreg 0x41,a
-        djnz .pz
-        dec d
-        jr nz,.pb
+        djnz .pb
         nextreg 0x4B,0          ; 4-bit index 0 transparent
         nextreg 0x1C,2          ; sprite clip window: the whole screen
         nextreg 0x19,0
@@ -1949,10 +2344,43 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         dec d
         jr nz,.cs
         nextreg 0x15,0x01       ; sprites on, over the ULA, sprite 127 on top
+        nextreg 0x52,HP         ; the hook state: uploads by DMA or OTIR, the DMA program
+        ld bc,0x243B
+        ld a,0xC0
+        out (c),a
+        inc b
+        in a,(c)
+        and 1
+        jr nz,.cpu              ; hardware IM2 mode: OTIR (a DMA could wait under DI)
+        dec b
+        ld a,1
+        out (c),a
+        inc b
+        in a,(c)                ; NR 1: the core's version, major x 16 + minor
+        cp 0xFF
+        jr z,.cpu
+        cp 0x30
+        jr c,.cpu               ; before core 3.0: OTIR
+        ld a,1
+        jr .dm
+.cpu:   xor a
+.dm:    ld (V_DMA),a
+        ld hl,dmapk
+        ld de,DMAPK
+        ld bc,dmapk_end-dmapk
+        ldir
+        nextreg 0x52,GP2
         ld bc,0x243B            ; 0x243B on NR 7: the draw hooks read the caller's speed from 0x253B alone
         ld a,7
         out (c),a
         ret
-spec:   ds 16                   ; the 16 banks' figure colours (RRRGGGBB), written by rick_dangerous_2.py
+dmapk:  db 0x83,0xC3,0x7D       ; disable, reset, WR0: A -> B, A's address and the length follow
+        dw 0                    ; the source (each upload writes it)
+        dw 424
+        db 0x14,0x28,0xAD       ; A memory, incrementing; B I/O, fixed; continuous, B's address follows
+        dw 0x005B
+        db 0x82,0xCF,0x87       ; stop at the end, load, enable
+dmapk_end:
+pal:    ds 256                  ; 16 banks x 16 RRRGGGBB colours, written by rick_dangerous_2.py
 setup_end:
         SAVEBIN "r2_setup.bin", setup, setup_end - setup
