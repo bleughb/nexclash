@@ -42,8 +42,8 @@ callees, its work before the wait): `hlib_nest_open` / `_close`, into its debt (
 **Assumptions.** Measured window time: constant, or fitted to its start line (contention: Turrican II's copier
 85,840-92,180 T); NR 0x1E / 0x1F give the line.
 
-**Validation gap.** Three Weeks (LEAN) in JNext +0.50%; Cyclone, Turrican II within 1%; Quazatron, Match Day: own
-copies. No board run.
+**Validation gap.** JNext: Three Weeks +0.50%; Cyclone, Turrican II within 1%; Match Day II -0.25%;
+Quazatron, Match Day: own copies. No board run.
 
 ## Recognise
 The pace meter reads a negative penalty (Atic Atac v1.1: -0.8 to -2.8%).
@@ -51,7 +51,7 @@ The pace meter reads a negative penalty (Atic Atac v1.1: -0.8 to -2.8%).
 ## Probe and stop
 1. `python -m nexclash.pace` on the build without the wait: the penalty (negative = faster).
 2. The window's original time, less the hook's fixed parts (T_FIX).
-3. With the wait: about 0 in quiet and busy thirds.
+3. With the wait: about 0, quiet and busy.
 
 ## Contract
 - State: none of the game's; the waits keep IX, IY, the alternate set; the caller saves the rest.
