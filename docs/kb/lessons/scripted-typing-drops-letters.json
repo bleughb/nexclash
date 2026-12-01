@@ -1,0 +1,24 @@
+{
+ "id": "lesson.scripted-typing-drops-letters",
+ "kind": "pitfall",
+ "claim": "Scripted typing into a JNext console can drop letters, which hid a real fault behind a plausible one. Confirm what reached the game (screenshot or screen read) before trusting a scripted run.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "A scripted run seemed to behave because dropped letters hid the fault; not all typed text arrived. Source: notes of the Inferno sessions, 2026-11-09; not kept in this repository.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "emulator",
+ "words": [
+  "JNext",
+  "scripted typing",
+  "dropped letters",
+  "console",
+  "keys",
+  "screenshot"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

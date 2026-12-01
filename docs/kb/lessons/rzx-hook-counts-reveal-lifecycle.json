@@ -1,0 +1,24 @@
+{
+ "id": "lesson.rzx-hook-counts-reveal-lifecycle",
+ "kind": "method",
+ "claim": "Count hook hits over a recording to learn a game's lifecycle (how often a level is set up, how often play starts). That decides what may be cached or rebuilt.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Hook counts on the recording: the level is set up once, then play starts four times from the copy already in memory. Source: notes of the Inferno sessions, 2026-11-09; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "hook counts",
+  "recording",
+  "lifecycle",
+  "level setup",
+  "restart",
+  "cache lifetime"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.upload-census-before-sizing-store",
+ "kind": "method",
+ "claim": "Census how often a pattern store overflows before sizing it. Inferno level 1 needed over 64 protected patterns in 8 of 1,053 updates, so a worst-case upload budget was the wrong target.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Upload census: 8 of 1,053 updates needed over 64 protected patterns; median 0, 99th percentile at most 6; 56 uploads per update would cost 16.7 ms against a 4.4 ms minimum wait. Source: notes of the Inferno sessions, 2026-11-08; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "upload census",
+  "pattern store",
+  "overflow",
+  "worst case",
+  "percentile",
+  "sizing"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.unmeasured-budget-voids-work",
+ "kind": "failed-approach",
+ "claim": "A frame budget taken from an assumed number (10 ms / 35,000 T of added work) is not a gate. Measure how the game is paced first, or weeks go into a limit that was never real.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "About 44 hours (5-7 Nov 2026) went into a budget later declared void; the real limit was pacing: slack after the limiter, not a total.",
+   "quote": "the 35,000 T target is void (never measured)",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "Real slack after the limiter was 2.9-13.2 k T, so a total such as 10 ms is no gate.",
+   "quote": "\"10 ms total\" is no gate.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "budget",
+  "assumed target",
+  "pacing",
+  "slack",
+  "void gate",
+  "measure first"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
