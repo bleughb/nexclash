@@ -6,7 +6,7 @@ state is the tape loaded on a 128K machine, stopped at 9FF4, the game's own star
 """
 from pathlib import Path
 import hashlib
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
 
 TAPE_MD5 = '404e992b4edceb10ef8fae9dfaac364b'
 START_MD5 = '2ae624d49075367226a59766c860ea21'   # the derived start state (the review run's): never in this repo
@@ -20,14 +20,9 @@ DECISIONS = {'figures': 'none: white on black, as the original', 'scenery': 'as 
 CMP = ()                           # the default runs no hook; Enhanced compares atom_ant_enh.CMP (hooklib.CMP_R)
 
 
-def _profile_path():
-    return Path(__file__).resolve().parents[1] / 'docs/profiles/atom_ant.json'
-
-
 def load_profile():
     """The Enhanced hooks' profile: the default has none of its own."""
-    import json
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('atom_ant')
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):

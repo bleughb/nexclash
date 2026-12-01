@@ -9,8 +9,9 @@ use equivalent paths with explicit SMC, register, spill and R accounting.
 """
 import collections
 import hashlib
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x2800
 ALT_PAGE = 24
@@ -50,12 +51,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'cybernoid_colours.json')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'cybernoid.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('cybernoid')
 
 
 def is_cybernoid(snap):

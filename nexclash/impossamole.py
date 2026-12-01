@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import tapeset, z80tonex as zt
+from . import enginekit, tapeset, z80tonex as zt
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/impossamole.json'
 TAPE_MD5 = '66208dd233f9b994ef743f50f97428d7'
@@ -52,7 +52,7 @@ TAPE_BANKS = tuple(range(LEVEL_BANK, LEVEL_BANK + 10))
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('impossamole')
 
 
 def is_impossamole(snap):

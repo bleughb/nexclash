@@ -1,9 +1,8 @@
 """Masked figures in Hi-Tec's 128K Road Runner. The original still owns its bitmap."""
 
-import json
 from pathlib import Path
 
-from . import z80tonex
+from . import enginekit, z80tonex
 from .hooklib import CMP_R
 from .simrun import addr_view
 
@@ -38,12 +37,8 @@ SITES = (
 )
 
 
-def _profile_path():
-    return Path(__file__).resolve().parents[1] / "docs/profiles/road_runner.json"
-
-
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('road_runner')
 
 
 def is_road_runner(snap):

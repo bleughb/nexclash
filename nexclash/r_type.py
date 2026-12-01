@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 
-from . import hooklib, simpool, z80tonex as Z
+from . import enginekit, hooklib, simpool, z80tonex as Z
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs' / 'profiles' / 'r_type.json'
@@ -31,7 +31,7 @@ VERIFIED = False                                      # emulator evidence only; 
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('r_type')
 
 
 def is_r_type(snap):

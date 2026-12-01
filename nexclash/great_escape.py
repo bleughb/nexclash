@@ -6,7 +6,7 @@ from pathlib import Path
 import hashlib,copy,json,os,collections
 from functools import lru_cache
 from skoolkit import CSimulator
-from . import z80tonex as Z,hooklib
+from . import enginekit, z80tonex as Z,hooklib
 SOURCE_MD5='ff5eae3b61188cb5095a6177c3c34a06'
 SHEET_GREY=(48,52,58)
 SEE_THROUGH=255  # Source-only marker. All ordinary bright paint uses indices 0..127.
@@ -29,9 +29,6 @@ TRAINERS={
     'No other people':((0xC52B,0xC0,0xC9),),
     'Pass through doors':((0xB368,0xC0,0x00),),
 }
-
-def _profile_path():
-    return Path(__file__).resolve().parents[1]/'docs/profiles/great_escape.json'
 
 def is_great_escape(snap):
     signature=load_profile()['signature'];at=signature['addr'];data=bytes.fromhex(signature['hex'])
@@ -138,8 +135,7 @@ def boot_problems(nex,source,patch):
 
 
 def load_profile():
-    import json
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('great_escape')
 
 
 @lru_cache(maxsize=4)

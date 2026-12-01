@@ -7,7 +7,7 @@ asm/page_pharaoh_enh_hooks.asm. The default mode is nexclash/page_pharaoh.py, un
 from collections import Counter, defaultdict
 from pathlib import Path
 import json, os
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/page_pharaoh_enh.json'
@@ -28,7 +28,7 @@ SET_ENV = 'NEXCLASH_PAGE_SET'
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('page_pharaoh_enh')
 
 
 def _bank(a):

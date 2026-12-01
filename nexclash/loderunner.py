@@ -23,6 +23,8 @@ This module: facts, the colour-sheet capture (PLAYBOOK 3b), the preview. CLI:
 import collections
 import os
 
+from . import enginekit
+
 GFX = 0x7800                               # 8x8 graphics table
 PLOT = 0x9712                              # figure XOR plotter
 PLOT_W1, PLOT_W2 = 0x975B, 0x9761          # its screen writes
@@ -338,23 +340,15 @@ ATTR_HARMLESS = {0x9668: 'guard: CP 71 selects a figure paint the build removes;
 SPECCY = PALETTE
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'lode_runner.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('lode_runner')
 
 
 def is_loderunner(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def map_entry(cmap, key, g):

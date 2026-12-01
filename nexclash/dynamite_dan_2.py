@@ -16,6 +16,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 HPAGE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, mapped at 0x0000 inside e_dan / e_ring
 ALT_PAGE = 24
@@ -40,12 +42,8 @@ CMP = list(range(0, 24)) + [26, 27]             # hooklib.CMP_R: every register 
 LOOP = 27826                                    # the main loop's pass head
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('dynamite_dan_2')
 
 
 def is_dynamite_dan_2(snap):

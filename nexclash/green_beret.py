@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import green_beret_art as art
+from . import enginekit, green_beret_art as art
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -62,12 +62,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret_colours.json')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('green_beret')
 
 
 def is_green_beret(snap):

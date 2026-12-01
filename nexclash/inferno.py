@@ -12,6 +12,8 @@ from functools import reduce, lru_cache
 import json
 from pathlib import Path
 
+from . import enginekit
+
 ROM_ORG, ALT_PAGE, STATE_PAGE = 0x386E, 24, 68
 SAVE_PAGE, LOAD_FRONT = 123, 0x0574
 SD_AUTO = 0xFC06                        # the autosave entry in page 123 (asm sd_code), called from the driver
@@ -22,12 +24,8 @@ CMP = tuple(i for i in range(30) if i not in (15, 25, 29))
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _profile_path():
-    return ROOT / 'docs/profiles/inferno.json'
-
-
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('inferno')
 
 
 

@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'spellbound_magic_knight'
 SIG = (0xA63B, bytes.fromhex('cd9fa5'))
 SIG2 = (0x90BD, bytes.fromhex('fdcb41ce0832b1ac'))
@@ -81,12 +83,8 @@ def is_spellbound_magic_knight(snap):
     return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('spellbound_magic_knight')
 
 
 def load_colours(path=COLOURS):

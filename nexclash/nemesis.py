@@ -16,6 +16,8 @@ import collections
 import json
 import os
 
+from . import enginekit
+
 PAGE = 24                   # 8K page at MMU slot 1 (bank 12, first half)
 TAIL_ADDR = 0x5E00          # back buffer: written before it is read (scan 2026-11-02)
 BUFBASE = 23798
@@ -48,18 +50,14 @@ def _profile_path():
 
 
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('nemesis_the_warlock')
 
 
 def is_nemesis(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class NemesisPatch:

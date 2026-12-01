@@ -12,6 +12,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x2000
 ALT_PAGE = 24                   # alt ROM copy source (bank 12)
 STPG = 26                       # first pattern store page (bank 13 upper half on)
@@ -57,13 +59,8 @@ def game_view(peek):
     return peek
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'underwurlde.json')
-
-
 def load_profile():
-    with open(_profile_path()) as f:
-        return json.load(f)
+    return enginekit.load_profile('underwurlde')
 
 
 def is_underwurlde(snap):

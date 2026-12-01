@@ -3,14 +3,15 @@ Enhanced uses owner-approved part colours over the exact original masked drawing
 """
 from pathlib import Path
 import json
+from . import enginekit
 from .build import rom48
 from .hooklib import CMP_R
 RECORD='pentagram';CMP=CMP_R;TAIL_ADDR=0x5B00
 ROOT=Path(__file__).resolve().parents[1]
 SITES_ORIG={0xB03B:bytes.fromhex('cd9eb1'),0xB952:bytes.fromhex('d3fd'),0xB3EA:bytes.fromhex('dd7e1a'),0xB075:bytes.fromhex('cd78b1'),0xC344:bytes.fromhex('cd78b1')}
 INTERIORS=tuple(a+i for a,b in SITES_ORIG.items()for i in range(1,len(b)))
-def _profile_path():return ROOT/'docs/profiles/pentagram.json'
-def load_profile():return json.loads(_profile_path().read_text())
+def load_profile():
+    return enginekit.load_profile('pentagram')
 def is_pentagram(snap):
  if getattr(snap,'is128',False):return False
  try:

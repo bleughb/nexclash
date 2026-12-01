@@ -15,7 +15,7 @@ import math
 import tempfile
 from pathlib import Path
 
-from . import rainbow_z80n_sky as game
+from . import enginekit, rainbow_z80n_sky as game
 from .dma import DMA, DMAError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,7 +25,7 @@ OLD_LOOP = bytes.fromhex('3e14014000edb0eb01100009eb3d20f2')
 
 
 def profile():
-    return json.loads((ROOT / 'docs/profiles/rainbow_dma.json').read_text())['hooks']
+    return enginekit.load_profile('rainbow_dma')['hooks']
 
 
 class RainbowDMA(game.RainbowPatch):

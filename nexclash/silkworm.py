@@ -6,8 +6,8 @@ So the default is the game itself. The only things a plain conversion gets wrong
 SP is in the top 16K (no automatic tail) and the game keeps code at 5B00, where NEXLOAD writes.
 """
 from pathlib import Path
-from . import l2pal
-import json, pickle
+from . import enginekit, l2pal
+import pickle
 from . import z80tonex as zt
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,7 +64,7 @@ COLOURS = 'silkworm_colours.bin'    # built from the Spec256 set: game data, bes
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/silkworm.json').read_text())
+    return enginekit.load_profile('silkworm')
 
 
 def set_bytes(snap_banks, addr, data):

@@ -11,8 +11,9 @@ that store becomes a NOP. A hook at the plotter's entry shows the drawn figure's
 neither figure pixels nor those colours back for its logic (scan: the plotter's own XOR, the painter's own test).
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -36,12 +37,8 @@ INTERIORS = (54575, 54576, 55507, 55508)
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('monty_is_innocent')
 
 
 def is_monty_is_innocent(snap):

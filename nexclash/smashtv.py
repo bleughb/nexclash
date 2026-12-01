@@ -19,8 +19,9 @@ loop end commits the sprites; 53868 hides them all. The front end at 0x5D00 repl
 prompt (the .nex starts from the loader's state at its USR, run in the simulator with N).
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 PG = 26                     # hook page (slot 7 during hooks)
 GPG = 1                     # the game's page at slot 7
@@ -59,16 +60,8 @@ CLIP = (16, 239, 24, 183)   # play area (buffer columns 2-29, lines 48-207)
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'smash_tv.json'),
-              os.path.join(_HERE, 'smash_tv.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('smash_tv.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('smash_tv')
 
 
 def is_smashtv(snap):

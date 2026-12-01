@@ -9,6 +9,8 @@ import json
 import os
 import sys
 
+from . import enginekit
+
 RECORD = 'ikari_warriors'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'ikari_warriors_colours.json')
@@ -63,12 +65,8 @@ def is_ikari_warriors(snap):
     return bytes(ram[a - 0x4000:a - 0x4000 + len(b)]) == b
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'ikari_warriors.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('ikari_warriors')
 
 
 def load_colours(path=COLOURS):

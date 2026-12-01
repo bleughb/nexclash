@@ -42,7 +42,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import tapeset
+from . import enginekit, tapeset
 from . import z80tonex
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,12 +74,8 @@ VARIANTS = (('sprites', 0, 0), ('smooth', 1, 0), ('backdrops', 0, 1), ('smooth_b
 TOGGLES = {'smooth': 'Smooth scrolling', 'backdrops': 'Backdrops'}
 
 
-def _profile_path():
-    return os.path.join(ROOT, 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('new_zealand_story')
 
 
 def is_new_zealand_story(snap):

@@ -13,8 +13,9 @@ Details and results: games/jet_set_willy.md.
 import bisect
 import collections
 import hashlib
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -61,27 +62,15 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_colours.json')
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'jet_set_willy.json'),
-              os.path.join(_HERE, 'jet_set_willy.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('jet_set_willy.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('jet_set_willy')
 
 
 def is_jsw(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class JswPatch:
