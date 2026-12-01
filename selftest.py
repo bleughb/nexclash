@@ -289,6 +289,7 @@ def rebuild(rec, d, lines):
     rep = _report(out, _snapname(rec))
     bad += _check_outputs(rec, out, lines) + _boot_ok(rep, lines, rec['name'])
     bad += recolour_guard(rec, out, lines, cmd, d)
+    bad += delivery_check(rec, out, lines, _tapes(rec, d)[1::2])
     for k, ts in enumerate(rec['inputs'].get('tapes', [])[1:], 1):   # every other tape set: the same outputs
         targs = _tapes(rec, d, k)
         if not targs:
@@ -361,6 +362,33 @@ def _rework_cmd(z80, x, stage_, d):
         json.dump(rc['decisions'], open(dp, 'w'))
         cmd += ['--decisions', dp]
     return cmd
+
+
+def delivery_check(rec, out, lines, tapes):
+    """docs/ENGINE_CONTRACT.md delivery_tests: a build that declares a tape start (NAME_outputs.json "tape") must load
+    every level from start + TAP1 alone (the fix off: no SIT1): the engine's delivery_tests(start, tapes) on the
+    rebuilt start, its negative control included. -> failures"""
+    import glob
+    import importlib
+    bad = 0
+    for f in sorted(glob.glob(os.path.join(out, '*_outputs.json'))):
+        tape = json.load(open(f)).get('tape')
+        if not tape:
+            continue
+        mod = importlib.import_module('nexclash.' + rec['engine'])
+        if not hasattr(mod, 'delivery_tests') or not tapes:
+            lines.append('FAIL %s delivery: %s' % (rec['name'], 'no tape set staged' if hasattr(mod, 'delivery_tests')
+                                                    else 'a tape start without delivery_tests (docs/ENGINE_CONTRACT.md)'))
+            bad += 1
+            continue
+        c = mod.delivery_tests(os.path.join(out, tape['start']), tapes)
+        neg = any(k.startswith('negative') for k in c)
+        ok = neg and not any(k.endswith('!') for k in c)
+        lines.append('%-4s %s delivery %s: %s%s' % ('OK' if ok else 'FAIL', rec['name'], tape['start'],
+                                                    ', '.join('%s %d' % kv for kv in sorted(c.items())),
+                                                    '' if neg else ' (no negative control)'))
+        bad += not ok
+    return bad
 
 
 def recolour_guard(rec, out, lines, cmd, d):

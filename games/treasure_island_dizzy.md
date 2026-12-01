@@ -1,6 +1,7 @@
 # Treasure Island Dizzy (Dizzy 2, Codemasters) - TID engine, dedicated builder
 
 ## Next session
+2026-11-30: 1.6 test copy (~/nxc-test): Enhanced painted (games/tid_engine.md "Painted Enhanced").
 1.5 test copy (2026-11-30, ~/nxc-test): rework v15_default = v11_default with Dizzy bright white (supersedes it);
 Enhanced v11_enhanced unchanged, now the Dizzy carried to the other Dizzy games. 1.4 (published): v11_default's
 `_sprites_published.nex` (Enhanced's banks reserved) and v11_enhanced's `_sprites_loading.nex`, each + the patch's ULA
@@ -85,10 +86,13 @@ rebuilds them and this rework = recorded.
   v11_enhanced re-verified unchanged.
 - Test copy ~/nxc-test/Treasure Island Dizzy 1.5 test (.nxc 1aed4bf9): the published default + the patch's ULA screen.
 
-## Painting sheet (2026-11-30)
-tid128_colour RECOLOUR (v11_enhanced), the series sheet: games/tid_engine.md. Round trip byte for byte (c5b7fe4c).
+## Painting sheet, painted 1.6 (2026-11-30)
+Sheet + recolour: Dizzy and all 225 images (unchanged sheet = build, c5b7fe4c). 1.6 = the painted sheets read in:
+games/tid_engine.md "Painted Enhanced".
 
 ## Lessons
+- [none: painted round's findings: games/fantasy_world_dizzy.md Lessons]
+- [tool dizzy_sheets.l2_recolour] object images in recolour (this build's 255 / 0 = the common 0 / 255)
 - [tool recolour.pick] An engine needing a file to check (Ghosts 'n Goblins) stopped the search; now a refusal.
 - [kb lesson.carry-paint-across-series: the series' Dizzy is this game's Enhanced Dizzy, read from its colour source by
   frame, its 15 colours sorted as tid128_colour does, so every carried game shares one palette order (observed)]
@@ -172,9 +176,7 @@ Unit checks: 160 clock/IFF/R cases, ten interrupted-IFF-read cases, 234 frame/po
 faults caught: swapped nibbles, rotated frame table, missing ISR/wipe hide, wrong R, fixed 3.5 MHz exit,
 and lost bubble IFF. Absolute opaque pixel positions, colours and transparent edges are checked.
 
-Historical preliminary JNext measurements used 61A8, which counts idle iterations.
-Those results are superseded by the actual-player F072 pace/audio checks below;
-they must not be quoted as release player-pace evidence.
+Early pace figures probed 61A8 (idle iterations): superseded by F072 below, never quote them.
 
 Cheat recheck on original 128K execution: immunity survives 2,076 death-entry calls in the test route;
 water disables 186 underwater death checks, but still allows the separate hazard death at 0xED6D.
@@ -191,6 +193,7 @@ empty room selections: the original can fall into invalid room IDs. A discarded 
 route still passed differential checks, but is not claimed as normal-game coverage.
 
 ## Stage log
+- 2026-11-30: object images on the sheet and in recolour; build unchanged.
 - 2026-11-30: Dizzy series colours: default Dizzy bright white (1.5, rework v15_default); re-stamped.
 - 2026-11-08: default modernization development pass, about 25 minutes of logged development checks; one pending colour-approval
   round. Read the changed engine and verifier in full to preserve the legacy contract. Shared library
@@ -265,11 +268,7 @@ reads removed the measured underwater slowdown without a core-dependent DMA path
   Loader restores bank 5's displaced screen bytes before original startup, using source-only stub data.
 
 ### Stage 3 boundary
-2026-11-08: main refreshed to 364cb7f (Dizzy loading-screen helper, Ikari timing and docs).
-Dizzy's source-only loading-stub pattern reused with separate bank 44 and a TID profile.
-Only TID engine/record files change; no shared runtime change. Full modules were read
-because the new IRQ/colour verifier spans their state ownership and legacy fallback.
-
+2026-11-08 (main 364cb7f): the loading-stub pattern reused (bank 44); TID files only.
 
 ### Default underwater correction and revised freeze
 The first default aggregate concealed a quiet-third +3.00% and two short windows of
