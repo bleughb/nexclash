@@ -362,7 +362,7 @@
      "boot_check": "PASS, including loading-screen wrapper and pulse-mode entry"
     }
    ],
-   "hardware": "untested",
+   "hardware": "rainbow_sky_dma_v01_blitter.nex b7c96a5e plays best of the Rainbow builds on a KS3, ahead of the sky sprites build 9b8e96d4 (user, 2026-12-01); the other files untested",
    "validation_report": "docs/benchmarks/rainbow_dma_v01.json",
    "software_scope": "Actual sky game rework. One complete supplied recording; other routes/LeeBee sampled. No full playthrough or hardware stamp."
   }
