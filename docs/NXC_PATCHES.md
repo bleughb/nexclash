@@ -56,6 +56,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   carried as residual sites, never in SIT1: the engine's `delivery_tests` proves the start alone (ENGINE_CONTRACT;
   R-Type). A feeder with no absolute jump can be the build's own bytes copied into the start at RAM the game
   overwrites later, the builds unchanged (SIT1 puts their bytes back): Seymour 1.1, t_feed at 0x5E00.
+- A multiload's level change (three layers): our own small loader in the start, in a 128K bank the game never pages,
+  reached by a trampoline over the change's dead prompt bytes; `delivery_tests` runs every level load on the start
+  alone against the build's own load (Impossamole 1.1: games/impossamole.md).
 - A plain-block TAP of an original release can differ from the original tape: Rick Dangerous 2's (the
   Super Collection's) has another level loader call and 72 other bytes in two level blocks. Compare it
   with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
