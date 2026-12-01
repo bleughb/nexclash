@@ -53,13 +53,21 @@ NEXT_ROM = None             # set by `nexclash.py ... --next-rom PATH`; else $NE
 _ROM3 = {}
 
 
-def next_rom(required=False):
-    """The NextZXOS ROM path: the explicit override (--next-rom, else $NEXCLASH_NEXT_ROM), else None; required=True:
-    else reference/_common/enNextZX.rom (common.common_file: MD5-checked, missing -> where to get and place it). Games
-    that model Sinclair's ROM without an override keep it (system_rom3)."""
+def next_rom(required=False, beside=None, legacy=False):
+    """The NextZXOS ROM path: the explicit override (--next-rom, else $NEXCLASH_NEXT_ROM), else None. legacy=True: the
+    override may also be the older $NEXCLASH_ROM3 (the verifiers' ROM3 model still reads it). required=True: else the
+    ROM staged beside the game file `beside` (selftest stages the record's input there, possibly from a folder other
+    than $NEXCLASH_REFERENCE), else reference/_common/enNextZX.rom via common.common_file (MD5-checked, missing ->
+    where to get and place it). Games that model Sinclair's ROM without an override keep it (system_rom3)."""
     path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    if not path and legacy:
+        path = os.environ.get('NEXCLASH_ROM3')
     if path or not required:
         return path
+    if beside:
+        staged = os.path.join(os.path.dirname(os.path.abspath(beside)), 'enNextZX.rom')
+        if os.path.isfile(staged):
+            return staged
     from . import common
     return common.common_file('enNextZX.rom')
 

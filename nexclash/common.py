@@ -27,6 +27,25 @@ def reference_dir():
     return os.path.abspath(os.environ.get('NEXCLASH_REFERENCE') or os.path.join(ROOT, '..', 'specnext', 'reference'))
 
 
+def reference_dirs():
+    """Every folder a reference file may live in, in search order: reference_dir(), then (older layouts) <repo>/reference
+    and ../specnext/reference beside the repo; duplicates dropped."""
+    out = []
+    for d in (reference_dir(), os.path.join(ROOT, 'reference'), os.path.abspath(os.path.join(ROOT, '..', 'specnext', 'reference'))):
+        if d not in out:
+            out.append(d)
+    return out
+
+
+def find_reference(*parts):
+    """The first existing file <folder>/<parts...> over reference_dirs(), else None."""
+    for d in reference_dirs():
+        p = os.path.join(d, *parts)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
 def common_path(name):
     """Where the common file belongs: <reference>/_common/<name> (it may not exist)."""
     return os.path.join(reference_dir(), '_common', name)
