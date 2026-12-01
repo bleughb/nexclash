@@ -28,11 +28,10 @@
 ```
 
 ## Use / do not use
-Recolour needs no rebuild (docs/COLOURS.md). When hooks convert graphics
-at the draw, the build stores the painting as per-image
-OVERRIDE TABLES in pages the game never reads; the upload applies them. Use for run-time
-pattern builders (overlay engines, outlines made at the draw). Do not use when patterns are built
-at build time: colour them there (Dizzy 1 plane, Midnight Resistance commit pages).
+Recolour needs no rebuild (docs/COLOURS.md). When hooks convert graphics at the draw, the build stores the
+painting as per-image OVERRIDE TABLES in pages the game never reads; the upload applies them. Use for run-time
+pattern builders. Patterns made at build time: colour them there. Static
+graphics: store painted images, copied in place of the build (Rick Dangerous: +3.1% pace painted live, 0% copied).
 
 **Assumptions.** The image list is known (whole-recording capture, kept in the profile); graphics
 are never written (else a run-time check per entry; Arc of Yesod's rewritten figure: a pixel-position table ANDed
