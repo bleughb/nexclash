@@ -1,0 +1,25 @@
+{
+ "id": "lesson.loader-dedupe-exact-streams",
+ "kind": "pitfall",
+ "claim": "A loader driver's duplicate detection must use the exact byte streams, not the host model's tile tuples: row splits differ, so only the exact validator defines a duplicate.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Dedupe is exact streams, not the host's tile tuples: row splits differ.",
+   "quote": "A loader driver's dedupe is exact streams, not the host's tile tuples:",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "dedupe",
+  "exact streams",
+  "tile tuples",
+  "driver",
+  "validator",
+  "oracle"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

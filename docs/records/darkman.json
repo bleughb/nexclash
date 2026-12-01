@@ -4,7 +4,7 @@
  "game": "Darkman",
  "doc": "darkman.md",
  "engine": "darkman",
- "representative": false,
+ "representative": true,
  "reference": "darkman",
  "verified_json": false,
  "inputs": {

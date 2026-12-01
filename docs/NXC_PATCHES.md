@@ -90,18 +90,32 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - Read each POKE's code, then run it: the simulator from captured states against the plain build (for
   Cisco Heat, `Machine.run(0x8BE1)` returns at once when already there, so step one instruction between
   updates). Leave out a POKE that does not help the player and say why in `trainers_played` (Cisco Heat:
-  No Time Bonus only skips the stage-end bonus).
+  No Time Bonus only skips the stage-end bonus). A skip-level POKE that jumps out of a called routine leaves its
+  pushes on the stack: use it several times, then reach game over, watching SP (Bubble Bobble's PAUSE: 4 bytes a
+  pause, a crash at game over after three; kept as POP AF / the tune back / POP HL / JP).
 - A packed start (section 2): a trainer pokes the start state, where the game is still packed. Give each cheat a
   byte of its own as a logic toggle and let the installer write it over its checked original after unpacking
-  (Seymour Goes to Hollywood 1.0).
+  (Seymour Goes to Hollywood 1.0). More than four (the toggle limit): trainers that POKE flag bytes the installer
+  reads, the same with the fix off (Bubble Bobble 1.0: seven, in its feeder page in bank 4).
 - `nxc.py import-pok PATCH GAME.pok GAME -o OUT --only "Name"`; a POKE in bank 8 at 0xC000+ on a 128K
   game needs `--top-bank`, or the bank named in the .pok (Hard Drivin': code at 0xC000 up runs from bank 0,
   the snapshot is saved with bank 3 there). An engine that writes the .pok (exolon, hard_drivin
   `trainer_pok`) checks each original byte first; compare `nxc.apply(..., chosen=[T])` with the engine's
   own trainer-on build.
-- A tape target with the fix off writes only the start's machine banks with the POKEs, and refuses a POKE elsewhere:
-  a trainer the hooks read goes in a byte of those banks (Turrican II: bank 5's 0x4040, which the game overwrites
-  before reading it, copied to the hooks at boot). The same POKEs land in the fix-on build: any that serve only
+- A tape whose table makes banks above 7 gets, with the fix off, the plain .nex (NXC-FORMAT "Clash fix off") only if
+  the start leaves its tail a place (88 zero bytes at 0x5B00, or room below SP under 0xC000); else the .z80 without
+  them (Bubble Bobble: SP 0xC339, the 128K ROM's routines at 0x5B00, which its start zeroes; the nxc repo's plain_room).
+  The plain stub (the nxc repo's firmware/plain_stub.asm) clears NextReg 0x06 bit 4, which on current cores is the
+  NMI button only, so NextZXOS's DivMMC automap (0x0A bit 4) stays on: a game that reads keys through the ROM's
+  RST 56 / IM 1 scan gets NextZXOS's handler instead and no key counts (Bubble Bobble 1.0's controls menu, JNext).
+  Until the stub clears 0x0A bit 4, the game's own code must (Bubble Bobble: the feeder's first call).
+  Code that leaves through a ROM byte (a RET after NEXTREG 0x50,0xFF) must find the same byte in NextZXOS's ROM 3,
+  which the plain .nex pages, as in Sinclair's: NextZXOS changes the tape routines (0x04AA-0x04C1 among them), so
+  Bubble Bobble's exit at 0x04C1 fell into SA-BYTES and saved; 0x0D6A (TEMPS' RET) is the same in both. Model it
+  with NEXCLASH_NEXT_ROM set.
+- A tape target with the fix off and no plain .nex writes only the start's machine banks with the POKEs, and
+  refuses a POKE elsewhere: a trainer the hooks read goes in a byte of those banks (Turrican II: bank 5's
+  0x4040, which the game overwrites before reading it, copied to the hooks at boot). The same POKEs land in the fix-on build: any that serve only
   the fix off must be undone by the build's set-up at boot (Turrican II: the main block's handover, pl_p's bytes).
 - A cheat in code a tape load replaces needs, with the fix off, code the original runs after every load: carry it
   in a machine bank the game never pages, in the start `make` is given (Turrican II 1.0: bank 1 of the fix-off
@@ -119,6 +133,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 ## 6. Checks before committing
 - `nxc.py PATCH GAME --bare [--toggle T]...` must equal each variant's MD5; try toggles together, a
   trainer, the menu .nex and `--original`.
+- The game's own set-up menus, every choice (controls, define keys, one and two players), to play on the builds,
+  the fix on and off, and the fix off started from NextZXOS (JNext): Bubble Bobble 1.0's define-keys path hid player
+  2's heading (the owner took it for a hang), and its plain .nex counted no key (above). Gate it in the engine.
 - The real loader on the nxc repo's Z80 harness (tests/nexclash_harness.py, as
   tests/test_nexclash_build_screen.py does): the menu's lines, the screen before the game check, each
   toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH.

@@ -5,6 +5,7 @@
  "doc": "rainbow_islands.md",
  "engine": "rainbow",
  "representative": true,
+ "in_status": false,
  "reference": "rainbow_islands",
  "inputs": {
   "snapshot": {
@@ -67,15 +68,15 @@
  "outputs": {
   "plain": {
    "file": "rainbow.nex",
-   "md5": "7ac543fb51c7a3c4137778eeb3cdc175"
+   "md5": "66d3262c22b7a3a7e38acb01b1146186"
   },
   "sprites": {
    "file": "rainbow_sprites.nex",
-   "md5": "df95daa5ef60116c994ffbde1f5f8fbb"
+   "md5": "7a751370fc7422aa4f6d79ae73cec21b"
   },
   "diagnostic": {
    "file": "rainbow_sprites_diag.nex",
-   "md5": "afe331001c58e21cd7a4524ed045f229"
+   "md5": "3bf9d2a3f51c18a39e2bc2c9e645d02e"
   }
  },
  "repro": [],
@@ -86,29 +87,37 @@
  "status": {
   "title": "Rainbow Islands (128K)",
   "engine_col": "rainbow (rainbow_islands.md)",
-  "build": "rainbow_sprites.nex cf017271 (no rainbow border, collectable insides black / white, thrown rainbow without outline) + rainbow_sprites_diag.nex c16751b0",
+  "build": "rainbow_sprites.nex 7a751370 + rainbow_sprites_diag.nex 3bf9d2a3 (as rebuilt on main, 2026-12-01; cf017271 / c16751b0 were the builds of 2026-10-19: no rainbow border, collectable insides black / white, thrown rainbow without outline)",
   "software": "RZX IDENTICAL x2, unit PASS (22 object controls incl. border control on a bordered profile copy, inside fill control)",
   "hardware": "cf017271 works on hardware (Dean, 2026-10-19: \"seems to work ok\")",
-  "next": "deprecated: superseded by rainbow_z80n (user 2026-10-21); kept unchanged for reference"
+  "next": "retired from the status table (user 2026-12-01: only the latest build is live): superseded by rainbow_z80n; the record, rainbow.py (shared library of 8 engines), its .asm and profile stay"
  },
  "checks": [
   "asm2profile:rainbow_islands"
  ],
  "checked": {
   "deps": {
-   "asm/rainbow_hooks.asm": "7c07f23c99abef87",
-   "docs/profiles/rainbow_islands.json": "9bccf0fde403fff9",
-   "nexclash.py": "5eeaaae9ae6e4a3c",
-   "nexclash/build.py": "a60e4d3c5945c94a",
-   "nexclash/dizzy6.py": "89c8ba59fc762962",
-   "nexclash/nextboot.py": "c71aaed434e73ef1",
-   "nexclash/rainbow.py": "a2baff9fb4790cca",
-   "nexclash/rzx.py": "e3e783e4cc235d85",
+   "asm/rainbow_hooks.asm": "7cc07debaf310ac5",
+   "docs/profiles/rainbow_islands.json": "15e0b29476ea7255",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rainbow.py": "e247f602b7cecb7b",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80tonex.py": "7b5a0d633ccf369d",
-   "skoolkit": "10.1"
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "8ca851d701aa4e27",
+   "rom": "sinclair"
   },
-  "date": "2026-10-13"
+  "date": "2026-12-01"
  },
  "verified": {
   "deps": {

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.outside-review-after-two-failures",
+ "kind": "owner-rule",
+ "claim": "After two failed experiments against the same constraint, stop and get an outside review of the constraint itself before a third. Both Inferno breakthroughs came that way.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "The pacing probe (7 Nov) and the broadened brief that dropped whole-system equivalence (9 Nov) each came from an outside review, not from more optimising. Source: notes of the Inferno sessions, 2026-11-07 to 2026-11-09; not kept in this repository.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "Skipping the copier kept game RAM equal once LD A,R values were fed: exact preservation had been unneeded.",
+   "quote": "exact R/IRQ/copier-RAM preservation was unneeded",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "outside review",
+  "failed experiments",
+  "stop",
+  "constraint",
+  "brief",
+  "second opinion"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

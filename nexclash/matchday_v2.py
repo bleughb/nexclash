@@ -1491,9 +1491,8 @@ def auto(a, z80, name, out, say):
         'players 0x8B45, ball 0x9FCF -> sprites; XOR screen writes removed)' % TAIL_ADDR)
     if zt.ALTROM_FILL != 'whole':
         raise ValueError('matchday_v2 is the whole alt ROM image rework: --altrom-fill whole')
-    rom = os.path.join(os.path.dirname(os.path.abspath(z80)), 'enNextZX.rom')
     if not nextboot.next_rom():                 # selftest stages the card's ROM as a record input; else reference/_common
-        nextboot.NEXT_ROM = rom if os.path.isfile(rom) else nextboot.next_rom(required=True)
+        nextboot.NEXT_ROM = nextboot.next_rom(required=True, beside=z80)
     say('ROM model : %s' % nextboot.rom_model())
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')

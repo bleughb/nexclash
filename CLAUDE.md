@@ -64,11 +64,12 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 - Ask the user before decisions that change what they see (figures, colours, anything left on the
   ULA): the stage-1 question; a new one later (a figure the first recording never showed) gets its
   own question - never decide it.
-- Do not change another game's output. Shared build/runtime/verifier code changes require
+- Existing builds stay byte-identical (docs/REFACTOR.md). Shared build/runtime/verifier changes need
   `python selftest.py --canary`. Docs, handoffs and status prose use doccheck; record changes use
-  records views + plan (changed inputs/recipes/outputs need the affected game check). A registry-only
-  engine addition uses its game check. Maintainers run --affected (docs/MAINTAIN.md); contributors
-  report shared changes and missing references, without running other games beyond the canary.
+  records views + plan (changed inputs/recipes/outputs need the affected game check). A
+  registry-only engine addition uses its game check. Maintainers run --affected (docs/MAINTAIN.md);
+  contributors report shared changes and missing references, without running other games beyond the
+  canary.
 - Never `pkill -f` / kill by `pgrep -f` pattern (it matches your own shell): `pgrep -fa`, read, kill
   the PID in the next command. No `pgrep -f` anywhere in a loop (`! pgrep -f X`, `kill -0 $(pgrep -f
   X)`: it matches the loop itself, never ends): `kill -0 PID` read first or the log.
@@ -79,7 +80,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 - Analysis: the shared commands first (`survey`, `inspect`, `scan`, `isr`, `cost`, `preview`;
   BRIEFING C4). One falls short -> IMPROVE IT (keep its output lines and arguments, add a golden
   check in selftest.py tools_check, `python selftest.py --tools`), do not copy it into the engine.
-  Verification harnesses stay per engine (Dean's decision).
+  Verifier logic stays per engine; skeleton shared.
 
 ## End of every stage
 - games/<game>.md: facts, decisions, status, results (counters, MD5s), hardware checklist, Stage

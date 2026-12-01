@@ -1,0 +1,24 @@
+{
+ "id": "lesson.sixty-hz-play-faster-ctc-pacing",
+ "kind": "fact",
+ "claim": "At 60 Hz a game paced by the frame interrupt runs about 20 % faster (16.7 ms frames instead of 20). Pacing from a timer such as CTC is an untested alternative.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Inferno's enemies, scrolling and timers would run about 20 % faster at 60 Hz; CTC pacing was named as the alternative and not tried. Source: notes of the Inferno sessions, 2026-11-08; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "words": [
+  "60 Hz",
+  "frame rate",
+  "game speed",
+  "CTC",
+  "pacing",
+  "50 Hz"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

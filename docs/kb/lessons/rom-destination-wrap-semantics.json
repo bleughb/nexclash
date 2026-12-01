@@ -1,0 +1,25 @@
+{
+ "id": "lesson.rom-destination-wrap-semantics",
+ "kind": "pitfall",
+ "claim": "When a loaded block's destination wraps past 0xFFFF, stores below 0x4000 keep the original ROM semantics (ignored). A replacement loader must guard those stores and ROM reads.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "On address wrap, preserve the original below-4000 ROM semantics with guarded stores and ROM peeks.",
+   "quote": "On address wrap, preserve original below-4000 ROM semantics;",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "address wrap",
+  "ROM store",
+  "below 0x4000",
+  "loader",
+  "slot 0",
+  "guarded store"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -452,6 +452,34 @@
     }
    ]
   },
+  "8107eef492f0d906c833c8254be340a0": {
+   "game": "Bubble Bobble",
+   "doc": "bubble_bobble.md",
+   "nex": {
+    "plain": "0361edf3c8f7aa408467518718480f83",
+    "sprites": "a0d4e90d1e001cc2e07bca414a7c8801",
+    "loading": "2788435271e04090d5cf37394e99e697",
+    "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
+    "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bubble_bobble",
+     "game": "Bubble Bobble",
+     "doc": "bubble_bobble.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0361edf3c8f7aa408467518718480f83",
+      "sprites": "a0d4e90d1e001cc2e07bca414a7c8801",
+      "loading": "2788435271e04090d5cf37394e99e697",
+      "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
+      "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
+     }
+    }
+   ]
+  },
   "85d7841306333321838d372ea8797ff2": {
    "game": "Bubbler",
    "doc": "bubbler.md",
@@ -1088,8 +1116,8 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "2e615b3e7ae995e6d6a6ed9e3f586d4d",
-      "sprites": "8c05c0be92150c29153ed28c41b44842"
+      "plain": "d4e66ebf9ea8c1ff3d6d758eb4786e04",
+      "sprites": "dac2ee8116d5e7fbcfa29dcd0853b2ba"
      }
     }
    ]
@@ -1976,10 +2004,10 @@
    "doc": "lunar_jetman.md",
    "nex": {
     "plain": "033e72dcbe37bb59d7e8041006b0e1bb",
-    "sprites": "9fade3f20c63e8ef3e3f47207df55877",
-    "sprites_loading": "28f580cbdd2dcd33e0eb9c9846ffd116",
-    "enhanced": "6074adc6bd4790af80726a465e7410bb",
-    "enhanced_loading": "15e141194a6788449ab1d9018bebd779"
+    "sprites": "c0ec7afef916748108c7a31fcc8ab5d4",
+    "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
+    "enhanced": "1620d594d38d532f645c56078b2a1d97",
+    "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
    },
    "proof": "differential",
    "variants": [
@@ -1991,10 +2019,10 @@
      "proof": "differential",
      "nex": {
       "plain": "033e72dcbe37bb59d7e8041006b0e1bb",
-      "sprites": "9fade3f20c63e8ef3e3f47207df55877",
-      "sprites_loading": "28f580cbdd2dcd33e0eb9c9846ffd116",
-      "enhanced": "6074adc6bd4790af80726a465e7410bb",
-      "enhanced_loading": "15e141194a6788449ab1d9018bebd779"
+      "sprites": "c0ec7afef916748108c7a31fcc8ab5d4",
+      "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
+      "enhanced": "1620d594d38d532f645c56078b2a1d97",
+      "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
      }
     }
    ]
@@ -2700,9 +2728,9 @@
    "game": "Rainbow Islands (128K, Z80N)",
    "doc": "rainbow_z80n.md",
    "nex": {
-    "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-    "sprites": "e8ea8b0b1372671c6d40a5e865c15f3e",
-    "diagnostic": "997ffc529c33f8f7fe872df22c04b22d"
+    "plain": "66d3262c22b7a3a7e38acb01b1146186",
+    "sprites": "391128c5f5b6215c254661fd8e6951b1",
+    "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
    },
    "proof": "differential",
    "variants": [
@@ -2716,9 +2744,9 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-      "sprites": "df95daa5ef60116c994ffbde1f5f8fbb",
-      "diagnostic": "afe331001c58e21cd7a4524ed045f229"
+      "plain": "66d3262c22b7a3a7e38acb01b1146186",
+      "sprites": "7a751370fc7422aa4f6d79ae73cec21b",
+      "diagnostic": "3bf9d2a3f51c18a39e2bc2c9e645d02e"
      }
     },
     {
@@ -2728,9 +2756,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-      "sprites": "e8ea8b0b1372671c6d40a5e865c15f3e",
-      "diagnostic": "997ffc529c33f8f7fe872df22c04b22d"
+      "plain": "66d3262c22b7a3a7e38acb01b1146186",
+      "sprites": "391128c5f5b6215c254661fd8e6951b1",
+      "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
      }
     },
     {
@@ -2740,9 +2768,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-      "sprites": "e66297fcaf5f22c919ddc52e69510051",
-      "diagnostic": "5acf25256c7f75672e01cb9ea348213a"
+      "plain": "66d3262c22b7a3a7e38acb01b1146186",
+      "sprites": "9b8e96d43711515e63e6f1e9e458ad15",
+      "diagnostic": "b64bf4d74c29895386e3a0e50c8b6f0f"
      },
      "rework": true,
      "env": {

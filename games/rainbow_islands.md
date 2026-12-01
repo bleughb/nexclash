@@ -31,9 +31,8 @@ starting at the frame the round variable 0x636F changes) + leebee_ending.rzx + l
 (frame numbers). Use those, never the full file (`rzx.cut` rebuilds them in ~5 min). 2026-10-12: the repo rebuilds e50733b2 / 8f25bc61 / plain 7ac543fb byte-identical (boot OK);
 bffd9357 was rebuilt by `selftest.py` with both RZX IDENTICAL. Review images from the sessions (mask
 contact sheet rainbow_B_mask_sheet.png, objects.png) belong in the private repo too (they show game
-graphics). Tools: nexclash/rainbow_objects.py (object/tile catalogue -> profile `objects`),
-nexclash/rainbow_catalogue.py (figure catalogue for colours; fixed 2026-10-11 to read `plotters`),
-tools/rainbow_items_proto.py (the collectables prototype, superseded).
+graphics). Early tools (removed 2026-12, in git history; the settings they wrote are documented in the profile's `objects` `_doc`): an object/tile
+catalogue for the profile `objects` section, a figure catalogue for colour pages, and a collectables prototype (superseded).
 
 ## Dean's decisions (current)
 Player white with black outline; stars as now (ULA); fruit / collectables keep their own colours;
@@ -81,13 +80,9 @@ Iterate (~15 min): `python nexclash.py auto rainbow.z80 --rzx rainbow_stripped.r
 (levels: docs/BRIEFING.md C3b; --quick 2900 on rainbow.rzx covers the bonus scene, ~15 min)
 Options: `--ink white|#RRGGBB`, `--outline black|blue|transparent|#RRGGBB`, `--class-colours map.json`
 (class palette offsets 0-14; offset 15 is reserved).
-Objects catalogue (tilemap settings): `python -m nexclash.rainbow_objects rainbow.z80 rainbow_stripped.rzx
-rainbownew_stripped.rzx -o objects.png` -> every object code seen (game graphic | tile shown) and the
-map tiles under them, + objects.json: an "objects" section with every code and its settings, to
-edit and paste into rainbow_islands.json (see "Objects on the tilemap").
-Catalogue (colours): `python -m nexclash.rainbow_catalogue rainbow.z80 rainbow_stripped.rzx
-rainbownew_stripped.rzx -o catalogue.png` -> every figure seen, grouped by graphics page set, +
-catalogue.json. Page keys go into the class-colours map.
+The objects and colour-page catalogue commands were removed 2026-12 (git history): they listed every object code seen with
+its settings (see "Objects on the tilemap" and the profile `objects` section) and every figure by graphics page (page keys go
+into the class-colours map).
 
 # MACHINE / HARDWARE
 
@@ -296,7 +291,7 @@ build).
   `sites1`), boot_check (128K), verify (beam model, deferred commits, AYModel), unit_tests (+
   obj_unit_tests, ay_unit_tests), auto, is_rainbow; object model: ObjShadow, object_tables,
   obj_build, obj_compose, obj_fix, obj_truth, tile_row, drop_tile, commit_errors.
-- nexclash/rainbow_objects.py: object/tile catalogue for the profile `objects` section.
+- (the object/tile catalogue tool for the profile `objects` section was removed 2026-12; see git history)
 - docs/profiles/rainbow_islands.json: signature (59504-59521), hook bytes (rom, page, page2-4,
   setup) + symbols, plotter layouts, `objects` classes.
 - asm/rainbow_hooks.asm: source; `sjasmplus --zxnext --sym=rb.sym`, then regenerate the profile hex
@@ -808,3 +803,16 @@ drawn on top.
   black); PARTIAL tiles 0x0A / 0x0C / 0x0F have NON-bright blue paper -> the dark-blue squares
   next to the bright sky (original behaviour). Red/yellow-paper tiles (0x16, 0x56) are scenery.
 - After a death (65076) routines at 23309 / 24678 / 23304 write the screen before the next render.
+
+## Lessons
+- [none: 2026-12 removal of three early tools; their facts are in the profile `objects` _doc, this note and the kb lessons added with the Rainbow lessons PR]
+
+## Friction
+- reuse: [none: only removed code, nothing written]
+- retries: [none: the rebuilds matched the baseline first time]
+- environment: [none: fresh clone, rebuilds with the baseline tooling]
+- hand-rolled: [none: reference search by grep]
+- scratch: [none: no scratch scripts kept]
+
+## Technique use
+- optimise.pattern-cache: no help: not consulted, documentation change only (2026-12 tool removal).

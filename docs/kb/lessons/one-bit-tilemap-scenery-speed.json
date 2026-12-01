@@ -1,0 +1,37 @@
+{
+ "id": "lesson.one-bit-tilemap-scenery-speed",
+ "kind": "fact",
+ "claim": "A one-bit tile representation of scenery made on the fly was far cheaper than a Layer 2 redraw (Inferno sampled worst case 130.069 ms to 6.547 ms). Aligned flags and unrolled compares saved a further 13 %.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "One-bit expansion cuts sampled scenery from 130.069 to 6.547 ms.",
+   "quote": "One-bit expansion cuts sampled scenery 130.069 to 6.547 ms.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "Aligned flags and unrolled compares save 13 % on unchanged scenery.",
+   "quote": "Aligned flags/unrolled compares save 13% on unchanged L6 scenery.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "Validate distinct sources once; keep failed total gates.",
+   "quote": "Validate distinct sources once; keep failed total gates.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "one-bit tilemap",
+  "Layer 2",
+  "scenery cost",
+  "validation",
+  "unroll",
+  "representation"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

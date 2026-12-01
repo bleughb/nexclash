@@ -1,0 +1,26 @@
+{
+ "id": "lesson.mixed-speed-by-count-is-chaotic",
+ "kind": "pitfall",
+ "claim": "Do not alternate 28 and 3.5 MHz by count (every Nth cell): the speed left at the last cell also runs the game's long non-cell code. Use a uniform per-call delay and compare with the original's frame count.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n_pace.md",
+   "text": "Rainbow redraw after a lost life: N = 10 read +20 to +40 ms and N = 16 read +120 to +140 ms; a per-cell delay (RD_DLY, 20 x 16 T at 28 MHz) gave 57 to 58 frames against the original's 58.",
+   "quote": "N = 10 read +20 to +40 ms, N = 16 read +120 to +140 ms",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "28 MHz",
+  "3.5 MHz",
+  "every Nth",
+  "uniform delay",
+  "RD_DLY",
+  "pace",
+  "chaotic"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

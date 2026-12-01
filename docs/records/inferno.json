@@ -43,7 +43,7 @@
  "outputs": {
   "plain": {
    "file": "inferno.nex",
-   "md5": "0a3bde4734c5b3f15ad0f2a55cc81e19"
+   "md5": "3a6be198a4633848b1cea1f9e24fcefe"
   }
  },
  "repro": [],
@@ -142,10 +142,7 @@
    "game RAM control detected": 6
   },
   "recipes": [
-   "python -m nexclash.inferno --capture-all ../specnext/reference/inferno --out work --quick 2000",
-   "python -m nexclash.inferno --pulse-tests ../specnext/reference/inferno/Inferno.tzx",
-   "python -m nexclash.inferno --pulse-continuation ../specnext/reference/inferno",
-   "python -m nexclash.inferno --capture-build ../specnext/reference/inferno --out work/inferno"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "scenery": {
@@ -258,11 +255,7 @@
    "game RAM control detected": 1
   },
   "recipes": [
-   "python -m nexclash.inferno --tile-renderer-units",
-   "python -m nexclash.inferno --tile-cache-units",
-   "python -m nexclash.inferno --tile-batch-units",
-   "python -m nexclash.inferno --scene-renderer-checks ../specnext/reference/inferno --out work/scenery",
-   "python -m nexclash.inferno --scenery-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ],
   "iteration": "level 6 quick 2000 per edit; other levels at integration milestones or targeted path checks"
  },
@@ -347,9 +340,7 @@
   },
   "memory": "page 14 map/definitions, page 68 capture, standalone page 69 compiler/scratch; expanded pages 96..223 authorized for future caches",
   "recipes": [
-   "python -m nexclash.inferno --textmap-units ../specnext/reference/inferno",
-   "python -m nexclash.inferno --textmap-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --textmap-all ../specnext/reference/inferno --quick 2000 --out work/textmap_quick"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "frame_pipeline": {
@@ -496,11 +487,7 @@
    }
   },
   "recipes": [
-   "python -m nexclash.inferno --frame-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --frame-all ../specnext/reference/inferno --quick 2000 --out work/frame_quick",
-   "python -m nexclash.inferno --display-checks",
-   "python -m nexclash.inferno --queue-checks",
-   "python -m nexclash.inferno --modal-checks ../specnext/reference/inferno/build/modal4_entry.json"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "actor_packing": {
@@ -595,9 +582,7 @@
   },
   "timing_gate": "FAIL: cold costs exclude B fill, runtime cache validation, uploads and queue; no sprite release",
   "recipes": [
-   "python -m nexclash.inferno --actor-pack-checks",
-   "python -m nexclash.inferno --actor-pack-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --actor-pack-all ../specnext/reference/inferno --quick 2000 --out work/actor_pack_quick"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "actor_b": {
@@ -734,12 +719,7 @@
   "dma_elapsed_time": "UNKNOWN: setup CPU timings exclude transfer stalls; hardware proof absent",
   "memory": "75 colour worker; 76 fill worker; 77 prepared transfers; 96-111 row lookup; 112-115 canvas; 116-117 masks; 118-121 staging; 128-135 generic connectivity; 136-223 proposed cache",
   "recipes": [
-   "python -m nexclash.inferno --actor-pack-checks",
-   "python -m nexclash.inferno --actor-fill-checks",
-   "python -m nexclash.inferno --actor-blit-checks",
-   "python -m nexclash.inferno --actor-pack-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --actor-pack-all ../specnext/reference/inferno --quick 2000 --out work/actor_b_quick",
-   "python -m nexclash.inferno --modal-checks ../specnext/reference/inferno/build/modal4_entry.json"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ],
   "shared_sources": {
    "asm/lib/hlib_speed.asm": "71cde98489087d0e8b7460944830aad7",
@@ -915,13 +895,7 @@
    "hardware": "UNPROVED"
   },
   "recipes": [
-   "python tools/asm2profile.py --check inferno",
-   "python -m nexclash.inferno --actor-job-checks",
-   "python -m nexclash.inferno --actor-pack-checks",
-   "python -m nexclash.inferno --actor-fill-checks",
-   "python -m nexclash.inferno --actor-blit-checks",
-   "python -m nexclash.inferno --actor-pack-all ../specnext/reference/inferno --quick 2000 --out work/actor_job_quick --json work/actor_job_summary.json",
-   "python -m nexclash.inferno --modal-checks ../specnext/reference/inferno/build/modal4_entry.json"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ],
   "replay_dependencies": {
    "nexclash/rzx.py": "4ecfeee968868ba0b1ffa79d7524096d",
@@ -2221,5 +2195,65 @@
     "nex_md5": "cd4243eba314e357ffb8e199a6b0d42d"
    }
   }
+ },
+ "checked": {
+  "deps": {
+   "asm/inferno_hooks.asm": "52b5dfc9421ad72b",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/inferno.json": "26fa3f5b195f0ad8",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/inferno.py": "07530f69ca7f7aba",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "4b1c4c6e6ac94251",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-01"
  }
 }

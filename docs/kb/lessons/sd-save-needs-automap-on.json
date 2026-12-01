@@ -1,0 +1,25 @@
+{
+ "id": "lesson.sd-save-needs-automap-on",
+ "kind": "fact",
+ "claim": "A build that saves to the SD card through esxDOS (RST 8) must keep DivMMC automap on, so it cannot use the every-build automap-off step. Hardware confirmation is still open.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "INFERNO.SAV saves call esxDOS (RST 8), so the build must keep DivMMC automap on.",
+   "quote": "INFERNO.SAV saves call esxDOS (RST 8), so the build must keep DivMMC automap",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "esxDOS",
+  "SD save",
+  "DivMMC automap",
+  "RST 8",
+  "save file",
+  "automap off"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

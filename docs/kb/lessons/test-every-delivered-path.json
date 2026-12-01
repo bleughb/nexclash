@@ -1,0 +1,25 @@
+{
+ "id": "lesson.test-every-delivered-path",
+ "kind": "method",
+ "claim": "Test every path the player will take in the delivered form (ship death, menu, restart, multiload, tape-start intro). Per-level snapshots hid the real bugs.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Per-level snapshots hid problems; the real bugs were at ship death, the menu, restart, level changes and the tape-start intro. Source: notes of the Inferno sessions, 2026-11-09; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "delivered form",
+  "snapshots",
+  "paths",
+  "restart",
+  "multiload",
+  "intro",
+  "coverage"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

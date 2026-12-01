@@ -19,7 +19,7 @@ contribution, a release, lesson consolidation. An add-a-game session by a contri
   colours json, once painted, goes in the record's data list; a tape-set game: its start state and every tape of
   every set in the record's inputs.tapes), listed in its reference/README.md
   (edit by grepping for the game's heading; the index is long). specnext is public (checked 2026-11-05).
-- Every PR runs .github/workflows/checks.yml (learncheck self-check + doccheck, no game data); keep
+- Every PR runs .github/workflows/checks.yml (lint, learncheck, doccheck, DMA and workflow checks, `records views --check`; no game data); keep
   "checks / doccheck" a required status check on main (Settings -> Branches).
 - Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6) -
   it re-verifies only what else the change reached. Contributors never run it.

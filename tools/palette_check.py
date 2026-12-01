@@ -32,8 +32,7 @@ from nexclash import master_palette as MP     # noqa: E402
 # (file, constant) -> colour form, where the values alone do not say it
 FORMS = {('nexclash/herbert_colours.py', 'PALETTE'): 'rgb332'}
 # (file, constant) -> why it is not a Next palette
-IGNORE = {('nexclash/preview.py', 'PAL'): 'preview image of the original Spectrum picture, not a Next palette',
-          ('nexclash/rainbow_objects.py', 'SPECCY'): 'object catalogue image for the maintainer, not a Next palette'}
+IGNORE = {('nexclash/preview.py', 'PAL'): 'preview image of the original Spectrum picture, not a Next palette'}
 # colour tables whose names do not say PAL
 EXTRA = {('nexclash/new_zealand_story_paint.py', 'FIG_RULES'), ('nexclash/new_zealand_story_paint.py', 'BOSS_RULES')}
 PY_NAME = re.compile(r'PAL|^SPECCY$')
