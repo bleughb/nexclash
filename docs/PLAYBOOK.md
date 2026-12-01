@@ -301,7 +301,7 @@ Ask the user to try CSpect first if a build changes memory layout or start-up.
 `<game>.nxc` + the `--nex` builds, builder, asm; a short results
 table; a hardware checklist. Add the new profile (and signature if a new
 engine) to docs/profiles/, games/<game>.md, and the evidence record docs/records/<game>.json
-(copy the nearest engine's record; `modules` = the modules your build imports, `own_modules` /
+(`tools/mkrecord.py` writes it, spec in its docstring; fields: `modules` = the modules your build imports, `own_modules` /
 `data` = your engine's files, `rebuild.decisions` = the run's <name>_decisions.json, `status` =
 the STATUS row, `techniques` + `results` = the recipe and checks, docs/techniques/STANDARD.md 3), then
 `python -m nexclash.records views` (regenerates STATUS / VERIFICATION
