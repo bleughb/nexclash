@@ -19,7 +19,7 @@
                                            + quick differential verify (~2 min) to tell a broken tool chain
                                            from a game-specific fault. Every selftest run that FAILS a game
                                            runs stage 2 too and says which it is.
-  options: [FOLDER] (default $NEXCLASH_REFERENCE, ./reference, ../specnext/reference), --stamp (write the
+  options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists).
 
@@ -66,8 +66,9 @@ def md5(p):
 
 
 def reference_dir(pos):
-    return pos[0] if pos else next((d for d in (os.environ.get('NEXCLASH_REFERENCE'), os.path.join(HERE, 'reference'),
-                                                os.path.join(HERE, '..', 'specnext', 'reference')) if d and os.path.isdir(d)), '')
+    """FOLDER given, else nexclash/common.reference_dir() ($NEXCLASH_REFERENCE, else ../specnext/reference)."""
+    from nexclash import common
+    return pos[0] if pos else (common.reference_dir() if os.path.isdir(common.reference_dir()) else '')
 
 
 def stage(rec, src, work, *, verify=False):
@@ -108,7 +109,13 @@ def stage(rec, src, work, *, verify=False):
 
 
 def _stage_one(it, src, d):
+    from nexclash import common
     p = os.path.join(src, it.get('path', ''))
+    if it['name'] in common.FILES and not (it.get('path') and os.path.isfile(p)):
+        p = os.path.join(src, '_common', it['name'])     # a common file (enNextZX.rom) lives once, in _common/
+        if not os.path.isfile(p) or (it.get('md5') and md5(p) != it['md5']):
+            return '%s is missing (MD5 %s): get it from %s and place it at %s' % (
+                it['name'], common.FILES[it['name']][0], common.FILES[it['name']][2], p)
     if not it.get('path') or not os.path.isfile(p):
         return 'missing %s' % (it.get('path') or it['name'])
     if it.get('md5') and md5(p) != it['md5']:
@@ -1357,7 +1364,7 @@ def rom_paths_check(src, ez, er, work, ok):
             ok('rom paths: Knight Tyme kt_t1 (940 frames) replays on the 48K ROM as ROM 1, in sync',
                c['rom1'] == '48K' and c['how'] == 'as recorded' and c['frames'] == 940, (c, r[1][:3]))
             print("SKIP tools: rom paths: Knight Tyme's Bridge star map MISMATCH (NextZXOS's ROM 0 not modelled: set "
-                  "NEXCLASH_NEXT_ROM to the 64K enNextZX.rom)")
+                  "NEXCLASH_NEXT_ROM to the 64K enNextZX.rom, e.g. <reference>/_common/enNextZX.rom)")
         else:
             ok("rom paths: Knight Tyme kt_t1 (940 frames) replays on the 48K ROM as ROM 1; MISMATCH only the Bridge star "
                "map, image 0 0x0D00- read at frame 937 (the Next's ROM 0; REFACTOR 2)",

@@ -29,7 +29,7 @@
    {
     "name": "enNextZX.rom",
     "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
-    "path": "cookie/enNextZX.rom",
+    "path": "_common/enNextZX.rom",
     "role": "The Next's ROM file, for the verifier's ROM model; not a recording."
    },
    {
