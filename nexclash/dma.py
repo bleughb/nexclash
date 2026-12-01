@@ -68,9 +68,9 @@ class DMA:
             self.pending = [('a', 0), ('a', 8)]
             if value == 0x7D:
                 self.pending += [('length', 0), ('length', 8)]
-        elif value in (0x14, 0x24):
+        elif value in (0x04, 0x14, 0x24):     # port A memory: decrement, increment, fixed
             self.wr1 = value
-        elif value in (0x10, 0x28):
+        elif value in (0x00, 0x10, 0x28):     # port B memory decrement, increment; I/O fixed
             self.wr2 = value
         elif value == 0xAD:
             self.wr4 = value
@@ -83,8 +83,10 @@ class DMA:
             raise DMAError('enable without load')
         if self.flags & ~15:
             raise DMAError('Layer 2 XY/hidden/unknown flags not modelled')
-        if self.wr1 not in (0x14, 0x24) or self.wr2 not in (0x10, 0x28) or self.wr4 != 0xAD:
+        if self.wr1 not in (0x04, 0x14, 0x24) or self.wr2 not in (0x00, 0x10, 0x28) or self.wr4 != 0xAD:
             raise DMAError('unsupported port or transfer mode')
+        if (self.wr1 == 0x04 or self.wr2 == 0x00) and self.flags:
+            raise DMAError('decrementing addresses with extensions not modelled')
         physical = bool(self.flags & 1)
         if physical and self.physical is None:
             raise DMAError('physical RAM not supplied')
@@ -103,8 +105,8 @@ class DMA:
             src = (a + row * self.astride) & mask
             dst = (b + row * self.bstride) & mask
             for col in range(width):
-                sa = (src + (col if self.wr1 == 0x14 else 0)) & mask
-                da = (dst + (col if self.wr2 == 0x10 else 0)) & mask
+                sa = (src + {0x14: col, 0x04: -col}.get(self.wr1, 0)) & mask
+                da = (dst + {0x10: col, 0x00: -col}.get(self.wr2, 0)) & mask
                 if self.flags & 8:
                     value = self.fill
                 else:

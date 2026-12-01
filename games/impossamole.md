@@ -4,7 +4,7 @@ Techniques: `patch.pixel-ownership`, `detect.pacing-structure`, `verify.update-l
 
 ## Next session
 
-Stage 4, Impossamole 1.0 on a physical Spectrum Next. The test copy is in the owner's folder `nxc-test/Impossamole 1.0 test` (the .nxc, the Gremlin TZX, README.txt, OverSpec captures from the nxc menu). Start the .nxc with all cheats off, play each level, then the checklist below. Maintainer: commit, then the reference files (`impossamole-level-1..5.rzx`, `impossamole-gameover.rzx`, the tape entry and the TZX) into specnext. Enhanced colours are a later round.
+Stage 4, Impossamole 1.1 (the level loader in the start; jattree/nxc PR) on a physical Spectrum Next, fix on and off; 1.0 was never run on one either. The test copy is in the owner's folder `nxc-test/Impossamole 1.0 test` (the .nxc, the Gremlin TZX, README.txt, OverSpec captures from the nxc menu). Start the .nxc with all cheats off, play each level, then the checklist below. Maintainer: commit, then the reference files (`impossamole-level-1..5.rzx`, `impossamole-gameover.rzx`, the tape entry and the TZX) into specnext. Enhanced colours are a later round.
 
 ## Inputs and multiload
 
@@ -12,6 +12,7 @@ Stage 4, Impossamole 1.0 on a physical Spectrum Next. The test copy is in the ow
 - Target: `Impossamole (1990)(Gremlin Graphics Software).tzx`, MD5 `66208dd233f9b994ef743f50f97428d7`, 153,113 bytes, ZXDB 2460. Its 16 data blocks hold the 6,912-byte loading picture at file offset 461 (MD5 `76bdab5280ae0d96297856a307d08b23`) and five levels, each a one-byte ID block (flag $80) and $51DF bytes (flag $FF) loaded to $6C00.
 - Start: the tape entry `impossamole-tape-entry.z80`, MD5 `87f938a8549d43f723bb63bfd3e9af55` (SkoolKit's 128K LOAD to BASIC's USR $CC25; all 40,704 CODE bytes match the tape).
 - Levels from memory: level n in banks 16+2n and 17+2n, filled from the player's tape by the NXC tape table (40 copies, 849 carried bytes outside the CODE block). `h_load` replaces the level change at $D638 (the START TAPE message, the header search with its FOUND messages, the data load): it copies the level asked for ($FE1E) to $6C00-$BDDE, leaves IX = $BDDF as the tape loader does and goes on at $D64B ($FE8A = level, carry set). The game's own PRESS FIRE screen follows as before.
+- Tape start (NXC 1.1, owner's three layers 2026-12-01): the .nxc's start is `tape_start()`, the tape entry with our own level loader, so the clash fix off (TAP1 alone, the plain .nex of jattree/nxc#22) loads every level with no tape. A trampoline over the level change at $D638-$D649 (nothing jumps into $D639-$D64A) maps page 6 into slot 1 and jumps to the loader at $2000; the loader (58 bytes, bank 3: zero in the start and never paged, the game writes only 0 and 1 to 7FFD) copies the level as h_load does through slot 0, then returns to $D641, which puts the ROM back and goes on at $D64B. Registers at the return equal h_load's. The builds are byte for byte unchanged (SIT1 restores $D638 and bank 3); 925 bytes carried instead of 849. `delivery_tests`: all five level loads on the start alone equal the tape's level and the build's own h_load (RAM, registers but R, MMU); negatives: the original level change waits for the tape, the loader a page off differs.
 
 ## Feasibility
 
@@ -65,6 +66,7 @@ The release adds nothing after the wait. Its build runs between the composition 
 | JNext pace | +0.51% and -0.87% (two input seeds, above). |
 | JNext flicker | Frames 1200-1499: no out-of-step, vanished, attribute or transient frames; 1.04 picture changes a game update (original 0.96). |
 | JNext soak | 15 emulated minutes each: no freeze, loop or crash; 1,645 / 1,508 distinct pictures of 1,801 (build / original); four levels reached. |
+| NXC 1.1 | The level loader in the start: 30,393 bytes (notes carried from 1.0), MD5 `509db567636d6dd8c635f0556984a798`; applied with the fix on it gives the sprite build byte for byte; with the fix off it writes the tape start and the five levels, delivery_tests pass on it. JNext, fix off (the plain .nex from jattree/nxc#22 `--original`), 2026-12-01: Klondike from memory at frame 1,010, Orient at 3,362, no ROM LD-BYTES, the game updating every 3 frames to frame 12,000. |
 | NXC | `Impossamole (1990)(Gremlin Graphics Software).nxc`, 28,969 bytes, MD5 `dc30eead76e39a4a9dff0e1ba9e65cb5`; 47,905 start bytes and the five levels from the tape, 849 carried; all eight cheat selections rebuild the build with those cheats byte for byte. |
 | OverSpec | From the nxc menu: three cheats off, the loading picture while patching, title, level choice, PRESS FIRE, play (Monty and the bird pass behind the tree trunk), GAME OVER with no figures left, the title with LAST SCORE. |
 
@@ -91,6 +93,7 @@ The loading picture while patching; the cheats menu; keyboard and joystick choic
 - [local: Impossamole composition] Each actor's rectangle and earlier glyphs come back from its record after the pass, so the composition keeps only a graphic-pointer hook.
 - [local: Impossamole cheats] The archive's Infinite energy covers contacts only; shots have their own path at $F635.
 - [local: Impossamole verifier] The checkpoint model must carry the build's scenery glyphs into the next publish and scroll events, or the ULA check fails on the original's glyphs.
+- [doc docs/NXC_PATCHES.md §2. A tape target] A multiload's level change can become a start loader without free main RAM: a trampoline over the dead prompt bytes maps an unused 128K bank into slot 1 and the loader copies through slot 0 (Impossamole 1.1).
 
 ## Friction
 
@@ -111,3 +114,4 @@ The loading picture while patching; the cheats menu; keyboard and joystick choic
 
 - 2026-11-28, stages 0 and 1, about ten minutes, one owner brief. Used checkout 3f3f1446. Stopped at renderer feasibility after measuring the failures of the two simple overlays.
 - 2026-11-30, stages 1 (feasibility) to 3, about seven hours, roughly 260 tool calls, no owner rounds. Owner model against runtime model on all levels, glyph-cell sprite renderer, levels from memory, three cheats, JNext pace / flicker / soak, NXC and OverSpec, test copy, verify and stamp. No source refresh: knowledge is from main at 6111909c (no Git writes in this session).
+- 2026-12-01, tape start (NXC 1.1), one session: our own level loader in the start (trampoline at $D638, loader in bank 3), delivery_tests in auto, package and selftest, JNext fix-off run to the second level load. Checkout origin/main ed5070ce.

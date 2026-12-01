@@ -28,10 +28,9 @@
 ```
 
 ## Use / do not use
-Recolour needs no rebuild (docs/COLOURS.md). When hooks convert graphics at the draw, the painting is stored as
-per-image OVERRIDE TABLES in pages the game never reads; the upload applies them. Use for run-time pattern builders
-(overlay engines, outlines made at the draw). Patterns built at build time: colour them there (Dizzy 1, Midnight
-Resistance).
+Recolour needs no rebuild. Hooks converting graphics at the draw: painting as per-image OVERRIDE TABLES in
+pages the game never reads. Build-time patterns: colour them there (Dizzy 1). Static graphics: painted images
+copied in (Rick Dangerous: +3.1% live, 0% copied).
 
 **Assumptions.** The image list is known; graphics are never written (else a run-time check per entry; Arc of
 Yesod's rewritten figure: a pixel-position table ANDed with its live ink); an MMU slot is free at the upload. One composed buffer (Crystal Kingdom Dizzy): run the
