@@ -76,6 +76,10 @@ TGT1    EQU 123         ; 0xDB68, 1,721 T
 TGT2    EQU 84          ; 0xDBB0, 1,180 T
         ENDIF
 D_COMMIT EQU 8          ; the draw wrapper's 3.5 MHz parts, 1/16 lines
+D_PLOT  EQU 26          ; a plot hook's time outside its window, 1/16 lines: the 3.5 MHz entry before the speed
+                        ; switch (~171 T) and exit after it (~81 T), and the wait's poll ending half a line late on
+                        ; average (~112 T); left out of each target (JNext pace 2026-12-01: busy thirds +2.4%
+                        ; without it)
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -158,13 +162,13 @@ neg_pace:
 e_t1:   ENTER
         call show1
         LEAVE DB68, c_t1
-c_t1:   BACK TGT1
+c_t1:   BACK TGT1 - D_PLOT
 
 ; ---- 0x97A5 table word 2: 0xDBB0 -> e_t2 ---------------------------------------------------------------------------
 e_t2:   ENTER
         call show2
         LEAVE DBB0, c_t2
-c_t2:   BACK TGT2
+c_t2:   BACK TGT2 - D_PLOT
 
 ; ---- the three CALL 0x8CDA: the redraw, then the commit --------------------------------------------------------------
         MACRO DRAW cont, resume, negc
@@ -374,12 +378,12 @@ show0:  push af
         call posx
         call pal
         ld a,e                  ; pace target: a plot clipped at an edge (E < 0x40, E >= 0xB4) takes longer
-        ld hl,TGT0C
+        ld hl,TGT0C - D_PLOT
         cp 0x40
         jr c,.tg
         cp 0xB4
         jr nc,.tg
-        ld hl,TGT0
+        ld hl,TGT0 - D_PLOT
 .tg:    ld (V_TGT),hl
         pop af
         add a,0x7F

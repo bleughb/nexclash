@@ -1,25 +1,29 @@
 # Stormlord (Hewson Consultants, 1989, 48K) - engine `stormlord`
 
+Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `verify.update-locked-pace`
+
 ## Next session
-Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 built and checked in OverSpec; owner to play
-Inputs: reference-local/stormlord (tap, stormlord.z80, stormlord.rzx, the two archive .pok); MD5s below
-Branch: add-stormlord   Commit: this one   Checks: auto PASSED (verify IDENTICAL, units, 6/6 negatives); OverSpec pace
-Pending user answers: the colour proposal (~/nxc-test/Stormlord colours); the background block (Open)
-Start with: the owner's notes on ~/nxc-test/Stormlord 1.0 test
-Read: "Design", "Results", "Open"
-Open: the evidence record and the stamp (not written yet); rom_paths needs a recording from the tape start
+Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 (second build) with the owner; record stamped
+Inputs: reference-local/stormlord (the tap, stormlord.z80, stormlord.rzx, stormlord_gameover.rzx, the archive .pok); MD5s below
+Branch: add-stormlord   Commit: the branch head   Checks: selftest --game stormlord --verify --stamp; JNext pace, 4 levels; doccheck
+Pending user answers: the colour proposal (~/nxc-test/Stormlord colours); the springboard flight figure (Open)
+Start with: the owner's notes on ~/nxc-test/Stormlord 1.0 test, then the pull request
+Read: "Design", "Results", "Cheats", "Open"
+Open: hardware; the springboard figure stays the game's drawing until the owner decides
 
 ## Inputs
 | File | Bytes | MD5 |
 |---|---:|---|
 | Stormlord (1989)(Hewson Consultants).tap (TOSEC Games [TAP], DAT 2025-01-15; the patch target) | 46,265 | 2f34877d8d4d06c7003f51a7766fdd37 |
-| stormlord.z80 (`tap2sna.py --start 34635` of the tap: the tape loaded, PC at RANDOMIZE USR 34635; the build's start) | | 5f5282b69eb0631f72ba884b63333c97 |
-| stormlord.rzx (intake recording, 61,906 frames, all four levels; starts in the game, its own snapshot) | 165,769 | |
+| stormlord.z80 (`tap2sna.py --start 34635` of the tap: the tape loaded, PC at RANDOMIZE USR 34635; the build's start) | 33,006 | 5f5282b69eb0631f72ba884b63333c97 |
+| stormlord.rzx (intake recording from its own start in play: 61,906 frames, all four levels and their ends) | 165,769 | 39cef7bb2b376b3dee66ff0505cf8be0 |
+| stormlord_gameover.rzx (machine-played from stormlord.z80: title, keys, level 1, eight lives lost, GAME OVER, the title again; 9,660 frames) | 242,518 | 3ac201687cb23d37473d80d4f0d34538 |
 
 ## Facts (disassembly + rzx.trace censuses, runs/stormlord/scripts)
 - Update loop 0x87C4-0x8865 (bonus loop 0xF0xx the same): logic adds objects to the list at 0x8ACF (0xFF01: 5 bytes
   flags, x, y, type|frame, colour), EI/HALT/DI at 0x880F, particles 0x8EAC, object attributes 0x90E4, tile attributes
   0x8FBC / 0x9020 (non-zero tiles only, after the objects'), padding 0x9176, then the redraw 0x8CDA, all with DI.
+  25 updates a second in play (JNext): every second frame.
 - Redraw 0x8CDA -> 0x8D01 / 0x8D36: per 16-line row, 0xFF4A clears the rectangles of last update's objects (list at
   0x886B; 0xDBF3 / 0xDCA7 / 0xDC3A), the row's non-zero tiles (0x8D82, SP as data pointer), then 0x9725 plots the
   objects with y <= the row's top: objects always over the tiles they overlap (16 lines tall at most).
@@ -36,11 +40,19 @@ Open: the evidence record and the stamp (not written yet); rom_paths needs a rec
   A and all flags before reading them, so the plotters' AF' is dead.
 - No LD A,R anywhere in RAM: R has no consumer.
 - Direct plotter calls not through the dispatch: HUD 0xE35A-0xE36A, 0x9515 (carried item), 0xF074 / 0xF085, title
-  0x71D1 / 0x71D9, and 0x7E0C / 0x7E16 (frames 0x53 / 0x54, a 24x32 solid block drawn during the logic, behind the
-  scenery: the redraw's tiles cover it).
+  0x71D1 / 0x71D9, and 0x7E0C / 0x7E16 (below).
+- The springboard flight: 0x7DC4-0x7E1C (object at (0x7D83)) draws frames 0x53 / 0x54, Stormlord curled up, 24x32
+  solid, straight to the screen with 0xDB68 after erasing the last place with 0xDCA7, when a springboard throws him
+  up: the play area is an empty starry sky while he rises and falls (stormlord.rzx frames 2,255 on; 1,834 draws).
 - Clears: 0x70EA (whole screen, C = attribute; entry 0x70E8 too), 0xC705 (play area, from 0x7E23 / 0x7E75).
-- Cheat flag 0xDE2D (DEC A in lose-life) is set to 0x3D at every start (0x874F); the title's secret code
-  BRINGONTHEGIRLS (0x73D0) clears it and asks for a level 1-4 (0xC75C).
+- Lives 0xE4EE (8); lose a life 0xDE1F (entered only from 0x95DC and 0xE08F; returns at once while the grace timer
+  0xDF27 runs); its DEC A at 0xDE2D is also the game's cheat flag, set to 0x3D at every start (0x874F). The title's
+  code BRINGONTHEGIRLS (0x73D0) clears it and asks for a level 1-4 (0xC75C; level 4 = 0). Game end 0xDED6: GAME OVER,
+  or "out of time!" when the clock 0xE47F reaches 0x20, then the title (0x874B).
+- Carried item 0x951A (0x27 key, 0x28, 0x2D, 0x30 boots; cleared at a level start 0x6FFA, swapped at a pick-up
+  0x948F); a door takes the key at 0xE578-0xE5BC (0xE5AD stores 0, 0xE5B0 redraws the panel slot).
+- Free and write-first memory (scan, both recordings): 0x5E00-0x67FF is written before it is read in the four-level
+  recording, 0x5B00-0x6737 from the tape start.
 
 ## Design (the hooks' header in asm/stormlord_hooks.asm has the details)
 - Table 0x97A1 -> e_t0 / e_t1 / e_t2: the object's sprites from the exact graphic bytes the plotter would use, at
@@ -52,36 +64,76 @@ Open: the evidence record and the stamp (not written yet); rom_paths needs a rec
   (0x882F, 0xF0E7, 0x71AC) wrap the redraw and show that half at its end, hiding the other. 0x70EA / 0xC705 hide all.
 - Hook code: alt ROM image 1 at 0x386E (598 bytes); state page 21 (code, 2 x 1K pixel tables, variables, the pace
   library) at slot 3 only with interrupts off. Pace: each plot hook in a window waiting for the original plotter's
-  time (TGT0 203, TGT0C 245, TGT1 123, TGT2 84 sixteenths of a line); the commit's time in the debt.
-- Left on the ULA: scenery, panel, text, the HUD figures, the background particles and the 0x7E0C block (Open).
+  time less the hook's own time outside the window (TGT0 203, TGT0C 245, TGT1 123, TGT2 84, less D_PLOT 26,
+  sixteenths of a line); the commit's time in the debt.
+- Start-up tail at 0x5E00 (write-first in both recordings and from the tape start; 0x5B00 failed rom_paths on
+  stormlord.rzx, which starts after the game has built its tables there).
+- Left on the ULA: scenery, panel, text, the HUD figures, the background particles and the springboard flight figure.
 
-## Results (2026-12-01)
+## Results (2026-12-01, second build)
 | Check | Result |
 |---|---|
-| auto (stormlord.z80 + stormlord.rzx) | Plain 9d43b480 boot OK; sprites ea9e609c boot OK; Result PASSED |
-| Verify, 61,902 frames, all four levels | 148,283 plots (57,949 / 58,081 / 32,253 by type), 27,533 redraws and commits, 30,478,800 sprite pixels equal to the original plot on a blank screen, max 24 sprites, none left out: IDENTICAL |
-| Units | 90 plot cases (both clip edges, y 0 to 0xF8, frames to 0x66), full half 62/63/64, both clears at 4 speeds: pass |
-| Negative controls | 6 of 6 caught (no sprite, no show, no commit, both clears, table unpatched) |
-| rom_paths | MISMATCH by construction: the build's tail at 0x5B00 against a recording that starts after the game's set-up; from the tape start the game writes 0x5B00-0x5BFF before reading (scan, 300 frames) |
-| Pace, OverSpec | 9,000 frames of seeded play, level 1: 4,526 updates against the plain build's 4,527 (-0.02%) |
-| .nxc | 20,620 bytes, MD5 a673323689fe02c51256ea72cfc56438 (the copy in ~/nxc-test; a remake gives another key); rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215 |
-| OverSpec from the .nxc menu | menu, loading picture while patching, title, play; levels 1-4 (the game's code) |
-| Cheats | Infinite lives = POKE 34640,0 (the start writes 0 to 0xDE2D: checked 00 in OverSpec; lose-life as the intake's replay test); No clock = 58105,0 (clock 0 for 18,000 frames, the plain copy runs out of time) |
+| auto (stormlord.z80 + both recordings) | Plain 00a04ab8 boot OK; sprites 7cfe07e0 boot OK |
+| Verify stormlord.rzx, 61,902 frames, four levels | 148,283 plots (57,949 / 58,081 / 32,253 by type), 27,533 redraws and commits, 30,478,800 sprite pixels equal to the original plot on a blank screen, max 24 sprites, none left out: IDENTICAL |
+| Verify stormlord_gameover.rzx, 9,660 frames | 11,190 plots, 4,530 redraws, 3,590,038 sprite pixels, eight lives lost and GAME OVER: IDENTICAL |
+| Units | 90 plot cases (both clip edges, y 0 to 0xF8, frames to 0x66), full half 62/63/64, both clears from every state at 4 speeds: pass |
+| Negative controls | 6 of 6 caught on each recording (no sprite, no show, no commit, both clears, table unpatched) |
+| rom_paths | both recordings, both builds: every ROM byte as recorded, no tail byte read first |
+| Pace, JNext (the meter, update-keyed, lockstep at every update), 600 updates, seeds 1 / 2 | level 1 -0.00 / -0.00%; level 2 +0.17 / +0.50%; level 3 -0.61 / -0.08%; level 4 +0.24 / -0.37%; busy thirds -1.58 to +0.75%; worst 20-update window +7.50% (level 2 seed 2: one update spilled into a third frame, "interrupts held off 59.9 ms against 39.9") |
+| Pace, first build (targets not less D_PLOT) | overall -0.00 to +1.28%, busy thirds +1.00 to +2.67%, worst windows to +16% |
+| .nxc 1.0 (second) | 20,814 bytes, MD5 5a8da88b396ae83ed6d06b8134c2b8fd; rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215; four trainers, each writing only its POKEs |
+| OverSpec from the .nxc menu | all four trainers on: menu, the loading picture while patching, title, play; the trainers' bytes read back in memory |
+| Preview reel | ~/.local/share/overspec/previews/4922.rzx (ZXDB 4922): stormlord_gameover.rzx frames 3,400-6,400 (deaths, GAME OVER); decoded by overspec-preview, 1,500 pictures |
+
+## Cheats (tested in emulation on stormlord.z80 with the game-over recording's key schedule unless said)
+| Menu line | POKEs (value, original) | Test | Source |
+|---|---|---|---|
+| Infinite lives | 34640,0 (61) | the start writes 0 to 0xDE2D (the game's own cheat flag): the same eight deaths at frames 4,549-6,095, lives stay 8, no GAME OVER, 27 deaths in 9,660 frames; without it 8 -> 0 and GAME OVER at 6,220 | archive 56877,0 moved to the start (the start rewrites 56877) |
+| No clock | 58105,0 (60) | OverSpec, 18,000 frames idle: clock 0 throughout; the plain copy runs out of time | archive |
+| Immunity | 56863,201 (58) | 0xDE1F returns at once: no lose-life entry in 9,660 frames, lives 8, no game over | new (every harm goes through 0xDE1F) |
+| Keep the key | 58799,0 (149); 58800,17 (205); 58801,146 (2); 58802,176 (149) | stormlord.rzx: after each of the first four doors the item stays 0x27 and the panel slot keeps the key (bytes at 0x50B2); without it 0 and an empty slot | new (the store goes to the ROM, the slot redraw becomes LD DE,0xB092, as that path leaves DE) |
+- Left out, tested: Level select = 29648,255 (66): any key at the title, then 1-4 (levels 1-4, the game's own path; it
+  also turns on infinite lives, as the code does). Not on the menu: four trainers already; the owner can swap it in.
+- Left out (intake): the other archive entries (wrong release, data bytes, or the opposite effect).
 
 ## Open
-- The evidence record docs/records/stormlord.json, records views and the stamp; a recording from the tape start
-  (title, define keys, play to a game over) for rom_paths and as a second verify input.
-- The 24x32 block drawn by 0x7E0C / 0x7E16 behind the scenery stays the game's drawing: ask the owner.
-- Pace in a busy scene (levels 2-4) and two more seeds.
-- DMA / DDMA not evaluated (the pattern upload is ~1K T at 28 MHz an object, inside the pace window).
-- Cheats found in the code beyond the game's own switch: not looked for yet.
+- Hardware (the owner's KS3).
+- The springboard flight figure stays the game's drawing (white on an empty sky in both builds: screenshot in
+  ~/nxc-test/Stormlord colours); the owner decides whether it becomes a sprite.
+- DMA / DDMA not evaluated: the pattern upload (about 1K T at 28 MHz an object) fits inside the pace windows.
+- Level select on the menu if the owner wants it instead of a trainer.
 
 ## Lessons
-- [local: probes in runs/stormlord/scripts] A plotter whose line table sends some y to the ROM can run unchanged off
-  the screen: the hook only moves D there, and every other effect of the plot (self-modified clip code, saved SP)
-  stays without being modelled.
-- [deferred: a tool option] rom_paths judges a tape-start build against a recording that starts after the game's
-  set-up; it needs a recording from the build's own start.
+- [kb lesson.plot-off-screen-through-rom-rows: new] A plotter whose line table sends some y to the ROM can run
+  unchanged off the screen: the hook moves y there, and every other effect of the plot (self-modified clip code,
+  saved SP, registers) stays without being modelled (demonstrated: 159,473 plots identical).
+- [kb lesson.prove-free-memory-by-access-scan: evidence added] The tail at 0x5B00 was write-first from the tape
+  start but read first in the recording that starts in play (rom_paths MISMATCH); 0x5E00, write-first in both, passes.
+- [kb lesson.added-hook-time-costs-whole-frames: evidence added] JNext busy thirds were +1.00 to +2.67% until the
+  hooks' 3.5 MHz parts and the wait's half-line poll came off the window targets (D_PLOT); then -1.58 to +0.75%.
+- [kb lesson.overspec-scenario-keys-are-frame-keyed: new] OverSpec scenario pace comparisons drift apart on busy
+  levels (level 4 read -4.7% where the JNext meter in lockstep read +1.03%); keys cannot be sent while stopped.
+- [kb lesson.game-over-recording-by-branch-search: new] No recorder mode plays to a game over: save-state branches of
+  random moves, keeping the one that lowers the lives counter, reached GAME OVER in 6,220 frames.
+- [local: this game's code] BRINGONTHEGIRLS on the title turns on the game's own infinite lives and level select;
+  0xDE2D is both that flag and the lose-life DEC A, so a POKE there before the start is undone by 0x874F.
+
+## Friction
+- reuse: [kb lesson.game-over-recording-by-branch-search: the method, for a recorder option] runs/stormlord/rec/gameover.py is keyed to this game's keys and lives address
+- retries: [local: a first package run was remade, and the first auto stopped before its automap step, so the first test copy lacked the automap-off start; the second copy has it]
+- environment: [kb lesson.overspec-scenario-keys-are-frame-keyed: update-keyed pace went to JNext] OverSpec scenarios cannot send keys while stopped at a breakpoint
+- hand-rolled: [backlog C2 #46] per-recording write-first regions needed two separate scans
+- scratch: [local: runs/stormlord/scripts, rec/, os/ stay in the pilot notes: censuses and tests keyed to this game's addresses]
+
+## Technique use
+- detect.pacing-structure: helped: the 25 Hz HALT pacing showed why a small overrun costs a whole frame
+- detect.gameplay-screen-readers: helped: only the plotters' OR and the particles read the screen; no logic reads figures
+- patch.pace-limiter: corrected: the targets must leave out the hook's 3.5 MHz entry and exit and the poll's half line
+- patch.whole-altrom-image: used: hooks at 0x386E in Sinclair's 48K ROM image
+- patch.restore-speed: used: HLIB_SPEED_IN / OUT with the latch in the state page, the clears with the stack form
+- verify.update-locked-pace: used: the meter keyed to 0x8812, levels 1-4, two seeds
 
 ## Stage log
 - 2026-12-01, stages 1-3 in one session (engine round), ~5 h, ~120 tool calls, no user rounds.
+- 2026-12-01, stage 3 completion (game-over recording, cheats, pace on four levels, record and stamp, reel), ~3 h,
+  ~90 tool calls, one coordinator round.

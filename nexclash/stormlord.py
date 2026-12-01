@@ -17,7 +17,8 @@ RECORD = 'stormlord'
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # the alt ROM image's source page (bank 12)
 STATE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, at slot 3 inside the hooks
-TAIL_ADDR = None                # the converter's choice (the tape start: below SP 0x6191)
+TAIL_ADDR = 0x5E00              # the start-up tail: a buffer the game writes before it reads, from the tape start
+                                # (0x5B00-0x6737) and in the four-level recording (0x5E00-0x67FF) (scan, games/stormlord.md)
 DISPATCH, RET_PLOT, OPERAND = 0x9792, 0x9795, 0x9793
 TABLE = 0x97A1
 PLOTTERS = (0xDA90, 0xDB68, 0xDBB0)
@@ -608,8 +609,12 @@ def unit_tests(patch, states):
         for fill in (62, 63, 64):                                                        # the half full
             fl = _plot_case(patch, R, mem, stt, attrs, 0, 1, 0x80, 0x60, 0x47, 0, alt, psite, fill)
             c['full half (%d)' % fill + (' FAIL!' if fl else ' ok')] += 1
-    hides = [s for s in states if len(s) == 5]
-    for R, mem, stt, attrs, pc in hides[:4]:
+    # the clears from captured states with every sprite shown, whether or not the recording reached them
+    # (CLAUDE.md: hide-type hooks; hooklib.hide_cases): each clear site entered from the first two plot states
+    hides = [(R[:24] + [pc] + R[25:], mem, stt, attrs, pc) for R, mem, stt, attrs in plots[:2]
+             for pc in RESUME if SITES[pc][3] != 'draw']
+    hides += [s for s in states if len(s) == 5][:4]
+    for R, mem, stt, attrs, pc in hides:
         for speed in range(4):
             nm = _nm(speed)
             for k in range(128):

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.plot-off-screen-through-rom-rows",
+ "kind": "method",
+ "claim": "When a plotter finds its rows in the game's own line table and some entries point at the ROM, a hook can show the sprites and then run the original plotter with y on those rows: every effect but the screen stays.",
+ "limit": "Registers the plot leaves from the rows (address, y) differ; prove them dead at the return. Writes must land in a ROM the Next ignores.",
+ "evidence": [
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord: the three object plotters run with D = 0xF0 (lines 0xF0-0xFF go to 0x0000); 0x8DF8, the clipped plot's self-modified code and B, C, E, A, F stay as the original's; 159,473 plots identical.",
+   "quote": "then the original plotter runs with D = 0xF0 (its lines go to the ROM): every other effect stays.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "facts": {
+  "draw": "direct"
+ },
+ "words": [
+  "plotter",
+  "line table",
+  "ROM",
+  "clipping",
+  "off screen",
+  "side effects",
+  "self-modified",
+  "hook"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
