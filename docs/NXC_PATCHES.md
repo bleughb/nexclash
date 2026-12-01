@@ -59,6 +59,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - A multiload's level change (three layers): our own small loader in the start, in a 128K bank the game never pages,
   reached by a trampoline over the change's dead prompt bytes; `delivery_tests` runs every level load on the start
   alone against the build's own load (Impossamole 1.1: games/impossamole.md).
+- A plain-block TAP of an original release can differ from the original tape: Rick Dangerous 2's (the
+  Super Collection's) has another level loader call and 72 other bytes in two level blocks. Compare it
+  with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 - Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as

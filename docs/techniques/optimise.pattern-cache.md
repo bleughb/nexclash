@@ -82,6 +82,6 @@ reused. Negative control: the invalidation removed (`hooklib.NEGATIVES`
 | Inferno | gate | 128 slots, recency | 0 evictions | L1 | 28 MHz |
 
 ## Evidence
-- games/commando.md, midnight_resistance.md, cyclone.md, jack_the_nipper_2.md; LEARNINGS 2.1e.
+- games/commando.md, midnight_resistance.md, cyclone.md, jack_the_nipper_2.md, rick_dangerous_2.md (per slot); LEARNINGS 2.1e.
 - asm labels `alloc`, `sigadr`, `sigeq`, `mksig`: asm/midres_hooks.asm; `alloc`, `pat`: asm/commando_hooks.asm;
   `hlib_pc_upload`, `.inv`: asm/lib/hlib_pcache.asm.

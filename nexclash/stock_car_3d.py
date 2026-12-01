@@ -112,13 +112,12 @@ def patterns(peek):
 
 def _asset(name):
     """The painted art lives in the maintainers' reference repo (reference/3d_stock_car_championship/assets), not here:
-    $NEXCLASH_REFERENCE, ./reference, ../specnext/reference."""
-    for d in (os.environ.get('NEXCLASH_REFERENCE'), os.path.join(_HERE, '..', 'reference'),
-              os.path.join(_HERE, '..', '..', 'specnext', 'reference')):
-        p = os.path.join(d, '3d_stock_car_championship', 'assets', name) if d else None
-        if p and os.path.exists(p):
-            return p
-    raise FileNotFoundError('3D Stock Car art %s: set NEXCLASH_REFERENCE to specnext/reference' % name)
+    common.reference_dir(): $NEXCLASH_REFERENCE, else ../specnext/reference."""
+    from .common import reference_dir
+    p = os.path.join(reference_dir(), '3d_stock_car_championship', 'assets', name)
+    if os.path.exists(p):
+        return p
+    raise FileNotFoundError("3D Stock Car art %s: not at %s (set NEXCLASH_REFERENCE to specnext/reference)" % (name, p))
 
 
 def nine_bit(rgb):

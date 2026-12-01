@@ -686,9 +686,9 @@ Grouped by question; add a new lesson to its group.
 - SkoolKit `Snapshot.get(...).memory[0:0x4000]` is ZEROS for .z80: take ROM bytes from
   `skoolkit.ROM48` (a Dizzy V slot-1 page built from it: blank font, empty dialogue boxes on
   hardware). Verify the page against ROM48 at every ROM byte the game reads.
-- SkoolKit's Simulator silently drops writes below 0x4000; on the Next a slot-1 RAM page takes
-  them (ROM writes: dizzy6._rw_simulator()). Store-opcode wrappers must cover every form hooks
-  use (Jack the Nipper II: CALL cc missed).
+- SkoolKit's Simulator drops writes below 0x4000; a slot-0/1 RAM page takes them (dizzy6.
+  _rw_simulator(), in verifiers too: Rick Dangerous 2's hook never returned).
+  Store-opcode wrappers must cover every form hooks use (Jack the Nipper II: CALL cc missed).
 - SkoolKit snap.ram() is a 48K view even for 128K; snap.ram(-1) is all 8 banks (0x20000 bytes,
   banks 0-7). Test snap.machine or len(snap.ram(-1)).
 - 128K Python-sim hooks: in a Simulator subclass set memory.__class__ to a pagingtracer.Memory
@@ -815,9 +815,9 @@ Grouped by question; add a new lesson to its group.
   from the same state) plus a negative control that must fail.
 - Unit tests must include a negative control (e.g. a broken nibble table) or they prove nothing.
   Restoring a captured hook-page state must copy the RUN-TIME byte ranges only (vars, cache keys,
-  sprite table) - Smash TV's first unit run copied the whole state area, which put the correct
-  colour table back over the negative control's broken one: 5 of 6 'not detected'. With cache keys
-  copied, carry the pattern RAM too, or every cache hit shows an empty sprite.
+  sprite table), never tables or code: Smash TV's state area restored the good colour table (5 of
+  6 missed), Super Tank Simulator's the hook code (3 of 8). With cache keys copied, carry the
+  pattern RAM too, or every cache hit shows an empty sprite.
 - Pattern cache key = everything the patterns depend on, compared in FULL (Rainbow: IX, start row,
   AF' carry, the whole graphics stream): a content key cannot go stale when graphics are rewritten
   at the same address. Keep running the plotter once on a hit: the register state it leaves is

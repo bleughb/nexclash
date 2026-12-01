@@ -8,6 +8,7 @@ from .phantis import loading_nex
 from .pixel_ownership import EMPTY_ROW, OwnerPlane
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/cabal.json"
+ENHANCED_PROFILE = PROFILE.with_name("cabal_enhanced.json")
 PLAYER = 0xcb40
 PLAYER_POSES = 15
 # Raw boss copies: level -> (figure switch, bank-7 donor of the CALL $9962, live address).
@@ -214,6 +215,14 @@ def lut_page(colours=None, code=b""):
     return bytes(page)
 
 
+def rom_page(hooks):
+    """The alt ROM page (8K over $2000-$3FFF) with the hooks' ROM code."""
+    org, end = int(hooks["syms"]["player"], 16), int(hooks["syms"]["rom_end"], 16)
+    page = bytearray(z80tonex.rom48()[0x2000:])
+    page[org - 0x2000:end - 0x2000] = bytes.fromhex(hooks["rom"])
+    return bytes(page)
+
+
 def load_profile():
     return json.loads(PROFILE.read_text())
 
@@ -289,16 +298,22 @@ class CabalPatch:
     tail_addr = 0x6500
     hook_page_data = b""
 
-    def __init__(self, source, silhouettes=None):
-        snap = z80tonex.Z80Snapshot(str(source))
+    def __init__(self, source, silhouettes=None, paint=None):
+        """paint: a colour map (nexclash/cabal_paint.py); empty or None builds 1.0."""
+        snap = source if hasattr(source, "banks") else z80tonex.Z80Snapshot(str(source))
+        self.source, self.silhouettes = source, silhouettes
         if not snap.is128:
             raise ValueError("Cabal requires the Ocean 128K snapshot")
         profile = load_profile()
         signature = profile["signature"]
         expected = bytes.fromhex(signature["bytes"])
-        if bytes(snap.read(signature["addr"] + i) for i in range(len(expected))) != expected:
+        built = getattr(snap, "built", False)         # a build's banks (recolour): the hook sites are in place
+        if not built and bytes(snap.read(signature["addr"] + i) for i in range(len(expected))) != expected:
             raise ValueError("unexpected Cabal player plotter")
         hooks = profile["hooks"]
+        self.paint = {k: v for k, v in (paint or {}).items() if k != "palette"}
+        if self.paint:
+            hooks = json.loads(ENHANCED_PROFILE.read_text())["hooks"]
         self.layers = profile["figure_layers"].copy()
         symbols = {key: int(value, 16) for key, value in hooks["syms"].items()}
         org = symbols["player"]
@@ -306,9 +321,7 @@ class CabalPatch:
         self.slot1 = (24, end)
         self.altrom = (org, end + 20)
         self.altrom0 = (org, end)
-        page = bytearray(z80tonex.rom48()[0x2000:])
-        page[org-0x2000:end-0x2000] = bytes.fromhex(hooks["rom"])
-        self.page = bytes(page)
+        self.page = rom_page(hooks)
         self.stub_extra = bytes.fromhex(hooks["setup"])
         self.sites = []          # (bank, address, original bytes, new bytes)
         poses = [player_rows(snap.banks[0], pose) for pose in range(PLAYER_POSES)]
@@ -335,8 +348,11 @@ class CabalPatch:
             raise ValueError("the boss tiles share the player's hooks and setup")
         strip_page = bytes(8192)
         if raw_levels:
-            beside = Path(source).with_name("boss-silhouettes.json")
-            entries = json.loads(Path(silhouettes or (beside if beside.is_file() else silhouettes_path())).read_text())
+            if isinstance(silhouettes, list):
+                entries = silhouettes
+            else:
+                beside = Path(str(getattr(source, "path", source))).with_name("boss-silhouettes.json")
+                entries = json.loads(Path(silhouettes or (beside if beside.is_file() else silhouettes_path())).read_text())
             bank7 = bytes(snap.banks[7])
             for pc, old, label in (
                 (0x98a5, "f32101e5", "present_in"), (0x9899, "2100f6", "restore_in"),
@@ -387,10 +403,11 @@ class CabalPatch:
                 if live_level == level and snap.banks[2][pc - 0x8000:pc - 0x8000 + 3] == bytes.fromhex(old):
                     self.add_site(2, pc, old, opcode, symbols[label])
             fig = bytes.fromhex(hooks["fig"])
-            if len(fig) > 0x1000:
-                raise ValueError("page 32 code and objects overlap the cover plane")
-            fig_bank = fig.ljust(8192, b"\0") + lut_page(code=bytes.fromhex(hooks["figx"]))
-            group_bank = fixed_group_bank(snap.read)
+            if not self.paint:
+                if len(fig) > 0x1000:
+                    raise ValueError("page 32 code and objects overlap the cover plane")
+                fig_bank = fig.ljust(8192, b"\0") + lut_page(code=bytes.fromhex(hooks["figx"]))
+                group_bank = fixed_group_bank(snap.read)
         page28 = bytearray(overlap_page(poses))
         repair = bytes.fromhex(hooks["p28"])
         if 0x20 + len(repair) > 0x300:
@@ -398,10 +415,18 @@ class CabalPatch:
         page28[0x20:0x20 + len(repair)] = repair
         self.extra_banks = {12: self.page + bytes(8192), 13: patterns.ljust(16384, b"\0"),
                             14: bytes(page28) + bytes(8192)}
-        if raw_levels:
+        if raw_levels and not self.paint:
             self.extra_banks[15] = strip_page + bytes(8192)
             self.extra_banks[FIG_BANK] = fig_bank
             self.extra_banks[FIG_BANK + 1] = group_bank
+        elif self.paint:
+            if raw_levels != [3, 4, 5]:
+                raise ValueError("Enhanced colours need every figure as a sprite (the 1.0 layers)")
+            from . import cabal_paint
+            syms = {k: int(v, 16) for k, v in hooks["syms"].items()}
+            enh = cabal_paint.Enhanced(cabal_paint.Game(snap.read, snap.banks[7], entries), self.paint, syms)
+            self.extra_banks.update(enh.pages(hooks, snap.read, entries, bytes(page28)))
+            self.enhanced = enh
 
     def add_site(self, bank, pc, old, opcode, target):
         old = bytes.fromhex(old)
@@ -420,13 +445,129 @@ class CabalPatch:
             snap.banks[bank] = bytes(data)
 
 
-def build(source, output, screen=None, silhouettes=None):
-    patch = CabalPatch(source, silhouettes)
+def build(source, output, screen=None, silhouettes=None, paint=None):
+    patch = CabalPatch(source, silhouettes, paint)
     z80tonex.convert(str(source), str(output), patch=patch, quiet=True)
     path = Path(output)
     data = z80tonex.automap_off(path.read_bytes())
     path.write_bytes(loading_nex(data, Path(screen).read_bytes()) if screen else data)
     return patch
+
+
+# ---- Enhanced colours and recolour (docs/COLOURS.md RECOLOUR; nexclash/cabal_paint.py) ----
+# The build default map is empty (1.0); the Enhanced set's map is cabal_enhanced_colours.json (the owner's
+# approved painting, 2026-11-30). recolour rebuilds only the private banks (10's setup, 12-17).
+COLOURS_MAP = str(PROFILE.with_name("cabal_colours.json"))     # (COLOURS above: the 1.0 palettes)
+ENHANCED_COLOURS = str(PROFILE.with_name("cabal_enhanced_colours.json"))
+RECOLOUR = {"game": "cabal", "output": "sprites", "colours": "docs/profiles/cabal_colours.json", "clear": False,
+            "note": "Cabal: keys kind/format/ADDR of the graphics byte the game draws (a pair's mask byte), bit 0 "
+                    "the leftmost pixel; indexes into the sheet palette (nexclash/cabal_paint.py SHEET_MASTER).",
+            "default_hint": "(the Enhanced set's map is docs/profiles/cabal_enhanced_colours.json: copy the _colours.json "
+                            "there, then rebuild + verify; the default build stays 1.0)"}
+SETUP_AT = 0x1000                       # the setup's offset in bank 10 (ORG $D000, bank 10 at $C000)
+SETUP_MAX = 144                         # the longer of the two setups (1.0)
+
+
+def load_colours(path=None):
+    from . import coloursheet, recolour
+    p = recolour.build_colours_path(path or COLOURS_MAP)
+    return coloursheet.load(p) if Path(p).is_file() else {}
+
+
+def enhanced_colours():
+    from . import coloursheet
+    return coloursheet.load(ENHANCED_COLOURS)
+
+
+class NexSnapshot:
+    """A build's game banks as a snapshot for the colour builders (the retail paging, bank 0 at $C000)."""
+    built = True
+    is128 = True
+    machine = "128K"
+
+    def __init__(self, banks):
+        self.banks = [bytes(banks[b]) for b in range(8)]
+
+    def read(self, a):
+        return self.banks[{1: 5, 2: 2, 3: 0}.get(a >> 14, 0)][a & 0x3fff] if a >= 0x4000 else 0
+
+
+class _Peek:
+    """nex_peek's answer: game memory (retail paging) plus bank 7, which the boss graphics come from."""
+    def __init__(self, snap):
+        self.read, self.bank7 = snap.read, snap.banks[7]
+
+    def __call__(self, a):
+        return self.read(a)
+
+
+def nex_peek(nex):
+    from . import recolour as rc
+    return _Peek(NexSnapshot(rc.banks(nex)))
+
+
+def colour_identity(peek):
+    """docs/COLOURS.md "Identity" for the producer (sheet) and the consumer (recolour) alike."""
+    from hashlib import md5
+    from . import cabal_paint
+    sil = silhouettes_path()
+    data = sil.read_bytes() if sil.is_file() else None
+    entries = json.loads(data) if data else []
+    game = cabal_paint.Game(peek, peek.bank7, entries)
+    return cabal_paint.identity(game, md5(data).hexdigest() if data else None)
+
+
+def _private_banks(nex_banks, patch):
+    out = {12: patch.page + bytes(8192)}
+    for b in (13, 14, 15, 16, 17):
+        out[b] = patch.extra_banks[b]
+    stub = bytearray(nex_banks[10])
+    setup = patch.stub_extra
+    stub[SETUP_AT:SETUP_AT + SETUP_MAX] = setup.ljust(SETUP_MAX, b"\0")
+    out[10] = bytes(stub)
+    return out
+
+
+def recolour(nex, cmap, silhouettes=None):
+    """The build with colour map cmap: empty -> the 1.0 sprites, else the Enhanced colours. Only banks 10 (the
+    setup), 12-17 are rewritten; a .nex that is not a Cabal build (its hook sites, its hook code of either set,
+    its graphics) is refused. silhouettes: the boss silhouettes' entries (default: the reference files)."""
+    from . import recolour as rc
+    try:
+        banks = rc.banks(nex)
+    except ValueError:
+        raise ValueError("not a .nex")
+    if any(b not in banks for b in (0, 1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15, 16, 17)):
+        raise ValueError("not a Cabal sprite build (banks)")
+    snap = NexSnapshot(banks)
+    if bytes(snap.read(0x8ed2 + i) for i in range(6)) != bytes.fromhex("e5cd9b99ebe1"):
+        raise ValueError("not a Cabal build (player plotter)")
+    from . import cabal_paint
+    sil = silhouettes or cabal_paint.silhouettes_for()
+    plain = CabalPatch(snap, sil)
+    for bank, pc, old, new in plain.sites:
+        off = pc - {2: 0x8000, 5: 0x4000}.get(bank, 0xc000)
+        if banks[bank][off:off + len(new)] != new:
+            raise ValueError("not a Cabal build: hook site at bank %d %04X" % (bank, pc))
+    if banks[12][:8192] not in (plain.page, rom_page(json.loads(ENHANCED_PROFILE.read_text())["hooks"])):
+        raise ValueError("not a Cabal build: hook code of neither colour set")
+    paint = {k: v for k, v in (cmap or {}).items() if k != "palette"}
+    patch = CabalPatch(snap, sil, paint) if paint else plain
+    new = _private_banks(banks, patch)
+    out, changed = rc.splice(nex, new)
+    return out, {"banks changed": changed, "colour set": "Enhanced" if paint else "1.0 (no paint)",
+                 "map entries": len(paint)}
+
+
+def default_map_for_nex(nex):
+    """The map a build holds: the Enhanced map when the build is the Enhanced set, else empty."""
+    try:
+        m = enhanced_colours()
+        if recolour(nex, m)[0] == nex:
+            return m
+    except (ValueError, OSError):
+        pass
+    return {}
 
 
 # Trainers, all off by default: (name, [(bank, address, new, original)]). Infinite lives covers the street
@@ -497,47 +638,195 @@ def unit_tests(source):
     return refused
 
 
+CONTROLS = {"1.0": ["blank colour lookups"],
+            "Enhanced": ["blank pen tables", "1.0 direct-figure patterns", "1.0 player poses", "no palettes"]}
+
+
+def control_pages(patch, source, control):
+    """A negative control's broken pages: the 1.0 colour lookups blanked (page 33 below 0x0E00; its code and
+    tables stay); for the Enhanced set the pen tables blanked, the 1.0 direct-figure patterns or player poses in
+    their place, or the palettes blanked."""
+    from .cabal_verify import pages_of
+    pages = pages_of(patch)
+    if control == "blank colour lookups":
+        page = pages[33]
+        page[:(max(KIND_INDEX) + 1) * 512] = bytes((max(KIND_INDEX) + 1) * 512)
+        return {33: bytes(page)}
+    plain = pages_of(CabalPatch(source))
+    pals = bytearray(pages[33])
+    at = int(json.loads(ENHANCED_PROFILE.read_text())["hooks"]["syms"]["E_PALS"], 16)
+    pals[at:at + 512] = bytes(512)
+    return {"blank pen tables": {29: bytes(8192), 35: bytes(8192)},
+            "1.0 direct-figure patterns": {34: bytes(plain[34])},
+            "1.0 player poses": {26: bytes(plain[26])},
+            "no palettes": {33: bytes(pals)}}[control]
+
+
 def negative_control(patch, recording, frames=1600):
-    """The verifier must see a broken build: the colour lookups (page 33 below 0x0E00) blanked; page 33's code
-    and tables stay."""
-    from .cabal_verify import verify, pages_of
-    page = pages_of(patch)[33]
-    page[:(max(KIND_INDEX) + 1) * 512] = bytes((max(KIND_INDEX) + 1) * 512)
-    counts, _ = verify(patch, recording, frames, broken_pages={33: bytes(page)})
-    wrong = sum(v for k, v in counts.items() if k.endswith("!"))
-    if not wrong or not counts["grid slots compared"]:
-        raise ValueError("the blank colour lookups escaped the sprite comparison")
+    """The verifier must see a broken build (each of CONTROLS for the patch's colour set). -> failures."""
+    from .cabal_verify import verify
+    wrong = 0
+    for control in CONTROLS["Enhanced" if patch.paint else "1.0"]:
+        counts, _ = verify(patch, recording, frames, broken_pages=control_pages(patch, patch.source, control))
+        n = sum(v for k, v in counts.items() if k.endswith("!"))
+        if not n:
+            raise ValueError("the negative control %r escaped the sprite comparison" % control)
+        wrong += n
     return wrong
 
 
+def enhanced_unit_tests(source, sprites_nex):
+    """The colour route's unit cases (the recordings cannot reach them). -> list of what was checked."""
+    from . import cabal_paint, recolour as rc
+    done = []
+    cmap = enhanced_colours()
+    sil = cabal_paint.silhouettes_for(source)
+    snap = z80tonex.Z80Snapshot(str(source))
+    game = cabal_paint.Game(snap.read, snap.banks[7], sil)
+    one = next(iter(cmap))
+    bad_maps = {"unknown key": {"far/masked/0000": [cmap[one][0], "far", [0] * 8]},
+                "wrong graphics bytes": {one: ["0000", cmap[one][1], cmap[one][2]]},
+                "transparent paint": {one: cmap[one][:3] + [1]},
+                "index outside the sheet palette": {one: [cmap[one][0], cmap[one][1], [99] + [0] * 7]}}
+    e = game.shapes()
+    hole, bit = next((k, b) for sh in e.values() for (k, b, code) in sh["px"].values() if code == 0)
+    entry = next(sh["entries"][hole] for sh in e.values() if hole in sh["entries"])
+    nib = [0] * 8
+    nib[bit] = 5
+    bad_maps["paint on a hole"] = {hole: entry + [nib]}
+    flash = next(k for sh in e.values() if sh["fmt"] == "mask0" for k in sh["entries"])
+    fe = next(sh["entries"][flash] for sh in e.values() if flash in sh["entries"])
+    bad_maps["paint on the vehicle flash"] = {flash: fe + [[5] + [0] * 7]}
+    for why, m in bad_maps.items():
+        try:
+            cabal_paint.Colours(game, m)
+        except ValueError:
+            done.append("refused: " + why)
+        else:
+            raise ValueError("the colour map was accepted with " + why)
+    # the street palettes: 16 colours share one pen (63 with 176), 17 cannot
+    c = cabal_paint.Colours(game, cmap)
+    if c.shared != [(63, 176)] or len(c.pal[1]) != 16 or c.pal[1][1:] != [x if x != 176 else 63 for x in c.pal[12][1:]]:
+        raise ValueError("unexpected strip palettes %s" % c.shared)
+    done.append("strip palettes 1 and 12 differ in the one shared pen (63 / 176)")
+    extra = dict(cmap)
+    fars = [k for k in cmap if k.startswith("far/") and any(cmap[k][2])]
+    for k, colour in zip(fars, (250, 255)):         # soldier colours the vehicle never meets
+        v = list(cmap[k][2])
+        v[next(i for i in range(8) if v[i])] = cabal_paint.SHEET_MASTER.index(colour)
+        extra[k] = [cmap[k][0], cmap[k][1], v]
+        if colour == 250:
+            if len(cabal_paint.Colours(game, extra).shared) != 2:
+                raise ValueError("17 street colours should share two pens")
+            done.append("17 street colours: two shared pens")
+    try:
+        cabal_paint.Colours(game, extra)
+    except ValueError:
+        done.append("refused: 18 street colours (both vehicle-only colours already share)")
+    else:
+        raise ValueError("18 street colours were accepted")
+    # pen tables: a pen exactly where the draw covers, its painted colour, black where the image bit is clear
+    enh = cabal_paint.Enhanced(game, cmap, {k: int(v, 16) for k, v in json.loads(
+        ENHANCED_PROFILE.read_text())["hooks"]["syms"].items()})
+    n = 0
+    for sid, sh in enh.c.shapes.items():
+        if sh["kind"] not in cabal_paint.STRIP or sh["fmt"] == "mask0":
+            continue
+        t = enh.table(sh)
+        step = 2 if sh["fmt"].startswith("mask") else 1
+        for i in range(sh["wb"] * sh["h"]):
+            raw = sh["raw"][step * i:step * i + step]
+            cover = ((~raw[0] & 255) | raw[1]) if step == 2 else (raw[0] if sh["fmt"] == "xor" else ~raw[0] & 255)
+            for px in range(8):
+                pen = t[4 * i + px // 2] >> (0 if px & 1 else 4) & 15
+                if bool(pen) != bool(cover & (128 >> px)):
+                    raise ValueError("pen table %s byte %d pixel %d" % (sid, i, px))
+                n += 1
+    done.append("pen tables: %d pixels, a pen exactly where the draw covers" % n)
+    # boss 5: 36 painted tiles, the last four in patterns 35-38 (the grid stops at 34 while they are loaded)
+    lv = enh.boss_levels(sil)
+    if len(lv[5][0]) != 36 or len(lv[3][0]) != 19 or len(lv[4][0]) != 24:
+        raise ValueError("boss tile counts %s" % {k: len(v[0]) for k, v in lv.items()})
+    done.append("boss tiles 19 / 24 / 36 patterns")
+    # recolour: both ways byte for byte, and refusals
+    sprites = Path(sprites_nex).read_bytes()
+    enhanced, _ = recolour(sprites, cmap, sil)
+    if recolour(enhanced, {}, sil)[0] != sprites or recolour(enhanced, cmap, sil)[0] != enhanced:
+        raise ValueError("recolour does not turn the builds into each other")
+    done.append("recolour: 1.0 <-> Enhanced byte for byte")
+    damaged = bytearray(sprites)
+    damaged[rc.nex_offsets(sprites)[2] + 0x90ab - 0x8000] ^= 0xff          # the far soldiers' plot site
+    for why, data in (("a damaged hook site", bytes(damaged)), ("not a .nex", b"Nope" + sprites[4:])):
+        try:
+            recolour(data, cmap, sil)
+        except ValueError:
+            done.append("recolour refused: " + why)
+        else:
+            raise ValueError("recolour accepted " + why)
+    return done
+
+
+def negative_jobs(source, archive, frames=1600):
+    """The negative controls of both colour sets as verify jobs (CONTROLS; each must fail)."""
+    return [(f"control {mode}: {n}", mode, str(source), str(archive), frames, n)
+            for mode in ("1.0", "Enhanced") for n in CONTROLS[mode]]
+
+
+def _verify_job(job):
+    """One verification in a worker: (label, mode, source, rzx, frames, control) -> (label, counts, examples)."""
+    from .cabal_verify import verify
+    label, mode, source, rzx, frames, control = job
+    patch = CabalPatch(source, None, enhanced_colours() if mode == "Enhanced" else None)
+    broken = control_pages(patch, source, control) if control else None
+    counts, examples = verify(patch, rzx, frames, broken_pages=broken)
+    return label, dict(counts), examples
+
+
 def auto(a, z80, name, out, say):
+    """Plain, 1.0 sprites (+ loading picture) and the Enhanced set (+ loading picture), boot checks, unit cases,
+    each recording verified with both colour sets and the negative controls (NEXCLASH_WORKERS processes)."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
     from hashlib import md5
     from . import nextboot, runchecks
-    from .cabal_verify import verify
     source, out = Path(z80), Path(out)
     if md5(source.read_bytes()).hexdigest() != TARGET_MD5:
         say("Result    : FAILED. Cabal targets the TOSEC Cabal (1988)(Ocean)[128K].z80")
         return False
     screen = loading_screen(source, getattr(a, "tape", None) or ())
     a.tape = []
-    plain, sprites, loading = [out / (name + suffix + ".nex") for suffix in ("", "_sprites", "_sprites_loading")]
+    plain, sprites, loading, enhanced, enhanced_loading = [
+        out / (name + suffix + ".nex") for suffix in ("", "_sprites", "_sprites_loading", "_enhanced",
+                                                      "_enhanced_loading")]
     z80tonex.convert(str(source), str(plain), 0x6500, keep_printer_buffer=True, quiet=True)
     plain.write_bytes(z80tonex.automap_off(plain.read_bytes()))
     patch = build(source, sprites)
     loading.write_bytes(loading_nex(sprites.read_bytes(), screen))
+    cmap = enhanced_colours()
+    enh_patch = build(source, enhanced, paint=cmap)
+    from . import cabal_paint
+    if recolour(sprites.read_bytes(), cmap, cabal_paint.silhouettes_for(source))[0] != enhanced.read_bytes():
+        say("Result    : FAILED. recolour of the 1.0 build differs from the Enhanced build")
+        return False
+    enhanced_loading.write_bytes(loading_nex(enhanced.read_bytes(), screen))
     issues = []
-    pc, start, n = nextboot.tail_of(str(sprites))
-    for loader in (False, True):
-        issues += nextboot.check(str(sprites), str(source), patch, tail=(start, start + n), nexload=loader)
-    issues += nextboot.automap_check(str(sprites))
+    for nex, p in ((sprites, patch), (enhanced, enh_patch)):
+        pc, start, n = nextboot.tail_of(str(nex))
+        for loader in (False, True):
+            issues += nextboot.check(str(nex), str(source), p, tail=(start, start + n), nexload=loader)
+        issues += nextboot.automap_check(str(nex))
     say(f"Plain     : {plain.name}")
     say(f"Sprites   : {sprites.name}, {loading.name}")
-    say("Boot      : " + (f"MISMATCH {issues}" if issues else f"resume {pc:04X}, direct and NEXLOAD starts matched, "
-                          "DivMMC automap off"))
+    say(f"Enhanced  : {enhanced.name}, {enhanced_loading.name} ({len(cmap)} painted graphics bytes; "
+        "= recolour of the 1.0 build)")
+    say("Boot      : " + (f"MISMATCH {issues}" if issues else f"resume {pc:04X}, direct and NEXLOAD starts matched "
+                          "for both sets, DivMMC automap off"))
     if issues:
         say("Result    : FAILED")
         return False
     say(f"Unit      : {unit_tests(source)} changed sites refused; trainer bytes match")
+    for line in enhanced_unit_tests(source, sprites):
+        say(f"Unit      : {line}")
     if not getattr(a, "pok", None):
         pok = out / (name + "_trainers.pok")
         lines = []
@@ -551,21 +840,36 @@ def auto(a, z80, name, out, say):
         if not getattr(a, key, None):
             setattr(a, key, value)
     paths = list(getattr(a, "rzx", None) or ())
-    for path in paths:
-        counts, examples = verify(patch, path, getattr(a, "quick", None))  # nexclash/cabal_verify.py
+    quick = getattr(a, "quick", None)
+    jobs = [(f"{mode} {Path(p).name}", mode, str(source), str(p), quick, None)
+            for p in paths for mode in ("1.0", "Enhanced")]
+    archive = next((p for p in paths if Path(p).name == "cabal.rzx"), None)
+    if archive and (not quick or quick >= 1600):
+        jobs += negative_jobs(source, archive)
+    workers = int(os.environ.get("NEXCLASH_WORKERS", 0)) or min(len(jobs), os.cpu_count() or 1, 8)
+    if workers > 1 and len(jobs) > 1:
+        with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as ex:
+            results = list(ex.map(_verify_job, jobs))
+    else:
+        results = [_verify_job(j) for j in jobs]
+    ok = True
+    for (label, counts, examples), job in zip(results, jobs):
         wrong = sum(v for k, v in counts.items() if k.endswith("!"))
+        if job[5]:
+            say(f"Negative  : {label}: {wrong} failures in 1,600 frames")
+            if not wrong:
+                say("Result    : FAILED (a broken build passed)")
+                ok = False
+            continue
         shown = {k: v for k, v in counts.items() if not k.startswith("site ")}
-        say(f"Verify    : {Path(path).name} {shown}")
+        say(f"Verify    : {label} {shown}")
         if wrong:
             say(f"            first failures {examples}")
-        runchecks.measured(runchecks.RUN, "sprite and code checkpoints " + Path(path).name,
-                           counts["waits"], wrong, coverage=shown)
+        runchecks.measured(runchecks.RUN, f"sprite and code checkpoints {label}", counts["waits"], wrong, coverage=shown)
         if wrong or not counts["waits"]:
-            say("Result    : FAILED")
-            return False
-    archive = next((p for p in paths if Path(p).name == "cabal.rzx"), None)
-    quick = getattr(a, "quick", None)
-    if archive and (not quick or quick >= 1600):
-        say(f"Unit      : blank colour lookups produced {negative_control(patch, archive)} failures (negative control)")
+            ok = False
+    if not ok:
+        say("Result    : FAILED")
+        return False
     say("Result    : " + ("PASSED" if paths else "rebuilt without replay"))
     return True

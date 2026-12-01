@@ -8,9 +8,9 @@ forward (owner, 2026-11-04): run them on new builds; published games are not re-
 picks one. Game facts come in as arguments and a profile; nothing in them knows a game.
 
 ## Setup
-- JNext 1.1.104+ on PATH (or `$NEXCLASH_JNEXT`), Pillow and a NextZXOS SD image
-  (`--card` / `$NEXCLASH_JNEXT_CARD`, read-only). HOME uses the output's isolated folder
-  (`--jnext-home` / `$NEXCLASH_JNEXT_HOME`); first warm-start capture takes about 2 s.
+- JNext 1.1.104+ on PATH (or `$NEXCLASH_JNEXT`), Pillow, a NextZXOS SD image (`--card` /
+  `$NEXCLASH_JNEXT_CARD`, read-only; see specnext _common/README.md). HOME: the
+  output's own folder (`--jnext-home` / `$NEXCLASH_JNEXT_HOME`); first warm start ~2 s.
 - Snapshots start at frame 0; NEX warm-starts at 500 (the START log warns otherwise).
 - Control: the original .z80 (the game on a 128K / 48K machine) or the plain .nex (the same Next machine
   as the build: the closer control for pace).

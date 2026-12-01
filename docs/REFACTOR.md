@@ -11,6 +11,13 @@ frozen: their record "pin" keeps the behaviour they were verified with, and each
 opt-in rework with its own proof and version (record "rework"). "Done" below means built and checked in software;
 hardware runs are the games' own.
 
+Scope change (owner's decision, 2026-12-01): the freeze covers what a game does, not the plumbing around it. Still
+frozen: a game's hook logic and its built files. No longer frozen: tooling (verifier, records and stamps,
+`selftest.py`, doc checks, ROM and reference lookup) and engine scaffolding (finding inputs, loading the snapshot,
+calling the assembler, writing the output, the standard verifier skeleton). A change to either may reach existing
+games when every existing build comes out byte-identical before and after; a change that alters any built file is
+still an opt-in rework. Tidy-up work starts from tag `cleanse-start-2026-12-01`.
+
 ## 1. Bugs in the shared code (new builds get the fix; existing games by opt-in rework)
 1. **Whole alt ROM image by default.** Write Sinclair's 48K ROM plus the hooks across 0x0000-0x3FFF, never only the
    hook bytes. The Next fills the alt ROM from NextZXOS's ROM3, whose UDG print and IM 1 reach the hooks. This broke
