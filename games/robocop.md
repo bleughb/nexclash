@@ -1,5 +1,7 @@
 # RoboCop (Ocean, 1988; 128K) - stage 1 (design): feasibility done, build not started
 
+Techniques: `patch.scratch-redirect`, `patch.preserve-r`, `patch.restore-speed`, `patch.display-atomic-switch`, `detect.pacing-structure`, `detect.routine-removal`, `verify.update-locked-pace`
+
 ## Next session
 Stage: 2 (build)            State: feasibility (PLAYBOOK 3d) done 2026-12-01, verdict: feasible with the design below
 Inputs: reference-local/robocop: robocop-start.z80 (20693fdfd76e78dedbdfb90c9e3944cb), robocop.rzx
@@ -151,7 +153,7 @@ robocop_sprites_preview.png). Intake: ../model-test/robocop/sonnet/INTAKE.md (ch
 - [deferred Open: reconsider when another game needs the full routine-span list] `scan --writers` lists at most 20
   routine spans and then "...": three of RoboCop's 23 buffer writer spans (overlay code) were hidden; a hand-rolled
   writer census found them.
-- [local: game facts] Same plotter family as Target Renegade (part records [y off][x off][graphic], serpentine
+- [local: game facts] Same plotter family as Target Renegade (part entries [y off][x off][graphic], serpentine
   (mask, data) rows, a mirror table): its engine is the template.
 
 ## Technique use

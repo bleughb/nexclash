@@ -2957,6 +2957,28 @@
     }
    ]
   },
+  "f983205b12d6617b068a227ce7800ad4": {
+   "game": "RoboCop (Ocean, 1988, 128K)",
+   "doc": "robocop.md",
+   "nex": {
+    "plain": "b5b673e25da98530232f1e2e08bc61de",
+    "sprites": "266cbb46a09da364e1e9e7dfe23ca031"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "robocop",
+     "game": "RoboCop (Ocean, 1988, 128K)",
+     "doc": "robocop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b5b673e25da98530232f1e2e08bc61de",
+      "sprites": "266cbb46a09da364e1e9e7dfe23ca031"
+     }
+    }
+   ]
+  },
   "4b6c490438881cb23d0993d4b32788a2": {
    "game": "Ruff and Reddy in the Space Adventure",
    "doc": "ruff_and_reddy.md",
