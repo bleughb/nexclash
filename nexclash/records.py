@@ -80,15 +80,16 @@ REBUILD_ONLY = {
 # ------------------------------------------------------------------------------------ records
 
 def load(name):
-    return json.load(open(os.path.join(RECORDS, name + '.json')))
+    return json.load(open(os.path.join(RECORDS, name + '.json'), encoding='utf-8'))
 
 
 def save(rec):
-    open(os.path.join(RECORDS, rec['name'] + '.json'), 'w').write(json.dumps(rec, indent=1) + '\n')
+    with open(os.path.join(RECORDS, rec['name'] + '.json'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
 
 
 def all_records():
-    return [json.load(open(p)) for p in sorted(glob.glob(os.path.join(RECORDS, '*.json')))]
+    return [json.load(open(p, encoding='utf-8')) for p in sorted(glob.glob(os.path.join(RECORDS, '*.json')))]
 
 
 # ------------------------------------------------------------------------------- dependencies
@@ -552,6 +553,16 @@ def selfcheck():
     if evidence({'name': 'x'})['hardware']['level'] != 'not played' or evidence({'name': 'x'})['timing']['level'] != 'not assessed':
         bad.append('evidence: defaults are not not played / not assessed')
     bad += [b for r in all_records() for b in evidence_problems(r)]
+    # a stamp writes LF only, whatever the platform
+    with tempfile.TemporaryDirectory() as d:
+        old, globals()['RECORDS'] = RECORDS, d
+        try:
+            save(recs[0])
+            raw = open(os.path.join(d, recs[0]['name'] + '.json'), 'rb').read()
+        finally:
+            globals()['RECORDS'] = old
+    if b'\r' in raw or not raw.endswith(b'}\n') or json.loads(raw.decode('utf-8')) != recs[0]:
+        bad.append('save: a record is not written as LF-only UTF-8 that loads back unchanged')
     return bad
 
 
@@ -703,6 +714,17 @@ def verified_selfcheck():
     return bad
 
 
+def _read_keep_eol(path):
+    """(text with LF endings, the file's own line ending): a file keeps the endings it has in git."""
+    raw = open(path, 'rb').read().decode('utf-8')
+    return raw.replace('\r\n', '\n'), ('\r\n' if '\r\n' in raw else '\n')
+
+
+def _write_eol(path, text, eol):
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(text.replace('\n', eol))
+
+
 def views(check=False):
     """Regenerate STATUS.md's table, VERIFICATION.md's checksum list and verified.json. check=True:
     write nothing, return the list of files that are out of date."""
@@ -714,18 +736,19 @@ def views(check=False):
          lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
     ]
     for path, fn in targets:
-        old = open(path).read()
+        old, eol = _read_keep_eol(path)
         new = fn(old)
         if new != old:
             stale.append(os.path.relpath(path, ROOT))
             if not check:
-                open(path, 'w').write(new)
+                _write_eol(path, new, eol)
     vp = os.path.join(ROOT, 'docs', 'profiles', 'verified.json')
     new = json.dumps(view_verified(recs), indent=1)
-    if open(vp).read() != new:
+    old, eol = _read_keep_eol(vp)
+    if old != new:
         stale.append(os.path.relpath(vp, ROOT))
         if not check:
-            open(vp, 'w').write(new)
+            _write_eol(vp, new, eol)
     return stale
 
 
