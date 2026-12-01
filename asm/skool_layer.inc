@@ -134,35 +134,21 @@ ur_cn:  inc c
         jr nz,ur_r
         ret
 
-; HL = map cell index of screen cell (B row, C column) = B * MAPW + LEFTCOL + C; BC kept
+; HL = map cell index of screen cell (B row, C column) = B * MAPW + LEFTCOL + C; BC kept (Z80N MUL; MAPW < 256)
 cell_index:
-        push bc
         ld a,(LEFTCOL)
         add a,c
-        ld e,a
-        ld d,0
+        ld l,a
         ld h,0
-        ld l,b
-        ld b,8                          ; HL = row * MAPW (MAPW < 256): shift-and-add over the row's bits
-        ld a,l
-        ld hl,0
-ci_l:   add hl,hl
-        rlca
-        jr nc,ci_n
-        push de
-        ld de,MAPW
+        ld d,b
+        ld e,MAPW
+        mul d,e
         add hl,de
-        pop de
-ci_n:   djnz ci_l
-        add hl,de
-        pop bc
         ret
 
-; HL = cell index -> DE = byte (index / 8), A = the bit's mask (0x80 >> (index AND 7)); BC kept
-bit_of: push bc
-        ld a,l
-        and 7
-        ld b,a
+; HL = cell index -> DE = byte (index / 8), A = the bit's mask (0x80 >> (index AND 7)); BC kept (Z80N SETAE)
+bit_of: ld e,l
+        setae
         srl h
         rr l
         srl h
@@ -170,13 +156,6 @@ bit_of: push bc
         srl h
         rr l
         ex de,hl
-        ld a,0x80
-        inc b
-bo_l:   dec b
-        jr z,bo_x
-        rrca
-        jr bo_l
-bo_x:   pop bc
         ret
 
 ; ---- l2_column: A = map column (on screen): the painting's column into the ring, then its cells again
@@ -204,13 +183,16 @@ lc_s:   ld a,b
         and 31
         or 0x60
         ld d,a
-        ld c,8
-lc_x:   ld a,(hl)
-        ld (de),a
-        inc hl
-        inc e
-        dec c
-        jr nz,lc_x
+        push bc
+        ldi                             ; 8 bytes (E stays in its 256-byte row: the ring x is at most 248)
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        pop bc
         ld a,e
         sub 8
         ld e,a
