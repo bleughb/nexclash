@@ -598,37 +598,57 @@ def build(z80, out, name, say=print):
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]     # registers verify() compares (not R, T, MEMPTR)
 
 
-def unit_tests(patch=None, states=(), neg=None):
-    """Cases no recording reaches: the setup routine's palette for both sets run against the shipped one, the whole
-    alt ROM image (no byte outside the hooks that is not Sinclair's), the encrypt / decrypt round trip of the sites;
-    negative control: the previous fill (rom3_left) must show NextZXOS ROM3 bytes outside the hooks. -> (Counter, [])."""
-    import collections
+# The sprite clip window, display coordinates: columns 1 to 30. The original keeps columns 0 and 31 black on black (ink =
+# paper) in play, so nothing its plotters draw there shows; 1.4's sprites showed it, at the screen's edges (jattree/nxc#7).
+PLAY_CLIP = (8, 247, 0, 191)
+
+
+def setup_state(patch):
+    """The set-up's NEXTREG writes as a Next applies them -> (registers, palette writes, sprite clip window X1, X2, Y1, Y2:
+    NR 0x1C bit 1 resets the clip index, each NR 0x19 write sets the next of the four)."""
     from skoolkit.simulator import Simulator
     from . import z80n
+    mem = bytearray(65536)
+    mem[0xD000:0xD000 + len(patch.stub_extra)] = patch.stub_extra
+    mem[0xCFFE:0xD000] = b'\xff\xff'
+    sim = Simulator(mem, {})
+    R = sim.registers
+    R[24], R[12] = 0xD000, 0xCFFE
+    pal, nr, clip, idx = [], {}, [0, 255, 0, 191], [0]
+
+    def nx(r, v):
+        nr[r] = v
+        if r == 0x41:
+            pal.append(v)
+        if r == 0x1C and v & 2:
+            idx[0] = 0
+        if r == 0x19:
+            clip[idx[0]] = v
+            idx[0] = (idx[0] + 1) & 3
+    z80n.install(sim, nx)
+    n = 0
+    while R[24] != 0xFFFF and n < 200000:
+        sim.opcodes[mem[R[24]]]()
+        n += 1
+    return nr, bytes(pal), tuple(clip)
+
+
+def unit_tests(patch=None, states=(), neg=None):
+    """Cases no recording reaches: the setup routine's palette for both sets run against the shipped one, its sprite clip
+    window (the play area, PLAY_CLIP, sprites not over the border), the whole alt ROM image (no byte outside the hooks that
+    is not Sinclair's), the encrypt / decrypt round trip of the sites; negative control: the previous fill (rom3_left) must
+    show NextZXOS ROM3 bytes outside the hooks. -> (Counter, [])."""
+    import collections
     from .nextboot import system_rom3
     c = collections.Counter()
     for enh in (False, True):
         p = LunarJetmanPatch(enhanced=enh)
-        mem = bytearray(65536)
-        mem[0xD000:0xD000 + len(p.stub_extra)] = p.stub_extra
-        mem[0xCFFE:0xD000] = b'\xff\xff'
-        sim = Simulator(mem, {})
-        R = sim.registers
-        R[24], R[12] = 0xD000, 0xCFFE
-        pal, nr = [], {}
-
-        def nx(r, v):
-            nr[r] = v
-            if r == 0x41:
-                pal.append(v)
-        z80n.install(sim, nx)
-        n = 0
-        while R[24] != 0xFFFF and n < 200000:
-            sim.opcodes[mem[R[24]]]()
-            n += 1
+        nr, pal, clip = setup_state(p)
         c['setup cases'] += 1
-        if bytes(pal) != palette(enh) or nr.get(0x43) != 0x20 or nr.get(0x4B) != 0 or nr.get(0x15) != 1:
+        if pal != palette(enh) or nr.get(0x43) != 0x20 or nr.get(0x4B) != 0 or nr.get(0x15) != 1:
             c['setup palette%s!' % (' (Enhanced)' if enh else '')] += 1
+        if clip != PLAY_CLIP:
+            c['setup sprite clip window not the play area%s!' % (' (Enhanced)' if enh else '')] += 1
         if alt_outside_hooks(p):
             c["alt ROM image bytes outside the hooks not Sinclair's!"] += 1
     rom3 = system_rom3()
@@ -1065,8 +1085,8 @@ def build_data_enh(m, path=None):
 # ---------------------------------------------------------------------------------------------
 
 NEGATIVES = ('xoff', 'img', 'idx', 'keepstore', 'keeppaint', 'nobright', 'noslot', 'nocls', 'pal', 'rom3left', 'speed35',
-             'tid', 'evict', 'r1', 'xorlive')
-NEGATIVES_ENH = ('pal', 'img', 'idx', 'nobright', 'xoff', 'rom3left', 'tid', 'evict')
+             'tid', 'evict', 'r1', 'xorlive', 'clipdisplay')
+NEGATIVES_ENH = ('pal', 'img', 'idx', 'nobright', 'xoff', 'rom3left', 'tid', 'evict', 'clipdisplay')
 
 
 def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
@@ -1087,6 +1107,10 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
         i = h.find(bytes([0xC6, 0x1F])); assert i >= 0; h[i + 1] = 32; prof['hooks']['rom'] = h.hex()
     if neg == 'nocls':
         pass
+    if neg == 'clipdisplay':   # the sprite clip window the whole display (1.4 had none, main's 208c1d3e the display):
+        h = bytearray.fromhex(prof['hooks']['setup'])       # 'nextreg 0x19,8 / nextreg 0x19,247' -> 0 / 255
+        i = h.find(bytes([0xED, 0x91, 0x19, 8, 0xED, 0x91, 0x19, 247])); assert i >= 0
+        h[i + 3], h[i + 7] = 0, 255; prof['hooks']['setup'] = h.hex()
     if neg == 'r1':        # R one off at h_new's return: its 'pop af / ld c,R_NEW / call rfix' (F1 0E xx CD) + 1
         h = bytearray.fromhex(prof['hooks']['rom'])
         i = h.find(bytes([0xF1, 0x0E])); assert i >= 0 and h[i + 3] == 0xCD; h[i + 2] = (h[i + 2] + 1) & 0x7F; prof['hooks']['rom'] = h.hex()
@@ -1112,6 +1136,7 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
         h = bytearray.fromhex(prof['hooks']['stcode'])  # test (CB BD 7E B7 20 xx) -> 'jr nz,+0' (victim: state page code)
         i = h.find(bytes([0xCB, 0xBD, 0x7E, 0xB7, 0x20])); assert i >= 0; h[i + 5] = 0; prof['hooks']['stcode'] = h.hex()
     patch = LJ.LunarJetmanPatch(prof, enhanced=ENH, j256=j256)
+    CLIP = LJ.setup_state(patch)[2]      # the sprite clip window the set-up leaves (display coordinates)
     if neg == 'rom3left':  # the previous build: only the hook bytes 0x386E.. written over NextZXOS's ROM3 (IM 1 reaches 0x0038 here)
         LJ.rom3_left(patch)
     ALT = LJ.alt_image(patch)            # the alt ROM image as the Next's stub fills it, from NextZXOS's ROM3
@@ -1289,6 +1314,11 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
         return (a & 31) * 8, ((a >> 8) & 7) | ((a >> 2) & 0x38) | ((a >> 5) & 0xC0)
 
 
+    def hidden_cell(m, x, y):
+        a = m[0x5800 + (y >> 3) * 32 + (x >> 3)]
+        return (a & 7) == ((a >> 3) & 7)
+
+
     def fig_pixels(ix):
         out = set()
         for a, b in FIG[ix].items():
@@ -1327,7 +1357,7 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
                     if not v:
                         continue
                     px, py = (x + c) % 512 - 32, y + r - 32
-                    if not (0 <= px < 256 and 0 <= py < 192):
+                    if not (0 <= px < 256 and 0 <= py < 192 and CLIP[0] <= px <= CLIP[1] and CLIP[2] <= py <= CLIP[3]):
                         continue
                     if (pal == 0 and v in (13, 15)) or (pal and v == 1):
                         ink.add((px, py))
@@ -1357,6 +1387,8 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
     pace = dict(f=0, t=0, last=None, add=0.0, upd=[])   # replay pace: per game update (PACE_PROBE), the original's
                                                         # time and the T the build adds (hooks' 28 MHz parts at T / 8)
 
+
+    edge_checks = set()
 
     def check_frame(sim):
         m = sim.memory
@@ -1401,6 +1433,23 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
             ink, other, pals = set(), set(), set()
             for rg in o:
                 a_, b_, c_ = sprite_pixels(*rg); ink |= a_; other |= b_; pals |= c_
+            # the original shows nothing in a cell whose ink and paper match (columns 0 and 31 in play)
+            hidden = {(x_, y_) for (x_, y_) in fp | ink | other if hidden_cell(m, x_, y_)}
+            if (ink | other) & hidden:
+                fail('sprite pixel where the original shows none!', 'f%d ix %x %d px e.g. %s' % (
+                    frames[0], ix, len((ink | other) & hidden), sorted((ink | other) & hidden)[:3]))
+            cnt['figure pixels the original hides (not shown)'] += len(fp & hidden)
+            fp = fp - hidden
+            # Exception: a new screen's set-up fills the play area's attributes edges included (0x84B4) before it
+            # blanks columns 0 and 31 (0x84D1 / 0x84D3), sometimes across one interrupt (p2: 12 set-ups, one with an
+            # object there): the original can then show an object in an edge column for one frame; the clip does not.
+            edge = {(x_, y_) for (x_, y_) in fp if not (CLIP[0] <= x_ <= CLIP[1] and CLIP[2] <= y_ <= CLIP[3])}
+            if edge and any(m[0x5800 + 32 * r_ + c_] for r_ in range(2, 23) for c_ in (0, 31)):
+                cnt['figure pixels in an edge column during a screen set-up (clipped)'] += len(edge)
+                edge_checks.add(frames[0])
+                if frames[0] - 1 in edge_checks:
+                    fail('edge column shown for more than one interrupt!', 'f%d ix %x' % (frames[0], ix))
+                fp = fp - edge
             if ink != fp:
                 fail('sprite ink != figure pixels!', 'f%d ix %x miss %d extra %d e.g. %s' % (
                     frames[0], ix, len(fp - ink), len(ink - fp), sorted(fp ^ ink)[:3]))

@@ -881,6 +881,13 @@ setup:  nextreg 0x43,0x20
         inc hl
         djnz .p
         nextreg 0x4B,0
+        ; The play area is columns 1 to 30: the original keeps columns 0 and 31 black on black (ink = paper), so
+        ; nothing it draws there shows (jattree/nxc#7). Sprite clip window: index reset, then X1, X2, Y1, Y2.
+        nextreg 0x1C,2
+        nextreg 0x19,8
+        nextreg 0x19,247
+        nextreg 0x19,0
+        nextreg 0x19,191
         xor a
 .h:     nextreg 0x34,a
         nextreg 0x38,0

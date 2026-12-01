@@ -1,32 +1,41 @@
 # Lunar Jetman (Ultimate Play The Game, 1983, 48K) - engine `lunar_jetman` (unattended, emulator only)
 
 ## Next session
-Stage: 4 (hardware + colour)    State: imported into the repo 2026-11-04 (record lunar_jetman, stamped); pace about +0.4% after
-the 2026-11-08b pattern pool, R kept as the original's (below); JNext only, never on a Next.
+Stage: 4 (hardware + colour)    State: 1.5 test copy (2026-11-30, ~/nxc-test/Lunar Jetman 1.5 test): sprites clipped to the
+play area, columns 1 to 30 ("Play area" below; jattree/nxc#7). Next: the owner plays it on the KS3. Branch from the published
+1.4 (lunar-jetman-1.4-published); main's later engine (outline toggle, a display clip) was never verified or published.
 Inputs: specnext/reference/lunar_jetman/ (lunar_jetman.z80 = the file's state at the decrypter, rzx/s_pre.z80 md5 426084d3;
 lunar_jetman_s0.z80 the stepped start; p1-p3; lunar_jetman.scr; Jetpac.256). Verify with NEXCLASH_NEXT_ROM = enNextZX.rom.
 Start with: the hardware checklist below. Open: under "Open".
 
 ## Import (2026-11-04)
-Ported from Jon Attree's .nxc work, 2026-11-04 (pilot clone runs/lunar_jetman, base d7abd1c, head 49b8a9e). Published .nxc:
-Lunar Jetman v1.0 (md5 f55a30b0, github.com/jattree/nxc), build lunar_jetman_sprites, colour sets default and Enhanced.
-Rebuild in today's tree = the approved build: sprites_loading 46348868 and enhanced_loading 62f7e914 = `nxc.py --bare`
-(default / `--colours Enhanced`) of the published .nxc on 4fd3f151; also plain 3e5ca390 (from s0), sprites e33f68c4,
-enhanced dfeb2cf9 (no loading screen). No pin: the engine writes the whole alt ROM image itself, which the new default
-leaves alone.
-Moved into the engine (the pilot used work/build2.py, loading/work/mknex.py, pack2.sh and the script work/verify.py):
-build() (plain from s0; sprites and Enhanced from the decrypter state, encrypted=True; the decrypter check), the loading
-hold (asm `loading` module, SAVEBIN loading / loadend; bank 5's own screen put in at build time), loading_nex(), auto(),
-and verify() (work/verify.py as a function, the same checks; its screenshots dropped). Inputs beside the snapshot:
-lunar_jetman_s0.z80, lunar_jetman.scr, Jetpac.256 (Jetman's Enhanced suit; the pilot read it from ~/Downloads), listed
-with the recordings. The system ROM3 comes from nextboot.system_rom3() ($NEXCLASH_NEXT_ROM; the pilot read
-$NEXCLASH_ROM3 or work/rom). Negative "whiteedge" (the images before the no-white change) needs the pilot's
-work/lj_before.py and stays there (DETECTED, vlogs3/neg_whiteedge_enh.log). No shared code changed.
+Ported from Jon Attree's .nxc work (pilot runs/lunar_jetman): the rebuild equalled the published v1.0 (`nxc.py --bare`,
+default and Enhanced, on 4fd3f151). Moved into the engine: build() (plain from s0; sprites and Enhanced from the decrypter
+state; the decrypter check), the loading hold (asm `loading`, bank 34), loading_nex(), auto() and verify(). Inputs beside
+the snapshot: lunar_jetman_s0.z80, lunar_jetman.scr, Jetpac.256; ROM3 from nextboot.system_rom3() ($NEXCLASH_NEXT_ROM).
+Negative "whiteedge" stays in the pilot (work/lj_before.py).
+
+## Play area (1.5, 2026-11-30, jattree/nxc#7)
+A player and the owner's KS3 saw 1.4's objects "in the border". In play the original keeps columns 0 and 31 black on
+black (attribute 0x00, rows 2 to 22): p1 to p3 put 111,204 plotter stores there, none in a shown cell of those columns.
+1.4 had no clip, so its sprites showed them, in outer columns that look like border. The 2026-11-26 clip tests (the
+window at the display, normal and over-border mode) still spilled: the spill is inside the display.
+1.5: the set-up's sprite clip window is columns 1 to 30 (NR 0x1C bit 1, then 0x19 = 8, 247, 0, 191; sprites not over the
+border). The verifier models the window from the set-up (`setup_state`), expects each object's ink only where the
+original shows it, and fails any sprite pixel in a cell whose ink and paper match; unit test: the set-up's window is
+PLAY_CLIP; negative `clipdisplay` (the window at the display): detected, default and Enhanced (p1, 700 frames: 56 sprite pixels where the original shows none). selftest --verify --stamp: p1-p3 default and Enhanced IDENTICAL, 25 of 25 negatives. Exception: a new screen's set-up
+fills the attributes edges included (0x84B4) before blanking columns 0 and 31 (0x84D1 / 0x84D3), now and then across one
+interrupt (p2, once with an object there): the original can show an object in an edge column for that frame, the clip
+does not; counted, and a run of two checks fails. OverSpec from the .nxc menu,
+the same 60 s of flying for 1.4 and 1.5: 1.4 shows sprite pixels in columns 0 / 31 in 12 of 119 captures (the rover's
+front, aliens), 1.5 in none; neither in the border. Software trimming instead of the clip would need a pattern per cut
+(the pool shares patterns by content); the window is exact, and both earlier tests clipped the wrong rectangle.
 
 ## Hardware checklist
 Tape screen, a key or 5 s; menu 1 / 3 / 6. Jetman, aliens, bombs, items and the rover solid sprites in their own
 colours, no clash with the ground or craters; the missile warning and the play-area clear leave no sprite; game over
-and the Hall of Fame; Enhanced from the menu: no white rim, rover wheels dark with light hubs; trainers 1-3.
+and the Hall of Fame; Enhanced from the menu: no white rim, rover wheels dark with light hubs; trainers 1-3. 1.5: fly
+left and right: nothing shows in the black columns at the screen's edges (the rover, aliens), default and Enhanced.
 
 ## Snapshot and start
 Archive "Lunar Jetman (1983)(Ultimate Play The Game).z80", 4fd3f151dcf12216cb23618687da04d5, ZXDB 0009372 (eye-check
@@ -75,20 +84,11 @@ the text printer 35311: none branches on a pixel, so no figure collision reads t
   Fixed entries 6-15 of every palette block; no colourist named.
 
 ## Results (2026-11-04, work/vlogs/*.log)
-| Output | MD5 | Status |
-|---|---|---|
-| out/lunar_jetman.nex (plain, from s0) | 3e5ca3908616f76a33f864be57baef95 | boot sim OK, reaches play in JNext |
-| out/altrom_fix/lunar_jetman_sprites_loading.nex (shipped default, v1.0) | 4634886880940d0db5e4cee9c1113819 (was e62785e7) | boot sim OK, play in JNext, real loader MD5 exact |
-| out/altrom_fix/lunar_jetman_enhanced_loading.nex (Enhanced, v1.0) | 62f7e914c390fcce7477d5efd2423cad (was 5281c6f5) | boot sim OK, play in JNext, real loader exact with cheats 1-3 |
-| out/lunar_jetman.nxc | 532c80c030f3995d00142e7d4383c0e8 | apply byte-exact, default and Enhanced |
-Import verify (selftest --verify --stamp, 2026-11-04, ROM model NextZXOS ROM3 8c34d957): p1-p3 (22,090 frames)
-IDENTICAL default and Enhanced, unit PASS (setup palettes, whole image, rom3_left control), 16 of 16 negatives DETECTED
-(p1, 700 frames); ROM paths: every ROM byte the sprite builds run is as recorded, tail never read before written.
-Pilot: replay IDENTICAL on p1 (6,000 frames), p2, p3 (8,045 each, infinite lives), default and Enhanced: hooks h_new 30,374,
-h_tnew 19,761, h_clr 105,103, h_eo 271, h_teo 4, h_cls 44, h_msg 4; 11,971 interrupts checked, 35,595 object checks.
-Negatives 11 of 11 detected. Hook time 3.6-7.6 % of a frame at 28 MHz (sim T / 6); JNext walking pace equal to plain.
-The shipped build starts at the file's decrypter; the simulator shows it reaches the verified s0 + sites at 0x8000
-apart from 16 bytes (KSTATE, FRAMES, dead stack). Cheats: the .pok's proven entries, written for the rotated code.
+v1.0 (the import): plain 3e5ca390, sprites_loading 46348868, enhanced_loading 62f7e914, .nxc 532c80c0, apply byte-exact;
+selftest --verify --stamp (ROM3 8c34d957): p1-p3 (22,090 frames) IDENTICAL default and Enhanced, unit PASS, 16 of 16
+negatives. Pilot: hooks h_new 30,374, h_tnew 19,761, h_clr 105,103, h_eo 271, h_teo 4, h_cls 44, h_msg 4; 35,595 object
+checks. The shipped build starts at the file's decrypter and reaches the verified s0 + sites at 0x8000 apart from 16
+bytes (KSTATE, FRAMES, dead stack). Cheats: the .pok's proven entries, written for the rotated code.
 
 ## Defaults taken (a human would have decided)
 1. Every object the two plotters draw is a sprite; lasers, ground, craters, HUD and text stay on the ULA.
@@ -107,6 +107,7 @@ apart from 16 bytes (KSTATE, FRAMES, dead stack). Cheats: the .pok's proven entr
   fixed cost (h_clr's test and R fix for 10 objects an update, the speed switch at the caller's clock), not uploads.
 
 ## Lessons
+- [local: black columns read as border] Demonstrated (a player and the KS3, jattree/nxc#7): the original keeps columns 0 and 31 black on black, so objects there never show; sprites showed them and they read as border. Two clips to the display could not help; the clip to the play area does (kb lesson invisible-bitmap-ink-equals-paper on main).
 - [doc docs/ENGINE_CONTRACT.md §Module names] The contract's `verify(patch, rzx, stop, ...)` is a module function:
   the pilot's work/verify.py ran from sys.argv with module globals, so the import made it one function (closures).
 - [local: inputs beside the snapshot] The build reads three files that are not recordings (the start state, the tape
@@ -211,10 +212,8 @@ bank 12 (the image's page bytes). Emulator only.
   fixed count before its return; constants R_NEW .. R_CLS in the asm (the verifier's "R to add" counter with K = 0
   equals the count). Cost: about 48 T a call on h_clr's 3.5 MHz path (+0.5%); paid back by NOPing the nine XOR (HL)
   screen reads before the NOPed stores (A only fed the store, flags overwritten before any test; one M1 each; -1.4%).
-- Shared code: none changed. hlib_pcache / hlib_commit / hlib_dma keep tables and DMA packets at fixed addresses in
-  hook RAM; these hooks are in the read-only alt ROM. hlib_pace: not needed (no frame sync, the build is not faster).
-  DMA (docs/DDMA.md): not used: uploads are now about 5% of the added time (at most about 0.1% to gain), interrupts
-  stay on in IM 1 through the hooks (a burst can cover the ULA interrupt pulse), and the replay cannot time DMA.
+- Shared code: none changed (hlib_pcache / hlib_commit / hlib_dma want hook RAM; these hooks are in the read-only alt
+  ROM). DMA (docs/DDMA.md): not used: uploads are now about 5% of the added time, interrupts stay on through the hooks.
 - Verifier: R compared at every hook and IM 1 (hooklib.CMP_R); a plot check from every 32nd screen read to AND 7
   (34299), original against build, registers with R and memory outside the bitmap equal; slot 5 and port 0x57
   modelled; a pool check after the replay (2,500 random calls over all 222 graphics and the rover frames, the pool full
@@ -227,13 +226,10 @@ bank 12 (the image's page bytes). Emulator only.
 | p1 (1,466 updates) | +13.47 / +16.88 / +11.67% | +4.23 / +4.12 / +4.52% | +1.15 / +1.33 / +1.20% | +0.37 / +0.80 / +0.31% |
 | p2 (4,161) | +14.13 / +19.84 / +12.26% | +4.35 / +4.97 / +4.69% | +1.27 / +1.91 / +1.27% | +0.57 / +1.74 / +0.33% |
 | p3 (4,289) | +13.71 / +18.20 / +12.08% | +4.34 / +4.81 / +4.72% | +1.20 / +1.71 / +1.24% | +0.43 / +1.36 / +0.29% |
-- Enhanced, this build: p1 +0.40 / +0.79 / +0.35%, p2 +0.61 / +1.76 / +0.39%, p3 +0.46 / +1.38 / +0.34%. 1.0 measured
-  with this verifier on the published hooks (its fixed exit clock fails the speed check; the pace still counts). JNext,
-  8 seeds (not in lockstep: interrupts land at other points in each build): mean +2.18% (median -1.00%), seeds -11.3%
-  to +17.9%; 1.1 +4.15% (+6.12%).
-- Sprites 5c53849e -> e5876b54, sprites_loading 8bd7ab74 -> 2fdd4986, enhanced c0453b9c -> 999da186,
-  enhanced_loading ad21539c -> b8062918; plain unchanged. selftest --verify --stamp: p1-p3 default and Enhanced
-  IDENTICAL with R compared (22,090 frames, 155,561 hook calls), unit PASS, negatives 23/23.
+- Enhanced, this build: p1 +0.40 / +0.79 / +0.35%, p2 +0.61 / +1.76 / +0.39%, p3 +0.46 / +1.38 / +0.34%. JNext,
+  8 seeds (not in lockstep): mean +2.18% (median -1.00%), seeds -11.3% to +17.9%; 1.1 +4.15%.
+- selftest --verify --stamp: p1-p3 default and Enhanced IDENTICAL with R compared (22,090 frames, 155,561 hook calls),
+  unit PASS, negatives 23/23.
 
 ## Techniques
 Techniques: `patch.whole-altrom-image`, `optimise.pattern-cache`, `patch.preserve-r` (docs/records/lunar_jetman.json)
@@ -260,3 +256,5 @@ Techniques: `patch.whole-altrom-image`, `optimise.pattern-cache`, `patch.preserv
 - 2026-11-08b: uploads: one pattern pool shared by tile content, attributes by port 0x57, the truck memo, objn table;
   R kept and compared, the screen reads NOPed; pool check, plot check and negatives tid / evict / r1 / xorlive in the
   verifier; full verify stamped. 0 user rounds.
+- 2026-11-21: 1.3 (automap off) and 1.4 (black outline round every figure, the loading picture while patching) published.
+- 2026-11-30: 1.5, the play area's clip (above); full verify stamped. 1 user round (jattree/nxc#7).

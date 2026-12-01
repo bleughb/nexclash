@@ -92,29 +92,29 @@
   },
   "sprites": {
    "file": "lunar_jetman_sprites.nex",
-   "md5": "492ec59034eaedd36c8ba2b579fe47aa"
+   "md5": "7a0499180bb92b7340eaf557e72c6f7f"
   },
   "sprites_loading": {
    "file": "lunar_jetman_sprites_loading.nex",
-   "md5": "082a045ea3e9d4e433d31db604bb81ff"
+   "md5": "d4ec77e099598cd3f5c5e1a3586deab3"
   },
   "enhanced": {
    "file": "lunar_jetman_enhanced.nex",
-   "md5": "6074adc6bd4790af80726a465e7410bb"
+   "md5": "efdcf25d386c8c13415ee42b34c56871"
   },
   "enhanced_loading": {
    "file": "lunar_jetman_enhanced_loading.nex",
-   "md5": "15e141194a6788449ab1d9018bebd779"
+   "md5": "a6c634e7ed1831a8b07862762f129795"
   }
  },
  "repro": [],
  "status": {
   "title": "Lunar Jetman",
   "engine_col": "lunar_jetman (lunar_jetman.md)",
-  "build": "lunar_jetman_sprites_loading.nex 2fdd4986 + lunar_jetman_enhanced_loading.nex b8062918 (2026-11-08b uploads: one pool of all 128 patterns shared by tile content, attributes by port 0x57, a truck placed as last time not rewritten; R as the original at every hook (compared); the screen reads before the NOPed stores NOPs too; replay pace about +4% -> about +0.4%; before that 8bd7ab74 / ad21539c, h_clr at the state clear with a skip, replay pace +13.7% -> about +4%; before that a0af30ca / 9df3d4f6, the published v1.0 46348868 / 62f7e914: every object a sprite from build-time images, XOR stores and colour painters NOP; whole alt ROM image from the build; starts at the file's decrypter; tape loading screen)",
-  "software": "replay IDENTICAL on 3 recordings, default and Enhanced; negatives detected (games/lunar_jetman.md Results)",
-  "hardware": "none (JNext only)",
-  "next": "hardware round; ported from Jon Attree's .nxc work, 2026-11-04"
+  "build": "lunar_jetman_sprites_loading.nex d4ec77e0 + lunar_jetman_enhanced_loading.nex a6c634e7 (1.5, 2026-11-30: the sprite clip window is the play area, columns 1 to 30, as the original shows it; jattree/nxc#7. Otherwise 1.4: black outline round every figure, one pattern pool shared by tile content, R as the original, whole alt ROM image, starts at the file's decrypter, tape loading screen)",
+  "software": "replay IDENTICAL on 3 recordings, default and Enhanced; every sprite pixel one the original shows (none in its black-on-black columns 0 and 31); negatives detected, a clip window at the whole display among them (games/lunar_jetman.md Play area)",
+  "hardware": "1.4: a player (jattree/nxc#7) and the owner's KS3 saw objects in the screen's outer columns, which the original keeps black on black; 1.5 not yet on a Next",
+  "next": "the owner plays the 1.5 test copy on the KS3 (the screen's left and right edges, default and Enhanced)"
  },
  "checks": [
   "asm2profile:lunar_jetman"
@@ -161,9 +161,9 @@
  ],
  "checked": {
   "deps": {
-   "asm/lunar_jetman_hooks.asm": "007057fd2e45b0c1",
+   "asm/lunar_jetman_hooks.asm": "fa1274afe03496f9",
    "asm/lunar_jetman_palette.asm": "b8c10ae583c550a4",
-   "docs/profiles/lunar_jetman.json": "3ddc3a46bfdae4e5",
+   "docs/profiles/lunar_jetman.json": "53c74c5abf80bebd",
    "nexclash.py": "04157df11540c17d",
    "nexclash/build.py": "7a7bb03de0547247",
    "nexclash/coloursheet.py": "b22123bdf2572c9b",
@@ -174,7 +174,7 @@
    "nexclash/hooklib.py": "24241497925658d6",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/lunar_jetman.py": "9f363f1d2cb67143",
+   "nexclash/lunar_jetman.py": "b33f59a4dca0b415",
    "nexclash/nextboot.py": "9272cb3a8c980c98",
    "nexclash/recolour.py": "6f27e87ef0c47a17",
    "nexclash/records.py": "a8919d2869b77132",
@@ -185,16 +185,16 @@
    "nexclash/z80tonex.py": "50684436558662bd",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "e0e729a8ab12e9ef",
+   "recipe": "36de46a4859b1df0",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-21"
+  "date": "2026-12-01"
  },
  "verified": {
   "deps": {
-   "asm/lunar_jetman_hooks.asm": "007057fd2e45b0c1",
+   "asm/lunar_jetman_hooks.asm": "fa1274afe03496f9",
    "asm/lunar_jetman_palette.asm": "b8c10ae583c550a4",
-   "docs/profiles/lunar_jetman.json": "3ddc3a46bfdae4e5",
+   "docs/profiles/lunar_jetman.json": "53c74c5abf80bebd",
    "nexclash.py": "04157df11540c17d",
    "nexclash/build.py": "7a7bb03de0547247",
    "nexclash/coloursheet.py": "b22123bdf2572c9b",
@@ -205,7 +205,7 @@
    "nexclash/hooklib.py": "24241497925658d6",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/lunar_jetman.py": "9f363f1d2cb67143",
+   "nexclash/lunar_jetman.py": "b33f59a4dca0b415",
    "nexclash/nextboot.py": "9272cb3a8c980c98",
    "nexclash/recolour.py": "6f27e87ef0c47a17",
    "nexclash/records.py": "a8919d2869b77132",
@@ -216,9 +216,9 @@
    "nexclash/z80tonex.py": "50684436558662bd",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "e0e729a8ab12e9ef",
+   "recipe": "36de46a4859b1df0",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-21"
+  "date": "2026-12-01"
  }
 }
