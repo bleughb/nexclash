@@ -52,6 +52,8 @@ BULLETS EQU 0x6200      ; the figures' bullets: 10 x 10 bytes (+0 active, +1 L r
                         ; (bit 6 not drawn, bit 7 ended), +7 ink 5 or 7)
 SPR_BUL EQU 40          ; sprites 40-69: three dashes a bullet; patterns 44 (ink 5) and 45 (ink 7)
 PAT_BUL EQU 44
+GRP_SHOT EQU 4         ; sprite palette groups (offset): 0 Dan, 1 Treens, 2 the Mekon, 3 mines, 4 shots, 5 bullets
+GRP_BUL EQU 5
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -371,6 +373,7 @@ V_XB:   db 0            ; x byte
 V_ROWB: dw 0            ; colour table bytes per line (4 x width)
 V_CT:   dw 0            ; colour table address of the type's first line (slot 0)
 V_USED: db 0            ; bit j: sprite j of the new set has lines
+V_GRP:  db 0            ; this figure's palette group << 4
 
 ; fig: IX = the figure record after the compositor. Its six sprites (2 wide, 3 high, 16 x 16) are built in the set
 ; not shown, then shown, and the other set hidden. Not drawn (bit 7 of IX+0 clear): both sets hidden.
@@ -410,6 +413,13 @@ fig:    ld a,ixh
         ld a,(ix+3)             ; type
         cp 64
         jp nc,fig_hide
+        ld l,a                  ; its palette group (offset << 4): GROUP + type
+        ld h,0
+        ld de,GROUP
+        add hl,de
+        ld a,(hl)
+        ld (V_GRP),a
+        ld a,(ix+3)
         add a,a
         add a,a
         ld l,a
@@ -604,9 +614,10 @@ one:    push bc
         add a,b
         add a,32
         nextreg 0x36,a          ; y below 256: tops 4-72 measured, + 32 + 32 at most
-        ld a,h
-        and 1
-        nextreg 0x37,a          ; palette offset 0, X8
+        ld a,(V_GRP)            ; the kind's palette group, X8
+        or h
+        and 0xF1
+        nextreg 0x37,a
         ld a,d
         srl a
         or 0x40                 ; not visible yet, attribute 4 on
@@ -882,6 +893,7 @@ sh_z64: push bc
         add a,32
         nextreg 0x36,a
         ld a,e
+        or GRP_SHOT << 4        ; the shots' palette group, X8
         nextreg 0x37,a
         ld a,(V_SHP)
         srl a
@@ -1049,6 +1061,7 @@ bl_j:   ld a,e
         add a,32
         nextreg 0x36,a
         ld a,c
+        or GRP_BUL << 4         ; the bullets' palette group, X8
         nextreg 0x37,a
         ld a,e
         srl a
@@ -1158,6 +1171,8 @@ dm_test:
 ; Written by the build.
 DIR:    ds 192
 DIR2:   ds 192
+; per type: its kind's palette group << 4 (Dan, Treens, the Mekon, mines). Written by the build.
+GROUP:  ds 64
 ; bit 0 per type: its graphics are mirrored now (the game flips them in place when a figure turns)
 MIRB:   ds 64
 ; the bullets' two dash patterns (4-bit, 128 bytes each), uploaded by the setup; the shots' colour rows (4 directions x
@@ -1171,12 +1186,12 @@ page_end:
 
 ; ---- setup (stub bank, 0xD000; the state page is at 0xE000 here) -----------------------------------------------------
         ORG 0xD000
-setup:  nextreg 0x43,0x20       ; sprite palette 0, written from index 0
+setup:  nextreg 0x43,0x20       ; sprite palette 0 (auto-increment), from index 0: six groups of 16, 9-bit
         nextreg 0x40,0
         ld hl,PALETTE - 0x8000 + 0xE000
-        ld b,16
+        ld b,192                ; 96 entries, two NR 0x44 writes each (RRRGGGBB, then blue's low bit)
 .p:     ld a,(hl)
-        nextreg 0x41,a
+        nextreg 0x44,a
         inc hl
         djnz .p
         nextreg 0x4B,0          ; 4-bit index 0 transparent
@@ -1201,10 +1216,11 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, written from index 0
         ret
 setup_end:
 
-; the sprite palette (16 colours, 8-bit RRRGGGBB; index 0 transparent), in the state page. Written by the build.
+; the sprite palette: six groups (Dan, Treens, the Mekon, mines, shots, bullets) of 16 9-bit colours, two bytes each
+; for NR 0x44 (RRRGGGBB, then blue's low bit); index 0 transparent. In the state page; written by the build.
         ORG page_end
 PALETTE:
-        ds 16
+        ds 192
 page_end2:
 
         SAVEBIN "dd_rom.bin",0x386E,rom_end-0x386E

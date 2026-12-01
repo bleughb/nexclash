@@ -76,6 +76,9 @@ def is_dan_dare(snap):
 # ---------------------------------------------------------------------------------------------
 
 PALETTE = [0x00, 0x34, 0xF6, 0x2C, 0x92, 0x49, 0x1F, 0xC0, 0x80, 0x9C, 0x1C, 0xF4, 0x6E, 0xE0, 0xFC, 0xFF]
+# the proposal's 16 colours (RRRGGGBB); every kind's palette group starts as these
+KINDS = ('Dan Dare', 'Treens', 'The Mekon', 'Flying mines', 'Wall-gun shots', 'Bullets')   # palette groups 0-5
+KIND_TYPES = (range(0, 16), range(16, 43), range(43, 49), range(49, 53), (64,), (65, 66))
 # 16 sprite colours, RRRGGGBB, index 0 transparent: 1 Dan's uniform, 2 skin, 3 Dan's cap, 4 gun metal, 5 boots, 6 the
 # bullets' cyan, 7 Treen tunic, 8 Treen legs, 9 Treen skin, 10 the Mekon's head, 11 its chair, 12 mine shell, 13 mine
 # lights, 14 wall-gun shots, 15 white (the flash frames, the bullets' white)
@@ -83,19 +86,66 @@ TYPE_COLOUR = {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 15, 7: 1, 8: 1, 9: 1, 10: 
 # each type's default index; 64 the wall-gun shots, 65 / 66 the bullets' dashes (ink 5 / 7)
 
 
+def kind_of(t):
+    """The palette group (KINDS index) of figure type t (64 the shots, 65 / 66 the bullets' dashes)."""
+    for g, ts in enumerate(KIND_TYPES):
+        if t in ts:
+            return g
+    return 0
+
+
+def nine(v8):
+    """An 8-bit RRRGGGBB colour as the Next's 9-bit RRRGGGBBB (blue's low bit = B1 OR B0)."""
+    return v8 << 1 | (1 if v8 & 3 else 0)
+
+
+def rgb9(v9):
+    """A 9-bit RRRGGGBBB colour as RGB (each 3-bit level x 255 / 7, as the sheets draw them)."""
+    return tuple((v9 >> sh & 7) * 255 // 7 for sh in (6, 3, 0))
+
+
+def snap9(rgb):
+    """An RGB colour snapped to the Next's 9-bit palette (the nearest of 8 levels a channel)."""
+    r, g, b = (min(7, max(0, int(round(c * 7 / 255)))) for c in rgb[:3])
+    return r << 6 | g << 3 | b
+
+
 def colours_from_map(cmap):
-    """The colours a build uses from a colour map {key: [check, kind, 8 indexes]} (key: the graphics byte's address
-    as hex, as the tape has it; check: that byte, so a map from another release is ignored)."""
-    return {'palette': list(PALETTE), 'types': dict(TYPE_COLOUR),
-            'map': {int(k, 16): (list(e[2]), e[0]) for k, e in cmap.items() if k != 'palette'}}
+    """The colours a build uses from a colour map {key: [check, kind, 8 indexes(, transparent bits)]} (key: the
+    graphics byte's address as hex, as the tape has it; check: that byte, so a map from another release is ignored;
+    an index counts in the type's kind's palette group) and its optional 'palette': {kind name: 16 9-bit colours as
+    hex} (missing kinds: the proposal's 16)."""
+    pals = [[nine(v) for v in PALETTE] for _ in KINDS]
+    for name, cs in (cmap.get('palette') or {}).items():
+        if name not in KINDS or len(cs) != 16:
+            raise ValueError('palette %r: a kind of %s with 16 colours' % (name, ', '.join(KINDS)))
+        pals[KINDS.index(name)] = [int(c, 16) if isinstance(c, str) else int(c) for c in cs]
+    return {'palette': list(PALETTE), 'palettes': pals, 'types': dict(TYPE_COLOUR),
+            'map': {int(k, 16): (list(e[2]), e[0], e[3] if len(e) > 3 else 0) for k, e in cmap.items()
+                    if k != 'palette'}}
+
+
+def set_palette(m):
+    """recolour's sheet redraw: 16 8-bit colours a map shows (Dan's group; the sheets keep one palette)."""
+    return [v >> 1 for v in colours_from_map(m)['palettes'][0]]
 
 
 def load_colours(path=None):
     """{'palette', 'types', 'map': {address: (8 indexes, check)}} from the build's colour map
     (recolour.build_colours_path: the selftest guard's empty map when set)."""
-    from . import coloursheet
     from .recolour import build_colours_path
-    return colours_from_map(coloursheet.load(path or build_colours_path(COLOURS)))
+    return colours_from_map(load_map_file(path or build_colours_path(COLOURS)))
+
+
+def load_map_file(path):
+    """A colour file: coloursheet's entries, with its per-kind 'palette' if it has one ({} if there is no file)."""
+    from . import coloursheet
+    m = coloursheet.load(path)
+    if os.path.exists(path):
+        pal = json.load(open(path)).get('palette')
+        if pal:
+            m['palette'] = pal
+    return m
 
 
 def type_info(mem, t):
@@ -107,8 +157,11 @@ def colour_of(cols, t, g, bit, mem=None):
     """Palette index of bit `bit` (7 = left) of graphics byte g of type t (mem: the tape's graphics, for the entry's
     check byte; an entry whose check differs is ignored)."""
     e = cols['map'].get(g)
-    if e and e[0][7 - bit] and (mem is None or e[1] == mem[g]):
-        return e[0][7 - bit]
+    if e and (mem is None or e[1] == mem[g]):
+        if e[2] & 0x80 >> (7 - bit):            # painted see-through
+            return 0
+        if e[0][7 - bit]:
+            return e[0][7 - bit]
     return cols['types'].get(t, 1)
 
 
@@ -224,7 +277,9 @@ class DanDarePatch:
         dash, sct = shot_patterns(mem, self.cols)
         p[s['DASHPAT'] - 0x8000:s['DASHPAT'] - 0x8000 + 256] = dash
         p[s['SHOTCT'] - 0x8000:s['SHOTCT'] - 0x8000 + 128] = sct
-        p[s['PALETTE'] - 0x8000:s['PALETTE'] - 0x8000 + 16] = bytes(self.cols['palette'])
+        p[s['GROUP'] - 0x8000:s['GROUP'] - 0x8000 + 64] = bytes(kind_of(t) << 4 for t in range(64))
+        p[s['PALETTE'] - 0x8000:s['PALETTE'] - 0x8000 + 192] = bytes(
+            x for pal in self.cols['palettes'] for v in pal for x in (v >> 1, v & 1))
         return bytes(p), ct
 
     def apply(self, snap):
@@ -250,7 +305,7 @@ class DanDarePatch:
 # colour sheets and recolour (docs/COLOURS.md)
 # ---------------------------------------------------------------------------------------------
 
-RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': COLOURS, 'clear': False, 'palette': True,
             'note': 'Dan Dare colours: graphics byte (hex, as the tape has it) -> [the byte, kind, 8 palette indexes, '
                     'bit 7 first]; 0 = the type\'s default (nexclash/dan_dare.py TYPE_COLOUR, PALETTE).'}
 GFX_END = 0xE220                # the drawn types' graphics: 0xD100-0xE21F (types 0-52); the shots' at 0xC215-0xC234
@@ -336,7 +391,7 @@ def sheets(z80, directory, cmap=None):
         g = mem[49717 + 2 * d] | mem[49718 + 2 * d] << 8
         figures.append(dict(group='Wall-gun shots', count=1, parts=[part(100 + d, g, 1, 8, cols['types'].get(SHOT_TYPE))]))
     os.makedirs(directory, exist_ok=True)
-    have = {'%04X' % k: [v[1], 'fig', v[0]] for k, v in cols['map'].items()}
+    have = {'%04X' % k: [v[1], 'fig', v[0]] + ([v[2]] if v[2] else []) for k, v in cols['map'].items()}
     for suffix in ('PAINTING_SPRITES', 'REFERENCE_ALL_SPRITES'):
         n = os.path.join(directory, 'DanDare_' + suffix)
         coloursheet.write(figures, n + '.png', n + '_layout.json', coloursheet.palette_rgb(cols['palette']), have,
@@ -571,6 +626,11 @@ def sprite_pixels(nm, slots):
                     if v:
                         out[(x + 2 * k + h, y + j)] = v
     return out
+
+
+def groups_ok(nm, slots, group):
+    """Every visible sprite among slots uses palette group `group` (attribute 2's offset)."""
+    return all(nm.attrs[n][2] >> 4 == group for n in slots if nm.attrs[n][3] & 0x80)
 
 
 def expected_colours(cols, tape, get, ix, truth, mirrored):
@@ -867,6 +927,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             got = set(sprite_pixels(nm, slot_sprites(k)))
             if got != cur['truth'][k]:
                 fail('%s: slot %d sprites != its last drawing' % (where, k), (len(got), len(cur['truth'][k])))
+        if not groups_ok(nm, range(SPR_SHOT, SPR_SHOT + 3), 4) or not groups_ok(nm, range(SPR_BUL, SPR_BUL + 30), 5):
+            fail('%s: shot or bullet palette group' % where)
         got = set(sprite_pixels(nm, range(SPR_SHOT, SPR_SHOT + 3)))
         if got != cur['shots']:
             fail('%s: shot sprites != the shots drawn' % where, (sorted(got)[:3], sorted(cur['shots'])[:3]))
@@ -906,15 +968,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             ix = SLOTS[k]
             c['figure slot %d' % k] += 1
             got = sprite_pixels(nm, slot_sprites(k))
-            if set(got) != truth:
-                fail('figure: sprites != the draw', (k, get(ix + 3), len(got), len(truth),
-                                                     sorted(set(got) ^ truth)[:3]))
+            mir = state[patch.syms['MIRB'] - 0x8000 + get(ix + 3)] & 1
+            want = expected_colours(patch.cols, prep['tape'], get, ix, truth, mir) if truth else {}
+            shown = {xy for xy, v in want.items() if v}         # less the pixels painted see-through
+            if set(got) != shown:
+                fail('figure: sprites != the draw', (k, get(ix + 3), len(got), len(shown),
+                                                     sorted(set(got) ^ shown)[:3]))
             else:
                 c['sprite pixels compared'] += len(got)
-                mir = state[patch.syms['MIRB'] - 0x8000 + get(ix + 3)] & 1
-                want = expected_colours(patch.cols, prep['tape'], get, ix, truth, mir) if truth else {}
-                if any(got[xy] != want[xy] for xy in truth):
+                if any(got[xy] != want[xy] for xy in shown):
                     fail('figure: colours != the map', (k, get(ix + 3)))
+                if truth and not groups_ok(nm, slot_sprites(k), kind_of(get(ix + 3))):
+                    fail('figure: palette group != the kind\'s', (k, get(ix + 3)))
             c['drawn' if truth else 'not drawn or hidden'] += 1
             cur['truth'][k] = truth
             layer_check('figure')
@@ -1053,12 +1118,15 @@ def _figure_case(patch, st, typ, y, xb, masks, speed, mir, alt, psite, ct):
         nm.attrs[k] = list(attrs[k])
     fl, truth, k = figure_event(patch, E_DRAW, R2, m.__getitem__, nm, state, alt, psite, ct)
     got = sprite_pixels(nm, slot_sprites(k))
-    if set(got) != truth:
-        fl.append('sprite != draw (%d / %d pixels)' % (len(got), len(truth)))
+    want = expected_colours(patch.cols, tape, m.__getitem__, ix, truth, mir) if truth else {}
+    shown = {xy for xy, v in want.items() if v}
+    if set(got) != shown:
+        fl.append('sprite != draw (%d / %d pixels)' % (len(got), len(shown)))
     elif truth:
-        want = expected_colours(patch.cols, tape, m.__getitem__, ix, truth, mir)
-        if any(got[xy] != want[xy] for xy in truth):
+        if any(got[xy] != want[xy] for xy in shown):
             fl.append('colours != map')
+        if not groups_ok(nm, slot_sprites(k), kind_of(typ)):
+            fl.append('palette group != the kind\'s')
     return fl, truth
 
 
@@ -1333,9 +1401,270 @@ def auto(a, z80, name, out, say):
     return ok
 
 
+# ---------------------------------------------------------------------------------------------
+# the owner's painting: read back from the painting sheet as painted (1:1, or the 3x copy), checked
+# ---------------------------------------------------------------------------------------------
+
+SHEET_KINDS = {'Dan Dare': 0, 'Treens': 1, 'The Mekon': 2, 'Flying mines': 3, 'Wall-gun shots': 4}
+
+
+def _sheet_class(rgb):
+    """A painted colour: None for the sheet's background or its see-through grey, else its 9-bit colour (anything
+    darker than the first level a channel is black, so a soft-edged black outline stays black)."""
+    from .coloursheet import BG_RGB, TRANSP_RGB
+    if max(abs(a - b) for a, b in zip(rgb, BG_RGB)) <= 3 or max(abs(a - b) for a, b in zip(rgb, TRANSP_RGB)) <= 3:
+        return None                     # exact: the proposal's gun grey (145, 145, 182) is 5-7 off the background
+    if max(rgb[:3]) <= 40:
+        return 0
+    return snap9(rgb)
+
+
+def _reader(img, scale):
+    """-> (inside, outside). inside(x, y): a figure pixel's class: 1:1 the pixel's; 3x the 3 x 3 block's dominant
+    class, the centre counting as much as the ring round it (a soft edge bleeds into the ring; the centre loses only to a
+    ring of one other class, a speck). outside(x, y): (painted, black)
+    for a pixel no figure draws: painted only when clearly off the background (a soft edge's bleed is not paint)."""
+    import collections as co
+    from .coloursheet import BG_RGB, TRANSP_RGB
+    px = img.load()
+
+    def inside(x, y):
+        if scale == 1:
+            return _sheet_class(px[x, y])
+        votes = co.Counter()
+        for dy in range(3):
+            for dx in range(3):
+                votes[_sheet_class(px[3 * x + dx, 3 * y + dy])] += 8 if dx == dy == 1 else 1
+        best = max(votes.values())
+        centre = _sheet_class(px[3 * x + 1, 3 * y + 1])
+        return centre if votes[centre] == best else max(votes, key=lambda c: (votes[c], c is not None))
+
+    def outside(x, y):
+        c = px[x, y] if scale == 1 else px[3 * x + 1, 3 * y + 1]
+        far = lambda ref: sum((a - b) ** 2 for a, b in zip(c, ref)) > 60 ** 2
+        return far(BG_RGB) and far(TRANSP_RGB), max(c[:3]) <= 40
+    return inside, outside
+
+
+def read_painting(png, layout, base=None):
+    """The owner's painted sheet -> (colour map with per-kind palettes, report). png: the painting sheet as painted,
+    at 1:1 or 3x (each game pixel a 3 x 3 block). Every figure pixel takes the colour painted on it, snapped to the
+    Next's 9-bit palette (never to a proposal colour); painted the sheet's background or grey = see-through. Each kind
+    of figure has its own 15 colours: a kind over that is refused, by name. base: the colour map the build has now
+    (its palette slots are kept where a colour is still used, so an unchanged sheet gives the build back).
+    report: {'problems': [...] (any = not usable), 'warnings': [...], 'kinds': {kind: colours used}}"""
+    import collections as co
+    from PIL import Image
+    from . import coloursheet as cs
+    lay = cs.load_layout(layout)
+    img = Image.open(png).convert('RGB')
+    w, h = lay['size']
+    rep = {'problems': [], 'warnings': [], 'kinds': {}}
+    if img.size == (w, h):
+        scale = 1
+    elif img.size == (3 * w, 3 * h):
+        scale = 3
+    else:
+        rep['problems'].append('the picture is %d by %d: it must stay %d by %d (the sheet) or %d by %d (the 3x copy)'
+                               % (img.size + (w, h, 3 * w, 3 * h)))
+        return None, rep
+    get, outside_paint = _reader(img, scale)
+    cols = colours_from_map(base or {})
+    owned = set()                                   # every sheet pixel of a figure
+    pixels = {}                                     # (key, bit) -> (kind, class)
+    entries = {}
+    for comp in lay['composites']:
+        kind = SHEET_KINDS.get(comp['group'])
+        if kind is None:
+            rep['problems'].append('a figure group the engine does not know: %r' % comp['group'])
+            continue
+        parts = cs._parts_of(comp)
+        own = cs.owners(dict(parts=parts))
+        ox, oy = comp.get('ox', 0), comp.get('oy', 0)
+        where = '%s figure at x %d, y %d on the sheet' % (comp['group'], comp['x'], comp['y'])
+        mine = {}
+        for (fx, fy), (n, i) in own.items():
+            x, y = comp['x'] + fx - ox, comp['y'] + fy - oy
+            owned.add((x, y))
+            c, r, key, bit, code, dflt = parts[n]['pixels'][i]
+            entries.setdefault(key, parts[n]['entries'][key])
+            v = get(x, y)
+            pixels[(key, bit)] = (kind, v)
+            mine[(fx, fy)] = v
+        # the owner's rules: no white ring round a figure (its edge white round a body of other colours)
+        edge = [xy for xy in mine if any((xy[0] + dx, xy[1] + dy) not in mine for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        es = set(edge)
+        inner = [xy for xy in mine if xy not in es]
+        white = lambda v: v is not None and min(v >> 6 & 7, v >> 3 & 7, v & 7) >= 6
+        if inner and sum(white(mine[xy]) for xy in edge) > len(edge) / 2 and \
+                sum(not white(mine[xy]) for xy in inner) > len(inner) / 2:
+            rep['problems'].append('a white ring round the %s' % where)
+        comp['_where'] = where
+    # paint outside the figures (a black box, or anything else): every sheet pixel outside a figure and the swatches
+    sw = {(sx + dx, sy + dy) for sx, sy, *rest in lay['swatches'] for dx in range(cs.SW) for dy in range(cs.SW)}
+    outside = co.Counter()
+    for y in range(h):
+        for x in range(w):
+            if (x, y) in owned or (x, y) in sw:
+                continue
+            painted, black = outside_paint(x, y)
+            if painted:
+                hit = next((c for c in lay['composites'] if c['x'] - 2 <= x < c['x'] + c['w'] + 2 and
+                            c['y'] - 2 <= y < c['y'] + c['h'] + 2), None)
+                outside[(hit['_where'] if hit else 'space between the figures', black)] += 1
+    for (where, black), n in sorted(outside.items()):
+        rep['problems'].append('%d pixel%s painted %s outside the %s%s' % (
+            n, 's' if n > 1 else '', 'black' if black else 'colour', where,
+            ' (a black box)' if black and n >= 8 else ''))
+    if scale == 3:
+        # a soft-edged 3x copy: a colour on fewer than 3 game pixels within 2 levels of one of the kind's main colours
+        # is a blend of two neighbours, taken as that main colour (his colours, never the proposal's); others stay
+        count = co.defaultdict(co.Counter)
+        for kind, v in pixels.values():
+            if v is not None:
+                count[kind][v] += 1
+        lv = lambda v: (v >> 6 & 7, v >> 3 & 7, v & 7)
+        folded = 0
+        for kp, (kind, v) in list(pixels.items()):
+            if v is None or count[kind][v] >= 3:
+                continue
+            main = [m for m, n in count[kind].items() if n >= 3]
+            near = min(main, key=lambda m: sum((a - b) ** 2 for a, b in zip(lv(m), lv(v))), default=None)
+            if near is not None and sum((a - b) ** 2 for a, b in zip(lv(near), lv(v))) <= 4:
+                pixels[kp] = (kind, near)
+                folded += 1
+        if folded:
+            rep['warnings'].append('%d game pixels of soft-edge colour taken as the nearest of their kind\'s own colours'
+                                   % folded)
+    # each kind's colours, within its 15
+    used = co.defaultdict(set)
+    for (key, bit), (kind, v) in pixels.items():
+        if v is not None:
+            used[kind].add(v)
+    pals = [list(p) for p in cols['palettes']]
+    index = {}
+    for kind in range(len(KINDS)):
+        cs_ = used.get(kind, set())
+        if not cs_:
+            continue
+        rep['kinds'][KINDS[kind]] = len(cs_)
+        if len(cs_) > 15:
+            rep['problems'].append('%s use %d colours: at most 15 for them (%d too many)' % (KINDS[kind], len(cs_), len(cs_) - 15))
+            continue
+        old = pals[kind]
+        keep, slot = {}, {}
+        for i in range(1, 16):
+            if old[i] in cs_ and old[i] not in keep:
+                keep[old[i]] = i
+        free = [i for i in range(1, 16) if i not in keep.values()]
+        for v in sorted(cs_ - set(keep)):
+            keep[v] = free.pop(0)
+            old[keep[v]] = v
+        index[kind] = keep
+    if rep['problems']:
+        return None, rep
+    cmap = {}
+    for (key, bit), (kind, v) in pixels.items():
+        e = cmap.setdefault(key, [entries[key][0], entries[key][1], [0] * 8, 0])
+        if v is None:
+            e[3] |= 0x80 >> bit
+        else:
+            e[2][bit] = index[kind][v]
+    for e in cmap.values():
+        if not e[3]:
+            del e[3:]
+    cmap['palette'] = {KINDS[k]: ['%03X' % v for v in pals[k]] for k in range(len(KINDS))}
+    if not any(v is None for v in (p[1] for p in pixels.values())):
+        pass
+    else:
+        rep['warnings'].append('%d figure pixels painted the background colour: they will be see-through'
+                               % sum(1 for p in pixels.values() if p[1] is None))
+    return cmap, rep
+
+
+def save_painting(cmap, path, note):
+    """The read-back map as a colour file (coloursheet's entries, the per-kind 9-bit palettes at the top)."""
+    from . import coloursheet as cs
+    ent = {k: v for k, v in cmap.items() if k != 'palette'}
+    cs.save(ent, path, note)
+    d = json.load(open(path))
+    d['palette'] = cmap['palette']
+    json.dump(d, open(path, 'w'), indent=0)
+
+
+def preview(cmap, layout, out):
+    """The sheet as the build will show it (3x): each figure pixel in its read-back colour, see-through grey."""
+    from PIL import Image
+    from . import coloursheet as cs
+    lay = cs.load_layout(layout)
+    cols = colours_from_map(cmap)
+    w, h = lay['size']
+    img = Image.new('RGB', (3 * w, 3 * h), cs.BG_RGB)
+    for comp in lay['composites']:
+        kind = SHEET_KINDS[comp['group']]
+        parts = cs._parts_of(comp)
+        ox, oy = comp.get('ox', 0), comp.get('oy', 0)
+        for (fx, fy), (n, i) in cs.owners(dict(parts=parts)).items():
+            c, r, key, bit, code, dflt = parts[n]['pixels'][i]
+            e = cols['map'].get(int(key, 16))
+            if e and e[2] & 0x80 >> bit:
+                rgb = cs.TRANSP_RGB
+            else:
+                idx = e[0][bit] if e and e[0][bit] else dflt
+                rgb = rgb9(cols['palettes'][kind][idx])
+            x, y = comp['x'] + fx - ox, comp['y'] + fy - oy
+            img.paste(rgb, (3 * x, 3 * y, 3 * x + 3, 3 * y + 3))
+    img.save(out)
+
+
+def main(argv):
+    import argparse
+    ap = argparse.ArgumentParser(prog='python -m nexclash.dan_dare')
+    sub = ap.add_subparsers(dest='cmd')
+    a = sub.add_parser('sheet', help='the painting and reference sheets')
+    a.add_argument('z80')
+    a.add_argument('dir', nargs='?', default='.')
+    a = sub.add_parser('check', help="read a painted sheet (1:1 or 3x) and say what would stop it being used")
+    a.add_argument('painting')
+    a.add_argument('--layout', required=True)
+    a.add_argument('--colours', help='write the colour file read from it')
+    a.add_argument('--preview', help='write the sheet as the build will show it (3x PNG)')
+    a = sub.add_parser('recolour', help='a build in the colours of a colour file read by check')
+    a.add_argument('nex')
+    a.add_argument('colours')
+    a.add_argument('out')
+    args = ap.parse_args(argv)
+    if args.cmd == 'sheet':
+        print('%d figures' % sheets(args.z80, args.dir))
+        return 0
+    if args.cmd == 'check':
+        from . import coloursheet as cs
+        cmap, rep = read_painting(args.painting, args.layout, load_map_file(COLOURS))
+        for k, n in rep['kinds'].items():
+            print('%-15s %2d colours of their 15' % (k, n))
+        for w in rep['warnings']:
+            print('NOTE: ' + w)
+        for p in rep['problems']:
+            print('PROBLEM: ' + p)
+        if rep['problems']:
+            print('Not usable yet: %d problem%s above.' % (len(rep['problems']), 's' if len(rep['problems']) > 1 else ''))
+            return 1
+        if args.colours:
+            save_painting(cmap, args.colours, 'Dan Dare colours read from %s' % os.path.basename(args.painting))
+        if args.preview:
+            preview(cmap, args.layout, args.preview)
+        print('Usable: every figure within its colours, nothing outside the figures.')
+        return 0
+    if args.cmd == 'recolour':
+        cmap = load_map_file(args.colours)
+        out, info = recolour(open(args.nex, 'rb').read(), cmap)
+        open(args.out, 'wb').write(out)
+        print('%s: banks changed %s' % (args.out, info['banks changed']))
+        return 0
+    ap.print_help()
+    return 2
+
+
 if __name__ == '__main__':
     import sys
-    if len(sys.argv) >= 3 and sys.argv[1] == 'sheet':
-        print('%d figures' % sheets(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else '.'))
-    else:
-        print('python -m nexclash.dan_dare sheet GAME.z80 [DIR]: the painting and reference sheets')
+    sys.exit(main(sys.argv[1:]))
