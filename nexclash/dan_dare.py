@@ -1420,24 +1420,23 @@ def _sheet_class(rgb):
 
 
 def _reader(img, scale):
-    """-> (inside, outside). inside(x, y): a figure pixel's class: 1:1 the pixel's; 3x the 3 x 3 block's dominant
-    class, the centre counting as much as the ring round it (a soft edge bleeds into the ring; the centre loses only to a
-    ring of one other class, a speck). outside(x, y): (painted, black)
+    """-> (inside, outside). inside(x, y): a figure pixel's class: 1:1 the pixel's; 3x its 3 x 3 block's middle (the
+    centre counting most: a soft edge only blends into the ring round it), unless all eight round it are exactly one
+    other colour (the middle a lone speck in a block painted solid: the block's colour). outside(x, y): (painted, black)
     for a pixel no figure draws: painted only when clearly off the background (a soft edge's bleed is not paint)."""
-    import collections as co
     from .coloursheet import BG_RGB, TRANSP_RGB
     px = img.load()
 
     def inside(x, y):
         if scale == 1:
             return _sheet_class(px[x, y])
-        votes = co.Counter()
-        for dy in range(3):
-            for dx in range(3):
-                votes[_sheet_class(px[3 * x + dx, 3 * y + dy])] += 8 if dx == dy == 1 else 1
-        best = max(votes.values())
         centre = _sheet_class(px[3 * x + 1, 3 * y + 1])
-        return centre if votes[centre] == best else max(votes, key=lambda c: (votes[c], c is not None))
+        ring = {px[3 * x + dx, 3 * y + dy] for dy in range(3) for dx in range(3) if dx != 1 or dy != 1}
+        if len(ring) == 1:
+            solid = _sheet_class(next(iter(ring)))
+            if solid != centre:
+                return solid
+        return centre
 
     def outside(x, y):
         c = px[x, y] if scale == 1 else px[3 * x + 1, 3 * y + 1]
@@ -1491,14 +1490,25 @@ def read_painting(png, layout, base=None):
             v = get(x, y)
             pixels[(key, bit)] = (kind, v)
             mine[(fx, fy)] = v
-        # the owner's rules: no white ring round a figure (its edge white round a body of other colours)
-        edge = [xy for xy in mine if any((xy[0] + dx, xy[1] + dy) not in mine for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
-        es = set(edge)
-        inner = [xy for xy in mine if xy not in es]
-        white = lambda v: v is not None and min(v >> 6 & 7, v >> 3 & 7, v & 7) >= 6
-        if inner and sum(white(mine[xy]) for xy in edge) > len(edge) / 2 and \
-                sum(not white(mine[xy]) for xy in inner) > len(inner) / 2:
+        # the owner's rules: no white ring round a figure: its visible rim mostly white round a body mostly not, or a black
+        # outline with a white ring just inside it
+        vis = {xy: v for xy, v in mine.items() if v is not None}
+
+        def rim(area):
+            return {xy for xy in area if any((xy[0] + dx, xy[1] + dy) not in area
+                                             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+
+        def mostly(area, test):
+            return bool(area) and sum(1 for xy in area if test(vis[xy])) > len(area) / 2
+        white = lambda v: min(v >> 6 & 7, v >> 3 & 7, v & 7) >= 6
+        r1 = rim(vis)
+        body1 = set(vis) - r1
+        r2 = rim(body1)
+        body2 = body1 - r2
+        if mostly(r1, white) and mostly(body1, lambda v: not white(v)):
             rep['problems'].append('a white ring round the %s' % where)
+        elif mostly(r1, lambda v: v == 0) and mostly(r2, white) and mostly(body2, lambda v: not white(v)):
+            rep['problems'].append('a white ring inside the black outline of the %s' % where)
         comp['_where'] = where
     # paint outside the figures (a black box, or anything else): every sheet pixel outside a figure and the swatches
     sw = {(sx + dx, sy + dy) for sx, sy, *rest in lay['swatches'] for dx in range(cs.SW) for dy in range(cs.SW)}
@@ -1516,26 +1526,6 @@ def read_painting(png, layout, base=None):
         rep['problems'].append('%d pixel%s painted %s outside the %s%s' % (
             n, 's' if n > 1 else '', 'black' if black else 'colour', where,
             ' (a black box)' if black and n >= 8 else ''))
-    if scale == 3:
-        # a soft-edged 3x copy: a colour on fewer than 3 game pixels within 2 levels of one of the kind's main colours
-        # is a blend of two neighbours, taken as that main colour (his colours, never the proposal's); others stay
-        count = co.defaultdict(co.Counter)
-        for kind, v in pixels.values():
-            if v is not None:
-                count[kind][v] += 1
-        lv = lambda v: (v >> 6 & 7, v >> 3 & 7, v & 7)
-        folded = 0
-        for kp, (kind, v) in list(pixels.items()):
-            if v is None or count[kind][v] >= 3:
-                continue
-            main = [m for m, n in count[kind].items() if n >= 3]
-            near = min(main, key=lambda m: sum((a - b) ** 2 for a, b in zip(lv(m), lv(v))), default=None)
-            if near is not None and sum((a - b) ** 2 for a, b in zip(lv(near), lv(v))) <= 4:
-                pixels[kp] = (kind, near)
-                folded += 1
-        if folded:
-            rep['warnings'].append('%d game pixels of soft-edge colour taken as the nearest of their kind\'s own colours'
-                                   % folded)
     # each kind's colours, within its 15
     used = co.defaultdict(set)
     for (key, bit), (kind, v) in pixels.items():
@@ -1549,10 +1539,10 @@ def read_painting(png, layout, base=None):
             continue
         rep['kinds'][KINDS[kind]] = len(cs_)
         if len(cs_) > 15:
-            rep['problems'].append('%s use %d colours: at most 15 for them (%d too many)' % (KINDS[kind], len(cs_), len(cs_) - 15))
+            rep['problems'].append('%s: %d colours, at most 15 (%d too many)' % (KINDS[kind], len(cs_), len(cs_) - 15))
             continue
         old = pals[kind]
-        keep, slot = {}, {}
+        keep = {}
         for i in range(1, 16):
             if old[i] in cs_ and old[i] not in keep:
                 keep[old[i]] = i
@@ -1574,11 +1564,9 @@ def read_painting(png, layout, base=None):
         if not e[3]:
             del e[3:]
     cmap['palette'] = {KINDS[k]: ['%03X' % v for v in pals[k]] for k in range(len(KINDS))}
-    if not any(v is None for v in (p[1] for p in pixels.values())):
-        pass
-    else:
-        rep['warnings'].append('%d figure pixels painted the background colour: they will be see-through'
-                               % sum(1 for p in pixels.values() if p[1] is None))
+    clear = sum(1 for p in pixels.values() if p[1] is None)
+    if clear:
+        rep['warnings'].append('%d figure pixels painted the background colour: they will be see-through' % clear)
     return cmap, rep
 
 

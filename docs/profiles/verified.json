@@ -809,8 +809,8 @@
    "doc": "dan_dare.md",
    "nex": {
     "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
-    "sprites": "e8ea65916e8fbc5517f3c3260ad8ed95",
-    "sprites_loading": "cbcaa073ff44fab5f7c6ca35d51bddf0"
+    "sprites": "8eeed26657e6557d2e1dc234b6fe67b7",
+    "sprites_loading": "83429c35c91b0f9affd7b65433b2d2a5"
    },
    "proof": "differential",
    "variants": [
@@ -822,8 +822,8 @@
      "proof": "differential",
      "nex": {
       "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
-      "sprites": "e8ea65916e8fbc5517f3c3260ad8ed95",
-      "sprites_loading": "cbcaa073ff44fab5f7c6ca35d51bddf0"
+      "sprites": "8eeed26657e6557d2e1dc234b6fe67b7",
+      "sprites_loading": "83429c35c91b0f9affd7b65433b2d2a5"
      }
     }
    ]

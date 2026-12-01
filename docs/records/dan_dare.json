@@ -65,7 +65,7 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto replays the recording with an event at every compositor call, shot call, bullet pass, ink forcing, mirror, clear, panel and fade (registers incl. R, memory, no screen write, interrupt safety after every hook instruction, each figure slot's sprite pixels against the original's draw on a blank screen and their colours against the map, the shots likewise, the bullets' dashes against the original run over a dash-only shadow screen, every sprite as last drawn, the fade's length with the scenery's own colours), runs the unit cases (the Mekon and the other types never drawn, both edges, masks, mirrored graphics, four CPU speeds, the hide hooks with every sprite shown, fresh bullets stepped both ways) and 11 negative controls"
+  "note": "auto replays the recording with an event at every compositor call, shot call, bullet pass, ink forcing, mirror, clear, panel and fade (registers incl. R, memory, no screen write, interrupt safety after every hook instruction, each figure slot's sprite pixels against the original's draw on a blank screen and their colours against the map and their palette group against their kind's, the shots likewise, the bullets' dashes against the original run over a dash-only shadow screen, every sprite as last drawn, the fade's length with the scenery's own colours), runs the unit cases (the Mekon and the other types never drawn, both edges, masks, mirrored graphics, four CPU speeds, the hide hooks with every sprite shown, fresh bullets stepped both ways) and 11 negative controls"
  },
  "outputs": {
   "plain": {
@@ -74,21 +74,21 @@
   },
   "sprites": {
    "file": "dan_dare_sprites.nex",
-   "md5": "e8ea65916e8fbc5517f3c3260ad8ed95"
+   "md5": "8eeed26657e6557d2e1dc234b6fe67b7"
   },
   "sprites_loading": {
    "file": "dan_dare_sprites_loading.nex",
-   "md5": "cbcaa073ff44fab5f7c6ca35d51bddf0"
+   "md5": "83429c35c91b0f9affd7b65433b2d2a5"
   }
  },
  "repro": [],
  "status": {
   "title": "Dan Dare: Pilot of the Future",
   "engine_col": "dan_dare (dan_dare.md)",
-  "build": "dan_dare_sprites.nex (the three figures, the wall guns' shots and the figures' bullets as 4-bit sprites, colours per pixel from a map; the stores read only; starts at the game's entry; tail 0x6500)",
+  "build": "dan_dare_sprites.nex (the three figures, the wall guns' shots and the figures' bullets as 4-bit sprites, each kind with its own palette group of 15 9-bit colours, colours per pixel from a map; the stores read only; starts at the game's entry; tail 0x6500)",
   "software": "replay IDENTICAL on 2 recordings (71,879 frames: the end of the game, the Mekon in room 63); unit cases incl. four CPU speeds; 11 negatives detected",
   "hardware": "none",
-  "next": "owner play of the 1.0 test copy; the colour proposal; the Mekon"
+  "next": "the owner's painting (read back by python -m nexclash.dan_dare check), then his play of the test copy"
  },
  "checks": [
   "asm2profile:dan_dare"
@@ -170,14 +170,14 @@
    "scope": "two recordings (70,869 frames from the title to the end of the game; 1,010 machine-played frames with the Mekon); unit cases at four CPU speeds incl. the types never drawn; 11 negatives; no hardware",
    "evidence": "games/dan_dare.md \"Results\"",
    "status": "pass",
-   "build": "e8ea6591"
+   "build": "8eeed266"
   }
  ],
  "checked": {
   "deps": {
-   "asm/dan_dare_hooks.asm": "9ce219dfde0fe5b8",
+   "asm/dan_dare_hooks.asm": "fa2719e46feab4aa",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/dan_dare.json": "5581dd1f6ad8994c",
+   "docs/profiles/dan_dare.json": "45c0dc2b5129f6a2",
    "docs/profiles/dan_dare_colours.json": "5df0fb40a897f443",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -185,7 +185,7 @@
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dan_dare.py": "f5a82956c68ea23a",
+   "nexclash/dan_dare.py": "7ef4bf7895d1211a",
    "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
@@ -229,16 +229,16 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "7fb32510053fb290",
+   "recipe": "44ef668a30a6a5d5",
    "rom": "sinclair"
   },
   "date": "2026-12-01"
  },
  "verified": {
   "deps": {
-   "asm/dan_dare_hooks.asm": "9ce219dfde0fe5b8",
+   "asm/dan_dare_hooks.asm": "fa2719e46feab4aa",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/dan_dare.json": "5581dd1f6ad8994c",
+   "docs/profiles/dan_dare.json": "45c0dc2b5129f6a2",
    "docs/profiles/dan_dare_colours.json": "5df0fb40a897f443",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -246,7 +246,7 @@
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dan_dare.py": "f5a82956c68ea23a",
+   "nexclash/dan_dare.py": "7ef4bf7895d1211a",
    "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
@@ -290,7 +290,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "7fb32510053fb290",
+   "recipe": "44ef668a30a6a5d5",
    "rom": "sinclair"
   },
   "date": "2026-12-01"

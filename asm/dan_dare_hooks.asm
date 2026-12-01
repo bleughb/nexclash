@@ -413,13 +413,11 @@ fig:    ld a,ixh
         ld a,(ix+3)             ; type
         cp 64
         jp nc,fig_hide
-        ld l,a                  ; its palette group (offset << 4): GROUP + type
-        ld h,0
-        ld de,GROUP
-        add hl,de
+        ld l,a                  ; its palette group (offset << 4): GROUP (aligned) + type
+        ld h,GROUP >> 8
         ld a,(hl)
         ld (V_GRP),a
-        ld a,(ix+3)
+        ld a,l
         add a,a
         add a,a
         ld l,a
@@ -614,9 +612,8 @@ one:    push bc
         add a,b
         add a,32
         nextreg 0x36,a          ; y below 256: tops 4-72 measured, + 32 + 32 at most
-        ld a,(V_GRP)            ; the kind's palette group, X8
+        ld a,(V_GRP)            ; the kind's palette group, X8 (x is under 512: H is 0 or 1)
         or h
-        and 0xF1
         nextreg 0x37,a
         ld a,d
         srl a
@@ -1171,8 +1168,6 @@ dm_test:
 ; Written by the build.
 DIR:    ds 192
 DIR2:   ds 192
-; per type: its kind's palette group << 4 (Dan, Treens, the Mekon, mines). Written by the build.
-GROUP:  ds 64
 ; bit 0 per type: its graphics are mirrored now (the game flips them in place when a figure turns)
 MIRB:   ds 64
 ; the bullets' two dash patterns (4-bit, 128 bytes each), uploaded by the setup; the shots' colour rows (4 directions x
@@ -1182,6 +1177,9 @@ DASHPAT:
 SHOTCT: ds 128
         ALIGN 256
 DMAP:   ds 768              ; a bit per screen byte 0x4000-0x57FF: a bullet's dash is there (as on the original's screen)
+; per type: its kind's palette group << 4 (Dan, Treens, the Mekon, mines); 256-aligned (DMAP is 3 pages). Written
+; by the build.
+GROUP:  ds 64
 page_end:
 
 ; ---- setup (stub bank, 0xD000; the state page is at 0xE000 here) -----------------------------------------------------

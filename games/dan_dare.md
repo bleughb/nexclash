@@ -3,11 +3,11 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect.behind-scenery`, `patch.preserve-r`, `patch.restore-speed`, `patch.whole-altrom-image`, `patch.display-atomic-switch`
 
 ## Next session
-Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 with the owner; record stamped
+Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 rebuilt with palette groups; the owner paints the figures; record stamped
 Inputs: reference-local/dan_dare (dan_dare.z80 = the start, the TOSEC .z80 and .tzx, dandare.rzx, dandare_mekon.rzx, dan_dare.pok); MD5s below
-Branch: add-dan-dare   Commit: the branch head   Checks: selftest --game dan_dare --verify --stamp; JNext pace, three seeds; doccheck
-Pending user answers: the colour proposal (~/nxc-test/Dan Dare colours: painting sheet included); the Mekon only seen in machine play
-Start with: the owner's notes on ~/nxc-test/Dan Dare 1.0 test, then the pull request
+Branch: add-dan-dare   Commit: the branch head   Checks: selftest --game dan_dare --verify --stamp; JNext pace, six seeds; doccheck
+Pending user answers: the owner's painted sheet (~/nxc-test/Dan Dare colours; his from 2026-12-01: never write or regenerate it); the Mekon only seen in machine play
+Start with: his painting: runs/dan_dare/dandare-check, then dandare-rebuild (the colours folder's README); then the pull request
 Read: "Design", "Results", "Cheats", "Open"
 Open: see "Open"
 
@@ -100,12 +100,21 @@ Open: see "Open"
 - Left on the ULA: scenery, HUD, text, the scenery animation.
 
 ## Colours (proposal 1, docs/profiles/dan_dare_colours.json; sheet and screenshots in ~/nxc-test/Dan Dare colours)
-- The map is coloursheet's (key = graphics byte as the tape has it, with that byte as its check); the palette and
-  each type's default index are PALETTE and TYPE_COLOUR in nexclash/dan_dare.py. Sheets: `python -m
-  nexclash.dan_dare sheet dan_dare.z80 DIR` (50 figures: every drawn type whole, the four shot shapes); `nexclash.py
-  recolour` rewrites the colour table (banks 13-15) and the state page's colour rows (bank 10), which the game never
-  reads. An unchanged painting gives the build back byte for byte; the empty map and the full map recolour into
-  each other's builds exactly.
+- Palette groups (2026-12-01, the owner paints): each kind of figure has its own sprite palette offset, so 15
+  9-bit colours of its own: 0 Dan, 1 Treens, 2 the Mekon, 3 mines, 4 wall-gun shots, 5 bullets (six groups of 16
+  written through NR 0x44 by the setup; GROUP, 256-aligned after DMAP in the state page, gives each type's in one
+  load). Before that all figures shared one group: 15 colours for the whole game. Defaults: the proposal's 16 in
+  every group, so the look did not change. (A first version, be35da2b, cost +0.52 % on pace seed 2.)
+- The map is coloursheet's (key = the tape's graphics byte, also its check; an index counts in the kind's group; a
+  4th element marks see-through pixels); a top-level 'palette' holds each kind's 16 9-bit colours (default PALETTE; type defaults TYPE_COLOUR).
+- The owner's painting: `python -m nexclash.dan_dare check PAINTED --layout L [--colours OUT] [--preview PNG]`
+  reads the sheet as painted, 1:1 or 3x (a block = its middle sub-pixel, unless the eight round it are exactly one
+  other colour), snaps each figure pixel to 9 bits (very dark = black; background or grey = see-through) and refuses
+  by name: a size change, a kind over 15 colours, paint outside a figure (black: a black box), a white ring (round
+  the rim, or inside a black outline). A colour still used keeps its slot, so an unchanged painting gives the build
+  back byte for byte. `recolour NEX COLOURS OUT` applies it (banks 13-15 and bank 10's colour rows, never read by
+  the game); the owner's commands are runs/dan_dare/dandare-check and dandare-rebuild. Sheets: `python -m
+  nexclash.dan_dare sheet dan_dare.z80 DIR` (50 figures: every drawn type whole, the four shot shapes).
 - Dan: Spacefleet green uniform (0x34: the first proposal's darker green read poorly on the blue rooms), dark green
   cap, skin face, grey gun, brown boots.
 - Treens (green-skinned in the comic): lime green heads, red tunics, dark red legs, grey guns.
@@ -117,15 +126,15 @@ Open: see "Open"
 ## Results (2026-12-01)
 | Check | Result |
 |---|---|
-| auto (dan_dare.z80 = the start at 39000, build only) | plain b37c4eb0, sprites e8ea6591, loading variant cbcaa073 (each with the automap-off start auto adds last); boot OK |
+| auto (dan_dare.z80 = the start at 39000, build only) | plain b37c4eb0, sprites 8eeed266, loading variant 83429c35 (palette groups, 2026-12-01; before: e8ea6591, cbcaa073) (each with the automap-off start auto adds last); boot OK |
 | Quick runs (auto --quick 3000, both recordings) | dandare.rzx: 952 figure calls, 674 shot calls, 1,997 bullet passes (6 same-pass dash reads explained), 104 forcings, 147,089 sprite pixels; dandare_mekon.rzx: 717 figure calls (types 45-47 drawn), 851 bullet passes, a fade of the same length: IDENTICAL; rom_paths pass |
 | Units | 150 / 100 figure cases (types 11, 12, 37, 45-47, both edges, masks, mirrored, four speeds), 36 / 36 hide cases with every sprite shown, 12 bullet cases, 10 shot cases, the interrupt check catching an IX write and a low stack: pass; 11 of 11 negatives caught on each recording |
 | selftest --game dan_dare --verify --stamp | SELFTEST PASSED, stamped (verified), NEXCLASH_ROM_PATHS_CACHE=off. dandare.rzx, 70,868 frames: 33,945 figure calls (32,452 drawn), 20,493 shot calls, 60,863 bullet passes (44 same-pass dash reads explained), 2,700 mirrors, 1,069 forcings (11,929 cells keep the scenery's colour), 311 clears, 2 panels, 1 fade of the same length, 4,589,880 sprite pixels, 96,951 shot pixels, 80,136 dash pixels, max 26 sprites: IDENTICAL; dandare_mekon.rzx, 1,010 frames: IDENTICAL; units as above, 11 of 11 negatives on each; rom_paths pass, tail 0x6500 never read before written |
 | R and the game's random numbers | 461 bullet passes in 70,868 frames met a byte that is zero in one build and not the other (a figure's pixels or another dash under the bullet's head): R can part from the original's from there (Open) |
-| Pace, JNext 1.1.104 (the meter in lockstep, probe 0x9CD2, sector 1; both builds from the start at 39000) | final build e8ea6591, seeds 1 / 2 / 3: +0.04 / +0.02 / +0.08 % over 100 / 200 / 80 updates; busy thirds +0.26 / +0.07 / +0.37 %; worst 20-update window +0.37 %; interrupts 50 a second in both; hook time 4.3-4.4 ms an update (6.6-7.8 % of the time). Lockstep ends at update 88-217 (the game's random numbers part, Open). The build before the dash map (b933164f): +0.03 / +0.19 / +0.09 % |
-| Recolour | empty map and full map recolour into each other's builds byte for byte (also the selftest's guard); an unchanged painting gives the build back |
-| .nxc 1.0 | 34,686 bytes, MD5 3f00fdda7a71c4953b3323a4a4bc20dd (~/nxc-test/Dan Dare 1.0 test): two targets, the TOSEC .z80 (b9326752) and .tzx (28e10ee8), each rebuilding the loading variant cbcaa073 exactly; build_screen nex; ZXDB 1235; four trainers, 4 bytes; the clash fix off gives the TOSEC .z80 back byte for byte |
-| OverSpec from the .nxc menu (the .tzx beside it) | menu, all four trainers on, the loading picture while patching, the game's title at once, play; trainer bytes, sites and energy 12 (full) read back |
+| Pace, JNext 1.1.104 (the meter in lockstep, probe 0x9CD2, sector 1; both builds from the start at 39000) | 8eeed266 (2026-12-01), seeds 1-6: +1.43 / +0.02 / +0.08 / +6.18 / +1.14 / +0.03 % over 300 / 200 / 80 / 40 / 60 / 120 updates; e8ea6591, seeds 1-6: +0.04 / +0.02 / +0.08 / +5.82 / +1.77 / +0.03 % over 100 / 200 / 80 / 40 / 140 / 120. Over the same updates the two match (seeds 2, 3, 6); seed 4 is over the 2 % limit in both (Open). Interrupts 50 a second in both; hook time 4.3-4.4 ms an update (6.6-8.8 % of the time). Lockstep ends where the game's random numbers part (Open). |
+| Recolour | empty map and full map recolour into each other's builds byte for byte (also the selftest's guard); the untouched painting sheet, 1:1 or the 3x copy, read back by `check` and through dandare-rebuild gives the stamped build back byte for byte (83429c35 from both targets); runs/dan_dare/scripts/paint_tests.py: a size change, 30 colours, a black box, white rings refused by name; a repaint at 1:1, 3x blurred and 3x with specks read alike; a navy Dan in OverSpec |
+| .nxc 1.0 | 34,846 bytes, MD5 7110c7361bc0ef659d96d66ee61fe052 (~/nxc-test/Dan Dare 1.0 test, 2026-12-01 palette groups; the copy the owner played: 3f00fdda, 34,686 bytes): two targets, the TOSEC .z80 (b9326752) and .tzx (28e10ee8), each rebuilding the loading variant 83429c35 exactly; the .nxc's MD5 changes with each packaging, the game it rebuilds does not; build_screen nex; ZXDB 1235; four trainers, 4 bytes; the clash fix off gives the TOSEC .z80 back byte for byte |
+| OverSpec from the .nxc menu (the .tzx beside it) | 2026-12-01 on 7110c736 (OverSpec cab590e): menu, all four trainers on, the loading picture while patching, the game's title at once, play; trainer bytes, sites and energy 12 (full) read back |
 | Preview reel | ~/.local/share/overspec/previews/1235.rzx (ZXDB 1235): dandare_mekon.rzx frames 0-1,000 (the Mekon); decoded by OverSpec's preview worker (the range looped three times over) |
 
 ## Cheats (tested in replay of dandare.rzx with the POKE at the first frame, unless said)
@@ -143,12 +152,15 @@ Open: see "Open"
   game's own screen read picks the path): the game's random numbers then differ. Counted in verify; not prevented.
 - The Mekon (room 63 of sector 5, 0xC3D9 = '5') is in dandare_mekon.rzx only by machine play from a state of the
   intake recording; no player's route to it is recorded.
+- Pace in busy scenes (2026-12-01): seed 4 is +5.8 to +6.2 % in every build since e8ea6591 (over the 2 % limit);
+  seeds 1 and 5 have 20-update windows of +6 to +12 %. A pass is three frames (three HALTs); the hooks' 6-8 ms
+  with several figures push some into a fourth. Seeds 1-3 missed it. Lever: a cheaper pattern build.
 
 ## DMA / DDMA (CLAUDE.md rule)
 Not used. A figure's patterns are built byte by byte from the colour table with the masked columns zeroed and sent
 with OUTINB (768 bytes at 28 MHz, about 0.4 ms); a DMA burst would need a staging copy first and save little. The hook
-time is 4.3-4.4 ms an update (7-8 % of the time) and the pace within 0.4 % of the original's (Results): no gain worth
-a core gate or a no-blitter route.
+time is 4.3-4.4 ms an update (7-8 % of the time), 6-8 ms in busy scenes, where some passes take a fourth frame
+(Open).
 
 ## Hardware checklist (owner's KS3)
 1. The .nxc from the loader's menu with the .tzx beside it, then with the .z80: the loading picture while patching,
@@ -157,7 +169,8 @@ a core gate or a no-blitter route.
    colours where figures pass; figures go behind the pillars as in the original.
 3. Bullets (dashes) and the wall guns' shots as sprites; two shots from one gun follow each other as the original
    shows them (the second wipes the first).
-4. The game's speed against the original (pace +0.02 to +0.08 % in JNext); no flicker or tearing on the figures.
+4. The game's speed against the original (in JNext within 0.1 % on most seeds, but up to +6 % in a busy opening with
+   several figures: say if play slows there); no flicker or tearing on the figures.
 5. A screen change (lift, door, new room), the panel messages, "Dan falls unconscious" (the fade): no sprites left
    behind.
 6. A dirty start: after another program left sprites or Layer 2 on (the setup hides all 128 sprites).
@@ -175,6 +188,11 @@ a core gate or a no-blitter route.
   auto adds last; caught here before hand-over by the record's rebuild MD5s (b36dc18e against 9ced9b2c).
 - [local: an intake finding about this game's colours] The intake's "every figure is forced green" is wrong: only eight poses get forced ink (green, or white for
   the flash frames); the rest take the cells' ink.
+- [local: this sheet] The gun grey (145, 145, 182) is 5-7 off the sheet's background (150, 150, 175): a 12-unit
+  background test reads the guns as see-through; test it exactly.
+- [local: the owner's 3x copies] A vote over a soft-edged 3 x 3 block lets a blurred ring outvote an isolated pixel
+  (6 of 9,170 wrong at centre weight 7): read the middle, and let the ring win only when its eight sub-pixels are
+  exactly equal (a blur never makes them equal). Blurred copies then read as the 1:1 painting.
 - [local: a limit of frame-keyed scenarios, already lesson.overspec-scenario-keys-are-frame-keyed] OverSpec runs of the plain and the sprite build with the same frame-keyed keys part within seconds (the
   bullets' colour and the enemies come from R): pairs for a proposal come from the first seconds only.
 
@@ -215,3 +233,5 @@ a core gate or a no-blitter route.
 - 2026-12-01, stages 1-3 in one session (engine round), ~3 h 40 min, ~330 tool calls, no user rounds; six stamping
   runs: three stopped when the engine changed, one failed on a bullet destroying a gun (verifier), one on two bullets'
   overlapping trails (hook); the last passed.
+- 2026-12-01, colour round for the owner's painting: palette groups, the read-back and its two commands; three stamps
+  (the first build's pace, then a read-back change after a stamp: the record pins the module's hash).
