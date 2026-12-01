@@ -73,12 +73,27 @@ def is_dan_dare(snap):
 # colours: the palette, the default colour of each type, the colour map (graphics byte -> 8 nibbles)
 # ---------------------------------------------------------------------------------------------
 
+PALETTE = [0x00, 0x34, 0xF6, 0x2C, 0x92, 0x49, 0x1F, 0xC0, 0x80, 0x9C, 0x1C, 0xF4, 0x6E, 0xE0, 0xFC, 0xFF]
+# 16 sprite colours, RRRGGGBB, index 0 transparent: 1 Dan's uniform, 2 skin, 3 Dan's cap, 4 gun metal, 5 boots, 6 the
+# bullets' cyan, 7 Treen tunic, 8 Treen legs, 9 Treen skin, 10 the Mekon's head, 11 its chair, 12 mine shell, 13 mine
+# lights, 14 wall-gun shots, 15 white (the flash frames, the bullets' white)
+TYPE_COLOUR = {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 15, 7: 1, 8: 1, 9: 1, 10: 1, 11: 15, 12: 1, 13: 1, 14: 1, 15: 1, 16: 7, 17: 7, 18: 7, 19: 7, 20: 7, 21: 7, 22: 7, 23: 7, 24: 7, 25: 7, 26: 7, 27: 7, 28: 7, 29: 7, 30: 7, 31: 7, 32: 7, 33: 7, 34: 7, 35: 7, 36: 7, 37: 7, 38: 7, 39: 7, 40: 15, 41: 7, 42: 15, 43: 10, 44: 10, 45: 10, 46: 10, 47: 10, 48: 10, 49: 12, 50: 12, 51: 12, 52: 12, 64: 14, 65: 6, 66: 15}
+# each type's default index; 64 the wall-gun shots, 65 / 66 the bullets' dashes (ink 5 / 7)
+
+
+def colours_from_map(cmap):
+    """The colours a build uses from a colour map {key: [check, kind, 8 indexes]} (key: the graphics byte's address
+    as hex, as the tape has it; check: that byte, so a map from another release is ignored)."""
+    return {'palette': list(PALETTE), 'types': dict(TYPE_COLOUR),
+            'map': {int(k, 16): (list(e[2]), e[0]) for k, e in cmap.items() if k != 'palette'}}
+
+
 def load_colours(path=None):
-    """{'palette': [16 x RRRGGGBB], 'types': {type: index}, 'map': {graphics address: [8 indexes, bit 7 first]}}."""
-    d = json.load(open(path or COLOURS))
-    return {'palette': [int(v, 16) for v in d['palette']],
-            'types': {int(k): v for k, v in d['types'].items()},
-            'map': {int(k, 16): [int(c, 16) for c in v] for k, v in d.get('map', {}).items()}}
+    """{'palette', 'types', 'map': {address: (8 indexes, check)}} from the build's colour map
+    (recolour.build_colours_path: the selftest guard's empty map when set)."""
+    from . import coloursheet
+    from .recolour import build_colours_path
+    return colours_from_map(coloursheet.load(path or build_colours_path(COLOURS)))
 
 
 def type_info(mem, t):
@@ -86,11 +101,12 @@ def type_info(mem, t):
     return mem[e] | ((mem[e + 1] + 209) & 255) << 8, mem[e + 2], mem[e + 3]
 
 
-def colour_of(cols, t, g, bit):
-    """Palette index of bit `bit` (7 = left) of graphics byte g of type t."""
-    m = cols['map'].get(g)
-    if m and m[7 - bit]:
-        return m[7 - bit]
+def colour_of(cols, t, g, bit, mem=None):
+    """Palette index of bit `bit` (7 = left) of graphics byte g of type t (mem: the tape's graphics, for the entry's
+    check byte; an entry whose check differs is ignored)."""
+    e = cols['map'].get(g)
+    if e and e[0][7 - bit] and (mem is None or e[1] == mem[g]):
+        return e[0][7 - bit]
     return cols['types'].get(t, 1)
 
 
@@ -101,7 +117,7 @@ def pixel_colour(mem, cols, t, r, x, mirrored):
     if mirrored:
         x = 8 * w - 1 - x
     g, bit = g0 + r * w + x // 8, 7 - x % 8
-    return colour_of(cols, t, g, bit) if mem[g] >> bit & 1 else 0
+    return colour_of(cols, t, g, bit, mem) if mem[g] >> bit & 1 else 0
 
 
 def colour_table(mem, cols):
@@ -150,8 +166,8 @@ def shot_patterns(mem, cols):
             b = mem[g + r]
             for q in range(4):
                 hi, lo = 7 - 2 * q, 6 - 2 * q
-                ct.append((colour_of(cols, SHOT_TYPE, g + r, hi) if b >> hi & 1 else 0) << 4 |
-                          (colour_of(cols, SHOT_TYPE, g + r, lo) if b >> lo & 1 else 0))
+                ct.append((colour_of(cols, SHOT_TYPE, g + r, hi, mem) if b >> hi & 1 else 0) << 4 |
+                          (colour_of(cols, SHOT_TYPE, g + r, lo, mem) if b >> lo & 1 else 0))
     return bytes(dash), bytes(ct)
 
 
@@ -226,6 +242,104 @@ class DanDarePatch:
         snap.banks[0] = bytes(ram[32768:49152])
         ct = self.ct + bytes(6 * 8192 - len(self.ct))
         self.extra_banks = {12: self.page + bytes(8192), 13: ct[:16384], 14: ct[16384:32768], 15: ct[32768:]}
+
+
+# ---------------------------------------------------------------------------------------------
+# colour sheets and recolour (docs/COLOURS.md)
+# ---------------------------------------------------------------------------------------------
+
+RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'note': 'Dan Dare colours: graphics byte (hex, as the tape has it) -> [the byte, kind, 8 palette indexes, '
+                    'bit 7 first]; 0 = the type\'s default (nexclash/dan_dare.py TYPE_COLOUR, PALETTE).'}
+GFX_END = 0xE220                # the drawn types' graphics: 0xD100-0xE21F (types 0-52); the shots' at 0xC215-0xC234
+SHOT_GFX = (0xC215, 0xC235)
+
+
+def colour_identity(peek):
+    """What a colour map or sheet means for this build (docs/COLOURS.md "Identity")."""
+    import hashlib
+    src = bytes(peek(a) for a in range(SPRTAB, GFX_END)) + bytes(peek(a) for a in range(*SHOT_GFX))
+    return {'schema': 1, 'game': RECORD, 'engine': 'dan_dare',
+            'keys': 'dan_dare-1: graphics byte address as the tape has it (unmirrored), bit 7 the left pixel',
+            'inputs': hashlib.md5(src).hexdigest(), 'geometry': None}
+
+
+def _is_build(nex):
+    """ValueError unless nex is this engine's sprite build: the hook code in the alt ROM page and the sites."""
+    from .recolour import banks
+    bk = banks(nex)
+    prof = load_profile()
+    rom = bytes.fromhex(prof['hooks']['rom'])
+    if bk.get(12, b'')[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(rom)] != rom:
+        raise ValueError('not a Dan Dare sprite build (no dan_dare hooks in bank 12)')
+    page = bytes.fromhex(prof['hooks']['page'])
+    code = prof['hooks']['syms']['DIR']
+    code = int(code, 16) - 0x8000
+    if bk.get(10, b'')[0x2000:0x2000 + code] != page[:code]:
+        raise ValueError('not a Dan Dare sprite build (the state page code differs)')
+    ram = bk[5] + bk[2] + bk[0]
+    for a, (old, op, sym, kind, cont) in SITES.items():
+        want = bytes([op]) + int(prof['hooks']['syms'][sym], 16).to_bytes(2, 'little')
+        if ram[a - 0x4000:a - 0x4000 + 3] != want:
+            raise ValueError('not a Dan Dare sprite build (site %04X)' % a)
+    return bk
+
+
+def recolour(nex, cmap):
+    """A build -> the same build with the colours of map cmap: the state page's colour data (bank 10's upper page)
+    and the colour table (banks 13-15), which the game never reads. -> (bytes, info)"""
+    from .recolour import nex_peek, splice
+    bk = _is_build(nex)
+    peek = nex_peek(nex)
+    mem = [peek(a) for a in range(65536)]
+    patch = DanDarePatch(cols=colours_from_map(cmap))
+    page, ct = patch.tables(mem)
+    ct = ct + bytes(6 * 8192 - len(ct))
+    b10 = bytearray(bk[10])
+    b10[0x2000:0x2000 + len(page)] = page
+    out, changed = splice(nex, {10: bytes(b10), 13: ct[:16384], 14: ct[16384:32768], 15: ct[32768:]})
+    return out, {'banks changed': changed}
+
+
+def sheets(z80, directory, cmap=None):
+    """The painting and reference sheets (docs/COLOURS.md): every drawn figure type whole, as the tape has it, by
+    kind, and the four wall-gun shot shapes. -> figures written"""
+    from skoolkit.snapshot import Snapshot
+    from . import coloursheet
+    from .simrun import addr_view
+    mem = addr_view(Snapshot.get(z80))
+    cols = colours_from_map(cmap) if cmap is not None else load_colours()
+    groups = (('Dan Dare', range(0, 16)), ('Treens', range(16, 43)), ('The Mekon', range(43, 49)),
+              ('Flying mines', range(49, 53)))
+    figures = []
+
+    def part(pid, g0, w, h, default):
+        pixels, entries = [], {}
+        for r in range(h):
+            for c in range(w):
+                g = g0 + r * w + c
+                key = '%04X' % g
+                entries[key] = [mem[g], 'fig']
+                for bit in range(8):
+                    if mem[g] & 0x80 >> bit:
+                        pixels.append((8 * c + bit, r, key, bit, 1, default))
+        return dict(id=pid, w=8 * w, h=h, dx=0, dy=0, dmir=0, pixels=pixels, entries=entries)
+
+    for name, types in groups:
+        for t in types:
+            g0, w, h = type_info(mem, t)
+            if w and h:
+                figures.append(dict(group=name, count=1, parts=[part(t, g0, w, h, cols['types'].get(t, 1))]))
+    for d in range(4):
+        g = mem[49717 + 2 * d] | mem[49718 + 2 * d] << 8
+        figures.append(dict(group='Wall-gun shots', count=1, parts=[part(100 + d, g, 1, 8, cols['types'].get(SHOT_TYPE))]))
+    os.makedirs(directory, exist_ok=True)
+    have = {'%04X' % k: [v[1], 'fig', v[0]] for k, v in cols['map'].items()}
+    for suffix in ('PAINTING_SPRITES', 'REFERENCE_ALL_SPRITES'):
+        n = os.path.join(directory, 'DanDare_' + suffix)
+        coloursheet.write(figures, n + '.png', n + '_layout.json', coloursheet.palette_rgb(cols['palette']), have,
+                          identity=colour_identity(mem.__getitem__))
+    return len(figures)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1198,3 +1312,11 @@ def auto(a, z80, name, out, say):
             say('            %s: %s' % (k, str(v)[:220]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == 'sheet':
+        print('%d figures' % sheets(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else '.'))
+    else:
+        print('python -m nexclash.dan_dare sheet GAME.z80 [DIR]: the painting and reference sheets')

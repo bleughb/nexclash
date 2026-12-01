@@ -3,9 +3,9 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect.behind-scenery`, `patch.preserve-r`, `patch.restore-speed`, `patch.whole-altrom-image`, `patch.display-atomic-switch`
 
 ## Next session
-Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 with the owner
-Inputs: reference-local/dan_dare (the TOSEC .z80 and .tzx, dandare.rzx, the archive .pok); MD5s below
-Branch: add-dan-dare   Commit: the branch head   Checks: see Results
+Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 with the owner; record stamped
+Inputs: reference-local/dan_dare (dan_dare.z80 = the start, the TOSEC .z80 and .tzx, dandare.rzx, dandare_mekon.rzx, dan_dare.pok); MD5s below
+Branch: add-dan-dare   Commit: the branch head   Checks: selftest --game dan_dare --verify --stamp; JNext pace, three seeds; doccheck
 Pending user answers: the colour proposal (~/nxc-test/Dan Dare colours); the Mekon unseen in play
 Start with: the owner's notes on ~/nxc-test/Dan Dare 1.0 test, then the pull request
 Read: "Design", "Results", "Cheats", "Open"
@@ -16,7 +16,9 @@ Open: see "Open"
 |---|---:|---|
 | Dan Dare - Pilot of the Future (1986)(Virgin Games).z80 (TOSEC Games [Z80]; the build's start and the .nxc's target: the tape loaded, BASIC line 40 `IF INKEY$=""`) | 42,412 | b9326752759da57c7336b7ef0e218612 |
 | Dan Dare - Pilot of the Future (1986)(Virgin Games).tzx (TOSEC Games [TZX], the same release; two turbo blocks) | 47,843 | 28e10ee813efcede5c3694cce483482d |
-| dandare.rzx (intake recording, from the title after the game's own start-up: 70,873 frames, sectors 1-3, the getaway at ~67,700, the high-score entry) | 154,572 | d10d3bc1003d759fb10c005cb8064cfd |
+| dandare.rzx (intake recording, from the title after the game's own start-up: 70,873 frames, sectors 1, 2, 4 and 5 (0xC3D9, the sector digit: the intake said 1-3), the getaway at ~67,700, the high-score entry) | 154,572 | d10d3bc1003d759fb10c005cb8064cfd |
+| dan_dare.z80 (the build's start: the TOSEC .z80 with PC at the game's entry 39000, interrupts off; runs/dan_dare/scripts/start.py; memory identical) | 42,412 | f531730a5fe9f6584dc395daa092b9f3 |
+| dandare_mekon.rzx (machine-played in OverSpec from dandare.rzx's state at frame 50,800, room 62 of sector 5: right into room 63, the Mekon's hologram (types 45-47), the Treens' capture, a fade, sector 4; 1,010 frames) | 26,479 | 64b70bf4ac37eb329a1f74b3ecca9e9a |
 | Dan Dare - Pilot of the Future (1986)(Virgin Games).tap (reference folder: a LATER build, the re-releases' code, 18 bytes longer from 39,284; not a target) | 47,114 | 9a7caf190348d2a4e8ce45e3efb45fa5 |
 
 ## Facts (disassembly + rzx.trace censuses; scripts in the pilot notes runs/dan_dare/scripts)
@@ -93,22 +95,32 @@ Open: see "Open"
 - Left on the ULA: scenery, HUD, text, the scenery animation.
 
 ## Colours (proposal 1, docs/profiles/dan_dare_colours.json; sheet and screenshots in ~/nxc-test/Dan Dare colours)
-- Dan: Spacefleet green uniform, dark green cap, skin face, grey gun, brown boots.
+- The map is coloursheet's (key = graphics byte as the tape has it, with that byte as its check); the palette and
+  each type's default index are PALETTE and TYPE_COLOUR in nexclash/dan_dare.py. Sheets: `python -m
+  nexclash.dan_dare sheet dan_dare.z80 DIR` (50 figures: every drawn type whole, the four shot shapes); `nexclash.py
+  recolour` rewrites the colour table (banks 13-15) and the state page's colour rows (bank 10), which the game never
+  reads. An unchanged painting gives the build back byte for byte; the empty map and the full map recolour into
+  each other's builds exactly.
+- Dan: Spacefleet green uniform (0x34: the first proposal's darker green read poorly on the blue rooms), dark green
+  cap, skin face, grey gun, brown boots.
 - Treens (green-skinned in the comic): lime green heads, red tunics, dark red legs, grey guns.
 - The Mekon: bright green head, gold chair. Flying mines: steel grey-blue with red lights. Wall-gun shots: yellow.
+- The figures' bullets: the game's own cyan or white (its random pick, +7), as sprites.
 - The flash frames 6, 11, 40, 42 (outline poses the game alternates with the solid ones when a figure is hit): white,
   the game's own forced colour for them.
 
 ## Results (2026-12-01)
 | Check | Result |
 |---|---|
-| auto (dan_dare.z80, build only) | plain ff0336d8, sprites b36dc18e, loading variant 0b30e7ac (each with the automap-off start auto adds last); boot OK |
-| Quick verify, 20,000 frames | 8,043 figure calls (7,706 drawn), 5,925 shot calls, 960 mirrors, 536 forcings, 79 clears: 1,188,598 sprite pixels equal to the original's draw, colours as the map: IDENTICAL |
-| Units (auto --quick 3000) | 150 figure cases (types 11, 12, 37, 45-47 never drawn in play, both edges, masks, mirrored, four speeds), 36 hide cases at four speeds with every sprite shown: pass; 9 of 9 negatives caught |
+| auto (dan_dare.z80 = the start at 39000, build only) | plain b37c4eb0, sprites b933164f, loading variant 3572d312 (each with the automap-off start auto adds last); boot OK |
+| Quick runs (auto --quick 3000, both recordings) | dandare.rzx: 952 figure calls, 674 shot calls, 1,997 bullet passes (6 same-pass dash reads explained), 104 forcings, 147,089 sprite pixels; dandare_mekon.rzx: 717 figure calls (types 45-47 drawn), 851 bullet passes, a fade of the same length: IDENTICAL; rom_paths pass |
+| Units | 150 / 100 figure cases (types 11, 12, 37, 45-47, both edges, masks, mirrored, four speeds), 36 / 36 hide cases with every sprite shown, 12 bullet cases, 10 shot cases, the interrupt check catching an IX write and a low stack: pass; 11 of 11 negatives caught on each recording |
 | selftest --game dan_dare --verify --stamp | STAMP_RESULT |
-| Pace, JNext (the meter in lockstep, keyed to 0x9CD2) | PACE_RESULT |
-| .nxc 1.0 | 32,274 bytes, MD5 NXC_MD5 (~/nxc-test/Dan Dare 1.0 test): two targets, the TOSEC .z80 and .tzx, each rebuilding the loading variant 0b30e7ac exactly; build_screen nex; four trainers, 4 bytes |
-| OverSpec from the .nxc menu (the .tzx beside it) | menu, all four trainers on, the loading picture while patching, the tape's key wait, the game's menu, play; trainer bytes and sites read back in memory; energy 12 (full) |
+| Pace, JNext 1.1.104 (the meter in lockstep, probe 0x9CD2, sector 1) | seeds 1 / 2 / 3: +0.03 / +0.19 / +0.09 % over 100 / 200 / 80 updates; busy thirds +0.18 / +0.08 / +0.37 %; worst 20-update window +1.68 %; interrupts 50 a second in both; hook time 3.7-3.9 ms an update. Lockstep ends at update 86-215 (the game's random numbers part, Open) |
+| Recolour | empty map and full map recolour into each other's builds byte for byte; an unchanged painting gives b933164f back |
+| .nxc 1.0 | NXC_RESULT |
+| OverSpec from the .nxc menu (the .tzx beside it) | menu, all four trainers on, the loading picture while patching, the game's title at once, play; trainer bytes, sites and energy 12 (full) read back |
+| Preview reel | ~/.local/share/overspec/previews/1235.rzx (ZXDB 1235): dandare_mekon.rzx frames 0-1,000 (the Mekon); decoded by OverSpec's preview worker (the range looped three times over) |
 
 ## Cheats (tested in replay of dandare.rzx with the POKE at the first frame, unless said)
 | Menu line | POKE (value, original) | Test | Source |
@@ -123,8 +135,29 @@ Open: see "Open"
 ## Open
 - R parts from the original's where a bullet's head byte held figure pixels or another dash in the original (the
   game's own screen read picks the path): the game's random numbers then differ. Counted in verify; not prevented.
-- The Mekon (room 63, game phase 0xC3D9 = 53) not reached in the recording: unit cases only.
-- Colour sheets for painting (docs/COLOURS.md) and `recolour` not yet written for this engine.
+- The Mekon (room 63 of sector 5, 0xC3D9 = '5') is in dandare_mekon.rzx only by machine play from a state of the
+  intake recording; no player's route to it is recorded.
+
+## DMA / DDMA (CLAUDE.md rule)
+Not used. A figure's patterns are built byte by byte from the colour table with the masked columns zeroed and sent
+with OUTINB (768 bytes at 28 MHz, about 0.4 ms); a DMA burst would need a staging copy first and save little. The hook
+time is 3.7-3.9 ms an update (6-7 % of the time) and the pace within 0.4 % of the original's (Results): no gain worth
+a core gate or a no-blitter route.
+
+## Hardware checklist (owner's KS3)
+1. The .nxc from the loader's menu with the .tzx beside it, then with the .z80: the loading picture while patching,
+   then the game's title at once (no "press a key").
+2. Sector 1: Dan, Treens and mines in their colours, no green boxes; scenery (pillars, rails, cyan panels) keeps its
+   colours where figures pass; figures go behind the pillars as in the original.
+3. Bullets (dashes) and the wall guns' shots as sprites; two shots from one gun follow each other as the original
+   shows them (the second wipes the first).
+4. The game's speed against the original (pace +0.03 to +0.19 % in JNext); no flicker or tearing on the figures.
+5. A screen change (lift, door, new room), the panel messages, "Dan falls unconscious" (the fade): no sprites left
+   behind.
+6. A dirty start: after another program left sprites or Layer 2 on (the setup hides all 128 sprites).
+7. NEXLOAD writes 0x5B00-0x5BFF (auto's warning): the game never reads or writes it (scan from the tape start and the
+   recording), so nothing is lost.
+8. The four trainers (energy bar full, ammo, clock 02:00:00, no wall-gun shots).
 
 ## Lessons
 - [local: this game's code] The game mirrors figure graphics in place when a figure turns (0xB10C, 2,700 times in
@@ -138,6 +171,17 @@ Open: see "Open"
   the flash frames); the rest take the cells' ink.
 - [local: a limit of frame-keyed scenarios, already lesson.overspec-scenario-keys-are-frame-keyed] OverSpec runs of the plain and the sprite build with the same frame-keyed keys part within seconds (the
   bullets' colour and the enemies come from R): pairs for a proposal come from the first seconds only.
+
+- [kb lesson.jnext-basic-wait-stalls: new] JNext (1.1.104, warm start over NextZXOS) stalls a 48K .z80 saved at a
+  BASIC key wait: five interrupts, then interrupts off for good, in the plain build too and in IM 1 as well; the
+  game's own entry (here USR 39000, which zeroes the BASIC area) starts cleanly and drops the key waits besides.
+- [doc docs/BRIEFING.md §A1. What we rely on] A write to port 0x303B selects the sprite for attribute writes as well
+  as the pattern: select NR 0x34 again after a pattern upload (the shots' attributes landed on sprites 24-29).
+- [local: this game's code] Two wall-gun shots one step apart on one path: the later one's erase wipes the earlier
+  one's fresh drawing, so the original shows one; sprites built from the table alone showed both (caught by the
+  machine-played recording; fixed by saving the table before the pass).
+- [local: this game's input] The game's interrupt handler latches fire into 0x6295 bit 7, so it follows frames, not
+  updates: leave it out of a pace profile's lockstep bytes.
 
 ## Friction
 - reuse: [local: none needed] the shared survey, isr, rzx.trace, NextModel and nxc.py covered the work
