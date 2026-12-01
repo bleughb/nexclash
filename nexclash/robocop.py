@@ -831,22 +831,21 @@ V_NP, V_NB, V_XF, V_XC, V_XY, V_DB, V_DROP = 0x04, 0x05, 0x06, 0x07, 0x08, 0x10,
 MAXP, MAXS = 24, 128             # the asm's part log size and sprite count
 
 
-def _start_banks():
+def _start_banks(z80):
+    """The 128K banks of the snapshot the run builds from (its level code holds the hostage scenes' crosshair)."""
     from skoolkit.snapshot import Snapshot
-    from .common import find_reference
-    z = find_reference('robocop', 'robocop.z80') or find_reference('robocop', 'robocop-start.z80')
-    ram = bytes(Snapshot.get(z).ram(-1))
+    ram = bytes(Snapshot.get(z80).ram(-1))
     return [ram[k * 0x4000:(k + 1) * 0x4000] for k in range(8)]
 
 
-def unit_tests(patch, states):
-    """-> Counter; failures end in 'FAIL!'."""
+def unit_tests(patch, states, z80):
+    """-> Counter; failures end in 'FAIL!'. z80: the snapshot the run builds from."""
     c = collections.Counter()
 
     def fail(k):
         c[k + ' FAIL!'] += 1
     st = states[0] if states else None
-    banks = list(st['banks']) if st else _start_banks()
+    banks = list(st['banks']) if st else _start_banks(z80)
     o7 = st['o7'] if st else 0
     regs = list(st['regs']) if st else [0] * 28
     # U1 the part log full: nothing logged, the game's three instructions as the original
@@ -913,7 +912,7 @@ def unit_tests(patch, states):
                 fail('speed %d' % speed)
             c['commit speed kept'] += 1
     # U5 crosshair geometry: columns and rows the hostage scenes may use, against the game's own lines
-    sb = _start_banks()
+    sb = _start_banks(z80)
     for col in (1, 2, 13, 26, 27):
         for ycode in range(0, 256, 23):
             v = Verifier(patch)
@@ -985,13 +984,13 @@ def auto(a, z80, name, out, say):
     for r in list(a.rzx or []):
         c, ex, states = verify(patch, r, stop=getattr(a, 'quick', None), collect=4)
         fails = {k: n for k, n in c.items() if k.endswith('!')}
-        u = unit_tests(patch, states)
+        u = unit_tests(patch, states, z80)
         fails.update({k: n for k, n in u.items() if k.endswith('FAIL!')})
         negs = negative_patches(patch)
         missed = []
         for label, q in negs:
             cq = verify(q, r, stop=1500)[0]
-            uq = unit_tests(q, states[:1]) if label in ('hide hook hides nothing', 'faces not skin') else {}
+            uq = unit_tests(q, states[:1], z80) if label in ('hide hook hides nothing', 'faces not skin') else {}
             if not (any(k.endswith('!') for k in cq) or any(k.endswith('FAIL!') for k in uq)):
                 missed.append(label)
         if missed:
