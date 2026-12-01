@@ -81,6 +81,10 @@ Open: see "Open"
   runs/dan_dare/scripts/start.py): no "press a key" twice after the loading picture. 39000 runs DI, LD SP,25600 and
   zeroes 0x5C00-0x63FF, so no BASIC state reaches the game; memory is the .z80's, so both targets rebuild it.
   (JNext also stalls in the BASIC wait itself: interrupts off after five.)
+- Interrupts stay on through the hooks: the verifier checks after every instruction of every hook run that IX, IY,
+  I and IFF are as the game left them (IY may take only the bullets' own LD IY values) and that SP leaves the
+  handler its 30 bytes above 0x62EF (0x62EF-0x63AF is never touched); unit cases show the check catching an IX write
+  and a low stack.
 - Memory: hook entries in the 48K ROM's free bytes (alt ROM image 1 at 0x386E, 381 bytes); the sprite work and state
   in page 21 at slot 4 inside the hooks; interrupts stay as the game has them (slots 0 and 4 are never the handler's).
   Tail at 0x6500 (untouched from the tape start and in the recording; NEXLOAD uses 0x5B00).

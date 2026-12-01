@@ -46,6 +46,7 @@ SITES = {   # addr: (original, new opcode or None, hook symbol, kind, continuati
 }
 CMP = [i for i in list(range(0, 24)) + [26, 27]]              # all but T, MEMPTR; R (15) included (patch.preserve-r)
 BUL = 0xAA23
+BULLETS = 0x6200
 BUL_STORES = {43660: ('36ff', '1eff'), 43713: ('3600', '1e00'),   # dash drawn / erased -> LD E,n (one M1, E dead)
               43673: ('77', '7e'), 43738: ('77', '7e')}           # the bullet's ink / the room's put back -> LD A,(HL)
 SPR_BUL, PAT_BUL = 40, 44
@@ -372,6 +373,41 @@ def _run_to(sim, pc, sp, limit=600000):
     return True
 
 
+SP_FLOOR = 0x62EF + 30         # 0x62EF-0x63AF is never touched (scan): an interrupt pushes up to 30 bytes below SP
+
+
+def _run_guarded(sim, pc, sp, nm, patch, limit=600000, iy_ok=(), floor=SP_FLOOR):
+    """_run_to with the interrupt-safety check at every instruction (the hooks run with interrupts on, so the game's
+    handler may land anywhere): at a hook instruction (alt ROM hooks, the state page mapped) IX, I and IFF as at the
+    entry and IY as at the entry or in iy_ok; at every instruction SP at or above floor. -> (reached, failures)"""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    lo, hi = ROM_ORG, patch.syms['rom_end']
+    ref = None
+    bad = []
+    n = 0
+    while not (R[24] == pc and R[12] == sp):
+        p = R[24]
+        if lo <= p < hi or 0x8000 <= p < 0xA000 and nm.nr.get(0x54) == STATE:
+            if ref is None:                         # the registers as the game left them on entering the hook
+                ref = (R[8], R[9], R[10] << 8 | R[11], R[14], R[26])
+            if (R[8], R[9]) != ref[:2] and len(bad) < 3:
+                bad.append('IX changed in a hook at %04X' % p)
+            iy = R[10] << 8 | R[11]
+            if iy != ref[2] and iy not in iy_ok and len(bad) < 3:
+                bad.append('IY changed in a hook at %04X' % p)
+            if (R[14] != ref[3] or R[26] != ref[4]) and len(bad) < 3:
+                bad.append('I or IFF changed in a hook at %04X' % p)
+        else:
+            ref = None
+        if R[12] < floor and len(bad) < 3:
+            bad.append('SP %04X below the interrupt floor at %04X' % (R[12], p))
+        ops[mem[p]]()
+        n += 1
+        if n > limit:
+            return False, bad
+    return True, bad
+
+
 # ---------------------------------------------------------------------------------------------
 # truth and the sprite layer
 # ---------------------------------------------------------------------------------------------
@@ -459,7 +495,7 @@ def _compare(fl, so, sp, o, p, get, skip=(), screen_ok=False, attr_ok=False, cmp
             return
 
 
-def figure_event(patch, pc, R, get, nm, state, alt, psite, ct):
+def figure_event(patch, pc, R, get, nm, state, alt, psite, ct, floor=SP_FLOOR):
     """At 0xAF37 / 0xAF3A: original, original on a blank screen, patched, each to the caller's return.
     -> (failures, truth pixels, slot index or None)"""
     from .simpool import machine
@@ -481,10 +517,12 @@ def figure_event(patch, pc, R, get, nm, state, alt, psite, ct):
     _bind(nm, sp)
     speed = nm.nr.get(7, 0)
     try:
-        if not _run_to(sp, ret, (sp0 + 2) & 0xFFFF):
+        ok, bad = _run_guarded(sp, ret, (sp0 + 2) & 0xFFFF, nm, patch, floor=floor)
+        if not ok:
             return ['hook did not return'], set(), None
     except Exception as x:
         return ['hook crashed: %s' % str(x)[:80]], set(), None
+    fl += bad
     _compare(fl, so, sp, o, p, get)
     if nm.nr.get(7, 0) != speed:
         fl.append('speed not restored: %d -> %d' % (speed, nm.nr.get(7, 0)))
@@ -519,10 +557,12 @@ def call_event(patch, pc, R, get, nm, state, alt, psite, ct, stop, blank=False, 
     _bind(nm, sp)
     speed = nm.nr.get(7, 0)
     try:
-        if not _run_to(sp, stop, sp0):
+        ok, bad = _run_guarded(sp, stop, sp0, nm, patch)
+        if not ok:
             return ['hook did not reach %04X' % stop], truth
     except Exception as x:
         return ['hook crashed: %s' % str(x)[:80]], truth
+    fl += bad
     _compare(fl, so, sp, o, p, get, cmp=cmp)
     if nm.nr.get(7, 0) != speed:
         fl.append('speed not restored')
@@ -553,11 +593,14 @@ def bullet_event(patch, R, get, nm, state, alt, psite, ct, shadow):
     _bind(nm, sp)
     speed = nm.nr.get(7, 0)
     try:
-        if not _run_to(sp, ret, (sp0 + 2) & 0xFFFF, 100000):
+        ok, bad = _run_guarded(sp, ret, (sp0 + 2) & 0xFFFF, nm, patch, 100000, iy_ok=(BULLETS, BULLETS + 100))
+        if not ok:
             return ['hook did not return'], {}, {}
     except Exception as x:
         return ['hook crashed: %s' % str(x)[:80]], {}, {}
     _compare(fl, so, sp, o, p, get, attr_ok=True, cmp=BUL_CMP)
+    if bad:
+        return bad, {}, {}
     if fl and all(f.startswith('register') for f in fl):
         # the dash stores write nothing, so a later bullet of this pass can read the byte unwritten and take the other
         # path (no recolour of a full byte: 14 M1s). The original with only the stores swapped (no hook) must then
@@ -1012,6 +1055,18 @@ def unit_tests(patch, states):
                 c['  shot %d %d y %d x %d: %s' % (d0, d1, y, x, fl[:2])] += 1
     if not shs:
         c['no shot state captured FAIL!'] += 1
+    # the interrupt-safety check itself: a figure hook that writes IX, and a stack floor above the stack, are caught
+    if figs:
+        kind, pc, R, mem, stt, attrs = figs[0]
+        st2 = bytearray(stt)                                                    # LD IX,0 at the figure hook's start
+        a = patch.syms['fig'] - 0x8000
+        st2[a:a + 4] = b'\xdd\x21\x00\x00'
+        nm = _nm(0)
+        fl, _, _ = figure_event(patch, pc, R, mem.__getitem__, nm, st2, alt, psite, ct)
+        c['interrupt check catches an IX write' + (' ok' if any('IX changed' in f for f in fl) else ' FAIL!')] += 1
+        nm = _nm(0)
+        fl, _, _ = figure_event(patch, pc, R, mem.__getitem__, nm, bytearray(stt), alt, psite, ct, floor=0xFFFF)
+        c['interrupt check catches a low stack' + (' ok' if any('interrupt floor' in f for f in fl) else ' FAIL!')] += 1
     if not figs:
         c['no figure state captured FAIL!'] += 1
     return c
