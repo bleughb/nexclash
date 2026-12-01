@@ -73,15 +73,17 @@ Open: hardware; the springboard figure stays the game's drawing until the owner 
 ## Results (2026-12-01, second build)
 | Check | Result |
 |---|---|
-| auto (stormlord.z80 + both recordings) | Plain 00a04ab8 boot OK; sprites 7cfe07e0 boot OK |
+| auto (stormlord.z80 + both recordings) | Plain 79362f10, sprites 745fe2a8 (00a04ab8 / 7cfe07e0 before the automap-off start auto adds last), boot OK; checks COMPLETE |
 | Verify stormlord.rzx, 61,902 frames, four levels | 148,283 plots (57,949 / 58,081 / 32,253 by type), 27,533 redraws and commits, 30,478,800 sprite pixels equal to the original plot on a blank screen, max 24 sprites, none left out: IDENTICAL |
 | Verify stormlord_gameover.rzx, 9,660 frames | 11,190 plots, 4,530 redraws, 3,590,038 sprite pixels, eight lives lost and GAME OVER: IDENTICAL |
 | Units | 90 plot cases (both clip edges, y 0 to 0xF8, frames to 0x66), full half 62/63/64, both clears from every state at 4 speeds: pass |
 | Negative controls | 6 of 6 caught on each recording (no sprite, no show, no commit, both clears, table unpatched) |
 | rom_paths | both recordings, both builds: every ROM byte as recorded, no tail byte read first |
+| selftest --game stormlord --verify --stamp | SELFTEST PASSED, stamped (verified), NEXCLASH_ROM_PATHS_CACHE=off (Lessons) |
 | Pace, JNext (the meter, update-keyed, lockstep at every update), 600 updates, seeds 1 / 2 | level 1 -0.00 / -0.00%; level 2 +0.17 / +0.50%; level 3 -0.61 / -0.08%; level 4 +0.24 / -0.37%; busy thirds -1.58 to +0.75%; worst 20-update window +7.50% (level 2 seed 2: one update spilled into a third frame, "interrupts held off 59.9 ms against 39.9") |
+| First test copy (ea9e609c, .nxc a6733236) | no automap-off start: the first auto stopped at its failed rom_paths check before adding it; superseded |
 | Pace, first build (targets not less D_PLOT) | overall -0.00 to +1.28%, busy thirds +1.00 to +2.67%, worst windows to +16% |
-| .nxc 1.0 (second) | 20,814 bytes, MD5 5a8da88b396ae83ed6d06b8134c2b8fd; rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215; four trainers, each writing only its POKEs |
+| .nxc 1.0 (second) | 20,828 bytes, MD5 79b8ec945375ca1a293c9e2fc92a8fa6 (~/nxc-test); rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215; four trainers, each writing only its POKEs |
 | OverSpec from the .nxc menu | all four trainers on: menu, the loading picture while patching, title, play; the trainers' bytes read back in memory |
 | Preview reel | ~/.local/share/overspec/previews/4922.rzx (ZXDB 4922): stormlord_gameover.rzx frames 3,400-6,400 (deaths, GAME OVER); decoded by overspec-preview, 1,500 pictures |
 
@@ -115,13 +117,17 @@ Open: hardware; the springboard figure stays the game's drawing until the owner 
   levels (level 4 read -4.7% where the JNext meter in lockstep read +1.03%); keys cannot be sent while stopped.
 - [kb lesson.game-over-recording-by-branch-search: new] No recorder mode plays to a game over: save-state branches of
   random moves, keeping the one that lowers the lives counter, reached GAME OVER in 6,220 frames.
+- [kb lesson.rebuild-without-recording-must-pass: evidence added] A failed auto leaves its .nex without the automap-off
+  start; the first test copy was packaged from one (checked with z80tonex.automap_off_undo) and replaced.
+- [kb lesson.stamp-reads-rom-paths-cache: new] selftest --verify --stamp failed its input audit on rom_paths'
+  replay cache in ~/.cache/nexclash/rom_paths, left by an earlier auto; NEXCLASH_ROM_PATHS_CACHE=off stamps it.
 - [local: this game's code] BRINGONTHEGIRLS on the title turns on the game's own infinite lives and level select;
   0xDE2D is both that flag and the lose-life DEC A, so a POKE there before the start is undone by 0x874F.
 
 ## Friction
 - reuse: [kb lesson.game-over-recording-by-branch-search: the method, for a recorder option] runs/stormlord/rec/gameover.py is keyed to this game's keys and lives address
-- retries: [local: a first package run was remade, and the first auto stopped before its automap step, so the first test copy lacked the automap-off start; the second copy has it]
-- environment: [kb lesson.overspec-scenario-keys-are-frame-keyed: update-keyed pace went to JNext] OverSpec scenarios cannot send keys while stopped at a breakpoint
+- retries: [kb lesson.rebuild-without-recording-must-pass: a failed auto's outputs lack the automap-off start] the first test copy was packaged from such an output and had to be remade
+- environment: [kb lesson.stamp-reads-rom-paths-cache: stamp with the cache off] the first stamp run failed the input audit on ~/.cache/nexclash/rom_paths entries an earlier auto had left; OverSpec scenarios cannot send keys while stopped at a breakpoint (lesson.overspec-scenario-keys-are-frame-keyed)
 - hand-rolled: [backlog C2 #46] per-recording write-first regions needed two separate scans
 - scratch: [local: runs/stormlord/scripts, rec/, os/ stay in the pilot notes: censuses and tests keyed to this game's addresses]
 

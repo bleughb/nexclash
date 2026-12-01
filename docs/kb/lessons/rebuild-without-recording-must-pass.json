@@ -8,6 +8,12 @@
    "text": "auto failed with no recording (Unit: no states); the rebuild's .nex lacked the automap_off entry the verify run's had (19 bytes, header PC)",
    "quote": "auto returned FAILED, so the automap_off entry was not added",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord: the first test copy was packaged from the output of an auto whose rom_paths check failed, so it shipped without the automap-off start (automap_off_undo: no code); the second build adds it.",
+   "quote": "the first auto stopped at its failed rom_paths check before adding it",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
