@@ -1,0 +1,25 @@
+{
+ "id": "lesson.keep-collision-writes-render-separately",
+ "kind": "pitfall",
+ "claim": "When tile metadata is consumed by other game code (collision, health tracking), keep every original map and screen write, even invisible ones, and render the replacement separately.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "9701 consumes object pointers in tile metadata; keep all original map and ULA writes and render separately.",
+   "quote": "9701 consumes object pointers in tile metadata; keep all",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "tile map",
+  "collision",
+  "metadata",
+  "original writes",
+  "render separately",
+  "redirect"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.one-live-sprite-on-hardware-first",
+ "kind": "method",
+ "claim": "Put one live sprite in a real NEX on the real machine before building caches, loaders or optimisations. Once sprites existed, progress was fastest.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "About 4.5 days passed before the first visible sprite build (9 Nov), then about 7 hours to the full game from tape on hardware. Source: notes of the Inferno sessions, 2026-11-09; not kept in this repository.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "The full game from the tape runs on the Next (9 Nov).",
+   "quote": "Full game from the tape runs on the Next (2026-11-09).",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "first sprite",
+  "hardware first",
+  "show something",
+  "end to end",
+  "caches",
+  "loader"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

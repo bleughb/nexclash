@@ -37,5 +37,7 @@ jobs:
         run: python -m nexclash.rainbow_dma_check
       - name: Workflow regression checks
         run: python tools/workflow_check.py
+      - name: Generated views are current (STATUS.md, VERIFICATION.md checksums, verified.json)
+        run: python -m nexclash.records views --check
       - name: Palette standard report (warns, never fails; docs/COLOURS.md)
         run: python tools/palette_check.py

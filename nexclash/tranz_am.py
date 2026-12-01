@@ -758,7 +758,7 @@ def colour_of(get, ix):
 
 def _rom3_path():
     from . import nextboot
-    return nextboot.NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM') or os.environ.get('NEXCLASH_ROM3')
+    return nextboot.next_rom(legacy=True)
 
 
 def rom3():
@@ -1234,7 +1234,7 @@ def auto(a, z80, name, out, say):
         'the object\'s colour; the colour paint of those objects stores nothing; whole alt ROM image; loading screen)')
     from . import nextboot
     if not _rom3_path():                        # selftest stages the card's ROM beside the snapshot; else reference/_common
-        nextboot.NEXT_ROM = _beside(z80, 'enNextZX.rom') or nextboot.next_rom(required=True)
+        nextboot.NEXT_ROM = nextboot.next_rom(required=True, beside=z80)
     say('ROM model : %s' % nextboot.rom_model())
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')

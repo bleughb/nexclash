@@ -4,7 +4,7 @@
  "game": "Alien Highway",
  "doc": "alien_highway.md",
  "engine": "alien_highway",
- "representative": false,
+ "representative": true,
  "reference": "alien_highway",
  "verified_json": true,
  "inputs": {

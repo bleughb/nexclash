@@ -12,8 +12,7 @@ docs/profiles keep the assembled hex. You need it only to change or add hook cod
 `sjasm.py` uses `sjasmplus-1.24.0-linux-x86_64` here (static, checked by SHA-256 and
 --version). Elsewhere (macOS, Windows, ARM) or if it will not run, it builds the pinned tag
 from source into ~/.cache/nexclash/ (~15 s; needs git, make, a C++ compiler). Any other
-version is refused. Both paths give byte-identical output (checked 2026-10-12, all four hook
-engines).
+version is refused. Both paths give byte-identical output (`asm2profile.py --check --all`).
 
 Dizzy V (`asm/dizzy5_hooks.asm`) has no hooks section: dizzy5.py emits the bytes itself and
 selftest (the Dizzy V record's `dizzy5_asm` check, run with every Dizzy V rebuild) checks the
@@ -30,7 +29,7 @@ pinned assembler's output equals them.
 2. Point a copy of pin.json at it (version, tag, commit, binary name, sha256) and run
    `python tools/asm2profile.py --check --all`.
 3. IDENTICAL for every engine: commit the new binary + pin.json, delete the old binary, and
-   `python tools/asm2profile.py --all` (updates assembled_with). Note it in docs/VERIFICATION.md.
+   `python tools/asm2profile.py --all` (updates assembled_with). Note it in the PR.
 4. Any DIFFERS: the assembler changed meaning. Keep the old pin, or regenerate the affected
    profiles - that changes those games' .nex MD5s: re-verify them (`selftest.py --game G --verify`),
    update their records, hardware retest.

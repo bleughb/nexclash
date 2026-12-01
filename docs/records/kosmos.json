@@ -4,7 +4,7 @@
  "game": "Kosmos",
  "doc": "kosmos.md",
  "engine": "kosmos",
- "representative": false,
+ "representative": true,
  "reference": "kosmos",
  "inputs": {
   "snapshot": {

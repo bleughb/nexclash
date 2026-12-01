@@ -227,12 +227,8 @@ def source():
     if _SOURCE is None:
         path = os.environ.get('NEXCLASH_R_TYPE_Z80')
         if not path:                            # else the reference copy, found as selftest finds it
-            root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-            for d in (os.environ.get('NEXCLASH_REFERENCE'), os.path.join(root, 'reference'),
-                      os.path.join(root, '..', 'specnext', 'reference')):
-                if d and os.path.isfile(os.path.join(d, 'r_type', 'Rtype.z80')):
-                    path = os.path.join(d, 'r_type', 'Rtype.z80')
-                    break
+            from . import common
+            path = common.find_reference('r_type', 'Rtype.z80')
         if not path:
             raise ValueError('R-Type colour tools need the snapshot: set NEXCLASH_R_TYPE_Z80 to the .z80 '
                              '(or NEXCLASH_REFERENCE to specnext/reference)')

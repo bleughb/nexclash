@@ -1,0 +1,25 @@
+{
+ "id": "lesson.cheat-pokes-hit-packed-code",
+ "kind": "pitfall",
+ "claim": "A magazine POKE that targets code packed on the tape does not work on the loaded game. Apply the cheat after unpacking (a small hook at play start) and check that each POKE is really a code change.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Its Tipshop POKEs hit code packed on the tape; a hook NOPs the DECs at play start.",
+   "quote": "Its Tipshop POKEs hit code packed on the tape: --cw-cheats has sd_auto NOP",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "cheat",
+  "POKE",
+  "packed code",
+  "tape",
+  "trainer",
+  "play start"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

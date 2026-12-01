@@ -1673,8 +1673,10 @@
    "doc": "hysteria.md",
    "nex": {
     "plain": "b436dd5cdfd05500ea312e5da0c11274",
-    "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
-    "loading": "9398796031ae499bf3c32e5dbe08e015"
+    "sprites": "95bfbe00f6a82664408a1108d7cd147e",
+    "loading": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
+    "enhanced": "f9e1dd30bbd5dfbb3f174928f3e9c025",
+    "enhanced_loading": "d0adb0b5d3cd2505f70d40ef4e4e82ff"
    },
    "proof": "differential",
    "variants": [
@@ -1686,8 +1688,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b436dd5cdfd05500ea312e5da0c11274",
-      "sprites": "ddf4d510cdeaf5181584a7b98d370e34",
-      "loading": "9398796031ae499bf3c32e5dbe08e015"
+      "sprites": "95bfbe00f6a82664408a1108d7cd147e",
+      "loading": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
+      "enhanced": "f9e1dd30bbd5dfbb3f174928f3e9c025",
+      "enhanced_loading": "d0adb0b5d3cd2505f70d40ef4e4e82ff"
      }
     }
    ]

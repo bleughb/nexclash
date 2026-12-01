@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from . import nxc, rzx
+from . import common, nxc, rzx
 
 SOURCE_HASH = '5e82b3ff952b731bc838ec64d78c995329d1624faeb989997a242d1b1ffedd76'
 PROBES = Path(__file__).resolve().parents[1]/'tools/probes'
@@ -81,8 +81,8 @@ static uint8_t read_data[65536];
 def extract_core(folder, recording):
     name = 'overspec-comando-core.zip'
     local = recording.with_name(name)
-    if not local.exists() and os.environ.get('NEXCLASH_REFERENCE'):
-        local = Path(os.environ['NEXCLASH_REFERENCE'])/'comando_tracer'/name
+    if not local.exists():
+        local = Path(common.reference_dir())/'comando_tracer'/name
     fixture = local.read_bytes()
     if sha256(fixture).hexdigest()!=SOURCE_HASH:
         raise ValueError('unexpected Comando Tracer verifier source fixture')

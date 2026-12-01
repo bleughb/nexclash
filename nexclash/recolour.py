@@ -21,6 +21,7 @@ rest, as two module-level names:
     'colours':   path of the build's colour map (docs/profiles/<game>_colours.json),
     'clear':     True if the sheet's grey means transparent (coloursheet.read(..., clear=True)),
     'note':      the note saved in the colours json,
+    'bg_clear':  optional, True if a figure pixel painted the sheet background reads as transparent,
   }
   def recolour(nex_bytes, cmap) -> (new_nex_bytes, info)
       Rewrites ONLY banks the game never reads (display data: sprite patterns, Layer 2, palettes),
@@ -295,7 +296,8 @@ def run(nex_path, colours, layout=None, game=None, output=None, say=print, onto=
             say('identity: %s' % line)
         report['identity'] = ident
     if colours.lower().endswith('.png'):
-        base, chg, meta, sconf, rep = cs.changes(colours, lay, clear=clear)
+        base, chg, meta, sconf, rep = cs.changes(colours, lay, clear=clear,
+                                                 bg_clear=mod.RECOLOUR.get('bg_clear', False))
         for k, v in sorted(rep.items()):
             say('%s: %d' % (k, v))
         warn_ignored(rep, say)
