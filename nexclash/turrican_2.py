@@ -346,6 +346,7 @@ import json
 
 START = 'turrican_2_start.z80'      # tap2sna's 128K load of the TZX up to the main block's unpacker (make_start)
 TAIL_ADDR = 0xA000                  # unpacked over by the main block before anything reads it
+MU_N = 0xF0                         # ST music: CTC channel 2's reload (asm MU_N; the verifier's CTC model)
 ALT_LOW_BANK, BLOCK_BANK = 9, 16    # bank 9: alt ROM low image (page 18), poke lists (page 19); blocks from bank 16
 WORK_BANK = 42                      # pages 84 (attribute copies, zero) and 85 (conversion tables)
 TRAINERS = (('Infinite lives, time and specials', 1),)
@@ -526,6 +527,134 @@ def level_pokes(mem, lay, sym, flag, fix_on=FIX_ON):
     return entries, sites
 
 
+# ST music (1.4, "ST music", a menu choice; turrican_2_music, games/turrican_2.md "Round 9"): polls of the CTC's
+# frame count where the game runs long without a hook, each a trampoline (three NOPs, SP on the hooks' stack, CALL
+# mu_poll, the displaced instructions, JP back); the main block's music tick; the level's tune at each handover.
+MU_SITES = (('mu_tile', 'tile', '3E ?? 21 ?? ?? 22 ?? ?? 32 ?? ?? 3A ?? ?? D6 02', 5, (3,)),  # its row loop: LD (n),HL
+            ('mu_scroll', 'scroll', '01 90 00 09 22 ?? ?? 22 ?? ??', 0, (3,)),             # its row loop: LD BC,0x90
+            ('mu_lim', 'limiter', LIMITER, 7, (4,)))         # after the limiter's HALT: LD (n),IY
+MU_MAIN = {0xB9E4: 'CD D0 82', 0x82D9: '3E', 0x87A6: '3E 0F', 0x9AD1: '3A D3 5D'}   # its tick's CALL, the player's
+                                        # on / off and master volume (LD A,n operands), the completed test
+
+
+def music_sites(mem, lay):
+    """The level's four music poll sites -> [(name, address, [displaced instruction lengths])], each found once in
+    its routine's own first 0x100 bytes (the limiter's: at its offset)."""
+    tail = _one(mem, WIPE_TAIL, 'wipe tail')
+    base = {'tile': _word(mem, tail + 19), 'scroll': _word(mem, tail + 22), 'attr': _word(mem, tail + 28),
+            'limiter': lay['limiter']}
+    out = []
+    for name, routine, pat, off, ins in MU_SITES:
+        hits = [h + off for h in find(mem, pat) if 0 <= h - base[routine] < 0x100]
+        if len(hits) != 1:
+            raise ValueError('Turrican II level %s: music site %s %s' % (lay['name'], name, hits))
+        out.append((name, hits[0], ins))
+    return out
+
+
+def music_pokes(mem, lay, sym, flag, at):
+    """One block's ST music entries from `at` (the end of its stubs) -> (entries, harness): a level's trampolines and
+    site JPs and its tune request; the main block's tick CALL and a stop. harness: sites, displaced instructions."""
+    from . import turrican_2_music as TM
+    w = lambda v: struct.pack('<H', v)
+    order = [t[0] for t in TM.TUNES]
+    if flag == 1:
+        for a, b in MU_MAIN.items():
+            if bytes(mem[a:a + len(bytes.fromhex(b))]) != bytes.fromhex(b):
+                raise ValueError('Turrican II main block: %04X is not %s' % (a, b))
+        return [(0, 0xB9E4, b'\xCD' + w(sym['mu_main'])), (0, sym['mu_req'], b'\x80'),
+                (0, sym['mu_limt'], bytes(4))], {}
+    entries, sites, displaced = [], {}, []
+    for name, a, ins in music_sites(mem, lay):
+        n = sum(ins)
+        disp = bytes(mem[a:a + n])
+        code = (b'\x00\x00\x00\xED\x73' + w(sym['mu_tsp']) + b'\x31' + w(sym['svc_stack']) + b'\xCD' +
+                w(sym['mu_poll']) + b'\xED\x7B' + w(sym['mu_tsp']) + disp + b'\xC3' + w(a + n))
+        k = at + 17
+        for ln in ins:
+            displaced.append(k)
+            k += ln
+        entries += [(0, at, code), (0, a, b'\xC3' + w(at) + b'\x00' * (n - 3))]
+        sites[a] = name
+        if name == 'mu_lim':            # its return from mu_poll, and the update loop's limiter call's return: the
+            lret = lay['loop_halt_call'] + 3 if lay['loop_halt_call'] is not None else 0     # player waits for the
+            entries.append((0, sym['mu_limt'], w(at + 13) + w(lret)))                       # copier window there
+        at += len(code)
+    if at > sym['MU_GLUE']:
+        raise ValueError('Turrican II level %s: the music trampolines reach the glue' % lay['name'])
+    entries.append((0, sym['mu_req'], bytes([0x80 | order.index(TM.LEVEL_SUB[flag]) + 1])))
+    return entries, {'mu_sites': sites, 'mu_displaced': displaced}
+
+
+def music_changes(sym, hooks, hp):
+    """ST music in the hook page (hp: its bytes without it) -> [(address, bytes)]: mu_main (between the steady block
+    and the stubs: ROM bytes without it), the glue (after the stubs: zero without it), hlib_line's head (for Steady
+    speed's wait), the copier window's wait's line reading (CALL mu_wpoll)."""
+    w = lambda v: struct.pack('<H', v)
+    head, glue = bytes.fromhex(hooks['mhead']), bytes.fromhex(hooks['mglue'])
+    if sym['mu_main'] != sym['st_end'] or sym['mu_main'] + len(head) > sym['tramp'] or \
+            sym['MU_GLUE'] + len(glue) != sym['tramp_end']:
+        raise ValueError('Turrican II ST music: the glue is not where the build leaves room')
+    if any(hp[sym['MU_GLUE'] - 0x2000:sym['tramp_end'] - 0x2000]):
+        raise ValueError('Turrican II ST music: the glue\'s room is not zero')
+    old = b'\x01\x3B\x24'
+    at = sym['hlib_line'] - 0x2000
+    if hp[at:at + 3] != old:
+        raise ValueError('Turrican II ST music: hlib_line does not start LD BC,0x243B')
+    glue = bytearray(glue)
+    code = bytes.fromhex(hooks['code'])
+    # The copier window's wait: its loop's one CALL of the line reading becomes CALL mu_wpoll (mu_wread: the reading)
+    lo, hi = sym['hlib_pace_wait'] - 0x2000, sym['hlib_pace_wait.ok'] - 0x2000
+    now = b'\xCD' + w(sym['hlib_now'])
+    loop = code.find(now, lo, hi)               # its poll: CALL hlib_now
+    if loop < 0 or code.find(now, loop + 1, hi) >= 0:
+        raise ValueError('Turrican II ST music: not one line reading in hlib_pace_wait\'s loop')
+    wcall = 0x2000 + loop
+    struct.pack_into('<H', glue, sym['mu_wread'] + 1 - sym['MU_GLUE'], sym['hlib_now'])
+    st = bytes.fromhex(hooks['steady'])         # Steady speed's wait: its loop's CALL hlib_line, by its return
+    lo, hi = sym['st_wait.loop'] - sym['st_begin'], sym['st_wait.due'] - sym['st_begin']
+    call = b'\xCD' + w(sym['hlib_line'])
+    k = st.find(call, lo, hi)
+    if k < 0 or st.find(call, k + 1, hi) >= 0:
+        raise ValueError('Turrican II ST music: not one hlib_line call in st_wait\'s loop')
+    struct.pack_into('<H', glue, sym['mu_w2'] + 1 - sym['MU_GLUE'], sym['st_begin'] + k + 3)
+    if hp[wcall - 0x2000] != 0xCD:
+        raise ValueError('Turrican II ST music: hlib_pace_wait\'s reading is not a CALL')
+    return [(sym['mu_main'], head), (sym['MU_GLUE'], bytes(glue)), (sym['hlib_line'], b'\xC3' + w(sym['mu_line'])),
+            (wcall + 1, w(sym['mu_wpoll']))]
+
+
+def music_banks(patch, snap):
+    """ST music's pages into the build's banks: the player's and the rings' (bank 6, bank 3 low), the data (banks 1,
+    3 high, 4) and the tape blocks' pages after each block's last byte. The 128K banks must be zero in the start
+    (the game never pages them). -> the layout report."""
+    from . import turrican_2_music as TM
+    sym = patch.sym
+    for b in (1, 3, 4, 6):
+        if any(snap.banks[b]):
+            raise ValueError('Turrican II ST music: bank %d of the start is not zero' % b)
+    tails = []
+    for flag, p0 in patch.block_pages.items():
+        n = len(patch.blocks[flag])
+        last = p0 + (n - 1) // 8192
+        if n % 8192:
+            tails.append((last, n % 8192))
+        nxt = patch.block_pages.get(flag + 1)
+        if nxt is None and last % 2 == 0:
+            tails.append((last + 1, 0))         # the last block's bank: its upper page
+    pages, report = TM.pages(patch.music, sym, bytes.fromhex(patch.hooks['music']), tails)
+    tailmap = dict(tails)
+    for p, data in pages.items():
+        bank = bytearray(patch.extra_banks.get(p // 2, bytes(16384)))
+        o = (p & 1) * 8192
+        start = tailmap.get(p, 0)
+        if any(bank[o + start:o + 8192]):
+            raise ValueError('Turrican II ST music: page %d is not free from %d' % (p, start))
+        bank[o + start:o + 8192] = data[start:]
+        patch.extra_banks[p // 2] = bank
+    return report
+
+
 def tables():
     """The conversion page: for colour index c (0-15) and (pix nibble << 4 | mask nibble) i, the 4 pixels as two bytes
     (left pixel in the high nibble) at c x 512 + i and c x 512 + 256 + i. Pixel: pix bit -> c, else mask bit clear ->
@@ -577,9 +706,11 @@ class TurricanPatch:
     altrom = (0x2000, 0x4000)
     ram_slot1_after_alt = True
 
-    def __init__(self, tzx, fix_on=FIX_ON, options=0, start_flag=2, notape=False, steady=False, enhanced=None):
+    def __init__(self, tzx, fix_on=FIX_ON, options=0, start_flag=2, notape=False, steady=False, enhanced=None,
+                 music=None):
         self.fix_on, self.options, self.start_flag, self.notape = tuple(fix_on), options, start_flag, notape
         self.steady, self.enhanced = steady, enhanced      # enhanced: (sheet PNG, layout) or None
+        self.music = music                                 # music: the ST trace file (turrican_2_music) or None
         self.setup_call = 0xD000
         self.tzx = Path(tzx)
         self.raw = self.tzx.read_bytes()
@@ -634,6 +765,12 @@ class TurricanPatch:
                     if bytes(mem[a:a + len(old)]) != old:
                         raise ValueError('Turrican II %s: the %s message site at %04X differs' % (lay['name'], what, a))
                     entries.append((0, a, new))
+            if self.music:
+                end = max([a + len(d) for _, a, d in entries if sym['lv_stubs'] <= a < sym['tramp_end']] +
+                          [sym['lv_stubs']])
+                more, mh = music_pokes(mem, lay, sym, flag, end)
+                entries += more
+                self.harness.setdefault(flag, {}).update(mh)
             self.lists[flag] = entries
         alt = bytearray(16384)
         low = bytearray(Path(ROM128[1]).read_bytes()[:8192])
@@ -665,6 +802,9 @@ class TurricanPatch:
                 hp[at - 0x2000:at - 0x2000 + len(data)] = data
         ram = sym['tramp'] - 0x2000
         hp[ram:sym['regblock'] - 0x2000] = bytes(sym['regblock'] - sym['tramp'])   # stubs, lists, variables: zero
+        if self.music:
+            for at, data in music_changes(sym, self.hooks, bytes(hp)):
+                hp[at - 0x2000:at - 0x2000 + len(data)] = data
         for flag in range(1, 13):
             struct.pack_into('<BH', hp, sym['block_table'] - 0x2000 + 3 * flag, self.block_pages[flag],
                              len(self.blocks[flag]))
@@ -688,6 +828,8 @@ class TurricanPatch:
                 bank = bytearray(self.extra_banks.get(p // 2, bytes(16384)))
                 bank[(p & 1) * 8192:(p & 1) * 8192 + 8192] = data
                 self.extra_banks[p // 2] = bytes(bank)
+        if self.music:
+            self.music_report = music_banks(self, snap)
         self.extra_banks = {b: bytes(v) for b, v in self.extra_banks.items()}
         # The start keeps the main block's handover target and the screen's zeros at PL_P_AT: the set-up points the
         # handover at the installer and clears PL_P_AT at boot, so the trainer's POKEs of them (for the clash fix off)
@@ -953,14 +1095,15 @@ def plain_start(start, out, patch):
     return Path(out)
 
 
-def build(src, tzx, nex, fix_on=FIX_ON, options=0, start_flag=2, notape=False, steady=False, enhanced=None):
+def build(src, tzx, nex, fix_on=FIX_ON, options=0, start_flag=2, notape=False, steady=False, enhanced=None,
+          music=None):
     """The NEX from the start snapshot and the player's TZX; fix_on=() gives the plain control (the tape service
     only), options = the trainer bits; start_flag: a test build whose new game (and continue) loads that level first;
     notape: no tape messages (1.1's default; off, the build is 1.0's byte for byte); steady: Steady speed (1.1's
-    menu choice); enhanced: (sheet PNG, layout) for Enhanced colours (1.2's menu choice). -> the patch object (its tables
-    feed the verifier)."""
+    menu choice); enhanced: (sheet PNG, layout) for Enhanced colours (1.2's menu choice); music: the ST trace file for
+    ST music (1.4's menu choice). -> the patch object (its tables feed the verifier)."""
     from . import z80tonex
-    patch = TurricanPatch(tzx, fix_on, options, start_flag, notape, steady, enhanced)
+    patch = TurricanPatch(tzx, fix_on, options, start_flag, notape, steady, enhanced, music)
     z80tonex.convert(str(src), str(nex), quiet=True, patch=patch)
     data = z80tonex.automap_off(Path(nex).read_bytes())
     if options & TRAINERS[0][1]:                    # the trainer build is the base with the TRN1 POKEs, as nxc applies
@@ -993,6 +1136,24 @@ def enhanced_bytes(base, checked, default, product):
     diff = lambda x, y: {(k, o, y[k][o]) for k in y for o in range(16384) if k not in x or x[k][o] != y[k][o]}
     one, two = diff(a, b), diff(c, d)
     return one == two and set(b) - set(a) == set(d) - set(c), {'bytes': len(two), 'banks': len(set(d) - set(c))}
+
+
+def music_bytes(base, checked, default, product, patches):
+    """The ST music's changes are one set: outside the poke page (bank 9's upper half, whose lists the no-tape
+    changes lay out differently) what the checked build (1.0's + ST music) changes from 1.0's equals what the product
+    (the default + ST music) changes from the default; in it, each level's list gains the same entries in both.
+    patches: the four builds' TurricanPatch objects in the same order. -> (equal, {'bytes', 'entries'})"""
+    from . import nxc
+    a, b, c, d = (nxc.nex_banks(x) for x in (base, checked, default, product))
+    page = lambda k, o: k == ALT_LOW_BANK and o >= 8192
+    diff = lambda x, y: {(k, o, y[k][o]) for k in y for o in range(16384)
+                         if (k not in x or x[k][o] != y[k][o]) and not page(k, o)}
+    one, two = diff(a, b), diff(c, d)
+    pa, pb, pc, pd = patches
+    added = lambda x, y: {f: sorted(set(y.lists[f]) - set(x.lists[f])) for f in y.lists}
+    ea, eb = added(pa, pb), added(pc, pd)
+    same = one == two and set(b) == set(a) and set(d) == set(c) and ea == eb
+    return same, {'bytes': len(two), 'entries': sum(len(v) for v in eb.values())}
 
 
 def enhanced_palette_check(patch, written=None):
@@ -1038,10 +1199,11 @@ NXC_TITLE = 'Turrican II: The Final Fight'
 NXC_TRAINER = 'Infinite lives and time'     # TRAINERS[0] on the menu (25 characters at most)
 NXC_STEADY = 'Steady speed'                 # the toggle (1.1)
 NXC_COLOURS = 'Enhanced'                    # the colour set (1.2): the menu's Enhanced colours line shows its name
+NXC_MUSIC = 'Atari ST music'                # the toggle (1.4): the Atari ST score (turrican_2_music)
 
 
 def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II.nxc', start_flag=2, notape=True,
-            steady=True, enhanced=None):
+            steady=True, enhanced=None, music=None):
     """The .nxc: banks from the player's TZX (the blocks' banks too), the clash fix build as the base, the trainer as
     TRN1 POKEs (TurricanPatch.trainer_pokes), the clash fix off's start with the trainer's routine in bank 1
     (plain_start). Checks that every menu selection rebuilds: the fix on, trainer off and on, gives the builds with
@@ -1050,21 +1212,25 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
     notape: the fix on without the tape messages (1.1's default); steady: the Steady speed toggle (NXC_STEADY: the
     base build with Steady speed, a toggle that changes the game's pace, so its proof line toggle_1 is needed),
     every combination with the trainer rebuilt too; enhanced: (sheet PNG, layout) for the Enhanced colours line (the
-    base build with them: a colour set that adds its banks, NXC_COLOURS), every combination rebuilt.
-    -> (path, {selection: MD5}, tape summary)"""
-    from . import nxc
+    base build with them: a colour set that adds its banks, NXC_COLOURS), every combination rebuilt; music: the ST
+    trace for the ST music toggle (NXC_MUSIC: display and sound only, kind 3; OPR1 with no rule, so all three may be on
+    together), every combination rebuilt. -> (path, {selection: MD5}, tape summary)"""
+    from . import nxc, nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     nexes = {}
     for opt in (0, 1):
         for st in ((False, True) if steady else (False,)):
             for en in ((None, enhanced) if enhanced else (None,)):
-                nexes[opt, st, bool(en)] = out / ('turrican_2_sprites%s%s%s.nex' % (
-                    '_steady' if st else '', '_enhanced' if en else '', '_trainer' if opt else ''))
-                p = build(start, tzx, nexes[opt, st, bool(en)], options=opt, start_flag=start_flag, notape=notape,
-                          steady=st, enhanced=en)
-                if not st and not en:
-                    patch = p
+                for mu in ((None, music) if music else (None,)):
+                    nexes[opt, st, bool(en), bool(mu)] = out / ('turrican_2_sprites%s%s%s%s.nex' % (
+                        '_steady' if st else '', '_enhanced' if en else '', '_music' if mu else '',
+                        '_trainer' if opt else ''))
+                    p = build(start, tzx, nexes[opt, st, bool(en), bool(mu)], options=opt, start_flag=start_flag,
+                              notape=notape, steady=st, enhanced=en, music=mu)
+                    if not st and not en and not mu:
+                        patch = p
     banks = sorted({p // 2 for flag, p0 in patch.block_pages.items()
                     for p in range(p0, p0 + (len(patch.blocks[flag]) + 8191) // 8192)})
     raw = Path(tzx).read_bytes()
@@ -1074,23 +1240,26 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
     trainer = nxc.trn1(NXC_TRAINER, pokes)
     summary = {}
     off = plain_start(start, out / 'turrican_2_fix_off_start.z80', patch)
-    toggles = {NXC_STEADY: (str(nexes[0, True, False]), True)} if steady else None
-    colours = {NXC_COLOURS: str(nexes[0, False, True])} if enhanced else None
-    f, _ = nxc.make(str(tzx), str(nexes[0, False, False]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info,
+    toggles = {NXC_STEADY: (str(nexes[0, True, False, False]), True)} if steady else {}
+    if music:
+        toggles[NXC_MUSIC] = (str(nexes[0, False, False, True]), False)
+    colours = {NXC_COLOURS: str(nexes[0, False, True, False])} if enhanced else None
+    f, _ = nxc.make(str(tzx), str(nexes[0, False, False, False]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info,
                     proof=proof, start=str(off), tape_banks=banks, tape_summary=summary, trainer_blocks=[trainer],
-                    toggles=toggles, colours=colours)
+                    toggles=toggles or None, colours=colours, rules=[] if music else None)
     if helps:
         f = nxc.set_help(f, raw, helps)
     md5 = lambda b: hashlib.md5(b).hexdigest()
     sel = {}
-    for (opt, st, en), nex in sorted(nexes.items()):
-        got = nxc.apply(f, game=raw, chosen=[1] if opt else [], toggles=(NXC_STEADY,) if st else (),
+    for (opt, st, en, mu), nex in sorted(nexes.items()):
+        got = nxc.apply(f, game=raw, chosen=[1] if opt else [],
+                        toggles=((NXC_STEADY,) if st else ()) + ((NXC_MUSIC,) if mu else ()),
                         colours=NXC_COLOURS if en else None)
         if got != nex.read_bytes():
-            raise ValueError('Turrican II .nxc: the fix on, trainer %s, steady %s, enhanced %s, does not rebuild its '
-                             'build' % (opt, st, en))
-        sel['fix on, trainer %s%s%s' % ('on' if opt else 'off', ', steady speed' if st else '',
-                                        ', enhanced colours' if en else '')] = md5(got)
+            raise ValueError('Turrican II .nxc: the fix on, trainer %s, steady %s, enhanced %s, ST music %s, does not '
+                             'rebuild its build' % (opt, st, en, mu))
+        sel['fix on, trainer %s%s%s%s' % ('on' if opt else 'off', ', steady speed' if st else '',
+                                          ', enhanced colours' if en else '', ', ST music' if mu else '')] = md5(got)
     first = Path(start).read_bytes()
     want = nxc.snapshot_of(first, nxc.KIND_Z80)
     bank1 = patch.plain_bank1()
@@ -1207,8 +1376,13 @@ def auto(a, z80, name, out, say):
     plain, sprites = folder / (name + '.nex'), folder / (name + '_sprites.nex')
     default, steady = folder / (name + '_default.nex'), folder / (name + '_steady.nex')
     enhanced, en_check = folder / (name + '_enhanced.nex'), folder / (name + '_enhanced_check.nex')
+    music, mu_check = folder / (name + '_music.nex'), folder / (name + '_music_check.nex')
     en = [next((Path(t) for t in (getattr(a, 'tape', None) or []) if Path(t).name == n), None)
           for n in (EN_SHEET, EN_LAYOUT)]
+    from . import turrican_2_music as TM
+    mu = next((str(t) for t in (getattr(a, 'tape', None) or []) if Path(t).name == TM.TRACE), None)
+    if mu is None:
+        raise ValueError('Turrican II needs the ST music trace (--tape %s; turrican_2_music.trace)' % TM.TRACE)
     if None in en:
         raise ValueError('Turrican II needs the owner\'s painted sheet and its layout (--tape %s, %s)' % (EN_SHEET,
                                                                                                          EN_LAYOUT))
@@ -1217,7 +1391,8 @@ def auto(a, z80, name, out, say):
     patch = build(z80, tzx, plain, fix_on=())
     for kind, file, p in (('Plain', plain, patch), ('Sprites', sprites, None), ('Default', default, 'notape'),
                           ('Steady', steady, 'steady'), ('Enhanced', enhanced, 'enhanced'),
-                          ('Enh check', en_check, 'en_check')):
+                          ('Enh check', en_check, 'en_check'), ('ST music', music, 'music'),
+                          ('Mus check', mu_check, 'mu_check')):
         if p is None:
             p = patch = build(z80, tzx, sprites)
         elif p == 'notape':
@@ -1228,6 +1403,10 @@ def auto(a, z80, name, out, say):
             p = build(z80, tzx, enhanced, notape=True, enhanced=en)
         elif p == 'en_check':
             p = patch_e = build(z80, tzx, en_check, enhanced=en)
+        elif p == 'music':
+            p = patch_mp = build(z80, tzx, music, notape=True, music=mu)
+        elif p == 'mu_check':
+            p = patch_m = build(z80, tzx, mu_check, music=mu)
         bad = V.boot_check(file, z80, p)
         errors += bad
         say('%-10s: %s %s  boot %s' % (kind, file.name, hashlib.md5(file.read_bytes()).hexdigest(),
@@ -1241,6 +1420,14 @@ def auto(a, z80, name, out, say):
         'levels\' graphic bytes), %(palette slices)d palette slices; ' % patch_e.en_report +
         'the product\'s %d changed bytes and %d added banks are the checked build\'s; palette page = the sheet\'s '
         'colours -> %s' % (ebits['bytes'], ebits['banks'], 'PASSED' if same and not pal_bad else 'FAILED'))
+    same, mbits = music_bytes(sprites.read_bytes(), mu_check.read_bytes(), default.read_bytes(), music.read_bytes(),
+                              (patch, patch_m, patch_nt, patch_mp))
+    errors += [] if same else ['ST music: the product\'s changes are not the checked build\'s']
+    rep = patch_mp.music_report
+    say('ST music  : %(tunes)d tunes, %(frames)d frames, %(stream bytes)d stream bytes (8 streams a tune, LZ), '
+        '%(drum samples)d drum samples (%(sample bytes)d bytes), %(placed)d of %(room)d bytes of room; ' % rep +
+        'every stream decodes; the product\'s %d changed bytes and %d poke list entries are the checked build\'s -> '
+        '%s' % (mbits['bytes'], mbits['entries'], 'PASSED' if same else 'FAILED'))
     diff = notape_bytes(sprites.read_bytes(), default.read_bytes())
     errors += [] if diff['other'] == 0 else ['default build: %d bytes outside the no-tape changes' % diff['other']]
     say('Default   : 1.0\'s build (the sprites output) but for the no-tape changes: %d bytes in the poke lists, %d in '
@@ -1248,13 +1435,13 @@ def auto(a, z80, name, out, say):
                                                'PASSED' if diff['other'] == 0 else 'FAILED'))
     with tempfile.TemporaryDirectory(prefix='turrican2-nxc-') as d:
         path, sel, summary = package(z80, tzx, d, {'publisher': 'check', 'version': 'check'},
-                                     proof={'toggle_1': 'check'}, enhanced=en)
+                                     proof={'toggle_1': 'check'}, enhanced=en, music=mu)
         if sel['fix on, trainer off'] != hashlib.md5(default.read_bytes()).hexdigest():
             errors.append('nxc base')
         f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
         off, orig = nxc.original_with_pokes(f, raw, [1]), nxc.original_with_pokes(f, raw, [])
     say('NXC       : %d selections rebuilt (clash fix on x trainer off/on x Steady speed off/on x Enhanced colours '
-        'off/on; clash fix off x trainer off/on), %d trainer POKEs, %d bytes carried' % (len(sel),
+        'off/on x ST music off/on; clash fix off x trainer off/on), %d trainer POKEs, %d bytes carried' % (len(sel),
                                                                                          len(patch.trainer_pokes()),
                                                                   summary.get('residual', 0)))
     rzxs = {Path(r).stem: r for r in (a.rzx or [])}
@@ -1264,6 +1451,8 @@ def auto(a, z80, name, out, say):
         jobs += [('rzx', n, patch, str(sprites), r, RECORDINGS[n], quick) for n, r in rzxs.items()]
         jobs += [('rzx', 'enh ' + n, patch_e, str(en_check), r, RECORDINGS[n], quick) for n, r in rzxs.items()]
         jobs += [('route', 'enh route', patch_e, str(en_check))]
+        jobs += [('rzx', 'mus ' + n, patch_m, str(mu_check), r, RECORDINGS[n], quick) for n, r in rzxs.items()]
+        jobs += [('route', 'mus route', patch_m, str(mu_check))]
         jobs += [('route', 'route', patch, str(sprites))]
         jobs += [('notape', 'notape boot', patch, str(sprites), patch_nt, str(default), None, None)]
         jobs += [('steady', 'steady ' + n, str(z80), str(tzx), RECORDINGS[n], getattr(a, 'quick', None) and 60 or
@@ -1320,6 +1509,30 @@ def auto(a, z80, name, out, say):
                                   'FAILED'))
         runchecks.measured(runchecks.RUN, 'enhanced', etot['frames'] + r['frames'],
                            len([e for e in errors if e.startswith('enhanced')]))
+    mt = Counter()
+    for n in sorted(rzxs):
+        r = res['mus ' + n]
+        m = r['music']
+        ok = r['frames'] and r['diff'] == 0 and r['px_bad'] == 0 and r['attr_bad'] == 0 and not r.get('off_bad') \
+            and not r.get('present_count_bad') and (getattr(a, 'quick', None) or 'end_state' in r) and \
+            m['matched'] and not m['unmatched'] and not m['uploads_bad']
+        mt.update(frames=r['frames'], equal=r['equal'], presents=r['presents'], px=r['px_checked'],
+                  bad=r['px_bad'] + r['attr_bad'] + r['diff'], ticks=m['matched'], tbad=m['unmatched'],
+                  up=m['uploads'], ubad=m['uploads_bad'])
+        if not ok:
+            errors.append('music ' + n)
+    if rzxs:
+        r = res['mus route']
+        rok = r['diff_frames'] == 0 and r['px_bad'] == 0 and r['attr_bad'] == 0 and not r.get('off_bad')
+        errors += [] if rok else ['music route']
+        say('ST music  : %d recordings %d/%d frames equal (registers with R, all 128K but the music\'s own banks 1, 3, 4, 6), '
+            '%d presents, %d sprite pixels, %d wrong; the second AY after each of %d player ticks equal to the level\'s '
+            'tune\'s frames in order (%d not), %d Copper lists each a run of a drum sample (%d not); the route %d/%d '
+            'frames -> %s' % (len(rzxs), mt['equal'], mt['frames'], mt['presents'], mt['px'], mt['bad'], mt['ticks'],
+                              mt['tbad'], mt['up'], mt['ubad'], r['equal_frames'], r['frames'],
+                              'PASSED' if rok and not [e for e in errors if e.startswith('music')] else 'FAILED'))
+        runchecks.measured(runchecks.RUN, 'music', mt['frames'] + r['frames'],
+                           len([e for e in errors if e.startswith('music')]))
     if rzxs:
         runchecks.measured(runchecks.RUN, 'lockstep', tot['frames'], tot['bad'] + len([e for e in errors if
                                                                                      e.startswith('verify')]))
