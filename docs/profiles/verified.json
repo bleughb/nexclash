@@ -2728,9 +2728,9 @@
    "game": "Rainbow Islands (128K, Z80N)",
    "doc": "rainbow_z80n.md",
    "nex": {
-    "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-    "sprites": "e8ea8b0b1372671c6d40a5e865c15f3e",
-    "diagnostic": "997ffc529c33f8f7fe872df22c04b22d"
+    "plain": "66d3262c22b7a3a7e38acb01b1146186",
+    "sprites": "391128c5f5b6215c254661fd8e6951b1",
+    "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
    },
    "proof": "differential",
    "variants": [
@@ -2744,9 +2744,9 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-      "sprites": "df95daa5ef60116c994ffbde1f5f8fbb",
-      "diagnostic": "afe331001c58e21cd7a4524ed045f229"
+      "plain": "66d3262c22b7a3a7e38acb01b1146186",
+      "sprites": "7a751370fc7422aa4f6d79ae73cec21b",
+      "diagnostic": "3bf9d2a3f51c18a39e2bc2c9e645d02e"
      }
     },
     {
@@ -2756,9 +2756,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-      "sprites": "e8ea8b0b1372671c6d40a5e865c15f3e",
-      "diagnostic": "997ffc529c33f8f7fe872df22c04b22d"
+      "plain": "66d3262c22b7a3a7e38acb01b1146186",
+      "sprites": "391128c5f5b6215c254661fd8e6951b1",
+      "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
      }
     },
     {
@@ -2768,9 +2768,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "7ac543fb51c7a3c4137778eeb3cdc175",
-      "sprites": "e66297fcaf5f22c919ddc52e69510051",
-      "diagnostic": "5acf25256c7f75672e01cb9ea348213a"
+      "plain": "66d3262c22b7a3a7e38acb01b1146186",
+      "sprites": "9b8e96d43711515e63e6f1e9e458ad15",
+      "diagnostic": "b64bf4d74c29895386e3a0e50c8b6f0f"
      },
      "rework": true,
      "env": {
