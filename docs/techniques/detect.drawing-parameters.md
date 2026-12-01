@@ -82,7 +82,8 @@ broader original-image quick runs detect the missing eight-bit wrap; this valida
 transform, not the safety or completeness of replacement hooks.
 
 ## Evidence
-- Inferno: games/inferno.md; nexclash/inferno.py actor_tiles / compose_tiles / model_verify.
+- Inferno: games/inferno.md (the tile and visibility model checks lived in nexclash/inferno.py until the early
+  experiments were removed, December 2026; they are in the git history before that commit).
   Original map and visible ULA checks on held-out quick ticks caught missing modulo-256 x;
   the incorrect-coordinate control is checked against the same original events and tile data.
 - External source (metadata), source-reviewed only: Elite's `OnDrawLine` captures B/C/D/E/H/L at

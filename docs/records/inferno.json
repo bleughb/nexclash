@@ -142,10 +142,7 @@
    "game RAM control detected": 6
   },
   "recipes": [
-   "python -m nexclash.inferno --capture-all ../specnext/reference/inferno --out work --quick 2000",
-   "python -m nexclash.inferno --pulse-tests ../specnext/reference/inferno/Inferno.tzx",
-   "python -m nexclash.inferno --pulse-continuation ../specnext/reference/inferno",
-   "python -m nexclash.inferno --capture-build ../specnext/reference/inferno --out work/inferno"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "scenery": {
@@ -258,11 +255,7 @@
    "game RAM control detected": 1
   },
   "recipes": [
-   "python -m nexclash.inferno --tile-renderer-units",
-   "python -m nexclash.inferno --tile-cache-units",
-   "python -m nexclash.inferno --tile-batch-units",
-   "python -m nexclash.inferno --scene-renderer-checks ../specnext/reference/inferno --out work/scenery",
-   "python -m nexclash.inferno --scenery-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ],
   "iteration": "level 6 quick 2000 per edit; other levels at integration milestones or targeted path checks"
  },
@@ -347,9 +340,7 @@
   },
   "memory": "page 14 map/definitions, page 68 capture, standalone page 69 compiler/scratch; expanded pages 96..223 authorized for future caches",
   "recipes": [
-   "python -m nexclash.inferno --textmap-units ../specnext/reference/inferno",
-   "python -m nexclash.inferno --textmap-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --textmap-all ../specnext/reference/inferno --quick 2000 --out work/textmap_quick"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "frame_pipeline": {
@@ -496,11 +487,7 @@
    }
   },
   "recipes": [
-   "python -m nexclash.inferno --frame-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --frame-all ../specnext/reference/inferno --quick 2000 --out work/frame_quick",
-   "python -m nexclash.inferno --display-checks",
-   "python -m nexclash.inferno --queue-checks",
-   "python -m nexclash.inferno --modal-checks ../specnext/reference/inferno/build/modal4_entry.json"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "actor_packing": {
@@ -595,9 +582,7 @@
   },
   "timing_gate": "FAIL: cold costs exclude B fill, runtime cache validation, uploads and queue; no sprite release",
   "recipes": [
-   "python -m nexclash.inferno --actor-pack-checks",
-   "python -m nexclash.inferno --actor-pack-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --actor-pack-all ../specnext/reference/inferno --quick 2000 --out work/actor_pack_quick"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ]
  },
  "actor_b": {
@@ -734,12 +719,7 @@
   "dma_elapsed_time": "UNKNOWN: setup CPU timings exclude transfer stalls; hardware proof absent",
   "memory": "75 colour worker; 76 fill worker; 77 prepared transfers; 96-111 row lookup; 112-115 canvas; 116-117 masks; 118-121 staging; 128-135 generic connectivity; 136-223 proposed cache",
   "recipes": [
-   "python -m nexclash.inferno --actor-pack-checks",
-   "python -m nexclash.inferno --actor-fill-checks",
-   "python -m nexclash.inferno --actor-blit-checks",
-   "python -m nexclash.inferno --actor-pack-check ../specnext/reference/inferno/Inferno6.rzx --quick 2000",
-   "python -m nexclash.inferno --actor-pack-all ../specnext/reference/inferno --quick 2000 --out work/actor_b_quick",
-   "python -m nexclash.inferno --modal-checks ../specnext/reference/inferno/build/modal4_entry.json"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ],
   "shared_sources": {
    "asm/lib/hlib_speed.asm": "71cde98489087d0e8b7460944830aad7",
@@ -915,13 +895,7 @@
    "hardware": "UNPROVED"
   },
   "recipes": [
-   "python tools/asm2profile.py --check inferno",
-   "python -m nexclash.inferno --actor-job-checks",
-   "python -m nexclash.inferno --actor-pack-checks",
-   "python -m nexclash.inferno --actor-fill-checks",
-   "python -m nexclash.inferno --actor-blit-checks",
-   "python -m nexclash.inferno --actor-pack-all ../specnext/reference/inferno --quick 2000 --out work/actor_job_quick --json work/actor_job_summary.json",
-   "python -m nexclash.inferno --modal-checks ../specnext/reference/inferno/build/modal4_entry.json"
+   "Commands removed 2026-12 with the early experiment code (git history before that commit); the results in this section stand. Kept: --copier-window-build, --copier-window-checks."
   ],
   "replay_dependencies": {
    "nexclash/rzx.py": "4ecfeee968868ba0b1ffa79d7524096d",
