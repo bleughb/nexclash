@@ -183,9 +183,15 @@ a core gate or a no-blitter route.
 - [local: this game's input] The game's interrupt handler latches fire into 0x6295 bit 7, so it follows frames, not
   updates: leave it out of a pace profile's lockstep bytes.
 
+- [card verify.model-reconstruction §Failure lookup] A shadow screen made of "every screen write the routine makes" took a destroyed
+  wall gun's tiles (drawn inside the bullet routine) for dashes: key a shadow to the writing instructions' PCs. And a
+  check "the patch writes no screen byte" refused the patch's own scenery writes: compare with the original's write,
+  and catch the replaced stores by their PCs instead.
+
 ## Friction
 - reuse: [local: none needed] the shared survey, isr, rzx.trace, NextModel and nxc.py covered the work
 - retries: [doc docs/NXC_PATCHES.md §1. Build options as menu toggles] the first package came from build() outputs without the automap-off start; remade from auto's
+- retries: [doc docs/PLAYBOOK.md §6. Verify (differential test)] the first stamp failed at frame 19,708 (a bullet destroying a wall gun): after adding the bullets only 5,000-frame quick runs had been made; the playbook's 20,000-frame run would have found it
 - environment: [local: a busy shared machine] a load average near 15 made every replay about three times slower than alone
 - hand-rolled: [local: this game's addresses] runs/dan_dare/scripts census, energy, paint and sheet scripts
 - scratch: [local: pilot notes] runs/dan_dare/scripts stay in the pilot notes

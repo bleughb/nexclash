@@ -47,9 +47,11 @@ SITES = {   # addr: (original, new opcode or None, hook symbol, kind, continuati
 CMP = [i for i in list(range(0, 24)) + [26, 27]]              # all but T, MEMPTR; R (15) included (patch.preserve-r)
 BUL = 0xAA23
 BULLETS = 0x6200
+DASH_PCS = (43660, 43713)
 BUL_STORES = {43660: ('36ff', '1eff'), 43713: ('3600', '1e00'),   # dash drawn / erased -> LD E,n (one M1, E dead)
               43673: ('77', '7e'), 43738: ('77', '7e')}           # the bullet's ink / the room's put back -> LD A,(HL)
 SPR_BUL, PAT_BUL = 40, 44
+STORE_PCS = frozenset(STORES) | frozenset(BUL_STORES)
 BUL_CMP = [i for i in CMP if i != 0]     # A at 0xAA23's return: the last entry's restore left the attribute in A (the
                                          # patch: the unrestored one); dead at all three returns (0xB41C, 0xBA5E, a HALT
                                          # then 0xBE8C load A first)
@@ -371,11 +373,18 @@ class _Ov:
 
 
 class _OvS(_Ov):
-    """The live memory with the pixel screen replaced by a shadow {address: byte} (0 elsewhere)."""
+    """The live memory with the pixel screen replaced by a shadow {address: byte} (0 elsewhere); dash keeps what the
+    two dash stores (0xAA8C drawn, 0xAAC1 erased) write, by the writing instruction's PC (R: the simulator's
+    registers; R[24] is the current instruction's during its writes). A gun the bullet destroys writes tiles too."""
 
     def __init__(self, get, shadow):
         _Ov.__init__(self, get)
-        self.shadow = shadow
+        self.shadow, self.dash, self.R = shadow, {}, None
+
+    def __setitem__(self, a, v):
+        _Ov.__setitem__(self, a, v)
+        if 0x4000 <= a < 0x5800 and self.R is not None and self.R[24] in DASH_PCS:
+            self.dash[a] = v
 
     def __getitem__(self, a):
         v = self.ov.get(a)
@@ -406,6 +415,7 @@ class _OvP(_Ov):
         _Ov.__init__(self, get)
         self.alt, self.psite, self.nm, self.state, self.ct = alt, psite, nm, state, ct
         self.statew = 0
+        self.R, self.storew = None, []          # writes made by a replaced store (PC in STORE_PCS): must be none
 
     def __getitem__(self, a):
         if a < 0x2000:
@@ -430,6 +440,8 @@ class _OvP(_Ov):
             self.statew += 1
         else:
             self.ov[a] = v
+            if self.R is not None and self.R[24] in STORE_PCS and len(self.storew) < 3:
+                self.storew.append((self.R[24], a))
 
 
 def _rw():
@@ -586,6 +598,8 @@ def type_info_get(get, t):
 # ---------------------------------------------------------------------------------------------
 
 def _compare(fl, so, sp, o, p, get, skip=(), screen_ok=False, attr_ok=False, cmp=CMP):
+    if p.storew:
+        fl.append('a replaced store wrote (PC %d)' % p.storew[0][0])
     for i in cmp:
         if so.registers[i] != sp.registers[i]:
             fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
@@ -594,13 +608,13 @@ def _compare(fl, so, sp, o, p, get, skip=(), screen_ok=False, attr_ok=False, cmp
         if a in skip or _dead(a, top):
             continue
         vo, vp = o.ov.get(a, get(a)), p.ov.get(a, get(a))
-        if 0x4000 <= a < 0x5800:
-            if a in p.ov and p.ov[a] != get(a):
+        if 0x4000 <= a < 0x5800:                    # the patch writes the screen only as the original does (scenery:
+            if a in p.ov and p.ov[a] != get(a) and p.ov[a] != vo:      # a destroyed gun), never a figure or a dash
                 fl.append('patched wrote the screen at %04X' % a)
                 return
             continue
-        if 0x5800 <= a < 0x5B00 and attr_ok:
-            if a in p.ov and p.ov[a] != get(a):
+        if 0x5800 <= a < 0x5B00 and attr_ok:    # the stores' attributes left out; others as the original's
+            if a in p.ov and p.ov[a] != get(a) and p.ov[a] != vo:
                 fl.append('patched wrote an attribute at %04X' % a)
                 return
             continue
@@ -628,6 +642,7 @@ def figure_event(patch, pc, R, get, nm, state, alt, psite, ct, floor=SP_FLOOR):
     _run_to(sb, ret, (sp0 + 2) & 0xFFFF)
     p = _OvP(get, alt, psite, nm, state, ct)
     sp = machine(Sim, p, list(R), 'p')
+    p.R = sp.registers
     _bind(nm, sp)
     speed = nm.nr.get(7, 0)
     try:
@@ -668,6 +683,7 @@ def call_event(patch, pc, R, get, nm, state, alt, psite, ct, stop, blank=False, 
         truth = pixels(ob.ov)
     p = _OvP(get, alt, psite, nm, state, ct)
     sp = machine(Sim, p, list(R), 'p')
+    p.R = sp.registers
     _bind(nm, sp)
     speed = nm.nr.get(7, 0)
     try:
@@ -700,10 +716,12 @@ def bullet_event(patch, R, get, nm, state, alt, psite, ct, shadow):
         return ['original did not return'], {}, {}
     ob = _OvS(get, shadow)
     sb = machine(Sim, ob, list(R), 'b')
+    ob.R = sb.registers
     sb.set_tracer(_NoPorts())
     _run_to(sb, ret, (sp0 + 2) & 0xFFFF, 100000)
     p = _OvP(get, alt, psite, nm, state, ct)
     sp = machine(Sim, p, list(R), 'p')
+    p.R = sp.registers
     _bind(nm, sp)
     speed = nm.nr.get(7, 0)
     try:
@@ -729,7 +747,7 @@ def bullet_event(patch, R, get, nm, state, alt, psite, ct, shadow):
         fl.append('speed not restored')
     if nm.nr.get(0x54) != 4 or nm.nr.get(0x50) != 0xFF:
         fl.append('slots left mapped')
-    new = {a: v for a, v in ob.ov.items() if 0x4000 <= a < 0x5800}
+    new = dict(ob.dash)
     attrs = {a: v for a, v in o.ov.items() if 0x5800 <= a < 0x5B00}
     return fl, new, attrs
 
@@ -758,6 +776,7 @@ def force_event(patch, R, get, nm, state, alt, psite, ct):
     _run_to(so, ret, (sp0 + 2) & 0xFFFF, 20000)
     p = _OvP(get, alt, psite, nm, state, ct)
     sp = machine(Sim, p, list(R), 'p')
+    p.R = sp.registers
     sp.set_tracer(_NoPorts())
     if not _run_to(sp, ret, (sp0 + 2) & 0xFFFF, 20000):
         return ['forcing did not return'], {}
