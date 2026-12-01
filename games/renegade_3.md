@@ -1,16 +1,22 @@
 # Renegade III - The Final Chapter (Imagine, 1989, 128K) - engine `renegade_3`
 
-Techniques: `detect.pacing-structure`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
+Techniques: `detect.pacing-structure`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`, `patch.runtime-colour-map`
 
 ## Next session
 
-Stage 4, Renegade III 1.0 with the owner: `~/nxc-test/Renegade III 1.0 test` (the .nxc, the TOSEC .tap, the .nfo,
-README.txt, captures). The figure colours are a PROPOSAL (`~/nxc-test/Renegade III colours`, PROPOSAL.txt): the
-player and the people keep Target Renegade's owner choice, the creatures are proposed per kind. Start with the owner's
-answers on the colours and his play notes; a colour change is `KINDS` / `RANGES` in nexclash/renegade_3.py (no new
-hooks), then the full check again. Maintainer: commit; the reference files (renegade3-gameover.rzx,
-renegade3-timeup.rzx, renegade3_loading.scr, the TOSEC .tap) into specnext. Open: JNext flicker / soak, OverSpec from
-the nxc menu, a physical Next.
+Stage 4, Renegade III 1.1 with the owner. 1.0 is published (jattree/nxc Renegade III 1.0, b924050; checked by the owner
+in OverSpec 2026-11-30, good). 1.1 adds the owner's approved painting as Enhanced colours, a menu line that starts off
+("Version 1.1" below); the default stays 1.0 byte for byte. Test copy: `~/nxc-test/Renegade III 1.1 test` (the .nxc,
+the TOSEC .tap, the .nfo, README.txt, OverSpec pictures from the menu with Enhanced on). Start with the owner's play
+notes on 1.1 (checklist below), then publish 1.1 (the test copy's .nxc and .nfo). A repaint: `python nexclash.py
+recolour` on the Enhanced build with the painted sheet (layout beside it), copy its `_colours.json` to
+`docs/profiles/renegade_3_enhanced_colours.json`, then `selftest.py --game renegade_3 --verify --stamp`, views, a new
+test copy. Maintainer: commit; the reference files into specnext (list in "Version 1.1"). Open: a Spectrum Next (1.0
+and 1.1); the JNext pace meter's spread for this game (both sets, -17% to +7% per seed: not shown within 2% of the
+original beyond 1.0's seed 1; Enhanced within 0.3% of 1.0 over the same play); 2 out-of-step frames at screen flips in
+1,600 (Enhanced; the figures are set at the commit, before the restore and the copy, as in 1.0); starting in the castle
+or the future (likely the same stream pointer as Start in Egypt); the recolour guard takes 1.0 only (its report expects one bank set). Re-stamping unchanged builds:
+NEXCLASH_ROM_PATHS_CACHE=off.
 
 ## Inputs
 
@@ -63,38 +69,25 @@ the nxc menu, a physical Next.
 | $A043 | LD HL,$5AFF (screen clear) | e_cls: sprite layer off, cache emptied |
 | $65EB | LD HL,$A035 (a new game) | e_new: the start-zone trainer byte (0 by default: nothing) |
 
-- The ULA only ever gets scenery: the buffer is restored before the game's own copy, which runs unchanged (the
-  same bytes, the same order) into the screen. Memory after each update equals the original's.
-- A life lost (the death code at $87B1 set before the copy): the original leaves for $9661 after its copy and never
-  runs the loop's restore (the screen is set up again, or GAME OVER). The build then skips the early restore too, so
-  memory stays the original's; its copy shows the composed buffer, whose figures the sprites cover pixel for pixel.
-  (The first stamp failed here: the early restore had rewritten the restore's own self-modified operands, $9845...,
-  where the original, going to GAME OVER, never restores.)
-- Sprites: 16x16, 4-bit; a figure is its w x h box cut into tiles (at most 4 x 4); pixel = ink (graphic bit, nibble 1,
-  black) / body (mask and graphic clear, nibble 2, the kind's colour by palette offset) / transparent. Mirrored
-  figures are built mirrored (Z80N MIRROR on each byte, bytes right to left). Attributes in draw order (later on
-  top, the game's own depth), clip window = the play area (0-255 x 0-159).
-- Pattern cache: 64 entries keyed by graphic, size and mirror (emptied at a clear and at a zone change); 128 slots;
-  new patterns go only to slots no sprite of this or the last update shows (no tearing). At most 57 tiles in an
-  update in the recordings; a figure that finds no slot is dropped (counted, unit case).
-- Interrupts stay on in every hook; the work page (Next page 25) sits at slot 2 (the interrupt routine never touches
-  0x4000-0x5FFF) with its own stack. Hooks in alt ROM images 0 and 1 at $2000 ($0000-$1FFF are Sinclair's: the
-  game reads them).
-- Boot: the converter's tail at $BC00 (the undo store, write-first) jumps to boot_resume, which puts the snapshot's
-  64 bytes back and enters $6064.
-- Pace (asm/lib/hlib_pace.asm): the commit's time goes to the pace debt; the early restore runs outside any window
-  (it is the original's own time, moved from the loop top); a window over the copy at 28 MHz then waits until
-  TGT_COPY less the debt has passed. The original's copy in JNext (probes at $87AD and $87B0, same game state):
-  99,600-103,400 T a call, contention and interrupts included. TGT_COPY 7,050 sixteenths of a line (100,500 T),
-  set from probe timing of the build's hook against the original's copy plus restore (below).
-- R: every hook leaves R as the original (CMP includes R); the early restore's M1 count is measured and handed to
-  e_top; the copy's is a constant (D_COPY).
-- DMA: not used. The uploads are 128 bytes a tile from the CPU while converting (the conversion is the cost, not the
-  transfer); the copy is the game's own code (the ULA must get its bytes in its order). No blitter fallback needed.
+- The ULA only gets scenery: the buffer is restored before the game's own copy, which runs unchanged. Memory after each
+  update equals the original's. A life lost ($87B1 set before the copy): the original leaves for $9661 and never runs
+  the loop's restore, so the build skips the early restore too; its copy shows the composed buffer, under the sprites.
+- Sprites: 16x16, 4-bit, a figure's w x h box in tiles (at most 4 x 4); ink nibble 1 (black), body nibble 2 (the
+  kind's palette offset), the rest transparent; mirrored figures built mirrored (Z80N MIRROR). Draw order = sprite
+  order; clip window the play area (0-255 x 0-159).
+- Pattern cache: 64 entries (graphic, size, mirror), emptied at a clear and a zone change; 128 slots, new patterns only
+  in slots no sprite of this or the last update shows. At most 57 tiles in an update; no slot: dropped (unit case).
+- Interrupts stay on in every hook; the work page (page 25) at slot 2 with its own stack (the interrupt routine never
+  touches $4000-$5FFF); hooks in alt ROM images 0 and 1 at $2000. Boot: the tail at $BC00 jumps to boot_resume.
+- Pace (hlib_pace): the commit's time to the debt; the early restore outside any window; a window over the copy at 28
+  MHz waits for TGT_COPY less the debt: 7,050 sixteenths of a line (100,500 T; the original's copy 99,600-103,400 T in
+  JNext, probes at $87AD and $87B0). R: every hook leaves R as the original. DMA: not used (the conversion is the cost;
+  the copy is the game's own code).
 
-## Colours (PROPOSAL, owner to confirm)
+## Colours
 
-Default set: ink black on every figure (Target Renegade's owner choice). Body colour by kind of figure (palette offset):
+1.0 (approved by the owner, 2026-11-30): ink black on every figure (Target Renegade's owner choice), the body colour by
+kind of figure (palette offset). 1.1 Enhanced: the owner's painting ("Version 1.1").
 
 | Kind | Body | Basis |
 |---|---|---|
@@ -139,11 +132,62 @@ No .pok exists for this game (ZXDB and the 2011 collection). All read from the g
 | Infinite lives | $9664 DEC (HL) -> AND (HL) (lives $A035) | lives stay 4 while the energy runs out over and over |
 | Infinite time | $98AD DEC (HL) -> OR H (the clock's tick returns at once) | the clock stays at 6:00 |
 | Q+T skips a zone | $8791 LD A,($A041) -> LD A,1 (the game's own developer key, always on) | Q+T in play: the zone-complete card, the next zone (and +2 lives, as the game gives) |
-| Start in Egypt (new) | work-page byte 1, e_new sets the zone ($A034) at a new game | unit case: the zone set, nothing else changed; play test on the original (the same change at $65EB): ENTER THE EGYPTIAN ZONE, then play, 2,500 frames |
+| Start in Egypt (new; fixed in 1.1) | work-page byte 1, e_new sets the zone ($A034) at a new game; 1.1: a 14-byte helper at alt ROM $2A00 (free hook-page space) and $60EC LD DE,$AA00 -> CALL $2A00 | unit cases: the zone set, nothing else changed; the game's zone loader run from the start state with the cheat's bytes: zone 1's graphics at $AA00 and $D800 (1.0's bytes alone: other graphics); OverSpec from the 1.1 menu, both colour sets: the Egyptian zone with its mummies and jackal guards |
 
+Start in Egypt in 1.0 gave ENTER THE EGYPTIAN ZONE, then an empty play area with the clock running (OverSpec, the
+published 1.0 and 1.1 alike, 2026-11-30): the zone loader ($60BF) streams each zone's graphics from banks 1, 3, 4, 6 in
+zone order, and only zone 0's path resets the stream pointer ($6127, bank index $6133); a game that starts in zone 1
+read zone 0's data as zone 1's. 1.0's play test had not looked at the play area. 1.1's cheat also points the zone 1
+path at a helper that sets the pointer to zone 1's place in the stream (bank 1 + $2F50), the same place a game coming
+from zone 0 has: normal play is unchanged, and the default build does not hold these bytes (trainer bytes only).
 Left out: starting in the castle or the future the same way (zone 2, 3) gave ENTER THE MEDIAEVAL / FUTURE ZONE and
-then a blank play area with the clock stopped (the game needs something an earlier zone sets; not followed up).
-Q+T from the start reaches them. Infinite energy, lives, time and Q+T are new as well: no POKEs exist.
+then a blank play area with the clock stopped, likely the same stream pointer (not followed up). Q+T from the start
+reaches them. Infinite energy, lives, time and Q+T are new as well: no POKEs exist.
+
+## Version 1.1. Enhanced colours
+
+The owner approved the painting on 2026-11-30 (`Renegade_III_PAINTING_SPRITES.png` and its layout, reference files),
+read back unchanged into `docs/profiles/renegade_3_enhanced_colours.json` (11,884 graphics pairs). Enhanced colours is a
+menu line that starts off; the default stays 1.0 byte for byte. Only banks 10 (palettes), 12 (one CALL operand, the
+work page) and the new pen banks 13-22 differ.
+
+- Hooks: the same source with ENHANCED (`asm/renegade_3_enhanced.asm`, its profile; every entry point and the tail at
+  the same address). `fill` calls `tile_e` in the work page ($5600): pattern byte = (body mask AND the pair's pens) OR
+  ink (TB0 holds the masks); mirrored, the pen bytes reversed, nibbles swapped. The palette offset by the zone's
+  colour ranges as in 1.0, now by bank. The debt is read every tile (`hlib_debt_tick`).
+- Data (`nexclash/renegade_3_paint.py`): each zone's graphics from the loader's stream ($60BF / $6129: banks 1, 3, 4,
+  6; per zone an $AA00 then a $D800 block: $B50 / $2400, $A24 / $2000, $1018 / $2500, $FAA / $2800 bytes); figures from
+  each zone's table at $E676 (55 slots): 133 shapes. A body pixel takes its painted colour, unpainted its figure's 1.0
+  colour; shapes sharing a pair stay in one bank; 8 banks of at most 15 colours, black pen 1 (14, 13, 13, 13, 13, 15, 13,
+  12: the review's packing); 6 to 11 ranges a zone, zone 4 as 3, above 4 as 0. Pens: 4 bytes a pair at 2 A AND $1FFF of
+  its zone's page for that 4K (19 pages with a zero page); PMAP gives each zone and 4K the page and its check byte.
+- Interrupts: the interrupt routine's 7FFD writes put the ROM back in slots 0-1, so `pr2e` maps the page for every
+  pair, copies its 4 pen bytes, reads the page's check byte (a 0 where the hook code is not) and copies again on a
+  mismatch; interrupts stay on.
+- Recolour: `python nexclash.py recolour BUILD.nex PAINTED.png`: the unchanged painting reads back as the Enhanced build
+  byte for byte (identity validated); `--replace` on 1.0 gives Enhanced; an empty map gives 1.0 (pen banks removed).
+- The model (`renegade_3_verify.expected_colours`): every figure at every copy, each pixel's colour through the setup's
+  palette against the painting (unpainted: the figure's 1.0 colour); a body pixel of a pair no shape holds fails.
+
+| Check | Result |
+|---|---|
+| Differential, Enhanced | the three recordings, the counts of 1.0 (18,178 pictures, 73,511 figures, 31,493,353 sprite pixels): 0 wrong, each pixel's colour against the painting through the setup's palettes; ULA, memory, registers with R, MMU, speed, stack equal at every event |
+| Unit, Enhanced | 7 map refusals; 36,531 body pixels of 133 figures: each pen its painted colour (8 banks); recolour both ways and 3 refusals; the identity; 7FFD writes injected every 13th converter instruction: held (105 and 284 copies made again), control caught; G_ZONE 4 as zone 3, 5 / 9 / 255 as zone 0; 1.0's cases; Start in Egypt's loader |
+| Negative controls, Enhanced (1,500 frames) | blank pen pages 262, mirrored pens not swapped 232, 1.0 body tables 262, 1.0 palettes 263: 4 of 4 caught (1.0's five: 786, 262, 232, 111, 262) |
+| Recolour | `nexclash.py recolour` with the unchanged painting: the Enhanced build byte for byte (identity validated); on the 1.0 build with `--replace`: the Enhanced build |
+| JNext pace (R and clock frozen, 12 seeds a set) | over the same play (seeds 1, 2, 3, 5, 7, 9, 10: 45 s) Enhanced -5.70%, 1.0 -5.46% against the original: Enhanced against 1.0 -0.24%. Per seed both swing -17% to +7%; all seeds time-weighted Enhanced -4.88%, 1.0 -0.66%. Music off swung more (the copy's target holds the music's interrupts) |
+| Flicker (JNext, frames 1900-3499) | Enhanced: no vanishings, attribute flashes or transients; 2 out-of-step frames, both at screen flips (the new screen's figures a frame before the scenery copy finished); 1.0 over the same frames: none |
+| Soak (JNext, 15 minutes, Enhanced build against the original start) | no freeze, loop or crash; 1,477 distinct pictures of 1,801 (the original 1,366) |
+| NXC | 64,551 bytes, MD5 `ff7c8fe797ad00d12aec40084587b9f3`; the loading picture while patching; all 64 selections (2 colour sets x 32 cheat choices) = the engine's own builds byte for byte |
+| OverSpec (from the 1.1 menu, offscreen) | Enhanced on: the menu, the loading picture while patching, the zone card, play in the stone age (cavemen, dinosaurs, pterodactyl); Enhanced with Start in Egypt: the Egyptian zone, mummies and jackal guards; 1.0 with Start in Egypt alike |
+
+Outputs: 1.0 unchanged (sprites `9b3ca9a109f460fad4365f343da94780`, loading `ddd85b5ea1123ef3cfafbfb0b17e52d1`); Enhanced
+`3c223170bc15a30b36364802cd86d54d`, with the loading picture `591b778e63962850ab6b014a0dbb4f4d`. `selftest.py --game renegade_3
+--verify --stamp`: PASSED and stamped 2026-11-30 (7 checks, boot OK, recolour guard OK) on c22b2b5a plus this work.
+
+Reference files for specnext (renegade_3/): `Renegade_III_PAINTING_SPRITES.png` (MD5 `055f6e36d426f3f980b254ab20759059`),
+`Renegade_III_PAINTING_SPRITES_layout.json` (`d0f441015246c7eac2f688256af53696`); still held from 1.0: renegade3-gameover.rzx,
+renegade3-timeup.rzx, renegade3_loading.scr, the TOSEC .tap.
 
 ## Hardware checklist
 
@@ -152,42 +196,58 @@ of scenery, no black boxes or figure ghosts left on the ULA; figures walking off
 at the bottom edge; overlapping fighters (the later one in front); a screen flip (figures change with the scenery);
 a life lost (the screen set up again); OUT OF TIME, GAME OVER, the hi-score entry and table with no sprites; a
 second game; the zone-complete cards; the ending; pause (H) with figures still shown; music and speed against the
-original; each cheat.
+original; each cheat. 1.1 with Enhanced on: every figure in the painting's colours over each zone's scenery (no colour
+outside a figure's black edge, holes see-through), mirrored figures facing both ways, the time capsule, a figure crossing
+a screen edge, figures appearing in numbers at once (a zone start), the zone-complete cards and GAME OVER with no figure
+left, Start in Egypt with Enhanced on, music and speed against 1.0; then Enhanced off, as 1.0.
 
 ## Lessons
 
-- [local: Renegade III ULA] Running the game's own background restore before its copy instead of after it leaves the
-  buffer scenery-only for the copy: no shadow buffer, no copy patch, memory equal to the original's after each update.
-  The loop top then skips the restore and loads the registers and the M1 count it left (R exact).
-- [local: Renegade III pace window] hold / resume around the early restore inside the copy's window did not keep it
-  out in JNext (the build ran ahead by about one restore an update, -10% in busy play), though the simulator's line
-  clock showed it held. The commit's time to the debt and a window over the copy alone fixed it (-0.7% over 120
-  updates). Cause in JNext not established.
-- [local: Renegade III pace] The game's enemies follow interrupt timing: with R and the clock frozen in both builds,
-  the enemies' active flags part within 13-39 updates (the player's state up to 180), so update-locked runs compare
-  different fights after that. The interrupt routine's pushes land in the draw list ($8E00-$8E6F) while the game's
-  SP is there: a plausible cause, not followed up. Probe pairs (the hook against the original's copy plus restore, same
-  game state, early updates) set the target.
-- [local: JNext card] The plain cspect card left JNext without a warm start ("config mode still set", every run from
-  frame 0, inputs offset); cspect-next-1gb-fixed.img warm-starts (frame 500).
-- [local: Renegade III printer buffer] The text routine reads $5B00-$5BFF; the auto run's ROM-path audit flagged it and
-  keep_printer_buffer puts it back after NEXLOAD.
-- [local: Renegade III draw list] The draw list is 112 bytes placed by depth ($8E00 up for the draw, $8E6F down for the
-  restore); a 64-byte walk missed every figure and the figure model check caught it at once.
+- [card patch.runtime-colour-map §Failure lookup] [kb lesson.7ffd-write-maps-rom-over-slot-1: Renegade III's pen pages]
+  The interrupt routine writes 7FFD every frame, putting the ROM back in slots 0-1: a converter that mapped its pen
+  page once per page passed all three recordings (the lockstep verifier never interrupts a hook) and would have read
+  pens from the ROM. Now: map for every pair, copy, read back a check byte, copy again on a mismatch; a unit case
+  injects the 7FFD writes every 13th converter instruction (observed: 105 and 284 copies made again; control caught).
+- [local: Renegade III DI] A DI around the pen copy came with a 40.5 ms interrupt gap in JNext, but 1.0 and even the
+  original show the same gap at other seeds: the meter's (observed). The check byte keeps interrupts on anyway.
+- [local: Renegade III guarded output] The Enhanced set adds pen banks, which the acceptance check's guard report does
+  not expect (it stopped after both checks passed): the guard takes 1.0; the Enhanced unit cases check both ways.
+- [local: Renegade III Enhanced] Pens per (mask, graphic) pair in pages by zone and 4K paint every figure the game can
+  draw with no figure list at run time; the conversion costs about twice 1.0's, inside the copy's window (simulated
+  copy time equal in both sets) once the debt is read every tile (a commit can now pass a frame: +7.5% to +3.6%, seed 1).
+- [local: Renegade III Start in Egypt] Only zone 0's loader path resets the stream pointer, so 1.0's cheat loaded zone
+  0's graphics as zone 1's (an empty play area, seen in OverSpec; 1.0's play test had not checked it). A trainer may
+  carry code: a helper in the hook page's free space; a unit case runs the game's loader with and without it.
+- [local: Renegade III zones] Each zone's graphics come from one stream (banks 1, 3, 4, 6) in zone order: the build
+  and the identity need no recording.
+- [local: Renegade III ULA] Running the game's restore before its copy leaves the buffer scenery-only: no shadow
+  buffer, memory as the original's; the loop top then loads the registers and M1 count it left (R exact).
+- [local: Renegade III pace window] Hold / resume around the early restore inside the window did not keep it out in
+  JNext (-10% busy); the commit's time to the debt and a window over the copy alone did (-0.7%, seed 1).
+- [local: Renegade III pace] The enemies follow interrupt timing: with R and the clock frozen, runs part within 40-400
+  updates and the meter swings -17% to +7% per seed in both sets; compare sets over the same play.
+- [local: JNext card] The plain cspect card gives no warm start; cspect-next-1gb-fixed.img does (frame 500).
+- [local: Renegade III printer buffer] The text routine reads $5B00-$5BFF: keep_printer_buffer puts it back.
+- [local: Renegade III draw list] The draw list is 112 bytes ($8E00 up, $8E6F down); a 64-byte walk missed figures.
 
 ## Friction
 
-- reuse: [local: Next model] renegade_3_verify's MMU, alt ROM and sprite-port model follows impossamole_verify's; a
-  line clock was added so the pace window's waits end in the simulator.
-- retries: [local: the pace target] about twenty JNext runs: no window (-58%), the held restore (-10%), targets 6,700-7,200
-  by update-locked runs and probe pairs.
-- environment: [local: JNext card] the plain cspect card gives no warm start; the -fixed card does (Lessons).
-- hand-rolled: [local: probe-pair timing] two `nexclash.pace` runs of the plain build, probes at $87AD and $87B0, give
-  the copy's time per update (run folder tools/).
-- scratch: [local: run folder] ~/Dev_Projects/NextTang-evidence/2026-11-30-renegade3 (probes, recordings, captures).
+- reuse: [local: Renegade III 1.1] Cabal 1.1's pattern (the same hooks with a switch, a paint module, recolour both
+  ways, a parallel auto) carried over; the painting's own identity and key scheme kept; 1.0's verifier model reused.
+- retries: [local: Renegade III pen copy] three converters (once per page, DI, the check byte) and the debt tick; the
+  stamp was started three times before the code was final.
+- environment: [local: temp quota and cache] the shared /tmp quota ran out (other sessions' files): TMPDIR and the JNext
+  runs moved to ~/Dev_Projects/NextTang-evidence/2026-11-30-renegade3-enhanced; a second stamp of unchanged builds hit
+  the ROM-path cache in ~/.cache, an undeclared input to the stamp's audit: NEXCLASH_ROM_PATHS_CACHE=off.
+- hand-rolled: [local: scene captures from the verifier] the build's ULA and sprite layer at chosen frames, both sets
+  side by side, to judge the colours at game size.
+- scratch: [local: run folders] 1.1: fixture builds, pace, flicker and soak, the NXC with 64 selections, OverSpec, in
+  the run folder above and the session scratch; 1.0: ~/Dev_Projects/NextTang-evidence/2026-11-30-renegade3.
 
 ## Technique use
 
+- patch.runtime-colour-map: used: 1.1's pens per graphics pair in pages by zone and 4K, applied as each pattern is
+  built; amended (the 7FFD hazard and the check byte).
 - patch.pace-limiter: helped: one window over the commit and the copy, the early restore held out of it.
 - patch.preserve-r: helped: every hook's R compared; the restore's M1s measured and handed on.
 - patch.restore-speed: helped: the restore and the wait run at the latched speed.
@@ -195,6 +255,12 @@ original; each cheat.
 - verify.update-locked-pace: used: lockstep for about 40 updates only (Lessons), so the target came from probe timing.
 
 ## Stage log
+
+- 2026-11-30, version 1.1 (stages 2-4), about six hours, roughly 330 tool calls, no owner rounds. Enhanced colours from
+  the owner's approved painting: the paint module, the work-page converter, recolour both ways, the colour model in the
+  verifier, three converters (the 7FFD hazard, then the check byte), the debt tick per tile; both sets verified and
+  stamped; JNext pace (12 seeds a set), flicker and soak; Start in Egypt fixed; the NXC with 64 selections, OverSpec from
+  its menu, the 1.1 test copy. No source refresh: branch renegade3-dd2-enhanced from main c22b2b5a (no Git writes).
 
 - 2026-11-30, stages 1 to 3, about six hours, roughly 300 tool calls, no owner rounds. New engine (restore moved before
   the copy), two machine-played recordings, seven cheats, JNext pace, the .nxc and the test copy, verify and stamp. No

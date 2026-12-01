@@ -14,10 +14,10 @@
 ; - the seven stores of the masked draw, LD (IY+d),A (0x77), become loads of the same address (0x7E: the same
 ;   T-states and memory contention): the composites keep the scenery, so the ULA never shows a figure;
 ; - at the draw's entry, after its DI (0xA427 aligned, 0xA5EA shifted; the displaced LD (nn),SP replayed), the
-;   hook records the figure: which of its cells the copier will show (dirty == the cell's index), its colour (the
-;   ink of the shown cell at its centre) and its 32 x 32 4-bit pattern set, built from the game's graphics and
-;   mask with the cells not shown cleared, uploaded into the half of pattern RAM not on show (skipped when that
-;   half already holds the same image);
+;   hook records the figure: which of its cells the copier will show (dirty == the cell's index), its colour (its
+;   kind's: a table by graphics address) and its 32 x 32 4-bit pattern set, built from the game's graphics and
+;   mask (the Enhanced set: the painting's colours) with the cells not shown cleared, uploaded into the half of
+;   pattern RAM not on show (skipped when that half already holds the same image);
 ;   the first figure of an update (index 2) drops the records of the last;
 ; - at the copier's entry (0xA267, 0xA83E; the displaced LD A,0xFF / LD (0x6F00),A replayed) the commit shows the
 ;   figures recorded since the last 0xA267 copy (object i = sprites 4i..4i+3: later objects on top) and hides the
@@ -34,6 +34,14 @@
         DEVICE ZXSPECTRUMNEXT
 
 HP      EQU 26                  ; state page, MMU slot 6 while a hook runs
+OVPAGE  EQU 28                  ; 2 pages (bank 14): the painting's override tables (the Enhanced set; empty by default)
+IMGPAGE EQU 30                  ; 7 pages (banks 15-18): the Enhanced images of the 54 graphics slots, both mirrors
+NIMG    EQU 54                  ; (entry 2 x kind + mirror, 512 bytes each, 16 a page; empty by default)
+NKIND   EQU 56                  ; the kind table: 54 graphics slots from 0x8401 (126 bytes apart), 0x6A80, 0x7080
+V_KIX   EQU 0xC0F0              ; kind: the figure's entry in the kind table (0xFF: none)
+V_PX    EQU 0xC0F1              ; paint: the entry's first pixel (column x 8)
+V_NIB   EQU 0xC0F2              ; paint: the pixel's colour
+V_PEN   EQU 0xC0F3              ; paint: the kind's pen (the Enhanced set's body colour)
 GP6     EQU 0                   ; the game's page at slot 6 (bank 0 low)
 NOBJ    EQU 12
 
@@ -72,7 +80,6 @@ V_DROPR EQU 0xC02D              ; commit: 1 = drop the records after (0xA267)
 V_DC    EQU 0xC02E              ; (2) shift: dirty-map change
 V_DY    EQU 0xC030              ; (2) shift: y change
 V_SHIFT EQU 0xC034              ; derive: 1 = after a shift
-V_TILEC EQU 0xC039              ; colour: 1 = from the tile's attribute
 V_MASK  EQU 0xC03A              ; (2) the current cell's bit
 V_SHOWN EQU 0xC03C              ; the half the last commit showed
 OBJ     EQU 0xC100              ; NOBJ x 16: +0 flags (bit 0 recorded, bit 1 shown), +1 X lo, +2 X8, +3 Y lo, +4 Y8,
@@ -489,17 +496,11 @@ derive: ld (V_SHIFT),a
         jr z,.new               ; a draw
         ld a,(hl)
         cp 3
-        jr z,.sh                ; shown before the shift: its colour kept
-        ld a,1                  ; recorded, not shown: a shift can bring its composites onto the screen; its colour
-        ld (V_TILEC),a          ; then from the tiles' attributes (0x7900 + tile), which the room copy will paint
+        jr z,.sh                ; shown before the shift: kept
 .new:   ld (hl),1               ; recorded, not shown (yet)
         push hl
         call colour             ; A = palette bank, HL = check cell, C = its index; CF = nothing shown
         pop de
-        push af
-        xor a
-        ld (V_TILEC),a
-        pop af
         ret c
         ex de,hl                ; HL = entry, DE = check cell
         inc l
@@ -585,7 +586,7 @@ derive: ld (V_SHIFT),a
 .mz:    ld (hl),a               ; key 0: never matches
         inc l
         djnz .mz
-.bld:   call build
+.bld:   call paint              ; the image: built (the Enhanced set: its painted image, or built and painted)
         ld a,(V_CLIP)
         or a
         call nz,clip
@@ -684,8 +685,8 @@ slotkey: ld a,(V_HALF)
         ld h,a
         ret
 
-; colour: the palette bank (ink + 8 x bright) of the shown cell holding the figure's centre, else of the first
-; shown cell -> A, HL = that cell's dirty address, C = its index; CF set = no cell shown
+; colour: the check cell (the shown cell holding the figure's centre, else the first shown cell) -> HL = its dirty
+; address, C = its index; A = the figure kind's palette bank (kind); CF set = no cell shown
 colour: ld a,(V_X)
         and 7
         add a,12
@@ -763,30 +764,40 @@ colour: ld a,(V_X)
         ld d,0
         ld hl,(V_BASE)
         add hl,de
-        ; attribute = 0x5800 + dirty - 0x6C00, or the tile's (0x7900 + the tile at dirty - 0x600)
         push hl
-        ld a,(V_TILEC)
-        or a
-        jr nz,.tile
-        ld de,0x10000-0x1400
-        add hl,de
-        ld b,(hl)
-        jr .att
-.tile:  ld de,0x10000-0x600
-        add hl,de
-        ld e,(hl)
-        ld d,0x79
-        ld a,(de)
-        ld b,a
-.att:   pop hl
-        ld a,b
-        and 7
-        bit 6,b
-        jr z,.nb
-        or 8
-.nb:    pop bc                  ; B = the index
+        call kind               ; A = the figure kind's palette bank
+        pop hl
+        pop bc                  ; B = the index
         ld c,b
         or a                    ; CF clear
+        ret
+
+; kind: A = the palette bank of the figure's kind (V_G in the kind table: kindtab, written by rick_dangerous.py from
+; docs/profiles/rick_dangerous_kinds.json), the fallback bank 15 for graphics it does not name; V_KIX = the entry
+; (0xFF: none). BC, DE, HL lost.
+kind:   ld de,(V_G)
+        ld hl,kindtab
+        ld b,NKIND
+        ld c,0
+.k:     ld a,(hl)
+        inc hl
+        cp e
+        jr nz,.n1
+        ld a,(hl)
+        cp d
+        jr z,.hit
+.n1:    inc hl
+        inc hl
+        inc c
+        djnz .k
+        ld a,0xFF
+        ld (V_KIX),a
+        ld a,15
+        ret
+.hit:   ld a,c
+        ld (V_KIX),a
+        inc hl
+        ld a,(hl)
         ret
 
 ; build: BUF rows 0-20, x 0-23 from the graphics (the rest of BUF stays zero)
@@ -1212,6 +1223,203 @@ spr:    push af
         out (c),a
         ret
 
+; paint: the figure's whole image into BUF (before clipping). The default build (the OVPAGE flag 0): built. The
+; Enhanced set: a graphics slot's image is copied in from IMGPAGE (painted by rick_dangerous.py as below); graphics in
+; RAM are built, then painted: each body pixel (nibble 2 or 3) takes the kind's pen (OVPAGE: the pen of each bank),
+; then each painted pixel of its kind entry (OVPAGE's index and lists) its colour, mirrored with the image. Interrupts
+; are off in every hook here, so MMU slot 0 may hold a table page. A, BC, DE, HL lost.
+paint:  nextreg 0x50,OVPAGE
+        ld a,(0)
+        or a
+        jr nz,.enh
+        nextreg 0x50,0xFF
+        jp build                ; the default build
+.enh:   call kind               ; A = bank, V_KIX = the kind entry
+        ld b,a
+        ld a,(V_KIX)
+        cp NIMG
+        jr nc,.raw              ; graphics in RAM, or no kind: built, then painted
+        add a,a
+        ld c,a
+        ld a,(V_MIR)
+        or c                    ; the entry: 2 x kind + mirror
+        ld c,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        add a,IMGPAGE
+        nextreg 0x50,a
+        ld a,c
+        and 15
+        add a,a
+        ld h,a
+        ld l,0                  ; HL = its 512 bytes at MMU slot 0
+        ld de,BUF
+        ld bc,512
+        ldir
+        jp .out
+.raw:   push bc
+        call build
+        pop af                  ; the bank
+        inc a
+        ld l,a
+        ld h,0
+        ld a,(hl)               ; the bank's pen
+        ld (V_PEN),a
+        ld l,a
+        rlca
+        rlca
+        rlca
+        rlca
+        ld h,a                  ; H = pen x 16, L = pen
+        ld c,0
+.row:   call rowptr
+        ld b,12
+.byte:  ld a,(de)
+        and 0xE0
+        cp 0x20
+        jr nz,.hn               ; the high nibble is not 2 or 3
+        ld a,(de)
+        and 0x0F
+        or h
+        ld (de),a
+.hn:    ld a,(de)
+        and 0x0E
+        cp 0x02
+        jr nz,.ln
+        ld a,(de)
+        and 0xF0
+        or l
+        ld (de),a
+.ln:    inc e
+        ld a,b
+        cp 5
+        jr nz,.bn
+        ld a,e
+        add a,0x80-8            ; after the 8 bytes of P0 / P2: the 4 of P1 / P3
+        ld e,a
+.bn:    djnz .byte
+        inc c
+        ld a,c
+        cp 21
+        jr nz,.row
+        ld a,(V_KIX)            ; the index entry: 32 + 3 x kind
+        cp 0xFF
+        jp z,.out
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        ld de,32
+        add hl,de
+        ld a,(hl)
+        cp 0xFF
+        jp z,.out               ; nothing painted
+        add a,OVPAGE
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        nextreg 0x50,a          ; the list's page
+        ex de,hl
+        ld b,(hl)               ; entries: row x 4 + column, then 8 pixels' colours (4 bytes, high nibble first)
+        inc hl
+.ent:   push bc
+        ld a,(hl)
+        inc hl
+        ld c,a
+        srl c
+        srl c                   ; C = row
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        ld (V_PX),a
+        call rowptr             ; DE = BUF row C
+        ld b,0                  ; pixel
+.px:    ld a,b
+        srl a
+        push hl
+        add hl,a
+        ld a,(hl)
+        pop hl
+        bit 0,b
+        jr nz,.lo
+        rrca
+        rrca
+        rrca
+        rrca
+.lo:    and 15
+        jr z,.nx                ; not painted
+        ld (V_NIB),a
+        ld a,(V_PX)
+        add a,b                 ; x
+        ld c,a
+        ld a,(V_MIR)
+        or a
+        ld a,c
+        jr z,.nm
+        neg
+        add a,23                ; mirrored: 23 - x
+.nm:    push de
+        ld c,a
+        srl a
+        cp 8
+        jr c,.p0
+        add a,0x78              ; x 16-23: P1 / P3
+.p0:    add a,e
+        ld e,a
+        ld a,(V_NIB)
+        bit 0,c
+        jr nz,.odd
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a
+        ld a,(de)
+        and 0x0F
+        or c
+        jr .wr
+.odd:   ld c,a
+        ld a,(de)
+        and 0xF0
+        or c
+.wr:    ld (de),a
+        pop de
+.nx:    inc b
+        ld a,b
+        cp 8
+        jr nz,.px
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        pop bc
+        djnz .ent
+.out:   nextreg 0x50,0xFF
+        ret
+
+; rowptr: C = row (0-20) -> DE = BUF + (row >= 16) * 0x100 + (row AND 15) * 8. A lost.
+rowptr: ld a,c
+        ld d,high BUF
+        cp 16
+        jr c,.lo
+        inc d
+.lo:    and 15
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ret
+
+; the kind table: NKIND x (graphics address, palette bank), written by rick_dangerous.py
+kindtab: ds 3*NKIND
+
 rom_end:
         ASSERT rom_end <= 0x3D00
         SAVEBIN "rd_rom.bin", rom_start, rom_end - rom_start
@@ -1220,21 +1428,12 @@ rom_end:
         ORG 0xD000
 setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
-        ld hl,spec
-        ld d,16
-.pb:    xor a
-        nextreg 0x41,a          ; index 16n: transparent
-        nextreg 0x41,a          ; 16n + 1: the black line
-        ld a,(hl)
-        inc hl
-        nextreg 0x41,a          ; 16n + 2, 16n + 3: Spectrum colour n
+        ld hl,pal
+        ld b,0
+.pb:    ld a,(hl)               ; 16 banks x 16 (the default: transparent, the black line, the kind's colour twice;
+        inc hl                  ; the Enhanced set: the painting's palette of each bank's group)
         nextreg 0x41,a
-        xor a
-        ld b,12
-.pz:    nextreg 0x41,a
-        djnz .pz
-        dec d
-        jr nz,.pb
+        djnz .pb
         nextreg 0x4B,0          ; 4-bit index 0 transparent
         nextreg 0x1C,2          ; sprite clip window: the whole screen
         nextreg 0x19,0
@@ -1265,6 +1464,6 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         jr nz,.cs
         nextreg 0x15,0x01       ; sprites on, over the ULA, sprite 127 on top
         ret
-spec:   db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6, 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+pal:    ds 256                  ; 16 banks x 16 RRRGGGBB colours, written by rick_dangerous.py
 setup_end:
         SAVEBIN "rd_setup.bin", setup, setup_end - setup

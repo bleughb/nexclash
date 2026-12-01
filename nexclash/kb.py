@@ -196,7 +196,7 @@ def main(argv=None):
     h_.add_argument('words', nargs='+')
     sub.add_parser('list')
     s_ = sub.add_parser('seed')
-    s_.add_argument('--reference', default=os.environ.get('NEXCLASH_REFERENCE') or os.path.join(ROOT, '..', 'specnext', 'reference'))
+    s_.add_argument('--reference', default=None)    # None: nexclash/common.reference_dir()
     s_.add_argument('--stop', type=int, default=3000)
     s_.add_argument('--only', action='append')
     a = ap.parse_args(argv)
@@ -233,7 +233,8 @@ def main(argv=None):
         out = hw(a.words)
         print('\n'.join(out[:40]) if out else 'kb: nothing in docs/kb/hardware.json for %s' % ' '.join(a.words))
     elif a.cmd == 'seed':
-        done, skipped = seed(a.reference, a.stop, a.only, log=lambda m: print(m, flush=True))
+        from . import common
+        done, skipped = seed(a.reference or common.reference_dir(), a.stop, a.only, log=lambda m: print(m, flush=True))
         for k, v in skipped.items():
             print('skipped %s: %s' % (k, v))
         print('kb: seeded %d, skipped %d' % (len(done), len(skipped)))
