@@ -19,7 +19,7 @@
                       "overlay sprites and Layer 2 switch together (patch.display-atomic-switch)"]},
   "owns": {"mmu_slots": "param", "next_pages": "param", "sprite_ids": "param", "pattern_slots": "param",
            "vectors": ["im2"], "speed": "28MHz-inside-hook"},
-  "examples": ["castle_master"],
+  "examples": ["castle_master", "super_tank_simulator"],
   "sources": ["specnext reference/castle_master/build: cm12_cmr.asm (renderer), cm12_glue.asm (hooks, switch, overlays), m2_build.py, timing_map.md"]
 }
 ```

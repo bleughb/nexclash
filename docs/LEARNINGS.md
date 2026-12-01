@@ -815,9 +815,10 @@ Grouped by question; add a new lesson to its group.
   from the same state) plus a negative control that must fail.
 - Unit tests must include a negative control (e.g. a broken nibble table) or they prove nothing.
   Restoring a captured hook-page state must copy the RUN-TIME byte ranges only (vars, cache keys,
-  sprite table) - Smash TV's first unit run copied the whole state area, which put the correct
-  colour table back over the negative control's broken one: 5 of 6 'not detected'. With cache keys
-  copied, carry the pattern RAM too, or every cache hit shows an empty sprite.
+  sprite table), never tables or code: Smash TV's whole state area put the good colour table back
+  over the negative's broken one (5 of 6 missed), Super Tank Simulator's the good hook code (3
+  of 8). With cache keys copied, carry the pattern RAM too, or every cache hit shows an empty
+  sprite.
 - Pattern cache key = everything the patterns depend on, compared in FULL (Rainbow: IX, start row,
   AF' carry, the whole graphics stream): a content key cannot go stale when graphics are rewritten
   at the same address. Keep running the plotter once on a hit: the register state it leaves is

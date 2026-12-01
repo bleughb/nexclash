@@ -3237,7 +3237,8 @@
     "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
     "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
     "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
-    "option_level2": "89325a0687863f61889a30f271d54065"
+    "option_level2": "89325a0687863f61889a30f271d54065",
+    "option_painted": "82367ab1d641e8bd9922478e64898257"
    },
    "proof": "differential",
    "variants": [
@@ -3254,7 +3255,8 @@
       "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
       "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
       "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
-      "option_level2": "89325a0687863f61889a30f271d54065"
+      "option_level2": "89325a0687863f61889a30f271d54065",
+      "option_painted": "82367ab1d641e8bd9922478e64898257"
      }
     }
    ]
