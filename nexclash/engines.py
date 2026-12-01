@@ -165,6 +165,7 @@ ENGINES = [
     ('r_type', 'is_r_type', None),                                        # R-Type (128K): Layer 2 scroll, sprites, glide, intro (not verified)
     ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
     ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
+    ('skool_daze', 'is_skool_daze', None),                                # Skool Daze (48K): the Skool engine, characters as sprites
 ]
 
 
