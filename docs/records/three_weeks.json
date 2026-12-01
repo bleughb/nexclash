@@ -172,7 +172,7 @@
   "next": "hardware round; ported from Jon Attree's .nxc work, 2026-11-04",
   "evidence": {
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.3 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

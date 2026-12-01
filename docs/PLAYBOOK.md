@@ -273,8 +273,9 @@ converter, stub, hooks and memory, one visible feature from live data, full per-
 and freshness apart (publication rate, longest miss run, maximum display age). Hardware test early, after boot, hook and
 headless JNext checks (nexclash/jnext.py, set up at intake); waiting blocks nothing else. A visible compromise
 (dropped updates) needs the user's agreement once demonstrated.
-Report status.evidence in the record: functional / integration / timing / display / hardware, each at level host, assembled,
-integrated or hardware, with artifact, inputs and environment; absent reads not assessed (legacy records unchanged).
+Report status.evidence: functional / integration / timing / display at host, assembled, integrated or
+hardware; hardware (the play test) at not played, played in emulator or played on hardware; with artifact, inputs and
+environment; absent reads not assessed (legacy unchanged).
 Stage 2 ends: intended functionality integrated, quick runs PASS (counters in games/<game>.md), the evidence record written
 (step 7), committed; the Next session block (stage 3). Component tests alone do not end it for an unknown engine.
 

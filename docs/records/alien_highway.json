@@ -122,7 +122,7 @@
     "scope": "OverSpec native scanout and all 53,962 recorded boundaries, plus 326 JNext frames. Forced CPU also passed the full recording. Removing only the copy-entry hide reproduces stale pixels."
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
