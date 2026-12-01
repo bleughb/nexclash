@@ -456,9 +456,11 @@
    "game": "Bubble Bobble",
    "doc": "bubble_bobble.md",
    "nex": {
-    "plain": "48f83ad6a0ee252b8379fb84c261af10",
-    "sprites": "4840202a39f507bd69176c569350226f",
-    "loading": "2a7d685489c031ed7a265ebbf9e681f9"
+    "plain": "0361edf3c8f7aa408467518718480f83",
+    "sprites": "0f4dcf22361129e9dd1182580b9c8f10",
+    "loading": "79d5b6cb8c55265870fa007ea978ae03",
+    "enhanced": "a01ec8fe93514ec4ddada25a4903d147",
+    "enhanced_loading": "63ed4c10fe92bb59eca2e7a31747f551"
    },
    "proof": "differential",
    "variants": [
@@ -469,9 +471,11 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "48f83ad6a0ee252b8379fb84c261af10",
-      "sprites": "4840202a39f507bd69176c569350226f",
-      "loading": "2a7d685489c031ed7a265ebbf9e681f9"
+      "plain": "0361edf3c8f7aa408467518718480f83",
+      "sprites": "0f4dcf22361129e9dd1182580b9c8f10",
+      "loading": "79d5b6cb8c55265870fa007ea978ae03",
+      "enhanced": "a01ec8fe93514ec4ddada25a4903d147",
+      "enhanced_loading": "63ed4c10fe92bb59eca2e7a31747f551"
      }
     }
    ]

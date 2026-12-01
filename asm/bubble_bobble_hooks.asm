@@ -16,18 +16,36 @@
 ; clip window (y 16-191).
 ; Memory: code in the alt ROM image 1 from 0x2000 (the game never runs ROM code; the font at 0x3D00 stays); state,
 ; tables and the hook stack in Next page HP at MMU slot 0 while a hook runs (interrupts are off in every hook that maps
-; it). Pattern slots 0-39: the cache, one 256-byte slot an entry (N6 = 0 columns 0-15, N6 = 1 columns 16-23).
+; it). Pattern slots 0-25: the cache, one 256-byte slot an entry (N6 = 0 columns 0-15, N6 = 1 columns 16-23).
+;
+; Enhanced colours (V_MODE 1, the owner's painting): a draw looks up its image in the directory (by copy address, draw
+; mode, variant and, for copies the game rewrites, its bytes) and a miss copies the painted patterns from the store
+; (Next pages from SPAGE, mapped at MMU slot 2 for the copy: the ULA reads bank 5 directly) instead of converting.
+;
+; Paths B (objects), C (OR figures) and E (32 x 32 items, the boss) run in the main loop with interrupts ON: those
+; hooks map nothing, use no stack and write sprite attributes only through NEXTREG 0x34-0x39 / 0x75-0x79 (an index of
+; their own: port 0x303B, which the handler's hooks use, is separate). Their images are resident (pattern slots 26-63,
+; uploaded by the set-up). Registers they use are the ones the routine sets before it reads them (dead at the site;
+; the verify compares them at the routine's return). R is kept as the original's (taken at a fixed point at entry).
 
         DEVICE ZXSPECTRUMNEXT
 
 HP      EQU 26                  ; hook page, MMU slot 0 while a hook runs (bank 13 low)
-NENT    EQU 40                  ; cache entries = pattern slots 0..NENT-1
+NENT    EQU 26                  ; cache entries = pattern slots 0..NENT-1
 SPR_A   EQU 64                  ; path A figure f: sprites SPR_A + 2f, + 2f + 1
 NFIG    EQU 22                  ; figures: structs 0xFD80 + 10k (k 0-8), 0xFED8 + 10j (j 0-11), 37456
 BUB     EQU 1                   ; palette banks of the players (nexclash/bubble_bobble.py KINDS)
 BOB     EQU 2
 DEAD    EQU 12                  ; palette bank of the OR plot over an enemy (path D)
 FLAG    EQU 0x7F                ; NextReg 0x7F (user register 0): hide-all request from the main loop
+FALLBACK EQU 15                 ; Enhanced: palette bank of a draw with no painted image (1 black, 2 white)
+SPAGE   EQU 30                  ; first store page of the Enhanced images (nexclash/bubble_bobble.py STORE)
+RPAGE   EQU 28                  ; the resident patterns (slots 26-63) in pages 28 and 29
+RES_SLOT EQU 26
+N_BT    EQU 28                  ; B table entries
+NML     EQU 41                  ; main-loop sprites: B 0-31 (the object's index), C 32-36, E 37-40
+CSPR0   EQU 32
+ESPR    EQU 37
 
 ; ---- hook page at 0x0000 (built by nexclash/bubble_bobble.py; zero = start state) ----
 V_SP    EQU 0x0000              ; (2) the game's SP while a hook runs
@@ -44,6 +62,11 @@ V_ENT   EQU 0x0010              ; entry chosen
 V_MUT   EQU 0x0011              ; 1 = the copy may change (no key kept)
 V_CNT   EQU 0x0012              ; (2) diagnostics: misses
 V_UNK   EQU 0x0014              ; (2) diagnostics: draws of an unknown struct
+V_MODE  EQU 0x0016              ; 0 one colour a kind, 1 Enhanced colours
+V_VAR   EQU 0x0017              ; the draw's variant (A: 1 Bob, else 0; A': the round's selector 32270; D: 0)
+V_REC   EQU 0x0018              ; (2) Enhanced: the record found
+V_ENH   EQU 0x001A              ; 1 = the entry is filled from the store
+V_UNP   EQU 0x001B              ; (2) diagnostics: Enhanced draws with no painted image
 PALMAG  EQU 0x0020              ; "BBPAL" + version: recolour finds the page by it
 PAL     EQU 0x0100              ; 256: sprite palette 0 (16 banks of 16), copied by the set-up
 FIDX    EQU 0x0200              ; 256: (IY - 0xFD80) / 2 -> figure, 0xFF none
@@ -59,6 +82,9 @@ KHHI    EQU 0x0600              ; 256: its high byte (0: no kind)
 KHB     EQU 0x0A00              ; 256: its palette bank << 4
 MUTT    EQU 0x0700              ; mutable copy ranges: (lo lo, lo hi, hi lo, hi hi) ... 0 0 ends
 CONV    EQU 0x0800              ; 512: (mask nibble << 4 | data nibble) -> pattern bytes (CONV + i, CONV + 256 + i)
+BUCKET  EQU 0x0B00              ; 256 x 2: Enhanced directory heads by (copy >> 4) AND 255
+; records from 0x0D00, 12 bytes: copy (2), mode, variant (0xFF any), store page, store offset / 128, bank << 4,
+; check length, check bytes (2), next record (2; 0 ends)
 HSTK    EQU 0x1F00              ; hook stack top (0x1E00-0x1EFF)
 
         INCLUDE "lib/hlib_speed.asm"     ; macros only
@@ -152,17 +178,28 @@ e_isr:  HOOK_IN
         jp 36213
 
 ; ---- main-loop hide requests (interrupts on: no memory, no stack) ----
-; The original runs 1 M1 (LD HL,nn); the hook JP 1 + NEXTREG 2 + LD HL,nn 1 + JP 1 = 5, so 124 NOPs bring R
-; round (5 + 124 = 129 = 1 mod 128).
+; The path A sprites: a request in NextReg 0x7F (e_isr carries it out); the main-loop sprites 0-40 hidden here. The
+; original runs 1 M1 (LD HL,nn); the hook: JP 1, NEXTREG 2, LD HL 1, JP 1, NEXTREG 2, 41 x NEXTREG 82, the pad, JP (HL)
+; 1, LD HL 1, JP 1 = 92 + ML_PAD = 129 = 1 mod 128.
+ML_PAD  EQU 37
 e_round:
         nextreg FLAG,1
-        ld hl,38403
-        DS 124,0
-        jp 32542
-
+        ld hl,t_round
+        jp hide_ml
 e_cls:  nextreg FLAG,1
-        ld hl,16384
-        DS 124,0
+        ld hl,t_cls
+        jp hide_ml
+hide_ml:
+        nextreg 0x34,0
+        REPT NML
+        nextreg 0x78,0
+        ENDR
+        DS ML_PAD,0
+        jp (hl)
+t_round:
+        ld hl,38403
+        jp 32542
+t_cls:  ld hl,16384
         jp 38894
 
 ; ---- fig_of: IY -> A = figure (carry clear), or carry set when IY is not a known struct ----
@@ -277,6 +314,11 @@ draw_fig:
         call fig_of
         ret c
         ld (V_F),a
+        cp 1
+        ld a,0
+        jr nz,.v0
+        inc a                   ; Bob
+.v0:    ld (V_VAR),a
         ld l,(iy+0)
         ld h,(iy+1)
         call kind_of            ; A = palette bank << 4
@@ -318,7 +360,8 @@ draw_fig:
         add a,32
         ld (V_Y),a
 ; show: figure V_F shows the copy V_KEY (V_W: 2 masked 16, 3 masked 24, 4 data 24 zigzag, 5 data 16) at V_X, V_Y in V_PAL
-show:   call entry_get          ; A = entry (pattern slot), uploaded if new
+show:   call enh_pick
+        call entry_get          ; A = entry (pattern slot), uploaded if new
         ld (V_ENT),a
         ; the figure's old entry released, the new one held
         ld a,(V_F)
@@ -393,6 +436,8 @@ wide_fig:
         call fig_of
         ret c
         ld (V_F),a
+        ld a,(32270)            ; the round's bubble selector (the letter / element in 0xD380)
+        ld (V_VAR),a
         ld a,(iy+9)
         cp 1
         jr nz,.w2
@@ -432,6 +477,8 @@ dvar_fig:
         call fig_of
         ret c
         ld (V_F),a
+        xor a
+        ld (V_VAR),a
         ld l,(iy+0)
         ld h,(iy+1)
         ld (V_KEY),hl
@@ -550,8 +597,14 @@ entry_get:
         ld h,high CKW
         ld a,(V_W)
         ld (hl),a
+        ld a,(V_ENH)
+        or a
         ld a,(V_ENT)
-        call convert
+        jr z,.cv
+        call copyimg
+        ld a,(V_ENT)
+        jr .hit
+.cv:    call convert
         ld a,(V_ENT)
         jr .hit
 .hit:   push af
@@ -789,6 +842,547 @@ cpair:   ld d,(hl)
         pop hl
         ret
 
+; ---- enh_pick: Enhanced: the record of V_KEY / V_W / V_VAR -> V_KEY = the record, V_PAL its bank, V_ENH 1; none:
+; the fallback bank (the copy converted, counted). One colour a kind: nothing. ----
+enh_pick:
+        xor a
+        ld (V_ENH),a
+        ld a,(V_MODE)
+        or a
+        ret z
+        call img_find
+        jr c,.none
+        ld (V_REC),hl
+        ld (V_KEY),hl
+        ld de,6
+        add hl,de
+        ld a,(hl)
+        ld (V_PAL),a
+        ld a,1
+        ld (V_ENH),a
+        ret
+.none:  ld a,FALLBACK << 4
+        ld (V_PAL),a
+        ld hl,(V_UNP)
+        inc hl
+        ld (V_UNP),hl
+        ret
+
+; ---- img_find: carry clear and HL = the record of V_KEY / V_W / V_VAR (its check bytes equal to the copy's), or
+; carry set ----
+img_find:
+        ld de,(V_KEY)
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0x0F
+        ld l,a
+        ld a,d
+        rlca
+        rlca
+        rlca
+        rlca
+        and 0xF0
+        or l
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld bc,BUCKET
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+.next:  ld a,h
+        or l
+        scf
+        ret z
+        push hl
+        ld a,(hl)
+        cp e
+        jr nz,.no
+        inc hl
+        ld a,(hl)
+        cp d
+        jr nz,.no
+        inc hl
+        ld a,(V_W)
+        cp (hl)
+        jr nz,.no
+        inc hl
+        ld a,(hl)
+        cp 0xFF
+        jr z,.chk
+        ld a,(V_VAR)
+        cp (hl)
+        jr nz,.no
+.chk:   pop hl
+        push hl
+        ld bc,7
+        add hl,bc
+        ld b,(hl)
+        ld a,b
+        or a
+        jr z,.yes
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push de
+.cmp:   ld a,(de)
+        cp (hl)
+        jr nz,.cno
+        inc de
+        inc hl
+        djnz .cmp
+        pop de
+.yes:   pop hl
+        or a
+        ret
+.cno:   pop de
+.no:    pop hl
+        ld bc,10
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        jr .next
+
+; ---- copyimg: the painted patterns of record V_REC into pattern slot A (128 bytes for V_W 2 / 5, else 256) ----
+copyimg:
+        ld bc,0x303B
+        out (c),a
+        ld hl,(V_REC)
+        ld bc,4
+        add hl,bc
+        ld a,(hl)               ; store page
+        inc hl
+        ld e,(hl)               ; offset / 128
+        nextreg 0x52,a
+        ld l,0
+        ld a,e
+        srl a
+        rr l
+        add a,0x40
+        ld h,a
+        ld a,(V_W)
+        ld b,128
+        cp 2
+        jr z,.n
+        cp 5
+        jr z,.n
+        ld b,0
+.n:     ld c,0x5B
+        otir
+        nextreg 0x52,10
+        ret
+
+; ==== main-loop hooks (interrupts on; no stack, no page; NEXTREG only) ====
+        MACRO MLR_OUT tmp, rsave, delta
+        ld a,rsave
+        add a,delta             ; R: O - m - 3 (R taken 3 M1s after the site; m M1s after LD R,A)
+        and 0x7F
+        ld tmp,a
+        ld a,rsave
+        and 0x80
+        or tmp
+        ld r,a
+        ENDM
+
+; one 16 x 16 sprite (the one NR 0x34 selects) at the cell of x = xsrc, y = ysrc; B = pattern, D = bank << 4.
+; A, F, D lost.
+        MACRO ML_SHOW1 xsrc, ysrc
+        ld a,xsrc
+        and 0xF8
+        add a,32
+        nextreg 0x35,a
+        ld a,d
+        adc a,0
+        nextreg 0x37,a          ; bank, X8
+        ld a,b
+        and 1
+        rrca
+        rrca
+        or 0x80
+        ld d,a                  ; attribute 4: 4-bit, N6
+        ld a,ysrc
+        and 0xF8
+        add a,32
+        nextreg 0x36,a
+        ld a,d
+        adc a,0
+        nextreg 0x39,a          ; Y8
+        ld a,b
+        srl a
+        or 0xC0
+        nextreg 0x38,a          ; visible, 5-byte form, slot
+        ENDM
+
+; ---- path B: an object stored (41670: LD (41740),A after 41666's XOR A / LD (41735),A: one instruction, so a frame
+; boundary never falls inside the displaced code). The object loop's frame: (SP) = 34478, (SP+4) = the entry
+; 38403 + 2i -> sprite i; the image from BTAB by the power-up's type or the food graphic (35075). A = 0 and F as XOR A
+; left them (restored by XOR A at the exit); dead at the site: B, D, E, H, L (41685 sets them before reading). ----
+e_bdraw:
+        ld a,r
+        ld e,a
+        ld hl,0
+        add hl,sp
+        ld a,(hl)
+        cp low 34478
+        jp nz,b_out
+        inc hl
+        ld a,(hl)
+        cp high 34478
+        jp nz,b_out
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,h
+        cp 0x96
+        jp nz,b_out
+        ld a,l
+        sub 3
+        cp 64
+        jp nc,b_out
+        rrca                    ; the object's index 0-31
+        nextreg 0x34,a
+        ld a,(hl)
+        and 15
+        ld d,a                  ; its type
+        ld hl,(35075)
+        ld a,h
+        cp 0x5E
+        jr c,.pu
+        jr nz,.food
+        ld a,l
+        cp 0x40
+        jr c,.pu
+.food:  ld a,l
+        rlca
+        rlca
+        rlca
+        and 7
+        ld b,a
+        ld a,h
+        sub 0x5E
+        add a,a
+        add a,a
+        add a,a
+        add a,b
+        add a,14                ; 16 + (graphic - 0x5E40) / 32
+        jr .idx
+.pu:    ld a,d
+.idx:   cp N_BT
+        jp nc,b_out
+        add a,a
+        add a,a
+        ld l,a
+        ld h,high BTAB
+        ld a,(35075)
+        cp (hl)
+        jp nz,b_out
+        inc l
+        ld a,(35076)
+        cp (hl)
+        jp nz,b_out
+        inc l
+        ld b,(hl)               ; pattern
+        inc l
+        ld d,(hl)               ; bank << 4
+        ML_SHOW1 (35080),(35081)
+b_out:  MLR_OUT d,e,123          ; O 1, m 3
+        xor a
+        ld (41740),a
+        jp 41673
+
+; ---- path C: an OR figure (41685: LD A,(IY+6)); the STORE call from 41673 is e_bdraw's. Sprite by IY (CSPR), image
+; by graphic (CGTAB). Dead: F, B, D, E, H, L. ----
+e_cdraw:
+        ld a,r
+        ld e,a
+        ld a,(41735)
+        or a
+        jp z,c_out              ; STORE mode: path B
+        ld hl,CSPR
+.s:     ld a,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        inc d
+        dec d
+        jp z,c_out
+        cp iyl
+        jr nz,.s
+        ld a,d
+        cp iyh
+        jr nz,.s
+        ld a,b
+        nextreg 0x34,a
+        ld hl,CGTAB
+.g:     ld a,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        inc d
+        dec d
+        jp z,c_out
+        cp (iy+0)
+        jr nz,.gn
+        ld a,d
+        cp (iy+1)
+        jr nz,.gn
+        ld b,(hl)               ; pattern
+        inc hl
+        ld d,(hl)               ; bank << 4
+        ML_SHOW1 (iy+5),(iy+6)
+        jp c_out
+.gn:    inc hl
+        inc hl
+        jr .g
+c_out:  MLR_OUT d,e,124          ; O 2, m 3
+        ld a,(iy+6)
+        jp 41688
+
+; ---- the erase of a 16 x 16 cell figure (41748: LD A,(IY+5)): an object (IY 35075; the object loop's frame, (SP)
+; 34478 -> (SP+4), or the collection's, (SP) 34807 -> (SP+6)) or a C figure (CSPR) hidden. Dead: F, B, C, D, E,
+; H, L. ----
+e_xerase:
+        ld a,r
+        ld e,a
+        ld a,iyh
+        cp high 35075
+        jr nz,.c
+        ld a,iyl
+        cp low 35075
+        jr nz,.c
+        ld hl,0
+        add hl,sp
+        ld a,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        cp low 34478
+        jr nz,.o2
+        ld a,d
+        cp high 34478
+        jp nz,x_out
+        inc hl
+        inc hl
+        jr .ent
+.o2:    cp low 34807
+        jp nz,x_out
+        ld a,d
+        cp high 34807
+        jp nz,x_out
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+.ent:   ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,h
+        cp 0x96
+        jp nz,x_out
+        ld a,l
+        sub 3
+        cp 64
+        jp nc,x_out
+        rrca
+        jr .hide
+.c:     ld hl,CSPR
+.s:     ld a,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        inc d
+        dec d
+        jp z,x_out
+        cp iyl
+        jr nz,.s
+        ld a,d
+        cp iyh
+        jr nz,.s
+        ld a,b
+.hide:  nextreg 0x34,a
+        xor a
+        nextreg 0x38,a          ; attribute 3 = 0: hidden
+x_out:  MLR_OUT d,e,124
+        ld a,(iy+5)
+        jp 41751
+
+; ---- path E: a 32 x 32 blit (43204: LD A,(43065), DE = the source just loaded): the image by source and checksum
+; (ETAB), four sprites at row (43065), column (43227). Dead: F, B, C, H, L; DE kept. ----
+e_edraw:
+        ld a,r
+        ld c,a
+        ld h,d
+        ld l,e
+        ld b,128
+        xor a
+.cs:    add a,(hl)
+        rlca
+        inc hl
+        djnz .cs
+        ld b,a                  ; checksum of the 128 source bytes
+        ld hl,ETAB
+.s:     inc hl
+        ld a,(hl)               ; source high (0 ends)
+        or a
+        jp z,e_out
+        cp d
+        jp nz,.n
+        dec hl
+        ld a,(hl)
+        inc hl
+        cp e
+        jp nz,.n
+        inc hl
+        ld a,(hl)
+        cp b
+        jp nz,.n2
+        inc hl
+        ld b,(hl)               ; first pattern of four
+        inc hl
+        ld h,(hl)               ; bank << 4
+        ld a,ESPR
+        nextreg 0x34,a
+        ld a,(43065)
+        add a,a
+        add a,a
+        add a,a
+        add a,32
+        ld l,a                  ; Y
+        ld a,(43227)
+        add a,a
+        add a,a
+        add a,a
+        add a,32
+        nextreg 0x35,a
+        ld a,h
+        adc a,0
+        nextreg 0x37,a
+        ld a,l
+        nextreg 0x36,a
+        ld a,0x80
+        nextreg 0x39,a
+        ld a,b
+        srl a
+        or 0xC0
+        nextreg 0x78,a          ; top left; then the next sprite
+        ld a,(43227)
+        add a,a
+        add a,a
+        add a,a
+        add a,48
+        nextreg 0x35,a
+        ld a,h
+        adc a,0
+        nextreg 0x37,a
+        ld a,l
+        nextreg 0x36,a
+        ld a,0xC0
+        nextreg 0x39,a
+        ld a,b
+        srl a
+        or 0xC0
+        nextreg 0x78,a          ; top right
+        ld a,(43227)
+        add a,a
+        add a,a
+        add a,a
+        add a,32
+        nextreg 0x35,a
+        ld a,h
+        adc a,0
+        nextreg 0x37,a
+        ld a,l
+        add a,16
+        nextreg 0x36,a
+        ld a,0x80
+        nextreg 0x39,a
+        ld a,b
+        srl a
+        inc a
+        or 0xC0
+        nextreg 0x78,a          ; bottom left
+        ld a,(43227)
+        add a,a
+        add a,a
+        add a,a
+        add a,48
+        nextreg 0x35,a
+        ld a,h
+        adc a,0
+        nextreg 0x37,a
+        ld a,l
+        add a,16
+        nextreg 0x36,a
+        ld a,0xC0
+        nextreg 0x39,a
+        ld a,b
+        srl a
+        inc a
+        or 0xC0
+        nextreg 0x78,a          ; bottom right
+        jp e_out
+.n:     inc hl
+.n2:    inc hl
+        inc hl
+        inc hl
+        jp .s
+e_out:  MLR_OUT b,c,124          ; O 1, m 2
+        ld a,(43065)
+        jp 43207
+
+; ---- path E removed (43482: LD A,(43065), the 4-row restore of the item or the boss): its sprites hidden. Dead:
+; F, B, C, D, E, H, L. ----
+e_eerase:
+        ld a,r
+        ld e,a
+        ld a,ESPR
+        nextreg 0x34,a
+        xor a
+        nextreg 0x78,a
+        nextreg 0x78,a
+        nextreg 0x78,a
+        nextreg 0x78,a
+        MLR_OUT d,e,124
+        ld a,(43065)
+        jp 43485
+
+; ---- path E collected (43474: LD (43065),A with A 0, interrupts off since 43445): the giant item's sprites hidden.
+; No registers, no flags; R by the pad: JP 1 + 5 NEXTREG 10 + the pad + LD 1 + JP 1 = 129 = 1 mod 128. ----
+e_ecoll:
+        nextreg 0x34,ESPR
+        nextreg 0x78,0
+        nextreg 0x78,0
+        nextreg 0x78,0
+        nextreg 0x78,0
+        DS 116,0
+        ld (43065),a
+        jp 43477
+
+; ---- tables (written by nexclash/bubble_bobble.py) ----
+        ALIGN 256
+BTAB:   DS N_BT * 4, 0          ; graphic (2), pattern, bank << 4
+CSPR:   DS 3 * 6, 0             ; IY (2), sprite; high 0 ends
+CGTAB:  DS 4 * 16, 0            ; graphic (2), pattern, bank << 4; high 0 ends
+ETAB:   DS 5 * 9, 0             ; source (2), checksum, first pattern, bank << 4; high 0 ends
+
 rom_end:
         ASSERT rom_end <= 0x3D00
         ASSERT low CKW == low CKLO
@@ -823,6 +1417,22 @@ setup:  nextreg 0x50,HP
         out (c),a
         dec d
         jr nz,.cs
+        ld bc,0x303B            ; the resident patterns (paths B, C, E): slots 26-63 from pages 28, 29
+        ld a,RES_SLOT
+        out (c),a
+        nextreg 0x50,RPAGE
+        ld hl,0
+        ld d,64 - RES_SLOT
+.r:     ld bc,0x005B
+        otir
+        ld a,h
+        cp 0x20
+        jr nz,.r1
+        nextreg 0x50,RPAGE + 1
+        ld h,0
+.r1:    dec d
+        jr nz,.r
+        nextreg 0x50,0xFF
         nextreg FLAG,0
         nextreg 0x15,0x01       ; sprites on, over the ULA, sprite 127 on top
         ret

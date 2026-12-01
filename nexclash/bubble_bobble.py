@@ -1,6 +1,9 @@
-"""Bubble Bobble (Firebird 1987, 128K): the masked figure engine's figures become 4-bit hardware sprites in front of
-the ULA, which keeps every write of the original. Facts, design and results: games/bubble_bobble.md; hooks:
-asm/bubble_bobble_hooks.asm (profile docs/profiles/bubble_bobble.json, `python tools/asm2profile.py bubble_bobble`).
+"""Bubble Bobble (Firebird 1987, 128K): every moving figure becomes 4-bit hardware sprites in front of the ULA, which
+keeps every write of the original: the figure engine's (paths A, A', D, in the interrupt handler) and the main loop's
+objects, OR figures and 32 x 32 items (paths B, C, E, interrupts on). Two looks: one colour a kind (the plain build)
+and the owner's painting (Enhanced colours, nexclash/bubble_bobble_art.py). Facts, design and results:
+games/bubble_bobble.md; hooks: asm/bubble_bobble_hooks.asm (profile docs/profiles/bubble_bobble.json,
+`python tools/asm2profile.py bubble_bobble`).
 
 Verification (verify): the original and the patched machine replay the RZX side by side, one game instruction each;
 hook code runs uncounted, a site's JP counts as the instructions it replaces. After every hook the registers (R
@@ -15,6 +18,7 @@ import json
 import os
 
 from .hooklib import CMP_R
+from . import bubble_bobble_art as ART
 
 RECORD = 'bubble_bobble'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,14 +27,21 @@ CMP = CMP_R
 ALT_PAGE = 24                   # the alt ROM image's 0x2000-0x3FFF copy source (bank 12 low)
 HP = 26                         # the hook page, MMU slot 0 while a hook runs (bank 13 low)
 ROM_ORG = 0x2000
-TAIL_ADDR = 0x6200              # games/bubble_bobble.md "Memory"
-NENT = 40
+TAIL_ADDR = 0x9644              # the stack space below its low-water mark (scan: untouched or write-first in all three recordings)
+NENT = 26
 SPR_A = 64
 NFIG = 22                       # structs 0xFD80 + 10k (k 0-8), 0xFED8 + 10j (j 0-11), 37456
 FLAG = 0x7F
+RPAGE, SPAGE, BPAGE = 28, 30, 37      # store pages: resident patterns (28-29), Enhanced images (30-36), box table (37-39)
+STORE_BANKS = range(14, 20)
+NML = 41                        # main-loop sprites: B 0-31, C 32-36, E 37-40
+N_BT_ = 28                      # B table entries (the asm's N_BT)
+CSPR = ((0x5B00, 32), (0x5B0A, 33), (49246, 34), (0xFDEE, 35), (0xFDF8, 36))     # C structs (IY) -> sprite
+ESPR = 37
 
 # hook page layout (asm)
-V_CNT, V_UNK = 0x0012, 0x0014
+V_CNT, V_UNK, V_MODE, V_UNP = 0x0012, 0x0014, 0x0016, 0x001B
+BUCKET, RECS = 0x0B00, 0x0D00
 PALMAG, PAL, FIDX, FIG = 0x0020, 0x0100, 0x0200, 0x0300
 KHLO, KHHI, MUTT, CONV, KHB = 0x0500, 0x0600, 0x0700, 0x0800, 0x0A00
 MAGIC = b'BBPAL1'
@@ -45,28 +56,54 @@ SITES = {
     47591: ('dd210000', 'e_wide', 47595),      # path A': the wide plotter (slots 34-45): LD IX,0
     41583: ('fd7e06', 'e_dvar', 41586),        # path D: the OR plot over an enemy struct: LD A,(IY+6)
     37235: ('fd215092', 'e_baron', 37239),     # the Baron removed (erase 41748, interrupts off): LD IY,37456
+    41670: ('320ca3', 'e_bdraw', 41673),       # path B: an object stored (main loop): LD (41740),A
+    41685: ('fd7e06', 'e_cdraw', 41688),       # path C: an OR figure (main loop): LD A,(IY+6)
+    41748: ('fd7e05', 'e_xerase', 41751),      # a B object or C figure erased: LD A,(IY+5)
+    43204: ('3a39a8', 'e_edraw', 43207),       # path E: the 32 x 32 blit (main loop): LD A,(43065)
+    43482: ('3a39a8', 'e_eerase', 43485),      # path E removed (the item's or boss's 4-row restore): LD A,(43065)
+    43474: ('3239a8', 'e_ecoll', 43477),       # path E collected (the giant item; interrupts off): LD (43065),A
 }
-MAPPED = {a for a in SITES if a not in (32539, 38891)}     # hooks that map the page: interrupts must be off
+MAIN = (32539, 38891, 41670, 41685, 41748, 43204, 43482, 43474)    # main-loop hooks: interrupts on, no page, no stack
+MAPPED = {a for a in SITES if a not in MAIN}                  # hooks that map the page: interrupts must be off
+# registers a main-loop hook may leave changed: the routine sets them before it reads them (the verify proves it
+# per call: dead_probe; skoolkit indices A 0, F 1, B 2, C 3, D 4, E 5, H 6, L 7
+DEADREGS = {41670: (2, 4, 5, 6, 7), 41685: (1, 2, 4, 5, 6, 7), 41748: (1, 2, 3, 4, 5, 6, 7), 43204: (1, 2, 3, 6, 7),
+        43482: (1, 2, 3, 4, 5, 6, 7)}
 INTERIORS = tuple(a + k for a, (old, _, _) in SITES.items() for k in range(1, len(old) // 2))
 
-# Kinds: palette bank, name, graphics (base addresses as the structs hold them), default colour (8-bit RRRGGGBB).
-# Colours: the arcade's (games/bubble_bobble.md "Colours"); figure 1 (Bob) takes bank 2 for the players' graphics.
+# Kinds (the one-colour look): palette bank, name, graphics (base addresses as the structs hold them), colour (8-bit
+# RRRGGGBB): the most frequent colour other than black of the kind's figures in the owner's painting (the arcade's
+# main colour, owner 2026-11-30); figure 1 (Bob) takes bank 2 for the players' graphics.
 KINDS = [
-    (1, 'Bub', (0xD7C0, 0xD920, 0xDA80, 0xDBE0, 0xDD40, 0xDEA0, 0xC6C0, 0xD300), 0x1C),
-    (2, 'Bob', (), 0x0B),
-    (3, 'Zen-chan', (0x5B80, 0xC100), 0x6F),
-    (4, 'Enemy of round 6', (0xD040, 0xD1A0), 0xFC),
-    (5, 'Enemy of round 10', (0xCD80, 0xCEE0), 0xFF),
-    (6, 'Enemy of round 22', (0xC260,), 0xE3),
-    (7, 'Enemy of round 30', (0xC3C0, 0xC520), 0xE0),
-    (8, 'Enemy of round 40', (0xD500, 0xD660), 0x9F),
-    (9, 'Enemy of round 50', (0xCAC0, 0xCC20), 0x1F),
-    (10, 'Enemy of round 60', (0xC680,), 0xB6),
-    (11, 'Baron von Blubba', (0xFF50, 0xC700), 0xB6),
-    (12, 'Defeated enemy', (), 0xFC),          # path D (C700, D340, D360 through 41583): every OR plot
-    (13, 'Bubble', (0xC780, 0xC900), 0x1C),
-    (14, 'Letter bubble', (0xD380,), 0xE0),
+    (1, 'Bub', (0xD7C0, 0xD920, 0xDA80, 0xDBE0, 0xDD40, 0xDEA0, 0xC6C0, 0xD300), 0x54),
+    (2, 'Bob', (), 0x33),
+    (3, 'Zen-chan', (0x5B80, 0xC100), 0xB7),
+    (4, 'Mighta', (0xD040, 0xD1A0), 0xFF),
+    (5, 'Monsta', (0xCD80, 0xCEE0), 0x86),
+    (6, 'Pulpul', (0xC260,), 0xF2),
+    (7, 'Banebou', (0xC3C0, 0xC520), 0xF0),
+    (8, 'Hidegons', (0xD500, 0xD660), 0xB7),
+    (9, 'Drunk', (0xCAC0, 0xCC20), 0xFF),
+    (10, 'Invader', (0xC680,), 0xB7),
+    (11, 'Baron von Blubba', (0xFF50, 0xC700), 0xDB),
+    (12, 'Defeated enemy', (), 0x4E),          # path D (C700, D340, D360 through 41583): every OR plot
+    (13, 'Bubble', (0xC780, 0xC900), 0xBD),
+    (14, 'Letter bubble', (0xD380,), 0x54),
 ]
+# The one-colour look of the main-loop figures (paths B, C, E), by the painting's group, the same rule; the pop
+# lettering and burst ring are painted black lines only: white.
+PLAIN = {'Yellow sweet': 0xFE, 'Pink sweet': 0xEE, 'Teapot': 0xE9, 'Rose cane': 0xF6, 'Copper cane': 0xF9,
+         'Gold cane': 0xFE, 'Umbrella': 0xF9, 'Blue cross': 0xBF, 'Gold cross': 0xFE, 'Red cross': 0xF1, 'Heart': 0xEE,
+         'Clock': 0xFA, 'Potion flask (pink)': 0xFA, 'Potion flask (blue)': 0xBF, 'Speed shoe': 0x37,
+         'Jeweled ring': 0xF6, 'Banana': 0xF8, 'Peach': 0xF4, 'Ice lolly': 0x54, 'French fries': 0xE9,
+         'Hamburger': 0xF5, 'Slice of cake': 0xFA, 'Bowl of noodles': 0xE9, 'Iced pastry': 0xFA, 'Round fruit': 0xF4,
+         'Diamond': 0xBF, 'Crown': 0xF9, 'Trophy': 0xF9, 'Rolling rock': 0xF5, 'Fireball': 0xFE, 'Thrown bottle': 0xF9,
+         'Invader beam': 0x66, 'Pop lettering': 0xFF, 'Burst ring': 0xFF, 'Lightning bolt': 0xFE, 'Giant diamond': 0x8B,
+         'Giant orange': 0xF4, 'Super Drunk': 0x54}
+COLOURS = 'docs/profiles/bubble_bobble_colours.json'      # the painting read back: the Enhanced look's default map
+RECOLOUR = {'game': RECORD, 'output': 'enhanced', 'colours': COLOURS, 'clear': True,
+            'note': 'Bubble Bobble Enhanced colours: the owner\'s painting (2026-11-30) read back; keys as '
+                    'nexclash/bubble_bobble_art.py KEYS'}
 DEAD = 12
 UNKNOWN = 0xFF                  # bank 0, index 2: a graphic no kind lists (white; the verify counts them)
 MUTABLE = ((0xD380, 0xD500), (0xFF50, 0xFFB0))    # copies the game rewrites (games/bubble_bobble.md "Patterns")
@@ -152,24 +189,91 @@ def conv_table():
     return bytes(out)
 
 
-def palette(colours=None):
-    """256 bytes: sprite palette 0, bank b = 16b..16b+15; index 1 black, index 2 the kind's colour."""
-    cols = {b: c for b, _, _, c in KINDS}
-    cols[0] = UNKNOWN
-    if colours:
-        cols.update(colours)
-    out = bytearray(256)
-    for b in range(16):
-        out[16 * b + 1] = 0x00
-        out[16 * b + 2] = cols.get(b, UNKNOWN)
-    return bytes(out)
+def plain_colours():
+    """The one-colour look's colours for bubble_bobble_art.Look: the kinds' (by bank) and the main-loop groups'."""
+    out = {'bank %d' % bank: c for bank, _, _, c in KINDS}
+    out['bank 0'] = UNKNOWN
+    out['bank %d' % ART.FALLBACK] = 0xFF
+    out.update(PLAIN)
+    return out
 
 
-def hook_page(colours=None):
-    """The hook page (8K at MMU slot 0 while a hook runs) as the build starts it."""
+# ------------------------------------------------------------------------------------------- inputs: the painting
+
+_TABLE = {}
+
+
+def load_table(ref_dir):
+    """The box table (bubble_bobble_art.box_table) from the painting layout in the reference folder; kept for every
+    patch made after (BubblePatch's default)."""
+    path = os.path.join(ref_dir, ART.LAYOUT)
+    lay = ART.load_layout(path)
+    boxes, groups = ART.boxes_from_layout(lay)
+    ART.check_layout(lay, boxes)
+    _TABLE['table'] = ART.box_table(boxes, groups, ART.palettes_of(lay))
+    _TABLE['dir'] = ref_dir
+    return _TABLE['table']
+
+
+def default_table():
+    if 'table' not in _TABLE:
+        raise ValueError('Bubble Bobble: the painting layout is not loaded (load_table(REFERENCE_DIR))')
+    return _TABLE['table']
+
+
+def load_colours():
+    """The Enhanced look's colour map (the build default, or $NEXCLASH_COLOURS)."""
+    from . import coloursheet as cs
+    from .recolour import build_colours_path
+    p = build_colours_path(os.path.join(_HERE, '..', COLOURS))
+    return cs.load(p) if os.path.exists(p) else {}
+
+
+def directory(look):
+    """The hook page's Enhanced directory: (bucket heads 512 bytes, records + check bytes from RECS, store pages)."""
+    heads = [0] * 256
+    recs = bytearray()
+    checks = []
+    store = bytearray()
+    places = []
+    for i, mode, var, data in look.records:
+        size = len(data)
+        at = len(store)
+        if at // 8192 != (at + size - 1) // 8192:
+            store += bytes(8192 - at % 8192)
+            at = len(store)
+        store += data
+        places.append((SPAGE + at // 8192, (at % 8192) // 128))
+    keyed = collections.Counter((look.boxes[i]['copy'], mode, var) for i, mode, var, _ in look.records)
+    chk_at = RECS + 12 * len(look.records)
+    for n, ((i, mode, var, data), (page, off)) in enumerate(zip(look.records, places)):
+        b = look.boxes[i]
+        clen, cptr = 0, 0
+        if keyed[(b['copy'], mode, var)] > 1:          # one copy, several images (the Baron's poses): its bytes
+            clen, cptr = len(b['raw']), chk_at
+            checks.append(b['raw'])
+            chk_at += len(b['raw'])
+        addr = RECS + 12 * n
+        h = (b['copy'] >> 4) & 255
+        nxt = heads[h]
+        heads[h] = addr
+        recs += bytes([b['copy'] & 255, b['copy'] >> 8, mode, var, page, off, look.bank[b['group']] << 4, clen,
+                       cptr & 255, cptr >> 8, nxt & 255, nxt >> 8])
+    body = bytes(recs) + b''.join(checks)
+    if RECS + len(body) > 0x1E00:
+        raise ValueError('the Enhanced directory reaches the hook stack')
+    if len(store) > (BPAGE - SPAGE) * 8192:
+        raise ValueError('the Enhanced images need %d bytes: more than the store pages' % len(store))
+    return b''.join(bytes([x & 255, x >> 8]) for x in heads), body, bytes(store)
+
+
+def hook_page(look=None):
+    """The hook page (8K at MMU slot 0 while a hook runs) as the build starts it; look = a bubble_bobble_art.Look
+    (None: the one-colour look's palette from KINDS alone, no main-loop figures)."""
     pg = bytearray(8192)
     pg[PALMAG:PALMAG + len(MAGIC)] = MAGIC
-    pg[PAL:PAL + 256] = palette(colours)
+    if look is not None:
+        pg[PAL:PAL + 256] = look.palette
     fidx = bytearray([0xFF]) * 256
     for d in list(range(0, 81, 10)) + list(range(344, 455, 10)):
         fidx[d >> 1] = figure_of(0xFD80 + d)
@@ -187,18 +291,69 @@ def hook_page(colours=None):
     mt += b'\0\0'
     pg[MUTT:MUTT + len(mt)] = mt
     pg[CONV:CONV + 512] = conv_table()
+    if look is not None and look.enhanced:
+        heads, body, _ = directory(look)
+        pg[V_MODE] = 1
+        pg[BUCKET:BUCKET + 512] = heads
+        pg[RECS:RECS + len(body)] = body
     return bytes(pg)
+
+
+def store_banks(look, table):
+    """Banks 14-19 (pages 28-39): the resident patterns, the Enhanced images, the box table."""
+    pages = bytearray(12 * 8192)
+    pages[0:len(look.resident)] = look.resident
+    if look.enhanced:
+        _, _, store = directory(look)
+        at = (SPAGE - RPAGE) * 8192
+        pages[at:at + len(store)] = store
+    at = (BPAGE - RPAGE) * 8192
+    if len(table) > (40 - BPAGE) * 8192:
+        raise ValueError('the box table does not fit its pages')
+    pages[at:at + len(table)] = table
+    return {14 + k: bytes(pages[k * 16384:(k + 1) * 16384]) for k in range(6)}
+
+
+def rom_tables(look, syms):
+    """{alt ROM address: bytes} of the main-loop tables (BTAB, CSPR, CGTAB, ETAB)."""
+    bt = bytearray()
+    for e in look.btab:
+        g, p, k, _ = e
+        bt += bytes([g & 255, g >> 8, p, k << 4])
+    cs_ = b''.join(bytes([iy & 255, iy >> 8, n]) for iy, n in CSPR) + b'\0\0\0'
+    cg = bytearray()
+    for g in ART.C_GRAPHICS:
+        p, k, _ = look.ctab[g]
+        cg += bytes([g & 255, g >> 8, p, k << 4])
+    cg += b'\0\0\0\0'
+    et = bytearray()
+    for src, sm, p, k, _ in look.etab:
+        et += bytes([src & 255, src >> 8, sm, p, k << 4])
+    et += b'\0' * 5
+    out = {syms['BTAB']: bytes(bt), syms['CSPR']: cs_, syms['CGTAB']: bytes(cg), syms['ETAB']: bytes(et)}
+    if len(bt) > 112 or len(cs_) > 18 or len(cg) > 64 or len(et) > 45:
+        raise ValueError('a main-loop table outgrew its space')
+    return out
 
 
 class BubblePatch:
     name = 'Bubble Bobble figures -> hardware sprites over the original ULA (alt ROM hooks, page 26 at slot 0)'
 
-    def __init__(self, prof=None, rom_code=None, colours=None, page=None):
+    def __init__(self, prof=None, rom_code=None, look='plain', cmap=None, table=None, page=None):
         from . import z80tonex as zt
         self.prof = prof or load_profile()
         h = self.prof['hooks']
-        self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h['rom'])
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.table = table if table is not None else default_table()
+        if look == 'enhanced':
+            self.look = ART.Look(self.table, cmap if cmap is not None else load_colours())
+        else:
+            self.look = ART.Look(self.table, plain=plain_colours())
+        code = bytearray(rom_code if rom_code is not None else bytes.fromhex(h['rom']))
+        if rom_code is None:
+            for at, data in rom_tables(self.look, self.syms).items():
+                code[at - ROM_ORG:at - ROM_ORG + len(data)] = data
+        self.rom_code = bytes(code)
         self.stub_extra = bytes.fromhex(h['setup'])
         self.setup_call = 0xD000
         self.hook_page_data = b''
@@ -215,13 +370,22 @@ class BubblePatch:
         pg = bytearray(zt.rom48()[0x2000:0x4000])
         pg[0:len(self.rom_code)] = self.rom_code
         self.page = pg
-        self.hpage = bytearray(page if page is not None else hook_page(colours))
+        self.hpage = bytearray(page if page is not None else hook_page(self.look))
+        self.store = store_banks(self.look, self.table)
         self.sites = [(a, bytes.fromhex(old), b'\xC3' + self.syms[sym].to_bytes(2, 'little'))
                       for a, (old, sym, _) in SITES.items()]
         self._banks()
 
+    def pages(self):
+        """{Next page: 8K} of the store (what MMU slot 2 maps in a copy)."""
+        out = {}
+        for b, data in self.store.items():
+            out[2 * b], out[2 * b + 1] = data[:8192], data[8192:]
+        return out
+
     def _banks(self):
         self.extra_banks = {12: bytes(self.page) + bytes(8192), 13: bytes(self.hpage) + bytes(8192)}
+        self.extra_banks.update(self.store)
 
     def apply(self, snap):
         from . import z80tonex as zt
@@ -250,9 +414,9 @@ class BubblePatch:
         return bytes(alt_image(self))
 
 
-def build(z80, out, colours=None):
+def build(z80, out, look='plain', cmap=None):
     from . import z80tonex as zt
-    patch = BubblePatch(colours=colours)
+    patch = BubblePatch(look=look, cmap=cmap)
     res = zt.convert(str(z80), str(out), patch=patch, quiet=True, keep_printer_buffer=True)
     with open(out, 'rb') as f:
         data = f.read()
@@ -270,6 +434,62 @@ def build_plain(z80, out):
         f.write(zt.automap_off(data))
 
 
+# ------------------------------------------------------------------------------------------- recolour
+
+def _store_of(nex):
+    from .recolour import banks
+    bk = banks(nex)
+    if any(b not in bk for b in list(STORE_BANKS) + [12, 13]):
+        raise ValueError('not a Bubble Bobble sprite build: no store banks')
+    return bk
+
+
+def nex_peek(nex):
+    """The build's box table as the identity reads it: peek(i) = its byte i."""
+    bk = _store_of(nex)
+    raw = b''.join(bk[b] for b in STORE_BANKS)[(BPAGE - RPAGE) * 8192:]
+    return lambda i: raw[i] if 0 <= i < len(raw) else 0
+
+
+def _table_of(nex):
+    bk = _store_of(nex)
+    raw = b''.join(bk[b] for b in STORE_BANKS)[(BPAGE - RPAGE) * 8192:]
+    boxes, groups, palettes = ART.parse_box_table(raw)
+    return ART.box_table(boxes, groups, palettes), bk
+
+
+def colour_identity(peek):
+    raw = bytes(peek(i) for i in range(3 * 8192))
+    boxes, groups, palettes = ART.parse_box_table(raw)
+    return ART.identity(ART.box_table(boxes, groups, palettes))
+
+
+def recolour(nex, cmap):
+    """The Enhanced build with cmap's colours, from either look's build: the hook page (palette, directory, mode) and
+    the store banks rewritten; the game's banks, the hook code and its tables untouched (checked)."""
+    from .recolour import splice
+    table, bk = _table_of(nex)
+    prof = load_profile()
+    rom = bytes.fromhex(prof['hooks']['rom'])
+    syms = {k: int(v, 16) for k, v in prof['hooks']['syms'].items()}
+    code = bk[12][:len(rom)]
+    tabs = set()
+    for name in ('BTAB', 'CSPR', 'CGTAB', 'ETAB'):
+        tabs.update(range(syms[name] - ROM_ORG, syms[name] - ROM_ORG + 112))
+    if any(code[i] != rom[i] for i in range(len(rom)) if i not in tabs):
+        raise ValueError('not this Bubble Bobble build: its hook code differs from the profile')
+    look = ART.Look(table, {k: v for k, v in cmap.items() if k != 'palette'})
+    hp = bytearray(bk[13])
+    old = bytes(hp[:8192])
+    if old[PALMAG:PALMAG + len(MAGIC)] != MAGIC:
+        raise ValueError('not a Bubble Bobble sprite build: no hook page')
+    new = bytearray(hook_page(look))
+    new[V_MODE] = 1
+    hp[:8192] = new
+    out = {13: bytes(hp)}
+    out.update(store_banks(look, table))
+    res, changed = splice(nex, out)
+    return res, {'banks changed': changed}
 def md5(path):
     with open(path, 'rb') as f:
         return hashlib.md5(f.read()).hexdigest()
@@ -281,21 +501,25 @@ class NextState:
     """The Next as the hooks see it: NextRegs (0x243B / 0x253B, NEXTREG), sprite attributes and patterns."""
 
     def __init__(self):
-        self.nr = {0x07: 0, 0x50: 0xFF, FLAG: 0}
+        self.nr = {0x07: 0, 0x50: 0xFF, 0x52: 10, FLAG: 0}
         self.sel = 0
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(16384)
         self.pidx = 0
         self.aidx = self.abyte = 0
+        self.nidx = 0                   # NR 0x34's sprite index: its own (no lockstep with port 0x303B)
         self.c = collections.Counter()
 
     def nextreg(self, reg, v):
         if reg == 0x34:
-            self.aidx = v & 127
-        elif 0x35 <= reg <= 0x39:
-            self.attr[self.aidx][reg - 0x35] = v
-            if reg == 0x38 and not v & 0x40:
-                self.attr[self.aidx][4] = 0
+            self.nidx = v & 127
+        elif 0x35 <= reg <= 0x39 or 0x75 <= reg <= 0x79:
+            n, k = self.nidx, (reg & 0x0F) - 5
+            self.attr[n][k] = v
+            if k == 3 and not v & 0x40:
+                self.attr[n][4] = 0
+            if reg >= 0x75:
+                self.nidx = (n + 1) & 127
         self.nr[reg] = v
 
     def read(self, port):
@@ -365,13 +589,14 @@ class NextState:
 
 class PMem:
     """The patched machine's memory: alt ROM image 1 below 0x4000 (writes go nowhere), the hook page at 0x0000-0x1FFF
-    while NextReg 0x50 holds HP, banks 5 / 2 / the 7FFD bank. Counts game writes into the patch sites and game reads
-    of the start-up tail's bytes."""
+    while NextReg 0x50 holds HP, a store page at 0x4000-0x5FFF while NextReg 0x52 is not 10, banks 5 / 2 / the 7FFD
+    bank. Counts game writes into the patch sites and game reads of the start-up tail's bytes."""
 
-    def __init__(self, banks, o7ffd, rom, hpage, ns, regs, sites, tail=None):
+    def __init__(self, banks, o7ffd, rom, hpage, ns, regs, sites, tail=None, pages=None):
         self.banks = [list(b) for b in banks]
         self.rom = list(rom)
         self.H = bytearray(hpage)
+        self.pages = pages or {}
         self.ns, self.R = ns, regs
         self.site_bytes = sites
         self.tail = tail or (0, 0)
@@ -393,6 +618,10 @@ class PMem:
                 return self.H[a]
             return self.rom[a]
         if a < 0x8000:
+            if a < 0x6000 and self.ns.nr[0x52] != 10:
+                if self.R[24] >= 0x4000:
+                    self.err['game read slot 2 while a store page was mapped!'] += 1
+                return self.pages[self.ns.nr[0x52]][a - 0x4000]
             if self.tail[0] <= a < self.tail[1] and self.R[24] >= 0x4000:
                 self.err['game read the start-up tail\'s bytes!'] += 1
             return self.banks[5][a - 0x4000]
@@ -412,6 +641,9 @@ class PMem:
             self.err['hook wrote game RAM!'] += 1
         if a in self.site_bytes:
             self.err['game wrote a patch site!'] += 1
+        if 0x4000 <= a < 0x6000 and self.ns.nr[0x52] != 10:
+            self.err['write into slot 2 while a store page was mapped!'] += 1
+            return
         if a < 0x8000:
             self.banks[5][a - 0x4000] = v
         elif a < 0xC000:
@@ -472,8 +704,9 @@ def _machines(snap, patch, tail=None):
             banks[b][o] = v
             site_bytes.add(ad)
     ns = NextState()
+    ns.pat[ART.RES_SLOT * 256:] = patch.look.resident       # the set-up's upload (boot_check checks the stub runs it)
     regs = list(base.registers)
-    pmem = PMem(banks, base.memory.o7ffd, patch.rom_image(), patch.hpage, ns, None, site_bytes, tail)
+    pmem = PMem(banks, base.memory.o7ffd, patch.rom_image(), patch.hpage, ns, None, site_bytes, tail, patch.pages())
     from .dizzy6 import _rw_simulator          # writes below 0x4000 reach PMem (the hook page at slot 0)
     psim = _rw_simulator()(pmem, None, None, {'int_active': 0})
     psim.registers[:] = regs
@@ -545,6 +778,73 @@ def wide_base(get, iy):
 
 
 DRAWS = {42496: 'A', 47591: "A'", 41583: 'D'}
+ML_DRAWS = {41670: 'B', 41685: 'C', 43204: 'E'}
+CSPR_OF = dict(CSPR)
+
+
+def ids_of(f):
+    """The sprites of a figure: path A figures are ints, the main-loop ones ('b', i) / ('c', sprite) / 'e'."""
+    if isinstance(f, int):
+        return (SPR_A + 2 * f, SPR_A + 2 * f + 1)
+    if f == 'e':
+        return tuple(range(ESPR, ESPR + 4))
+    return (f[1],)
+
+
+ML_FIGS = [('b', i) for i in range(32)] + [('c', n) for _, n in CSPR] + ['e']
+
+
+def object_index(get, sp):
+    """The object loop's entry index of a draw / erase with the struct at 35075, from its frame, or None."""
+    ret = get(sp) | get(sp + 1) << 8
+    at = {34478: 4, 34807: 6}.get(ret)
+    if at is None:
+        return None
+    e = get(sp + at) | get(sp + at + 1) << 8
+    if 38403 <= e < 38467 and not (e - 38403) % 2:
+        return (e - 38403) // 2
+    return None
+
+
+class Boxes:
+    """Which painting box a draw shows (by the hook's rule, then its bytes checked against the live copy)."""
+
+    def __init__(self, look):
+        self.look = look
+        self.rec = collections.defaultdict(list)
+        for i, mode, var, _ in look.records:
+            self.rec[(look.boxes[i]['copy'], mode)].append((i, var))
+
+    def same(self, i, get, copy=None):
+        b = self.look.boxes[i]
+        c = b['copy'] if copy is None else copy
+        return all(get(c + k) == v for k, v in enumerate(b['raw']))
+
+    def a(self, copy, mode, var, get):
+        for i, rv in self.rec.get((copy, mode), ()):
+            if (rv == 0xFF or rv == var) and self.same(i, get):
+                return i
+        return None
+
+    def b(self, idx_type, get):
+        e = self.look.btab[idx_type] if 0 <= idx_type < len(self.look.btab) else None
+        if e is None:
+            return None
+        return e[3] if self.same(e[3], get) else None
+
+    def c(self, graphic, get):
+        e = self.look.ctab.get(graphic)
+        return e[2] if e and self.same(e[2], get) else None
+
+    def e(self, src, get):
+        for s_, _, _, _, i in self.look.etab:
+            if s_ == src and self.same(i, get):
+                return i
+        return None
+
+    def place(self, i, x0, y0):
+        return {(x0 + x, y0 + y): v for (x, y), v in self.look.expected(i).items()
+                if 16 <= y0 + y < 192 and 0 <= x0 + x < 256}
 
 
 def draw_truth(regs, get, limit=20000):
@@ -581,6 +881,45 @@ def draw_truth(regs, get, limit=20000):
             elif not v1 & bit:
                 out[(x + k, y)] = 1
     return out
+
+
+class _Over:
+    """A 64K view of the original's memory whose writes (0x4000 up) stay in `ov`."""
+
+    def __init__(self, get):
+        self.get, self.ov = get, {}
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        return self.get(a) if v is None else v
+
+    def __setitem__(self, a, v):
+        if a >= 0x4000:
+            self.ov[a] = v
+
+    def __len__(self):
+        return 65536
+
+
+def dead_probe(regs_o, regs_p, dead, get, sp0, limit=40000):
+    """A main-loop hook's changed registers are dead: the original's code from the resume point run twice, with the
+    original's registers and with the hook's values in `dead`, to the routine's return (SP above sp0) -> True when both
+    runs end with the same registers and the same memory writes."""
+    from skoolkit.simulator import Simulator
+    from .simpool import machine
+    res = []
+    for slot, regs in (('p0', regs_o), ('p1', [regs_p[i] if i in dead else v for i, v in enumerate(regs_o)])):
+        mem = _Over(get)
+        sim = machine(Simulator, mem, list(regs), slot)
+        R, ops = sim.registers, sim.opcodes
+        n = 0
+        while R[12] <= sp0:
+            ops[mem[R[24]]]()
+            n += 1
+            if n > limit:
+                return False
+        res.append(([R[i] for i in CMP], mem.ov))
+    return res[0] == res[1]
 
 
 def _ula_bit(banks, x, y):
@@ -640,6 +979,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
     site_bytes = pm.site_bytes
     SITE = {a: (len(bytes.fromhex(o)), r) for a, (o, _, r) in SITES.items()}
     inter = set(INTERIORS)
+    look = patch.look
+    BX = Boxes(look)
+    enh = look.enhanced
+    get = om.__getitem__
     model = {}                      # figure -> {(x, y): (bank, value)} shown, from its last draw
     mver = collections.Counter()    # figure -> model changes (the frame check skips unchanged figures)
     mlast = {}
@@ -649,15 +992,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
     landq = set()                   # figures whose last OR image was drawn (hidden at the next interrupt)
     hookt = collections.Counter()
     nframes = 0
+    figs = list(range(NFIG)) + ML_FIGS
 
-    def a_ids():
-        return range(SPR_A, SPR_A + 2 * NFIG)
-
-    def compose():
-        out = {}
-        for f in sorted(model):
-            out.update(model[f])
-        return out
+    def ink(truth):
+        return {xy for xy, v in (truth or {}).items() if v == 2}
 
     def on_site(pc):
         """Before the patched machine runs the hook at pc (both machines at pc in the same state)."""
@@ -665,53 +1003,150 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
         if pc in DRAWS:
             path = DRAWS[pc]
             f = figure_of(iy)
-            truth = draw_truth(list(OR), om.__getitem__)
+            truth = draw_truth(list(OR), get)
             if truth is None:
                 fail('draw truth did not return', pc)
-            g = wide_base(om.__getitem__, iy) if path == "A'" else om[iy] | om[iy + 1] << 8
+            g = wide_base(get, iy) if path == "A'" else om[iy] | om[iy + 1] << 8
             if path == 'D' and not om[iy + 7] & 0x80 and f is not None:
                 landq.add(f)                    # its last image: hidden at the next interrupt
                 c['defeated enemies landed'] += 1
             c['draws, path ' + path] += 1
             if f is None:
                 c['draws of an unknown struct'] += 1
-                return ('draw', None, None, g, path)
+                return ('draw', None, None, g, path, None)
             if collect and len(states[path]) < collect and c['draws, path ' + path] % 97 == 1:
                 states[path].append((pc, list(OR), [list(b) for b in om.banks], om.o7ffd))
-            return ('draw', f, truth, g, path)
+            x = om[iy + 5]
+            if path == 'A':
+                sh = x & 6
+                copy, mode = g + {0: 0, 2: 64, 4: 160, 6: 256}[sh], (2 if not sh else 3)
+                var = 1 if f == 1 else 0
+            elif path == "A'":
+                copy, mode, var = g + 48 * (x & 7), 4, om[32270]
+            else:
+                copy, mode, var = g, 5, 0
+            box = BX.a(copy, mode, var, get) if enh else None
+            return ('draw', f, truth, g, path, (box, x & 0xF8, om[iy + 6]))
+        if pc in ML_DRAWS:
+            path = ML_DRAWS[pc]
+            if pc == 41685 and not om[41735]:
+                return ('none',)                # the STORE of path B (its own hook)
+            truth = draw_truth(list(OR), get)
+            if truth is None:
+                fail('draw truth did not return', pc)
+            c['draws, path ' + path] += 1
+            if collect and len(states[path]) < collect and c['draws, path ' + path] % 31 == 1:
+                states[path].append((pc, list(OR), [list(b) for b in om.banks], om.o7ffd))
+            if path == 'B':
+                idx = object_index(get, OR[12])
+                g = om[35075] | om[35076] << 8
+                t = om[om[OR[12] + 4] | om[OR[12] + 5] << 8] & 15 if idx is not None else None
+                k = t if g < 0x5E40 else 16 + (g - 0x5E40) // 32
+                box = BX.b(k, get) if idx is not None and k is not None else None
+                return ('mdraw', ('b', idx) if idx is not None else None, truth, box,
+                        (om[35080] & 0xF8, om[35081] & 0xF8))
+            if path == 'C':
+                n = CSPR_OF.get(iy)
+                box = BX.c(om[iy] | om[iy + 1] << 8, get)
+                return ('mdraw', ('c', n) if n is not None else None, truth, box,
+                        (om[iy + 5] & 0xF8, om[iy + 6] & 0xF8))
+            src = OR[4] << 8 | OR[5]
+            box = BX.e(src, get)
+            return ('mdraw', 'e', truth, box, (om[43227] * 8, om[43065] * 8))
+        if pc == 41748:
+            if iy == 35075:
+                idx = object_index(get, OR[12])
+                c['erases, path B'] += 1
+                return ('merase', ('b', idx) if idx is not None else None)
+            if iy == 37456:
+                c['erases of the Baron (his hook hides him)'] += 1
+                return ('none',)
+            n = CSPR_OF.get(iy)
+            c['erases, path C'] += 1
+            return ('merase', ('c', n) if n is not None else None)
+        if pc in (43482, 43474):
+            c['erases, path E' if pc == 43482 else 'giant items collected'] += 1
+            return ('merase', 'e')
         if pc == 42081:
             c['erases'] += 1
-            return ('erase', figure_of(iy), None, None, None)
+            return ('erase', figure_of(iy))
         if pc == 37235:
             c['Baron removals'] += 1
-            return ('erase', NFIG - 1, None, None, None)
+            return ('erase', NFIG - 1)
         if pc == 36210:
             c['interrupts'] += 1
-            return ('isr', None, None, None, None)
+            return ('isr',)
         c['hide requests'] += 1
         pending[0] = True
         if collect and len(states['hide']) < collect:
             states['hide'].append((pc, list(OR), [list(b) for b in om.banks], om.o7ffd))
-        return ('req', None, None, None, None)
+        return ('req',)
+
+    def set_model(f, want, what):
+        model[f] = want
+        mlast[f] = (what, st['frame'])
+        mver[f] += 1
+        gone[f] = 0
 
     def after_site(pc, ev, n_attr0):
-        kind, f, truth, g, path = ev
-        if kind == 'draw' and f is not None:
-            got = ns.layer((SPR_A + 2 * f, SPR_A + 2 * f + 1))
-            bank = bank_of(g, f, path)
-            if bank == 0:
-                c['draws of a graphic in no kind'] += 1
-            want = {xy: (bank, v) for xy, v in (truth or {}).items()}
+        kind = ev[0]
+        if kind == 'draw' and ev[1] is not None:
+            _, f, truth, g, path, (box, x0, y0) = ev
+            got = ns.layer(ids_of(f))
+            if enh:
+                if box is None:
+                    c['Enhanced draws with no painted image'] += 1
+                    want = {xy: (ART.FALLBACK, v) for xy, v in (truth or {}).items()}
+                else:
+                    c['Enhanced draws of a painted image'] += 1
+                    want = BX.place(box, x0, y0)
+                    if truth is not None:
+                        cover = set(truth) if path == 'A' else ink(truth)
+                        if (set(want) != cover) if path == 'A' else not cover <= set(want):
+                            fail('painted image does not match the original\'s pixels, path ' + path, f,
+                                 '%04X' % g, len(cover ^ set(want)))
+            else:
+                bank = bank_of(g, f, path)
+                if bank == 0:
+                    c['draws of a graphic in no kind'] += 1
+                want = {xy: (bank, v) for xy, v in (truth or {}).items()}
             if truth is not None and got != want:
                 bad = set(got.items()) ^ set(want.items())
                 fail('sprites differ from the original draw, path ' + path, f, '%04X' % g, len(bad), sorted(bad)[:4])
             c['draw pixels compared'] += len(want)
-            model[f] = want
-            mlast[f] = (path, st['frame'], '%04X' % g)
+            set_model(f, want, (path, '%04X' % g))
+        elif kind == 'mdraw':
+            _, f, truth, box, (x0, y0) = ev
+            if f is None:
+                c['main-loop draws of an unknown object or struct'] += 1
+                return
+            if box is None:
+                c['main-loop draws with no image (left on the ULA)'] += 1
+                if f in model and any(ns.attr[i][3] & 0x80 for i in ids_of(f)):
+                    set_model(f, model[f], mlast[f][0])
+                return
+            want = BX.place(box, x0, y0)
+            got = ns.layer(ids_of(f))
+            cover = ink(truth)
+            if truth is not None and (not cover <= set(want) or (not enh and cover != set(want))):
+                fail('image does not match the original\'s pixels, main loop', f, len(cover ^ set(want)))
+            if got != want:
+                bad = set(got.items()) ^ set(want.items())
+                fail('sprites differ from the original draw, main loop', f, len(bad), sorted(bad)[:4])
+            c['main-loop draw pixels compared'] += len(want)
+            set_model(f, want, ('main', box))
+        elif kind == 'merase':
+            f = ev[1]
+            if f is None:
+                c['main-loop erases of an unknown object or struct'] += 1
+                return
+            if any(ns.attr[i][3] & 0x80 for i in ids_of(f)):
+                fail('sprite still shown after its erase, main loop', f)
+            model.pop(f, None)
             mver[f] += 1
-            gone[f] = 0
-        elif kind == 'erase' and f is not None:
-            if any(ns.attr[i][3] & 0x80 for i in (SPR_A + 2 * f, SPR_A + 2 * f + 1)):
+        elif kind == 'erase' and ev[1] is not None:
+            f = ev[1]
+            if _shown(ns, f):
                 fail('sprite still shown after its figure\'s erase', f)
             model.pop(f, None)
             mver[f] += 1
@@ -725,18 +1160,24 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
             landq.clear()
             if pending[0]:
                 pending[0] = False
-                if any(ns.attr[i][3] & 0x80 for i in a_ids()):
+                if any(ns.attr[i][3] & 0x80 for i in range(SPR_A, SPR_A + 2 * NFIG)):
                     fail('sprite shown after a hide-all')
                 if ns.nr.get(FLAG):
                     fail('hide-all request left set')
                 c['hide-alls'] += 1
-                model.clear()
-                mver.update(range(NFIG))
+                for f in range(NFIG):
+                    model.pop(f, None)
+                    mver[f] += 1
             elif ns.attr != n_attr0 and not landed_now:
                 fail('sprites changed at an interrupt with no request')
         elif kind == 'req':
             if not ns.nr.get(FLAG):
                 fail('hide request not left in NextReg 0x7F')
+            if any(ns.attr[i][3] & 0x80 for i in range(NML)):
+                fail('main-loop sprite shown after a hide request')
+            for f in ML_FIGS:
+                model.pop(f, None)
+                mver[f] += 1
 
     def check_frame():
         c['frame checks'] += 1
@@ -749,9 +1190,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                 break
         if om.o7ffd != pm.o7ffd:
             fail('paging differs', om.o7ffd, pm.o7ffd)
-        for f in range(NFIG):                   # each figure's two sprites against its model, when either changed
-            ids = (SPR_A + 2 * f, SPR_A + 2 * f + 1)
-            key = (tuple(ns.attr[ids[0]]), tuple(ns.attr[ids[1]]), mver[f])
+        for f in figs:                          # each figure's sprites against its model, when either changed
+            ids = ids_of(f)
+            key = (tuple(tuple(ns.attr[i]) for i in ids), mver[f])
             if seen.get(f) == key:
                 continue
             seen[f] = key
@@ -762,11 +1203,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                 fail('figure sprites differ from the figure shown', f, len(bad), sorted(bad, key=str)[:4])
             c['layer pixels compared'] += len(want)
         if nframes % 10 == 0:
-            if any(a[3] & 0x80 for i, a in enumerate(ns.attr) if not SPR_A <= i < SPR_A + 2 * NFIG):
+            if any(a[3] & 0x80 for i, a in enumerate(ns.attr) if not (SPR_A <= i < SPR_A + 2 * NFIG or i < NML)):
                 fail('a sprite outside the figures\' range shown')
             for f, px in model.items():
-                ink = [xy for xy, (b, v) in px.items() if v == 2]
-                if ink and not any(_ula_bit(om.banks, x, y) for x, y in ink):
+                inkpx = [xy for xy, (b, v) in px.items()]
+                if inkpx and not any(_ula_bit(om.banks, x, y) for x, y in inkpx):
                     gone[f] += 1
                     if gone[f] == 5:
                         fail('a sprite shows a figure the screen has not shown for 50 frames', f, mlast.get(f))
@@ -796,6 +1237,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                     a0 = [list(a) for a in ns.attr]
                     spd = ns.nr[7]
                     nret, resume = SITE[pc]
+                    sp0 = OR[12]
                     # original: the displaced instructions
                     while OR[24] != resume:
                         fc -= _step(oops, om, OR)
@@ -808,14 +1250,25 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                     hookt[pc, 'n'] += 1
                     if PR[24] != resume:
                         fail('hook resumed elsewhere', pc, PR[24])
+                    dead = set(DEADREGS.get(pc, ()))
                     for i in CMP:
-                        if OR[i] != PR[i]:
+                        if OR[i] != PR[i] and i not in dead:
                             fail('register differs after a hook', pc, i, OR[i], PR[i])
                             break
+                    if dead and any(OR[i] != PR[i] for i in dead):
+                        if not dead_probe(list(OR), list(PR), dead, get, sp0):
+                            fail('a register a main-loop hook changed is read before the routine sets it', pc)
+                        c['dead-register probes'] += 1
+                        for i in dead:
+                            PR[i] = OR[i]
                     if ns.nr[7] != spd:
                         fail('speed not restored', pc, spd, ns.nr[7])
                     if ns.nr[0x50] != 0xFF:
                         fail('hook page left mapped', pc)
+                    if ns.nr[0x52] != 10:
+                        fail('store page left mapped', pc)
+                    if pc in MAIN and ns.nr[7] != 0:
+                        fail('main-loop hook at another speed', pc)
                     after_site(pc, ev, a0)
                     last = pc
                     continue
@@ -838,7 +1291,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
         c[k] += v
     for pc in SITE:
         if hookt[pc, 'n']:
-            c['hook T at 28 MHz, %d (mean)' % pc] = hookt[pc] // hookt[pc, 'n']
+            c['hook T, %d (mean)' % pc] = hookt[pc] // hookt[pc, 'n']
     if collect:
         return c, dict(ex), dict(states)
     return c, dict(ex)
@@ -934,7 +1387,9 @@ def _hook_machine(patch, regs, banks, o7ffd, ns=None, hpage=None):
     """The patched machine from a captured state (the original's registers and banks): (sim, memory, NextState)."""
     from . import z80n
     from .dizzy6 import _rw_simulator
-    ns = ns or NextState()
+    if ns is None:
+        ns = NextState()
+        ns.pat[ART.RES_SLOT * 256:] = patch.look.resident
     site_bytes = set()
     bk = [list(b) for b in banks]
     for a, old, new in patch.sites:
@@ -943,7 +1398,8 @@ def _hook_machine(patch, regs, banks, o7ffd, ns=None, hpage=None):
             b, o = (5, ad - 0x4000) if ad < 0x8000 else ((2, ad - 0x8000) if ad < 0xC000 else (0, ad - 0xC000))
             bk[b][o] = v
             site_bytes.add(ad)
-    mem = PMem(bk, o7ffd, patch.rom_image(), hpage if hpage is not None else patch.hpage, ns, None, site_bytes)
+    mem = PMem(bk, o7ffd, patch.rom_image(), hpage if hpage is not None else patch.hpage, ns, None, site_bytes,
+               pages=patch.pages())
     sim = _rw_simulator()(mem, None, None, {'int_active': 0})
     sim.registers[:] = list(regs)
     mem.R = sim.registers
@@ -1035,6 +1491,8 @@ def unit_tests(patch, states):
             ns.nr[7] = speed
             if pc == 36210:
                 regs[26] = 0
+            if pc == 41670:
+                regs[0], regs[1] = 0, 0x44          # as 41666's XOR A leaves them (the only way to 41670)
             sim, mem, ns = _hook_machine(patch, regs, st[2], st[3], ns)
             ok = _run_hook(sim, pc)
             c['speed cases'] += 1
@@ -1044,18 +1502,21 @@ def unit_tests(patch, states):
             if ns.nr[7] != speed:
                 c['speed not given back!'] += 1
             want = _run_original(regs, st[2], st[3], pc)
-            if [sim.registers[i] for i in CMP] != [want[i] for i in CMP]:
+            live = [i for i in CMP if i not in DEADREGS.get(pc, ())]
+            if [sim.registers[i] for i in live] != [want[i] for i in live]:
                 c['registers differ from the original\'s!'] += 1
             got = ([sim.registers[i] for i in CMP], [a[:] for a in ns.attr], bytes(ns.pat))
             if ref is None:
                 ref = got
             elif got != ref:
                 c['result depends on the CPU speed!'] += 1
+    plain = not patch.look.enhanced         # 2, 4, 5: the one-colour look's (the Enhanced look: _painted_cases)
     # 2. Bob draws the players' graphics in bank 2
-    fl, ns, _ = _draw_case(patch, st, 0xFD8A, 0xD7C0, 100, 80)
-    c['Bob cases'] += 1
-    if fl or ns.attr[SPR_A + 2][2] >> 4 != 2:
-        c['Bob not in his own bank!'] += 1
+    if plain:
+        fl, ns, _ = _draw_case(patch, st, 0xFD8A, 0xD7C0, 100, 80)
+        c['Bob cases'] += 1
+        if fl or ns.attr[SPR_A + 2][2] >> 4 != 2:
+            c['Bob not in his own bank!'] += 1
     # 3. a struct no figure has: no sprite
     fl, ns, mem = _draw_case(patch, st, 0xFD85, 0xC100, 100, 80)
     c['unknown struct cases'] += 1
@@ -1066,7 +1527,7 @@ def unit_tests(patch, states):
     ns, hp = None, None
     graphics = [g for _, _, gs, _ in KINDS for g in gs if not any(lo <= g < hi for lo, hi in MUTABLE)]
     n = 0
-    for i in range(120):
+    for i in range(120 if plain else 0):
         g = graphics[i % len(graphics)]
         x = (i * 37) % 200 + 16
         iy = 0xFD80 + 10 * [0, 2, 3, 4, 5, 6, 7, 8][i % 8]
@@ -1076,19 +1537,21 @@ def unit_tests(patch, states):
         for k in fl:
             c['cache case: %s!' % k] += 1
     c['cache cases'] += n
-    if ns.c['upload into a shown pattern!']:
+    if ns is not None and ns.c['upload into a shown pattern!']:
         c['upload into a shown pattern!'] += ns.c['upload into a shown pattern!']
-    c['cache misses in the cache cases'] = hp[0x12] | hp[0x13] << 8
+    if hp is not None:
+        c['cache misses in the cache cases'] = hp[0x12] | hp[0x13] << 8
     # 5. a mutable copy rewritten between two draws: the second shows the new bytes
-    bk = [list(b) for b in st[2]]
-    fl1, ns, mem = _draw_case(patch, st, 0xFD94, 0xFF50, 80, 60, banks=bk)
-    o7 = st[3]
-    for a in range(0xFF50, 0xFF50 + 64):
-        bk[o7 & 7][a - 0xC000] ^= 0x5A
-    fl2, ns, mem = _draw_case(patch, st, 0xFD94, 0xFF50, 80, 60, ns, mem.H, banks=bk)
-    c['mutable cases'] += 1
-    if fl1 or fl2:
-        c['a rewritten copy shown stale!'] += 1
+    if plain:
+        bk = [list(b) for b in st[2]]
+        fl1, ns, mem = _draw_case(patch, st, 0xFD94, 0xFF50, 80, 60, banks=bk)
+        o7 = st[3]
+        for a in range(0xFF50, 0xFF50 + 64):
+            bk[o7 & 7][a - 0xC000] ^= 0x5A
+        fl2, ns, mem = _draw_case(patch, st, 0xFD94, 0xFF50, 80, 60, ns, mem.H, banks=bk)
+        c['mutable cases'] += 1
+        if fl1 or fl2:
+            c['a rewritten copy shown stale!'] += 1
     # 6. a hide-all with every figure shown
     ns, hp = None, None
     for f, iy in enumerate([0xFD80 + 10 * k for k in range(9)] + [0xFED8 + 10 * j for j in range(12)] + [37456]):
@@ -1120,7 +1583,177 @@ def unit_tests(patch, states):
             c['request hook registers differ!'] += 1
         if ns.nr[FLAG] != 1 or bytes(mem.H) != h0 or ns.nr[0x50] != 0xFF:
             c['request hook did not just set NextReg 0x7F!'] += 1
+    _ml_cases(patch, states, c)
+    _painted_cases(patch, states, c)
+    # 8. the dead-register probe refuses a register the routine reads: C at 41685 (the caller's, kept to the return)
+    sc = (states.get('C') or [None])[0]
+    if sc is not None:
+        _, regs, bk, o7 = sc
+        flat = bytearray(_rom48()) + bytes(bk[5]) + bytes(bk[2]) + bytes(bk[o7 & 7])
+        r2 = list(regs)
+        r2[24] = 41688
+        r3 = list(r2)
+        r3[3] ^= 0xFF
+        c['probe cases'] += 2
+        if not dead_probe(r2, r3, {2, 4, 5, 6, 7}, flat.__getitem__, regs[12]):
+            c['probe refused dead registers!'] += 1
+        if dead_probe(r2, r3, {3}, flat.__getitem__, regs[12]):
+            c['probe passed a live register (C)!'] += 1
     return c
+
+
+def _put(bk, o7):
+    def put(a, v):
+        b, o = (5, a - 0x4000) if a < 0x8000 else ((2, a - 0x8000) if a < 0xC000 else (o7 & 7, a - 0xC000))
+        bk[b][o] = v
+    return put
+
+
+def _ml_cases(patch, states, c):
+    """Every main-loop image through its hook (B: each table entry on object 5; C: each graphic on each C struct; E:
+    each image at row 10, column 12), its sprites against the box; then a hide request with every main-loop sprite
+    shown."""
+    BX = Boxes(patch.look)
+    look = patch.look
+    sb, sc = (states.get('B') or [None])[0], (states.get('C') or [None])[0]
+    if sb is None or sc is None:
+        c['no captured main-loop state (no coverage)!'] += 1
+        return
+    ns_all = NextState()
+    ns_all.pat[ART.RES_SLOT * 256:] = look.resident
+    for k, e in enumerate(look.btab):
+        g, _, _, i = e
+        _, regs, bk0, o7 = sb
+        bk = [list(b) for b in bk0]
+        put, get = _put(bk, o7), (lambda a, bk=bk: bk[5][a - 0x4000] if a < 0x8000 else (bk[2][a - 0x8000] if a < 0xC000 else bk[o7 & 7][a - 0xC000]))
+        sp = regs[12]
+        ent = get(sp + 4) | get(sp + 5) << 8
+        put(ent, (get(ent) & 0xF0) | (k if k < 16 else 0))
+        put(35075, g & 255)
+        put(35076, g >> 8)
+        put(35080, 16 * (k % 14) + 16)
+        put(35081, 8 * (k // 14) * 4 + 40)
+        for a in range(32):
+            put(g + a, look.boxes[i]['raw'][a])
+        sim, mem, ns = _hook_machine(patch, regs, bk, o7)
+        ok = _run_hook(sim, 41670)
+        f = ('b', (ent - 38403) // 2)
+        want = BX.place(i, get(35080) & 0xF8, get(35081) & 0xF8)
+        c['main-loop image cases'] += 1
+        if not ok or ns.layer(ids_of(f)) != want:
+            c['main-loop image case: B entry %d wrong!' % k] += 1
+    for iy, n in CSPR:
+        for g in ART.C_GRAPHICS:
+            p_, _, i = look.ctab[g]
+            _, regs, bk0, o7 = sc
+            bk = [list(b) for b in bk0]
+            put = _put(bk, o7)
+            put(iy, g & 255)
+            put(iy + 1, g >> 8)
+            put(iy + 5, 40 + 8 * (n - 32))
+            put(iy + 6, 96)
+            put(41735, 0xB6)
+            for a in range(32):
+                put(g + a, look.boxes[i]['raw'][a])
+            regs = list(regs)
+            regs[10], regs[11] = iy >> 8, iy & 255
+            sim, mem, ns = _hook_machine(patch, regs, bk, o7)
+            ok = _run_hook(sim, 41685)
+            want = BX.place(i, (40 + 8 * (n - 32)) & 0xF8, 96)
+            c['main-loop image cases'] += 1
+            if not ok or ns.layer(ids_of(('c', n))) != want:
+                c['main-loop image case: C %04X on IY %04X wrong!' % (g, iy)] += 1
+    for src, _, _, _, i in look.etab:
+        _, regs, bk0, o7 = sb
+        bk = [list(b) for b in bk0]
+        put = _put(bk, o7)
+        for a, v in enumerate(look.boxes[i]['raw'][:128]):
+            put(src + a, v)
+        put(43065, 10)
+        put(43227, 12)
+        regs = list(regs)
+        regs[4], regs[5] = src >> 8, src & 255
+        sim, mem, ns = _hook_machine(patch, regs, bk, o7)
+        ok = _run_hook(sim, 43204)
+        want = BX.place(i, 96, 80)
+        c['main-loop image cases'] += 1
+        if not ok or ns.layer(ids_of('e')) != want or (sim.registers[4], sim.registers[5]) != (src >> 8, src & 255):
+            c['main-loop image case: E %04X (box %d) wrong!' % (src, i)] += 1
+    # a hide request with all 41 main-loop sprites shown
+    ns = NextState()
+    for n in range(NML):
+        ns.attr[n] = [32 + n, 64, 0, 0xC0 | 26, 0x80]
+    _, regs, bk0, o7 = sb
+    for pc in (32539, 38891):
+        sim, mem, ns = _hook_machine(patch, regs, bk0, o7, ns)
+        ok = _run_hook(sim, pc)
+        c['main-loop hide cases'] += 1
+        if not ok or any(ns.attr[n][3] & 0x80 for n in range(NML)):
+            c['main-loop sprites left shown after a hide request!'] += 1
+        for n in range(NML):
+            ns.attr[n] = [32 + n, 64, 0, 0xC0 | 26, 0x80]
+
+
+def _painted_cases(patch, states, c):
+    """Enhanced look: every painted image of paths A, A', D drawn through its hook from a captured draw state (the
+    copy's bytes written for the images the game makes at run time); a Baron pose no box has falls back."""
+    look = patch.look
+    if not look.enhanced:
+        return
+    BX = Boxes(look)
+    st = (states.get('A') or [None])[0]
+    if st is None:
+        c['no captured draw state (no coverage)!'] += 1
+        return
+    hp = None
+    ns = None
+    for i, mode, var, _ in look.records:
+        b = look.boxes[i]
+        _, regs, bk0, o7 = st
+        bk = [list(x) for x in bk0]
+        put = _put(bk, o7)
+        for a, v in enumerate(b['raw']):
+            put(b['copy'] + a, v)
+        off = b['copy'] - b['graphic']
+        if b['path'] == 'A':
+            iy, pc = (0xFD8A if var == 1 else 0xFD80 if var == 0 else 0xFD94), 42496
+            x = 64 + {0: 0, 64: 2, 160: 4, 256: 6}[off]
+        elif b['path'] == "A'":
+            iy, pc = 0xFED8, 47591
+            x = 64 + off // 48
+            put(iy + 9, {0xC780: 0, 0xC900: 1}.get(b['graphic'], 2))
+            put(iy + 4, 0)
+            if var != 0xFF:
+                put(32270, var)
+        else:
+            iy, pc = 0xFD94, 41583
+            x = 64
+            put(iy + 7, 0x80)
+        put(iy, b['graphic'] & 255)
+        put(iy + 1, b['graphic'] >> 8)
+        put(iy + 5, x)
+        put(iy + 6, 80)
+        regs = list(regs)
+        regs[10], regs[11] = iy >> 8, iy & 255
+        regs[26] = 0
+        sim, mem, ns = _hook_machine(patch, regs, bk, o7, ns, hp)
+        hp = mem.H
+        ok = _run_hook(sim, pc)
+        f = figure_of(iy)
+        c['painted image cases'] += 1
+        if not ok or ns.layer(ids_of(f)) != BX.place(i, x & 0xF8, 80):
+            c['painted image case: %s %04X wrong!' % (b['path'], b['copy'])] += 1
+    # a Baron pose no box has: the fallback bank, white ink
+    _, regs, bk0, o7 = st
+    bk = [list(x) for x in bk0]
+    put = _put(bk, o7)
+    for a in range(64):
+        put(0xFF50 + a, (0x0F if a % 2 == 0 else 0x50) ^ (a & 1))
+    fl, ns2, mem = _draw_case(patch, st, 0xFD94, 0xFF50, 80, 60, banks=bk)
+    lay = ns2.layer(ids_of(figure_of(0xFD94)))
+    c['painted image cases'] += 1
+    if not lay or any(k != ART.FALLBACK for k, v in lay.values()):
+        c['an unknown Baron pose did not fall back!'] += 1
 
 
 CKLO_, CKHI_ = 0x0340, 0x0380
@@ -1158,15 +1791,43 @@ def negative_patches(patch=None):
     out['hide-all ignored'] = (BubblePatch(rom_code=_rom_with(patch, 'e_isr', call_all, b'\0\0\0')), 'unit')
     spd = bytes([0x3A]) + 0x0002.to_bytes(2, 'little') + b'\xED\x92\x07'      # LD A,(V_SPD) / NEXTREG 7,A
     out['speed left at 28 MHz'] = (BubblePatch(rom_code=_rom_with(patch, 'e_draw', spd, b'\x3E\x03\xED\x92\x07\x00')), 'unit')
+    # the main-loop paths
+    out['B / C erase leaves the sprite'] = (BubblePatch(rom_code=_rom_with(patch, 'e_xerase', b'\xED\x92\x38', b'\0\0\0')), 'verify')
+    out['main-loop R one short (B)'] = (BubblePatch(rom_code=_rom_with(patch, 'e_bdraw', b'\xC6\x7B', b'\xC6\x7A')), 'verify')
+    code = bytearray(patch.rom_code)
+    bt = patch.syms['BTAB'] - ROM_ORG
+    for k in range(N_BT_):                      # every B entry shows the next entry's pattern
+        code[bt + 4 * k + 2] = patch.look.btab[(k + 1) % N_BT_][1]
+    out['B images one entry off'] = (BubblePatch(rom_code=bytes(code)), 'verify')
+    code = bytearray(patch.rom_code)
+    et = patch.syms['ETAB'] - ROM_ORG
+    for k in range(len(patch.look.etab)):
+        code[et + 5 * k + 2] ^= 0x55            # no checksum matches: the E images never shown
+    out['E checksums wrong'] = (BubblePatch(rom_code=bytes(code)), 'verify80')
+    enh = BubblePatch(look='enhanced')
+    pg = bytearray(enh.hpage)
+    r0, r1 = RECS, RECS + 12                    # the first two records swap their store places
+    pg[r0 + 4:r0 + 6], pg[r1 + 4:r1 + 6] = bytes(pg[r1 + 4:r1 + 6]), bytes(pg[r0 + 4:r0 + 6])
+    for k in range(len(enh.look.records)):      # and every record the next one's
+        a, b = RECS + 12 * k, RECS + 12 * ((k + 1) % len(enh.look.records))
+        pg[a + 4:a + 6] = bytes(enh.hpage[b + 4:b + 6])
+    out['Enhanced: every record shows the next record\'s image'] = (BubblePatch(look='enhanced', page=bytes(pg)), 'verify')
+    pg = bytearray(enh.hpage)
+    for k in range(len(enh.look.records)):
+        pg[RECS + 12 * k + 7] = 0               # no check bytes: the Baron's first pose for all three
+    out['Enhanced: the Baron\'s poses not told apart'] = (BubblePatch(look='enhanced', page=bytes(pg)), 'unit')
     return out
 
 
 def negative_results(states, rzx_path, frames=1200, say=print):
-    """Each broken build must fail its check -> (all caught, lines)."""
+    """Each broken build must fail its check -> (all caught, lines). 'verify80' runs on the level 80 recording
+    (beside rzx_path: the boss's 32 x 32 blits from its first frames)."""
     lines, ok = [], True
     for name, (bad, where) in negative_patches().items():
         if where == 'verify':
             c, _ = verify(bad, rzx_path, stop=frames)
+        elif where == 'verify80':
+            c, _ = verify(bad, os.path.join(os.path.dirname(rzx_path), 'bubblelevel80.rzx'), stop=frames)
         else:
             c = unit_tests(bad, states)
         fails = sum(v for k, v in c.items() if str(k).endswith('!'))
@@ -1193,26 +1854,63 @@ def loading_variant(spr, screen, out):
     return out
 
 
+LOOKS = (('plain', '_sprites'), ('enhanced', '_enhanced'))
+
+
 def builds(z80, out, name, say=print):
-    """Plain + sprite builds with boot checks -> (plain, sprites, problems)."""
+    """The plain .nex, the sprite build in each look, with boot checks -> (plain, {look: path}, problems)."""
+    load_table(os.path.dirname(os.path.abspath(z80)))
     plain = os.path.join(out, name + '.nex')
     build_plain(z80, plain)
     bad = boot_check(plain, z80)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
-    spr = os.path.join(out, name + '_sprites.nex')
-    build(z80, spr)
-    bad2 = boot_check(spr, z80, BubblePatch())
-    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300]))
-    return plain, spr, bad + bad2
+    spr = {}
+    for look, suffix in LOOKS:
+        path = os.path.join(out, name + suffix + '.nex')
+        build(z80, path, look=look)
+        b2 = boot_check(path, z80, BubblePatch(look=look))
+        say('%-10s: %s  %s  boot %s' % ('Sprites' if look == 'plain' else 'Enhanced', os.path.basename(path), md5(path),
+                                       'OK' if not b2 else 'MISMATCH %s' % str(b2[:3])[:300]))
+        spr[look] = path
+        bad += b2
+    return plain, spr, bad
+
+
+def sheets(nex_path, out_dir, layout=None, say=print):
+    """The colour sheets of a build in the painting's own layout (converted: the engine's identity; drawn with the map
+    that reproduces the build): Bubble_Bobble_PAINTING_SPRITES.png / _REFERENCE_ALL_SPRITES.png + layouts."""
+    from . import coloursheet as cs, recolour as RC
+    import sys
+    nex = open(nex_path, 'rb').read()
+    mod = sys.modules[__name__]
+    cmap, where = RC.current_map(nex, mod, nex_path)
+    if cmap is None:
+        raise ValueError('no colour map reproduces %s' % nex_path)
+    lay = json.load(open(layout or os.path.join(_TABLE.get('dir', ''), ART.LAYOUT)))
+    lay['identity'] = colour_identity(nex_peek(nex))
+    lay['colours'] = {}
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = os.path.join(out_dir, '.converted_layout.json')
+    json.dump(lay, open(tmp, 'w'))
+    out = []
+    for kind in ('PAINTING_SPRITES', 'REFERENCE_ALL_SPRITES'):
+        stem = os.path.join(out_dir, 'Bubble_Bobble_' + kind)
+        cs.redraw(tmp, RC.entries(cmap), stem + '.png', stem + '_layout.json')
+        out.append(stem + '.png')
+    os.remove(tmp)
+    say('Sheets    : %s (map: %s)' % (', '.join(os.path.basename(x) for x in out), where))
+    return out
 
 
 def auto(a, z80, name, out, say):
-    """Plain + sprite builds with boot checks, the loading-picture variant, the lockstep verify of each recording
-    (chunks side by side), the unit cases and the negative controls (whole runs only)."""
+    """The plain .nex and both looks' sprite builds with boot checks, the loading-picture variants, recolour both
+    ways, the lockstep verify of each recording in each look (chunks side by side), the unit cases and the negative
+    controls (whole runs only)."""
     import time
     say('Game      : %s' % name)
-    say('Engine    : bubble_bobble (the figure engine, the wide plotter and the OR plot over an enemy as 4-bit sprites over '
-        'the original ULA)')
+    say('Engine    : bubble_bobble (every moving figure as 4-bit sprites over the original ULA: the figure engine\'s in '
+        'the handler, the objects, OR figures and 32 x 32 items in the main loop; one colour a kind, and Enhanced '
+        'colours from the owner\'s painting)')
     plain, spr, bad = builds(z80, out, name, say)
     ok = not bad
     scr = os.path.join(os.path.dirname(os.path.abspath(z80)), LOADING)
@@ -1222,39 +1920,76 @@ def auto(a, z80, name, out, say):
             ok = False
             say('Loading   : %s is not the tape\'s picture (MD5): FAIL' % LOADING)
         else:
-            ld = loading_variant(spr, screen, os.path.join(out, name + '_sprites_loading.nex'))
-            say('Loading   : %s  %s (screen %s)' % (os.path.basename(ld), md5(ld), LOADING_MD5))
-    patch = BubblePatch()
-    states = {}
+            for look, path in spr.items():
+                ld = loading_variant(path, screen, path[:-4] + '_loading.nex')
+                say('Loading   : %s  %s (screen %s)' % (os.path.basename(ld), md5(ld), LOADING_MD5))
+    manifest = {'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex', 'plain': name + '.nex',
+                'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}}}
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump(manifest, f, indent=1)
+    enh, pl = open(spr['enhanced'], 'rb').read(), open(spr['plain'], 'rb').read()
+    cmap = load_colours()
+    r1, r2 = recolour(enh, cmap)[0], recolour(pl, cmap)[0]
+    rc_ok = r1 == enh and r2 == enh
+    ok = ok and rc_ok
+    say('Recolour  : the Enhanced build from its own map %s, from the one-colour build %s -> %s' % (
+        'same' if r1 == enh else 'DIFFERS', 'same' if r2 == enh else 'DIFFERS', 'PASS' if rc_ok else 'FAIL'))
     stop = getattr(a, 'quick', None)
-    for r in list(getattr(a, 'rzx', None) or []):
-        t = time.time()
-        c, ex = verify_parallel(patch, r, stop=stop)
-        fails = {k: v for k, v in c.items() if str(k).endswith('!')}
-        ok = ok and not fails and c['frames'] > 0
-        say('Verify    : %s  %d frames in lockstep; draws A %d, A\' %d, D %d; %d erases, %d hide-alls; %d sprite pixels '
-            'against the original draws, %d at frame ends; %.0fs -> %s' % (
-                os.path.basename(r), c['frames'], c['draws, path A'], c["draws, path A'"], c['draws, path D'], c['erases'],
-                c['hide-alls'], c['draw pixels compared'], c['layer pixels compared'], time.time() - t,
-                'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        for k, v in ex.items():
-            say('            %s: %s' % (k, str(v)[:300]))
-        if not states:
-            _, _, states = verify(patch, r, stop=1500, collect=4)
+    states = {}
+    for look, _ in LOOKS:
+        patch = BubblePatch(look=look)
+        for r in [x for x in (getattr(a, 'rzx', None) or []) if x.lower().endswith('.rzx')]:
+            t = time.time()
+            c, ex = verify_parallel(patch, r, stop=stop)
+            fails = {k: v for k, v in c.items() if str(k).endswith('!')}
+            ok = ok and not fails and c['frames'] > 0
+            say('Verify    : %s, %s: %d frames in lockstep; draws A %d, A\' %d, D %d, B %d, C %d, E %d; erases %d + %d '
+                'main loop; %d hide-alls; %d sprite pixels against the original draws (+ %d main loop), %d at frame '
+                'ends; %d painted, %d not; %.0fs -> %s' % (
+                    os.path.basename(r), look, c['frames'], c['draws, path A'], c["draws, path A'"], c['draws, path D'],
+                    c['draws, path B'], c['draws, path C'], c['draws, path E'], c['erases'],
+                    c['erases, path B'] + c['erases, path C'] + c['erases, path E'], c['hide-alls'],
+                    c['draw pixels compared'], c['main-loop draw pixels compared'], c['layer pixels compared'],
+                    c['Enhanced draws of a painted image'], c['Enhanced draws with no painted image'],
+                    time.time() - t, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+            for k, v in ex.items():
+                say('            %s: %s' % (k, str(v)[:300]))
+            if look == 'plain' and not states:
+                _, _, states = verify(patch, r, stop=4000, collect=4)
     if states:
-        u = unit_tests(patch, states)
-        uf = {k: v for k, v in u.items() if str(k).endswith('!')}
-        ok = ok and not uf and u['speed cases'] > 0 and u['hide-all cases'] > 0
-        say('Unit      : %d speed cases, %d cache cases (%d misses), Bob, unknown struct, rewritten copy, hide-all (%d '
-            'figures shown), %d main-loop requests -> %s' % (u['speed cases'], u['cache cases'],
-                                                            u['cache misses in the cache cases'],
-                                                            u['figures shown before the hide-all'], u['request cases'],
-                                                            'PASS' if not uf else 'FAIL %s' % uf))
+        for look, _ in LOOKS:
+            u = unit_tests(BubblePatch(look=look), states)
+            uf = {k: v for k, v in u.items() if str(k).endswith('!')}
+            ok = ok and not uf and u['speed cases'] > 0 and u['hide-all cases'] > 0
+            say('Unit      : %s: %d speed cases, %d cache cases (%d misses), Bob, unknown struct, rewritten copy, '
+                'hide-all (%d figures shown), %d main-loop requests, %d main-loop images, %d painted images -> %s' % (
+                    look, u['speed cases'], u['cache cases'], u['cache misses in the cache cases'],
+                    u['figures shown before the hide-all'], u['request cases'], u['main-loop image cases'],
+                    u['painted image cases'], 'PASS' if not uf else 'FAIL %s' % uf))
         if not stop:
-            neg_ok, _ = negative_results(states, list(a.rzx)[0], say=say)
+            neg_ok, _ = negative_results(states, [x for x in a.rzx if x.lower().endswith('.rzx')][0], say=say)
             ok = ok and neg_ok
-    elif getattr(a, 'rzx', None):
+    elif any(x.lower().endswith('.rzx') for x in (getattr(a, 'rzx', None) or [])):
         ok = False
         say('Unit      : no states from the recordings: FAIL')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+def _main(argv=None):
+    """python -m nexclash.bubble_bobble sheet BUILD.nex -o DIR [--layout PAINTING_LAYOUT]: the colour sheets of a build."""
+    import argparse
+    ap = argparse.ArgumentParser(prog='python -m nexclash.bubble_bobble')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    sh = sub.add_parser('sheet', help='the colour sheets of a build, in the painting\'s layout')
+    sh.add_argument('nex')
+    sh.add_argument('-o', '--out', required=True)
+    sh.add_argument('--layout', help='the painting layout (default: the reference folder\'s, from $NEXCLASH_REFERENCE)')
+    a = ap.parse_args(argv)
+    layout = a.layout or os.path.join(os.environ.get('NEXCLASH_REFERENCE', ''), 'bubble_bobble', ART.LAYOUT)
+    load_table(os.path.dirname(layout))
+    sheets(a.nex, a.out, layout)
+
+
+if __name__ == '__main__':
+    _main()
