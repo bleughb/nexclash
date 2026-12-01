@@ -3,17 +3,24 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.xor-overlay-keep-ula`, `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.preserve-r`, `verify.update-locked-pace`, `verify.frame-layer-capture`
 
 ## Next session
-Stage: 4 (hardware)   State: 1.0 built, verified and stamped 2026-11-30; test copy in
-"/home/jon/nxc-test/Dynamite Dan II 1.0 test"; not on hardware
-Inputs (private, nexclash-upstream/reference-local/dynamite_dan_2): the TOSEC TZX (the patch target), the archive .pok,
-dynamite_dan_2.z80 (= dynamitedan2-start.z80), dynamitedan2.rzx, dynamite_dan_2_nxc.pok (the menu's cheats; MD5s below)
-Branch: add-dynamite-dan-2   Commit: the maintainer's   Checks: selftest --game dynamite_dan_2 --verify --stamp, doccheck,
-JNext pace / flicker / soak
-Pending user answers: none (the first game's choices carried over: Dan bright cyan, in front, no outline)
-Start with: the owner's hardware notes
-Read: "Design", "Build", "Verification", "Hardware checklist" below
-Open: hardware; no ZXDB id in the .nxc (the site refused automated lookups); two working archive cheats left out (the menu
-shows 8)
+Stage: 4, then 1.1   State: 1.0 published (jattree/nxc); 1.1 Enhanced colours NOT STARTED (branch renegade3-dd2-enhanced,
+2026-11-30: Renegade III's 1.1 took the session)
+Inputs (private, nexclash-upstream/reference-local/dynamite_dan_2): as below; the approved painting: the owner's clean-up
+`~/nxc-test/Dynamite Dan II Enhanced painting/Dynamite_Dan_II_PAINTING_SPRITES_painted.png` (383 pixels changed from the
+delivered sheet: hair and boot to skin and jeans blue) with `Dynamite_Dan_II_PAINTING_SPRITES_layout.json` (identity:
+keys dd2-composed-and-source-v1, inputs snapshot_md5 f2e0362a, geometry None; paint_clear true). Use it as it is.
+Rules: (375,101) is a hole (grey) on the delivered sheet and painted skin in his file: the read-back keeps it see-through
+("if it was meant to be see-through leave it as so"); Dan as in Dynamite Dan 1's Enhanced set (its profile was the donor).
+Scope: 480 figures: Dan 48 (composed bitmaps keyed by bitmap hash), enemies 256, Blitzen 5, the ray 8, bombs 26, items 36,
+dissolve details 101 (the painting kit's REPORT, pilot/runs/dynamite_dan_2/enhanced).
+Plan: (1) Dan: at e_dan, find the pose (the 96-byte composed graphic at 0x6500, shift, mirror) in a 48-pose atlas, then
+painted pens per pixel through the plot's own cell rules (clip row, behind cells), at most 15 colours. (2) Enemies,
+Blitzen, the ray, bombs, items stay on the ULA (collision reads them): an Enhanced sprite layer that follows each cell
+print and erase, as Dynamite Dan 1 v1.4's enemy layer; patterns, palettes, depth against Dan, hide timing, pace.
+(3) Recolour (colour_identity = the layout's), the menu line (off by default, 1.0 byte for byte), proof in both modes,
+NXC 1.1, test copy `~/nxc-test/Dynamite Dan II 1.1 test`. Model: Renegade III 1.1 and Cabal 1.1 (games/*.md "Version 1.1").
+Start with: the painting read-back (coloursheet.read with the delivered layout; the hole), then Dan's atlas.
+Open: hardware; no ZXDB id in the .nxc; two working archive cheats left out (the menu shows 8)
 
 ## Inputs
 | Private reference file | Bytes | MD5 |
@@ -180,6 +187,7 @@ title, then a second game; speed and sound as the original; F8 speed choices kep
   pieces): a colour plane composed alongside, or matching each upload against a painted atlas. Not built.
 
 ## Lessons
+- [none: 1.1 Enhanced colours not started (2026-11-30); its plan is in Next session]
 - [local: the overlay's truth is the plotter on a blank canvas] Running the original plot on a zeroed screen and a zeroed
   background buffer (attributes kept) gives exactly Dan's visible ink, so the verifier never models the per-cell rules it
   checks (observed: 3.57 M pixels, the negative "hidden cells shown" caught).

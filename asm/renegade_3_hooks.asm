@@ -673,7 +673,11 @@ fill:   push hl
         ld (V_FIGP),hl
         pop bc
         push bc
+        IFDEF ENHANCED
+        call tile_e             ; A = slot, B = tx, C = ty
+        ELSE
         call tile               ; A = slot, B = tx, C = ty
+        ENDIF
         pop bc
         inc b
         ld a,b
@@ -1046,13 +1050,306 @@ tail_bytes:                     ; filled by the builder from the start snapshot
 
         ASSERT $ < $3D00
 hooks_end:
+        IFNDEF ENHANCED
         SAVEBIN "r3_hooks.bin",$2000,$-$2000
+        ENDIF
 
         ORG $3E00
 regblock:
         DS 20
         ORG $3E40
 rom_end:
+
+        IFDEF ENHANCED
+; ------------------------------------------------------------------ Enhanced colours (work page code, $5500)
+; asm/renegade_3_enhanced.asm (games/renegade_3.md "Version 1.1"). The same hooks; fill calls tile_e, which
+; runs from the work page because it maps the pen pages into slot 1 (NR $51) while it converts. A pen page
+; holds 4 bytes a (mask, graphic) pair: pair A's 8 pens at $2000 + (2 A AND $1FFF), the page from PMAP by
+; the zone row and A's 4K. The code patches its own operands (pr2e), so it lives in RAM. The builder fills TB0 with body masks ($F0 / $0F where mask OR graphic is 0),
+; so a body pixel takes its pen; ink stays 1 (black), the rest 0. The interrupt routine reads only
+; $0000-$00EF of the ROM, never slot 1 (its 7FFD writes put the ROM back there: pr2e).
+PMAP    EQU $5500               ; 4 zone rows x 16 4Ks x 4: the pen page, its check byte's address and value
+V_PZ    EQU VARS+110            ; 64 x the zone row
+V_PIX   EQU VARS+111            ; the PMAP entry the copy is patched for ($FF: none)
+V_PEN   EQU VARS+112            ; 4: the pair's pens
+V_PHL   EQU VARS+116            ; 2: their address
+        ORG $5600
+wcode:
+; tile_e: tile, with the body pixels in their painted pens. A commit with many new patterns can now run longer
+; than a frame: the debt is read every tile, or the line count wraps unseen (hlib_debt_tick).
+tile_e: push af
+        push bc
+        call hlib_debt_tick
+        pop bc
+        pop af
+        push bc
+        ld e,a
+        srl a
+        bit 0,e
+        jr z,.n6
+        or $80
+.n6:    ld bc,$303B
+        out (c),a
+        ld a,(G_ZONE)           ; the zone row: zones 0-3, 4 as 3, above as 0 (colour's ranges alike)
+        cp 4
+        jr c,.zr0
+        ld a,3
+        jr z,.zr0
+        xor a
+.zr0:   rrca                    ; x 64
+        rrca
+        and $C0
+        ld (V_PZ),a
+        ld a,$FF
+        ld (V_PIX),a
+        pop bc
+        ; rows: min(16, h - 16 ty)
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld d,a                  ; 16 ty
+        ld a,(ix+F_H)
+        sub d
+        cp 16
+        jr c,.r1
+        ld a,16
+.r1:    ld (T_ROWS),a
+        ld a,(ix+F_W)
+        add a,a
+        ld l,a
+        ld h,0
+        ld (T_STRIDE),hl
+        push bc
+        ld hl,0
+        ld a,d
+        or a
+        jr z,.p2
+        ld de,(T_STRIDE)
+.p1:    add hl,de
+        dec a
+        jr nz,.p1
+.p2:    ld e,(ix+F_GFX)
+        ld d,(ix+F_GFX+1)
+        add hl,de
+        pop bc
+        ld a,b
+        add a,a
+        ld e,a                  ; 2 tx
+        inc a
+        cp (ix+F_W)
+        ld a,0
+        jr nc,.c2
+        inc a
+.c2:    ld (T_C2),a
+        ld a,(ix+F_MIR)
+        ld (T_MIR),a
+        or a
+        jr nz,.mir
+        ld a,e
+        ld de,2
+        jr .ptr
+.mir:   ld a,(ix+F_W)
+        dec a
+        sub e
+        ld de,-2
+.ptr:   ld (T_STEP2),de
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        ld (T_PTR),hl
+        ex de,hl
+        ld a,(T_ROWS)
+        ld (T_N),a
+.row:   push de
+        call pr2e
+        ld a,(T_C2)
+        or a
+        jr z,.z4
+        ld hl,(T_STEP2)
+        add hl,de
+        ex de,hl
+        call pr2e
+        jr .rn
+.z4:    xor a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+.rn:    pop de
+        ld hl,(T_STRIDE)
+        add hl,de
+        ex de,hl
+        ld hl,T_N
+        dec (hl)
+        jr nz,.row
+        nextreg $51,$FF         ; slot 1: the alt ROM (the hooks) again
+        ld a,(T_ROWS)
+        neg
+        add a,16
+        ret z
+        ld b,a
+        xor a
+.zr:    out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        out ($5B),a
+        djnz .zr
+        ret
+
+; pr2e: DE = a (mask, graphic) pair -> 4 pattern bytes (8 pixels), mirrored when T_MIR; a body pixel takes
+; the pair's pen (mirrored: the pen bytes in reverse order, nibbles swapped). DE kept; AF BC HL lost.
+; The game's interrupt routine writes 7FFD every frame, and an unlocked 7FFD write puts the ROM back in
+; slots 0-1 (docs/NEXT_REGISTERS.md); interrupts stay on (a DI window loses them in JNext). So the page is
+; mapped for every pair, its 4 pen bytes copied to V_PEN, then the page's check byte (one the ROM images
+; do not hold there) read back: the ROM in its place means an interrupt came between, and the copy is
+; made again.
+pr2e:   ld a,d                  ; the PMAP entry of DE's 4K: row x 64 + 4K x 4
+        swapnib
+        and $0F
+        add a,a
+        add a,a
+        ld hl,V_PZ
+        or (hl)
+        ld hl,V_PIX
+        cp (hl)
+        jr z,.same
+        ld (hl),a               ; another page: its number, check address and byte into the copy below
+        ld l,a
+        ld h,high PMAP
+        ld a,(hl)
+        ld (pe_pg+3),a
+        inc l
+        ld a,(hl)
+        ld (pe_chk+1),a
+        inc l
+        ld a,(hl)
+        ld (pe_chk+2),a
+        inc l
+        ld a,(hl)
+        ld (pe_val+1),a
+.same:  push de
+        ld a,e                  ; HL = $2000 + (2 DE AND $1FFF)
+        add a,a
+        ld l,a
+        ld a,d
+        adc a,a
+        and $1F
+        or $20
+        ld h,a
+        ld (V_PHL),hl
+pe_map: ld de,V_PEN
+pe_pg:  nextreg $51,0           ; the page (patched above)
+        ldi
+        ldi
+        ldi
+        ldi
+pe_chk: ld a,($2000)            ; its check byte (patched)
+pe_val: cp 0
+        jr z,pe_ok
+pe_retry:
+        ld hl,(V_PHL)           ; an interrupt put the ROM back: again
+        jr pe_map
+pe_ok:  pop de
+        ld a,(de)
+        ld c,a
+        inc de
+        ld a,(de)
+        dec de
+        ld b,a
+        ld a,(T_MIR)
+        or a
+pr2e_m: jr nz,.m
+        ld a,b
+        or c
+        ld c,a                  ; C = mask OR graphic, B = graphic
+        ld h,high TB0
+        ld l,c
+        ld a,(V_PEN)
+        and (hl)
+        ld h,high TG0
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ld h,high TB0+1
+        ld l,c
+        ld a,(V_PEN+1)
+        and (hl)
+        ld h,high TG0+1
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ld h,high TB0+2
+        ld l,c
+        ld a,(V_PEN+2)
+        and (hl)
+        ld h,high TG0+2
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ld h,high TB0+3
+        ld l,c
+        ld a,(V_PEN+3)
+        and (hl)
+        ld h,high TG0+3
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ret
+.m:     ld a,c
+        mirror a
+        ld c,a
+        ld a,b
+        mirror a
+        ld b,a
+        or c
+        ld c,a
+        ld h,high TB0
+        ld l,c
+        ld a,(V_PEN+3)
+        swapnib
+        and (hl)
+        ld h,high TG0
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ld h,high TB0+1
+        ld l,c
+        ld a,(V_PEN+2)
+        swapnib
+        and (hl)
+        ld h,high TG0+1
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ld h,high TB0+2
+        ld l,c
+        ld a,(V_PEN+1)
+        swapnib
+        and (hl)
+        ld h,high TG0+2
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ld h,high TB0+3
+        ld l,c
+        ld a,(V_PEN)
+        swapnib
+        and (hl)
+        ld h,high TG0+3
+        ld l,b
+        or (hl)
+        out ($5B),a
+        ret
+        ASSERT $ < $5F00                ; the stack lives above
+wcode_end:
+        ENDIF
 
 ; ------------------------------------------------------------------ setup (stub bank, $D000)
         ORG $D000
@@ -1083,4 +1380,7 @@ setup:  nextreg $43,%00100000   ; sprite palette 0, auto-increment
         ret
 palette:                        ; 256 x 9-bit (two bytes), filled by the builder
         DS 512
+setup_end:
+        IFNDEF ENHANCED
         SAVEBIN "r3_setup.bin",setup,$-setup
+        ENDIF
