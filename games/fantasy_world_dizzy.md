@@ -1,5 +1,12 @@
 # Fantasy World Dizzy (Dizzy 3, Codemasters) - TID engine, generic builder
 
+## Next session
+2026-11-30: 1.4 test copy in ~/nxc-test/Fantasy World Dizzy 1.4 test: Enhanced = rework v14_enhanced recoloured with the
+owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
+for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
+is a separate task): proof, pace and pictures in games/tid_engine.md "Painted Enhanced". Open: the owner's look,
+hardware (the 1.4 checklist below), the room-change flash (Lessons).
+
 48K. Engine facts shared with Treasure Island / Magicland: games/tid_engine.md.
 Builder: generic (nexclash/build.py, identify.py, templates.json; strategy altrom by default).
 Profile: docs/profiles/dizzy3_fantasy_world_dizzy.json; signatures.json (`tid_engine`).
@@ -25,6 +32,7 @@ Verified: dizzy3rzx 8,761 frames - 1,613 plots, 1,591 erases, 3,319 ISR, 44 wipe
 
 ## Open
 - Hardware test of the altrom build.
+- The toolkit's pace / flicker / soak drive JNext only; this round's OverSpec checks were a scratch harness.
 
 ## Hardware checklist
 1. Game starts with keyboard controls; music and timing unchanged.
@@ -92,8 +100,48 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
 - Left on the ULA: the Yolkfolk, object images 32-37 (table 0xBEF9, graphics 0xC0F9; 24 x 19 to 24 x 28); reference picture in ~/nxc-test/Dizzy series painting sheets.
   Engine plan (not built): a sprite overlay as Crystal Kingdom's. Hook the object renderer where it selects the image (Treasure Island's selector code, here at 0xBB71) for those image numbers only; lay sprites over the ULA draw from build-time patterns (the ULA write stays: the pixel test reads the screen); hide them with Dizzy's hide hooks (room wipe, box, ISR) and when the object is drawn again or erased; a sheet group keyed by graphics byte; recordings that reach each Yolkfolk (a room skip). Patterns: Dizzy takes 103 of 128 4-bit patterns, so the Yolkfolk need their own bank or uploads on demand.
 
+## Every graphic in colour, v1.4 (2026-11-30, Jon Attree)
+The owner: "the ask was for more sprites, items etc. so its a real colour enhanced". Rework v14_enhanced (version 1.4;
+NEXCLASH_DIZZY_OBJECTS=1 with the series' colour source): v13_enhanced plus the Layer 2 colour surface of
+nexclash/tid_layer2.py over everything the object renderer, the room wipe and the box clear draw (design and addresses:
+games/tid_engine.md "Every graphic in colour"). The default set stays v13 (1.3's bytes).
+- Colours carried from Treasure Island Dizzy's Spec256 source by bitmap: 59 of 196 images (12 byte for byte, 39 the same
+  picture moved, 1 mirrored, 7 a few pixels apart): 39 of the 43 letters and digits, the coin, bucket, bag, key, water,
+  torch, a tree top, branches, grass tufts, cherries and two more; 136 left to paint (the Yolkfolk, images 32-37, among them), 1 blank. 38 images
+  appear in the three walks. Inventory: ~/nxc-test/Dizzy full colour/Fantasy_World_Dizzy_inventory.txt.
+- Proof, the 3 walks (36,021 frames): every colour event IDENTICAL: 1,037,016 whole-byte rows, 661,238 half-byte rows,
+  13,600 wipe rows, 3,648 box rows against the original's displaced instructions (registers, memory, speed, MMU) and
+  the independent model (1,715,502 Layer 2 rows; 3,939,496 ULA bytes the game wrote as the model's 1-bit image); no ULA
+  write under a coloured pixel; 148,749 renderer entries at 28 MHz. Unit: 64 clock / interrupt-state cases, the
+  latched-interrupt, stale-latch, LD A,I glitch and renderer-scope (4 clocks) cases; 7 broken builds caught.
+- Pace, flicker, soak, pictures: games/tid_engine.md "Painted Enhanced" (OverSpec, the painted test copy; the
+  carried build's earlier OverSpec lockstep spans were cut short by state reads inside colour hooks); JNext 1.3.5 on
+  the carried build: games/tid_engine.md "Pace".
+- Sheet: the painting sheet now has the object images too (carried and left to paint in their own rows, the Layer 2
+  palette as swatches; keys I<image MD5>R<row>B<byte>, so a painting reaches every game with the same image); the
+  unchanged sheet gives the build back byte for byte; one Yolkfolk image painted changed its 12 pixels and 2 skip flags.
+- Hardware checklist (1.4, painted): Enhanced: every picture in its painted colours (Dizzy, the Yolkfolk, items,
+  creatures, scenery), black outlines kept; the letters and digits in the game's own colours; flames keep their
+  painted colours (they move, no colour flashing); no painted remains after a room change, the inventory or a death;
+  music and speed as before; a cheat with Enhanced on. Default: as 1.3.
+
 ## Lessons
 - [tool dizzy_sheets.Tid] The four TID-frame games hold the same 39 frames in the same order, so one sheet and one map serve all four (demonstrated: one painting recoloured each build).
+- [deferred Open: reconsider when nexclash.pace / flicker / soak can drive OverSpec] OverSpec (the owner's emulator
+  for pace, flicker, soaks and captures from 2026-11-30) was driven here through its MCP server (headless, stdio): game
+  updates and interrupts counted by breakpoints that never stop (hits 10^9, read back as 'met' counts), keys a frame
+  at a time, the build keyed to the control's updates, save_state / load_state for the same frame with Layer 2
+  hidden and shown; it has no cycle counter or AY write count, so cycles and music tempo stayed in JNext.
+- [local: OverSpec lockstep: a frame can end inside a colour hook, whose pages hide 0xC000-0xFFFF, so a state read
+  there is not the game's: read with the PC at 0x4000 or above only, take each update's last read, and give every run
+  a fresh data folder (a used one carries a session on); some earlier partings at the first death were these]
+- [local: a one-frame change the flicker check flags can be the game's own animation: this fire's shapes go A, B, A
+  while its attributes flash; the painted flame covers the flash, so A-B-A shows (each layer captured alone)]
+- [local: the owner's painting gave all four games Treasure Island's font; the letters and digits (images 48-90) of
+  the other three are left see-through, so each shows its own text colours (274 map entries left out)]
+- [deferred Open: reconsider when a Series painting next goes into a game lacking some of its pictures] recolour
+  refuses it (those pictures' pixels conflict as "the build now has default"); --onto a map with starting colours
+  for them, checked to reproduce the build, works.
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
   set); its 39 frames are Treasure Island's byte for byte, so the paint carried whole (demonstrated)]
 - [tool dizzy_series.kinds] The TID-format verifiers read ink as palette index 2: an Enhanced bank is checked through
@@ -107,10 +155,23 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
   own input poll, release held keys first, never press a key that opens a menu]
 - [deferred Open: reconsider when another TID-family 128K rework needs it: fold verify.py's 128K paths into the shared
   verifier] fwd128 and tid128 each carry a 128K copy.
+- [card patch.isr-deferral §Failure lookup] r2: a hook under DI reads the interrupt latch (NR 0xC8) just before its EI,
+  after the speed restore: JNext's ULA pulse is 32 T at the current clock, so the first colour hooks, which read it
+  before restoring registers and speed, lost interrupts (Prince: AY 688 of 700 a second; after: 700 of 700)
+- [local: per-row colour hooks spent most of their time in the 3.5 MHz preamble before NEXTREG 7: 28 MHz from the
+  stub's fourth instruction and the renderer under a 28 MHz scope took Magicland from +2.2-4.2 % to +0.16-0.28 %]
+- [local: the colour verifier keyed an event by (site, T); the replay restarts T each frame, so an event at the same T
+  a frame later was skipped (8 unpredicted ULA writes on Fantasy World walk2): the key holds the frame too]
+- [deferred Open: reconsider when the owner reports it on hardware: Layer 2 shows the colours black attributes hide while
+  a room is drawn (under a second a room change); a fix needs a second Layer 2 copy and hooks on the attribute writers]
+- [kb lesson.carry-paint-across-series: by bitmap about a quarter of each game's object images match Treasure Island's
+  (53-59 of 196-242: the fonts, water, branches and a few items; no Yolkfolk), so most of the painting is still to do]
 
 ## Technique use
 - patch.restore-speed: used (the plot wrapper's latch / restore, as hlib_speed)
 - verify.update-locked-pace: helped (probe 0xA711)
+- patch.isr-deferral: corrected (r2: the latch read just before EI)
+- patch.restore-speed: used (the renderer's 28 MHz scope keeps the caller's speed on the stack)
 
 ## Friction
 - reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the
@@ -122,3 +183,12 @@ The owner's wish after playing every Dizzy patch on his KS3 (2026-11-27): "make 
   checked disjoint from the colour change; the patch packaged from the published one]
 - scratch: [none: survey, sheet and packaging scripts stay in the session scratchpad; nothing reusable beyond
   dizzy_series]
+- reuse: [tool nexclash.tid_layer2] one colour surface, one asm (assembled per game), one verifier for the three
+  engines; Treasure Island's tid128_colour design (row hooks, IM 2 servicing at the exit) read, not copied
+- retries: [local: the stub's push depth (AF, BC, DE) checked against each game's stack low water first]
+- environment: [local: nexclash.records views rewrote STATUS.md with LF line ends on Linux (it reads and writes in
+  text mode); put back to CRLF by bytes]
+- environment: [local: JNext 1.3.5 on PATH; Fantasy World's pace profile keeps 60-200 updates in lockstep in 1.3.5 and
+  1.1.104, for the 1.3 build too]
+- hand-rolled: [local: the 1.4 test copies packaged from the published 1.3 patch by a scratch script: its loading-screen
+  bytes transplanted onto the new Enhanced build, checked disjoint from the colour change]

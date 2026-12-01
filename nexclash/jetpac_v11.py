@@ -1242,8 +1242,8 @@ def auto(a, z80, name, out, say):
     say('Engine    : jetpac_v11 (opt-in rework of jetpac, Jet Pac .nxc v1.1: plotter 30522 -> sprites, every figure; '
         'whole alt ROM image; Enhanced; loading screen)')
     from . import nextboot
-    if not _rom3_path() and _beside(z80, 'enNextZX.rom'):     # selftest stages the card's ROM as an input
-        nextboot.NEXT_ROM = _beside(z80, 'enNextZX.rom')
+    if not _rom3_path():                        # selftest stages the card's ROM beside the snapshot; else reference/_common
+        nextboot.NEXT_ROM = _beside(z80, 'enNextZX.rom') or nextboot.next_rom(required=True)
     say('ROM model : %s' % nextboot.rom_model())
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')

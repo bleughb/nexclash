@@ -637,16 +637,18 @@ RECOLOUR = {'game': 'treasure_island_dizzy', 'rework': 'v11_enhanced', 'rework_o
 
 
 def recolour(nex, cmap):
-    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count only."""
-    return DSH.Tid(nex, TID_SPEC).recolour(cmap)
+    """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count, and
+    the object images' colours in the Layer 2 colour banks (nexclash/tid_layer2.py Objects: the same keys as the other
+    three games, so a series painting reaches every image they share)."""
+    return DSH.l2_recolour(nex, TID_SPEC, 'tid', cmap)
 
 
 def colour_identity(peek):
-    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'])
+    return DSH.tid_identity(DSH.tid_frames(peek, *TID_SPEC['frames'])[2], TID_SPEC['identity'], True)
 
 
 def default_map_for_nex(nex):
-    return DSH.Tid(nex, TID_SPEC).build_map()
+    return DSH.l2_spec_map(nex, TID_SPEC, 'tid')
 
 
 def check_sheet(nex, layout):
