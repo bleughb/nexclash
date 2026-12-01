@@ -60,7 +60,173 @@ DRAW_SP = ((0xA42B, 0xA493, 0xA490), (0xA5EE, 0xA6DA, 0xA6D6))   # draw span, wh
 CMP = _CMP                      # R excluded: the game never reads R (no LD A,R in its code; games/rick_dangerous.md)
 SCREEN_PIX = (0x4000, 0x5800)
 COMPOSITE = (0x5CF8, 0x6500)    # composite cells 1-254 (0x5CF0 + 8 x index): figure pixels in the original only
-PALETTE = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
+# ---- figure colours: the owner's approved colours (2026-11-30), data in docs/profiles ----
+# PALETTE_FILE: palette bank -> [name, RRRGGGBB]; KINDS_FILE: graphics address -> bank (each figure kind its colour);
+# ENHANCED: the Enhanced set's map (the approved painting), each bank in its group's 16-colour palette
+PALETTE_FILE = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_palette.json')
+KINDS_FILE = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_kinds.json')
+ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_enhanced.json')
+OVPAGE, NOVP, OV_BANK = 28, 10, 14             # the painting's tables (asm OVPAGE, 2 pages) and images (asm IMGPAGE,
+NTAB, NIMG = 2, 54                             # 8 pages: the 54 graphics slots' images, both mirrors): banks 14-18,
+OV_BANKS = tuple(range(OV_BANK, OV_BANK + NOVP // 2))   # empty by default
+OV_INDEX = 32                                  # 3 bytes a kind entry: list page, address (page 0xFF: nothing painted)
+OV_LISTS = OV_INDEX + 3 * 56
+
+
+def load_palette(path=PALETTE_FILE):
+    """The default colours: 16 (name, RRRGGGBB) by palette bank."""
+    with open(path) as f:
+        rows = json.load(f)
+    if len(rows) != 16 or any(type(v) is not int or not 0 <= v <= 255 for _, v in rows):
+        raise ValueError('%s: sixteen [name, RRRGGGBB] rows wanted' % path)
+    return tuple((n, v) for n, v in rows)
+
+
+def load_kinds(path=KINDS_FILE):
+    """[(graphics address, palette bank)] in the asm's kind-table order, and the fallback bank."""
+    with open(path) as f:
+        k = json.load(f)
+    t = [(k['address_base'] + k['stride'] * i, b) for i, b in enumerate(k['slot_banks'])]
+    t += [(int(a, 16), b) for a, b in sorted(k['ram_address_banks'].items())]
+    if len(t) != 56:
+        raise ValueError('%s: 56 figure kinds wanted' % path)
+    return t, k['fallback_bank']
+
+
+PALETTE = load_palette()
+KIND_TABLE, FALLBACK_BANK = load_kinds()
+KIND_BANK = dict(KIND_TABLE)
+
+
+def kind_bank(gfx):
+    """The palette bank of a figure drawn from graphics gfx (asm `kind`)."""
+    return KIND_BANK.get(gfx, FALLBACK_BANK)
+
+
+def kind_index(gfx):
+    return next((i for i, (a, _) in enumerate(KIND_TABLE) if a == gfx), None)
+
+
+def load_enhanced(path=ENHANCED):
+    """The Enhanced set's map: {key: [check, bank, 8 colours]} + 'palette' (the shared group's 16 RRRGGGBB) +
+    'bank_palettes' (each bank's 16), or None when there is no file ({} for an empty map: the default build).
+    Keys: 'AAAA/GG': graphics byte GG of the figure at address AAAA."""
+    from . import coloursheet as cs
+    if not os.path.exists(path):
+        return None
+    m = cs.load(path)
+    with open(path) as f:
+        d = json.load(f)
+    if m:
+        m['palette'] = d.get('palette') or list(BANK_PALETTES[0])
+        m['bank_palettes'] = d.get('bank_palettes') or [list(p) for p in BANK_PALETTES]
+    return m
+
+
+# the painting's palettes (the approved sheet's two groups): figures shared with Rick Dangerous 2, and the rest
+_SHARED = (0, 0, 200, 104, 169, 204, 241, 249, 13, 52, 43, 51, 73, 109, 146, 219)
+_OWN = (0, 0, 192, 173, 241, 10, 14, 40, 76, 68, 136, 204, 73, 109, 145, 182)
+BANK_PALETTES = tuple(_OWN if b in (4, 5, 6, 7, 8, 9, 10, 11, 14) else _SHARED for b in range(16))
+
+
+def pen_of(bank, pals):
+    """The Enhanced palette index of a figure kind's default colour (a body pixel the painting left alone)."""
+    v = PALETTE[bank][1]
+    return next((i for i in range(2, 16) if pals[bank][i] == v), 2)
+
+
+def paint_lists(cmap, peek):
+    """{kind entry: [(row, column, 8 colours)]} of the map, checked against the game's graphics (peek)."""
+    out = collections.defaultdict(list)
+    for key, e in cmap.items():
+        if key in ('palette', 'bank_palettes'):
+            continue
+        a, g = key.split('/')
+        a, g = int(a, 16), int(g, 16)
+        i = kind_index(a)
+        k, off = divmod(g, 6)
+        if i is None or off > 2 or k >= 21 or e[0][:2] != '%02x' % peek(a + g):
+            raise ValueError('Enhanced map key %s does not fit the graphics' % key)
+        out[i].append((k, 2 - off, list(e[2])))
+    return out
+
+
+def override_pages(cmap, peek):
+    """The OVPAGE pages (NOVP): the tables (NTAB pages: byte 0 = 1 for the Enhanced set, 1-16 the pen of each bank, the
+    index at OV_INDEX by kind entry, then each painted kind's list: a count, then per graphics byte row x 4 + column and
+    its 8 pixels' colours as 4 bytes, high nibble first, for the graphics in RAM), then the images of the NIMG graphics
+    slots (image_bytes of expected_image, both mirrors). No map: all empty (the default build)."""
+    t = bytearray(NOVP * 8192)
+    t[OV_INDEX:OV_LISTS] = b'\xFF' * (OV_LISTS - OV_INDEX)
+    if not cmap:
+        return bytes(t)
+    lists = paint_lists(cmap, peek)
+    for i, (a, _) in enumerate(KIND_TABLE[:NIMG]):         # IMGPAGE: entry 2 x kind + mirror, 512 bytes, 16 a page
+        for m in (0, 1):
+            o = NTAB * 8192 + (2 * i + m) * 512
+            t[o:o + 512] = image_bytes(expected_image(peek, a, m, cmap, lists))
+    pals = cmap['bank_palettes']
+    t[0] = 1
+    for b in range(16):
+        t[1 + b] = pen_of(b, pals)
+    pos = OV_LISTS
+    for i, ents in sorted(lists.items()):
+        data = bytes([len(ents)]) + b''.join(bytes([r << 2 | c]) + bytes(n[2 * j] << 4 | n[2 * j + 1] for j in range(4))
+                                              for r, c, n in sorted(ents))
+        if pos // 8192 != (pos + len(data) - 1) // 8192:
+            pos = (pos // 8192 + 1) * 8192
+        t[pos:pos + len(data)] = data
+        t[OV_INDEX + 3 * i:OV_INDEX + 3 * i + 3] = bytes([pos // 8192, pos % 8192 & 255, pos % 8192 >> 8])
+        pos += len(data)
+    if pos > NTAB * 8192:
+        raise ValueError('Enhanced map: the override tables need %d bytes' % pos)
+    return bytes(t)
+
+
+def image_bytes(img):
+    """A 21 x 24 image as the hooks' BUF holds it (512 bytes): rows 0-15 in P0 (x 0-15, 8 bytes a row) and P1 (x 16-23,
+    from 0x80), rows 16-20 in P2 (0x100) and P3 (0x180); two pixels a byte, the left one high."""
+    b = bytearray(512)
+    for y in range(21):
+        for x in range(24):
+            o = (0x100 if y >= 16 else 0) + (y & 15) * 8 + (x // 2 if x < 16 else 0x80 + (x - 16) // 2)
+            b[o] |= img[y][x] << (0 if x & 1 else 4)
+    return bytes(b)
+
+
+def palette_table(cmap=None):
+    """The set-up's 16 x 16 sprite palette: the default (transparent, the black line, the kind's colour twice), or the
+    Enhanced set's: each bank its group's 16."""
+    if cmap:
+        return b''.join(bytes(p) for p in cmap['bank_palettes'])
+    return b''.join(bytes([0, 0, c, c] + [0] * 12) for _, c in PALETTE)
+
+
+def kindtab_bytes():
+    return b''.join(bytes([a & 255, a >> 8, b]) for a, b in KIND_TABLE)
+
+
+def expected_image(peek, gfx, mirror, cmap, lists):
+    """The hook's whole image of a figure (21 rows x 24 pixels) in the Enhanced set: 0 transparent, 1 the black line,
+    the painted colour, else the kind's pen."""
+    paint = {}
+    i = kind_index(gfx)
+    for r, c, nib in lists.get(i, ()):
+        for k in range(8):
+            if nib[k]:
+                paint[r, c * 8 + k] = nib[k]
+    pen = pen_of(kind_bank(gfx), cmap['bank_palettes'])
+    img = [[0] * 24 for _ in range(21)]
+    for y in range(21):
+        row = [peek(gfx + 6 * y + j) for j in range(6)]
+        for x in range(24):
+            c, b = divmod(x, 8)
+            gb, mb = row[(2, 1, 0)[c]], row[(3, 5, 4)[c]]
+            v = (2 if gb >> (7 - b) & 1 else 0) | (0 if mb >> (7 - b) & 1 else 1)
+            if v >= 2:
+                v = paint.get((y, x), pen)
+            img[y][23 - x if mirror else x] = v
+    return img
 
 
 def _profile_path():
@@ -99,12 +265,22 @@ def tables():
 class RickPatch:
     name = 'Rick Dangerous figures -> hardware sprites (alt ROM images 0 + 1, state page 26 at slot 6)'
 
-    def __init__(self, prof=None, rom_code=None, neutralise=True):
+    def __init__(self, prof=None, rom_code=None, neutralise=True, enhanced=None, peek=None):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
-        self.rom_code = rom_code if rom_code is not None else bytes.fromhex(h['rom'])
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.stub_extra = bytes.fromhex(h['setup'])
+        code = bytearray(rom_code if rom_code is not None else bytes.fromhex(h['rom']))
+        kt = self.syms['kindtab'] - ROM_ORG
+        code[kt:kt + 3 * len(KIND_TABLE)] = kindtab_bytes()
+        self.rom_code = bytes(code)
+        setup = bytearray(bytes.fromhex(h['setup']))
+        sp = self.syms['pal'] - self.syms['setup']
+        setup[sp:sp + 256] = palette_table(enhanced)
+        self.stub_extra = bytes(setup)
+        self.enhanced = enhanced
+        if enhanced and peek is None:
+            raise ValueError('an Enhanced build needs the game\'s graphics (peek)')
+        self.overrides = override_pages(enhanced, peek)
         self.setup_call = 0xD000
         self.hook_page_data = b''
         self.uses_printer_buffer = False
@@ -130,6 +306,8 @@ class RickPatch:
 
     def _banks(self):
         self.extra_banks = {12: bytes(self.page) + bytes(8192), 13: bytes(16384)}
+        for k, b in enumerate(OV_BANKS):
+            self.extra_banks[b] = self.overrides[16384 * k:16384 * (k + 1)]
 
     def apply(self, snap):
         from . import z80tonex as zt
@@ -239,8 +417,16 @@ def _boot_compare(st, s, patch, nexload):
     return bad
 
 
+def snap_peek(z80):
+    """The start snapshot's memory as the game sees it (the graphics the Enhanced map keys)."""
+    from skoolkit.snapshot import Snapshot
+    m = Snapshot.get(z80).memory
+    return lambda a: m[a]
+
+
 def build(z80, out, name, say=print):
-    """Plain + sprite builds with boot checks -> (plain, sprites, problems)."""
+    """Plain + sprite builds with boot checks, and the Enhanced set (NAME_enhanced.nex: the map ENHANCED) when there is
+    one -> (plain, sprites, problems)."""
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
@@ -255,6 +441,16 @@ def build(z80, out, name, say=print):
     zt.convert(z80, spr, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, RickPatch())
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300]))
+    from . import recolour as rc
+    cm = load_enhanced(rc.build_colours_path(ENHANCED))
+    if cm is not None:
+        peek = snap_peek(z80)
+        enh = os.path.join(out, name + '_enhanced.nex')
+        zt.convert(z80, enh, quiet=True, patch=RickPatch(enhanced=cm or None, peek=peek))
+        bad3 = boot_check(enh, z80, RickPatch(enhanced=cm or None, peek=peek))
+        say('Enhanced  : %s  %s  boot %s (%d painted graphics bytes)' % (os.path.basename(enh), md5(enh), 'OK' if not bad3 else
+                                                                        'MISMATCH %s' % str(bad3[:3])[:300], len(rc.entries(cm)) - (1 if cm else 0)))
+        bad2 = bad2 + bad3
     return plain, spr, bad + bad2 + sc
 
 
@@ -393,14 +589,12 @@ def figure_model(get, ix, cols, iy):
     if pick is not None:
         k, r = pick
         a = base + r * 32 + k
-        at = get(a - 0x6C00 + 0x5800)
-        f.update(bank=(at & 7) | (8 if at & 0x40 else 0), check=a, check_idx=(idx0 + k * rows + r) & 0xFF)
+        f.update(bank=kind_bank(f['gfx']), check=a, check_idx=(idx0 + k * rows + r) & 0xFF)
     return f
 
 
 def shift_model(f, get, dy, dc):
-    """A room scroll's dirty-map shift: the figure moves with its composites, its cells derived again. One not shown
-    before that now has a cell on the screen takes its colour from the tile's attribute (0x7900 + tile)."""
+    """A room scroll's dirty-map shift: the figure moves with its composites, its cells derived again."""
     f['y'] += dy
     base, cells = _cell_states(f, get)
     f['cells'] = cells
@@ -412,17 +606,18 @@ def shift_model(f, get, dy, dc):
         kc, rc = ((f['x'] & 7) + 12) >> 3, ((f['y'] & 7) + 10) >> 3
         k, r = (kc, rc) if cells.get((kc, rc)) == 1 else next(c for c in sorted(cells) if cells[c] == 1)
         a = base + r * 32 + k
-        at = get(0x7900 + get(a - 0x600))
-        f.update(shown=True, bank=(at & 7) | (8 if at & 0x40 else 0), check=a, check_idx=(f['idx0'] + k * f['rows'] + r) & 0xFF)
+        f.update(shown=True, bank=kind_bank(f['gfx']), check=a, check_idx=(f['idx0'] + k * f['rows'] + r) & 0xFF)
 
 
 class PMem:
     """The patched machine's memory: alt ROM image 0 below 0x4000 (writes go nowhere), banks 5 / 2 / the 7FFD bank,
     the hook state page at 0xC000-0xDFFF while MMU slot 6 holds it. Records the hooks' writes into game RAM."""
 
-    def __init__(s, banks, o7ffd, rom, regs):
+    def __init__(s, banks, o7ffd, rom, regs, ovl=b''):
         s.banks = [list(b) for b in banks]
         s.rom = list(rom)
+        s.ovl = ovl                             # the override tables (OVPAGE): MMU slot 0 while the paint reads them
+        s.slot0 = None
         s.state = [0] * 8192
         s.R = regs
         s.mmu6 = False
@@ -439,7 +634,19 @@ class PMem:
     def __len__(s):
         return 0x20000
 
+    def map0(s, v):
+        if v == 0xFF:
+            s.slot0 = None
+        elif OVPAGE <= v < OVPAGE + NOVP:
+            o = (v - OVPAGE) * 8192
+            s.slot0 = list(s.ovl[o:o + 8192]) + [0] * max(0, 8192 - len(s.ovl[o:o + 8192]))
+        else:
+            s.err['slot 0 page %d!' % v] += 1
+            s.slot0 = [0] * 8192
+
     def __getitem__(s, a):
+        if a < 0x2000 and s.slot0 is not None:
+            return s.slot0[a]
         if a < 0x4000:
             return s.rom[a]
         if a < 0x8000:
@@ -519,7 +726,7 @@ def _machine(snap, patch=None):
                 raise ValueError('unexpected code at 0x%04X' % (a + k))
             banks[b][o] = v
     regs = list(base.registers)
-    mem = PMem(banks, base.memory.o7ffd, patch.rom_image(), None)
+    mem = PMem(banks, base.memory.o7ffd, patch.rom_image(), None, patch.overrides)
     sim = Simulator(mem, None, None, {'int_active': 0})
     sim.registers[:] = regs
     mem.R = sim.registers
@@ -535,6 +742,10 @@ def _machine(snap, patch=None):
                 mem.mmu6 = False
             else:
                 mem.err['slot 6 page %d!' % v] += 1
+        elif r == 0x50:
+            if v != 0xFF and sim.registers[26]:
+                mem.err['slot 0 mapped with interrupts on!'] += 1
+            mem.map0(v)
         ns.nr[r] = v
     z80n.install(sim, nextreg)
     tr = _Tracer(mem, ns, sim.registers)
@@ -645,6 +856,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixel_every=1):
     psim, pmem, ptr, ns = _machine(snap, patch)
     OR, PR = osim.registers, psim.registers
     pcache = {}
+    colours = None
+    if patch.enhanced:
+        pget = pmem.__getitem__
+        lists, imgs = paint_lists(patch.enhanced, pget), {}
+
+        def colours(f):
+            if kind_index(f['gfx']) is None:
+                return None
+            k = (f['gfx'], f['mirror'])
+            if k not in imgs or f['gfx'] < 0x8000:      # graphics in RAM (0x6A80, 0x7080) can change: built again
+                imgs[k] = expected_image(pget, f['gfx'], f['mirror'], patch.enhanced, lists)
+            return imgs[k]
     figs = []                       # figures recorded (original model) since the last copier entry
     shown_model = {}                # object -> figure, as committed at the last copier entry
     events = []                     # original copier returns this frame: (screen bitmap, model)
@@ -738,12 +961,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixel_every=1):
                     continue
                 if pixel_every > 1 and c['copier returns'] % pixel_every:
                     continue
-                _picture(c, fail, frame, oscr, pscr, pns, model, pcache)
+                _picture(c, fail, frame, oscr, pscr, pns, model, pcache, colours)
             # a frame end with no copier return in it, outside a copy or the clear: the picture again (screens the copier
             # does not draw: the menu, a level's text, the game over)
             if not split and not events and not any(lo <= OR[24] < hi for lo, hi in NO_PICTURE) and frame % FRAME_PICTURE == 0:
                 c['frame-end pictures'] += 1
-                _picture(c, fail, frame, list(omem.banks[5][0:6144]), list(pmem.banks[5][0:6144]), ns, shown_model, pcache)
+                _picture(c, fail, frame, list(omem.banks[5][0:6144]), list(pmem.banks[5][0:6144]), ns, shown_model, pcache,
+                         colours)
             # frame end: registers and RAM
             if not split:
                 rd = [i for i in CMP if OR[i] != PR[i]]
@@ -796,7 +1020,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixel_every=1):
     return c, dict(ex), states
 
 
-def _picture(c, fail, frame, oscr, pscr, ns, model, pcache):
+def _picture(c, fail, frame, oscr, pscr, ns, model, pcache, colours=None):
     """One copier return: sprites against the original picture, the ULA elsewhere, and the colour of each figure."""
     px, bad = sprite_pixels(ns, pcache)
     for b in bad:
@@ -822,6 +1046,17 @@ def _picture(c, fail, frame, oscr, pscr, ns, model, pcache):
         elif not o:
             fail('sprite body over a paper pixel of the original!', (frame, x, y, n))
         banks.setdefault(n // 4, set()).add(bank)
+    # the Enhanced set: every sprite pixel in its painted colour (or the kind's pen), at its place in the figure
+    if colours is not None:
+        for (x, y), (v, bank, n) in px.items():
+            f = model.get(n // 4)
+            img = colours(f) if f is not None else None
+            if img is None:
+                continue
+            r, k = y - (f['y'] - 64), x - f['x']
+            c['Enhanced pixels compared'] += 1
+            if not (0 <= r < 21 and 0 <= k < 24) or img[r][k] != v:
+                fail('a sprite pixel not in its painted colour!', (frame, x, y, n, v, img[r][k] if 0 <= r < 21 and 0 <= k < 24 else None))
     # sprites shown = the model's figures; each in its model colour
     for i in range(NOBJ):
         vis = [ns.attr[5 * n + 3] & 0x80 for n in range(4 * i, 4 * i + 4)]
@@ -868,7 +1103,7 @@ def _at_sym(patch, sym, new):
     return p
 
 
-def negative_patches(patch=None):
+def negative_patches(patch=None, patch_e=None):
     """(name, broken patch, the failure key it must give)."""
     patch = patch or RickPatch()
     sb = patch.syms
@@ -887,7 +1122,9 @@ def negative_patches(patch=None):
         ('the HUD cells not clipped', _at_sym(patch, 'hudcell', b'\xB7\xC9'), None),
         ('the screen clear leaves the figures', _at_sym(patch, 'clsbody', b'\xC9'), 'unit:a figure shown after the screen clear!'),
         ('the game over box leaves the figures', _at_sym(patch, 'gobody', b'\xC9\x00\x00'), 'unit:a figure shown over the game over box!'),
-    ]
+        ('every figure the fallback kind', _at_sym(patch, 'kind', b'\x3E\x0F\xC9'), 'figure colour differs from the model!'),
+    ] + ([('the painting ignored (Enhanced set)', _at_sym(patch_e, 'paint', b'\xC3' + patch_e.syms['build'].to_bytes(2, 'little')),
+           'a sprite pixel not in its painted colour!')] if patch_e else [])
 
 
 PIXEL_FAILS = ('figure pixel missing (ULA differs, no sprite)!', 'black line over an ink pixel of the original!',
@@ -897,10 +1134,10 @@ NEG_FRAMES = 2400           # reaches the first room scroll (frame 325), a figur
                             # first life lost's screen clear
 
 
-def negative_results(rzx, frames=NEG_FRAMES, say=print):
+def negative_results(rzx, frames=NEG_FRAMES, say=print, patch_e=None):
     """Each broken build on the recording's first frames: detected = its own failure key (or a picture failure)."""
     out, states = [], None
-    for name, p, key in negative_patches():
+    for name, p, key in negative_patches(patch_e=patch_e):
         if key and key.startswith('unit:'):         # the recording clears the screen only before the first figure: a unit case
             if states is None:
                 states = verify(RickPatch(), rzx, stop=600, collect=3)[2]
@@ -923,7 +1160,7 @@ def _restore(patch, st):
     from skoolkit.simulator import Simulator
     from . import z80n
     pc, regs, banks, o7ffd, state, ns = st
-    mem = PMem(banks, o7ffd, patch.rom_image(), None)
+    mem = PMem(banks, o7ffd, patch.rom_image(), None, patch.overrides)
     mem.state = list(state)
     sim = Simulator(mem, None, None, {'int_active': 0})
     sim.registers[:] = regs
@@ -933,6 +1170,8 @@ def _restore(patch, st):
     def nextreg(r, v):
         if r == 0x56:
             mem.mmu6 = v == HP
+        elif r == 0x50:
+            mem.map0(v)
         ns.nr[r] = v
     z80n.install(sim, nextreg)
     tr = _Tracer(mem, ns, sim.registers)
@@ -1040,6 +1279,67 @@ def loading_variant(spr, screen, out):
     return out
 
 
+# ---------------------------------------------------------------------------------------------
+# Colour sheets and recolour (docs/COLOURS.md): the Enhanced set is the default build with the painting's map; recolour
+# splices the override tables and images (banks 14-18) and the set-up's palette (bank 10) - banks the game never reads
+# ---------------------------------------------------------------------------------------------
+
+RECOLOUR = {'game': RECORD, 'output': 'enhanced', 'colours': 'docs/profiles/rick_dangerous_enhanced.json', 'clear': False,
+            'palette': True, 'note': 'Rick Dangerous: every figure pixel painted (4-bit; each bank in its group\'s 16-colour '
+            'palette); the default build keeps one colour a figure kind'}
+COLOUR_KEYS = 'rick1-address-graphics-byte-msb-v1'
+
+
+def set_palette(m):
+    """The 16 sprite colours (RRRGGGBB) of the sheet's first group (the figures shared with Rick Dangerous 2)."""
+    return list(m.get('palette') or BANK_PALETTES[0])
+
+
+def colour_identity(peek):
+    """The sheet identity: the 56 figure graphics (126 bytes each) the keys index."""
+    return {'schema': 1, 'game': RECORD, 'engine': RECORD, 'keys': COLOUR_KEYS,
+            'inputs': {'sprite_bytes': hashlib.md5(b''.join(bytes(peek(a + k) for k in range(126))
+                                                            for a, _ in KIND_TABLE)).hexdigest()}, 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """The build with map cmap ({}: the default build): the override tables and the set-up's palette replaced. Refuses a
+    .nex that is not this version's build (hook code, set-up code, sites)."""
+    from .recolour import nex_offsets, splice, entries, nex_peek
+    d = bytes(nex)
+    off = nex_offsets(d)
+    need = set(OV_BANKS) | {10, 12}
+    if not need <= set(off):
+        raise ValueError('not a Rick Dangerous sprite build: banks %s missing' % sorted(need - set(off)))
+    peek = nex_peek(nex)
+    ent = entries(cmap)
+    cm = None
+    if ent:
+        cm = dict(ent, palette=set_palette(cmap), bank_palettes=cmap.get('bank_palettes') or [list(x) for x in BANK_PALETTES])
+    p = RickPatch(enhanced=cm, peek=peek)
+    b12 = d[off[12]:off[12] + 8192]
+    lo, hi = p.regblock - 0x2000, p.regblock - 0x2000 + 20
+    if b12[:lo] != bytes(p.page[:lo]) or b12[hi:] != bytes(p.page[hi:8192]):
+        raise ValueError('hook code differs from this version\'s (rebuild with nexclash.py auto)')
+    for a, old, new in p.sites:
+        if bytes(peek(a + k) for k in range(len(new))) != new:
+            raise ValueError('patch site 0x%04X does not hold this build\'s hook' % a)
+    b10 = bytearray(d[off[10]:off[10] + 16384])
+    sp, pl = 0x1000 + p.syms['pal'] - p.syms['setup'], 0x1000 + len(p.stub_extra)
+    if bytes(b10[0x1000:sp]) != p.stub_extra[:sp - 0x1000]:
+        raise ValueError('set-up code differs from this version\'s (rebuild with nexclash.py auto)')
+    b10[0x1000:pl] = p.stub_extra
+    banks = {b: p.overrides[16384 * k:16384 * (k + 1)] for k, b in enumerate(OV_BANKS)}
+    banks[10] = bytes(b10)
+    out, changed = splice(nex, banks)
+    return out, {'banks changed': changed, 'colour-map entries': len(ent)}
+
+
+def _verify_job(job):
+    patch, rzx, stop, collect = job
+    return verify(patch, rzx, stop=stop, collect=collect)
+
+
 def auto(a, z80, name, out, say):
     """Plain + sprite builds with boot checks (+ the loading-screen variant when the screen is beside the snapshot),
     the lockstep verify of each recording, unit cases and the negative controls (whole runs only)."""
@@ -1047,7 +1347,7 @@ def auto(a, z80, name, out, say):
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     say('Game      : %s' % name)
     say('Engine    : rick_dangerous (composite cells keep the scenery: draw stores turned into loads; figures as 4-bit '
-        'sprites recorded at the draw, shown at the copier)')
+        'sprites in their kind\'s colour (Enhanced: the painting\'s), recorded at the draw, shown at the copier)')
     plain, spr, bad = build(z80, out, name, say)
     ok = not bad
     scr = os.path.join(os.path.dirname(os.path.abspath(z80)), SCREEN_NAME)
@@ -1059,40 +1359,55 @@ def auto(a, z80, name, out, say):
         else:
             ld = loading_variant(spr, screen, os.path.join(out, name + '_sprites_loading.nex'))
             say('Loading   : %s  %s (screen %s)' % (os.path.basename(ld), md5(ld), hashlib.md5(screen).hexdigest()))
+            enh = os.path.join(out, name + '_enhanced.nex')
+            if os.path.exists(enh):
+                le = loading_variant(enh, screen, os.path.join(out, name + '_enhanced_loading.nex'))
+                say('Loading   : %s  %s' % (os.path.basename(le), md5(le)))
+    from . import recolour as rc
+    import multiprocessing
     patch = RickPatch()
-    states, first = [], None
+    cm = load_enhanced(rc.build_colours_path(ENHANCED))
+    patch_e = RickPatch(enhanced=cm, peek=snap_peek(z80)) if cm else None
+    modes = [('Verify    ', patch)] + ([('Enhanced  ', patch_e)] if patch_e else [])
+    states, first = {}, None
     stop = getattr(a, 'quick', None)
-    for r in list(getattr(a, 'rzx', None) or []):
+    rzxs = list(getattr(a, 'rzx', None) or [])
+    jobs = [(m, p, r) for r in rzxs for m, p in modes]
+    t = time.time()
+    with multiprocessing.get_context('fork').Pool(min(len(jobs), int(os.environ.get('NEXCLASH_WORKERS', '2'))) or 1) as pool:
+        done = pool.map(_verify_job, [(p, r, stop, 3) for m, p, r in jobs]) if jobs else []
+    for (m, p, r), (c, ex, st) in zip(jobs, done):
         first = first or r
-        t = time.time()
-        c, ex, st = verify(patch, r, stop=stop, collect=3)
-        states += st
+        states.setdefault(m, []).extend(st)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d draws (%d clipped), %d copies + %d room copies, %d scroll shifts, %d figures shown, '
-            '%d ULA pixels under sprites, %d sprite pixels against the original, %.0fs -> %s' % (
-                os.path.basename(r), c['frames'], c['draws'], c['draws clipped'], c['copies'], c['room copies'],
+        say('%s: %s  %d frames, %d draws (%d clipped), %d copies + %d room copies, %d scroll shifts, %d figures shown, '
+            '%d ULA pixels under sprites, %d sprite pixels against the original%s, %.0fs -> %s' % (
+                m, os.path.basename(r), c['frames'], c['draws'], c['draws clipped'], c['copies'], c['room copies'],
                 c['room scroll shifts'], c['figures shown'], c['ULA pixels differing'], c['sprite pixels compared'],
+                ', %d in their painted colours' % c['Enhanced pixels compared'] if p.enhanced else '',
                 time.time() - t, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('Allowed   : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(c.items())
                                          if k.startswith(('stack bytes', 'A / F', 'two-instruction', 'figures not shown'))))
         for k, v in ex.items():
             if k.endswith('!'):
                 say('            %s: %s' % (k, str(v)[:300]))
-    if states:
-        u = unit_tests(patch, states)
+    for m, p in modes:
+        if not states.get(m):
+            continue
+        u = unit_tests(p, states[m])
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = (ok and not uf and u['speed cases'] > 0 and u['dirty-reset cases'] > 0 and u['screen-clear cases'] > 0
               and u['game-over-box cases'] > 0)
-        say('Unit      : %d speed cases (every site at the four CPU speeds), %d dirty-reset cases, %d screen-clear cases '
+        say('Unit      : %s%d speed cases (every site at the four CPU speeds), %d dirty-reset cases, %d screen-clear cases '
             '(%d sprites shown before), %d game-over-box cases -> %s' % (
-                u['speed cases'], u['dirty-reset cases'], u['screen-clear cases'], u['sprites shown before a clear'],
-                u['game-over-box cases'], 'PASS' if not uf else 'FAIL %s' % uf))
-    elif getattr(a, 'rzx', None):
+                'Enhanced: ' if p.enhanced else '', u['speed cases'], u['dirty-reset cases'], u['screen-clear cases'],
+                u['sprites shown before a clear'], u['game-over-box cases'], 'PASS' if not uf else 'FAIL %s' % uf))
+    if not states and getattr(a, 'rzx', None):
         ok = False
         say('Unit      : no states from the recordings: FAIL')
     if first and not stop:
-        res = negative_results(first, say=say)
+        res = negative_results(first, say=say, patch_e=patch_e)
         ok = ok and res and all(h for _, h in res)
         say('Negative  : %d/%d DETECTED' % (sum(1 for _, h in res if h), len(res)))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

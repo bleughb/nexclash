@@ -53,11 +53,22 @@ NEXT_ROM = None             # set by `nexclash.py ... --next-rom PATH`; else $NE
 _ROM3 = {}
 
 
+def next_rom(required=False):
+    """The NextZXOS ROM path: the explicit override (--next-rom, else $NEXCLASH_NEXT_ROM), else None; required=True:
+    else reference/_common/enNextZX.rom (common.common_file: MD5-checked, missing -> where to get and place it). Games
+    that model Sinclair's ROM without an override keep it (system_rom3)."""
+    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    if path or not required:
+        return path
+    from . import common
+    return common.common_file('enNextZX.rom')
+
+
 def system_rom3():
     """-> (16K ROM3 the Next pages as ROM 3, label). NextZXOS's when a path is given, else Sinclair's."""
     import hashlib
     import os
-    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    path = next_rom()
     if path not in _ROM3:
         if not path:
             _ROM3[path] = (rom48(), "Sinclair's 48K ROM (no --next-rom / NEXCLASH_NEXT_ROM: NextZXOS's ROM3 NOT modelled)")
@@ -91,7 +102,7 @@ def alt_image(patch, sysrom=None):
 def system_roms():
     """NextZXOS's four ROMs (enNextZX.rom, 64K) when given, else None (only ROM3 is modelled)."""
     import os
-    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    path = next_rom()
     if path and os.path.getsize(path) == 65536:
         d = open(path, 'rb').read()
         return [d[k * 16384:(k + 1) * 16384] for k in range(4)]
@@ -102,7 +113,7 @@ def system_rom0():
     """-> (16K ROM 0 the Next pages as ROM 0, label): NextZXOS's (the first 16K of the 64K file) when
     given, else the 128K ROM 0 (SkoolKit's) stands in."""
     import os
-    path = NEXT_ROM or os.environ.get('NEXCLASH_NEXT_ROM')
+    path = next_rom()
     if path and os.path.getsize(path) == 65536:
         return open(path, 'rb').read()[:16384], 'ROM0 of %s' % os.path.basename(path)
     return zt.rom128_0(), 'the 128K ROM 0 (NextZXOS ROM0 NOT modelled)'
@@ -176,7 +187,8 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     gives it on the Next: the .nex booted over the system ROM3 (system_rom3(): NextZXOS's when given) to
     the game start - its alt ROM images, slot-1 page or the ROM3 itself. The per-event verifiers run
     patched code only from a hook to its return, so a ROM path outside the hooks (IM 1, a ROM print) never
-    runs there: Starquake's UDG print into the hooks passed them. One replay per recording for all builds.
+    runs there: Starquake's UDG print into the hooks passed them. One replay per recording for all builds
+    (_observe_all: the recordings side by side, an unchanged recording's replay cached by content).
     -> {nex: (kind, lines, faults, coverage)}: kind 'alt' / 'slot1' / 'plain' ('boot': the .nex never reached the
     game start in boot(), a BOOT FAILED line, nothing replayed); coverage {recording: {frames, of, how, desync, rom1}}:
     how 'as recorded', 'last frame' (its port readings run out in the recording's last frame) or 'partial' (the
@@ -206,8 +218,6 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     The comparison still uses the bytes the NEX actually installed in that image.
     known: [(image, lo, hi, why)] differences a game's record accepts (its "rom_paths_known": Knight Tyme's Bridge
     star map, read from alt image 0 = the Next's ROM 0): listed as KNOWN, not faults; any other is a MISMATCH."""
-    from skoolkit import ROM48, ROM128, read_bin_file
-    from .simrun import play_rzx, rzx_frames
     builds, sysr = [], system_roms() or [None, None, None, sysrom or system_rom3()[0]]
     if sysrom is not None:
         sysr[3] = sysrom
@@ -237,12 +247,12 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
         alt_on = bool(st['nr'].get(0x8C, 0) & 0x80)
         kind = 'alt' if alt_on else ('slot1' if st['mmu'][1] != 0xFF else 'plain')
         builds.append((nex, kind, alt_on, st, bytes(st['mem'][a] for a in range(0x4000)), 2 if st['p1ffd'] & 4 else 0))
-    alt_images = {nex: st['alt'] for nex, kind, alt_on, st, *_ in builds if alt_on}
+    # read_image is asked only on behalf of builds with alt ROM images (the others read the normal paging selection)
+    read_image = read_image if any(alt_on for _n, _k, alt_on, *_x in builds) else None
     out.update({nex: (kind, [], {}, {}) for nex, kind, *_ in builds})
     if not builds:
         return out
-    o48 = list(read_bin_file(ROM48, 16384))
-    o128 = [list(read_bin_file(ROM128[0], 16384)), list(read_bin_file(ROM128[1], 16384))]
+    o48, o128 = _roms()
     pbuf = {}
     if z80 is not None:
         snap = zt.Z80Snapshot(z80)
@@ -250,128 +260,20 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             pbuf[nex] = [a for a in range(0x5B00, 0x5C00) if st['mem'][a] != snap.read(a) and a not in restored[nex]]
     watch = {a for n in tails for a in range(tails[n][1], tails[n][1] + tails[n][2])} | {a for v in pbuf.values() for a in v}
 
-    def replay(r, rom1, segs=False):
-        """One replay of r; rom1: the ROM 1 a 128K recording ran on (None: SkoolKit's 128K ROM 1); segs: each
-        segment from its own snapshot (simrun.play_rzx keep_snapshots)."""
-        frame, seen, tabs, written, tread, desync, is128, only = [0], set(), [], set(), {}, [], [False], {}
-        k128 = set()            # ROM 1 bytes only SkoolKit's 128K ROM 1 has (its keypad code; set in on_sim)
-        entry_frame = [None if start_pc is not None else 0]
-        later = [False]         # a later segment: the tail / printer buffer reads concern only the first
-
-        class H:
-            # on_read acts on the ROM and on the watched RAM bytes only; with a start_pc it also has to see the entry
-            read_filter = (0x4000, watch) if start_pc is None else None
-
-            def on_sim(h, sim):
-                h.registers = sim.registers
-                h.is128 = is128[0] = hasattr(sim.memory, 'o7ffd')
-                if h.is128 and rom1 is not None:            # the recording's ROM 1 (Knight Tyme: Sinclair's 48K ROM)
-                    m = sim.memory
-                    m.roms = (m.roms[0], list(rom1))
-                    m.out7ffd(m.o7ffd)
-                if tabs:                                    # the next segment's snapshot: same tables, same results;
-                    later[0] = True                         # its RAM is that snapshot's, not the .nex's start state
-                    return
-                orig = ([o128[0], list(rom1)] if rom1 is not None else o128) if h.is128 else [o48, o48]
-                if h.is128 and rom1 is None:
-                    # SkoolKit's 128K ROM 1 is the 48K ROM + keypad code: new code at 0x386E-0x3CFF and 6 call sites
-                    # into it (0x004B ...). The Next's ROM 3, a 128K game's ROM 1 there, is the 48K ROM: the call
-                    # sites are compared with the 48K ROM's bytes, the keypad code is listed, not compared.
-                    hy = list(o128[1])
-                    for a in range(0x4000):
-                        if hy[a] != o48[a]:
-                            if a < KEYPAD_CODE:
-                                hy[a] = o48[a]
-                            else:
-                                k128.add(a)
-                    orig = [o128[0], hy]
-                tabs[:] = []
-                for nex, kind, alt_on, st, view, hi_rom in builds:
-                    nx, d = {}, {}
-                    for sel in (0, 1):
-                        img = st['alt'][sel if h.is128 else 1] if alt_on else view
-                        if h.is128 and not alt_on and (hi_rom | sel) != 3:
-                            # Paging changes the system ROM. Keep any RAM mapped over its 8K slots.
-                            rom = sysr[hi_rom | sel]
-                            if rom is None:
-                                img = None
-                            else:
-                                img = b''.join((rom if st['mmu'][slot] == 0xFF else view)[slot * 8192:(slot + 1) * 8192]
-                                               for slot in (0, 1))
-                        nx[sel] = img
-                        d[sel] = {a for a in range(0x4000) if img[a] != orig[sel][a]} if img is not None else None
-                    tabs.append((nex, nx, d, orig, {}))
-
-            def on_read(h, a, pc, mem):
-                if entry_frame[0] is None:
-                    if pc != start_pc:
-                        return
-                    entry_frame[0] = frame[0]
-                if a >= 0x4000:
-                    if a in watch and a not in written and a not in tread and not later[0]:   # data or code fetch
-                        if not (KEYPAD_CODE <= pc < 0x4000 and (mem.o7ffd >> 4) & 1):   # not by 128K-only ROM code
-                            tread[a] = (pc, frame[0])
-                    return
-                sel = (mem.o7ffd >> 4) & 1 if h.is128 else 1
-                seen.add((sel, a))
-                if sel and a in k128 and KEYPAD_CODE <= pc < 0x4000:   # the 128K keypad code running: no Next ROM has
-                    only.setdefault(a, (pc, frame[0]))       # it; a read of these bytes by any other code is compared
-                    return
-                ex = pc <= a <= pc + 3
-                for nex, nx, d, orig, diff in tabs:
-                    ds = d[sel]
-                    override = read_image(pc, a, mem, h.registers) if read_image and nex in alt_images and not ex else None
-                    if override is not None:
-                        byte = alt_images[nex][override][a]
-                        if byte != orig[sel][a]:
-                            diff.setdefault((override, a, 'next'), (pc, frame[0], orig[sel][a], byte))
-                        continue
-                    if ds is None:
-                        diff.setdefault(('?', sel, ''), (pc, frame[0]))
-                    elif a in ds:
-                        own = sysr[3 if sel else 0]          # where an old fill's byte came from (ROM3 / ROM 0)
-                        k = (sel, a, 'run' if ex else ('next' if own is not None and own[a] == nx[sel][a] else 'data'))
-                        if k not in diff:
-                            diff[k] = (pc, frame[0], orig[sel][a], nx[sel][a])
-
-            def on_write(h, a, v, pc, mem):
-                if entry_frame[0] is not None and a in watch:
-                    written.add(a)
-
-            def on_frame(h, n):
-                frame[0] = n
-
-            def on_desync(h, n, msg):
-                desync[:] = [n, msg]
-        n = play_rzx(r, H(), stop=stop, keep_snapshots=segs)
-        return dict(n=n, seen=seen, tabs=tabs, tread=tread, desync=desync, is128=is128[0], rom1=rom1, only=only,
-                    segs=segs, entry_frame=entry_frame[0])
-
-    for r in rzxs:
-        name, (total, snaps) = os.path.basename(r), rzx_frames(r)
-        want = min(stop, total) if stop else total
-        # What real recordings contain (2026-11-04): a 128K recording made with Sinclair's 48K ROM as ROM 1 (Knight
-        # Tyme: the 128K ROM 1 has keypad code at 0x386E on its ISR path), and one made of segments, each a new
-        # start state (kt_rooms: a room per segment, by poke), where the stripped replay (autosaves) desyncs at the
-        # second. A replay that desyncs before its last frame is tried that way too; the one that keeps sync longest
-        # is the recording's, and says so.
-        rp, early = replay(r, None), (lambda x: x['desync'] and x['desync'][0] < want)
-        for rom1, segs in ((o48, False), (None, True), (o48, True)):
-            if not early(rp) or (rom1 is not None and not rp['is128']) or (segs and snaps < 2):
-                continue
-            alt = replay(r, rom1, segs)
-            if not alt['desync'] or alt['desync'][0] > rp['desync'][0]:
-                rp = dict(alt, other=rp.get('other') or rp['desync'][0])
-        seen, tabs, tread = rp['seen'], rp['tabs'], rp['tread']
+    for r, (total, snaps, want, rp) in zip(rzxs, _observe_all(rzxs, stop, start_pc, watch, unpacked_pc, read_image)):
+        name = os.path.basename(r)
+        tabs, tread = _tables(builds, rp, o48, o128, sysr), rp['tread']
+        seen = {(k[1], k[2]) if type(k) is tuple else (k >> 14 & 1, k & 0x3FFF) for k in rp['first']} | \
+            {(1, a) for a in rp['only']}
         done = rp['desync'][0] - 1 if rp['desync'] else want         # frames replayed in sync
         how = ('as recorded' if not rp['desync'] else 'last frame' if rp['desync'][0] >= total else 'partial')
-        rom1 = '; '.join(x for x in ("ROM 1 = Sinclair's 48K ROM" if rp['rom1'] is not None else '',
+        rom1 = '; '.join(x for x in ("ROM 1 = Sinclair's 48K ROM" if rp['rom1'] else '',
                                      'each of its %d segments from its own snapshot' % snaps if rp['segs'] else '') if x)
         rom1 = '%s (the first replay desyncs at frame %d)' % (rom1, rp['other']) if rp.get('other') else ''
         for (nex, nx, d, orig, diff), (_, kind, alt_on, *_x) in zip(tabs, builds):
             lines, faults, cover = out[nex][1], out[nex][2], out[nex][3]
             cover[name] = dict(frames=done, of=want, how=how, desync=rp['desync'][1] if rp['desync'] else None,
-                               rom1='48K' if rp['rom1'] is not None else ('128K' if rp['is128'] else '48K machine'),
+                               rom1='48K' if rp['rom1'] else ('128K' if rp['is128'] else '48K machine'),
                                segments=rp['segs'])
             kn = sorted(k for k in diff if k[0] != '?' and any(k[0] == i and lo <= k[1] <= hi for i, lo, hi, _ in known))
             run_d = sorted(k for k in diff if k[0] != '?' and k[2] in ('run', 'next') and k not in kn)
@@ -443,6 +345,273 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                              'leaves as NEXLOAD wrote them (first 0x%04X, PC %d, frame %d): keep_printer_buffer '
                              '(BRIEFING C2 #36)' % (len(pb), pb[0], tread[pb[0]][0], tread[pb[0]][1]))
     return out
+
+
+def _roms():
+    """SkoolKit's 48K ROM and 128K ROMs 0 and 1 as lists: the ROMs the recordings ran on."""
+    from skoolkit import ROM48, ROM128, read_bin_file
+    return list(read_bin_file(ROM48, 16384)), [list(read_bin_file(ROM128[0], 16384)), list(read_bin_file(ROM128[1], 16384))]
+
+
+def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
+    """One rom_paths replay of r, the same for every build: what the original game reads at 0x0000-0x3FFF and in the
+    watched RAM (the start-up tails, printer buffer bytes). rom1: True = the recording ran on Sinclair's 48K ROM as
+    ROM 1 (False: SkoolKit's 128K ROM 1); segs: each segment from its own snapshot (simrun.play_rzx keep_snapshots).
+    -> dict: first {a | sel << 14 | fetch << 15: (pc, frame)} = the first read of each ROM byte per ROM select, fetch =
+    pc <= a <= pc + 3 (rom_paths' 'run'); only {a: (pc, frame)} = the 128K keypad code's reads of its own bytes; tread
+    {a: (pc, frame)} = watched bytes read before written; is128 = the last segment's machine, first128 = the first
+    segment's (the build tables'; None: no segment ran); n, desync, rom1, segs, entry_frame.
+    read_image (rom_paths'; given only when a build has alt ROM images): asked at each ROM data read, with the replay's
+    memory and registers; a read it gives an image for is kept in first as (image, sel, a): (pc, frame), its first per
+    image, ROM select and address (_tables compares it with that alt image; for a build without one it is a data read
+    like any other). first keeps the order of first reads, which _tables relies on."""
+    from .simrun import play_rzx
+    o48, o128 = _roms()
+    rom1 = o48 if rom1 else None
+    frame, first, written, tread, desync, is128, only = [0], {}, set(), {}, [], [False], {}
+    first128 = [None]
+    k128 = set()            # ROM 1 bytes only SkoolKit's 128K ROM 1 has (its keypad code; set in on_sim)
+    entry_frame = [None if start_pc is not None else 0]
+    later = [False]         # a later segment: the tail / printer buffer reads concern only the first
+
+    class H:
+        # on_read acts on the ROM and on the watched RAM bytes only; with a start_pc it also has to see the entry
+        read_filter = (0x4000, watch) if start_pc is None else None
+        write_filter = watch            # on_write acts on the watched RAM bytes only
+
+        def on_sim(h, sim):
+            if read_image:                              # its registers argument (a test's stand-in sim may have none)
+                h.registers = sim.registers
+            h.is128 = is128[0] = hasattr(sim.memory, 'o7ffd')
+            if h.is128 and rom1 is not None:            # the recording's ROM 1 (Knight Tyme: Sinclair's 48K ROM)
+                m = sim.memory
+                m.roms = (m.roms[0], list(rom1))
+                m.out7ffd(m.o7ffd)
+            if first128[0] is not None:                 # the next segment's snapshot: same tables, same results;
+                later[0] = True                         # its RAM is that snapshot's, not the .nex's start state
+                return
+            first128[0] = h.is128
+            if h.is128 and rom1 is None:                # SkoolKit's 128K ROM 1: its keypad code (_tables)
+                k128.update(a for a in range(KEYPAD_CODE, 0x4000) if o128[1][a] != o48[a])
+
+        def on_read(h, a, pc, mem):
+            if entry_frame[0] is None:
+                if pc != start_pc:
+                    return
+                entry_frame[0] = frame[0]
+            if a >= 0x4000:
+                if a in watch and a not in written and a not in tread and not later[0]:   # data or code fetch
+                    if not (KEYPAD_CODE <= pc < 0x4000 and (mem.o7ffd >> 4) & 1):   # not by 128K-only ROM code
+                        tread[a] = (pc, frame[0])
+                return
+            sel = (mem.o7ffd >> 4) & 1 if h.is128 else 1
+            if sel and a in k128 and KEYPAD_CODE <= pc < 0x4000:   # the 128K keypad code running: no Next ROM has
+                if a not in only:                       # it; a read of these bytes by any other code is compared
+                    only[a] = (pc, frame[0])
+                return
+            ex = pc <= a <= pc + 3
+            override = read_image(pc, a, mem, h.registers) if read_image and not ex else None
+            k = a | sel << 14 | ex << 15 if override is None else (override, sel, a)
+            if k not in first:
+                first[k] = (pc, frame[0])
+
+        def on_write(h, a, v, pc, mem):
+            if entry_frame[0] is not None and a in watch:
+                written.add(a)
+
+        def on_frame(h, n):
+            frame[0] = n
+
+        def on_desync(h, n, msg):
+            desync[:] = [n, msg]
+    n = play_rzx(r, H(), stop=stop, keep_snapshots=segs)
+    return dict(n=n, first=first, tread=tread, desync=desync, is128=is128[0], first128=first128[0], rom1=rom1 is not None,
+                only=only, segs=segs, entry_frame=entry_frame[0])
+
+
+def _recording(r, stop, start_pc, watch, read_image=None):
+    """rom_paths' replays of one recording -> (frames it holds, snapshots in it, frames wanted, the replay it keeps).
+    What real recordings contain (2026-11-04): a 128K recording made with Sinclair's 48K ROM as ROM 1 (Knight Tyme:
+    the 128K ROM 1 has keypad code at 0x386E on its ISR path), and one made of segments, each a new start state
+    (kt_rooms: a room per segment, by poke), where the stripped replay (autosaves) desyncs at the second. A replay that
+    desyncs before its last frame is tried that way too; the one that keeps sync longest is the recording's, and says so."""
+    from .simrun import rzx_frames
+    watch = set(watch)
+    total, snaps = rzx_frames(r)
+    want = min(stop, total) if stop else total
+    rp, early = _observe(r, False, False, stop, start_pc, watch, read_image), (lambda x: x['desync'] and x['desync'][0] < want)
+    for rom1, segs in ((True, False), (False, True), (True, True)):
+        if not early(rp) or (rom1 and not rp['is128']) or (segs and snaps < 2):
+            continue
+        alt = _observe(r, rom1, segs, stop, start_pc, watch, read_image)
+        if not alt['desync'] or alt['desync'][0] > rp['desync'][0]:
+            rp = dict(alt, other=rp.get('other') or rp['desync'][0])
+    return total, snaps, want, rp
+
+
+def _observe_all(rzxs, stop, start_pc, watch, unpacked_pc=None, read_image=None):
+    """_recording for each recording, in recording order. The recordings are independent: with NEXCLASH_WORKERS != 1
+    they replay in a process pool; if the pool fails, the rest replay serially (an error is the serial run's). Each
+    result is cached (_cache_dir) under the MD5s of the recording and of the code and ROMs the replay runs on, with
+    stop, start_pc, watch and unpacked_pc: an unchanged recording is not replayed again; a missing, stale or corrupt
+    entry is. A replay with read_image is never cached: a function has no content key (only Trantor gives one)."""
+    watch = sorted(watch)
+    keys = [None if read_image else _cache_key(r, stop, start_pc, watch, unpacked_pc) for r in rzxs]
+    res = [_cache_get(k) for k in keys]
+    todo = [i for i, x in enumerate(res) if x is None]
+    workers = int(os.environ.get('NEXCLASH_WORKERS', 0)) or min(len(todo), os.cpu_count() or 1)
+    if len(todo) > 1 and workers > 1:
+        try:
+            import concurrent.futures
+            n = len(todo)
+            with concurrent.futures.ProcessPoolExecutor(min(workers, n)) as pool:
+                for i, x in zip(todo, pool.map(_recording, [rzxs[i] for i in todo], [stop] * n, [start_pc] * n, [watch] * n,
+                                                   [read_image] * n)):
+                    res[i] = x
+        except Exception:                           # noqa: BLE001 - replayed serially below
+            pass
+    for i in todo:
+        if res[i] is None:
+            res[i] = _recording(rzxs[i], stop, start_pc, watch, read_image)
+        _cache_put(keys[i], res[i])
+    return res
+
+
+def _cache_dir():
+    """Where rom_paths keeps its replays: $NEXCLASH_ROM_PATHS_CACHE (off / 0 / empty: no cache), else
+    ~/.cache/nexclash/rom_paths. Outside the repository: it holds what the recordings did."""
+    v = os.environ.get('NEXCLASH_ROM_PATHS_CACHE')
+    if v is not None and v.strip().lower() in ('', '0', 'off', 'no'):
+        return None
+    return v or os.path.join(os.path.expanduser('~'), '.cache', 'nexclash', 'rom_paths')
+
+
+_CODE_TAG = []
+
+
+def _cache_key(r, stop, start_pc, watch, unpacked_pc=None):
+    """MD5 of what one _recording result depends on: the recording's bytes, stop, start_pc, the watched addresses,
+    unpacked_pc (kept apart although the replay does not run it; with None the key is as before), and the code and
+    ROMs of the replay (this module, simrun.py, rzx.py, every SkoolKit .py and .rom file)."""
+    import hashlib
+    import json
+    if not _CODE_TAG:
+        import skoolkit
+        h = hashlib.md5(skoolkit.VERSION.encode())
+        sk = os.path.dirname(skoolkit.__file__)
+        here = os.path.dirname(os.path.abspath(__file__))
+        files = [os.path.join(here, f) for f in ('nextboot.py', 'simrun.py', 'rzx.py')] + \
+            [os.path.join(sk, f) for f in sorted(os.listdir(sk)) if f.endswith(('.py', '.rom'))]
+        for f in files:
+            with open(f, 'rb') as fh:
+                h.update(os.path.basename(f).encode() + b'\0' + hashlib.md5(fh.read()).digest())
+        _CODE_TAG.append(h.hexdigest())
+    try:
+        with open(r, 'rb') as fh:
+            rec = hashlib.md5(fh.read()).hexdigest()
+    except OSError:                                 # not a file to hash (a test's stand-in): never cached
+        return None
+    parts = [_CODE_TAG[0], rec, stop, start_pc, list(watch)] + ([] if unpacked_pc is None else [unpacked_pc])
+    return hashlib.md5(json.dumps(parts).encode()).hexdigest()
+
+
+def _cache_get(key):
+    """A cached _recording result, or None (no cache, no entry, or an entry whose key or checksum is wrong)."""
+    import hashlib
+    import json
+    d = _cache_dir()
+    if not d or not key:
+        return None
+    try:
+        with open(os.path.join(d, key + '.json'), encoding='utf-8') as f:
+            e = json.load(f)
+        if e['key'] != key or e['md5'] != hashlib.md5(json.dumps(e['body'], sort_keys=True).encode()).hexdigest():
+            return None
+        b = e['body']
+        rp = dict(b['rp'])
+        for k in ('first', 'only', 'tread'):
+            rp[k] = {int(x[0]): (int(x[1]), int(x[2])) for x in rp[k]}
+        return int(b['total']), int(b['snaps']), int(b['want']), rp
+    except Exception:                               # noqa: BLE001 - replayed instead
+        return None
+
+
+def _cache_put(key, res):
+    """Keep one _recording result (written whole, then renamed: a reader never sees half of one)."""
+    import hashlib
+    import json
+    d = _cache_dir()
+    if not d or not key:
+        return
+    total, snaps, want, rp = res
+    rp = dict(rp)
+    for k in ('first', 'only', 'tread'):
+        rp[k] = [[a, v[0], v[1]] for a, v in rp[k].items()]
+    body = dict(total=total, snaps=snaps, want=want, rp=rp)
+    try:
+        os.makedirs(d, exist_ok=True)
+        tmp = os.path.join(d, '%s.%d.tmp' % (key, os.getpid()))
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(dict(key=key, md5=hashlib.md5(json.dumps(body, sort_keys=True).encode()).hexdigest(), body=body), f)
+        os.replace(tmp, os.path.join(d, key + '.json'))
+    except OSError:
+        pass
+
+
+def _tables(builds, rp, o48, o128, sysr):
+    """Per build, one replay's (rp: _observe) ROM differences: [(nex, image per ROM select, the addresses where it
+    differs from the recording's ROM, the recording's ROMs, diff)], diff {(sel, a, 'run' / 'next' / 'data'): (pc, frame,
+    recorded byte, the Next's byte)} = the first read of each differing byte, ('?', sel, '') = a ROM select not modelled.
+    A read read_image gave an image for ((image, sel, a) in first): a build with alt images compares the byte it installed
+    in that image, (image, a, 'next'); any other build reads it like any other data read. rp['first'] is in the order of
+    the first reads and the first one of each diff key is kept (rom_paths before the split did the same per read)."""
+    if rp['first128'] is None:
+        return []
+    is128, rom1 = rp['first128'], o48 if rp['rom1'] else None
+    orig = ([o128[0], list(rom1)] if rom1 is not None else o128) if is128 else [o48, o48]
+    if is128 and rom1 is None:
+        # SkoolKit's 128K ROM 1 is the 48K ROM + keypad code: new code at 0x386E-0x3CFF and 6 call sites
+        # into it (0x004B ...). The Next's ROM 3, a 128K game's ROM 1 there, is the 48K ROM: the call
+        # sites are compared with the 48K ROM's bytes, the keypad code is listed, not compared.
+        hy = list(o128[1])
+        for a in range(KEYPAD_CODE):
+            if hy[a] != o48[a]:
+                hy[a] = o48[a]
+        orig = [o128[0], hy]
+    tabs = []
+    for nex, kind, alt_on, st, view, hi_rom in builds:
+        nx, d, diff = {}, {}, {}
+        for sel in (0, 1):
+            img = st['alt'][sel if is128 else 1] if alt_on else view
+            if is128 and not alt_on and (hi_rom | sel) != 3:
+                # Paging changes the system ROM. Keep any RAM mapped over its 8K slots.
+                rom = sysr[hi_rom | sel]
+                if rom is None:
+                    img = None
+                else:
+                    img = b''.join((rom if st['mmu'][slot] == 0xFF else view)[slot * 8192:(slot + 1) * 8192]
+                                   for slot in (0, 1))
+            nx[sel] = img
+            d[sel] = {a for a in range(0x4000) if img[a] != orig[sel][a]} if img is not None else None
+        for k, (pc, f) in rp['first'].items():
+            if type(k) is tuple:                     # read_image gave an image for this read
+                override, sel, a = k
+                if alt_on:
+                    byte = st['alt'][override][a]
+                    if byte != orig[sel][a]:
+                        diff.setdefault((override, a, 'next'), (pc, f, orig[sel][a], byte))
+                    continue
+                run = False
+            else:
+                sel, a, run = k >> 14 & 1, k & 0x3FFF, k >> 15
+            if d[sel] is None:
+                diff.setdefault(('?', sel, ''), (pc, f))
+            elif a in d[sel]:
+                own = sysr[3 if sel else 0]          # where an old fill's byte came from (ROM3 / ROM 0)
+                diff.setdefault((sel, a, 'run' if run else ('next' if own is not None and own[a] == nx[sel][a] else 'data')),
+                                (pc, f, orig[sel][a], nx[sel][a]))
+        tabs.append((nex, nx, d, orig, diff))
+    return tabs
 
 
 # What NEXLOAD leaves in the 48K printer buffer before the stub runs (NextZXOS paging routines and

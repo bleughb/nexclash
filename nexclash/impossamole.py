@@ -216,19 +216,229 @@ def boot_check(nex, start, patch):
     return bad
 
 
-def package(start, tape, nex, out, proof=None):
-    """The .nxc: the player's TZX, the tape entry as the start, the five levels from the tape into banks 16-25,
-    the loading picture while patching, three trainers off by default. -> the patch bytes."""
+# ---------------------------------------------------------------------------------------------
+# The tape start: the delivery in the start state (docs/NXC_PATCHES.md 2, three layers)
+# ---------------------------------------------------------------------------------------------
+
+LOADER_BANK = 3                 # 128K bank 3 (Next page 6): zero in the start, never paged (the game writes 7FFD 0 and 1)
+LOADER_PAGE = 2 * LOADER_BANK   # the loader runs there at 0x2000 (MMU slot 1)
+TRAMP = 0xD638                  # the level change: CALL $C869 / the START TAPE prompt / CALL $C9AC (the tape load)
+TRAMP_ORIG = bytes.fromhex('cd69c8111ad6210b0c0e47cd7dc6cdacc930')   # 0xD638-0xD649 in the start
+TRAMP_BACK = 0xD641             # the trampoline's second half, where the loader returns
+
+
+def start_code():
+    """Our own resident level loader (hook code, no game code) -> (trampoline at TRAMP, loader at 0x2000 of LOADER_PAGE).
+    The trampoline replaces the level change's START TAPE prompt and tape load (0xD638-0xD649; nothing in the game or
+    its levels jumps into 0xD639-0xD64A): di / push af / nextreg $51,LOADER_PAGE / jp $2000; back: nextreg $51,$FF /
+    pop af / ei / jp $D64B (the game's own end of a good load). The loader, as the build's h_load: push bc /
+    ld a,($FE1E) / add a,a / add a,a / add a,32 / ld de,$6C00 / for the lengths $2000, $2000, $11DF: nextreg $50,a /
+    ld hl,0 / ld bc,length / ldir / inc a (not after the last) / nextreg $50,$FF / pop bc / ld ix,$BDDF / jp TRAMP_BACK.
+    It leaves every register as h_load does (A, F and BC kept, DE = IX = $BDDF, HL = $11DF)."""
+    tramp = bytes((0xF3, 0xF5, 0xED, 0x91, 0x51, LOADER_PAGE, 0xC3, 0x00, 0x20,
+                   0xED, 0x91, 0x51, 0xFF, 0xF1, 0xFB, 0xC3)) + zt.w16(0xD64B)
+    loader = bytearray((0xC5, 0x3A, 0x1E, 0xFE, 0x87, 0x87, 0xC6, 2 * LEVEL_BANK, 0x11, 0x00, 0x6C))
+    for i, n in enumerate((0x2000, 0x2000, LEVEL_LEN - 0x4000)):
+        loader += bytes((0xED, 0x92, 0x50, 0x21, 0x00, 0x00, 0x01)) + zt.w16(n) + b'\xED\xB0' + (b'\x3C' if i < 2 else b'')
+    loader += bytes((0xED, 0x91, 0x50, 0xFF, 0xC1, 0xDD, 0x21)) + zt.w16(0x6C00 + LEVEL_LEN) + b'\xC3' + zt.w16(TRAMP_BACK)
+    assert TRAMP + 9 == TRAMP_BACK and len(tramp) == len(TRAMP_ORIG)
+    return tramp, bytes(loader)
+
+
+def _with(raw, edits):
+    """A start (.z80 bytes) with [(bank, offset, bytes)] written, as nxc writes a start."""
+    from . import nxc
+    banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+    for b, o, new in edits:
+        banks[b][o:o + len(new)] = new
+    return nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
+
+
+def tape_start(start, path=None):
+    """The tape route's start (owner's three layers, 2026-12-01: TAP1 is applied with the fix on and off, SIT1 only
+    with it on): the tape entry with start_code's trampoline at 0xD638 and the loader in bank 3, so the fix off loads
+    every level from banks 16-25 with no tape prompt. The builds keep the original start, their bytes unchanged: the
+    build's own h_load site and the bytes under the trampoline come back from it. -> bytes."""
+    raw = Path(start).read_bytes()
+    if hashlib.md5(raw).hexdigest() != START_MD5:
+        raise ValueError('expected the Impossamole tape entry snapshot (MD5 %s)' % START_MD5)
+    s = _snap(raw)
+    if bytes(s.banks[0][TRAMP - 0xC000:TRAMP - 0xC000 + len(TRAMP_ORIG)]) != TRAMP_ORIG or any(s.banks[LOADER_BANK]):
+        raise ValueError('Impossamole start: unexpected bytes at 0x%04X or in bank %d' % (TRAMP, LOADER_BANK))
+    tramp, loader = start_code()
+    out = _with(raw, [(0, TRAMP - 0xC000, tramp), (LOADER_BANK, 0, loader)])
+    if path:
+        Path(path).write_bytes(out)
+    return out
+
+
+def level_banks(levels):
+    """{bank: bytes} of the five levels as TAP1 places them (banks 16-25)."""
+    out = {}
+    for n, data in enumerate(levels):
+        out[LEVEL_BANK + 2 * n] = data[:16384]
+        out[LEVEL_BANK + 2 * n + 1] = data[16384:] + bytes(32768 - LEVEL_LEN)
+    return out
+
+
+def _snap(raw):
+    import os
+    import tempfile
+    fd, path = tempfile.mkstemp(suffix='.z80')
+    with os.fdopen(fd, 'wb') as f:
+        f.write(bytes(raw))
+    try:
+        return zt.Z80Snapshot(path)
+    finally:
+        os.remove(path)
+
+
+class _TapeWait(Exception):
+    pass
+
+
+def load_run(banks, level, alt=None, limit=3_000_000):
+    """The level change from 0xD62C (($FE1E) = level, ($FE8A) = $FF: a load) on a Next model: banks {bank: 16K} (the
+    start's 0-7 and the tape banks), alt: the alt ROM image (the build's hooks) or None (the fix off: no alt ROM). Runs
+    to the return. A tape wait raises _TapeWait: the game's tape loader $C9AC, or with no alt ROM the ROM (a PC below
+    0x4000 in a slot holding $FF). -> (flat 0x4000-0xFFFF at the return, registers, the MMU)."""
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import SP, PC, IFF
+    from . import z80n
+    from .impossamole_verify import Next
+    b = dict(banks)
+    b.setdefault(12, bytes(16384))
+    nx = Next(b, type('P', (), {'altrom': (0x2000, 0x2000)}))
+    m = nx.mem
+    if alt is not None:
+        m.alt = alt
+    m[0xFE1E], m[0xFE8A] = level, 0xFF
+    sim = Simulator(m, {})
+    R = sim.registers
+    sp = 0x5DE8
+    m[sp - 2], m[sp - 1] = 0xFE, 0xFF                  # the return address 0xFFFE
+    R[SP], R[PC], R[IFF] = sp - 2, 0xD62C, 1
+    z80n.install(sim, nx.nextreg)
+    ops = sim.opcodes
+    n = 0
+    while not (R[PC] == 0xFFFE and R[SP] == sp):
+        pc = R[PC]
+        if pc == 0xC9AC or (alt is None and pc < 0x4000 and m.mmu[pc >> 13] == 0xFF):
+            raise _TapeWait('tape wait at 0x%04X' % pc)
+        ops[m[pc]]()
+        n += 1
+        if n > limit:
+            raise _TapeWait('no return in %d instructions (PC 0x%04X)' % (limit, R[PC]))
+    return bytes(m[a] for a in range(0x4000, 0x10000)), list(R), list(m.mmu)
+
+
+STACK = (0x5DE8 - 64, 0x5DE8)   # load_run's stack: not compared
+
+
+def delivery_tests(start, tapes, neg=True, build=None):
+    """docs/ENGINE_CONTRACT.md delivery_tests: start + TAP1 alone (no SIT1, no alt ROM: the fix off) loads every level
+    without a tape. start: the tape start (.z80 path or bytes); tapes: [the Gremlin TZX]; build: the sprite build's
+    .nex, whose own h_load (alt ROM, SIT1's site) then runs the same loads for comparison. For each of the five levels
+    the level change from 0xD62C on the start with the levels in banks 16-25 reaches neither the tape loader nor the
+    ROM, and at its return: the tape's level at $6C00-$BDDE, $FE8A = the level, IX = $BDDF, carry set, interrupts on,
+    the MMU as before, every other byte of 0x4000-0xFFFF the start's (the return stack apart); with build, every
+    register but R (and the T count) and those bytes equal the build's own load. Negative controls: the start with the original level
+    change (no trampoline) waits for the tape; the loader a page off differs. -> Counter, ! = failure"""
+    from collections import Counter
+    from skoolkit.simutils import F, IXh, IXl, IFF
+    raw = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    levels = tape_levels(Path(tapes[0]).read_bytes())
+    lv = level_banks(levels)
+    hook = None
+    if build is not None:
+        from . import nxc
+        nb = nxc.nex_banks(Path(build).read_bytes())
+        syms = {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
+        img = bytearray(16384)
+        img[0x2000:syms['rom_end']] = nb[12][:syms['rom_end'] - 0x2000]
+        hook = (bytes(img), nb, b'\xC3' + zt.w16(syms['h_load']))
+
+    def check(raw_start, level):            # -> None (a tape wait) or the list of differences
+        s = _snap(raw_start)
+        banks = {b: bytes(s.banks[b]) for b in range(8)}
+        banks.update(lv)
+        try:
+            flat, R, mmu = load_run(banks, level)
+        except _TapeWait:
+            return None
+        exp = bytearray(bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0]))
+        exp[0x6C00 - 0x4000:0x6C00 - 0x4000 + LEVEL_LEN] = levels[level]
+        exp[0xFE8A - 0x4000] = exp[0xFE1E - 0x4000] = level
+        bad = ['RAM %04X' % (0x4000 + i) for i in range(len(exp))
+               if flat[i] != exp[i] and not STACK[0] <= 0x4000 + i < STACK[1]][:1]
+        if R[IXh] * 256 + R[IXl] != 0x6C00 + LEVEL_LEN or not R[F] & 1 or not R[IFF]:
+            bad.append('registers')
+        if mmu != [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]:
+            bad.append('MMU')
+        if hook:
+            img, nb, site = hook
+            b = dict(nb)
+            b0 = bytearray(banks[0])
+            b0[TRAMP - 0xC000:TRAMP - 0xC000 + len(TRAMP_ORIG)] = site + TRAMP_ORIG[3:]   # the build's bank 0 there
+            b.update({5: banks[5], 2: banks[2], 0: bytes(b0)})
+            flat2, R2, _ = load_run(b, level, alt=img)
+            if [v for i, v in enumerate(R) if i not in (15, 25)] != [v for i, v in enumerate(R2) if i not in (15, 25)]:
+                bad.append('registers against the build')
+            if any(flat[i] != flat2[i] for i in range(len(flat)) if not STACK[0] <= 0x4000 + i < STACK[1]
+                   and not TRAMP <= 0x4000 + i < TRAMP + len(TRAMP_ORIG)):
+                bad.append('RAM against the build')
+        return bad
+    c = Counter()
+    for n in range(5):
+        d = check(raw, n)
+        c['delivery: level %d from banks %d-%d, no tape (RAM, registers, MMU%s)' % (
+            n, LEVEL_BANK + 2 * n, LEVEL_BANK + 2 * n + 1, '; = the build\'s h_load' if hook else '') if d == []
+          else 'delivery: level %d %s!' % (n, 'waits for the tape' if d is None else d[:3])] += 1
+    if neg:
+        c['negative: start with the original level change waits for the tape'
+          if check(_with(raw, [(0, TRAMP - 0xC000, TRAMP_ORIG)]), 1) is None
+          else 'negative: start with the original level change loaded the level!'] += 1
+        loader = bytearray(start_code()[1])
+        loader[7] += 1                                    # add a,33: every level a page off
+        d = check(_with(raw, [(LOADER_BANK, 0, bytes(loader))]), 1)
+        c['negative: loader a page off differs' if d else 'negative: loader a page off matched!'] += 1
+    return c
+
+
+PATCH_VERSION = '1.1'           # 1.1: the level loader in the start (the fix off plays with no tape); 1.0: h_load in SIT1
+
+
+def package(start, tape, nex, out, proof=None, patch_by=None):
+    """The .nxc: the player's TZX, the tape start (tape_start: the tape entry with our level loader) as the start, the
+    five levels from the tape into banks 16-25, the loading picture while patching, three trainers off by default.
+    Checked: the clash fix off writes the tape start and the five levels, and delivery_tests passes on it (against the
+    build's own loads). -> (the patch bytes, summary)."""
+    import tempfile
     from . import nxc
     trainers = [nxc.trn1(name, [(0, a - 0xC000, new) for a, _, new in edits]) for name, edits in TRAINERS.items()]
     fields = dict(file=Path(tape).name, title='Impossamole', zxdb_entry=ZXDB)
-    info = dict(version='1.0', fix_label='Colour clash fix', publisher='Gremlin Graphics', build_screen=str(SCREEN_OFFSET),
+    info = dict(version=PATCH_VERSION, fix_label='Colour clash fix', publisher='Gremlin Graphics',
+                build_screen=str(SCREEN_OFFSET),
                 trainers_played='Each kept on its own damage: touches, shots, or the game-over check.',
                 cheats_source='Infinite energy: the archive POKE. No damage from shots, Infinite lives: new.')
+    if patch_by:
+        info['patch_by'] = patch_by
     summary = {}
-    f, _ = nxc.make(str(tape), str(nex), fields, info, start=str(start), tape_banks=list(TAPE_BANKS),
-                    trainer_blocks=trainers, tape_summary=summary,
-                    proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
+    with tempfile.TemporaryDirectory(prefix='impossamole-start-') as d:
+        ts = Path(d) / 'impossamole_tape_start.z80'
+        tape_start(start, ts)
+        f, _ = nxc.make(str(tape), str(nex), fields, info, start=str(ts), tape_banks=list(TAPE_BANKS),
+                        trainer_blocks=trainers, tape_summary=summary,
+                        proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
+        game = Path(tape).read_bytes()
+        off = nxc.original_with_pokes(f, game, [])          # the clash fix off: TAP1 alone
+        have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
+        if off != ts.read_bytes() or any(bytes(have[b]) != v for b, v in level_banks(tape_levels(game)).items()):
+            raise ValueError('the .nxc with the fix off is not the tape start and the five levels')
+        dl = delivery_tests(off, [tape], build=nex)
+        if any(k.endswith('!') for k in dl):
+            raise ValueError('the .nxc with the fix off: %s' % dict(dl))
+        summary['fix off'] = dict(dl)
     Path(out).write_bytes(f)
     return f, summary
 
@@ -313,6 +523,15 @@ def auto(a, z80, name, out, say):
         errors += bad
         say('%-10s: %s %s  boot %s' % (kind, file.name, hashlib.md5(file.read_bytes()).hexdigest(),
                                        'OK' if not bad else repr(bad[:3])))
+    ts = folder / (name + '_tape_start.z80')              # the .nxc's start: the delivery in it (three layers)
+    tape_start(start, ts)
+    dl = delivery_tests(ts, [tape], build=sprites)
+    say('Tape start: %s %s (the tape entry + the trampoline at 0x%04X, the loader in bank %d)' % (
+        ts.name, hashlib.md5(ts.read_bytes()).hexdigest(), TRAMP, LOADER_BANK))
+    say('Delivery  : %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
+    errors += [k for k in dl if k.endswith('!')]
+    (folder / (name + '_tape_outputs.json')).write_text(json.dumps(
+        {'tape': {'start': ts.name, 'tape_banks': list(TAPE_BANKS)}}, indent=1), newline='\n')
     raw = tape.read_bytes()
     with tempfile.TemporaryDirectory(prefix='impossamole-nxc-') as d:
         f, summary = package(start, tape, sprites, Path(d) / 'Impossamole.nxc')

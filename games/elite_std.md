@@ -207,6 +207,7 @@ xc.py
 2026-11-24  stage 2 M8 SD save / load, sd_check, CSpect, NXCs  ~2 h  ~90 calls  1 user round
 
 ## Lessons
+- [none: reference path only, no new finding]
 - [local: Elite [a] tape] the "[a]" release carries Lenslok; the expected code sits in RAM (0xC799) once the prompt is up,
   so a deterministic start state comes from typing it in a free run, and the real start is the entry after the check.
 - [deferred Open: reconsider when a second 48K engine starts from a game entry with SP=0xFFFF] the converter refuses
@@ -240,8 +241,7 @@ xc.py
   must follow the original's; the title key needed ~20 frames held (5-frame presses were missed in e128). M5: the hook
   code first overran the alt ROM's free area (moved to a NEX page); an NXC set refused toggle builds whose bank list
   differed from the base (the hack builds now carry bank 13 too).
-- environment: [local: selftest reference] selftest --game elite needs elite/elite.z80 in the reference folder (a copy of
-  DockingElite.z80); staged in C:\1NEXT\elite_work\std\ref.
+- environment: [none: reference is elite/DockingElite.z80, named by the elite record]
 - hand-rolled: [local: start state] the start .z80 is made by the engine (start_state), not by a toolkit command.
 - scratch: [local: work folder] run.py / scr.py / mkstart*.py / entry.py / inject.py / tryk.py in C:\1NEXT\elite_work\std;
   M5: zdis.py, titlecost.py, titlepace.py, drawwrites.py, slotprobe.py, rcheck.py, rcheck2.py, grid5.py, m5\mk5.py,

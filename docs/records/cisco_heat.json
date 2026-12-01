@@ -56,6 +56,18 @@
     "path": "cisco_heat/cisco_heat_loading.scr",
     "role": "The 6,912-byte loading screen from Ciscoheat.tap (MD5 7cf4c478), the block named cisco$, staged beside the snapshot; shown from the first moment of the load and for at least 4 seconds (NEX header). Not a recording."
    }
+  ],
+  "tapes": [
+   {
+    "set": "Ciscoheat.tap",
+    "files": [
+     {
+      "name": "Ciscoheat.tap",
+      "path": "cisco_heat/Ciscoheat.tap",
+      "md5": "7cf4c47830a587bb0d79fbbc72bb0992"
+     }
+    ]
+   }
   ]
  },
  "feasibility": {

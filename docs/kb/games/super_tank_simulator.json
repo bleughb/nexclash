@@ -27,7 +27,7 @@
   "tail": "tail at 0x5B00 (converter default, checked safe)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "1.0 built and verified 2026-11-30: every figure a sprite (save-under back buffer, stores as CP (HL)); tape target",
+ "outcome": "1.1 built and verified 2026-11-30: every figure a sprite (save-under back buffer, stores as CP (HL)); tape target; option Painted scenery mirrors the buffer's writes on Layer 2",
  "routines": [
   {
    "routine": 43225,

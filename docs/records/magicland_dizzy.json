@@ -32,7 +32,8 @@
   "magicland128",
   "dizzy_series",
   "tid128_colour",
-  "sprites"
+  "sprites",
+  "tid_layer2"
  ],
  "own_modules": [
   "magicland128"
@@ -40,7 +41,9 @@
  "data": [],
  "shared_data": [
   "nexclash/templates.json",
-  "nexclash/evidence.json"
+  "nexclash/evidence.json",
+  "asm/tid_layer2.asm",
+  "docs/profiles/tid_layer2.json"
  ],
  "rebuild": {
   "args": [],
@@ -87,10 +90,10 @@
  "status": {
   "title": "Magicland Dizzy",
   "engine_col": "tid generic (magicland_dizzy.md)",
-  "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
-  "software": "verified; 1.3 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped)",
+  "build": "1.4 test copy: rework v13 (the default, 1.3's) + v14_enhanced recoloured with the owner's painted sheets (every picture; letters and digits in the game's own colours; no record rebuilds the painting)",
+  "software": "verified; 1.3 / 1.4 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped); 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc 1.3 (8bdbb68; checked by the owner in OverSpec 2026-11-30, good). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints."
+  "next": "1.4 test copy, painted (2026-11-30): ~/nxc-test/Magicland Dizzy 1.4 test. Published: jattree/nxc 1.3 (8bdbb68). Next: the owner's look, then hardware."
  },
  "checked": {
   "deps": {
@@ -341,6 +344,81 @@
    "env": {
     "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   }
+  },
+  {
+   "name": "v14_enhanced",
+   "version": "1.4",
+   "snapshot": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+     "md5": "7ebfab28186697409f9026b552ccbf84",
+     "path": "magicland_dizzy/Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80"
+    },
+    {
+     "name": "ml128_walk1.rzx",
+     "md5": "6b75099b4b6c682d8a5af7008741c751",
+     "path": "magicland_dizzy/ml128_walk1.rzx"
+    },
+    {
+     "name": "ml128_walk2.rzx",
+     "md5": "e1b46f7a48c424a87739f834ace862ee",
+     "path": "magicland_dizzy/ml128_walk2.rzx"
+    },
+    {
+     "name": "ml128_walk3.rzx",
+     "md5": "577ac3970ed3e1249e299e04969955f8",
+     "path": "magicland_dizzy/ml128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "magicland128",
+     "base": "Dean's generic TID build (build.py TidPatch altrom: template, sites, patterns)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; tail in the dead stack 0xA2BD; printer buffer put back after NEXLOAD; plot hook at 28 MHz, incoming speed restored",
+     "stack_low_water": 41661
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "ml128_walk1.rzx",
+     "ml128_walk2.rzx",
+     "ml128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
+     "md5": "c17fc0ef5c0e3e85d145f1285060f283"
+    }
+   },
+   "proof": "3 recordings of the 128K release (the bot walks of rework v13) on rework v14_enhanced: every hook event of v13_enhanced's proof again, the same 5 of 101,594 pixel tests as v128 (the original eraser's holes: PARTIAL); Layer 2 colour surface: 648,301 whole-byte rows, 295,288 half-byte rows, 18,296 wipe rows and 1,984 box rows IDENTICAL, 963,869 Layer 2 rows as modelled, 2,435,183 ULA bytes as the model's 1-bit image, 95,990 renderer entries at 28 MHz; every colour hook event of the original replayed against the build's hook (nexclash/tid_layer2.verify: registers, game memory, speed and MMU back, interrupts as they were) and an independent model on a persistent Layer 2 canvas, the model's 1-bit image against every byte the game then writes to the ULA, every other screen write against the canvas (none under a coloured pixel); unit cases: 4 incoming clocks x interrupts off / on, an interrupt latched inside a hook (serviced at the exit through the game's IM 2 vector / left latched with interrupts off), a stale latch at entry, the LD A,I glitch, the renderer's 28 MHz scope at 4 clocks against the original renderer; 7 broken colour builds caught (source one pixel late, XOR as replace, mirrored forward, clears that leave colour, no stale clear, scope speed not restored, latch never serviced)",
+   "note": "Every graphic in colour (Jon Attree, 2026-11-30; nexclash/tid_layer2.py, asm/tid_layer2.asm): the Enhanced set of v13_enhanced plus a Layer 2 colour surface over the ULA for everything the object renderer, the room wipe and the box clear draw (items, objects, creatures, the Yolkfolk, scenery, text), coloured from Treasure Island Dizzy's Spec256 source where the bitmaps match (exact, shifted, mirrored, near) and see-through (the game's own colours) elsewhere; every ULA write kept. The colour source is a private input, never committed. games/magicland_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
+    "NEXCLASH_DIZZY_OBJECTS": "1"
    }
   }
  ]
