@@ -1,0 +1,212 @@
+{
+ "name": "back_to_skool",
+ "order": 303,
+ "game": "Back to Skool",
+ "doc": "back_to_skool.md",
+ "engine": "back_to_skool",
+ "representative": true,
+ "reference": "back_to_skool",
+ "inputs": {
+  "snapshot": {
+   "name": "back_to_skool.z80",
+   "md5": "4d0b03ff6cbb862f47142b00e1bfef66",
+   "path": "back_to_skool/back_to_skool.z80",
+   "note": "the start state of bak2skool.rzx (its embedded snapshot, 128K header with 7FFD 0x10 and no paging, rewritten as 48K: banks 5, 2, 0 equal): the original Microsphere release's code as its loader leaves it (the TOSEC [TAP] 503ca15d holds all of it but 989 bytes of screen and system variables), the countdown before the first demo"
+  },
+  "recordings": [
+   {
+    "name": "bak2skool.rzx",
+    "md5": "289b01ec078169cbb26406b3445ee3cf",
+    "path": "back_to_skool/bak2skool.rzx",
+    "role": "a human recording, 157,034 frames: the demo, a game through the whole year to ONTO THE NEXT YEAR (a level end) and the next year's scroll-in"
+   },
+   {
+    "name": "bts_gameover.rzx",
+    "md5": "1efbd7a491d6df3af87e9aff07cb7970",
+    "path": "back_to_skool/bts_gameover.rzx",
+    "role": "machine-played, 22,227 frames: a game started from the demo, random play keeping the branch that adds the most lines, to 10,000 lines and the expulsion (the end routine 0xF532 at frame 16,200), then the demo again"
+   },
+   {
+    "name": "Back to Skool (1985)(Microsphere).pok",
+    "md5": "12fb1b1870be650b5eac27e325970d7f",
+    "path": "back_to_skool/Back to Skool (1985)(Microsphere).pok",
+    "note": "the archive's cheats; read and run against the code (games/back_to_skool.md Cheats)"
+   },
+   {
+    "name": "back_to_skool_loading.scr",
+    "md5": "67ec6064e5787f49bbf1882da1646854",
+    "path": "back_to_skool/back_to_skool_loading.scr",
+    "note": "the TAP's first block (the loading screen), carried for the _loading build"
+   },
+   {
+    "name": "skool_daze_PAINTING_SPRITES_painted.png",
+    "md5": "b92b2ed54beec0c09ba262e2e21a8c4e",
+    "path": "back_to_skool/skool_daze_PAINTING_SPRITES_painted.png",
+    "note": "the owner's painting of the pictures both games share"
+   },
+   {
+    "name": "skool_daze_PAINTING_SPRITES_layout.json",
+    "md5": "af4f75661928c8299de94d587ac8b05c",
+    "path": "back_to_skool/skool_daze_PAINTING_SPRITES_layout.json",
+    "note": "its layout (his edits: the pixels each picture has)"
+   },
+   {
+    "name": "back_to_skool_PAINTING_SPRITES_painted.png",
+    "md5": "eccecd7e46586a369151bf3314e54ceb",
+    "path": "back_to_skool/back_to_skool_PAINTING_SPRITES_painted.png",
+    "note": "the owner's painting of the 50 pictures only this game has"
+   },
+   {
+    "name": "back_to_skool_PAINTING_SPRITES_layout.json",
+    "md5": "0f1df0806c3c629332e2845b4cb712cc",
+    "path": "back_to_skool/back_to_skool_PAINTING_SPRITES_layout.json",
+    "note": "its layout"
+   },
+   {
+    "name": "back_to_skool_SCHOOL_painted_next.png",
+    "md5": "889a477fe7243387ae2b89cde6bbd335",
+    "path": "back_to_skool/back_to_skool_SCHOOL_painted_next.png",
+    "note": "the owner's painted school (1536 x 168, Next colours)"
+   },
+   {
+    "name": "back_to_skool_SCHOOL.png",
+    "md5": "2860c138a9f117c6ad9f9414e828bd9f",
+    "path": "back_to_skool/back_to_skool_SCHOOL.png",
+    "note": "the school picture he painted on (the game's own drawing): REF, what the painting depicts"
+   },
+   {
+    "name": "back_to_skool_SCHOOL_layout.json",
+    "md5": "4aea19f34a61bdc3479c78e08a62abd1",
+    "path": "back_to_skool/back_to_skool_SCHOOL_layout.json",
+    "note": "its map cells and attributes"
+   }
+  ]
+ },
+ "modules": [
+  "back_to_skool"
+ ],
+ "own_modules": [
+  "back_to_skool"
+ ],
+ "data": [
+  "docs/profiles/back_to_skool.json",
+  "asm/back_to_skool_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/skool_layer.inc"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "bak2skool.rzx",
+   "bts_gameover.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 120,
+  "note": "both recordings whole: an event at every redraw, scroll and new-game site and every message box (registers incl. R, memory, screen bytes = the model with objects left out, every sprite against the frame store, the build's own ULA carried between events); every 50th an end-to-end check of the original's screen = background + objects and of Layer 2 = his painting with the game's own drawing over it by the layer's rules; auto also runs the unit cases (the composer under each object, edges both directions, four CPU speeds, the pattern pool) and 13 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "back_to_skool.nex",
+   "md5": "2f50fd6fdcd8c94f699e0ffa5b258c2b"
+  },
+  "sprites": {
+   "file": "back_to_skool_sprites.nex",
+   "md5": "cf1e7109c3f8f13f438c576462dc12b6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Back to Skool",
+  "engine_col": "back_to_skool (back_to_skool.md)",
+  "build": "back_to_skool_sprites.nex (+ _loading): every object a 4-bit sprite from the owner's painted pictures, over his painted school on Layer 2",
+  "software": "replay of both recordings, unit cases, negative controls (games/back_to_skool.md Results)",
+  "hardware": "not played",
+  "next": "owner play test"
+ },
+ "checks": [
+  "asm2profile:back_to_skool"
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x3000",
+   "to": "0x386D",
+   "why": "the RNG walk (0x6291) reads all memory: here the painted school's layer code and the hook state, where the ROM had other bytes (random choices only; games/back_to_skool.md Equivalence)"
+  },
+  {
+   "image": 1,
+   "from": "0x386E",
+   "to": "0x3CFF",
+   "why": "the RNG walk reads the hook code; the recording was made on a 128K machine in 48K mode, whose ROM 1 has keypad code here (a 48K ROM has 0xFF): random choices only"
+  }
+ ],
+ "techniques": [
+  {
+   "application": "back_to_skool.atomic-switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 1,
+   "target": "a changed object's frame copied into a free pattern set, then its sprites switched; a hidden object's set back to the pool",
+   "phases": []
+  },
+  {
+   "application": "back_to_skool.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the commit at 28 MHz, the caller's NR 7 kept on the stack",
+   "phases": []
+  },
+  {
+   "application": "back_to_skool.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R put back in every hook (h_bg, e_fin, e_ref, the scroll steps, h_new, h_box)",
+   "phases": []
+  },
+  {
+   "application": "back_to_skool.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM in slot 0, the hook page (a copy of ROM 0x2000-0x3FFF + layer + hooks) at slot 1",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/back_to_skool.md#facts"
+   ],
+   "coverage": "JNext pace run on the final build (games/back_to_skool.md Results)",
+   "result": "The main loop (0xF6EA) waits for FRAMES; the commit and Layer 2 updates at 28 MHz after the redraw and each scroll step; h_bg and e_fin at the caller's speed"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/back_to_skool.md#facts",
+    "games/back_to_skool.md#equivalence"
+   ],
+   "coverage": "the play-area writer census; both recordings' model checks",
+   "result": "Only the RNG reads object pixels (randomness); bubbles and message boxes are the game's other drawing over the school, both followed into Layer 2"
+  },
+  "decision": "background-only cells (h_bg + e_fin), objects as sprites from their records at the redraw and scroll-step returns, frame store from the owner's painting, his school on Layer 2 (asm/skool_layer.inc) with the cells the game draws redrawn by its rules",
+  "next_experiment": "the owner's play test on OverSpec and the KS3"
+ },
+ "results": [
+  {
+   "application": "back_to_skool.atomic-switch",
+   "check": "state.rzx-differential",
+   "scope": "1 human recording (157,034 frames, a year to the level end) and 1 machine-played to the expulsion (22,227 frames); unit cases; 13 negatives; RNG exception (games/back_to_skool.md Equivalence); no hardware",
+   "evidence": "games/back_to_skool.md \"Results\"",
+   "status": "pass",
+   "build": "cf1e7109"
+  }
+ ]
+}

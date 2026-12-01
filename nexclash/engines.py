@@ -166,6 +166,7 @@ ENGINES = [
     ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
     ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
     ('skool_daze', 'is_skool_daze', None),                                # Skool Daze (48K): the Skool engine, characters as sprites
+    ('back_to_skool', 'is_back_to_skool', None),                          # Back to Skool (48K): the Skool design, every object a sprite
 ]
 
 
