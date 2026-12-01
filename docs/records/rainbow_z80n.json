@@ -69,15 +69,15 @@
  "outputs": {
   "plain": {
    "file": "rainbow_z80n.nex",
-   "md5": "7ac543fb51c7a3c4137778eeb3cdc175"
+   "md5": "66d3262c22b7a3a7e38acb01b1146186"
   },
   "sprites": {
    "file": "rainbow_z80n_sprites.nex",
-   "md5": "e8ea8b0b1372671c6d40a5e865c15f3e"
+   "md5": "391128c5f5b6215c254661fd8e6951b1"
   },
   "diagnostic": {
    "file": "rainbow_z80n_sprites_diag.nex",
-   "md5": "997ffc529c33f8f7fe872df22c04b22d"
+   "md5": "fac541b2e36dc9f7df3e003a382def36"
   }
  },
  "repro": [],
@@ -88,7 +88,7 @@
  "rework": [
   {
    "name": "sky",
-   "version": "1.0",
+   "version": "1.3",
    "args": [],
    "env": {
     "NEXCLASH_REWORK": "rainbow_z80n_sky"
@@ -200,61 +200,95 @@
    "outputs": {
     "plain": {
      "file": "rainbow_z80n.nex",
-     "md5": "7ac543fb51c7a3c4137778eeb3cdc175"
+     "md5": "66d3262c22b7a3a7e38acb01b1146186"
     },
     "sprites": {
      "file": "rainbow_z80n_sprites.nex",
-     "md5": "e66297fcaf5f22c919ddc52e69510051"
+     "md5": "9b8e96d43711515e63e6f1e9e458ad15"
     },
     "diagnostic": {
      "file": "rainbow_z80n_sprites_diag.nex",
-     "md5": "5acf25256c7f75672e01cb9ea348213a"
+     "md5": "b64bf4d74c29895386e3a0e50c8b6f0f"
     }
    },
    "proof": "the 13 LeeBee round cuts (islands 1-7 and the ending) and Dean's two recordings IDENTICAL with palette entry 17 = the model at every game frame start, unit tests and the diagnostic build on rainbownew, 7 sky palette negatives",
-   "note": "Jon Attree's Rainbow Islands .nxc v1.0 (published, github.com/jattree/nxc, patch md5 38e9cead; its immunity-bank cheat fix is .nxc-level only): engine rainbow_z80n_sky, picked by engines.py only with NEXCLASH_REWORK=rainbow_z80n_sky (the build keeps the record's pinned rom3 fill, as published). Dean's rainbow_z80n as of d7abd1c + the sky fix (ULA palette entry 17 bright blue at every game frame start on islands 1 and 4-7, pilot runs/rainbow_sky 8e111d0) + the loading screen (rainbow_z80n_loading.scr, bank 32). sprites = nxc.py --bare. Verify: the 13 LeeBee round cuts (islands 1-7 and the ending, replay only) and Dean's two recordings replayed in parallel with entry 17 checked against the model at every game frame start; unit tests and the diagnostic build on rainbownew; 7 sky palette negatives on rainbow.rzx and the island 2 cut. Excluded from automatic checks as the record: run it with selftest.py --game rainbow_z80n --verify. games/rainbow_islands.md \"Rework (opt-in)\"."
+   "note": "Jon Attree's Rainbow Islands .nxc, published as v1.0 (github.com/jattree/nxc, patch md5 38e9cead) and now v1.3 (2026-11-29; sprites 9b8e96d4, the label here follows it; its immunity-bank cheat fix is .nxc-level only): engine rainbow_z80n_sky, picked by engines.py only with NEXCLASH_REWORK=rainbow_z80n_sky (the build keeps the record's pinned rom3 fill, as published). Dean's rainbow_z80n as of d7abd1c + the sky fix (ULA palette entry 17 bright blue at every game frame start on islands 1 and 4-7, pilot runs/rainbow_sky 8e111d0) + the loading screen (rainbow_z80n_loading.scr, bank 32). sprites = nxc.py --bare. Verify: the 13 LeeBee round cuts (islands 1-7 and the ending, replay only) and Dean's two recordings replayed in parallel with entry 17 checked against the model at every game frame start; unit tests and the diagnostic build on rainbownew; 7 sky palette negatives on rainbow.rzx and the island 2 cut. Excluded from automatic checks as the record: run it with selftest.py --game rainbow_z80n --verify. games/rainbow_islands.md \"Rework (opt-in)\"."
   }
  ],
  "status": {
   "title": "Rainbow Islands (128K, Z80N)",
   "engine_col": "rainbow_z80n (rainbow_z80n.md)",
-  "build": "rainbow_z80n_sprites.nex e8ea8b0b (2026-11-08: the cell hooks at 28 MHz and the game's cell code at 7 MHz outside a game frame, the redraw after a life is lost at the original's time; was 76d5da1a) + rainbow_z80n_sprites_diag.nex 997ffc52 + opt-in rework sky (`NEXCLASH_REWORK=rainbow_z80n_sky`; sky fix, published .nxc): sprites e66297fc",
+  "build": "rainbow_z80n_sprites.nex 391128c5 (was e8ea8b0b before the automap-off code of 2026-11-20; 2026-11-08: the cell hooks at 28 MHz and the game's cell code at 7 MHz outside a game frame, the redraw after a life is lost at the original's time; was 76d5da1a) + rainbow_z80n_sprites_diag.nex fac541b2 + opt-in rework sky 1.3 (`NEXCLASH_REWORK=rainbow_z80n_sky`; sky fix, published .nxc 1.3): sprites 9b8e96d4; the line to develop from is the experimental sky DMA blitter build rainbow_sky_dma_v01_blitter.nex b7c96a5e (rainbow_dma.md)",
   "software": "RZX IDENTICAL x2 (rainbow 7178 frames, rainbownew 11799) + diagnostic IDENTICAL, unit PASS (recovery 9 cases + control; Z80N as-NOP controls); every simulated overrun frame credited as the beam model; JNext pace of the sky build in lockstep, 4 seeds: quiet +0.00, slowest stretch +0.0, redraw after a lost life 1,155 ms -> 1,155 or 1,135 ms (was 2,471)",
   "hardware": "bda21ab6 works but slows down in busy scenes (user, 2026-10-31); 69369c89 works very well on a real Next, speedups reduced (user, 2026-10-31); later builds JNext only until the sky sprites build 9b8e96d4 (main a40aad75, published patch 1.3) ran OK on a KS3 (user, 2026-12-01; the game still needs work)",
-  "next": "everything open in rainbow_islands.md; speed ideas in rainbow_z80n.md; rework label reads 1.0, the published patch is 1.3 (a later change: it alters the recipe digest)"
+  "next": "develop from the sky DMA blitter build (user 2026-12-01: plays best on the KS3; rainbow_dma.md); everything open in rainbow_islands.md; speed ideas in rainbow_z80n.md; re-verify due: the MD5s (automap off) and the rework label 1.0 -> 1.3 changed the recipe"
  },
  "checks": [
   "asm2profile:rainbow_z80n",
   "asm2profile:rainbow_z80n_sky"
  ],
- "excluded": "as rainbow (Dean 2026-10-13): too slow for the automatic checks (~50 min verify); run it explicitly with selftest.py --game rainbow_z80n [--verify]",
+ "excluded": "Dean 2026-10-13: too slow for the automatic checks (~50 min verify); run it explicitly with selftest.py --game rainbow_z80n [--verify]",
  "checked": {
   "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/rainbow_z80n_hooks.asm": "6e87b3b27e7d62f1",
    "asm/rainbow_z80n_sky_ldscr.asm": "64297fd37bb19d62",
    "docs/profiles/rainbow_z80n.json": "b22ab6b00f987071",
    "docs/profiles/rainbow_z80n_sky.json": "0877b0dada51c97f",
-   "nexclash.py": "350128095535a2d4",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "05b757b4b393c22b",
-   "nexclash/dizzy6.py": "e606eb11f42382f6",
-   "nexclash/engines.py": "f744adab50edebd8",
-   "nexclash/nextboot.py": "dcc01638556a1b32",
-   "nexclash/rainbow_z80n.py": "9ac48a717ebb0154",
-   "nexclash/rainbow_z80n_sky.py": "54bcba773d5f0532",
-   "nexclash/recolour.py": "091578827a6f24a5",
-   "nexclash/records.py": "29985826115eb292",
-   "nexclash/rzx.py": "5a55ee76b0f14989",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/rainbow_z80n.py": "403c54d0bfd835cf",
+   "nexclash/rainbow_z80n_sky.py": "10cca880e481d491",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "7bb8d4fe793eec09",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80n.py": "7154a8152c825615",
-   "nexclash/z80tonex.py": "5ce08ccdaff17097",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "50a5d62a37eacf7c",
-   "rom": "e50ee485fb4a21d2"
+   "pillow": "13.0.0",
+   "recipe": "0eb620ab5bc97ac8",
+   "rom": "sinclair"
   },
-  "date": "2026-11-08"
+  "date": "2026-12-01"
  },
  "verified": {
   "deps": {
@@ -292,7 +326,7 @@
    "base_rework": "sky",
    "doc": "rainbow_dma.md",
    "automatic_selftest": false,
-   "note": "Explicit experimental game-build command; prior outputs, rework recipes and verification stamps remain pinned. No new full-game or hardware stamp. Exact run scope is in docs/benchmarks/rainbow_dma_v01.json.",
+   "note": "The line to develop Rainbow Islands from (user 2026-12-01, KS3: the blitter build plays best). Explicit experimental game-build command; prior outputs, rework recipes and verification stamps remain pinned. No new full-game or hardware stamp. Exact run scope is in docs/benchmarks/rainbow_dma_v01.json.",
    "build_command": "python -m nexclash.rainbow_dma build --snapshot SNAPSHOT --out OUT",
    "policies": {
     "blitter": [],

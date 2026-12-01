@@ -29,8 +29,8 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
 - Chuckie Egg (chuckie_egg): `chuckie_egg.nex` daa588edf9cd3a913689da0439f32081, `chuckie_egg_sprites.nex` dcd7f744a73eb59e7ce3236b57c8cef9; verified 2026-11-29
-- Rainbow Islands (128K) (rainbow): `rainbow.nex` 7ac543fb51c7a3c4137778eeb3cdc175, `rainbow_sprites.nex` df95daa5ef60116c994ffbde1f5f8fbb, `rainbow_sprites_diag.nex` afe331001c58e21cd7a4524ed045f229; verified 2026-10-13
-- Rainbow Islands (128K, Z80N) (rainbow_z80n): `rainbow_z80n.nex` 7ac543fb51c7a3c4137778eeb3cdc175, `rainbow_z80n_sprites.nex` e8ea8b0b1372671c6d40a5e865c15f3e, `rainbow_z80n_sprites_diag.nex` 997ffc529c33f8f7fe872df22c04b22d; verified 2026-11-08
+- Rainbow Islands (128K) (rainbow): `rainbow.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_sprites.nex` 7a751370fc7422aa4f6d79ae73cec21b, `rainbow_sprites_diag.nex` 3bf9d2a3f51c18a39e2bc2c9e645d02e; verified 2026-10-13
+- Rainbow Islands (128K, Z80N) (rainbow_z80n): `rainbow_z80n.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_z80n_sprites.nex` 391128c5f5b6215c254661fd8e6951b1, `rainbow_z80n_sprites_diag.nex` fac541b2e36dc9f7df3e003a382def36; verified 2026-11-08
 - Everyone's a Wally (wally): `wally.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `wally_sprites.nex` dac2ee8116d5e7fbcfa29dcd0853b2ba; verified 2026-10-13
 - Everyone's a Wally (updated) (everyones_a_wally_updated): `everyones_a_wally_updated.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `everyones_a_wally_updated_sprites.nex` 2ea43029d47a2c502c7bc2004182a9e8; verified 2026-11-29
 - Spellbound Dizzy (Dizzy V) (dizzy5): `dizzy5.nex` 11d43878aaea551e4ddc10f76a6b5b38, `dizzy5_sprites.nex` 3c676bbdae0b762d244240c14da11110, `dizzy5_sprites.nex --strategy slot1` e9f945be3984028b8f1ab8eeac664731 (re-checked 2026-09-28; 00a7c496... had an EMPTY font page: dialogue text blank on hardware); verified 2026-11-30
