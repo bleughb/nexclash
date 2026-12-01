@@ -1,0 +1,27 @@
+{
+ "id": "lesson.owner-decisions-collectables-and-rainbows",
+ "kind": "owner-rule",
+ "claim": "Rainbow Islands owner decisions: white player with black outline, rainbows with a 1-pixel border, collectables without border and see-through, objects behind figures, steady speed from the frame limiter.",
+ "limit": "The per-build hardware verdict ladder (tearing and item squares 10-11, black lines 10-12, smoother 10-22) is in the game note header.",
+ "evidence": [
+  {
+   "game": "games/rainbow_islands.md",
+   "text": "The owner's decisions for the look and speed; filling enclosed gaps black was the alternative, not chosen.",
+   "quote": "collectables (codes 15+: fruit, cakes, flowers, stars) have NO border and are see-through",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "owner",
+  "collectables",
+  "rainbow",
+  "border",
+  "see-through",
+  "steady speed",
+  "white player"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
