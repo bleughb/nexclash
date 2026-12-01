@@ -22,6 +22,8 @@ from .hooklib import CMP_R
 
 RECORD = 'skool_daze'
 PAGE = 24                       # hook page: MMU slot 1 (bank 12, first half) for the whole game
+LAYER_ORG = 0x3000              # the painted school's code in the hook page
+SCHCOLS = 6                     # painted school columns a store page
 SLOT3 = 11                      # the 48K page at 0x6000; the frame table is page 25, frames from page 26
 HOOK_ORG = 0x386E
 CMP = CMP_R
@@ -141,20 +143,40 @@ def patterns(g, get, k, state):
     return frame_patterns(char_pixels(g, get, k, state))
 
 
-def frame_store(g, get):
-    """-> (table: 1024 bytes, set x 512 + 2 x state -> 16-bit frame; frames: 512 bytes each, frame 0 blank). Every state of
-    both graphic sets is made, used or not; identical pictures share a frame."""
+def painted_pattern(get, ttab, gfx, state, painting, pal=None):
+    """The four 4-bit patterns of a frame from the owner's painting: his pose for the frame's picture (frame_key, a
+    mirrored frame his pose mirrored), indices into the palette of the pose's character (or pal, the drawing
+    character's: the verifier passes it). A frame no painted picture covers (a state the game never shows in the
+    recordings) keeps the game's shape: ink and edge index 1 (black, first in every palette), paper index 2.
+    -> (512 bytes, painted?)"""
+    from . import skool_paint as sp
+    px = frame_pixels(get, ttab, gfx, state)
+    key, mirrored = frame_key(px)
+    pose = painting.poses.get(key) if painting else None
+    if pose is None:
+        return frame_patterns([[0 if v == 0 else 2 if v == 2 else 1 for v in row] for row in px]), False
+    return sp.pose_patterns(sp.pose_grid(pose, mirrored), pal or painting.palettes[pose.character]), True
+
+
+def frame_store(g, get, painting=None):
+    """-> (table: 1024 bytes, set x 512 + 2 x state -> 16-bit frame; frames: 512 bytes each, frame 0 blank; frames
+    a painted picture covers). Every state of both graphic sets is made, used or not; identical patterns share a frame."""
     frames, index, table = [bytes(512)], {bytes(512): 0}, bytearray(1024)
+    painted = 0
     for s, gfx in enumerate((g.gfx_boys, g.gfx_teachers)):
         for st in range(256):
-            pat = frame_patterns(frame_pixels(get, g.ttab, gfx, st))
+            if painting:
+                pat, ok = painted_pattern(get, g.ttab, gfx, st, painting)
+                painted += ok
+            else:
+                pat = frame_patterns(frame_pixels(get, g.ttab, gfx, st))
             if pat not in index:
                 index[pat] = len(frames)
                 frames.append(pat)
             table[s * 512 + 2 * st:s * 512 + 2 * st + 2] = index[pat].to_bytes(2, 'little')
-    if len(frames) > 512 or 26 + len(frames) // 16 > 95:
+    if len(frames) > 16 * (REFPAGE - FRPAGE):
         raise ValueError('%d frames: more than the store pages hold' % len(frames))
-    return bytes(table), frames
+    return bytes(table), frames, painted
 
 
 def frame_key(px):
@@ -201,13 +223,80 @@ def palette_and_banks(prof, colours=None):
 
 
 # ---------------------------------------------------------------------------------------------
+# The owner's painting (inputs beside the snapshot; names in the profile's "painting")
+# ---------------------------------------------------------------------------------------------
+
+FRPAGE, REFPAGE, SCHPAGE, L2PAGE = 26, 52, 56, 72
+
+
+class Painting:
+    """The painted look: poses and palettes from the painted sheets, the painted school, REF. folder = where the
+    files are (the reference folder beside the snapshot)."""
+
+    def __init__(self, folder, prof=None):
+        from . import skool_paint as sp
+        prof = prof or load_profile()
+        t = prof['painting']
+        path = lambda n: os.path.join(folder, n)
+        for n in [x for pair in t['sheets'] for x in pair] + [t['school'], t['reference'][0], t['reference'][1]]:
+            if not os.path.exists(path(n)):
+                raise FileNotFoundError('painting input %s not found in %s' % (n, folder))
+        self.folder, self.files = folder, t
+        self.poses = sp.read_poses([(path(a), path(b)) for a, b in t['sheets']])
+        self.palettes = sp.palettes(self.poses)
+        kinds = list(prof['kinds'])
+        missing = [k for k in kinds if k not in self.palettes]
+        if missing:
+            raise ValueError('no painted pictures for %s' % ', '.join(missing))
+        self.school_cols, self.school_index = sp.school_palette(path(t['school']))
+        self.transp = sp.free_transparent(self.school_cols + [c for v in self.palettes.values() for c in v])
+        self.school = sp.school_columns(path(t['school']), self.school_index)
+
+    def md5s(self):
+        import hashlib
+        t = self.files
+        names = [x for pair in t['sheets'] for x in pair] + [t['school']] + list(t['reference'])
+        return {n: hashlib.md5(open(os.path.join(self.folder, n), 'rb').read()).hexdigest() for n in names}
+
+    def sprite_palette(self, prof):
+        """512 bytes: bank b (kind b) entries 16 b + 1.. = the kind's colours (9-bit pairs); per-character offsets."""
+        from . import skool_paint as sp
+        kinds = list(prof['kinds'])
+        pal = bytearray(512)
+        for b, name in enumerate(kinds):
+            for i, c in enumerate(self.palettes[name]):
+                pal[2 * (16 * b + 1 + i):2 * (16 * b + 1 + i) + 2] = bytes(sp.nine_bit(c))
+        g = Game(prof)
+        return bytes(pal), bytes(kinds.index(kind_of(prof, k)) << 4 for k in range(g.nchar))
+
+    def layer2_palette(self):
+        from . import skool_paint as sp
+        out = bytearray()
+        for c in sp.layer2_palette(self.school_cols, self.transp[1]):
+            out += bytes(sp.nine_bit(c))
+        return bytes(out)
+
+    def reference(self, g, get):
+        """REF pages: 16 bytes a map cell (8 pixel bytes, attribute), cell = row * MAPW + column."""
+        from . import skool_paint as sp
+        t = self.files
+        ref = sp.reference_cells(os.path.join(self.folder, t['reference'][0]), os.path.join(self.folder, t['reference'][1]),
+                                 lambda r, c: bg_cell(g, get, g.row0 + r, c))
+        out = bytearray(4 * 8192)
+        for (r, c), (lines, a) in ref.items():
+            i = r * g.mapw + c
+            out[16 * i:16 * i + 9] = lines + bytes([a])
+        return bytes(out), ref
+
+
+# ---------------------------------------------------------------------------------------------
 # The patch
 # ---------------------------------------------------------------------------------------------
 
 class SkoolPatch:
     name = 'Skool Daze characters -> hardware sprites (background-only cells, hooks in a slot-1 RAM page)'
 
-    def __init__(self, prof=None, page_code=None, colours=None):
+    def __init__(self, prof=None, page_code=None, colours=None, painting=None):
         from .build import rom48
         self.prof = prof or load_profile()
         self.g = g = Game(self.prof)
@@ -219,15 +308,26 @@ class SkoolPatch:
         rom = rom48()
         if any(b != 0xFF for b in rom[HOOK_ORG:HOOK_ORG + len(code)]):
             raise ValueError('hook range is not free ($FF) in the 48K ROM')
-        pal, banks = palette_and_banks(self.prof, colours)
-        page = bytearray(rom[0x2000:0x4000])        # the ROM's bytes stay where the game's RNG walk reads them
+        self.painting = painting
+        if painting is None:
+            raise ValueError('the Skool Daze build needs the owner\'s painting (Painting(folder))')
+        pal, banks = painting.sprite_palette(self.prof)
+        layer = bytes.fromhex(h['layer'])
+        page = bytearray(rom[0x2000:0x4000])        # ROM bytes outside the hook code stay (the RNG walk reads them)
         page[HOOK_ORG - 0x2000:HOOK_ORG - 0x2000 + len(code)] = code
+        page[LAYER_ORG - 0x2000:LAYER_ORG - 0x2000 + len(layer)] = layer
+        if LAYER_ORG + len(layer) > HOOK_ORG:
+            raise ValueError('layer code reaches the hooks')
         o = s['v_pal'] - 0x2000
         page[o:o + g.nchar] = banks
         self.page = bytes(page)
         setup = bytearray.fromhex(h['setup'])
         o = s['palette'] - 0xD000
-        setup[o:o + 256] = pal
+        setup[o:o + 512] = pal
+        o = s['l2pal'] - 0xD000
+        setup[o:o + 512] = painting.layer2_palette()
+        if painting.transp[0] != 0xE3:
+            raise ValueError('the paintings use the see-through colour 0xE3: change TRANSP in the hooks')
         self.stub_extra = bytes(setup)
         self.setup_call = 0xD000
         self.hook_page_data = b''
@@ -261,20 +361,32 @@ class SkoolPatch:
                 raise ValueError('unexpected code at %04X (%s, expected %s)' % (a, cur.hex(), old.hex()))
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
-        self.table, self.frames = frame_store(self.g, get)
+        self.table, self.frames, self.painted_frames = frame_store(self.g, get, self.painting)
+        self.ref, self.refcells = self.painting.reference(self.g, get)
         self.store_banks()
         snap.banks[5] = bytes(ram[0:16384])
         snap.banks[2] = bytes(ram[16384:32768])
         snap.banks[0] = bytes(ram[32768:49152])
 
     def store_banks(self):
-        pages = [self.page, self.table + bytes(8192 - len(self.table))]
+        """Pages: 24 hooks, 25 frame table, 26.. frames, REFPAGE.. REF (4), SCHPAGE.. the painted school (16)."""
+        pages = {PAGE: self.page, PAGE + 1: self.table + bytes(8192 - len(self.table))}
         data = b''.join(self.frames)
-        data += bytes(-len(data) % 16384)
-        pages += [data[i:i + 8192] for i in range(0, len(data), 8192)]
-        if len(pages) % 2:
-            pages.append(bytes(8192))
-        self.extra_banks = {PAGE // 2 + i: pages[2 * i] + pages[2 * i + 1] for i in range(len(pages) // 2)}
+        for i in range(0, len(data), 8192):
+            pages[FRPAGE + i // 8192] = data[i:i + 8192].ljust(8192, b'\0')
+        for i in range(4):
+            pages[REFPAGE + i] = self.ref[i * 8192:(i + 1) * 8192]
+        g = self.g
+        colb = g.rows * 64
+        for i in range(0, g.mapw, SCHCOLS):
+            chunk = self.painting.school[i * colb:(i + SCHCOLS) * colb]
+            pages[SCHPAGE + i // SCHCOLS] = chunk.ljust(8192, b'\0')
+        banks = {}
+        for pg, d in pages.items():
+            b = banks.setdefault(pg // 2, bytearray(16384))
+            b[(pg & 1) * 8192:(pg & 1) * 8192 + 8192] = d
+        self.pages = pages
+        self.extra_banks = {b: bytes(d) for b, d in banks.items()}
 
 
 TAIL_ADDR = 0x5E58              # never read in the whole recording, the RNG walk included (work/rngwalk.py: 0x5E51-0x5ECC)
@@ -785,7 +897,8 @@ def build(z80, out, name, say=print, colours=None):
     conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, keep_printer_buffer=True)
     bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
-    patch = SkoolPatch(colours=colours)
+    painting = Painting(os.path.dirname(os.path.abspath(z80)))
+    patch = SkoolPatch(colours=colours, painting=painting)
     spr = os.path.join(out, name + '_sprites.nex')
     conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch)
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))

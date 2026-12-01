@@ -128,7 +128,7 @@ cm_hall: call hide4
         ld (v_k),a
         cp NCHAR
         jr nz,cm_hall
-        ret
+        jp l2_commit
 cm_c:   add a,a
         add a,a
         add a,a
@@ -217,7 +217,7 @@ cm_n:   ld a,(v_k)
         inc a
         cp NCHAR
         jr nz,cm_k
-        ret
+        jp l2_commit                    ; the painted school follows the view
 
 ; hide character v_k's four sprites
 hide4:  ld a,(v_k)
@@ -394,20 +394,37 @@ setup:  nextreg 0x4B,0          ; sprite transparency: index 0
         inc a
         cp 128
         jr nz,.h
-        nextreg 0x43,0x20       ; sprite palette 0, auto-increment
+        nextreg 0x43,0x20       ; sprite palette 0, auto-increment: 256 9-bit entries (two writes each)
         nextreg 0x40,0
         ld hl,palette
-        ld b,0                  ; 256 entries
-.c:     ld a,(hl)
-        nextreg 0x41,a
-        inc hl
-        djnz .c
+        call pal512
+        nextreg 0x43,0x10       ; Layer 2 palette 0
+        nextreg 0x40,0
+        ld hl,l2pal
+        call pal512
+        nextreg 0x43,0x00
+        nextreg 0x14,TRANSP     ; global transparency: a colour the paintings never use
+        nextreg 0x12,L2PAGE / 2 ; Layer 2 banks
+        nextreg 0x70,0          ; 256 x 192, 8-bit
+        nextreg 0x16,0
+        nextreg 0x17,0
+        nextreg 0x69,0          ; Layer 2 off until the school is on screen
         nextreg 0x1C,2
         nextreg 0x19,255        ; empty clip until the first commit
         nextreg 0x19,0
         nextreg 0x19,0
         nextreg 0x19,CLIP_Y2
-        nextreg 0x15,0x01       ; sprites on, over the ULA, not over the border
+        nextreg 0x15,0x01       ; sprites on top, then Layer 2, then the ULA; not over the border
         ret
-palette: ds 256                 ; written by the build: offset b = 16 b, index 1 = lines, index 2 = body
+pal512: ld b,0                  ; 256 entries from HL, 2 bytes each, to NEXTREG 0x44
+pl_l:   ld a,(hl)
+        nextreg 0x44,a
+        inc hl
+        ld a,(hl)
+        nextreg 0x44,a
+        inc hl
+        djnz pl_l
+        ret
+palette: ds 512                 ; written by the build: sprites, bank b = character kind b (9-bit pairs)
+l2pal:  ds 512                  ; ... Layer 2: 0 see-through, the painting's colours, 240-255 the Spectrum's
 setup_end:

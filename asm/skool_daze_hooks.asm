@@ -20,11 +20,30 @@ SCROLL_L EQU 0x609B         ; one column, the view moves right (LEFTCOL + 1)
 CLIP_Y2 EQU 167             ; play area rows 0-20
 R_ADJ   EQU 7
 HOOK_ORG EQU 0x386E
+TRANSP  EQU 0xE3            ; global transparency (checked free by the build)
 STORE_TAB EQU 25            ; frame table page (bank 12, second half)
 STORE_FR EQU 26             ; first frame store page
 SLOT3   EQU 11              ; the 48K page at 0x6000-0x7FFF
 
+; the painted school on Layer 2 (asm/skool_layer.inc; data built by nexclash/skool_paint.py)
+ROWS    EQU 21              ; play area rows (map rows 152-172)
+MAPW    EQU 96              ; map columns
+FRAMES  EQU 23672
+SLOT4   EQU 4               ; the 48K pages at 0x8000 and 0xA000
+SLOT5   EQU 5
+REFPAGE EQU 52              ; what the painting depicts: 16 bytes a map cell, pages 52-55
+SCHPAGE EQU 56              ; the painting, column-major: pages 56-71
+SCHCOLS EQU 6
+COLBYTES EQU ROWS * 64
+L2PAGE  EQU 72              ; Layer 2: banks 36-38
+SPEC    EQU 240             ; Layer 2 indices of the Spectrum's 16 colours
+LAYER_ORG EQU 0x3000        ; in the hook page, over ROM bytes the game never runs
+
+        ORG LAYER_ORG
+        INCLUDE "skool_layer.inc"
+
         INCLUDE "skool_hooks.inc"
 
+        SAVEBIN "sd_layer.bin",LAYER_ORG,layer_end-LAYER_ORG
         SAVEBIN "sd_page.bin",HOOK_ORG,page_end-HOOK_ORG
         SAVEBIN "sd_setup.bin",0xD000,setup_end-0xD000
