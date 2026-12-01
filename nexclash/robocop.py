@@ -150,6 +150,7 @@ class RobocopPatch:
         self.setup_call = 0xD000
         self.hook_page_data = b''
         self.uses_printer_buffer = False
+        self.keep_printer_buffer = True    # the font lives at 0x5B00 (glyph printer 0x9B90): NEXLOAD would leave its own bytes
         self.tail_addr = TAIL_ADDR
         self.max_tail = TAIL_END - TAIL_ADDR
         self.regblock = self.syms['rom_end']
@@ -236,7 +237,7 @@ def build(z80, out, quiet=True, types=None, colours=None):
 
 def build_plain(z80, out):
     from . import z80tonex as zt
-    snap, tail_addr, tail, _ = zt.convert(z80, out, tail_req=TAIL_ADDR, quiet=True)
+    snap, tail_addr, tail, _ = zt.convert(z80, out, tail_req=TAIL_ADDR, quiet=True, keep_printer_buffer=True)
     nex = zt.automap_off(open(out, 'rb').read())
     open(out, 'wb').write(nex)
     return tail_addr, tail_addr + len(tail)
@@ -274,6 +275,10 @@ def boot_check(nex, z80, patch=None, tail=None):
         bad.append(('paging', hex(st['p7ffd']), hex(st['p1ffd'])))
     if st['mmu'] != [0xFF, 0xFF, 10, 11, 4, 5, 2 * top, 2 * top + 1]:
         bad.append(('MMU', st['mmu']))
+    st2 = nextboot.boot(nex, s.pc, nexload=True)       # as NEXLOAD loads it: the printer buffer (the font) put back
+    d2 = [a for a in range(0x5B00, 0x5C00) if st2['mem'][a] != ram[a - 0x4000]]
+    if d2:
+        bad.append(('NEXLOAD: printer buffer differs', len(d2), [hex(a) for a in d2[:4]]))
     if patch is not None:
         lo, hi = patch.altrom
         if bytes(st['alt'][0][lo:hi]) != bytes(patch.page[lo - 0x2000:hi - 0x2000]):

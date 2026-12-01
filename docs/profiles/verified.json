@@ -2961,8 +2961,8 @@
    "game": "RoboCop (Ocean, 1988, 128K)",
    "doc": "robocop.md",
    "nex": {
-    "plain": "b5b673e25da98530232f1e2e08bc61de",
-    "sprites": "266cbb46a09da364e1e9e7dfe23ca031"
+    "plain": "a7e85f6c3177e29c47ea365921253c72",
+    "sprites": "50db2e3dec3a0de299ea9076d6135018"
    },
    "proof": "differential",
    "variants": [
@@ -2973,8 +2973,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "b5b673e25da98530232f1e2e08bc61de",
-      "sprites": "266cbb46a09da364e1e9e7dfe23ca031"
+      "plain": "a7e85f6c3177e29c47ea365921253c72",
+      "sprites": "50db2e3dec3a0de299ea9076d6135018"
      }
     }
    ]

@@ -58,11 +58,11 @@
  "outputs": {
   "plain": {
    "file": "robocop.nex",
-   "md5": "b5b673e25da98530232f1e2e08bc61de"
+   "md5": "a7e85f6c3177e29c47ea365921253c72"
   },
   "sprites": {
    "file": "robocop_sprites.nex",
-   "md5": "266cbb46a09da364e1e9e7dfe23ca031"
+   "md5": "50db2e3dec3a0de299ea9076d6135018"
   }
  },
  "repro": [],
@@ -153,7 +153,7 @@
    "scope": "robocop.rzx whole game",
    "evidence": "games/robocop.md#results",
    "status": "pass",
-   "build": "266cbb46"
+   "build": "50db2e3d"
   }
  ]
 }
