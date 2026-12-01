@@ -138,6 +138,8 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   2's heading (the owner took it for a hang), and its plain .nex counted no key (above). Gate it in the engine.
 - The real loader on the nxc repo's Z80 harness (tests/nexclash_harness.py, as
   tests/test_nexclash_build_screen.py does): the menu's lines, the screen before the game check, each
-  toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH.
+  toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH. OverSpec
+  runs an .nxc as the .nex that carries its menu, where the main line is fixed [ ON] by the format: a scripted
+  fix-off there does nothing (RoboCop 1.0); test fix off on the harness or with `nxc.py --original`.
 - The repo: patches/<folder>/<name>.nxc + .nfo and one patches/manifest.tsv line (patch, title, game
   file, patch MD5; the repo stores LF). Commit `feat: <Game> 1.0` with what was verified and what was not.

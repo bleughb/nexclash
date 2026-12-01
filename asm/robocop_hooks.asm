@@ -9,7 +9,13 @@
 ;   0x8B52 0x8D58 0x9B41  log each part (record, D, E, mirrored, dissolving, kind) and each shot.
 ;   0x720E / 0x7222    log the crosshair (vertical column, horizontal row) in the hostage scenes.
 ;   0x94B1 (the blit)  the commit: the log becomes sprites (pattern half not shown, one attribute burst).
-;   0x61E0 0x6501 0x620B 0x62E7   level start, scene end, screen clear, reveal: every sprite hidden.
+;   0x61E0 0x6501 0x620B   level start, scene end, screen clear: every sprite hidden.
+;   0x62E7 / 0x62F4    the reveal (buffer to screen line by line, 186 frames at a level start): the figures the game
+;                      plotted before it become sprites, clipped to the lines the reveal has copied.
+; Colours: the owner's approved painting (nexclash/robocop_paint.py imports his sheet; robocop.py builds the pages):
+; per (graphic, kind, level) an image, a colour field over the graphic's box in palette slice indices, found
+; through a directory (pages DIRPG, DIRPG + 1) and a memo; a tile's pattern = the image's bytes ANDed with the
+; game's own opaque pixels (prow / prowm), so the patch carries colours, the shapes come from the game.
 ; Hook code: alt ROM image 0 (the game runs with ROM 0 selected and never reads the ROM). Hook state: page
 ; HPG mapped at MMU slot 2 (0x4000) only while a hook runs (the ISR never touches slot 2), back to page 10.
 ; R is set on every exit to what the original would leave (the game takes random numbers from R).
@@ -29,7 +35,10 @@
 ;   0x61E0 21 FF EF        LD HL,0xEFFF           -> JP e_h1             level start (buffer fill)
 ;   0x6501 21 00 F0        LD HL,0xF000           -> JP e_h2             scene end (buffer fill)
 ;   0x620B 21 00 40        LD HL,0x4000           -> JP e_h3             screen clear
-;   0x62E7 0E 00 16 01     LD C,0 / LD D,1        -> JP e_h4 / NOP       reveal (buffer to screen)
+;   0x62E7 0E 00 16 01     LD C,0 / LD D,1        -> JP e_h4 / NOP       reveal (buffer to screen): the logged figures
+;                                                                       shown, the clip window empty
+;   0x62F4 01 1B 00 ED B0  LD BC,27 / LDIR        -> JP e_rl / NOP NOP   each line the reveal copies: the clip window
+;                                                                       down to it, the copy at 28 MHz
 ;   0x720E 01 10 C7        LD BC,0xC710           -> JP e_xv             crosshair, vertical (level code)
 ;   0x7222 3A 46 72        LD A,(0x7246)          -> JP e_xh             crosshair, horizontal (level code)
 
@@ -44,11 +53,9 @@ MAXP    EQU 24                  ; parts logged per update (the recording: 14)
 MAXB    EQU 24                  ; shots logged per update (18 slots)
 MAXS    EQU 128
 MAXPAT  EQU 64                  ; 4-bit patterns in a half of pattern memory
-INK     EQU 1                   ; palette indexes (slice 0): ink, the crosshair / shot slices use 1 and 2
-PALX    EQU 1                   ; crosshair palette offset: 1 ink black, 2 the play area's paper
-PALS    EQU 2                   ; shots palette offset: 1 and 2 = the shot colour
-TN0     EQU 0x2000              ; conversion tables (Python fills them): index = mask nibble << 4 | data nibble ->
-TN1     EQU 0x2100              ;   pixels 0-1 / 2-3 of the 4: 1 ink, 2 body, 0 transparent
+PALX    EQU 1                   ; crosshair palette slice: 1 the line, 2 its borders (the owner's approved painting)
+TN0     EQU 0x2000              ; conversion tables for a graphic with no painting (Python fills them): index = mask
+TN1     EQU 0x2100              ;   nibble << 4 | data nibble -> pixels 0-1 / 2-3 of the 4: 1 ink, 2 body, 0 clear
 TS0     EQU 0x2200              ; the same with body = 3 (skin): a figure's head rows
 TS1     EQU 0x2300
 PVERT   EQU 0x2400              ; crosshair patterns, 128 bytes each (Python): vertical, horizontal
@@ -72,9 +79,9 @@ V_PC    EQU 0x4013              ; patterns used this commit
 V_NS    EQU 0x4014              ; sprites built this commit
 V_SPT   EQU 0x4015              ; 2: next sprite table entry
 V_DROP  EQU 0x4017              ; tiles dropped (no pattern / sprite left): counted, never in the recording
-V_PBODY EQU 0x4018              ; player palette slice
+V_PBODY EQU 0x4018              ; player kind (KPLAY)
 V_PHR   EQU 0x4019              ; player head rows (upper part)
-V_LBODY EQU 0x401A              ; level figures (0x744C, 0xAE82 callers) palette slice
+V_LBODY EQU 0x401A              ; level figures (0x744C, 0xAE82 callers) kind (KLEV)
 ; part being built
 V_G     EQU 0x4020              ; 2: data (graphic + 2)
 V_W     EQU 0x4022
@@ -109,19 +116,33 @@ V_IMGO  EQU 0x40A8              ; 2: its offset in the page
 V_ITEM  EQU 0x40AA              ; 2: the graphics byte pair being converted
 V_B4    EQU 0x40AC              ; 4: its default pattern bytes
 V_NIMG  EQU 0x40B0              ; 1 = this build has painted images (Python), 0 = none: no lookups
-V_IMGI  EQU 0x40B1              ; 2: the painted image's directory entry (its pattern cache key)
-V_KS    EQU 0x40B3              ; the painted part's own slice << 4: its unpainted pixels' body colour
-DIRPG   EQU 28                  ; image directory, at slot 7 for the lookup: 1024 x 8 bytes [level, graphic lo,
-                                ;   hi, 0, page, offset lo, hi, 0], level 0xFF = empty (Python fills it)
+V_KIND  EQU 0x40B3              ; the part's kind: object type (IY+10), KPLAY, KLEV or KSHOT
+V_DPG   EQU 0x40B4              ; the directory page being searched
+V_CNT   EQU 0x40B5              ; a loop count
+V_PRW   EQU 0x40B6              ; this tile's rows: 0 pb per pair, 1 prow (painted), 3 prowm (painted, mirrored)
+V_IROW  EQU 0x40B7              ; 2: the painted image's current row at slot 7 (4 W bytes a row)
+V_SPR   EQU 0x40B9              ; the speed the reveal hook found
+V_W2    EQU 0x40BA              ; a painted tile: 2 W (the game's row step), 4 W (the image's)
+V_W4    EQU 0x40BB
+IPG0    EQU 30                  ; the first image page (the pattern cache key holds the page less this)
+DIRPG   EQU 28                  ; image directory, two pages (graphic bit 10 picks one) at slot 7 for the lookup:
+                                ;   1024 x 8 bytes each [graphic lo, hi, kind, level (0xFF any, 0xFE empty),
+                                ;   page, offset lo, hi, palette slice] (Python fills them)
+KPLAY   EQU 0xF0                ; kinds besides the object types: RoboCop, level objects, shots, any kind
+KLEV    EQU 0xF1
+KSHOT   EQU 0xF2
+KANY    EQU 0xFD
+FTAB    EQU 0x4900              ; kind -> palette slice for a graphic with no painting (Python)
+TM0     EQU 0x5000              ; 4 x 256: opaque pixel byte -> AND mask of output byte k (pixels 2k, 2k + 1)
+MEMO    EQU 0x5400              ; 256 x 8: imgfind's last answers (0xFF at the start: none)
 V_LP    EQU 0x40A0              ; 2: its flags byte
 KEYS    EQU 0x4A00              ; 128 x 4: each pattern's key (0xFF: none)
 STAMP   EQU 0x4C00              ; 128: the update each pattern was last used
-LOG     EQU 0x4100              ; parts: 8 bytes [record lo, hi, D, E, flags, body, head rows, 0]
+LOG     EQU 0x4100              ; parts: 8 bytes [record lo, hi, D, E, flags, kind, head rows, 0]
 BLOG    EQU 0x4200              ; shots: 4 bytes [E, D, SP lo, SP hi]
 SPRTAB  EQU 0x4300              ; 128 x 5 attribute bytes
-KTAB    EQU 0x4600              ; enemy type (IY+10) -> palette slice (Python)
+KTAB    EQU 0x4600              ; enemy type (IY+10) -> its kind (Python: the type itself)
 HTAB    EQU 0x4700              ; enemy type -> head rows (Python)
-PAPTAB  EQU 0x4800              ; attribute paper (with bright) 0-15 -> 8-bit colour (Python)
 HSTK    EQU 0x5FF0
 
 K_LOG   EQU 112
@@ -133,6 +154,8 @@ K_SH    EQU 120
 K_XV    EQU 111
 K_XH    EQU 111
 K_HIDE  EQU 112
+K_RVL   EQU 112                 ; e_h4: the same entry and tail as a hide hook
+K_RL    EQU 117                 ; e_rl: R read 3 after the site, 63 after the R write, the original's 55 (LDIR: 2 a byte)
 K_CM    EQU 113
 K_CX    EQU 113
 K_CX2   EQU 112
@@ -506,10 +529,124 @@ e_h2:   HIDEHOOK
 e_h3:   HIDEHOOK
         ld hl,0x4000
         jp 0x620E
-e_h4:   HIDEHOOK
+; ---- the reveal (0x62E7): the figures the game plotted into the buffer before it become sprites now, with the
+; clip window empty; e_rl opens it line by line as the reveal copies the buffer to the screen. Interrupts as found ----
+e_h4:   nextreg 0x52,HPG
+        ld (V_SPL),sp
+        ld sp,HSTK
+        push af
+        ld a,r
+        ld (V_R0),a
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        exx
+        push bc
+        push de
+        push hl
+        exx
+        ex af,af'
+        push af
+        ex af,af'
+        ld a,i                  ; P/V = IFF2
+        push af
+        di
+        call hlib_debt_open             ; the build's time: debt the commit after the reveal repays (same update)
+        HLIB_SPEED_IN V_SPR
+        call build
+        xor a
+        ld (V_CPEND),a
+        nextreg 0x1C,2          ; the sprite clip window: no line yet
+        nextreg 0x19,8
+        nextreg 0x19,223
+        nextreg 0x19,8
+        nextreg 0x19,7
+        ld hl,SPRTAB
+        ld a,(V_NS)
+        call hlib_commit
+        ld a,(V_SPR)
+        nextreg 0x07,a
+        xor a
+        call hlib_debt_close
+        pop af
+        jp po,.di
+        ei
+.di:    ex af,af'
+        pop af
+        ex af,af'
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        ld (V_THL),hl
+        R_SET K_RVL
+        ld hl,(V_THL)
+        pop af
+        ld sp,(V_SPL)
+        nextreg 0x52,SPG
         ld c,0
         ld d,1
         jp 0x62EB
+
+; ---- each reveal line (0x62F4: HL = the buffer line it copies next, DE its screen address): the clip window's last
+; line = that line (the first pass, even lines, top down; the second pass, odd lines: every line), then the line's
+; copy (LD BC,27 / LDIR) at 28 MHz, the speed found given back for the delay that follows (the sweep's sound):
+; the copy's time saved pays for the hook. A, F dead (XOR A at 0x62FA); B', E' dead (set at 0x62FB / 0x62FC).
+; Interrupts as found; no memory touched but the screen line ----
+e_rl:   ld a,r
+        ld b,a                  ; B = R
+        exx
+        ld e,c
+        ld bc,0x243B
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld b,a                  ; B' = the speed the reveal runs at
+        ld c,e
+        exx
+        bit 0,h
+        ld a,135
+        jr nz,.y                ; odd lines: the second pass, the figures whole
+        ld a,l
+        dec a
+        and 0xE0
+        rrca                    ; the band x 16
+        ld c,a
+        ld a,h
+        and 15
+        add a,c
+        add a,8                 ; its screen line
+.y:     nextreg 0x1C,2
+        nextreg 0x19,8
+        nextreg 0x19,223
+        nextreg 0x19,8
+        nextreg 0x19,a
+        ld a,b
+        add a,K_RL
+        and 0x7F
+        ld c,a
+        ld a,b
+        and 0x80
+        or c
+        ld r,a
+        nextreg 0x07,3
+        ld bc,27
+        ldir
+        exx
+        ld a,b
+        exx
+        nextreg 0x07,a
+        jp 0x62F9
 
 hideall:xor a
         ld (V_CPEND),a
@@ -695,8 +832,14 @@ part:   ld e,(hl)
         bit 3,a
         ret nz                  ; dissolving where the game draws nothing
         inc hl
-        ld a,(hl)               ; palette slice
+        ld a,(hl)               ; kind
         inc hl
+        ld (V_KIND),a
+        push hl
+        ld l,a
+        ld h,high FTAB
+        ld a,(hl)               ; its slice for a graphic with no painting (imgfind sets the painting's)
+        pop hl
         rlca
         rlca
         rlca
@@ -788,7 +931,7 @@ tile:   ld hl,(V_GR)
         ld a,(V_IMGP)
         or a
         jr z,.k0
-        ld hl,(V_IMGI)          ; painted: the image's entry instead of the graphic (a kind's own painting)
+        ld hl,(V_IMGO)          ; painted: the image's place instead of the graphic (shared by every kind with it)
 .k0:    ld (V_K),hl
         ld a,(V_TY)
         and 0xF0
@@ -801,17 +944,19 @@ tile:   ld hl,(V_GR)
         ld a,(V_FL)
         and 3                   ; mirrored, dissolving
         ld b,a
-        ld a,(V_HR)
-        rlca
-        rlca
-        or b
-        ld b,a
         ld a,(V_IMGP)
         or a
-        ld a,b
-        jr z,.k1
-        or 0x80                 ; painted
-.k1:    ld (V_K + 3),a          ; painted << 7 | head rows << 2 | flags
+        jr z,.hr
+        sub IPG0                ; painted: 0x80 | its page << 2 | flags
+        rlca
+        rlca
+        or 0x80
+        jr .k1
+.hr:    ld a,(V_HR)             ; not painted: head rows << 2 | flags
+        rlca
+        rlca
+.k1:    or b
+        ld (V_K + 3),a
         ld a,(V_FL)
         and 2
         jr nz,.build            ; dissolving: no cache
@@ -1030,7 +1175,31 @@ pattern:ld a,(V_IMGP)           ; a painted image: its page at slot 7 for this t
         ld b,a
 .m:     add hl,de
         djnz .m
-.r0:    ld b,16
+.r0:    xor a
+        ld (V_PRW),a
+        ld a,(V_IMGP)
+        or a
+        jr z,.r1
+        ld a,(V_FL)
+        bit 1,a
+        jr nz,.r1               ; dissolving: pb, pair by pair
+        and 1
+        add a,a
+        inc a
+        ld (V_PRW),a            ; 1 as stored, 3 mirrored
+        push hl                 ; the image row: 0xE000 + offset + 2 x (row pointer - data start)
+        ld de,(V_G)
+        or a
+        sbc hl,de
+        add hl,hl
+        ld de,(V_IMGO)
+        add hl,de
+        ld de,0xE000
+        add hl,de
+        ld (V_IROW),hl
+        pop hl
+        jp prows
+.r1:    ld b,16
 .row:   push bc
         push hl
         ld a,(V_B)
@@ -1051,7 +1220,16 @@ pattern:ld a,(V_IMGP)           ; a painted image: its page at slot 7 for this t
         ld de,(V_OE)            ; E, D: the two columns' offsets in this row
         jr nc,.ev
         ld de,(V_OO)
-.ev:    push de
+.ev:    ld a,(V_PRW)
+        or a
+        jr z,.pp
+        cp 1
+        jr nz,.pm
+        call prow
+        jr .nx
+.pm:    call prowm
+        jr .nx
+.pp:    push de
         ld a,e
         call pb
         pop de
@@ -1069,7 +1247,21 @@ pattern:ld a,(V_IMGP)           ; a painted image: its page at slot 7 for this t
         ld l,a
         jr nc,.nc
         inc h
-.nc:    ld a,(V_R)
+.nc:    ld a,(V_PRW)
+        or a
+        jr z,.ni
+        ex de,hl                ; (HL: the row pointer, kept)
+        ld a,(V_W)              ; the image's next row: 4 W bytes on
+        add a,a
+        add a,a
+        ld hl,(V_IROW)
+        add a,l
+        ld l,a
+        jr nc,.ic
+        inc h
+.ic:    ld (V_IROW),hl
+        ex de,hl
+.ni:    ld a,(V_R)
         inc a
         ld (V_R),a
         pop bc
@@ -1078,6 +1270,171 @@ pattern:ld a,(V_IMGP)           ; a painted image: its page at slot 7 for this t
         or a
         ret z
         nextreg 0x57,GPG7
+        ret
+
+; prows: pattern's 16 rows for a painted tile (V_PRW 1 as stored, 3 mirrored; HL = the first row, V_IROW its image
+; row): prow / prowm a row, blank rows past the graphic; then the game's slot 7 back.
+prows:  ld ix,prow
+        ld a,(V_PRW)
+        cp 1
+        jr z,.s
+        ld ix,prowm
+.s:     ld a,(V_W)
+        add a,a
+        ld (V_W2),a
+        add a,a
+        ld (V_W4),a
+        ld a,(V_B)
+        ld c,a
+        ld a,(V_R)
+        ld b,16
+.row:   cp c
+        jr nc,.z                ; past the graphic: the rest blank
+        push bc
+        push hl
+        rrca
+        ld de,(V_OE)
+        jr nc,.e
+        ld de,(V_OO)
+.e:     call .cx
+        pop hl
+        ld a,(V_W2)
+        add a,l
+        ld l,a
+        jr nc,.n
+        inc h
+.n:     ex de,hl
+        ld a,(V_W4)
+        ld hl,(V_IROW)
+        add a,l
+        ld l,a
+        jr nc,.m
+        inc h
+.m:     ld (V_IROW),hl
+        ex de,hl
+        pop bc
+        ld a,(V_R)
+        inc a
+        ld (V_R),a
+        djnz .row
+        jr .out
+.z:     xor a                   ; B rows left x 8 blank bytes
+.zb:    out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        djnz .zb
+.out:   nextreg 0x57,GPG7
+        ret
+.cx:    jp (ix)
+
+; prow: a painted row, as stored: E, D = the two columns' item offsets (0xFF: none), HL = the row pointer. Each
+; item: its 4 image bytes ANDed with the masks of its opaque pixels (TM0-TM3). A, BC, DE, HL lost.
+prow:   ld a,d
+        push af
+        ld a,e
+        call .one
+        pop af
+.one:   cp 0xFF
+        jr z,prowb
+        ld c,a
+        add a,l
+        ld e,a
+        ld a,h
+        adc a,0
+        ld d,a                  ; DE = the pair
+        ld a,(de)
+        cpl
+        ld b,a                  ; not the mask
+        inc de
+        ld a,(de)
+        or b
+        ld e,a                  ; E = its opaque pixels
+        push hl
+        ld a,c
+        add a,a
+        ld hl,(V_IROW)
+        add a,l
+        ld l,a
+        jr nc,.i
+        inc h
+.i:     ld d,high TM0
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        inc hl
+        inc d
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        inc hl
+        inc d
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        inc hl
+        inc d
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        pop hl
+        ret
+prowb:  xor a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ret
+
+; prowm: prow mirrored: the pair through the game's table at 0x8000, the image's bytes 3-0, nibbles swapped.
+prowm:  ld a,d
+        push af
+        ld a,e
+        call .one
+        pop af
+.one:   cp 0xFF
+        jr z,prowb
+        ld c,a
+        push hl
+        add a,l
+        ld l,a
+        jr nc,.p
+        inc h
+.p:     ld e,(hl)               ; mask
+        inc hl
+        ld d,(hl)               ; data
+        ld h,0x80
+        ld l,e
+        ld e,(hl)
+        ld l,d
+        ld a,e
+        cpl
+        or (hl)
+        ld e,a                  ; E = its opaque pixels, mirrored
+        ld a,c
+        add a,a
+        add a,3
+        ld hl,(V_IROW)
+        add a,l
+        ld l,a
+        jr nc,.q
+        inc h
+.q:     ld d,high TM0
+        ld b,4
+.m:     ld a,(hl)
+        swapnib
+        ex de,hl
+        and (hl)
+        ex de,hl
+        out (0x5B),a
+        dec hl
+        inc d
+        djnz .m
+        pop hl
         ret
 
 ; coloff: A = column c, B = W -> E = item byte offset in even rows, D = in odd rows (0xFF both: c >= W)
@@ -1174,7 +1531,9 @@ pb:     cp 0xFF
         out (0x5B),a
         ret
 
-; pbp: pb for a painted part: the default 4 bytes, then each nibble the painting sets over them (HL = the pair)
+; pbp: pb for a painted part: the image's 4 bytes (a colour field over the graphic's box) masked by the game's own
+; pixels: clear stays clear (TM0-TM3: the pair's opaque bits -> AND masks). A dissolving part: the mask's
+; silhouette with random static (0x8CBA) drawn black (index 1). HL = the pair; pb pushed the row pointer.
 pbp:    ld (V_ITEM),hl
         ld d,(hl)
         inc hl
@@ -1182,44 +1541,28 @@ pbp:    ld (V_ITEM),hl
         ld a,(V_FL)
         rrca
         jr nc,.nm
-        ld h,0x80
+        ld h,0x80               ; mirrored through the game's table at 0x8000
         ld l,d
         ld d,(hl)
         ld l,e
         ld e,(hl)
-.nm:    ld a,(V_TP)
-        ld h,a
-        ld a,e
-        rrca
-        rrca
-        rrca
-        rrca
-        xor d
-        and 0x0F
-        xor d
-        ld l,a
-        ld a,(hl)
-        ld (V_B4),a
-        inc h
-        ld a,(hl)
-        ld (V_B4 + 1),a
-        dec h
+.nm:    ld a,(V_FL)
+        and 2
+        jr nz,.ds
         ld a,d
-        rlca
-        rlca
-        rlca
-        rlca
-        ld c,a
-        xor e
-        and 0x0F
-        xor c
-        ld l,a
-        ld a,(hl)
-        ld (V_B4 + 2),a
-        inc h
-        ld a,(hl)
-        ld (V_B4 + 3),a
-        ld hl,(V_ITEM)          ; image byte = offset + 2 x (pair - data start), 4 bytes a pair, at slot 7
+        cpl
+        or e
+        ld c,a                  ; C = opaque pixels (mask clear or data set)
+        ld b,0
+        jr .ad
+.ds:    call rnd
+        ld b,a
+        ld a,d
+        cpl
+        ld c,a                  ; C = the silhouette (mask clear)
+        and b
+        ld b,a                  ; B = static in it
+.ad:    ld hl,(V_ITEM)          ; image byte = offset + 2 x (pair - data start), 4 bytes a pair, at slot 7
         ld de,(V_G)
         or a
         sbc hl,de
@@ -1228,117 +1571,135 @@ pbp:    ld (V_ITEM),hl
         add hl,de
         ld de,0xE000
         add hl,de
-        ld de,V_B4
+        ld d,high TM0
+        ld e,c
+        ld a,b
+        or a
+        jr nz,.sd
         ld a,(V_FL)
         rrca
         jr c,.mr
-        ld b,4
-.lp:    ld c,(hl)
-        inc hl
-        call merge
-        djnz .lp
-        pop hl
-        ret
-.mr:    inc hl                  ; mirrored: the image's bytes the other way, each byte's two pixels swapped
-        inc hl
-        inc hl
-        ld b,4
-.lm:    ld a,(hl)
-        swapnib
-        ld c,a
-        dec hl
-        call merge
-        djnz .lm
-        pop hl
-        ret
-
-; merge: C = painted byte (nibble 0 = not painted), (DE) = default byte (nibbles 0 clear, 1 ink, 2 body, 3 skin)
-; -> the byte in palette slice 0 out to 0x5B (clear stays clear, ink 1, skin 2, body = the kind's slice number),
-; DE + 1. B kept.
-merge:  ld a,(de)
-        inc de
-        push de
-        ld d,a
-        and 0xF0
-        jr z,.h                 ; clear
-        ld a,c
-        and 0xF0
-        jr nz,.h                ; painted
-        ld a,d
-        and 0xF0
-        cp 0x20
-        jr c,.h                 ; ink
-        jr nz,.hs
-        ld a,(V_KS)             ; body
-        jr .h
-.hs:    ld a,0x20               ; skin
-.h:     ld e,a
-        ld a,d
-        and 0x0F
-        jr z,.l
-        ld a,c
-        and 0x0F
-        jr nz,.l
-        ld a,d
-        and 0x0F
-        cp 2
-        jr c,.l
-        jr nz,.ls
-        ld a,(V_KS)
-        rrca
-        rrca
-        rrca
-        rrca
-        jr .l
-.ls:    ld a,2
-.l:     or e
+        ld a,(de)               ; as stored: bytes 0-3
+        and (hl)
         out (0x5B),a
-        pop de
+        inc hl
+        inc d
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        inc hl
+        inc d
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        inc hl
+        inc d
+        ld a,(de)
+        and (hl)
+        out (0x5B),a
+        pop hl
+        ret
+.mr:    inc hl                  ; mirrored: bytes 3-0, each byte's two pixels swapped
+        inc hl
+        inc hl
+        ld b,4
+.ml:    ld a,(hl)
+        swapnib
+        ex de,hl
+        and (hl)
+        ex de,hl
+        out (0x5B),a
+        dec hl
+        inc d
+        djnz .ml
+        pop hl
+        ret
+.sd:    ld a,(V_FL)             ; dissolving: (image AND silhouette) with the static pixels set to 1
+        rrca
+        jr nc,.s0
+        inc hl
+        inc hl
+        inc hl
+.s0:    ld a,4
+        ld (V_CNT),a
+.sl:    ld a,(V_FL)
+        rrca
+        ld a,(hl)
+        jr nc,.s1
+        swapnib
+        dec hl
+        jr .s2
+.s1:    inc hl
+.s2:    push hl
+        ld l,a                  ; the image byte
+        ld e,c
+        ld a,(de)
+        and l
+        ld l,a                  ; ... in the silhouette
+        ld e,b
+        ld a,(de)
+        ld h,a                  ; the static's mask
+        cpl
+        and l
+        ld l,a
+        ld a,h
+        and 0x11
+        or l
+        out (0x5B),a
+        pop hl
+        inc d
+        ld a,(V_CNT)
+        dec a
+        ld (V_CNT),a
+        jr nz,.sl
+        pop hl
         ret
 
-; imgfind: the painted image of (level 0x9CCD, graphic V_GR) -> V_IMGP page (0 = none), V_IMGO, V_IMGI;
-; found: V_KS = the kind's slice, V_PAL = slice 0 (the painting's palette). Dissolving parts: none (static, own colour).
-; Commit only (interrupts off): the directory page at slot 7 for the search.
+; imgfind: the painting of (graphic V_GR, kind V_KIND, level 0x9CCD) -> V_IMGP page (0 = none), V_IMGO (its place:
+; the pattern cache key), V_PAL = its slice (left as the kind's fallback when there is none). A memo of the last
+; answers (MEMO, 256 x 8 bytes [graphic lo, hi, kind, level, page, offset lo, hi, slice << 4]) first; then the
+; directory: the kind's own entry, then the graphic's entry for any kind. Commit only (interrupts off): a directory
+; page at slot 7 for the search.
 imgfind:xor a
         ld (V_IMGP),a
         ld a,(V_NIMG)
         or a
         ret z
-        ld a,(V_FL)
-        and 2
-        ret nz
-        nextreg 0x57,DIRPG
-        ld a,(0x9CCD)
-        ld c,a
         ld de,(V_GR)
+        ld a,(V_KIND)
+        ld c,a
+        ld a,(0x9CCD)
+        ld b,a
         ld a,e
+        add a,d
         xor c
         ld l,a
-        ld a,d
-        and 3
-        ld h,a                  ; entry (g lo ^ level) | (g hi & 3) << 8, 8 bytes each from 0xE000
+        ld h,0
         add hl,hl
         add hl,hl
         add hl,hl
         ld a,h
-        or 0xE0
-        ld h,a
-.p:     ld a,(hl)
-        cp 0xFF
-        jr z,.out               ; an empty entry: not painted
-        cp c
-        jr nz,.nx
-        inc l
+        add a,high MEMO
+        ld h,a                  ; HL = its memo entry
         ld a,(hl)
         cp e
-        jr nz,.n1
+        jr nz,.miss
         inc l
         ld a,(hl)
         cp d
-        jr nz,.n2
-        inc l
+        jr nz,.m1
         inc l
         ld a,(hl)
+        cp c
+        jr nz,.m2
+        inc l
+        ld a,(hl)
+        cp b
+        jr nz,.m3
+        inc l
+        ld a,(hl)
+        or a
+        ret z                   ; known: no painting
         ld (V_IMGP),a
         inc l
         ld a,(hl)
@@ -1346,26 +1707,98 @@ imgfind:xor a
         inc l
         ld a,(hl)
         ld (V_IMGO + 1),a
-        ld a,l
-        and 0xF8
-        ld l,a
-        ld a,h
-        and 0x1F
-        srl a
-        rr l
-        srl a
-        rr l
-        srl a
-        rr l
-        ld h,a
-        ld a,(V_PAL)
-        ld (V_KS),a
-        or h                    ; the key: entry | the kind's slice (unpainted pixels take its colour)
-        ld h,a
-        ld (V_IMGI),hl
-        xor a
+        inc l
+        ld a,(hl)
         ld (V_PAL),a
-        jr .out
+        ret
+.m3:    dec l
+.m2:    dec l
+.m1:    dec l
+.miss:  push hl
+        ld a,(V_KIND)
+        call ifind
+        ld a,(V_IMGP)
+        or a
+        jr nz,.out
+        ld a,KANY
+        call ifind
+.out:   nextreg 0x57,GPG7
+        pop hl                  ; the answer into the memo
+        ld de,(V_GR)
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc l
+        ld a,(V_KIND)
+        ld (hl),a
+        inc l
+        ld a,(0x9CCD)
+        ld (hl),a
+        inc l
+        ld a,(V_IMGP)
+        ld (hl),a
+        inc l
+        ld a,(V_IMGO)
+        ld (hl),a
+        inc l
+        ld a,(V_IMGO + 1)
+        ld (hl),a
+        inc l
+        ld a,(V_PAL)
+        ld (hl),a
+        ret
+
+; ifind: A = kind -> the V_IMG* variables when an entry matches (graphic, kind, level 0xFF or the game's)
+ifind:  ld c,a
+        ld de,(V_GR)
+        ld a,d
+        and 4
+        rrca
+        rrca
+        add a,DIRPG
+        ld (V_DPG),a
+        nextreg 0x57,a
+        ld a,e
+        xor c
+        ld l,a
+        ld a,d
+        and 3
+        ld h,a                  ; entry (g lo ^ kind) | (g hi & 3) << 8, 8 bytes each from 0xE000
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        or 0xE0
+        ld h,a
+.p:     inc l
+        inc l
+        inc l
+        ld a,(hl)               ; level: 0xFE = an empty entry, not painted
+        dec l
+        dec l
+        dec l
+        cp 0xFE
+        ret z
+        ld a,(hl)
+        cp e
+        jr nz,.nx
+        inc l
+        ld a,(hl)
+        cp d
+        jr nz,.n1
+        inc l
+        ld a,(hl)
+        cp c
+        jr nz,.n2
+        inc l
+        ld a,(hl)
+        cp 0xFF
+        jr z,.hit
+        ld b,a
+        ld a,(0x9CCD)
+        cp b
+        jr z,.hit
+        dec l
 .n2:    dec l
 .n1:    dec l
 .nx:    ld a,l
@@ -1377,7 +1810,22 @@ imgfind:xor a
         or 0xE0                 ; past 0xFFFF: back to 0xE000
         ld h,a
         jr .p
-.out:   nextreg 0x57,GPG7
+.hit:   inc l
+        ld a,(hl)
+        ld (V_IMGP),a
+        inc l
+        ld a,(hl)
+        ld (V_IMGO),a
+        inc l
+        ld a,(hl)
+        ld (V_IMGO + 1),a
+        inc l
+        ld a,(hl)
+        rlca
+        rlca
+        rlca
+        rlca
+        ld (V_PAL),a
         ret
 
 rnd:    ld a,(V_RND)
@@ -1424,33 +1872,20 @@ shot:   ld e,(hl)
         xor a
         ld (V_FL),a
         ld (V_HR),a
-        ld (V_IMGP),a
-        ld a,PALS << 4
+        ld a,KSHOT
+        ld (V_KIND),a
+        ld a,(FTAB + KSHOT)
+        rlca
+        rlca
+        rlca
+        rlca
         ld (V_PAL),a
+        call imgfind
         jp tiles
 
-; cross: the crosshair of the hostage scenes as sprites over everything (paper borders, ink line)
-cross:  nextreg 0x52,SPG         ; the play area's attribute (0x61F7, screen page): its paper for the borders
-        ld a,(0x5821)
-        nextreg 0x52,HPG
-        ld c,a
-        rrca
-        rrca
-        rrca
-        and 7
-        ld b,a
-        ld a,c
-        and 0x40
-        rrca
-        rrca
-        rrca
-        or b
-        ld l,a
-        ld h,high PAPTAB
-        ld a,(hl)
-        nextreg 0x43,0x20
-        nextreg 0x40,PALX * 16 + 2
-        nextreg 0x41,a
+; cross: the crosshair of the hostage scenes as sprites over everything (slice PALX: 1 the line, 2 its borders,
+; the owner's approved painting)
+cross:
         ld a,PALX << 4
         ld (V_PAL),a
         ld a,(V_XF)
@@ -1533,9 +1968,12 @@ rom_end:
 setup:  nextreg 0x43,0x20               ; sprite palette 0, auto-increment
         nextreg 0x40,0
         ld hl,pal
-        ld b,0                          ; 256 entries: 16 slices of 16
+        ld b,0                          ; 256 entries: 16 slices of 16, nine bits each (two writes)
 .p:     ld a,(hl)
-        nextreg 0x41,a
+        nextreg 0x44,a
+        inc hl
+        ld a,(hl)
+        nextreg 0x44,a
         inc hl
         djnz .p
         nextreg 0x4B,0                  ; index 0 transparent
@@ -1552,7 +1990,7 @@ setup:  nextreg 0x43,0x20               ; sprite palette 0, auto-increment
         nextreg 0x19,135
         nextreg 0x15,0x01               ; sprites on, SLU, higher number on top
         ret
-pal:                                    ; 256 palette bytes appended by Python (16 slices)
+pal:                                    ; 512 palette bytes appended by Python (16 slices, RRRGGGBB then B0)
 
         SAVEBIN "rc_rom.bin",0x2500,rom_end-0x2500
         SAVEBIN "rc_setup.bin",0xD000,pal-0xD000

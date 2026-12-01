@@ -2962,7 +2962,7 @@
    "doc": "robocop.md",
    "nex": {
     "plain": "a7e85f6c3177e29c47ea365921253c72",
-    "sprites": "9dbabcd244243199d1d6b5695e5487fa"
+    "sprites": "4e7d622ef6a68f51803ac258e8142534"
    },
    "proof": "differential",
    "variants": [
@@ -2974,7 +2974,7 @@
      "proof": "differential",
      "nex": {
       "plain": "a7e85f6c3177e29c47ea365921253c72",
-      "sprites": "9dbabcd244243199d1d6b5695e5487fa"
+      "sprites": "4e7d622ef6a68f51803ac258e8142534"
      }
     }
    ]
