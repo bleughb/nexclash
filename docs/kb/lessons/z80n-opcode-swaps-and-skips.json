@@ -1,0 +1,33 @@
+{
+ "id": "lesson.z80n-opcode-swaps-and-skips",
+ "kind": "fact",
+ "claim": "Z80N swaps that paid in a pixel converter: SWAPNIB for four rotates (8 T), MIRROR A for a table lookup (10 T) or push/ld/pop (31 T), ADD HL,A for a pair load (14 T). OUTINB equals OUTI; LDIX does not fit per-nibble transparency.",
+ "limit": "T-state counts from the instruction tables, not measured on a board as a whole.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "Rainbow Islands table of sites and savings per instruction; not changed: x64/x8 address sums (a barrel shift clobbers live pairs), OUTINB (same 16 T), MIRTAB.",
+   "quote": "OUTI pattern writes (OUTINB is the same 16 T)",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "Remaining ideas judged not useful: LDIX family (transparency is per nibble), PIXELAD / PIXELDN (INC H already), LDWS / LDPIRX.",
+   "quote": "Not useful here: LDIX family (transparency is per nibble)",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "words": [
+  "Z80N",
+  "SWAPNIB",
+  "MIRROR",
+  "ADD HL,A",
+  "OUTINB",
+  "LDIX",
+  "savings"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

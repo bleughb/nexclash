@@ -1,0 +1,25 @@
+{
+ "id": "lesson.reserve-shadow-page-in-random-fixtures",
+ "kind": "pitfall",
+ "claim": "Fixtures that randomise game memory must reserve the rework's shadow-page code region before running its hooks; the loader initialises that allocation, so random bytes there break the hooks.",
+ "evidence": [
+  {
+   "game": "games/rainbow_dma.md",
+   "text": "Rainbow DMA game unit fixtures: the backend lives at $5000-$52F9 (page 28 offset $1000); stack tests reserve $00E8-$00FF; page 28 is initialised in the NEX.",
+   "quote": "Stack tests reserve $00E8-$00FF and keep IFF disabled.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "fixture",
+  "random memory",
+  "shadow page",
+  "reserve",
+  "unit test",
+  "hooks"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

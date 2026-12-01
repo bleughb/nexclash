@@ -1,0 +1,32 @@
+{
+ "id": "lesson.painted-colours-miss-tilemap-objects",
+ "kind": "pitfall",
+ "claim": "A sheet-painted colour map applied at the sprite-store miss does not reach objects drawn as tilemap tiles: an arcade-painted build applied 480 of 4,353 entries. Transparent paint is unsupported; sheet keys must be unique.",
+ "limit": "Collectable colours need a tile-builder change; not built.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Rainbow Islands arcade-painted build 314e9e4c (2026-11-02, never committed): 480 of 4,353 sheet entries applied because collectables are tilemap objects; 6 keys overlapped between sheets; a redrawn sheet showed what the build read back, not what was painted (owner's notes/chat).",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "The colour code reports transparent paint and keys outside player and rainbow but does not apply them.",
+   "quote": "Limit: transparent paint and keys outside player / rainbow are reported, not applied.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "colour map",
+  "painted",
+  "sheets",
+  "tilemap objects",
+  "collectables",
+  "keys",
+  "transparent"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
