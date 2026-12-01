@@ -64,7 +64,7 @@ Open: the evidence record and the stamp (not written yet); rom_paths needs a rec
 | Negative controls | 6 of 6 caught (no sprite, no show, no commit, both clears, table unpatched) |
 | rom_paths | MISMATCH by construction: the build's tail at 0x5B00 against a recording that starts after the game's set-up; from the tape start the game writes 0x5B00-0x5BFF before reading (scan, 300 frames) |
 | Pace, OverSpec | 9,000 frames of seeded play, level 1: 4,526 updates against the plain build's 4,527 (-0.02%) |
-| .nxc | 20,620 bytes, MD5 2718f04360a85c8001fd340036772dbe; rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215 |
+| .nxc | 20,620 bytes, MD5 a673323689fe02c51256ea72cfc56438 (the copy in ~/nxc-test; a remake gives another key); rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215 |
 | OverSpec from the .nxc menu | menu, loading picture while patching, title, play; levels 1-4 (the game's code) |
 | Cheats | Infinite lives = POKE 34640,0 (the start writes 0 to 0xDE2D: checked 00 in OverSpec; lose-life as the intake's replay test); No clock = 58105,0 (clock 0 for 18,000 frames, the plain copy runs out of time) |
 
