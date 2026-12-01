@@ -1,0 +1,33 @@
+{
+ "id": "lesson.palette-paper-entry-dim-squares-beside-bright-background",
+ "kind": "pitfall",
+ "claim": "Partial attribute cells drawn as tiles show dim squares when their paper is the non-bright colour beside a bright background; set that one ULA paper entry per frame, only where the scenery is bright.",
+ "limit": "Per game: islands that use dim blue on purpose must keep it, so the entry is set per round.",
+ "evidence": [
+  {
+   "game": "games/rainbow_z80n.md",
+   "text": "Rainbow Islands: tile paper is ULA palette entry 17 (dim blue) beside the bright sky (entry 25). Entry 17 is set bright at every game frame start on islands 1 and 4-7 and left default on 2-3, where dim blue is the scenery.",
+   "quote": "partial map tiles have NON-bright blue paper (ULA palette entry 17) beside the bright blue sky",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "sessions",
+   "text": "Check by reading entry 17 at every game frame start in replay, with 7 negative controls (all detected). One hook in the frame-start code, A and F only; inks and game code untouched (owner's notes/chat, 2026-11-03 to 11-08).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "palette",
+  "paper",
+  "dim squares",
+  "tilemap",
+  "bright",
+  "ULA",
+  "sky",
+  "frame start"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

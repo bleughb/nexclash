@@ -6,6 +6,8 @@ Source: branch `codex/rainbow-dma-game`; module entry point `python -m nexclash.
 Inputs: record `rainbow_z80n`, its sky rework's loading screen and LeeBee cuts in specnext.
 Start with the delivered blitter / no-blitter / CPU-only comparison and the hardware checklist below.
 Pinned releases remain unchanged. This experiment has no full-game or hardware verification stamp.
+This is the line to develop Rainbow Islands from (user, 2026-12-01): on a KS3 the blitter build
+`rainbow_sky_dma_v01_blitter.nex` b7c96a5e plays best, ahead of the sky sprites build 9b8e96d4 (patch 1.3).
 
 ## Design and current variant
 The base is `rainbow_z80n_sky` v1.0, including the loading screen, sky palette entry 17 rule,

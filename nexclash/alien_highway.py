@@ -367,7 +367,8 @@ def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks):
     from itertools import combinations
     from . import nxc, nxcout
     src = Path(z80)
-    reference = os.environ.get('NEXCLASH_REFERENCE')
+    from . import common
+    reference = common.reference_dir()
     def asset(explicit, filename, digest):
         paths = [Path(explicit)] if explicit else [src.parent/filename]
         if not explicit and reference:

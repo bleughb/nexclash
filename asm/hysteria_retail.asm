@@ -8,3 +8,4 @@
         SAVEBIN "hy_aux.bin",$2000,$100
         SAVEBIN "hy_claim.bin",$8100,claim_end-$8100
         SAVEBIN "hy_clock.bin",bank_start,bank_end-bank_start
+        SAVEBIN "hy_kinds.bin",$d400,kinds_end-$d400

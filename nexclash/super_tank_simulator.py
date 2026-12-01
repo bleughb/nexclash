@@ -2440,7 +2440,8 @@ if __name__ == '__main__':
         print('\n'.join(l for l in lines if l.strip())[-2000:])
         print('combinations rebuilt exactly: %s' % ', '.join(checked))
     elif len(sys.argv) == 3 and sys.argv[1] == 'colours':
-        ref = os.environ.get('NEXCLASH_REFERENCE', '')
+        from . import common
+        ref = common.reference_dir()
         tapb = open(os.path.join(ref, RECORD, TAP), 'rb').read()
         cm = read_sheets(sys.argv[2], game_memory(tape_blocks(tapb)))
         build_atlas(game_memory(tape_blocks(tapb)), cm)

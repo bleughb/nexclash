@@ -290,6 +290,13 @@ def background(c):
     return sum((a - b) ** 2 for a, b in zip(c, BG_RGB)) <= 3 * 12 ** 2
 
 
+def _sheet_index(c, rgb16, bg_clear):
+    """nearest(), with the sheet background read as transparent when bg_clear."""
+    if bg_clear and background(c):
+        return 0, 0
+    return nearest(c, rgb16)
+
+
 def nearest(c, rgb16):
     """-> (nonzero palette index, or 0 for transparent grey; squared distance).
 
@@ -301,12 +308,14 @@ def nearest(c, rgb16):
     return (0, dt) if dt < best[0] else (best[1], best[0])
 
 
-def read(png, layout_path, clear=False):
+def read(png, layout_path, clear=False, bg_clear=False):
     """Painted sheet -> (colour map {key: [check, kind, 8 nibbles]}, report). Only the pixels a part
     shows are read; a pixel in today's colour keeps its default (nibble 0); clear pixels cannot be
     painted. The layout holds the map the sheet was drawn with; a pixel edits it only when its colour
     differs from what the sheet showed. A key shown twice: a changed colour beats an unchanged one
-    (reported, with the figures that take it); two different changes -> the first, reported."""
+    (reported, with the figures that take it); two different changes -> the first, reported.
+    bg_clear (with clear): a figure pixel painted the sheet's background grey reads as transparent
+    (an engine's RECOLOUR 'bg_clear'; Hysteria, Jon 2026-11-30)."""
     from PIL import Image
     lay = load_layout(layout_path)
     rgb16 = [tuple(c) for c in lay['palette']]
@@ -343,7 +352,8 @@ def read(png, layout_path, clear=False):
                         'painted transparent pixels (ignored)'] += 1
         for (px, py), (n, i) in own.items():
             c, r, key, bit, code, dflt = parts[n]['pixels'][i]
-            idx, dist = nearest(img.getpixel((comp['x'] + px - ox, comp['y'] + py - oy)), rgb16)
+            idx, dist = _sheet_index(img.getpixel((comp['x'] + px - ox, comp['y'] + py - oy)), rgb16,
+                                     clear and bg_clear)
             if dist > 3 * 40 ** 2:
                 rep['pixels not near a palette colour (kept default)'] += 1
                 continue
@@ -474,12 +484,12 @@ def _fig(lay, ci, px, py):
     return '%s figure at %d,%d pixel %d,%d' % (c['group'], c['x'], c['y'], px - c.get('ox', 0), py - c.get('oy', 0))
 
 
-def changes(png, layout_path, clear=False):
+def changes(png, layout_path, clear=False, bg_clear=False):
     """What the user changed on a painted sheet, against the map the sheet was drawn with (its
     layout's 'colours'): -> (base map, {(key, bit): new state}, {key: [check, kind]}, conflicts, report).
     A pixel counts as changed only when its colour differs from what the sheet showed. conflicts =
     [((key, bit), [(figure, state), ...])]: one pixel shown in several figures and painted to two
-    different states (recolour refuses those). Geometry and rules as read()."""
+    different states (recolour refuses those). Geometry and rules as read(), bg_clear too."""
     from PIL import Image
     lay = load_layout(layout_path)
     rgb16 = [tuple(c) for c in lay['palette']]
@@ -508,7 +518,8 @@ def changes(png, layout_path, clear=False):
         for (px, py), (n, i) in own.items():
             c, r, key, bit, code, dflt = parts[n]['pixels'][i]
             meta.setdefault(key, list(parts[n]['entries'][key][:2]))
-            idx, dist = nearest(img.getpixel((comp['x'] + px - ox, comp['y'] + py - oy)), rgb16)
+            idx, dist = _sheet_index(img.getpixel((comp['x'] + px - ox, comp['y'] + py - oy)), rgb16,
+                                     clear and bg_clear)
             if dist > 3 * 40 ** 2:
                 rep['pixels not near a palette colour (kept default)'] += 1
                 continue

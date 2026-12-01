@@ -120,6 +120,38 @@ def expected_layer(get, figs, kind_of):
     return out
 
 
+def expected_colours(get, figs, cmap, pairs, bad):
+    """Enhanced: (y, x) -> 9-bit colour of the topmost figure's opaque pixel: ink black, a body pixel its painted
+    colour or, unpainted, the figure's 1.0 colour (nexclash/renegade_3_paint.expected_colours). A body pixel of a
+    pair no figure table entry holds (pairs: their keys) has no colour: counted in bad."""
+    from .renegade_3_paint import expected_colours as colour, master9, zone_row, key
+    zone = get(G_ZONE)
+    zk = 'zone%d' % zone_row(zone)
+    out = {}
+    for f in figs:
+        col, ln, w, h, mir, gfx = f
+        for r in range(h):
+            y = ln + r
+            if not 0 <= y < 160:
+                continue
+            for c in range(w):
+                cc = col + (w - 1 - c if mir else c)
+                if not 0 <= cc < 32:
+                    continue
+                p = (gfx + 2 * (r * w + c)) & 0xFFFF
+                m, g = get(p), get((p + 1) & 0xFFFF)
+                for b in range(8):
+                    bit = 0x80 >> b
+                    x = 8 * cc + (7 - b if mir else b)
+                    if g & bit:
+                        out[(y, x)] = 0
+                    elif not m & bit:
+                        if key('shared' if p < 0x8000 else zk, p) not in pairs:
+                            bad[0] += 1
+                        out[(y, x)] = master9(colour(cmap, zone, gfx, p, b))
+    return out
+
+
 class NextMem:
     """CPU view of the Next: 8K pages through MMU slots; slots 0-1 = the alt ROM image of the selected ROM."""
 
@@ -234,8 +266,9 @@ class Next:
                 self.abyte = 5
             if self.abyte == 5:
                 self.aidx, self.abyte = (n + 1) & 127, 0
-        elif port & 0x8002 == 0:                    # 7FFD: slots 6-7 and the ROM, as the Next's 128K paging
-            self.mem.mmu[6], self.mem.mmu[7] = 2 * (value & 7), 2 * (value & 7) + 1
+        elif port & 0x8002 == 0:                    # 7FFD: slots 6-7 and the ROM, as the Next's 128K paging;
+            self.mem.mmu[6], self.mem.mmu[7] = 2 * (value & 7), 2 * (value & 7) + 1     # an unlocked write puts
+            self.mem.mmu[0] = self.mem.mmu[1] = 0xFF                                       # the ROM back in 0-1
             self.mem.rom = (value >> 4) & 1
             self.ports.append(('7ffd', value))
         else:
@@ -291,12 +324,21 @@ def run_to(sim, stops, sp0, limit, nx=None):
     lowest SP while in alt ROM code). nx: the Next model, whose line clock follows the T-states at its speed."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
     n, low_rom = 0, 0x10000
+    inject = getattr(nx, 'inject', None)            # unit case: the PC span where a frame interrupt's paging lands
     while True:
         pc = R[PC]
         if pc in stops:
             d = stops[pc]
             if d is None or R[SP] == (sp0 + d) & 0xFFFF:
                 return pc, n, low_rom
+        if inject and inject[0] <= pc < inject[1] and R[IFF]:
+            nx.c['steps in span'] += 1
+            if pc == inject[3]:
+                nx.c['pen copy made again'] += 1
+            if nx.c['steps in span'] % inject[2] == 0:
+                nx.write_port(None, 0x7FFD, 0x17)   # the interrupt routine's two 7FFD writes (music, then back)
+                nx.write_port(None, 0x7FFD, 0x10)
+                nx.c['interrupt paging injected'] += 1
         t0 = R[T]
         ops[mem[pc]]()
         if nx is not None:
@@ -305,7 +347,7 @@ def run_to(sim, stops, sp0, limit, nx=None):
             if nx.nr[7] & 3:
                 nx.c['hook time 28 MHz (3.5 MHz T)'] += dt
         n += 1
-        if pc < 0x4000 and (R[SP] or 0x10000) < low_rom:
+        if (pc < 0x4000 or 0x5480 <= pc < 0x5F00) and (R[SP] or 0x10000) < low_rom:
             low_rom = R[SP] or 0x10000
         if n > limit:
             raise RuntimeError('no stop reached (PC %04X)' % R[PC])
@@ -350,9 +392,15 @@ class Runner:
         nx.mem.mmu[6], nx.mem.mmu[7] = 0, 1
         nx.pages[10][:] = bytes(8192)
         from .renegade_3 import spectrum9, KINDS
-        bad = [k for k, (_, col) in enumerate(KINDS) if nx.palette[16 * k + 1] != 0 or nx.palette[16 * k + 2] != spectrum9(col)]
+        if getattr(self.patch, 'paint', None):          # Enhanced: every bank's pens (renegade_3_paint)
+            from .renegade_3_paint import master9
+            bad = [(n, c) for n, pens in enumerate(self.patch.enhanced.colours.pens) for c, p in pens.items()
+                   if nx.palette[16 * n + p] != master9(c)]
+        else:
+            bad = [k for k, (_, col) in enumerate(KINDS) if nx.palette[16 * k + 1] != 0 or
+                   nx.palette[16 * k + 2] != spectrum9(col)]
         if bad or nx.nr.get(0x4B) != 0 or nx.clip != [0, 255, 0, 159]:
-            raise ValueError('setup: sprite palette, transparency or clip window wrong %r' % bad)
+            self.note('setup!', 'sprite palette, transparency or clip window wrong %r' % bad[:4])
 
     def note(self, key, text):
         self.c[key] += 1
@@ -479,8 +527,15 @@ class Runner:
                     self.note('figure model!', 'copy: %d buffer bytes' % wrong)
             self.c['figures'] += len(figs)
             self.c['pictures'] += 1
-            want_l = expected_layer(oget, figs, self.kind_of)
-            got_l = nx.layer()
+            if getattr(self.patch, 'paint', None):
+                outside = [0]
+                want_l = expected_colours(oget, figs, self.patch.paint, self.patch.enhanced.colours.pairs, outside)
+                got_l = {k: nx.palette[v] for k, v in nx.layer().items()}
+                if outside[0]:
+                    self.note('pixels outside the painted shapes!', 'copy: %d' % outside[0])
+            else:
+                want_l = expected_layer(oget, figs, self.kind_of)
+                got_l = nx.layer()
             bad_px = sum(1 for k in set(want_l) | set(got_l) if want_l.get(k) != got_l.get(k))
             if bad_px:
                 self.note('sprite pixels!', 'copy: %d of %d differ' % (bad_px, len(want_l)))
@@ -520,6 +575,9 @@ def check(patch, rzx_path, nex_banks, stop=None, collect=0, speed=0, frames=None
         if collect and len(states.setdefault(pc, [])) < collect and fr[0] >= 600 * len(states[pc]):
             states[pc].append(([bytes(b) for b in m.banks], r, m.o7ffd, bytes(run.nx.pages[W_PAGE]),
                                [list(a) for a in run.nx.attrs], bytes(run.nx.pattern)))
+        if collect and pc == 0x87AD and ('zone', m.banks[2][0x2034]) not in states:
+            states[('zone', m.banks[2][0x2034])] = [([bytes(b) for b in m.banks], r, m.o7ffd, bytes(run.nx.pages[W_PAGE]),
+                                                     [list(a) for a in run.nx.attrs], bytes(run.nx.pattern))]
         end = None
         before = bytes(m.banks[5][:0x1B00]) if on_picture and pc == 0x87AD else None
         try:

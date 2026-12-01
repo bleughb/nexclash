@@ -5,14 +5,79 @@ of sixteen row phases. Overlapping 16-row windows share storage. Each page
 holds the coverage/image pairs at offset p and their pixels at 4096 + 2*p.
 """
 
+import json
+from pathlib import Path
 from struct import pack
 
 DIRECTORY_PAGE = 44
+KINDS_PAGE = 45
 FIRST_STRIP_PAGE = 47
 FIRST_COLOUR_PAGE = 104
-# Each group maps neutral pattern indices 1 and 2 to the native ink and paper.
-# Group zero holds the complete native palette for locally composed tiles.
-ATTRIBUTES = (0, 0x68, 0x38, 0x78, 0x60, 0x70, 0x30, 0x20, 0x71, 0x61, 0x79, 0x28)
+KINDS = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria_kinds.json"
+# Each figure kind has one colour (docs/profiles/hysteria_kinds.json). A group
+# maps neutral pattern index 1 (owned ink) and 2 (other covered pixels) to the
+# ULA ink and paper of one attribute: black ink on the kind's paper, or the
+# kind's ink on black for a bolt. Group zero holds the complete native palette.
+MAX_GROUPS = 12
+ZX81_GROUP = 14  # bright white ink on black, for a bolt under the ZX81 option
+COLOURS = ("black", "blue", "red", "magenta", "green", "cyan", "yellow", "white")
+# The renderer's RGB332 palette entries 1..15 (asm/hysteria_hooks.asm).
+RGB332 = (0, 0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6,
+          0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
+
+
+def spectrum_colour(name):
+    """'bright red' -> (2, True)."""
+    bright = name.startswith("bright ")
+    return COLOURS.index(name.removeprefix("bright ")), bright
+
+
+def kind_groups(path=KINDS):
+    """-> (group attributes, {figure key: group}, shimmer group, {figure key: kind}).
+
+    Group g (1-based) uses attribute attributes[g - 1]. A figure key is
+    'ADDR WIDTHxHEIGHT mode' as graphics() yields it."""
+    kinds = json.loads(Path(path).read_text())["kinds"]
+    attributes = []
+    figures, names = {}, {}
+    shimmer = None
+    for name, kind in kinds.items():
+        base, bright = spectrum_colour(kind["colour"])
+        for key in kind["figures"]:
+            bolt = key.endswith(" bolt")
+            attr = (64 if bright else 0) | (base if bolt else base << 3)
+            if attr not in attributes:
+                attributes.append(attr)
+            group = attributes.index(attr) + 1
+            if kind.get("draw") == "sampled":
+                if shimmer not in (None, group):
+                    raise ValueError("Hysteria hit shimmer needs one colour")
+                shimmer = group
+                continue
+            if figures.setdefault(key, group) != group:
+                raise ValueError(f"Hysteria figure {key} has two colours")
+            names.setdefault(key, name)
+    if shimmer is None or len(attributes) > MAX_GROUPS:
+        raise ValueError("Hysteria needs a hit shimmer colour and at most 12 figure colours")
+    return attributes, figures, shimmer, names
+
+
+def figure_key(address, width, height, kind):
+    return f"{address:04X} {width}x{height} {kind}"
+
+
+def ula_index(base, bright):
+    return 1 if base == 0 else base + (8 if bright else 1)
+
+
+def group_palette(attributes):
+    """RGB332 ink and paper bytes for palette offsets 1..len(attributes)."""
+    out = bytearray()
+    for attr in attributes:
+        bright = bool(attr & 64)
+        out += bytes((RGB332[ula_index(attr & 7, bright)],
+                      RGB332[ula_index((attr >> 3) & 7, bright)]))
+    return bytes(out)
 
 
 def graphics(read):
@@ -70,7 +135,8 @@ def pack_pair(cover, ink):
     return bytes((a << 4) | b for a, b in zip(pixels[::2], pixels[1::2]))
 
 
-def build(read):
+def build(read, path=KINDS):
+    attributes, figures, _, _ = kind_groups(path)
     directory = bytearray(8192)
     pages = {DIRECTORY_PAGE: directory}
     entry = 0xA00  # 0xB000..0xFFFF, one two-byte head per aligned source
@@ -78,7 +144,7 @@ def build(read):
     pos = 2048
     strips = {}
     # Hardware-ready 8x8 pieces for mixed-colour and clipped tiles. Offsets
-    # are common to all twelve palettes. An eight-row read stays in its page.
+    # are common to every kind colour. An eight-row read stays in its page.
     columns = {}
     colour_pos = 32
     pixels_by_attr = []
@@ -86,7 +152,7 @@ def build(read):
     def colour(base, bright):
         return 1 if base == 0 else base + (8 if bright else 1)
 
-    for attr in ATTRIBUTES:
+    for attr in attributes:
         ink = colour(attr & 7, attr & 64)
         paper = colour((attr >> 3) & 7, attr & 64)
         lut = bytes(
@@ -133,7 +199,12 @@ def build(read):
         first = (
             0 if kind == "bolt" else read(address) ^ (255 if kind == "inverted" else 0)
         )
+        key = figure_key(address, width, height, kind)
+        if key not in figures:
+            raise ValueError(f"Hysteria figure {key} has no colour")
+        # Height, width, first byte, next record, colour group, then strips.
         record = bytearray((height, width, first)) + directory[head : head + 2]
+        record.append(figures[key] << 4)
         for x in range(-1, width):
             raw = bytes(
                 v

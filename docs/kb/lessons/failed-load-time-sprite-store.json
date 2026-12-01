@@ -1,0 +1,37 @@
+{
+ "id": "lesson.failed-load-time-sprite-store",
+ "kind": "failed-approach",
+ "claim": "Building every sprite image at load time with exact whole-image validation, an owned cache and DDMA staging failed the total timing. A store built from live tables with content selection worked.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Loading-time preparation removed sampled cold construction, but exact validation exceeded the target.",
+   "quote": "exact validation exceeded the (void) 10 ms target.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "First-use work for actors exceeded 10 ms; live snapshots were prewarmed instead.",
+   "quote": "First-use work exceeds 10 ms: prewarm live snapshots.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/inferno.md",
+   "text": "The 5-7 Nov line (loader, Layer 2 scenery, actor packing, B fill, DDMA staging, owned cache) ended with the timing gate failing and a predicted first-level pause of 4.9 s. The 9 Nov hybrid replaced it. Source: notes of the Inferno sessions, 2026-11-07; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "load time",
+  "sprite store",
+  "exact validation",
+  "owned cache",
+  "DDMA staging",
+  "failed approach",
+  "prewarm"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

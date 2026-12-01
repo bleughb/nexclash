@@ -1,0 +1,24 @@
+{
+ "id": "lesson.ask-early-other-game-versions",
+ "kind": "method",
+ "claim": "Ask early for other versions of the game (remasters, ports, translations): their data can give text, reference screens and proof of what the original must do, and cost days when found late.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "A PC remaster of Inferno supplied English text, a shop reference and proof that a level restart can be instant; it arrived on day five. Source: notes of the Inferno sessions, 2026-11-09; not kept in this repository.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "other versions",
+  "remaster",
+  "port",
+  "translation",
+  "reference data",
+  "ask early"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

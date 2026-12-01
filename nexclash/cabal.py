@@ -1,6 +1,5 @@
 """Cabal (Ocean, 128K): every moving figure as hardware sprites in its own colour (games/cabal.md)."""
 import json
-import os
 from pathlib import Path
 
 from . import hooklib, z80tonex
@@ -39,7 +38,8 @@ KIND_INDEX = {0: (2, 1), 1: (2, 1), 2: (3, 1), 3: (4, 1), 4: (5, 1), 5: (6, 6), 
 
 def silhouettes_path():
     """The owner-approved boss silhouettes stay outside the repository (reference files)."""
-    return Path(os.environ.get("NEXCLASH_REFERENCE", "")) / "cabal" / "boss-silhouettes.json"
+    from . import common
+    return Path(common.reference_dir()) / "cabal" / "boss-silhouettes.json"
 
 
 def boss_art(bank7, level, addr, w, h):

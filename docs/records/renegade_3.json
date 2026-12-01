@@ -31,18 +31,46 @@
     "md5": "6b00e2146e2967b69a6b8d87ecb77d38",
     "path": "renegade_3/renegade3-timeup.rzx",
     "role": "Machine-played from renegade3.rzx frame 30,000 with the clock poked to 0:05 in its snapshot: OUT OF TIME, GAME OVER, the hi-score name entry, the table, the menu, a second game"
+   },
+   {
+    "name": "renegade3_loading.scr",
+    "md5": "24a517d90a8d3db3d2518973bd530d35",
+    "path": "renegade_3/renegade3_loading.scr",
+    "role": "The TAP's loading picture as its loader unpacks it (6,912 bytes): the loading builds show it while patching"
+   },
+   {
+    "name": "Renegade_III_PAINTING_SPRITES.png",
+    "md5": "055f6e36d426f3f980b254ab20759059",
+    "path": "renegade_3/Renegade_III_PAINTING_SPRITES.png",
+    "role": "The owner's approved Enhanced painting (2026-11-30); docs/profiles/renegade_3_enhanced_colours.json is its read-back"
+   },
+   {
+    "name": "Renegade_III_PAINTING_SPRITES_layout.json",
+    "md5": "d0f441015246c7eac2f688256af53696",
+    "path": "renegade_3/Renegade_III_PAINTING_SPRITES_layout.json",
+    "role": "Its layout (identity: the start snapshot and the four zones' figure tables); recolour reads the painting with it"
    }
   ]
  },
  "modules": [
-  "renegade_3"
+  "renegade_3",
+  "renegade_3_verify",
+  "renegade_3_paint",
+  "coloursheet",
+  "recolour",
+  "master_palette"
  ],
  "own_modules": [
-  "renegade_3"
+  "renegade_3",
+  "renegade_3_verify",
+  "renegade_3_paint"
  ],
  "data": [
   "asm/renegade_3_hooks.asm",
-  "docs/profiles/renegade_3.json"
+  "docs/profiles/renegade_3.json",
+  "asm/renegade_3_enhanced.asm",
+  "docs/profiles/renegade_3_enhanced.json",
+  "docs/profiles/renegade_3_enhanced_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -66,8 +94,8 @@
    "renegade3-timeup.rzx"
   ],
   "auto_record": false,
-  "minutes": 25,
-  "note": "Each recording replayed; at every hooked call the original and the build run to the same end (Next model: MMU pages, alt ROM images, Z80N, sprite ports, a line clock): registers with R, memory, MMU, speed and stack; at every copy the figure model rebuilds the original's composed buffer from the restored one, the sprite layer equals the model's opaque pixels in the kind's colours and the ULA play area the restored buffer. Unit cases (sites, trainer bytes, four incoming speeds, the clear with 128 sprites, the start zones, no free pattern slot) and five negative controls."
+  "minutes": 45,
+  "note": "Both colour sets on each recording. Each recording replayed; at every hooked call the original and the build run to the same end (Next model: MMU pages, alt ROM images, Z80N, sprite ports, a line clock): registers with R, memory, MMU, speed and stack; at every copy the figure model rebuilds the original's composed buffer from the restored one, the ULA play area is the restored buffer and every sprite pixel equals the model's: 1.0 ink black and the body in the kind's colour; Enhanced each pixel's colour from the painting (unpainted: the figure's 1.0 colour), through the palettes the setup wrote. Unit cases (sites, trainer bytes, four incoming speeds, the clear with 128 sprites, the start zones, no free pattern slot, the zone rows; Enhanced: map refusals, every body pixel's pen decoded, recolour both ways and its refusals, the identity) and the negative controls of both sets."
  },
  "outputs": {
   "plain": {
@@ -77,19 +105,32 @@
   "sprites": {
    "file": "renegade_3_sprites.nex",
    "md5": "9b3ca9a109f460fad4365f343da94780"
+  },
+  "loading": {
+   "file": "renegade_3_sprites_loading.nex",
+   "md5": "ddd85b5ea1123ef3cfafbfb0b17e52d1"
+  },
+  "enhanced": {
+   "file": "renegade_3_enhanced.nex",
+   "md5": "3c223170bc15a30b36364802cd86d54d"
+  },
+  "enhanced_loading": {
+   "file": "renegade_3_enhanced_loading.nex",
+   "md5": "591b778e63962850ab6b014a0dbb4f4d"
   }
  },
  "repro": [],
  "status": {
   "title": "Renegade III - The Final Chapter",
   "engine_col": "renegade_3 (renegade_3.md)",
-  "build": "9b3ca9a1",
-  "software": "Three recordings (menu, all four zones and the ending; game over; out of time with the hi-score entry): every sprite pixel against the figure model, the ULA, memory and registers with R at every hooked event; JNext pace by the copy's measured time",
+  "build": "3c223170",
+  "software": "Both colour sets on three recordings (menu, all four zones and the ending; game over; out of time with the hi-score entry): every sprite pixel against the figure model (Enhanced: the painting's colours through the palettes), the ULA, memory and registers with R at every hooked event; JNext pace, flicker and soak",
   "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc Renegade III 1.0 (b924050; checked by the owner in OverSpec 2026-11-30, good; the proposed colours approved). Open: 1.0 on a Spectrum Next; the people blend into the castle walls (same grey); the reference files into specnext (held while specnext is public)."
+  "next": "Published as jattree/nxc Renegade III 1.0 (b924050). 1.1 test copy (Enhanced colours from the owner's painting, a menu line that starts off; 1.0 byte for byte by default) with the owner: play it with Enhanced on, then publish 1.1; a Spectrum Next; the reference files into specnext."
  },
  "checks": [
-  "asm2profile:renegade_3"
+  "asm2profile:renegade_3",
+  "asm2profile:renegade_3_enhanced"
  ],
  "techniques": [
   {
@@ -119,6 +160,15 @@
    "revision": 2,
    "target": "No frame sync: the update is its work; the copy is a constant ~101,000 T in JNext",
    "phases": []
+  },
+  {
+   "application": "renegade_3.paint",
+   "id": "patch.runtime-colour-map",
+   "revision": 3,
+   "target": "Enhanced: pens per (mask, graphic) pair in pages by zone and 4K, applied as each pattern is built; the page mapped into slot 1 for every pair and checked by a check byte (the interrupt routine's 7FFD writes); 8 palette banks by zone colour ranges",
+   "phases": [
+    "entry"
+   ]
   }
  ],
  "feasibility": {
@@ -136,7 +186,7 @@
    "coverage": "scan --writers of the buffer over all 58,440 frames",
    "result": "Only the figure blits (background under the figure) and the copy read the buffer; no gameplay pixel test."
   },
-  "decision": "Run the game's own restore before its copy so the ULA gets scenery only; sprites from the draw list and object records at the copy; the restore's registers and M1s handed to the loop top.",
+  "decision": "Run the game's own restore before its copy so the ULA gets scenery only; sprites from the draw list and object records at the copy; the restore's registers and M1s handed to the loop top. 1.1: Enhanced colours as a colour set, the same hooks with the pattern converter in the work page taking each body pixel's painted pen.",
   "next_experiment": "Play on a physical Next: figures over every zone's scenery, flips, deaths, game over, the ending, speed and music against the original."
  },
  "results": [
@@ -147,6 +197,38 @@
    "evidence": "games/renegade_3.md#results",
    "status": "pass",
    "build": "9b3ca9a1"
+  },
+  {
+   "application": "renegade_3.paint",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "3c223170",
+   "scope": "Enhanced on renegade3.rzx (58,440 frames), renegade3-gameover.rzx (6,241) and renegade3-timeup.rzx (2,902): 18,178 pictures, 73,511 figures, 31,493,353 sprite pixels each against the painting's colour (unpainted: the figure's 1.0 colour) through the palettes the setup wrote, 0 wrong; memory, registers with R, MMU, speed and stack equal at every hooked event; unit cases (map refusals, every body pixel's pen, recolour both ways, identity, the interrupt routine's 7FFD writes injected into the converter, zone rows 4 and up); negative controls 4 of 4 caught (blank pen pages 262, mirrored pens not swapped 232, 1.0 body tables 262, 1.0 palettes 263 failures in 1,500 frames); no hardware",
+   "evidence": "games/renegade_3.md#version-11-enhanced-colours"
+  },
+  {
+   "application": "renegade_3.paint",
+   "check": "time.pace",
+   "status": "partial",
+   "build": "3c223170",
+   "scope": "JNext lockstep meter, fixtures with R and the clock frozen, 12 seeds a set: on the 7 seeds where both sets stayed in lockstep equally long (45 s of the same play) Enhanced -5.70% and 1.0 -5.46% against the original (Enhanced against 1.0 -0.24%); per seed both swing from -17% to +7%; all seeds time-weighted Enhanced -4.88%, 1.0 -0.66%. Partial: within 2% of 1.0, not shown within 2% of the original on this meter (1.0 neither, beyond its published seed 1)",
+   "evidence": "games/renegade_3.md#version-11-enhanced-colours"
+  },
+  {
+   "application": "renegade_3.paint",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "3c223170",
+   "scope": "JNext, Enhanced fixture, frames 1900-3499 (1,600 frames): no one-frame vanishings, attribute flashes or transients; 2 out-of-step frames, both at screen flips (the new screen's figures a frame before the scenery copy finished); 1.0 over the same frames: none",
+   "evidence": "games/renegade_3.md#version-11-enhanced-colours"
+  },
+  {
+   "application": "renegade_3.paint",
+   "check": "soak",
+   "status": "pass",
+   "build": "3c223170",
+   "scope": "Enhanced build against the original start, 15 emulated minutes, seed 1: no freeze, loop or crash; 1,477 distinct pictures of 1,801 (the original 1,366)",
+   "evidence": "games/renegade_3.md#version-11-enhanced-colours"
   }
  ],
  "checked": {
@@ -154,25 +236,65 @@
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/renegade_3_hooks.asm": "77abf1e69cfdd00d",
+   "asm/renegade_3_enhanced.asm": "bede64a030c216c4",
+   "asm/renegade_3_hooks.asm": "4950fd4548ed99c4",
    "docs/profiles/renegade_3.json": "231fe6b67a2c80a3",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/renegade_3_enhanced.json": "be657f392e882dd6",
+   "docs/profiles/renegade_3_enhanced_colours.json": "64746e3d1aff3d09",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/common.py": "465aabcf23e90bd9",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "c8106f04a4c63ece",
-   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "2e4b34712490930a",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/master_palette.py": "9a39a8a03ea8367a",
+   "nexclash/nextboot.py": "a88c838d0c4f1062",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/renegade_3.py": "a4cc3b92a2abc34d",
-   "nexclash/renegade_3_verify.py": "cec27dbcfdde80e7",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/renegade_3.py": "a44492a0d924bdd4",
+   "nexclash/renegade_3_paint.py": "a90823d4862bc94d",
+   "nexclash/renegade_3_verify.py": "6e00e1d8b7ef8fea",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
-   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "a600a6bc6a80b168",
-   "rom": "sinclair"
+   "pillow": "13.0.0",
+   "recipe": "b69d143c8f76cd94",
+   "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
  },
@@ -181,25 +303,65 @@
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/renegade_3_hooks.asm": "77abf1e69cfdd00d",
+   "asm/renegade_3_enhanced.asm": "bede64a030c216c4",
+   "asm/renegade_3_hooks.asm": "4950fd4548ed99c4",
    "docs/profiles/renegade_3.json": "231fe6b67a2c80a3",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/renegade_3_enhanced.json": "be657f392e882dd6",
+   "docs/profiles/renegade_3_enhanced_colours.json": "64746e3d1aff3d09",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/common.py": "465aabcf23e90bd9",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "c8106f04a4c63ece",
-   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "2e4b34712490930a",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/master_palette.py": "9a39a8a03ea8367a",
+   "nexclash/nextboot.py": "a88c838d0c4f1062",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/renegade_3.py": "a4cc3b92a2abc34d",
-   "nexclash/renegade_3_verify.py": "cec27dbcfdde80e7",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/renegade_3.py": "a44492a0d924bdd4",
+   "nexclash/renegade_3_paint.py": "a90823d4862bc94d",
+   "nexclash/renegade_3_verify.py": "6e00e1d8b7ef8fea",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
-   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "a600a6bc6a80b168",
-   "rom": "sinclair"
+   "pillow": "13.0.0",
+   "recipe": "b69d143c8f76cd94",
+   "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
  }

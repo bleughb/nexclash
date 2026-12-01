@@ -1,8 +1,51 @@
-; Hysteria gameplay diagnostic. Keep the machine's native screen and replay
+; Hysteria hardware sprites. Keep the machine's native screen and replay
 ; the art stencils into a one-bit plane. At publication, each owned bit
-; uses its native cell's ink or paper. Sprite index zero is transparent.
+; takes the colour of the figure kind that last covered it: owned ink stays
+; black, and black-on-black cells stay black. Sprite index zero is transparent.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
+; MMU page 45 holds this picture's figure list per screen tile. It is mapped
+; at $C000 (the 48K top bank's first page) only while figures are selected
+; and while patterns are prepared.
+KINDS_PAGE EQU 45
+k_head  EQU $c000               ; newest entry for each tile, zero for none
+k_sig   EQU $c100               ; the tile's colour group, $ff for several
+k_cached EQU $c200              ; k_sig when the tile's pattern was made
+e_low   EQU $c300               ; entry: strip window for the tile
+e_high  EQU $c400
+e_page  EQU $c500
+e_group EQU $c600               ; entry: colour group << 4
+e_next  EQU $c700               ; entry: the next older entry of the tile
+k_rem   EQU $c800               ; eight owned rows still without a figure
+k_sel   EQU $c808               ; eight rows the current figure owns
+k_gattr EQU $c810               ; group -> ULA attribute (built from the kinds)
+k_top   EQU $c820
+k_fig   EQU $c821
+k_shimmer EQU $c822             ; the hit shimmer's group << 4 (built)
+k_entry EQU $c823
+k_offset EQU $c824
+k_cand  EQU $c825
+k_ntouch EQU $c826              ; tiles listed this picture
+k_touched EQU $c900             ; those tiles, cleared after publication
+k_ptr   EQU $c827               ; the current entry's rows for this cell
+k_nslots EQU $c829
+k_slots EQU $c840               ; eight of: colour group, eight rows
+k_list  EQU $c890               ; the figures with pixels in this cell
+k_tp    EQU $c8a0               ; four XOR values for two pixels (aligned)
+k_gink  EQU $c8b0               ; group -> palette index of its ink (built)
+k_gpaper EQU $c8c0              ; group -> palette index of its paper (built)
+k_base  EQU $c82a               ; the slot painted first
+k_bgroup EQU $c82b
+k_nnew  EQU $c82c
+k_nold  EQU $c82d
+k_row   EQU $c82e
+k_zx81  EQU $c830               ; the game's COLOUR option is ZX81 ($8AE0)
+k_gzx   EQU $c8d0               ; group -> its ZX81 group (built): bright white
+ZX81_GROUP EQU $e0              ; bright white ink on black: a bolt in ZX81
+k_c0    EQU $d000               ; hash of the figure list when a mixed
+k_c1    EQU $d100               ; tile's pattern was made (24 bits)
+k_c2    EQU $d200
+k_h2tmp EQU $c82f
         ; The native screen exchange ends at $6207 and the next graphics
         ; start at $6300. Mirror these gates at the same offset in both
         ; pages, so the JP after each MMU switch is fetched from its new page.
@@ -634,9 +677,11 @@ sampled_draw:
         ld (width),a
         ld a,16
         ld (pairs),a
-        xor a
+        ld a,2                  ; masked, in the hit shimmer's colour
         ld (solid),a
         call draw
+        xor a
+        ld (solid),a
         RESTORE
         ld ($aaba),sp
         R_END 10
@@ -705,7 +750,43 @@ low_clear:
         R_END 12
         jp low_end
 
+; Clear B rows of C (27 or 28) mask bytes from HL, keeping DE. With
+; interrupts off (every recorded caller) PUSH writes two bytes at a time.
 clear_strip:
+        ld a,i
+        jp pe,clear_bytes
+        ld (.done+1),sp
+        ld (.keep+1),de
+        ld de,0
+.row:   ld a,l
+        add a,c
+        ld (.top+1),a
+        ld a,h
+        ld (.top+2),a
+.top:   ld sp,0
+        ld (hl),d
+        DUP 13
+        push de
+        EDUP
+        bit 0,c
+        jr nz,.odd
+        push de
+.odd:   inc h
+        ld a,h
+        and 7
+        jr nz,.next
+        ld a,l
+        add a,32
+        ld l,a
+        jr c,.next
+        ld a,h
+        sub 8
+        ld h,a
+.next:  djnz .row
+.done:  ld sp,0
+.keep:  ld de,0
+        ret
+clear_bytes:
 .row:   push hl
         ld a,c
         cp 28
@@ -805,6 +886,7 @@ leave_level:
 prepare_frame:
         nextreg $51,43          ; previous wait's mask
         nextreg $54,14          ; previous wait's bitmap and attributes
+        nextreg $56,KINDS_PAGE
         ld hl,active
         xor a
         ld (slots),a
@@ -821,6 +903,8 @@ prepare_frame:
         ld a,l
         cp 192
         jr c,.scan
+        call kinds_reset        ; the next picture's figures start a new list
+        nextreg $56,0
         ld a,(slots)
         ld b,a
         ld a,(last_slots)
@@ -1109,6 +1193,20 @@ make_tile:
         ld a,(group)
         inc a
         ld (hl),a
+        ld h,high k_sig         ; the colours this pattern was made with
+        ld a,(hl)
+        inc h
+        ld (hl),a
+        inc a
+        jr nz,.describe
+        ld a,l                  ; several colours: keep the list hash too
+        call list_hash
+        ld h,high k_c0
+        ld (hl),c
+        inc h
+        ld (hl),b
+        inc h
+        ld (hl),a
 .describe:
         ld a,(pattern_id)
         ld l,a
@@ -1163,7 +1261,8 @@ make_tile:
 
 ; There are sixteen attributes per MMU page. Each selects a pair of
 ; 256-byte tables for the left and right two pixels of a four-pixel group.
-; Bind the cell's ink/paper once for all eight rows.
+; Bind the cell's ink/paper once for all eight rows. expand_attr takes the
+; attribute in A (a figure kind's colours) instead of the cell's own.
 expand_cell:
         push hl
         ld a,h
@@ -1174,6 +1273,9 @@ expand_cell:
         add a,$58
         ld h,a
         ld a,(hl)
+        pop hl
+expand_attr:
+        push hl
         ld d,a
         swapnib
         and 7
@@ -1284,6 +1386,25 @@ figure_ready:
 .match: pop hl
         ld de,5
         add hl,de
+        nextreg $56,KINDS_PAGE
+        ld a,(solid)
+        cp 2
+        ld a,(hl)               ; the figure kind's colour group
+        jr nz,.kind
+        ld a,(k_shimmer)
+.kind:  ld (k_fig),a
+        ld a,(k_zx81)           ; the player chose black and white
+        or a
+        jr z,.colour
+        ld a,(k_fig)
+        swapnib
+        and 15
+        add a,low k_gzx
+        ld e,a
+        ld d,high k_gzx
+        ld a,(de)
+        ld (k_fig),a
+.colour:inc hl
         push hl
         pop ix
         ld hl,(destination)
@@ -1332,14 +1453,7 @@ figure_ready:
 .row:   ld a,c
         cp 192
         jr nc,.endcol
-        ld l,c
-        ld h,high atlas_pages
-        ld a,(ix+2)
-        ld (hl),a
-        ld h,high atlas_low
-        ld (hl),e
-        ld h,high atlas_high
-        ld (hl),d
+        call push_candidate
         ld a,64
         add a,e
         ld e,a
@@ -1360,6 +1474,7 @@ figure_ready:
         jr z,.done
         djnz .col
 .done:  nextreg $55,5
+        nextreg $56,0
         ret
 
 ; Compare the compiled strip against the completed tile, including transparent
@@ -1374,18 +1489,26 @@ try_atlas:
         ld (group),a
         ld (single_group),a
         ld (unmatched),a
+        ld (strip_page),a
+        ; The newest figure of this picture in the tile is the candidate.
         ld a,(tile)
         ld e,a
-        ld d,high atlas_pages
+        ld d,high k_head
         ld a,(de)
-        ld (strip_page),a
         or a
         jr z,.compose
+        ld e,a
+        ld d,high e_group
+        ld a,(de)
+        ld (k_cand),a
+        ld d,high e_page
+        ld a,(de)
+        ld (strip_page),a
         nextreg $55,a
-        ld d,high atlas_high
+        ld d,high e_high
         ld a,(de)
         ld b,a
-        ld d,high atlas_low
+        ld d,high e_low
         ld a,(de)
         ld e,a
         ld d,b
@@ -1505,14 +1628,14 @@ verify_sp:
         add a,$58
         ld h,a
         ld a,(hl)
-        and 127
-        ld h,high colour_groups
-        ld l,a
-        ld a,(hl)
         pop hl
-        or a
-        jr z,piece_miss
-        ld (iy+0),a
+        ; A matching cell belongs to the candidate. Black on black stays
+        ; black through the per-cell path.
+        and 63
+        ld a,$d0                ; black on black: palette offset 13
+        jr z,.black
+        ld a,(k_cand)
+.black: ld (iy+0),a
         ld b,a
         ld a,(single_group)
         or a
@@ -1551,10 +1674,14 @@ compose_band:
 compose_cell:
         ld a,(strip_page)
         or a
-        jp z,.native
+        jp z,.miss
         ld a,(iy+0)
         or a
-        jp z,.native
+        jp z,.miss
+        cp $d0
+        jp z,.black
+        cp ZX81_GROUP           ; no coloured pieces: expand the cell
+        jp z,.miss
         push hl
         ld l,(iy+1)
         ld h,(iy+2)
@@ -1588,7 +1715,9 @@ compose_cell:
         EDUP
         pop hl
         jp piece_next
-.native:call expand_cell
+.miss:  call kind_cell
+        jp piece_next
+.black: call expand_cell
         jp piece_next
 
 ; At entry to each publication, only patterns used by the preceding picture
@@ -1666,6 +1795,39 @@ same_tile:
         ld a,c
         and $3f
         jr z,.equal
+        ; Figure colours: the same kind colour, or for several colours the
+        ; same figures in the same order (the list hash).
+        ld a,(tile)
+        ld e,a
+        ld d,high k_sig
+        ld a,(de)
+        inc d
+        ex de,hl
+        cp (hl)
+        ex de,hl
+        jr nz,.changed
+        inc a
+        jr nz,.colours
+        ld a,(tile)
+        call list_hash
+        ld (k_h2tmp),a
+        ld a,(tile)
+        ld e,a
+        ld d,high k_c0
+        ld a,(de)
+        cp c
+        jr nz,.changed
+        inc d
+        ld a,(de)
+        cp b
+        jr nz,.changed
+        inc d
+        ld a,(k_h2tmp)
+        ex de,hl
+        cp (hl)
+        ex de,hl
+        jr nz,.changed
+.colours:
         pop hl
         push hl
         ld e,l
@@ -1844,6 +2006,18 @@ free_count: db 0
 ; Title text and clears run at the native clock until a figure first owns
 ; a pixel. The builder guards every site before emitting this install list.
 activate_tracking:
+        nextreg $43,$20         ; sprite palette offset 13: black on black
+        nextreg $40,16*13+1
+        nextreg $41,0
+        nextreg $41,0
+        nextreg $40,16*14+1     ; offset 14: bright white ink on black
+        nextreg $41,$ff
+        nextreg $41,0
+        ; Latch the game's COLOUR option for this game (set at CHOOSE).
+        ld a,($8ae0)
+        nextreg $56,KINDS_PAGE
+        ld (k_zx81),a
+        nextreg $56,0
         ld hl,late_sites
         ld b,12
 .site:  ld e,(hl)
@@ -1912,10 +2086,6 @@ nonempty: db 0
 pattern EQU $1a00
         ALIGN 256
 active: ds 256
-atlas_pages: ds 256
-atlas_low: ds 256
-atlas_high: ds 256
-colour_groups: ds 256
 raster EQU $1800  ; spare bytes after the retained mask in slot zero
 cached_ids: ds 256
 cached_groups: ds 256
@@ -1977,8 +2147,9 @@ setup:  nextreg 7,3
 ; uses the Next's non-keyed shade. Both black attributes use opaque index 1.
 palette: db $00,$02,$a0,$a2,$14,$16,$b4,$b6
          db $03,$e0,$e7,$1c,$1f,$fc,$ff
-; Ink and paper entries for the twelve precoloured atlas groups.
-atlas_palette: db $00,$00,$00,$1f,$00,$b6,$00,$ff,$00,$1c,$00,$fc,$00,$b4,$00,$14,$03,$fc,$03,$1c,$03,$ff,$00,$16
+; Ink and paper entries for the twelve atlas groups, one per figure colour.
+; The builder writes them from the kinds table.
+atlas_palette: ds 24
 ; Regenerate the retail row-address table after NEXLOAD.
 setup_retail:
         nextreg 7,3
@@ -2089,8 +2260,8 @@ claim_shape:
         ld a,(width)
         ld c,a
         ld a,(solid)
-        or a
-        jp nz,raw3
+        dec a
+        jp z,raw3
         ld a,c
         cp 2
         jp z,mask2
@@ -2668,6 +2839,10 @@ target: ds 3
 
 
 stage_message EQU $2000+($-$8000)
+        ; Every level end shows the game's own screen until the next level's
+        ; first picture is published: the native ULA and no sprites.
+        nextreg $69,0
+        call hide_all
         ; The final victory script has its own print layout.
         ld a,($8ade)
         inc a
@@ -2675,8 +2850,6 @@ stage_message EQU $2000+($-$8000)
         jr nz,.short_message
         ; The last level returns to the original victory text and menu.
         ; The game clears the bitmap before it starts a fresh playthrough.
-        nextreg $69,0
-        call hide_all
         ld hl,$ab86
         ld ($ab67),hl
         jr .unhook
@@ -2829,6 +3002,785 @@ restart_clean EQU $2000+($-$8000)
         ld bc,256+128-1
         ld (hl),a
         ldir
+        nextreg $56,KINDS_PAGE
+        call kinds_clear
+        nextreg $56,0
         ret
 
 claim_end:
+
+; Figure kinds, in MMU page 45 at $C000 (KINDS_PAGE). Each draw adds its
+; strip window and colour group to every tile it touches. At publication a
+; cell the newest figure explains exactly uses that figure's colour; any
+; other owned bit takes the newest listed figure that covers it.
+        ORG $d400
+; C = tile, DE = strip window, (IX+2) = strip page. Keeps BC, DE and IX.
+; A full pool keeps the older entries (255 a picture).
+push_candidate:
+        ld hl,k_top
+        ld a,(hl)
+        inc a
+        ret z
+        ld (hl),a
+        ld l,a
+        ld h,high e_low
+        ld (hl),e
+        inc h
+        ld (hl),d
+        inc h
+        ld a,(ix+2)
+        ld (hl),a
+        inc h
+        ld a,(k_fig)
+        ld (hl),a
+        push de
+        ld e,l
+        ld l,c
+        ld h,high k_head
+        ld d,(hl)
+        ld (hl),e
+        ld l,e
+        ld h,high e_next
+        ld (hl),d
+        ld a,d
+        or a
+        jr nz,.listed
+        ld hl,k_ntouch          ; the tile's first entry: remember to clear it
+        ld l,(hl)
+        ld h,high k_touched
+        ld (hl),c
+        ld hl,k_ntouch
+        inc (hl)
+.listed:ld l,c
+        ld h,high k_sig
+        ld a,(k_fig)
+        ld e,a
+        ld a,(hl)
+        or a
+        jr z,.set
+        cp e
+        jr z,.same
+        ld e,$ff
+.set:   ld (hl),e
+.same:  pop de
+        ret
+
+; A = tile -> C, B, A = a hash of its figure list (windows, pages, groups).
+list_hash:
+        push hl
+        push de
+        ld l,a
+        ld h,high k_head
+        ld a,(hl)
+        ld bc,0
+        ld d,b
+.entry: or a
+        jr z,.done
+        ld l,a
+        sla c
+        rl b
+        jr nc,.rot
+        inc c
+.rot:   ld h,high e_low
+        ld a,(hl)
+        xor c
+        ld c,a
+        ld h,high e_page
+        ld a,(hl)
+        add a,c
+        ld c,a
+        ld h,high e_high
+        ld a,(hl)
+        xor b
+        ld b,a
+        ld h,high e_group
+        ld a,(hl)
+        add a,b
+        ld b,a
+        ld a,d
+        rlca
+        ld h,high e_low
+        add a,(hl)
+        ld h,high e_high
+        add a,(hl)
+        ld d,a
+        ld h,high e_next
+        ld a,(hl)
+        jr .entry
+.done:  ld a,d
+        pop de
+        pop hl
+        ret
+
+; After publication: clear the lists of the tiles this picture touched.
+kinds_reset:
+        ld a,(k_ntouch)
+        or a
+        jr z,.done
+        ld b,a
+        ld de,k_touched
+.tile:  ld a,(de)
+        inc e
+        ld l,a
+        ld h,high k_head
+        ld (hl),0
+        inc h
+        ld (hl),0
+        djnz .tile
+        xor a
+        ld (k_ntouch),a
+.done:  ld (k_top),a
+        ret
+; Every list, on a restart.
+kinds_clear:
+        ld hl,k_head
+        ld de,k_head+1
+        ld bc,511
+        ld (hl),0
+        ldir
+        xor a
+        ld (k_ntouch),a
+        ld (k_top),a
+        ret
+
+; A cell the newest figure does not explain. HL = mask address of its first
+; row, IX = its place in the pattern. Keeps HL, IX and IY.
+kind_cell:
+        push hl
+        ld a,h
+        and $18
+        rrca
+        rrca
+        rrca
+        add a,$58
+        ld h,a
+        ld a,(hl)
+        pop hl
+        ld c,a
+        and 63
+        ld a,c
+        jp z,expand_attr        ; black on black stays black
+        ld a,(tile)
+        ld e,a
+        ld d,high k_sig
+        ld a,(de)
+        or a
+        ld a,c
+        jp z,expand_attr        ; no figure listed: the cell's own colours
+        ld a,(de)
+        inc a
+        jr z,overlay            ; several kind colours meet in this tile
+        dec a
+        call group_attr
+        jp expand_attr
+
+; A = group << 4 -> A = the ULA attribute with that group's colours.
+group_attr:
+        swapnib
+        and 15
+        push hl
+        ld hl,k_gattr
+        add hl,a
+        ld a,(hl)
+        pop hl
+        ret
+
+overlay:
+        push hl
+        ld de,k_rem
+        ld c,0
+        DUP 8
+        ld a,(hl)
+        ld (de),a
+        or c
+        ld c,a
+        inc e
+        inc h
+        EDUP
+        pop hl
+        ld a,c
+        or a
+        jp z,expand_cell        ; nothing owned: a transparent cell
+        ; The cell in the strip window: +2 for the right column, +32 lower.
+        ld a,l
+        and 1
+        add a,a
+        bit 5,l
+        jr z,.upper
+        add a,32
+.upper: ld (k_offset),a
+        ; List the figures with pixels in this cell, newest first.
+        ld b,0
+        ld a,(tile)
+        ld e,a
+        ld d,high k_head
+        ld a,(de)
+.scan:  or a
+        jr z,.listed
+        ld (k_entry),a
+        push bc
+        call cover_here
+        pop bc
+        jr z,.skip
+        ld a,b
+        cp 16
+        jr nc,.listed
+        add a,low k_list
+        ld e,a
+        ld d,high k_list
+        ld a,(k_entry)
+        ld (de),a
+        inc b
+.skip:  ld a,(k_entry)
+        ld e,a
+        ld d,high e_next
+        ld a,(de)
+        jr .scan
+.listed:ld a,b
+        or a
+        jp z,expand_cell        ; no listed figure: the cell's own colours
+        xor a
+        ld (k_nslots),a
+        dec b
+        jr nz,.two
+        ld a,(k_list)           ; one figure owns every owned bit here
+        jp .whole
+.two:   dec b
+        jr nz,.three
+        call pair_cell          ; two figures: done unless a bolt is one
+        ret z
+        ld b,1
+        jr .several
+.three: inc b
+        ; Several figures: each takes the owned bits it covers; the oldest
+        ; takes the rest. Bits of one colour collect in one slot.
+.several:
+        ld de,k_list
+.take:  push bc
+        push de
+        ld a,(de)
+        ld (k_entry),a
+        call cover_here
+        call take_rows
+        call nz,slot_merge
+        pop de
+        pop bc
+        inc de
+        djnz .take
+        ld a,(de)
+        ld (k_entry),a
+        push hl
+        ld hl,k_rem
+        ld de,k_sel
+        ld bc,8
+        ldir
+        pop hl
+        call rem_any
+        call nz,slot_merge
+        ld a,(k_nslots)
+        dec a
+        jr nz,.paint
+        ld a,(k_slots)          ; still a single colour
+        jp group_expand
+.paint: call slots_plain
+        jp nz,.painted
+        ; Every colour has black ink: paint all owned bits in the colour that
+        ; owns most rows, then switch the other colours' paper bits by XOR.
+        call pick_base
+        ld a,(de)
+        call group_attr
+        call expand_attr
+        push iy
+        ld de,k_slots
+        ld a,(k_nslots)
+        ld b,a
+        ld c,0
+.recolour:
+        push bc
+        push de
+        ld a,(k_base)
+        cp c
+        call nz,recolour_slot
+        pop de
+        ld a,e
+        add a,9
+        ld e,a
+        pop bc
+        inc c
+        djnz .recolour
+        pop iy
+        ret
+.painted:
+        ld de,k_slots
+        call slot_rows
+        push de
+        call paint_store
+        pop de
+        ld a,(k_nslots)
+        dec a
+        ld b,a
+.more:  push bc
+        call slot_rows
+        push de
+        call paint_rows
+        pop de
+        pop bc
+        djnz .more
+        ret
+.whole: ld e,a
+        ld d,high e_group
+        ld a,(de)
+group_expand:
+        call group_attr
+        jp expand_attr
+
+; Two figures in the cell (k_list: the newer, then the older). Paint every
+; owned bit in the colour that owns more rows, then XOR the other colour's
+; paper bits. NZ (nothing written) if either colour has coloured ink.
+pair_cell:
+        ld a,(k_list)
+        ld e,a
+        ld d,high e_group
+        ld a,(de)
+        ld (k_bgroup),a         ; the newer figure's group
+        ld c,a
+        ld a,(k_list+1)
+        ld e,a
+        ld a,(de)
+        ld b,a                  ; the older figure's group
+        cp c
+        jr nz,.colours
+        call group_attr         ; one colour after all
+        call expand_attr
+        xor a
+        ret
+.colours:
+        push bc
+        ld a,b
+        call ink_black
+        pop bc
+        ret nz
+        ld a,c
+        push bc
+        call ink_black
+        pop bc
+        ret nz
+        push bc
+        ld a,(k_list)
+        call cover_here         ; k_ptr: the newer figure's cover rows
+        pop bc
+        ; k_sel = owned bits the newer figure covers, k_rem = the older's.
+        push bc
+        push hl
+        ld bc,(k_ptr)
+        ld de,k_rem
+        xor a
+        ld (k_nnew),a           ; rows owned by the newer figure
+        ld (k_nold),a           ; rows owned by the older figure
+        DUP 8, row
+        ld a,(bc)
+        and (hl)
+        ld (k_sel+row),a
+        jr z,1F
+        ld a,(k_nnew)
+        inc a
+        ld (k_nnew),a
+1:      ld a,(bc)
+        cpl
+        and (hl)
+        ld (de),a
+        jr z,2F
+        ld a,(k_nold)
+        inc a
+        ld (k_nold),a
+2:      inc e
+        inc h
+        IF row < 7
+        add bc,4
+        ENDIF
+        EDUP
+        pop hl
+        pop bc
+        ; Paint in the colour with more rows; recolour the other's rows.
+        ld a,(k_nold)
+        ld d,a
+        ld a,(k_nnew)
+        cp d
+        jr c,.older
+        ld a,c                  ; base: the newer figure, recolour k_rem
+        ld (k_bgroup),a
+        push bc
+        call group_attr
+        call expand_attr
+        pop bc
+        ld a,b
+        ld de,k_rem
+        jr .recolour
+.older: ld a,b                  ; base: the older figure, recolour k_sel
+        ld (k_bgroup),a
+        push bc
+        call group_attr
+        call expand_attr
+        pop bc
+        ld a,c
+        ld de,k_sel
+.recolour:
+        push iy
+        call recolour_rows
+        pop iy
+        xor a
+        ret
+
+; A = group << 4. Z if its ink is black.
+ink_black:
+        swapnib
+        and 15
+        add a,low k_gink
+        ld e,a
+        ld d,high k_gink
+        ld a,(de)
+        cp 1
+        ret
+
+; Z if every slot's colour has black ink (all but a bolt).
+slots_plain:
+        push hl
+        ld hl,k_slots
+        ld a,(k_nslots)
+        ld b,a
+.slot:  ld a,(hl)
+        swapnib
+        and 15
+        add a,low k_gink
+        ld e,a
+        ld d,high k_gink
+        ld a,(de)
+        cp 1
+        jr nz,.done
+        ld a,l
+        add a,9
+        ld l,a
+        djnz .slot
+        xor a
+.done:  pop hl
+        ret
+
+; DE = the slot with the most owned rows; k_base = its index, k_bgroup its group.
+pick_base:
+        push hl
+        ld hl,k_slots
+        ld a,(k_nslots)
+        ld b,a
+        ld c,0
+        ld de,0
+.slot:  push hl
+        push bc
+        inc hl
+        ld b,8
+        ld c,0
+.row:   ld a,(hl)
+        or a
+        jr z,.zero
+        inc c
+.zero:  inc hl
+        djnz .row
+        ld a,c
+        pop bc
+        pop hl
+        cp d
+        jr c,.less
+        jr z,.less
+        ld d,a
+        ld e,c
+.less:  ld a,l
+        add a,9
+        ld l,a
+        inc c
+        djnz .slot
+        ld a,e
+        ld (k_base),a
+        ld l,a
+        add a,a
+        add a,a
+        add a,a
+        add a,l
+        add a,low k_slots
+        ld e,a
+        ld d,high k_slots
+        ld a,(de)
+        ld (k_bgroup),a
+        pop hl
+        ret
+
+; DE = a slot whose colour differs from the base: XOR its owned paper bits
+; from the base paper colour to its own. Uses IY.
+recolour_slot:
+        ld a,(de)
+        inc de
+; A = the group, DE = its eight rows.
+recolour_rows:
+        push de
+        pop iy
+        swapnib
+        and 15
+        add a,low k_gpaper
+        ld e,a
+        ld d,high k_gpaper
+        ld a,(de)
+        ld b,a
+        ld a,(k_bgroup)
+        swapnib
+        and 15
+        add a,low k_gpaper
+        ld e,a
+        ld a,(de)
+        xor b
+        ld (k_tp+1),a
+        ld b,a
+        swapnib
+        ld (k_tp+2),a
+        or b
+        ld (k_tp+3),a
+        xor a
+        ld (k_tp),a
+        push hl
+        ld d,high k_tp
+        DUP 8, row
+        ld a,(iy+row)
+        or a
+        jr z,1F
+        ld c,a
+        set 6,h
+        ld a,(hl)
+        res 6,h
+        cpl
+        and c
+        jr z,1F
+        ld c,a
+        DUP 4, nib
+        ld a,c
+        rlca
+        rlca
+        ld c,a
+        and 3
+        or low k_tp
+        ld e,a
+        ld a,(de)
+        xor (ix+row*8+nib)
+        ld (ix+row*8+nib),a
+        EDUP
+1:      inc h
+        EDUP
+        pop hl
+        ret
+
+; DE = a slot: copy its rows to k_sel, A = its attribute, DE = the next slot.
+slot_rows:
+        ld a,(de)
+        inc de
+        push hl
+        ex de,hl
+        ld de,k_sel
+        ld bc,8
+        ldir
+        ex de,hl
+        pop hl
+        call group_attr
+        ret
+
+; Entry A: map its strip page and point k_ptr at the cell's rows. NZ if the
+; figure has any pixel in this cell (its coloured piece is not empty).
+cover_here:
+        ld e,a
+        ld d,high e_page
+        ld a,(de)
+        nextreg $55,a
+        ld d,high e_low
+        ld a,(de)
+        ld c,a
+        ld d,high e_high
+        ld a,(de)
+        ld b,a
+        ld a,(k_offset)
+        add bc,a
+        ld (k_ptr),bc
+        set 3,b                 ; coloured piece directory at offset $800
+        ld a,(bc)
+        inc bc
+        ld e,a
+        ld a,(bc)
+        or e
+        ret
+
+; OR k_sel into the slot of entry k_entry's colour group (eight at most).
+slot_merge:
+        push hl
+        ld a,(k_entry)
+        ld e,a
+        ld d,high e_group
+        ld a,(de)
+        ld c,a
+        ld hl,k_slots
+        ld a,(k_nslots)
+        or a
+        jr z,.new
+        ld b,a
+.find:  ld a,(hl)
+        cp c
+        jr z,.found
+        ld de,9
+        add hl,de
+        djnz .find
+.new:   ld a,(k_nslots)
+        cp 8
+        jr nc,.found0           ; never reached: eight colours in one cell
+        inc a
+        ld (k_nslots),a
+        ld (hl),c
+        inc hl
+        ex de,hl
+        ld hl,k_sel
+        ld bc,8
+        ldir
+        pop hl
+        ret
+.found0:ld hl,k_slots
+.found: inc hl
+        ld de,k_sel
+        ld b,8
+.or:    ld a,(de)
+        or (hl)
+        ld (hl),a
+        inc de
+        inc hl
+        djnz .or
+        pop hl
+        ret
+
+; A = OR of the eight k_rem rows.
+rem_any:
+        push hl
+        ld hl,k_rem
+        xor a
+        DUP 8
+        or (hl)
+        inc l
+        EDUP
+        pop hl
+        or a
+        ret
+
+; After cover_here: for each row k_sel = k_rem AND cover and k_rem = k_rem
+; AND NOT cover. NZ if the figure owns any bit here.
+take_rows:
+        ld bc,(k_ptr)
+        push hl
+        ld hl,k_rem
+        ld e,0
+        DUP 8, row
+        ld a,(bc)
+        ld d,a
+        and (hl)
+        ld (k_sel+row),a
+        or e
+        ld e,a
+        ld a,d
+        cpl
+        and (hl)
+        ld (hl),a
+        inc l
+        IF row < 7
+        add bc,4
+        ENDIF
+        EDUP
+        pop hl
+        ld a,e
+        or a
+        ret
+
+; OR the k_sel bits of each row into the pattern in attribute A's colours.
+; paint_store clears the cell first. Both are only used where a bolt shares
+; a cell with another colour.
+paint_store:
+        push af
+        xor a
+        DUP 8, row
+        ld (ix+row*8),a
+        ld (ix+row*8+1),a
+        ld (ix+row*8+2),a
+        ld (ix+row*8+3),a
+        EDUP
+        inc a
+        ld (nonempty),a
+        pop af
+paint_rows:
+        ld d,a
+        swapnib
+        and 7
+        add a,34
+        nextreg $55,a
+        ld a,d
+        and 15
+        add a,a
+        add a,$a0
+        ld d,a
+        push hl
+        push ix
+        xor a
+        ld (k_row),a
+.row:   ld a,(k_row)
+        add a,low k_sel
+        ld e,a
+        push de
+        ld d,high k_sel
+        ld a,(de)
+        pop de
+        or a
+        jr z,.next
+        ld b,a
+        set 6,h
+        ld c,(hl)
+        res 6,h
+        ld a,c
+        swapnib
+        and 15
+        ld e,a
+        ld a,b
+        and $f0
+        or e
+        ld e,a
+        ld a,(de)
+        or (ix+0)
+        ld (ix+0),a
+        inc d
+        ld a,(de)
+        or (ix+1)
+        ld (ix+1),a
+        ld a,b
+        swapnib
+        and $f0
+        ld b,a
+        ld a,c
+        and 15
+        or b
+        ld e,a
+        ld a,(de)
+        or (ix+3)
+        ld (ix+3),a
+        dec d
+        ld a,(de)
+        or (ix+2)
+        ld (ix+2),a
+.next:  inc h
+        ld bc,8
+        add ix,bc
+        ld a,(k_row)
+        inc a
+        ld (k_row),a
+        cp 8
+        jr c,.row
+        pop ix
+        pop hl
+        ret
+kinds_end:
+        ASSERT kinds_end <= $e000

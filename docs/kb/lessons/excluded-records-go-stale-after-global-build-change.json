@@ -1,0 +1,31 @@
+{
+ "id": "lesson.excluded-records-go-stale-after-global-build-change",
+ "kind": "pitfall",
+ "claim": "Excluded or frozen records are not rebuilt by selftest --affected: after a change to every build (automap off, 2026-11-20) their recorded MD5s fail on correct code. Check with z80tonex.automap_off_undo, then restamp.",
+ "evidence": [
+  {
+   "game": "docs/MAINTAIN.md",
+   "text": "Rainbow Islands and Wally are excluded from every automatic check, so a merge that changes every output left their records one change behind.",
+   "quote": "are EXCLUDED from every automatic",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "sessions",
+   "text": "2026-12-01 audit: for all 9 Rainbow outputs automap_off_undo(rebuilt) equals the recorded MD5; first bad commit is PR #263 (529ed579, 19 bytes and the header PC).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "excluded",
+  "frozen",
+  "stale record",
+  "automap",
+  "selftest",
+  "affected",
+  "restamp"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

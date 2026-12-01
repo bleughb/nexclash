@@ -27,6 +27,12 @@
    "text": "Turrican II: the main block's 128K memory test writes 7FFD with interrupts off; the tape service and the installer map their RAM page into slot 1 as their first instruction (the alt ROM upper half holds the same code), checked in the simulator model and on JNext.",
    "quote": "Every hook entry maps its slot 1 page first",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/renegade_3.md",
+   "text": "Renegade III 1.1's pen pages in slot 1: a converter that mapped once per page passed every recording (the lockstep verifier never interrupts a hook); now each read maps the page, copies and checks a byte the ROM does not hold, retrying; a unit case injects the 7FFD writes.",
+   "quote": "The interrupt routine writes 7FFD every frame, putting the ROM back in slots 0-1",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

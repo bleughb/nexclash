@@ -1,0 +1,24 @@
+{
+ "id": "lesson.compare-hand-copied-routines",
+ "kind": "method",
+ "claim": "Compare the results of every hand-copied or translated routine with the original on real states. A plausible copy is not a proof.",
+ "evidence": [
+  {
+   "game": "games/inferno.md",
+   "text": "Compare every hand-copied asm routine's results with the original.",
+   "quote": "Compare every hand-copied asm routine's results with the original.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "hand copied",
+  "translated routine",
+  "compare original",
+  "differential",
+  "asm copy"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
