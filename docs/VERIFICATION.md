@@ -280,7 +280,7 @@ to dfend) and the limiter run path (jumps to dfst) changed.
 ## Rainbow Islands - 2026-10-11 objects on the tilemap
 RELEASE level. Changed: rainbow.py, rainbow_hooks.asm, rainbow_islands.json (hook hex, code blocks
 page2 0x1F10 / page3 0x0E60 / page4 0x0D60, symbols, new `objects` section); new
-nexclash/rainbow_objects.py. Same patch sites as before (no new ones).
+object catalogue tool (removed 2026-12). Same patch sites as before (no new ones).
 - `rainbow.nex` 7ac543fb51c7a3c4137778eeb3cdc175 - UNCHANGED, boot sim OK
 - `rainbow_sprites.nex` bffd9357d772e2df975ec5f40dc9e4cb - boot sim OK
 - rainbow.rzx: 7178 frames, 11865 pieces, 2215 commits; 26528 cell hooks (60853 25770 / 60839
@@ -429,7 +429,7 @@ layout table, replaces `stream_len`).
 
 ## Rainbow Islands - 2026-09-30 pattern cache
 Same command (RELEASE level). Changed: rainbow.py, rainbow_hooks.asm, rainbow_islands.json (hook
-hex + stream_len table); new nexclash/rainbow_catalogue.py.
+hex + stream_len table); new figure catalogue tool (removed 2026-12).
 - `rainbow.nex` 7ac543fb51c7a3c4137778eeb3cdc175 - UNCHANGED, boot sim OK
 - `rainbow_sprites.nex` 78b9ed99ab714ef77024f84558987441 - boot sim OK
 - rainbow.rzx: 11865 pieces, max 27/render, cache hits 67% - IDENTICAL
