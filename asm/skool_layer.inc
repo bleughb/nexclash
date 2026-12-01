@@ -56,9 +56,15 @@ l2c_on: add a,a
         cp c
         jr z,l2c_step
 l2c_whole:
-        ld a,c                          ; anywhere else: the whole window
-        ld (v_l2left),a
-        ld b,32
+        ld a,c                          ; anywhere else: the whole window, its school columns (a cut column is drawn
+        ld (v_l2left),a                 ; as the new column of the left step that uncovers it)
+        ld a,(v_cut)
+        ld b,a
+        add a,c
+        ld c,a                          ; the first map column shown
+        ld a,32
+        sub b
+        ld b,a                          ; the columns shown
 l2c_all: push bc
         ld a,c
         call l2_column
@@ -552,13 +558,15 @@ lc_s:   ld a,b
         and 31
         or 0x60
         ld d,a
-        ld c,8
-lc_x:   ld a,(hl)
-        ld (de),a
-        inc hl
-        inc e
-        dec c
-        jr nz,lc_x
+        ld c,8                          ; 8 LDIs: C 8 -> 0, B (the line) kept; E never carries (x <= 255)
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
+        ldi
         ld a,e
         sub 8
         ld e,a

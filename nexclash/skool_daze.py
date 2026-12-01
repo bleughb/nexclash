@@ -1221,6 +1221,21 @@ def unit_tests(patch, states):
             if kind2 == 'scroll left' and not fl and h.page[pg('v_cut')] != 2:
                 fl = ['cut columns not counted down']
             _case(c, '%s hook' % kind2, fl, i)
+    # the scroll-in: the whole window with cut columns, then left steps (each uncovers a column)
+    sc = [s for s in states if s[0] == 'scroll left']
+    if sc:
+        _, regs4, mem4 = sc[0]
+        h4 = Hooked(patch)
+        h4.page[pg('v_cut')] = 6
+        h4.page[pg('v_l2left')] = 0xFF
+        m4 = bytearray(mem4)
+        m4[g.leftcol] = min(m4[g.leftcol], g.mapw - 40)
+        for i in range(6):
+            fl, o4, pm, _, p0 = event(h4, m4, regs4, regs4[24] + 3)
+            if not fl:
+                fl = check_layer2(h4, o4, collections.Counter())
+            _case(c, 'Layer 2 scroll-in, cut columns', fl, 'step %d, v_cut %d' % (i, h4.sym('v_cut')))
+            m4 = bytearray(o4)
     # the ring: the whole window redrawn at the map's edges and across the ring's wrap, then one step each way
     h2 = Hooked(patch)
     for i, lc in enumerate((0, 1, 31, 32, 33, g.mapw - 33, g.mapw - 32)):
