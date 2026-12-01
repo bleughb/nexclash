@@ -22,7 +22,7 @@ from .hooklib import CMP_R
 
 RECORD = 'skool_daze'
 PAGE = 24                       # hook page: MMU slot 1 (bank 12, first half) for the whole game
-LAYER_ORG = 0x3000              # the painted school's code in the hook page
+LAYER_ORG = 0x2800              # the painted school's code in the hook page
 SCHCOLS = 6                     # painted school columns a store page
 SLOT3 = 11                      # the 48K page at 0x6000; the frame table is page 25, frames from page 26
 HOOK_ORG = 0x386E
@@ -54,6 +54,17 @@ class Game:
             setattr(self, k, v)
         self.refresh_sites = tuple(t['refresh_sites'])
         self.teachers = tuple(t['teachers'])
+
+    def writer(self, name):
+        return int(self.writers[name], 16)
+
+
+# The writers the build hooks: (profile name, original bytes, CALL or JP, hook). JP: the hook runs the original's
+# first instructions then the rest of it; CALL (the shield): the hook does the three replaced instructions.
+WRITERS = (('block', b'\xD5\x01\x08', 0xC3, 'e_blk'), ('bubble', b'\x3A\x00\x7F', 0xC3, 'e_bub'),
+           ('unbubble', b'\xE5\xCD\xD2', 0xC3, 'e_unb'), ('flash_clear', b'\x21\x00\x5A', 0xC3, 'e_fcl'),
+           ('shield', b'\x12\x77\x78', 0xCD, 'e_shl'), ('flash_set', b'\xCB\xFE\xC9', 0xC3, 'e_fst'),
+           ('mark', b'\x3A\x00\x7F', 0xC3, 'e_drt'))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -344,6 +355,8 @@ class SkoolPatch:
             self.sites.append((a, bytes([op]) + g.refresh.to_bytes(2, 'little'), call(op, 'e_ref')))
         self.sites.append((g.scroll_r_site, bytes([0xCD]) + g.scroll_r.to_bytes(2, 'little'), call(0xCD, 'e_sr')))
         self.sites.append((g.scroll_l_site, bytes([0xCD]) + g.scroll_l.to_bytes(2, 'little'), call(0xCD, 'e_sl')))
+        for addr, old, op, sym in WRITERS:          # the game's writers over the school (games/skool_daze.md)
+            self.sites.append((g.writer(addr), old, call(op, sym)))
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -393,8 +406,12 @@ TAIL_ADDR = 0x5E58              # never read in the whole recording, the RNG wal
 
 
 # ---------------------------------------------------------------------------------------------
-# Next-side state (sprite attributes, pattern RAM, NextRegs) seen by the hook simulator
+# Next-side state (sprite attributes, pattern RAM, palettes, clip windows, NextRegs) seen by the hook simulator
 # ---------------------------------------------------------------------------------------------
+
+GAME_PAGE = {3: SLOT3, 4: 4, 5: 5}      # the 48K pages at 0x6000, 0x8000, 0xA000 (MMU slots 3, 4, 5)
+_PALS = ('ula', 'l2', 'spr', 'tm', 'ula2', 'l22', 'spr2', 'tm2')
+
 
 class NextState:
     def __init__(self):
@@ -403,8 +420,13 @@ class NextState:
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(16384)
         self.patp = 0
-        self.clip = [0, 255, 0, 191]
+        self.clip = [0, 255, 0, 191]            # sprites (NR 0x19)
         self.clipi = 0
+        self.l2clip = [0, 255, 0, 191]          # Layer 2 (NR 0x18)
+        self.l2clipi = 0
+        self.pal = {n: [0] * 256 for n in _PALS}  # 9-bit RRRGGGBBB
+        self.pali = 0
+        self.palfirst = None
         self.other = []
 
     def nextreg(self, reg, val):
@@ -414,10 +436,25 @@ class NextState:
         elif reg == 0x1C:
             if val & 2:
                 self.clipi = 0
+            if val & 1:
+                self.l2clipi = 0
         elif reg == 0x19:
             self.clip[self.clipi & 3] = val
             self.clipi += 1
-        elif reg not in (0x34, 7):
+        elif reg == 0x18:
+            self.l2clip[self.l2clipi & 3] = val
+            self.l2clipi += 1
+        elif reg == 0x40:
+            self.pali, self.palfirst = val, None
+        elif reg == 0x44:
+            if self.palfirst is None:
+                self.palfirst = val
+            else:
+                self.pal[_PALS[(self.nr.get(0x43, 0) >> 4) & 7]][self.pali] = self.palfirst << 1 | (val & 1)
+                self.palfirst = None
+                if not self.nr.get(0x43, 0) & 0x80:
+                    self.pali = (self.pali + 1) & 255
+        elif reg not in (0x34, 7, 0x43, 0x12, 0x14, 0x15, 0x16, 0x17, 0x4B, 0x53, 0x54, 0x55, 0x69, 0x70):
             self.other.append(('nextreg', reg, val))
 
     def port(self, port, val):
@@ -435,7 +472,7 @@ class NextState:
         return bool(self.attr[i][3] & 0x80)
 
     def sprite(self, i):
-        """(X, Y, palette offset, pattern bytes) of a shown 4-bit sprite, else None."""
+        """(X, Y, palette offset, 4-bit?, pattern bytes) of a shown sprite, else None."""
         a0, a1, a2, a3, a4 = self.attr[i]
         if not a3 & 0x80:
             return None
@@ -480,69 +517,130 @@ def _sim():
     return _SIM[0]
 
 
-def expected_sprites(g, get, v_cut, banks):
-    """{sprite: None (hidden) or (X, Y, palette offset, True, 128 pattern bytes)} the commit must leave."""
-    out = {}
-    for k in range(g.nchar):
-        p = (g.char0 + k) * 256
-        dx = (get(p + 0x62) - get(g.leftcol) + 2) & 255
-        dy = (get(p + 0x61) - (g.row0 - 3)) & 255
-        if v_cut >= 32 or dx >= 34 or dy >= 24:
-            for j in range(4):
-                out[4 * k + j] = None
-            continue
-        pats = patterns(g, get, k, get(p + 0x60))
-        X, Y = dx * 8 + 16, dy * 8 + 8
-        for j in range(4):
-            out[4 * k + j] = (X + 16 * (j & 1), Y + 16 * (j >> 1), banks[k], True, pats[128 * j:128 * j + 128])
-    return out
+def nine(c):
+    from . import skool_paint as sp
+    return sp.nine9(c)
 
 
 class Hooked:
     """The patched machine's persistent side: the hook page (RAM at 0x2000-0x3FFF), the alt ROM below it, the
-    patched site bytes, the Next state."""
+    patched site bytes, the build's pages (data pages read-only, Layer 2 written), MMU slots 3-5, the Next state
+    (from the build's start-up code, run here), and the patched screen (the ULA with characters left out)."""
 
     def __init__(self, patch):
+        import numpy
         from .build import rom48
+        from . import skool_paint as sp
         self.patch = patch
+        g = patch.g
         self.page = bytearray(patch.page)
         self.rom = rom48()[:0x2000]
         self.psite = {a + i: v for a, old, new in patch.sites for i, v in enumerate(new)}
         self.ns = NextState()
-        self.pages = {}                         # Next 8K pages the build adds (the hook page, the frame store)
+        self.pages = {}
         for bank, data in patch.extra_banks.items():
-            self.pages[2 * bank], self.pages[2 * bank + 1] = data[:8192], data[8192:]
-        self.mmu3 = SLOT3
+            self.pages[2 * bank], self.pages[2 * bank + 1] = bytearray(data[:8192]), bytearray(data[8192:])
+        self.pages.pop(PAGE, None)                  # the hook page is slot 1's, self.page
+        self.fixed = {pg: bytes(d) for pg, d in self.pages.items()}
+        for pg in range(L2PAGE, L2PAGE + 6):
+            self.pages[pg] = bytearray(8192)
+        self.slot = dict(GAME_PAGE)
+        self.saved = {}
+        self.bad_pages = []
+        self.shadow = None                          # the patched screen 0x4000-0x5AFF (numpy uint8)
+        self.oprev = None                           # the original's at the end of the last event
+        self.outside = self.outside_char = 0
+        self._pose, self._spr = {}, {}
+        b0, n = int(g.save_buf[0], 16), g.save_buf[1]
+        self.buf = range(b0, b0 + n)                # the game's save of the screen under the lines box
+        self.pbuf, self.obuf = {}, {}               # its bytes the patched build holds otherwise (from its screen)
+        # what the painting depicts (REF), the painting as Layer 2 indices: the verifier's own copies
+        R, W = g.rows, g.mapw
+        self.ref_pix = numpy.zeros((R, W, 8), numpy.uint8)
+        self.ref_attr = numpy.zeros((R, W), numpy.uint8)
+        for (r, c), (lines, a) in patch.refcells.items():
+            self.ref_pix[r, c] = list(lines)
+            self.ref_attr[r, c] = a
+        self.school = sp.school_image(patch.painting.school, R, W)
+        self.pixidx = numpy.array([[[((row & 0x18) << 8) | ((row & 7) << 5) | c | (n << 8) for n in range(8)]
+                                    for c in range(32)] for row in range(R)])
+        self.setup()
+
+    def setup(self):
+        """The stub's call of the build's start-up code (palettes, Layer 2 and sprite registers)."""
+        from .z80n import install
+        p = self.patch
+        m = bytearray(65536)
+        m[p.setup_call:p.setup_call + len(p.stub_extra)] = p.stub_extra
+        m[0xFEFE], m[0xFEFF] = 0xF0, 0xFF
+        sim = _sim()(m, {})
+        sim.registers[12], sim.registers[24] = 0xFEFE, p.setup_call
+        install(sim, self.ns.nextreg)
+        sim.set_tracer(_Ports(self.ns))
+        if not _run(sim, 0xFFF0):
+            raise ValueError('the start-up code did not return')
 
     def mmu(self, mem):
-        """NextReg handler for the patched simulator: MMU slot 3 (0x6000-0x7FFF) shows the page written."""
+        """NextReg handler for the patched simulator: MMU slots 3-5 show the page written; a page mapped out is
+        kept (Layer 2) or must be unchanged (the build's data pages)."""
         def nr(reg, val):
             self.ns.nextreg(reg, val)
-            if reg == 0x53:
-                if self.mmu3 == SLOT3 and val != SLOT3:
-                    self.game3 = bytes(mem[0x6000:0x8000])
-                if val == SLOT3:
-                    if self.mmu3 != SLOT3:
-                        mem[0x6000:0x8000] = self.game3
-                elif val in self.pages:
-                    mem[0x6000:0x8000] = self.pages[val]
+            if reg in (0x53, 0x54, 0x55):
+                s = reg - 0x50
+                lo = s * 0x2000
+                cur = self.slot[s]
+                if cur == GAME_PAGE[s]:
+                    self.saved[s] = bytes(mem[lo:lo + 0x2000])
                 else:
-                    raise ValueError('MMU 3 set to page %d, not one of the build' % val)
-                self.mmu3 = val
+                    d = bytes(mem[lo:lo + 0x2000])
+                    if cur in self.fixed and d != self.fixed[cur]:
+                        self.bad_pages.append(cur)
+                    self.pages[cur][:] = d
+                if val == GAME_PAGE[s]:
+                    mem[lo:lo + 0x2000] = self.saved[s]
+                elif val in self.pages:
+                    mem[lo:lo + 0x2000] = self.pages[val]
+                else:
+                    raise ValueError('MMU slot %d set to page %d, not one of the build' % (s, val))
+                self.slot[s] = val
         return nr
 
     def memory(self, mem):
+        """The patched machine at an event: the original's memory, the hook page, the patched sites, and the
+        patched screen: what the hooks left, plus every byte the game wrote since outside the hooks (the same
+        writes in both builds)."""
+        import numpy
         m = bytearray(mem)
         m[0:0x2000] = self.rom
         m[0x2000:0x4000] = self.page
         for a, v in self.psite.items():
             m[a] = v
+        cur = numpy.frombuffer(bytes(mem[0x4000:0x5B00]), numpy.uint8)
+        if self.shadow is None:
+            self.shadow = cur.copy()
+        else:
+            ch = cur != self.oprev
+            if ch.any():
+                self.outside += int(ch.sum())
+                self.outside_char += int((ch & (self.oprev != self.shadow)).sum())
+                self.shadow[ch] = cur[ch]
+        m[0x4000:0x5B00] = self.shadow.tobytes()
+        for a, v in list(self.pbuf.items()):
+            if mem[a] == self.obuf[a]:
+                m[a] = v
+            else:                                   # the game wrote it since: the same write in both builds
+                del self.pbuf[a]
         return m
+
+    def sym(self, name, n=1):
+        a = self.patch.syms[name] - 0x2000
+        return self.page[a] if n == 1 else bytes(self.page[a:a + n])
 
 
 def event(h, mem, regs, stop, tag='o'):
     """Original and patched code from the same state (mem: 64K of the original, regs) to `stop`.
-    -> (failures, original memory after, patched memory after, patched T minus original T)."""
+    -> (failures, original memory after, patched memory after, patched T minus original T, patched screen before)."""
+    import numpy
     from .simpool import machine
     from .z80n import install
     Sim = _sim()
@@ -550,8 +648,9 @@ def event(h, mem, regs, stop, tag='o'):
     o = bytearray(mem)
     so = machine(Sim, o, list(regs), 'sd-o')
     if not _run(so, stop):
-        return ['original did not reach %04X' % stop], o, o, 0
+        return ['original did not reach %04X' % stop], o, o, 0, (b'', {})
     p = h.memory(mem)
+    p0 = (bytes(p[0x4000:0x5B00]), {a: p[a] for a in h.buf})
     sp = machine(Sim, p, list(regs), 'sd-p')
     install(sp, h.mmu(sp.memory))
     sp.set_tracer(_Ports(h.ns))
@@ -567,80 +666,189 @@ def event(h, mem, regs, stop, tag='o'):
     try:
         reached = _run(sp, stop, check=check)
     except Exception as x:                      # a broken hook running away (a negative control)
-        return ['hook crashed: %s' % str(x)[:80]], o, p, 0
+        return ['hook crashed: %s' % str(x)[:80]], o, p, 0, p0
     if not reached:
-        return ['hook did not reach %04X' % stop], o, p, 0
+        return ['hook did not reach %04X' % stop], o, p, 0, p0
     for i in CMP:
         if so.registers[i] != sp.registers[i]:
             fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
     if h.ns.nr.get(7, 0) != speed:
         fl.append('speed not restored: entered at %d, left at %d' % (speed, h.ns.nr.get(7, 0)))
-    if h.mmu3 != SLOT3:
-        fl.append('MMU slot 3 left at page %d' % h.mmu3)
+    for s, pg in GAME_PAGE.items():
+        if h.slot[s] != pg:
+            fl.append('MMU slot %d left at page %d' % (s, h.slot[s]))
+            h.mmu(sp.memory)(0x50 + s, pg)
+    if h.bad_pages:
+        fl.append('hook wrote the build\'s data page %d' % h.bad_pages[0])
+        h.bad_pages = []
     if sp0 - low[0] > 40:
         fl.append('hook stack %d bytes deep' % (sp0 - low[0]))
     if p[0:0x2000] != h.rom:
         fl.append('hook wrote the ROM')
     ps = h.patch.syms
     if p[0x2000:ps['hooks_end']] != h.page[:ps['hooks_end'] - 0x2000]:
-        fl.append('hook code or ROM bytes in the page changed')
+        changed = [a for a in range(0x2000, ps['hooks_end']) if p[a] != h.page[a - 0x2000]]
+        code = [a for a in changed if not (ps['v_scen'] <= a < ps['layer_end'])]
+        if code:
+            fl.append('hook code or ROM bytes in the page changed (%04X)' % code[0])
     h.page[:] = p[0x2000:0x4000]
-    return fl, o, p, sp.registers[25] - so.registers[25]
+    h.shadow = numpy.frombuffer(bytes(p[0x4000:0x5B00]), numpy.uint8).copy()
+    h.oprev = numpy.frombuffer(bytes(o[0x4000:0x5B00]), numpy.uint8).copy()
+    for a in h.buf:
+        if p[a] != o[a]:
+            h.pbuf[a], h.obuf[a] = p[a], o[a]
+        else:
+            h.pbuf.pop(a, None)
+    return fl, o, p, sp.registers[25] - so.registers[25], p0
 
 
-def compare_memory(h, mem, o, p, regs, c):
+def compare_memory(h, mem, o, p, p0, regs, c, scroll=False, save=False, block=False):
     """Game memory after both runs: equal, except the composer's scratch, the dead stack and screen bytes where
-    the patch left a character out of a composed cell. -> failures."""
+    the patch left a character out of a composed cell. Screen bytes neither run wrote are not compared (where a
+    character stands the two screens differ from before). -> failures."""
+    import numpy
     g = h.patch.g
     fl = []
     sp0 = regs[12]
     get = o.__getitem__
+    so = numpy.frombuffer(bytes(o[0x4000:0x5B00]), numpy.uint8)
+    spt = numpy.frombuffer(bytes(p[0x4000:0x5B00]), numpy.uint8)
+    sm = numpy.frombuffer(bytes(mem[0x4000:0x5B00]), numpy.uint8)
+    s0 = numpy.frombuffer(p0[0], numpy.uint8)
+    cells = {}
+    back = {}                                       # the block routine putting the save back: screen -> buffer
+    hl, de = regs[6] * 256 + regs[7], regs[4] * 256 + regs[5]
+    if block and hl == h.buf[0] and 0x5800 <= de < 0x5B00:
+        for r in range(3):
+            for x in range(8):
+                back[de + 32 * r + x] = hl + 8 * r + x
+        px = 0x4000 + ((de - 0x5800) & 0x300) * 8 + ((de - 0x5800) & 0xFF)
+        for r in range(3):
+            row = px + 32 * r
+            if (px & 0xFF) + 32 * r > 0xFF:
+                row = px + 0x800 - 256 + 32 * r
+            for n in range(8):
+                for x in range(8):
+                    back[row + 256 * n + x] = hl + 24 + 64 * r + 8 * n + x
+    for i in numpy.nonzero(((so != sm) | (spt != s0)) & (so != spt))[0]:
+        a = 0x4000 + int(i)
+        vo, vp = o[a], p[a]
+        if a < 0x5800:
+            rel = a - 0x4000
+            row = ((rel >> 8) & 0x18) | ((rel >> 5) & 7)
+            col, n = rel & 31, (rel >> 8) & 7
+            if row < g.rows:
+                D, E = g.row0 + row, get(g.leftcol) + col
+                if (D, E) not in cells:
+                    cells[(D, E)] = (compose_cell(g, get, D, E), bg_cell(g, get, D, E))
+                cc, bb = cells[(D, E)]
+                if vo == cc[n] and vp == bb[n]:
+                    c['screen bytes with a character left out'] += 1
+                    continue
+        src = back.get(a)
+        if src is not None and vo == mem[src] and vp == p0[1][src]:
+            c['screen bytes the save put back (characters left out)'] += 1
+            continue
+        if scroll and any(0 <= (a & 31) + d < 32 and vo == mem[a + d] and vp == p0[0][a + d - 0x4000] for d in (-1, 1)):
+            c['screen bytes a scroll step moved (a difference from before)'] += 1
+            continue
+        fl.append('memory %04X: original %02X, patched %02X' % (a, vo, vp))
+        if len(fl) > 3:
+            return fl
     scratch = range(g.scratch[0], g.scratch[0] + g.scratch[1])
     psite = h.psite
-    for base in range(0x4000, 0x10000, 256):
+    for base in range(0x5B00, 0x10000, 256):
         if o[base:base + 256] == p[base:base + 256]:
             continue
-        for a in range(base, base + 256):
+        for a in range(base, min(base + 256, 0x10000)):
             vo, vp = o[a], p[a]
-            if vo == vp or a in psite:
+            if vo == vp or a in psite or a in scratch or sp0 - 48 <= a < sp0:
                 continue
-            if a in scratch:
+            if a in h.buf and (save or (vo == mem[a] and vp == p0[1][a])):
+                c['save-buffer bytes from the patched screen (characters left out)'] += 1
                 continue
-            if sp0 - 48 <= a < sp0:
-                continue
-            if a < 0x5800:
-                rel = a - 0x4000
-                row = ((rel >> 8) & 0x18) | ((rel >> 5) & 7)
-                col, n = rel & 31, (rel >> 8) & 7
-                if row < g.rows:
-                    D, E = g.row0 + row, get(g.leftcol) + col
-                    if vo == compose_cell(g, get, D, E)[n] and vp == bg_cell(g, get, D, E)[n]:
-                        c['screen bytes with a character left out'] += 1
-                        continue
             fl.append('memory %04X: original %02X, patched %02X' % (a, vo, vp))
             if len(fl) > 3:
                 return fl
     return fl
 
 
+def pose_nine(h, get, k, state):
+    """His pose for character k in this state at the game's position, independent of the build's frame store:
+    32 rows x 24 9-bit colours (None: clear) -> (grid, painted?). A frame no painting covers: the game's shape,
+    ink and edge black, paper the character's second colour (what the build shows then)."""
+    from . import skool_paint as sp
+    g, pt = h.patch.g, h.patch.painting
+    gfx = gfx_page(g, k)
+    kind = kind_of(h.patch.prof, k)
+    key = (gfx, state, kind)
+    if key not in h._pose:
+        px = frame_pixels(get, g.ttab, gfx, state)
+        fk, mirrored = frame_key(px)
+        pose = pt.poses.get(fk)
+        if pose is None:
+            pal = pt.palettes[kind]
+            ink, paper = nine(pal[0]), nine(pal[1] if len(pal) > 1 else pal[0])
+            grid = tuple(tuple(None if v == 0 else paper if v == 2 else ink for v in row) for row in px)
+            h._pose[key] = (grid, False)
+        else:
+            grid = sp.pose_grid(pose, mirrored)
+            h._pose[key] = (tuple(tuple(None if v is None else nine(v) for v in row) for row in grid), True)
+    return h._pose[key]
+
+
+def sprite_nine(h, pat, off):
+    """A 4-bit sprite's 16 x 16 pixels as the Next shows them: 9-bit colours from the sprite palette, None clear."""
+    key = (pat, off)
+    if key not in h._spr:
+        pal = h.ns.pal['spr']
+        tr = h.ns.nr.get(0x4B, 0xE3) & 15
+        out = []
+        for y in range(16):
+            for x in range(16):
+                b = pat[y * 8 + (x >> 1)]
+                v = b >> 4 if not x & 1 else b & 15
+                out.append(None if v == tr else pal[off + v])
+        h._spr[key] = tuple(out)
+    return h._spr[key]
+
+
 def check_sprites(h, mem, c):
+    """Each character: four sprites at the game's position whose pixels, through the sprite palette, are his
+    painted pose for the character's frame (colour and shape: every pixel, clear ones included)."""
     g = h.patch.g
     get = mem.__getitem__
-    ps = h.patch.syms
-    v_cut = h.page[ps['v_cut'] - 0x2000]
-    banks = bytes(h.page[ps['v_pal'] - 0x2000:ps['v_pal'] - 0x2000 + g.nchar])
-    want = expected_sprites(g, get, v_cut, banks)
+    v_cut = h.sym('v_cut')
     fl = []
-    for i, w in want.items():
-        got = h.ns.sprite(i)
-        if w is None:
-            if got is not None:
-                fl.append('sprite %d shown, character hidden' % i)
-        elif got is None:
-            fl.append('sprite %d hidden, character shown' % i)
-        elif tuple(got[:4]) != tuple(w[:4]) or got[4] != w[4]:
-            fl.append('sprite %d: %s, expected %s%s' % (i, got[:4], w[:4], '' if got[4] == w[4] else ' (pattern)'))
-        else:
+    for k in range(g.nchar):
+        p = (g.char0 + k) * 256
+        dx = (get(p + 0x62) - get(g.leftcol) + 2) & 255
+        dy = (get(p + 0x61) - (g.row0 - 3)) & 255
+        shown = not (v_cut >= 32 or dx >= 34 or dy >= 24)
+        X, Y = dx * 8 + 16, dy * 8 + 8
+        if shown:
+            grid, painted = pose_nine(h, get, k, get(p + 0x60))
+            c['sprites of a painted pose' if painted else 'sprites of a frame he did not paint'] += 4
+        for j in range(4):
+            i = 4 * k + j
+            got = h.ns.sprite(i)
+            if not shown:
+                if got is not None:
+                    fl.append('sprite %d shown, character hidden' % i)
+                continue
+            if got is None:
+                fl.append('sprite %d hidden, character shown' % i)
+                continue
+            if (got[0], got[1], got[3]) != (X + 16 * (j & 1), Y + 16 * (j >> 1), True):
+                fl.append('sprite %d at %s, expected %s' % (i, got[:2], (X + 16 * (j & 1), Y + 16 * (j >> 1))))
+                continue
+            pix = sprite_nine(h, got[4], got[2])
+            r0, c0 = 16 * (j >> 1), 16 * (j & 1)
+            want = tuple(grid[r0 + y][c0 + x] if c0 + x < 24 else None for y in range(16) for x in range(16))
+            if pix != want:
+                bad = sum(1 for a, b in zip(pix, want) if a != b)
+                fl.append('sprite %d (character %d): %d of 256 pixels not his painted pose' % (i, k, bad))
+                continue
             c['sprites checked'] += 1
         if len(fl) > 3:
             break
@@ -653,70 +861,142 @@ def check_sprites(h, mem, c):
     return fl
 
 
-def screen_check(h, mem, c):
-    """End to end: the original's screen = background model + the sprite layer the Next state shows, in every
-    play-area cell the composer drew (cells it did not draw - speech bubbles, text - are counted)."""
+def layer2_expected(h, mem, screen):
+    """What Layer 2 must hold over the play area for the patched screen (skool_paint.layer2_expected, the rule):
+    the map's speech-bubble tiles (own_tile and up) are the game's own drawing."""
+    import numpy
+    from . import skool_paint as sp
     g = h.patch.g
-    get = mem.__getitem__
-    W, H = 256, 8 * g.rows
-    lay = [bytearray(W) for _ in range(H)]
-    for i in range(4 * g.nchar):
-        s = h.ns.sprite(i)
-        if s is None:
-            continue
-        X, Y, _, _, pat = s
-        for yy in range(16):
-            y = Y - 32 + yy
-            if not 0 <= y < H:
-                continue
-            for xx in range(16):
-                x = X - 32 + xx
-                if 0 <= x < W and x >= h.ns.clip[0]:
-                    b = pat[yy * 8 + (xx >> 1)]
-                    v = b >> 4 if not xx & 1 else b & 15
-                    if v:
-                        lay[y][x] = v
-    left = get(g.leftcol)
-    bad = 0
-    for row in range(g.rows):
-        for col in range(32):
-            D, E = g.row0 + row, left + col
-            got = [get(scr(row, col, n)) for n in range(8)]
-            if got != compose_cell(g, get, D, E):
-                c['screen cells not the composer\'s (bubbles, text)'] += 1
-                continue
-            bg = bg_cell(g, get, D, E)
-            for n in range(8):
-                y = row * 8 + n
-                for bit in range(8):
-                    v = lay[y][col * 8 + bit]
-                    want = 1 if v == 1 else 0 if v in (2, 3) else bg[n] >> (7 - bit) & 1
-                    if (got[n] >> (7 - bit) & 1) != want:
-                        bad += 1
-            c['screen cells compared'] += 1
-    return ['screen != background + sprites in %d pixels' % bad] if bad else []
+    R, left = g.rows, mem[g.leftcol]
+    tiles = numpy.array([[mem[(g.row0 + r) * 256 + left + c] for c in range(32)] for r in range(R)])
+    return sp.layer2_expected(h.school, h.ref_pix, h.ref_attr, left, screen[h.pixidx],
+                              screen[0x1800:0x1800 + R * 32].reshape(R, 32), tiles >= g.own_tile)
+
+
+def check_layer2(h, mem, c, refresh=False):
+    """Layer 2 against layer2_expected for the patched screen at the game's LEFTCOL: every cell right of the cut
+    columns; the X scroll, the clip window and Layer 2 on (only once a column shows school). Cells waiting for
+    the game's next refresh (a bubble taken down) may still be see-through: the game's own drawing shows there,
+    as in the original."""
+    import numpy
+    g = h.patch.g
+    R = g.rows
+    v_cut = h.sym('v_cut')
+    nr = h.ns.nr
+    if v_cut >= 32:
+        return ['Layer 2 on with no school column'] if nr.get(0x69, 0) & 0x80 else []
+    left = mem[g.leftcol]
+    fl = []
+    if not nr.get(0x69, 0) & 0x80:
+        fl.append('Layer 2 off with %d school columns' % (32 - v_cut))
+    if nr.get(0x16, 0) != (left & 31) * 8 or nr.get(0x12) != L2PAGE // 2:
+        fl.append('Layer 2 scroll %d / bank %s for LEFTCOL %d' % (nr.get(0x16, 0), nr.get(0x12), left))
+    if h.ns.l2clip != [v_cut * 8, 255, 0, R * 8 - 1]:
+        fl.append('Layer 2 clip %s with %d cut columns' % (h.ns.l2clip, v_cut))
+    if refresh and h.sym('v_npend'):
+        fl.append('%d rectangles still waiting after the refresh' % h.sym('v_npend'))
+    exp, mode = layer2_expected(h, mem, h.shadow)
+    lay2 = numpy.frombuffer(b''.join(bytes(h.pages[L2PAGE + i]) for i in range(6)), numpy.uint8).reshape(192, 256)
+    got = numpy.roll(lay2[:R * 8], -nr.get(0x16, 0), axis=1)
+    badpx = (got != exp).reshape(R, 8, 32, 8).any(axis=(1, 3))
+    badpx[:, :v_cut] = False
+    if badpx.any():
+        clear = (got == 0).reshape(R, 8, 32, 8).all(axis=(1, 3))
+        pend = numpy.zeros((R, 32), bool)
+        n = h.sym('v_npend')
+        pl = h.sym('v_pend', 4 * 8)
+        for e in range(min(n, 8)):
+            r0, mc, nr_, nc = pl[4 * e:4 * e + 4]
+            for r in range(r0, min(r0 + nr_, R)):
+                for mcol in range(mc, mc + nc):
+                    if 0 <= mcol - left < 32:
+                        pend[r, mcol - left] = True
+        waiting = badpx & pend & clear
+        c['cells waiting for the refresh (see-through)'] += int(waiting.sum())
+        badpx &= ~waiting
+    if badpx.any():
+        rr, cc = numpy.nonzero(badpx)
+        r0, c0 = int(rr[0]), int(cc[0])
+        cell = lambda a: bytes(a[r0 * 8:r0 * 8 + 8, c0 * 8:c0 * 8 + 8].ravel()).hex()
+        fl.append('Layer 2 differs in %d cells, first (row %d, column %d, mode %d; screen %s attr %02X, REF %s %02X; '
+                  'Layer 2 %s, expected %s)' % (
+                      len(rr), r0, c0, mode[r0, c0], bytes(h.shadow[h.pixidx[r0, c0]]).hex(),
+                      h.shadow[0x1800 + r0 * 32 + c0], bytes(h.ref_pix[r0, left + c0]).hex(),
+                      h.ref_attr[r0, left + c0], cell(got)[:32], cell(exp)[:32]))
+    c['layer 2 checks'] += 1
+    vis = numpy.zeros((R, 32), bool)
+    vis[:, v_cut:] = True
+    for m, name in ((0, 'his painting'), (1, 'his painting with the game\'s pixels'), (2, 'see-through')):
+        c['layer 2 cells: %s' % name] += int(((mode == m) & vis).sum())
+    return fl
+
+
+def check_palettes(h):
+    """The start-up's palettes: Layer 2 = see-through, his school's colours, the Spectrum's 16; the global
+    transparency no colour of his uses; sprite banks = each kind's colours from his sheets."""
+    from . import skool_paint as sp
+    pt, ns, fl = h.patch.painting, h.ns, []
+    l2 = ns.pal['l2']
+    want = [nine(c) for c in sp.layer2_palette(pt.school_cols, pt.transp[1])]
+    if l2 != want:
+        fl.append('Layer 2 palette differs from his school\'s colours at %d' % next(i for i in range(256) if l2[i] != want[i]))
+    t = ns.nr.get(0x14)
+    if l2[0] >> 1 != t or any(l2[i] >> 1 == t for i in range(1, 1 + len(pt.school_cols))):
+        fl.append('global transparency %02X: index 0 not see-through or a painted colour is' % (t or 0))
+    kinds = list(h.patch.prof['kinds'])
+    for b, name in enumerate(kinds):
+        pal = pt.palettes[name]
+        if ns.pal['spr'][16 * b + 1:16 * b + 1 + len(pal)] != [nine(c) for c in pal]:
+            fl.append('sprite bank %d (%s) is not his colours' % (b, name))
+    return fl
 
 
 # ---------------------------------------------------------------------------------------------
 # Verify: the C replay of the original; an event at every site
 # ---------------------------------------------------------------------------------------------
 
+COMMITS = ('refresh', 'scroll right', 'scroll left')
+
+
+def site_kinds(g):
+    """{site: (kind, stop rule)}: 'call' stops at the site + 3, 'ret' at the return address on the stack."""
+    kinds = {a: ('refresh', None) for a in g.refresh_sites}
+    kinds[g.scroll_r_site] = ('scroll right', 'call')
+    kinds[g.scroll_l_site] = ('scroll left', 'call')
+    for name, old, op, sym in WRITERS:
+        kinds[g.writer(name)] = (name, 'call' if op == 0xCD else 'ret')
+    kinds[int(g.save_screen, 16)] = ('save', 'ret')     # not patched: traced so the patched save holds its screen
+    return kinds
+
+
+def stop_of(mem, regs, rule):
+    pc = regs[24]
+    if rule == 'call' or (rule is None and mem[pc] == 0xCD):
+        return pc + 3
+    return mem[regs[12]] | mem[regs[12] + 1] << 8
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50):
+    """The whole recording: at every refresh, scroll step and writer the original and the patched code from the
+    same state: registers with R, memory (the screen with characters left out), then after a commit his painted
+    poses as the sprites, and after every event Layer 2 against the rule for the patched screen."""
     from . import rzx
     g = patch.g
     c = collections.Counter()
     ex = collections.defaultdict(list)
     h = Hooked(patch)
-    kinds = {a: 'refresh' for a in g.refresh_sites}
-    kinds[g.scroll_r_site] = 'scroll right'
-    kinds[g.scroll_l_site] = 'scroll left'
+    kinds = site_kinds(g)
     states = []
     frame = [0]
+    want_next, last_commit = [], []
 
     def fail(k, info=()):
         c[k + '!'] += 1
         if len(ex[k]) < 5:
             ex[k].append((frame[0],) + tuple(info))
+
+    for k in check_palettes(h):
+        fail('start-up: %s' % k)
 
     def on_pc(pc, sim):
         if pc == g.rng_read:
@@ -732,23 +1012,32 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
                     if bg_cell(g, get, D, E)[n] != m[hl]:
                         c['RNG reads of a character pixel (differs in the build)'] += 1
             return
-        kind = kinds[pc]
+        kind, rule = kinds[pc]
         c[kind] += 1
         regs = list(sim.registers)
         mem = bytes(sim.memory)
-        op = mem[pc]
-        stop_at = pc + 3 if op == 0xCD else mem[regs[12]] | mem[regs[12] + 1] << 8
-        if collect and len(states) < collect and c[kind] % 37 == 1:
-            states.append((kind, regs, mem))
-        fl, o, p, t = event(h, mem, regs, stop_at)
+        stop_at = stop_of(mem, regs, rule)
+        if collect:
+            rec = (kind, regs, mem)
+            if want_next:                               # a writer's chain: every event to the next commit
+                want_next[0].append(rec)
+                if kind in COMMITS:
+                    want_next.clear()
+            elif kind not in COMMITS and kind != 'save' and c[kind] <= 3 and last_commit:
+                want_next.append([last_commit[0], rec])  # from the commit before it
+                states.append(('chain', kind, want_next[0]))
+            elif kind in COMMITS and len(states) < collect + 40 and c[kind] % 37 == 1:
+                states.append(rec)
+            if kind in COMMITS:
+                last_commit[:] = [rec]
+        fl, o, p, t, p0 = event(h, mem, regs, stop_at)
         c['hook T (patched minus original)'] += t
         if not fl:
-            fl = compare_memory(h, mem, o, p, regs, c)
-        if not fl:
+            fl = compare_memory(h, mem, o, p, p0, regs, c, kind.startswith('scroll'), kind == 'save', kind == 'block')
+        if not fl and kind in COMMITS:
             fl = check_sprites(h, o, c)
-        if not fl and screen_every and (c['refresh'] + c['scroll right'] + c['scroll left']) % screen_every == 0:
-            fl = screen_check(h, o, c)
-            c['screen checks'] += 1
+        if not fl:
+            fl = check_layer2(h, o, c, kind == 'refresh')
         for k in fl:
             fail('%s: %s' % (kind, k), ('site %04X stop %04X' % (pc, stop_at),))
 
@@ -759,16 +1048,89 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
     pcs = set(kinds) | {g.rng_read}
     n, err = rzx.trace(rzx_path, pcs, on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = n
+    c['screen bytes written outside the hooks (the same in both builds)'] = h.outside
+    if h.outside_char:
+        fail('screen bytes written outside the hooks where a character stands (the builds may differ)', (h.outside_char,))
+    if h.ns.other:
+        fail('a hook wrote a NextReg or port the model does not know', (h.ns.other[:3],))
     if err:
         fail('replay desynchronised', (err[:80],))
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
 # ---------------------------------------------------------------------------------------------
-# Unit tests: edges the recording may not reach, every speed, the pattern pool cycling
+# Unit tests: edges the recording may not reach, every speed, the pattern pool cycling, the ring
 # ---------------------------------------------------------------------------------------------
 
+def _case(c, key, fl, info):
+    c[key + (' FAIL!' if fl else ' ok')] += 1
+    if fl and c['  example ' + key] < 2:
+        c['  example ' + key] += 1
+        c['  %s %s: %s' % (key, info, fl[:2])] += 1
+
+
+def clean_screen(h, o):
+    """The patched screen at the end of a commit: the original's, with every composed cell its background (at a
+    commit's return the screen is exactly background + characters, games/skool_daze.md "Model")."""
+    import numpy
+    g = h.patch.g
+    get = o.__getitem__
+    sc = numpy.frombuffer(bytes(o[0x4000:0x5B00]), numpy.uint8).copy()
+    left = o[g.leftcol]
+    for row in range(g.rows):
+        for col in range(32):
+            D, E = g.row0 + row, left + col
+            if [o[scr(row, col, n)] for n in range(8)] == compose_cell(g, get, D, E):
+                for n, v in enumerate(bg_cell(g, get, D, E)):
+                    sc[scr(row, col, n) - 0x4000] = v
+    return sc
+
+
+def prime(h, mem, regs, screen):
+    """Patched side only: the patched screen set (as it is after a commit), then Layer 2 drawn whole for it, as
+    the first commit does, so that the events after it can be checked from there."""
+    import numpy
+    from .simpool import machine
+    from .z80n import install
+    ps = h.patch.syms
+    h.page[ps['v_l2left'] - 0x2000] = 0xFF
+    h.page[ps['v_kind'] - 0x2000] = 0
+    h.shadow = screen.copy()
+    h.oprev = numpy.frombuffer(bytes(mem[0x4000:0x5B00]), numpy.uint8).copy()
+    p = h.memory(mem)
+    r = list(regs)
+    r[12] = (regs[12] - 64) & 0xFFFF
+    p[r[12]], p[r[12] + 1] = 0xF0, 0xFF
+    r[24] = ps['l2_commit']
+    sim = machine(_sim(), p, r, 'sd-p')
+    install(sim, h.mmu(sim.memory))
+    sim.set_tracer(_Ports(h.ns))
+    if not _run(sim, 0xFFF0):
+        raise ValueError('l2_commit did not return')
+    h.page[:] = p[0x2000:0x4000]
+
+
+def shift_view(g, mem, d):
+    """A copy of mem with the view one column on (d = 1: right, -1: left) as a scroll step leaves the screen: the
+    play area's bytes moved a column, the new column drawn from the map (its background and attributes)."""
+    m = bytearray(mem)
+    left = m[g.leftcol] + d
+    m[g.leftcol] = left
+    get = m.__getitem__
+    for row in range(g.rows):
+        for a0 in [scr(row, 0, n) for n in range(8)] + [0x5800 + row * 32]:
+            line = bytes(m[a0:a0 + 32])
+            m[a0:a0 + 32] = line[1:] + line[-1:] if d == 1 else line[:1] + line[:-1]
+        c = 31 if d == 1 else 0
+        D, E = g.row0 + row, left + c
+        for n, v in enumerate(bg_cell(g, get, D, E)):
+            m[scr(row, c, n)] = v
+        m[0x5800 + row * 32 + c] = m[D * 256 + 128 + E]
+    return m
+
+
 def unit_tests(patch, states):
+    import numpy
     g = patch.g
     c = collections.Counter()
     refresh = [s for s in states if s[0] == 'refresh']
@@ -778,8 +1140,15 @@ def unit_tests(patch, states):
     kind, regs, mem = refresh[0]
     h = Hooked(patch)
     ps = patch.syms
+    pg = lambda name: ps[name] - 0x2000
     pc = regs[24]
-    stop_at = pc + 3 if mem[pc] == 0xCD else mem[regs[12]] | mem[regs[12] + 1] << 8
+    stop_at = stop_of(mem, regs, None)
+    _case(c, 'start-up palettes', check_palettes(h), '')
+    shows = collections.defaultdict(set)              # states each character shows in the captured states
+    for _, _, m2 in [s for s in states if s[0] != 'chain']:
+        for k in range(g.nchar):
+            shows[k].add(m2[(g.char0 + k) * 256 + 0x60])
+    shows = {k: sorted(v) for k, v in shows.items()}
     cases = []
     left = mem[g.leftcol]
     for k in (0, 11, 15, g.nchar - 1):                   # a little boy, a teacher, a big boy, Eric
@@ -791,20 +1160,18 @@ def unit_tests(patch, states):
         p = (g.char0 + k) * 256
         m[p + 0x62] = (left + dx) & 255
         m[p + 0x61] = (g.row0 + dy) & 255
-        m[p + 0x60] = (m[p + 0x60] + n) & 255            # a new state each case: the pool turns over
+        m[p + 0x60] = shows[k][n % len(shows[k])]        # another of its states each case: the pool turns over
         h.ns.nr[7] = n % 4                               # entered at each CPU speed
         for v_cut in ((0,) if n % 7 else (0, 5, 32)):
-            h.page[ps['v_cut'] - 0x2000] = v_cut
-            fl, o, pm, _ = event(h, m, regs, stop_at)
+            h.page[pg('v_cut')] = v_cut
+            fl, o, pm, _, p0 = event(h, m, regs, stop_at)
             if not fl:
-                fl = compare_memory(h, m, o, pm, regs, collections.Counter())
+                fl = compare_memory(h, m, o, pm, p0, regs, collections.Counter())
             if not fl:
                 fl = check_sprites(h, o, collections.Counter())
-            key = 'refresh hook, character at an edge' + (' FAIL!' if fl else ' ok')
-            c[key] += 1
-            if fl and c['  example'] < 3:
-                c['  example'] += 1
-                c['  k=%d dx=%d dy=%d cut=%d: %s' % (k, dx, dy, v_cut, fl[:2])] += 1
+            if not fl:
+                fl = check_layer2(h, o, collections.Counter())
+            _case(c, 'refresh hook, character at an edge', fl, 'k=%d dx=%d dy=%d cut=%d' % (k, dx, dy, v_cut))
     nc = 0                                               # the composer itself: a cell under each visible
     for _, regs2, mem2 in refresh[:6]:                   # character, patched (background) against original
         get = mem2.__getitem__
@@ -812,9 +1179,9 @@ def unit_tests(patch, states):
         for k in range(g.nchar):
             p = (g.char0 + k) * 256
             x, y = mem2[p + 0x62], mem2[p + 0x61]
-            cell = next(((y + r, x + c) for r in range(4) for c in range(3)
-                         if left <= x + c < left + 32 and g.row0 <= y + r < g.row0 + g.rows
-                         and sd_cell_has(g, get, y + r, x + c, k)), None)
+            cell = next(((y + r, x + cc) for r in range(4) for cc in range(3)
+                         if left <= x + cc < left + 32 and g.row0 <= y + r < g.row0 + g.rows
+                         and sd_cell_has(g, get, y + r, x + cc, k)), None)
             if cell is None:
                 continue
             D, E = cell
@@ -825,17 +1192,17 @@ def unit_tests(patch, states):
             m[r2[12]], m[r2[12] + 1] = 0xF0, 0xFF                # return to 0xFFF0
             r2[24] = g.composer
             h.ns.nr[7] = nc % 4
-            fl, o, pm, _ = event(h, m, r2, 0xFFF0)
             row, col = D - g.row0, E - left
-            if not fl:
-                if [o[scr(row, col, n)] for n in range(8)] != compose_cell(g, o.__getitem__, D, E):
-                    fl.append('original cell not composed')
-                if [pm[scr(row, col, n)] for n in range(8)] != bg_cell(g, o.__getitem__, D, E):
-                    fl.append('patched cell is not the background')
-            c['composer hook, a cell with a character' + (' FAIL!' if fl else ' ok')] += 1
-            if fl and c['  example'] < 3:
-                c['  example'] += 1
-                c['  composer k=%d D=%d E=%d: %s' % (k, D, E, fl[:2])] += 1
+            for v_cut, want in ((0, 'background'), (32, 'composed')):
+                h.page[pg('v_cut')] = v_cut
+                fl, o, pm, _, p0 = event(h, m, r2, 0xFFF0)
+                if not fl:
+                    if [o[scr(row, col, n)] for n in range(8)] != compose_cell(g, o.__getitem__, D, E):
+                        fl.append('original cell not composed')
+                    if [pm[scr(row, col, n)] for n in range(8)] != (bg_cell if v_cut < 32 else compose_cell)(g, o.__getitem__, D, E):
+                        fl.append('patched cell is not the %s' % want)
+                _case(c, 'composer hook, a cell with a character (%s)' % want, fl, 'k=%d D=%d E=%d' % (k, D, E))
+            h.page[pg('v_cut')] = 0
             nc += 1
     if not nc:
         c['composer hook: no cell with a character in the states FAIL!'] += 1
@@ -843,15 +1210,70 @@ def unit_tests(patch, states):
         st = [s for s in states if s[0] == kind2]
         for i, (_, regs2, mem2) in enumerate(st[:4]):
             h.ns.nr[7] = i % 4
-            h.page[ps['v_cut'] - 0x2000] = 3
-            fl, o, pm, _ = event(h, mem2, regs2, regs2[24] + 3)
+            h.page[pg('v_cut')] = 3
+            fl, o, pm, _, p0 = event(h, mem2, regs2, regs2[24] + 3)
             if not fl:
-                fl = compare_memory(h, mem2, o, pm, regs2, collections.Counter())
+                fl = compare_memory(h, mem2, o, pm, p0, regs2, collections.Counter(), True)
             if not fl:
                 fl = check_sprites(h, o, collections.Counter())
-            if kind2 == 'scroll left' and not fl and h.page[ps['v_cut'] - 0x2000] != 2:
+            if not fl:
+                fl = check_layer2(h, o, collections.Counter())
+            if kind2 == 'scroll left' and not fl and h.page[pg('v_cut')] != 2:
                 fl = ['cut columns not counted down']
-            c['%s hook%s' % (kind2, ' FAIL!' if fl else ' ok')] += 1
+            _case(c, '%s hook' % kind2, fl, i)
+    # the ring: the whole window redrawn at the map's edges and across the ring's wrap, then one step each way
+    h2 = Hooked(patch)
+    for i, lc in enumerate((0, 1, 31, 32, 33, g.mapw - 33, g.mapw - 32)):
+        m = bytearray(mem)
+        m[g.leftcol] = lc
+        h2.page[pg('v_cut')] = 0
+        h2.page[pg('v_l2left')] = 0xFF
+        h2.ns.nr[7] = i % 4
+        fl, o, pm, _, p0 = event(h2, m, regs, stop_at)
+        if not fl:
+            fl = check_layer2(h2, o, collections.Counter())
+        _case(c, 'Layer 2 whole window at LEFTCOL', fl, lc)
+        for d in (1, -1):
+            if 0 <= lc + d <= g.mapw - 32:
+                m2 = shift_view(g, o, d)                  # the view one column on, as a scroll step leaves it,
+                t = bytearray(o)                          # in the original's screen and the patched one
+                t[0x4000:0x5B00] = h2.shadow.tobytes()
+                h2.shadow = numpy.frombuffer(bytes(shift_view(g, t, d)[0x4000:0x5B00]), numpy.uint8).copy()
+                h2.oprev = numpy.frombuffer(bytes(m2[0x4000:0x5B00]), numpy.uint8).copy()
+                fl, o2, pm, _, p0 = event(h2, m2, regs, stop_at)
+                if not fl:
+                    fl = check_layer2(h2, o2, collections.Counter())
+                _case(c, 'Layer 2 one column step', fl, '%d -> %d' % (lc, lc + d))
+                t = bytearray(o2)
+                t[0x4000:0x5B00] = h2.shadow.tobytes()
+                h2.shadow = numpy.frombuffer(bytes(shift_view(g, t, -d)[0x4000:0x5B00]), numpy.uint8).copy()
+                m3 = shift_view(g, o2, -d)
+                h2.oprev = numpy.frombuffer(bytes(m3[0x4000:0x5B00]), numpy.uint8).copy()
+                event(h2, m3, regs, stop_at)
+    # the writers at every speed: from the commit before each (Layer 2 drawn whole for its patched screen), the
+    # writer, every event after it to the next commit, as in the recording
+    kinds = site_kinds(g)
+    for _, wkind, ch in [s for s in states if s[0] == 'chain']:
+        k0, r0, m0 = ch[0]
+        for speed in range(4):
+            h3 = Hooked(patch)
+            h3.page[pg('v_cut')] = 0
+            fl, o0 = event(h3, m0, r0, stop_of(m0, r0, kinds[r0[24]][1]))[:2]
+            if not fl:
+                prime(h3, o0, r0, clean_screen(h3, o0))
+            for kind_i, ri, mi in ch[1:]:
+                if fl:
+                    break
+                h3.ns.nr[7] = speed
+                fl, o, pm, _, p0 = event(h3, mi, ri, stop_of(mi, ri, kinds[ri[24]][1]))
+                if not fl:
+                    fl = compare_memory(h3, mi, o, pm, p0, ri, collections.Counter(), kind_i.startswith('scroll'),
+                                        kind_i == 'save', kind_i == 'block')
+                if not fl:
+                    fl = check_layer2(h3, o, collections.Counter(), kind_i == 'refresh')
+                if fl:
+                    fl = ['%s: %s' % (kind_i, f) for f in fl]
+            _case(c, 'writer %s' % wkind, fl, 'speed %d, %d events' % (speed, len(ch) - 1))
     return c
 
 
@@ -860,13 +1282,17 @@ def sd_cell_has(g, get, D, E, k):
     return compose_cell(g, get, D, E, [k]) != bg_cell(g, get, D, E)
 
 
-def _broken(patch, sym, new):
+def _broken(patch, sym, new, off=0):
     import copy
     q = copy.copy(patch)
-    a = patch.syms[sym] - 0x2000
+    a = patch.syms[sym] - 0x2000 + off
     page = bytearray(patch.page)
     page[a:a + len(new)] = new
     q.page = bytes(page)
+    q.extra_banks = dict(patch.extra_banks)
+    b = bytearray(q.extra_banks[PAGE // 2])
+    b[(PAGE & 1) * 8192:(PAGE & 1) * 8192 + 8192] = q.page
+    q.extra_banks[PAGE // 2] = bytes(b)
     return q
 
 
@@ -881,13 +1307,13 @@ def negative_patches(patch):
             ('hidden characters left shown', _broken(patch, 'neg_hide', b'\x00\x00\x00\x00')),
             ('patterns never redrawn', _broken(patch, 'neg_cache', b'\xC9')),
             ('frame copy skipped', _broken(patch, 'neg_copy', b'\x00\x00\x00\x00')),
-            ('R one off in the composer hook', _broken(patch, 'neg_fr', b'\xC6\x19')),
-            ('composer hook not applied (characters stay in the ULA)', no_fin)]
+            ('R one off in the composer hook', _broken(patch, 'neg_fr', b'\xC6\x16')),
+            ('composer hook not applied (characters stay in the ULA)', no_fin),
+            ('writers\' cells not measured', _broken(patch, 'neg_wr', b'\x00\x00\x00')),
+            ('Layer 2 ring one column off', _broken(patch, 'neg_ring', b'\xE6\x1E')),
+            ('see-through cells drawn as the painting', _broken(patch, 'neg_see', b'\x00\x00\x00')),
+            ('cells waiting for the refresh never measured', _broken(patch, 'neg_pend', b'\xFE\x09'))]
 
-
-# ---------------------------------------------------------------------------------------------
-# Build and auto
-# ---------------------------------------------------------------------------------------------
 
 def build(z80, out, name, say=print, colours=None):
     from . import z80tonex as zt
@@ -935,7 +1361,7 @@ def auto(a, z80, name, out, say):
         quick = min(getattr(a, 'quick', None) or 1500, 1500)
         missed = []
         for nm, q in negative_patches(patch):
-            cq = verify(q, r, stop=quick, screen_every=5)[0]
+            cq = verify(q, r, stop=quick)[0]
             if not any(k.endswith('!') for k in cq) and not any(k.endswith('FAIL!') for k in unit_tests(q, states)):
                 missed.append(nm)
         if missed:
@@ -944,11 +1370,15 @@ def auto(a, z80, name, out, say):
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')),
             len(negative_patches(patch)) - len(missed), len(negative_patches(patch))))
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d refreshes, %d + %d scroll steps, %d sprites checked, %d screen checks '
-            '(%d cells), %d screen bytes with a character left out, RNG reads of a character pixel %d of %d -> %s' % (
+        say('Verify    : %s  %d frames, %d refreshes, %d + %d scroll steps, writers %s; %d sprites = his painted '
+            'poses (%d sprites of frames he did not paint); %d Layer 2 checks: cells his painting %d, with the '
+            'game\'s pixels %d, see-through %d; %d screen bytes with a character left out; RNG reads of a character '
+            'pixel %d of %d -> %s' % (
                 os.path.basename(r), c['frames'], c['refresh'], c['scroll right'], c['scroll left'],
-                c['sprites checked'], c['screen checks'], c['screen cells compared'],
-                c['screen bytes with a character left out'],
+                ', '.join('%s %d' % (w[0], c[w[0]]) for w in WRITERS), c['sprites checked'],
+                c['sprites of a frame he did not paint'] // 4, c['layer 2 checks'],
+                c['layer 2 cells: his painting'], c['layer 2 cells: his painting with the game\'s pixels'],
+                c['layer 2 cells: see-through'], c['screen bytes with a character left out'],
                 c['RNG reads of a character pixel (differs in the build)'], c['RNG reads of the screen'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():

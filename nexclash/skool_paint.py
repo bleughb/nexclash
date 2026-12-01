@@ -12,12 +12,18 @@ Figures (the painted sheets: <game>_PAINTING_SPRITES_painted.png with the layout
   pose_patterns(grid, pal)  four 16 x 16 4-bit patterns (512 bytes) indexing the character's palette bank.
   nine_bit(colour)          (RRRGGGBB, 0000000B): the two NEXTREG 0x44 writes of a 9-bit palette entry.
 
+  nine9(colour)             the same as one 9-bit RRRGGGBBB number (what the palette holds; the verifiers compare it).
+
 School (the painted school picture, 8 x 8 blocks over the game's map):
   school_columns(png, palette)   column-major Layer 2 bytes (each 8-pixel column: rows top to bottom, 8 bytes a row)
   school_palette(png)            the picture's colours -> Layer 2 indices 1.. (0 = see-through, 240-255 = the
                                  Spectrum's 16 colours for the game's own drawing over the painting)
   reference_cells(...)           what the painting depicts, per map cell: 8 pixel bytes + attribute; a cell of the
                                  screen that differs from it is drawn over the painting (the layer's change rule).
+  school_image(school, rows, mapw)   the column-major store back as one picture of Layer 2 indices (the verifiers').
+  layer2_expected(...)           what Layer 2 must hold for a screen, cell by cell, by the change rule
+                                 (asm/skool_layer.inc update_cell): REF-equal -> his painting; same attribute -> his
+                                 painting with the differing pixels in ink or paper; another attribute -> see-through.
 """
 import collections
 import json
@@ -39,6 +45,11 @@ def snap(c):
 def nine_bit(c):
     r, g, b = (min(7, round(v * 7 / 255)) for v in c[:3])
     return (r << 5) | (g << 2) | (b >> 1), b & 1
+
+
+def nine9(c):
+    a, b = nine_bit(c)
+    return a << 1 | b
 
 
 class Pose:
@@ -171,3 +182,34 @@ def reference_cells(picture_png, layout_json, tile_bits):
                 lines = [sum(0x80 >> b for b in range(8) if p[c * 8 + b, r * 8 + n] == ink) for n in range(8)]
             out[(r, c)] = (bytes(lines), a & 0x7F)          # FLASH is the game's change, never the painting's
     return out
+
+
+def school_image(school, rows, mapw):
+    """The column-major store (school_columns) -> a rows*8 x mapw*8 array of Layer 2 indices."""
+    import numpy
+    col = numpy.frombuffer(school, numpy.uint8).reshape(mapw, rows * 8, 8)
+    return col.transpose(1, 0, 2).reshape(rows * 8, mapw * 8).copy()
+
+
+def layer2_expected(school_img, ref_pix, ref_attr, left, pix, attr, own=None):
+    """Layer 2 for the view whose left map column is `left`: school_img (school_image), ref_pix (rows x mapw x 8)
+    and ref_attr (rows x mapw) from reference_cells, the screen's cells pix (rows x 32 x 8) and attr (rows x 32);
+    own (rows x 32, optional): cells the game draws itself whatever their attribute (a speech bubble's tiles).
+    -> (rows*8 x 256 indices, mode per cell: 0 his painting, 1 with the game's pixels, 2 see-through)."""
+    import numpy
+    R = pix.shape[0]
+    rp, ra = ref_pix[:, left:left + 32], ref_attr[:, left:left + 32]
+    mode = numpy.where(attr != ra, 2, numpy.where((pix == rp).all(-1), 0, 1))
+    if own is not None:
+        mode = numpy.where(own, 2, mode)
+    exp = school_img[:, left * 8:left * 8 + 256].copy()
+    bits = numpy.unpackbits(pix[..., None], axis=-1)
+    diff = numpy.unpackbits((pix ^ rp)[..., None], axis=-1)
+    br = (attr >> 3) & 8
+    ink = (SPECTRUM_BASE + (attr & 7) + br).astype(numpy.uint8)[..., None, None]
+    pap = (SPECTRUM_BASE + ((attr >> 3) & 7) + br).astype(numpy.uint8)[..., None, None]
+    chalk = numpy.where(bits == 1, ink, pap)
+    m1 = (mode == 1)[..., None, None] & (diff == 1)
+    m2 = numpy.broadcast_to((mode == 2)[..., None, None], m1.shape)
+    lay = lambda a: a.transpose(0, 2, 1, 3).reshape(R * 8, 256)
+    return numpy.where(lay(m2), 0, numpy.where(lay(m1), lay(chalk), exp)), mode

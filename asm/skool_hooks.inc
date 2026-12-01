@@ -22,38 +22,52 @@ FREE    EQU POOL - NCHAR    ; sets not shown: a changed character is drawn into 
 
         ORG HOOK_ORG
 ; ---- entries: CALL REFRESH / CALL SCROLL_R / CALL SCROLL_L at their sites become CALL e_ref / e_sr / e_sl
-e_ref:  call REFRESH
-        jr commit_r
+e_ref:  push af                  ; cells being watched: their dirty bits, before the refresh clears them
+        ld a,r                  ; IFF once: R as a value (put back after the step, whose length varies)
+        ld (v_r0),a
+        ld a,(v_nwatch)
+        or a
+        call nz,watch_pre
+        ld a,(v_r0)
+        ld r,a
+        pop af
+        call REFRESH
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0200 + REF_ADJ  ; B = 2: a refresh
+        jr cr_j
 e_sr:   call SCROLL_R
         jr commit_r
 e_sl:   call SCROLL_L
         jr commit_l
 
-; R at the original's return = R read below - R_ADJ (bits 6:0; bit 7 kept). Set R_ADJ from hooklib.r_check.
+; R at the original's return = R read - ADJ (bits 6:0; bit 7 kept): C = ADJ, B = what the commit was for
 commit_l:
         push af
         ld a,r                  ; IFF once: R as a value, not the interrupt state
         push bc
-        ld b,1                  ; a left scroll step: the new right-hand column is skool
+        ld bc,0x0100 + R_ADJ    ; B = 1: a left scroll step (the new right-hand column is skool)
         jr cr_j
 commit_r:
         push af
         ld a,r                  ; IFF once: R as a value, not the interrupt state
         push bc
-        ld b,0
-cr_j:   ld c,a
-        and 0x80
-        ld (v_r),a
-        ld a,c
-neg_r:  sub R_ADJ
+        ld bc,R_ADJ
+cr_j:   push de
+        ld d,a
+neg_r:  sub c
         and 0x7F
-        ld c,a
-        ld a,(v_r)
-        or c
+        ld e,a
+        ld a,d
+        and 0x80
+        or e
         ld (v_r),a
+        pop de
         ld a,b
-        or a
-        jr z,cr_n
+        ld (v_kind),a
+        cp 1
+        jr nz,cr_n
         ld a,(v_cut)            ; one fewer cut column
         or a
         jr z,cr_n
@@ -85,7 +99,10 @@ neg_spd: nextreg 0x07,a
 ; gets the cell's background tile, the scratch keeps the composed cell, and every register (A = the scratch's
 ; last byte, B = 0, DE = SCRATCH + 8, HL = screen + 0x800, F from the last INC E, R) is what the loop leaves.
 ; Runs at the caller's speed, no stack. In: D = skool row, E = skool column, HL = the cell's screen address.
-e_fin:  ld a,e
+e_fin:  ld a,(v_cut)             ; no column shows the school yet (the questions, the cast of characters): the cell
+        cp 32                   ; as the original composes it, characters in (no sprite is shown then)
+        jr nc,fin_cs
+        ld a,e
         and 0x60
         rrca
         rrca
@@ -114,6 +131,28 @@ neg_fr: add a,FIN_ADJ
         ld a,(SCRATCH + 7)
         ld de,SCRATCH + 7
         inc e                   ; F as the original's last INC E
+        ret
+fin_cs: ld de,SCRATCH
+        ld b,8
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        ld (v_rf),a
+fin_c:  ld a,(de)               ; the original loop: the scratch to the screen
+        ld (hl),a
+        inc h
+        inc e
+        djnz fin_c
+        ld a,(v_rf)
+        ld e,a
+        and 0x80
+        ld d,a
+        ld a,e
+        add a,FIN_ADJC
+        and 0x7F
+        or d
+        ld r,a
+        ld a,(SCRATCH + 7)
+        ld de,SCRATCH + 7
+        inc e
         ret
 
 ; ---- commit: every character's sprites from its buffer and LEFTCOL
@@ -357,10 +396,221 @@ neg_copy:
         otir
         nextreg 0x53,SLOT3      ; the game's page back
         ret
+; ---- the game's writers over the school, outside the refresh and the scroll steps (the whole recording's list:
+; games/skool_daze.md). Each runs the original, then measures the cells it changed against the painting. Kinds:
+;   0 the block routine (8 x 3 cells from HL to the attributes at DE, then their pixels: the lines box, the panel)
+;   1 a speech bubble put up (attributes 0x38 two rows above the lip, the lip cell itself)
+;   2 the bubble taken down (attributes back; the same cells wait for the next refresh, which redraws their pixels)
+;   3 FLASH cleared on every attribute (a new game): every attribute against v_attr
+;   4 one attribute written at v_whl (a shield's FLASH toggled, the last shield's FLASH set)
+;   5 a map cell marked for the refresh (chalk on a blackboard, a board wiped, a bubble's lip put back): it and
+;     the cell right of it are watched (skool_layer.inc watch_add) until a refresh redraws them
+e_blk:  ld (v_wde),de                   ; BLOCK's first instructions: JP here
+        call blk_body
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,BLK_ADJ           ; kind 0
+        jr wr_post
+blk_body:
+        push de
+        ld bc,8
+        jp BLOCK + 4
+e_bub:  push hl                         ; BUBBLE's first instruction (LD A,(LEFTCOL)): JP here
+        ld hl,(BUBPOS)
+        ld (v_bub),hl
+        pop hl
+        call bub_body
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0100 + BUB_ADJ  ; kind 1
+        jr wr_post
+bub_body:
+        ld a,(LEFTCOL)
+        jp BUBBLE + 3
+e_unb:  push hl                         ; UNBUBBLE's first instructions (PUSH HL / CALL nn): JP here
+        ld hl,(BUBPOS)
+        ld (v_bub),hl
+        pop hl
+        call unb_body
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0200 + UNB_ADJ  ; kind 2
+        jr wr_post
+unb_body:
+        push hl
+        call UNB_CALL
+        jp UNBUBBLE + 4
+e_fcl:  call fcl_body                   ; FLASHCLR's first instruction (LD HL,nn): JP here
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0300 + FCL_ADJ  ; kind 3
+        jr wr_post
+fcl_body:
+        ld hl,0x5A00
+        jp FLASHCLR + 3
+e_shl:  ld (de),a                       ; SHIELD's LD (DE),A / LD (HL),A / LD A,B: CALL here
+        ld (hl),a
+        ld (v_whl),hl
+        ld a,b
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0400 + SHL_ADJ  ; kind 4
+        jr wr_post
+e_drt:  ld (v_wde),de                   ; MARK's first instruction (LD A,(LEFTCOL)): JP here
+        call drt_body
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0500 + DRT_ADJ  ; kind 5
+        jr wr_post
+drt_body:
+        ld a,(LEFTCOL)
+        jp MARK + 3
+e_fst:  set 7,(hl)                      ; FLASHSET's SET 7,(HL) / RET: JP here
+        ld (v_whl),hl
+        push af
+        ld a,r                  ; IFF once: R as a value, not the interrupt state
+        push bc
+        ld bc,0x0400 + FST_ADJ  ; kind 4
+wr_post:
+        push de
+        ld d,a
+        sub c
+        and 0x7F
+        ld e,a
+        ld a,d
+        and 0x80
+        or e
+        ld (v_r),a
+        push hl
+        ld a,b
+        ld (v_wk),a
+        ld bc,0x243B            ; HLIB_SPEED_IN_SP: the caller's speed kept on the stack, then 28 MHz
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        push af
+        nextreg 0x07,3
+neg_wr: call wr_cells
+        pop af                  ; HLIB_SPEED_OUT_SP
+        nextreg 0x07,a
+        pop hl
+        pop de
+        pop bc
+        ld a,(v_r)
+        ld r,a
+        pop af
+        ret
+wr_cells:
+        ld a,(v_wk)
+        or a
+        jr nz,wc_1
+        ld hl,(v_wde)           ; 0: the block, 3 rows x 8 from its attribute address
+        call at_rc
+        ret nc
+        ld de,0x0308
+        jp update_rect
+wc_1:   cp 3
+        jp z,attr_scan
+        jr c,wc_b
+        cp 5
+        jr z,wc_m
+        ld hl,(v_whl)           ; 4: one attribute
+        jp update_at
+wc_m:   ld de,(v_wde)           ; 5: a map cell marked for the refresh (D map row, E map column), and the cell right
+        ld a,d                  ; of it (a letter of chalk runs into it before the game marks it): watched
+        sub ROW0
+        ret c
+        cp ROWS
+        ret nc
+        ld b,a
+        ld c,e
+        push bc
+        call watch_add
+        pop bc
+        inc c
+        ld a,c
+        cp MAPW
+        ret nc
+        jp watch_add
+wc_b:   ld hl,(v_bub)           ; 1, 2: the bubble before the call: (L map column, H map row, 0 = none)
+        ld de,(BUBPOS)          ; ... and after
+        cp 1
+        jr nz,wc_u
+        ld a,h
+        or a
+        ret nz                  ; a bubble was already up: nothing put up
+        ld a,d
+        or a
+        ret z                   ; none put up
+        ex de,hl
+        jr wc_r
+wc_u:   ld a,h
+        or a
+        ret z                   ; none was up
+        ld a,d
+        or a
+        ret nz                  ; still up
+        call bub_rect           ; taken down: the attributes are back, the pixels wait for the next refresh
+        ld a,(LEFTCOL)
+        add a,c
+        ld c,a                  ; map column
+        jp l2_pend
+wc_r:   call bub_rect
+        jp update_rect
+bub_rect:                       ; HL = the lip (L map column, H map row) -> the game's bubble rectangle: rows (lip
+        ld a,h                  ; row - 2) to the lip row, screen columns ((lip - LEFTCOL) AND 0x18) + 0..7
+        sub ROW0 + 2
+        ld b,a
+        ld a,(LEFTCOL)
+        ld c,a
+        ld a,l
+        sub c
+        and 0x18
+        ld c,a
+        ld de,0x0308
+        ret
+
+; HL = attribute address -> B = row, C = column, carry set when in the play area's attributes
+at_rc:  ld a,h
+        sub 0x58
+        ccf
+        ret nc
+        cp 3
+        ret nc
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,l
+        rlca
+        rlca
+        rlca
+        and 7
+        or b
+        ld b,a
+        ld a,l
+        and 31
+        ld c,a
+        scf
+        ret
 hooks_end:
 
 ; ---- hook state (RAM: the slot-1 page) -----------------------------------------------------------------
 v_k:    db 0
+v_kind: db 0              ; the commit's: 0 a scroll step right, 1 left, 2 the refresh
+v_wk:   db 0              ; the writer's kind
+v_wde:  dw 0
+v_whl:  dw 0
+v_bub:  dw 0              ; the bubble position before the writer ran
+v_r0:   db 0
 v_rf:   db 0
 v_r:    db 0
 v_head: db 0
