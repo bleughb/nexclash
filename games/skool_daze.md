@@ -5,7 +5,8 @@ Techniques: `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserv
 ## Next session
 Stage: 4 (owner's play test + colour answer)   State: test copy built 2026-12-01 (Results below)
 Inputs: reference-local/skool_daze: skooldaze-start.z80 (d0ab34e2...), skooldaze.rzx (133,033 frames), skool_daze_loading.scr; target TAP 4e86dd02...
-Branch: add-skool-daze    Commit: see git log    Checks: auto + full replay (Results)    Pending user answers: colours, menu
+Branch: add-skool-daze    Commit: the branch head (record stamped 2026-12-01)    Checks: selftest --verify --stamp PASSED
+Pending user answers: colours per kind, the black mask edge, Enhanced painting
 Start with: the owner's notes from ~/nxc-test/Skool Daze 1.0 test/README.txt
 Read: this file, asm/skool_hooks.inc, nexclash/skool_daze.py
 Open: Enhanced painting (sheet in ~/nxc-test/Skool Daze colours/); Back to Skool as a second engine on the same parts
@@ -91,9 +92,15 @@ for byte; frame_key is canonical over mirroring, so one painting serves both.
   the refresh: a character can be one frame ahead of a cell redrawn under it).
 
 ## Results (2026-12-01)
-- Builds (automap off): skool_daze.nex 82fae375..., skool_daze_sprites.nex 09180740..., skool_daze_sprites_loading.nex
-  24403ce2... (= the .nxc applied to the TAP, byte for byte); control (no sites) fe317722...
-- Replay (the stamp run, whole recording): REPLAY_RESULT
+- Builds (automap off, tail 0x5E58): skool_daze.nex 5a7e3a54..., skool_daze_sprites.nex 6050a1fc...,
+  skool_daze_sprites_loading.nex 1dee3124... (= the .nxc applied to the TAP, byte for byte). Test copy: Skool Daze
+  (1985)(Microsphere).nxc ece4039b3a9bfe16af9092ab77d65f1b. Pace was measured on the same build with the tail at 0x5DA0
+  (09180740) against its control (fe317722): only the tail's place differs.
+- Replay (whole recording, 133,033 frames): IDENTICAL: 107,539 refreshes and 1,560 + 1,576 scroll steps as events
+  (registers with R, memory, the screen with characters left out), 3,962,020 sprites against the model, 2,213 screen
+  checks (1,482,424 cells = background + sprites), 3,210,325 screen bytes with a character left out; units and 9 of 9
+  negatives; RNG reads of a character pixel 70 of 3,168. The full ROM-path check then found the tail at 0x5DA0 read by
+  the RNG at frame 132,744: moved to 0x5E58 and stamped again (record).
 - Quick runs: 3,000 frames IDENTICAL (2,049 refreshes, 112 scroll steps, 51,768 sprites, 216 screen checks of 144,549
   cells, 603 non-composer cells counted); unit cases: composer under a character 68, refresh edges 186 (four speeds,
   cut columns 0/5/32, pool turnover), scroll steps 3; negative controls 9 of 9 caught.

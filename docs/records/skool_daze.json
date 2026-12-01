@@ -1,0 +1,264 @@
+{
+ "name": "skool_daze",
+ "order": 302,
+ "game": "Skool Daze",
+ "doc": "skool_daze.md",
+ "engine": "skool_daze",
+ "representative": true,
+ "reference": "skool_daze",
+ "inputs": {
+  "snapshot": {
+   "name": "skool_daze.z80",
+   "md5": "d0ab34e2b2f97921b9883853631bd6c0",
+   "path": "skool_daze/skool_daze.z80",
+   "note": "the start state of skooldaze.rzx (its embedded snapshot, identical): the original Microsphere release's code (TOSEC [TAP] 4e86dd02 block), the names question on screen"
+  },
+  "recordings": [
+   {
+    "name": "skooldaze.rzx",
+    "md5": "7ddc3a70d3b4d0efe1fd2720c5ecd26f",
+    "path": "skool_daze/skooldaze.rzx",
+    "role": "a human recording, 133,033 frames: a whole term, every lesson, to WELL DONE! GO UP A YEAR (a level end)"
+   },
+   {
+    "name": "skool_daze.pok",
+    "md5": "c8f52318166991bcca694d499c715249",
+    "path": "skool_daze/skool_daze.pok",
+    "note": "Infinite Lines (archive, checked) and No lines (new: the lines add NOPed, score kept)"
+   }
+  ]
+ },
+ "modules": [
+  "skool_daze"
+ ],
+ "own_modules": [
+  "skool_daze"
+ ],
+ "data": [
+  "docs/profiles/skool_daze.json",
+  "asm/skool_daze_hooks.asm",
+  "asm/skool_hooks.inc"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "skooldaze.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "the whole recording: an event at every refresh and scroll-step site (registers incl. R, memory, screen bytes = the model with characters left out, every sprite against the model) and an end-to-end screen check every 50th; auto also runs the unit cases (the composer under each character, edges, four CPU speeds, the pattern pool) and 9 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "skool_daze.nex",
+   "md5": "5a7e3a54ea31711f020c0733689f8b65"
+  },
+  "sprites": {
+   "file": "skool_daze_sprites.nex",
+   "md5": "6050a1fc013b46b1fc47af00d65365dc"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Skool Daze",
+  "engine_col": "skool_daze (skool_daze.md)",
+  "build": "skool_daze_sprites.nex (+ _loading): every character a 4-bit sprite in its kind's colours (the proposal), background-only cells",
+  "software": "replay of the whole recording, unit cases, negative controls (games/skool_daze.md Results)",
+  "hardware": "not played",
+  "next": "owner play test and colour answer"
+ },
+ "checks": [
+  "asm2profile:skool_daze"
+ ],
+ "techniques": [
+  {
+   "application": "skool_daze.atomic-switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 1,
+   "target": "a changed character's frame copied into a free pattern set, then its sprites switched",
+   "phases": []
+  },
+  {
+   "application": "skool_daze.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the commit at 28 MHz, the caller's NR 7 kept on the stack",
+   "phases": []
+  },
+  {
+   "application": "skool_daze.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R put back after the commit and after e_fin (43 M1s of the original loop)",
+   "phases": []
+  },
+  {
+   "application": "skool_daze.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM in slot 0, the hook page (a copy of ROM 0x2000-0x3FFF + hooks) at slot 1",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/skool_daze.md#facts"
+   ],
+   "coverage": "JNext pace run on the final build (games/skool_daze.md Results)",
+   "result": "The main loop waits for FRAMES; the commit runs at 28 MHz after the refresh and each scroll step; e_fin at the caller's speed"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/skool_daze.md#facts",
+    "games/skool_daze.md#equivalence"
+   ],
+   "coverage": "screen readers of the survey; the whole recording's model check",
+   "result": "Only the RNG reads character pixels (randomness); the bubble save copies them to the screen only"
+  },
+  "decision": "background-only cells (e_fin), characters as sprites from their buffers at the refresh and scroll-step returns, frame store built with the patch",
+  "next_experiment": "the owner's play test on OverSpec and the KS3"
+ },
+ "results": [
+  {
+   "application": "skool_daze.atomic-switch",
+   "check": "state.rzx-differential",
+   "scope": "1 human recording (133,033 frames, a whole term to the level end); unit cases; 9 negatives; RNG exception (games/skool_daze.md Equivalence); no hardware",
+   "evidence": "games/skool_daze.md \"Results\"",
+   "status": "pass",
+   "build": "6050a1fc"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/skool_daze_hooks.asm": "0d733a69d23b11b8",
+   "asm/skool_hooks.inc": "5bf56b21afb51ace",
+   "docs/profiles/skool_daze.json": "b9a876888c93ec6d",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/booty.py": "5e577ba6effb7ddd",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "d236990b16e1c380",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "aaff21775ee0c274",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/skool_daze.py": "2605b307377e8c42",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "d786aeca24a4b1c6",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-01"
+ },
+ "verified": {
+  "deps": {
+   "asm/skool_daze_hooks.asm": "0d733a69d23b11b8",
+   "asm/skool_hooks.inc": "5bf56b21afb51ace",
+   "docs/profiles/skool_daze.json": "b9a876888c93ec6d",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/booty.py": "5e577ba6effb7ddd",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "d236990b16e1c380",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "aaff21775ee0c274",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/skool_daze.py": "2605b307377e8c42",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "d786aeca24a4b1c6",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-01"
+ }
+}
