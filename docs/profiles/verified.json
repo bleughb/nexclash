@@ -2004,10 +2004,10 @@
    "doc": "lunar_jetman.md",
    "nex": {
     "plain": "033e72dcbe37bb59d7e8041006b0e1bb",
-    "sprites": "9fade3f20c63e8ef3e3f47207df55877",
-    "sprites_loading": "28f580cbdd2dcd33e0eb9c9846ffd116",
-    "enhanced": "6074adc6bd4790af80726a465e7410bb",
-    "enhanced_loading": "15e141194a6788449ab1d9018bebd779"
+    "sprites": "c0ec7afef916748108c7a31fcc8ab5d4",
+    "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
+    "enhanced": "1620d594d38d532f645c56078b2a1d97",
+    "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
    },
    "proof": "differential",
    "variants": [
@@ -2019,10 +2019,10 @@
      "proof": "differential",
      "nex": {
       "plain": "033e72dcbe37bb59d7e8041006b0e1bb",
-      "sprites": "9fade3f20c63e8ef3e3f47207df55877",
-      "sprites_loading": "28f580cbdd2dcd33e0eb9c9846ffd116",
-      "enhanced": "6074adc6bd4790af80726a465e7410bb",
-      "enhanced_loading": "15e141194a6788449ab1d9018bebd779"
+      "sprites": "c0ec7afef916748108c7a31fcc8ab5d4",
+      "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
+      "enhanced": "1620d594d38d532f645c56078b2a1d97",
+      "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
      }
     }
    ]
