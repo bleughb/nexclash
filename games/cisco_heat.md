@@ -5,7 +5,7 @@ Stage: 4 (hardware round: v1.3, the car solid, verified in software). Hardware: 
 Inputs: cisco_heat.z80 = the snapshot embedded in CiscoHeat1.rzx (MD5 ff69b283), with the six recordings beside it (ciscoheat1-5.rzx, ciscoheat_end.rzx: the stage blocks come from their snapshots; "Inputs").
 Build: `nexclash.py auto cisco_heat.z80` writes `cisco_heat.nex` (Smooth, default, 0319b443) and `cisco_heat_orig_pace.nex` (in-between frames off, 95421e2f), boot-checks both. With cisco_heat_loading.scr beside the snapshot (the tape's SCREEN$), both show it from the start of the load (the "Screen" line).
 Checks: `auto` with the six recordings: V1/V2 on every 25th race update, unit tests (the car's outline included) with three negatives, ROM paths; JNext pace and flicker ("Evidence").
-Pending: the v1.3 hardware checklist (the car solid); NXC 1.2 (a rewrite of the published 1.1, owner's test copy) through the real loader on a Next, then published.
+Pending: the v1.3 hardware checklist (the car solid); NXC 1.2 (rewrite of 1.1, owner's test copy) on a Next; NXC 1.3 (stage loader in the start) on a Next, fix on and off.
 Start with: the owner's KS3 result for NXC 1.2.
 
 ## Facts
@@ -61,12 +61,13 @@ Start with: the owner's KS3 result for NXC 1.2.
 
 ## Inputs
 - The snapshot and the six recordings, staged together; `find_stages` picks the stage blocks by content from every .z80/.rzx beside the snapshot (MD5 per block in STAGE_MD5). Without all six `auto` builds nothing and says so.
+- Optional: `Ciscoheat.tap` (7cf4c478, `inputs.tapes`) beside the snapshot: `auto` writes `cisco_heat_tape_start.z80` and runs `delivery_tests` on it.
 
 ## Known issues
-- The skyline scrolls a byte every second real update, so between scrolls it stands still: it slides about 2 pixels a picture while scrolling and stops between (the real frames must stay the game's own).
+- The skyline scrolls a byte every second real update: it slides and stops between (the real frames stay the game's own).
 - A steering change after a spec frame's prediction shows as a small snap at the real frame (the drift runs with the real step and the keys of that moment).
-- About 25 pictures a second with the 50 cadence (5-6 per real update), unevenly spaced: a spec frame's work and copy take more than a frame, so 1- and 2-frame steps mix; each picture's in-between position f is its own, so motion stays even.
-- The car's red is by sprites: car pixels the game would draw red are red; other pixels in its cells (road lines, other cars) stay black, where the original made them red (the owner's request). The car is solid (v1.3): nothing behind it shows through, which the original never managed (it ORs the car).
+- About 25 pictures a second with the 50 cadence, 1- and 2-frame steps mixed (a spec frame takes more than a frame); each at its own in-between position.
+- The car's red is by sprites: other pixels in its cells stay black where the original made them red (the owner's request). Solid since v1.3 (the original ORs it).
 - Random numbers (LD A,R) differ from the original's: hook instructions count into R. Gameplay is equivalent; V1 supplies R (verification exception).
 - Worst 20-update window of the pace run +4.7% (the busy third +0.5%).
 - The hooks busy-wait at 28 MHz all the time (hook time 100%).
@@ -74,19 +75,18 @@ Start with: the owner's KS3 result for NXC 1.2.
 ## Evidence (software only)
 - Boot check, both builds: both loaders, every register with R, all RAM except the tail and V+60..62, unmapped banks, the stage pages and the alt ROM images.
 - V1 (real update, patched with spec frames off, against the original 0x8AFE; interrupts at matching game-instruction counts, R supplied) and V2 (spec frames on against off, clock interrupts, same start line): registers, all RAM (masks: hook RAM, site bytes, handler scratch 0x9E47-0x9E68, SP scratch 0xA62D, dead stack, display), sound ports, return time within 4 lines, interrupts lost.
-- v1.0 (2026-11-21): `auto` 159/159, 511 spec frames; states every 10th update 400/400; six stage loads exact, negative W (wtab keeps 1 byte of 0x5B90-0x5F7F) and R caught. JNext (5c56ff52 against the control, 300 updates in lockstep): pace -0.36%, AY, interrupts equal (longest gap 20.3 ms); flicker 50 against 11.
-- v1.1 (2026-11-22, run-ahead, fast paths, loading screen): `auto` 159/159, 535 spec frames; states 400/400; DMA copy = LDI, 54 sprite blits exact (182 more separately). JNext (a724aa93): pace +0.13%, flicker 48 against 11.
-- v1.2 (2026-11-22, the car as sprites, the 50 cadence, a key on the loading screen): `auto` 159/159, 754 spec frames; 8 car frames (the car routine 0x8F48 on a clear buffer: the sprites inside their clip window show exactly the pixels the game makes red; 103 more separately, mirrored included); states with the car on V1/V2 43/43. JNext (ce70891c, two seeds): pace -0.09% / -1.14%, AY, interrupts equal; flicker 59 against 11; pictures viewed. 2026-11-23 main merge: boot restores the caller's speed (patch.restore-speed); desync fails replay. selftest --verify as v1.2.
+- v1.0-v1.2 (2026-11-21/22): `auto` 159/159 each (511, 535, 754 spec frames); states 400/400 (v1.2 with the car 43/43); six stage loads exact, negatives W and R caught; DMA copy = LDI, 54 sprite blits exact; 8 car frames exact against the game's red pixels (103 more separately). JNext pace -0.36% / +0.13% / -0.09% and -1.14% (two seeds), AY and interrupts equal, flicker about 50 against 11. 2026-11-23 main merge: boot restores the caller's speed (patch.restore-speed); desync fails replay.
 - v1.3 (2026-11-27, the car solid: car_clear): `auto` 159/159 exact, 755 in-between frames, none late; the car's outline on a random back buffer, 8 frames (7 mirrored) exact against the model from the game's own drawing, the build without car_clear caught; 84 more of stages 1, 3, 5 separately (63 mirrored), all exact, the negative caught in all. Toggle variants: car off, stage 1, 33/33; 25 a second, stage 3, 37/37. The pace is unchanged by construction (the clear runs inside the copy, left out of D); JNext pace and flicker not rerun.
 
 ## NXC patch
 - Owner's request (2026-11-22): the game in jattree/nxc (1.0, 7d9800a), the screen at ENTER, cheats, the options on the menu, no hold after loading. Method: docs/NXC_PATCHES.md.
 - Target Ciscoheat.tap (7cf4c478, ZXDB 968), start cisco_heat.z80, `--tape-bank 8,9,11`; build_screen 670. Base Patch(hold=False); toggles 25 pictures a second (fps50=False), Original picture rate (smooth=False), Original car colours (car=False: c_on 0, fast paths kept); trainer Infinite time (0xA008 SUB 1 -> SUB 0).
 - Checks: each variant's MD5 from the tape; the loader on the Z80 harness (menu, screen, toggles, trainer, fix off); V2 car=False (stage 1, 33/33), fps50=False (stage 3, 37/37).
+- 1.3 (2026-12-01, three layers): the start is `tape_start()`: a 27-byte trampoline over the loader at 0x8361 (entered only by the CALL at 0x8E33) maps page 12 (bank 6, zero and never paged) into slot 1; the 64-byte loader at 0x2000 copies stage 0x8E4C's block from pages 16-19, 22, 23 to bank 1, its header to 0x851C, with lengths and headers from its own table (Lessons). Fix-on builds unchanged. 48,141 bytes, MD5 64d1bf07. `delivery_tests`: six stage loads, interrupts on and off, equal the tape's blocks and the build's h_load; negatives: the original 0x8361 waits for the tape, a page off differs. JNext fix off (2026-12-01): stage 1's end forced by script (PC = 0xAE5B, the game's own exit), stage 2 from memory at frame 2801, no ROM LD-BYTES, played. The START/STOP TAPE prompts stay (SPACE only), as with the fix on.
 - 1.2 (2026-11-27, test copy): 1.1 with banks 10 (stub ROM length) and 12 (hook page) rewritten; main reproduces 1.1, 1.2 the v1.3 builds, in every toggle variant (base 48188214); the trainer's bytes equal in all 16 combinations.
 
 ## Hardware checklist
-v1.3 to check: the car solid in every stage (nothing through it, the road's colour in its windows), a car behind it hidden, one beside it whole, a hill crest, the start's flag man, a crash. v1.2 on a KS3 (2026-11-26): the car see-through. v1.1 runs on a real Next (owner, 2026-11-22). v1.2 to check: the car red with no clash, also in curves, on hills, in a crash and after a stage load; the picture rate; the loading screen skipped by a key. And, as before: start-up; each stage load (1-5 and the end) with no tape; smooth road motion at speed and in curves; music tempo; the checkpoint and "LOADING STAGE" messages intact (w_go's MMU0 after 7FFD); crash and time-out; the pace against a real 128K if one is to hand.
+v1.3 to check: the car solid in every stage (nothing through it, the road's colour in its windows), a car behind it hidden, one beside it whole, a hill crest, the start's flag man, a crash; red with no clash in curves, on hills and after a stage load; the picture rate; the loading screen skipped by a key; each stage load (1-5 and the end) with no tape, fix on and off (NXC 1.3); music tempo; the checkpoint and "LOADING STAGE" messages; crash and time-out. Done: v1.1 runs on a real Next (owner, 2026-11-22); v1.2 on a KS3 (2026-11-26): the car see-through (fixed in v1.3).
 
 ## Technique use
 - patch.pace-limiter: used: per-update target from the update's own 28 MHz time.
@@ -126,14 +126,15 @@ v1.3 to check: the car solid in every stage (nothing through it, the road's colo
 - [local: Machine.run] run(0x8BE1) returns at once when already at the stop: step one instruction between updates.
 - [card patch.ink-rectangle-sprites §Failure lookup] Sprites of an OR-drawn figure's own pixels are see-through (KS3): the original hid what is behind in its ink. Clear the outline's rows on the shown screen after the copy. v1.2's test used a clear buffer and could not see it: test on a random one (t_clear, 92 frames exact, the negative caught).
 - [doc docs/NXC_PATCHES.md §1. Build options as menu toggles] Moving earlier hook addresses changes the game's site bytes, which a tape target takes from the player's tape: automap_fix.rewrite refuses it. New code after the last table, same-length call swaps: 1.2 is a rewrite of 1.1.
+- [doc docs/NXC_PATCHES.md §2. A tape target] TAP1 fills a `--tape-bank` bank with the tape's bytes only; the rest of the bank (here the stage's header and length) is a SIT1 residual, applied with the fix on only: a start loader for the fix off must carry those bytes itself (in its own table).
 - [deferred Open: reconsider when a second game uses run-ahead frames or a hardware run confirms it] Run-ahead in-between frames (save the write set, run the next update with a fraction of its step, present, restore) as a technique card.
 
 ## Friction
 - reuse: [doc docs/NXC_PATCHES.md §5. Text and order] The NXC chain (make, set, help, import-pok, nfo) was scripted from scratch; the steps and their order are in the doc (v1.2: survey, z80tonex, asm2profile, pace, flicker unchanged).
 - retries: [local: each round found a distinct engine bug, logged in Lessons] Pace took four rounds (copy in D, flip wait in D, the 7FFD/MMU0 bug, JNext calibration).
-- environment: [doc docs/NXC_PATCHES.md §6. Checks before committing] The nxc harness needs the z80 package: on the owner's PC only Python 3.13 has it. Before: [local: quoting in this session's shell, CLAUDE.md already warns] Shell heredocs with backslashes and quotes failed several times; scripts went through the Write tool.
-- hand-rolled: [local: JNext phase probes] pace.script plus `on execute` logs per phase; dropped after use.
-- scratch: [local: dropped] the session's probes (POKE checks, loader harness: its method is docs/NXC_PATCHES.md 6); nxcb.py and mkpatch.py in the owner's work folder; v1.3: the outline probes and mk_cisco12.py (an automap_fix.rewrite like mk_a815) in the session scratchpad.
+- environment: [doc docs/NXC_PATCHES.md §6. Checks before committing] The nxc harness needs the z80 package: on the owner's PC only Python 3.13 has it.
+- hand-rolled: [local: JNext phase probes] pace.script, `on execute` logs per phase.
+- scratch: [local: dropped] probes (POKE checks, loader harness: docs/NXC_PATCHES.md 6); nxcb.py, mkpatch.py in the owner's work folder; v1.3 outline probes, mk_cisco12.py.
 
 ## Stage log
 - Stage 0: six recordings surveyed; same engine in every stage, multiload.
@@ -142,3 +143,4 @@ v1.3 to check: the car solid in every stage (nothing through it, the road's colo
 - 2026-11-22 v1.2: the player's car as sprites (colour clash); the 50 cadence; the loading screen 4 s or a key.
 - 2026-11-22: NXC patch 1.0 (tape target, three display toggles, Infinite Time); Patch.hold and Patch.car; boot_frames in the hook page.
 - 2026-11-27 v1.3: the car solid (car_clear on the shown screen after the copy; KS3 play test); t_clear and its negative; NXC 1.2 test patch (rewrite of 1.1: hook page and stub length).
+- 2026-12-01, tape start (NXC 1.3), one session: our own stage loader in the start (trampoline at 0x8361, loader in bank 6), delivery_tests in auto, package and selftest, JNext fix-off run to the stage 2 load. Checkout origin/main 2c199d47.
