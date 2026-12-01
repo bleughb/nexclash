@@ -33,10 +33,9 @@ Layers - never mix their facts:
   drops the autosave snapshots.
 - The auto-recorder is deterministic (same seed -> same RZX MD5); .nex bytes do not depend on
   the input file name.
-- Reference inputs (game snapshots + recordings) live in the maintainers' repo
-  bleughb/specnext (reference/), never in this public one; selftest finds them via
-  $NEXCLASH_REFERENCE or ../specnext/reference; each game's evidence record (docs/records/<game>.json)
-  names its files (path under reference/ + MD5) and selftest refuses a file whose MD5 differs.
+- Reference inputs (snapshots, recordings) live in bleughb/specnext reference/, never here; found via
+  $NEXCLASH_REFERENCE or ../specnext/reference (nexclash/common.py); shared files once in _common/.
+  Each record (docs/records/<game>.json) names its files (path + MD5); selftest refuses a wrong MD5.
 - What a build reads (records `modules` / `data`): engines read their own docs/profiles/<game>.json
   (chuckie, wally, rainbow, commando); the TID / Dizzy profiles in docs/profiles are documentation
   of identify()'s result (builds recompute them; dizzy5_spellbound_dizzy.json feeds only the Dizzy V
@@ -141,7 +140,7 @@ $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
   $8C=0, restores slots 6/7, jumps back, restores slots 4/5. No stack use in between.
 - nextboot.py simulates that boot on a Next model (every sprite build prints a `Boot` line; NR 0x1F steps
   a line per read). New builds add `ROM paths` (nextboot.rom_paths, docstring: what recordings it copes
-  with; $NEXCLASH_NEXT_ROM = your card's enNextZX.rom; a record's `rom_paths_known` = accepted).
+  with; $NEXCLASH_NEXT_ROM = your card's enNextZX.rom (_common/); a record's `rom_paths_known` = accepted).
 - 48K and 128K: the tail must end below 0xC000. The stub runs with its own bank 10 at C000-FFFF and
   the tail's OUT 0x7FFD maps bank 0 back under the PC (El Capitan Trueno: a 48K tail at 0xFF97
   never reached the game); z80tonex refuses it, nextboot.check catches it too.

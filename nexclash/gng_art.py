@@ -10,7 +10,7 @@ LAYOUT={'m3':[[(5,4),(3,2),(1,0)],[(6,4),(7,2),(9,8)]], 'o3':[[(2,None),(1,None)
 # snapshot at an address; a reference recording at a frame and address; or a slice of its parent entry), and its
 # id is the SHA-256 (first 20 hex digits) of kind + rows + the bytes. catalog() reads every graphic from those
 # sources at build time and refuses any that does not hash to its id. The sources: use_game(z80, rzx dirs or files);
-# without it, the game's reference folder as selftest finds it ($NEXCLASH_REFERENCE, ./reference, ../specnext/reference).
+# without it, the game's reference folder as selftest finds it (common.reference_dir: $NEXCLASH_REFERENCE, else ../specnext/reference).
 RECORD_REF=('ghosts_n_goblins','ghosts_n_goblins.z80')
 _GAME={'z80':None,'rzx':[]}
 _CAT=[None]
@@ -22,10 +22,8 @@ def _ident(q,raw):
 def _sources():
  z80=_GAME['z80'];dirs=[]
  if z80 is None:
-  root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-  for d in (os.environ.get('NEXCLASH_REFERENCE'),os.path.join(root,'reference'),os.path.join(root,'..','specnext','reference')):
-   if d and os.path.isfile(os.path.join(d,*RECORD_REF)):
-    z80=os.path.join(d,*RECORD_REF);break
+  from .common import reference_dir
+  if os.path.isfile(os.path.join(reference_dir(),*RECORD_REF)):z80=os.path.join(reference_dir(),*RECORD_REF)
   if z80 is None:raise FileNotFoundError("Ghosts 'n Goblins graphics: no game given (gng_art.use_game) and none in the reference folder")
  rz={}
  for p in [os.path.dirname(os.path.abspath(z80))]+_GAME['rzx']:

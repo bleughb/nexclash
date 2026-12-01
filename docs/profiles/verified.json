@@ -2822,7 +2822,8 @@
    "doc": "rick_dangerous.md",
    "nex": {
     "plain": "dbad3abc75a5233b899fd30497c64e4c",
-    "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+    "sprites": "cf99af97db20885a95922fa8c02570a6",
+    "enhanced": "c17182c907fb7f7451ca08adffbb547f"
    },
    "proof": "differential",
    "variants": [
@@ -2834,7 +2835,32 @@
      "proof": "differential",
      "nex": {
       "plain": "dbad3abc75a5233b899fd30497c64e4c",
-      "sprites": "ed28d56e50b0fbe94a8d1870137c6167"
+      "sprites": "cf99af97db20885a95922fa8c02570a6",
+      "enhanced": "c17182c907fb7f7451ca08adffbb547f"
+     }
+    }
+   ]
+  },
+  "1ea8e2db5aa8d72a98dcc1c4d3a9c2fb": {
+   "game": "Rick Dangerous 2",
+   "doc": "rick_dangerous_2.md",
+   "nex": {
+    "plain": "ec9e41fd3bc47d8adb62816261acdf76",
+    "sprites": "8b05f13d28238ba4131551de0d67adec",
+    "enhanced": "132f715d8eb5b37ba24824a7415bb6fc"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "rick_dangerous_2",
+     "game": "Rick Dangerous 2",
+     "doc": "rick_dangerous_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ec9e41fd3bc47d8adb62816261acdf76",
+      "sprites": "8b05f13d28238ba4131551de0d67adec",
+      "enhanced": "132f715d8eb5b37ba24824a7415bb6fc"
      }
     }
    ]

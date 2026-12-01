@@ -92,7 +92,7 @@
     {
      "name": "enNextZX.rom",
      "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
-     "path": "jetpac/enNextZX.rom"
+     "path": "_common/enNextZX.rom"
     }
    ],
    "rebuild": {

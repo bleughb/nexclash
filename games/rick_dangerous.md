@@ -4,13 +4,13 @@ Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.
 
 ## Next session
 
-Stage: 4 (hardware + colour rounds)   State: 1.0 verified and stamped 2026-11-29; test copy delivered, untested by the owner
+Stage: 4 (hardware + colour rounds)   State: 1.1 (the approved colours, Enhanced) stamped 2026-11-30; test copy delivered
 Inputs: reference-local/rick_dangerous (TOSEC TAP = the .nxc target, TZX, Z80, POK; rick1.rzx; rick1-start.z80 = the
 recording's start; the loading screen from the TZX; rick_dangerous-checked.pok)
-Branch: add-rick-dangerous (base a0c7aa89; this work uncommitted, for the maintainer to commit)
+Branch: rick-dangerous-colours (base 91da3d3b; this work uncommitted, for the maintainer to commit)
 Checks: lockstep replay of the whole recording, units, 11 negatives, JNext pace / soak / flicker, OverSpec from the menu
-Pending user answers: the owner's test of ~/nxc-test/Rick Dangerous 1.0 test (README.txt there)
-Start with: the owner's hardware list; then colour sheets + recolour for the Enhanced round
+Pending user answers: the owner's test of ~/nxc-test/Rick Dangerous 1.1 test (README.txt there)
+Start with: the owner's findings from the 1.1 test copy
 Read: this file, docs/records/rick_dangerous.json, nexclash/rick_dangerous.py (module docstring)
 Open: listed under "Open"
 
@@ -75,16 +75,19 @@ Open: listed under "Open"
 
 - Every figure the object walk draws is a hardware sprite (Rick, enemies, bullets, dynamite, explosions, pickups:
   all go through 0xA2F6). Scenery, HUD and text stay on the ULA.
-- Colour: one colour per figure, the ink (and bright) of the scenery cell at the figure's centre when the copier
-  shows that cell, else of the first shown cell of its block; a figure a scroll brings onto the screen takes its
-  cell's tile attribute. The figure no longer splits into the colours of the cells it crosses. Black lines: the
-  mask's cleared pixels are opaque black (the original shows the cell's paper there; it is black in nearly every
-  room). No white outline.
+- Colour (1.1, the owner's rule of 2026-11-29: figures need their own colour): each figure kind its colour, a table
+  by graphics address (docs/profiles/rick_dangerous_kinds.json: 54 slots from 0x8401, 126 bytes apart, and the
+  two drawn from RAM, 0x6A80 and 0x7080; fallback bank 15) into 16 banks (docs/profiles/rick_dangerous_palette.json,
+  the owner's approved colours, 2026-11-30, from the Amiga game: Rick peach F1, shot blue 33, dynamite silver 92,
+  explosion orange CC, the same as in Rick Dangerous 2). 1.0 took the ink of the scenery cell at the figure's centre,
+  which copied the clash. Black lines: the mask's cleared pixels are opaque black. No white outline.
+- Enhanced colours (1.1, approved by the owner 2026-11-30, used as painted): the menu line "Enhanced colours", off
+  by default: every figure pixel in the painting's colour (docs/profiles/rick_dangerous_enhanced.json, 1,946
+  graphics bytes; each bank in its group's 16-colour palette: the figures shared with Rick Dangerous 2 and the rest).
 - Depth: the game's own rule, cell by cell: the sprite pixels in a cell the copier does not show (a foreground tile,
   a HUD cell) are cleared; later objects over earlier ones (sprite 127 on top).
 - Timing: the game's own code keeps running with its own T-states; DivMMC automap off, 128 sprites cleared at the
   start. Trainers are off by default.
-- Enhanced colours: a later round. No colour sheet or recolour yet (open).
 
 ## Design (asm/rick_dangerous_hooks.asm, nexclash/rick_dangerous.py)
 
@@ -93,8 +96,11 @@ Open: listed under "Open"
   keep the scenery, so the ULA never shows a figure; A is dead after each store.
 - 0xA427 / 0xA5EA (the draw's LD (nn),SP after its DI) -> JP e_al / e_sh: record the figure. Which cells got a
   composite (dirty entry = the cell's index), their states (shown; clipped: no composite or a HUD cell 0xA8C9
-  keeps; a composite off the screen), the colour, and the 32 x 32 4-bit pattern set built from the game's graphics
-  and masks (two table lookups a byte pair; Z80N MIRROR for mirrored figures) with the clipped cells cleared,
+  keeps; a composite off the screen), the colour (`kind`: the graphics address in the kind table, kindtab), and the
+  32 x 32 4-bit pattern set built from the game's graphics and masks (two table lookups a byte pair; Z80N MIRROR for
+  mirrored figures; the Enhanced set, `paint`: a graphics slot's painted image copied from banks 15-18, both mirrors
+  made by rick_dangerous.py; the two graphics in RAM built, then the kind's pen and the painted pixels from bank 14;
+  MMU slot 0 under the hooks' DI) with the clipped cells cleared,
   uploaded into the build half of pattern RAM unless that half's slots hold the same key (graphics, mirror,
   clipping; graphics below 0x8000 are always built). The first figure of an update (index 2) drops the last
   update's records.
@@ -161,33 +167,34 @@ replaces it).
 
 ## Status
 
-Rick Dangerous 1.0, built 2026-11-29: plain dbad3abc75a5233b899fd30497c64e4c, sprites
-ed28d56e50b0fbe94a8d1870137c6167, loading variant 9a0de64b7e9648864df518a338e13820 (all after automap off). Release
-`Rick Dangerous.nxc` (34,828 bytes, MD5 456ba94eab0703b05dd96ed6bb001c38) against the TAP, trainers off by default;
-test copy in ~/nxc-test/Rick Dangerous 1.0 test.
+Rick Dangerous 1.1, built 2026-11-30: plain dbad3abc75a5233b899fd30497c64e4c, sprites
+cf99af97db20885a95922fa8c02570a6, Enhanced c17182c907fb7f7451ca08adffbb547f (after automap off; stamped). Release
+`Rick Dangerous.nxc` 1.1 (53,448 bytes, MD5 55c21e3eac73149f41a457d987ba3888) against the TAP, the Enhanced colours line
+and the trainers off by default; test copy in ~/nxc-test/Rick Dangerous 1.1 test. 1.0 (ed28d56e) was played by the
+owner on a Spectrum Next 2026-11-29.
 
 | Check | Result |
 |---|---|
-| Boot (Next model, with and without NEXLOAD) | plain and sprites: registers, banks, RAM but the tail, MMU, 7FFD, $8C, alt images: OK; a build without the printer buffer kept fails it (240 bytes at 0x5B00) |
-| Lockstep replay, whole recording | 59,867 frames IDENTICAL: 95,370 draws (43,017 clipped), 24,928 copies + 403 room copies, 360 scroll shifts; pictures at 25,331 copier returns and 15,911 frame ends: 16,776,047 ULA pixels under sprites, 33,858,410 sprite pixels against the original, 121,882 figures in their model colour; no draw store wrote. Allowed: 3,024 stack bytes below SP, 1,558 A / F mid-routine, one pair site split by a frame end (13,318), one hook push below its entry SP while the draw borrowed SP (50,131). Hooks: 19,337 T (3.5 MHz units, run at 28 MHz) an aligned draw, 41,111 a shifted one; 38,257 images built for 95,370 draws |
-| Unit cases | every site at the four CPU speeds (76), commit after a dirty-map reset (3), screen clear after shown figures (3), game over box (3): PASS |
-| Negative controls | 11 of 11 detected (draw stores kept, commit silent, no clipping, mirror ignored, one colour, cache never misses, speed not given back, scroll not followed, HUD cells not clipped; screen clear and game over box by unit cases) |
-| JNext pace (600 updates, lockstep, cursor play) | +0.00% all, quiet and busy thirds, worst window; 24.57 updates/s both; AY writes and interrupts taken equal; longest interrupt gap 40.5 ms both; hooks 2.25 ms an update |
-| JNext soak, 15 min | no freeze, loop or crash; 1,004 distinct pictures (original 1,024); the level text and the menu after a game over clean |
-| JNext flicker, frames 1200-1499 | no out-of-step picture, vanished figure or transient |
-| OverSpec from the .nxc menu | patch menu, loading screen while patching, game menu, level text, play, room scroll, game over box (figures hidden), trainers on |
-| .nxc | bare apply to the TAP = the loading build; 32 trainer combinations differ only at their bytes |
+| Boot (Next model, with and without NEXLOAD) | plain, sprites and Enhanced: registers, banks, RAM but the tail, MMU, 7FFD, $8C, alt images, table banks: OK |
+| Lockstep replay, whole recording, both modes | 59,867 frames IDENTICAL each: 95,370 draws (43,017 clipped), 24,928 copies + 403 room copies, 360 scroll shifts, 121,882 figures in their model colour, 16,776,047 ULA pixels under sprites, 33,858,410 sprite pixels against the original (Enhanced: each in its painted colour); no draw store wrote. Allowed: 3,024 stack bytes below SP, 1,558 A / F mid-routine, one pair site split by a frame end |
+| Unit cases, both modes | every site at the four CPU speeds (76), commit after a dirty-map reset (3), screen clear after shown figures (3), game over box (3): PASS |
+| Negative controls | 13 of 13 detected (1.0's 11, every figure the fallback kind, the painting ignored) |
+| recolour | default and Enhanced turn into each other byte for byte (banks 10, 14-18); the approved sheet, read against its own layout with the map cleared, gives the Enhanced build exactly |
+| JNext pace (600 updates, lockstep, cursor play) | default and Enhanced +0.00% all, thirds and worst window; interrupts and AY writes equal; hooks 2.28 / 1.96 ms an update (painting at run time had been +3.11%, 4.61 ms) |
+| JNext flicker, frames 1200-1499, both modes | no out-of-step picture, vanished figure or transient |
+| OverSpec soak, 15 min, both modes | no freeze; 15 different pictures; 18,021 / 18,032 updates (original 18,050), interrupts 44,659 / 44,696 (original 44,844) in 45,015 frames of frame-keyed play |
+| OverSpec from the .nxc menu | patch menu (7 Enhanced colours), loading screen while patching, game menu, level text, play in both modes |
+| .nxc | bare apply to the TAP = the loading build; Enhanced = the Enhanced loading build; 32 trainer combinations differ only at their bytes |
 
 ## Open
 
-- Colour sheets and recolour (Enhanced round).
 - Physical Spectrum Next.
 
 ## Hardware checklist
 
 Start the .nxc with the TOSEC TAP present; the loading screen shows while it patches. Choose 2 (Kempston) or 3
-(cursor), fire to start. Check: Rick and the enemies in one colour each against every kind of scenery, black lines
-kept; figures cut at the cells of foreground tiles exactly as in the original; a room scroll (up and down) with
+(cursor), fire to start. Check: each figure kind in its own colour (and with Enhanced colours on, painted) against
+every kind of scenery, black lines kept; figures cut at the cells of foreground tiles exactly as in the original; a room scroll (up and down) with
 figures on the screen, a figure passing the HUD row; bullets, dynamite and explosions; pickups; death and the game
 over screen; the music and effects (AY) at their normal speed; each trainer alone and all together.
 
@@ -218,6 +225,9 @@ over screen; the music and effects (AY) at their normal speed; each trainer alon
 - [local: HUD cells] 0xA8C9 zeroes the dirty entries of the score and as many HUD icons as there are bullets,
   dynamite and lives at every copy: a figure cell there is never shown (seen when a scroll carried an enemy into
   row 1).
+- [card patch.runtime-colour-map §Use / do not use] Painting at run time (each body pixel the kind's pen, then each
+  painted pixel) made the Enhanced set +3.1% slower in JNext (hook 4.6 ms an update against 2.3); each graphics slot's
+  painted image made in Python and copied in place of the build: +0.00%, 2.0 ms (demonstrated, 600 updates).
 - [local: loading screen] The TAP holds no SCREEN$; the TZX's encoded loader keeps a clean copy of its picture at
   0xCF00 (SkoolKit tap2sna --tape-stop 56), while 0x4000 already carries its "Loading" counter.
 
@@ -226,6 +236,8 @@ over screen; the music and effects (AY) at their normal speed; each trainer alon
 - reuse: [local: the lockstep verifier (two machines, hook fetches uncounted) is this engine's; nexclash/rick_dangerous.py verify]
 - retries: [kb lesson.lockstep-replay-halt-rule: one whole-recording run] the HALT rule of the replay loop; the stale figures cost two builds
 - environment: [local: env.sh sets TMPDIR from $PWD: sourced from the checkout it pointed at a missing folder and temp files went to /tmp until it was sourced from the run folder]
+- environment: [local: OverSpec headless with a reused --data-dir resumed the file's last session (a .nxc opened in
+  play, not at its menu): every run its own data folder]
 - hand-rolled: [local: the TAP-target .nxc made by a run-folder script (nxc.py make --start, import-pok, set), as docs/NXC_PATCHES.md describes]
 - scratch: [none: the run folder's scripts (census, slack, cheat checks, release) stay there as evidence; none is needed by another game yet]
 
@@ -241,8 +253,12 @@ over screen; the music and effects (AY) at their normal speed; each trainer alon
 - verify.frame-layer-capture: used: JNext frames 1200-1499, no out-of-step picture or vanished figure.
 - patch.scratch-redirect: no help: turning the stores into loads keeps the draw's T-states with no scratch memory.
 - optimise.pattern-cache: no help: a per-object key of the build half's slots was simpler for 4 patterns a figure.
+- patch.runtime-colour-map: used: the Enhanced set's images and override tables in banks 14-18, empty by default;
+  recolour splices them and the palette (bank 10).
 
 ## Stage log
 
 - 2026-11-29, stages 0-3 in one session (one brief): about 9 hours, about 300 tool calls, no user rounds (the owner's
   standing decisions applied).
+- 2026-11-30, 1.1: the approved colours (a table by figure kind, data files), the Enhanced line from the approved
+  painting (images made in Python), sheet identity and recolour; both modes verified, paced, stamped. About 4 hours.
