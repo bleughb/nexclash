@@ -86,7 +86,7 @@
     {
      "name": "enNextZX.rom",
      "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
-     "path": "match_day/enNextZX.rom"
+     "path": "_common/enNextZX.rom"
     }
    ],
    "rebuild": {
@@ -133,7 +133,7 @@
     {
      "name": "enNextZX.rom",
      "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
-     "path": "match_day/enNextZX.rom"
+     "path": "_common/enNextZX.rom"
     }
    ],
    "rebuild": {
@@ -192,14 +192,15 @@
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/common.py": "465aabcf23e90bd9",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/machine.py": "f681f6d4710f2169",
    "nexclash/matchday.py": "6a35adbcdb07e218",
-   "nexclash/matchday_v2.py": "ec3bdaab5ba34c31",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/matchday_v2.py": "90ac33b6ef8d009c",
+   "nexclash/nextboot.py": "4ca221b43c4deb4b",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/recolour.py": "9c26165e33697acc",
@@ -215,10 +216,10 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "a9c4ee9e3783da19",
+   "recipe": "8515feb582999a6d",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
@@ -228,14 +229,15 @@
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "485b2bb1d7e30784",
+   "nexclash/common.py": "465aabcf23e90bd9",
    "nexclash/dizzy5.py": "1123c301b84e7cbc",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/engines.py": "b24e01a406607173",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/machine.py": "f681f6d4710f2169",
    "nexclash/matchday.py": "6a35adbcdb07e218",
-   "nexclash/matchday_v2.py": "ec3bdaab5ba34c31",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/matchday_v2.py": "90ac33b6ef8d009c",
+   "nexclash/nextboot.py": "4ca221b43c4deb4b",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "30fce34750b0313b",
    "nexclash/recolour.py": "9c26165e33697acc",
@@ -251,9 +253,9 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "a9c4ee9e3783da19",
+   "recipe": "8515feb582999a6d",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  }
 }

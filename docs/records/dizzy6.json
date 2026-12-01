@@ -43,7 +43,8 @@
   "yolk128",
   "dizzy_series",
   "tid128_colour",
-  "sprites"
+  "sprites",
+  "tid_layer2"
  ],
  "own_modules": [
   "dizzy6",
@@ -52,7 +53,9 @@
  "data": [],
  "shared_data": [
   "nexclash/templates.json",
-  "nexclash/evidence.json"
+  "nexclash/evidence.json",
+  "asm/tid_layer2.asm",
+  "docs/profiles/tid_layer2.json"
  ],
  "rebuild": {
   "args": [],
@@ -100,10 +103,10 @@
  "status": {
   "title": "Prince of the Yolkfolk (Dizzy 6)",
   "engine_col": "tid_mirror (prince_of_the_yolkfolk.md)",
-  "build": "1.3 test copy: rework v13 (Dizzy bright white) + v13_enhanced (Treasure Island Dizzy's Enhanced Dizzy, carried exactly)",
-  "software": "verified (try1.rzx + mirror selftest); 1.3 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped)",
+  "build": "1.4 test copy: rework v13 (the default, 1.3's) + v14_enhanced recoloured with the owner's painted sheets (every picture; letters and digits in the game's own colours; no record rebuilds the painting)",
+  "software": "verified (try1.rzx + mirror selftest); 1.3 / 1.4 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped); 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, fine",
-  "next": "Published as jattree/nxc 1.3 (b907388; checked by the owner in OverSpec 2026-11-30, fine). Painting sheet for the Enhanced set, read back by recolour (2026-11-30, ~/nxc-test/Dizzy series painting sheets). Next: the owner paints. Mirror-room RZX still open."
+  "next": "1.4 test copy, painted (2026-11-30): ~/nxc-test/Prince of the Yolkfolk 1.4 test. Published: jattree/nxc 1.3 (b907388). Next: the owner's look, then hardware. Mirror-room RZX still open."
  },
  "checked": {
   "deps": {
@@ -392,6 +395,93 @@
    "env": {
     "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
+   }
+  },
+  {
+   "name": "v14_enhanced",
+   "version": "1.4",
+   "snapshot": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+     "md5": "292c1b1ca9f78dac32045533c9ba5361",
+     "path": "prince_of_the_yolkfolk/Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80"
+    },
+    {
+     "name": "yolk128_mirror1.rzx",
+     "md5": "799703ff63220929af245dbbcf75aeea",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror1.rzx"
+    },
+    {
+     "name": "yolk128_mirror2.rzx",
+     "md5": "08eed9332c80ee1a05c65a9222a33195",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror2.rzx"
+    },
+    {
+     "name": "yolk128_walk1.rzx",
+     "md5": "c9fbe93155bdbcdd8985057c88638e12",
+     "path": "prince_of_the_yolkfolk/yolk128_walk1.rzx"
+    },
+    {
+     "name": "yolk128_walk2.rzx",
+     "md5": "2310ad59c3765fb38bbeb2fb17705ed2",
+     "path": "prince_of_the_yolkfolk/yolk128_walk2.rzx"
+    },
+    {
+     "name": "yolk128_walk3.rzx",
+     "md5": "2cf991742abda5d53090066658407881",
+     "path": "prince_of_the_yolkfolk/yolk128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "yolk128",
+     "base": "Dean's tid_mirror build (dizzy6.py: build.TidPatch + the mirror copy)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E and the mirror copy at 0x2000 in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; the mirror erase through a slot-1 map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "yolk128_mirror1.rzx",
+     "yolk128_mirror2.rzx",
+     "yolk128_walk1.rzx",
+     "yolk128_walk2.rzx",
+     "yolk128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
+     "md5": "b06809545b0eafd75b1a081410850506"
+    }
+   },
+   "proof": "5 recordings of the 128K release (mirror1 / mirror2 in Double Trouble, walk1-3 from the start) on rework v14_enhanced: every hook event of v13_enhanced's proof again, the same 5 of 171,382 pixel tests on walk1 / walk3 (the original eraser's holes: PARTIAL); Layer 2 colour surface: 1,145,149 whole-byte rows, 276,712 half-byte rows, 17,680 wipe rows and 3,584 box rows IDENTICAL, 1,443,125 Layer 2 rows as modelled, 2,997,807 ULA bytes as the model's 1-bit image, 141,186 renderer entries at 28 MHz (the mirrored Dizzy never under a coloured pixel); every colour hook event of the original replayed against the build's hook (nexclash/tid_layer2.verify: registers, game memory, speed and MMU back, interrupts as they were) and an independent model on a persistent Layer 2 canvas, the model's 1-bit image against every byte the game then writes to the ULA, every other screen write against the canvas (none under a coloured pixel); unit cases: 4 incoming clocks x interrupts off / on, an interrupt latched inside a hook (serviced at the exit through the game's IM 2 vector / left latched with interrupts off), a stale latch at entry, the LD A,I glitch, the renderer's 28 MHz scope at 4 clocks against the original renderer; 7 broken colour builds caught (source one pixel late, XOR as replace, mirrored forward, clears that leave colour, no stale clear, scope speed not restored, latch never serviced)",
+   "note": "Every graphic in colour (Jon Attree, 2026-11-30; nexclash/tid_layer2.py, asm/tid_layer2.asm): the Enhanced set of v13_enhanced plus a Layer 2 colour surface over the ULA for everything the object renderer, the room wipe and the box clear draw (items, objects, creatures, the Yolkfolk, scenery, text), coloured from Treasure Island Dizzy's Spec256 source where the bitmaps match (exact, shifted, mirrored, near) and see-through (the game's own colours) elsewhere; every ULA write kept. The colour source is a private input, never committed. games/prince_of_the_yolkfolk.md.",
+   "status": "partial",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
+    "NEXCLASH_DIZZY_OBJECTS": "1"
    }
   }
  ]

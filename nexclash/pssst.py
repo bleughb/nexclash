@@ -1178,8 +1178,8 @@ def auto(a, z80, name, out, say):
     say('Engine    : pssst (the game draws as it does; every figure of the main object table -> sprites on the same pixels in '
         'the object\'s colour; the colour paint of those objects stores nothing; whole alt ROM image; loading screen)')
     from . import nextboot
-    if not _rom3_path() and _beside(z80, 'enNextZX.rom'):     # selftest stages the card's ROM as an input
-        nextboot.NEXT_ROM = _beside(z80, 'enNextZX.rom')
+    if not _rom3_path():                        # selftest stages the card's ROM beside the snapshot; else reference/_common
+        nextboot.NEXT_ROM = _beside(z80, 'enNextZX.rom') or nextboot.next_rom(required=True)
     say('ROM model : %s' % nextboot.rom_model())
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
