@@ -1,24 +1,24 @@
-# RoboCop (Ocean, 1988; 128K) - stage 1 (design): feasibility done, build not started
+# RoboCop (Ocean, 1988; 128K) - engine `robocop` (stage 3: test copy with the owner)
 
 Techniques: `patch.scratch-redirect`, `patch.preserve-r`, `patch.restore-speed`, `patch.display-atomic-switch`, `detect.pacing-structure`, `detect.routine-removal`, `verify.update-locked-pace`
 
 ## Next session
-Stage: 2 (build)            State: feasibility (PLAYBOOK 3d) done 2026-12-01, verdict: feasible with the design below
-Inputs: reference-local/robocop: robocop-start.z80 (20693fdfd76e78dedbdfb90c9e3944cb), robocop.rzx
-        (08787ee5b4f6284aa52451036ab042d8, 38,881 frames, whole game to the ending); target tape
-        `Robocop (1988)(Ocean)[48-128K].tzx` (70638bdef12135982b8e5d3718f36df5)
-Branch: add-robocop         Commit: (this file's commit)
-Checks: removal experiment (whole RZX in sync), plot model (46,093 of 46,304 plots exact), buffer writer
-        and reader census, isr (8,000 frames), timing per loop; scripts in the notes folder (below)
-Pending user answers: the owner questions below (the owner's standards answer the defaults)
-Start with: copy nexclash/renegade.py + asm/renegade_hooks.asm (Target Renegade: same plotter family) and
-        write the sites below; first milestone the early integrated diagnostic (PLAYBOOK 6)
-Read: games/target_renegade.md (Build), PLAYBOOK stage 2, docs/ENGINE_TEMPLATES.md checklist
-Open: the clipped-edge plot cases (Feasibility, plot model); crosshair depth; ED-209 is scenery
+Stage: 4 (hardware + colour)  State: 1.0 test copy built 2026-12-01 (~/nxc-test/RoboCop 1.0 test), colour proposal
+        in ~/nxc-test/RoboCop colours; record robocop stamped (see Results)
+Inputs: reference-local/robocop: robocop.z80 (the TOSEC target, f983205b12d6617b068a227ce7800ad4), robocop.rzx
+        (08787ee5b4f6284aa52451036ab042d8, 38,881 frames, the whole game to the ending text), robocop-start.z80
+Branch: add-robocop (pushed, no PR)   Commit: (this file's commit)
+Checks: selftest --game robocop --verify --stamp; JNext pace from the title and at seven scene bookmarks
+Pending user answers: the colour proposal (each kind's colour, faces); the test copy in play
+Start with: the owner's answers; a colour change is the TYPES / SLICES tables in nexclash/robocop.py (no asm change),
+        then rebuild, `selftest.py REF --game robocop --verify --stamp`, make_nxc.py (notes folder)
+Read: "Build (as verified)", "NXC", "Open" below
+Open: recolour (painted sheet) not built for this engine; a hardware play test
 
 Notes folder (outside the repo, scripts and evidence):
-/home/jon/Dev_Projects/NextTang-evidence/2026-11-02-nexclash/pilot/runs/robocop/ (scripts/, tmp/,
-robocop_sprites_preview.png). Intake: ../model-test/robocop/sonnet/INTAKE.md (cheats, loading screen, target).
+/home/jon/Dev_Projects/NextTang-evidence/2026-11-02-nexclash/pilot/runs/robocop/ (scripts/: make_nxc.py, sheet.py,
+removal.py, plotmodel.py, hookcost.py; pace*/ and pace_<scene>/: JNext pace; bookmarks/: the scene snapshots;
+sheet2/: the colour pictures). Intake: ../model-test/robocop/sonnet/INTAKE.md.
 
 ## Facts (observed unless marked)
 - 128K. Start snapshot at the title, PC 0xAC7C, ROM 0 selected (7FFD = 0 in play too: the game never selects ROM 1),
@@ -30,7 +30,10 @@ robocop_sprites_preview.png). Intake: ../model-test/robocop/sonnet/INTAKE.md (ch
   the start into banks 1, 3, 4, 6, 7. Banks 1, 4, 6, 7 never change over the whole recording (bank 3: 76-81 music
   variable bytes); each level's code and graphics are copied from them into bank 0 0xC000-0xEFFF and bank 2.
   So the patch needs no tape feeder and no prompt removal.
-- Tape target: every TZX block of the Ocean tape is one nxc.py reads (0x10, 0x11, 0x14 data; 0x12, 0x13, 0x21,
+- Target: the TOSEC Games/Z80 entry `Robocop (1988)(Ocean)[128K].z80` (117,752 bytes, f983205b12d6617b068a227ce7800ad4),
+  the original release's 128K dump at the title (as Cabal's). The Speedlock 7 tape was not used: its loader builds
+  banks 0, 2 and 5, so a tape target would carry their residue (below).
+- Tape (not the target): every TZX block of the Ocean tape is one nxc.py reads (0x10, 0x11, 0x14 data; 0x12, 0x13, 0x21,
   0x22, 0x2A, 0x30, 0x32 skipped). Banks 1, 3, 4, 6, 7 are on the tape verbatim (59-64 of each bank's 60-64
   distinct 256-byte chunks found in the TZX); banks 0, 2, 5 only partly (27/48, 20/63, 24/53: the loader builds
   them), so a tape-target patch would carry roughly those three banks' residue plus the engine (not measured).
@@ -103,71 +106,136 @@ robocop_sprites_preview.png). Intake: ../model-test/robocop/sonnet/INTAKE.md (ch
   the commit, run on the recording; success = replay in step, the sprite layer equal to the plot model on every
   update (the 211 edge cases explained or modelled), and JNext pace within the toolkit's limit (docs/CHECKS.md).
 
-## Design (proposed, not built)
-- Memory: hooks in the alt ROM image the game selects: ROM 0 (Target Renegade's altrom0 route); one Next page as
-  scratch + hook state at MMU slot 7 only while interrupts are off (plots, shots, the commit); the 0x8B4F log runs
-  with interrupts as found, so its state page goes in slot 2 (the ISR never touches it), slot 2 = page 10 back
-  before returning.
-- Sites (original bytes at the start and at frames 2000 / 20000 / 30000 / 35000):
+## Build (as verified)
+- Memory: hooks in alt ROM image 0 (the game runs with ROM 0 selected and never reads the ROM: scan of 0x0000-0x3FFF
+  over the whole recording), tables 0x2000-0x24FF, code from 0x2500; page H = Next page 26 at MMU slot 2 while a hook
+  runs (the ISR never touches slot 2), the screen page 10 back on the way out; scratch = page 27 at slot 7 during a
+  plot (interrupts off there, as in the original). Start-up tail 0x8300-0x8335 (0x82F0-0x83FE untouched by the
+  recording; the IM 2 vector bytes 0x83FF / 0x8400 kept). Built from the TOSEC .z80 (the target); the recording's own
+  start (robocop-start.z80) checks with the same sites.
+- Sites (asm/robocop_hooks.asm header lists them with their original bytes): part log 0x8B52 / 0x8D58 (the
+  level code at 0x7451 / 0x7457 / 0x745F jumps to 0x8D58 directly, so the log is there and not at 0x8B4F); plot
+  entries 0x8C0C / 0x8E25 and exit 0x8C9E; shots 0x9AF2 / 0x9B41 / 0x9B77; commit 0x94B1; the blit's returns
+  0x857D / 0x61EF; hides 0x61E0 / 0x6501 / 0x620B / 0x62E7; crosshair 0x720E / 0x7222 (level code: also patched
+  in its stores, bank 4 0x18E8 and bank 7 0x35E8, which the game copies to 0x7200; banks 4 and 7 never change).
+- Sprites: per part its 16x16 tiles (rows serpentine, mirrored through the game's table at 0x8000, a top clip
+  rounded to an even row count as 0x8B67 does), 4-bit, in plot order (later on top), then the shots, then the
+  crosshair; clip window x 8-223, y 8-135. Colour: one palette slice per kind (1 ink black, 2 body, 3 skin); the
+  enemy kind is the game's object type (IY+10); the top 8 rows of a person's upper part use the skin entry.
+  Dissolving figures: the silhouette filled with the hook's own static; where the game's dissolving variant draws
+  nothing (0x8CB6 C >= 8, 0x8D06 C' - 1 >= 7) the part is not shown.
+- Pattern cache: 128 four-bit patterns, keyed by (graphic, tile, mirrored, head rows), stamped with the update
+  that used them; a pattern used by the last update (on screen) or this one is never overwritten; emptied at
+  every hide hook (a level change puts other graphics at the same addresses).
+- Pace: the commit opens a pace window at 28 MHz, the blit runs at 28 MHz, and the blit's return hook waits until
+  the blit's own time (57,300 T = 4,021 sixteenths of a line, hlib_pace) has passed, less the 3.5 MHz time the small
+  hooks took since the last window (a constant per hook, measured in the simulator: log 57, plot 32, shots 29, a
+  shot 17, crosshair 21 sixteenths), then gives the caller's speed back.
+- Not sprites: scenery, HUD, text, the police and photofit screens, ED-209 (the composer draws it from scenery
+  tiles; it is part of the picture in the original too).
 
-  | Site | Original | Hook |
-  |---|---|---|
-  | 0x8B4F | DA 58 8D (JP C,0x8D58) | log the part: record, D, E, carry, dissolve flag; then the JP C |
-  | 0x8C0C / 0x8E25 | F3 ED 73 9F 8C (DI / LD (0x8C9F),SP) | DI, save SP in the hook page, slot 7 = scratch page |
-  | 0x8C9E | 31 nn nn (LD SP,nn; nn rewritten every plot) | slot 7 back, SP from the hook page, RET (no game write lands here once the entries are hooked) |
-  | 0x9AF2 / 0x9B77 | F3 ED 73 78 9B / 31 55 AA | the same pair for the shots; log each shot at 0x9B41 or from the slot table |
-  | 0x94B1 | F3 21 2F 40 (DI / LD HL,0x402F) | commit: log to sprites (cache, upload, attributes, hide the rest), then the blit |
-  | 0x61E0, 0x6501, 0x62E7, 0x620B | 21 FF EF / 21 00 F0 / 0E 00 16 01 / 21 00 40 | hide every sprite (level start, scene end, reveal, screen clear: the police screens and the ending have no update loop) |
-- Sprites: every part and shot, in plot order (the game's depth: later on top), 4-bit, mask-clear pixels opaque,
-  clip window x 8-223, y 8-135 (screen columns 1-27, rows 1-16). Dissolving parts: the silhouette filled with
-  random static in the figure's colour (R at the commit), as the game does.
-- DMA / DDMA (docs/DDMA.md): the design copies no buffer (the scratch page replaces a copy), so the DMA work is
-  the pattern upload (at most 54 x 128 bytes an update) by zxnDMA to port 0x5B, OTIR as the no-DMA route; DDMA
-  has nothing to do here. Measure both routes in stage 2 (docs/DDMA_IMPLEMENTATION.md).
-- Kept on the ULA: scenery, HUD, text, the police and photofit screens, ED-209 (tiles), the crosshair lines.
-- Cheats: the intake's set (Infinite Lives, No Pause When Shot, Immunity, Infinite Time (2), Unlimited Bullets with
-  its guard 255, Turbo Speed); dropped: No Enemies, Infinite Time, Number of lives. No new cheat searched yet.
+## Decisions (2026-12-01, for the owner's test copy)
+- The crosshair of the two hostage scenes: sprites drawn on top of the figures, exactly where the game draws its
+  lines (checked pixel by pixel against the game's own lines).
+- ED-209: stays part of the scenery picture, as the game draws it (README says so).
+- Dissolving enemies: random static in the figure's colour.
+- Colours: the proposal below, in the test copy; the owner approves or changes it (~/nxc-test/RoboCop colours).
+  RoboCop steel blue-grey (0x97) with black lines and visor; object types 0/10 leather brown, 1/9 denim blue, 2/11
+  red, 3/18 green, 4/19 purple, 5/23 orange, 6/255 khaki, 8 pink, 7 and types 12/14/15/20 and the level objects
+  dark grey; the hostage scenes' figures (types 16, 17, 21, 22, 254) a light dress colour; heads and bare skin
+  0xF6; shots yellow.
 
-## Questions for the owner (with the design)
-1. Crosshair in the two hostage scenes: the game draws it over the figures; as ULA lines it would pass behind the
-   figure sprites. Proposed: the crosshair lines become sprites too (about 22 thin sprites), on top.
-2. ED-209 is drawn as scenery tiles: keep it in the ULA picture (no clash fix for it), or a later special case.
-3. Dissolving enemies: random static inside the silhouette, in the figure's colour (proposed), or plain fade.
-4. Colours, proposed (to judge in play): RoboCop steel blue-grey body, black visor and lines; street punks in
-   their own colours per kind (leather brown, denim blue, red); hostages pale skin and a light dress; shots yellow;
-   the owner's painting decides.
+## Results
+STAMP_RESULTS
+- Pace (JNext, `nexclash.pace`, probe 0x84F8, against the plain .nex): play from the title, 600 updates: +0.87%
+  (busy third +0.91%); scene bookmarks cut from the recording, 300 updates each: level 2 +0.15%, hostage scene 1
+  0.00%, level 3 0.00%, level 4 0.00%, level 5 0.00%, ED-209 +0.08%, final hostage scene 0.00%. Earlier builds:
+  +31.3% (per-byte conversion), +12.7% (table lookups), +2.6% (blit at 28 MHz, no debt): pace/ folders.
+- The pace warning "interrupts held off longer than the original" is one frame (20 ms) on an 8.4 s gap at the
+  title, in both runs.
+- OverSpec from the patch menu (os2/, os3/): the menu, the loading picture while patching, the title, play with
+  sprites; trainers 1, 4 and 5 on: the clock stays at 4:00 and the ammunition at 50 while firing.
+
+## NXC
+NXC_LINES
+
+## Cheats
+- Kept (the intake's tests, the build's bytes at each address being the original's; each trainer changes exactly
+  one byte of the build, checked with nxc.apply): Infinite lives (0x653D 53->0), Immunity (0x9A74 248->201), No
+  pause when shot (0x64C3 53->0), Infinite time (0x6350 61->0: in this build the clock stays at its start value),
+  Unlimited bullets (0x9632 255->0, guard 255: the archive file has none), Turbo speed (0x84F7 HALT->NOP, about
+  1.2x at most). Re-run in OverSpec on the test copy: Infinite lives, Infinite time, Unlimited bullets on together.
+- Dropped: No Enemies (jumps into data), Infinite Time (a data byte), Number of lives (no effect).
+- New: none. Searched the clock routine 0x633A: LD B,0 at 0x633B leaves the clock running at a third of its
+  speed (another path decrements it); skipping its CALL at 0x84F8 changes the game flow (replay desync), not
+  proven in play in the time box.
+
+## Hardware checklist (PLAYBOOK 6b; BRIEFING A1)
+- DivMMC automap: the build starts with NextReg 0x0A bit 4 cleared (z80tonex.automap_off), the stub clears
+  0x06 bit 4.
+- Sprites left by a previous program: the setup hides all 128 and sets the clip window, transparency index 0,
+  the palette and NR 0x15 = 0x01.
+- Interrupts inside hooks: the part log and the hide hooks may run with interrupts on; they map page H at slot
+  2 (the ISR touches slots 3-6 only, isr over 8,000 frames) and keep the stack in it; the plot and shot hooks map
+  slot 7 only where the original has DI. NextReg 0x243B is read only with interrupts off (commit, pace).
+- 28 MHz: the commit and the blit (interrupts off); the speed the commit found is given back at the blit's
+  return (unit case at all four speeds).
+- Not yet on a Spectrum Next: the pace in JNext and the pictures in OverSpec only.
 
 ## Open
-- The 211 clipped-edge plots: model them from the code, not by exception.
-- The shot model (2 bytes x C lines, serpentine) is from reading 0x9B27-0x9B76 and the preview, not yet byte-checked.
-- Patch and built game size: not built. Plain conversion (survey): 147,968 bytes .nex.
-- First start: the tape target carries banks 0, 2, 5 residue; measure once the start state exists.
+- Recolour (a painted colour sheet read back) is not built for this engine; colours today are the TYPES and
+  SLICES tables (one colour per kind, skin rows).
+- The dissolving variant's side clipping (a game bug: it skips no graphic bytes per row, or draws nothing) is
+  shown as the figure's own silhouette; such parts are compared only for "drawn or not" (count in Results).
+- Pace measured with random play; the busiest updates of the recording (slack under 15K T in 17 of 10,308) are
+  covered by the window's padding, not measured one by one.
 
 ## Lessons
 - [local: RoboCop facts; the method is the existing cards] The 128K tape is one load: the 48K multiload's level
   blocks all load into banks 1, 3, 4, 6, 7, which never change in play (observed over 38,881 frames); a launch note
   calling it a multiload was the 48K behaviour.
 - [local: game facts] A back-buffer composer whose plotters keep the DI they already had can plot into a scratch
-  page at MMU slot 7 with no timing change: removal experiment in step over the whole game (demonstrated in the
-  simulator, not on hardware).
+  page at MMU slot 7 with no timing change: removal experiment in step over the whole game, then the verifier on
+  every plot (demonstrated in the simulator, not on hardware).
 - [deferred Open: reconsider when another game needs the full routine-span list] `scan --writers` lists at most 20
   routine spans and then "...": three of RoboCop's 23 buffer writer spans (overlay code) were hidden; a hand-rolled
   writer census found them.
 - [local: game facts] Same plotter family as Target Renegade (part entries [y off][x off][graphic], serpentine
-  (mask, data) rows, a mirror table): its engine is the template.
+  (mask, data) rows, a mirror table): its engine was the reference for the design.
+- [local: game facts] Log a part where every path into the plotter meets (0x8B52 / 0x8D58), not at the routine's
+  entry: level code jumps to 0x8D58 directly (0x7451, 0x7457, 0x745F); a search for JP / CALL to every address in
+  the plotter's first block found them.
+- [local: game facts, the general rule is the pace-limiter card] A 3-frame update with little slack: running the
+  game's own blit at 28 MHz frees the time the sprite commit needs; the window is padded back to the blit's own
+  time and charged the small hooks' 3.5 MHz time, so the update keeps its length (JNext +0.87%, from +31%).
+- [deferred Open: reconsider when another 4-bit engine fails it] hooklib.NextModel counts "upload into a shown
+  pattern" per 256-byte slot and on any 0x303B write, so a 4-bit pattern beside a shown one, and the sprite select
+  of an attribute burst, count as uploads into shown patterns; the engine checks the 128-byte pattern at its first
+  byte instead.
+- [local: verifier facts] A dead-register probe must page memory as the game does: the plot's caller goes on into
+  the music call (bank 3 at 0xC000); a flat 64K probe ran bank 0's bytes there and called A live.
 
 ## Technique use
 - detect.pacing-structure: helped: the 3-frame update and its slack decided where new work may run.
 - detect.routine-removal: helped: the scratch-page removal kept the whole recording in step, so no consumer of the
   figure pixels.
+- patch.scratch-redirect: used: the plots write page 27 at slot 7; the verifier checks the scratch gets the
+  original's buffer writes and the buffer none.
+- patch.preserve-r: helped: every hook's R constant came from the verifier's R difference.
+- patch.restore-speed: used: the commit latches the speed, the blit's return gives it back.
+- patch.display-atomic-switch: used: cache stamps keep uploads out of shown patterns, attributes in one burst.
+- verify.update-locked-pace: helped: it measured +31% / +12.7% / +2.6% / +0.87% across four builds.
 
 ## Friction
-- reuse: [local: removal.py and plotmodel.py hold RoboCop's addresses; the build's verifier starts from them]
-- retries: [none: no toolkit retry; one trace was rerun without the HALT address (HALT repeats its own PC)]
-- environment: [none: no workaround needed]
-- hand-rolled: [deferred Open: reconsider when another game needs the full routine-span list] the full buffer writer
-  list (scan --writers stops at 20 spans).
-- scratch: [local: scripts kept in the notes folder runs/robocop/scripts as the build's starting point]
+- reuse: [local: removal.py, plotmodel.py, sheet.py and make_nxc.py hold RoboCop's addresses; kept in the notes folder]
+- retries: [local: verifier] one pooled simulator slot shared by the original, patched and probe runs gave false
+  "plot wrote the buffer" failures until each got its own slot ('o', 'p', 'c').
+- environment: [none: JNext, OverSpec headless and the zx0 compressor in ~/.cache worked as set up]
+- hand-rolled: [local: scene bookmarks for pace] snapshots cut from the recording with rzx.cut and rzx.extract,
+  each built plain and with sprites.
+- scratch: [local: scripts kept in the notes folder runs/robocop/scripts as the next round's starting point]
 
 ## Stage log
 - 2026-12-01 stage 1 (feasibility 3d, no build): about 3.5 h, about 70 tool calls, no user rounds.
+- 2026-12-01 stages 2-3 (engine, verification, pace, test copy, colour proposal): about 6 h, about 170 tool calls,
+  one coordinator round (the four decisions).

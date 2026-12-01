@@ -558,7 +558,7 @@ class Verifier(object):
         if original_buf is not None:
             om[BUF:BUF + 4096] = original_buf
         osim = _sim(om, regs, 'o')
-        so = stop(regs, om) if callable(stop) and stop.__code__.co_argcount == 2 else stop
+        so = stop
         run_to(osim, so)
         o_mem = bytes(osim.memory)
         o_regs = list(osim.registers)
@@ -828,6 +828,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
 # ---------------------------------------------------------------------------------------------------------------
 
 V_NP, V_NB, V_XF, V_XC, V_XY, V_DB, V_DROP = 0x04, 0x05, 0x06, 0x07, 0x08, 0x10, 0x17
+MAXP, MAXS = 24, 128             # the asm's part log size and sprite count
 
 
 def _start_banks():
@@ -958,10 +959,10 @@ def negative_patches(patch=None):
            _neg(p, 'mirror table skipped', 'e_cm', '2680' + '6a' + '56' + '6b' + '5e', '000000000000'),
            _neg(p, 'R one short at the commit', 'e_cm', 'c6' + '%02x' % 113, 'c6' + '%02x' % 112),
            _neg(p, 'hide hook hides nothing', 'e_h1', 'cd', '00')]
-    # the skin byte (Python data) wrong: faces in the body colour
+    # the head rows table (Python data) emptied: faces in the clothes' colour
     import copy
     q = copy.deepcopy(p)
-    q.hpage[0x28] = 0x33
+    q.hpage[0x700:0x800] = bytes(256)
     q._banks()
     out.append(('faces not skin', q))
     return out
@@ -997,6 +998,13 @@ def auto(a, z80, name, out, say):
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Units     : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % kv for kv in sorted(u.items())), len(negs) - len(missed), len(negs)))
+        from . import runchecks
+        runchecks.measured(runchecks.RUN, 'verify %s' % os.path.basename(r), c['sprite pixels compared'],
+                           sum(n for k, n in c.items() if k.endswith('!')),
+                           coverage={'frames': c['frames'], 'commits': c['commits'], 'figure plots': c['figure plots']})
+        runchecks.measured(runchecks.RUN, 'unit cases', sum(n for k, n in u.items() if not k.endswith('!')),
+                           sum(n for k, n in u.items() if k.endswith('FAIL!')))
+        runchecks.measured(runchecks.RUN, 'negative controls', len(negs), len(missed))
         say('Verify    : %s  %d frames, %d figure plots (%d dissolving), %d shot plots, %d commits, %d hook events, '
             '%d sprite pixels compared -> %s' % (
                 os.path.basename(r), c['frames'], c['figure plots'], c['dissolving plots'], c['shot plots'],
