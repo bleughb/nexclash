@@ -18,5 +18,9 @@ turn into a sprite, in every situation it can be in:
 9. Every menu the game has: options, define keys (redefine, then play with the new keys), pause and
    resume, high-score entry; game over back to the title and a second game (docs/CHECKS.md "Coverage").
 
+No recording reaches game over (an archive recording seldom does): from the build's start, play to the
+first level and search, per life, the hold that loses it soonest, then the title and a second game
+(Rick Dangerous 2: rick2-gates.rzx, 5,321 frames, machine-played with the shared Machine).
+
 Name files consistently: `<game>.z80` and `<game>.rzx`. Fuse may still autosave: `nexclash.py`
 strips autosave snapshots itself (`nexclash.py rzx info` shows how many there were).
