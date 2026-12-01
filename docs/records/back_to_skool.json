@@ -139,15 +139,9 @@
  "rom_paths_known": [
   {
    "image": 1,
-   "from": "0x3000",
-   "to": "0x386D",
-   "why": "the RNG walk (0x6291) reads all memory: here the painted school's layer code and the hook state, where the ROM had other bytes (random choices only; games/back_to_skool.md Equivalence)"
-  },
-  {
-   "image": 1,
-   "from": "0x386E",
+   "from": "0x2A00",
    "to": "0x3CFF",
-   "why": "the RNG walk reads the hook code; the recording was made on a 128K machine in 48K mode, whose ROM 1 has keypad code here (a 48K ROM has 0xFF): random choices only"
+   "why": "the RNG walk (0x6291) reads all memory: here the hook state, the painted school's layer and the hooks, where the ROM had other bytes; the recording was made on a 128K machine in 48K mode, whose ROM 1 has keypad code at 0x386E-0x3CFF (a 48K ROM has 0xFF). Random choices only (games/back_to_skool.md Equivalence); the game runs no ROM code here (both recordings)"
   }
  ],
  "techniques": [

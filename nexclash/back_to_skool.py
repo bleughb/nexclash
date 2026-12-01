@@ -22,7 +22,7 @@ from .skool_daze import (frame_pixels, frame_patterns, frame_key, NextState, _Po
 
 RECORD = 'back_to_skool'
 PAGE = 24                       # hook page: MMU slot 1 (bank 12, first half) for the whole game
-HOOK_ORG = 0x386E
+STATE_ORG = 0x2A00              # hook state, the layer (0x3000), the hooks: ROM bytes the game never runs (romuse)
 CMP = CMP_R
 TAIL_ADDR = 0x5E95              # the RNG walk never reads 0x5E95-0x5ED6 (games/back_to_skool.md Memory)
 LOADING = ('back_to_skool_loading.scr', '67ec6064e5787f49bbf1882da1646854')
@@ -225,24 +225,18 @@ def painting_folder(z80):
 class BtsPatch:
     name = 'Back to Skool objects -> hardware sprites over the owner\'s painted school (Layer 2), hooks in a slot-1 RAM page'
 
-    def __init__(self, painting, prof=None, page_code=None, layer_code=None):
+    def __init__(self, painting, prof=None, page_code=None):
         from .build import rom48
         self.prof = prof or load_profile()
         self.g = g = Game(self.prof)
         h = self.prof['hooks']
         self.syms = s = {k: int(v, 16) for k, v in h['syms'].items()}
         code = page_code or bytes.fromhex(h['page'])
-        layer = layer_code or bytes.fromhex(h['layer'])
-        if HOOK_ORG + len(code) > 0x3D00:
+        if STATE_ORG + len(code) > 0x3D00:
             raise ValueError('hook page code reaches 0x3D00 (DivMMC automap range)')
-        if LAYER_ORG + len(layer) > HOOK_ORG:
-            raise ValueError('layer code and state reach the hooks')
         rom = rom48()
-        if any(b != 0xFF for b in rom[HOOK_ORG:HOOK_ORG + len(code)]):
-            raise ValueError('hook range is not free ($FF) in the 48K ROM')
-        page = bytearray(rom[0x2000:0x4000])        # ROM bytes outside the hook code stay (the RNG walk reads them)
-        page[LAYER_ORG - 0x2000:LAYER_ORG - 0x2000 + len(layer)] = layer
-        page[HOOK_ORG - 0x2000:HOOK_ORG - 0x2000 + len(code)] = code
+        page = bytearray(rom[0x2000:0x4000])        # ROM bytes outside the hook block stay (the RNG walk reads them)
+        page[STATE_ORG - 0x2000:STATE_ORG - 0x2000 + len(code)] = code
         self.page = bytes(page)
         self.painting = painting
         self.setup0 = bytearray.fromhex(h['setup'])
@@ -256,7 +250,7 @@ class BtsPatch:
         self.altrom = (0x2000, 0x2000)              # Sinclair's ROM in slot 0; slot 1 is the RAM page
         self.ram_slot1_after_alt = True
         jp = lambda sym: b'\xC3' + s[sym].to_bytes(2, 'little')
-        self.sites = [(g.bg_site, b'\x26\xB7\xD1', jp('h_bg')),
+        self.sites = [(g.bg_site, b'\x21\x70\xE1', jp('h_bg')),
                       (g.fin_site, b'\x21\x70\xE1', jp('e_fin')),
                       (g.stl_site, b'\xC1\x10\xDE', jp('h_stl')),
                       (g.str_site, b'\xC1\x10\xDE', jp('h_str')),
@@ -438,7 +432,7 @@ def event(h, mem, regs, stop):
     if p[0:0x2000] != h.rom:
         fl.append('hook wrote the ROM')
     ps = h.patch.syms
-    for lo, hi in ((0x2000, LAYER_ORG), (LAYER_ORG, ps['v_scen']), (HOOK_ORG, ps['hooks_end'])):
+    for lo, hi in ((0x2000, STATE_ORG), (ps['state_end'], LAYER_ORG), (LAYER_ORG, ps['v_scen']), (ps['hooks_start'], ps['hooks_end'])):
         if p[lo:hi] != h.page[lo - 0x2000:hi - 0x2000]:
             fl.append('hook code or ROM bytes in the page changed (%04X-%04X)' % (lo, hi))
     h.page[:] = p[0x2000:0x4000]
@@ -688,7 +682,7 @@ def screen_check(h, mem, c):
 # Verify: the C replay of the original; an event at every commit site
 # ---------------------------------------------------------------------------------------------
 
-SEQUENTIAL = ((0x60F6, 2), (0x61E3, 1), (0x6219, 1), (0x6AE4, 1))  # sites of two instructions: (first, its length)
+SEQUENTIAL = ((0x61E3, 1), (0x6219, 1), (0x6AE4, 1))  # sites of two instructions: (first, its length)
 
 
 def event_sites(g):
@@ -744,7 +738,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
                     D, E, n = row, (get(g.scroll) + (rel & 31)) & 255, (rel >> 8) & 7
                     if bg_cell(g, get, D, E)[n] != m[hl]:
                         c['RNG reads of an object pixel (differs in the build)'] += 1
-            elif 0x2000 + HOOK_ORG - 0x2000 <= hl < patch.syms['page_end']:
+            elif STATE_ORG <= hl < patch.syms['hooks_page_end']:
                 c['RNG reads of the hook range (differs in the build)'] += 1
             return
         kind = kinds[pc]
@@ -896,6 +890,8 @@ def layer2_units(patch, state):
         m = bytearray(o)
         m[r2[12]], m[r2[12] + 1] = 0xF0, 0xFF
         r2[24] = g.composer
+        for n in range(8):                              # something else in the cell: the composer changes it
+            m[scr(row, col, n)] ^= 0x5A
         fl, o2, _, _ = event(h, m, r2, 0xFFF0)
         i = ps['v_dirty'] - 0x2000 + row * 4 + col // 8
         if not fl and not h.page[i] & (0x80 >> (col & 7)):
@@ -940,7 +936,7 @@ def negative_patches(patch):
     import copy
     no_fin = copy.copy(patch)
     no_fin.sites = [s for s in patch.sites if s[0] != patch.g.fin_site]
-    return [('R one off in the redraw', _broken(patch, 'neg_bg', b'\x00\x00')),
+    return [('R one off in the background fill', _broken(patch, 'neg_bg', b'\x00\x00')),
             ('hook leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', b'\x00\x00\x00')),
             ('commit skipped', _broken(patch, 'neg_skip', b'\x00\x00\x00')),
             ('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x09')),
@@ -951,6 +947,9 @@ def negative_patches(patch):
             ('composed cell not marked for Layer 2', _broken(patch, 'neg_mark', b'\x00')),
             ('Layer 2 cells never redrawn', _broken(patch, 'neg_upd', b'\x00\x00\x00')),
             ('message box not marked for Layer 2', _broken(patch, 'neg_box', b'\x00\x00\x00')),
+            ('composer hooks leave the CPU at 28 MHz', _broken(patch, 'neg_fs', b'\x00\x00\x00')),
+            ('moved objects not placed again', _broken(patch, 'neg_same', b'\x18')),
+            ('changed records skipped', _broken(patch, 'neg_rec', b'\x18')),
             ('background not stored', _broken(patch, 'neg_fin', b'\x00')),
             ('composer hook not applied (objects stay in the ULA)', no_fin)]
 

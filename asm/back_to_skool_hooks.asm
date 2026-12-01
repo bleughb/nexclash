@@ -19,7 +19,8 @@ SCRATCH EQU 0xE170          ; the composer's 8-byte cell scratch
 OBJ0    EQU 0xB7            ; page of object 0 (+0 graphic, +1 column, +2 row)
 NOBJ    EQU 32
 REFRESH EQU 0x62A0          ; dirty-cell redraw
-BG_RET  EQU 0x60F9          ; composer, after the background (site 0x60F6: LD H,OBJ0 / POP DE)
+BG_RET  EQU 0x60F6          ; composer, after the background fill (site 0x60EB: LD HL,SCRATCH)
+BG_OP   EQU 0x60F0          ; the fill's load: LD A,(DE) in play, XOR A before the first game
 STL_LOOP EQU 0x61C4         ; scroll, view moves right: the step loop and its exit
 STL_END EQU 0x61E6
 STR_LOOP EQU 0x61FA         ; scroll, view moves left
@@ -29,11 +30,11 @@ CLIP_Y2 EQU 167             ; play area rows 0-20
 STORE_TAB EQU 25            ; frame table page: 4 bytes per graphic (frame lo, hi, palette offset << 4, 0)
 STORE_FR EQU 26             ; first frame store page (16 frames of 512 bytes a page)
 SLOT3   EQU 11              ; the 48K page at 0x6000-0x7FFF
-HOOK_ORG EQU 0x386E         ; ROM free space 0x386E-0x3CFF, in the slot-1 RAM page
+STATE_ORG EQU 0x2A00        ; hook state, then the layer at 0x3000, then the hooks, up to 0x3CFF
 
 ; R: the value written = the value read + ADJ (bits 6:0, bit 7 kept). Each is (the original's M1s from the site
 ; to where the hook comes back) - (M1s up to the read) - (M1s after the write); checked by the verifier.
-BG_ADJ  EQU -4
+BG_ADJ  EQU 38
 FIN_ADJ EQU 34
 REF_ADJ EQU -6
 STEP_ADJ EQU -6
@@ -41,6 +42,7 @@ NEW_ADJ EQU -6
 BOX_ADJ EQU -6
 BOX_RET EQU 0x6AE7          ; message box, after PUSH DE / LD A,3
 BUBBLE  EQU 0x7FF8          ; speech bubble: 0 none, else row * 4 + column / 8 of the speaker's cell group
+BUB_COPY EQU 0x6200         ; in the frame table page (STORE_TAB at slot 3): 24 bubble cells x 9 bytes, then the bubble
 
 POOL    EQU 32              ; pattern sets of four 4-bit patterns; an object holds one only while shown
 TRANSP  EQU 0xE3            ; global transparency (checked free by the build)
@@ -58,12 +60,12 @@ SCHCOLS EQU 6
 COLBYTES EQU ROWS * 64
 L2PAGE  EQU 74              ; Layer 2: banks 37-39
 SPEC    EQU 240             ; Layer 2 indices of the Spectrum's 16 colours
-LAYER_ORG EQU 0x3000        ; in the hook page, over ROM bytes the game never runs
+LAYER_ORG EQU 0x3000        ; in the hook page, over ROM bytes the game never runs (games/back_to_skool.md Memory)
 
-        ORG LAYER_ORG
-        INCLUDE "skool_layer.inc"
-
-; ---- hook state (RAM: the slot-1 page, after the layer, below the hooks) -----------------------------------------------------------------
+        ORG STATE_ORG
+ATTR_SH:                    ; the attribute of each play-area cell as e_fin last saw it (0xFF: none; the composer never
+        ds 768,0xFF         ; sets FLASH), at ATTR_SH + the attribute address - 0x5800
+; ---- hook state (RAM: the slot-1 page, over ROM bytes the game never runs; the RNG walk reads them) -----------------------------------------------------------------
 v_k:    db 0
 v_rb:   db 0
 v_rf:   db 0
@@ -73,6 +75,13 @@ v_g2:   db 0
 v_head: db 0
 v_tail: db 0
 v_cut:  db 32               ; the start: no column is school yet
+v_spd:  db 0
+v_gr:   db 0
+v_all:  db 0
+v_view: dw 0xFFFF            ; SCROLL and v_cut at the last commit
+v_rec:  ds NOBJ * 3, 0xFF    ; each object's record (graphic, column, row) at the last commit
+v_scr:  db 0
+v_bc:   db 0
 v_dirty: ds ROWS * 4         ; play-area cells drawn since the last commit (bit 0x80 = the byte's first column)
         ALIGN 16
 v_bg:   ds 8                ; the cell's background, kept by h_bg (one 256-byte page: e_fin steps L)
@@ -80,6 +89,9 @@ v_valid: ds NOBJ            ; 1: the object holds a pattern set (shown)
 v_g:    ds NOBJ             ; graphic (bit 7 clear) whose patterns the set holds
 v_set:  ds NOBJ             ; the object's set
 v_pb:   ds NOBJ             ; palette offset << 4 of the graphic shown
+v_sx:   ds NOBJ             ; the sprites as last placed: column (C), row (B), graphic
+v_sy:   ds NOBJ
+v_sg:   ds NOBJ
 v_free:                     ; ring of the free sets (32 entries)
 fn = 0
         DUP POOL
@@ -87,29 +99,206 @@ fn = 0
 fn = fn + 1
         EDUP
 regs:   ds 20               ; register block for the start-up tail
-page_end:
-        ASSERT page_end <= HOOK_ORG
+state_end:
 
-        ORG HOOK_ORG
-; ---- composer: the scratch before any object is the cell's background; keep it (v_bg)
-h_bg:   ld a,r                  ; A, F, B, L and DE are dead here (LD H / POP DE / LD A, LD B follow); C is the
-        ld (v_rb),a             ; composer's when no object covers the cell: kept
-        ld hl,SCRATCH
-        ld de,v_bg
-        ld b,8
-hb_l:   ld a,(hl)
-        ld (de),a
-        inc l
-        inc e
-        djnz hb_l
-        ld a,(v_rb)
+; ---- helpers placed below the layer (code here is outside DivMMC's automap addresses)
+; bubble cell B (row), C (column) against its copy at DE (9 bytes): changed -> the copy updated, the cell marked
+; dirty. DE += 9, carry set; B, C kept.
+bub_cell:
         push bc
+        ld a,b                  ; HL = the cell's screen address, line 0
+        and 0x18
+        or 0x40
+        ld h,a
+        ld a,b
+        and 7
+        rrca
+        rrca
+        rrca
+        or c
+        ld l,a
+        push hl
+        push de
+        ld b,8
+bcl_c:  ld a,(de)
+        cp (hl)
+        jr nz,bcl_d
+        inc de
+        inc h
+        djnz bcl_c
+        pop de
+        pop hl
+        call bcl_attr
+        cp (hl)
+        jr nz,bcl_d2
+        ld hl,9
+        add hl,de
+        ex de,hl
+        pop bc
+        scf
+        ret
+bcl_d:  pop de
+        pop hl
+        call bcl_attr
+bcl_d2: pop bc                  ; changed: the copy from the screen, the cell marked
+        push bc
+        push de
+        push hl                 ; HL = attribute address
+        ld a,b
+        and 0x18
+        or 0x40
+        ld h,a
+        ld a,b
+        and 7
+        rrca
+        rrca
+        rrca
+        or c
+        ld l,a
+        ld b,8
+bcl_p:  ld a,(hl)
+        ld (de),a
+        inc de
+        inc h
+        djnz bcl_p
+        pop hl
+        ld a,(hl)
+        ld (de),a
+        pop de
+        pop bc
+        push bc
+        push de
+        ld de,0x0101
+        call mark_rect
+        pop de
+        ld hl,9
+        add hl,de
+        ex de,hl
+        pop bc
+        scf
+        ret
+; A = the copy's attribute (DE + 8), HL = the cell's attribute address (from H, L of line 0)
+bcl_attr:
+        push de
+        ex de,hl                ; HL = the copy, DE = line 0's address (BC is the caller's, popped after)
+        ld bc,8
+        add hl,bc
+        ld a,(hl)
+        ex de,hl                ; HL = line 0's address again, A = the copy's attribute
+        pop de
+        push af
+        ld a,h
+        rrca
+        rrca
+        rrca
+        and 3
+        or 0x58
+        ld h,a
+        pop af
+        ret
+
+; mark cells B (row), C (column), D rows by E columns dirty, inside the play area; every register lost
+mark_rect:
+mr_r:   ld a,b
+        cp ROWS
+        ret nc
+        push bc
+        push de
+mr_c:   ld a,c
+        cp 32
+        jr nc,mr_n
+        push bc
+        push de
+        ld a,b                  ; byte row * 4 + column / 8, bit 0x80 >> (column AND 7)
+        add a,a
+        add a,a
+        ld e,a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 3
+        add a,e
+        ld e,a
+        ld d,0
+        ld hl,v_dirty
+        add hl,de
+        ld a,c
+        and 7
+        ld b,a
+        ld a,0x80
+        inc b
+mr_s:   dec b
+        jr z,mr_o
+        rrca
+        jr mr_s
+mr_o:   or (hl)
+        ld (hl),a
+        pop de
+        pop bc
+mr_n:   inc c
+        dec e
+        jr nz,mr_c
+        pop de
+        pop bc
+        inc b
+        dec d
+        jr nz,mr_r
+        ret
+
+helpers_end:
+        ASSERT helpers_end <= LAYER_ORG
+
+        ORG LAYER_ORG
+        INCLUDE "skool_layer.inc"
+
+
+hooks_start:                ; the hook code, straight after the layer (ROM bytes the game never runs)
+; ---- composer: the background fill (LD HL,SCRATCH / LD B,8 / 8 x (LD A,(DE) or XOR A / INC D / LD (HL),A / INC L))
+; -> JP h_bg: the same bytes into the scratch and into v_bg, at 28 MHz, then the game's 0x60F6. In: D = the tile's
+; first line page, E = the tile; C is the composer's (kept); A, F, B, HL and DE are dead at 0x60F6.
+h_bg:   ld a,r
+        ld (v_rb),a
+        push bc
+        ld bc,0x243B            ; the caller's speed kept, the fill at 28 MHz
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (v_spd),a
+        nextreg 0x07,3
+        ld hl,SCRATCH
+        ld a,(BG_OP)            ; XOR A there (before the first game): no background yet
+        cp 0x1A
+        jr nz,hb_z
+n = 0
+        DUP 8
+        ld a,(de)
+        ld (hl),a
+        ld (v_bg + n),a
+        inc d
+        inc l
+n = n + 1
+        EDUP
+        jr hb_r
+hb_z:   xor a
+n = 0
+        DUP 8
+        ld (hl),a
+        ld (v_bg + n),a
+        inc l
+n = n + 1
+        EDUP
+hb_r:   ld a,(v_rb)
         ld c,BG_ADJ
         call radj
+        ld b,a
+        ld a,(v_spd)
+neg_bgs: nextreg 0x07,a
+        ld a,b
         pop bc
 neg_bg: ld r,a
-        ld h,OBJ0
-        pop de
         jp BG_RET
 
 ; ---- composer's last loop (LD HL,SCRATCH / POP DE / LD B,8 / 8 x (scratch -> screen) / RET) -> JP e_fin: the
@@ -119,8 +308,56 @@ e_fin:  pop de
         push af
         ld a,r
         ld (v_rf),a
-        push bc                 ; the cell is dirty for Layer 2: bit 0x80 >> (E AND 7) of byte (D AND 0x18) * 4 + E / 8
-        ld a,d
+        push bc
+        ld bc,0x243B            ; the caller's speed kept, the rest at 28 MHz
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (v_spd),a
+        nextreg 0x07,3
+        pop bc                  ; C kept
+        push bc
+        ld hl,v_bg              ; the background to the screen, noting a byte that changes
+        ld bc,0x0800
+fin_l:  ld a,(hl)
+        ex de,hl
+        cp (hl)
+        jr z,fin_s
+        inc c
+fin_s:
+neg_fin: ld (hl),a
+        ex de,hl
+        inc l
+        inc d
+        djnz fin_l
+        ld a,d                  ; the attribute the composer wrote, against the shadow (0xFF: none yet)
+        sub 8
+        rrca
+        rrca
+        rrca
+        and 3
+        ld h,a
+        or 0x58
+        ld b,a
+        ld a,h
+        add a,ATTR_SH / 256
+        ld h,a
+        ld l,e
+        push bc
+        ld c,e
+        ld a,(bc)               ; BC = the attribute address
+        pop bc
+        cp (hl)
+        jr z,fin_a
+        ld (hl),a
+        inc c
+fin_a:  ld a,c
+        or a
+        jr z,fin_m
+        ld a,d                  ; changed: the cell is dirty for Layer 2, bit 0x80 >> (E AND 7) of byte row * 4 + E / 8
+        sub 8
         and 0x18
         add a,a
         add a,a
@@ -147,14 +384,8 @@ mk_l:   dec b
 mk_s:   or (hl)
 neg_mark:
         ld (hl),a
-        pop bc
-        ld hl,v_bg
-        ld b,8
-fin_l:  ld a,(hl)
-neg_fin: ld (de),a
-        inc l
-        inc d
-        djnz fin_l
+fin_m:  pop bc
+        ld b,0
         dec d
         ld a,(v_rf)
         ld h,a
@@ -164,6 +395,10 @@ neg_fin: ld (de),a
 neg_fr: add a,FIN_ADJ
         and 0x7F
         or l
+        ld h,a
+        ld a,(v_spd)
+neg_fs: nextreg 0x07,a
+        ld a,h
         ld r,a
         pop af
         ld a,(SCRATCH + 7)
@@ -287,55 +522,6 @@ neg_box: call mark_rect
         ld a,3
         jp BOX_RET
 
-; mark cells B (row), C (column), D rows by E columns dirty, inside the play area; every register lost
-mark_rect:
-mr_r:   ld a,b
-        cp ROWS
-        ret nc
-        push bc
-        push de
-mr_c:   ld a,c
-        cp 32
-        jr nc,mr_n
-        push bc
-        push de
-        ld a,b                  ; byte row * 4 + column / 8, bit 0x80 >> (column AND 7)
-        add a,a
-        add a,a
-        ld e,a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 3
-        add a,e
-        ld e,a
-        ld d,0
-        ld hl,v_dirty
-        add hl,de
-        ld a,c
-        and 7
-        ld b,a
-        ld a,0x80
-        inc b
-mr_s:   dec b
-        jr z,mr_o
-        rrca
-        jr mr_s
-mr_o:   or (hl)
-        ld (hl),a
-        pop de
-        pop bc
-mr_n:   inc c
-        dec e
-        jr nz,mr_c
-        pop de
-        pop bc
-        inc b
-        dec d
-        jr nz,mr_r
-        ret
-
 ; ---- new game: LD (SCROLL),A before the scroll-in -> JP h_new: the screen is clear, the school comes in from
 ; the right over 32 steps; no object shows until its column is school
 h_new:  ld (SCROLL),a
@@ -407,8 +593,47 @@ cm_g:   ld a,c
         ld (v_g1),a
         ld a,b
         ld (v_g2),a
+        ld a,(SCROLL)           ; the view as at the last commit: objects whose records are unchanged are skipped
+        ld b,a
+        ld a,(v_cut)
+        ld c,a
+        ld hl,(v_view)
+        xor a
+        sbc hl,bc
+        ld (v_view),bc
+        jr z,cm_v
+        dec a                   ; another view: every object again
+cm_v:   ld (v_all),a
         xor a
 cm_k:   ld (v_k),a
+        ld e,a                  ; the record's 3 bytes against v_rec (3 a object)
+        add a,a
+        add a,e
+        ld e,a
+        ld d,0
+        ld hl,v_rec
+        add hl,de
+        ex de,hl                ; DE = the copy
+        ld a,(v_k)
+        add a,OBJ0
+        ld h,a
+        ld l,0
+        ld b,3
+        ld c,0
+cm_rc:  ld a,(de)
+        cp (hl)
+        jr z,cm_rs
+        ld (de),a               ; (the copy is written back below)
+        inc c
+cm_rs:  ld a,(hl)
+        ld (de),a
+        inc l
+        inc de
+        djnz cm_rc
+        ld a,(v_all)
+        or c
+neg_rec: jr z,cm_n              ; unchanged: its sprites stay as they are
+        ld a,(v_k)
         ld hl,v_g1
         cp (hl)
         jr c,cm_in
@@ -434,6 +659,41 @@ cm_in:  add a,OBJ0
         ld b,a
         ld l,0
         ld a,(hl)               ; graphic, bit 7 = mirrored
+        ld (v_gr),a
+        ld a,(v_k)              ; shown last time at the same place with the same graphic: nothing to do
+        ld e,a
+        ld d,0
+        ld hl,v_valid
+        add hl,de
+        ld a,(hl)
+        or a
+        jr z,cm_new
+        ld hl,v_sx
+        add hl,de
+        ld a,(hl)
+        cp c
+        jr nz,cm_new
+        ld hl,v_sy
+        add hl,de
+        ld a,(hl)
+        cp b
+        jr nz,cm_new
+        ld hl,v_sg
+        add hl,de
+        ld a,(v_gr)
+        cp (hl)
+neg_same:
+        jr z,cm_n
+cm_new: ld hl,v_sx
+        add hl,de
+        ld (hl),c
+        ld hl,v_sy
+        add hl,de
+        ld (hl),b
+        ld hl,v_sg
+        add hl,de
+        ld a,(v_gr)
+        ld (hl),a
         push bc
         push af
         call upload
@@ -445,17 +705,48 @@ cm_hide: call hidek
 cm_n:   ld a,(v_k)
         inc a
         cp NOBJ
-        jr nz,cm_k
-        call l2_commit          ; the painted school follows the view
-        ld a,(BUBBLE)           ; a speech bubble: its rows (two above the speaker's) every commit
-        or a
-        jr z,l2_dirty
+        jp nz,cm_k
+        ld a,(FRAMES)           ; FLASH's phase changed but no cell flashes: l2_commit's pass over every cell skipped
+        and 16
+        ld hl,v_flph
+        cp (hl)
+        jr z,cm_f
         ld c,a
+        ld hl,v_fla
+        ld de,(ROWS * MAPW + 7) / 8
+cm_fl:  ld a,(hl)
+        or a
+        jr nz,cm_f
+        inc hl
+        dec de
+        ld a,d
+        or e
+        jr nz,cm_fl
+        ld a,c
+        ld (v_flph),a
+cm_f:   ld a,(SCROLL)           ; read before slot 3 is mapped away
+        ld (v_scr),a
+        call l2_commit          ; the painted school follows the view
+        ld a,(BUBBLE)           ; a speech bubble: the cells of its rows (two above the speaker's) whose bytes changed
+        ld c,a
+        nextreg 0x53,STORE_TAB  ; BUB_COPY: the bubble cells as last seen (9 bytes each), and the bubble they are of
+        ld hl,BUB_COPY + 216
+        cp (hl)
+        jr z,cm_bs
+        ld (hl),a               ; another bubble (or none): the copy no longer holds anything shown
+        ld hl,BUB_COPY
+        ld b,216
+cm_bi:  ld (hl),0xFF
+        inc hl
+        djnz cm_bi
+cm_bs:  ld a,c
+        or a
+        jr z,cm_bx
         and 3
         add a,a
         add a,a
         add a,a
-        ld e,a                  ; column
+        ld (v_bc),a             ; first column
         ld a,c
         rrca
         rrca
@@ -464,10 +755,32 @@ cm_n:   ld a,(v_k)
         jr nc,cm_b1
         xor a
 cm_b1:  ld b,a                  ; first row
-        ld c,e
-        ld de,0x0308
-        call mark_rect
-        ; fall through: the cells the game drew since the last commit, into Layer 2
+        ld de,BUB_COPY
+        ld a,3
+cm_br:  push af
+        ld a,(v_bc)
+        ld c,a
+        ld a,8
+cm_bc:  push af
+        push bc
+        ld a,b
+        cp ROWS
+        call c,bub_cell         ; DE advances 9 either way
+        jr c,cm_bn
+        ld hl,9
+        add hl,de
+        ex de,hl
+cm_bn:  pop bc
+        pop af
+        inc c
+        dec a
+        jr nz,cm_bc
+        pop af
+        inc b
+        dec a
+        jr nz,cm_br
+cm_bx:  nextreg 0x53,SLOT3
+        jp l2_dirty             ; the cells the game drew since the last commit, into Layer 2
 
 ; ---- every dirty cell (B row, C column) through update_cell, the bitmap cleared
 l2_dirty:
@@ -610,6 +923,13 @@ spr:    ld a,e
 ; hide object v_k's four sprites; its pattern set goes back to the pool
 hidek:  ld a,(v_k)
         ld e,a
+        ld d,0
+        ld hl,v_valid
+        add hl,de
+        ld a,(hl)
+        or a
+        ret z                   ; hidden already (setup hid every sprite)
+        ld a,e
         add a,a
         add a,a
         ld b,4
@@ -744,6 +1064,7 @@ neg_copy:
 hooks_end:
 
 hooks_page_end:
+        ASSERT hooks_page_end <= 0x3D00
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------
         ORG 0xD000
@@ -789,6 +1110,5 @@ palette: ds 512                 ; written by the build: sprites, bank b = the pa
 l2pal:  ds 512                  ; ... Layer 2: 0 see-through, the painting's colours, 240-255 the Spectrum's
 setup_end:
 
-        SAVEBIN "bts_layer.bin",LAYER_ORG,page_end-LAYER_ORG
-        SAVEBIN "bts_page.bin",HOOK_ORG,hooks_page_end-HOOK_ORG
+        SAVEBIN "bts_page.bin",STATE_ORG,hooks_page_end-STATE_ORG
         SAVEBIN "bts_setup.bin",0xD000,setup_end-0xD000

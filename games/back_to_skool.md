@@ -1,0 +1,119 @@
+# Back to Skool (48K, Microsphere 1985, David and Helen Reidy)
+
+Techniques: `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`, `patch.whole-altrom-image`
+
+## Next session
+Stage: 4 (owner's play test)   State: test copy built 2026-12-01 (Results below)
+Inputs: reference-local/back_to_skool: back_to_skool.z80 (4d0b03ff...), bak2skool.rzx (157,034 frames), bts_gameover.rzx
+  (22,227 frames, machine-played), the owner's painting (both games' painted sheets, his painted school, REF picture and
+  layout), back_to_skool_loading.scr; target TAP 503ca15d...
+Branch: add-back-to-skool (from add-skool-daze)    Commit: the branch head    Checks: selftest --verify --stamp
+Pending user answers: his play test; anything in his painting he wants changed (rebuild: README in his test folder)
+Start with: the owner's notes from ~/nxc-test/Back to Skool 1.0 test/README.txt
+Read: this file, asm/back_to_skool_hooks.asm, nexclash/back_to_skool.py, asm/skool_layer.inc (shared with Skool Daze)
+Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Results)
+
+## Facts (basis: the intake, the census scripts in the run folder, disassembly)
+- 48K, IM 1, interrupts on; the main loop (0xF6EA) waits for FRAMES to change (0xF741): one update per frame at most.
+- Target: the unflagged TOSEC `[TAP]/Back to Skool (1985)(Microsphere).tap` (503ca15d...): BASIC, `b2s-1` (the
+  loading screen + 256 bytes at 0x4000), `b2s-2` (0x6100-0xFFFF). Its loader (0x81B4, code hidden in the screen block)
+  moves 0x6100-0x7FFF down to 0x6000 and builds the rest; the intake's "8,322 bytes decoded" was that move. The start
+  (the recording's own start, the countdown before the first demo) is on the tape but for 989 bytes of screen and
+  system variables, so the .nxc takes the TAP (TAP1) and carries those. The TOSEC .z80 is that TAP loaded and not yet
+  run (a BASIC state: registers can't come from it); the TZX's turbo block is scrambled: neither is a target.
+- The recording's snapshot says 128K (7FFD 0x10, ROM 1, never paged): back_to_skool.z80 is it rewritten as 48K
+  (banks 5, 2, 0 equal). The recording machine's ROM 1 has keypad code at 0x386E-0x3CFF where a 48K ROM has 0xFF.
+- Rendering (observed): the composer 0x606C draws every play-area cell: the map's attribute (0x60C6) and tile into
+  the scratch 0xE170 (fill 0x60EB-0x60F5), then the objects the scroll column selects (0x60F9: below 80 objects 7-31,
+  80-119 0-2 and 10-31, 120 up 0-6 and 15-31), (scratch OR pixels) AND mask, mirrored through 0xB600 for graphic bit 7
+  (0x6050), then the scratch to the screen (0x6121). Before the first game 0x60F0 is XOR A and 0x60C6 NOP (no school):
+  the start-up code in the screen block (0x53A7) sets them at frame 665.
+- Objects: page 0xB7 + k, +0 graphic (bit 7 = mirrored), +1 school column, +2 screen row; frame tiles at page
+  0xD7 + 4c + r, byte graphic OR 0x80; tile pixels/masks at G + 2n / G + 2n + 1, G = 0xB7 below graphic 0x50, else 0xC7.
+- The view: 0x7FFF = school column at screen column 0. Redraw 0x62A0 (game dirty flags 0x7F00, 84 bytes) at 0x6E24,
+  0x6E30, 0xF2C0, 0xF733; scrolls 0x61C2 (view right) / 0x61F8, 8 column steps a call, from 0x6E27, 0x6E33 and the new
+  game's scroll-in (0xF6A2: 0x7FFF = 88, 4 calls).
+- Other drawing over the school (census of both whole recordings, every PC writing the play area): speech bubbles
+  (0x693D cells via 0x6125, text 0x6A7E, tail 0x69D8; position 0x7FF8 = row * 4 + column / 8 of the speaker),
+  message boxes 0x6AE4 (3 x 8 cells), the new game's screen clear. Blackboards, doors, shields and the playground's
+  changes go through the map and the composer.
+- RNG 0x6291: A = FRAMES XOR (pointer 0x7FFD), the pointer + 0x0101 a call: it reads all memory, screen included.
+  Over the whole recording each page keeps one 66-byte run it never reads (rngwalk.py). No LD A,R in the game.
+- Code in 0x2000-0x3FFF: the game runs none (both recordings; only the recording machine's keypad code at frame 1).
+
+## Decisions
+- 2026-12-01 (brief): every object a sprite in the owner's painting (shape and colours from his sheets; the 68
+  pictures both games share from Skool Daze's sheet by the mirror-safe key), over his painted school on Layer 2
+  following the scroll, the game's own drawing (bubbles, messages, blackboards, doors, shields) over the painting by
+  the shared layer's rules. One look: no Enhanced line. With the fix off: the original game with the cheats.
+- Palette bank per painted character (15 used), chosen by the graphic, not by the object: a picture keeps his colours
+  whoever shows it.
+
+## Design (built)
+- 0x60EB (LD HL,0xE170) -> JP h_bg: the background fill at 28 MHz into the scratch and into v_bg, then the game's
+  0x60F6. 0x6121 (LD HL,0xE170) -> JP e_fin: v_bg to the screen (the scratch keeps the composed cell), every register
+  and F as the original's loop leaves them; the cell is marked for Layer 2 only when its bytes change (attribute
+  shadow ATTR_SH).
+- CALL 0x62A0 at its 4 sites -> e_ref; the scroll steps' POP BC / DJNZ (0x61E3, 0x6219) -> h_stl / h_str; the new
+  game's LD (0x7FFF),A (0xF6A4) -> h_new (32 cut columns, every object hidden); the message box's PUSH DE / LD A,3
+  (0x6AE4) -> h_box (its 3 x 8 cells marked).
+- Commit (28 MHz, caller's speed kept): object k = sprites 4k..4k+3, mirrored in hardware (the right half's pattern
+  at X - 8); a changed graphic copies its four patterns from the frame store into a free set of a 32-set pool (an
+  object holds a set only while shown); objects whose record and the view are unchanged are skipped. Then the shared
+  l2_commit (the Layer 2 ring follows 0x7FFF), the bubble's cells compared with a copy, and every marked cell through
+  update_cell. FLASH's every-cell pass is skipped while no cell flashes.
+- Memory: hook page = page 24 at slot 1 (ROM 0x2000-0x29FF kept; state 0x2A00, helpers, the shared layer 0x3000, hooks
+  up to 0x3C93); frame table page 25 (+ the bubble copy), frames 26-33, REF 34-41, the painted school 42-73 (column
+  major, 6 columns a page), Layer 2 74-79. Tail 0x5E95 (the RNG never reads 0x5E95-0x5ED6).
+
+## Equivalence
+- RNG: it reads object pixels on the screen (the build's ULA has none) and the hook page (state, layer, hooks where
+  the recording's ROM 1 had keypad code). Random choices differ; the verifier runs both codes from the original's
+  state at each event, so the recording stays in step. The record lists the hook page range as rom_paths_known.
+- The verifier carries the build's own ULA between events (the original's screen writes outside events merged in), so
+  Layer 2 is checked against what the real build's ULA holds.
+
+## Hardware risk review (PLAYBOOK 6b, 2026-12-01)
+- DivMMC automap: every output starts with automap off (finish_outputs). Hook code ends below 0x3D00 (asserted); the
+  helpers below 0x3000 are outside the automap addresses.
+- Sprites left shown by a previous program: setup hides all 128, transparency 0, clip, both palettes (9-bit), Layer 2
+  off until the school is on screen.
+- Interrupts inside hooks: the verifier checks IX, IY, I, IFF at every hook instruction and the stack depth; hooks
+  never DI. Slots 3-5 are remapped only inside the commit and update_cell; the IM 1 handler uses slots 0 and 2.
+- Speed: every hook reads NR 7 and puts it back (four incoming speeds in the unit cases).
+- Not covered by a check: the real Next (not played); DMA not used (CPU OTIR for 512-byte uploads).
+
+## Results (2026-12-01)
+(filled at the stamp)
+
+## Open
+- Pace: see Results.
+
+## Lessons
+- [local: this game's composer] A register the hooked routine leaves alone on one path is live: the composer keeps
+  its mask in C when no object covers the cell; h_bg used C and the event compare at the redraw missed it (the caller
+  saves BC); the unit case of the composer alone caught it. demonstrated.
+- [kb lesson.composer-last-loop-registers: a second game] The background fill, not the last loop, was the cheap place
+  to keep the cell's background: one pass writes both copies at 28 MHz and costs less than the game's own loop.
+- [local: the TAP's loader] A loader that only moves code (0x6100 -> 0x6000) looks like an encrypted block when tape
+  and memory are compared at the same addresses; TAP1's copies take it at any offset: 989 bytes carried.
+- [deferred Open: reconsider when update_cell is optimised for Skool Daze] Speech bubbles cost about 12 cells x
+  update_cell's per-pixel drawing every text step.
+
+## Friction
+- reuse: [local: run-folder scripts] census.py, writers.py (play-area writers), romuse.py, rngwalk.py, hprof.py
+  (T-states per hook routine) answered the design questions; the writer census is what told the Layer 2 coverage.
+- retries: [local: my bugs] a helper inserted between a fall-through and its target; CP (DE) (no such Z80
+  instruction); a file opened for writing before reading it.
+- environment: [none: no git or harness workaround]
+- hand-rolled: [local: one-off] the 48K rewrite of the recording's 128K snapshot (to48.py).
+- scratch: [none: scripts stay in the run folder; the kept findings are in this file and the engine]
+
+## Technique use
+- patch.display-atomic-switch: used: a changed graphic goes into a free pattern set, then the object's sprites switch.
+- patch.restore-speed: used: every hook keeps the caller's NR 7 (on the stack or v_spd).
+- patch.preserve-r: used: R put back in every hook (measured constants, the verifier compares R).
+- patch.whole-altrom-image: used: Sinclair's ROM in slot 0, the hook page at slot 1.
+
+## Stage log
+- 2026-12-01, stages 1-3 in one session (brief-driven), 0 owner rounds.
