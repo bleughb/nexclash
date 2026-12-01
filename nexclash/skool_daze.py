@@ -848,9 +848,9 @@ def auto(a, z80, name, out, say):
 # Colour sheets: one entry per distinct frame (docs/COLOURS.md), keyed by frame_key
 # ---------------------------------------------------------------------------------------------
 
-PAINT_SET = ['00', 'FF', 'F6', 'F1', 'FA', 'AC', '88', '6D', '92', 'B6', 'E0', 'F0', '1C', '0B', '6F', 'E3']
-# indices 3-15 of every bank on the painting sheet: skin, light skin, hair, brown, dark brown, grey shades, red,
-# orange, green, navy, blue, magenta (master palette); 1 and 2 are the kind's lines and body.
+PAINT_SET = ['00', '00', '00', '00', 'FF', 'F6', 'F1', 'FA', 'AC', '88', '6D', 'B6', 'E0', '1C', '0B', 'E3']
+# indices 4-15 of every bank on the painting sheet: white, skin, light skin, hair, brown, dark brown, greys, red,
+# green, navy, magenta (master palette); 1, 2 and 3 are the kind's ink, paper and the black mask edge.
 
 SKOOL_KEYS = 'skool-frame-picture-md5-mirror-v1'
 
@@ -906,8 +906,8 @@ def sheets(rzx_path, out_dir, name='skool_daze', stop=None, colours=None):
     pals = {}
     for kind in kinds:
         c = colours[kind]
-        pals[kind] = [cs.palette_rgb([0])[0], rgb(int(c['lines'], 16)), rgb(int(c['body'], 16))] + \
-            [rgb(int(v, 16)) for v in PAINT_SET[3:]]
+        pals[kind] = [cs.palette_rgb([0])[0], rgb(int(c['ink'], 16)), rgb(int(c['paper'], 16)),
+                      rgb(int(c.get('edge', '00'), 16))] + [rgb(int(v, 16)) for v in PAINT_SET[4:]]
     canon, every = {}, []
     for (k, st) in sorted(seen):
         kind = kind_of(prof, k)
@@ -932,7 +932,7 @@ def sheets(rzx_path, out_dir, name='skool_daze', stop=None, colours=None):
                 kc = 23 - c if mirrored else c
                 ks = '%s:%d:%d' % (key, r, kc // 8)
                 entries[ks] = [key, 'frame']
-                pixels.append((c, r, ks, kc % 8, v, v))
+                pixels.append((c, r, ks, kc % 8, 1 if v == 1 else 2, v))
         part = dict(id=key + ('m' if mirrored else ''), size=1, w=24, h=32, x=0, y=0, mir=0, dx=0, dy=0, dmir=0,
                     vmir=0, pixels=pixels, entries=entries)
         return dict(count=count, group=kind, parts=[part])
@@ -943,8 +943,11 @@ def sheets(rzx_path, out_dir, name='skool_daze', stop=None, colours=None):
     base = os.path.join(out_dir, name)
     cs.write(comps, base + '_PAINTING_SPRITES.png', base + '_PAINTING_SPRITES_layout.json', pals[kinds[0]],
              width=256, identity=ident, group_palettes=pals)
-    allc = [comp(kd, key, [list(reversed(r)) for r in px] if False else px, False, n)
-            for kd, key, mirrored, px, n in sorted(every, key=lambda x: (order[x[0]], x[1], x[2]))]
+    shown, allc = set(), []
+    for kd, key, mirrored, px, n in sorted(every, key=lambda x: (order[x[0]], x[1], x[2])):
+        if (kd, key, mirrored) not in shown:              # each picture once per kind and direction
+            shown.add((kd, key, mirrored))
+            allc.append(comp(kd, key, px, mirrored, n))
     cs.write(allc, base + '_REFERENCE_ALL_SPRITES.png', base + '_REFERENCE_ALL_SPRITES_layout.json', pals[kinds[0]],
              width=256, identity=ident, group_palettes=pals)
     counts = collections.Counter(kd for kd, _, _ in canon.values())
