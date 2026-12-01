@@ -30,6 +30,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   (its MD5 the release's, so the old stamp's proof stands), the new default as it plus only its own bytes
   (counted by place), and the toggle's code in space the old build leaves free (ROM bytes in the hook page),
   written with its site changes only when chosen: the base stays the release byte for byte.
+- Only two looks, painted or original (no plain sprites): a colour line starts [OFF] on every menu and rules
+  never touch the main line, so the base is the build with every hook site back to the game's bytes and the
+  one colour set (`--colours "Painted=BUILD.nex"`) puts the jumps back (RoboCop 1.0: Enhanced colours off =
+  the original; check each combination on the Z80 harness).
 
 ## 2. A tape target
 - `nxc.py make BASE.nex GAME.tap --start START.z80 --tape-bank N,N -o OUT.nxc`: the start is the

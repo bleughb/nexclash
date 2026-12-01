@@ -104,12 +104,10 @@ Intake: ../model-test/robocop/sonnet/INTAKE.md.
 ## Decisions (2026-12-01, for the owner's test copy)
 - The hostage scenes' crosshair: sprites on top of the figures where the game draws its lines (checked pixel by
   pixel). ED-209: part of the scenery, as the game draws it. Dissolving enemies: static in the figure's colours.
-- Colours: the owner's approved painting, the build's only look (owner 2026-12-01); the earlier one-colour-per-kind
-  proposal is gone from the engine (no route reaches it).
+- Colours: the owner's approved painting; the one-colour proposal is gone from the engine.
 
 ## Painting (2026-12-01): the owner's approved painting
-- Owner (2026-12-01): one look, the painted figures, through the menu's "Colour clash fix" (on: the painting; off:
-  the original game with the cheats). No "Enhanced colours" line.
+- Owner (2026-12-01): two looks only, the painting or the original game with the cheats (menu: NXC below).
 - Sheet (807fc5ac) on its own layout: 607 pictures (whole poses of one to four parts), 1,970 placements (drawing,
   x, y, mirrored, object type, caller, record, level, graphic, SHA-1 of its pairs), 58 RGB333 swatches; 342 pixels
   changed by the owner (the hostage scenes).
@@ -150,22 +148,21 @@ Intake: ../model-test/robocop/sonnet/INTAKE.md.
   1.14 picture changes an update (original 0.67; the one-colour build 1.12: warning only).
 - Soak (15 emulated minutes, soak_paint4/, restart keys every 600 frames): no freeze, loop or crash; with them every
   3,000 frames (soak_paint3/) the build waited in the controls menu (PC 0xAC7C) for them: its play diverged.
-- OverSpec (build cab590e) from the patch menu (os_final/): menu, loading picture, level 1 (its start: RoboCop
-  shown), both hostage scenes and level 7 by the start level byte (checked), the original at the same moment.
+- OverSpec (cab590e) from the patch menu (os_final/): level 1 (its start too), both hostage scenes, level 7.
   Mock-ups (mock_compare.py, at their frames): street 1 of 1,639 figure pixels differ, first hostage 101 of 2,453
   (her edges against the captor), later level 2 of 1,258.
 
 ## NXC
-- Test copy ~/nxc-test/RoboCop 1.0 test (2026-12-01, the owner's approved painting; not for publishing):
-  `Robocop (1988)(Ocean)[128K].nxc` 63,208 bytes, ce285ee9e79d20d16a9b79d28d392f01, target the TOSEC .z80 (117,752 bytes); applied: the sprite build with the tape's loading picture
-  in its header (shown while patching, build_screen=nex), checked with nxc.apply. Made by the notes folder's
-  scripts/make_testcopy.py (nxc.py make, import-pok robocop_cheats.pok, the INF1 fields of nxc_fields_paint.json,
-  make_nfo.py); scripts/rebuild_testcopy.sh EDITED.png does import, build and test copy in one command.
-- Menu fix-off key: OverSpec runs a .nxc as the .nex that carries its menu, where the main line is fixed [ ON]
-  (spec/NXC-FORMAT.md; OverSpec patch_menu.h): why the scripted "9" did nothing. The Next's dot command switches
-  it (dot_fixoff.py, the firmware on the patch tools' Z80 harness): ENTER the build, 9 + ENTER the game file byte
-  for byte, 1 + 9 + ENTER the game with Infinite lives: PASS.
-
+- Test copy ~/nxc-test/RoboCop 1.0 test (not for publishing): `Robocop (1988)(Ocean)[128K].nxc` 63,778 bytes,
+  9784b18e88eb4a22947befc7d8354a91 (the one-line menu kept as "... before the menu change.nxc", ce285ee9), target
+  the TOSEC .z80. scripts/make_testcopy2.py: base = the painted build (loading picture in its header) with every hook
+  site back to the game's bytes (banks 0-7 = the game but the start-up tail); one colour set "Painted" = the build
+  (9fee642b). Menu (owner 2026-12-01: both standard lines, never plain sprites): 9 Colour clash fix [ ON], 0
+  Enhanced colours [OFF] (a set line always starts off; rules never touch the main line). Fix and Enhanced on: the
+  painting; Enhanced off: the game with its hooks left out; fix off: the player's file; with the cheats chosen.
+  dot_combos.py (the dot command on the Z80 harness): every combination, with and without a cheat: PASS. OverSpec
+  (72e9179): the menu, key 0 and play painted; untouched, the original. rebuild_testcopy.sh EDITED.png: one command.
+- Fix-off key: OverSpec's menu holds the main line [ ON] (the format); the dot command switches it.
 ## Cheats
 - Kept, eight (TRAINERS_SHOWN): Infinite lives (0x653D 53->0), Immunity (0x9A74 248->201), No pause when shot
   (0x64C3 53->0), Infinite time (0x6350 61->0), Unlimited bullets (0x9632 255->0, LD B,-1 at 0x962E), Turbo speed
@@ -234,8 +231,9 @@ Intake: ../model-test/robocop/sonnet/INTAKE.md.
   is drawn under several types (the first captor as 0, 2, 16, 254): key the painting by (graphic, kind) with an
   any-kind entry per graphic, the exact kind first.
 - [doc docs/NXC_PATCHES.md §6. Checks before committing] OverSpec runs an .nxc as the .nex that carries its menu
-  (main line fixed [ ON]): why the scripted "9" did nothing; fix off checked on the patch tools' Z80 harness
-  (scripts/dot_fixoff.py) and with nxc.py --original.
+  (main line fixed [ ON]): why the scripted "9" did nothing; fix off checked on the patch tools' Z80 harness.
+- [doc docs/NXC_PATCHES.md §1. Build options as menu toggles] Two looks only (painted or original): base = the
+  build with its hooks left out, one colour set = the build; a set line cannot start [ ON] (no format field).
 - [deferred Open: reconsider when another stamp reads the rom_paths cache] selftest's input audit failed the stamp
   for reading ~/.cache/nexclash/rom_paths (an entry an earlier run wrote): NEXCLASH_ROM_PATHS_CACHE=off for the
   stamp; the audit could allow the cache folder.
