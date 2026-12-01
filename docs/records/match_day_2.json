@@ -1,0 +1,307 @@
+{
+ "name": "match_day_2",
+ "order": 287,
+ "game": "Match Day II",
+ "doc": "match_day_2.md",
+ "engine": "match_day_2",
+ "representative": true,
+ "reference": "match_day_2",
+ "inputs": {
+  "snapshot": {
+   "name": "match_day_2.z80",
+   "md5": "632999640fb999ab04a9326708117487",
+   "path": "match_day_2/match_day_2.z80",
+   "note": "tap2sna.py --start 41052 of the Ocean .tap: the tape loaded, PC at RANDOMIZE USR 41052 (the game builds its player graphics after the joystick menu); the .nxc start"
+  },
+  "recordings": [
+   {
+    "name": "match_day_2_boot.rzx",
+    "md5": "0de92feaca154b1a805fe7b66a585444",
+    "path": "match_day_2/match_day_2_boot.rzx",
+    "role": "7,761 frames from match_day_2.z80: the joystick menu, a 1-player match on the green pitch (the computer scores 4), the pause menu, QUIT MATCH; the ROM paths and tail proof"
+   },
+   {
+    "name": "matchdy2.rzx",
+    "md5": "0a5f59468ee3e15ddebf7259bb3a9a8d",
+    "path": "match_day_2/matchdy2.rzx",
+    "role": "the stage 0 recording, 27,011 frames from matchdy2-start.z80: a 1-player match 11-0, both halves, half time, full time, the main menu"
+   },
+   {
+    "name": "match_day_2_twin_pause.rzx",
+    "md5": "a5ea6331f0c93da57422287240369a5e",
+    "path": "match_day_2/match_day_2_twin_pause.rzx",
+    "role": "8,795 frames from matchdy2-start.z80: the colour scheme to green, a twin-player match (the double kickometer marker), the pause menu twice, the computer scores, QUIT MATCH"
+   },
+   {
+    "name": "match_day_2_cup_league.rzx",
+    "md5": "88e6d05083913ac5b7d3fa7c2b6d16e7",
+    "path": "match_day_2/match_day_2_cup_league.rzx",
+    "role": "13,496 frames from matchdy2-start.z80: team names (a name typed), colour schemes, a whole cup and a whole league computer v computer, unattended"
+   },
+   {
+    "name": "matchdy2-start.z80",
+    "md5": "6d127f31304ee4cc720fbcdbc64c873a",
+    "path": "match_day_2/matchdy2-start.z80",
+    "note": "not a recording: the stage 0 start (the options menu), the other recordings' start and the atlas source (graphics built, keepers facing as at flag 0xB0AF = 0xFF)"
+   },
+   {
+    "name": "Match Day II (1987)(Ocean).tap",
+    "md5": "5bc9cf45db398bbaaf94425bad836668",
+    "path": "match_day_2/Match Day II (1987)(Ocean).tap",
+    "note": "not a recording: the Ocean original (= the 2011 Super Collection .Tap), the .nxc target; the SCREEN$ data at offset 194"
+   },
+   {
+    "name": "match_day_2_nxc.pok",
+    "md5": "b589934c58703402dd01595b4f7bee0e",
+    "path": "match_day_2/match_day_2_nxc.pok",
+    "note": "not a recording: the menu's 3 cheats with their original bytes (2 archive entries fixed, Clock stopped new)"
+   },
+   {
+    "name": "match_day_2.pok",
+    "md5": "54c144772c4c35b2e88f1e31ad10321b",
+    "path": "match_day_2/match_day_2.pok",
+    "note": "the archive .pok (2 entries), both wrong as published: fixed in match_day_2_nxc.pok (games/match_day_2.md Cheats)"
+   }
+  ]
+ },
+ "modules": [
+  "match_day_2",
+  "matchday"
+ ],
+ "own_modules": [
+  "match_day_2"
+ ],
+ "data": [
+  "docs/profiles/match_day_2.json",
+  "asm/match_day_2_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "match_day_2_boot.rzx",
+   "matchdy2.rzx",
+   "match_day_2_twin_pause.rzx",
+   "match_day_2_cup_league.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto replays the four recordings with an event at every site (registers with R, memory, the screen writes into the trash page, the commit against the original plotter per drawn object and its model, each whole player's paper against the solid model, the figure layer, every hide), then unit cases (every graphic address at free positions and every edge, both keeper facings, markers drawn twice, all objects, six colour schemes, four CPU speeds, hides, the every-site matrix), 11 negative controls and ROM paths with the tail proof on the boot recording"
+ },
+ "outputs": {
+  "plain": {
+   "file": "match_day_2.nex",
+   "md5": "18789c671a998d3c79ce652269f18a59"
+  },
+  "sprites": {
+   "file": "match_day_2_sprites.nex",
+   "md5": "2feebffefc0f0b298d4055471a910806"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Match Day II",
+  "engine_col": "match_day_2 (match_day_2.md)",
+  "build": "match_day_2_sprites.nex (every figure as sprites in its team's live colours, players solid; the draw pass on a trash page; pace limiter)",
+  "software": "replay IDENTICAL (4 recordings), solid players against their model; unit cases incl. four CPU speeds; 11 negatives detected; JNext pace -0.25% / +0.16%",
+  "hardware": "none",
+  "next": "owner play of the 1.1 test copy (solid players)"
+ },
+ "checks": [
+  "asm2profile:match_day_2"
+ ],
+ "techniques": [
+  {
+   "application": "match_day_2.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 2,
+   "target": "25 Hz main loop; the handler's draw pass and beeper sound driver with catch-up",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no reader of figure pixels: the pass's writes are display-only",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.trash",
+   "id": "patch.xor-shadow",
+   "revision": 1,
+   "target": "the draw pass unchanged with MMU slot 2 on a trash page; sprites from the object records",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the pass at 28 MHz in a game-routine window, K = 99, the commit nested",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x3A08 after the IM 2 vector bytes",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook gives back the caller's NR 7",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 2,
+   "target": "R as the original's at every exit",
+   "phases": []
+  },
+  {
+   "application": "match_day_2.pace-check",
+   "id": "verify.update-locked-pace",
+   "revision": 1,
+   "target": "JNext pace keyed to the main loop pass 0xA0D9",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/match_day_2.md#feasibility"
+   ],
+   "coverage": "Every pass of the four recordings timed in the simulator; JNext pace over 600 + 200 updates of play, three K values and the unlimited build.",
+   "result": "25 Hz main loop waiting on interrupts; the draw pass about 71,000 T in the handler; the hook's commit +1.56% unlimited; the pass at 28 MHz with K = 99: -0.25% / +0.16%."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/match_day_2.md#facts"
+   ],
+   "coverage": "Screen and attribute readers over the stage 0 recording; the pass's accesses to 0x4000-0x5FFF; the only consumer of A after the pass; ROM reads.",
+   "result": "No logic reads figure pixels or their attributes; the pass reads only screen bytes and the keepers' graphics in slot 2; A is loaded at 0xAB8A before use."
+  },
+  "decision": "The draw pass unchanged on a trash page; every drawn object as 4-bit sprites from a static atlas through its record; colours by role from the game's live scheme; the pass at 28 MHz under the pace limiter.",
+  "next_experiment": "Owner play on a Next: no clash over the lines, keepers at both goals, colour schemes, speed and sound as the original."
+ },
+ "results": [
+  {
+   "application": "match_day_2.trash",
+   "check": "state.rzx-differential",
+   "scope": "four recordings (57,063 frames: two 1-player matches, a twin-player match, menus, a cup and a league); unit cases at four CPU speeds; 9 negatives; JNext pace; no hardware",
+   "evidence": "games/match_day_2.md \"Verification\"",
+   "status": "pass",
+   "build": "c396c17a"
+  },
+  {
+   "application": "match_day_2.pace",
+   "check": "pace.jnext",
+   "status": "pass",
+   "build": "c396c17a",
+   "scope": "600 updates of random play (seed 1) and 200 (seed 2, lockstep to 201), the plain build as the control; JNext 1.3.5 headless; no hardware",
+   "evidence": "games/match_day_2.md \"Play checks\""
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/match_day_2_hooks.asm": "902bbc3ec9458f20",
+   "docs/profiles/match_day_2.json": "016acc9640f42d5b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "90bb1a11fb601b42",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/match_day_2.py": "8d0ae1e22cab2222",
+   "nexclash/matchday.py": "6a35adbcdb07e218",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "a9b34ce1852c9e12",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/match_day_2_hooks.asm": "902bbc3ec9458f20",
+   "docs/profiles/match_day_2.json": "016acc9640f42d5b",
+   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/engines.py": "90bb1a11fb601b42",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/match_day_2.py": "8d0ae1e22cab2222",
+   "nexclash/matchday.py": "6a35adbcdb07e218",
+   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "a9b34ce1852c9e12",
+   "rom": "sinclair"
+  },
+  "date": "2026-11-30"
+ }
+}

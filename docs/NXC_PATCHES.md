@@ -48,6 +48,14 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   and copy every literal byte from where it reads it (a copy may be one byte); take runs of one byte in code from a
   run of that byte on the tape; carry only the rest. Kosmos: the 16-byte search left 8,307 bytes, the model 4,352,
   no code among them (`kosmos.packed_table`, `add_tapes`). Tapes whose block numbers differ need a table each.
+- A conversion whose unpacker makes what the tape holds raw (R-Type: Rtype.z80 unpacks levels the tapes store
+  plain): a start with the raw blocks in the unpacker's banks and the rest as extra banks, a copy at the unpack
+  call; first check the build's own art from both is equal (R-Type 2026-12-01: 587 bytes carried, not 79,829).
+- Three layers (owner, 2026-12-01): start + delivery = TAP1, applied with the fix on AND off; SIT1, BNK1 and sets
+  only with it on. Whatever loads the game without the tape (a feeder, a fetch, the jump to it, the tape prompts' removal) goes in the start,
+  carried as residual sites, never in SIT1: the engine's `delivery_tests` proves the start alone (ENGINE_CONTRACT;
+  R-Type). A feeder with no absolute jump can be the build's own bytes copied into the start at RAM the game
+  overwrites later, the builds unchanged (SIT1 puts their bytes back): Seymour 1.1, t_feed at 0x5E00.
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
 - Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as

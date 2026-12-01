@@ -1,15 +1,12 @@
 # Cauldron (Palace Software, 1985; 48K) - engine `cauldron` (colour map; 43c1ca49 works on the Next)
 
 ## Next session
-Rework v11 (2026-11-05, "Rework (opt-in) v11", round 2 done: no one-frame vanish, pace at the original's): owner + hardware.
-Stage: 4 (hardware + colour round 3)    Branch: claude/cauldron (PR to main: process + Cauldron)
-State: 43c1ca49 = 55ed40f8 + colour map, sheets, recolour; full verification IDENTICAL, stamped
-  2026-10-27 ("Results"); sheets in specnext reference/cauldron/; works on the Next (Dean).
-Inputs: specnext/reference/cauldron/ (cauldron.rzx: its embedded snapshot is the build input)
-Start with: Dean's painted sheet: `python nexclash.py
-  recolour Cauldron_1985_Palace_Software_a_sprites.nex PAINTED.png` (layout next to the PNG); send
-  the _painted.nex + both sheets re-drawn with the map. Making it the default: COLOURS.md RECOLOUR.
-Read: COLOURS.md, this file ("Colour map", "Open"), card patch.runtime-colour-map.
+Published: nxc 1.3 = rework v11 round 3 + the tape's loading screen; the record rebuilds it byte for byte (2026-11-30).
+Stage: 4 (owner test of 1.4)   Branch: cauldron-matchday-colours (not yet committed)
+State: 1.4 = rework v14 (games/cauldron_v11.md "1.4"): figure kinds in their own colours, the 27 November
+  painting as Enhanced; test copy /home/jon/nxc-test/Cauldron 1.4 test. Dean's build (record base, 43c1ca49) unchanged.
+Inputs: specnext reference/cauldron/ + cauldron_loading.scr (not there yet: bytes 158-7069 of the TOSEC tap)
+Start with: the owner's notes from the test copy.
 
 Reference: specnext reference/cauldron/. Status: stages 0-2 done (engine 2026-10-26); stage 2 analysis 2026-10-26
 (technique-card pilot). Analysis scripts are scratch (not in the repo): a one-off screen-reader
@@ -268,6 +265,10 @@ unpainted images unchanged, transparent pixels show the scenery (try CSpect firs
   removed - one recolour workflow (Dizzy 1 still has one: flagged in PR #80)]
 
 - [local: a colour rule taken from a figure's first cell carries the clash into the sprite's colour (v11)]
+- [card patch.runtime-colour-map §Failure lookup] v1.1 took the canvas path for every image once any map was in the
+  build: painted, it ran 18-23% slower than the original (JNext). 1.4 bakes the map into the image cache.
+- [local: published 1.1-1.3 = the toolkit build + the patch repo's loading stub, automap and screen steps; now in the engine]
+- [deferred Open: reconsider when recolour.engines() takes a record's rework modules (Jetpac v1.1 too)] recolour refuses v1.1 builds
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped (the design; lacked the other-writers failure row: corrected)
@@ -278,21 +279,20 @@ unpainted images unchanged, transparent pixels show the scenery (try CSpect firs
 - tools/probes/rzx_census.py: helped (first frame of each attribute hook, plot geometries)
 - patch.runtime-colour-map: used (written from this game; candidate)
 - patch.xor-overlay-keep-ula: helped (its canvas-at-the-draw upload is where the map applies)
+- patch.runtime-colour-map: corrected (1.4: a map baked into the image cache; failure row)
 
 ## Stage log
 Full lines in git history (2026-10-26 / 27: stage 0+1 pilot ~85 calls; stage 2 parts 1-2 ~185 calls; hardware round
 1 ~45; round 2 ~70; stage 3 ~40; colour round ~75; colour workflow ~50).
 - 2026-11-05 rework v11 (Jon Attree: bat colour rule, trainer, loading screen, .nxc; pilot runs/dean_cauldron).
+- 2026-11-30 1.3 reproduced, rework v14 = 1.4 colours (pilot runs/cauldron_14).
 
-## Pilot log
-Technique-card pilot, stage 0 + 1, 2026-10-26: ~85 calls, ~78 min; full log in git history.
-
-## Rework (opt-in) v11
-Jon Attree's v1.1 (engine `cauldron_v11`, 2026-11-05): games/cauldron_v11.md.
+## Reworks (opt-in)
+Jon Attree's v1.1-1.3 and 1.4 (engine `cauldron_v11`): games/cauldron_v11.md.
 
 ## Friction
 - reuse: [tool nextboot.rom_paths] the ROM path and tail checks; rom_paths_known for the ROM-site JPs
 - retries: [none: one run]
 - environment: [none: as usual]
-- hand-rolled: [local: a colour census probe on the C simulator, in the pilot run folder]
-- scratch: [none: scripts stay in pilot runs/dean_cauldron/work]
+- hand-rolled: [local: pace driver, Cauldron II check, packaging, OverSpec captures: pilot runs/cauldron_14]
+- scratch: [none: scripts stay in pilot runs/dean_cauldron/work and runs/cauldron_14]
