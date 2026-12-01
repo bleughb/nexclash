@@ -39,7 +39,9 @@
   "asm/skool_daze_hooks.asm",
   "asm/skool_hooks.inc"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/skool_layer.inc"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
