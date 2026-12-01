@@ -112,7 +112,7 @@
   ],
   "auto_record": false,
   "minutes": 120,
-  "note": "both recordings whole: an event at every redraw, scroll and new-game site and every message box (registers incl. R, memory, screen bytes = the model with objects left out, every sprite against the frame store, the build's own ULA carried between events); every 50th an end-to-end check of the original's screen = background + objects and of Layer 2 = his painting with the game's own drawing over it by the layer's rules; auto also runs the unit cases (the composer under each object, edges both directions, four CPU speeds, the pattern pool) and 13 negative controls"
+  "note": "both recordings whole: an event at every redraw, scroll and new-game site and every message box and speech-bubble draw (registers incl. R, memory, screen bytes = the model with objects left out, every sprite against the frame store, the build's own ULA carried between events); every 50th an end-to-end check of the original's screen = background + objects and of Layer 2 = his painting with the game's own drawing over it by the layer's rules; auto also runs the unit cases (the composer under each object, edges both directions, four CPU speeds, the pattern pool) and 17 negative controls"
  },
  "outputs": {
   "plain": {
@@ -121,7 +121,7 @@
   },
   "sprites": {
    "file": "back_to_skool_sprites.nex",
-   "md5": "cf1e7109c3f8f13f438c576462dc12b6"
+   "md5": "a5bad46df015861f46c7ad891484f572"
   }
  },
  "repro": [],
@@ -200,7 +200,7 @@
    "scope": "1 human recording (157,034 frames, a year to the level end) and 1 machine-played to the expulsion (22,227 frames); unit cases; 13 negatives; RNG exception (games/back_to_skool.md Equivalence); no hardware",
    "evidence": "games/back_to_skool.md \"Results\"",
    "status": "pass",
-   "build": "cf1e7109"
+   "build": "a5bad46d"
   }
  ]
 }

@@ -42,7 +42,9 @@ NEW_ADJ EQU -6
 BOX_ADJ EQU -6
 BOX_RET EQU 0x6AE7          ; message box, after PUSH DE / LD A,3
 BUBBLE  EQU 0x7FF8          ; speech bubble: 0 none, else row * 4 + column / 8 of the speaker's cell group
-BUB_COPY EQU 0x6200         ; in the frame table page (STORE_TAB at slot 3): 24 bubble cells x 9 bytes, then the bubble
+TEXT_ADJ EQU -5
+BCELL_RET EQU 0x6125        ; the composer's store loop, which the bubble's cell drawer calls (0x6948)
+TEXT_RET EQU 0x6A77         ; the bubble text's 4-line chunk, called at 0x6A6B
 
 POOL    EQU 32              ; pattern sets of four 4-bit patterns; an object holds one only while shown
 TRANSP  EQU 0xE3            ; global transparency (checked free by the build)
@@ -80,8 +82,8 @@ v_gr:   db 0
 v_all:  db 0
 v_view: dw 0xFFFF            ; SCROLL and v_cut at the last commit
 v_rec:  ds NOBJ * 3, 0xFF    ; each object's record (graphic, column, row) at the last commit
-v_scr:  db 0
-v_bc:   db 0
+v_rt:   db 0
+v_spd2: db 0
 v_dirty: ds ROWS * 4         ; play-area cells drawn since the last commit (bit 0x80 = the byte's first column)
         ALIGN 16
 v_bg:   ds 8                ; the cell's background, kept by h_bg (one 256-byte page: e_fin steps L)
@@ -102,101 +104,6 @@ regs:   ds 20               ; register block for the start-up tail
 state_end:
 
 ; ---- helpers placed below the layer (code here is outside DivMMC's automap addresses)
-; bubble cell B (row), C (column) against its copy at DE (9 bytes): changed -> the copy updated, the cell marked
-; dirty. DE += 9, carry set; B, C kept.
-bub_cell:
-        push bc
-        ld a,b                  ; HL = the cell's screen address, line 0
-        and 0x18
-        or 0x40
-        ld h,a
-        ld a,b
-        and 7
-        rrca
-        rrca
-        rrca
-        or c
-        ld l,a
-        push hl
-        push de
-        ld b,8
-bcl_c:  ld a,(de)
-        cp (hl)
-        jr nz,bcl_d
-        inc de
-        inc h
-        djnz bcl_c
-        pop de
-        pop hl
-        call bcl_attr
-        cp (hl)
-        jr nz,bcl_d2
-        ld hl,9
-        add hl,de
-        ex de,hl
-        pop bc
-        scf
-        ret
-bcl_d:  pop de
-        pop hl
-        call bcl_attr
-bcl_d2: pop bc                  ; changed: the copy from the screen, the cell marked
-        push bc
-        push de
-        push hl                 ; HL = attribute address
-        ld a,b
-        and 0x18
-        or 0x40
-        ld h,a
-        ld a,b
-        and 7
-        rrca
-        rrca
-        rrca
-        or c
-        ld l,a
-        ld b,8
-bcl_p:  ld a,(hl)
-        ld (de),a
-        inc de
-        inc h
-        djnz bcl_p
-        pop hl
-        ld a,(hl)
-        ld (de),a
-        pop de
-        pop bc
-        push bc
-        push de
-        ld de,0x0101
-        call mark_rect
-        pop de
-        ld hl,9
-        add hl,de
-        ex de,hl
-        pop bc
-        scf
-        ret
-; A = the copy's attribute (DE + 8), HL = the cell's attribute address (from H, L of line 0)
-bcl_attr:
-        push de
-        ex de,hl                ; HL = the copy, DE = line 0's address (BC is the caller's, popped after)
-        ld bc,8
-        add hl,bc
-        ld a,(hl)
-        ex de,hl                ; HL = line 0's address again, A = the copy's attribute
-        pop de
-        push af
-        ld a,h
-        rrca
-        rrca
-        rrca
-        and 3
-        or 0x58
-        ld h,a
-        pop af
-        ret
-
 ; mark cells B (row), C (column), D rows by E columns dirty, inside the play area; every register lost
 mark_rect:
 mr_r:   ld a,b
@@ -308,17 +215,8 @@ e_fin:  pop de
         push af
         ld a,r
         ld (v_rf),a
-        push bc
-        ld bc,0x243B            ; the caller's speed kept, the rest at 28 MHz
-        ld a,7
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        ld (v_spd),a
-        nextreg 0x07,3
-        pop bc                  ; C kept
-        push bc
+        nextreg 0x07,3          ; the rest at 28 MHz; the caller's speed is v_spd (h_bg read it in this composer call)
+        push bc                 ; C kept
         ld hl,v_bg              ; the background to the screen, noting a byte that changes
         ld bc,0x0800
 fin_l:  ld a,(hl)
@@ -522,6 +420,68 @@ neg_box: call mark_rect
         ld a,3
         jp BOX_RET
 
+; ---- speech bubbles: the cell drawer's CALL 0x6125 (0x6948) -> CALL h_bcell, the text's CALL 0x6A77 (0x6A6B) ->
+; CALL h_text: the cells they write (DE = line 0 of the cell; line 4 of the text's first row: 2 rows x 6 columns)
+; are marked for Layer 2, at 28 MHz; every register, F and R as the original's call leaves them
+h_bcell: push af
+        ld a,r
+        push bc
+        push de
+        push hl
+        ld hl,0x0101
+        call hb_body
+        pop hl
+        pop de
+        pop bc
+        ld r,a
+        pop af
+        jp BCELL_RET
+h_text: push af
+        ld a,r
+        push bc
+        push de
+        push hl
+        ld hl,0x0206
+        call hb_body
+        pop hl
+        pop de
+        pop bc
+        ld r,a
+        pop af
+        jp TEXT_RET
+; A = R as read, HL = rows, columns, DE = the screen address -> the cells marked; A = R to write back
+hb_body: ld (v_rt),a
+        push hl
+        ld bc,0x243B
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (v_spd2),a
+        nextreg 0x07,3
+        pop hl
+        ld a,d                  ; row = (D AND 0x18) OR E / 32, column = E AND 31
+        and 0x18
+        ld b,a
+        ld a,e
+        rlca
+        rlca
+        rlca
+        and 7
+        or b
+        ld b,a
+        ld a,e
+        and 31
+        ld c,a
+        ex de,hl                ; D rows, E columns
+neg_text: call mark_rect
+        ld a,(v_spd2)
+neg_tspd: nextreg 0x07,a
+        ld a,(v_rt)
+        ld c,TEXT_ADJ
+        jp radj
+
 ; ---- new game: LD (SCROLL),A before the scroll-in -> JP h_new: the screen is clear, the school comes in from
 ; the right over 32 steps; no object shows until its column is school
 h_new:  ld (SCROLL),a
@@ -724,63 +684,9 @@ cm_fl:  ld a,(hl)
         jr nz,cm_fl
         ld a,c
         ld (v_flph),a
-cm_f:   ld a,(SCROLL)           ; read before slot 3 is mapped away
-        ld (v_scr),a
-        call l2_commit          ; the painted school follows the view
-        ld a,(BUBBLE)           ; a speech bubble: the cells of its rows (two above the speaker's) whose bytes changed
-        ld c,a
-        nextreg 0x53,STORE_TAB  ; BUB_COPY: the bubble cells as last seen (9 bytes each), and the bubble they are of
-        ld hl,BUB_COPY + 216
-        cp (hl)
-        jr z,cm_bs
-        ld (hl),a               ; another bubble (or none): the copy no longer holds anything shown
-        ld hl,BUB_COPY
-        ld b,216
-cm_bi:  ld (hl),0xFF
-        inc hl
-        djnz cm_bi
-cm_bs:  ld a,c
-        or a
-        jr z,cm_bx
-        and 3
-        add a,a
-        add a,a
-        add a,a
-        ld (v_bc),a             ; first column
-        ld a,c
-        rrca
-        rrca
-        and 0x3F
-        sub 2
-        jr nc,cm_b1
-        xor a
-cm_b1:  ld b,a                  ; first row
-        ld de,BUB_COPY
-        ld a,3
-cm_br:  push af
-        ld a,(v_bc)
-        ld c,a
-        ld a,8
-cm_bc:  push af
-        push bc
-        ld a,b
-        cp ROWS
-        call c,bub_cell         ; DE advances 9 either way
-        jr c,cm_bn
-        ld hl,9
-        add hl,de
-        ex de,hl
-cm_bn:  pop bc
-        pop af
-        inc c
-        dec a
-        jr nz,cm_bc
-        pop af
-        inc b
-        dec a
-        jr nz,cm_br
-cm_bx:  nextreg 0x53,SLOT3
+cm_f:   call l2_commit          ; the painted school follows the view
         jp l2_dirty             ; the cells the game drew since the last commit, into Layer 2
+             ; the cells the game drew since the last commit, into Layer 2
 
 ; ---- every dirty cell (B row, C column) through update_cell, the bitmap cleared
 l2_dirty:
@@ -1049,10 +955,15 @@ up_go:  ld (hl),c
         or 0x60
         ld h,a
         ld l,0                  ; HL = 0x6000 + 512 x (frame AND 15)
-        ld bc,0x005B            ; 256 bytes x 2 to the pattern port
+        ld c,0x5B               ; 512 bytes to the pattern port, 16 OUTIs a round (17 T a byte, OTIR 21)
+        ld a,32
+up_o:
 neg_copy:
-        otir
-        otir
+        DUP 16
+        outi
+        EDUP
+        dec a
+        jr nz,up_o
         nextreg 0x53,SLOT3      ; the game's page back
         pop bc
         pop af

@@ -258,6 +258,8 @@ class BtsPatch:
                       (g.box_site, b'\xD5\x3E\x03', jp('h_box'))]
         for a in g.refresh_sites:
             self.sites.append((a, b'\xCD' + g.refresh.to_bytes(2, 'little'), b'\xCD' + s['e_ref'].to_bytes(2, 'little')))
+        self.sites.append((g.bcell_site, b'\xCD\x25\x61', b'\xCD' + s['h_bcell'].to_bytes(2, 'little')))
+        self.sites.append((g.text_site, b'\xCD\x77\x6A', b'\xCD' + s['h_text'].to_bytes(2, 'little')))
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -693,7 +695,12 @@ def event_sites(g):
         kinds[a] = 'scroll right'
     kinds[g.new_site] = 'new game'
     kinds[g.box_site] = 'message box'
+    kinds[g.bcell_site] = 'bubble cell'
+    kinds[g.text_site] = 'bubble text'
     return kinds
+
+
+NO_COMMIT = ('message box', 'bubble cell', 'bubble text')     # events whose hook marks cells, no commit
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50, model=True):
@@ -753,9 +760,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
         c['hook T (patched minus original)'] += t
         if not fl:
             fl = compare_memory(h, mem, o, p, regs, c)
-        if not fl and kind != 'message box':       # every other event ends with a commit
+        if not fl and kind not in NO_COMMIT:        # every other event ends with a commit
             fl = check_sprites(h, o, c)
-        if not fl and kind != 'message box' and screen_every and sum(c[k] for k in set(kinds.values())) % screen_every == 0:
+        if not fl and kind not in NO_COMMIT and screen_every and sum(c[k] for k in set(kinds.values())) % screen_every == 0:
             fl = screen_check(h, o, c) + layer2_check(h, o, c)
             c['screen checks'] += 1
         for k in fl:
@@ -919,6 +926,25 @@ def layer2_units(patch, state):
             c['  layer2 example'] += 1
             c['  box at (%d, %d): %s' % (row, col, fl[:2])] += 1
         o2 = o3 if not fl else o2
+    for site, ret, row, col, line in ((g.bcell_site, 0x694B, 4, 9, 0), (g.text_site, 0x6A6E, 7, 17, 4)):   # (3) bubble
+        r2 = list(regs)
+        a = scr(row, col, line)
+        r2[4], r2[5] = a >> 8, a & 255                 # DE = the screen address
+        r2[6], r2[7] = 0x90, 0x40                       # HL = source bytes (game data)
+        r2[12] = (regs[12] - 2) & 0xFFFF
+        m = bytearray(o2)
+        m[r2[12]], m[r2[12] + 1] = 0xF0, 0xFF
+        r2[24] = site
+        fl, ob, _, _ = event(h, m, r2, ret)
+        if not fl:
+            fl, o3, _, _ = event(h, bytes(ob), regs, regs[24] + 3)
+        if not fl:
+            fl = layer2_check(h, o3, collections.Counter())
+        c['layer 2: a bubble %s, then a redraw' % ('cell' if site == g.bcell_site else 'text chunk') + (' FAIL!' if fl else ' ok')] += 1
+        if fl and c['  layer2 example'] < 2:
+            c['  layer2 example'] += 1
+            c['  bubble at (%d, %d): %s' % (row, col, fl[:2])] += 1
+        o2 = o3 if not fl else o2
     return c
 
 
@@ -947,6 +973,7 @@ def negative_patches(patch):
             ('composed cell not marked for Layer 2', _broken(patch, 'neg_mark', b'\x00')),
             ('Layer 2 cells never redrawn', _broken(patch, 'neg_upd', b'\x00\x00\x00')),
             ('message box not marked for Layer 2', _broken(patch, 'neg_box', b'\x00\x00\x00')),
+            ('bubble cells not marked for Layer 2', _broken(patch, 'neg_text', b'\x00\x00\x00')),
             ('composer hooks leave the CPU at 28 MHz', _broken(patch, 'neg_fs', b'\x00\x00\x00')),
             ('moved objects not placed again', _broken(patch, 'neg_same', b'\x18')),
             ('changed records skipped', _broken(patch, 'neg_rec', b'\x18')),
