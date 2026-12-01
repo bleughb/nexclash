@@ -452,6 +452,34 @@
     }
    ]
   },
+  "8107eef492f0d906c833c8254be340a0": {
+   "game": "Bubble Bobble",
+   "doc": "bubble_bobble.md",
+   "nex": {
+    "plain": "0361edf3c8f7aa408467518718480f83",
+    "sprites": "a0d4e90d1e001cc2e07bca414a7c8801",
+    "loading": "2788435271e04090d5cf37394e99e697",
+    "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
+    "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "bubble_bobble",
+     "game": "Bubble Bobble",
+     "doc": "bubble_bobble.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0361edf3c8f7aa408467518718480f83",
+      "sprites": "a0d4e90d1e001cc2e07bca414a7c8801",
+      "loading": "2788435271e04090d5cf37394e99e697",
+      "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
+      "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
+     }
+    }
+   ]
+  },
   "85d7841306333321838d372ea8797ff2": {
    "game": "Bubbler",
    "doc": "bubbler.md",

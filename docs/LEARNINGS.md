@@ -294,7 +294,8 @@ Grouped by question; add a new lesson to its group.
   that emulates such an instruction reads it at run time and handles every value the game stores.
 
 ### 2.1b Hook design and safety
-- A site whose replaced instruction LOADS a register (LD HL,nn) gives that register free at entry:
+- A site whose replaced instruction LOADS a register (LD HL,nn; or one set before a
+  read: bubble_bobble.dead_probe) gives that register free at entry:
   load a per-site tail address into it, DI after one push, and leave through JP (HL) to a tail
   that does the replaced load and jumps back - nothing on the game's stack while interrupts are on.
   Fireman's first clear hooks CALLed a shared routine (return address + PUSH AF before the DI); the
@@ -808,9 +809,9 @@ Grouped by question; add a new lesson to its group.
   plotter that composes background - its writes are then exactly the figure (Chuckie Egg:
   sprite set == canvas set at every event; screen block = background | figure).
 - Entry-point proof: interior bytes of patched instructions never executed as instruction starts.
-  A 3-byte JP over TWO instructions covers a real instruction start (Smash TV 53868 XOR A /
-  53869 LD (nn),A): check that it is only ever executed right after the site's first byte
-  (previous PC), not by comparing counts (an RZX segment boundary skews them by one).
+  A JP over TWO instructions covers one's start (Smash TV 53868): check it runs only after the
+  site's 1st byte (previous PC), not by counts. Interrupts ON: a frame end between them takes
+  it late: desync (Bubble Bobble 41666).
 - A code path no RZX reaches can be proven by a unit differential test (original vs patched code
   from the same state) plus a negative control that must fail.
 - Unit tests must include a negative control (e.g. a broken nibble table) or they prove nothing.
