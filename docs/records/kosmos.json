@@ -188,7 +188,7 @@
     "scope": "Zero out-of-step frames, vanished figures or one-frame transients in 600 captured frames. Aliens at the frame are cut at its inside edge, a killed alien leaves nothing outside it and a room being repainted shows no figures, as the original (OverSpec captures of the archive). Figures over cyan, blue and white cells stay bright white."
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.0 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

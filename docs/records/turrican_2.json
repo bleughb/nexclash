@@ -225,7 +225,7 @@
     "scope": "Harness: 29,800 presents of the 11 recordings, 34,886,213 sprite pixels against an independent reference, 0 wrong, with the per-cell colours and again with Enhanced colours against the painted pictures; the Enhanced palette as written = the sheet's colours; JNext flicker clean in all 11 levels, default, Steady speed and Enhanced."
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 0.9 test copy (worlds 1 and 2 with the fix) on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

@@ -116,7 +116,7 @@
     "artifact": "round3-atomic-transitions.txt, round3-atomic-border.txt and round3-atomic-flicker.txt in the pilot"
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.0 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

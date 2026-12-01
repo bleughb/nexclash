@@ -151,7 +151,7 @@
   "next": "Test copy with the owner (README.txt there). Open: physical Spectrum Next; level 3 pace; OverSpec: interrupts lost under the lightning at some positions.",
   "evidence": {
    "hardware": {
-    "level": "none",
+    "level": "not played",
     "scope": "Not yet played on a Spectrum Next."
    }
   }

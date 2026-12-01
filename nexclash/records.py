@@ -80,15 +80,16 @@ REBUILD_ONLY = {
 # ------------------------------------------------------------------------------------ records
 
 def load(name):
-    return json.load(open(os.path.join(RECORDS, name + '.json')))
+    return json.load(open(os.path.join(RECORDS, name + '.json'), encoding='utf-8'))
 
 
 def save(rec):
-    open(os.path.join(RECORDS, rec['name'] + '.json'), 'w').write(json.dumps(rec, indent=1) + '\n')
+    with open(os.path.join(RECORDS, rec['name'] + '.json'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
 
 
 def all_records():
-    return [json.load(open(p)) for p in sorted(glob.glob(os.path.join(RECORDS, '*.json')))]
+    return [json.load(open(p, encoding='utf-8')) for p in sorted(glob.glob(os.path.join(RECORDS, '*.json')))]
 
 
 # ------------------------------------------------------------------------------- dependencies
@@ -309,13 +310,20 @@ def plan(recs=None, full=False):
 
 EVIDENCE = ('functional', 'integration', 'timing', 'display', 'hardware')
 EVIDENCE_LEVELS = ('not assessed', 'host', 'assembled', 'integrated', 'hardware')
+# The 'hardware' category is the play test: who played the build, where. It takes these levels, the others the above.
+PLAY_LEVELS = ('not played', 'played in emulator', 'played on hardware')
+
+
+def levels(category):
+    """The levels a category accepts; the first is its default (nothing recorded)."""
+    return PLAY_LEVELS if category == 'hardware' else EVIDENCE_LEVELS
 
 
 def evidence(rec):
     """status.evidence, every category filled: {category: {level, scope, artifact?}}. Optional: a record without
-    it (every legacy record) reads 'not assessed', never a failure."""
+    it (every legacy record) reads the category's first level, never a failure."""
     given = rec.get('status', {}).get('evidence', {})
-    return {c: dict(given.get(c) or {'level': 'not assessed', 'scope': ''}) for c in EVIDENCE}
+    return {c: dict(given.get(c) or {'level': levels(c)[0], 'scope': ''}) for c in EVIDENCE}
 
 
 _INCLUDE_RE = re.compile(r'^[ \t]*INCLUDE[ \t]+"?([^"\s;]+)"?', re.I | re.M)
@@ -361,9 +369,9 @@ def evidence_problems(rec):
     for c, e in rec.get('status', {}).get('evidence', {}).items():
         if c not in EVIDENCE:
             bad.append('%s: evidence category %s' % (rec['name'], c))
-        elif e.get('level') not in EVIDENCE_LEVELS:
+        elif e.get('level') not in levels(c):
             bad.append('%s: evidence %s level %s' % (rec['name'], c, e.get('level')))
-        elif e['level'] != 'not assessed' and not e.get('scope'):
+        elif e['level'] != levels(c)[0] and not e.get('scope'):
             bad.append('%s: evidence %s has no scope (artifact, inputs, environment)' % (rec['name'], c))
     return bad
 
@@ -534,6 +542,27 @@ def selfcheck():
             bad.append('pillow: a stamp from before the entry is reported as changed')
         if 'pillow' in own(pil):
             bad.append('pillow: counted as the game\'s own file (it is shared: rebuild, representative re-verifies)')
+    # evidence levels: the play test (category 'hardware') has its own three; an old level or a missing scope is refused
+    for lvl, scope, want in (('played on hardware', 's', 0), ('played in emulator', 's', 0), ('not played', '', 0),
+                             ('played', 's', 1), ('host', 's', 1), ('played on hardware', '', 1), ('played in emulator', '', 1)):
+        e = {'name': 'x', 'status': {'evidence': {'hardware': {'level': lvl, 'scope': scope}}}}
+        if len(evidence_problems(e)) != want:
+            bad.append('evidence: hardware level %r scope %r should give %d problem(s)' % (lvl, scope, want))
+    if not evidence_problems({'name': 'x', 'status': {'evidence': {'timing': {'level': 'played on hardware', 'scope': 's'}}}}):
+        bad.append('evidence: a play level is accepted outside the hardware category')
+    if evidence({'name': 'x'})['hardware']['level'] != 'not played' or evidence({'name': 'x'})['timing']['level'] != 'not assessed':
+        bad.append('evidence: defaults are not not played / not assessed')
+    bad += [b for r in all_records() for b in evidence_problems(r)]
+    # a stamp writes LF only, whatever the platform
+    with tempfile.TemporaryDirectory() as d:
+        old, globals()['RECORDS'] = RECORDS, d
+        try:
+            save(recs[0])
+            raw = open(os.path.join(d, recs[0]['name'] + '.json'), 'rb').read()
+        finally:
+            globals()['RECORDS'] = old
+    if b'\r' in raw or not raw.endswith(b'}\n') or json.loads(raw.decode('utf-8')) != recs[0]:
+        bad.append('save: a record is not written as LF-only UTF-8 that loads back unchanged')
     return bad
 
 
@@ -685,6 +714,17 @@ def verified_selfcheck():
     return bad
 
 
+def _read_keep_eol(path):
+    """(text with LF endings, the file's own line ending): a file keeps the endings it has in git."""
+    raw = open(path, 'rb').read().decode('utf-8')
+    return raw.replace('\r\n', '\n'), ('\r\n' if '\r\n' in raw else '\n')
+
+
+def _write_eol(path, text, eol):
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(text.replace('\n', eol))
+
+
 def views(check=False):
     """Regenerate STATUS.md's table, VERIFICATION.md's checksum list and verified.json. check=True:
     write nothing, return the list of files that are out of date."""
@@ -696,18 +736,19 @@ def views(check=False):
          lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
     ]
     for path, fn in targets:
-        old = open(path).read()
+        old, eol = _read_keep_eol(path)
         new = fn(old)
         if new != old:
             stale.append(os.path.relpath(path, ROOT))
             if not check:
-                open(path, 'w').write(new)
+                _write_eol(path, new, eol)
     vp = os.path.join(ROOT, 'docs', 'profiles', 'verified.json')
     new = json.dumps(view_verified(recs), indent=1)
-    if open(vp).read() != new:
+    old, eol = _read_keep_eol(vp)
+    if old != new:
         stale.append(os.path.relpath(vp, ROOT))
         if not check:
-            open(vp, 'w').write(new)
+            _write_eol(vp, new, eol)
     return stale
 
 

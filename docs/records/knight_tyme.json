@@ -102,7 +102,7 @@
   "next": "hardware test; opt-in: alt image 0 from the 128K ROM 0 (star map)",
   "evidence": {
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.6 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

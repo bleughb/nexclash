@@ -105,7 +105,7 @@
   "next": "full hardware pass (checklist: aircraft, map screen, crash, game over, speed); user paints the PAINTING_SPRITES sheet; per-pixel colour map + recolour",
   "evidence": {
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.4 patch (white outline removed) on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

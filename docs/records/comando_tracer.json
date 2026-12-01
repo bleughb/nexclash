@@ -194,7 +194,7 @@
     "scope": "Next masks, palette and slots vs original CPU stores in 39,330 gameplay pictures plus the puzzle; the shown picture (Copper shadow lines, visible sprites) vs the original screen at 21,425 interrupts outside the gameplay draw, zero wrong (1.0: 9,146 wrong)."
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.1 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
