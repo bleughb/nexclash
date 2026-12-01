@@ -14,8 +14,23 @@ from unittest.mock import patch
 from zipfile import ZipFile
 import zlib
 
+import numpy
 from skoolkit import rzxplay
 from . import kosmos, rzx, z80tonex
+
+# Attribute cell of each sprite-plane pixel (Spectrum bitmap byte * 8 + bit).
+_BYTE = numpy.arange(49152) // 8
+PIXEL_CELL = (_BYTE >> 11) * 256 + (_BYTE & 255)
+
+
+def shown(owners, attributes):
+    """The figure pixels the original shows: none in a cell whose ink and paper are one colour (the blue
+    frame's sides, the black margins beyond it, a room being repainted hide whatever is drawn there)."""
+    cells = numpy.frombuffer(attributes, numpy.uint8)
+    hidden = (cells & 7) == ((cells >> 3) & 7)
+    pixels = numpy.frombuffer(owners, numpy.uint8).copy()
+    pixels[hidden[PIXEL_CELL]] = 0
+    return pixels.tobytes()
 
 
 def compile_core(work, archive):
@@ -414,7 +429,7 @@ def replay(path, work, archive, stop=None, hooks=None):
                 bytes(inputs),
                 len(inputs),
                 bytes(tr.simulator.memory[0x4000:0x5B00]),
-                bytes(owners),
+                shown(owners, bytes(tr.simulator.memory[0x5800:0x5B00])),
                 r[26],
                 r[27],
                 bytes(clean),
@@ -450,9 +465,12 @@ def replay(path, work, archive, stop=None, hooks=None):
     core.counts(counts)
     core.state_counts(state)
     core.shadow_counts(shadow)
-    if any(counts[i] for i in (1, 2, 3, 4, 5, 8)) or any(state) or shadow[1]:
+    outside = (ctypes.c_ulonglong * 2)()
+    core.outside_counts(outside)
+    if any(counts[i] for i in (1, 2, 3, 4, 5, 8)) or any(state) or shadow[1] or outside[0]:
         raise ValueError(
-            f"{path.name} replay differences: {list(counts)}, state {list(state)}, shadow {list(shadow)}"
+            f"{path.name} replay differences: {list(counts)}, state {list(state)}, shadow {list(shadow)}, "
+            f"outside the frame {list(outside)}"
         )
     if not counts[0] or (not stop and counts[0] != ctx.total_frames):
         raise ValueError(

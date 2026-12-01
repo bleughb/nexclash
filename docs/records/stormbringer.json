@@ -92,7 +92,7 @@
   "hardware": "KS3 (System/Next 26.11a): 1.2 (PLAYER ATTRIBUTE held at IGNORE, no white outline) played by the owner 2026-11-29, good",
   "evidence": {
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.2 patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

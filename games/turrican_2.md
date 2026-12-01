@@ -1,15 +1,15 @@
 # Turrican II - The Final Fight (Rainbow Arts, 1991, 48-128K)
 
 ## Next session
-Stage: 4 (release rounds: 1.2)   State: NXC 1.2 test (Enhanced colours on the menu, off by default) in the owner's folder; 1.1 played on the KS3 (good)
-Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX, the painted sheet + layout, turrican_2_start.z80, 13 RZX)    Branch: add-turrican-2    Commit: 7b65e2b1 + uncommitted (rounds 7 and 8)
-Checks: "Round 7", "Round 8"; run folder REPORT-round7.md, REPORT-round8.md
-Pending user answers: none (the owner's play of 1.2)
-Start with: the owner's report on 1.2 (Enhanced colours on the Next)
-Read: "Round 8"; asm/turrican_2_hooks.asm (en_* block, st_* block); nexclash/turrican_2.py enhanced_images, package
+Stage: 4 (release rounds: 1.4)   State: NXC 1.4 test (Atari ST music on the menu, off by default) in the owner's folder; 1.2 played on the KS3 (good)
+Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX, painted sheet + layout, start, 13 RZX, Turrican_2.sndh, turrican_2_st_trace.bin)    Branch: turrican2-st-music    Commit: 33820f2a + uncommitted (round 9)
+Checks: "Round 9"
+Pending user answers: none (the owner's listen to 1.4)
+Start with: the owner's report on 1.4 (ST music)
+Read: "Round 9"; asm/turrican_2_hooks.asm (mu_* blocks); nexclash/turrican_2_music.py; turrican_2.music_pokes
 Open: "## Open" below
 
-Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (tmp/r3 to tmp/r7). Owner's folders: `/home/jon/nxc-test/Turrican II 1.0 test/`, `.../Turrican II 1.1 test/`.
+Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (tmp/r3 to tmp/r9). Owner's folders: `/home/jon/nxc-test/Turrican II <version> test/`.
 
 ## Inputs
 
@@ -63,36 +63,20 @@ Every figure a sprite from every plotter's callers; scenery, HUD, score and mess
 ## Feasibility (stage 2 inputs)
 - Pacing (1.1, `tools/probes/pacing_census.py`): one interrupt an update, median 329,063 T; slack before it median 38,290 T, p10 6,810.
 - Renderer: the buffer is rebuilt every update: no pixel ownership; one present per update at the copier.
-- Memory: banks 1, 3, 4, 6, 7 unused by the game but compared; the hooks use page 21 and bank 42. DMA: zxnDMA for the attribute snapshot (CPU fallback); DDMA not needed.
+- Memory: banks 1, 3, 4, 6, 7 unused by the game but compared (1.4's ST music uses 1, 3, 4, 6); the hooks use page 21 and bank 42. DMA: zxnDMA for the attribute snapshot (CPU fallback); DDMA not needed.
 
 Patch plan: patch.attribute-shadow, patch.display-atomic-switch, patch.pace-limiter, patch.preserve-r, patch.restore-speed, verify.frame-layer-capture. Rejected: patch.xor-overlay-keep-ula, patch.xor-shadow, patch.pixel-ownership, patch.ink-rectangle-sprites.
 
-## Stage 2 steps 1 and 2 (2026-11-29, BRIEF-2, BRIEF-3)
-Full text: run folder REPORT-rounds4-6.md (end). Alt ROM = 128-1.rom with LD-BYTES sent to `ld_bytes` (any block by
-flag from NEX pages, banks 16-40; the handover pointed at the `installer`, which applies the flag's poke list);
-`level_layout` finds every site in each level's own assembly. The hook page (21, slot 1; 0x3800-0x3FFF the ROM's)
-is mapped first by every hook. Plot stubs note each draw; the snapshot after the attribute pass copies the
-attributes by zxnDMA; the present (the copier call and the text printer's JP to it) builds the patterns in the hidden
-half, waits for lines 128-296, shows up to 64 sprites, runs the copier at 28 MHz on the scenery's attributes and waits
-out the original copier's time. Every hook sets R as the original. Verifier `turrican_2_verify.py`: the NEX in a Next
-model against the original, every frame, every present against `RefModel`; hook code counts no time.
-
-## Rounds 4 to 6: the NXC 0.9-test to the release 1.0 (2026-11-29, BRIEF-4 to BRIEF-6)
-The full text: run folder REPORT-rounds4-6.md. **Round 4**: the text printer's band over the figures (its present,
-told by `lv_copret`, leaves out sprite pixels on the band: `TEXT_FORMS`, `text_vars`); trainer bits in bank 5's
-`TRAINER_BYTE` (0x4040), copied at boot; `start_flag` test builds; `package`. **Round 5**: the late update (a busy
-update's 64 patterns passed the window's start line with no tick: a tick per figure; the window repays the HALT's
-lateness; constant stub costs; the line interrupt three lines on; the copier's time from its start line, `cop_time`,
-two fitted models); world 3's ship plotters and the stored copier (source in a variable and HL, both put back);
-worlds 4-5 without a HALT (`lv_nohalt`: the window repays the hooks' time); 3.3's map copier copies two site bytes
-as data (`site_pairs`). **Round 6**: the cheat with the fix off: every unpack writes 0x507E-0xFFFF and the ROM's
-interrupt uses 0x5B66, 0x5B88-0x5B8A, so the routine lives in bank 1 (`plain_bank1` in the fix-off start), armed by
-24 TRN1 POKEs (TRAINER_BYTE, `pl_p` at 0x4082, the main block's handover at 0x5E43); at each handover `pl_p` pages
-bank 1, `plain_t` writes the archive POKE and points the block's stub at `plain_t2`; with the fix on the set-up undoes
-the fix-off bytes. Results (stamped 1.0): 11 recordings 180,710/180,710 frames equal, 34,886,213 sprite pixels 0
-wrong, route 9,800/9,800; fix-off trainer 57,200 frames in lockstep with the archive POKE; JNext pace -0.12% to
-+0.06%, longest gap the original's, flicker none, 15-minute soak clean; 0.2-3.4% of worlds 1-3's updates a frame early
-or late (their original time within a few hundredths of a frame: not reduced).
+## Stage 2 and rounds 4 to 6: the clash fix to the release 1.0 (2026-11-29, BRIEF-2 to BRIEF-6)
+Full text: run folder REPORT-rounds4-6.md. Alt ROM = 128-1.rom with LD-BYTES sent to `ld_bytes` (any block by flag
+from NEX pages, banks 16-40); the handover goes to the `installer`, which applies the flag's poke list. Hook page 21
+in slot 1, mapped first by every hook. Plot stubs note each draw; the snapshot copies the attributes by zxnDMA; the
+present builds the patterns in the hidden half, waits for lines 128-296, runs the copier at 28 MHz and waits out the
+original copier's time (`cop_time`; the window repays the HALT's lateness and, in worlds 4-5 (`lv_nohalt`), the
+hooks' time). Every hook sets R as the original. Verifier: every frame, every present against `RefModel`; hook code
+counts no time. The fix-off cheat: every unpack writes 0x507E-0xFFFF, so the routine lives in bank 1 (`plain_bank1`
+in the fix-off start), armed by 24 TRN1 POKEs. Stamped 1.0: 180,710/180,710 frames equal, 34,886,213 sprite pixels
+0 wrong, route 9,800/9,800; fix-off trainer 57,200 frames in lockstep; JNext pace -0.12% to +0.06%.
 
 ## Round 7: 1.1, no tape messages and Steady speed (2026-11-29, BRIEF-7)
 Report: run folder REPORT-round7.md. Builds: 1.0's c23c413f (`sprites`, its stamp stands), the default 96724201
@@ -107,46 +91,48 @@ Report: run folder REPORT-round7.md. Builds: 1.0's c23c413f (`sprites`, its stam
 
 ## Round 8: 1.2, Enhanced colours (2026-11-30, the owner's sheet)
 Report: run folder REPORT-round8.md. Builds: `enhanced` dec66944 (the default + Enhanced), `enhanced_check` 197c9a8b
-(1.0's + Enhanced: verified on the recordings); the default stays 96724201. `enhanced_images`: 370 pictures from the
-sheet (inputs PNG + layout, read by `coloursheet.read`) and each source's graphic bytes (check bytes compared): ink in
-its painted colour, mask-only black, the rest clear; 7 palette slices (0 clear, 1 black, 14 colours). The o16 boxes
-keyed by ink and bright; the 25 direct playfield graphics are not figures (left as the game draws them). Runtime
-(the en_* block, 507 bytes over colour index 0's unused tables in TABLE_PAGE, slot 0 in the build): en_fig looks the
-figure up in its level's hash index (EN_INDEX_PAGE) and maps its picture page in slot 7 (put back after the figure),
-en_op / en_src / convI(m) copy the picture rows (mirrored at run time), en_x and show carry the slice. Banks 41, 43-47
-(a 1MB Next). `auto`: the checked build's changes = the product's; 11 recordings and the route with every sprite pixel
-against the pictures; the palette as written = the sheet's colours.
+(1.0's + Enhanced: verified on the recordings). `enhanced_images`: 370 pictures from the sheet (`coloursheet.read`)
+and each source's graphic bytes: ink in its painted colour, mask-only black, the rest clear; 7 palette slices. The 25
+direct playfield graphics are not figures. Runtime (the en_* block, 507 bytes over colour index 0's unused tables,
+slot 0 in the build): en_fig looks the figure up in its level's hash index (EN_INDEX_PAGE), maps its picture page in
+slot 7; en_op / en_src / convI(m) copy the rows (mirrored at run time). Banks 41, 43-47 (a 1MB Next). `auto`: the
+checked build's changes = the product's; every sprite pixel against the pictures; the palette = the sheet's colours.
+
+## Round 9: 1.4, Atari ST music (2026-11-30)
+The ST map and its evidence: turrican_2_music.TUNES. The Spectrum game has one AY tune (the front end's, started at
+0x9ACE), none in levels. The toggle plays the ST score (`turrican_2_music`: the SNDH's
+psgplay trace, YM to the Next's AY at 1.75 MHz, 8 LZ streams a tune, 14 tunes, 71 KB; 20 drum samples) on AY 2, the
+effects on AY 1 (muted in the main block). The game runs DI, so the tick is the CTC (50 Hz) polled by trampolines in the tile and scroll passes' row loops and after the limiter's
+HALT, by the copier window's wait (`mu_wpoll`), Steady's wait (`mu_line`) and the main block's own tick (`mu_main`);
+the player (page 12) runs at 28 MHz, puts R and the mappings back, adds its time to `v_x` (`MU_POLL16`). Drums: the Copper writes NR 0x2D 121 times a frame. Data in banks 1, 3,
+4, 6 and the tape pages' tails (not compared); drum bytes = YM level x `DRUM_GAIN` (85), rest 0. Builds: `music`
+def9bb37 (the default + music), `music_check` 1bfe0222 (1.0's + music). Results: 11 recordings and the route in
+lockstep with it on; every music tick's AY 2 equal to the converted frames, every Copper list a drum sample; JNext
+pace (1,500 updates a level) -0.46% to +0.58%; NXC 1.4: music off = 1.3's bytes; OverSpec from
+the .nxc: title 3.8, level 1.1 5.0 band dB against psgplay; in levels 72% of ticks reach AY 2 in their own frame.
 
 ## Cheats
 
-Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). In play from frame 5,000 of each level, 1,500 frames with P held: without the POKE the time fell in 11/11 levels and the lives in 4; with it the time and lives held in 11/11, extra lives still counted (4.1: 17 to 19) and the specials still reset at a death (3.2: 04 to 03). Not the energy bar: the player still dies, but keeps the life. One trainer, applied to each level's code as it loads (a POKE for one level hits other code in the others): fix on by the installer's list, fix off by the bank 1 routine ("Rounds 4 to 6").
+Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). Checked from frame 5,000 of each level, 1,500 frames with P held: with it the time and lives held in 11/11 (without: the time fell in 11), extra lives still counted and the specials still reset at a death. Not the energy bar: the player still dies, but keeps the life. One trainer, applied to each level's code as it loads (a POKE for one level hits other code in the others): fix on by the installer's list, fix off by the bank 1 routine ("Rounds 4 to 6").
 
-## Hardware checklist (NXC 1.1)
-"Turrican II.nxc" from the NextZXOS browser with the TZX beside it: the menu (Steady speed off), ENTER; the title at
-once (no STOP TAPE), control menu (3 Kempston), a new game straight into 1.1; each level end straight into the next
-level (no START / STOP TAPE), a continue and a game over without REWIND; the player not flashing at a level's start;
-the player and the world 3 ship bright white with black detail across differently coloured scenery, shots yellow,
-enemies, pickups and bosses in their colours, no outline; the scrolling top (no tearing); TIME OUT, GAME OVER,
-CONTINUE over the figures; the wipes; AY and pace in a busy fight (2.2, 3.2, 5.2's boss) as the original; then Steady
-speed on: the same fights at the quiet pace, sound effects with them, the title and menus as before; the cheat across
-loads with the fix on, then off (the original asks for the tape, with its messages); Enhanced colours on: every
-figure painted, black detail and holes as before, no colour bleeding across sprites, with Steady speed too.
-
-## Round reports
-- Rounds 1-3 (REPORT-round2.md, REPORT-round3.md): stages 0 and 1, Q1, steps 1 and 2. Rounds 4-6
-  (REPORT-rounds4-6.md): the NXC 0.9-test to 1.0. Round 7 (REPORT-round7.md): no tape messages, Steady speed, NXC 1.1.
+## Hardware checklist (NXC 1.4)
+"Turrican II.nxc" from the NextZXOS browser, the TZX beside it: ENTER; the title at once, a new game straight into
+1.1, each level end straight into the next (no tape messages), a continue and a game over; the player not flashing at
+a level's start; figures in their colours, the player and ship white, shots yellow, no outline; TIME OUT, GAME OVER,
+CONTINUE over the figures; AY and pace in a busy fight (2.2, 3.2, 5.2's boss); Steady speed: the quiet pace; the cheat
+with the fix on and off; Enhanced colours: every figure painted. Atari ST music on: the title tune, each level's tune from its start, the effects with it, drums on the beat, no stutter in busy scenes, the end
+screen's fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpec plays it 1.3% sharp).
 
 ## Open
-- The owner's play of 1.2 on a Spectrum Next (Enhanced colours only in the emulators and the simulator).
+- ST music: the ST's boss and section tunes (2, 4, 5, 9, 10, 11, 18, 19, 25: turrican_2_music.TUNES) need Spectrum
+  markers (a boss's arrival, 2.1's cave): not searched yet; the title plays 29 (the ST's title music is sampled);
+  game over and the high score table have no ST tune (29 at the front end); drum level set by OverSpec's mix only;
+  28% of level ticks a frame late (polls: tile, scroll, limiter, window; add the plotters).
 - The 25 direct playfield graphics on the sheet (weapon streaks, 1.2's beam, 5.2's boss body) are not painted: ULA.
-- Steady speed: 6 to 8 updates of 1,500 in 3.1 and 3.3 still take a frame past the beat (an unread stretch over a
-  frame); a reading in the plot stubs would cover them.
-- The nxc repo's Z80 loader harness (no `z80` package here): selections rebuilt with the toolkit's reader, run in OverSpec.
-- 0.2-3.4% of worlds 1-3's updates end a frame early or late (Rounds 4-6: why they stay); the longest gap is the original's.
-- R after the HALT differs on hardware by the hooks' time / 4; random choices after a wait can differ.
-- The only text-over-figure crossings recorded are the band's blank rows over the player or ship.
-- New cheats (infinite energy; time, lives and specials apart).
-- The ROM path check's multiload limits (Lessons): shared once a second multiload engine needs it.
+- Steady speed: 6 to 8 updates of 1,500 in 3.1 and 3.3 take a frame past the beat (an unread stretch over a frame).
+- The nxc repo's Z80 loader harness (no `z80` package here): selections rebuilt with nxc.py, run in OverSpec.
+- 0.2-3.4% of worlds 1-3's updates end a frame early or late; R after the HALT differs on hardware by the hooks' time.
+- New cheats (infinite energy; time, lives and specials apart). The ROM path check's multiload limits (Lessons).
 
 ## Lessons
 - [local: Turrican II levels] Each tape level is a separate assembly: 11 addresses for every site and the archive POKE; 19 plotter signatures cover every masked write (observed).
@@ -188,8 +174,17 @@ figure painted, black detail and holes as before, no colour bleeding across spri
 - [local: Turrican II Enhanced] An option's code can live in table space no build uses (colour index 0's 512 bytes), mapped only while it runs; the harness then counts it as hook code (`en_code`).
 - [local: Turrican II harness] A capture mid-copy shows the new sprites over the old screen (the copier is game time in the model): pick frames whose PC is outside the copier.
 
+- [local: Turrican II music] The game runs with interrupts off but at the limiter's HALT: a 50 Hz tick needs the CTC as its clock and polls where the game runs long without a hook (tile and scroll row loops: 13-21 an update).
+- [local: Turrican II music pace] The player run inside a hook's own timing (the HALT hook's line reading) lost frames (+2.5%); only in waits and counted into v_x (MU_POLL16 = 120): -0.65% to +0.49%.
+- [local: Turrican II drums] DAC bytes start from the rest (0, the YM's level 0): a 0x80 pedestal stepped every drum (title 5.1 -> 4.0 dB).
+- [local: Turrican II Steady] Steady's R follows its waits (steady_check copies R): hook time, music too, moves its random choices (JNext 1.1 parts at u229).
+- [local: Turrican II music check] Match ticks through loops and the next tune, a range over equal frames (else 13 false fails).
+- [local: Turrican II trampolines] Displace one instruction: a frame ending between two left R one short (the R fix is ahead of the final JP).
+- [doc docs/NXC_PATCHES.md §1. Build options as menu toggles] A toggle adds no bank: ST music's 80 KB live in banks the base lists and the game never pages.
+
 ## Technique use
-- detect.pacing-structure: helped (one interrupt an update, the slack).
+- detect.pacing-structure: helped (one interrupt an update, the slack; 1.4: DI between HALTs, so the CTC).
+- patch.work-in-timed-gaps: helped (1.4: the player in the copier window's wait).
 - detect.gameplay-screen-readers: helped (no game read of figure pixels).
 - detect.buffer-layout-producer: helped (screen-layout buffer at 0xC000, attributes at 0xD000).
 - patch.ink-rectangle-sprites: no help: each cell has its own colour byte.
@@ -211,6 +206,9 @@ figure painted, black detail and holes as before, no colour bleeding across spri
 - retries: [local: Turrican II probes] A snapshot kept from SkoolKit's get_state shares the live RAM: write it at once (snapat.py), or the state is a later frame's.
 - environment: [local: Python 3.14] A process pool in a script needs the `__main__` guard (forkserver start).
 
+- environment: [local: psgplay] The installed psgplay aborts on --trace and traces every subtune: 6f1c39f built with the trace limited to --track.
+- environment: [local: OverSpec] It runs the Next 1.3% fast: a CTC-timed tune measures at 50.67 frames a second in its WAVs.
+
 ## Stage log
 - 2026-11-29: stages 0 and 1 (about 2 hours, 120 tool calls), stopped for Q1; groundwork (1 hour).
 - 2026-11-29: BRIEF-2 step 1 (block service, installer, locator, harness), about 4 hours, 150 tool calls. Whole-module reads: Double Dragon's module and asm.
@@ -219,3 +217,4 @@ figure painted, black detail and holes as before, no colour bleeding across spri
 - 2026-11-29: BRIEF-6 (the fix-off cheat, recipes, stamp, soak, JNext, OverSpec, NXC 1.0), about 4 hours, 200 tool calls. Whole-module reads: none.
 - 2026-11-29: BRIEF-7 (no tape messages, Steady speed, NXC 1.1; Enhanced colours planned), about 5 hours, 200 tool calls. Whole-module reads: none.
 - 2026-11-30: round 8 (Enhanced colours, NXC 1.2 test), about 3 hours, 100 tool calls. Whole-module reads: none.
+- 2026-11-30: round 9 (Atari ST music: the ST map from a longplay, converter, player, polls, drums, NXC 1.4 test), about 9 hours, 330 tool calls. Whole-module reads: none.

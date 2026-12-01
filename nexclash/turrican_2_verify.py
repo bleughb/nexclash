@@ -15,6 +15,7 @@ A, F, B, C, D, E, H, L, IXH, IXL, IYH, IYL, SP, I, RR = 0, 1, 2, 3, 4, 5, 6, 7, 
 PC, TS, IFF, IM = 24, 25, 26, 27
 FRAME = 70908
 GAME_PAGES = list(range(16))            # banks 0-7: the 128K machine's RAM
+MUSIC_BANKS = (1, 3, 4, 6)              # ST music's player, rings and data (turrican_2_music; the game never pages them)
 
 
 class Ports:
@@ -46,6 +47,10 @@ class Ports:
 
     def write_port(self, regs, port, value, *x):
         m = self.m
+        if m is not None and port & 0xF8FF == 0x183B:
+            if hasattr(self, 'ctc_tc'):
+                _ctc_write(self, port, value)
+            return
         if m is not None and (port == 0x303B or port & 0xFF in (0x57, 0x5B)):
             m.spr.port(port, value)
             return
@@ -175,6 +180,15 @@ def bank_addr(a, b0=0):
     return b0 * 16384 + a - 0xC000
 
 
+def load_ram(nm, ram, patch):
+    """The 8 RAM banks into the NEX model's pages, but the ST music's own (they hold its player and data)."""
+    for b in range(8):
+        if b in MUSIC_BANKS and getattr(patch, 'music', None):
+            continue
+        nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
+        nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+
+
 def site_bytes(patch, flag):
     """RAM offsets the installed level's pokes change (the sites; not the hook page)."""
     out = set()
@@ -257,9 +271,7 @@ def route(nex, patch, frames, keys='', pokes='', shots=(), outdir=None, orig_onl
         ram[bank_addr(T.HANDOVER_SRC + 1):bank_addr(T.HANDOVER_SRC + 1) + 2] = target
     else:
         regs, ram = list(init[0]), bytearray(init[1])
-        for b in range(8):
-            nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
-            nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+        load_ram(nm, ram, patch)
         nm.mmu[1] = 21
         nm.remap()
     banks = [list(ram[b * 16384:(b + 1) * 16384]) for b in range(8)]
@@ -440,9 +452,7 @@ def transition(nex, patch, end_z80, next_z80, frames=600, state_from_next=False)
         ram[bank_addr(0x4800):bank_addr(0x4800) + 30] = bytes(nxt.ram(-1))[k:k + 30]
         ram = bytes(ram)
     nm = NextMachine(nex)
-    for b in range(8):
-        nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
-        nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+    load_ram(nm, ram, patch)
     nm.remap()
     nx = Run('next', patch.blocks, regs, machine=nm, patch=patch)
     in_unpacker = 0x4000 <= nxt.pc < 0x4081
@@ -538,12 +548,13 @@ def boot_check(nex, start_z80, patch):
     wregs = start_regs(snap)
     tail = nextboot.tail_of(str(nex))
     tail_bytes = {bank_addr(a) for a in range(tail[1], tail[1] + tail[2])}
+    skip = MUSIC_BANKS if getattr(patch, 'music', None) else ()     # the ST music's data: the game never pages them
     bad = []
     for nexload in (False, True):
         nm = NextMachine(nex, nexload=nexload)
         got = nm.ram()
         for k in range(len(got)):
-            if got[k] != want[k] and k not in tail_bytes:
+            if got[k] != want[k] and k not in tail_bytes and k >> 14 not in skip:
                 bad.append(('ram', nexload, k, got[k], want[k]))
         for name, i in (('A', A), ('F', F), ('B', B), ('C', C), ('D', D), ('E', E), ('H', H), ('L', L), ('IXH', IXH),
                         ('IXL', IXL), ('IYH', IYH), ('IYL', IYL), ('SP', SP), ('I', I), ('R', RR), ('IFF', IFF),
@@ -993,16 +1004,39 @@ class FeedPorts(Ports):
     def __init__(self, machine=None):
         Ports.__init__(self, [set()], machine)
         self.feed, self.i, self.short = [], 0, 0
+        self.frame, self.ctc_from, self.ctc_tc = 0, 0, False
 
     def read_port(self, regs, port):
         m = self.m
         if m is not None and port in (0x243B, 0x253B):
             return Ports.read_port(self, regs, port)
+        if m is not None and port & 0xF8FF == 0x183B:
+            return self.ctc(port)
         if self.i < len(self.feed):
             self.i += 1
             return self.feed[self.i - 1]
         self.short += 1
         return 0xFF
+
+
+def _ctc_read(self, port):
+    """The ST music's CTC (hooks only; never a game read): channel 2 counts the frames since its last reload down
+    from MU_N, so a frame's first poll runs the player (turrican_2_music)."""
+    if port >> 8 != 0x1A:
+        return 0
+    return max(1, T.MU_N - (self.frame - self.ctc_from))
+
+
+def _ctc_write(self, port, value):
+    if port >> 8 != 0x1A:
+        return
+    if self.ctc_tc:
+        self.ctc_tc, self.ctc_from = False, self.frame
+    elif value & 5 == 5:
+        self.ctc_tc = True
+
+
+FeedPorts.ctc = _ctc_read
 
 
 class FetchRun:
@@ -1040,15 +1074,18 @@ class FetchRun:
         self.presents = []          # NEX: (attributes, sprite layer, v_shown) at each return from the copier call
 
     def en_code(self, pc):
-        """Enhanced colours' code: in slot 0 while TABLE_PAGE is there (the build), en_palette in the index page."""
+        """Enhanced colours' code: in slot 0 while TABLE_PAGE is there (the build), en_palette in the index page;
+        ST music's player: in slot 0 while its page is there."""
         m = self.m
         return (pc < 0x200 and m.mmu[0] == self.sym['TABLE_PAGE']) or \
-            (0xE200 <= pc < 0xE300 and m.mmu[7] == T.EN_INDEX_PAGE)
+            (0xE200 <= pc < 0xE300 and m.mmu[7] == T.EN_INDEX_PAGE) or \
+            (pc < 0x2000 and m.mmu[0] == self.sym['MU_PAGE'] and self.patch.music)
 
     def set_level(self, flag):
         h = self.patch.harness.get(flag, {})
-        self.sites = h.get('sites', {})
-        self.displaced = set()
+        self.sites = dict(h.get('sites', {}))
+        self.sites.update(h.get('mu_sites', {}))
+        self.displaced = set(h.get('mu_displaced', ()))
         mem64, target, lay = self.patch.levels[flag]
         for mask, addr, data in self.patch.lists.get(flag, []):
             if self.hook_lo <= addr < self.hook_hi and data[:2] == b'\xED\x73' and len(data) > 22 and \
@@ -1062,6 +1099,7 @@ class FetchRun:
     def frame(self, fetch, feed):
         R, mem, ops = self.R, self.mem, self.ops
         self.ports.feed, self.ports.i = feed, 0
+        self.ports.frame = getattr(self.ports, 'frame', 0) + 1
         nxt = self.kind == 'next'
         ref = self.ref
         pc = R[PC]
@@ -1356,6 +1394,8 @@ def compare2(nx, og, patch, attr_skip):
         a2, b2 = bytearray(a), bytearray(b)
         for k in skip:
             a2[k] = b2[k]
+        for bank in (MUSIC_BANKS if patch.music else ()):     # the ST music's own (the game never pages them)
+            a2[bank * 16384:(bank + 1) * 16384] = b2[bank * 16384:(bank + 1) * 16384]
         if a2 != b2:
             pairs = site_pairs(patch, nx.cur)
             for k in range(len(a2)):
@@ -1391,6 +1431,115 @@ def install_level(nm, patch, flag, ram):
     return bytes(ram)
 
 
+class MusicTap:
+    """ST music in the model: the second AY's registers after each player tick (the first chip selected again ends a
+    tick) and each Copper list upload's drum samples (NR 0x60 writes after NR 0x61 = 0)."""
+
+    def __init__(self, ports):
+        self.chip, self.reg, self.regs, self.ticks = 0, [0, 0, 0], [[0] * 16 for _ in range(3)], []
+        self.uploads, self.cur, self.shape = [], None, None
+        ow = ports.write_port
+        machine = ports.m
+        nr = machine.nextreg
+
+        def write_port(regs, port, value, *x):
+            if port == 0xFFFD and value & 0x9C == 0x9C:
+                prev, self.chip = self.chip, {3: 0, 2: 1, 1: 2, 0: 0}[value & 3]
+                if self.chip == 0 and prev == 1:
+                    self.ticks.append(bytes(self.regs[1][:13]) + bytes([self.shape if self.shape is not None else
+                                                                        0xFF]))
+                    self.shape = None
+            elif port == 0xFFFD:
+                self.reg[self.chip] = value & 15
+            elif port == 0xBFFD:
+                self.regs[self.chip][self.reg[self.chip]] = value
+                if self.chip == 1 and self.reg[1] == 13:
+                    self.shape = value
+            return ow(regs, port, value, *x)
+
+        def nextreg(reg, val):
+            if reg == 0x61 and val == 0:
+                if self.cur:
+                    self.uploads.append(bytes(self.cur))
+                self.cur = bytearray()
+            elif reg == 0x60 and self.cur is not None:
+                self.cur.append(val)
+            return nr(reg, val)
+        ports.write_port = write_port
+        machine.nextreg = nextreg
+
+    @staticmethod
+    def expected(TM, tr, sub, n):
+        """The level's tune as the player plays it, n frames: its frames, then its loop again and again, or the tune
+        it leads to (TUNES)."""
+        how = {x[0]: (x[2], x[3]) for x in TM.TUNES}
+        out = []
+        while len(out) < n:
+            ay = TM.ym_to_ay(tr[sub]['frames'])
+            out += ay
+            loop, nxt = how[sub]
+            if loop is not None:
+                while len(out) < n:
+                    out += ay[loop:]
+            elif nxt is None:
+                break
+            else:
+                sub = nxt
+        return out[:n]
+
+    def result(self, patch, flag):
+        """-> {'ticks', 'matched', 'skipped', 'unmatched', 'uploads', 'uploads_bad'}: each tick's registers equal to a
+        frame of the level's tune (from its start, frames in order through its loops and the tune it leads to: a late
+        tick plays up to 8; frames equal to their neighbours leave a range), each upload's 121 sample values a run of
+        one drum sample's bytes (from any point; zero after its end)."""
+        from . import turrican_2_music as TM
+        if self.cur:
+            self.uploads.append(bytes(self.cur))
+        tr = TM.load_trace(patch.music)
+        ay = self.expected(TM, tr, TM.LEVEL_SUB[flag], 9 * len(self.ticks) + 9)
+        eq = lambda t, w: t[:7] == w[:7] and t[8:13] == w[8:13] and (t[7] & 0x3F) == w[7]
+        lo = hi = -1                # where the player may be: frames equal to each other (a silence) leave a range
+        ok = bad = skip = 0
+        for t in self.ticks[1:]:
+            at = [k for k in range(lo + 1, min(hi + 10, len(ay))) if eq(t, ay[k])]
+            if at:
+                while at[-1] + 1 < len(ay) and at[-1] + 1 < hi + 10 + 64 and ay[at[-1] + 1] == ay[at[-1]]:
+                    at.append(at[-1] + 1)   # the run goes on: the player may be anywhere in it
+                skip, ok = skip + at[0] - lo - 1, ok + 1
+                lo, hi = at[0], at[-1]
+            else:
+                bad, lo, hi = bad + 1, lo + 1, hi + 1
+            if lo + 1 >= len(ay):
+                break
+        _, samples = TM.tunes(tr)
+        dac = [TM.drum_dac(x, TM.DRUM_GAIN) for x in samples]
+        ub = 0
+        for u in self.uploads:
+            vals = bytes(u[k + 3] for k in range(0, 4 * TM_SLOTS, 4)) if len(u) >= 4 * TM_SLOTS else b''
+            if len(vals) != TM_SLOTS:
+                ub += 1
+                continue
+            if not any(vals):
+                continue
+            # the slots from the beam's slot hold a sample's next bytes (the model's beam: line 0, slot 0)
+            hit = False
+            for s in dac:
+                i = s.find(vals[:8])
+                while i >= 0 and not hit:
+                    want = s[i:i + TM_SLOTS]
+                    want += bytes(TM_SLOTS - len(want))
+                    hit = want == vals
+                    i = s.find(vals[:8], i + 1)
+                if hit:
+                    break
+            ub += not hit
+        return {'ticks': len(self.ticks), 'matched': ok, 'skipped': skip, 'unmatched': bad, 'uploads': len(self.uploads),
+                'uploads_bad': ub}
+
+
+TM_SLOTS = 121
+
+
 def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(), outdir=None, mutate=None,
               keep=None):
     """The NEX and the original from a recording's start with its input (frames by its fetch counts), every frame
@@ -1406,9 +1555,7 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
     ram = bytes(snap.ram(-1))
     in_unpacker = 0x4000 <= snap.pc < 0x4081
     nram = ram if in_unpacker else install_level(nm, patch, flag, ram)
-    for b in range(8):
-        nm.pages[2 * b][:] = nram[b * 16384:b * 16384 + 8192]
-        nm.pages[2 * b + 1][:] = nram[b * 16384 + 8192:(b + 1) * 16384]
+    load_ram(nm, nram, patch)
     nm.mmu[1] = 21
     nm.remap()
     if mutate is not None:
@@ -1417,6 +1564,11 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
     ref = RefModel(patch, flag)
     og = FetchRun('orig', patch, regs, ram_banks=banks, ref=ref)
     nx = FetchRun('next', patch, regs, machine=nm)
+    tap = None
+    if getattr(patch, 'music', None):
+        tap = MusicTap(nx.ports)
+        nx.sim.set_tracer(nx.ports)                 # the simulator binds the port methods when given its tracer
+        z80n.install(nx.sim, nm.nextreg, strict=False)
     nx.prev_pc = None
     nx.cur = flag
     nx.set_level(flag)
@@ -1517,6 +1669,8 @@ def rzx_check(nex, patch, rzx, flag, frames=None, max_bad=20, say=print, shots=(
     res['site_copies'] = getattr(nx, 'site_copies', 0)    # frame-bytes equal only as a copy of a site byte
     res['ref_counts'] = ref.counts
     res['text_presents'], res['text_px'] = ref.text_presents, ref.text_px
+    if tap is not None:
+        res['music'] = tap.result(patch, flag)
     return res
 
 
@@ -1593,9 +1747,7 @@ def unit2(patch, nex, rzx12):
     # full draw list: run frames up to a present, then call a plot stub with v_dcnt = DMAX
     nm = NextMachine(nex)
     ram = install_level(nm, patch, 3, bytes(snap.ram(-1)))
-    for b in range(8):
-        nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
-        nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+    load_ram(nm, ram, patch)
     nm.mmu[1] = 21
     nm.remap()
     hp = nm.pages[21]
@@ -1714,9 +1866,7 @@ def unit2(patch, nex, rzx12):
             o2.ops[o2.mem[o2.R[PC]]]()
         nm2 = NextMachine(nex)
         ram2 = install_level(nm2, patch, 3, st_ram)
-        for b in range(8):
-            nm2.pages[2 * b][:] = ram2[b * 16384:b * 16384 + 8192]
-            nm2.pages[2 * b + 1][:] = ram2[b * 16384 + 8192:(b + 1) * 16384]
+        load_ram(nm2, ram2, patch)
         nm2.mmu[1] = 21
         nm2.remap()
         struct.pack_into('<H', nm2.pages[21], sym['v_x'] - 0x2000, debt)
@@ -2064,9 +2214,7 @@ class _NtSide:
             regs[TS] = 0
         else:
             ram = install_level(nm, patch, flag, ram)
-            for b in range(8):
-                nm.pages[2 * b][:] = ram[b * 16384:b * 16384 + 8192]
-                nm.pages[2 * b + 1][:] = ram[b * 16384 + 8192:(b + 1) * 16384]
+            load_ram(nm, ram, patch)
             nm.mmu[1] = 21
             nm.remap()
         self.nm, self.held = nm, [set()]

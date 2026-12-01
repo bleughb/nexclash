@@ -137,7 +137,7 @@
     "artifact": "build/evidence/FIRELORD_FIRST.hardware-slots.json"
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 1.0 tape patch on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }

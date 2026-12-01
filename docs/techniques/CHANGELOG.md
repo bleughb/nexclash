@@ -120,3 +120,9 @@ scripts are in specnext reference/castle_master/build (not shared code). No runt
 | Before | After | Why |
 |---|---|---|
 | patch.runtime-colour-map r1 | r2: failure row for a painted build slower than the original; the fix bakes the map into a build-time image cache | Cauldron v1.1's cache served only builds with no map: the 27 November painting took the canvas path on every draw and ran 18-23% slower than the original in JNext; baked, the pace is 1.3's |
+
+## Kosmos 1.2 (2026-11-30)
+
+| Before | After | Why |
+|---|---|---|
+| patch.pixel-ownership r4 | r5: a failure row: owned pixels in a cell whose ink and paper match stay hidden, in the build and in the check | Kosmos 1.1 showed aliens over and beyond the blue frame and a killed alien left in the margin, which the original hides by attribute; the verifier modelled the same ownership and passed (a player's KS2, jattree/nxc#16) |

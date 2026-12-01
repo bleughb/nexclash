@@ -90,6 +90,18 @@
       "path": "turrican_2/Turrican_II_PAINTING_SPRITES_layout.json",
       "md5": "e3cbdba0c7de0114b1bd07e408dabe29",
       "note": "The sheet's layout (which graphics byte and bit each sheet pixel is)"
+     },
+     {
+      "name": "Turrican_2.sndh",
+      "path": "turrican_2/Turrican_2.sndh",
+      "md5": "3d70ccb4482bd4680400c294934b9df0",
+      "note": "The Atari ST music (ST music, 1.4): the SNDH archive's Mad_Max/Games/Turrican_2.sndh (ID 2221), 29 subtunes, music Chris Huelsbeck, ST conversion Jochen Hippel, rip Grazey; the trace's source (turrican_2_music.trace), not read by a build"
+     },
+     {
+      "name": "turrican_2_st_trace.bin",
+      "path": "turrican_2/turrican_2_st_trace.bin",
+      "md5": "f7f5ce4d7ad82696a86a0ea491d0138d",
+      "note": "The SNDH traced with psgplay (6f1c39f, --trace limited to --track): per subtune the YM registers after each play call, the drum starts and stops, the drum samples (turrican_2_music.trace); passed to auto as --tape, read by name"
      }
     ]
    }
@@ -97,11 +109,13 @@
  },
  "modules": [
   "turrican_2",
-  "turrican_2_verify"
+  "turrican_2_verify",
+  "turrican_2_music"
  ],
  "own_modules": [
   "turrican_2",
-  "turrican_2_verify"
+  "turrican_2_verify",
+  "turrican_2_music"
  ],
  "data": [
   "asm/turrican_2_hooks.asm",
@@ -137,8 +151,8 @@
    "5.2.rzx"
   ],
   "auto_record": false,
-  "minutes": 45,
-  "note": "All 11 level recordings in lockstep (registers with R, all 128K, every present's sprite picture), the scripted route from the boot through game over and a second game, unit tests with negative controls, the trainer with the clash fix off (a new game into each level and each recording end's next load, in lockstep with the archive POKE), the default build (no tape messages) against 1.0's through every level change (from each recording's state before its START TAPE, and the route), Steady speed against the default build update by update in all 11 levels, and Enhanced colours (1.0's build with them) on all 11 recordings and the route, every sprite pixel against the painted pictures. Jobs run in a process pool (NEXCLASH_WORKERS)."
+  "minutes": 60,
+  "note": "All 11 level recordings in lockstep (registers with R, all 128K, every present's sprite picture), the scripted route from the boot through game over and a second game, unit tests with negative controls, the trainer with the clash fix off (a new game into each level and each recording end's next load, in lockstep with the archive POKE), the default build (no tape messages) against 1.0's through every level change (from each recording's state before its START TAPE, and the route), Steady speed against the default build update by update in all 11 levels, Enhanced colours (1.0's build with them) on all 11 recordings and the route, every sprite pixel against the painted pictures, and Atari ST music (1.0's build with it) on all 11 recordings and the route in lockstep (its banks 1, 3, 4, 6 aside), the second AY after every music tick against the converted ST frames and every Copper drum list against the samples. Jobs run in a process pool (NEXCLASH_WORKERS)."
  },
  "outputs": {
   "sprites": {
@@ -164,6 +178,14 @@
   "enhanced_check": {
    "file": "turrican_2_start_enhanced_check.nex",
    "md5": "197c9a8bd2c44d7a4de0f3045e126d45"
+  },
+  "music": {
+   "file": "turrican_2_start_music.nex",
+   "md5": "def9bb37e08ab064d224663e9831f816"
+  },
+  "music_check": {
+   "file": "turrican_2_start_music_check.nex",
+   "md5": "1bfe02225a8d21052707fa2788b2a4f2"
   }
  },
  "repro": [],
@@ -182,9 +204,9 @@
   "title": "Turrican II - The Final Fight",
   "engine_col": "turrican_2 (turrican_2.md)",
   "build": "96724201",
-  "software": "1.2: Enhanced colours (a menu choice, off by default) from the owner's painted sheet: 370 painted pictures, 7 palette slices; 1.0's build with them in lockstep with all 11 recordings (180,710 frames) and the route, 34,886,213 sprite pixels against the painted pictures, 0 wrong; the default stays 1.1's byte for byte (96724201). 1.1: no tape messages with the fix on (17 changes against 1.0's, 5,680 message frames skipped, the state after each equal), Steady speed (a menu choice, 6,600 updates equal to the default's); the cheat with the fix on and off; JNext pace of the default and of Enhanced -0.12% to +0.05%; flicker clean. NXC 1.2.",
+  "software": "1.4: Atari ST music (a menu choice, off by default): the ST score (SNDH 2221, 14 of its 29 tunes, each Spectrum scene the ST's own tune) on the second AY with the ST's drum samples on the DACs, ticked by the CTC; 1.0's build with it in lockstep with all 11 recordings (180,710 frames) and the route, every music tick's AY 2 the converted frames; JNext pace -0.46% to +0.58%; the default stays 96724201. 1.2: Enhanced colours (a menu choice, off by default) from the owner's painted sheet: 370 painted pictures, 7 palette slices; 1.0's build with them in lockstep with all 11 recordings (180,710 frames) and the route, 34,886,213 sprite pixels against the painted pictures, 0 wrong; the default stays 1.1's byte for byte (96724201). 1.1: no tape messages with the fix on (17 changes against 1.0's, 5,680 message frames skipped, the state after each equal), Steady speed (a menu choice, 6,600 updates equal to the default's); the cheat with the fix on and off; JNext pace of the default and of Enhanced -0.12% to +0.05%; flicker clean. NXC 1.2.",
   "hardware": "KS3 (System/Next 26.11a): the 0.9 test (worlds 1-2) played by the owner 2026-11-29, good; worlds 3-5 emulators only; 1.1 and 1.2 checked by the owner in OverSpec (2026-11-29, 2026-11-30), good",
-  "next": "Published as jattree/nxc Turrican II 1.2 (02350d6; checked by the owner in OverSpec 2026-11-30, good). Open: 1.2 on a Spectrum Next; the 25 direct playfield graphics on the sheet stay unpainted (ULA).",
+  "next": "NXC 1.4 test copy (Atari ST music) for the owner, on top of jattree/nxc 1.3 (Dean's no-tape fix-off loader kept). Open: the ST's boss and section tunes (no Spectrum marker yet); 28% of level ticks a frame late; 1.2 and later on a Spectrum Next; the 25 direct playfield graphics stay unpainted (ULA).",
   "evidence": {
    "functional": {
     "level": "integrated",
@@ -192,18 +214,18 @@
    },
    "integration": {
     "level": "integrated",
-    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); the fix-off trainer: 57,200 frames in lockstep with the archive POKE, a negative control caught; 1.1's default against 1.0 through 17 block changes (12 runs) and Steady speed against the default, 600 updates in each level; the NXC's ten selections rebuilt (Enhanced colours, Steady speed, the trainer); OverSpec from the NXC 1.1 and 1.2 menus (Steady speed, Enhanced colours)."
+    "scope": "Scripted route from the boot through five tape loads, time out, game over, continue, title and a second game (9,800 frames); the fix-off trainer: 57,200 frames in lockstep with the archive POKE, a negative control caught; 1.1's default against 1.0 through 17 block changes (12 runs) and Steady speed against the default, 600 updates in each level; the NXC's ten selections rebuilt (Enhanced colours, Steady speed, the trainer); OverSpec from the NXC 1.1 and 1.2 menus (Steady speed, Enhanced colours). Atari ST music: 1.0's build with it on all 11 recordings and the route in lockstep (its banks aside), AY 2 after every tick and every Copper drum list checked; NXC 1.4's 18 selections rebuilt, music off = 1.3's bytes; OverSpec from the 1.4 menu (music, with Steady speed, with Enhanced colours)."
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext 1.3.5, trainer builds, 1,500 updates in each of the 11 levels: 1.0 -0.12% to +0.06%; 1.1's default against the original without tape messages -0.12% to +0.05%, thirds within 0.70%, longest interrupt gap equal; Steady speed at its beat in quiet and busy thirds (busy: 1.1 6.19 to 5.00 frames, 3.1 7.31 to 6.04), 0 to 12 steps of 1,500 over it; Enhanced -0.12% to +0.05%, gaps equal; 15-minute soaks of the default, Steady speed and Enhanced, no freeze."
+    "scope": "JNext 1.3.5, trainer builds, 1,500 updates in each of the 11 levels: 1.0 -0.12% to +0.06%; 1.1's default against the original without tape messages -0.12% to +0.05%, thirds within 0.70%, longest interrupt gap equal; Steady speed at its beat in quiet and busy thirds (busy: 1.1 6.19 to 5.00 frames, 3.1 7.31 to 6.04), 0 to 12 steps of 1,500 over it; Enhanced -0.12% to +0.05%, gaps equal; 15-minute soaks of the default, Steady speed and Enhanced, no freeze. Atari ST music: 1,500 updates a level -0.46% to +0.58%, thirds within 1.52%; with Steady speed equal to Steady alone in 10 levels (1.1 takes another path at update 229: R follows the waits)."
    },
    "display": {
     "level": "integrated",
     "scope": "Harness: 29,800 presents of the 11 recordings, 34,886,213 sprite pixels against an independent reference, 0 wrong, with the per-cell colours and again with Enhanced colours against the painted pictures; the Enhanced palette as written = the sheet's colours; JNext flicker clean in all 11 levels, default, Steady speed and Enhanced."
    },
    "hardware": {
-    "level": "played",
+    "level": "played on hardware",
     "scope": "The owner played the 0.9 test copy (worlds 1 and 2 with the fix) on a ZX Spectrum Next (KS3), 2026-11-29: good."
    }
   }
@@ -229,90 +251,128 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/turrican_2_hooks.asm": "6d82ee8d631e3fa3",
-   "docs/profiles/turrican_2.json": "98e3a00b5909dcdf",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "asm/turrican_2_hooks.asm": "8b48e0bbe2c61969",
+   "docs/profiles/turrican_2.json": "4ac0554c5b2be001",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/common.py": "465aabcf23e90bd9",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "6205e8239f32d344",
+   "nexclash/engines.py": "2e4b34712490930a",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "a88c838d0c4f1062",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
-   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tapeset.py": "86542e1752fb3110",
-   "nexclash/turrican_2.py": "81b73fed1df9b8f6",
-   "nexclash/turrican_2_verify.py": "57ba5b717d49fd2c",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/turrican_2.py": "6a6b522305c0364a",
+   "nexclash/turrican_2_music.py": "edc4edaf7f97f4b8",
+   "nexclash/turrican_2_verify.py": "ba2f0a7eba3248f9",
+   "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "c693516558004c96",
-   "rom": "e50ee485fb4a21d2"
+   "recipe": "8ad73455b8a0875e",
+   "rom": "sinclair"
   },
   "date": "2026-11-30"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
-   "asm/lib/hlib_pace.asm": "d0ac06a049fc2853",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/turrican_2_hooks.asm": "6d82ee8d631e3fa3",
-   "docs/profiles/turrican_2.json": "98e3a00b5909dcdf",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "asm/turrican_2_hooks.asm": "8b48e0bbe2c61969",
+   "docs/profiles/turrican_2.json": "4ac0554c5b2be001",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/common.py": "465aabcf23e90bd9",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "6205e8239f32d344",
+   "nexclash/engines.py": "2e4b34712490930a",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "a88c838d0c4f1062",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
-   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tapeset.py": "86542e1752fb3110",
-   "nexclash/turrican_2.py": "81b73fed1df9b8f6",
-   "nexclash/turrican_2_verify.py": "57ba5b717d49fd2c",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/turrican_2.py": "6a6b522305c0364a",
+   "nexclash/turrican_2_music.py": "edc4edaf7f97f4b8",
+   "nexclash/turrican_2_verify.py": "ba2f0a7eba3248f9",
+   "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "c693516558004c96",
-   "rom": "e50ee485fb4a21d2"
+   "recipe": "8ad73455b8a0875e",
+   "rom": "sinclair"
   },
   "date": "2026-11-30"
  }
