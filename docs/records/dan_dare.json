@@ -1,0 +1,298 @@
+{
+ "name": "dan_dare",
+ "order": 303,
+ "game": "Dan Dare: Pilot of the Future",
+ "doc": "dan_dare.md",
+ "engine": "dan_dare",
+ "representative": true,
+ "reference": "dan_dare",
+ "inputs": {
+  "snapshot": {
+   "name": "dan_dare.z80",
+   "md5": "f531730a5fe9f6584dc395daa092b9f3",
+   "path": "dan_dare/dan_dare.z80",
+   "note": "Dan Dare - Pilot of the Future (1986)(Virgin Games).z80 (TOSEC Games [Z80], MD5 b9326752759da57c7336b7ef0e218612) with PC at the game's entry 39000 and interrupts off (runs/dan_dare/scripts/start.py): the BASIC loader's two key waits skipped; memory unchanged, so the .nxc's TOSEC .z80 and .tzx targets rebuild it"
+  },
+  "recordings": [
+   {
+    "name": "dandare.rzx",
+    "md5": "d10d3bc1003d759fb10c005cb8064cfd",
+    "path": "dan_dare/dandare.rzx",
+    "role": "intake recording from the title after the game's own start-up: 70,873 frames, sectors 1, 2, 4 and 5, the getaway and the high-score entry"
+   },
+   {
+    "name": "dandare_mekon.rzx",
+    "md5": "64b70bf4ac37eb329a1f74b3ecca9e9a",
+    "path": "dan_dare/dandare_mekon.rzx",
+    "role": "machine-played in OverSpec from dandare.rzx's state at frame 50,800 (room 62, sector 5): right into room 63, the Mekon's hologram (types 45-47), the Treens' capture, a fade, sector 4 (1,010 frames)"
+   },
+   {
+    "name": "dan_dare.pok",
+    "md5": "fba818fc27792464ae701ad03243a306",
+    "path": "dan_dare/dan_dare.pok",
+    "note": "not a recording: the four cheats in the .nxc, original bytes as guards, each tested in replay (games/dan_dare.md Cheats)"
+   }
+  ]
+ },
+ "modules": [
+  "dan_dare"
+ ],
+ "own_modules": [
+  "dan_dare"
+ ],
+ "data": [
+  "docs/profiles/dan_dare.json",
+  "docs/profiles/dan_dare_colours.json",
+  "asm/dan_dare_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dandare.rzx",
+   "dandare_mekon.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto replays the recording with an event at every compositor call, shot call, bullet pass, ink forcing, mirror, clear, panel and fade (registers incl. R, memory, no screen write, interrupt safety after every hook instruction, each figure slot's sprite pixels against the original's draw on a blank screen and their colours against the map, the shots likewise, the bullets' dashes against the original run over a dash-only shadow screen, every sprite as last drawn, the fade's length with the scenery's own colours), runs the unit cases (the Mekon and the other types never drawn, both edges, masks, mirrored graphics, four CPU speeds, the hide hooks with every sprite shown, fresh bullets stepped both ways) and 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dan_dare.nex",
+   "md5": "b37c4eb023570560cf85e4fbf3d9e55e"
+  },
+  "sprites": {
+   "file": "dan_dare_sprites.nex",
+   "md5": "e8ea65916e8fbc5517f3c3260ad8ed95"
+  },
+  "sprites_loading": {
+   "file": "dan_dare_sprites_loading.nex",
+   "md5": "cbcaa073ff44fab5f7c6ca35d51bddf0"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dan Dare: Pilot of the Future",
+  "engine_col": "dan_dare (dan_dare.md)",
+  "build": "dan_dare_sprites.nex (the three figures, the wall guns' shots and the figures' bullets as 4-bit sprites, colours per pixel from a map; the stores read only; starts at the game's entry; tail 0x6500)",
+  "software": "replay IDENTICAL on 2 recordings (71,879 frames: the end of the game, the Mekon in room 63); unit cases incl. four CPU speeds; 11 negatives detected",
+  "hardware": "none",
+  "next": "owner play of the 1.0 test copy; the colour proposal; the Mekon"
+ },
+ "checks": [
+  "asm2profile:dan_dare"
+ ],
+ "techniques": [
+  {
+   "application": "dan_dare.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 3,
+   "target": "three HALTs a main-loop pass, each figure drawn right after its own; interrupts on",
+   "phases": []
+  },
+  {
+   "application": "dan_dare.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no logic reads figure pixels; the fade reads attributes (its length checked)",
+   "phases": []
+  },
+  {
+   "application": "dan_dare.depth",
+   "id": "detect.behind-scenery",
+   "revision": 1,
+   "target": "the cell map's bit 7 skips byte columns: the sprites leave the same columns out",
+   "phases": []
+  },
+  {
+   "application": "dan_dare.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "19 LD A,R: every wrapper sets R before and after the original",
+   "phases": []
+  },
+  {
+   "application": "dan_dare.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "stack form in the alt ROM hooks",
+   "phases": []
+  },
+  {
+   "application": "dan_dare.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E; state page 21 at slot 4, colour table at slot 0",
+   "phases": []
+  },
+  {
+   "application": "dan_dare.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two sets of six sprites a figure: built hidden, shown, the other hidden",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dan_dare.md#facts",
+    "games/dan_dare.md#results"
+   ],
+   "coverage": "Main loop from the disassembly; the pass stores keep their time and memory cycle; JNext pace in play.",
+   "result": "Three HALT-synced figure updates a pass; the patch adds only the wrappers' 28 MHz sprite work after each."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dan_dare.md#facts"
+   ],
+   "coverage": "Every screen reader over the intake survey; the ink forcing's consumers (the fade's length); R reads (19); the interrupt handler's slots.",
+   "result": "No logic reads figure pixels or the forced ink but the fade, whose length the verifier compares; A is dead after every replaced store."
+  },
+  "decision": "Figures and wall-gun shots as sprites from the records the original just drew; the ULA keeps scenery, HUD, text and the figures' bullets.",
+  "next_experiment": "Owner play on a KS3: no clash on every scenery colour, figures hidden behind the scenery cells as the original, the game's speed."
+ },
+ "results": [
+  {
+   "application": "dan_dare.alt-rom",
+   "check": "state.rzx-differential",
+   "scope": "two recordings (70,869 frames from the title to the end of the game; 1,010 machine-played frames with the Mekon); unit cases at four CPU speeds incl. the types never drawn; 11 negatives; no hardware",
+   "evidence": "games/dan_dare.md \"Results\"",
+   "status": "pass",
+   "build": "e8ea6591"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/dan_dare_hooks.asm": "9ce219dfde0fe5b8",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/dan_dare.json": "5581dd1f6ad8994c",
+   "docs/profiles/dan_dare_colours.json": "5df0fb40a897f443",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dan_dare.py": "f5a82956c68ea23a",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "0b53dd201a0414bd",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "aaff21775ee0c274",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "7fb32510053fb290",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-01"
+ },
+ "verified": {
+  "deps": {
+   "asm/dan_dare_hooks.asm": "9ce219dfde0fe5b8",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/dan_dare.json": "5581dd1f6ad8994c",
+   "docs/profiles/dan_dare_colours.json": "5df0fb40a897f443",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dan_dare.py": "f5a82956c68ea23a",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "0b53dd201a0414bd",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "aaff21775ee0c274",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "7fb32510053fb290",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-01"
+ }
+}

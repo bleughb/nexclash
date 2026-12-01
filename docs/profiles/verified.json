@@ -804,6 +804,30 @@
     }
    ]
   },
+  "f531730a5fe9f6584dc395daa092b9f3": {
+   "game": "Dan Dare: Pilot of the Future",
+   "doc": "dan_dare.md",
+   "nex": {
+    "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
+    "sprites": "e8ea65916e8fbc5517f3c3260ad8ed95",
+    "sprites_loading": "cbcaa073ff44fab5f7c6ca35d51bddf0"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "dan_dare",
+     "game": "Dan Dare: Pilot of the Future",
+     "doc": "dan_dare.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
+      "sprites": "e8ea65916e8fbc5517f3c3260ad8ed95",
+      "sprites_loading": "cbcaa073ff44fab5f7c6ca35d51bddf0"
+     }
+    }
+   ]
+  },
   "0659328fd54fd446e39d1740bafd02e7": {
    "game": "Dizzy: The Ultimate Cartoon Adventure",
    "doc": "dizzy_ultimate_cartoon_adventure.md",

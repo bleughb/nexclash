@@ -6,7 +6,7 @@ Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect
 Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 with the owner; record stamped
 Inputs: reference-local/dan_dare (dan_dare.z80 = the start, the TOSEC .z80 and .tzx, dandare.rzx, dandare_mekon.rzx, dan_dare.pok); MD5s below
 Branch: add-dan-dare   Commit: the branch head   Checks: selftest --game dan_dare --verify --stamp; JNext pace, three seeds; doccheck
-Pending user answers: the colour proposal (~/nxc-test/Dan Dare colours); the Mekon unseen in play
+Pending user answers: the colour proposal (~/nxc-test/Dan Dare colours: painting sheet included); the Mekon only seen in machine play
 Start with: the owner's notes on ~/nxc-test/Dan Dare 1.0 test, then the pull request
 Read: "Design", "Results", "Cheats", "Open"
 Open: see "Open"
@@ -76,8 +76,13 @@ Open: see "Open"
 - 0x9CEB CALL 0xAE33 -> e_sh: the three shots shown where the original has them drawn (sprites 36-38, patterns 40-43
   uploaded by the setup).
 - The bullets: 0xAA23 LD IY,0x6200 -> JP e_bul; the dash stores become `LD E,n` (one M1 as the original, so R stays;
-  3 T less; E dead, the loop reloads DE), the two ink stores `LD A,(HL)`; after the pass each bullet's trail +3..+5
-  is shown as 8 x 1 dash sprites (sprites 40-69, patterns 44 ink 5 / 45 ink 7) where the original has it drawn.
+  3 T less; E dead, the loop reloads DE), the two ink stores `LD A,(HL)`. e_bul saves the ten entries (BOLD); after
+  the pass a dash map (DMAP, a bit per screen byte, in the state page) takes each entry's head draw and tail erase in
+  the game's own entry order, so a newer bullet's fresh dash that an older one's tail erase wipes in the same pass is
+  gone as on the original's screen; each trail position +3..+5 shows as an 8 x 1 dash sprite (40-69, patterns 44
+  ink 5 / 45 ink 7) where DMAP has a dash. The play-area clear and the panel empty DMAP.
+- The shots: e_sh saves the shot table on the stack before the pass; a shot shows its shape less the rows a later
+  shot erased at its cell this pass (two shots one step apart on one path), from a pattern of its own per set.
 - Hidden: 0xB556 (play-area clear), 0xB54C (panel), 0x9D37 (fade).
 - Start: the build starts at the game's entry 39000 with interrupts off (the TOSEC .z80's PC moved by
   runs/dan_dare/scripts/start.py): no "press a key" twice after the loading picture. 39000 runs DI, LD SP,25600 and
@@ -112,13 +117,14 @@ Open: see "Open"
 ## Results (2026-12-01)
 | Check | Result |
 |---|---|
-| auto (dan_dare.z80 = the start at 39000, build only) | plain b37c4eb0, sprites b933164f, loading variant 3572d312 (each with the automap-off start auto adds last); boot OK |
+| auto (dan_dare.z80 = the start at 39000, build only) | plain b37c4eb0, sprites e8ea6591, loading variant cbcaa073 (each with the automap-off start auto adds last); boot OK |
 | Quick runs (auto --quick 3000, both recordings) | dandare.rzx: 952 figure calls, 674 shot calls, 1,997 bullet passes (6 same-pass dash reads explained), 104 forcings, 147,089 sprite pixels; dandare_mekon.rzx: 717 figure calls (types 45-47 drawn), 851 bullet passes, a fade of the same length: IDENTICAL; rom_paths pass |
 | Units | 150 / 100 figure cases (types 11, 12, 37, 45-47, both edges, masks, mirrored, four speeds), 36 / 36 hide cases with every sprite shown, 12 bullet cases, 10 shot cases, the interrupt check catching an IX write and a low stack: pass; 11 of 11 negatives caught on each recording |
-| selftest --game dan_dare --verify --stamp | STAMP_RESULT |
+| selftest --game dan_dare --verify --stamp | SELFTEST PASSED, stamped (verified), NEXCLASH_ROM_PATHS_CACHE=off. dandare.rzx, 70,868 frames: 33,945 figure calls (32,452 drawn), 20,493 shot calls, 60,863 bullet passes (44 same-pass dash reads explained), 2,700 mirrors, 1,069 forcings (11,929 cells keep the scenery's colour), 311 clears, 2 panels, 1 fade of the same length, 4,589,880 sprite pixels, 96,951 shot pixels, 80,136 dash pixels, max 26 sprites: IDENTICAL; dandare_mekon.rzx, 1,010 frames: IDENTICAL; units as above, 11 of 11 negatives on each; rom_paths pass, tail 0x6500 never read before written |
+| R and the game's random numbers | 461 bullet passes in 70,868 frames met a byte that is zero in one build and not the other (a figure's pixels or another dash under the bullet's head): R can part from the original's from there (Open) |
 | Pace, JNext 1.1.104 (the meter in lockstep, probe 0x9CD2, sector 1) | seeds 1 / 2 / 3: +0.03 / +0.19 / +0.09 % over 100 / 200 / 80 updates; busy thirds +0.18 / +0.08 / +0.37 %; worst 20-update window +1.68 %; interrupts 50 a second in both; hook time 3.7-3.9 ms an update. Lockstep ends at update 86-215 (the game's random numbers part, Open) |
-| Recolour | empty map and full map recolour into each other's builds byte for byte; an unchanged painting gives b933164f back |
-| .nxc 1.0 | NXC_RESULT |
+| Recolour | empty map and full map recolour into each other's builds byte for byte (also the selftest's guard); an unchanged painting gives the build back |
+| .nxc 1.0 | 34,494 bytes, MD5 9c291095ca1e44c23df5bc04944842bc (~/nxc-test/Dan Dare 1.0 test): two targets, the TOSEC .z80 (b9326752) and .tzx (28e10ee8), each rebuilding the loading variant cbcaa073 exactly; build_screen nex; ZXDB 1235; four trainers, 4 bytes; the clash fix off gives the TOSEC .z80 back byte for byte |
 | OverSpec from the .nxc menu (the .tzx beside it) | menu, all four trainers on, the loading picture while patching, the game's title at once, play; trainer bytes, sites and energy 12 (full) read back |
 | Preview reel | ~/.local/share/overspec/previews/1235.rzx (ZXDB 1235): dandare_mekon.rzx frames 0-1,000 (the Mekon); decoded by OverSpec's preview worker (the range looped three times over) |
 
@@ -206,4 +212,6 @@ a core gate or a no-blitter route.
 - patch.display-atomic-switch: used: two sets of six sprites per figure slot
 
 ## Stage log
-- 2026-12-01, stages 1-3 in one session (engine round), ~5 h, ~150 tool calls, no user rounds.
+- 2026-12-01, stages 1-3 in one session (engine round), ~3 h 40 min, ~330 tool calls, no user rounds; six stamping
+  runs: three stopped when the engine changed, one failed on a bullet destroying a gun (verifier), one on two bullets'
+  overlapping trails (hook); the last passed.
