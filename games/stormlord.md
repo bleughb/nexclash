@@ -3,13 +3,18 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `verify.update-locked-pace`
 
 ## Next session
-Stage: 3 (prove + deliver)   State: 2026-12-01 test copy 1.0 (second build) with the owner; record stamped
-Inputs: reference-local/stormlord (the tap, stormlord.z80, stormlord.rzx, stormlord_gameover.rzx, the archive .pok); MD5s below
-Branch: add-stormlord   Commit: the branch head   Checks: selftest --game stormlord --verify --stamp; JNext pace, 4 levels; doccheck
-Pending user answers: the colour proposal (~/nxc-test/Stormlord colours); the springboard flight figure (Open)
-Start with: the owner's notes on ~/nxc-test/Stormlord 1.0 test, then the pull request
+Stage: 4 (hardware + colour)   State: published as jattree/nxc Stormlord 1.0 (c8bf5ca, patch ccea6231, game 143), checked by the owner in OverSpec 2026-12-01, good; not yet run on a Spectrum Next
+Inputs: the eight reference files in specnext (reference/stormlord, pull request 124); locally reference-local/stormlord; MD5s below
+Branch: add-stormlord   Commit: the branch head (pull request to main)   Checks: selftest --game stormlord --verify --stamp (stamped); JNext pace, 4 levels; doccheck
+Pending user answers: none (colours approved as the game gives them: "nothing to review, it's as it always was")
+Start with: the owner's notes from a Spectrum Next, or an Enhanced painting (below)
 Read: "Design", "Results", "Cheats", "Open"
-Open: hardware; the springboard figure stays the game's drawing until the owner decides
+Open: hardware; the springboard figure stays the game's drawing; the colour sheet and recolour this engine does not have yet
+
+## Published
+- jattree/nxc main c8bf5ca "Stormlord 1.0": patch MD5 ccea62314575c43d8ac0b419c8eb8bc2 (the 1.0 test copy's bytes,
+  79b8ec94, with the notes, changes, tested and proof fields filled in; the build it makes is unchanged, 745fe2a8),
+  game 143. The owner: "stormlord is good" (OverSpec, 2026-12-01).
 
 ## Inputs
 | File | Bytes | MD5 |
@@ -81,6 +86,7 @@ Open: hardware; the springboard figure stays the game's drawing until the owner 
 | rom_paths | both recordings, both builds: every ROM byte as recorded, no tail byte read first |
 | selftest --game stormlord --verify --stamp | SELFTEST PASSED, stamped (verified), NEXCLASH_ROM_PATHS_CACHE=off (Lessons) |
 | Pace, JNext (the meter, update-keyed, lockstep at every update), 600 updates, seeds 1 / 2 | level 1 -0.00 / -0.00%; level 2 +0.17 / +0.50%; level 3 -0.61 / -0.08%; level 4 +0.24 / -0.37%; busy thirds -1.58 to +0.75%; worst 20-update window +7.50% (level 2 seed 2: one update spilled into a third frame, "interrupts held off 59.9 ms against 39.9") |
+| Flicker, JNext (the meter's profiles, frames 1100-1399) | level 1: 34 out-of-step frames, 1.87 picture changes an update (original 1.76); level 4: 18, 1.85 (1.75); no figure vanished, no one-frame attribute change; warns only |
 | First test copy (ea9e609c, .nxc a6733236) | no automap-off start: the first auto stopped at its failed rom_paths check before adding it; superseded |
 | Pace, first build (targets not less D_PLOT) | overall -0.00 to +1.28%, busy thirds +1.00 to +2.67%, worst windows to +16% |
 | .nxc 1.0 (second) | 20,828 bytes, MD5 79b8ec945375ca1a293c9e2fc92a8fa6 (~/nxc-test); rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215; four trainers, each writing only its POKEs |
@@ -99,11 +105,19 @@ Open: hardware; the springboard figure stays the game's drawing until the owner 
 - Left out (intake): the other archive entries (wrong release, data bytes, or the opposite effect).
 
 ## Open
-- Hardware (the owner's KS3).
+- Hardware (the owner's KS3): 1.0 not yet run on a Spectrum Next.
+- Out of step (JNext flicker, levels 1 and 4: 34 and 18 of 300 frames): the commit shows the sprites at the end of the
+  redraw, mid-frame, so while the screen scrolls a figure can move a frame before or after the scenery under it. The
+  owner did not see it in OverSpec. A 1.1 could show each row's sprites as the redraw finishes that row.
 - The springboard flight figure stays the game's drawing (white on an empty sky in both builds: screenshot in
   ~/nxc-test/Stormlord colours); the owner decides whether it becomes a sprite.
 - DMA / DDMA not evaluated: the pattern upload (about 1K T at 28 MHz an object) fits inside the pace windows.
 - Level select on the menu if the owner wants it instead of a trainer.
+- An Enhanced set (a painting run has started): this engine has no colour sheet, colour map or recolour yet. What
+  it needs: sheet capture from the plots (coloursheet, the graphic bytes per plot), a colour map keyed by graphic
+  byte and bit in a Next page, the conversion reading it in place of TAB1 / TAB2 (one palette offset per figure:
+  up to 15 colours a figure), the verify model and recolour; type 0 graphics are pre-shifted each level into
+  0x8000-0x85FF, so their keys must follow the source the pre-shifter reads.
 
 ## Lessons
 - [kb lesson.plot-off-screen-through-rom-rows: new] A plotter whose line table sends some y to the ROM can run

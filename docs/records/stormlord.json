@@ -83,8 +83,30 @@
   "engine_col": "stormlord (stormlord.md)",
   "build": "stormlord_sprites.nex (every object the play-area redraw plots as 4-bit sprites in its own colour, the plotters run off screen; pace limiter; tail 0x5E00)",
   "software": "replay IDENTICAL on 2 recordings (71,562 frames, 159,473 plots, a GAME OVER); unit cases incl. four CPU speeds; 6 negatives detected on each; JNext pace on levels 1-4, two seeds: -0.61% to +0.50%",
-  "hardware": "none",
-  "next": "owner play of the 1.0 test copy; the colour proposal; the springboard flight figure"
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-12-01, good",
+  "next": "Published as jattree/nxc Stormlord 1.0 (c8bf5ca; checked by the owner in OverSpec 2026-12-01, good; the colours as the game gives them, approved). Open: 1.0 on a Spectrum Next. Reference files in specnext (pull request 124).",
+  "evidence": {
+   "functional": {
+    "level": "integrated",
+    "scope": "Both recordings: every plot, redraw and clear against the original; sprites against the original plot on a blank screen."
+   },
+   "integration": {
+    "level": "integrated",
+    "scope": "The .nxc from the TOSEC TAP rebuilds the sprite build exactly, with each of the four cheats; OverSpec from the .nxc menu to play on levels 1-4."
+   },
+   "timing": {
+    "level": "integrated",
+    "scope": "JNext update-locked pace against the plain control, levels 1-4, two seeds of 600 updates in lockstep: -0.61% to +0.50%."
+   },
+   "display": {
+    "level": "integrated",
+    "scope": "JNext flicker, 300 frames each on levels 1 and 4: no figure vanished, no one-frame attribute change; 34 and 18 out-of-step frames (sprites and the scenery under them change a frame apart: the commit comes at the end of the redraw, mid-frame), warned, not fixed in 1.0."
+   },
+   "hardware": {
+    "level": "played in emulator",
+    "scope": "The owner, OverSpec, 2026-12-01: good."
+   }
+  }
  },
  "checks": [
   "asm2profile:stormlord"
