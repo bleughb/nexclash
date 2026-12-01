@@ -27,7 +27,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from . import z80tonex as zt, hooklib
+from . import enginekit, z80tonex as zt, hooklib
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ROOT / 'docs' / 'profiles'
@@ -60,12 +60,8 @@ HANDLER_SCRATCH = (0x9E47, 0x9E69)            # the handler's saved SP and own s
 SP_SCRATCH = (0xA62D, 0xA62F)                 # a draw routine's saved SP (LD (0xA62D),SP .. LD SP,(0xA62D)): one call level deeper
 
 
-def _profile_path(name='cisco_heat'):
-    return PROFILES / (name + '.json')
-
-
 def load_profile(name='cisco_heat'):
-    return json.loads(_profile_path(name).read_text())
+    return enginekit.load_profile(name)
 
 
 def _sig():

@@ -18,8 +18,9 @@ their screen pixel/attribute writes are removed; each plot sets one hardware spr
 duck 5, player 6); hen erase and screen clears hide sprites.
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -46,27 +47,15 @@ SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6]
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'chuckie_egg.json'),
-              os.path.join(_HERE, 'chuckie_egg.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('chuckie_egg.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('chuckie_egg')
 
 
 def is_chuckie(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------

@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 
+from . import enginekit
 from .recolour import build_colours_path
 
 RECORD = 'rambo'
@@ -65,23 +66,15 @@ CMP = [2, 3, 8, 9, 10, 11, 12, 14, 18, 19, 20, 21, 22, 23, 26, 27]   # live at t
 # Dead at the blit, left out: AF, DE, HL (reloaded before use), AF' (only the wait loop uses it).
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'rambo.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('rambo')
 
 
 def is_rambo(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

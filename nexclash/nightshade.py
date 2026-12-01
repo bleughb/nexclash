@@ -15,8 +15,9 @@ hero's 8 attribute cells); at every blit: the sprite picture against an independ
 plot loop run in Python into a zero buffer, AND the original's final buffer, in the figure's colour).
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 RECORD = 'nightshade'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -115,13 +116,9 @@ def game_mem(z80):
 CMP = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 27]
 
 
-def _profile_path(enhanced=False):
-    """the hooks: the default build's profile, or the Enhanced build's (code images, asm/nightshade_hooks_enh.asm)"""
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + ('_enh' if enhanced else '') + '.json')
-
-
 def load_profile(enhanced=False):
-    return json.load(open(_profile_path(enhanced)))
+    """the hooks: the default build's profile, or the Enhanced build's (code images, asm/nightshade_hooks_enh.asm)"""
+    return enginekit.load_profile(RECORD + ('_enh' if enhanced else ''))
 
 
 def is_nightshade(snap):

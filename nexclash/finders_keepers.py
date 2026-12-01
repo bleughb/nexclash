@@ -10,8 +10,9 @@ and stays as the game draws it. The game never reads figure pixels or attributes
 own XOR, LDIR fills, the painter itself), so with every pixel write kept the game's logic is the original's.
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -33,23 +34,15 @@ SEQUELS = {0x7A27: 0x7A26, 0x88F8: 0x88F7}      # the original's next instructio
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile(RECORD)
 
 
 def is_finders_keepers(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def own_ink(colour, mask):
