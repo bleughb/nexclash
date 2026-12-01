@@ -482,7 +482,9 @@
    "nex": {
     "plain": "12002c3743a4637350f6cda2bcdaba20",
     "sprites": "d4740a396f58db366d358833d3d0738c",
-    "loading": "61d34110ff8426f76c9ba9bf709002ef"
+    "loading": "61d34110ff8426f76c9ba9bf709002ef",
+    "enhanced": "dcf1e37ab7a5ada8b1e67ef5b61d501b",
+    "enhanced_loading": "cce2a4cc0ce2e660d80a175ee7ea1ef1"
    },
    "proof": "differential",
    "variants": [
@@ -495,7 +497,9 @@
      "nex": {
       "plain": "12002c3743a4637350f6cda2bcdaba20",
       "sprites": "d4740a396f58db366d358833d3d0738c",
-      "loading": "61d34110ff8426f76c9ba9bf709002ef"
+      "loading": "61d34110ff8426f76c9ba9bf709002ef",
+      "enhanced": "dcf1e37ab7a5ada8b1e67ef5b61d501b",
+      "enhanced_loading": "cce2a4cc0ce2e660d80a175ee7ea1ef1"
      }
     }
    ]

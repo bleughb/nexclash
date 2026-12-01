@@ -70,6 +70,18 @@
    "name": "cabal_checked.pok",
    "md5": "fb80679f35d217dcca7acf9b82d3e2f4",
    "path": "cabal/cabal_checked.pok"
+  },
+  {
+   "name": "Cabal_PAINTING_SPRITES.png",
+   "md5": "2611c4f66cbb89137d1039dbd60607b3",
+   "path": "cabal/Cabal_PAINTING_SPRITES.png",
+   "role": "The owner's approved Enhanced painting (2026-11-30); docs/profiles/cabal_enhanced_colours.json is its read-back."
+  },
+  {
+   "name": "Cabal_PAINTING_SPRITES_layout.json",
+   "md5": "5d34a1d968cb3fa092925a59ae9276fd",
+   "path": "cabal/Cabal_PAINTING_SPRITES_layout.json",
+   "role": "Its layout: python -m nexclash.cabal_paint sheet reproduces it (the painter's three note fields aside)."
   }
  ],
  "modules": [
@@ -81,15 +93,23 @@
   "rzx",
   "hooklib",
   "phantis",
-  "pixel_ownership"
+  "pixel_ownership",
+  "cabal_paint",
+  "coloursheet",
+  "recolour",
+  "master_palette"
  ],
  "own_modules": [
   "cabal",
-  "cabal_verify"
+  "cabal_verify",
+  "cabal_paint"
  ],
  "data": [
   "asm/cabal_hooks.asm",
-  "docs/profiles/cabal.json"
+  "docs/profiles/cabal.json",
+  "asm/cabal_enhanced.asm",
+  "docs/profiles/cabal_enhanced.json",
+  "docs/profiles/cabal_enhanced_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -110,8 +130,8 @@
    "cabal-gameover.rzx"
   ],
   "auto_record": false,
-  "minutes": 50,
-  "note": "Sandbox per hooked site (original code and built hooks to the same continuation: registers, game memory, the original's writes), and every sprite slot and pattern at every wait against a model of the game's own draws; sampled texels against the ULA. Negative control: blank colour lookups."
+  "minutes": 60,
+  "note": "Both colour sets on each recording. Sandbox per hooked site (original code and built hooks to the same continuation: registers, game memory, the original's writes); every grid and direct sprite slot at every wait, the player's pose patterns and (Enhanced) every boss tile's palette and pattern against a model of the game's own draws and the colour map; the setup's palettes; sampled texels against the ULA. Negative controls: blank colour lookups (1.0); blank pen tables, the 1.0 direct-figure patterns, the 1.0 player poses, no palettes (Enhanced)."
  },
  "outputs": {
   "plain": {
@@ -125,17 +145,26 @@
   "loading": {
    "file": "Cabal (1988)(Ocean)[128K]_sprites_loading.nex",
    "md5": "61d34110ff8426f76c9ba9bf709002ef"
+  },
+  "enhanced": {
+   "file": "Cabal (1988)(Ocean)[128K]_enhanced.nex",
+   "md5": "dcf1e37ab7a5ada8b1e67ef5b61d501b"
+  },
+  "enhanced_loading": {
+   "file": "Cabal (1988)(Ocean)[128K]_enhanced_loading.nex",
+   "md5": "cce2a4cc0ce2e660d80a175ee7ea1ef1"
   }
  },
  "repro": [],
  "checks": [
-  "asm2profile:cabal"
+  "asm2profile:cabal",
+  "asm2profile:cabal_enhanced"
  ],
  "status": {
-  "build": "1.0 test copy: every moving figure a hardware sprite in its own colour (proposed, waiting for the owner), five optional trainers (one new), the tape's loading picture while patching.",
-  "software": "Archive recording (84,718 frames, all five levels, the ending, the high-score entry) and a game-over route: hooked code, game memory and every sprite slot checked against the game's own draws.",
+  "build": "1.1 test copy: 1.0 by default (byte for byte), Enhanced colours from the owner's approved painting a menu choice off by default, five optional trainers, the tape's loading picture while patching.",
+  "software": "Both colour sets on the archive recording (84,718 frames, all five levels, the ending, the high-score entry) and a game-over route: hooked code, game memory, every sprite slot, the player's poses, the boss tiles and the palettes against the game's own draws and the painting.",
   "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, fine",
-  "next": "Published as jattree/nxc Cabal 1.0 (f274c7c; checked by the owner in OverSpec 2026-11-30, fine). Next: a colour run with the figure colours taken from the arcade original (owner, 2026-11-30), bosses 3 to 5 with their own colours too; 1.0 on a Spectrum Next."
+  "next": "Published as jattree/nxc Cabal 1.0 (f274c7c). 1.1 test copy (Enhanced colours from the owner's painting) with the owner: play it with Enhanced on, then publish 1.1; a Spectrum Next."
  },
  "techniques": [
   {
@@ -186,6 +215,15 @@
    "revision": 1,
    "target": "Street and boss 1 bookmarks in JNext",
    "phases": []
+  },
+  {
+   "application": "cabal.paint",
+   "id": "patch.runtime-colour-map",
+   "revision": 1,
+   "target": "Enhanced: per-frame pen tables and a colour plane resolved at each strip draw; painted patterns for the direct figures, helicopters (first use), player and boss tiles; 13 palettes",
+   "phases": [
+    "entry"
+   ]
   }
  ],
  "results": [
@@ -244,6 +282,38 @@
    "build": "d4740a39",
    "scope": "retail start, 15 emulated minutes with continues: no freeze, loop or crash, 1,611 against 1,564 distinct pictures",
    "evidence": "games/cabal.md#round-6-checks"
+  },
+  {
+   "application": "cabal.paint",
+   "check": "state.rzx-differential",
+   "status": "pass",
+   "build": "dcf1e37a",
+   "scope": "Enhanced on cabal.rzx (84,718 frames) and cabal-gameover.rzx (12,480): every hooked site to the same continuation; every grid and direct sprite slot, the player's pose patterns and every boss tile's palette and pattern at every wait against a model of the game's draws and the colour map; the setup's palettes; 11,159 grid tiles in palette 12; texels against the ULA every 16th wait; negative controls (blank pen tables 3,791, 1.0 direct-figure patterns 530, 1.0 player poses 231, no palettes 124 failures in 1,600 frames); no hardware",
+   "evidence": "games/cabal.md#version-11-enhanced-colours"
+  },
+  {
+   "application": "cabal.paint",
+   "check": "time.pace",
+   "status": "partial",
+   "build": "dcf1e37a",
+   "scope": "JNext, nexclash.pace against the plain build, lockstep, Enhanced: street -0.03 / -0.03 / +0.45% (seeds 1-3, 200, 140, 360 updates), bosses 1-5 +1.23 / +0.08 / -0.00 / +0.01 / -0.08% over 300; partial: 20-update windows boss 1 +13.14% (as 1.0), street seed 3 +5.33%",
+   "evidence": "games/cabal.md#version-11-enhanced-colours"
+  },
+  {
+   "application": "cabal.paint",
+   "check": "display.frame-layer-capture",
+   "status": "pass",
+   "build": "dcf1e37a",
+   "scope": "street and bosses 1-5, 300 frames each, Enhanced: one-frame vanishings 1 / 46 / 22 / 10 / 8 / 10 (1.0: 1 / 49 / 64 / 14 / 4 / 20); one out-of-step frame at boss 2 (an enemy bullet a frame before the ULA)",
+   "evidence": "games/cabal.md#version-11-enhanced-colours"
+  },
+  {
+   "application": "cabal.paint",
+   "check": "soak",
+   "status": "pass",
+   "build": "dcf1e37a",
+   "scope": "retail start with Enhanced on, 15 emulated minutes with continues: no freeze, loop or crash, 1,449 against 1,564 distinct pictures",
+   "evidence": "games/cabal.md#version-11-enhanced-colours"
   }
  ],
  "feasibility": {
@@ -262,7 +332,7 @@
    "coverage": "Whole archive recording and a game-over route; every writer of the strip buffer and the screen (scan --writers); every attribute reader",
    "result": "The game reads its own picture only through the strip buffer and its restores; the cursor's colour is read back at $8BCF (kept through a shadow read); R bit 0 at $95B0 picks a soldier's side (not restored)."
   },
-  "decision": "Strip figures from a cover plane at the strip copy, direct figures from their own graphics at each draw, own colours per kind (proposal), the game's bulk copies in pace windows.",
+  "decision": "Strip figures from a cover plane at the strip copy, direct figures from their own graphics at each draw, own colours per kind (1.0), the game's bulk copies in pace windows. 1.1: Enhanced colours as a colour set, the same hooks with each covered pixel's painted pen resolved at the draw.",
   "next_experiment": "Owner play on a Next: no figure in the wrong colour or left behind at any boss, level change or game over; owner's colour answers."
  },
  "rom_paths_known": [
@@ -271,6 +341,12 @@
    "from": "0x39B9",
    "to": "0x39B9",
    "why": "The top-band helicopter's XOR loop ($9286-$92C6, called at $9282) reads and writes rows above screen row 0 when it flies off the top: ROM 1 addresses there (frames 10,543-17,011 of cabal.rzx). Its writes are discarded on both machines (the alt ROM is read-only, NR $8C = $80) and A is recomputed from H before any use, so the bytes read (hook code here, BASIC ROM recorded) change nothing; the verifier runs this loop with equal registers and memory."
+  },
+  {
+   "image": 1,
+   "from": "0x39C5",
+   "to": "0x39C5",
+   "why": "The top-band helicopter's XOR loop ($9286-$92C6, called at $9282) reads and writes rows above screen row 0 when it flies off the top: ROM 1 addresses there (frames 10,543-17,011 of cabal.rzx). Its writes are discarded on both machines (the alt ROM is read-only, NR $8C = $80) and A is recomputed from H before any use, so the bytes read (hook code here, BASIC ROM recorded) change nothing; the verifier runs this loop with equal registers and memory. The Enhanced hooks hold another byte there (0F; 1.0's matches the recording)."
   },
   {
    "image": 1,
@@ -293,94 +369,134 @@
  ],
  "checked": {
   "deps": {
-   "asm/cabal_hooks.asm": "4932206313deccae",
+   "asm/cabal_enhanced.asm": "9f15aaf0a44a26d1",
+   "asm/cabal_hooks.asm": "1b72cb6997177b1e",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/cabal.json": "5c359e6e2110c403",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/cabal_enhanced.json": "74ef922b6b7d8cc3",
+   "docs/profiles/cabal_enhanced_colours.json": "73b892ef6f9b8812",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/cabal.py": "8daa3c8a5d0964fb",
-   "nexclash/cabal_verify.py": "25d10b8fcab15fc5",
+   "nexclash/cabal.py": "022acc4acd5d044c",
+   "nexclash/cabal_paint.py": "f4f808df7692a9a9",
+   "nexclash/cabal_verify.py": "98c25e52c5acd80d",
    "nexclash/coloursheet.py": "d752603751b152cd",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "3746ccac4eb55073",
+   "nexclash/engines.py": "bcaa8cf409ff8431",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/master_palette.py": "9a39a8a03ea8367a",
+   "nexclash/nextboot.py": "67d9b485eb6d6b94",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
    "nexclash/phantis.py": "5a2bde9e45c3350a",
    "nexclash/phantis_art.py": "c903ffba20ccf4d0",
    "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
-   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "ba11425be8d0dc03",
+   "recipe": "ff7395b4ea1f4b75",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
  },
  "verified": {
   "deps": {
-   "asm/cabal_hooks.asm": "4932206313deccae",
+   "asm/cabal_enhanced.asm": "9f15aaf0a44a26d1",
+   "asm/cabal_hooks.asm": "1b72cb6997177b1e",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/cabal.json": "5c359e6e2110c403",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/cabal_enhanced.json": "74ef922b6b7d8cc3",
+   "docs/profiles/cabal_enhanced_colours.json": "73b892ef6f9b8812",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/cabal.py": "8daa3c8a5d0964fb",
-   "nexclash/cabal_verify.py": "25d10b8fcab15fc5",
+   "nexclash/cabal.py": "022acc4acd5d044c",
+   "nexclash/cabal_paint.py": "f4f808df7692a9a9",
+   "nexclash/cabal_verify.py": "98c25e52c5acd80d",
    "nexclash/coloursheet.py": "d752603751b152cd",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "3746ccac4eb55073",
+   "nexclash/engines.py": "bcaa8cf409ff8431",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/master_palette.py": "9a39a8a03ea8367a",
+   "nexclash/nextboot.py": "67d9b485eb6d6b94",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
    "nexclash/phantis.py": "5a2bde9e45c3350a",
    "nexclash/phantis_art.py": "c903ffba20ccf4d0",
    "nexclash/pixel_ownership.py": "f8e7440abb5baad6",
-   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "ba11425be8d0dc03",
+   "recipe": "ff7395b4ea1f4b75",
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"

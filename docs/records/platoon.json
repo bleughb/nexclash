@@ -119,7 +119,9 @@
  ],
  "data": [
   "docs/profiles/platoon.json",
-  "asm/platoon_hooks.asm"
+  "asm/platoon_hooks.asm",
+  "docs/profiles/platoon_colours.json",
+  "docs/profiles/platoon_enhanced_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -136,30 +138,38 @@
   "rzx": [
    "platoon.rzx"
   ],
-  "note": "Host replay of the archive checks every masked figure store, each draw's kind and the colour planes at every copy: each pixel's state is the colour of the last draw over it and the planes compose to the game's buffer. With NEXCLASH_JNEXT_CARD set, the built NEX runs in JNext: every draw's colour matches its kind, the planes agree with the game's buffer and every published picture matches its planes; the site and switched-byte guards and a negative control (squad and patrol colours exchanged, state table rotated) run too. The nine supplementary recordings start mid-game (their own snapshots), so they stay intake evidence: games/platoon.md."
+  "note": "Host replay of the archive in both looks (the default shaded painting and Enhanced colours) checks every masked figure store, each draw's kind and the six planes at every copy against a model decoded from the game's own graphics: each pixel's state is the colour of the last draw over it from the sheet's map, holes stay transparent and the planes compose to the game's buffer. With NEXCLASH_JNEXT_CARD set, the built NEX runs in JNext: every draw maps the pages its inputs call for, the planes agree with the opacity plane and the buffer and every published picture matches its planes in the section's palette; the site guards and three negative controls (bodies drawn black again, a hole made opaque, a nibble table reversed) run too. The nine supplementary recordings start mid-game (their own snapshots), so they stay intake evidence: games/platoon.md."
  },
  "outputs": {
   "plain": {
    "file": "Platoon (1988)(Ocean)[128K].nex",
-   "md5": "9abb8642076ec91c4274ce26edd7ff7d"
+   "md5": "304a7ad8b9609486bbbfdd48438f4375"
   },
   "sprites": {
    "file": "Platoon (1988)(Ocean)[128K]_sprites.nex",
-   "md5": "56a5bda3edc748353b902a9f65b2ef7c"
+   "md5": "55c94a6a728ac9987f583c85b20ec644"
   },
-  "loading": {
+  "sprites_loading": {
    "file": "Platoon (1988)(Ocean)[128K]_sprites_loading.nex",
-   "md5": "12e1be58b8e6cee053261ff5e1116bd5"
+   "md5": "fb6c244d7dd466d1de1b56346210362e"
+  },
+  "enhanced": {
+   "file": "Platoon (1988)(Ocean)[128K]_enhanced.nex",
+   "md5": "1bf368b93fda12f02cc07d839865b943"
+  },
+  "enhanced_loading": {
+   "file": "Platoon (1988)(Ocean)[128K]_enhanced_loading.nex",
+   "md5": "53c16a02d890e0db056f04166cbfcb89"
   }
  },
  "repro": [],
  "status": {
   "title": "Platoon",
   "engine_col": "platoon (platoon.md)",
-  "build": "Platoon 1.0, colours build 56a5bda3",
-  "software": "Owner's colours (2026-11-29), one per kind. Archive: all 1,135,043 masked stores and 6,904 copies give each pixel the last draw's colour and compose exactly. JNext: 21 archive states, a 24,000-frame route (game overs, second games), the tunnel entry and a game after the 3D jungle: every picture matches its planes and the buffer, every draw's colour its kind. Pace +0.28% (quiet +0.26%, busy +0.53%), flicker and soak clean; per-window pace needs lockstep (R-timed random numbers).",
+  "build": "Platoon 1.1: figures coloured per pixel from the owner's paintings, shaded default (sprites 55c94a6a) and Enhanced colours (1bf368b9), recolour without a rebuild",
+  "software": "Both looks. Archive: all 1,135,043 masked stores and 6,904 copies give each of 4,803,020 figure pixels the last draw's painted colour; nine supplementary recordings pass. JNext: 9 archive states and 2 section changes in each look, 1,371 pictures, zero wrong sprite pixels. Negative controls fail as they should. Jungle pace -0.18% (Enhanced +1.57%), flicker and soak clean; the water ambush loses interrupts (default 28, Enhanced 47 in 384 frames; 1.0 20); per-window pace needs lockstep.",
   "hardware": "Untested",
-  "next": "Owner test on a physical Next: colours and the hardware checklist (games/platoon.md)."
+  "next": "Owner test of both looks on a physical Next (games/platoon.md hardware checklist); the water ambush's lost interrupts."
  },
  "checks": [
   "asm2profile:platoon"
@@ -187,102 +197,128 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/platoon_hooks.asm": "8a3c7e145d89e37e",
-   "docs/profiles/platoon.json": "32dd633b1a1b2b44",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "asm/platoon_hooks.asm": "18f3af6d2a3099b0",
+   "docs/profiles/platoon.json": "72512118889da051",
+   "docs/profiles/platoon_colours.json": "50f00f44338300fc",
+   "docs/profiles/platoon_enhanced_colours.json": "ed9e3f9148024f57",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "b58ea5f10db56a18",
+   "nexclash/engines.py": "bcaa8cf409ff8431",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/jnext.py": "b4d3ef0d86bd493d",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "67d9b485eb6d6b94",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/platoon.py": "d089e0adb1162fc3",
-   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/platoon.py": "b2cf5ce928c59f9c",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "cd815eb58341e1e1",
+   "recipe": "122509356685be4b",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  },
  "verified": {
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/platoon_hooks.asm": "8a3c7e145d89e37e",
-   "docs/profiles/platoon.json": "32dd633b1a1b2b44",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "asm/platoon_hooks.asm": "18f3af6d2a3099b0",
+   "docs/profiles/platoon.json": "72512118889da051",
+   "docs/profiles/platoon_colours.json": "50f00f44338300fc",
+   "docs/profiles/platoon_enhanced_colours.json": "ed9e3f9148024f57",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/coloursheet.py": "d752603751b152cd",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7a91c77037bbc7b3",
    "nexclash/dma.py": "b2bdb6ac2a1d5981",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "b58ea5f10db56a18",
+   "nexclash/engines.py": "bcaa8cf409ff8431",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/jnext.py": "b4d3ef0d86bd493d",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/nextboot.py": "67d9b485eb6d6b94",
    "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
    "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/platoon.py": "d089e0adb1162fc3",
-   "nexclash/recolour.py": "9c26165e33697acc",
+   "nexclash/platoon.py": "b2cf5ce928c59f9c",
+   "nexclash/recolour.py": "e5779c29293b2ce5",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
    "nexclash/records.py": "9fbc7b8d89b23a93",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "b9710e765c351772",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "c9f6d3965b5325e2",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "cd815eb58341e1e1",
+   "recipe": "122509356685be4b",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-29"
+  "date": "2026-11-30"
  },
  "techniques": [
   {
    "application": "platoon.planes",
    "id": "patch.pixel-ownership",
    "revision": 1,
-   "target": "Masked figure routines of all three overlays run again on three colour planes (one colour per kind; image OR switched off where the colour's bit is clear); no owner plane",
+   "target": "Masked figure routines of all three overlays run again on six planes (four colour bits, the palette half, opacity) over graphics copies whose image bytes hold each plane's bit of each pixel's painted state; masks original",
    "phases": [
     "entry",
     "exit",
@@ -319,31 +355,31 @@
    "application": "platoon.planes",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "56a5bda3",
-   "scope": "Archive: 1,135,043 masked stores and 6,904 copies: every pixel the last draw's colour (2,838,794 image, 1,967,881 black), planes compose exactly. JNext: 21 archive states, the tunnel entry, a game after the 3D jungle and a 24,000-frame route: zero wrong sprite pixels, plane and buffer agree, every draw's colour its kind.",
+   "build": "55c94a6a / 1bf368b9",
+   "scope": "Both looks. Archive: 1,135,043 masked stores and 6,904 copies: every one of 4,803,020 figure pixels the last draw's painted state, planes compose exactly. JNext: 9 archive states and 2 section changes per look (1,371 pictures, 1,169,758 figure pixels): zero wrong sprite pixels, planes and opacity agree, every draw's pages its inputs'.",
    "evidence": "games/platoon.md#verification"
   },
   {
    "application": "platoon.pace",
    "check": "pace.update-locked",
    "status": "partial",
-   "build": "56a5bda3",
-   "scope": "600 updates: all +0.28%, quiet +0.26%, busy +0.53% against the original; worst 20-update window +13.83% (native NEX without hooks +6.45%): the game's R-timed random numbers prevent lockstep.",
+   "build": "55c94a6a / 1bf368b9",
+   "scope": "600 jungle updates: default -0.18% (quiet -0.50%, busy -1.34%), Enhanced +1.57% (quiet -0.25%, busy +0.80%); worst 20-update windows +5.27% / +17.89% (native NEX +6.32%): R-timed random numbers prevent lockstep. Water ambush (cut 21900, 384 frames): handler runs 356 default, 337 Enhanced, 364 for 1.0, 384 native.",
    "evidence": "games/platoon.md#timing"
   },
   {
    "application": "platoon.flicker",
    "check": "flicker.frame-layer",
    "status": "pass",
-   "build": "56a5bda3",
-   "scope": "300 frames, 53 updates: zero out of step on screen, vanished figures or transients.",
+   "build": "55c94a6a / 1bf368b9",
+   "scope": "Both looks, 300 frames, 49 updates: zero out of step on screen, vanished figures or transients.",
    "evidence": "games/platoon.md#verification"
   }
  ],
  "release": {
-  "version": "1.0",
-  "file": "Platoon.nxc",
-  "md5": "4e8e0af4bc05cee196207492b9d5fd5b",
+  "version": "1.1",
+  "file": "Platoon (1988)(Ocean)[128K].nxc",
+  "md5": "cd2105afccb33786d18c6e507e76e680",
   "input": {
    "name": "Platoon (1988)(Ocean)[128K].z80",
    "path": "platoon/Platoon (1988)(Ocean)[128K].z80",
@@ -361,6 +397,10 @@
    "Barnes falls in one hit",
    "Five-minute airstrike"
   ],
-  "trainer_combinations": 128
+  "trainer_combinations": 128,
+  "colour_sets": [
+   "Enhanced"
+  ],
+  "menu_combinations": 384
  }
 }

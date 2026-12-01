@@ -1036,6 +1036,276 @@ def negative_patch(patch):
     return q
 
 
+# ----------------------------------------------------------------------------------------------- the tape start
+# The delivery in the start state (owner's three layers, 2026-12-01; docs/NXC_PATCHES.md 2): TAP1 is applied with
+# the fix on and off, SIT1 only with it on. The start (cisco_heat.z80, stage 1 loaded) gets our own stage loader, so
+# the fix off loads every stage from the tape banks 8, 9, 11 (Next pages 16-19, 22, 23) as the build's h_load does.
+
+START_MD5 = 'ff69b2836af7163b521d2ee2469c5a8c'     # cisco_heat.z80 (inputs.snapshot)
+TAPE_MD5 = '7cf4c47830a587bb0d79fbbc72bb0992'      # Ciscoheat.tap (inputs.tapes), the NXC 1.x target
+TAPE_BANKS = (8, 9, 11)                            # the stage pages: STAGE_PAGES
+LOADER_BANK = 6                 # 128K bank 6 (Next page 12): zero in every stage snapshot, never paged by the game
+LOADER_PAGE = 2 * LOADER_BANK   # the loader runs there at 0x2000 (MMU slot 1)
+TRAMP = 0x8361                  # the stage load's entry: JP 0x837C (the game's tape loader) and 24 bytes no code uses
+TRAMP_ORIG = bytes.fromhex('c37c833ec932ffffcdffff3b3be1010b00a7ed42545d01cb0109e9')   # 0x8361-0x837B in the start
+TRAMP_BACK = 0x8371             # the trampoline's second half, where the loader returns
+TAPE_LOADER = 0x837C            # the game's own tape loader: reaching it is a tape wait
+LOAD_SITE = 0x8E33              # CALL 0x8361 (the build's h_load site)
+
+
+LOADER_TABLE = 64              # the loader's table: per stage ('1'-'5', 'X') its page, data length and 16 header bytes
+ENTRY = 19
+
+
+def start_code(stages):
+    """Our own resident stage loader (hook code, no game code) -> (trampoline at TRAMP, loader at 0x2000 of LOADER_PAGE).
+    The trampoline replaces 0x8361-0x837B: the JP to the game's tape loader and 24 bytes after it that nothing calls
+    (the only reference into 0x8361-0x837B is the CALL at 0x8E33, in the start and in all six stage snapshots):
+    HLIB_IFF_DI (ld a,i / jp pe / ld a,i / di) / push af / nextreg $51,LOADER_PAGE / jp $2000; back: nextreg $51,$FF /
+    pop af / HLIB_IFF_EI (jp po / ei) / scf / ret. The loader, as the build's h_load: the stage ($8E4C: '1'-'5', else
+    'X') picks a table entry (page, length, header: stages {key: (hdr, data)}; with the fix off TAP1 fills the pages
+    with the tape's data only, so the length and the game's header, not on this tape, come from here);
+    nextreg $50,page / length bytes from 0 to $C000 (bank 1) / the header to $851C / nextreg $50,$FF /
+    jp TRAMP_BACK. Every register as h_load leaves it (A, F from the entry with carry set, BC = 0, DE = $852C,
+    HL = $1FF0); interrupts as on entry."""
+    tramp = bytes((0xED, 0x57, 0xEA)) + zt.w16(TRAMP + 7) + bytes((0xED, 0x57, 0xF3, 0xF5,
+                                                                    0xED, 0x91, 0x51, LOADER_PAGE, 0xC3, 0x00, 0x20,
+                                                                    0xED, 0x91, 0x51, 0xFF, 0xF1, 0xE2))         + zt.w16(TRAMP_BACK + 9) + bytes((0xFB, 0x37, 0xC9))
+    loader = (b':' + zt.w16(G_STAGE)                  # ld a,(G_STAGE)
+              + bytes((0xD6, 0x31, 0xFE, 0x05, 0x38, 0x02, 0x3E, 0x05))   # sub '1' / cp 5 / jr c,+2 / ld a,5
+              + bytes((0x6F, 0x26, 0x00, 0x54, 0x5D))   # ld l,a / ld h,0 / ld d,h / ld e,l
+              + bytes((0x29, 0x29, 0x29, 0x29, 0x19, 0x19, 0x19))         # hl = 19 * index
+              + b'' + zt.w16(0x2000 + LOADER_TABLE) + b''      # ld de,table / add hl,de
+              + bytes((0x7E, 0x23, 0xED, 0x92, 0x50))   # ld a,(hl) / inc hl / nextreg $50,a
+              + bytes((0x4E, 0x23, 0x46, 0x23, 0xE5))   # ld c,(hl) / inc hl / ld b,(hl) / inc hl / push hl
+              + bytes((0x21, 0x00, 0x00, 0x11, 0x00, 0xC0, 0xED, 0xB0, 0xE1))   # ld hl,0 / ld de,$C000 / ldir / pop hl
+              + b'' + zt.w16(G_HDR) + bytes((0x01, 0x10, 0x00, 0xED, 0xB0))  # ld de,G_HDR / ld bc,16 / ldir
+              + bytes((0x21, 0xF0, 0x1F, 0xED, 0x91, 0x50, 0xFF, 0xC3)) + zt.w16(TRAMP_BACK))
+    assert len(loader) == LOADER_TABLE and TRAMP + 16 == TRAMP_BACK and len(tramp) == len(TRAMP_ORIG)
+    for k, pg in zip(STAGE_KEYS, STAGE_PAGES):
+        hdr, data = stages[k]
+        loader += bytes((pg,)) + zt.w16(len(data)) + bytes(hdr)
+    return tramp, loader
+
+
+def _with(raw, edits):
+    """A start (.z80 bytes) with [(bank, offset, bytes)] written, as nxc writes a start."""
+    from . import nxc
+    banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+    for b, o, new in edits:
+        banks[b][o:o + len(new)] = new
+    return nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
+
+
+def _snap(raw):
+    fd, path = tempfile.mkstemp(suffix='.z80')
+    with os.fdopen(fd, 'wb') as f:
+        f.write(bytes(raw))
+    try:
+        return zt.Z80Snapshot(path)
+    finally:
+        os.remove(path)
+
+
+def tape_start(start, path=None, stages=None):
+    """The tape route's start: cisco_heat.z80 with start_code's trampoline at 0x8361 and the loader in bank 6, so the
+    fix off loads every stage from the tape banks with no tape. The builds keep the original start, their bytes
+    unchanged (bank 6 and 0x8361-0x837B come back from it with the fix on). -> bytes."""
+    raw = Path(start).read_bytes()
+    if hashlib.md5(raw).hexdigest() != START_MD5:
+        raise ValueError('expected the Cisco Heat start snapshot (MD5 %s)' % START_MD5)
+    s = _snap(raw)
+    if bytes(s.banks[2][TRAMP - 0x8000:TRAMP - 0x8000 + len(TRAMP_ORIG)]) != TRAMP_ORIG or any(s.banks[LOADER_BANK]):
+        raise ValueError('Cisco Heat start: unexpected bytes at 0x%04X or in bank %d' % (TRAMP, LOADER_BANK))
+    stages = stages if stages is not None else find_stages(Path(start).resolve().parent)
+    if any(STAGE_MD5[k] != _md5(*stages[k]) for k in STAGE_KEYS):
+        raise ValueError('Cisco Heat: stage headers not as the recordings have them')
+    tramp, loader = start_code(stages)
+    out = _with(raw, [(2, TRAMP - 0x8000, tramp), (LOADER_BANK, 0, loader)])
+    if path:
+        Path(path).write_bytes(out)
+    return out
+
+
+def tape_stage_data(tape):
+    """{key: data} of the six stage blocks of the player's tape (by content: the header named cisco-K, then its
+    data block), checked against the stage recordings' MD5s when headers are given. -> {key: bytes}."""
+    from . import tapeset
+    if hashlib.md5(tape).hexdigest() != TAPE_MD5:
+        raise ValueError('expected the Cisco Heat tape Ciscoheat.tap (MD5 %s)' % TAPE_MD5)
+    bl = tapeset.data_blocks(tape, 'tap')
+    out = {}
+    for i, b in enumerate(bl[:-1]):
+        if len(b) == 19 and b[0] == 0 and b[2:8] == b'cisco-' and b[8:9].decode('latin-1') in STAGE_KEYS \
+                and b[9:12] == b'   ' and bl[i + 1][:1] == b'\xff':
+            out[b[8:9].decode()] = bl[i + 1][1:-1]
+    if sorted(out) != sorted(STAGE_KEYS):
+        raise ValueError('Cisco Heat tape: stage blocks %s not found' % sorted(set(STAGE_KEYS) - set(out)))
+    return out
+
+
+def tape_banks(tape, stages):
+    """{bank: 16K} of the stage pages as TAP1 places them (banks 8, 9, 11): each stage's data from the tape, nothing
+    else (the length word and header of a fix-on page are not on this tape: SIT1 writes them, the fix on only).
+    stages {key: (hdr, data)}: the recordings' blocks, whose data must be the tape's."""
+    data = tape_stage_data(tape)
+    pages = {}
+    for k, pg in zip(STAGE_KEYS, STAGE_PAGES):
+        hdr, want = stages[k]
+        if data[k] != want or STAGE_MD5.get(k) != _md5(hdr, data[k]):
+            raise ValueError('Cisco Heat tape: stage %s differs from the recordings' % k)
+        pages[pg] = data[k] + bytes(8192 - len(data[k]))
+    return {b: pages[2 * b] + pages[2 * b + 1] for b in TAPE_BANKS}
+
+
+class _TapeWait(Exception):
+    pass
+
+
+class _LoadMem(object):
+    """CPU view of the Next for one stage load: 8K pages through MMU slots; a slot holding $FF reads rom (16K)."""
+
+    def __init__(self, banks, rom, bank_c000):
+        self.pages = {}
+        for b, data in banks.items():
+            self.pages[2 * b], self.pages[2 * b + 1] = bytearray(data[:8192]), bytearray(data[8192:16384])
+        self.rom = rom
+        self.mmu = [0xFF, 0xFF, 10, 11, 4, 5, 2 * bank_c000, 2 * bank_c000 + 1]
+
+    def nextreg(self, reg, v):
+        if 0x50 <= reg <= 0x57:
+            self.mmu[reg - 0x50] = v
+
+    def __getitem__(self, a):
+        m = self.mmu[a >> 13]
+        return self.rom[a] if m == 0xFF else self.pages.setdefault(m, bytearray(8192))[a & 0x1FFF]
+
+    def __setitem__(self, a, v):
+        m = self.mmu[a >> 13]
+        if m == 0xFF:
+            raise _TapeWait('write to ROM at %04X' % a)
+        self.pages.setdefault(m, bytearray(8192))[a & 0x1FFF] = v
+
+    def __len__(self):
+        return 65536
+
+    def flat(self):
+        return bytes(self[a] for a in range(0x4000, 0x10000))
+
+
+def load_run(banks, key, sp, iff, rom=None, limit=1_000_000):
+    """The stage load from 0x8E33 (CALL 0x8361; HL = 0x8E47, DE = 0xC000, BC = 0x6000 as the game passes them) with
+    stage key at $8E4C and bank 1 at 0xC000, on banks {bank: 16K} (0-7 and the tape banks), to its return at 0x8E36.
+    rom: the alt ROM image (the build's hooks) or None (the fix off). A tape wait raises _TapeWait: the game's tape
+    loader 0x837C, or with no alt ROM a PC in the ROM. -> (flat 0x4000-0xFFFF, registers, the MMU)."""
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import SP, PC, IFF, A, F, B, C, D, E, H, L
+    from . import z80n
+    m = _LoadMem(banks, rom or bytes(16384), 1)
+    m[G_STAGE] = ord(key)
+    sim = Simulator(m, {})
+    R = sim.registers
+    R[A], R[F], R[B], R[C], R[D], R[E], R[H], R[L] = 0x11, 0x00, 0x60, 0x00, 0xC0, 0x00, 0x8E, 0x47
+    R[SP], R[PC], R[IFF] = sp, LOAD_SITE, iff
+    z80n.install(sim, m.nextreg)
+    ops = sim.opcodes
+    n = 0
+    while not (R[PC] == LOAD_SITE + 3 and R[SP] == sp):
+        pc = R[PC]
+        if pc == TAPE_LOADER or (rom is None and pc < 0x4000 and m.mmu[pc >> 13] == 0xFF):
+            raise _TapeWait('tape wait at 0x%04X' % pc)
+        ops[m[pc]]()
+        n += 1
+        if n > limit:
+            raise _TapeWait('no return in %d instructions (PC 0x%04X)' % (limit, R[PC]))
+    return m.flat(), list(R), list(m.mmu)
+
+
+def delivery_tests(start, tapes, neg=True, build=None, stages=None):
+    """docs/ENGINE_CONTRACT.md delivery_tests: start + TAP1 alone (no SIT1, no alt ROM: the fix off) loads every stage
+    without a tape. start: the tape start (.z80 path or bytes); tapes: [Ciscoheat.tap] (TAP1's pages: the tape's data
+    only, as the fix off has them); stages: {key: (hdr, data)}
+    (default: find_stages beside the tape, the stage recordings); build: the smooth build's .nex, whose own h_load
+    (alt ROM, SIT1's site) then runs the same loads for comparison. For each of the six stages, interrupts on and off,
+    the load from 0x8E33 on the start with the tape banks reaches neither the game's tape loader nor the ROM, and at its
+    return: the stage's data in bank 1 from 0xC000, its header at $851C, carry set, interrupts as on entry, the MMU as
+    before, every other byte of 0x4000-0xFFFF the start's (the stack below SP apart); with build, every register but R
+    (and the T count) and those bytes equal the build's own load (its hook RAM and site apart). Negative controls:
+    the start with the original 0x8361 waits for the tape; the loader's table a page off differs. -> Counter, ! = failure"""
+    from collections import Counter
+    from skoolkit.simutils import F, IFF
+    raw = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    tape = Path(tapes[0]).read_bytes()
+    stages = stages if stages is not None else find_stages(Path(tapes[0]).resolve().parent)
+    tb = tape_banks(tape, stages)
+    hook = None
+    if build is not None:
+        from . import nxc
+        nb = nxc.nex_banks(Path(build).read_bytes())
+        syms = {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
+        img = bytearray(16384)
+        img[0x2000:syms['rom_end']] = nb[12][:syms['rom_end'] - 0x2000]
+        lo, hi = HOOK_RAM[0] - 0x4000, HOOK_RAM[1] - 0x4000
+        hook = (bytes(img), bytes(nb[5][lo:hi]), b'\xCD' + zt.w16(syms['h_load']), {b: bytes(nb[b]) for b in TAPE_BANKS})
+
+    def check(raw_start, key, iff):         # -> None (a tape wait) or the list of differences
+        s = _snap(raw_start)
+        banks = {b: bytes(s.banks[b]) for b in range(8)}
+        banks.update(tb)
+        sp = s.sp
+        try:
+            flat, R, mmu = load_run(banks, key, sp, iff)
+        except _TapeWait:
+            return None
+        hdr, data = stages[key]
+        exp = bytearray(bytes(banks[5]) + bytes(banks[2]) + bytes(banks[1]))
+        exp[G_STAGE - 0x4000] = ord(key)
+        exp[0x8000:0x8000 + len(data)] = data
+        exp[G_HDR - 0x4000:G_HDR - 0x4000 + 16] = hdr
+        stack = range(sp - 64 - 0x4000, sp - 0x4000)
+        bad = ['RAM %04X' % (0x4000 + i) for i in range(len(exp)) if flat[i] != exp[i] and i not in stack][:1]
+        if not R[F] & 1 or R[IFF] != iff:
+            bad.append('carry / interrupts')
+        if mmu != [0xFF, 0xFF, 10, 11, 4, 5, 2, 3]:
+            bad.append('MMU')
+        if hook:
+            img, ram, site, pages = hook                 # the build's pages: SIT1 adds their lengths and headers
+            b5, b2 = bytearray(banks[5]), bytearray(banks[2])
+            b5[HOOK_RAM[0] - 0x4000:HOOK_RAM[1] - 0x4000] = ram
+            b2[LOAD_SITE - 0x8000:LOAD_SITE - 0x8000 + 3] = site
+            b2[TRAMP - 0x8000:TRAMP - 0x8000 + len(TRAMP_ORIG)] = TRAMP_ORIG      # the build's bytes there
+            b = dict(banks)
+            b.update({5: bytes(b5), 2: bytes(b2)})
+            b.update(pages)
+            flat2, R2, mmu2 = load_run(b, key, sp, iff, rom=img)
+            if [v for i, v in enumerate(R) if i not in (15, 25)] != [v for i, v in enumerate(R2) if i not in (15, 25)]:
+                bad.append('registers against the build')
+            if mmu2 != mmu:
+                bad.append('MMU against the build')
+            skip = lambda a: (HOOK_RAM[0] <= a < HOOK_RAM[1] or LOAD_SITE <= a < LOAD_SITE + 3
+                              or TRAMP <= a < TRAMP + len(TRAMP_ORIG) or a - 0x4000 in stack)
+            if any(flat[i] != flat2[i] for i in range(len(flat)) if not skip(0x4000 + i)):
+                bad.append('RAM against the build')
+        return bad
+    c = Counter()
+    for key, pg in zip(STAGE_KEYS, STAGE_PAGES):
+        for iff in (1, 0):
+            d = check(raw, key, iff)
+            c['delivery: stage %s from page %d, no tape, interrupts %s (RAM, registers, MMU%s)' % (
+                key, pg, 'on' if iff else 'off', '; = the build\'s h_load' if hook else '') if d == []
+              else 'delivery: stage %s interrupts %s %s!' % (key, iff, 'waits for the tape' if d is None else d[:3])] += 1
+    if neg:
+        c['negative: start with the original 0x8361 waits for the tape'
+          if check(_with(raw, [(2, TRAMP - 0x8000, TRAMP_ORIG)]), '2', 1) is None
+          else 'negative: start with the original 0x8361 loaded the stage!'] += 1
+        loader = bytearray(start_code(stages)[1])
+        for i in range(len(STAGE_KEYS)):                      # every stage a page off
+            loader[LOADER_TABLE + ENTRY * i] += 1
+        d = check(_with(raw, [(LOADER_BANK, 0, bytes(loader))]), '2', 1)
+        c['negative: loader a page off differs' if d else 'negative: loader a page off matched!'] += 1
+    return c
+
+
 # ----------------------------------------------------------------------------------------------- auto
 
 def auto(a, z80, name, out, say):
@@ -1065,6 +1335,22 @@ def auto(a, z80, name, out, say):
         patches.append(p)
         say('%-10s: %s %s boot %s' % (label, nex.name, hashlib.md5(nex.read_bytes()).hexdigest(),
                                       'OK' if not bad else str(bad[:3])))
+    tapes = [Path(t) for t in (getattr(a, 'tape', None) or [])]
+    a.tape = []
+    tape = next((t for t in tapes if hashlib.md5(t.read_bytes()).hexdigest() == TAPE_MD5), None)
+    if tapes and tape is None:
+        say('Tape      : not Ciscoheat.tap (MD5 %s)' % TAPE_MD5)
+        ok = False
+    elif tape is not None and hashlib.md5(Path(z80).read_bytes()).hexdigest() == START_MD5:
+        ts = out / (name + '_tape_start.z80')                # the NXC's start (TAP1): our stage loader in it
+        tape_start(z80, ts)
+        dl = delivery_tests(ts, [tape], build=out / (name + '.nex'), stages=stages)
+        ok &= not any(k.endswith('!') for k in dl)
+        say('Tape start: %s %s (stage loader at 0x%04X, bank %d)' % (ts.name, hashlib.md5(ts.read_bytes()).hexdigest(),
+                                                                    TRAMP, LOADER_BANK))
+        say('Delivery  : %s' % dict(dl))
+        (out / (name + '_tape_outputs.json')).write_text(json.dumps(
+            {'tape': {'start': ts.name, 'tape_banks': list(TAPE_BANKS)}}, indent=1) + '\n')
     states = []
     for rec in list(getattr(a, 'rzx', None) or []):
         c, ex, st = verify(patches[0], rec, stop=getattr(a, 'quick', None), collect=3,
@@ -1080,3 +1366,116 @@ def auto(a, z80, name, out, say):
         say('Unit      : %s' % dict(u))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return bool(ok)
+
+
+# ----------------------------------------------------------------------------------------------- the .nxc (tape target)
+
+ZXDB = '968'                    # Spectrum Computing / ZXDB entry of this release
+PATCH_VERSION = '1.3'           # 1.3: the stage loader in the start (the fix off plays with no tape); 1.2: the car solid
+NXC_TOGGLES = (('25 pictures a second', 'fps25', dict(fps50=False)),
+               ('Original picture rate', 'nospec', dict(smooth=False)),
+               ('Original car colours', 'carorig', dict(car=False)))
+NXC_HELP = {'fix': 'Smooth pictures, the car red by sprites. OFF: your own game',
+            'toggle_1': 'At most 25 pictures a second, more evenly spaced',
+            'toggle_2': 'One picture per game update, as the original',
+            'toggle_3': "The car in the game's red cells, with the colour clash"}
+NXC_CHANGE = ('1.3: with the colour fix off the game now plays all five stages and the end with no tape: our own '
+              'stage loader in the start reads each stage from memory, as the fix on does (nexclash, 2026-12-01)')
+
+
+def nxc_builds(ref_dir, build_dir):
+    """The .nxc's builds: the default (no loading-screen hold, DivMMC automap off) and one per toggle. -> {key: path}."""
+    ref_dir, build_dir = Path(ref_dir), Path(build_dir)
+    z80 = ref_dir / 'cisco_heat.z80'
+    stages, screen = find_stages(ref_dir), find_screen(ref_dir)
+    out = {}
+    for key, kw in [('base', {})] + [(o, kw) for _, o, kw in NXC_TOGGLES]:
+        kw = dict(kw)
+        smooth = kw.pop('smooth', True)
+        n = build_dir / ('cisco_heat_nxc_%s.nex' % key)
+        p = build(z80, n, stages, smooth, screen, hold=False, **kw)
+        n.write_bytes(zt.automap_off(n.read_bytes()))
+        bad = boot_check(n, z80, p)
+        if bad:
+            raise ValueError('Cisco Heat %s build: boot check %s' % (key, bad[:3]))
+        out[key] = n
+    return out
+
+
+def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
+    """GAME.nxc 1.3 from the player's tape: the start is tape_start (our stage loader; TAP1, applied with the fix on and
+    off), the stage pages from the tape into banks 8, 9, 11, the three display toggles, the published patch's trainer,
+    help lines and INF1/PRF1 text carried (version, nex_md5 and the new changes line apart). Checked: every build and
+    toggle rebuilds exactly and as the published patch does; the fix off writes the tape start and the tape banks, and
+    delivery_tests passes on it against the build's own loads. -> (path, checks)."""
+    from . import nxc, nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    ref_dir, build_dir = Path(ref_dir), Path(build_dir)
+    tap = ref_dir / 'Ciscoheat.tap'
+    game = tap.read_bytes()
+    pub = Path(published).read_bytes()
+    nb = nxc_builds(ref_dir, build_dir)
+    checks = []
+    for label, o in [(None, 'base')] + [(lb, o) for lb, o, _ in NXC_TOGGLES]:
+        if nxc.apply(pub, game=game, toggles=[label] if label else []) != nb[o].read_bytes():
+            raise ValueError('the %s build is not what the published patch builds' % o)
+    checks.append('builds = published %s' % nxc.text_fields(pub, b'INF1').get('version'))
+    ts = build_dir / 'cisco_heat_tape_start.z80'
+    tape_start(ref_dir / 'cisco_heat.z80', ts)
+    inf = nxc.text_fields(pub, b'INF1')
+    proof = dict(nxc.text_fields(pub, b'PRF1'))
+    trainers = [nxc.trn1(name, pokes) for _, name, pokes in nxc.trainers(pub)]
+    info = {k: v for k, v in inf.items() if k not in ('version', 'nex_md5', 'changes')}
+    info.update(version=PATCH_VERSION, nex_md5=hashlib.md5(nb['base'].read_bytes()).hexdigest(),
+                changes=NXC_CHANGE + nxc.CHANGE_SEP + inf.get('changes', ''))
+    if patch_by:
+        info['patch_by'] = patch_by
+    target = dict(file=tap.name, title='Cisco Heat', zxdb_entry=ZXDB)
+    summary = {}
+    f, _ = nxc.make(str(tap), str(nb['base']), target, info, proof=proof, trainer_blocks=trainers,
+                    toggles={lb: (str(nb[o]), False) for lb, o, _ in NXC_TOGGLES}, rules=nxc.rules_from(
+                        type('A', (), dict(excludes=[], needs=[], implies=[], no_cap=True))),
+                    start=str(ts), tape_banks=list(TAPE_BANKS), tape_summary=summary)
+    f = nxc.set_help(f, game, NXC_HELP)
+    for k, v in inf.items():                             # INF1 fields make does not take, in the published order
+        if k not in ('version', 'nex_md5', 'changes') and nxc.text_fields(f, b'INF1').get(k) != info.get(k, v):
+            f = nxc.set_field(f, game, k, info.get(k, v))
+    if nxc.text_fields(f, b'INF1').get('changes') != info['changes']:
+        f = nxc.set_field(f, game, 'changes', info['changes'])
+    for k in ('version', 'nex_md5', 'changes'):
+        if nxc.text_fields(f, b'INF1').get(k) != info[k]:
+            raise ValueError('INF1 %s not as made' % k)
+    if nxc.help_texts(f) != nxc.help_texts(pub) or nxc.trainers(f) != nxc.trainers(pub):
+        raise ValueError('help or trainers differ from the published patch')
+    if nxc.text_fields(f, b'PRF1') != nxc.text_fields(pub, b'PRF1'):
+        raise ValueError('PRF1 differs from the published patch')
+    for label, o in [(None, 'base')] + [(lb, o) for lb, o, _ in NXC_TOGGLES]:
+        if nxc.apply(f, game=game, toggles=[label] if label else []) != nb[o].read_bytes():
+            raise ValueError('the .nxc does not rebuild the %s build' % o)
+    checks.append('rebuilds base and %d toggles exactly' % len(NXC_TOGGLES))
+    if nxc.chosen_pokes(f, [1]) != nxc.chosen_pokes(pub, [1]):
+        raise ValueError('the trainer POKEs differ')
+    off = nxc.original_with_pokes(f, game, [])                    # the colour fix off: TAP1 alone
+    have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
+    stages = find_stages(ref_dir)
+    if off != ts.read_bytes() or any(bytes(have[b]) != v for b, v in tape_banks(game, stages).items()):
+        raise ValueError('the .nxc with the fix off is not the tape start and the stage pages')
+    dl = delivery_tests(off, [tap], build=nb['base'], stages=stages)
+    if any(k.endswith('!') for k in dl):
+        raise ValueError('the .nxc with the fix off: %s' % dict(dl))
+    checks.append('fix off: %d stage loads = the build\'s h_load, %d negatives' % (
+        sum(v for k, v in dl.items() if k.startswith('delivery')), sum(v for k, v in dl.items() if k.startswith('negative'))))
+    checks.append('tape: %s' % summary)
+    Path(out).write_bytes(f)
+    return out, checks
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) >= 6 and sys.argv[1] == 'nxc':
+        path, checks = make_nxc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5],
+                                patch_by=sys.argv[6] if len(sys.argv) > 6 else None)
+        print('wrote %s %d bytes MD5 %s' % (path, len(Path(path).read_bytes()), hashlib.md5(Path(path).read_bytes()).hexdigest()))
+        print('\n'.join(checks))
+    else:
+        print('python -m nexclash.cisco_heat nxc REFERENCE_DIR BUILD_DIR OUT.nxc PUBLISHED.nxc [PATCH_BY]')
