@@ -1,0 +1,173 @@
+{
+ "name": "stormlord",
+ "order": 302,
+ "game": "Stormlord",
+ "doc": "stormlord.md",
+ "engine": "stormlord",
+ "representative": true,
+ "reference": "stormlord",
+ "inputs": {
+  "snapshot": {
+   "name": "stormlord.z80",
+   "md5": "5f5282b69eb0631f72ba884b63333c97",
+   "path": "stormlord/stormlord.z80",
+   "note": "tap2sna.py --start 34635 of Stormlord (1989)(Hewson Consultants).tap (TOSEC, MD5 2f34877d8d4d06c7003f51a7766fdd37): the tape loaded, PC at RANDOMIZE USR 34635; the .nxc's start"
+  },
+  "recordings": [
+   {
+    "name": "stormlord.rzx",
+    "md5": "39cef7bb2b376b3dee66ff0505cf8be0",
+    "path": "stormlord/stormlord.rzx",
+    "role": "intake recording from its own start in play: 61,906 frames, all four levels and their ends"
+   },
+   {
+    "name": "stormlord_gameover.rzx",
+    "md5": "3ac201687cb23d37473d80d4f0d34538",
+    "path": "stormlord/stormlord_gameover.rzx",
+    "role": "machine-played from stormlord.z80: title, keys, level 1, eight lives lost, GAME OVER, the title again (9,660 frames)"
+   },
+   {
+    "name": "stormlord.pok",
+    "md5": "e5c462b63880472abb88591095f4eff6",
+    "path": "stormlord/stormlord.pok",
+    "note": "not a recording: the four cheats in the .nxc, original bytes as guards, each tested (games/stormlord.md Cheats)"
+   }
+  ]
+ },
+ "modules": [
+  "stormlord"
+ ],
+ "own_modules": [
+  "stormlord"
+ ],
+ "data": [
+  "docs/profiles/stormlord.json",
+  "asm/stormlord_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "stormlord.rzx",
+   "stormlord_gameover.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto replays both recordings with an event at every plot, redraw and clear (registers, memory, no screen write, sprite pixels and colour against the original plot on a blank screen, the shown set at every commit), runs the unit cases (both clip edges, frames to 0x66, a full half, the clears from every state at four CPU speeds) and 6 negative controls per recording, and rom_paths"
+ },
+ "outputs": {
+  "plain": {
+   "file": "stormlord.nex",
+   "md5": "79362f1033198b8d4b764ed703afb0b6"
+  },
+  "sprites": {
+   "file": "stormlord_sprites.nex",
+   "md5": "745fe2a8ad456cb29e8c89e22552e72c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Stormlord",
+  "engine_col": "stormlord (stormlord.md)",
+  "build": "stormlord_sprites.nex (every object the play-area redraw plots as 4-bit sprites in its own colour, the plotters run off screen; pace limiter; tail 0x5E00)",
+  "software": "replay IDENTICAL on 2 recordings (71,562 frames, 159,473 plots, a GAME OVER); unit cases incl. four CPU speeds; 6 negatives detected on each; JNext pace on levels 1-4, two seeds: -0.61% to +0.50%",
+  "hardware": "none",
+  "next": "owner play of the 1.0 test copy; the colour proposal; the springboard flight figure"
+ },
+ "checks": [
+  "asm2profile:stormlord"
+ ],
+ "techniques": [
+  {
+   "application": "stormlord.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 3,
+   "target": "25 Hz main loop: DI logic, EI / HALT / DI at 0x880F, the redraw after the attributes",
+   "phases": []
+  },
+  {
+   "application": "stormlord.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "only the plotters' OR and the background particles read the screen; no logic reads figure pixels",
+   "phases": []
+  },
+  {
+   "application": "stormlord.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "each plot hook a window waiting for the original plotter's time less the hook's outside time (D_PLOT); the commit in the debt",
+   "phases": []
+  },
+  {
+   "application": "stormlord.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E; state page 21 at slot 3 inside the hooks",
+   "phases": []
+  },
+  {
+   "application": "stormlord.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook gives back the caller's NR 7 (latch in the state page; the clears on the stack)",
+   "phases": []
+  },
+  {
+   "application": "stormlord.pace-check",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "JNext pace keyed to 0x8812 (after the frame sync), levels 1-4 by the game's code, two seeds",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/stormlord.md#facts",
+    "games/stormlord.md#results-2026-12-01-second-build"
+   ],
+   "coverage": "Pacing structure from the main loop's disassembly and the census of 0x880F / 0x8CDA over both recordings; JNext pace on levels 1-4, two seeds of 600 updates; no hardware timing.",
+   "result": "25 updates a second, each HALT-synced; the plot hooks fit inside the original plotters' times; a hook that spills costs a frame, so the targets leave out the hooks' outside time: -0.61% to +0.50% overall."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/stormlord.md#facts"
+   ],
+   "coverage": "Every screen reader over the intake survey and both recordings; every EX AF,AF' executed in 61,902 frames; R reads (none); the registers at the plot's only return address.",
+   "result": "No logic reads figure pixels; the plot's D, H, L and AF' are dead at 0x9795; the plotters run unchanged off screen, so 0x8DF8, the clip code and the other registers stay the original's."
+  },
+  "decision": "Every object the redraw plots as sprites from the plotter's own graphic bytes, double buffered and shown at the redraw's end; the ULA keeps scenery, panel and text; pace limiter per plot.",
+  "next_experiment": "Owner play on a KS3: no clash in front of the scenery on levels 1-4, game speed as the original in busy rooms."
+ },
+ "results": [
+  {
+   "application": "stormlord.alt-rom",
+   "check": "state.rzx-differential",
+   "scope": "two recordings (61,906 frames over four levels from a start in play; 9,660 frames machine-played from the tape start to GAME OVER); unit cases at four CPU speeds; 6 negatives on each; no hardware",
+   "evidence": "games/stormlord.md \"Results (2026-12-01, second build)\"",
+   "status": "pass",
+   "build": "745fe2a8"
+  },
+  {
+   "application": "stormlord.pace-check",
+   "check": "pace.jnext",
+   "status": "pass",
+   "build": "745fe2a8",
+   "scope": "levels 1-4 by the game's code, seeds 1 and 2, 600 updates each, the plain build as the control, lockstep at every update; JNext headless; no hardware",
+   "evidence": "games/stormlord.md \"Results (2026-12-01, second build)\""
+  }
+ ]
+}

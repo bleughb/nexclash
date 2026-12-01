@@ -3323,6 +3323,28 @@
     }
    ]
   },
+  "5f5282b69eb0631f72ba884b63333c97": {
+   "game": "Stormlord",
+   "doc": "stormlord.md",
+   "nex": {
+    "plain": "79362f1033198b8d4b764ed703afb0b6",
+    "sprites": "745fe2a8ad456cb29e8c89e22552e72c"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "stormlord",
+     "game": "Stormlord",
+     "doc": "stormlord.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "79362f1033198b8d4b764ed703afb0b6",
+      "sprites": "745fe2a8ad456cb29e8c89e22552e72c"
+     }
+    }
+   ]
+  },
   "4043b03c0cd83a6efc95f597393f4873": {
    "game": "Super Tank Simulator",
    "doc": "super_tank_simulator.md",
