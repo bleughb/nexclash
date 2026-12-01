@@ -4,7 +4,7 @@
  "game": "Wanted! Monty Mole",
  "doc": "wanted_monty_mole.md",
  "engine": "wanted_monty_mole",
- "representative": false,
+ "representative": true,
  "reference": "wanted_monty_mole",
  "inputs": {
   "snapshot": {

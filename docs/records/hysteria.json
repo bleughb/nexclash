@@ -4,7 +4,7 @@
  "game": "Hysteria",
  "doc": "hysteria.md",
  "engine": "hysteria",
- "representative": false,
+ "representative": true,
  "reference": "hysteria",
  "inputs": {
   "snapshot": {
