@@ -7,13 +7,12 @@
 | jetpac.py | 16K game, run-time graphics buffers, no RZX (free runs with a key schedule) |
 | loderunner.py | XOR plotter, hooks in RAM (the game reads the alt ROM), figures printed as tiles |
 | dizzy1.py | pure XOR to the screen: 1-bit shadow screen + Layer 2, outlines, plots at 28 MHz |
-| wally.py / wally2.py | back-buffer composer, interrupts off / every figure on a double-buffered Layer 2 |
+| wally.py / wally2.py | back-buffer composer, interrupts off / every figure on a double-buffered Layer 2 (wally.py frozen: superseded by everyones_a_wally_updated; do not copy it) |
 | midres.py | interrupts on, all RAM used: hook page at slot 5, CALL-target redirect into a scratch buffer, pattern-slot cache, per-pixel colour map |
 | smashtv.py | the game's own plotters into a scratch buffer at slot 7, no frame sync, see-through outline |
 | commando.py | 128K BASIC loader, front end, depth from walk boxes, cached solid sprites |
 | renegade.py | alt ROM images 0 + 1, loading-screen front end |
-| rainbow.py | full redraw / tile composer, 128K (excluded from automatic checks) |
-
+| rainbow.py | full redraw / tile composer, 128K (deprecated: superseded by rainbow_z80n, excluded from automatic checks; do not copy it) |
 | finders_keepers.py | stateless alt-ROM hooks over an XOR plotter, the 2026-11-22 checklist below applied (speed kept on the stack, auto runs units + negatives + desync, hide-hook unit cases) |
 
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
@@ -29,7 +28,7 @@
 5. NEXLOAD: a snapshot with its stack, code or live data in 0x5B00-0x5BFF needs `keep_printer_buffer` (48K and 128K)
    or the game's own set-up putting it back; boot with `nextboot.boot(..., nexload=True)` to see it.
 6. Review (Codex or a person) the first engine commit, before the record and the patch exist: fixes are cheaper then.
-Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec).
+Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 
 ## Colour map
 (Moved from PLAYBOOK 5-6, 2026-11-08.)
