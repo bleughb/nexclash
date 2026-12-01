@@ -5,7 +5,7 @@ Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect
 ## Next session
 Stage: 4 (hardware)   State: 1.1 (Painted scenery) built, verified and stamped 2026-11-30; test copy in
 "/home/jon/nxc-test/Super Tank Simulator 1.1 test"; 1.0 published (jattree/nxc 0966bb4); neither on hardware.
-1.2 = 1.1 + the tape start (the fix off with no tape), built 2026-12-01
+1.2: 1.1 + tape start, 2026-12-01
 Inputs: private, nexclash-upstream/reference-local/super_tank_simulator ("Inputs" below; the sprite sheets' MD5s in
 docs/profiles/super_tank_simulator_colours.json)
 Branch: super-tank-scenery (from origin/main 91da3d3b)   Commit: the maintainer's   Checks: selftest --game
@@ -107,8 +107,6 @@ Depth: figures in plot order, the later on top.
   hooks at 0x386E. t_feed copies the SCREEN$ (page 32) or the main block (pages 33-37, banks 16-18 from the player's
   tape) and leaves what LD-BYTES leaves; after the main block the installer checks all 15 sites, writes them (none on
   any difference), then the options. Tail at 0x8840.
-- Tape start (TAP1; NXC_PATCHES 2): feed_code (t_feed less speed, installer, unpack) at 0x5E00 (0xABAF clears
-  it first), CALL 0x5E00 at 0x6034; SIT1 puts both back. delivery_tests: see the module.
 - Hook page = page 26 at slot 2 while a hook runs, interrupts off, 28 MHz, registers, IFF and NR 7 kept; R not kept.
   t_plot (0xCA77) lists the figure (X from 0xC7BB, Y from the address) and sets the stores to CP (HL), or LD (HL),A
   when it cannot list it; t_shot (0xD96E) the shot. t_bend (0x951D) and t_b2 (0x944A) show: shapes in 31 cached
@@ -200,8 +198,8 @@ Depth: figures in plot order, the later on top.
   interrupts off; the hooks moved them and two met once in 200 updates); no flicker; soak clean.
 
 ## NXC and test copy
-- `python -m nexclash.super_tank_simulator nxc REFERENCE_DIR BUILD_DIR OUT.nxc`: the TOSEC .tap, --start the tape
-  start, --tape-bank 16..18; Enhanced the colours line; toggles Painted scenery (display), Infinite lives, Immunity,
+- `python -m nexclash.super_tank_simulator nxc REFERENCE_DIR BUILD_DIR OUT.nxc`: the TOSEC .tap, --start tape_start,
+  --tape-bank 16..18; Enhanced the colours line; toggles Painted scenery (display), Infinite lives, Immunity,
   Start at level 2 (logic); build_screen = .tap offset 191; version 1.2. All 31 combinations rebuild exactly. The Painted
   scenery set: 28,765 bytes in 5 banks, 17,038 stored (the .nxc 48,105 bytes with its notes).
 - Notes (l2/scripts/nxc_finish.py): build, nex_md5 (the default's), nexclash, changes, tested, replay, display and
@@ -237,6 +235,9 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   DI windows; two can meet (observed in JNext: one more lost interrupt in 200 updates).
 - [local: the menu holds 4 toggles] A colour set is the colours line, not a toggle (observed: nxc make refused 7).
 - [local: a tape target's cheats are installer options] The installer applies them after the load (observed).
+- [doc docs/NXC_PATCHES.md §2. A tape target] A feeder that installs: the start has t_feed less speed, installer
+  and unpack at 0x5E00, CALL 0x5E00 at 0x6034 (observed).
+- [local: tap2sna reads C:\ as a URL] SkoolKit 10.1, Windows: main(), bare name (observed).
 - [local: the fortress reached by trial, not by a replayed path] Open-loop keys reached it 3 times in 8 (observed).
 - [tool nexclash.dma] An overlapping move upwards (the shadow's 0xCCFF / 0xCC8D) needs the zxnDMA's decrement mode;
   the model now takes WR1 0x04 / WR2 0x00 (observed: dma_check passes).
@@ -272,7 +273,7 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   set_tracer; 1.1: shadow_in clobbered the wipe's destination, hlib_debt_open DE (both caught by the verifier)]
 - environment: [local: OverSpec's MCP server: pace with lockstep input (registers set at the control reader's return),
   flicker, soak and captures headless; its keys tool lets go when the debugger stops]
-- hand-rolled: [local: the tape .nxc chain is make_nxc (TAP1 with tape banks, colours line, toggles, build_screen)]
+- hand-rolled: [local: the tape .nxc chain is make_nxc (TAP1, tape banks, colours line, toggles)]
 - scratch: [local: pilot run folder runs/super_tank_simulator/to-test/s2 (1.0) and l2/scripts (1.1)]
 
 ## Stage log
@@ -280,4 +281,4 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
 - 2026-11-30: 1.1 Painted scenery (Layer 2 mirror, panel and strip, pace window and debt, model, unit cases, negative
   controls, OverSpec pace / interrupts / flicker / soak / captures, mock-up check, .nxc, test copy), about 7 h,
   about 350 tool calls, 0 owner messages.
-- 2026-12-01: 1.2, tape start, delivery_tests; 1.5 h.
+- 2026-12-01: 1.2 (tape start), 1.5 h.
