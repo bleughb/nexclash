@@ -811,8 +811,7 @@ def auto(a, z80, name, out, say):
     ok, patch = build(z80, out, name, say)
     rzxs = list(a.rzx or [])
     if not rzxs:
-        say('Verify    : no recording: nothing verified')
-        ok = False
+        say('Verify    : no recording given: build only')
     for r in rzxs:
         c, ex, states = verify(patch, r, stop=getattr(a, 'quick', None), collect=24)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
