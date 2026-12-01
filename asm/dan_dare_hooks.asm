@@ -197,11 +197,32 @@ neg_sh: call shots
         ret
 
 ; ---- 0xAA23 LD IY,0x6200: the figures' bullets, then their dashes as sprites ------------------------------------------
-; JP 1, push 1, push 1, LD A,R 2: read = R(site) + 5. After LD R,A: pop bc, pop af, ld iy (2), push hl, ld hl,nn,
-; ex (sp),hl, jp = 8; the original is at 0xAA27 after 2 (LD IY,nn): set read - 11.
+; The entries are saved first (BOLD): after the pass the dash map follows the original's dash writes in its own entry
+; order. JP 1, push 1, push 1, LD A,R 2: read = R(site) + 5; the copy runs between the read and LD R,A. After LD R,A:
+; pop bc, pop af, ld iy (2), push hl, ld hl,nn, ex (sp),hl, jp = 8; the original is at 0xAA27 after 2: read - 11.
 e_bul:  push af
         push bc
-        RSET 11
+        ld a,r                  ; read = R(site) + 5 (JP, push, push, LD A,R)
+        push af
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        nextreg 0x54,STATE
+        ld hl,BULLETS           ; the ten entries as they are before the pass (for the dash map, after it)
+        ld de,BOLD
+        ld bc,100
+        ldir
+        nextreg 0x54,GAME4
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop af
+        ld b,a
+        sub 11
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
         pop bc
         pop af
         ld iy,BULLETS
@@ -228,19 +249,19 @@ neg_bul:
 ; ---- hide every sprite, then the original instruction(s) --------------------------------------------------------------
 ; JP 1, push 1, push 1, LD A,R 2: read = R(site) + 5; the tail after LD R,A is HIDE_OUT's pops (2) + the emulated
 ; instructions + jp.
-        MACRO HIDE_IN negl
+        MACRO HIDE_IN negl, what
         push af
         push bc
         ld a,r
         push af
         HLIB_SPEED_IN_SP
-negl:   call hidall
+negl:   call what
         HLIB_SPEED_OUT_SP
         pop af
         ENDM
 
 ; 0xB556 LD DE,33 (original to 0xB559: 1 M1). After LD R,A: pop bc, pop af, ld de, jp = 4 -> set read + 1 - 4 - 5.
-e_clr:  HIDE_IN neg_clr
+e_clr:  HIDE_IN neg_clr, hidclr
         ld b,a
         sub 8
         xor b
@@ -253,7 +274,7 @@ e_clr:  HIDE_IN neg_clr
         jp 0xB559
 
 ; 0xB54C LD A,71 / LD DE,193 (original to 0xB551: 2). After LD R,A: pop bc, pop af, ld a, ld de, jp = 5 -> read - 8.
-e_pnl:  HIDE_IN neg_pnl
+e_pnl:  HIDE_IN neg_pnl, hidclr
         ld b,a
         sub 8
         xor b
@@ -267,7 +288,7 @@ e_pnl:  HIDE_IN neg_pnl
         jp 0xB551
 
 ; 0x9D37 XOR A / LD (0xE401),A (original to 0x9D3B: 2). After LD R,A: pop bc, pop af, xor a, ld (nn),a, jp = 5.
-e_fad:  HIDE_IN neg_fad
+e_fad:  HIDE_IN neg_fad, hidall
         ld b,a
         sub 8
         xor b
@@ -319,6 +340,22 @@ hidall: xor a
         inc a
         cp 128
         jr nz,.h
+        ret
+
+; hidclr: every sprite hidden and the dash map emptied (the play-area clear and the panel wipe the dashes). A, F, B, C
+; lost; the state page mapped for the clear only.
+hidclr: call hidall
+        push hl
+        push de
+        nextreg 0x54,STATE
+        ld hl,DMAP
+        ld de,DMAP + 1
+        ld bc,767
+        ld (hl),0
+        ldir
+        nextreg 0x54,GAME4
+        pop de
+        pop hl
         ret
 rom_end:
 
@@ -876,14 +913,64 @@ shape:  and 3
         ret
 
 OLDT:   ds 12
+BOLD:   ds 100              ; the bullets' entries before the pass
 ER:     ds 8
 V_SHS:  db 0,0,0
 V_SHP:  db 0
 
-; bullets: per bullet, its trail positions +3, +4, +5 shown as 8 x 1 dashes where the original has them drawn: the
-; bullet active, the position neither 'not drawn' (bit 6) nor 'ended' (bit 7), the cell map's scenery-in-front bit
-; clear (the original neither draws nor erases there). Ink from +7: 5 cyan, 7 white (the game's random pick).
+; bullets: first the dash map (DMAP, a bit per screen byte) follows the pass in the original's entry order: an entry
+; active before it drew its new head when +3 is a plain x (bits 7-5 clear) in a cell without the map's bit 7, then
+; erased its tail (+6 now = +5 before) when that is a plain or bit-5 x (bits 7-6 clear) without the map's bit 7. A
+; later entry's erase can so wipe an earlier entry's fresh dash, as on the original's screen. Then each entry's trail
+; +3, +4, +5 shows as 8 x 1 dash sprites where the map has a dash. Ink from +7: 5 cyan, 7 white.
 bullets:
+        ld hl,BOLD
+        ld de,BULLETS
+        ld b,10
+bm_k:   push bc
+        push hl
+        push de
+        ld a,(hl)               ; active before the pass?
+        or a
+        jr z,bm_n
+        ex de,hl                ; HL = the entry now, DE = before
+        push hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)               ; the head now
+        and 0xE0
+        jr nz,bm_e
+        ld a,(hl)
+        pop hl
+        push hl
+        call bm_addr            ; HL = the screen byte of x A on the entry's line; Z when the cell's map bit 7 is clear
+        call z,dm_set
+bm_e:   pop hl                  ; the entry now
+        ld a,l
+        add a,6
+        ld l,a
+        ld a,h
+        adc a,0
+        ld h,a                  ; +6
+        ld a,(hl)
+        and 0xC0
+        jr nz,bm_n
+        ld a,(hl)
+        ld bc,-6
+        add hl,bc
+        call bm_addr
+        call z,dm_clr
+bm_n:   pop de
+        pop hl
+        ld bc,10
+        add hl,bc
+        ex de,hl
+        add hl,bc
+        ex de,hl
+        pop bc
+        djnz bm_k
+        ; the sprites
         ld hl,BULLETS
         ld e,SPR_BUL
         ld b,10
@@ -898,55 +985,48 @@ bl_k:   push bc
         inc hl
 bl_j:   ld a,e
         nextreg 0x34,a
-        ld a,(hl)
-        and 0xC0
-        jr nz,bl_hide
         push hl
         push de
         ld a,(hl)
-        and 31
-        ld c,a                  ; x byte
+        and 0xC0
+        jr nz,bl_hid2           ; never drawn there
+        ld a,(hl)
         ld hl,4
         add hl,sp
-        ld a,(hl)
+        ld c,(hl)
         inc hl
         ld h,(hl)
-        ld l,a                  ; the entry
-        inc hl
-        ld a,(hl)               ; +1: the line's L bits
-        or c
-        ld b,a                  ; screen L
-        inc hl
-        ld d,(hl)               ; +2: screen H
-        ld a,l
-        add a,5
-        ld l,a
-        ld a,h
+        ld l,c                  ; the entry
+        push hl
+        call bm_addr            ; HL = the screen byte
+        call dm_test
+        pop bc                  ; BC = the entry
+        jr z,bl_hid2            ; not on the screen (never drawn, or wiped)
+        push hl                 ; the screen byte
+        ld a,c                  ; the ink: entry + 7
+        add a,7
+        ld c,a
+        ld a,b
         adc a,0
-        ld h,a                  ; +7
-        ld a,(hl)
+        ld b,a
+        ld a,(bc)
         and 2
         rrca
         add a,PAT_BUL
         ld e,a                  ; pattern: 44 ink 5, 45 ink 7
-        ld a,d                  ; the cell map: 0x5C + (H >> 3 & 3), L
-        rrca
-        rrca
-        rrca
-        and 3
-        add a,0x5C
-        ld h,a
-        ld l,b
-        bit 7,(hl)
-        jr nz,bl_hid2
-        ld l,c                  ; x = 8 x byte + 32
+        pop hl
+        ld d,h
+        ld b,l                  ; D = screen H, B = screen L
+        ld a,l
+        and 31
+        ld l,a
         ld h,0
         add hl,hl
         add hl,hl
         add hl,hl
         ld a,l
         add a,32
-        nextreg 0x35,a
+        nextreg 0x35,a          ; x = 8 x byte + 32
         ld a,h
         adc a,0
         and 1
@@ -986,7 +1066,6 @@ bl_j:   ld a,e
 bl_hid2:
         pop de
         pop hl
-bl_hide:
         nextreg 0x38,0
 bl_nx:  inc hl
         inc e
@@ -1008,6 +1087,73 @@ bl_n:   pop hl
         jp nz,bl_k
         ret
 
+; bm_addr: A = an x position (bits 0-4), HL = the entry -> HL = its screen byte (L = +1 | x, H = +2); Z when the cell
+; map's bit 7 (scenery in front) is clear. A, F lost; BC, DE kept.
+bm_addr:
+        and 31
+        inc hl
+        or (hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push hl
+        ld a,h
+        rrca
+        rrca
+        rrca
+        and 3
+        add a,0x5C
+        ld h,a
+        bit 7,(hl)
+        pop hl
+        ret
+
+; dm_bit: HL = a screen byte (0x4000-0x57FF) -> HL = its DMAP byte, A = its bit. BC kept.
+; dm_set / dm_clr / dm_test: that bit set / cleared / tested (NZ = a dash). A, F lost; HL kept.
+dm_bit: push bc
+        ld a,l
+        and 7
+        ld b,a
+        ld a,1
+        jr z,.s0
+.s:     rlca
+        djnz .s
+.s0:    ld c,a
+        ld a,h
+        sub 0x40
+        ld h,a
+        srl h                   ; (offset) >> 3
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,h
+        add a,DMAP >> 8
+        ld h,a
+        ld a,c
+        pop bc
+        ret
+dm_set: push hl
+        call dm_bit
+        or (hl)
+        ld (hl),a
+        pop hl
+        ret
+dm_clr: push hl
+        call dm_bit
+        cpl
+        and (hl)
+        ld (hl),a
+        pop hl
+        ret
+dm_test:
+        push hl
+        call dm_bit
+        and (hl)
+        pop hl
+        ret
+
 ; the colour table directory, 3 bytes a type (64): page (from CTP), address in slot 0; DIR2 the mirrored blocks.
 ; Written by the build.
 DIR:    ds 192
@@ -1019,6 +1165,8 @@ MIRB:   ds 64
 DASHPAT:
         ds 256
 SHOTCT: ds 128
+        ALIGN 256
+DMAP:   ds 768              ; a bit per screen byte 0x4000-0x57FF: a bullet's dash is there (as on the original's screen)
 page_end:
 
 ; ---- setup (stub bank, 0xD000; the state page is at 0xE000 here) -----------------------------------------------------
