@@ -24,7 +24,9 @@ RECORD = 'back_to_skool'
 PAGE = 24                       # hook page: MMU slot 1 (bank 12, first half) for the whole game
 STATE_ORG = 0x2A00              # hook state, the layer (0x3000), the hooks: ROM bytes the game never runs (romuse)
 CMP = CMP_R
-TAIL_ADDR = 0x5E95              # the RNG walk never reads 0x5E95-0x5ED6 (games/back_to_skool.md Memory)
+TAIL_ADDR = 0x5E95              # the sprite build's 57 bytes: the RNG walk never reads 0x5E95-0x5ED6 (games/back_to_skool.md)
+PLAIN_TAIL = 0x7F00             # the plain build's 79 bytes: the game's dirty flags, cleared by the new game's init
+                                # (0xF5D3) before anything reads them; no 79-byte run escapes the RNG walk
 LOADING = ('back_to_skool_loading.scr', '67ec6064e5787f49bbf1882da1646854')
 
 
@@ -703,6 +705,14 @@ def event_sites(g):
 NO_COMMIT = ('message box', 'bubble cell', 'bubble text')     # events whose hook marks cells, no commit
 
 
+def mem64(m):
+    """The simulator's 64K as bytes: a 128K replay's paged memory slot by slot (the same bytes, without 65,536 calls)."""
+    slots = getattr(m, 'memory', None)
+    if isinstance(slots, list) and len(slots) == 4 and all(len(x) == 0x4000 for x in slots):
+        return b''.join(bytes(x) for x in slots)
+    return bytes(m)
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50, model=True):
     from . import rzx
     g = patch.g
@@ -751,7 +761,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
         kind = kinds[pc]
         c[kind] += 1
         regs = list(sim.registers)
-        mem = bytes(sim.memory)
+        mem = mem64(sim.memory)
         op = mem[pc]
         stop_at = pc + 3 if op in (0xCD, 0x32) else mem[regs[12]] | mem[regs[12] + 1] << 8
         if collect and len(states) < collect and (c[kind] % 37 == 1 or kind != 'redraw'):
@@ -990,7 +1000,7 @@ def build(z80, out, name, say=print, patch=None):
     from .nextboot import check
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, keep_printer_buffer=True)
+    conv = zt.convert(z80, plain, PLAIN_TAIL, True, quiet=True, keep_printer_buffer=True)
     bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = patch or make_patch(z80)

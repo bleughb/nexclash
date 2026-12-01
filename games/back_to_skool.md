@@ -63,8 +63,10 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
   l2_commit (the Layer 2 ring follows 0x7FFF), the bubble's cells compared with a copy, and every marked cell through
   update_cell. FLASH's every-cell pass is skipped while no cell flashes.
 - Memory: hook page = page 24 at slot 1 (ROM 0x2000-0x29FF kept; state 0x2A00, helpers, the shared layer 0x3000, hooks
-  up to 0x3C93); frame table page 25 (+ the bubble copy), frames 26-33, REF 34-41, the painted school 42-73 (column
-  major, 6 columns a page), Layer 2 74-79. Tail 0x5E95 (the RNG never reads 0x5E95-0x5ED6).
+  up to 0x3C91); frame table page 25, frames 26-33, REF 34-41, the painted school 42-73 (column major, 6 columns a
+  page), Layer 2 74-79. Tails: the sprite build's (57 bytes) at 0x5E95 (the RNG never reads 0x5E95-0x5ED6); the plain
+  build's (79 bytes) at 0x7F00, the dirty flags the new game's init clears before any read (its last 13 bytes at
+  0x5ED7 were read by the RNG at frames 150,775-156,966 of the recording, never written: tailcheck.py).
 
 ## Equivalence
 - RNG: it reads object pixels on the screen (the build's ULA has none) and the hook page (state, layer, hooks where
@@ -85,6 +87,26 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 
 ## Results (2026-12-01)
 (filled at the stamp)
+
+## Hardware checklist (the owner, KS3)
+- From the .nxc menu with nothing changed: the loading picture while patching, the countdown, the demo, his school
+  scrolling in from the right with nobody showing over the black part.
+- A game (any key in the demo): his figures in front of his school as Eric walks; the school follows each column of
+  the scroll with no tear; the panel below stays the original's.
+- A lesson: the blackboard writing appears on his board; a speech bubble and its text scroll; a message box
+  (hit someone in front of a teacher).
+- The boys' school doors opening and closing; a shield hit; the bike taken from the tree.
+- Trainer 6 on: the pistol, three stink bombs and both keys from the start; the fix off: the original game.
+- Speed against the original on the same Next, especially while scrolling and with a long speech bubble.
+
+## His painting as the build shows it
+- Every figure picture from his sheets (shape and colours); graphics 63 and 100 have no pose on either sheet and fall
+  back to the game's own shape in black; neither appears in the recordings.
+- His school is on Layer 2 as painted (no tile limit, so the 512-block count does not apply). Where the game changes a
+  cell the shared layer's rule draws the game's own pixels over it: blackboard writing and the doors in the cell's ink
+  and paper over his painting, bubbles, messages and shields in the Spectrum's colours. The bike he painted at the
+  tree: once the game takes the bike away, only the pixels the game's own bike had are redrawn (in the grass's
+  colour), so the parts of his bike outside the game's bike stay painted.
 
 ## Open
 - Pace: see Results.
