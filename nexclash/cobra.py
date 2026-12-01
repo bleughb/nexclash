@@ -18,6 +18,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 SCRPAGE, ULAPAGE = 26, 10
@@ -56,26 +58,15 @@ SPG, NSP = 36, 6            # store pages 36-41 (banks 18-20), mapped at slot 6 
 STORE_BANKS = (18, 19, 20)
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'cobra.json'), os.path.join(_HERE, 'cobra.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('cobra.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('cobra')
 
 
 def is_cobra(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def class_table(a=1, b=2):

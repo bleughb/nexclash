@@ -18,6 +18,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'seymour'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROM_ORG = 0x386E
@@ -74,12 +76,8 @@ DECISIONS = {'engine': 'seymour', 'start': 'seymour-start.z80 (the loader entry 
              'packaging': 'tape blocks 1-5 as Next pages 32-40; feeder at 0x8000, installer at the final jump'}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile(RECORD)
 
 
 def _md5(b):
@@ -95,8 +93,7 @@ def is_seymour(snap):
         if snap.pc == START_PC and bytes(m[0x8000:0x8003]) == bytes.fromhex('e5dde1') \
                 and bytes(m[0x816F:0x8172]) == bytes.fromhex('2180a9'):
             return True
-        sg = load_profile()['signature']
-        return bytes(m[sg['addr']:sg['addr'] + len(bytes.fromhex(sg['bytes']))]) == bytes.fromhex(sg['bytes'])
+        return enginekit.signature_matches(snap, load_profile(), '128K')
     except (IndexError, KeyError, FileNotFoundError):
         return False
 

@@ -2,10 +2,9 @@
 from collections import Counter, deque
 from functools import lru_cache
 import hashlib
-import json
 from pathlib import Path
 
-from . import coloursheet as cs, recolour as rc
+from . import coloursheet as cs, enginekit, recolour as rc
 from . import hooklib, nextboot, rzx, simpool, z80n, z80tonex as zt
 from . import auf_wiedersehen_monty as monty
 from .build import rom48
@@ -28,13 +27,11 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('moley_christmas')
 
 
 def is_moley_christmas(snap):
-    sig = load_profile()['signature']
-    data = bytes.fromhex(sig['bytes'])
-    return snap.machine == '48K' and bytes(snap.memory[sig['addr']:sig['addr'] + len(data)]) == data
+    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 class Patch:
