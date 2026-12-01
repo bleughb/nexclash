@@ -1,0 +1,168 @@
+{
+ "name": "inferno_nxc_1_2",
+ "order": 301,
+ "game": "Inferno",
+ "doc": "inferno.md",
+ "engine": "inferno",
+ "representative": false,
+ "in_status": false,
+ "reference": "inferno",
+ "verified_json": false,
+ "inputs": {
+  "snapshot": {
+   "name": "inferno.z80",
+   "md5": "338a35ccf625f820c0cd6a2a4175aab2",
+   "path": "inferno/Inferno.z80"
+  },
+  "recordings": [],
+  "files": [
+   {
+    "name": "Inferno.tzx",
+    "md5": "335eec35a526f2044455cb87e8c77206",
+    "path": "inferno/Inferno.tzx"
+   },
+   {
+    "name": "Inferno1_end.z80",
+    "md5": "7412565f9cf0591d4d23a6a754f1f66a",
+    "path": "inferno/Inferno1_end.z80"
+   },
+   {
+    "name": "Inferno2_end.z80",
+    "md5": "2dae8f67e788e69ff4994c89336aecee",
+    "path": "inferno/Inferno2_end.z80"
+   },
+   {
+    "name": "Inferno3_end.z80",
+    "md5": "9bf551479b282bb2a94ee6e3fcec83b9",
+    "path": "inferno/Inferno3_end.z80"
+   },
+   {
+    "name": "Inferno4_end.z80",
+    "md5": "7ac664474ac34e1b122fe212a9943eb7",
+    "path": "inferno/Inferno4_end.z80"
+   },
+   {
+    "name": "Inferno5_end.z80",
+    "md5": "e58c45248ec15d695a54e8002c671086",
+    "path": "inferno/Inferno5_end.z80"
+   },
+   {
+    "name": "Inferno6_end.z80",
+    "md5": "2ae7f741faa0c8f101e9e8da83675e17",
+    "path": "inferno/Inferno6_end.z80"
+   },
+   {
+    "name": "inferno_en.json",
+    "md5": "8b5ad8c379ac49886cccecd72d43cc48",
+    "path": "inferno/english/inferno_en.json"
+   },
+   {
+    "name": "level0a.png",
+    "md5": "35e71d0db7a16ee8b4b5eb4bc7494a0a",
+    "path": "inferno/english/screens/level0a.png"
+   },
+   {
+    "name": "level1a.png",
+    "md5": "a8e5073fb5f5a57976ff83cc3956a704",
+    "path": "inferno/english/screens/level1a.png"
+   },
+   {
+    "name": "level2a.png",
+    "md5": "0afbe69e5148a8a71a9046a56da0dda6",
+    "path": "inferno/english/screens/level2a.png"
+   },
+   {
+    "name": "level3a.png",
+    "md5": "d06859c36543007de0d8ef70be19fc02",
+    "path": "inferno/english/screens/level3a.png"
+   },
+   {
+    "name": "level4a.png",
+    "md5": "fe211bc777f59fc1a7d777f32dfab498",
+    "path": "inferno/english/screens/level4a.png"
+   },
+   {
+    "name": "level5a.png",
+    "md5": "759cc03b4d45790bb41cc19ba55ba9f7",
+    "path": "inferno/english/screens/level5a.png"
+   },
+   {
+    "name": "inferno_loading.scr",
+    "md5": "b0e868629d478638ef4cfcc7c6fcc094",
+    "path": "inferno/inferno_loading.scr"
+   }
+  ]
+ },
+ "modules": [
+  "inferno",
+  "dma"
+ ],
+ "own_modules": [
+  "inferno"
+ ],
+ "data": [
+  "docs/profiles/inferno.json",
+  "asm/inferno_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_dma.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "cmd": "copier-window-build",
+  "args": [
+   "--copier-window-build",
+   ".",
+   "--cw-full",
+   "--cw-driver",
+   "--cw-english",
+   "english/inferno_en.json"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": null,
+ "outputs": {
+  "english": {
+   "file": "english/Inferno_full_game.nex",
+   "md5": "c7ed3328f2caf49291329f82671f34a9"
+  },
+  "czech": {
+   "file": "czech/Inferno_full_game.nex",
+   "md5": "9aec889372bf8133e430f21e608882f5"
+  }
+ },
+ "repro": [],
+ "excluded": "selftest cannot rebuild this path (the Inferno copier-window build is its own command, not auto or convert), and main no longer produces these bytes: since 364502d8 the builds differ by 21 bytes (en_level), to be published as patch 1.3. The 1.2 bytes rebuild at tree c195c961 and every commit up to 364502d8^.",
+ "status": {
+  "title": "Inferno 1.2 (published patch)",
+  "engine_col": "inferno hybrid (inferno.md)",
+  "build": "Published as .nxc 1.2: patches/Inferno (1993)(Proxima Software)/Inferno (1993)(Proxima Software).nxc in jattree/nxc, 102,154 bytes, MD5 20405fe6209c1c77edac7b7578d44bcb, first added 2026-11-24 (102,103 bytes, MD5 85e686ca679a3d4f322a7ef68a6dab92), header text updated 2026-11-27. The patch names no nexclash commit; its English NEX (nex_md5 a5a54fdfee3cad226cf3de1a0b463ac2, 695,552 bytes) is the English build MD5 c7ed3328f2caf49291329f82671f34a9 with the 6,912-byte title picture inserted after the header (header byte 10 = 2) and the cheats off. Czech build MD5 9aec889372bf8133e430f21e608882f5. Both rebuild byte for byte (checked 2026-12-01) at tree c195c961 and every commit up to 364502d8^; main gives different bytes since 364502d8 (21 bytes, en_level), which are in no published patch (to be published as 1.3). Build: python -m nexclash.inferno --copier-window-build <reference folder> --cw-full --cw-driver [--cw-english english/inferno_en.json] --out DIR (run with the reference folder as the working directory and '.' as its path). The title picture is not in this repository: specnext reference/inferno/inferno_loading.scr (MD5 b0e868629d478638ef4cfcc7c6fcc094; specnext pull request awaiting merge). No packaging script (title picture insertion, toggles, patch make) exists in the repositories.",
+  "software": "At the time of 1.2: JNext 1.2.0 headless 2026-11-23/24 (level ends 1-5 reach the next level, level 6 the ending, English debriefs and credits, Kempston, pilot SAVE and LOAD, cheats bytes); copier-window gate 0 failures, doccheck and learncheck PASS (c195c961); the patch with the tape gives the English build and each set byte for byte (patch text). Not covered (patch text): a full playthrough, the shop, SD saves over a power-off, Infinite ammo in play, pace.",
+  "hardware": "Played by the owner on a Kickstarter 3 Next (System/Next 26.11a) on 2026-11-27: good. No further hardware result is counted.",
+  "next": "Publish the 21-byte fix of 364502d8 as patch 1.3; put the packaging steps in a repository.",
+  "evidence": {
+   "functional": {
+    "level": "assembled",
+    "scope": "copier-window gate, 0 failures, at c195c961 (existing record: 1,855 states); the English and Czech builds rebuilt byte for byte 2026-12-01"
+   },
+   "integration": {
+    "level": "host",
+    "scope": "JNext 1.2.0 headless 2026-11-23/24: level ends 1-5, ending, SAVE/LOAD, Kempston, cheats bytes"
+   },
+   "timing": {
+    "level": "assembled",
+    "scope": "OUT and 9907 timing in the simulator gate; no measurement on hardware"
+   },
+   "display": {
+    "level": "not assessed",
+    "scope": ""
+   },
+   "hardware": {
+    "level": "played on hardware",
+    "scope": "owner's Kickstarter 3 Next, System/Next 26.11a, 2026-11-27, Inferno 1.2: played, good; levels not enumerated"
+   }
+  }
+ },
+ "checks": []
+}
