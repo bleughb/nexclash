@@ -1124,6 +1124,400 @@ def title_state(z80):
     return TITLE_SITE[0], bytes(mem), tuple(regs), b''
 
 
+# ----------------------------------------------------------------------------------------------- the tape start
+# The owner's three layers (2026-12-01; docs/NXC_PATCHES.md 2): TAP1 is applied with the fix on and off, SIT1 only with
+# it on. The start (gauntlet_start.z80: the front end loaded, the main game not yet) gets our own hand-over and level
+# loader at 0x5D00, so the fix off takes the main game from pages 52-56 and every level from pages 40-51 (the tape's
+# bytes, which TAP1 puts there) with no tape, as the build's e_main and e_load do.
+
+START_MD5 = '596acf039452f18c2b052671886279bf'     # gauntlet_start.z80 (inputs.snapshot)
+CODE, CODE_END = 0x5D00, 0x5F00     # BASIC's spare memory (TAIL_ADDR): no recording reads or writes 0x5CFC-0x5EFF
+HAND_SITE = TITLE_SITE[0]           # 0xFF12 LD HL,0, after the front end returns: JP HAND
+PROMPT = (0x9206, 0x9221)           # after the level loader's CALL 0xB4FF (the clear): JP over its "start the tape"
+KEY_WAIT = (0x8A08, 0x8B8E)         # that prompt's message and its key wait (also the rewind prompt's message)
+TAPE_BANKS = tuple(range(LPAGE // 2, MPAGE // 2 + 3))   # 20-28: the level blocks (pages 40-51), the main game (52-56)
+
+
+def _asm(org, items):
+    """items at org: bytes, 'label:', ('w', label) its address, ('jr', opcode, label). -> (bytes, {label: address})"""
+    labels = {}
+    for final in (False, True):
+        out = bytearray()
+        for it in items:
+            if isinstance(it, str):
+                labels[it[:-1]] = org + len(out)
+            elif it[0] == 'w':
+                out += (labels[it[1]] if final else 0).to_bytes(2, 'little')
+            elif it[0] == 'jr':
+                d = labels[it[2]] - (org + len(out) + 2) if final else 0
+                if not -128 <= d < 128:
+                    raise ValueError('jr to %s out of range' % it[2])
+                out += bytes((it[1], d & 255))
+            else:
+                out += it
+    return bytes(out), labels
+
+
+def site_spans(extra=()):
+    """[(address, length)] of the main game's bytes a build changes (SITES_ORIG, SHOT_SITES, TAPE_SITES, REWIND) and
+    extra's, joined where fewer than nxc.MIN_RUN bytes apart: a TAP1 copy needs that many matching bytes in a row, so with
+    the fix off any byte of a span may be missing from pages 53-56 (Gauntlet 1.5 leaves 52 out)."""
+    from .nxc import MIN_RUN
+    s = sorted([(a, len(v[0]) // 2) for a, v in list(SITES_ORIG.items()) + list(SHOT_SITES.items()) + list(TAPE_SITES.items())]
+               + [(REWIND[0], len(REWIND[1]) // 2)] + list(extra))
+    out = []
+    for a, n in s:
+        if out and a - sum(out[-1]) < MIN_RUN:
+            out[-1] = (out[-1][0], max(sum(out[-1]), a + n) - out[-1][0])
+        else:
+            out.append((a, n))
+    return out
+
+
+def _blkt(blocks):
+    """(page, offset, length) of each level block as the build packs them from LPAGE (Patch: BLKT, lpages)."""
+    out, at = [], 0
+    for b in blocks:
+        out.append((LPAGE + at // 8192, at % 8192, len(b)))
+        at += len(b)
+    return out
+
+
+def _mtab(main):
+    """(page, offset, destination, length) of the two main blocks as the build places them from MPAGE (Patch: MAINT)."""
+    m81, m82 = main
+    return [(MPAGE, 0, B81_AT, len(m81))] + [(MPAGE + 1 + k // 8192, 0, MAIN_AT + k, min(8192, len(m82) - k))
+                                             for k in range(0, len(m82), 8192)]
+
+
+def start_code(main, blocks, fills=True):
+    """Our own hand-over and level loader at CODE (hook code; of the game only the tape's bytes of site_spans, which
+    TAP1 may leave out with the fix off) -> (bytes, {label: address}).
+    HAND (JP from 0xFF12, as the build's e_main): DI; each MTAB piece (page, offset, destination, length) copied with
+    MMU slot 0 on its page (block 0x81 to 0x73DA from page 52, the main game to 0x8400 from pages 53-56); slot 0 back on
+    the ROM; FTAB (address, length, bytes; length 0 ends): over each span the tape's bytes with our sites in them
+    (0x9206 JP 0x9221 past the "start the tape" prompt, 0x9247 CALL T_LOAD, 0xB494 RET for the rewind prompt);
+    JP 0x8400. fills False: an FTAB with nothing in it (a negative control).
+    T_LOAD (CALL at 0x9247 in place of the ROM's LD-BYTES, as the build's e_load): on its own stack, the flag asked for
+    (A') 0x80 picks block 0, any other the next block, back to block 1 after the last; BLKT (page, offset, length);
+    slots 0-1 on the page and the next, the block to 0xC000, both slots back on the ROM; IX = DE = the end; HL the
+    source's end where the build's window at 0x4000 has it; A, F as on entry; A', F' as the build leaves them."""
+    m81, m82 = main
+    mtab = b''.join(bytes((p,)) + o.to_bytes(2, 'little') + d.to_bytes(2, 'little') + n.to_bytes(2, 'little')
+                    for p, o, d, n in _mtab(main)) + b'\0'
+    blkt = b''.join(bytes((p,)) + o.to_bytes(2, 'little') + n.to_bytes(2, 'little') for p, o, n in _blkt(blocks))
+
+    def items(ftab):
+        return [b'\xF3\xDD\x21', ('w', 'MTAB'),
+                'hl:', b'\xDD\x7E\x00\xB7', ('jr', 0x28, 'hf'), b'\xED\x92\x50',
+                b'\xDD\x6E\x01\xDD\x66\x02\xDD\x5E\x03\xDD\x56\x04\xDD\x4E\x05\xDD\x46\x06\xED\xB0',
+                b'\x11\x07\x00\xDD\x19', ('jr', 0x18, 'hl'),
+                'hf:', b'\xED\x91\x50\xFF\x21', ('w', 'FTAB'),
+                'hg:', b'\x5E\x23\x56\x23\x4E\x23\x06\x00\x79\xB7', ('jr', 0x28, 'hj'), b'\xED\xB0', ('jr', 0x18, 'hg'),
+                'hj:', b'\xC3' + MAIN_AT.to_bytes(2, 'little'),
+                'T_LOAD:', b'\xED\x73', ('w', 'V_SP'), b'\x31' + CODE_END.to_bytes(2, 'little'),
+                b'\x08\xFE\x80\x3E\x00', ('jr', 0x28, 'first'),
+                b'\x3A', ('w', 'V_BLKN'), b'\x3C\xFE' + bytes((NBLK,)), ('jr', 0x38, 'first'), b'\x3E\x01',
+                'first:', b'\x32', ('w', 'V_BLKN'), b'\x6F\x26\x00\x54\x5D\x29\x29\x19\x11', ('w', 'BLKT'), b'\x19',
+                b'\x7E\xED\x92\x50\x3C\xED\x92\x51\x23\x5E\x23\x56\x23\x4E\x23\x46\xEB\x11\x00\xC0\xED\xB0',
+                b'\xED\x91\x50\xFF\xED\x91\x51\xFF\xD5\xDD\xE1\xF5\x7C\xC6\x40\x67\xF1\x08\xED\x7B', ('w', 'V_SP'), b'\xC9',
+                'V_SP:', b'\0\0', 'V_BLKN:', b'\0', 'MTAB:', mtab, 'BLKT:', blkt, 'FTAB:', ftab]
+
+    def ftab_of(t_load):
+        img = bytearray(m82)
+        ours = our_sites(t_load)
+        for a, new in ours:
+            img[a - MAIN_AT:a - MAIN_AT + len(new)] = new
+        out = b''
+        for a, n in site_spans((a, len(new)) for a, new in ours):
+            out += a.to_bytes(2, 'little') + bytes((n,)) + bytes(img[a - MAIN_AT:a - MAIN_AT + n])
+        return (out if fills else b'') + b'\0\0\0'
+    _, labels = _asm(CODE, items(ftab_of(0)))
+    code, labels = _asm(CODE, items(ftab_of(labels['T_LOAD'])))
+    if CODE + len(code) > CODE_END - 16:
+        raise ValueError('the tape start\'s code runs into its stack')
+    return code, labels
+
+
+def our_sites(t_load):
+    """[(address, bytes)] our hand-over writes into the main game."""
+    return [(PROMPT[0], b'\xC3' + PROMPT[1].to_bytes(2, 'little')), (LOAD, b'\xCD' + t_load.to_bytes(2, 'little')),
+            (REWIND[0], b'\xC9')]
+
+
+def _start_with(raw, edits):
+    """A start (.z80 bytes) with [(bank, offset, bytes)] written, as nxc writes a start."""
+    from . import nxc
+    banks = {b: bytearray(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+    for b, o, new in edits:
+        banks[b][o:o + len(new)] = new
+    return nxc.start_snapshot(nxc.start_header(bytes(raw)), {b: bytes(v) for b, v in banks.items()})
+
+
+def _start_banks(raw):
+    from . import nxc
+    return {b: bytes(v) for b, v in nxc.snapshot_of(bytes(raw), nxc.KIND_Z80).banks.items()}
+
+
+def _tape(tapes):
+    """(main blocks, level blocks) of the two sides (tape_sets)."""
+    from . import tapeset
+    ts, _ = tapeset.load([str(t) for t in tapes], tape_sets())
+    main = main_blocks(ts)
+    if not main:
+        raise ValueError('Gauntlet: the tape start needs both sides of the tape')
+    return main, level_blocks(ts)
+
+
+def tape_start(start, tapes, path=None):
+    """The tape route's start: gauntlet_start.z80 with JP HAND at 0xFF12 and start_code at 0x5D00, so the fix off plays
+    every level with no tape. The builds keep their own bytes there (SIT1, the fix on). -> bytes."""
+    raw = start if isinstance(start, (bytes, bytearray)) else open(start, 'rb').read()
+    if hashlib.md5(raw).hexdigest() != START_MD5:
+        raise ValueError('expected the Gauntlet start snapshot gauntlet_start.z80 (MD5 %s)' % START_MD5)
+    main, blocks = _tape(tapes)
+    code, labels = start_code(main, blocks)
+    bk = _start_banks(raw)
+    if bk[0][HAND_SITE - 0xC000:HAND_SITE - 0xC000 + 3] != bytes.fromhex(TITLE_SITE[1]):
+        raise ValueError('Gauntlet start: unexpected bytes at 0x%04X' % HAND_SITE)
+    out = _start_with(raw, [(5, CODE - 0x4000, code), (0, HAND_SITE - 0xC000, b'\xC3' + CODE.to_bytes(2, 'little'))])
+    if path:
+        with open(path, 'wb') as f:
+            f.write(out)
+    return out
+
+
+def tape_pages(main, blocks, holes=True):
+    """{page: 8K} TAP1 puts in the tape banks with the fix off: the level blocks from LPAGE, the main blocks from MPAGE;
+    holes: every byte of site_spans zero, the most TAP1 can leave out there."""
+    blob = b''.join(blocks)
+    pages = {LPAGE + i // 8192: blob[i:i + 8192].ljust(8192, b'\0') for i in range(0, len(blob), 8192)}
+    img = bytearray(main[1])
+    if holes:
+        for a, n in site_spans():
+            img[a - MAIN_AT:a - MAIN_AT + n] = bytes(n)
+    pages[MPAGE] = main[0].ljust(8192, b'\0')
+    for k in range(0, len(img), 8192):
+        pages[MPAGE + 1 + k // 8192] = bytes(img[k:k + 8192]).ljust(8192, b'\0')
+    return pages
+
+
+class _Wait(Exception):
+    pass
+
+
+class _Mem(object):
+    """The Next as a CPU sees it: 8K pages through MMU slots; a slot holding $FF reads rom (16K)."""
+
+    def __init__(self, pages, rom, mmu):
+        self.pages = {p: bytearray(v) for p, v in pages.items()}
+        self.rom, self.mmu = rom, list(mmu)
+
+    def nextreg(self, reg, v):
+        if 0x50 <= reg <= 0x57:
+            self.mmu[reg - 0x50] = v
+
+    def __getitem__(self, a):
+        m = self.mmu[a >> 13]
+        return self.rom[a] if m == 0xFF else self.pages.setdefault(m, bytearray(8192))[a & 0x1FFF]
+
+    def __setitem__(self, a, v):
+        m = self.mmu[a >> 13]
+        if m == 0xFF:
+            raise _Wait('write to ROM at %04X' % a)
+        self.pages.setdefault(m, bytearray(8192))[a & 0x1FFF] = v
+
+    def __len__(self):
+        return 65536
+
+    def flat(self):
+        return bytes(self[a] for a in range(0x4000, 0x10000))
+
+
+GAME_MMU = (0xFF, 0xFF, 10, 11, 4, 5, 0, 1)     # 0x8000 bank 2, 0xC000 bank 0 (7FFD 0xD0)
+
+
+def _pages_of(banks):
+    out = {}
+    for b, d in banks.items():
+        out[2 * b], out[2 * b + 1] = d[:8192], d[8192:16384]
+    return out
+
+
+def _run(m, pc, stop, regs=None, sp=None, rom=None, waits=(), limit=3_000_000):
+    """Run from pc until PC is stop (and SP sp). rom None (the fix off): a PC in the ROM is a tape wait, as is any PC of
+    waits. -> the registers."""
+    from skoolkit.simutils import PC, SP
+    from . import z80n
+    sim = _rw()(m, {})              # writes below 0x4000 kept: a page in slot 0 or 1 (a write to the ROM is a _Wait)
+    R = sim.registers
+    for k, v in (regs or {}).items():
+        R[k] = v
+    R[PC] = pc
+    z80n.install(sim, m.nextreg)
+    ops = sim.opcodes
+    n = 0
+    while not (R[PC] == stop and (sp is None or R[SP] == sp)):
+        p = R[PC]
+        if p in waits or (rom is None and p < 0x4000 and m.mmu[p >> 13] == 0xFF):
+            raise _Wait('waits at 0x%04X' % p)
+        ops[m[p]]()
+        n += 1
+        if n > limit:
+            raise _Wait('no end in %d instructions (PC 0x%04X)' % (limit, R[PC]))
+    return list(R)
+
+
+def _build_side(build):
+    """(alt ROM image, pages) of the build's .nex: its own e_main and e_load run on them."""
+    from . import nxc
+    with open(build, 'rb') as f:
+        nb = nxc.nex_banks(f.read())
+    img = bytearray(16384)
+    img[0x2000:] = nb[ALT_PAGE // 2][:8192]
+    return bytes(img), _pages_of({b: bytes(v) for b, v in nb.items()})
+
+
+LOAD_ORDER = [(0x80, 0)] + [(0xC0, n) for n in range(1, NBLK)] + [(0xC0, 1), (0xC0, 2), (0x80, 0), (0xC0, 1)]
+
+
+def delivery_tests(start, tapes, neg=True, build=None, pages=None):
+    """docs/ENGINE_CONTRACT.md delivery_tests: start + TAP1 alone (no SIT1, no alt ROM: the fix off) plays every level
+    with no tape. start: the tape start (.z80 path or bytes); tapes: [side A, side B]; pages: {page: 8K} of the tape
+    banks with the fix off (default tape_pages: the tape's bytes, every byte of site_spans left out); build: the
+    painted build's .nex, whose own e_main and e_load then run the same cases for comparison.
+    Hand-over: from 0xFF12 (the title snapshot's SP, interrupts on) to 0x8400 with no tape: block 0x81 at 0x73DA, the
+    main game at 0x8400 the tape's but for our three sites, nothing else written, interrupts off, the MMU as before; with
+    build, the loaded bytes equal the build's but for both sets of sites. Prompt: 0x9203 reaches 0x9221 with no key wait.
+    Rewind: 0xB494 returns. Level loads: from 0x9221 (the flag at IY+0x4E) to 0x924A, in LOAD_ORDER (block 0, each
+    next, round to block 1, 0x80 to block 0 again): the block at 0xC000, the rest of 0x4000-0xFFFF as before (our
+    0x5D00-0x5EFF and the stack apart), the MMU as before; with build, every register but R (and T) and those bytes equal
+    the build's. Negative controls: the original start waits for the tape; the original 0x9206 waits for a key and
+    0xB494 shows the rewind prompt; FTAB empty keeps the holes; BLKT a page off loads the wrong bytes. -> Counter"""
+    from skoolkit.simutils import A, F, SP, IFF
+    IY = {10: 0x84, 11: 0x7F}         # the game's IY (0xBDED: LD IY,0x847F)
+    raw = start if isinstance(start, (bytes, bytearray)) else open(start, 'rb').read()
+    main, blocks = _tape(tapes)
+    tp = pages if pages is not None else tape_pages(main, blocks)
+    code, labels = start_code(main, blocks)
+    image = bytearray(main[1])
+    for a, new in our_sites(labels['T_LOAD']):
+        image[a - MAIN_AT:a - MAIN_AT + len(new)] = new
+    c = collections.Counter()
+    bside = _build_side(build) if build else None
+
+    def mem_of(raw_start, rom_pages=None):
+        p = _pages_of(_start_banks(raw_start))
+        p.update(tp if rom_pages is None else rom_pages)
+        return _Mem(p, bytes(16384), GAME_MMU)
+
+    def hand(raw_start):            # -> (memory, list of differences) or (None, None): a tape wait
+        m = mem_of(raw_start)
+        before = m.flat()
+        try:
+            R = _run(m, HAND_SITE, MAIN_AT, {SP: 0x5BFE, IFF: 1})
+        except _Wait:
+            return None, None
+        exp = bytearray(before)
+        exp[B81_AT - 0x4000:B81_AT - 0x4000 + len(main[0])] = main[0]
+        exp[MAIN_AT - 0x4000:MAIN_AT - 0x4000 + len(image)] = image
+        after = m.flat()
+        bad = ['RAM %04X' % (0x4000 + i) for i in range(len(exp)) if after[i] != exp[i]][:1]
+        if R[IFF] or m.mmu != list(GAME_MMU):
+            bad.append('interrupts / MMU')
+        if bside:
+            mb = _Mem(dict(bside[1]), bside[0], GAME_MMU)
+            _run(mb, HAND_SITE, MAIN_AT, {SP: 0x5BFE, IFF: 1}, rom=bside[0])
+            skip = set()
+            for a, n in site_spans((a, len(new)) for a, new in our_sites(labels['T_LOAD'])):
+                skip.update(range(a, a + n))
+            fb = mb.flat()
+            loaded = list(range(B81_AT, B81_AT + len(main[0]))) + list(range(MAIN_AT, MAIN_AT + len(image)))
+            if any(after[a - 0x4000] != fb[a - 0x4000] for a in loaded if a not in skip) or mb.mmu != m.mmu or R[IFF] != 0:
+                bad.append('against the build\'s e_main')
+            return (m, mb), bad
+        return (m, None), bad
+
+    ms, d = hand(raw)
+    c['hand-over: the main game from pages %d-%d, no tape (RAM, interrupts, MMU%s)' % (
+        MPAGE, MPAGE + 4, '; = the build\'s e_main' if bside else '') if d == []
+      else 'hand-over %s!' % ('waits for the tape' if d is None else d[:3])] += 1
+    if d is None:
+        return c
+    m, mb = ms
+    after = m.flat()
+
+    def prompt(mem):                # 0x9203 -> 0x9221 with no key wait?
+        mm = _Mem(mem.pages, mem.rom, mem.mmu)
+        try:
+            _run(mm, 0x9203, PROMPT[1], dict(IY) | {SP: 0xFFF0}, waits=KEY_WAIT)
+            return True
+        except _Wait:
+            return False
+
+    def rewind(mem):
+        mm = _Mem(mem.pages, mem.rom, mem.mmu)
+        mm[0xFFEE], mm[0xFFEF] = 0x00, 0xB0
+        try:
+            _run(mm, REWIND[0], 0xB000, {SP: 0xFFEE}, sp=0xFFF0, waits=KEY_WAIT)
+            return True
+        except _Wait:
+            return False
+    c['prompt: 0x9203 reaches 0x9221 with no key wait' if prompt(m) else 'prompt: 0x9203 waits for a key!'] += 1
+    c['rewind: 0xB494 returns with no prompt' if rewind(m) else 'rewind: 0xB494 shows the prompt!'] += 1
+
+    def loads(mm, mbb, blkt_off=0):     # -> list of differences over LOAD_ORDER
+        bad = []
+        sp = 0xFFF0
+        for flag, n in LOAD_ORDER:
+            pre = mm.flat()
+            mm[0x847F + 0x4E] = flag
+            regs = dict(IY) | {SP: sp, 8: 0x12, 9: 0x34, A: 0x5A, F: 0x41, IFF: 0}
+            try:
+                R = _run(mm, PROMPT[1], LOADED, regs, sp=sp)
+            except _Wait as e:
+                return ['block %d waits (%s)' % (n, e)]
+            b = blocks[n]
+            exp = bytearray(pre)
+            exp[0xC000 - 0x4000:0xD011 - 0x4000] = bytes(0xD011 - 0xC000)    # 0x9222: the game clears 0xC000-0xD010
+            exp[0xC000 - 0x4000:0xC000 - 0x4000 + len(b)] = b
+            exp[0x847F + 0x4E - 0x4000] = flag
+            got = mm.flat()
+            ours = range(CODE - 0x4000, CODE_END - 0x4000)
+            stack = range(sp - 16 - 0x4000, sp - 0x4000)
+            if any(got[i] != exp[i] for i in range(len(exp)) if i not in ours and i not in stack) or mm.mmu != list(GAME_MMU):
+                bad.append('block %d (flag %02X)' % (n, flag))
+            if mbb is not None:
+                mbb[0x847F + 0x4E] = flag
+                Rb = _run(mbb, PROMPT[1], LOADED, regs, sp=sp, rom=bside[0])
+                gb = mbb.flat()
+                if [v for i, v in enumerate(R) if i not in (15, 25)] != [v for i, v in enumerate(Rb) if i not in (15, 25)] \
+                        or gb[0xC000 - 0x4000:0xD011 - 0x4000] != got[0xC000 - 0x4000:0xD011 - 0x4000] or mbb.mmu != mm.mmu:
+                    bad.append('block %d against the build\'s e_load' % n)
+        return bad
+    d = loads(_Mem(m.pages, m.rom, m.mmu), _Mem(mb.pages, mb.rom, mb.mmu) if mb else None)
+    c['delivery: %d level loads (%d blocks from pages %d-%d, round again after the last), no tape (RAM, MMU%s)' % (
+        len(LOAD_ORDER), NBLK, LPAGE, LPAGE + 11, '; registers = the build\'s e_load' if bside else '') if not d
+      else 'delivery: %s!' % d[:3]] += 1
+    if neg:
+        c['negative: the original start waits for the tape' if hand(_start_with(raw, [(0, HAND_SITE - 0xC000, bytes.fromhex(TITLE_SITE[1]))]))[1] is None
+          else 'negative: the original start loaded the game!'] += 1
+        empty, _ = start_code(main, blocks, fills=False)
+        _, d2 = hand(_start_with(raw, [(5, CODE - 0x4000, empty)]))
+        c['negative: FTAB empty keeps the holes' if d2 else 'negative: FTAB empty matched!'] += 1
+        orig = _Mem(m.pages, m.rom, m.mmu)
+        for a in (PROMPT[0], REWIND[0]):
+            for i in range(4):
+                orig[a + i] = main[1][a - MAIN_AT + i]
+        c['negative: the original 0x9206 waits for a key' if not prompt(orig) else 'negative: the original 0x9206 matched!'] += 1
+        c['negative: the original 0xB494 shows the rewind prompt' if not rewind(orig) else 'negative: the original 0xB494 matched!'] += 1
+        off = _Mem(m.pages, m.rom, m.mmu)
+        for i in range(NBLK):
+            off[labels['BLKT'] + 5 * i] += 1
+        c['negative: BLKT a page off loads other bytes' if loads(off, None) else 'negative: BLKT a page off matched!'] += 1
+    return c
+
+
 def _code_patch(patch, sym, new):
     rc = bytearray(patch.rom_code)
     a = patch.syms[sym] - ROM_ORG
@@ -1200,6 +1594,15 @@ def auto(a, z80, name, out, say):
         ok = ok and not bad
         say('%-10s: %s  %s  boot %s%s' % (label, os.path.basename(nex), md5(nex), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200],
                                          '' if label == 'Sprites' else '  (the game at 28 MHz, every update %d frames after the last)' % STEADY))
+    if patch.title and hashlib.md5(open(z80, 'rb').read()).hexdigest() == START_MD5:
+        ts = os.path.join(out, name + '_tape_start.z80')        # the NXC's start (TAP1): our hand-over and level loader
+        tape_start(z80, list(a.tape), ts)
+        dl = delivery_tests(ts, list(a.tape), build=os.path.join(out, name + '_sprites.nex'))
+        ok = ok and not any(k.endswith('!') for k in dl)
+        say('Tape start: %s  %s  (hand-over and level loader at 0x%04X)' % (os.path.basename(ts), md5(ts), CODE))
+        say('Delivery  : %s' % dict(dl))
+        with open(os.path.join(out, name + '_tape_outputs.json'), 'w', newline='\n') as f:
+            f.write(json.dumps({'tape': {'start': os.path.basename(ts), 'tape_banks': list(TAPE_BANKS)}}, indent=1) + '\n')
     states = []
     quick = getattr(a, 'quick', None)
     for r in list(getattr(a, 'rzx', None) or []):
@@ -1258,3 +1661,104 @@ def auto(a, z80, name, out, say):
                                                                  '' if not missed else '; NOT detected: ' + ', '.join(missed)))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+PATCH_VERSION = '1.6'
+TAPE_NAMES = ('Gauntlet (1986)(US Gold)(Side A).tzx', 'Gauntlet (1986)(US Gold)(Side B).tzx')
+NXC_CHANGE = ('1.6: with the painted graphics off the game still plays with no tape: the start holds our own hand-over and '
+              'level loader, which take the main game and every level from memory and skip the "start the tape" and '
+              '"rewind" prompts, as the painted build does')
+
+
+def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
+    """GAME.nxc 1.6 from the two tape sides: the start is tape_start (our hand-over and level loader; TAP1, applied with
+    the fix on and off), the level and main blocks in banks 20-28 as before, the published patch's own builds (its base
+    and its "Steady speed" toggle, rebuilt from it) as the builds, its trainers, ROM1 and INF1/PRF1 text carried
+    (version, nex_md5 and the new changes line apart). Checked: both builds rebuild exactly; the fix off writes the tape
+    start, and delivery_tests passes on the pages it puts in the tape banks against the base build's own hooks; the
+    trainers' POKEs miss every span the hand-over writes. -> (path, checks)."""
+    from . import nxc, nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    tapes = [os.path.join(ref_dir, n) for n in TAPE_NAMES]
+    datas = [open(t, 'rb').read() for t in tapes]
+    game = nxc.FileSet(datas, [nxc.kind_of_name(t) for t in tapes])
+    pub = open(published, 'rb').read()
+    os.makedirs(build_dir, exist_ok=True)
+    nb = {'base': os.path.join(build_dir, 'gauntlet_nxc_base.nex'), 'steady': os.path.join(build_dir, 'gauntlet_nxc_steady.nex')}
+    for o, tg in (('base', []), ('steady', ['Steady speed'])):
+        with open(nb[o], 'wb') as f:
+            f.write(nxc.apply(pub, game=game, toggles=tg))
+    inf = nxc.text_fields(pub, b'INF1')
+    checks = ['builds: the published %s\'s own' % inf.get('version')]
+    ts = os.path.join(build_dir, 'gauntlet_tape_start.z80')
+    tape_start(os.path.join(ref_dir, 'gauntlet_start.z80'), tapes, ts)
+    proof = dict(nxc.text_fields(pub, b'PRF1'))
+    trainers = [nxc.trn1(name, pokes) for _, name, pokes in nxc.trainers(pub)]
+    info = {k: v for k, v in inf.items() if k not in ('version', 'nex_md5', 'changes')}
+    base_md5 = hashlib.md5(open(nb['base'], 'rb').read()).hexdigest()
+    info.update(version=PATCH_VERSION, nex_md5=base_md5, changes=NXC_CHANGE + nxc.CHANGE_SEP + inf.get('changes', ''))
+    if patch_by:
+        info['patch_by'] = patch_by
+    summary = {}
+    rom = dict(nxc.blocks(pub)[1])[b'ROM1'][0]
+    f, _ = nxc.make(tapes, nb['base'], dict(file=list(TAPE_NAMES), title='Gauntlet'), info, rom=rom, proof=proof,
+                    trainer_blocks=trainers, toggles={'Steady speed': (nb['steady'], False)}, rules=None,
+                    start=ts, tape_banks=list(TAPE_BANKS), tape_summary=summary)
+    for k, v in inf.items():                             # INF1 fields make does not take, in the published order
+        if k not in ('version', 'nex_md5', 'changes') and nxc.text_fields(f, b'INF1').get(k) != info.get(k, v):
+            f = nxc.set_field(f, game, k, info.get(k, v))
+    if nxc.text_fields(f, b'INF1').get('changes') != info['changes']:
+        f = nxc.set_field(f, game, 'changes', info['changes'])
+    for k in ('version', 'nex_md5', 'changes'):
+        if nxc.text_fields(f, b'INF1').get(k) != info[k]:
+            raise ValueError('INF1 %s not as made' % k)
+    if nxc.help_texts(f) != nxc.help_texts(pub) or nxc.trainers(f) != nxc.trainers(pub):
+        raise ValueError('help or trainers differ from the published patch')
+    if nxc.text_fields(f, b'PRF1') != nxc.text_fields(pub, b'PRF1'):
+        raise ValueError('PRF1 differs from the published patch')
+    for o, tg in (('base', []), ('steady', ['Steady speed'])):
+        if nxc.apply(f, game=game, toggles=tg) != open(nb[o], 'rb').read():
+            raise ValueError('the .nxc does not rebuild the %s build' % o)
+    checks.append('rebuilds the base and "Steady speed" exactly')
+    if nxc.chosen_pokes(f, list(range(1, 9))) != nxc.chosen_pokes(pub, list(range(1, 9))):
+        raise ValueError('the trainer POKEs differ')
+    main, blocks = _tape(tapes)
+    code, labels = start_code(main, blocks)
+    spans = site_spans((a, len(new)) for a, new in our_sites(labels['T_LOAD']))
+    for b, o, _ in nxc.chosen_pokes(f, list(range(1, 9))):
+        if MPAGE // 2 <= b <= MPAGE // 2 + 2:
+            a = MAIN_AT + (2 * b + o // 8192 - MPAGE - 1) * 8192 + o % 8192
+            if 2 * b + o // 8192 > MPAGE and any(s <= a < s + n for s, n in spans):
+                raise ValueError('a trainer POKE at 0x%04X is in a span the hand-over writes' % a)
+    off = nxc.original_with_pokes(f, game, [])                    # the painted graphics off: TAP1 alone
+    have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
+    if off != open(ts, 'rb').read():
+        raise ValueError('the .nxc with the fix off is not the tape start')
+    pages = _pages_of({b: bytes(have[b]) for b in TAPE_BANKS})
+    held = tape_pages(main, blocks, holes=False)
+    left = [MAIN_AT + (p - MPAGE - 1) * 8192 + i for p in range(MPAGE + 1, MPAGE + 5) for i in range(8192)
+            if pages[p][i] != held[p][i]]
+    if any(pages[p] != held[p] for p in range(LPAGE, MPAGE + 1)) or any(not any(s <= a < s + n for s, n in spans) for a in left):
+        raise ValueError('the fix off\'s tape banks differ from the tape outside the spans the hand-over writes')
+    dl = delivery_tests(off, tapes, build=nb['base'], pages={p: pages[p] for p in range(LPAGE, MPAGE + 5)})
+    if any(k.endswith('!') for k in dl):
+        raise ValueError('the .nxc with the fix off: %s' % dict(dl))
+    checks.append('fix off: the hand-over and %d level loads = the build\'s e_main and e_load (%d bytes TAP1 leaves out, all '
+                  'in the spans the hand-over writes), %d negatives' % (len(LOAD_ORDER), len(left),
+                                                                     sum(v for k, v in dl.items() if k.startswith('negative'))))
+    checks.append('tape: %s' % summary)
+    with open(out, 'wb') as g:
+        g.write(f)
+    return out, checks
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) >= 6 and sys.argv[1] == 'nxc':
+        path, checks = make_nxc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5],
+                                patch_by=sys.argv[6] if len(sys.argv) > 6 else None)
+        data = open(path, 'rb').read()
+        print('wrote %s %d bytes MD5 %s' % (path, len(data), hashlib.md5(data).hexdigest()))
+        print('\n'.join(checks))
+    else:
+        print('python -m nexclash.gauntlet nxc REFERENCE_DIR BUILD_DIR OUT.nxc PUBLISHED.nxc [PATCH_BY]')
