@@ -82,7 +82,8 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   boot_frames 0; the bare .nex keeps 4 s or a key).
 - A snapshot target (what `auto` packages) or a tape without a SCREEN$ block has no screen in the
   player's file: stage the screen file beside the snapshot as a record input and build the `_loading`
-  variant; the .nxc carries it as SCR1 (Chase H.Q.; Hard Drivin', the user's .scr).
+  variant; the .nxc carries it as SCR1 (Chase H.Q.; Hard Drivin', the user's .scr; Skool Daze: the TAP has none,
+  the TZX's turbo block holds it in the clear), with `build_screen nex`.
 
 ## 4. Cheats
 - The archive .pok: spectrumcomputing.co.uk/zxdb/sinclair/pokes/<letter>/<Title (Year)(Publisher)>.pok,

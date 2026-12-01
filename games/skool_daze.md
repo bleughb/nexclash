@@ -1,5 +1,7 @@
 # Skool Daze (48K, Microsphere 1985, David and Helen Reidy)
 
+Techniques: `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`, `patch.whole-altrom-image`
+
 ## Next session
 Stage: 4 (owner's play test + colour answer)   State: test copy built 2026-12-01 (Results below)
 Inputs: reference-local/skool_daze: skooldaze-start.z80 (d0ab34e2...), skooldaze.rzx (133,033 frames), skool_daze_loading.scr; target TAP 4e86dd02...
@@ -79,27 +81,39 @@ for byte; frame_key is canonical over mirroring, so one painting serves both.
 ## Results
 (filled at the end of the round)
 
+## Open
+- Enhanced colours: the painting sheet is ready (~/nxc-test/Skool Daze colours/).
+- Hardware: not played; pace measured in JNext only if the start keys reach play (Results).
+- Pace lockstep for a game whose RNG reads the screen (Lessons).
+
 ## Lessons
-- [kb] A cell composer's last loop leaves A = the last byte it wrote: removing figures from the cells by NOPping the
-  overlay store changed A after the refresh (5 events in 700 frames); hooking the copy loop instead kept the scratch
-  and every register.
-- [local] Masked figures are ink silhouettes with a paper ring: "lines black, body coloured" was wrong; three classes
-  (ink, enclosed paper, edge) need a flood fill, so the patterns come from a build-time frame store, not the hook.
-- [doc docs/NXC_PATCHES.md] A tape whose loading screen is only on another dump of the same release (TZX) and a TAP
-  target: carry SCR1 (build_screen nex), as Chase H.Q.
-- [deferred: needs a lockstep-free pace mode] pace.py's lockstep and keyed input assume the same random choices; a game
-  whose RNG reads the screen cannot be in lockstep.
+- [kb lesson.composer-last-loop-registers] A cell composer's last loop leaves A = the last byte it wrote: removing
+  figures by NOPping the overlay store changed A after the refresh (5 events in 700 frames); hooking the copy loop kept
+  the scratch and every register (a unit case of the composer alone then caught C).
+- [local: one game's figure style] Masked figures here are ink silhouettes with a paper ring: "lines black, body
+  coloured" was wrong; three classes (ink, enclosed paper, edge) need a flood fill, so the patterns come from a frame
+  store built with the patch, not from the hook.
+- [doc docs/NXC_PATCHES.md §3. The loading screen at ENTER] A TAP target with no screen block, the screen only on the
+  release's TZX: the patch carries it (SCR1, build_screen nex).
+- [deferred Open: reconsider when a second game's RNG reads the screen] pace.py's lockstep and keyed input assume the same
+  random choices; this game's RNG reads screen bytes, so the two runs cannot stay in lockstep.
 
 ## Friction
-- reuse: [local] work/model.py (background + characters vs the screen at commit points) answered the design question
-  in minutes; the same check is the verifier's screen_check.
-- retries: [local] the first pace run used a build without automap off (build() direct): the game never read a key.
-- hand-rolled: [local] the frame census and the proposal renderer are scripts in the run folder.
-- scratch: [none kept as probes]
+- reuse: [local: a run-folder script, now the verifier's screen_check] work/model.py (background + characters vs the
+  screen at commit points) settled the design in minutes.
+- retries: [local: build() direct skips finish_outputs] the first pace run used a build without automap off: no key read.
+- hand-rolled: [local: one-off renders] the frame census, the proposal renderer and the OverSpec scenario are run-folder
+  scripts.
+- environment: [local: JNext key timing] pace's start keys reached the question on one build and not the other in JNext;
+  OverSpec took them on both.
+- scratch: [none: the kept findings are in the engine (screen_check, sheets) and this file]
 
 ## Technique use
-- patch.display-atomic-switch: the pool of free pattern sets.
-- patch.restore-speed, patch.preserve-r: the commit and e_fin.
+- patch.display-atomic-switch: used: a changed character's frame goes into a free set of a 32-set pool, then its sprites
+  switch.
+- patch.restore-speed: used: the commit at 28 MHz, the caller's NR 7 on the stack.
+- patch.preserve-r: used: R put back after the commit and in e_fin; hooklib-style counts checked by the verifier.
+- patch.whole-altrom-image: used: Sinclair's ROM in slot 0, the hook page (ROM copy + hooks) at slot 1.
 
 ## Stage log
 - 2026-12-01, stages 1-3 in one session (brief-driven), ~5 h, ~150 tool calls, 0 owner rounds.
