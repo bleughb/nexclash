@@ -1933,7 +1933,7 @@
    "game": "Kosmos",
    "doc": "kosmos.md",
    "nex": {
-    "sprites": "10bf37df556fbdd53a92240681f75833"
+    "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
    },
    "proof": "differential",
    "variants": [
@@ -1944,7 +1944,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "10bf37df556fbdd53a92240681f75833"
+      "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
      }
     }
    ]

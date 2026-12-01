@@ -39,6 +39,10 @@ static int native_pc(int pc) {
     return pc < 0x8000 || pc >= 0xe000 || S.mmu[pc >> 13] == (pc < 0xc000 ? pc >> 13 : 0);
 }
 static unsigned long long shadow_fields, shadow_diffs, shadow_bytes;
+/* Sprite pixels below the HUD (y 32 on) outside the blue frame's inside (x 32-223, y 48-143), where the
+   original never shows a figure: the frame's sides and the margins hide them (ink = paper). */
+static unsigned long long outside_pixels, outside_fields;
+void outside_counts(unsigned long long *out) {out[0]=outside_pixels;out[1]=outside_fields;}
 void shadow_counts(unsigned long long *out) {
     out[0]=shadow_fields;out[1]=shadow_diffs;out[2]=shadow_bytes;
 }
@@ -54,6 +58,7 @@ static void picture(const uint8_t *expected) {
             fprintf(stderr,"field %d shadow has %u different bytes at observation\n",frame_number,count);
     }
     uint8_t pixels[49152] = {0};
+    unsigned outside = 0;
     for (int slot=0; slot<128; slot++) {
         const uint8_t *a=S.attr[slot];
         if (!(a[3]&128)) continue;
@@ -63,11 +68,16 @@ static void picture(const uint8_t *expected) {
             if (!colour) continue;
             int x = a[0]+(a[2]&1)*256-32+i%16, y = a[1]-32+i/16;
             if ((unsigned)x>=256 || (unsigned)y>=192) { bad=3; return; }
+            if (y>=32 && (x<32 || x>223 || y<48 || y>143)) outside++;
             int pos = ((y&192)*32+(y&7)*256+(y&56)*4+x/8)*8+(x&7);
             pixels[pos]=colour;
             matching |= expected[pos];
         }
         if (!matching) stale++;
+    }
+    if (outside) {
+        if (!outside_fields) fprintf(stderr,"frame %d: %u sprite pixels outside the play area's frame\n",frame_number,outside);
+        outside_pixels += outside; outside_fields++;
     }
     if (memcmp(pixels,expected,sizeof pixels)) {
         unsigned wrong = 0; int first = -1;
