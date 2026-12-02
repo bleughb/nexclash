@@ -74,21 +74,21 @@
   },
   "sprites": {
    "file": "dan_dare_sprites.nex",
-   "md5": "8eeed26657e6557d2e1dc234b6fe67b7"
+   "md5": "36a63ad24db313e34ba1b65833ae609a"
   },
   "sprites_loading": {
    "file": "dan_dare_sprites_loading.nex",
-   "md5": "83429c35c91b0f9affd7b65433b2d2a5"
+   "md5": "16bb82fb8d095e9006323b63f6fabfce"
   }
  },
  "repro": [],
  "status": {
   "title": "Dan Dare: Pilot of the Future",
   "engine_col": "dan_dare (dan_dare.md)",
-  "build": "dan_dare_sprites.nex (the three figures, the wall guns' shots and the figures' bullets as 4-bit sprites, each kind with its own palette group of 15 9-bit colours, colours per pixel from a map; the stores read only; starts at the game's entry; tail 0x6500)",
-  "software": "replay IDENTICAL on 2 recordings (71,879 frames: the end of the game, the Mekon in room 63); unit cases incl. four CPU speeds; 11 negatives detected",
+  "build": "dan_dare_sprites.nex (the three figures, the wall guns' shots and the figures' bullets as 4-bit sprites, each kind with its own palette group of 15 9-bit colours, colours per pixel from a map; the stores read only; the compositor's, the shots' and the bullets' originals at 28 MHz inside their hooks, a wall-gun hit back at the game's speed; starts at the game's entry; tail 0x6500)",
+  "software": "replay IDENTICAL on 2 recordings (71,879 frames: the end of the game, the Mekon in room 63); unit cases incl. four CPU speeds; 12 negatives detected",
   "hardware": "none",
-  "next": "the owner's painting (read back by python -m nexclash.dan_dare check), then his play of the test copy"
+  "next": "the owner's painting (dandare-check, dandare-rebuild), then his play of the test copy"
  },
  "checks": [
   "asm2profile:dan_dare"
@@ -150,7 +150,7 @@
     "games/dan_dare.md#facts",
     "games/dan_dare.md#results"
    ],
-   "coverage": "Main loop from the disassembly; the pass stores keep their time and memory cycle; JNext pace in play.",
+   "coverage": "Main loop from the disassembly; the hooked originals run at 28 MHz (their stores read only, no port, HALT or R in them but a wall-gun hit, put back at the game's speed); every segment between the HALTs ends before its frame in the whole recording (scripts/prof.py); JNext pace on eight busy scenes from the recordings and the start, strict lockstep, every 20-update window (pace/pace_check.py).",
    "result": "Three HALT-synced figure updates a pass; the patch adds only the wrappers' 28 MHz sprite work after each."
   },
   "dependencies": {
@@ -170,14 +170,14 @@
    "scope": "two recordings (70,869 frames from the title to the end of the game; 1,010 machine-played frames with the Mekon); unit cases at four CPU speeds incl. the types never drawn; 11 negatives; no hardware",
    "evidence": "games/dan_dare.md \"Results\"",
    "status": "pass",
-   "build": "8eeed266"
+   "build": "36a63ad2"
   }
  ],
  "checked": {
   "deps": {
-   "asm/dan_dare_hooks.asm": "fa2719e46feab4aa",
+   "asm/dan_dare_hooks.asm": "41e6210e2f094adf",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/dan_dare.json": "45c0dc2b5129f6a2",
+   "docs/profiles/dan_dare.json": "f0ebd6305939d8d4",
    "docs/profiles/dan_dare_colours.json": "5df0fb40a897f443",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -185,7 +185,7 @@
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dan_dare.py": "7ef4bf7895d1211a",
+   "nexclash/dan_dare.py": "52efad085d6fd733",
    "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
@@ -229,16 +229,16 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "44ef668a30a6a5d5",
+   "recipe": "f22a87e453222af8",
    "rom": "sinclair"
   },
   "date": "2026-12-01"
  },
  "verified": {
   "deps": {
-   "asm/dan_dare_hooks.asm": "fa2719e46feab4aa",
+   "asm/dan_dare_hooks.asm": "41e6210e2f094adf",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/dan_dare.json": "45c0dc2b5129f6a2",
+   "docs/profiles/dan_dare.json": "f0ebd6305939d8d4",
    "docs/profiles/dan_dare_colours.json": "5df0fb40a897f443",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -246,7 +246,7 @@
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dan_dare.py": "7ef4bf7895d1211a",
+   "nexclash/dan_dare.py": "52efad085d6fd733",
    "nexclash/dizzy1.py": "d5e0824b7aafc66a",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
@@ -290,7 +290,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "44ef668a30a6a5d5",
+   "recipe": "f22a87e453222af8",
    "rom": "sinclair"
   },
   "date": "2026-12-01"

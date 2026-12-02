@@ -60,6 +60,7 @@ SEQUELS = {0xAF38: (E_ERASE,), 0xAF3C: (E_ERASE, E_DRAW), 0xB54E: (0xB54C,), 0x9
 # a call inside the bullets' pass (run at 28 MHz): a bullet that hits a wall gun goes back to the game's speed for the
 # hit sequence (its beeper sound, interrupts off and on); checked within the bullets event, not an event of its own
 HIT_SITES = {0xAB1D: ('cd52ac', 0xCD, 'e_hit')}
+HIT_NEGATIVE = 'a wall-gun hit sounds at 28 MHz'
 INTERIORS = tuple(a + k for a, s in list(SITES.items()) + list(HIT_SITES.items()) for k in (1, 2))
 
 
@@ -960,6 +961,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
         mem = sim.memory
         get = mem.__getitem__
         seen[pc] += 1
+        if pc in HIT_SITES:                         # a bullet hits a wall gun: the pass that led here is a unit case
+            if collect and prep.get('lastbul') and not any(x[0] == 'gunhit' for x in states):
+                states.append(('gunhit',) + prep['lastbul'])
+            return
         if pc in SEQUELS or pc in INTERIORS:
             return
         state, ct = tables(get)
@@ -1011,6 +1016,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             attr_diff(get, forced)
         elif pc == BUL:
             c['bullets'] += 1
+            if collect and not any(x[0] == 'gunhit' for x in states):
+                prep['lastbul'] = (pc, R, bytes(mem[0:65536]), bytes(state), [list(a) for a in nm.attrs], dict(cur['dash']))
             if collect and c['bullets'] % 211 == 3 and sum(1 for x in states if x[0] == 'bullet') < 3:
                 states.append(('bullet', pc, R, bytes(mem[0:65536]), bytes(state), [list(a) for a in nm.attrs]))
             fl, new, attrs = bullet_event(patch, R, get, nm, state, alt, psite, ct, cur['dash'])
@@ -1071,7 +1078,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, nm=None):
             if kind == 'play-area clear':
                 cur['diff'] = {}
 
-    pcs = set(SITES) | {FORCE, 43658} | set(INTERIORS) | set(SEQUELS)
+    pcs = set(SITES) | {FORCE, 43658} | set(INTERIORS) | set(SEQUELS) | set(HIT_SITES)
     frames, desync = rzx.trace(rzx_path, pcs, on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = cur['frame']
     if desync:
@@ -1190,6 +1197,19 @@ def unit_tests(patch, states):
                 c['  hide %04X: %s' % (pc, fl[:2])] += 1
     # bullets: a fresh bullet in entry 9 stepped six times from captured states (both directions, the edges, both
     # inks, scenery in front of its path, the range running out); the sprites against the original's dashes on a shadow
+    # a bullets pass that hits a wall gun (the recording's first, kept by verify): the hit sequence at the game's speed
+    for _, pc, R, mem, stt, attrs, shadow in [s for s in states if s[0] == 'gunhit'][:1]:
+        if ct is None:
+            _, ct = patch.tables(list(mem))
+        nm = _nm(0)
+        state = bytearray(stt)
+        for q in range(128):
+            nm.attrs[q] = list(attrs[q])
+        fl, _, _ = bullet_event(patch, R, bytes(mem).__getitem__, nm, state, alt, psite, ct, dict(shadow))
+        fl = [f for f in fl if not f.startswith('explained')]
+        c['wall-gun hit case %s' % ('FAIL!' if fl else 'ok')] += 1
+        if fl:
+            c['  wall-gun hit: %s' % fl[:2]] += 1
     buls = [s for s in states if s[0] == 'bullet'][:2]
     for n, (_, pc, R, mem, stt, attrs) in enumerate(buls):
         if ct is None:
@@ -1321,7 +1341,7 @@ def negative_patches(patch):
             ('R one off on the way out', wrong_r),
             ('pixel stores left writing', stores),
             ('bullets make no sprite', _broken(patch, 'neg_bul', b'\0\0\0')),
-            ('a wall-gun hit sounds at 28 MHz', _broken(patch, 'neg_hit', b'\0\0\0')),
+            (HIT_NEGATIVE, _broken(patch, 'neg_hit', b'\0\0\0')),
             ('bullet stores left writing', bstores)]
 
 
@@ -1383,6 +1403,9 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         negs = negative_patches(patch)
         missed = []
+        if not any(s[0] == 'gunhit' for s in states):          # no wall-gun hit in this recording (or range)
+            negs = [(n, q) for n, q in negs if n != HIT_NEGATIVE]
+            say('Negative  : "%s" not exercised: no wall-gun hit in %s' % (HIT_NEGATIVE, os.path.basename(r)))
         for nname, q in negs:
             cq = verify(q, r, stop=min(quick or 3000, 3000))[0]
             uq = unit_tests(q, states)
