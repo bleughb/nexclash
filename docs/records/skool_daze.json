@@ -21,6 +21,48 @@
     "role": "a human recording, 133,033 frames: a whole term, every lesson, to WELL DONE! GO UP A YEAR (a level end)"
    },
    {
+    "name": "skool_daze_PAINTING_SPRITES_painted.png",
+    "md5": "b92b2ed54beec0c09ba262e2e21a8c4e",
+    "path": "skool_daze/skool_daze_PAINTING_SPRITES_painted.png",
+    "role": "The owner's painted figures (2026-12-01): each pose's pixels and colours become the sprite patterns and the 9-bit palettes; staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "skool_daze_PAINTING_SPRITES_layout.json",
+    "md5": "af4f75661928c8299de94d587ac8b05c",
+    "path": "skool_daze/skool_daze_PAINTING_SPRITES_layout.json",
+    "role": "Its layout: each picture's pixel list (the owner's added pixels included) and its key; not a recording."
+   },
+   {
+    "name": "back_to_skool_PAINTING_SPRITES_painted.png",
+    "md5": "eccecd7e46586a369151bf3314e54ceb",
+    "path": "skool_daze/back_to_skool_PAINTING_SPRITES_painted.png",
+    "role": "The owner's painted Back to Skool figures: read with Skool Daze's sheet for each character's colours (the games share pictures); not a recording."
+   },
+   {
+    "name": "back_to_skool_PAINTING_SPRITES_layout.json",
+    "md5": "0f1df0806c3c629332e2845b4cb712cc",
+    "path": "skool_daze/back_to_skool_PAINTING_SPRITES_layout.json",
+    "role": "Its layout; not a recording."
+   },
+   {
+    "name": "skool_daze_SCHOOL_painted_next.png",
+    "md5": "95721c4d328c5331117b2e3c4012d208",
+    "path": "skool_daze/skool_daze_SCHOOL_painted_next.png",
+    "role": "The owner's painted school (Next colours, the plain version): Layer 2; not a recording."
+   },
+   {
+    "name": "skool_daze_SCHOOL.png",
+    "md5": "203607ae5000207f3c3ea74530639d7d",
+    "path": "skool_daze/skool_daze_SCHOOL.png",
+    "role": "The school in the game's colours with the blackboards blank (delivered with the painting): what the painting depicts in each cell (REF); not a recording."
+   },
+   {
+    "name": "skool_daze_SCHOOL_layout.json",
+    "md5": "4b03d5e36c4458f5ebafb3dccb3d18b4",
+    "path": "skool_daze/skool_daze_SCHOOL_layout.json",
+    "role": "Its layout (each cell's attribute); not a recording."
+   },
+   {
     "name": "skool_daze.pok",
     "md5": "c8f52318166991bcca694d499c715249",
     "path": "skool_daze/skool_daze.pok",
@@ -37,7 +79,8 @@
  "data": [
   "docs/profiles/skool_daze.json",
   "asm/skool_daze_hooks.asm",
-  "asm/skool_hooks.inc"
+  "asm/skool_hooks.inc",
+  "asm/skool_layer.inc"
  ],
  "shared_data": [],
  "rebuild": {
@@ -55,8 +98,8 @@
    "skooldaze.rzx"
   ],
   "auto_record": false,
-  "minutes": 30,
-  "note": "the whole recording: an event at every refresh and scroll-step site (registers incl. R, memory, screen bytes = the model with characters left out, every sprite against the model) and an end-to-end screen check every 50th; auto also runs the unit cases (the composer under each character, edges, four CPU speeds, the pattern pool) and 9 negative controls"
+  "minutes": 45,
+  "note": "the whole recording: an event at every refresh, scroll step and writer site and the traced screen save (registers incl. R, memory, the patched screen = the original's with characters left out); after every commit each character's four sprites against the owner's painted pose at the game's position (every pixel's 9-bit colour, clear ones included); after every event Layer 2 against the owner's school at the game's LEFTCOL with the change rule (chalk, see-through for the game's own bubbles, box and flashing shields); auto also runs the unit cases (edges, four CPU speeds, the pattern pool, the ring at the map's edges, each writer chained to the next commit) and 13 negative controls"
  },
  "outputs": {
   "plain": {
@@ -65,17 +108,17 @@
   },
   "sprites": {
    "file": "skool_daze_sprites.nex",
-   "md5": "6050a1fc013b46b1fc47af00d65365dc"
+   "md5": "07067083020aa8f42d9f1364a8062f6f"
   }
  },
  "repro": [],
  "status": {
   "title": "Skool Daze",
   "engine_col": "skool_daze (skool_daze.md)",
-  "build": "skool_daze_sprites.nex (+ _loading): every character a 4-bit sprite in its kind's colours (the proposal), background-only cells",
+  "build": "skool_daze_sprites.nex (+ _loading): the owner's painted characters as 4-bit sprites (9-bit palettes) over his painted school on Layer 2, scrolling with the game; chalk, bubbles, the lines box and flashing shields shown as the game draws them",
   "software": "replay of the whole recording, unit cases, negative controls (games/skool_daze.md Results)",
-  "hardware": "not played",
-  "next": "owner play test and colour answer"
+  "hardware": "this painted build not played; the earlier one-colour build ran on the owner's KS3, 2026-12-01: no clash",
+  "next": "owner play test"
  },
  "checks": [
   "asm2profile:skool_daze"
@@ -108,6 +151,13 @@
    "revision": 2,
    "target": "Sinclair 48K ROM in slot 0, the hook page (a copy of ROM 0x2000-0x3FFF + hooks) at slot 1",
    "phases": []
+  },
+  {
+   "application": "skool_daze.layer2-ring",
+   "id": "patch.layer2-scenery-ring",
+   "revision": 1,
+   "target": "his painted school on Layer 2: a ring of 32 map columns, the X scroll following LEFTCOL, one column drawn per scroll step",
+   "phases": []
   }
  ],
  "feasibility": {
@@ -126,24 +176,25 @@
    "coverage": "screen readers of the survey; the whole recording's model check",
    "result": "Only the RNG reads character pixels (randomness); the bubble save copies them to the screen only"
   },
-  "decision": "background-only cells (e_fin), characters as sprites from their buffers at the refresh and scroll-step returns, frame store built with the patch",
+  "decision": "background-only cells (e_fin), characters as sprites from his painted poses at the refresh and scroll-step returns; his school on Layer 2 as a 32-column ring following LEFTCOL; the game's own drawing over it by the change rule, measured by writer hooks",
   "next_experiment": "the owner's play test on OverSpec and the KS3"
  },
  "results": [
   {
    "application": "skool_daze.atomic-switch",
    "check": "state.rzx-differential",
-   "scope": "1 human recording (133,033 frames, a whole term to the level end); unit cases; 9 negatives; RNG exception (games/skool_daze.md Equivalence); no hardware",
+   "scope": "1 human recording (133,033 frames, a whole term to the level end); unit cases; 13 negatives; RNG exception (games/skool_daze.md Equivalence); no hardware",
    "evidence": "games/skool_daze.md \"Results\"",
    "status": "pass",
-   "build": "6050a1fc"
+   "build": "07067083"
   }
  ],
  "checked": {
   "deps": {
-   "asm/skool_daze_hooks.asm": "0d733a69d23b11b8",
-   "asm/skool_hooks.inc": "5bf56b21afb51ace",
-   "docs/profiles/skool_daze.json": "b9a876888c93ec6d",
+   "asm/skool_daze_hooks.asm": "ad9006af471bc41c",
+   "asm/skool_hooks.inc": "5de05e04e89cecb9",
+   "asm/skool_layer.inc": "6462085598924611",
+   "docs/profiles/skool_daze.json": "2db2fa6ea66c6a8b",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/booty.py": "5e577ba6effb7ddd",
@@ -182,7 +233,8 @@
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/skool_daze.py": "2605b307377e8c42",
+   "nexclash/skool_daze.py": "0d1b75ee48f6d6ee",
+   "nexclash/skool_paint.py": "718377d54de7447e",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
@@ -195,16 +247,17 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d786aeca24a4b1c6",
+   "recipe": "59beec1394445715",
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-12-01"
  },
  "verified": {
   "deps": {
-   "asm/skool_daze_hooks.asm": "0d733a69d23b11b8",
-   "asm/skool_hooks.inc": "5bf56b21afb51ace",
-   "docs/profiles/skool_daze.json": "b9a876888c93ec6d",
+   "asm/skool_daze_hooks.asm": "ad9006af471bc41c",
+   "asm/skool_hooks.inc": "5de05e04e89cecb9",
+   "asm/skool_layer.inc": "6462085598924611",
+   "docs/profiles/skool_daze.json": "2db2fa6ea66c6a8b",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/booty.py": "5e577ba6effb7ddd",
@@ -243,7 +296,8 @@
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/skool_daze.py": "2605b307377e8c42",
+   "nexclash/skool_daze.py": "0d1b75ee48f6d6ee",
+   "nexclash/skool_paint.py": "718377d54de7447e",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
@@ -256,7 +310,7 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "d786aeca24a4b1c6",
+   "recipe": "59beec1394445715",
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-12-01"

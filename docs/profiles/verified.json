@@ -3214,7 +3214,7 @@
    "doc": "skool_daze.md",
    "nex": {
     "plain": "5a7e3a54ea31711f020c0733689f8b65",
-    "sprites": "6050a1fc013b46b1fc47af00d65365dc"
+    "sprites": "07067083020aa8f42d9f1364a8062f6f"
    },
    "proof": "differential",
    "variants": [
@@ -3226,7 +3226,7 @@
      "proof": "differential",
      "nex": {
       "plain": "5a7e3a54ea31711f020c0733689f8b65",
-      "sprites": "6050a1fc013b46b1fc47af00d65365dc"
+      "sprites": "07067083020aa8f42d9f1364a8062f6f"
      }
     }
    ]
