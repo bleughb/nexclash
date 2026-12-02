@@ -1,15 +1,15 @@
 # Stormlord (Hewson Consultants, 1989, 48K) - engine `stormlord`
 
-Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `verify.update-locked-pace`
+Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `verify.update-locked-pace`, `optimise.flash-palette-offset`, `verify.frame-layer-capture`
 
 ## Next session
-Stage: 4 (hardware + colour)   State: published as jattree/nxc Stormlord 1.0 (c8bf5ca, patch ccea6231, game 143), checked by the owner in OverSpec 2026-12-01, good; not yet run on a Spectrum Next
-Inputs: the eight reference files in specnext (reference/stormlord, pull request 124); locally reference-local/stormlord; MD5s below
-Branch: add-stormlord   Commit: the branch head (pull request to main)   Checks: selftest --game stormlord --verify --stamp (stamped); JNext pace, 4 levels; doccheck
-Pending user answers: none (colours approved as the game gives them: "nothing to review, it's as it always was")
-Start with: the owner's notes from a Spectrum Next, or an Enhanced painting (below)
-Read: "Design", "Results", "Cheats", "Open"
-Open: hardware; the springboard figure stays the game's drawing; the colour sheet and recolour this engine does not have yet
+Stage: 4 (colour round, 1.1)   State: 1.1 on branch stormlord-1.1 (pushed, no pull request): no black box in either look, figures in step with the scrolling redraw, Enhanced colours from the owner's edited sheet; test copy ~/nxc-test/Stormlord 1.1 test; 1.0 stays published (jattree/nxc c8bf5ca, game 143)
+Inputs: reference/stormlord in specnext (pull request 124) plus Stormlord_PAINTING_SPRITES_layout.json (new, local only: add it to specnext); locally reference-local/stormlord; MD5s below
+Branch: stormlord-1.1   Commit: the branch head   Checks: selftest --game stormlord --verify --stamp (stamped); JNext pace and flicker, both looks; doccheck
+Pending user answers: the owner's one grey-painted pixel (sheet 213,156, "Colours"): left out of the build
+Start with: the owner's notes on the 1.1 test copy; a new sheet edit is one command ("1.1 design", last line)
+Read: "1.1 design", "Colours", "Results 1.1", "Open"
+Open: hardware; the grey pixel; painted scenery (plan in "Scenery"); DMA uploads
 
 ## Published
 - jattree/nxc main c8bf5ca "Stormlord 1.0": patch MD5 ccea62314575c43d8ac0b419c8eb8bc2 (the 1.0 test copy's bytes,
@@ -23,6 +23,8 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
 | stormlord.z80 (`tap2sna.py --start 34635` of the tap: the tape loaded, PC at RANDOMIZE USR 34635; the build's start) | 33,006 | 5f5282b69eb0631f72ba884b63333c97 |
 | stormlord.rzx (intake recording from its own start in play: 61,906 frames, all four levels and their ends) | 165,769 | 39cef7bb2b376b3dee66ff0505cf8be0 |
 | stormlord_gameover.rzx (machine-played from stormlord.z80: title, keys, level 1, eight lives lost, GAME OVER, the title again; 9,660 frames) | 242,518 | 3ac201687cb23d37473d80d4f0d34538 |
+| Stormlord_PAINTING_SPRITES_layout.json (the colour sheet's layout: every figure graphic's shape and keys, from the game) | 807,552 | 85f9892cc6564878d2b5e1925ab3714d |
+| Stormlord_PAINTING_SPRITES.png (the owner's edited sheet, 358 x 176 RGB; the build reads docs/profiles/stormlord_colours.json imported from it) | 18,444 | 79612ed3a5c98573b0259a4b0b49f758 |
 
 ## Facts (disassembly + rzx.trace censuses, runs/stormlord/scripts)
 - Update loop 0x87C4-0x8865 (bonus loop 0xF0xx the same): logic adds objects to the list at 0x8ACF (0xFF01: 5 bytes
@@ -59,7 +61,7 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
 - Free and write-first memory (scan, both recordings): 0x5E00-0x67FF is written before it is read in the four-level
   recording, 0x5B00-0x6737 from the tape start.
 
-## Design (the hooks' header in asm/stormlord_hooks.asm has the details)
+## Design (1.0; "1.1 design" replaces the box, the commit and the uploads; asm/stormlord_hooks.asm's header)
 - Table 0x97A1 -> e_t0 / e_t1 / e_t2: the object's sprites from the exact graphic bytes the plotter would use, at
   its position, ink and BRIGHT from (IX+4); type 1 paper opaque black inside its 24x16 box (as the game draws him);
   then the original plotter runs with D = 0xF0 (its lines go to the ROM): every other effect stays.
@@ -75,7 +77,60 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
   stormlord.rzx, which starts after the game has built its tables there).
 - Left on the ULA: scenery, panel, text, the HUD figures, the background particles and the springboard flight figure.
 
-## Results (2026-12-01, second build)
+## 1.1 design (owner: "No black box for Stormlord or any game"; the painting)
+- No black box, both looks: each figure's shape from the colour sheet's layout (code 0 outside: see-through; 2 enclosed:
+  black; 1 ink), so Stormlord's solid 24x16 plot shows the scenery round him (screenshots v11/box). Default colours as
+  1.0 (a bank per object colour, entry 1 the ink, 2 black); type 0 still from the slot bytes through TAB1 (OR-drawn).
+- Enhanced colours (menu line "Enhanced colours", off by default): stormlord_paint.py builds an atlas of 768 4-bit
+  patterns of 128 bytes in pages 32-43 (banks 16-21): every large graphic's two halves in both orientations and both
+  looks, the carried items by ink (0x27, 0x28, 0x2D, 0x30), the small records by phase; 13 palette banks, one per
+  colour group, and bank 15 for Stormlord's flash (his shape, entry 1 the flash colour, set at the plot). Type 0: the
+  slot copier hook (0xEFA9) records the graphic and orientation each slot holds; the sprite goes at x + 2 (x & 3).
+  The sheet layout mirrors graphics 1 and 2 against the tape (the importer finds it).
+- In step with the scrolling redraw: each sprite is shown as its plot hook runs (the original draws it there) and the
+  last redraw's are hidden at the game's row clear: pre-hooks at 0x8D1A / 0x8D52 run before CALL 0xFF4A with its rule
+  (the list in order up to the first y > D). NextReg 0x7F holds the next one's y less 1, port 0x243B stays on it (every
+  hook selects it again), so a row with nothing to hide costs LD A,0x25 / IN A,(0x3B) / CP D / JR C, 39 T; A and F
+  are dead at 0xFF4A's entry. The commit at the redraw's end hides the rest, swaps the halves and sets 0x7F.
+- Pace: as 1.0, with the ten row tests in the commit's debt (D_COMMIT 25 + 10 x 3) and a hiding row as a constant
+  (D_ROW 20, 287 T: reading the video line twice to measure it cost more than the work); the uploads are 128 unrolled
+  OUTI (16 T a byte at 28 MHz against OTIR's 21): Stormlord's plot hook 1,609 -> 1,449 T, the room the debt is repaid
+  from. DMA evaluated: zxnDMA would save about 120 T a pattern more; not used before a board timing.
+- The owner's command (about 35 s): `python -m nexclash.stormlord enhanced SHEET -o OUT [--ref R] [--leave-out X,Y]
+  [--nxc-tool NXC.py]`: the strict import, both builds, a 3,000-frame check of the Enhanced build against the painting,
+  the .nxc as 1.0 was made (tape TAP1, start state, loading picture, cheats); recolour works on a built .nex as well.
+
+## Colours (the painting run's sheet, then the owner's hand edit)
+- A figure may use up to 15 colours: the colours of its group's palette bank (index 0 is see-through). Colours in the
+  owner's sheet: Stormlord upper 14, Stormlord legs 13, Dragon 12, Hatchling 7, Eggs and chess pieces 14, Worms 10,
+  Fire balls 7, Fairies 9, Springboard 7, Carried items 13, Stars and rising shot 7, Rising creature 7, Bees heart
+  raindrop 14; 14 of the 16 banks used (13 + the flash). The importer refuses a group over 15, a colour not in the
+  sheet's palette, a size change, paint outside a figure or on the see-through grey round it, a pixel two views share
+  painted two ways, naming the figure and the sheet position; it never drops paint.
+- The sheet holds no black box: all 8,154 pixels outside Stormlord's shape in his views are the see-through grey;
+  black only inside it (528 ink, 296 enclosed).
+- The owner's edit (sheet MD5 79612ed3, saved 13:09; the delivered copy 85f14fcd): 65 pixels, x 84-214, y 118-156:
+  the honey pot (inks 45 / 46 / 43, 15 each), the chess knight (4) and its reverse (6), the umbrella (ink 46 4, 45 3,
+  43 3). One was the see-through grey: 213,156 in "Umbrella / ink 46" (part pixel column 17, row 10: outside the
+  shape the game draws), painted 72,182,255 beside 214,156, an umbrella ink pixel he also recoloured; 213,152-155 are
+  grey, 214,152-156 light blue ink. Refused; left out by hand (--leave-out 213,156). The other 64 change exactly their
+  64 map keys, none dropped; the knight's two views share 10 pixels, each taking his edit from the other view.
+
+## Scenery (the plan after 1.1; not built)
+- Feed a 4-bit tilemap from the cell map as the copier 0x8D82 draws: the row hooks already stop at each row with the
+  map row (HL at 0x8D1D) and D; the phase (0x8CD8 & 3, 2 pixels a step) becomes the tilemap's X scroll, so only the
+  unshifted tiles are needed; the edge path (0x8CD7 non-zero, 0x8DFA / 0x8E53) becomes the clip window.
+- Time (stormlord.rzx, 27,530 redraws): the copier takes 16,741 T a redraw (median; p90 32,571, max 48,253) for 37
+  cells (max 73). Run in a pace window at 28 MHz (about 2,100 T) with the tilemap writes (640 cells about 1,600 T),
+  a redraw keeps about 12,000 T of the original's time: room for the row hooks' debt too.
+- Cells: 73-87 of the 92 16x16 tiles drawn a level (level 1 84, 2 73, 3 87, 4 77), so at most 348 8x8 cells a
+  level, 368 for the whole set: within the tilemap's 512 definitions at once with one colouring per tile; per-level
+  colourings load at a level start.
+- Under the figures: the sprites stay over the tilemap and the plotters already run off screen, so nothing cuts the
+  scenery; the ULA keeps drawing it for the particle code (0x8F04 / 0x8F3B draw only into empty bytes), hidden under
+  the tilemap's painted tiles, which are opaque over every scenery pixel and see-through elsewhere (particles, text).
+
+## Results 1.0 (2026-12-01, second build)
 | Check | Result |
 |---|---|
 | auto (stormlord.z80 + both recordings) | Plain 79362f10, sprites 745fe2a8 (00a04ab8 / 7cfe07e0 before the automap-off start auto adds last), boot OK; checks COMPLETE |
@@ -87,11 +142,20 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
 | selftest --game stormlord --verify --stamp | SELFTEST PASSED, stamped (verified), NEXCLASH_ROM_PATHS_CACHE=off (Lessons) |
 | Pace, JNext (the meter, update-keyed, lockstep at every update), 600 updates, seeds 1 / 2 | level 1 -0.00 / -0.00%; level 2 +0.17 / +0.50%; level 3 -0.61 / -0.08%; level 4 +0.24 / -0.37%; busy thirds -1.58 to +0.75%; worst 20-update window +7.50% (level 2 seed 2: one update spilled into a third frame, "interrupts held off 59.9 ms against 39.9") |
 | Flicker, JNext (the meter's profiles, frames 1100-1399) | level 1: 34 out-of-step frames, 1.87 picture changes an update (original 1.76); level 4: 18, 1.85 (1.75); no figure vanished, no one-frame attribute change; warns only |
-| First test copy (ea9e609c, .nxc a6733236) | no automap-off start: the first auto stopped at its failed rom_paths check before adding it; superseded |
-| Pace, first build (targets not less D_PLOT) | overall -0.00 to +1.28%, busy thirds +1.00 to +2.67%, worst windows to +16% |
-| .nxc 1.0 (second) | 20,828 bytes, MD5 79b8ec945375ca1a293c9e2fc92a8fa6 (~/nxc-test); rebuilds the sprite build exactly; 248 bytes carried, the rest from the tape; build_screen 215; four trainers, each writing only its POKEs |
-| OverSpec from the .nxc menu | all four trainers on: menu, the loading picture while patching, title, play; the trainers' bytes read back in memory |
-| Preview reel | ~/.local/share/overspec/previews/4922.rzx (ZXDB 4922): stormlord_gameover.rzx frames 3,400-6,400 (deaths, GAME OVER); decoded by overspec-preview, 1,500 pictures |
+| .nxc 1.0 | MD5 79b8ec94 (~/nxc-test); rebuilds the sprite build exactly; build_screen 215; four trainers, each only its POKEs; OverSpec from the menu with all four on |
+| Preview reel | ~/.local/share/overspec/previews/4922.rzx: stormlord_gameover.rzx frames 3,400-6,400 |
+
+## Results 1.1
+| Check | Result |
+|---|---|
+| selftest --game stormlord --verify --stamp | SELFTEST PASSED, stamped; plain 79362f10, default b76b02c2, Enhanced be037dac; recolour = full build both ways (banks 10, 18-21) |
+| Verify stormlord.rzx, both looks | 148,283 plots, 27,533 redraws, 451,146 shown sets, 172 slot records, max 24 sprites, none left out; default 19,588,414 sprite pixels, Enhanced 22,756,446 painted pixels: IDENTICAL |
+| Verify stormlord_gameover.rzx, both looks | 11,190 plots, 4,530 redraws, 61,005 shown sets; 1,899,215 / 1,971,171 pixels: IDENTICAL |
+| Units, negatives | per look and recording: 99 plot, 9 full half, 36 row hook, 24-32 clear, 8 slot copier cases; negatives 9 of 9 (default), 11 of 11 (Enhanced) |
+| Pace, JNext, seeds 1 / 2, default | level 1 -0.00 / -0.00%; 2 +0.66 / +0.67%; 3 +0.00 / -0.00%; 4 +1.20 / +0.74%; busy thirds -0.00 to +2.44% |
+| Pace, Enhanced | level 1 -0.00 / -0.00%; 2 +0.50 / +0.58%; 3 -0.84 / -0.08%; 4 +0.72 / -0.66%; busy thirds -2.18 to +1.11% |
+| Flicker, JNext, frames 1100-1399 | out of step: 0 on levels 1 and 4, both looks; level 1 1.76 picture changes an update (original 1.76); level 4 vanish flags 30 / 35 (Lessons) |
+| .nxc 1.1 (test copy) | 38,708 bytes, c662eb14; both builds rebuilt exactly; Enhanced colours off by default; four trainers, 1 / 1 / 1 / 4 bytes in both looks; needs 768K |
 
 ## Cheats (tested in emulation on stormlord.z80 with the game-over recording's key schedule unless said)
 | Menu line | POKEs (value, original) | Test | Source |
@@ -105,19 +169,14 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
 - Left out (intake): the other archive entries (wrong release, data bytes, or the opposite effect).
 
 ## Open
-- Hardware (the owner's KS3): 1.0 not yet run on a Spectrum Next.
-- Out of step (JNext flicker, levels 1 and 4: 34 and 18 of 300 frames): the commit shows the sprites at the end of the
-  redraw, mid-frame, so while the screen scrolls a figure can move a frame before or after the scenery under it. The
-  owner did not see it in OverSpec. A 1.1 could show each row's sprites as the redraw finishes that row.
-- The springboard flight figure stays the game's drawing (white on an empty sky in both builds: screenshot in
-  ~/nxc-test/Stormlord colours); the owner decides whether it becomes a sprite.
-- DMA / DDMA not evaluated: the pattern upload (about 1K T at 28 MHz an object) fits inside the pace windows.
+- Hardware (the owner's KS3): neither 1.0 nor 1.1 has run on a Spectrum Next.
+- The owner's grey pixel at sheet 213,156 (umbrella): left out; he decides (paint inside the outline instead).
+- Painted scenery: the plan in "Scenery"; the step after 1.1.
+- Pace 1.1 is slightly behind 1.0 on levels 2 and 4 (up to +1.20% against +0.50%): zxnDMA uploads would give the
+  plot windows about 120 T a pattern more room (DDMA.md: a core gate, the CPU path kept, a board timing first).
+- The springboard flight figure stays the game's drawing; the owner decides whether it becomes a sprite.
+- Stormlord_PAINTING_SPRITES_layout.json is a new reference input: add it to specnext reference/stormlord.
 - Level select on the menu if the owner wants it instead of a trainer.
-- An Enhanced set (a painting run has started): this engine has no colour sheet, colour map or recolour yet. What
-  it needs: sheet capture from the plots (coloursheet, the graphic bytes per plot), a colour map keyed by graphic
-  byte and bit in a Next page, the conversion reading it in place of TAB1 / TAB2 (one palette offset per figure:
-  up to 15 colours a figure), the verify model and recolour; type 0 graphics are pre-shifted each level into
-  0x8000-0x85FF, so their keys must follow the source the pre-shifter reads.
 
 ## Lessons
 - [kb lesson.plot-off-screen-through-rom-rows: new] A plotter whose line table sends some y to the ROM can run
@@ -137,13 +196,28 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
   replay cache in ~/.cache/nexclash/rom_paths, left by an earlier auto; NEXCLASH_ROM_PATHS_CACHE=off stamps it.
 - [local: this game's code] BRINGONTHEGIRLS on the title turns on the game's own infinite lives and level select;
   0xDE2D is both that flag and the lose-life DEC A, so a POKE there before the start is undone by 0x874F.
+- [kb lesson.incremental-draw-engines: evidence added] Stormlord 1.0 showed every sprite at the redraw's end: 34 and
+  18 out-of-step frames on levels 1 and 4. 1.1 shows each as it is plotted and hides the last redraw's at the game's
+  row clear: 0 and 0 in both looks.
+- [kb lesson.row-test-in-user-register: new] A hook the game calls ten times an update, usually with nothing to do,
+  tests a byte kept in NextReg 0x7F with port 0x243B left on it: LD A,0x25 / IN A,(0x3B) / CP D is 39 T, with no
+  stack or mapping; every hook that selects another register selects 0x7F again.
+- [kb lesson.added-hook-time-costs-whole-frames: evidence added] 1.1's first rows: wrappers at four row calls, twenty
+  a redraw, their 3.5 MHz parts counted as 8 sixteenths against 25: levels 2 and 4 +12.63% and +13.28%. The 39 T
+  test, a constant for the rows that hide and 128 unrolled OUTI in the uploads: +0.50 to +1.20%.
+- [kb lesson.flicker-vanish-check-original: evidence added] flicker's vanished-figure check reads the sprite layer at
+  the frame's end: on level 4 that fell between a row's clear and its plot every update (30 and 35 flags), the
+  original's own erase-then-draw window; each flagged frame's picture shows the figure (lit pixels in its box unchanged).
+- [local: this game's sheet] The layout mirrors graphics 1 and 2 against the tape; the owner's one pixel on the
+  see-through grey is refused by name and position and left out by hand, never guessed.
 
 ## Friction
 - reuse: [kb lesson.game-over-recording-by-branch-search: the method, for a recorder option] runs/stormlord/rec/gameover.py is keyed to this game's keys and lives address
 - retries: [kb lesson.rebuild-without-recording-must-pass: a failed auto's outputs lack the automap-off start] the first test copy was packaged from such an output and had to be remade
 - environment: [kb lesson.stamp-reads-rom-paths-cache: stamp with the cache off] the first stamp run failed the input audit on ~/.cache/nexclash/rom_paths entries an earlier auto had left; OverSpec scenarios cannot send keys while stopped at a breakpoint (lesson.overspec-scenario-keys-are-frame-keyed)
 - hand-rolled: [backlog C2 #46] per-recording write-first regions needed two separate scans
-- scratch: [local: runs/stormlord/scripts, rec/, os/ stay in the pilot notes: censuses and tests keyed to this game's addresses]
+- scratch: [local: runs/stormlord/scripts, rec/, os/, v11/ stay in the pilot notes: censuses, the hook-time model (v11/prof2.py) and tests keyed to this game's addresses]
+- retries: [kb lesson.added-hook-time-costs-whole-frames: count every wrapper's 3.5 MHz parts] four rebuild-and-pace rounds took 1.1 from +13% to +1%
 
 ## Technique use
 - detect.pacing-structure: helped: the 25 Hz HALT pacing showed why a small overrun costs a whole frame
@@ -151,9 +225,14 @@ Open: hardware; the springboard figure stays the game's drawing; the colour shee
 - patch.pace-limiter: corrected: the targets must leave out the hook's 3.5 MHz entry and exit and the poll's half line
 - patch.whole-altrom-image: used: hooks at 0x386E in Sinclair's 48K ROM image
 - patch.restore-speed: used: HLIB_SPEED_IN / OUT with the latch in the state page, the clears with the stack form
-- verify.update-locked-pace: used: the meter keyed to 0x8812, levels 1-4, two seeds
+- verify.update-locked-pace: used: the meter keyed to 0x8812, levels 1-4, two seeds, both looks
+- optimise.flash-palette-offset: used: Stormlord's flash through bank 15, one painted pattern set
+- verify.frame-layer-capture: helped: 1.0's 34 / 18 out-of-step frames, 1.1's 0; its vanish flags needed the pictures
+- patch.display-atomic-switch: no help: the game redraws row by row, so one switch at the end was out of step with it
 
 ## Stage log
 - 2026-12-01, stages 1-3 in one session (engine round), ~5 h, ~120 tool calls, no user rounds.
 - 2026-12-01, stage 3 completion (game-over recording, cheats, pace on four levels, record and stamp, reel), ~3 h,
   ~90 tool calls, one coordinator round.
+- 2026-12-01, 1.1 (no black box, rows in step, Enhanced colours from the owner's sheet, scenery plan), ~7 h, ~250
+  tool calls, four coordinator rounds.

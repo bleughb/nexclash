@@ -8,6 +8,12 @@
    "text": "Boss 1: 49 one-frame vanishings in 300 frames were the helicopter's bombs, which the original also shows on one frame in three (`r6/flicker-boss1k`).",
    "quote": "49 one-frame vanishings: the helicopter's bombs, which the original also shows on one frame in three",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord 1.1 (JNext, level 4, both looks): 30 and 35 vanished-figure flags, every other frame; the frame's end fell between a row's clear and its plot, the original's own erase-then-draw window; each flagged frame's picture shows the figure (lit pixels in its box unchanged).",
+   "quote": "the frame's end: on level 4 that fell between a row's clear and its plot every update (30 and 35 flags), the",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

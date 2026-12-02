@@ -182,7 +182,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Metabolis (metabolis): `metabolis_sprites.nex` f120facd7d0b2f40f9a58765a0dba0e0, `metabolis_sprites_loading.nex` 276d0146b6bdf48f1e581b20336392e1; verified never
 - Bubble Bobble (bubble_bobble): `bubble_bobble.nex` 0361edf3c8f7aa408467518718480f83, `bubble_bobble_sprites.nex` a0d4e90d1e001cc2e07bca414a7c8801, `bubble_bobble_sprites_loading.nex` 2788435271e04090d5cf37394e99e697, `bubble_bobble_enhanced.nex` 10756ff45a0acab5dfd4c8c555f90865, `bubble_bobble_enhanced_loading.nex` ce436856001851b94c63ae6505e850d9; verified 2026-11-30
 - Inferno (inferno_nxc_1_2): `english/Inferno_full_game.nex` c7ed3328f2caf49291329f82671f34a9, `czech/Inferno_full_game.nex` 9aec889372bf8133e430f21e608882f5; verified never
-- Stormlord (stormlord): `stormlord.nex` 79362f1033198b8d4b764ed703afb0b6, `stormlord_sprites.nex` 745fe2a8ad456cb29e8c89e22552e72c; verified 2026-12-01
+- Stormlord (stormlord): `stormlord.nex` 79362f1033198b8d4b764ed703afb0b6, `stormlord_sprites.nex` b76b02c2b82192d7e8f005b4edd6fd9f, `stormlord_sprites_enhanced.nex` be037dac21c8034aaaf751d0630a1436; verified 2026-12-01
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
