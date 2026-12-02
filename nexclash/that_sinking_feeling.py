@@ -4,7 +4,7 @@ from the Spec256 set on Layer 2 and the sprites, by a menu option. See asm/that_
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/that_sinking_feeling.json'
@@ -42,7 +42,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('that_sinking_feeling')
 
 
 def is_tsf(snap):

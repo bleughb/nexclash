@@ -9,8 +9,9 @@ LD (HL),A -> LD A,(HL), same T-states, nothing written.
 """
 import collections
 import hashlib
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -57,29 +58,21 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'sabre_wulf_colours.json')
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'sabre_wulf.json'),
-              os.path.join(_HERE, 'sabre_wulf.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('sabre_wulf.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('sabre_wulf')
 
 
 def load_qprofile():
     """The "QAOP + Space" toggle build's hooks: the base's rom and setup, byte for byte, + h_qaop at QAOP_ORG."""
-    return json.load(open(os.path.join(_HERE, '..', 'docs', 'profiles', 'sabre_wulf_qaop.json')))
+    return enginekit.load_profile('sabre_wulf_qaop')
 
 
 def load_eprofile(qaop=False):
     """The Enhanced colour set's hooks (asm/sabre_wulf_enhanced.asm, SABREMAN_BANKS): Sabreman in his own palette
     offsets 0-7, so his part entries can take the game's colour under an orchid and keep the painted ones otherwise.
     The same length as the base; with qaop, the "QAOP + Space" toggle's build of it."""
-    n = 'sabre_wulf_enhanced_qaop.json' if qaop else 'sabre_wulf_enhanced.json'
-    return json.load(open(os.path.join(_HERE, '..', 'docs', 'profiles', n)))
+    name = 'sabre_wulf_enhanced_qaop' if qaop else 'sabre_wulf_enhanced'
+    return enginekit.load_profile(name)
 
 
 def palette_offset(col, i, sabreman_banks=False):
@@ -1361,7 +1354,7 @@ FLOOR_NR = {0x07, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x56, 0x57, 0x12, 0x14, 0x
 
 
 def load_fprofile():
-    return json.load(open(os.path.join(_HERE, '..', 'docs', 'profiles', 'sabre_wulf_floor.json')))
+    return enginekit.load_profile('sabre_wulf_floor')
 
 
 def floor_rle(tile):

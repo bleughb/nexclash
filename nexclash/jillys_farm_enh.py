@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import json, os
 import numpy as np
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/jillys_farm_enh.json'
@@ -56,7 +56,7 @@ CHAR_RESUME = 0x92B1
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('jillys_farm_enh')
 
 
 def _bank(a):

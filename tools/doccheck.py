@@ -14,7 +14,7 @@ FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - the learning loop (tools/learncheck.py, docs/LEARNING.md): lesson dispositions, technique use,
   kept probes, schema-4 cards;
 - a NEW game's record (not on origin/main / in the release MANIFEST) whose own files - engine modules, data, the
-  record's recipe fields - changed after its `verified` stamp: the stamp no longer proves the build (stale_stamps);
+  record's recipe fields - changed after its `checked` stamp: the rebuild check is due again (stale_stamps);
 - a file over its size budget (BUDGET below). Why budgets: every session reads these files, and
   without a limit they only grow (LEARNINGS tripled in two weeks). Over budget -> consolidate
   (docs/MAINTAIN.md "Lesson consolidation"), do not raise the number.
@@ -203,10 +203,13 @@ GENERATED = re.compile(rb'<!-- generated from docs/records .*?<!-- end generated
 
 def stale_stamps(records=None, base=None, manifest=None):
     """Stamps this session left behind the files they prove -> (fail lines, warn lines).
-    A record's `verified` stamp holds the hashes of its own files (engine modules, data) and a digest of its recipe
-    fields (nexclash/records.py). Editing any of them afterwards - the record itself included (shared_data, verify
-    args, outputs) - leaves a stamp that proves another build; until now only `selftest.py --plan` said so, and two
-    blind add-a-game runs delivered that way (2026-12). NEW records (not at the merge base with origin/main, or not in
+    A record's `checked` stamp holds the hashes of every file its build reads and a digest of its recipe fields
+    (nexclash/records.py). Editing any of them afterwards - the record itself included - leaves the build unproven
+    until the rebuild check runs again: `python selftest.py --game NAME --stamp` (seconds; the same MD5s keep the
+    verified stamp, other MD5s fail). Only a changed recording, verify recipe or expected output (records.py
+    VERIFY_FIELDS) needs the full replay again. Until 2026-12 only `selftest.py --plan` said so, and two blind
+    add-a-game runs delivered that way. Installed package versions are not compared (the tree, not the machine).
+    NEW records (not at the merge base with origin/main, or not in
     the release MANIFEST.json) FAIL; existing records the branch touched only WARN: many are due on main already and
     the maintainers' --affected run decides them. No base to compare with (no git, no manifest) -> nothing."""
     from nexclash import records as R
@@ -245,11 +248,17 @@ def stale_stamps(records=None, base=None, manifest=None):
                 warn.append('%s: no verified stamp yet - the game is not done until %s prints "stamped: %s (verified)"'
                             % (rel, again, r['name']))
             continue
-        mine = [x for x in R.changed(r['verified'].get('deps'), R.state(r)) if x in R.own(r)]
-        if mine:
-            what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in mine[:6])
-            msg = '%s: changed after its verified stamp (%s): %s - the stamp proves an older build; run %s again' % (
-                rel, r['verified'].get('date'), what, again)
+        now = R.state(r)
+        ch = [x for x in R.changed((r.get('checked') or {}).get('deps'), now, build=True)
+              if x not in R.VERSIONS and x != 'proof']
+        if R.proof_changed(r, now):
+            msg = '%s: its recordings, verify recipe or expected outputs changed after its verified stamp (%s) - the ' \
+                  'stamp proves another build; run %s again' % (rel, r['verified'].get('date'), again)
+            (fail if new else warn).append(msg)
+        elif ch:
+            what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in ch[:6])
+            msg = '%s: changed after its checked stamp (%s): %s - run the rebuild check `python selftest.py --game %s ' \
+                  '--stamp` (seconds; it fails if the outputs changed)' % (rel, (r.get('checked') or {}).get('date'), what, r['name'])
             (fail if new else warn).append(msg)
     return fail, warn
 

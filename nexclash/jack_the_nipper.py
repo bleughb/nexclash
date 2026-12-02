@@ -19,6 +19,8 @@ Stage B (2026-11-23): sprites; the verifier checks the redirect so far (games/ja
 import json
 import os
 
+from . import enginekit
+
 JTN_PAGE = 24               # Next page at MMU slot 1 for the whole game (bank 12's first half)
 CODE_ORG = 0x3600           # hook code in the page (asm ORG); state 0x3000-0x35FF below it
 RESTORE = 0x3E00            # restore_tail: the tail's backup, then its code
@@ -42,16 +44,8 @@ CMP = _CMP                  # every register but R, T, MEMPTR: R is never read (
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'jack_the_nipper.json'),
-              os.path.join(_HERE, 'jack_the_nipper.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('jack_the_nipper.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('jack_the_nipper')
 
 
 def is_jack_the_nipper(snap):

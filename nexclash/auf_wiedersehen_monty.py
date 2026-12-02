@@ -13,8 +13,9 @@ read-modify-write, the background copy). A hook after the loop shows sprite i fo
 clear-screen routine and the room draw hide them.
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -54,12 +55,8 @@ INTERIORS = (41524, 41525, 34895, 34896, 42879, 42880)
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('auf_wiedersehen_monty')
 
 
 def is_auf_wiedersehen_monty(snap):

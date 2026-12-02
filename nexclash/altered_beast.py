@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'altered_beast'
 P_NORM, P_MIR, P_OP, P_BLIT = 0xD036, 0xCEEB, 0xD1D8, 0xAE40
 P_FXA, P_FXB = 0xAFED, 0xB046    # end of the level: routines that write attributes into the buffer
@@ -104,12 +106,8 @@ def rgb(i):
     return cs.palette_rgb(PALETTE)[i]
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('altered_beast')
 
 
 def pixel_tables():

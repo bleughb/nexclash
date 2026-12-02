@@ -21,7 +21,7 @@ import json
 import os
 from pathlib import Path
 
-from . import hooklib
+from . import enginekit, hooklib
 
 PUBLISHER = 'Firebird, 1985'
 CMP = [i for i in hooklib.CMP_R if i != 14]     # not I: 0x39 in the build where the fix applies (elite_std_verify)
@@ -88,15 +88,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _CACHE = {}
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'elite_std.json'), os.path.join(_HERE, 'elite_std.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('elite_std.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('elite_std')
 
 
 def _sigs():

@@ -57,6 +57,8 @@ import os
 import struct
 import zlib
 
+from . import enginekit
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = 'cauldron'
 RZX_Z80_MD5 = '2f0ef98e5c59552663b15d5eb1175236'   # the RZX's embedded snapshot (build input, Q0)
@@ -141,23 +143,15 @@ DECISIONS = {'engine': 'cauldron_v11', 'base': "Dean's cauldron (a copy; his fil
                      '0x5B00 / 0x5B01)'}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'cauldron_v11.json')     # v1.1 hooks (Dean's: cauldron.json)
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('cauldron_v11')     # v1.1 hooks (Dean's: cauldron.json)
 
 
 def is_cauldron(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def rzx_snapshot(rzx_path):

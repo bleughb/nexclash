@@ -13,8 +13,9 @@ adds its own time to a debt that the pad (e_pad: the game's delay 39194 in the p
 """
 import collections
 import hashlib
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E            # hooks in alt ROM image 1
 ALT_PAGE, ALT_BANK = 26, 13 # the image of 0x2000-0x3FFF the stub copies into alt ROM image 1
@@ -49,23 +50,15 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'solomons_key_colours.json')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'solomons_key.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('solomons_key')
 
 
 def is_solomons_key(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

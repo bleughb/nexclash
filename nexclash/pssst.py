@@ -28,6 +28,8 @@ import collections
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 TAIL_ADDR = 0x5B00              # printer buffer: zero, never touched (scan)
@@ -72,15 +74,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
 
 
-def _profile_path():
-    for p in (os.path.join(_ROOT, 'docs', 'profiles', 'pssst.json'), os.path.join(_HERE, 'pssst.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('pssst.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('pssst')
 
 
 def is_pssst(snap):

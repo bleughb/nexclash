@@ -14,6 +14,8 @@ import copy
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 TAIL_ADDR = 0x5B00          # printer buffer: zero in the snapshot, never touched in the recordings
@@ -74,26 +76,15 @@ SPR_BAT, SPR_BTL, SPR_CAP, SPR_ALN, SPR_LAS, SPR_BAL = 0, 3, 6, 7, 13, 15   # as
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all but R, T, MEMPTR
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'arkanoid.json'), os.path.join(_HERE, 'arkanoid.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('arkanoid.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('arkanoid')
 
 
 def is_arkanoid(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class ArkanoidPatch:

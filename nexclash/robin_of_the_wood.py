@@ -10,14 +10,14 @@ from functools import lru_cache
 import hashlib, json, struct
 from .build import rom48
 from .z80tonex import convert
-from . import robin_enhanced as _enh
+from . import enginekit, robin_enhanced as _enh
 
 PROFILE=Path(__file__).resolve().parents[1]/'docs/profiles/robin_of_the_wood.json'
 INPUT_MD5='d2fa7f2eeb8ccb75c30edbacb432a8b5'
 CMP=tuple(i for i in range(30) if i not in (15,25,29))
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('robin_of_the_wood')
 
 # Original ink indexes remain unchanged. Unused palette entries hold body
 # shades of the same hue; no new costume colours and no optional colour set.

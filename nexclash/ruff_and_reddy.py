@@ -5,8 +5,8 @@ game's plot order. See asm/ruff_and_reddy_hooks.asm.
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import hashlib, json
-from . import hooklib, simpool, z80tonex as zt
+import hashlib
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/ruff_and_reddy.json'
@@ -34,7 +34,7 @@ PUBLISHER = 'Hi-Tec, 1990'
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('ruff_and_reddy')
 
 
 def is_ruff_and_reddy(snap):

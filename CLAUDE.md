@@ -16,7 +16,7 @@ on their machine; the maintainers' reference files live in bleughb/specnext (cur
 3. Prove + deliver: the ONE full verification, `selftest.py --game <record> --verify --stamp`
    (6a); sprite build + colour sheets (docs/COLOURS.md) + hardware checklist to the user.
 NOT done until it prints `stamped: <game> (verified)` - hours of work (PLAYBOOK intro): never stop
-early by choice. Engine, data or record edits after the stamp make it stale (doccheck FAILS).
+early by choice. After later edits: `selftest.py --game <record> --stamp` (rebuild; doccheck).
 4. Hardware + colour rounds: recolour (skill) for paintings; fixes as stage 2-3.
 5. Close: "End of every stage" below.
 Each stage preserves the "Next session" block in games/<game>.md; provide a new-chat prompt when handing off
@@ -68,11 +68,11 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 - Ask the user before decisions that change what they see (figures, colours, anything left on the
   ULA): the stage-1 question; a new one later (a figure the first recording never showed) gets its
   own question - never decide it.
-- Existing builds stay byte-identical (docs/REFACTOR.md). Shared build/runtime/verifier changes need
-  `python selftest.py --canary`. Docs, handoffs and status prose use doccheck; record changes use
-  records views + plan (changed inputs/recipes/outputs need the affected game check). A
-  registry-only engine addition uses its game check. Maintainers run --affected (docs/MAINTAIN.md);
-  contributors report shared changes and missing references, without running other games beyond the
+- Existing builds stay byte-identical (docs/REFACTOR.md): a verified stamp follows the output MD5s,
+  so a shared change costs rebuilds, not replays (records.py) - put helpers in shared modules, never
+  copy or import them game-to-game. Shared changes need `python selftest.py --canary`; docs use
+  doccheck; record changes use records views + plan. Maintainers run --affected (docs/MAINTAIN.md);
+  contributors report shared changes and missing references, and run no other game but the
   canary.
 - Never `pkill -f` / kill by `pgrep -f` pattern (it matches your own shell): `pgrep -fa`, read, kill
   the PID in the next command. No `pgrep -f` anywhere in a loop (`! pgrep -f X`, `kill -0 $(pgrep -f

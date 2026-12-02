@@ -53,7 +53,7 @@ def stage(spec, ref):
 
 def record(spec, snap, recs):
     return {'name': spec['name'], 'order': spec['order'], 'game': spec['game'], 'doc': spec['doc'],
-            'engine': spec['engine'], 'representative': True, 'reference': spec['name'],
+            'engine': spec['engine'], 'reference': spec['name'],
             'inputs': {'snapshot': snap, 'recordings': recs},
             'modules': [spec['engine']], 'own_modules': [spec['engine']],
             'data': spec['data'], 'shared_data': spec.get('shared_data', []),

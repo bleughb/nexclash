@@ -17,6 +17,8 @@ import collections
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24               # bank 12: the alt ROM image's page (z80tonex.altrom_fill)
 HPAGE = 26                  # bank 13: hook code and state, mapped at slot 2 inside hooks
@@ -211,24 +213,16 @@ def roletab():
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'quazatron.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('quazatron')
 
 
 def is_quazatron(snap):
     """Quazatron's signature (B07D, the list drawer), 48K."""
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def _whole_rom_page(code=b'', centre=b''):

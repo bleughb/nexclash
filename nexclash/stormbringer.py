@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'stormbringer'
 SIG = (0xA8C4, bytes.fromhex('cd28a8'))
 SIG2 = (0x90A3, bytes.fromhex('fdcb41ce08327daf'))
@@ -75,12 +77,8 @@ def is_stormbringer(snap):
     return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('stormbringer')
 
 
 def load_colours(path=COLOURS):
