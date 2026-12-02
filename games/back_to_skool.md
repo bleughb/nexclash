@@ -149,6 +149,10 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - [local: this game's memory] A plain build's 79-byte tail fits no run the RNG walk leaves unread (66 bytes a page):
   memory the game itself clears before its first read (the dirty flags, at the new game's init) is the place; the
   3,000-frame check passed, tailcheck.py over the whole recording did not. demonstrated.
+- [kb lesson.ldir-row-end-carries-into-high-byte] [tool asm/skool_layer.inc] The shared layer's update_cell repainted
+  a cell with LDIR, then E - 8 and INC D: in ring column 31 the LDIR carried into D, so each line went two lines down
+  and a bubble or box there stayed on Layer 2 after the game erased it. Found late in the recording by the model
+  check; fixed in the shared include (PUSH DE / POP DE); a unit case erases a box over ring column 31. demonstrated.
 - [tool nexclash.skool_paint] The shared layer's hot paths (row x MAPW, the bit mask, the column copy) moved to Z80N
   MUL, SETAE and LDI, same output (asm/skool_layer.inc; Layer 2 model check cell for cell).
 
@@ -156,7 +160,9 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - reuse: [local: run-folder scripts] census.py, writers.py (play-area writers), romuse.py, rngwalk.py, hprof.py
   (T-states per hook routine) answered the design questions; the writer census is what told the Layer 2 coverage.
 - retries: [local: my bugs] a helper inserted between a fall-through and its target; CP (DE) (no such Z80
-  instruction); a file opened for writing before reading it.
+  instruction); a file opened for writing before reading it; a wait loop with pgrep -f (stopped at once); three
+  stamp restarts (the plain tail, found by tailcheck.py; the new game's screen model and the shared copy loop, found
+  by a parallel check of the recording's last part: worth starting with the stamp, not after).
 - environment: [none: no git or harness workaround]
 - hand-rolled: [local: one-off] the 48K rewrite of the recording's 128K snapshot (to48.py).
 - scratch: [none: scripts stay in the run folder; the kept findings are in this file and the engine]
