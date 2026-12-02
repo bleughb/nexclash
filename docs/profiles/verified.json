@@ -1027,7 +1027,8 @@
    "doc": "dynamite_dan_2.md",
    "nex": {
     "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-    "sprites": "970de29cb522cc0f003d2002f24ef766"
+    "sprites": "970de29cb522cc0f003d2002f24ef766",
+    "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
    },
    "proof": "differential",
    "variants": [
@@ -1039,7 +1040,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-      "sprites": "970de29cb522cc0f003d2002f24ef766"
+      "sprites": "970de29cb522cc0f003d2002f24ef766",
+      "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
      }
     }
    ]
@@ -3341,6 +3343,30 @@
      "nex": {
       "plain": "74f64c674eda981e940da907018aa9b2",
       "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
+     }
+    }
+   ]
+  },
+  "5f5282b69eb0631f72ba884b63333c97": {
+   "game": "Stormlord",
+   "doc": "stormlord.md",
+   "nex": {
+    "plain": "79362f1033198b8d4b764ed703afb0b6",
+    "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
+    "enhanced": "be037dac21c8034aaaf751d0630a1436"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "stormlord",
+     "game": "Stormlord",
+     "doc": "stormlord.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "79362f1033198b8d4b764ed703afb0b6",
+      "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
+      "enhanced": "be037dac21c8034aaaf751d0630a1436"
      }
     }
    ]

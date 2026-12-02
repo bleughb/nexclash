@@ -37,18 +37,35 @@
     "md5": "921557f0d3ef03d99af894684d57edcb",
     "path": "dynamite_dan_2/dynamite_dan_2_nxc.pok",
     "note": "not a recording: the 8 menu cheats with their original bytes (5 archive entries as published, 2 replaced by targeted jumps, Super jump new)"
+   },
+   {
+    "name": "Dynamite_Dan_II_PAINTING_SPRITES_painted.png",
+    "md5": "23216b9fa5e7916304fdb93be4405e98",
+    "path": "dynamite_dan_2/Dynamite_Dan_II_PAINTING_SPRITES_painted.png",
+    "note": "not a recording: the owner's approved painting (2026-11-30, \"dynamite dan 2 is good\"), read back into docs/profiles/dynamite_dan_2_enhanced_colours.json"
+   },
+   {
+    "name": "Dynamite_Dan_II_PAINTING_SPRITES_layout.json",
+    "md5": "33346724dd299a9d51ee11e6d87a3450",
+    "path": "dynamite_dan_2/Dynamite_Dan_II_PAINTING_SPRITES_layout.json",
+    "note": "not a recording: the painting's layout (480 figures; identity keys dd2-composed-and-source-v1, inputs the start snapshot)"
    }
   ]
  },
  "modules": [
-  "dynamite_dan_2"
+  "dynamite_dan_2",
+  "dynamite_dan_2_paint"
  ],
  "own_modules": [
-  "dynamite_dan_2"
+  "dynamite_dan_2",
+  "dynamite_dan_2_paint"
  ],
  "data": [
   "docs/profiles/dynamite_dan_2.json",
-  "asm/dynamite_dan_2_hooks.asm"
+  "asm/dynamite_dan_2_hooks.asm",
+  "asm/dynamite_dan_2_enhanced.asm",
+  "docs/profiles/dynamite_dan_2_enhanced.json",
+  "docs/profiles/dynamite_dan_2_enhanced_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm"
@@ -68,8 +85,8 @@
    "dynamite_dan_2.rzx"
   ],
   "auto_record": false,
-  "minutes": 20,
-  "note": "auto replays the recording with an event at every site (registers with R, memory, Dan's sprites against the original plot on a blank canvas, every hide, loop-head checks), then the unit cases (plot edges, ring, hides at four CPU speeds, the every-site matrix) and 10 negative controls"
+  "minutes": 45,
+  "note": "auto builds the plain, 1.0 and Enhanced builds (recolour turns 1.0 and Enhanced into each other byte for byte), then replays the recording with each colour set: an event at every site (registers with R, memory, MMU slot 7, Dan's sprites against the original plot on a blank canvas and, Enhanced, each pixel's colour against the painting), every hide, loop-head checks; the unit cases (plot edges, ring, hides at four CPU speeds, the every-site matrix; Enhanced: every pose in every copy and row offset, unknown windows, the setup's palette, the identity) and the negative controls (10 for 1.0, 15 for Enhanced)"
  },
  "outputs": {
   "plain": {
@@ -79,19 +96,24 @@
   "sprites": {
    "file": "dynamite_dan_2_sprites.nex",
    "md5": "970de29cb522cc0f003d2002f24ef766"
+  },
+  "enhanced": {
+   "file": "dynamite_dan_2_enhanced.nex",
+   "md5": "84bdbe4da4da49da248aa76cd670a1eb"
   }
  },
  "repro": [],
  "status": {
   "title": "Dynamite Dan II",
   "engine_col": "dynamite_dan_2 (dynamite_dan_2.md)",
-  "build": "dynamite_dan_2_sprites.nex (Dan as overlay sprites in bright cyan; enemies keep their own colours on the ULA)",
-  "software": "replay IDENTICAL (90,624 frames, 37,640 plots); unit cases incl. four CPU speeds; 10 negatives detected; JNext pace -0.11%, no flicker, 15-minute soak clean",
+  "build": "dynamite_dan_2_sprites.nex (Dan as overlay sprites in bright cyan; enemies keep their own colours); 1.1: dynamite_dan_2_enhanced.nex, Enhanced colours (Dan from the owner's approved painting), a menu choice off by default",
+  "software": "both colour sets: replay IDENTICAL (90,624 frames, 37,640 plots; Enhanced: 3,569,751 pixels in the painting's colour); unit cases at four CPU speeds and every pose; 10 + 15 negatives detected; JNext pace -0.11% / Enhanced +0.35%, no flicker, 15-minute soaks clean",
   "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc Dynamite Dan II 1.0 (c23e222; checked by the owner in OverSpec 2026-11-30, good). Next: a colour round with what it shares with Dynamite Dan (owner, 2026-11-30); 1.0 on a Spectrum Next; the reference files into specnext (held while specnext is public)."
+  "next": "Published as jattree/nxc Dynamite Dan II 1.0 (c23e222; checked by the owner in OverSpec 2026-11-30, good). 1.1 test copy (Enhanced colours for Dan from the owner's painting) with the owner: play it with Enhanced on, then publish 1.1; the enemy layer (the rest of the painting); a Spectrum Next; the reference files into specnext (held while specnext is public)."
  },
  "checks": [
-  "asm2profile:dynamite_dan_2"
+  "asm2profile:dynamite_dan_2",
+  "asm2profile:dynamite_dan_2_enhanced"
  ],
  "techniques": [
   {
@@ -156,6 +178,13 @@
    "revision": 1,
    "target": "JNext flicker over 300 video frames of play against the plain build",
    "phases": []
+  },
+  {
+   "application": "dynamite_dan_2.colour-map",
+   "id": "patch.runtime-colour-map",
+   "revision": 3,
+   "target": "1.1 Enhanced: the composer run for every flag combination (12 states, 48 poses); the plot's window found by its sum; each drawn byte's pens from the pose's plane in banks 13-14",
+   "phases": []
   }
  ],
  "feasibility": {
@@ -200,90 +229,156 @@
    "build": "970de29c",
    "scope": "video frames 1400-1699 of play; JNext headless; no hardware",
    "evidence": "games/dynamite_dan_2.md \"Play checks\""
+  },
+  {
+   "application": "dynamite_dan_2.colour-map",
+   "check": "state.rzx-differential",
+   "scope": "Enhanced set on the reference recording (90,624 frames): every plot's sprites against the original plot and each pixel's colour against the painting; every pose in every copy and row offset; 15 negatives; no hardware",
+   "evidence": "games/dynamite_dan_2.md \"Version 1.1\"",
+   "status": "pass",
+   "build": "84bdbe4d"
+  },
+  {
+   "application": "dynamite_dan_2.pace",
+   "check": "pace.jnext",
+   "status": "pass",
+   "build": "84bdbe4d",
+   "scope": "300 updates of random play (profile keys 6-0, seed 1), plain build as the control; +0.35%; JNext 1.2 headless; no hardware",
+   "evidence": "games/dynamite_dan_2.md \"Version 1.1\""
+  },
+  {
+   "application": "dynamite_dan_2.flicker",
+   "check": "flicker.jnext",
+   "status": "pass",
+   "build": "84bdbe4d",
+   "scope": "video frames 1400-1699 of play; JNext headless; no hardware",
+   "evidence": "games/dynamite_dan_2.md \"Version 1.1\""
   }
  ],
  "checked": {
   "deps": {
-   "asm/dynamite_dan_2_hooks.asm": "d8f98c4e84f18280",
+   "asm/dynamite_dan_2_enhanced.asm": "6de21c1d7377325e",
+   "asm/dynamite_dan_2_hooks.asm": "58b51269e6d2f352",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/dynamite_dan_2.json": "3fa38c48b2d9d4c8",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/dynamite_dan_2_enhanced.json": "1cfcbcbc349d61f6",
+   "docs/profiles/dynamite_dan_2_enhanced_colours.json": "73aa1537513d61c8",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "d752603751b152cd",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/dynamite_dan_2.py": "d6a0059b5869fb69",
-   "nexclash/engines.py": "3c247a5765d5f563",
+   "nexclash/dynamite_dan_2.py": "e82c627a5094e6d6",
+   "nexclash/dynamite_dan_2_paint.py": "3f06501e96379c3e",
+   "nexclash/engines.py": "db97a20193c10773",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
-   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/records.py": "aaff21775ee0c274",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "bb2c776bb18e5f00",
+   "recipe": "90f49cc75bae5b56",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-30"
+  "date": "2026-12-01"
  },
  "verified": {
   "deps": {
-   "asm/dynamite_dan_2_hooks.asm": "d8f98c4e84f18280",
+   "asm/dynamite_dan_2_enhanced.asm": "6de21c1d7377325e",
+   "asm/dynamite_dan_2_hooks.asm": "58b51269e6d2f352",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/dynamite_dan_2.json": "3fa38c48b2d9d4c8",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "docs/profiles/dynamite_dan_2_enhanced.json": "1cfcbcbc349d61f6",
+   "docs/profiles/dynamite_dan_2_enhanced_colours.json": "73aa1537513d61c8",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "d752603751b152cd",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/dynamite_dan_2.py": "d6a0059b5869fb69",
-   "nexclash/engines.py": "3c247a5765d5f563",
+   "nexclash/dynamite_dan_2.py": "e82c627a5094e6d6",
+   "nexclash/dynamite_dan_2_paint.py": "3f06501e96379c3e",
+   "nexclash/engines.py": "db97a20193c10773",
+   "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "1257e15166935cb1",
+   "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/nxc.py": "085c53b25bb6b406",
    "nexclash/nxcout.py": "6a7e2b38b47bedf0",
-   "nexclash/recolour.py": "b97150d677eae013",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "9fbc7b8d89b23a93",
+   "nexclash/records.py": "aaff21775ee0c274",
    "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "b9710e765c351772",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "bb2c776bb18e5f00",
+   "recipe": "90f49cc75bae5b56",
    "rom": "e50ee485fb4a21d2"
   },
-  "date": "2026-11-30"
+  "date": "2026-12-01"
  }
 }
