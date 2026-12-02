@@ -121,6 +121,17 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
   and memory are compared at the same addresses; TAP1's copies take it at any offset: 989 bytes carried.
 - [deferred Open: reconsider when update_cell is optimised for Skool Daze] Speech bubbles cost about 12 cells x
   update_cell's per-pixel drawing every text step.
+- [kb lesson.pace-lockstep-fixture: a second game] Skool Daze's deferred pace lesson, reconsidered as its condition
+  came true (a second game whose RNG reads the screen): with the RNG made deterministic in both arms (0x629A
+  LD A,L / XOR H) the control and the build stayed in lockstep for 1,200 updates, penalty +1.43%; the plain runs swing
+  by a percent or two. demonstrated.
+- [kb lesson.paged-memory-copy-per-event] bytes(sim.memory) on a 128K-mode replay cost a sixth
+  of verify time; the slot join fixed it. demonstrated.
+- [local: this game's memory] A plain build's 79-byte tail fits no run the RNG walk leaves unread (66 bytes a page):
+  memory the game itself clears before its first read (the dirty flags, at the new game's init) is the place; the
+  3,000-frame check passed, tailcheck.py over the whole recording did not. demonstrated.
+- [tool nexclash.skool_paint] The shared layer's hot paths (row x MAPW, the bit mask, the column copy) moved to Z80N
+  MUL, SETAE and LDI, same output (asm/skool_layer.inc; Layer 2 model check cell for cell).
 
 ## Friction
 - reuse: [local: run-folder scripts] census.py, writers.py (play-area writers), romuse.py, rngwalk.py, hprof.py
