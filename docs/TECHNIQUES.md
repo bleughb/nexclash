@@ -51,7 +51,7 @@ What it says:
   core 3.02.02+.
 - **zxnDDMA (core 3.03.00+, port $6B):** physical 22-bit addressing (not BRAM banks 5 / 7), 2D
   rectangles with strides, transparent skip, fill, Layer 2 X,Y; commands in NEXT_REGISTERS port 0x6B,
-  rules and traps in docs/DDMA.md. Classic DMA and the re-arm costs above still fit contiguous copies
+  rules, traps, Y flip: docs/DDMA.md. Classic DMA and the re-arm costs above still fit contiguous copies
   and port uploads; prefer zxnDDMA for a rectangle, fill, transparent blit or Layer 2 write. Gate on
   core version first: older cores read the extended parameter bytes as DMA writes.
 - 28 MHz on core 3.02 is ~6.3-7x 3.5 MHz, not 8x: each memory read adds a wait state, so (T + reads) / 8
