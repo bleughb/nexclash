@@ -22,7 +22,7 @@ contribution, a release, lesson consolidation. An add-a-game session by a contri
 - Every PR runs .github/workflows/checks.yml (lint, learncheck, doccheck, DMA and workflow checks, `records views --check`; no game data); keep
   "checks / doccheck" a required status check on main (Settings -> Branches).
 - Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6) -
-  it re-verifies only what else the change reached. Contributors never run it.
+  rebuilds what the change reached, replays the canaries. Maintainers only.
 
 ## Checks only maintainers run
 - Canaries: the records marked "canary": 1 / 2 (stage 1 = Chuckie Egg rebuilt, MD5s, ~1 s; stage 2 =
@@ -32,8 +32,8 @@ contribution, a release, lesson consolidation. An add-a-game session by a contri
   check (record "excluded"; Dean, 2026-10-13 / 14: too slow, being reworked / superseded): never
   re-verify them unless asked; `--game rainbow` runs one explicitly.
 - `--affected` finds every game a change reaches (docs/records keep the hashes of each game's
-  dependencies) and rebuilds / re-verifies those; `--full` re-verifies every game (hours) - only when
-  verification code changed throughout.
+  dependencies) and rebuilds those: same MD5s keep the stamp. Replays only as records.py
+  says: other outputs / recordings / verify recipe, VERIFIER_FAULTS, CANARIES; `--full` = all.
 - Without push access (other people's sessions; Dean 2026-10-21) selftest.py probes `git push
   --dry-run` once and refuses --affected / --full / release runs / --game on an existing game with
   exit 3 (NEXCLASH_MAINTAINER=1 only for maintainers working offline). Why: those runs rebuild and

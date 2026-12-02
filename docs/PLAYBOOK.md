@@ -289,11 +289,11 @@ Stage 2 ends: intended functionality integrated, quick runs PASS (counters in ga
 The full verification runs ONCE, on the build that goes to the user, and it is the stamping run:
 refresh source before this boundary (docs/LEARNING.md 1), write the record (step 7), commit, then
 `python selftest.py --game <record> --verify --stamp`. Preserve this source/dependency state through
-delivery; record the source commit and output hashes. A later relevant change supersedes this proof
-and requires verification again; unchanged stamps can be reused by --affected. Never a separate full `auto`
+delivery; record the source commit and output hashes. The stamp follows the OUTPUT bytes: after any later
+change `python selftest.py --game <record> --stamp` (rebuild, seconds); the same MD5s keep it. Never a separate full `auto`
 as well (Commando ran the ~55 min full check five or six times); the quick rehearsal (6) passes first.
-A later edit to the engine's modules or data, or to the record's recipe fields (inputs, modules, data, shared_data,
-rebuild, verify, outputs), makes the stamp STALE: doccheck fails a new game's record; stamp again.
+Other MD5s, or a changed recording / verify recipe / expected output (the record's inputs, verify, outputs), need
+the full run again. doccheck fails a new game's record whose rebuild check is stale.
 Long runs (survey, verify): `python tools/run_logged.py --log L -- CMD` in the background, then ONE blocking
 `python tools/run_logged.py --wait L`; never sleep-and-tail (a poll costs a turn).
 

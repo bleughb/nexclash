@@ -6,9 +6,10 @@ TID / Dizzy path in nexclash.py.
 
 Why a separate file (2026-10-20): every game's evidence depends on nexclash.py, so the dispatch
 line a new game used to add there was a shared-code change, and `selftest.py --affected --verify`
-then re-verified one game of EVERY engine (hours) for a one-line table entry. This file runs no
-verification code - it only picks the module - so records.plan() treats it as rebuild-only: a
-wrong or missing entry changes which engine builds a game, and the rebuild's MD5s catch that.
+then replayed games (today: the canary set, records.CANARIES) for a one-line table entry. This file
+runs no verification code - it only picks the module - so records.plan() treats it as rebuild-only
+(REBUILD_ONLY: no canary replays): a wrong or missing entry changes which engine builds a game, and
+the rebuild's MD5s catch that.
 Keep it that way: a table and a loop, nothing else.
 """
 import importlib

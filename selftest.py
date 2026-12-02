@@ -36,9 +36,10 @@ and a record's opt-in reworks ("rework": [{name, version, args, env, inputs, reb
 rebuilt and re-verified with the record: auto with those args, environment and recipes; only a record that lists one
 runs it - Jetpac's v1.1, 2026-11-04). A record input marked "missing" (not in the references) is not staged: the
 verification that needs it is skipped (reported, nothing stamped), the rebuild and the reworks still run.
-Which games need which is plan() in nexclash/records.py: own files changed -> re-verify that game;
-shared files changed -> rebuild everything that depends on them + re-verify one representative per
-engine. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
+Which games need which is plan() in nexclash/records.py: a verified stamp follows the OUTPUT BYTES. Any file
+changed -> rebuild its dependants (the same MD5s keep the verified stamp; other MD5s FAIL the game: re-verify);
+a replay only for changed recordings / verify recipe, a declared verifier fault, --full, and the canary set when
+shared files changed. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
 
 WITHOUT PUSH ACCESS to the nexclash repo (contributors, other users; Dean 2026-10-21) only ONE game
 other than your own is ever run: --canary stage 1 (Chuckie Egg rebuilt, MD5s; stage 2 is a maintainer
@@ -598,6 +599,11 @@ def run_one(rec, action, src, work, human):
     if d is None:
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
+    if any(x.startswith('FAIL') and ' rebuild' in x and '(got ' in x for x in lines):
+        # records.py rule 2a: other bytes than the verified ones - the verified stamp does not cover this build
+        lines.append('DUE  %s: the rebuilt outputs differ from the verified MD5s, so the verified stamp does not cover '
+                     'this build. Unintended -> undo the change. Intended -> put the new MD5s in the record\'s outputs '
+                     'and re-verify: `python selftest.py --game %s --verify --stamp`' % (rec['name'], rec['name']))
     if action == 'reverify' and rec.get('verify'):
         for item in rec['verify'].get('files', []):
             why = _stage_one(item, src, d)
@@ -868,7 +874,7 @@ def tools_check(src):
     bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
     bad += [b for r in R.all_records() for b in R.include_problems(r)]
-    print('%-4s tools: records plan() on synthetic stamps, recipe digest and ROM identity mutations%s' % (
+    print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
     from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
     tb = tapeset.selfcheck() + [b for r in R.all_records() for b in tapeset.check_record(r)]
@@ -879,11 +885,12 @@ def tools_check(src):
     import copy
     import doccheck
     st = []
-    srec = next((x for x in R.all_records() if x.get('verify') and x.get('verified') and not x.get('excluded')
-                 and not [f for f in R.changed(x['verified'].get('deps'), R.state(x)) if f in R.own(x)]), None)
+    srec = next((copy.deepcopy(x) for x in R.all_records() if x.get('verify') and x.get('verified') and not x.get('excluded')
+                 and not R.proof_changed(x, R.state(x))), None)
     if srec is None:
-        st.append('no record with a current verified stamp to test with')
+        st.append('no record with a verified stamp to test with')
     else:
+        R.stamp(srec, 'checked', R.state(srec), 'tools')       # a rebuild check passed now, whatever the tree's state
         rel = 'docs/records/%s.json' % srec['name']
         edited = copy.deepcopy(srec)
         edited['shared_data'] = list(edited.get('shared_data', [])) + ['nexclash.py']
@@ -891,11 +898,16 @@ def tools_check(src):
         prose['note'] = 'prose only'
         bare = copy.deepcopy(srec)
         del bare['verified']
+        vedit = copy.deepcopy(srec)
+        vedit['verify'] = dict(vedit['verify'], args=list(vedit['verify'].get('args', [])) + ['--allow-60hz'])
         if doccheck.stale_stamps([srec], manifest=set()) != ([], []):
             st.append('a current stamp is reported')
         f_, w_ = doccheck.stale_stamps([edited], manifest=set())
-        if len(f_) != 1 or 'recipe' not in f_[0] or w_:
-            st.append('a new record edited after its stamp does not FAIL')
+        if len(f_) != 1 or 'recipe' not in f_[0] or w_ or '--game %s --stamp' % srec['name'] not in f_[0]:
+            st.append('a new record edited after its stamp does not FAIL with the rebuild check as the fix')
+        f_, w_ = doccheck.stale_stamps([vedit], manifest=set())
+        if len(f_) != 1 or w_ or '--verify --stamp' not in f_[0]:
+            st.append('a new record whose verify recipe changed does not FAIL with the full verification as the fix')
         if doccheck.stale_stamps([prose], manifest=set()) != ([], []):
             st.append('a prose-only edit is reported')
         f_, w_ = doccheck.stale_stamps([bare], manifest=set())
@@ -1907,9 +1919,10 @@ def main():
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
     if '--plan' in flags:
-        items, _ = R.plan(full='--full' in flags)
+        items, now_all = R.plan(full='--full' in flags)
         for r, act, why in items:
             print('%-9s %-24s %s' % (act, r['name'], why))
+        print('\n'.join(R.summary(items, now_all)))
         return 0
     if '--quick' in flags:
         q = _arg('--quick') or ''
