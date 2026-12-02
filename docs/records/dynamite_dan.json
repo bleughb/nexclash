@@ -173,7 +173,7 @@
    "nexclash/dynamite_dan.py": "2a86dd4e5ead545d",
    "nexclash/dynamite_dan_enemies.py": "ef6d70632dd6d70f",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
@@ -209,7 +209,7 @@
    "recipe": "20288b46efbd7e52",
    "rom": "sinclair"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {
