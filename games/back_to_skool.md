@@ -86,7 +86,26 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - Not covered by a check: the real Next (not played); DMA not used (CPU OTIR for 512-byte uploads).
 
 ## Results (2026-12-01)
-(filled at the stamp)
+- Builds (automap off): back_to_skool.nex d157d4fd... (plain, tail 0x7F00), back_to_skool_sprites.nex a5bad46d...
+  (tail 0x5E95), back_to_skool_sprites_loading.nex d8569132... (= the .nxc applied to the TAP).
+- Target: the TOSEC TAP 503ca15d...: TAP1 takes 47,866 bytes of the start from it (59 copies), carries 979 bytes in
+  8 sites (screen, system variables).
+- Replay: STAMP_LINE
+- Pace (JNext headless, probe 0xF6EA, 1,200 updates keyed to updates, against the same build with no sites applied):
+  in lockstep with the RNG made deterministic in both (0x629A LD A,L / XOR H): +1.43%, +1.40%, +1.70% (seeds 2-4;
+  quiet thirds 0 to +0.4%, busy +2.4 to +2.8%; seed 1 left lockstep at update 138). Unpatched RNG, not in lockstep:
+  +1.29%, +1.54%, +1.66% at 1,200 updates, +2.25% and +3.63% at 600. Hook time about 1.9 ms an update (6% of the
+  time). The costs left: scroll steps (a painted column and its 21 cells into Layer 2) and speech bubbles.
+- OverSpec 72e9179 headless from the .nxc's menu (os_shots.py, scenes picked by script from memory reads): the
+  boys' school, the playground with the bike, the girls' school, a lesson, a blackboard written on, a door open;
+  trainer 6 through the menu (items 0xEB after the game's start) with the fix on, and the fix off through
+  nxc.py --original (the menu's fix line did not switch off in OverSpec, as for Skool Daze).
+- Cheats (machine-played, cheats.py; the kiss routine run from a recorded state): Never expelled 1,219 lines and no
+  expulsion where the same play is expelled at 1,070; No lines and No tellings off 0 lines over 16,500 frames;
+  Infinite kisses (kisses stay 20), A kiss clears all lines (250 -> 0); new: Pistol, bombs and keys (items 0xEB).
+  Left out: Pause, No noise for lines, the door POKE, the teachers' numbers (games notes in the .nfo).
+- The machine-played recording's preview reel (frames 14,200-17,199: the last lines and the expulsion) is in the run
+  folder's preview/; its ZXDB id was not found here (Spectrum Computing refuses automated reads).
 
 ## Hardware checklist (the owner, KS3)
 - From the .nxc menu with nothing changed: the loading picture while patching, the countdown, the demo, his school

@@ -760,6 +760,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
             return
         kind = kinds[pc]
         c[kind] += 1
+        if kind == 'new game':                  # the screen was just cleared by both: the build's ULA is the original's
+            h.bscr = None                       # (the merge below sees writes by value only: a 0 over a 0 is missed)
         regs = list(sim.registers)
         mem = mem64(sim.memory)
         op = mem[pc]
