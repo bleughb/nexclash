@@ -317,7 +317,7 @@ wp_n:   inc hl
         pop bc
         ret
 
-; watch_post: at the refresh's commit: the flagged cells measured and dropped from the list
+; watch_post: at the refresh's commit: the flagged cells measured and dropped from the list, cells off the view dropped
 watch_post:
         ld a,(v_nwatch)
         or a
@@ -333,25 +333,30 @@ wl_l:   push bc
         ld a,(hl)
         ld (v_wc),a
         inc hl
-        ld a,(hl)
-        inc hl
-        or a
-        jr z,wl_keep
-        push hl
-        push de
         ld a,(LEFTCOL)
         ld c,a
         ld a,(v_wc)
         sub c
+        jr c,wl_drop                    ; off the view: dropped (a column scrolling in is measured whole)
+        cp 32
+        jr nc,wl_drop
         ld c,a
+        ld a,(hl)
+        or a
+        jr z,wl_keep
+        push hl
+        push de
         ld a,(v_wr)
         ld b,a
         call update_cell
         pop de
         pop hl
+wl_drop:
+        inc hl
         pop bc
         jr wl_n
 wl_keep:
+        inc hl
         ld a,(v_wr)
         ld (de),a
         inc de
