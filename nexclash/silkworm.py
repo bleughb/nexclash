@@ -169,7 +169,7 @@ BODY_SLOW = {'h_ground', 'h_title'}        # back to the game's clock
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

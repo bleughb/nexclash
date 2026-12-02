@@ -186,7 +186,7 @@ _SIM = []
 
 def _sim():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

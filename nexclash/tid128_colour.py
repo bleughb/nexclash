@@ -238,7 +238,7 @@ class ColourMachine(Machine):
     Physical page copies are confined to MMU changes, never to original game I/O.
     """
     def __init__(self,patch,rec,hook):
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from . import z80n
         super().__init__(rec,hook)
         self.patch=patch;self.sim=_rw_simulator()(self.mem,config={'int_active':0});self.R=self.sim.registers
@@ -328,7 +328,7 @@ def colour_case(patch,state,clock=0,iff=None,refresh=None,canvas=None,undo=None,
         if name=='irq_end':m[0x5B5B]=clock
         if scope_clock is not None:
             m[0x5B54]=1;m[0x5B53]=scope_clock;m[0x5B5B]=scope_clock
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     m[0x5B5C]=r[27]
     sim=_rw_simulator()(m,config={'int_active':0});sim.registers[:]=r
     nr={7:clock,0x50:255,0x53:11,0x54:4};elapsed=0.0;speed_ticks=[0,0,0,0]
@@ -418,7 +418,7 @@ def verify(patch,replay,stop=None,collect=0):
     """
     import collections
     from skoolkit.simulator import Simulator
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import rzx,z80n,hooklib
     om,pm=Overlay(),Overlay()
     a,b=Simulator(om,config={'int_active':0}),_rw_simulator()(pm,config={'int_active':0})

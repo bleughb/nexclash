@@ -22,7 +22,7 @@ take the alt ROM image from alt_image(patch): what the stub leaves there, over t
 """
 import os
 import sys
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 from . import z80tonex as zt
 from .build import rom48
 

@@ -72,7 +72,7 @@ def commit_case(policy=2, core=0x33, hwim2=0, mbps=4, broken=None, start_line=30
             else:
                 mem[a] = v
     ram = M()
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     sim = g._machine(_rw_simulator(), ram, Simulator([0]*65536, {'PC': patch.syms['tcommit'], 'SP': 0xF4}).registers[:], ns)
     ns.line_x = (start_line - g.INT_LINE) * g.LINE_T
     if not g._run(sim, (0x8000,), 200000):

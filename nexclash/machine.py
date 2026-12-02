@@ -1,6 +1,7 @@
 """Fast 48K / 128K machine (SkoolKit C simulator) with keyboard + Kempston input and RZX-exact frames. A 128K snapshot
 gets SkoolKit's paged memory (skoolkit.pagingtracer.Memory): 7FFD writes page as on a 128K Spectrum (until bit 5
 locks it), the frame is 70908 T, and the AY registers are kept for the snapshot blocks a recording writes."""
+from . import sk as _sk
 import tempfile, os
 from skoolkit import CSimulator
 from skoolkit.simulator import Simulator
@@ -322,7 +323,7 @@ class Machine:
                 left[0], left[1] = fc, pc
                 raise _Stop()
         try:
-            self.sim.exec_frame(65535, None, tr)
+            _sk.exec_frame(self.sim, 65535, None, tr)
         except _Stop:
             pass
         return 65535 - left[0], left[1]

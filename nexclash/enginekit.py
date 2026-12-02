@@ -54,6 +54,21 @@ def signature_matches(snap, profile, machine='48K'):
     return bytes(snap.memory[addr:addr + len(sig)]) == sig
 
 
+def peek(snap):
+    """-> read(addr): one byte of the snapshot's memory at a 64K address (0x4000-0xFFFF), for detectors. Inputs: a
+    SkoolKit snapshot (.memory with .banks), a nexclash Z80Snapshot (.banks) or anything with .ram(-1). A SkoolKit
+    snapshot is read through its address space: which bank number holds 0xC000 in a 48K snapshot differs between
+    SkoolKit versions (10.1: bank 0; 10.2: bank 1), the address space does not."""
+    mem = getattr(snap, 'memory', None)
+    if getattr(mem, 'banks', None) is not None:
+        return lambda a: mem[a]
+    banks = getattr(snap, 'banks', None)
+    if banks is not None:
+        return lambda a: banks[{1: 5, 2: 2, 3: 0}[a >> 14]][a & 16383]
+    ram = snap.ram(-1)
+    return lambda a: ram[a - 16384]
+
+
 def selfcheck():
     """Unit checks of the two helpers on synthetic snapshots and profiles. -> list of failures (empty = OK)."""
     bad = []

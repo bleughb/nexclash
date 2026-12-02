@@ -705,7 +705,7 @@ def _machines(snap, patch, tail=None):
     ns.pat[ART.RES_SLOT * 256:] = patch.look.resident       # the set-up's upload (boot_check checks the stub runs it)
     regs = list(base.registers)
     pmem = PMem(banks, base.memory.o7ffd, patch.rom_image(), patch.hpage, ns, None, site_bytes, tail, patch.pages())
-    from .dizzy6 import _rw_simulator          # writes below 0x4000 reach PMem (the hook page at slot 0)
+    from .sk import _rw_simulator          # writes below 0x4000 reach PMem (the hook page at slot 0)
     psim = _rw_simulator()(pmem, None, None, {'int_active': 0})
     psim.registers[:] = regs
     pmem.R = psim.registers
@@ -1384,7 +1384,7 @@ def boot_check(nex, z80, patch=None):
 def _hook_machine(patch, regs, banks, o7ffd, ns=None, hpage=None):
     """The patched machine from a captured state (the original's registers and banks): (sim, memory, NextState)."""
     from . import z80n
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     if ns is None:
         ns = NextState()
         ns.pat[ART.RES_SLOT * 256:] = patch.look.resident

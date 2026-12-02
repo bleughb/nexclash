@@ -14,6 +14,7 @@ left out. At every hook site: registers and all RAM except the patch's own (stub
 hero's 8 attribute cells); at every blit: the sprite picture against an independent model (the original's
 plot loop run in Python into a zero buffer, AND the original's final buffer, in the figure's colour).
 """
+from . import sk as _sk
 import collections
 import os
 
@@ -259,7 +260,7 @@ class Patched:
     def __init__(self, patch, snap, frames, ins):
         from skoolkit.simutils import from_snapshot
         from .build import rom48
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from . import z80n
         self.patch = patch
         self.sim = from_snapshot(_rw_simulator(), snap, config={'int_active': 0})
@@ -583,8 +584,7 @@ def _trace(path, pcs, on_pc, stop=None):
     def hook(tf, context, fc, pc):
         if pc in pcs:
             on_pc(pc, context.simulator, context.simulator.tracer.frame_index, fc)
-    old = rp.trace_exec
-    rp.trace_exec = hook
+    _hk = _sk.replay_hook(hook).__enter__()
     err = None
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
@@ -595,7 +595,7 @@ def _trace(path, pcs, on_pc, stop=None):
     except SkoolKitError as e:
         err = str(e)
     finally:
-        rp.trace_exec = old
+        _hk.__exit__()
     return ctx.frame_count, err
 
 
@@ -919,7 +919,7 @@ def loading_check(base, nex, screen, frames_key=None):
     frames_key): it must show the screen, then reach page 20's 0xC000 with bank 5, every register, SP, the
     stack word, the MMU and port 0x243B as the base .nex would start. -> list of problems (empty = OK)."""
     from skoolkit.simulator import R2
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     bad = []
     hd = [i for i in range(512) if base[i] != nex[i]]
     if hd != [9, 18 + L_BANK, 139]:

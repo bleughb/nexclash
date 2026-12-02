@@ -142,7 +142,7 @@ class Model(hooklib.NextModel):
   if p in(0x243b,0x253b,0x303b)or p&255 in(0x57,0x5b):return super().write_port(r,p,v,*a)
   self.io.append((p,v))
 def run(mem,regs,patch=None,page=None,speed=0,stop=None,hardware=None,clock_phase=0,clock_present=True):
- from .dizzy6 import _rw_simulator
+ from .sk import _rw_simulator
  Simulator=_rw_simulator()
  v=View(mem,patch,page);s=simpool.machine(Simulator,v,list(regs),'exolon-patched'if patch else'exolon-original');n=Model(s,speed);v.model=n;n.ctc_phase=clock_phase;n.ctc_present=clock_present
  if patch and not hardware and 33 in patch.pages:n.pattern[48*256:58*256]=patch.pages[33][5120:7680]

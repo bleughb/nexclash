@@ -514,7 +514,7 @@ def _layer2(pages):
 def verify(nex_path, paint_dir, rzx_path, stop=None, say=None):
     """-> (Counter, examples). Failure keys end in '!'."""
     from skoolkit.simulator import Simulator
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import rzx as RZ, z80n
     d = open(nex_path, 'rb').read()
     banks = nex_banks(d)

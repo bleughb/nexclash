@@ -12,6 +12,7 @@ differ only by the interrupt wait before the blit, whose IN at 0x8119 is discard
 at every blit: RAM outside what the patch owns, the live registers, the attribute list, and
 original buffer == patched buffer | sprite pixels, bit for bit.
 """
+from . import sk as _sk
 import collections
 import hashlib
 import json
@@ -434,7 +435,7 @@ class Patched:
     def __init__(self, patch, snap, frames=None):
         from skoolkit.simutils import from_snapshot
         from .build import rom48
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from . import z80n
         self.patch = patch
         self.sim = from_snapshot(_rw_simulator(), snap, config={'int_active': 0})
@@ -889,8 +890,7 @@ def _trace(path, pcs, on_pc, stop=None):
     def hook(tf, context, fc, pc):
         if pc in pcs:
             on_pc(pc, context.simulator, context.simulator.tracer.frame_index, fc)
-    old = rp.trace_exec
-    rp.trace_exec = hook
+    _hk = _sk.replay_hook(hook).__enter__()
     err = None
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
@@ -901,7 +901,7 @@ def _trace(path, pcs, on_pc, stop=None):
     except SkoolKitError as e:
         err = str(e)
     finally:
-        rp.trace_exec = old
+        _hk.__exit__()
     return ctx.frame_count, err
 
 

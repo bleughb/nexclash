@@ -1,6 +1,7 @@
 """Bruce Lee exact-entry sprites and optional externally supplied Enhanced scenery.
 The original plotter can retain its calculations while omitting its four display writes.
 """
+from . import sk as _sk
 import os,tempfile,hashlib,json
 from pathlib import Path
 from collections import Counter
@@ -120,7 +121,7 @@ def entry_snapshot(source):
     for frame in range(100):
         machine.held = parse_inputs('ENTER' if 10 <= frame < 16 else '')
         try:
-            machine.sim.exec_frame(65535, None, trace)
+            _sk.exec_frame(machine.sim, 65535, None, trace)
         except Reached:
             return machine.z80_bytes()
         except FrameEnd:
@@ -409,7 +410,7 @@ class HookModel(hooklib.NextModel):
 def compare_hook(memory,registers,patch,page=None,speed=0,colours=None):
     from skoolkit.simulator import Simulator
     from . import simpool
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     ref = simpool.machine(Simulator,list(memory),list(registers),'bruce-original',copy=True)
     # Isolated scopes do not deliver interrupts. SkoolKit otherwise clears P/V
     # on both LD A,I reads during its raw-T /INT window without running an ISR.
@@ -500,7 +501,7 @@ def verify_composition(patch,recording,stop=None):
     """
     import pickle,zlib
     from . import rzx,simpool
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     counts=Counter();errors=[];watch=set(SITES);page=None;model=None
     def overwritten_first(memory,registers,address):
         class Access(Exception):pass

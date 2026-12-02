@@ -1145,7 +1145,7 @@ def verify(patch, rzx_path, progress=None, stop=None):
     import skoolkit.rzxplay as rzxplay
     from skoolkit.simulator import Simulator
     from skoolkit.pagingtracer import Memory
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     MG, MS = Memory.__getitem__, Memory.__setitem__
     Sim = _rw_simulator()
     c = collections.Counter()
@@ -1833,7 +1833,7 @@ def _pair(patch, bm, regs, n_before, scratch=None, pat=None, pages=None, stops=(
           line_t=None, nr=None):
     """Run original and patched code from one dispatch state (PC 59539) on views of bm.
     Returns (orig_regs, orig_overlay, patched_regs, patched_overlay, NextState, errors)."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from .build import rom48
     Sim = _rw_simulator()
     alt = bytearray(rom48())
@@ -2254,7 +2254,7 @@ def ay_unit_tests(patch, c):
     queue = the model, and after each interrupt the chip = the original's registers at the close of
     the tick sent. Negative control: the OUT of the value removed."""
     import random
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     Sim = _rw_simulator()
 
     def ops_for(seed, frames):
@@ -2781,7 +2781,7 @@ def obj_unit_tests(patch, rstates, cstates, rom, c, rzx_path):
         """dfst at a frame start, then dfend: (interrupt during the frame, T the INT signal is held
         after the frame's own interrupt): an overrun -> yellow; none -> no colour; INT never drops
         (the frame-start clear cannot take) -> magenta when the flag is set at the end."""
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         Sim = _rw_simulator()
         out = []
         for irq, hold in ((1, 300), (0, 300), (0, 10 ** 9)):

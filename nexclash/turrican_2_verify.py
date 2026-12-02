@@ -1048,7 +1048,7 @@ class FetchRun:
     def __init__(self, kind, patch, regs, ram_banks=None, machine=None, ref=None):
         self.kind, self.patch, self.m, self.ref = kind, patch, machine, ref
         if kind == 'next':
-            from .dizzy6 import _rw_simulator
+            from .sk import _rw_simulator
             self.sim = _rw_simulator()(machine.memory(), {}, config={'int_active': 0})
             self.ports = FeedPorts(machine)
             z80n.install(self.sim, machine.nextreg, strict=False)

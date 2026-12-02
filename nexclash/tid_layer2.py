@@ -472,7 +472,7 @@ def run_hook(patch, peek_parent, R, kind, nr_init, latch=0, stop_isr=False, limi
     address; glitch = the first LD A,I reads PO although interrupts are on (an interrupt taken at its end);
     stop_isr = stop where the game's ISR starts (a serviced interrupt)."""
     from . import simpool, z80n
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     st = patch.l2_state
     g = patch.l2['spec']
     m = st['mem']

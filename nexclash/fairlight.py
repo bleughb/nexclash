@@ -340,7 +340,7 @@ class Runner:
     """One persistent simulator each for the hooks (alt ROM, z80n) and for the original instructions."""
 
     def __init__(self, patch, l2=None):
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from skoolkit.simulator import Simulator
         self.patch = patch
         self.l2 = l2 if l2 is not None else bytearray([TRANS]) * 49152

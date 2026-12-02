@@ -222,7 +222,7 @@ def expected_sprite(pc, get, regs, patch):
 
 def event(patch, pc, get, regs, ns, speed=0):
     """Compare up to the first untouched instruction. Both sides then run identical game code."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     simclass = _rw_simulator()
     orig = monty._Ov(get)
     mod = monty._OvP(get, patch.alt, patch.sitebytes)
