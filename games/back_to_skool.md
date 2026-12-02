@@ -64,9 +64,9 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
   update_cell. FLASH's every-cell pass is skipped while no cell flashes.
 - Memory: hook page = page 24 at slot 1 (ROM 0x2000-0x29FF kept; state 0x2A00, helpers, the shared layer 0x3000, hooks
   up to 0x3C91); frame table page 25, frames 26-33, REF 34-41, the painted school 42-73 (column major, 6 columns a
-  page), Layer 2 74-79. Tails: the sprite build's (57 bytes) at 0x5E95 (the RNG never reads 0x5E95-0x5ED6); the plain
-  build's (79 bytes) at 0x7F00, the dirty flags the new game's init clears before any read (its last 13 bytes at
-  0x5ED7 were read by the RNG at frames 150,775-156,966 of the recording, never written: tailcheck.py).
+  page), Layer 2 74-79. Tails (57 and 79 bytes) at 0x7F00, the dirty flags the new game's init clears before any read. Not
+  0x5E95, the run the RNG walk never reads: it is code the game runs (frames 1,975 and 11,178), and the plain tail ran
+  past it into bytes the RNG reads at frames 150,775-156,966 (tailcheck.py; the stamp's ROM path check).
 
 ## Equivalence
 - RNG: it reads object pixels on the screen (the build's ULA has none) and the hook page (state, layer, hooks where
@@ -86,8 +86,8 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - Not covered by a check: the real Next (not played); DMA not used (CPU OTIR for 512-byte uploads).
 
 ## Results (2026-12-01)
-- Builds (automap off): back_to_skool.nex d157d4fd... (plain, tail 0x7F00), back_to_skool_sprites.nex a5bad46d...
-  (tail 0x5E95), back_to_skool_sprites_loading.nex d8569132... (= the .nxc applied to the TAP).
+- Builds (automap off, tails 0x7F00): back_to_skool.nex d157d4fd..., back_to_skool_sprites.nex 928ab6bb...,
+  back_to_skool_sprites_loading.nex 15ba66e6... (= the .nxc applied to the TAP).
 - Target: the TOSEC TAP 503ca15d...: TAP1 takes 47,866 bytes of the start from it (59 copies), carries 979 bytes in
   8 sites (screen, system variables).
 - Replay: STAMP_LINE
@@ -149,9 +149,9 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
   by a percent or two. demonstrated.
 - [kb lesson.paged-memory-copy-per-event] bytes(sim.memory) on a 128K-mode replay cost a sixth
   of verify time; the slot join fixed it. demonstrated.
-- [local: this game's memory] A plain build's 79-byte tail fits no run the RNG walk leaves unread (66 bytes a page):
-  memory the game itself clears before its first read (the dirty flags, at the new game's init) is the place; the
-  3,000-frame check passed, tailcheck.py over the whole recording did not. demonstrated.
+- [local: this game's memory] A run the RNG walk never reads is not free memory: 0x5E95 is code the game runs at
+  frame 1,975 of one recording and 11,178 of the other, which only the whole-recording ROM path check showed; memory
+  the game clears before its first read (the dirty flags, at the new game's init) took both tails. demonstrated.
 - [kb lesson.ldir-row-end-carries-into-high-byte] [tool asm/skool_layer.inc] The shared layer's update_cell repainted
   a cell with LDIR, then E - 8 and INC D: in ring column 31 the LDIR carried into D, so each line went two lines down
   and a bubble or box there stayed on Layer 2 after the game erased it. Found late in the recording by the model
@@ -163,9 +163,10 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - reuse: [local: run-folder scripts] census.py, writers.py (play-area writers), romuse.py, rngwalk.py, hprof.py
   (T-states per hook routine) answered the design questions; the writer census is what told the Layer 2 coverage.
 - retries: [local: my bugs] a helper inserted between a fall-through and its target; CP (DE) (no such Z80
-  instruction); a file opened for writing before reading it; a wait loop with pgrep -f (stopped at once); three
-  stamp restarts (the plain tail, found by tailcheck.py; the new game's screen model and the shared copy loop, found
-  by a parallel check of the recording's last part: worth starting with the stamp, not after).
+  instruction); a file opened for writing before reading it; a wait loop with pgrep -f (stopped at once); four
+  stamp restarts (the plain tail, found by tailcheck.py; the new game's screen model, the shared copy loop and my
+  interior check's interrupt case, found by parallel checks of the recording in parts: run those first, then the
+  stamp once).
 - environment: [none: no git or harness workaround]
 - hand-rolled: [local: one-off] the 48K rewrite of the recording's 128K snapshot (to48.py).
 - scratch: [none: scripts stay in the run folder; the kept findings are in this file and the engine]

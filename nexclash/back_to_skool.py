@@ -24,9 +24,9 @@ RECORD = 'back_to_skool'
 PAGE = 24                       # hook page: MMU slot 1 (bank 12, first half) for the whole game
 STATE_ORG = 0x2A00              # hook state, the layer (0x3000), the hooks: ROM bytes the game never runs (romuse)
 CMP = CMP_R
-TAIL_ADDR = 0x5E95              # the sprite build's 57 bytes: the RNG walk never reads 0x5E95-0x5ED6 (games/back_to_skool.md)
-PLAIN_TAIL = 0x7F00             # the plain build's 79 bytes: the game's dirty flags, cleared by the new game's init
-                                # (0xF5D3) before anything reads them; no 79-byte run escapes the RNG walk
+TAIL_ADDR = 0x7F00              # both builds' tails (57 / 79 bytes): the game's dirty flags, cleared by the new game's
+PLAIN_TAIL = TAIL_ADDR          # init (0xF5D3) before anything reads them (0x5E95, unread by the RNG, is code the game
+                                # runs at frames 1,975 / 11,178: games/back_to_skool.md Memory)
 LOADING = ('back_to_skool_loading.scr', '67ec6064e5787f49bbf1882da1646854')
 
 
