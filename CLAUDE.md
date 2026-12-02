@@ -42,9 +42,9 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   stages (sites, hooks, verify, unit tests), each checked before the next.
 - Print: `python tools/run_logged.py --log run.log -- CMD ARG...` retains the full log and exit
   status, prints bounded warnings and a tail, and returns the command status. Disassemble only flagged routines.
-- Replies: never re-summarize earlier turns or paste results already in files; say what changed.
-- Long runs: background execution; keep logs and exit status.
-- No subagents unless the user asks: each starts cold and re-reads the docs.
+- Replies: never re-summarize earlier turns or paste results from files; say what changed.
+- Long runs: in the background; keep logs and exit status.
+- No helper agents unless the user asks (each re-reads the docs). Long chat: hand over, start fresh.
 
 ## Rules (contributions are checked against them)
 - For every new game, evaluate DMA and core 3.03.00 DDMA for hook cost, compatibility and fallback
@@ -87,8 +87,8 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   Verifier logic stays per engine; skeleton shared.
 
 ## End of every stage
-- games/<game>.md: facts, decisions, status, results (counters, MD5s), hardware checklist, Stage
-  log line, Next session block. `python -m nexclash.kb add <survey dir> --game <game>` (docs/kb;
+- games/<game>.md: facts, decisions, status, results (counters, MD5s), hardware checklist,
+  Next session block. `python -m nexclash.kb add <survey dir> --game <game>` (docs/kb;
   skipped games too). docs/VERIFICATION.md is not appended to: the
   results live in games/<game>.md and the record.
 - At stage 2-3: the evidence record docs/records/<game>.json (PLAYBOOK 7), then `python -m
@@ -101,7 +101,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
   or dropped. "## Technique use": which cards / probes helped. Record matches the build. Grep
   before adding a line anywhere; sharpen the existing one. Say in the reply what you wrote.
-- `python tools/doccheck.py` (references, budgets, cards, learncheck) must PASS.
+- `python tools/stage_close.py GAME --stage N --note ..` (Stage log line, views, doccheck) must PASS.
 - At delivery or close, contributors provide the contribution zip and upload step; maintainers use
   a PR and reference files (docs/MAINTAIN.md). Reply with results and available artifacts for the stage;
   include a hardware checklist with a build and the next session prompt when needed.

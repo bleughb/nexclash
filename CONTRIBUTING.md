@@ -1,7 +1,7 @@
 # Contributing a game
 
-1. `python nexclash.py new MyGame.z80` and follow `MyGame_session/SESSION.md` (record an RZX, run a
-   Claude session with the prompt there).
+1. `python nexclash.py new MyGame.z80` and follow `MyGame_session/SESSION.md` (record an RZX, run an
+   AI assistant session with the prompt there).
 2. When the sprite build works (`patch` / `auto` wrote `MyGame.nxc`; `--nex` for the .nex files to
    test): `python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt`
    (the report `new`/`auto` wrote; same path as README.md).

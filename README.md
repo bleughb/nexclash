@@ -87,13 +87,13 @@ Snapshot tips: taken at the title screen, controls set to keyboard. The .nex for
 the verified builds); `--allow-60hz` keeps the Next's own setting (then the report cannot match the
 verified MD5s).
 
-## Your game is not supported yet: add it with Claude
+## Your game is not supported yet: add it with an AI assistant
 ```
 python nexclash.py new MyGame.z80
 ```
 makes `MyGame_session/` with a plain `.nex`, what nexclash found, a recording checklist and
-`SESSION.md`: a ready-made prompt for a Claude session (Claude Code, or claude.ai with code
-execution) that follows this package's CLAUDE.md to add the game. When it works:
+`SESSION.md`: a ready-made prompt for an AI assistant session (any assistant that can run
+code) that follows this package's CLAUDE.md to add the game. When it works:
 ```
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
@@ -107,7 +107,7 @@ ships in the next release, for everyone.
 | `weak recording` / `start=none detected` | add `--start "SPACE"` (or the real start keys, e.g. `--start "4 5, wait 20, 0 5"`) |
 | `inputs=none responded` | add `--keys Z,X,SPACE` (Kempston: `--keys K:LEFT,K:RIGHT,K:FIRE`) or `--input kempston` |
 | `dead stack ... 54 needed` | record an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and rerun with `--rzx MY.rzx` |
-| `unknown engine` / `needs a virtual read` / `FAILED` | `python nexclash.py new GAME.z80` (add it with Claude, below) |
+| `unknown engine` / `needs a virtual read` / `FAILED` | `python nexclash.py new GAME.z80` (add it with an AI assistant, below) |
 
 Your own recordings are always welcome: `--rzx A.rzx --rzx B.rzx` analyses and
 verifies each one. A recording you supply is remembered as evidence for that game
