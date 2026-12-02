@@ -84,7 +84,7 @@
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -95,7 +95,7 @@
    "recipe": "ee47cfd1494baa61",
    "rom": "sinclair"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {

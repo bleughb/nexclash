@@ -114,7 +114,7 @@
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/robin_enhanced.py": "6851a8763bffc824",
    "nexclash/robin_of_the_wood.py": "32482019e62dead4",
@@ -127,7 +127,7 @@
    "recipe": "e095a0a8c37b5e92",
    "rom": "sinclair"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {
