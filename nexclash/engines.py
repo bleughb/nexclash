@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('robocop', 'is_robocop', None),                                    # RoboCop (Ocean, 128K), figures, shots and crosshair as sprites
     ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
     ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken
     ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites

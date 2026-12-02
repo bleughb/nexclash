@@ -30,6 +30,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   (its MD5 the release's, so the old stamp's proof stands), the new default as it plus only its own bytes
   (counted by place), and the toggle's code in space the old build leaves free (ROM bytes in the hook page),
   written with its site changes only when chosen: the base stays the release byte for byte.
+- Only two looks, painted or original (no plain sprites): a colour line starts [OFF] on every menu and rules
+  never touch the main line, so the base is the build with every hook site back to the game's bytes and the
+  one colour set (`--colours "Painted=BUILD.nex"`) puts the jumps back (RoboCop 1.0: Enhanced colours off =
+  the original; check each combination on the Z80 harness).
 
 ## 2. A tape target
 - `nxc.py make BASE.nex GAME.tap --start START.z80 --tape-bank N,N -o OUT.nxc`: the start is the
@@ -138,6 +142,8 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   2's heading (the owner took it for a hang), and its plain .nex counted no key (above). Gate it in the engine.
 - The real loader on the nxc repo's Z80 harness (tests/nexclash_harness.py, as
   tests/test_nexclash_build_screen.py does): the menu's lines, the screen before the game check, each
-  toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH.
+  toggle, all together, a trainer, fix off. It needs the `z80` Python package and sjasmplus on PATH. OverSpec
+  runs an .nxc as the .nex that carries its menu, where the main line is fixed [ ON] by the format: a scripted
+  fix-off there does nothing (RoboCop 1.0); test fix off on the harness or with `nxc.py --original`.
 - The repo: patches/<folder>/<name>.nxc + .nfo and one patches/manifest.tsv line (patch, title, game
   file, patch MD5; the repo stores LF). Commit `feat: <Game> 1.0` with what was verified and what was not.
