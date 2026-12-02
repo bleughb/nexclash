@@ -15,6 +15,12 @@
    "text": "its input audit on ~/.cache/nexclash/rom_paths entries the first stamp had written",
    "quote": "its input audit on ~/.cache/nexclash/rom_paths entries the first stamp had written",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/cobra.md",
+   "text": "Cobra 2026-12-02: the re-stamp after merging main read the replay cache the first stamping run left and failed the input audit; NEXCLASH_ROM_PATHS_CACHE=off stamped it.",
+   "quote": "the second stamping run read the",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

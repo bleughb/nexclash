@@ -651,7 +651,8 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-    "sprites": "d5096a93c4052f2737bcc535af48209d"
+    "sprites": "d5096a93c4052f2737bcc535af48209d",
+    "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
    },
    "proof": "differential",
    "variants": [
@@ -663,7 +664,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-      "sprites": "d5096a93c4052f2737bcc535af48209d"
+      "sprites": "d5096a93c4052f2737bcc535af48209d",
+      "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
      }
     }
    ]
