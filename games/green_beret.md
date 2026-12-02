@@ -182,7 +182,8 @@ Colour route: recolour on a throwaway painting 1.3 s; JNext showed it (jn/painte
    column, then the stage's first view the same way. 2. Play: the painting scrolls with the figures, no tear or jump
    at a step; the panel and the black margins as before. 3. Weapon shots and the stage 1 truck show over the painting
    (in the game's colours). 4. GAME OVER shows. 5. Stage clear and death: the next intro and the stage come back
-   painted, no stale picture. 6. Speed against 1.3 with the toggle off. 7. Toggle off: 1.3 exactly.
+   painted, no stale picture. 6. Speed against 1.3 with the toggle off. 7. Toggle off: 1.3 exactly. 8. The shown-through pixels are
+   see-through, not magenta (index 0 relies on the global transparency 0xE3, as 1.3's Enhanced intro does).
 
 ## Open
 - 1.4 test (Painted scenery): waiting on the owner's play test and his answers to "Painted scenery: decided here".
