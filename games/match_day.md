@@ -22,7 +22,7 @@ Pending user answers: the owner's look at 2.3 (both lines, crowd tiles or still 
 Start with / Read: "2.3" below, then his notes; "Rework v2.1"   Open: "2.3 open"
 
 ## Status
-Published: 2.2 (rework v21 + DivMMC automap off + the loading picture). 2.3 (below): the owner's painted look, test copy.
+Published: 2.2 (rework v21, automap off, loading picture); 2.3 (below): test copy.
 
 ## Snapshot (0b)
 - 48K, PC 0x0038 (in the ROM IM 1 handler), DI, IM 1, I=0x3F, SP 0xBDBC, border 0. Title/menu.
@@ -275,6 +275,7 @@ model (docs/profiles/match_day_v21_pace.json). Dean's files, matchday_v2 and bot
   byte i at screen column (E0 + 4p + i) mod 28, E0 = ((-camera) & 0x18) / 8): it changes when the game's does.
   'still' (`--crowd still`; the record's *_still outputs): the stand painted in the picture, scrolled with it.
 - Painted scenery alone: 2.2's figures' green fill (index 13) becomes the darker mown green (73,146,73).
+- Results: each look IDENTICAL on both recordings (record rework v23, stamped); OverSpec pace within +0.54 % of 2.2.
 ## 2.3 open
 - The owner's look: both lines, the crowd (tiles or still stand), the kit shades; not on a Next yet.
 - Hysteria's recolour check (KeyError on another game's .nex) and one shared Layer 2 camera layer: Lessons.
