@@ -255,7 +255,7 @@ model (docs/profiles/match_day_v21_pace.json). Dean's files, matchday_v2 and bot
 - Build question: 2.2 = rework v21's build (c2af178d) + the tape's picture in the header (a622ff6c), every bank equal.
   The recolour refusal of 2026-11-27: the record named only matchday / matchday_v2 (engines() -> v2, which wants 2.0's
   hooks) and Hysteria's check crashes pick() first (Lessons). The record now lists v21 and v23 (modules, data,
-  checks); `recolour --game match_day` picks matchday_v21 and reproduces 2.2.
+  checks); `recolour --game match_day` picks matchday_v23 (v21's recolour) and reproduces 2.2.
 - Code: nexclash/matchday_v23.py, asm/matchday_v23_hooks.asm (INCLUDEs v21's hooks unchanged), asm/lib/dzx0.inc;
   v21 is loaded as a private copy (B) for the verifier's overrides. The options change disjoint bytes of banks 2.2
   lists: Enhanced 10 (flag), 12 (pg_getbank 0x397B, JP at getbank), 13 (ball rows), 14-15 (row tables); Painted

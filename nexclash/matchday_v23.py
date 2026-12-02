@@ -465,6 +465,26 @@ class NS23(B.NextState):
         return B.NextState.page_of(s, a)
 
 
+
+# ---- recolour: the record's recolour engine (records.own_modules, last). The published build is 2.2 (rework v21's,
+# = this rework's sprites with both options off); matchday_v21's recolour (in B) recolours it from the old sheet's map.
+# The painted look's own colours are rebuilt from the paintings instead (CLI `build`). Dean's 1.0 build has its own
+# engine's hooks, so the record's base build is not this engine's (outputs ()); the guard runs on rework v23's sprites.
+RECOLOUR = dict(B.RECOLOUR, outputs=(), rework='v23', rework_outputs=['sprites'])
+
+
+def recolour(nex, cmap):
+    """2.2's build (rework v21 = this rework with both options off) + a colour map -> (bytes, info): matchday_v21's."""
+    return B.recolour(nex, cmap)
+
+
+def default_map_for_nex(nex):
+    """The map 2.2 was built with: docs/profiles/match_day_colours.json, absent = the role defaults ({})."""
+    from .recolour import colours_path, load_map
+    p = colours_path(B)
+    return load_map(p, B) if os.path.exists(p) else {}
+
+
 _BasePv = B._Pv
 
 
