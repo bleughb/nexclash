@@ -54,6 +54,7 @@ service uploads it. GPL-3.0-or-later (LICENSE). Status of every game: STATUS.md.
 1. Download and unzip the latest release, or clone this repository, then enter its directory.
 2. With Python 3.10+, create a virtual environment (`python -m venv .venv`), activate it,
    then run `python -m pip install -r requirements.txt`.
+   `python tools/setup_check.py` then lists what is installed and where each missing tool comes from.
 3. For the `.nxc`: a C compiler (`cc`, `gcc` or `clang`) builds the bundled ZX0 compressor once; on Windows
    without one, download upstream's zx0.exe into tools/zx0/ (tools/zx0/README.md). Without either the build
    keeps its `.nex` files and the report says why.
