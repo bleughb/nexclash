@@ -137,14 +137,15 @@ B, C, H, L (reloaded at 0x971D / 0x971F).
   shots, 592 commits all in the beam window; uridium_gameover.rzx 316 updates, 740 figures, 9 clears); unit cases
   (four CPU speeds, no pattern room, the queue full, an object of two rows, a spliced shot, the clear with every
   sprite shown, a commit after more sprites) all ok; 8 of 8 negative controls caught.
-- The one full verification (selftest --game uridium --verify --stamp, stamped; pilot/runs/uridium/stamp.log):
+- The one full verification (selftest --game uridium --verify --stamp, stamped with NEXCLASH_ROM_PATHS_CACHE=off; pilot/runs/uridium/stamp3.log):
   uridium.rzx 70,511 frames, 20,643 updates, 38,450 figures (7,657,429 pixels), 31,733 shots, 20,643 commits all
   in the beam window, 47 clears, at most 34 sprites, none left out: IDENTICAL; uridium_gameover.rzx 3,332 frames,
   523 updates, 1,187 figures, 523 commits, 14 clears: IDENTICAL; 8 of 8 negatives; unit cases ok; rom_paths pass
   on every frame of both.
 - Feasibility model (modelcheck.py, whole recordings): archive 20,642 updates, 261,684 figure cells, 0 bytes off
   inside or outside them; game RAM equal at 20,643 of 20,643 update starts; gameover 521 updates, 7,539 cells, 0 off.
-- Pace (JNext, `python -m nexclash.pace`, lockstep, probe 0x97F9, 20-update windows; plain .nex control):
+- Pace (JNext, `python -m nexclash.pace`, lockstep, probe 0x97F9, 20-update windows; plain .nex control; builds
+  a9e24cbf / 9fdc232f: the same hooks without the automap-off start; pilot/runs/uridium/pace):
   | start | updates | all | quiet third | busy third | worst 20-update window |
   |---|---|---|---|---|---|
   | title, seed 1 | 600 | +0.00% | +0.00% | -0.00% | +0.00% |
@@ -160,7 +161,7 @@ B, C, H, L (reloaded at 0x971D / 0x971F).
 - Preview reel: ~/.local/share/overspec/previews/5525 (ZXDB 5525) from uridium_gameover.rzx frames 222-1261.
 
 ## NXC
-- `Uridium (1985)(Hewson Consultants).nxc` 53fe807c (23,391 bytes), made by pilot/runs/uridium/nxc/package.sh with
+- `Uridium (1985)(Hewson Consultants).nxc` 09c5c95d (23,424 bytes; four trainers), made by pilot/runs/uridium/nxc/package.sh with
   nexclash-patch-arc12's nxc.py: the tape gives 42,557 bytes of the start, 2,130 carried in 119 sites (the run-time
   copier code 0x9375-0x9B8E is not on the tape); applied to the tape it gives uridium_sprites.nex exactly
   (30d1a042); build_screen 117 (the tape's SCREEN$, d0d51052); NFO by make_nfo.py.
@@ -206,6 +207,8 @@ B, C, H, L (reloaded at 0x971D / 0x971F).
 - [kb lesson.rebuild-without-recording-must-pass: evidence added] Two quick autos that failed (a negative control not
   reachable in the frames run) left builds without the automap-off start (MD5s a9e24cbf / 9fdc232f against the
   record's 30d1a042 / 1727abb8); the .nxc was made from a passing run's build.
+- [kb lesson.stamp-reads-rom-paths-cache: evidence added] The second stamp (after the record's cheats changed) failed
+  its input audit on ~/.cache/nexclash/rom_paths entries the first stamp had written; NEXCLASH_ROM_PATHS_CACHE=off.
 - [local: this session's unit cases] Unit cases from captured states first restored the whole state page, the
   good build's code included, so a broken build passed them; restoring only the run-time ranges (RUNTIME) caught it
   (the CLAUDE.md rule, met again).
@@ -215,6 +218,7 @@ B, C, H, L (reloaded at 0x971D / 0x971F).
 ## Friction
 - reuse: [local: figmodel.py and modelcheck.py stay in pilot/runs/uridium; the engine's verifier holds the same model] the side-simulator figure model (composer run on 0x00 and 0xFF scenery) is game-specific
 - retries: [kb lesson.added-hook-time-costs-whole-frames: measure the hook's work with the pace targets at 0] one pace round on a slow build before the conversion rewrite
+- retries: [kb lesson.stamp-reads-rom-paths-cache: stamp with the cache off] a second stamp failed its input audit on the cache the first had left
 - environment: [local: rzx.trace has no memory hook] reader and writer censuses ran on the Python replay of clips cut with rzx.cut; spectrumcomputing.co.uk refused the fetch, the ZXDB id came from api.zxinfo.dk
 - hand-rolled: [local: census.py, figs.py, shots.py, worktime.py in pilot/runs/uridium] per-update pacing, composer, shot and hook-time censuses keyed to this game's addresses
 - scratch: [local: pilot/runs/uridium keeps the probes, builds, pace runs and the .nxc script; nothing in tools/probes]
