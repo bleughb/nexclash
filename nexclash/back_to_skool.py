@@ -723,7 +723,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
     interiors = {a + i for a, old, new in patch.sites for i in range(1, len(old))}
     seq = {a + n: a for a, n in SEQUENTIAL}         # an instruction boundary inside a site, reached from its first
     firsts = set(seq.values())
-    last = [None, 0]
+    last = [None, 0, 0]
     states = []
     frame = [0]
 
@@ -734,12 +734,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
 
     def on_pc(pc, sim):
         if pc in firsts:
-            last[:] = [pc, sim.registers[25]]
+            last[:] = [pc, sim.registers[25], frame[0]]
             if pc not in kinds:
                 return
         elif pc in interiors:
-            t = sim.registers[25] - last[1]
-            if seq.get(pc) != last[0] or not 0 < t <= 12:
+            t, f = sim.registers[25], frame[0]
+            # sequential: right after the site's first instruction, or after an interrupt taken between the two
+            # (the next frame's start, its handler run: the original returns there, the build's hook is atomic)
+            after = (f == last[2] and 0 < t - last[1] <= 12) or (f == last[2] + 1 and t < 3000)
+            if seq.get(pc) != last[0] or not after:
                 fail('a jump into a patched instruction', ('%04X' % pc,))
             last[0] = None
             return
