@@ -27,7 +27,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "feasible 2026-12-01: stage 1 done, engine not built (games/uridium.md)",
+ "outcome": "converted (docs/records/uridium.json): 1.0 test copy 2026-12-01",
  "routines": [
   {
    "routine": 35780,

@@ -28,9 +28,9 @@
    },
    {
     "name": "uridium.pok",
-    "md5": "afe76146a8d938bc26a2350abd66cbcf",
+    "md5": "8b335de4d728df2e455eea551d35a1df",
     "path": "uridium/uridium.pok",
-    "note": "not a recording: the three cheats in the .nxc, original bytes as guards, each tested from the start state (games/uridium.md Cheats)"
+    "note": "not a recording: the four cheats in the .nxc (three archive, one new), original bytes as guards, each tested from the start state and from the .nxc menu in OverSpec (games/uridium.md Cheats)"
    }
   ]
  },
@@ -82,7 +82,7 @@
   "title": "Uridium",
   "engine_col": "uridium (uridium.md)",
   "build": "uridium_sprites.nex (every figure the composers draw and the Manta's shots as 4-bit sprites in a colour per kind, the composers keep the scenery only; shown at the copier's step into row 8, in step with the scrolling; pace limiter; tail 0x5B26)",
-  "software": "replay IDENTICAL on 2 recordings (73,843 frames, fifteen dreadnoughts destroyed, two GAME OVERs); unit cases incl. four CPU speeds; 8 negatives detected; JNext pace in lockstep: title start two seeds and five busy scenes",
+  "software": "replay IDENTICAL on 2 recordings (73,843 frames: 20,643 + 523 updates, 39,637 figures, 31,733 shots, every commit in the beam window; fifteen dreadnoughts destroyed, two GAME OVERs); unit cases incl. four CPU speeds; 8 negatives detected; JNext pace in lockstep (title two seeds, five busy scenes): -0.01% to +0.04%, worst 20-update window +1.67%",
   "hardware": "none",
   "next": "owner play of the 1.0 test copy; the colour proposal"
  },

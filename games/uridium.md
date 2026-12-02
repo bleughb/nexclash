@@ -1,16 +1,17 @@
-# Uridium (Hewson Consultants, 1985/86, 48K) - feasibility (stage 1, PLAYBOOK 3d): FEASIBLE, not built yet
+# Uridium (Hewson Consultants, 1985, 48K) - engine `uridium` (stage 4: the owner's 1.0 test copy)
 
 Techniques: `detect.pacing-structure`, `detect.routine-removal`, `patch.pace-limiter`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.display-atomic-switch`, `verify.update-locked-pace`
 
 ## Next session
-Stage: 2 (build)   State: feasibility done 2026-12-01, design below; owner's stage-1 answers pending (Questions)
-Inputs: reference-local/uridium: uridium-start.z80 cf5a252f, uridium.rzx 08a1c240 (70,511 frames, archive),
-uridium_gameover.rzx 3d79ce70 (3,332 frames, machine-played from uridium_gameover.script: 6 deaths, 2 game overs)
-Branch: add-uridium   Commit: the branch head   Checks: probes in pilot/runs/uridium (figmodel.py, modelcheck.py)
-Pending user answers: the questions below (defaults proposed)
-Start with: the hook asm for the engine uridium (sites below), copying finders_keepers.py skeleton; the model check
-(pilot/runs/uridium/modelcheck.py) is the verifier's display model
-Read: "Rendering model", "Design", PLAYBOOK stage 2, docs/ENGINE_TEMPLATES.md checklist
+Stage: 4 (hardware + colour)   State: 1.0 test copy ~/nxc-test/Uridium 1.0 test (built 2026-12-01, emulation only)
+Inputs: reference-local/uridium (record docs/records/uridium.json): uridium.z80 cf5a252f (= uridium-start.z80, the
+archive recording's start), uridium.rzx 08a1c240 (70,511 frames, all fifteen dreadnoughts), uridium_gameover.rzx
+3d79ce70 (3,332 frames, machine-played: six lives lost, two GAME OVERs), uridium.pok (the three cheats), the TOSEC
+tape 25133fe6 (the .nxc's target)
+Branch: add-uridium   Commit: the branch head   Checks: selftest --game uridium --verify --stamp; JNext pace; OverSpec
+Pending user answers: the owner's play of the test copy and the colours (Decisions 5)
+Start with: the owner's notes; a colour change is one table (nexclash/uridium.py COLOURS) and a rebuild + stamp
+Read: "Build (as verified)", "Results", "Hardware checklist", "Open"
 Open: under "Open"
 
 ## Inputs
@@ -19,8 +20,7 @@ Open: under "Open"
   TOSEC .tzx 64ccb88c and .z80 ae91dcef (intake: pilot/model-test/uridium/sonnet/INTAKE.md).
 - Start state: uridium-start.z80 = the archive recording's embedded snapshot (in game, PC 0x8BDE).
 - Loading screen: the TAP's SCREEN$ block (intake: loading_screen.scr d0d51052).
-- Cheats: the intake's table (sonnet/INTAKE.md section 4): keep 0x7A4B C9 00 (infinite lives), 0xD87B/0xD87C = 0/255
-  (immunity, data), lives 0xDB7A; drop "No enemies" and the Uridium.pok middle-byte poke.
+- Cheats: the intake's table (sonnet/INTAKE.md section 4), retested from the start state ("Cheats").
 
 ## Facts (observed: rzx.trace / Python replay probes, pilot/runs/uridium)
 - 48K, IM 2 (I=0xFE, vector 0xFDFD). The update runs INSIDE the interrupt: the game arms 0xFDFD with JP 0x97F9 at
@@ -74,8 +74,9 @@ Open: under "Open"
 - In step with the scrolling (owner's rule; Stormlord 1.1): the copier draws update N's display list after
   update N+1's interrupt; the beam leaves the playfield (line 167) at 51,968 T and re-enters (line 40) at 93,184 T
   of the next frame, and the copier stays ahead of the beam, so the new scenery shows whole from frame 2 of the
-  update. A sprite commit at the copier's 7th row step (66,778 T, at most +2.2K T) lands 14.8K T inside that window
-  at both ends: sprites change in the same frame as the scenery. No row-by-row showing needed.
+  update. A sprite commit at the copier's step into row 8 (71,370 T, at most +2.2K T) lands about 19K T inside
+  that window at both ends: sprites change in the same frame as the scenery (the verifier checks every commit's
+  time). No row-by-row showing needed.
 - Budgets: composer cost 1,447 / 2,772 / 4,097 T for 1 / 2 / 3 columns (3 rows), Manta 4,199-4,611 T, shadow
   3,603-4,499 T; spare about 47K T in a 3-frame update. Hooks at 28 MHz cost far less than what they replace, so a
   pace limiter (patch.pace-limiter, target ORIGINAL) pads each hook to the original's time; busy updates that run
@@ -90,48 +91,106 @@ Open: under "Open"
   (graphics rebuilt at run time, clipping and pre-shift rules would have to be re-derived), row-by-row showing
   (not needed, the copier never races the beam).
 
-## Design (proposed for stage 2; not built)
-Sites (every one 3+ bytes, original bytes checked; all inside the update, interrupts off):
-1. 0x9D74 composer and 0x9E17 table composer: replace the per-line AND/XOR with a hook path that copies the scenery
-   byte (dynamic tile = scenery, PUSH DE kept) and writes the figure's pixels (ink / black / clear from m, d) into a
-   4-bit pattern of the hidden set at 28 MHz. Entry hooks at 0x9D63 (objects) and 0x9DE6 (Manta) log position
-   (row from DE, column C), kind (descriptor at IX, for the colour map) and size.
-2. 0x7F4E / 0x7FD5 shot insert / remove: no change to the lists; 0x970F's three screen writes skipped (hook at
-   0x970F: POP HL / LD SP,HL kept, the three stores dropped), shots read from the node list at the commit.
-3. Commit: hook at 0x9719 (EXX / ADD HL,BC / LD SP,HL / EXX) on the 7th row step only (row test on HL'), no stack
-   use (SP is the display list): the hidden set's attributes written, sets swapped (patch.display-atomic-switch).
-4. Hide: CLS 0x8FA7 (9 callers: Prepare, game over, destruct text, title) and the title fade 0x8BC4: all sprites off.
-5. Shadow composers 0x9ECC / 0x9F73 unchanged: the shadow is black on the ULA, as the original.
-6. Pace limiter on each hook (the composer's measured time); speed and R kept (patch.restore-speed, preserve-r).
-7. DMA (CLAUDE.md rule): pattern uploads are at most 44 x 128 bytes an update, written inside hooks padded to the
-   original's time, so zxnDMA / DDMA (docs/DDMA.md) would only add headroom; evaluate and measure at stage 2.
-Verifier: the model above per compose event (side simulator 0x00 / 0xFF), screen == model, memory equal outside
-the dynamic tiles, sprite pixels == model, shots from the node list; negative controls: no copy (figure left in the
-cell), wrong mirror, commit on the wrong row (verify.frame-layer-capture), no hide at CLS.
+## Build (as verified; asm/uridium_hooks.asm header has the details)
+Sites (original bytes checked; all inside the update, interrupts off; the clear's after its DI):
+1. 0xA03E CALL 0x9D63 -> CALL e_obj (objects) and 0x9DE6 LD (0x9D7F),A -> JP e_man (the Manta, after the composer's
+   set-up): state page in, 28 MHz, a pace window opened; the figure's 4-bit patterns made from the pairs the
+   composer is about to pop (ink where d, black where neither m nor d, see-through where m only; the Manta's second
+   column through the game's reversal table, swapped when flipped), at most four 16x16 sprites a figure in this
+   render's pattern set, queued; then the composer itself at 28 MHz with its return address replaced: the
+   continuation waits for the original composer's time (1,464 / 2,789 / 4,114 T by columns, Manta 3,440 T, less
+   D_WIN) and returns to 0xA041 / 0xA0B6.
+2. Data sites: the composers' AND B / XOR C -> NOP NOP (0x9D74's 8 lines) and AND (HL) / XOR (HL) -> CP (HL)
+   (0x9E17's), the shot entry's three stores -> CP (HL): the same timing; the dynamic tile holds the scenery, the
+   cell pointer, 0xD758 and the composers' own operands stay the original's.
+3. 0x9719 EXX / ADD HL,BC / LD SP,HL -> JP e_row: the copier's row step; at the step into row 8 (HL' = 0xDA00) the
+   commit on a private stack in the state page: the shots the display list holds queued (row-end slot chains of
+   0x970F nodes), every queued attribute written in one OTIR run (port 0x57), the rest hidden, the sprite layer
+   on, the next render's queue started in the other pattern set (patterns 0-31 / 32-63; the shot pattern 127).
+4. 0x8FAA LD HL,0x5800 -> JP e_cls: the screen clear (every text screen) turns the sprite layer off (NR 0x15).
+5. The shadow composers 0x9ECC / 0x9F73 unchanged: the shadow stays black on the ULA.
+6. Memory: hooks at 0x386E in Sinclair's 48K ROM as alt ROM image 1; code, tables (T1 / T2, KIND) and state in
+   the state page (page 21) at slot 3 inside the hooks only; tail 0x5B26 (the game's dead stack, written before
+   read in both recordings); the printer buffer kept (the game's stack and figure descriptors live there).
+7. Pace: windows per composer call (patch.pace-limiter); the commit and the fifteen row tests in the debt.
+8. DMA (CLAUDE.md rule): the uploads run inside windows padded to the original's time; zxnDMA / DDMA would only
+   add headroom (measured pace is already the original's); not used, no core gating needed.
+Registers: compared after every hook but R (the game runs no LD A,R in play), F, A', F' after the composers
+(the left-out AND/XOR's flags and last byte, rewritten before read: the removal replay keeps game RAM identical),
+H, L after the continuations (loaded at 0xA041 / 0xA0B6 before any read), and at the row step A, F and the main
+B, C, H, L (reloaded at 0x971D / 0x971F).
 
-## Questions for the owner (stage 1; defaults proposed, build uses them unless he changes one)
-1. Every moving figure a sprite: Manta (all roll and flip frames), wave fighters, X fighters, the small objects,
-   explosions, the Manta's shots. Default: yes.
-2. The Manta's shadow stays on the ULA (black, as the original). Default: yes (a sprite would look the same).
-3. Scenery, stars, flashing mine ports, status lines and text screens stay on the ULA. Default: yes.
-4. Depth: as the original (objects over the Manta, later objects over earlier ones, shots over everything).
-5. Colours: the proposal in ~/nxc-test/Uridium colours/ (Manta white, wave fighters magenta, X fighters red,
-   small objects orange, explosions yellow, shots cyan; black edges where the game's masks give them).
-6. Positions exactly the original's (the Manta, explosions and shots move in 8 px columns, the others to the pixel);
-   a glide between updates (patch.figure-glide) only if asked.
+## Decisions (2026-12-01: the brief's standards answered the stage-1 defaults; the owner judges the test copy)
+1. Every moving figure a sprite: the Manta (all roll and flip frames), wave fighters, X fighters, small objects,
+   explosions, the Manta's shots.
+2. The Manta's shadow stays on the ULA (black, as the original; a sprite would look the same).
+3. Scenery, stars, flashing mine ports, status lines and text screens stay on the ULA.
+4. Depth as the original: later composed figures over earlier ones, shots over everything (queue order).
+5. Colours: the proposal (~/nxc-test/Uridium colours): Manta white, wave fighters magenta, X fighters red, small
+   objects orange, explosions yellow, shots cyan, the game's black edges black. The owner picks.
+6. Positions exactly the original's (the Manta, explosions and shots in 8 px columns, the others to the pixel).
 
-## Results (2026-12-01, feasibility probes; pilot/runs/uridium)
-- modelcheck gameover: 521 updates, 7,539 figure cells, 0 / 0 bytes differ; RAM equal at 523 of 523 updates.
-- modelcheck archive: see the run log modelcheck_arch.log (added at the end of this session if it finished).
-- census.py: 20,643 updates (pacing above); figs.py: 59,093 composes; shots.py: 0-12 shots a copy.
+## Results (2026-12-01)
+- Builds: uridium.nex 1727abb8, uridium_sprites.nex 30d1a042 (automap off at start); boot OK with and without
+  NEXLOAD; rom_paths pass on both recordings.
+- auto --quick 2000, both recordings: IDENTICAL (uridium.rzx 592 updates, 1,153 figures / 239,081 pixels, 1,189
+  shots, 592 commits all in the beam window; uridium_gameover.rzx 316 updates, 740 figures, 9 clears); unit cases
+  (four CPU speeds, no pattern room, the queue full, an object of two rows, a spliced shot, the clear with every
+  sprite shown, a commit after more sprites) all ok; 8 of 8 negative controls caught.
+- The one full verification (selftest --game uridium --verify --stamp, stamped; pilot/runs/uridium/stamp.log):
+  uridium.rzx 70,511 frames, 20,643 updates, 38,450 figures (7,657,429 pixels), 31,733 shots, 20,643 commits all
+  in the beam window, 47 clears, at most 34 sprites, none left out: IDENTICAL; uridium_gameover.rzx 3,332 frames,
+  523 updates, 1,187 figures, 523 commits, 14 clears: IDENTICAL; 8 of 8 negatives; unit cases ok; rom_paths pass
+  on every frame of both.
+- Feasibility model (modelcheck.py, whole recordings): archive 20,642 updates, 261,684 figure cells, 0 bytes off
+  inside or outside them; game RAM equal at 20,643 of 20,643 update starts; gameover 521 updates, 7,539 cells, 0 off.
+- Pace (JNext, `python -m nexclash.pace`, lockstep, probe 0x97F9, 20-update windows; plain .nex control):
+  | start | updates | all | quiet third | busy third | worst 20-update window |
+  |---|---|---|---|---|---|
+  | title, seed 1 | 600 | +0.00% | +0.00% | -0.00% | +0.00% |
+  | title, seed 2 | 600 | +0.04% | +0.17% | +0.00% | +1.67% (u421-440, one frame) |
+  | busy scenes from snapshots 150 frames before 6-7 objects (11661, 22458, 37618, 49506, 58703) | 300 each | -0.01% to +0.00% | -0.04% to +0.00% | +0.00% | +0.00% |
+  The first build (begin / end hooks, a slower conversion) measured +0.53%, quiet +4.67%, worst window +26.67%:
+  the conversion cost more than the composer it rides on; the rewrite (pair loops on both register sets, see-through
+  pairs at once, the commit's attributes in one OTIR run) made it +0.00%.
+- OverSpec (72e9179 build at desktop/overspec, headless): the .nxc started from its menu (--patch-options ""), the
+  title, play, Prepare with no sprites; each cheat from the menu: lives 3,2,1,0,3,2 without, 3 throughout with
+  Infinite lives or Immunity, falling with Immune to ships and walls, 9,8,7,... with Start with 9 lives.
+  Screenshots in the test folder.
+- Preview reel: ~/.local/share/overspec/previews/5525 (ZXDB 5525) from uridium_gameover.rzx frames 222-1261.
+
+## NXC
+- `Uridium (1985)(Hewson Consultants).nxc` 53fe807c (23,391 bytes), made by pilot/runs/uridium/nxc/package.sh with
+  nexclash-patch-arc12's nxc.py: the tape gives 42,557 bytes of the start, 2,130 carried in 119 sites (the run-time
+  copier code 0x9375-0x9B8E is not on the tape); applied to the tape it gives uridium_sprites.nex exactly
+  (30d1a042); build_screen 117 (the tape's SCREEN$, d0d51052); NFO by make_nfo.py.
+
+## Cheats (tested from the start state, SPACE held from frame 10, 3,000 frames; then from the .nxc in OverSpec)
+- Kept: Infinite lives (0x7A4B C9 00: DEC (IX+2) -> RET), Immunity (0xD87B = 0, 0xD87C = 255: the collision test
+  returns at once; nothing hurts the Manta, from the start state too), Immune to ships and walls (0x8856 C9; the
+  mines still kill: three lives lost in 3,000 frames).
+- Dropped: Number of lives = 254 (0xDB7A: the game sets 3 at a game's start, so a start-state POKE does nothing),
+  No enemies (0x7A63: not on the playing path, no effect), Uridium.pok's middle-byte POKE (a stray store into ROM).
+- New: Start with 9 lives (0x79CD 03 -> 09: the operand of LD (IX+2),3 at 0x79CA, the lives a game starts with;
+  from the start state the lives run 9, 8, 7, ...; from the .nxc menu in OverSpec the same). Not in either archive
+  .pok.
+
+## Hardware checklist (PLAYBOOK 6b; BRIEFING A1)
+- DivMMC automap: off at start (auto's Automap line). Sprites left by another program: the setup hides all 128 and
+  sets NR 0x15. Interrupts inside hooks: none (every hook runs under the game's DI; the clear's site after its DI).
+- Alt ROM: hooks 0x386E-0x3975, none at 0x3D00-0x3DFF; state page 21 mapped at slot 3 only inside the hooks.
+- Raster: the commit's time is the emulator's (71.4K-73.6K T after the interrupt, inside 51,968-93,184 T); on a KS3,
+  look for a figure a frame off the hull or a tear at the playfield's middle (row 8).
+- Speed: every hook gives back the caller's NR 7 (unit cases at four speeds); 50 Hz forced by the build.
+- Not run: MAME, CSpect, a board.
 
 ## Open
-- The owner's answers (Questions). A colour per wave type instead of one for all wave fighters is possible
-  (the rebuild index 0xD938 at 0x9D03).
+- The owner's play and colours; a colour per wave type is possible (the rebuild index 0xD938 at 0x9D03).
+- Hardware: the commit window on a KS3 (see the checklist).
 - High-score entry and two-player mode not reached by either recording (text screens: CLS + 0x8EAC, no figures).
-- Recording with shots AND deaths: the machine run's SPACE does not fire; a scripted run with the fire key.
-- Hardware: the commit window assumes the Next's 48K frame timing (interrupt to screen top as a 48K Spectrum);
-  check the commit line in OverSpec and on the board.
+- A recording with deaths AND shots (the machine run's SPACE does not fire): the shots' sprites are checked on the
+  archive recording only, plus the spliced-shot unit case.
+- More new cheats: a level select (the dreadnought number) or a landing as soon as LAND NOW shows: not looked into.
 
 ## Lessons
 - [kb lesson.display-list-figure-composers: new] Figures composed into dynamic tiles of a display list look merged
@@ -141,22 +200,36 @@ cell), wrong mirror, commit on the wrong row (verify.frame-layer-capture), no hi
   both recordings in step to the end: a whole-recording removal experiment with no verifier written yet.
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: a copy that runs ahead of the beam] Uridium's copier never
   races the beam, so the commit goes inside the copy, at a row step that falls while the beam is outside the playfield.
-- [local: probe-script bug, this session only] My first NOP list overran by one instruction and blanked a store; the
-  model check caught it as one byte per update. Check generated site lists against the disassembly.
+- [kb lesson.added-hook-time-costs-whole-frames: evidence added] A conversion that cost more than the composer it
+  rides on, plus two per-update hooks, gave +4.67% on quiet updates and +26.67% in the worst 20-update window; pair
+  loops on both register sets, see-through pairs at once and one OTIR for the attributes gave +0.00%.
+- [kb lesson.rebuild-without-recording-must-pass: evidence added] Two quick autos that failed (a negative control not
+  reachable in the frames run) left builds without the automap-off start (MD5s a9e24cbf / 9fdc232f against the
+  record's 30d1a042 / 1727abb8); the .nxc was made from a passing run's build.
+- [local: this session's unit cases] Unit cases from captured states first restored the whole state page, the
+  good build's code included, so a broken build passed them; restoring only the run-time ranges (RUNTIME) caught it
+  (the CLAUDE.md rule, met again).
+- [local: probe-script bug, this session only] The first NOP list overran by one instruction and blanked a store;
+  the model check caught it as one byte per update.
 
 ## Friction
-- reuse: [local: figmodel.py and modelcheck.py are the engine verifier's model, moved into the engine module at stage 2] the side-simulator model (composer run on 0x00 and 0xFF scenery) is game-specific until then
-- retries: [local: probe-script bug, fixed the same hour] one model-check run repeated after the NOP list overran
-- environment: [local: rzx.trace has no memory hook] reader and writer censuses ran on the Python replay of clips cut with rzx.cut
-- hand-rolled: [local: census.py, figs.py, shots.py in pilot/runs/uridium] per-update pacing, composer and shot censuses keyed to this game's addresses
-- scratch: [local: pilot/runs/uridium keeps the probes and logs; nothing in tools/probes until the engine exists]
+- reuse: [local: figmodel.py and modelcheck.py stay in pilot/runs/uridium; the engine's verifier holds the same model] the side-simulator figure model (composer run on 0x00 and 0xFF scenery) is game-specific
+- retries: [kb lesson.added-hook-time-costs-whole-frames: measure the hook's work with the pace targets at 0] one pace round on a slow build before the conversion rewrite
+- environment: [local: rzx.trace has no memory hook] reader and writer censuses ran on the Python replay of clips cut with rzx.cut; spectrumcomputing.co.uk refused the fetch, the ZXDB id came from api.zxinfo.dk
+- hand-rolled: [local: census.py, figs.py, shots.py, worktime.py in pilot/runs/uridium] per-update pacing, composer, shot and hook-time censuses keyed to this game's addresses
+- scratch: [local: pilot/runs/uridium keeps the probes, builds, pace runs and the .nxc script; nothing in tools/probes]
 
 ## Technique use
 - detect.pacing-structure: helped: the update runs in the interrupt, 3 frames, copier at a fixed 34,561 T, 47K T spare
-- detect.routine-removal: helped: NOP removal of the figure AND/XOR, both recordings in step, game RAM identical
+- detect.routine-removal: helped: NOP removal of the figure AND/XOR and the shot stores, both recordings in step, game RAM identical
 - detect.tracked-unit: helped: two composer entries, seven object slots and the Manta, plus the shot nodes
-- patch.display-atomic-switch: used: planned commit of a hidden set at one copier row step
-- verify.model-reconstruction: used: screen == patched screen + modelled figures, 0 bytes off on 521 updates
+- patch.display-atomic-switch: used: two pattern sets, every attribute in one OTIR run at the copier's step into row 8
+- patch.pace-limiter: corrected: the windows only work when the hook's own work fits the original's time; measured with the targets at 0
+- patch.whole-altrom-image: used: hooks at 0x386E in Sinclair's 48K ROM image, the state page at slot 3
+- patch.restore-speed: used: HLIB_SPEED_IN / OUT with the latch in the state page (the row hook's ABC form)
+- verify.update-locked-pace: used: probe 0x97F9, the title start two seeds, five busy snapshots, 20-update windows
+- verify.model-reconstruction: used: screen == patched screen + modelled figures, 0 bytes off on every update of both recordings
 
 ## Stage log
-- 2026-12-01 stage 1 (feasibility 3d, design, preview, colour proposal): about 4 h, about 90 tool calls, 0 owner rounds.
+- 2026-12-01 stages 1-3 in one session (feasibility 3d, preview, colour proposal, engine, verifier, pace rounds,
+  record and stamp, .nxc, cheats, OverSpec, reel, test copy): about 2.5 h, about 230 tool calls, 0 owner rounds.
