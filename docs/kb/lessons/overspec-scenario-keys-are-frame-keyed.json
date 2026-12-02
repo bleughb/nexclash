@@ -1,0 +1,28 @@
+{
+ "id": "lesson.overspec-scenario-keys-are-frame-keyed",
+ "kind": "pitfall",
+ "claim": "OverSpec scenario keys are timed in frames and cannot be sent while a breakpoint holds the machine, so a pace comparison there drifts apart on busy levels; use the JNext meter keyed to updates.",
+ "limit": "Quiet scenes that stay in step give the same answer (Stormlord level 1: -0.02% both ways).",
+ "evidence": [
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord: frame-keyed OverSpec runs read level 4 at -4.7% (the runs had parted); the JNext meter in lockstep at every update read +1.03 to +1.28% on the same build.",
+   "quote": "OverSpec scenario pace comparisons drift apart on busy",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "OverSpec",
+  "scenario",
+  "pace",
+  "keys",
+  "breakpoint",
+  "lockstep",
+  "JNext",
+  "update-keyed"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -15,6 +15,7 @@ import importlib
 
 # (module, detector, extra condition on the auto arguments or None)
 ENGINES = [
+    ('robocop', 'is_robocop', None),                                    # RoboCop (Ocean, 128K), figures, shots and crosshair as sprites
     ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
     ('kosmos', 'is_kosmos', None),  # Atlantis shares its masked blitter with Heartbroken
     ('platoon', 'is_platoon', None),                                    # Platoon (128K), masked figures as sprites
@@ -165,6 +166,8 @@ ENGINES = [
     ('r_type', 'is_r_type', None),                                        # R-Type (128K): Layer 2 scroll, sprites, glide, intro (not verified)
     ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
     ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
+    ('stormlord', 'is_stormlord', None),                                  # Stormlord (48K): the redraw's objects as sprites
+    ('uridium', 'is_uridium', None),                                      # Uridium (48K): composed figures and shots as sprites
 ]
 
 
