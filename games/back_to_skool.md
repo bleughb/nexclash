@@ -94,8 +94,11 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - Pace (JNext headless, probe 0xF6EA, 1,200 updates keyed to updates, against the same build with no sites applied):
   in lockstep with the RNG made deterministic in both (0x629A LD A,L / XOR H): +1.43%, +1.40%, +1.70% (seeds 2-4;
   quiet thirds 0 to +0.4%, busy +2.4 to +2.8%; seed 1 left lockstep at update 138). Unpatched RNG, not in lockstep:
-  +1.29%, +1.54%, +1.66% at 1,200 updates, +2.25% and +3.63% at 600. Hook time about 1.9 ms an update (6% of the
-  time). The costs left: scroll steps (a painted column and its 21 cells into Layer 2) and speech bubbles.
+  +1.29%, +1.54%, +1.66% at 1,200 updates, +2.25% and +3.63% at 600. Lockstep model over the whole recordings
+  (run-folder pacemodel.py: each recorded update's busy time plus the hooks' extra from the paired event runs, the
+  wait for the frame kept): +1.50% (quiet +0.67%, busy +2.82%) and +0.63% (the game-over recording). Hook time about
+  1.9 ms an update (6% of the time). The costs left: scroll steps (a painted column and its 21 cells into Layer 2)
+  and speech bubbles.
 - OverSpec 72e9179 headless from the .nxc's menu (os_shots.py, scenes picked by script from memory reads): the
   boys' school, the playground with the bike, the girls' school, a lesson, a blackboard written on, a door open;
   trainer 6 through the menu (items 0xEB after the game's start) with the fix on, and the fix off through
