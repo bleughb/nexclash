@@ -4,9 +4,10 @@ in lockstep; hook instructions are not counted, so game code stays in step."""
 import collections
 import copy
 import hashlib
-import json
 import os
 from pathlib import Path
+
+from . import enginekit
 
 RECORD = 'yie_ar_kung_fu'
 SIG = (0xB3F9, bytes.fromhex('01fd7f'))
@@ -60,12 +61,8 @@ def is_yie_ar_kung_fu(snap):
     return bytes(bank2[a - 0x8000:a - 0x8000 + len(b)]) == b and bytes(bank2[0xB4EC - 0x8000:0xB4EF - 0x8000]) == bytes.fromhex('cdd8b5')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('yie_ar_kung_fu')
 
 
 # The first eleven banks follow the opponent overlay. The last two distinguish

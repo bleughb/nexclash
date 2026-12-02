@@ -14,6 +14,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 MAPPAGE, STPAGE, GAMEPAGE7, GAMEPAGE5, SCRPAGE = 28, 31, 1, 5, 10
@@ -47,23 +49,15 @@ ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel_enhanced.js
 ENGLISH = os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel_english.json')     # the .nxc's English set
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('abu_simbel')
 
 
 def is_abu_simbel(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

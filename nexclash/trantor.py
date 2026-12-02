@@ -1,5 +1,6 @@
 """Trantor playfield ownership. Addresses use the game's linear back-buffer layout."""
 
+from . import enginekit
 from .pixel_ownership import BITS, EMPTY_ROW, OwnerPlane, sprite_tiles
 
 PIXELS = 0x6400
@@ -291,9 +292,7 @@ build_diagnostic = build_sprites  # Compatibility with the earlier diagnostic en
 from .hooklib import CMP
 
 def load_profile():
-    import json
-    from pathlib import Path
-    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles/trantor.json').read_text())
+    return enginekit.load_profile('trantor')
 
 
 def is_trantor(snap):

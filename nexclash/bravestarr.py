@@ -8,7 +8,7 @@ from skoolkit import CSimulator
 from skoolkit.simutils import from_snapshot
 from skoolkit.snapshot import Snapshot
 
-from . import bravestarr_atlas, nxc, z80tonex
+from . import enginekit, bravestarr_atlas, nxc, z80tonex
 from .bravestarr_colours import colour_identity, nex_peek, recolour, sheets
 from .hooklib import CMP_R as CMP
 from tools.prototypes.bravestarr_packed import packed_nex, TARGET_MD5, TRAINERS
@@ -33,7 +33,7 @@ SITES = {
 
 
 def load_profile():
-    return json.loads((ROOT/'docs/profiles/bravestarr_render.json').read_text())
+    return enginekit.load_profile('bravestarr_render')
 
 
 def is_bravestarr(snap):

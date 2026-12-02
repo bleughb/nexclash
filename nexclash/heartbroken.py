@@ -1,4 +1,5 @@
 """Heartbroken's owner-plane adapter. Producers use the 48K bitmap's byte ordering."""
+from . import enginekit
 from .pixel_ownership import EMPTY_ROW, OwnerPlane
 
 BITMAP = 0x4000
@@ -94,12 +95,10 @@ class Drawing:
 
 
 def load_profile(present=False, *, timing=False):
-    import json
-    from pathlib import Path
-    name = 'heartbroken_present.json' if present else 'heartbroken.json'
+    name = 'heartbroken_present' if present else 'heartbroken'
     if timing:
-        name = 'heartbroken_timing.json'
-    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles' / name).read_text())
+        name = 'heartbroken_timing'
+    return enginekit.load_profile(name)
 
 
 class Patch:

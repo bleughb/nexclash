@@ -40,6 +40,8 @@ CLI:
 import collections
 import os
 
+from . import enginekit
+
 PLOT, BUILD, BALL, BALL_ROWS = 0x8B45, 0x8DEC, 0x9FCF, 0xA044
 FIG_XOR = (0x8EF0, 0x9168)          # player XOR loops (screen writes)
 BALL_XOR = (0xA046, 0xA06D)
@@ -448,7 +450,6 @@ def _main(argv=None):
 # =============================================================================================
 # The build (phase B): screen writes -> NOP, hooks in alt ROM image 1 (asm/matchday_hooks.asm)
 # =============================================================================================
-import json as _json
 
 ROM_ORG = 0x2300                     # alt ROM: 0x22CB-0x3BFE never read (scan, both recordings);
 VECTOR = 0x3BFF                      # 0x3BFF/0x3C00 = the IM 2 vector: FF FF (0xFFFF) -> isr_w
@@ -475,23 +476,15 @@ SCREEN_NOPS = [0x8EF9, 0x8F02, 0x8F0B, 0x8F3F, 0x8F44, 0x8F49, 0x8F61, 0x8F66, 0
 NOP_ORIG = {a: (0x77 if 0x934E <= a < 0x938A else 0x12) for a in SCREEN_NOPS}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'match_day.json')
-
-
 def load_profile():
-    return _json.load(open(_profile_path()))
+    return enginekit.load_profile('match_day')
 
 
 def is_matchday(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

@@ -21,6 +21,8 @@ import collections
 import json
 import os
 
+from . import enginekit
+
 PALETTE = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF]
 BLACK = 8                                   # index 0 is transparent: black figures use 8
 PLOT, OBJ, NEWF, GBASE, ATTRMAP = 0xB950, 0xBCF7, 0xBCF6, 0xBD42, 0xBD44
@@ -298,27 +300,15 @@ SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6]
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'incredible_shrinking_fireman-add-GPT6_ASTRA.json'),
-              os.path.join(_HERE, 'incredible_shrinking_fireman-add-GPT6_ASTRA.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('incredible_shrinking_fireman-add-GPT6_ASTRA.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('incredible_shrinking_fireman-add-GPT6_ASTRA')
 
 
 def is_fireman(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------

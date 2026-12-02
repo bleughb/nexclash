@@ -6,7 +6,7 @@ ROM) so the game runs the same on any NextZXOS. No hook, no site, not one game b
 """
 from pathlib import Path
 import json
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/gunrunner.json'
@@ -26,7 +26,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('gunrunner')
 
 
 def is_gunrunner(snap):

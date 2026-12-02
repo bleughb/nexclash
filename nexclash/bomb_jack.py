@@ -2,8 +2,9 @@
 is_bomb_jack(). Facts and design: games/bomb_jack.md; hooks: asm/bomb_jack_hooks.asm.
 Interrupts on at the game's main loop, off at every site: the game draws in its IM2 handler (0xC38C)."""
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -54,23 +55,15 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'bomb_jack_colours.json')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'bomb_jack.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('bomb_jack')
 
 
 def is_bomb_jack(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def block_rows(peek, src):

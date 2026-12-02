@@ -15,6 +15,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 TAIL_ADDR = 0x5B00
@@ -48,18 +50,14 @@ def _profile_path():
 
 
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('dynamite_dan')
 
 
 def is_dynamite_dan(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def derive_start(z80, out):

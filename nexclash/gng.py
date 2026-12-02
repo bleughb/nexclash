@@ -9,6 +9,8 @@ import json
 import os
 import zlib
 
+from . import enginekit
+
 PAGE = 24                   # hook page at MMU slot 1 (bank 12, first half)
 PLANE = 26                  # colour nibbles: 8 pages (banks 13-16)
 CHECK = 34                  # check bytes: 2 pages (bank 17)
@@ -49,12 +51,8 @@ LAYOUT = {'m3': [[(5, 4), (3, 2), (1, 0)], [(6, 4), (7, 2), (9, 8)]],
           'x2': [[(0, None), (1, None)], [(2, None), (3, None)]]}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'ghosts_n_goblins.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('ghosts_n_goblins')
 
 
 def is_gng(snap):

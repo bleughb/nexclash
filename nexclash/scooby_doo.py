@@ -6,8 +6,7 @@ game and its BASIC loader run the same on any NextZXOS. No hook, no site, not on
 games/scooby_doo.md.
 """
 from pathlib import Path
-import json
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/scooby_doo.json'
@@ -26,7 +25,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('scooby_doo')
 
 
 def is_scooby_doo(snap):

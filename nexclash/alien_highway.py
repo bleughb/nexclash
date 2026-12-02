@@ -1,11 +1,10 @@
 """Alien Highway renderer. Keep the game's mask/OR buffers and publish its visible figures on sprites."""
 import hashlib
-import json
 import os
 import tempfile
 from collections import Counter
 from pathlib import Path
-from . import hooklib, jnext, nextboot, runchecks, rzx
+from . import enginekit, hooklib, jnext, nextboot, runchecks, rzx
 from . import z80tonex as zt
 from .machine import Machine
 
@@ -31,7 +30,7 @@ SITES = {
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/alien_highway.json').read_text())
+    return enginekit.load_profile('alien_highway')
 
 
 def mask_pages(memory):

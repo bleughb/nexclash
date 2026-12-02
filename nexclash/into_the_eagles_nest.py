@@ -6,8 +6,7 @@ So the default is the game itself, with no hooks. Enhanced mirrors the tiles on 
 (128K) dump stops in 128K BASIC, whose statements page ROM 0.
 """
 from pathlib import Path
-from . import l2pal
-import json
+from . import enginekit, l2pal
 from . import z80tonex as zt
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,7 +62,7 @@ PALETTE, BLOB_TILES, BLOB_FONT, BLOB_SPR, BLOB_L2 = 128, 128 + 32768, 128 + 3276
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/into_the_eagles_nest.json').read_text())
+    return enginekit.load_profile('into_the_eagles_nest')
 
 
 class Enhanced(Patch):

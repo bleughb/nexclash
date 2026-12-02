@@ -10,6 +10,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'three_weeks'
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -128,12 +130,8 @@ NOTE = ('Three Weeks in Paradise figure colours: key = address of a graphics byt
         'kind 1, 8 nibbles (0 = default colour) (, transparent mask)]')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'three_weeks.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('three_weeks')
 
 
 def is_three_weeks(snap):

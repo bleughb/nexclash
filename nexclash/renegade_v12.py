@@ -21,7 +21,7 @@ import hashlib
 import json
 import os
 
-from . import renegade as R
+from . import enginekit, renegade as R
 from . import z80tonex
 
 REWORK = 'target_renegade_v12'          # NEXCLASH_REWORK value that opts in
@@ -48,7 +48,7 @@ def is_renegade_v12(snap):
 
 
 def profile(name):
-    return json.load(open(os.path.join(_PROF, name + '.json')))
+    return enginekit.load_profile(name)
 
 
 def load_design(path):

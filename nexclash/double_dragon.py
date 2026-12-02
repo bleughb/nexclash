@@ -1,12 +1,11 @@
 """Double Dragon (Mastertronic Plus). Tape-backed overlays and masked hardware sprites."""
 
 import hashlib
-import json
 import struct
 import zlib
 from pathlib import Path
 
-from . import nxc, tapeset, z80tonex
+from . import enginekit, nxc, tapeset, z80tonex
 from .hooklib import CMP_R as CMP
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,12 +29,8 @@ OPERANDS = (
 CONFIG = OPERANDS + ('lives_site', 'credit_site', 'timer_site')
 
 
-def _profile_path():
-    return ROOT / 'docs/profiles/double_dragon.json'
-
-
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('double_dragon')
 
 
 def is_double_dragon(snap):

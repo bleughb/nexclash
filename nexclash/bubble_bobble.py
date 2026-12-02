@@ -18,7 +18,7 @@ import json
 import os
 
 from .hooklib import CMP_R
-from . import bubble_bobble_art as ART
+from . import enginekit, bubble_bobble_art as ART
 
 RECORD = 'bubble_bobble'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,12 +109,8 @@ UNKNOWN = 0xFF                  # bank 0, index 2: a graphic no kind lists (whit
 MUTABLE = ((0xD380, 0xD500), (0xFF50, 0xFFB0))    # copies the game rewrites (games/bubble_bobble.md "Patterns")
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('bubble_bobble')
 
 
 def is_bubble_bobble(snap):

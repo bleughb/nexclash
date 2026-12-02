@@ -4,6 +4,7 @@ import collections
 import json
 import os
 from pathlib import Path
+from . import enginekit
 from .build import rom48
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/metabolis.json'
@@ -471,7 +472,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('metabolis')
 
 
 def is_metabolis(snap):

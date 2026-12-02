@@ -7,7 +7,7 @@ the 32 x 20 play window up by its 8 bytes and its attribute and shows a painted 
 (asm/gauntlet_hooks.asm); the copies run at 28 MHz and their own time is waited out. "Steady speed" (an option of the
 build) runs the game at 28 MHz and shows every update a fixed number of frames after the last.
 """
-from . import gauntlet_art as art
+from . import enginekit, gauntlet_art as art
 from . import l2pal
 import collections
 import hashlib
@@ -82,15 +82,8 @@ STEADY = 3                              # frames an update with the steady-speed
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'gauntlet.json'), os.path.join(_HERE, 'gauntlet.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('gauntlet.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('gauntlet')
 
 
 def play_view(snap):

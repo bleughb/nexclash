@@ -16,7 +16,7 @@ Nipper's (nexclash/jack_the_nipper.py).
 import json
 import os
 
-from . import jack_the_nipper as J1
+from . import enginekit, jack_the_nipper as J1
 from .hooklib import CMP as _CMP
 
 CMP = _CMP                  # every register but R, T, MEMPTR (R: no LD A,R in the code)
@@ -43,16 +43,8 @@ PLAY = (256, 160)           # the play area: 32 x 20 cells
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'jack_the_nipper_2.json'),
-              os.path.join(_HERE, 'jack_the_nipper_2.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('jack_the_nipper_2.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('jack_the_nipper_2')
 
 
 def is_jack_the_nipper_2(snap):

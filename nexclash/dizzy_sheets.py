@@ -25,7 +25,7 @@ import json
 import os
 import re
 
-from . import dizzy_series as DS
+from . import enginekit, dizzy_series as DS
 from . import dizzy_patch as DP
 
 IDX = {i: i for i in range(16)}         # colours carried as palette indices: build_patterns' index is the identity
@@ -818,8 +818,7 @@ def ck_capture(rzxs):
 # ---------------------------------------------------------------------------------------------
 
 def d1_profile():
-    from . import dizzy1 as G
-    return json.load(open(os.path.join(G._HERE, '..', 'docs', 'profiles', 'dizzy1_enhanced.json')))
+    return enginekit.load_profile('dizzy1_enhanced')
 
 
 def d1_is_enhanced(nex):

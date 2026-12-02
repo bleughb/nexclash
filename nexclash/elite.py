@@ -17,7 +17,7 @@ import json
 import os
 from pathlib import Path
 
-from . import hooklib
+from . import enginekit, hooklib
 
 PUBLISHER = 'Firebird, 1985'
 CMP = [i for i in hooklib.CMP_R if i not in (14, 15)]   # not I (the IM 2 table moved) nor R (supplied: elite_verify)
@@ -58,15 +58,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _CACHE = {}
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'elite.json'), os.path.join(_HERE, 'elite.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('elite.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('elite')
 
 
 def _sig():
