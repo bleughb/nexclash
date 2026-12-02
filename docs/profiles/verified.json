@@ -1027,7 +1027,8 @@
    "doc": "dynamite_dan_2.md",
    "nex": {
     "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-    "sprites": "970de29cb522cc0f003d2002f24ef766"
+    "sprites": "970de29cb522cc0f003d2002f24ef766",
+    "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
    },
    "proof": "differential",
    "variants": [
@@ -1039,7 +1040,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-      "sprites": "970de29cb522cc0f003d2002f24ef766"
+      "sprites": "970de29cb522cc0f003d2002f24ef766",
+      "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
      }
     }
    ]
@@ -2957,6 +2959,28 @@
       "sprites": "6a7b1bc5601b0446eaee6514bf5ad77c",
       "enhanced_raw": "06d4ad74f551530b92a7e1d63ad9127b",
       "enhanced": "639782ad4c646de640aac15234693bca"
+     }
+    }
+   ]
+  },
+  "f983205b12d6617b068a227ce7800ad4": {
+   "game": "RoboCop (Ocean, 1988, 128K)",
+   "doc": "robocop.md",
+   "nex": {
+    "plain": "a7e85f6c3177e29c47ea365921253c72",
+    "sprites": "4e7d622ef6a68f51803ac258e8142534"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "robocop",
+     "game": "RoboCop (Ocean, 1988, 128K)",
+     "doc": "robocop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a7e85f6c3177e29c47ea365921253c72",
+      "sprites": "4e7d622ef6a68f51803ac258e8142534"
      }
     }
    ]
