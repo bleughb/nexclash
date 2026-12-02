@@ -9,6 +9,12 @@
    "text": "Player, hens and duck (OR-drawn) become sprites 0-6 set at their plotters; five hook sites at the screen clears hide sprites 0-6 and replay the displaced instruction; no logic reads screen or attributes.",
    "quote": "e_c1..e_c5 at the five screen clears: hide sprites 0-6, replay the instruction, jump on.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord 1.0 showed every sprite at the redraw's end: 34 and 18 out-of-step frames on levels 1 and 4 (JNext flicker); 1.1 shows each as it is plotted and hides the last redraw's at the game's row clear (0xFF4A's own rule): 0 and 0 in both looks.",
+   "quote": "1.1 shows each as it is plotted and hides the last redraw's at the game's",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

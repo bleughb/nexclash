@@ -3330,7 +3330,8 @@
    "doc": "stormlord.md",
    "nex": {
     "plain": "79362f1033198b8d4b764ed703afb0b6",
-    "sprites": "745fe2a8ad456cb29e8c89e22552e72c"
+    "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
+    "enhanced": "be037dac21c8034aaaf751d0630a1436"
    },
    "proof": "differential",
    "variants": [
@@ -3342,7 +3343,8 @@
      "proof": "differential",
      "nex": {
       "plain": "79362f1033198b8d4b764ed703afb0b6",
-      "sprites": "745fe2a8ad456cb29e8c89e22552e72c"
+      "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
+      "enhanced": "be037dac21c8034aaaf751d0630a1436"
      }
     }
    ]
