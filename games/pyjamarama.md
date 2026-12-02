@@ -30,6 +30,7 @@ byte (cp NMAX) and 1920-1999 (e_vgw, after the tables). Banks 2, 5, 13, 14, 47, 
 
 Recordings (work/rec_vg.py; start room 21 in the snapshot): p_vg_won (Immunity, Infinite energy: all seven waves, out to
 room 21; 31,489 frames), p_vg_lost (no cheat: every life, game over, the paces screen, the title; 3,232 frames).
+Reel: issue37/work/reel/3949.rzx (p_vg_lost, 1,500 frames of play); not installed over OverSpec's archive reel 3949.
 Stamp 2026-12-01 (selftest --verify --stamp, PASSED): 64 recordings, 221,407 frames, IDENTICAL both sets; the 62 of 1.1
 unchanged (186,686 frames, 548,249 plots); 16,862 commits at 62893; most sprites 30 in the room, 9 elsewhere; sprites at
 most 14 frames behind; unit 1,407 cases; 10/10 negatives; ROM paths pass (tail never read before written).
@@ -41,7 +42,9 @@ build's): +5.0% (plot hooks +4.0, the commit +1.0); 1.2 +5.3%. Over the 2% limit
 delay to absorb the hooks. Unblock: a window hook for the room's own plot calls (skip the dead plotter body, write its
 two operand bytes, alternates and R, hlib_pace_wait for the original plot).
 
-Test copy: ~/nxc-test/Pyjamarama 1.3 test/ (TESTCOPYTBD).
+Test copy: ~/nxc-test/Pyjamarama 1.3 test/: .nxc 31,806 bytes MD5 b89b356803289e3cb748eb2934dbbfba (published tools,
+recipe issue37/work/package13.py: rebuilt 1.2 gives 1.2's listing and outputs exactly), bare default fdf53593, Enhanced
+460848d6; fix off = the game file (1ff27975), cheats only their four bytes; two TEST ONLY start-in-room-21 .nex files.
 
 # Pyjamarama v1.1 handoff — 2026-11-05
 
