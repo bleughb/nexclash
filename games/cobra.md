@@ -220,6 +220,8 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
 - reuse: [local: the floating-bus Machine of the pilot's recorder is repeated in work2/cheats.py, outside the repo] 2026-12-02: the Enhanced build is the 1.4 side script ported whole, its packaging left to nxcout.
 - retries: [kb lesson.pace-lockstep-fixture: the first pace runs left the RNG in, and diverged at update 3; the fixture fixed it] 2026-12-02: none, the first toolkit build gave f3c447f2.
 - environment: [local: NEXCLASH_NEXT_ROM (enNextZX.rom) and NEXCLASH_JNEXT_CARD point into other pilot runs, read only]
+  2026-12-02: [kb lesson.stamp-reads-rom-paths-cache: the re-stamp after merging main] the second stamping run read the
+  replay cache the first one left and failed its input audit; NEXCLASH_ROM_PATHS_CACHE=off stamped it.
 - hand-rolled: [local: the time model in NextState repeats hooklib.NextModel's clock arithmetic for this verifier's events]
 - scratch: [none: scratch scripts stay in the pilot run folder, none added to the repo] 2026-12-02: the art staging and record update scripts dropped (one-off renames).
 
