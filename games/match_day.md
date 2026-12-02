@@ -14,8 +14,15 @@ identical at every plotter / line writer, 13 bytes of game state differ). Manual
     python -m nexclash.matchday preview Match_Day_1985_Ocean.z80 Match_Day_1985_Ocean.rzx --at 2200,3760,5400,6100
     python nexclash.py auto Match_Day_1985_Ocean.z80 --rzx Match_Day_1985_Ocean.rzx --rzx Match_Day_spectrumcomputing.rzx --no-record
 
+## Next session
+Stage: 4 (owner's look)   State: 2.3 built, verified, test copy "/home/jon/nxc-test/Match Day 2.3 test"; 2.2 published
+Inputs: reference-local/match_day (record rework v23: the paintings, the loading picture)   Branch: match-day-painted
+Checks: selftest --game match_day --verify --stamp, doccheck, OverSpec pace (pilot runs/match_day/painted/work)
+Pending user answers: the owner's look at 2.3 (both lines, crowd tiles or still stand, kit shades)
+Start with / Read: "2.3" below, then his notes; "Rework v2.1"   Open: "2.3 open"
+
 ## Status
-Phase A done and agreed (2026-10-20 16:43). Phase B (build) in progress.
+Published: 2.2 (rework v21 + DivMMC automap off + the loading picture). 2.3 (below): the owner's painted look, test copy.
 
 ## Snapshot (0b)
 - 48K, PC 0x0038 (in the ROM IM 1 handler), DI, IM 1, I=0x3F, SP 0xBDBC, border 0. Title/menu.
@@ -144,60 +151,22 @@ Phase A done and agreed (2026-10-20 16:43). Phase B (build) in progress.
   pass per ~3 frames) -> compare game speed with the plain build.
 - IM 2 vector at 0x3BFF read from the alt ROM image: left FF FF (the build refuses longer hooks).
 
-## Hardware round 1 (Dean, 2026-10-20 18:42; builds 5bda1d78 plain / 6188bacd sprites)
-- Title (loader) screen bottom third garbage, menu key icons solid yellow, team names missing - in
-  BOTH builds. Cause: the game keeps icons / picture data (0x5B00-0x5B72) and team names
-  (0x5B90-0x5BFF: RITMAN ROVERS, CLARKE P R, the cup teams) in the 48K printer buffer, and NextZXOS
-  keeps its paging routines + system variables there (manual ch. 24: SWAP 0x5B00.., BANKM 0x5B5C,
-  BANK678 0x5B67, TSTACK): the .nex loader writes them after loading bank 5. The boot simulator
-  did not model it (all-OK boot). Fix: z80tonex `keep_printer_buffer` (opt-in; the stub copies the
-  snapshot's 256 bytes back before the tail), nextboot `nexload=True` (the boot check starts with the
-  buffer overwritten). Both Match Day builds use them.
-- The hook stack 0x5BA8-0x5BFF (round 1) sat on the cup team names (never read in either RZX): now
-  every hook saves the 88 bytes on entry and puts them back on exit (ENTERST / LEAVEST); verify
-  compares them; negative control (no restore) detected.
-- Slowdown: the match loop has NO frame sync (no HALT / FRAMES wait), so hook time = lost speed
-  (~+25 % in round 1). The game's own player draw (0x8B45) is 38.6 % of all frame time; round 2 runs
-  the figure image builds (e_bd), the XOR draw loop (e_pl -> 0x8ECE, writes NOPed) and the ball
-  routine (e_ball) at 28 MHz: +2.7 % real time per frame vs the original (verify's Speed line counts
-  28 MHz T / 6).
-- 28 MHz and the sound: the IM 2 handler (0x89F0..0x8A22, via 0xFFFF / 0xFFF4) plays beeper sound
-  with timed loops (0xB381..). An interrupt landing in 28 MHz code (round 1: inside a hook) ran it at
-  28 MHz. Round 2: the alt ROM's IM 2 vector word (0x3BFF) -> isr_w (speed into NextReg 0x7F, 3.5
-  MHz, JP 0xFFFF), the handler's exit 0x8A20 POP HL / EI / RET -> JP isr_x (speed back). No stack
-  depth added: the match stack's deepest point 0x89A8 has game variables 18 bytes below (0x898A..),
-  and the game takes interrupts with SP inside its 0xFFB8 copy buffer (shift-6 copy builder).
-- See-through fill dark green (0x14): the pitch is attr 0x67 = BRIGHT green; fill = 0x1C (index 13).
+## Hardware round 1 (Dean, 2026-10-20 18:42; builds 5bda1d78 / 6188bacd): fixed in round 2
+- Title picture, menu icons, team names broken in both builds: the game keeps them in the printer buffer
+  0x5B00-0x5BFF, which NEXLOAD overwrites. z80tonex keep_printer_buffer (the stub puts the snapshot's 256 bytes back),
+  nextboot nexload=True; every hook saves and restores the 88 bytes under its stack (ENTERST / LEAVEST).
+- Slowdown (the match loop has no frame sync): round 2 runs builds, the XOR draw and the ball at 28 MHz (+2.7 %);
+  2.1 paces them to the original. 28 MHz and sound: isr_w / isr_x run the IM 2 handler (timed beeper loops) at
+  3.5 MHz. Fill: bright green 0x1C (index 13), the pitch's attr 0x67.
 
-## Rework (opt-in): whole alt ROM image + start-up tail (engine matchday_v2, `--altrom-fill whole`)
-Ported from Jon Attree's .nxc work, 2026-11-04: refactor-unpinned 70a2529 (the tail, the verifier's alt ROM model;
-built, not verified) combined with pilot runs/match_day 4a6493d (the IM 1 handler compared at every 0x0038 and the
-rom3_left negative; its .nxc d7a7aaf9 was the alt ROM fix only). Not published as a .nxc: the proof is the
-verification below. Dean's files and build (f0aecd13 / 612761ec, pin rom3) are untouched and stay the default.
-- What and why:
-  - Whole alt ROM image: the shared fill (z80tonex, `--altrom-fill whole`) writes Sinclair's ROM + the hooks over
-    all of 0x0000-0x3FFF. Before, only 0x2300-0x3C01 went over NextZXOS's ROM3, whose IM 1 handler CALLs 0x386E and
-    UDG print JPs to 0x387E: here 0xFF bytes (RST 38). The menus run IM 1; only NextZXOS's DivMMC trap hid it.
-  - Start-up tail at 0xBE00 in both builds (TAIL_ADDR): the converter's default put it below SP (0xBD5D plain,
-    0xBD77 sprites), on the trophy screen's attribute data 0xBD40-0xBDBB (read first by PC 46378, frame 140):
-    white blocks and colour squares under the trophy. 0xBDC0-0xBFFF is written first by PC 34581 in both RZX.
-  - Verifier: the alt ROM image as the Next holds it (nextboot.alt_image), the IM 1 handler run against the
-    original's at every 0x0038 (NextZXOS's ROM3 modelled: enNextZX.rom, a record input), bytes outside the hooks
-    = Sinclair's; `auto` proves the tail with nextboot.rom_paths.
-- Kept apart: nexclash/matchday_v2.py (a copy of matchday.py with those changes; Dean's hooks, profile and colours
-  read, not copied); engines.py picks it before `matchday` for `--altrom-fill whole`, the opt-in the pin names.
-- Builds (= refactor-unpinned's): plain 02fd1835, sprites ec0706e9.
-- Results: `auto --altrom-fill whole` with both recordings (the record's rework recipe; 2026-11-04, ~48 min):
-  plain 02fd1835, sprites ec0706e9, boot OK; match_day.rzx 6,211 frames IDENTICAL (36,605 objects, 1.80M sprite
-  pixels, IM 1 handler = the original's at all 1,232 interrupts), spectrumcomputing 50,404 frames IDENTICAL (376,695
-  objects, 20.6M sprite pixels, 1,073 IM 1 interrupts); unit 461 cases PASS, 3 negative controls detected; rom3_left
-  detected at 1,232 of 1,232 IM 1 interrupts; the old tail (0xBD5D) detected by rom_paths (read before written).
-  ROM paths: the sprite build runs every ROM byte as recorded (reads only its IM 2 vector 0x3BFF-0x3C00); both
-  tails never read before written. Speed +2.3 % / +3.5 % (simulated, as Dean's). `selftest --game match_day`:
-  Dean's builds and the rework's rebuilt = recorded.
-  JNext 1.1.104 headless (read-only card copy, a key at the title, frame +50): the trophy screen drawn clean in
-  both rework builds, corrupted in Dean's 612761ec / f0aecd13 (specnext match_day/match_day_v2_JNEXT_trophy.png).
-- Hardware: none. Checklist: below, plus the trophy screen after the title (clean), the menus (IM 1).
+## Rework (opt-in): whole alt ROM image + start-up tail (engine matchday_v2, `--altrom-fill whole`; 2.0)
+Jon Attree, 2026-11-04 (refactor-unpinned 70a2529 + pilot runs/match_day 4a6493d): nexclash/matchday_v2.py, a copy of
+matchday.py with the shared whole alt ROM fill (Sinclair's ROM + the hooks; NextZXOS's ROM3's IM 1 handler CALLs 0x386E, 0xFF
+bytes there. The menus run IM 1; only NextZXOS's DivMMC trap hid it.) and the start-up tail at 0xBE00 in both builds (the converter's default sat on
+the trophy screen's attribute data 0xBD40-0xBDBB, read first by PC 46378 at frame 140; 0xBDC0-0xBFFF is written first
+by PC 34581 in both RZX). Verifier: nextboot.alt_image, the IM 1 handler against the original's at every 0x0038
+(enNextZX.rom's ROM3 modelled); negatives rom3_left and the old tail. Plain 02fd1835, sprites ec0706e9: both
+recordings IDENTICAL, unit 461 PASS (record rework v2). JNext: the trophy clean. Superseded by 2.1.
 
 ## Hardware checklist
 - Plain match_day.nex and match_day_sprites.nex both start (title, menu, match).
@@ -209,6 +178,8 @@ verification below. Dean's files and build (f0aecd13 / 612761ec, pin rom3) are u
 - Game speed equal to the plain build (round 2: +2.7 % measured); match sound / music at its normal
   pitch and tempo; any tearing.
 - Title picture, menu icons, team names (and the cup's team names) intact in both builds.
+- 2.3: each line alone and both; the crowd moving; the clock box and score line; Change Colours; no Layer 2 left
+  on in the menus, walk-on or half time; pace as 2.2.
 
 ## Lessons
 - [card patch.pace-limiter §Use / do not use] (engine refactor, 2026-11-07) A limiter that pays a signed debt once per
@@ -223,17 +194,28 @@ verification below. Dean's files and build (f0aecd13 / 612761ec, pin rom3) are u
   build; detected by the IM 1 check at every menu interrupt. The tail proof's negative (the old tail) runs
   rom_paths on a build kept out of `auto`'s own .nex list.
 - [none: v2.1 ported onto main unchanged; its findings are in "Rework v2.1" below]
+- [deferred Open: reconsider when Hysteria's recolour is next touched] (2.3) `recolour` without --game stops at
+  Hysteria's check (KeyError 36414 on another game's .nex, not ValueError): the 2026-11-27 refusal's real cause.
+- [local: an .nxc toggle cannot add banks] (2.3) the painting went ZX0-packed into free bytes of 2.2's banks and is
+  unpacked at start-up into unlisted pages, as Super Tank Simulator 1.1 did.
+- [doc docs/BRIEFING.md §A3. Patch memory strategies (our Next-side runtime; engine-independent)] (2.3) the stub's
+  20-byte register block is the first byte after the hooks; the boot check caught code placed there.
+- [local: s_cols / s_crowd slips the layer check caught] LDI carries into D at column 255; INC sets P/V (step before
+  LDI); INC L does not carry at the end of a 256-byte block.
+- [deferred Open: reconsider when a second pixel-step scroller lands (Green Beret's painted stages)] (2.3) one shared
+  Layer 2 camera layer (pixel-step column ring, packed pages, 0x123B model, copper HUD clip); Skool's is 8-px columns.
 
 ## Technique use
 - patch.whole-altrom-image: no help: rework not applied, output pinned (record pin)
 - patch.whole-altrom-image: used: matchday_v2 builds with the shared whole fill and verifies against the Next's image
+- patch.hybrid-display-replacement: used (2.3): the ULA keeps running under Layer 2; the card got Match Day's copper HUD clip
 
 ## Friction
-- reuse: [tool nextboot.rom_paths] the tail proof and the alt ROM model are the shared ones; only the IM 1 check is per engine
-- retries: [none: both builds equal refactor-unpinned's first time]
-- environment: [none: headless JNext with HOME in the scratchpad, a read-only card copy]
-- hand-rolled: [local: one JNext key script for the trophy capture] (a key at the title, frames +50 and +450)
-- scratch: [none: JNext scripts stayed in the session scratchpad; the capture is in specnext]
+- reuse: [deferred Open: reconsider when a second pixel-step scroller lands (Green Beret's painted stages)] 2.3's Layer 2 camera layer and its verifier model; tools/sjasmplus asm2profile.assemble and coloursheet's owners() reused
+- retries: [local: the stub register block and two asm slips, each caught by the boot check or the layer check]
+- environment: [local: OverSpec scenarios: --patch-options wants the .nxc on the command line and no load step; the joystick refuses while the debugger holds the machine, detach first]
+- hand-rolled: [local: OverSpec lockstep pace by match-loop pass (breakpoint hit counts) and the picture driver, pilot run folder work/]
+- scratch: [none: probes (loop, screen, crowd) stayed in the pilot run folder: their findings are in "2.3"]
 
 ## Rework v2.1 (opt-in): speed pass (engine matchday_v21, NEXCLASH_REWORK=matchday_v21 + `--altrom-fill whole`)
 Jon Attree, 2026-11-05 (pilot runs/dean_match_day "Speed pass"). Target ORIGINAL (within 2 %, never faster than -2 %
@@ -264,11 +246,35 @@ model (docs/profiles/match_day_v21_pace.json). Dean's files, matchday_v2 and bot
 - Proof scripts (pilot runs/dean_match_day/work/v21): matrix_neg.py (every-site clock matrix + negatives: forced
   3.5 MHz exit, limiter removed, R one off), isr_unit.py (isr_w / isr_x on the simulator + negatives), mkpace.py and
   events*.py (the pace model's fit).
-- Shared pace library (engine refactor, 2026-11-07): **not ported, by decision**. Its limiter's model differs:
-  - v2.1's windows never wait at their close. A signed DEBT (ahead or behind, clamped -16128 .. +9984) is paid once
-    per match-loop pass (w_pay in e_frpost). Several hooks share one window (W_ON: e_bd, the game's build and the XOR
-    draw).
-  - hlib_pace waits at each window's close, and its debt is behind-only.
-  - A port moves every wait from the pass end into the windows. The beam time of the XOR draws changes, and v2.1's
-    published pace (quiet -0.61 %, busy -0.23 %, sound -0.55 %, 10 trials a scene) would have to be re-tuned and
-    re-proved. ISRACC itself maps onto hlib_pace_hold / _resume; that alone does not justify the move.
+- Shared pace library (2026-11-07): not ported, by decision: v2.1 pays a signed debt once per pass (w_pay);
+  hlib_pace waits at each window's close, so a port is a re-tune and a pace re-proof (Lessons).
+
+## 2.3: the owner's painted look (engine matchday_v23, NEXCLASH_REWORK=matchday_v23 + `--altrom-fill whole`)
+2026-12-01. Two standard lines over 2.2: "Enhanced colours" (colour set Enhanced) = the owner's painted players,
+"Painted scenery" (display toggle) = his painted pitch and crowd. Both off = 2.2: the .nxc rebuilds a622ff6c.
+- Build question: 2.2 = rework v21's build (c2af178d) + the tape's picture in the header (a622ff6c), every bank equal.
+  The recolour refusal of 2026-11-27: the record named only matchday / matchday_v2 (engines() -> v2, which wants 2.0's
+  hooks) and Hysteria's check crashes pick() first (Lessons). The record now lists v21 and v23 (modules, data,
+  checks); `recolour --game match_day` picks matchday_v21 and reproduces 2.2.
+- Code: nexclash/matchday_v23.py, asm/matchday_v23_hooks.asm (INCLUDEs v21's hooks unchanged), asm/lib/dzx0.inc;
+  v21 is loaded as a private copy (B) for the verifier's overrides. The options change disjoint bytes of banks 2.2
+  lists: Enhanced 10 (flag), 12 (pg_getbank 0x397B, JP at getbank), 13 (ball rows), 14-15 (row tables); Painted
+  scenery 10 (s_setup 0xD080, tables, packed picture), 12 (s_frame / s_cols / s_crowd / s_off 0x3A40, CALLs in
+  e_frpost / e_cls / e_exit, page 25), 13 (page 27 tail), 15 (page 31 tail).
+- Figures: the sheet read per pixel: 1 strip, 2 socks, 3 strip in shadow, 4 socks in shadow, 5-15 its eleven
+  colours (9-bit), grey see-through (no fill). pg_getbank fills a bank per team pair: 1-4 from KIT by the game's
+  3-bit kit colour. Kits are 3-bit inks; the original shows them BRIGHT through the pitch attribute (0x934E keeps
+  BRIGHT and paper), 2.2 plain; no bright kit choice exists, so KIT is the owner's table as proposed.
+- Pitch: Layer 2 (banks 16-18) under the sprites, over the ULA, which keeps running. Picture column-major in pages
+  40-71, crowd tiles (t = 3 shift + block) in 72-73, ZX0-packed (23,744 bytes), unpacked by s_setup. s_frame (in
+  e_frame's pace window, after the copier): new columns since the last pass (the camera moves -2 / 0 / +2 between
+  passes; all 256 after Layer 2 was off), the crowd, NR 0x16 = camera. Writes through the 0x123B window, picture
+  page at slot 6. s_off at e_cls / e_exit: the menus, walk-on and half time stay the ULA's (the loop only runs over
+  the pitch). A copper list clips Layer 2 to x 0-223 on lines 0-25 (the clock box) and lines 0-183 (score line).
+- Crowd: 'tiles' (default): the painted tile where the copier put the game's (place p from its operand 0x9939 + 14p,
+  byte i at screen column (E0 + 4p + i) mod 28, E0 = ((-camera) & 0x18) / 8): it changes when the game's does.
+  'still' (`--crowd still`; the record's *_still outputs): the stand painted in the picture, scrolled with it.
+- Painted scenery alone: 2.2's figures' green fill (index 13) becomes the darker mown green (73,146,73).
+## 2.3 open
+- The owner's look: both lines, the crowd (tiles or still stand), the kit shades; not on a Next yet.
+- Hysteria's recolour check (KeyError on another game's .nex) and one shared Layer 2 camera layer: Lessons.

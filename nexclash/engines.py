@@ -72,6 +72,7 @@ ENGINES = [
     ('smashtv', 'is_smashtv', None),                                      # Smash TV (48K, BASIC loader)
     ('renegade_v12', 'is_renegade_v12', None),                            # Target Renegade v1.2: opt-in rework of renegade (NEXCLASH_REWORK)
     ('renegade', 'is_renegade', None),                                    # Target Renegade (128K, BASIC loader)
+    ('matchday_v23', 'is_matchday_v23', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day 2.3: painted look options over v2.1 (NEXCLASH_REWORK)
     ('matchday_v21', 'is_matchday_v21', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day v2.1: speed pass of matchday_v2 (NEXCLASH_REWORK)
     ('matchday_v2', 'is_matchday', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day: opt-in rework of matchday
     ('matchday', 'is_matchday', None),                                    # Match Day (48K)

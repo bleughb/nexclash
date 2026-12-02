@@ -27,17 +27,28 @@
  },
  "modules": [
   "matchday",
-  "matchday_v2"
+  "matchday_v2",
+  "matchday_v21",
+  "matchday_v23"
  ],
  "own_modules": [
   "matchday",
-  "matchday_v2"
+  "matchday_v2",
+  "matchday_v21",
+  "matchday_v23"
  ],
  "data": [
   "docs/profiles/match_day.json",
-  "asm/matchday_hooks.asm"
+  "asm/matchday_hooks.asm",
+  "docs/profiles/match_day_v21.json",
+  "docs/profiles/match_day_v21_pace.json",
+  "asm/matchday_v21_hooks.asm",
+  "docs/profiles/match_day_v23.json",
+  "asm/matchday_v23_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/dzx0.inc"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -171,18 +182,140 @@
    "env": {
     "NEXCLASH_REWORK": "matchday_v21"
    }
+  },
+  {
+   "name": "v23",
+   "version": "2.3",
+   "args": [
+    "--altrom-fill",
+    "whole"
+   ],
+   "inputs": [
+    {
+     "name": "enNextZX.rom",
+     "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
+     "path": "_common/enNextZX.rom"
+    },
+    {
+     "name": "match_day_PITCH_painted.png",
+     "md5": "03d6a0c0d31a87a3bf7c3dd971da8cd3",
+     "path": "match_day/match_day_PITCH_painted.png"
+    },
+    {
+     "name": "match_day_CROWD_TILES_painted.png",
+     "md5": "07cd14f54da069b33b4ba804ac55f139",
+     "path": "match_day/match_day_CROWD_TILES_painted.png"
+    },
+    {
+     "name": "match_day_PAINTING_SPRITES_painted.png",
+     "md5": "2fd1f9d1eaac94f6aeb6868c95acfeec",
+     "path": "match_day/match_day_PAINTING_SPRITES_painted.png"
+    },
+    {
+     "name": "match_day_PAINTING_SPRITES_layout.json",
+     "md5": "b980c2698a44e2b1bee16ab8b654fd30",
+     "path": "match_day/match_day_PAINTING_SPRITES_layout.json"
+    },
+    {
+     "name": "match_day_loading.scr",
+     "md5": "b8a76141de4d8bebc46f1ec173de6b0f",
+     "path": "match_day/match_day_loading.scr"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "matchday_v23",
+     "altrom_fill": "whole",
+     "base": "matchday_v21 (2.2) unchanged",
+     "crowd": "tiles"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "match_day.rzx",
+     "match_day_spectrumcomputing.rzx"
+    ],
+    "minutes": 50
+   },
+   "outputs": {
+    "plain": {
+     "file": "match_day.nex",
+     "md5": "d6d9e6252c3b69215b7b984bd49a776c"
+    },
+    "sprites": {
+     "file": "match_day_sprites.nex",
+     "md5": "c2af178d812ee50fdd5cafad7c60d964"
+    },
+    "sprites_loading": {
+     "file": "match_day_sprites_loading.nex",
+     "md5": "a622ff6cac984cac27ac812c9eea3e5a"
+    },
+    "enhanced": {
+     "file": "match_day_enhanced.nex",
+     "md5": "aeaaee9ca72e8e4624585fe9b1be3545"
+    },
+    "enhanced_loading": {
+     "file": "match_day_enhanced_loading.nex",
+     "md5": "d241f5e8c5c95a5309ae8715816c172f"
+    },
+    "sprites_scenery": {
+     "file": "match_day_sprites_scenery.nex",
+     "md5": "71f5d8e787b394178245e1e6aacc6ace"
+    },
+    "sprites_scenery_loading": {
+     "file": "match_day_sprites_scenery_loading.nex",
+     "md5": "a4aace8024e946911b0f0c91b99b71f9"
+    },
+    "enhanced_scenery": {
+     "file": "match_day_enhanced_scenery.nex",
+     "md5": "93352ce675d6ce295797be84c3f663f6"
+    },
+    "enhanced_scenery_loading": {
+     "file": "match_day_enhanced_scenery_loading.nex",
+     "md5": "699df3caf3a50bd5f5f15ea67a9c9aad"
+    },
+    "sprites_scenery_still": {
+     "file": "match_day_sprites_scenery_still.nex",
+     "md5": "7208b8ecabc7eb703b0246934b881c02"
+    },
+    "sprites_scenery_still_loading": {
+     "file": "match_day_sprites_scenery_still_loading.nex",
+     "md5": "148a7f5c03ee4cf1f70e7df1770979a5"
+    },
+    "enhanced_scenery_still": {
+     "file": "match_day_enhanced_scenery_still.nex",
+     "md5": "d3b982ee25666d4d1a3aed719443d162"
+    },
+    "enhanced_scenery_still_loading": {
+     "file": "match_day_enhanced_scenery_still_loading.nex",
+     "md5": "8ee356cb99e98d6ca6568978203e6bd1"
+    }
+   },
+   "proof": "each look (Enhanced colours, Painted scenery, both) on both recordings IDENTICAL as 2.1's verifier proves it (registers with R, game memory, screen writes, sprite pixels, the pace targets, IM 1 handler), with Layer 2's write window and the painted pages modelled; after every match-loop pass the shown Layer 2 equals the painting at the game's camera row for row, the crowd rows the painted tiles where the copier put the game's (its placement checked against the ULA), every palette bank its kit shades and the painted colours; unit tests + controls; negatives (X scroll, crowd skipped, kit colours replaced by their shadows) detected; both options off = 2.2 (c2af178d, with the picture a622ff6c)",
+   "note": "Match Day 2.3 (owner's painted look, 2026-12-01): engine matchday_v23, NEXCLASH_REWORK=matchday_v23 with --altrom-fill whole. Both options off = matchday_v21's build (2.2) byte for byte; Enhanced colours (the painted players: row tables, a 16-entry palette bank per team pair with the kit shades) and Painted scenery (the painted pitch and crowd on Layer 2 at the game's camera) are byte changes in banks 2.2 already lists, disjoint. Inputs: the owner's paintings (approved pitch 2026-12-01 14:18, figures 14:27, crowd tiles 14:21) and the published patch's loading picture. games/match_day.md \"2.3\".",
+   "env": {
+    "NEXCLASH_REWORK": "matchday_v23"
+   }
   }
  ],
  "status": {
   "title": "Match Day",
   "engine_col": "matchday (match_day.md)",
-  "build": "rework v21 (`--altrom-fill whole` + NEXCLASH_REWORK=matchday_v21; the published .nxc 2.2): sprites c2af178d. Superseded, rebuilt only: match_day_sprites.nex f7a8e6ad (1.0), rework v2 fc855f72 (2.0)",
+  "build": "rework v23 (`--altrom-fill whole` + NEXCLASH_REWORK=matchday_v23; 2.3 test copy: both options off = 2.2): sprites c2af178d. Superseded, rebuilt only: match_day_sprites.nex f7a8e6ad (1.0), rework v2 fc855f72 (2.0); rework v21 = the published 2.2",
   "software": "RZX IDENTICAL (2 recordings), unit PASS",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
-  "next": "hardware round 2"
+  "next": "the owner's look at 2.3 (painted players, painted pitch), then hardware"
  },
  "checks": [
-  "asm2profile:match_day"
+  "asm2profile:match_day",
+  "asm2profile:match_day_v21",
+  "asm2profile:match_day_v23"
  ],
  "checked": {
   "deps": {
