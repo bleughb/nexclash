@@ -54,6 +54,8 @@ class PlotTracker:
         self.frames_active = collections.defaultdict(set)
         self.src = collections.defaultdict(collections.Counter)      # screen-writing routine -> 64-byte granule -> data reads
         self.frame = 0
+        self.pixframe = collections.Counter()  # frame -> pixel bytes written (figure_activity)
+        self.rompix = 0                       # pixel bytes written by ROM code (PRINT, PLOT, DRAW)
         self.T = 0                            # own T-state count (the replay resets its counter per frame)
 
     def on_sim(self, sim):
@@ -118,6 +120,9 @@ class PlotTracker:
             return
         r = self.stack[-1][0] if self.stack else 'top'
         (self.pix if a < 0x5800 else self.attr)[r] += 1
+        if a < 0x5800:
+            self.pixframe[self.frame] += 1
+            self.rompix += pc < 0x4000
         self.frames_active[r].add(self.frame)
         op = mem[pc]
         if op in PUSHES or (op == 0xED and (0xED, mem[(pc + 1) & 0xFFFF]) in BLOCK):
@@ -164,6 +169,47 @@ def _spans(counter, top=3):
             cur = [g, g, counter[g]]
             out.append(cur)
     return [(lo << 6, (hi << 6) + 63, n) for lo, hi, n in sorted(out, key=lambda c: -c[2])[:top]]
+
+
+def figure_activity(pixframe, n, window=50, busy=24, need=4):
+    """Does the run show moving figures? -> {'verdict': 'likely' | 'unclear' | 'none seen', 'live': share of seconds,
+    'still': longest still stretch in seconds, 'seconds': seconds judged}.
+    A figure that moves is erased and redrawn again and again: pixel memory is rewritten in several frames of every
+    second, for long stretches. A text adventure or a game of still pictures writes in bursts (a picture, a page of
+    text) with long still periods between, and a typed letter or a cursor is only 8 bytes. So a second is LIVE when
+    `need` of its `window` frames each write `busy` pixel bytes or more. Deliberately cautious: 'none seen' needs 20
+    seconds of recording and under 15% live; anything between that and 50% is 'unclear' - a recording that waits at
+    a menu looks the same, and a wrong 'not suitable' costs more than a look at the game."""
+    secs = n // window
+    live = still = run = 0
+    for w in range(secs):
+        k = sum(1 for f in range(w * window, (w + 1) * window) if pixframe.get(f, 0) >= busy)
+        if k >= need:
+            live, run = live + 1, 0
+        else:
+            run += 1
+            still = max(still, run)
+    share = live / secs if secs else 0.0
+    verdict = 'likely' if secs and share >= 0.5 else 'none seen' if secs >= 20 and share < 0.15 else 'unclear'
+    return {'verdict': verdict, 'live': round(share, 3), 'still': still, 'seconds': secs}
+
+
+def figure_line(fa, rom_share, recorded):
+    """The survey's "Moving figures" finding from figure_activity()'s result: a WARNING, never a decision."""
+    basis = ('pixel memory was redrawn through %d%% of the %d seconds analysed (4+ frames a second with 24+ pixel '
+             'bytes each), longest still stretch %d s' % (100 * fa['live'], fa['seconds'], fa['still']))
+    if rom_share >= 0.25:
+        basis += '; %d%% of the pixel bytes were written by ROM code (PRINT / PLOT)' % (100 * rom_share)
+    look = ('Look at preview.png and at the game itself BEFORE any design work. No figure moves in play (a text '
+            'adventure, still pictures): there is nothing to turn into sprites - stop at stage 0, write "not suitable: '
+            'no moving figures" with this line in games/<game>.md and tell the user. The same numbers come from a '
+            'recording that waits at a menu or title, and from short recordings: then ask for a recording of play.')
+    if fa['verdict'] == 'likely':
+        return '- Moving figures: likely. Basis: %s.' % basis
+    if fa['verdict'] == 'none seen' and recorded:
+        return '- Moving figures: WARNING - none seen in this recording. Basis: %s. %s' % (basis, look)
+    return '- Moving figures: unclear%s. Basis: %s. %s' % ('' if recorded else ' (a free run, not a recording of play)',
+                                                             basis, look)
 
 
 def findings(pt, it, n, routines):
@@ -213,6 +259,35 @@ def findings(pt, it, n, routines):
         out.append('- Pacing: %d interrupts accepted in %d frames (handler below). Whether the game waits for '
                    'them (HALT / flag) is card detect.pacing-structure.' % (it.count, n))
     return out, js
+
+
+def memory_notes(sc, n, stop, recorded, js):
+    """What the scan's "untouched" list does and does not prove, and the printer buffer's own line. The scan counts
+    reads, writes and execution alike, but only in the frames replayed; and 0x5B00-0x5BFF is special: NEXLOAD
+    overwrites it before the game starts, so a game that reads it there needs keep_printer_buffer, which also takes
+    0x5B00 away from the start-up tail (one blind add-a-game run found that by hand, 2026-12)."""
+    from .memscan import READ, WRITE, EXEC
+    out = ['- "untouched" below = never read, written or executed in the %d frames replayed%s. Zero bytes in the '
+           'snapshot prove nothing; a path the recording does not reach can still use them.'
+           % (n, (' (--stop %d: the FIRST frames only - run the survey or `scan` without --stop before giving any of '
+                  'it to hooks or the tail)' % stop) if stop else '' if recorded else ' (a free run, no recording)')]
+    pb = range(0x5B00, 0x5C00)
+    cnt = {k: sum(1 for i in pb if sc.flags[i] & k) for k in (READ, WRITE, EXEC)}
+    first = [i for i in pb if sc.first.get(i, (0,))[0] in (READ, EXEC)]         # the snapshot's bytes are relied on
+    js['printer_buffer'] = {'read': cnt[READ], 'written': cnt[WRITE], 'executed': cnt[EXEC],
+                            'read_before_write': len(first), 'first': first[0] if first else None}
+    if not any(cnt.values()):
+        out.append('- Printer buffer 0x5B00-0x5BFF: not touched in these frames.')
+    else:
+        line = '- Printer buffer 0x5B00-0x5BFF: %d bytes read, %d written, %d executed.' % (cnt[READ], cnt[WRITE], cnt[EXEC])
+        if first:
+            line += (' WARNING: %d of them are read or run before the game writes them (first 0x%04X, PC %d). NEXLOAD '
+                     'overwrites this page before the game starts (BRIEFING C2 #36), so the build needs '
+                     '`keep_printer_buffer`, and with it the start-up tail cannot go at 0x5B00 whatever the plain '
+                     'conversion above chose: pick another proven-untouched span (`--tail ADDR`). None of '
+                     '0x5B00-0x5BFF is free for hook state.' % (len(first), first[0], sc.first[first[0]][1]))
+        out.append(line)
+    return out
 
 
 def lessons(js, top=10):
@@ -376,6 +451,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     n = run(z80, rz or None, Multi(sc, it, pt), frames=frames, keys=keys, stop=stop)
     js['frames'] = n
     mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None)[0]
+    mem_notes = memory_notes(sc, n, stop, bool(rz), js)     # now: the static searches below read all memory through sc
     scr_txt = memscan.report(sc, n, rz or None, keys, [screen], None, is128, watch)[0]
     isr_txt = isrinfo.report(it, n, z80, rz or None, keys)[0]
 
@@ -427,6 +503,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     except Exception as e:                                  # noqa: BLE001 - the survey stands without them
         log('survey: no fingerprints (%s)' % e)
     f_lines, js['findings'] = findings(pt, it, n, routines)
+    fa = figure_activity(pt.pixframe, n)
+    fa['rom_pixel_share'] = round(pt.rompix / (sum(pt.pix.values()) or 1), 3)
+    js['findings']['figures'] = fa
+    f_lines.insert(0, figure_line(fa, fa['rom_pixel_share'], bool(rz)))
     known = kb.match(routines, z80=inputs['z80'])
     say('## Recording and coverage')
     say('- %d frames analysed%s.' % (n, ' (free run, keys: %s)' % (keys or 'none') if not rz else ''))
@@ -472,6 +552,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('## Screen writers (scan --writers)')
     say('```\n' + scr_txt + '\n```')
     say('## Memory (scan: free memory for hook state, stack low-water)')
+    md.extend(mem_notes)
     say('```\n' + '\n'.join(mem_txt.split('\n')[:28]) + '\n```')
     say('## Interrupt handler (isr: what hooks must keep intact)')
     say('```\n' + isr_txt + '\n```')

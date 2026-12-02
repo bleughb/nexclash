@@ -21,7 +21,20 @@ pinned assembler's output equals them.
 ## New engine convention
 - `SAVEBIN "<prefix>_<key>.bin",...` for each block: the tool stores it as hooks[<key>].
 - The profile's hooks section names the source: `"source": "asm/<engine>_hooks.asm"`.
-- hooks.syms lists the symbols the engine reads; add one with `--add-sym NAME`.
+- hooks.syms lists the symbols the engine reads. It keeps its own key set: a new label is NOT exported until you
+  add it once with `python tools/asm2profile.py <engine> --add-sym NAME` (repeatable; refreshed by itself afterwards).
+  A module (`MODULE show`) exports as `show.lk`.
+- Local labels: `.name` belongs to the last NON-local label above it. A plain label in the middle of a routine (a
+  shared exit, a data byte, an entry point for another hook) starts a new scope, and a `.loop` after it is another
+  label - "label not found", or a jump into the wrong routine. Give each routine one plain label and keep everything
+  inside it local, or use distinct plain names.
+- Alt-ROM space is tight: the image's code must END BELOW 0x3D00 (nothing is fetched at 0x3D00-0x3DFF: the DivMMC
+  trap, PLAYBOOK 4), and the register block needs 20 bytes there too. Share code between hooks as subroutines in the
+  same image (one ORG, plain labels, `CALL`; the asm/lib `hlib_*` files are INCLUDEd once, not once per hook) rather
+  than one copy per SAVEBIN block; put tables and state in RAM the scan proves untouched, not in the image.
+- Self-modified sites: a game may rewrite the operand of a routine's first instruction (its `LD A,n` or `JP nn` is a
+  variable). A hook placed over it is overwritten, or runs with a stale value: hook the CALL sites to the routine
+  instead, or move the site off the rewritten bytes and read them at run time (PLAYBOOK 3 lists the writes to check).
 
 ## Upgrading sjasmplus (maintainers, on a branch)
 1. Build the new tag: `git clone --depth 1 --branch vX.Y.Z https://github.com/z00m128/sjasmplus`

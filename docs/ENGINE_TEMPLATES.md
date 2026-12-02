@@ -28,6 +28,12 @@
 5. NEXLOAD: a snapshot with its stack, code or live data in 0x5B00-0x5BFF needs `keep_printer_buffer` (48K and 128K)
    or the game's own set-up putting it back; boot with `nextboot.boot(..., nexload=True)` to see it.
 6. Review (Codex or a person) the first engine commit, before the record and the patch exist: fixes are cheaper then.
+7. Assembler traps (tools/sjasmplus/README.md "New engine convention"): a new label needs `asm2profile --add-sym`
+   once; a plain label ends the local-label scope; alt-ROM code ends below 0x3D00, so share code between hooks as
+   subroutines; a routine whose first instruction the game rewrites is hooked at its CALL sites.
+8. Working loop: `--quick N`, then `python selftest.py --game <record> --verify --quick N` (add `--work DIR` to read
+   the run folder and the failed commands' logs from the workspace; default: the system temp folder, named on the
+   last line). The full replay runs once, for the stamp (PLAYBOOK 6a); edits after it make the stamp stale.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 
 ## Colour map
