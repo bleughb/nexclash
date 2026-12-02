@@ -57,7 +57,10 @@ BUL_CMP = [i for i in CMP if i != 0]     # A at 0xAA23's return: the last entry'
                                          # then 0xBE8C load A first)
 # interior addresses the original's own flow reaches inside a site (expected counts: the site's) and the rest (never)
 SEQUELS = {0xAF38: (E_ERASE,), 0xAF3C: (E_ERASE, E_DRAW), 0xB54E: (0xB54C,), 0x9D38: (0x9D37,)}
-INTERIORS = tuple(a + k for a, s in SITES.items() for k in (1, 2))
+# a call inside the bullets' pass (run at 28 MHz): a bullet that hits a wall gun goes back to the game's speed for the
+# hit sequence (its beeper sound, interrupts off and on); checked within the bullets event, not an event of its own
+HIT_SITES = {0xAB1D: ('cd52ac', 0xCD, 'e_hit')}
+INTERIORS = tuple(a + k for a, s in list(SITES.items()) + list(HIT_SITES.items()) for k in (1, 2))
 
 
 def load_profile():
@@ -258,6 +261,8 @@ class DanDarePatch:
         self.page = bytes(page)
         self.sites = []
         for a, (old, op, sym, kind, cont) in SITES.items():
+            self.sites.append((a, bytes.fromhex(old), bytes([op]) + self.syms[sym].to_bytes(2, 'little')))
+        for a, (old, op, sym) in HIT_SITES.items():
             self.sites.append((a, bytes.fromhex(old), bytes([op]) + self.syms[sym].to_bytes(2, 'little')))
         for a in STORES:
             self.sites.append((a, b'\x77', b'\x7e'))
@@ -566,8 +571,11 @@ def _run_guarded(sim, pc, sp, nm, patch, limit=600000, iy_ok=(), floor=SP_FLOOR)
     ref = None
     bad = []
     n = 0
+    speed = nm.nr.get(7, 0)                 # the game's speed: a beeper write (OUT (0xFE),A) must happen at it
     while not (R[24] == pc and R[12] == sp):
         p = R[24]
+        if mem[p] == 0xD3 and mem[(p + 1) & 0xFFFF] == 0xFE and nm.nr.get(7, 0) != speed and len(bad) < 3:
+            bad.append('a beeper write at %04X at speed %d, not the game\'s %d' % (p, nm.nr.get(7, 0), speed))
         if lo <= p < hi or 0x8000 <= p < 0xA000 and nm.nr.get(0x54) == STATE:
             if ref is None:                         # the registers as the game left them on entering the hook
                 ref = (R[8], R[9], R[10] << 8 | R[11], R[14], R[26])
@@ -1313,6 +1321,7 @@ def negative_patches(patch):
             ('R one off on the way out', wrong_r),
             ('pixel stores left writing', stores),
             ('bullets make no sprite', _broken(patch, 'neg_bul', b'\0\0\0')),
+            ('a wall-gun hit sounds at 28 MHz', _broken(patch, 'neg_hit', b'\0\0\0')),
             ('bullet stores left writing', bstores)]
 
 

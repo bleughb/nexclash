@@ -32,7 +32,11 @@
 ;   0xB03E.. 0xB0C8 (ten), 0xAE56, 0xAE87, 0xA8F9: 77 LD (HL),A    -> 7E LD A,(HL)
 ; R: the game takes random numbers from R (19 LD A,R), so every hook leaves R as the original would (card
 ; patch.preserve-r): the wrappers set R before they enter the original and again on the way out, with the M1
-; counts in the comments. Speed: HLIB_SPEED_IN_SP / OUT_SP (stack form; no RAM in the alt ROM).
+; counts in the comments. Speed: the compositor's and the shot routine's hooks switch to 28 MHz before they enter the
+; original (NR 7's bits kept in V_SPD, put back on the way out): their passes no longer reach the screen, have no port,
+; HALT or R in them, so they run the same instructions in an eighth of the time, and the sprite work after them fits in
+; what that saves (games/dan_dare.md "Pace"). The bullets' original stays at the game's speed (its hits make a beeper
+; sound); its hook switches with HLIB_SPEED_IN_SP / OUT_SP (stack form; no RAM in the alt ROM), as the others do.
 ; Memory: the hook entries in the 48K ROM's free bytes (alt ROM image 1, 0x386E); the sprite work and its state
 ; in page STATE, mapped at slot 4 (0x8000) only inside a hook; the colour table in pages CTP.., mapped at slot 0
 ; one page at a time. The game's interrupt handler never touches slots 0, 1 and 4 (`nexclash.py isr`), so the
@@ -75,7 +79,25 @@ GRP_BUL EQU 5
 ; R set = R(site) + 3 - 8 = read - 10.
 e_c0:   push af
         push bc
-        RSET 10
+        ld a,r                  ; read = R(site) + 5
+        push af
+        ld bc,0x243B            ; the game's speed (NR 7), kept for the way out; the original then runs at 28 MHz:
+        ld a,7                  ; the same instructions (no port, HALT or R in it), so the same registers, memory and
+        out (c),a               ; R, in an eighth of the time
+        inc b
+        in a,(c)
+        and 3
+        nextreg 0x07,3
+        nextreg 0x54,STATE
+        ld (V_SPD),a
+        nextreg 0x54,GAME4
+        pop af
+        ld b,a
+        sub 10
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
         pop bc
         pop af
         xor a
@@ -88,7 +110,25 @@ e_c0:   push af
 ; ---- 0xAF3A LD A,255 / LD (DRAWF),A: erase and draw (original to 0xAF3F: 2 M1s -> read - 11) -----------------------
 e_c1:   push af
         push bc
-        RSET 11
+        ld a,r                  ; read = R(site) + 5
+        push af
+        ld bc,0x243B            ; the game's speed (NR 7), kept for the way out; the original then runs at 28 MHz:
+        ld a,7                  ; the same instructions (no port, HALT or R in it), so the same registers, memory and
+        out (c),a               ; R, in an eighth of the time
+        inc b
+        in a,(c)
+        and 3
+        nextreg 0x07,3
+        nextreg 0x54,STATE
+        ld (V_SPD),a
+        nextreg 0x54,GAME4
+        pop af
+        ld b,a
+        sub 11
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
         pop bc
         pop af
         ld a,255
@@ -107,13 +147,13 @@ post:   push af
         push hl
         ld a,r
         push af
-        HLIB_SPEED_IN_SP
-        nextreg 0x54,STATE
+        nextreg 0x54,STATE      ; (28 MHz since e_c0 / e_c1)
 neg_fig:
         call fig
         nextreg 0x50,0xFF
+        ld a,(V_SPD)
         nextreg 0x54,GAME4
-        HLIB_SPEED_OUT_SP
+        nextreg 0x07,a          ; the game's own speed again
         pop af
 back11: ld b,a
         sub 11
@@ -128,75 +168,60 @@ back11: ld b,a
         ret
 
 ; ---- 0x9CEB CALL 0xAE33: the shots, then their sprites ------------------------------------------------------------
-; The table (12 bytes) is saved on the stack first: a later shot's erase (AND NOT at its old cell) can wipe an earlier
-; shot's fresh drawing there (two shots one step apart on one path), so each shot shows its shape less what later
-; shots erased at its cell this pass. CALL 1, push 1, push 1, LD A,R 2: read = R(site) + 5. After LD R,A: pop bc,
-; pop af, 6 x (push hl, ld hl,(nn), ex (sp),hl) = 18, push hl, ld hl,nn, ex (sp),hl, jp = 4; the original is at
-; 0xAE33 after 1: set read - 28.
+; The table (12 bytes) is saved first (OLDT, in the state page): a later shot's erase (AND NOT at its old cell) can wipe
+; an earlier shot's fresh drawing there (two shots one step apart on one path), so each shot shows its shape less what
+; later shots erased at its cell this pass. CALL 1, push 1, push 1, LD A,R 2: read = R(site) + 5; the copy runs between
+; the read and LD R,A. After LD R,A: pop bc, pop af, push hl, ld hl,nn, ex (sp),hl, jp = 6; the original is at 0xAE33
+; after 1 (the CALL): set read - 10.
 e_sh:   push af
         push bc
-        RSET 28
+        ld a,r
+        push af
+        push de
+        push hl
+        ld bc,0x243B            ; the game's speed (NR 7), kept for the way out; the original then runs at 28 MHz:
+        ld a,7                  ; the same instructions (no port, HALT or R in it), so the same registers, memory and
+        out (c),a               ; R, in an eighth of the time
+        inc b
+        in a,(c)
+        and 3
+        nextreg 0x07,3
+        nextreg 0x54,STATE
+        ld (V_SPD),a
+        ld hl,SHOTS
+        ld de,OLDT
+        ld bc,12
+        ldir
+        nextreg 0x54,GAME4
+        pop hl
+        pop de
+        pop af
+        ld b,a
+        sub 10
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
         pop bc
         pop af
-        push hl
-        ld hl,(SHOTS + 10)
-        ex (sp),hl
-        push hl
-        ld hl,(SHOTS + 8)
-        ex (sp),hl
-        push hl
-        ld hl,(SHOTS + 6)
-        ex (sp),hl
-        push hl
-        ld hl,(SHOTS + 4)
-        ex (sp),hl
-        push hl
-        ld hl,(SHOTS + 2)
-        ex (sp),hl
-        push hl
-        ld hl,(SHOTS)
-        ex (sp),hl              ; the saved table: SP .. SP + 11 in the table's own order
         push hl
         ld hl,postsh
         ex (sp),hl
         jp 0xAE33
-; the original's RET lands here, SP at the saved table. push x4, LD A,R: read = R0 + 6; after LD R,A: pop x4,
-; inc sp x12, ret = 17: set read - 23.
+; the original's RET lands here. push x4, LD A,R: read = R0 + 6; after LD R,A: pop x4, ret = 5: set read - 11.
 postsh: push af
         push bc
         push de
         push hl
         ld a,r
         push af
-        HLIB_SPEED_IN_SP
-        nextreg 0x54,STATE
+        nextreg 0x54,STATE      ; (28 MHz since e_sh)
 neg_sh: call shots
+        ld a,(V_SPD)
         nextreg 0x54,GAME4
-        HLIB_SPEED_OUT_SP
+        nextreg 0x07,a          ; the game's own speed again
         pop af
-        ld b,a
-        sub 23
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
-        pop hl
-        pop de
-        pop bc
-        pop af
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        inc sp
-        ret
+        jp back11
 
 ; ---- 0xAA23 LD IY,0x6200: the figures' bullets, then their dashes as sprites ------------------------------------------
 ; The entries are saved first (BOLD): after the pass the dash map follows the original's dash writes in its own entry
@@ -208,14 +233,36 @@ e_bul:  push af
         push af
         push de
         push hl
-        HLIB_SPEED_IN_SP
+        ld bc,0x243B            ; the game's speed (NR 7), kept in V_SPD; the original pass then runs at 28 MHz (no port,
+        ld a,7                  ; HALT or R in it but its wall-gun hit sequence, which e_hit puts back at the game's speed)
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        nextreg 0x07,3
         nextreg 0x54,STATE
-        ld hl,BULLETS           ; the ten entries as they are before the pass (for the dash map, after it)
-        ld de,BOLD
-        ld bc,100
-        ldir
+        ld (V_SPD),a
+        ld a,(BULLETS + 0)       ; each entry's +0 (active) as it is before the pass: all the dash map uses of it
+        ld (BOLD + 0),a
+        ld a,(BULLETS + 10)
+        ld (BOLD + 10),a
+        ld a,(BULLETS + 20)
+        ld (BOLD + 20),a
+        ld a,(BULLETS + 30)
+        ld (BOLD + 30),a
+        ld a,(BULLETS + 40)
+        ld (BOLD + 40),a
+        ld a,(BULLETS + 50)
+        ld (BOLD + 50),a
+        ld a,(BULLETS + 60)
+        ld (BOLD + 60),a
+        ld a,(BULLETS + 70)
+        ld (BOLD + 70),a
+        ld a,(BULLETS + 80)
+        ld (BOLD + 80),a
+        ld a,(BULLETS + 90)
+        ld (BOLD + 90),a
         nextreg 0x54,GAME4
-        HLIB_SPEED_OUT_SP
         pop hl
         pop de
         pop af
@@ -239,14 +286,38 @@ postbul:
         push hl
         ld a,r
         push af
-        HLIB_SPEED_IN_SP
-        nextreg 0x54,STATE
+        nextreg 0x54,STATE      ; (28 MHz since e_bul, or the game's speed after a wall-gun hit)
 neg_bul:
         call bullets
+        ld a,(V_SPD)
         nextreg 0x54,GAME4
-        HLIB_SPEED_OUT_SP
+        nextreg 0x07,a          ; the game's own speed again
         pop af
         jp back11
+
+; ---- 0xAB1D CALL 0xAC52: a bullet has hit a wall gun; the rest of the pass at the game's own speed ----------------------
+; The hit sequence (0xAB1D-0xAB2E) plays the gun's beeper sound (0xBFDC) and turns interrupts off and on (0xAC71), so it
+; runs at the speed the game had (V_SPD) as the original. CALL 1, push 1, push 1, LD A,R 2: read = R(site) + 5. After
+; LD R,A: pop bc, pop af, jp = 3; the original is at 0xAC52 after 1 (the CALL): set read - 7.
+e_hit:  push af
+        push bc
+        ld a,r
+        push af
+        nextreg 0x54,STATE
+        ld a,(V_SPD)
+        nextreg 0x54,GAME4
+neg_hit:
+        nextreg 0x07,a
+        pop af
+        ld b,a
+        sub 7
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
+        pop bc
+        pop af
+        jp 0xAC52
 
 ; ---- hide every sprite, then the original instruction(s) --------------------------------------------------------------
 ; JP 1, push 1, push 1, LD A,R 2: read = R(site) + 5; the tail after LD R,A is HIDE_OUT's pops (2) + the emulated
@@ -374,6 +445,15 @@ V_ROWB: dw 0            ; colour table bytes per line (4 x width)
 V_CT:   dw 0            ; colour table address of the type's first line (slot 0)
 V_USED: db 0            ; bit j: sprite j of the new set has lines
 V_GRP:  db 0            ; this figure's palette group << 4
+V_SPD:  db 0            ; the game's speed (NR 7 bits 1-0) while a hooked original runs at 28 MHz
+V_ESH:  ds 10           ; per bullet entry: 1 while its dash sprites may be shown (set when active, cleared once hidden)
+V_CTR:  dw 0,0,0        ; the colour table row of sprite rows 0, 1, 2 (line 0, 16, 32)
+V_RB8:  dw 0            ; V_ROWB - 8 and V_ROWB - 4: from the end of a line's bytes to the next row
+V_RB4:  dw 0
+V_R:    db 0            ; the next line to send
+V_NL:   db 0            ; data lines left
+V_E:    db 0            ; this sprite's first byte column (0 or 2)
+V_C1Z:  db 0            ; 2 when its second column is past the width (always zeros), else 0
 
 ; fig: IX = the figure record after the compositor. Its six sprites (2 wide, 3 high, 16 x 16) are built in the set
 ; not shown, then shown, and the other set hidden. Not drawn (bit 7 of IX+0 clear): both sets hidden.
@@ -469,6 +549,24 @@ fig:    ld a,ixh
         inc hl
         ld d,(hl)
         ld (V_CT),de
+        ld hl,(V_ROWB)          ; the rows of sprite rows 0, 1, 2: CT, + 16 rows, + 32 rows
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl
+        ld (V_CTR),hl
+        add hl,de
+        ld (V_CTR + 2),hl
+        add hl,de
+        ld (V_CTR + 4),hl
+        ld hl,(V_ROWB)          ; the row strides less the bytes a line sends: 8 (two columns) and 4 (one)
+        ld de,-8
+        add hl,de
+        ld (V_RB8),hl
+        ld de,4
+        add hl,de
+        ld (V_RB4),hl
         xor a
         ld (V_USED),a
         ld c,0                  ; j = sprite in the set: sr = j / 2, sc = j & 1
@@ -626,17 +724,173 @@ one:    push bc
         or 0x80                 ; 4-bit
         nextreg 0x39,a
         pop de
-        ; the 16 lines: line r = B + i
-        ld c,16
-.ln:    push bc
-        push de
-        call line
-        pop de
-        pop bc
-        inc b
-        dec c
-        jr nz,.ln
-        pop bc
+        ; the 16 lines from figure line r = 16 sr: HL = V_CTR[sr] + 4 E, the type's colour table row by row (V_ROWB
+        ; bytes a row, 4 a byte column). n = H - r data lines (at most 16), sent in runs of one character row each:
+        ; a run's two columns are each data or zeros (its row's mask byte, bit 7 - column, or past the width); then
+        ; 16 - n zero lines.
+        ld a,b
+        ld (V_R),a
+        rrca
+        rrca
+        rrca                    ; 2 sr
+        ld hl,V_CTR
+        add a,l
+        ld l,a                  ; V_CTR does not cross a 256-byte boundary
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld a,e
+        ld (V_E),a
+        add a,a
+        add a,a
+        add a,l
+        ld l,a
+        ld a,0
+        adc a,h
+        ld h,a                  ; + 4 E
+        ld a,e                  ; the second column past the width: always zeros
+        inc a
+        ld d,a
+        ld a,(V_W)
+        cp d
+        ld a,0
+        jr z,.p1
+        jr nc,.p0
+.p1:    ld a,2
+.p0:    ld (V_C1Z),a
+        ld a,(V_H)
+        sub b
+        cp 16
+        jr c,.n
+        ld a,16
+.n:     ld (V_NL),a             ; data lines
+        neg
+        add a,16
+        push af                 ; zero lines after them
+        ld c,0x5B
+.run:   ld a,(V_TOP)            ; (top & 7) + r: the character row and the lines left in it
+        and 7
+        ld b,a
+        ld a,(V_R)
+        add a,b
+        ld b,a
+        and 7
+        neg
+        add a,8
+        ld d,a
+        ld a,(V_NL)
+        cp d
+        jr nc,.rl
+        ld d,a                  ; D = this run's lines
+.rl:    ld a,b
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        add a,15
+        ld (.mi+2),a            ; (code in RAM: the state page)
+.mi:    ld a,(ix+15)            ; the row's mask byte
+        ld b,a
+        ld a,(V_E)
+        or a
+        jr z,.e0
+        sla b
+        sla b
+.e0:    ld a,(V_C1Z)            ; kind: bit 0 the first column zeros, bit 1 the second
+        bit 7,b
+        jr z,.k0
+        or 1
+.k0:    bit 6,b
+        jr z,.k1
+        or 2
+.k1:    ld b,d                  ; B = lines
+        ld e,a
+        ld a,(V_R)
+        add a,d
+        ld (V_R),a
+        ld a,(V_NL)
+        sub d
+        ld (V_NL),a
+        ld a,e
+        or a
+        jr z,.dd
+        dec a
+        jr z,.zd
+        dec a
+        jr z,.dz
+        ld de,(V_ROWB)          ; both zeros
+        xor a
+.zz:    out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        add hl,de
+        djnz .zz
+        jr .nr
+.dd:    ld de,(V_RB8)           ; both columns' data
+.ddl:   outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        add hl,de
+        djnz .ddl
+        jr .nr
+.dz:    ld de,(V_RB4)           ; the first column's data, the second zeros
+        xor a
+.dzl:   outinb
+        outinb
+        outinb
+        outinb
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        add hl,de
+        djnz .dzl
+        jr .nr
+.zd:    ld de,4                 ; the first column zeros, the second's data
+        add hl,de
+        ld de,(V_RB4)
+        xor a
+.zdl:   out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        outinb
+        outinb
+        outinb
+        outinb
+        add hl,de
+        djnz .zdl
+        ld de,-4
+        add hl,de
+.nr:    ld a,(V_NL)
+        or a
+        jp nz,.run
+        pop af                  ; the zero lines
+        or a
+        jr z,.done
+        ld b,a
+        xor a
+.zl:    out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        out (c),a
+        djnz .zl
+.done:  pop bc
         ret
 .none:  ld a,(V_N)              ; no lines or columns: hidden
         add a,c
@@ -645,88 +899,11 @@ one:    push bc
         pop bc
         ret
 
-; line: B = line r of the figure, E = first byte column (0 or 2): 8 pattern bytes to port 0x5B.
-line:   ld a,(V_H)
-        cp b
-        jr z,.z8
-        jr c,.z8
-        ; mask byte: IX + 15 + ((top & 7) + r) >> 3
-        ld a,(V_TOP)
-        and 7
-        add a,b
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        add a,15
-        ld (.mi+2),a            ; (code in RAM: the state page)
-.mi:    ld d,(ix+15)
-        ; colour table address of line r, column E: V_CT + r x V_ROWB + 4 E
-        ld hl,(V_CT)
-        push de
-        ld de,(V_ROWB)
-        ld a,b
-        or a
-        jr z,.r0
-.rm:    add hl,de
-        djnz .rm
-.r0:    pop de
-        ld a,e
-        add a,a
-        add a,a
-        add a,l
-        ld l,a
-        ld a,0
-        adc a,h
-        ld h,a
-        ; the mask bit of column E: bit 7 - E of D
-        ld a,e
-        or a
-        jr z,.m0
-        ld b,a
-.ms:    sla d
-        djnz .ms
-.m0:    ld bc,0x025B            ; B = 2 columns, C = port
-.col:   ld a,(V_W)
-        cp e
-        jr z,.zc
-        jr c,.zc
-        bit 7,d
-        jr nz,.zc
-        outinb
-        outinb
-        outinb
-        outinb
-        jr .nx
-.zc:    xor a
-        out (c),a
-        out (c),a
-        out (c),a
-        out (c),a
-        inc hl
-        inc hl
-        inc hl
-        inc hl
-.nx:    sla d
-        inc e
-        djnz .col
-        ret
-.z8:    ld bc,0x085B
-        xor a
-.z:     out (c),a
-        djnz .z
-        ret
-
 ; shots: the three wall-gun shots shown where the original has them drawn (bit 7 of +0): shape by direction & 3,
 ; less the rows of every later shot (j > k) that was drawn before this pass at the same cell (its saved flags, y, x)
 ; and so erased it there with its saved direction's shape. A pattern per shot, double buffered (sets 0 / 1: patterns
-; 48 + 2 k and 54 + 2 k, each the first half of a slot of its own), colours from SHOTCT. The saved table is at SP + 14.
-shots:  ld hl,14
-        add hl,sp
-        ld de,OLDT
-        ld bc,12
-        ldir
-        ld c,0                  ; k
+; 48 + 2 k and 54 + 2 k, each the first half of a slot of its own), colours from SHOTCT. The table before the pass: OLDT (e_sh).
+shots:  ld c,0                  ; k (OLDT: the table before the pass, saved by e_sh)
 sh_k:   ld a,c
         add a,SPR_SHOT
         nextreg 0x34,a
@@ -922,7 +1099,7 @@ shape:  and 3
         ret
 
 OLDT:   ds 12
-BOLD:   ds 100              ; the bullets' entries before the pass
+BOLD:   ds 100              ; the bullets' entries before the pass: +0 (active) of each, at the entries' stride
 ER:     ds 8
 V_SHS:  db 0,0,0
 V_SHP:  db 0
@@ -988,6 +1165,14 @@ bl_k:   push bc
         ld a,(hl)
         or a
         jp z,bl_free
+        ld a,10                 ; this entry may show dash sprites now
+        sub b
+        add a,V_ESH & 0xFF
+        ld l,a
+        ld h,V_ESH >> 8
+        ld (hl),1
+        pop hl
+        push hl
         ld d,3                  ; positions +3, +4, +5
         inc hl
         inc hl
@@ -1083,12 +1268,26 @@ bl_nx:  inc hl
         jp nz,bl_j
         jr bl_n
 bl_free:
-        ld b,3                  ; a free entry: its three sprites hidden
+        ld a,10                 ; a free entry: its three sprites hidden, unless none is shown since it was last
+        sub b
+        add a,V_ESH & 0xFF
+        ld l,a
+        ld h,V_ESH >> 8
+        ld a,(hl)
+        or a
+        jr z,bl_skip
+        ld (hl),0
+        ld b,3
 bl_h:   ld a,e
         nextreg 0x34,a
         nextreg 0x38,0
         inc e
         djnz bl_h
+        jr bl_n
+bl_skip:
+        ld a,e
+        add a,3
+        ld e,a
 bl_n:   pop hl
         ld bc,10
         add hl,bc
