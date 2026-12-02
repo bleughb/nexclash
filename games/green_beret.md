@@ -27,6 +27,15 @@ asm/green_beret_painted.asm. auto builds it when his pictures are beside the sna
   the original ground. Rocket noses: his picture has background there; the game's nose shape is painted in, in his
   rocket's colours (`nose`). Intros: revealed with the game's own column; the name's colour cycling is not shown.
 
+Results (2026-12-01, builds 741cdbe3 painted, 7a6653d4 Enhanced + painted; off = 3bc33732 / 75b25faf):
+green_beret_painted.verify on the four recordings, each build: 172,914 hook events, every register (but R) and all
+game RAM as the original's after each; 22,521 updates read back (726,437,376 window pixels) equal to the painting at
+FFB1 but the 236,236 parked-truck pixels and 20 GAME OVER cells; 5,828 AB60 plots, all 676,121 changed pixels shown;
+the intros (6.4M pixels) and the stage reveals (8.1M) read back. Pace (the toolkit's meter, JNext 1.1.104, keys
+keyed to updates, lockstep at every update, 300 updates a scene): painted quiet +0.18%, busy +0.49%, sound +0.49%;
+with Enhanced +0.36 / +0.49 / +0.56%; 1.3 0.00% (longest interrupt gap 79.9 ms against 39.9: the intro's first
+column and the stage's first view). OverSpec 72e9179: the four stages, intros, stage clear, Enhanced.
+
 ## Painted scenery: decided here (the owner was not asked; say so on the test)
 1. Rocket noses: the game's shape in his rocket's colours (his picture has background there).
 2. AB60's drawing (the weapon shot, the truck) and GAME OVER show through in the game's own ULA colours.
