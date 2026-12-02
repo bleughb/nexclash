@@ -122,17 +122,19 @@
  ],
  "checked": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "699716e335b001d2",
+   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
    "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
-   "nexclash.py": "d9b430cef7478a38",
-   "nexclash/arkanoid.py": "07c66dd54b57cd0a",
-   "nexclash/build.py": "7a7bb03de0547247",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/arkanoid.py": "6272abbdee48830c",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "c94090e21d49bd22",
-   "nexclash/nextboot.py": "a48f70d32f869201",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
@@ -140,21 +142,23 @@
    "recipe": "3683054074ddc336",
    "rom": "sinclair"
   },
-  "date": "2026-11-22"
+  "date": "2026-12-01"
  },
  "verified": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "699716e335b001d2",
+   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
    "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
-   "nexclash.py": "d9b430cef7478a38",
-   "nexclash/arkanoid.py": "07c66dd54b57cd0a",
-   "nexclash/build.py": "7a7bb03de0547247",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/arkanoid.py": "6272abbdee48830c",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "c94090e21d49bd22",
-   "nexclash/nextboot.py": "a48f70d32f869201",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
@@ -162,7 +166,7 @@
    "recipe": "3683054074ddc336",
    "rom": "sinclair"
   },
-  "date": "2026-11-22"
+  "date": "2026-12-01"
  },
  "feasibility": {
   "pacing": {

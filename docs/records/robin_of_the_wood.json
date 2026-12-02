@@ -109,44 +109,48 @@
   "deps": {
    "asm/robin_of_the_wood_hooks.asm": "65efaf0098aa20c4",
    "docs/profiles/robin_of_the_wood.json": "d2ed36c679870136",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/robin_enhanced.py": "6851a8763bffc824",
-   "nexclash/robin_of_the_wood.py": "1324e343508809d5",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/robin_of_the_wood.py": "32482019e62dead4",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "e095a0a8c37b5e92",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
-  "date": "2026-11-29"
+  "date": "2026-12-02"
  },
  "verified": {
   "deps": {
    "asm/robin_of_the_wood_hooks.asm": "65efaf0098aa20c4",
    "docs/profiles/robin_of_the_wood.json": "d2ed36c679870136",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/robin_enhanced.py": "6851a8763bffc824",
-   "nexclash/robin_of_the_wood.py": "1324e343508809d5",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/robin_of_the_wood.py": "32482019e62dead4",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "e095a0a8c37b5e92",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
-  "date": "2026-11-29"
+  "date": "2026-12-02"
  }
 }

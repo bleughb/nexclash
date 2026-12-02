@@ -180,14 +180,14 @@
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "ffd8aea2fcbdec8a",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
@@ -196,7 +196,7 @@
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/ikari_warriors.py": "d35ab59540903baf",
    "nexclash/jnext.py": "16f9716515d02ec5",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
@@ -228,7 +228,7 @@
    "recipe": "f140697193cb91d6",
    "rom": "sinclair"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {
@@ -241,14 +241,14 @@
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "ffd8aea2fcbdec8a",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
@@ -257,7 +257,7 @@
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/ikari_warriors.py": "d35ab59540903baf",
    "nexclash/jnext.py": "16f9716515d02ec5",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
@@ -289,6 +289,6 @@
    "recipe": "f140697193cb91d6",
    "rom": "sinclair"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-03"
  }
 }

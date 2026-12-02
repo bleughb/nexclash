@@ -110,26 +110,28 @@
    "asm/nightshade_hooks_enh.asm": "6fe802cce70caa41",
    "docs/profiles/nightshade.json": "6eb9643136e17e60",
    "docs/profiles/nightshade_enh.json": "3a034d88ddc0024b",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/nightshade.py": "720a20667b537205",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nightshade.py": "afa9d7a635183ea2",
    "nexclash/nightshade_paint.py": "3dcc1065ee9f0495",
    "nexclash/nightshade_paint_source.json": "b8cfd025301a71d9",
    "nexclash/nightshade_paint_v2.py": "d8c0e927ea2aa6f0",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "8326d711a19953f7",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
-  "date": "2026-11-30"
+  "date": "2026-12-01"
  },
  "verified": {
   "deps": {
@@ -137,25 +139,27 @@
    "asm/nightshade_hooks_enh.asm": "6fe802cce70caa41",
    "docs/profiles/nightshade.json": "6eb9643136e17e60",
    "docs/profiles/nightshade_enh.json": "3a034d88ddc0024b",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/nightshade.py": "720a20667b537205",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nightshade.py": "afa9d7a635183ea2",
    "nexclash/nightshade_paint.py": "3dcc1065ee9f0495",
    "nexclash/nightshade_paint_source.json": "b8cfd025301a71d9",
    "nexclash/nightshade_paint_v2.py": "d8c0e927ea2aa6f0",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "8326d711a19953f7",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
-  "date": "2026-11-30"
+  "date": "2026-12-01"
  }
 }
