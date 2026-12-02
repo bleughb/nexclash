@@ -26,7 +26,7 @@ BUB_ADJ EQU 12
 UNB_ADJ EQU 12
 FCL_ADJ EQU 8
 SHL_ADJ EQU 7
-FST_ADJ EQU 10
+FST_ADJ EQU 6
 DRT_ADJ EQU 10
 MARK    EQU 0x7087          ; marks map cell (D row, E column) for the refresh to redraw
 DIRTY   EQU 0x7F0C          ; the refresh's dirty bits: 4 bytes a screen row, bit 0 = the first of 8 columns

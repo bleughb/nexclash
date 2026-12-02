@@ -549,7 +549,8 @@ class Hooked:
         self.bad_pages = []
         self.shadow = None                          # the patched screen 0x4000-0x5AFF (numpy uint8)
         self.oprev = None                           # the original's at the end of the last event
-        self.outside = self.outside_char = 0
+        self.outside = self.outside_char = self.outside_own = 0
+        self.outside_ex = []
         self._pose, self._spr = {}, {}
         b0, n = int(g.save_buf[0], 16), g.save_buf[1]
         self.buf = range(b0, b0 + n)                # the game's save of the screen under the lines box
@@ -622,7 +623,8 @@ class Hooked:
             ch = cur != self.oprev
             if ch.any():
                 self.outside += int(ch.sum())
-                self.outside_char += int((ch & (self.oprev != self.shadow)).sum())
+                for i in numpy.nonzero(ch & (self.oprev != self.shadow))[0]:
+                    self.char_write(mem, int(i))
                 self.shadow[ch] = cur[ch]
         m[0x4000:0x5B00] = self.shadow.tobytes()
         for a, v in list(self.pbuf.items()):
@@ -631,6 +633,27 @@ class Hooked:
             else:                                   # the game wrote it since: the same write in both builds
                 del self.pbuf[a]
         return m
+
+    def char_write(self, mem, i):
+        """A byte the game wrote outside the hooks where the two screens differed (a character stood there in the
+        original): the model takes the original's value. Harmless inside the game's own drawing (a see-through cell:
+        the bubble text scrolling over a character); anywhere else the builds may differ: counted as a failure."""
+        g = self.patch.g
+        a = 0x4000 + i
+        if a >= 0x5800:
+            row, col = (a - 0x5800) >> 5, a & 31
+        else:
+            rel = a - 0x4000
+            row, col = ((rel >> 8) & 0x18) | ((rel >> 5) & 7), rel & 31
+        if row < g.rows:
+            mc = mem[g.leftcol] + col
+            own = mem[(g.row0 + row) * 256 + mc] >= g.own_tile or mem[0x5800 + row * 32 + col] != self.ref_attr[row, mc]
+            if own:
+                self.outside_own += 1
+                return
+        self.outside_char += 1
+        if len(self.outside_ex) < 5:
+            self.outside_ex.append('%04X' % a)
 
     def sym(self, name, n=1):
         a = self.patch.syms[name] - 0x2000
@@ -1049,8 +1072,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, screen_every=50
     n, err = rzx.trace(rzx_path, pcs, on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = n
     c['screen bytes written outside the hooks (the same in both builds)'] = h.outside
+    c['... of them over a character inside the game\'s own drawing (see-through)'] = h.outside_own
+    c['rectangles or watched cells lost to a full list'] = h.sym('v_lost')
     if h.outside_char:
-        fail('screen bytes written outside the hooks where a character stands (the builds may differ)', (h.outside_char,))
+        fail('screen bytes written outside the hooks where a character stands (the builds may differ)',
+             (h.outside_char, h.outside_ex))
+    if h.sym('v_lost'):
+        fail('a pending or watch list was full', (h.sym('v_lost'),))
     if h.ns.other:
         fail('a hook wrote a NextReg or port the model does not know', (h.ns.other[:3],))
     if err:
