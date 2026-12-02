@@ -11,10 +11,10 @@
 
 Tools do mechanical work; the agent handles judgement. Cheap checks precede expensive ones.
 Collect recording, design and hardware/painting feedback in batches; recolour follows the build.
-Read this intro, Sessions and your stage; look up other sections as needed.
+Read: this intro, Sessions, then ONLY your stage when you reach it; survey.md before any other doc (it lists the
+lessons that fit). Stage 2 adds ENGINE_CONTRACT, the ENGINE_TEMPLATES checklist, at most 3 cards. Grep the rest.
 
-Known games (`auto` PASS): a few tool runs and a short report.
-Only disassemble routines the tools flag as unclassified.
+Known games (`auto` PASS): a few tool runs and a short report. Disassemble only what the tools flag.
 An unknown engine is hours of work: survey (minutes), design + question, build (most of it: hooks, verifier,
 unit tests, many quick runs), one full replay (10-40 min). Done = stage 3 prints `stamped: <game> (verified)`.
 Stop earlier only for what only the user has (design answer, recording) or an unsuitable game - never because
@@ -27,8 +27,7 @@ Rounds on a long game (stage 4): offer to collect the user's whole list in one p
 game, fix all of it, then check everything in ONE new pass; never restart the emulator unasked
 (each restart costs the user the walk back: Trueno).
 
-("The user" below = whoever runs the session: Dean in maintainer sessions, the contributor in an
-add-a-game session.)
+("The user" = whoever runs the session: Dean, or the contributor.)
 
 ## Sessions
 One current handover per game: older continuation notes say so and point to it.
@@ -49,7 +48,7 @@ preserve the handoff either way. Stages do not force new chats.
   and the reply gives the user the prompt for it. In a fresh Git checkout, check out the recorded
   branch and commit before reading its handoff. Zip users preserve and reopen the modified package.
 - Stage log: one line per finished session under "## Stage log" in games/<game>.md: date, stage,
-  wall time, tool calls (roughly), user rounds. It shows which stage costs the most.
+  wall time, tool calls (roughly), user rounds.
 - Mid-stage: a completed design, passing quick run or delivered build is a handoff boundary.
   When context is large, save the block and work (commit in Git; retain the package otherwise),
   then provide the continuation prompt. Tool-call counts alone do not force a restart.
@@ -79,9 +78,8 @@ Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview
 in play (text adventure, stills) -> stop here, record "not suitable", tell the user.
 
 ## 0. Inputs (ask once, up front)
-- `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not
-  joystick mode - e.g. Fantasy World Dizzy byte 62569=255 enables Kempston and caused phantom
-  input). A loader snapshot needs extra steps (0b).
+- `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
+  Fantasy World Dizzy's Kempston byte caused phantom input). A loader snapshot needs extra steps (0b).
 - RZX recording made per RECORDING_CHECKLIST.md, from that same snapshot.
 - A tape multiload: the start state after loading + every tape file (`auto --tape`).
 - Menus and windows: ask whether the game opens a pause, menus or message windows over the play
@@ -90,7 +88,7 @@ in play (text adventure, stills) -> stop here, record "not suitable", tell the u
   PC and stack while one is up, the key poll leading there (Trueno's pause menu).
 - A test cheat: offer to find one now (immortality: the store of the reduced energy -> NOP),
   marked TEMPORARY in games/<game>.md; remove it before delivery and check the game over.
-  Why: rounds reach far into the game only with it (Trueno).
+  (rounds reach far into the game only with it).
 
 ## 0b. Snapshot check (before anything else, ~10 min)
 `python nexclash.py inspect GAME.z80` answers most of it (and lists a loader's BASIC + USR targets).
@@ -270,8 +268,7 @@ keeps its run folder and logs in the workspace, not the temp folder.
 Unreached paths: unit cases run the game's own routine (fields poked); index values from its
 writers, not its name (Jetpac rocket, fuel).
 Unit cases: cross only the inputs that interact. Every graphic x every position edge is one
-product; colours, slots and similar independent inputs need each value once, on a few graphics -
-not every combination (Jetpac: 117 graphics x 8 positions, inks and slots once each).
+product; independent inputs (colours, slots) need each value once, on a few graphics (Jetpac).
 Failed cases first, then a sample, then the full gate once per change set: `nexclash/caseselect.py` (stable ids; a case's
 phases and injections do not depend on the selection). Empty evidence is not success: `runchecks.measured` (no rows,
 states or cases = not measured: no claim, no stamp; not applicable needs a reason).
@@ -297,7 +294,8 @@ and requires verification again; unchanged stamps can be reused by --affected. N
 as well (Commando ran the ~55 min full check five or six times); the quick rehearsal (6) passes first.
 A later edit to the engine's modules or data, or to the record's recipe fields (inputs, modules, data, shared_data,
 rebuild, verify, outputs), makes the stamp STALE: doccheck fails a new game's record; stamp again.
-Long runs: background execution, logs and exit status kept; write the notes meanwhile.
+Long runs (survey, verify): `python tools/run_logged.py --log L -- CMD` in the background, then ONE blocking
+`python tools/run_logged.py --wait L`; never sleep-and-tail (a poll costs a turn).
 
 ## 6b. Hardware risk review (before every build the user tests)
 Go through BRIEFING A1 "Simulator blind spots" item by item for what changed since the last
