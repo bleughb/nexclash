@@ -1427,7 +1427,9 @@
     "sprites": "f9ee0661576e11216db9598d3d591bf4",
     "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
     "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
-    "enhanced_loading": "75b25faf2d651d2177f7effd21496354"
+    "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
+    "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
+    "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
    },
    "proof": "differential",
    "variants": [
@@ -1442,7 +1444,9 @@
       "sprites": "f9ee0661576e11216db9598d3d591bf4",
       "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
       "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
-      "enhanced_loading": "75b25faf2d651d2177f7effd21496354"
+      "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
+      "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
+      "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
      }
     }
    ]
