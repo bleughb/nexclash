@@ -1027,7 +1027,8 @@
    "doc": "dynamite_dan_2.md",
    "nex": {
     "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-    "sprites": "970de29cb522cc0f003d2002f24ef766"
+    "sprites": "970de29cb522cc0f003d2002f24ef766",
+    "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
    },
    "proof": "differential",
    "variants": [
@@ -1039,7 +1040,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-      "sprites": "970de29cb522cc0f003d2002f24ef766"
+      "sprites": "970de29cb522cc0f003d2002f24ef766",
+      "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
      }
     }
    ]
