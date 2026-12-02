@@ -322,8 +322,11 @@ def game_facts(entry):
 
 
 def fits(lesson, facts):
-    """A lesson fits unless the survey measured the opposite of one of its `facts` (not measured is not absent)."""
-    return not any(k in facts and facts[k] != v for k, v in (lesson.get('facts') or {}).items())
+    """A lesson fits unless the survey measured the opposite of one of its `facts` (not measured is not absent).
+    draw 'one-routine' is "a copier, or the only plotter" (survey): it rules out no other draw value - it hid the
+    back-buffer lessons from copier games (Jack the Nipper, Stormlord; 2026-12-03)."""
+    return not any(k in facts and facts[k] != v and not (k == 'draw' and facts[k] == 'one-routine')
+                   for k, v in (lesson.get('facts') or {}).items())
 
 
 def briefing(facts, shared_rows, top=25, tags=None):
