@@ -1,0 +1,294 @@
+{
+ "name": "uridium",
+ "order": 303,
+ "game": "Uridium",
+ "doc": "uridium.md",
+ "engine": "uridium",
+ "representative": true,
+ "reference": "uridium",
+ "inputs": {
+  "snapshot": {
+   "name": "uridium.z80",
+   "md5": "cf5a252f523474c8b620ede1ed804209",
+   "path": "uridium/uridium.z80",
+   "note": "the archive recording's embedded start state (in game, PC 0x8BDE; the code of Uridium (1985)(Hewson Consultants).tap, TOSEC, MD5 25133fe6eb27ce5b11f3182720169389, loaded and started); the .nxc's start"
+  },
+  "recordings": [
+   {
+    "name": "uridium.rzx",
+    "md5": "08a1c240cebdcc58bede13e270007d7d",
+    "path": "uridium/uridium.rzx",
+    "role": "archive recording from its own start: 70,511 frames, fifteen dreadnoughts landed on and destroyed (the destruct sequence each time), the Manta's shots, every enemy kind"
+   },
+   {
+    "name": "uridium_gameover.rzx",
+    "md5": "3d79ce705942259751d77c7ad7faf9f7",
+    "path": "uridium/uridium_gameover.rzx",
+    "role": "machine-played from uridium-start.z80 (SPACE held from frame 10): six lives lost, the Manta's explosion, two GAME OVERs and the title (3,332 frames)"
+   },
+   {
+    "name": "uridium.pok",
+    "md5": "8b335de4d728df2e455eea551d35a1df",
+    "path": "uridium/uridium.pok",
+    "note": "not a recording: the four cheats in the .nxc (three archive, one new), original bytes as guards, each tested from the start state and from the .nxc menu in OverSpec (games/uridium.md Cheats)"
+   }
+  ]
+ },
+ "modules": [
+  "uridium"
+ ],
+ "own_modules": [
+  "uridium"
+ ],
+ "data": [
+  "docs/profiles/uridium.json",
+  "asm/uridium_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "uridium.rzx",
+   "uridium_gameover.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto replays both recordings with an event at every figure composer call, every copier row step and every screen clear (registers, memory against the original with only the data sites changed, sprite pixels against the original composer run on 0x00 and 0xFF scenery, the shots against the display list, every commit's shown set and its time inside the beam window), runs the unit cases (four CPU speeds, no pattern room, the queue full, an object of two rows, a spliced shot, the clear with every sprite shown, a commit after more sprites) and 8 negative controls, and rom_paths"
+ },
+ "outputs": {
+  "plain": {
+   "file": "uridium.nex",
+   "md5": "1727abb8be312d04f73b874f4a01630d"
+  },
+  "sprites": {
+   "file": "uridium_sprites.nex",
+   "md5": "30d1a0428a5b5a60cbe6f19054ce95e7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Uridium",
+  "engine_col": "uridium (uridium.md)",
+  "build": "uridium_sprites.nex (every figure the composers draw and the Manta's shots as 4-bit sprites in a colour per kind, the composers keep the scenery only; shown at the copier's step into row 8, in step with the scrolling; pace limiter; tail 0x5B26)",
+  "software": "replay IDENTICAL on 2 recordings (73,843 frames: 20,643 + 523 updates, 39,637 figures, 31,733 shots, every commit in the beam window; fifteen dreadnoughts destroyed, two GAME OVERs); unit cases incl. four CPU speeds; 8 negatives detected; JNext pace in lockstep (title two seeds, five busy scenes): -0.01% to +0.04%, worst 20-update window +1.67%",
+  "hardware": "none",
+  "next": "owner play of the 1.0 test copy; the colour proposal"
+ },
+ "checks": [
+  "asm2profile:uridium"
+ ],
+ "techniques": [
+  {
+   "application": "uridium.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 3,
+   "target": "the update runs inside the IM 2 handler, 3 frames; the copier starts 34,561 T after the interrupt",
+   "phases": []
+  },
+  {
+   "application": "uridium.removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "the composers' AND/XOR and the shots' stores removed (same fetch count): both recordings in step, game RAM identical at every update",
+   "phases": []
+  },
+  {
+   "application": "uridium.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "each composer hook a window waiting for the original composer's time less the hook's outside time (D_WIN); the commit in the debt",
+   "phases": []
+  },
+  {
+   "application": "uridium.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E; state page 21 at slot 3 inside the hooks",
+   "phases": []
+  },
+  {
+   "application": "uridium.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook gives back the caller's NR 7 (latch in the state page)",
+   "phases": []
+  },
+  {
+   "application": "uridium.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 1,
+   "target": "patterns of a render in one of two sets; every attribute written in one run at the copier's step into row 8",
+   "phases": []
+  },
+  {
+   "application": "uridium.pace-check",
+   "id": "verify.update-locked-pace",
+   "revision": 2,
+   "target": "JNext pace keyed to 0x97F9, title start two seeds, five busy scenes from snapshots in play",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/uridium.md#facts",
+    "games/uridium.md#results"
+   ],
+   "coverage": "Census of every update of the archive recording (20,643): interrupt, copier start and row steps, the arm point; JNext pace from the title (two seeds) and from five busy snapshots; no hardware timing.",
+   "result": "3-frame updates (98%), about 47K T spare; the copier starts 34,561 T after the interrupt and stays ahead of the beam; the hooks fit the composers' times: -0.01% to +0.04% overall, worst 20-update window +1.67%."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/uridium.md#feasibility-playbook-3d"
+   ],
+   "coverage": "Readers of the dynamic tiles and the cell pointers over clips; the removal replay of both whole recordings with game RAM compared at every update start.",
+   "result": "Only the copier and the composers read the dynamic tiles; 0xA112 / 0xA200 read the cell pointers, kept exact by keeping the composers' pointer writes; game RAM identical at every update start of both recordings."
+  },
+  "decision": "Every figure from the composers' own pairs and every shot from the display list as 4-bit sprites, the composers and shots leaving the scenery only; shown at the copier's step into row 8; pace limiter per composer call.",
+  "next_experiment": "Owner play on a KS3: no clash on any dreadnought, figures in step with the scrolling, game speed as the original in busy waves."
+ },
+ "results": [
+  {
+   "application": "uridium.alt-rom",
+   "check": "state.rzx-differential",
+   "scope": "two recordings (70,511 frames from a start in play over fifteen dreadnoughts; 3,332 frames machine-played to GAME OVER twice); unit cases at four CPU speeds; 8 negatives; no hardware",
+   "evidence": "games/uridium.md \"Results\"",
+   "status": "pass",
+   "build": "30d1a042"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/uridium_hooks.asm": "080cf1bebe7dcce9",
+   "docs/profiles/uridium.json": "028ac9ef4f7b0f24",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "2e0e68662adc2973",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "aaff21775ee0c274",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/uridium.py": "8a1cad8df3fc63eb",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "f140697193cb91d6",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-01"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/uridium_hooks.asm": "080cf1bebe7dcce9",
+   "docs/profiles/uridium.json": "028ac9ef4f7b0f24",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
+   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "2e0e68662adc2973",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/jnext.py": "16f9716515d02ec5",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "f681f6d4710f2169",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/nxc.py": "085c53b25bb6b406",
+   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
+   "nexclash/pace.py": "fc8b7e607f998821",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "aaff21775ee0c274",
+   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "ce66058671a99ff5",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
+   "nexclash/uridium.py": "8a1cad8df3fc63eb",
+   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "f140697193cb91d6",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-01"
+ }
+}

@@ -14,6 +14,12 @@
    "text": "Stormlord: the first test copy was packaged from the output of an auto whose rom_paths check failed, so it shipped without the automap-off start (automap_off_undo: no code); the second build adds it.",
    "quote": "the first test copy was packaged from one (checked with z80tonex.automap_off_undo) and replaced",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/uridium.md",
+   "text": "left builds without the automap-off start",
+   "quote": "left builds without the automap-off start",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
