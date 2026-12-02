@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, green_beret_art as art
+from . import green_beret_art as art
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -62,8 +62,12 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret_colours.json')
 
 
+def _profile_path():
+    return os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret.json')
+
+
 def load_profile():
-    return enginekit.load_profile('green_beret')
+    return json.load(open(_profile_path()))
 
 
 def is_green_beret(snap):
@@ -1716,10 +1720,35 @@ def auto(a, z80, name, out, say):
                     target.write(head + screen + f.read())
             say('Loading   : %s  %s' % (os.path.basename(load), md5(load)))
     ok = not bad and not bad2 and not bad3
+    from . import green_beret_painted as gbp
+    paint_dir = os.path.dirname(os.path.abspath(z80))
+    painted = screen and gbp.present(paint_dir)
+    if painted:                 # the owner's painted stages beside the snapshot: the "Painted scenery" toggle's builds
+        gbp.build(out, paint_dir, out, name, say)
+        json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
+                   'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
+                   'toggles': {'Painted scenery': {
+                       'logic': False, 'what': "the owner's painted stages and stage intros on Layer 2",
+                       'loading': name + '_painted_loading.nex',
+                       'colours': {'Enhanced': {'loading': name + '_enhanced_painted_loading.nex'}}}}},
+                  open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    else:
+        say('Painted   : none (the painted stage pictures are not beside the snapshot)')
     for variant in (patch, enhanced):
         if a.rzx:
             say('Replay    : %s' % ('Enhanced' if variant.enhanced else 'Spectrum with grey ring'))
             ok = verify_recordings(variant, a, say) and ok
+    if painted and a.rzx:
+        for build in (name + '_painted_loading.nex', name + '_enhanced_painted_loading.nex'):
+            for r in a.rzx:
+                cnt, ex = gbp.verify(os.path.join(out, build), paint_dir, r, stop=getattr(a, 'quick', None) or None)
+                fails = sorted(k for k in cnt if k.endswith('!'))
+                say('Painted   : %s %s  %s  %d updates read back (%d pixels), %d AB60 plots, %d hook events' % (
+                    build, os.path.basename(r), 'FAILED %s' % fails if fails else 'IDENTICAL', cnt['pre checked'],
+                    cnt['pre read-back pixels'], cnt['shot end'], cnt['events']))
+                for k in fails:
+                    say('            %s %s' % (k, ex[k][:2]))
+                ok = ok and not fails
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 
