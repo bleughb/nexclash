@@ -3610,6 +3610,28 @@
     }
    ]
   },
+  "cf5a252f523474c8b620ede1ed804209": {
+   "game": "Uridium",
+   "doc": "uridium.md",
+   "nex": {
+    "plain": "1727abb8be312d04f73b874f4a01630d",
+    "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "uridium",
+     "game": "Uridium",
+     "doc": "uridium.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1727abb8be312d04f73b874f4a01630d",
+      "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
+     }
+    }
+   ]
+  },
   "2435c5b4870ee326f7ebab0de5efa4c2": {
    "game": "Wanted! Monty Mole",
    "doc": "wanted_monty_mole.md",

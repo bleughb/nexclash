@@ -1,0 +1,26 @@
+{
+ "id": "lesson.display-list-figure-composers",
+ "kind": "method",
+ "claim": "Figures composed into a display list's dynamic tiles look merged on screen but separate at the composers: drop only the figure's AND/XOR there and the screen shows scenery alone, every other game byte unchanged.",
+ "limit": "Shown for one game only, in feasibility (no engine built yet).",
+ "evidence": [
+  {
+   "game": "games/uridium.md",
+   "text": "Uridium: removal of the AND/XOR in the two figure composers kept both recordings in step and game RAM equal at every update start; the screen equals the patched screen plus the modelled figures, 0 bytes off on 521 updates.",
+   "quote": "Figures composed into dynamic tiles of a display list look merged",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "display list",
+  "dynamic tile",
+  "composer",
+  "unrolled copier",
+  "merged figures",
+  "scrolling playfield"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

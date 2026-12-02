@@ -167,6 +167,7 @@ ENGINES = [
     ('herbert', 'is_herbert', None),                                      # Herbert's Dummy Run (48K): default and Enhanced
     ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
     ('stormlord', 'is_stormlord', None),                                  # Stormlord (48K): the redraw's objects as sprites
+    ('uridium', 'is_uridium', None),                                      # Uridium (48K): composed figures and shots as sprites
 ]
 
 
