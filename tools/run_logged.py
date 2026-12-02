@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Run a command with bounded output and durable status: --log run.log -- CMD ARG..."""
+"""Run a command with bounded output and durable status: --log run.log -- CMD ARG...
+
+Long runs (survey, quick and full verify), without polling:
+    python tools/run_logged.py --log run.log -- CMD ARG...     started in the background
+    python tools/run_logged.py --wait run.log [--timeout 540]  ONE blocking call: returns when the run ends, prints
+                                                               the same bounded summary and returns its exit status
+A wait that times out prints one line (elapsed time, the log's last line) and exits 124: wait again. Never
+sleep-and-tail the log: every poll is a whole turn (blind build test, 2026-12: a quarter of the cost was waiting).
+"""
 import argparse
 from collections import deque
 import json
@@ -10,11 +18,61 @@ import sys
 import time
 
 
+def summary(path, status, code):
+    tail, warnings = deque(maxlen=30), []
+    with path.open(errors='replace') as log:
+        for line in log:
+            line = line.rstrip('\n')[:1000]
+            tail.append(line)
+            if len(warnings) < 20 and re.search(r'WARNING|FAILED|!', line):
+                warnings.append(line)
+    for line in warnings:
+        if line not in tail:
+            print(line)
+    print('\n'.join(tail))
+    print('Exit: %d; log: %s; status: %s' % (code, path, status))
+
+
+def wait(path, timeout, poll=2.0):
+    """Block until the run that writes `path` has ended (its status file says so) -> its exit status; 124 after
+    `timeout` seconds (one line: still running), 2 when no run was started with that log."""
+    status = Path(str(path) + '.status.json')
+    end = time.time() + timeout
+    while True:
+        try:
+            info = json.loads(status.read_text())
+        except (OSError, ValueError):               # not started yet, or between the two writes
+            info = None
+        if info and info.get('state') == 'completed':
+            summary(path, status, info['exit_code'])
+            return info['exit_code']
+        if time.time() >= end:
+            break
+        time.sleep(poll)
+    if info is None:
+        print('No run found for %s (no %s): start it with --log first.' % (path, status.name))
+        return 2
+    last = ''
+    if path.exists():
+        with path.open(errors='replace') as log:
+            for line in log:
+                last = line.strip()[:200] or last
+    print('STILL RUNNING after %d s (waited %d s): %s | last line: %s | wait again with --wait, do not tail the log'
+          % (time.time() - info['started'], timeout, ' '.join(info['command'])[:120], last))
+    return 124
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--log', required=True)
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--log')
+    ap.add_argument('--wait', metavar='LOG', help='block until the run started with --log LOG has ended')
+    ap.add_argument('--timeout', type=float, default=540, help='--wait: give up after this many seconds (default 540)')
     ap.add_argument('command', nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
+    if a.wait:
+        return wait(Path(a.wait).resolve(), a.timeout)
+    if not a.log:
+        ap.error('--log LOG -- CMD..., or --wait LOG')
     command = a.command[1:] if a.command[:1] == ['--'] else a.command
     if not command:
         ap.error('supply a command after --')
@@ -38,18 +96,7 @@ def main(argv=None):
         code = 127
     info.update(state='completed', exit_code=code, finished=time.time())
     save()
-    tail, warnings = deque(maxlen=30), []
-    with path.open(errors='replace') as log:
-        for line in log:
-            line = line.rstrip('\n')[:1000]
-            tail.append(line)
-            if len(warnings) < 20 and re.search(r'WARNING|FAILED|!', line):
-                warnings.append(line)
-    for line in warnings:
-        if line not in tail:
-            print(line)
-    print('\n'.join(tail))
-    print('Exit: %d; log: %s; status: %s' % (code, path, status))
+    summary(path, status, code)
     return code
 
 

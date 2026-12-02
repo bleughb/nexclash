@@ -9,10 +9,14 @@ on their machine; the maintainers' reference files live in bleughb/specnext (cur
 ## A game, stage by stage (docs/PLAYBOOK.md; meaningful session boundaries)
 0. Intake: `python -m nexclash.survey GAME.z80 --rzx R` -> survey.md (Findings: model, pacing, known
    code). Unreached callers or a desync (WARNING with the frame) -> ask for a recording first.
+   No moving figures (its WARNING; look at the game) -> stop: not suitable.
 1. Design: ONE question - the design defaults + this game's exceptions, preview, plain .nex (3c); unknown engine: feasibility first (3d).
-2. Build: engine files only; `--quick 2000` runs; the evidence record written.
-3. Prove + deliver: the one full verification, `selftest.py --game <record> --verify --stamp`
+2. Build: engine files only; quick runs ONLY (`--quick 2000`; then the evidence record and
+   `selftest.py --game <record> --verify --quick 2000`), never the full replay.
+3. Prove + deliver: the ONE full verification, `selftest.py --game <record> --verify --stamp`
    (6a); sprite build + colour sheets (docs/COLOURS.md) + hardware checklist to the user.
+NOT done until it prints `stamped: <game> (verified)` - hours of work (PLAYBOOK intro): never stop
+early by choice. Engine, data or record edits after the stamp make it stale (doccheck FAILS).
 4. Hardware + colour rounds: recolour (skill) for paintings; fixes as stage 2-3.
 5. Close: "End of every stage" below.
 Each stage preserves the "Next session" block in games/<game>.md; provide a new-chat prompt when handing off
@@ -106,11 +110,11 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 | Path | What |
 |---|---|
 | nexclash.py | CLI: patch / new / contribute (users), auto / identify / record / convert / verify / recolour / rzx, analysis: inspect / scan / isr / cost / preview |
-| selftest.py | maintainers' acceptance test, driven by docs/records (needs the reference files) |
+| selftest.py | acceptance test, driven by docs/records (needs the reference files) |
 | nexclash/ | toolkit modules + engines (one module per engine: nexclash/engines.py; games: STATUS.md; build.py = TID generic); simpool.py = reusable verify simulators; userflow.py = patch/new/contribute; survey (`python -m nexclash.survey`) + simrun + snapinfo/memscan/isrinfo/drawcost = the analysis commands |
-| asm/ | hook sources; after any edit `python tools/asm2profile.py <engine>`; dizzy5_hooks.asm is the exception: dizzy5.py emits the bytes, selftest compares them |
+| asm/ | hook sources (Setup); dizzy5_hooks.asm: dizzy5.py emits the bytes, selftest compares them |
 | docs/profiles/ | per-game profiles (hook hex read by the engines), signatures.json, verified.json (generated) |
-| docs/records/ | one evidence record per game: inputs, dependencies, rebuild / verify recipes, outputs, status, check stamps (nexclash/records.py) |
-| games/ | one file per game, named like its folder in specnext/reference/ (facts, decisions, status, results, open items, checklist, lesson candidates, Next session); tid_engine.md = shared TID facts |
-| docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK, ENGINE_CONTRACT (what an engine provides), COLOURS (colour sheets), MAINTAIN (maintainers), BRIEFING (facts + backlog C2), LEARNINGS (lessons), TECHNIQUES (Next techniques, other projects), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
-| tools/ | doccheck.py (+ learncheck.py), probes/ (kept probes), asm2profile.py, sjasmplus/ (pinned assembler), hwtests/, make_package.py (release zip), merge_contribution.py, prototypes |
+| docs/records/ | one evidence record per game: inputs, dependencies, recipes, outputs, status, stamps (nexclash/records.py) |
+| games/ | one file per game, named like its folder in specnext/reference/ (facts, decisions, results, checklist, lessons, Next session); tid_engine.md = shared TID facts |
+| docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK, ENGINE_CONTRACT (what an engine provides), COLOURS, MAINTAIN, BRIEFING (facts + backlog C2), LEARNINGS, TECHNIQUES (Next techniques, other projects), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
+| tools/ | doccheck.py (+ learncheck.py), probes/, asm2profile.py, sjasmplus/ (pinned assembler), hwtests/, make_package.py (release zip), merge_contribution.py, prototypes |

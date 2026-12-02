@@ -2,7 +2,9 @@
 
     python tools/asm2profile.py commando              reassemble, update docs/profiles/commando.json
     python tools/asm2profile.py --check --all         reassemble every engine, compare, write nothing
-    python tools/asm2profile.py commando --add-sym show.lk   also export that symbol
+    python tools/asm2profile.py commando --add-sym show.lk   also export that symbol (needed ONCE per new
+                                                              label the engine reads: hooks.syms keeps its own
+                                                              key set, a new label is not exported by itself)
 
 Works for every profile with a "hooks" section that names its source ("source": asm/<x>.asm):
 - the pinned sjasmplus (tools/sjasmplus/pin.json) assembles it with --zxnext in a temp dir;
@@ -119,6 +121,9 @@ def update_blocks(name, h, exe, check, add_syms):
         elif k not in old_syms:
             problems.append('new symbol %s = %s' % (k, new_syms[k]))
     h['syms'] = new_syms
+    if not check and not new_syms and syms:     # a new engine: the profile reads no label yet (blind build test, 2026-12)
+        print('%-22s NOTE no symbol exported: hooks.syms keeps its own key set. Export each label the engine reads '
+              'once with --add-sym NAME (repeatable); it is refreshed by itself afterwards.' % name)
     ver = 'sjasmplus ' + sjasm.PIN['version']
     if h.get('assembled_with') != ver:
         if not check:

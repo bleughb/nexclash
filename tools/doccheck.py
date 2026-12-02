@@ -13,10 +13,13 @@ FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - technique cards, predicates.json, records' recipes and the generated index (tools/techindex.py);
 - the learning loop (tools/learncheck.py, docs/LEARNING.md): lesson dispositions, technique use,
   kept probes, schema-4 cards;
+- a NEW game's record (not on origin/main / in the release MANIFEST) whose own files - engine modules, data, the
+  record's recipe fields - changed after its `verified` stamp: the stamp no longer proves the build (stale_stamps);
 - a file over its size budget (BUDGET below). Why budgets: every session reads these files, and
   without a limit they only grow (LEARNINGS tripled in two weeks). Over budget -> consolidate
   (docs/MAINTAIN.md "Lesson consolidation"), do not raise the number.
-WARN only: paths that do not exist (other projects' files and planned files are named on purpose)
+WARN only: a new record with no `verified` stamp yet, an existing record this branch touched whose stamp is stale
+(the maintainers' --affected run decides those), paths that do not exist (other projects' files and planned files are named on purpose)
 and anything in games/*.md (game notes are history; a stale command there misleads one game only).
 """
 import ast
@@ -31,7 +34,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # bytes, hand-written ones (lf_size); set 2026-10-26 a little above that day's size: hold the line, lower them as files are condensed
-BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10500, 'docs/PLAYBOOK.md': 27000, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
+# 2026-12-02: CLAUDE.md +200 and PLAYBOOK +750 for the build test's instructions (done = the verified stamp, quick runs as
+# the working loop, stale stamps, the survey's suitability warning), after condensing what could go
+BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
           'docs/LEARNING.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500}
@@ -196,6 +201,59 @@ def has_section(heads, doc, sec):
 GENERATED = re.compile(rb'<!-- generated from docs/records .*?<!-- end generated -->', re.S)   # records.GEN_BEGIN .. GEN_END
 
 
+def stale_stamps(records=None, base=None, manifest=None):
+    """Stamps this session left behind the files they prove -> (fail lines, warn lines).
+    A record's `verified` stamp holds the hashes of its own files (engine modules, data) and a digest of its recipe
+    fields (nexclash/records.py). Editing any of them afterwards - the record itself included (shared_data, verify
+    args, outputs) - leaves a stamp that proves another build; until now only `selftest.py --plan` said so, and two
+    blind add-a-game runs delivered that way (2026-12). NEW records (not at the merge base with origin/main, or not in
+    the release MANIFEST.json) FAIL; existing records the branch touched only WARN: many are due on main already and
+    the maintainers' --affected run decides them. No base to compare with (no git, no manifest) -> nothing."""
+    from nexclash import records as R
+    recs = records if records is not None else R.all_records()
+    man = os.path.join(ROOT, 'MANIFEST.json')
+    touched = set()
+    if manifest is None and base is None:
+        if os.path.exists(man):
+            import json
+            manifest = set(json.load(open(man)).get('files', {}))
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import learncheck
+            base = learncheck.merge_base()
+            if not base:
+                return [], []
+    if manifest is not None:
+        def is_new(rel):
+            return rel not in manifest
+    else:
+        def is_new(rel):
+            return subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0
+        d = subprocess.run(['git', 'diff', '--name-only', '-z', base, '--', 'docs/records'], cwd=ROOT, capture_output=True, text=True)
+        touched = set(filter(None, d.stdout.split('\0')))
+    fail, warn = [], []
+    for r in recs:
+        rel = 'docs/records/%s.json' % r['name']
+        new = is_new(rel)
+        if not new and rel not in touched:
+            continue
+        if not r.get('verify') or r.get('excluded'):
+            continue
+        again = '`python selftest.py --game %s --verify --stamp`' % r['name']
+        if not r.get('verified'):
+            if new:
+                warn.append('%s: no verified stamp yet - the game is not done until %s prints "stamped: %s (verified)"'
+                            % (rel, again, r['name']))
+            continue
+        mine = [x for x in R.changed(r['verified'].get('deps'), R.state(r)) if x in R.own(r)]
+        if mine:
+            what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in mine[:6])
+            msg = '%s: changed after its verified stamp (%s): %s - the stamp proves an older build; run %s again' % (
+                rel, r['verified'].get('date'), what, again)
+            (fail if new else warn).append(msg)
+    return fail, warn
+
+
 def lf_size(f):
     """Bytes as committed (LF): an autocrlf checkout on Windows adds one per line and failed 18 budgets.
     Hand-written bytes only: a list `records views` writes grows a line with every game, and no one can condense it."""
@@ -262,6 +320,11 @@ def main():
     inc = [b for r in _records.all_records() for b in _records.include_problems(r)]
     if inc:
         fail['record dependencies: assembly INCLUDEs not listed (records.include_problems)'].extend(inc)
+    sf, sw = stale_stamps()
+    if sf:
+        fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)
+    if sw:
+        warn['stamp missing or stale (stale_stamps)'].extend(sw)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import techindex                      # technique cards, predicates, recipes (docs/techniques/STANDARD.md)
     fail['technique cards / recipes (python tools/techindex.py)'].extend(techindex.check())
