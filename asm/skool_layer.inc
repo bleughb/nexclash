@@ -390,13 +390,12 @@ uc_draw:
         add hl,de
         call cell_dst
         ld b,8
-uc_p:   push bc
+uc_p:   push bc                         ; a line of the painting (DE kept: in ring column 31 the LDIR carries into D)
+        push de
         ld bc,8
         ldir
+        pop de
         pop bc
-        ld a,e
-        sub 8
-        ld e,a
         inc d
         djnz uc_p
         ld a,(v_mode)

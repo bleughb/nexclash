@@ -938,6 +938,35 @@ def layer2_units(patch, state):
             c['  layer2 example'] += 1
             c['  box at (%d, %d): %s' % (row, col, fl[:2])] += 1
         o2 = o3 if not fl else o2
+    s0 = o2[g.scroll]                                    # (2b) a box over ring column 31, then the game erases it
+    col = max(0, min(24, ((31 - s0) & 31) - 3))
+    for row in (6, 13):
+        r2 = list(regs)
+        a = 0x5800 + row * 32 + col
+        r2[4], r2[5] = a >> 8, a & 255
+        r2[6], r2[7] = 0x90, 0x00
+        r2[12] = (regs[12] - 2) & 0xFFFF
+        m = bytearray(o2)
+        m[r2[12]], m[r2[12] + 1] = 0xF0, 0xFF
+        r2[24] = g.box_site
+        fl, ob, _, _ = event(h, m, r2, 0xFFF0)
+        if not fl:
+            fl, o3, _, _ = event(h, bytes(ob), regs, regs[24] + 3)
+        if not fl:
+            m = bytearray(o3)
+            for rr in range(row, row + 3):              # the game's dirty flags: the redraw recomposes the box's cells
+                for cc in range(col, col + 8):
+                    m[0x7F00 + rr * 4 + cc // 8] |= 0x80 >> (cc & 7)
+            fl, o4, _, _ = event(h, bytes(m), regs, regs[24] + 3)
+            if not fl:
+                gone = all([o4[scr(rr, cc, n)] for n in range(8)] == compose_cell(g, o4.__getitem__, rr, (s0 + cc) & 255)
+                           for rr in range(row, row + 3) for cc in range(col, col + 8))
+                fl = layer2_check(h, o4, collections.Counter()) + ([] if gone else ['the box was not erased'])
+                o2 = o4 if not fl else o2
+        c['layer 2: a box over ring column 31, erased' + (' FAIL!' if fl else ' ok')] += 1
+        if fl and c['  layer2 example'] < 2:
+            c['  layer2 example'] += 1
+            c['  erased box at (%d, %d): %s' % (row, col, fl[:2])] += 1
     for site, ret, row, col, line in ((g.bcell_site, 0x694B, 4, 9, 0), (g.text_site, 0x6A6E, 7, 17, 4)):   # (3) bubble
         r2 = list(regs)
         a = scr(row, col, line)

@@ -121,7 +121,7 @@
   },
   "sprites": {
    "file": "back_to_skool_sprites.nex",
-   "md5": "a5bad46df015861f46c7ad891484f572"
+   "md5": "71c31023e7150a0d68f12a85dc467245"
   }
  },
  "repro": [],
@@ -200,7 +200,7 @@
    "scope": "1 human recording (157,034 frames, a year to the level end) and 1 machine-played to the expulsion (22,227 frames); unit cases; 13 negatives; RNG exception (games/back_to_skool.md Equivalence); no hardware",
    "evidence": "games/back_to_skool.md \"Results\"",
    "status": "pass",
-   "build": "a5bad46d"
+   "build": "71c31023"
   }
  ]
 }

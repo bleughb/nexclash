@@ -143,6 +143,21 @@ mr_o:   or (hl)
         ld (hl),a
         pop de
         pop bc
+        push bc                 ; and its attribute shadow forgotten: the composer's next pass over it is a change
+        ld a,b                  ; (bubbles and boxes write attributes e_fin never sees)
+        rrca
+        rrca
+        rrca
+        ld h,a
+        and 0xE0
+        or c
+        ld l,a
+        ld a,h
+        and 3
+        add a,ATTR_SH / 256
+        ld h,a
+neg_shf: ld (hl),0xFF
+        pop bc
 mr_n:   inc c
         dec e
         jr nz,mr_c
