@@ -4,7 +4,7 @@ Game facts (games/pyjamarama.md): a pure XOR plotter 43758 (A = graphic, 43755 x
 draws every figure on the screen; a second identical call rubs it out. Interrupts off in play; no reads of pixels by logic.
 Hooks (asm/pyjamarama_hooks.asm, RAM page PAGE at 0x2000-0x3FFF): the plotter runs on with its three screen writes as NOPs, so
 every register and all game memory stay the original's; (A, x, y) is toggled in a list, which becomes sprites at the delay
-routine 44092. The player's attribute block is no longer painted (the three LD (HL),70 become one-M1 JR +0 instructions).
+routine 44092, and in the video games room (its own loop 62635, which never reaches 44092) at its delay 62893 (1.3). The player's attribute block is no longer painted (the three LD (HL),70 become one-M1 JR +0 instructions).
 """
 import collections
 import hashlib
@@ -14,7 +14,8 @@ import os
 PAGE = 24                   # hook page at MMU slot 1 (bank 12, first half)
 PAT_PAGE = 26               # patterns: pages 26-29 (banks 13, 14), mapped at slot 3 only during an upload
 HOME3 = 11
-TAIL_ADDR = 0x8110          # zeros, the old USR 33040 target; never touched on any recording (work/scan)
+TAIL_ADDR = 0x6000          # 1.3: in the zeros 0x5ECC-0x64FE, which no code reads (scan of every recording, no literal address). 1.2 had 0x8110,
+                            # which the video games room's explosion noise (45035) reads as delay lengths: 0x8000-0x9BFF, 50 bytes a blast
 GFX = 37355
 XPOS, YPOS = 43755, 43756
 ROWS = 36971
@@ -23,19 +24,23 @@ PLOT, PLOT_CONT, PLOT_RET = 43758, 43761, 43860
 WAIT, WAIT_CONT = 44092, 44097
 WIPE, WIPE_CONT = 57896, 57899
 CLR, CLR_CONT = 44969, 44972
+VGW, VGW_CONT, VG_LEFT = 62893, 62896, 62714   # the video games room's delay (its loop 62635 never reaches 44092); invaders left
 CLR_PIX_DONE, CLR_DONE = 44982, 44989
 PAINT = (44902, 44908, 44920)
 SAVE = (44900, 44906, 44918)
 ATTR_READ = 49317
 DYN = (43840, 43844, 43848)
-SITES_ORIG = {43758: 'f3f5e5', 44092: 'c5f501', 57896: 'e5c5d5', 44969: '210040', 44902: '3646', 44908: '3646', 44920: '3646'}
-INTERIORS = (44970, 44971, 44903, 44909, 44921, 44095, 44096)
+SITES_ORIG = {43758: 'f3f5e5', 44092: 'c5f501', 57896: 'e5c5d5', 44969: '210040', 44902: '3646', 44908: '3646', 44920: '3646',
+              62893: '3afaf4'}
+INTERIORS = (44970, 44971, 44903, 44909, 44921, 44095, 44096, 62894, 62895)
 SEQUELS = {43759: 43758, 43760: 43758, 44093: 44092, 44094: 44092, 57897: 57896, 57898: 57896}
 ITEMS = [76] + list(range(79, 114))     # the lives icon and collectable items, static on the ULA
 FIGURES = list(range(200))  # every figure and collectable below the HUD
 PLAYER = set(range(76)) | {77, 78}
 NPAT = len(FIGURES)
-NMAX = 32
+NMAX = 64                   # 1.3: was 32; the video games room can put up 36 figures (the hook's list holds 64)
+STALE_MAX = 25              # frames the sprites may differ from the original's figures before a check fails (1.3)
+VIDEO_RZX = ('p_vg_won.rzx', 'p_vg_lost.rzx')   # recordings that play the video games room (its negative control)
 SAVED = 44587               # the player's saved attribute block, 3 bytes per row
 # Sprite palette: index -> Next colour. 0 transparent, 1 bright white, 2 black, then the Spectrum's others.
 SPECCY = [0x00, 0xFF, 0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC]
@@ -166,7 +171,7 @@ class PyjamaramaPatch:
         self.colours = load_colours() if colours is None else colours
         new = {43758: b'\xC3' + s['e_plot'].to_bytes(2, 'little'), 44092: b'\xC3' + s['e_wait'].to_bytes(2, 'little'),
                57896: b'\xC3' + s['e_wipe'].to_bytes(2, 'little'), 44969: b'\xC3' + s['e_clr'].to_bytes(2, 'little'),
-               44902: b'\x18\x00', 44908: b'\x18\x00', 44920: b'\x18\x00'}
+               44902: b'\x18\x00', 44908: b'\x18\x00', 44920: b'\x18\x00', 62893: b'\xC3' + s['e_vgw'].to_bytes(2, 'little')}
         self.sites = [(a, bytes.fromhex(old), new[a]) for a, old in SITES_ORIG.items() if a not in drop_sites]
         self.extra_banks = {PAGE // 2: self.page + bytes(8192)}
         self.pats = None
@@ -351,6 +356,8 @@ class Engine:
         self.twait = []
         self.pending = None
         self.lost = {}              # screen offset -> figure bits the original lost to a tile drawn over a live figure
+        self.stale = 0              # consecutive frames the sprites on show differ from the original's figures and did not change
+        self.prev_attr = None
         self.tiled = set()          # attribute offsets written by a tile since the player's block was saved
 
     def absolute(self, o, v, c):
@@ -445,7 +452,7 @@ def plot_ret(eng, get, R, fail):
         fail('plot: wrote ROM')
 
 
-def side_entry(eng, get, R, entry, cont, pushes, fail, name, hl=None):
+def side_entry(eng, get, R, entry, cont, pushes, fail, name, hl=None, m1=None, a=None):
     """A hook that replaces the first instructions of a routine: at `cont` the same registers + the same pushes; no game memory."""
     incoming_speed = eng.ns.nr.get(7, 0)
     start = list(R)
@@ -461,7 +468,7 @@ def side_entry(eng, get, R, entry, cont, pushes, fail, name, hl=None):
         fail(name + ': incoming speed not restored')
     want = list(R)
     want[24] = cont
-    original_m1 = 1 if name == 'clear' else 3
+    original_m1 = m1 if m1 is not None else 1 if name == 'clear' else 3
     want[15] = (R[15] & 128) | ((R[15] + original_m1) & 127)
     want[12] = (R[12] - 2 * len(pushes)) & 0xFFFF
     if hl is not None:
@@ -469,6 +476,8 @@ def side_entry(eng, get, R, entry, cont, pushes, fail, name, hl=None):
     if name == 'wait':
         v = get(44095) | get(44096) << 8
         want[2], want[3] = v >> 8, v & 255
+    if a is not None:
+        want[0] = a
     diff = [i for i in CMP if want[i] != rp[i]]
     if diff:
         fail(name + ': registers differ', (diff[:6], [want[i] for i in diff[:3]], [rp[i] for i in diff[:3]]))
@@ -546,6 +555,37 @@ def check_player_block(eng, get, fail):
             if o < 6912 and o not in eng.tiled and eng.scr[o] != get(SAVED + 3 * i + k):
                 fail('player block: not the saved attributes', (hex(o + 0x4000), eng.scr[o], get(SAVED + 3 * i + k)))
                 return
+
+
+def on_show(eng):
+    """Positions of the sprites the Next shows now (their form is check_sprites' business)."""
+    return collections.Counter((a0 + (a2 & 1) * 256 - 32, a1 - 32) for a0, a1, a2, a3, a4 in eng.ns.attr if a3 & 0x80)
+
+
+def stale_frame(eng, c, fail):
+    """Frame end: the original shows a figure as soon as it draws it; the sprites must follow. A frame counts as behind when
+    the sprites on show are not the original's figures and the Next's sprites did not change during it; more than STALE_MAX
+    such frames in a row fail (1.3: the video games room drew into the list and never showed it, so the room was dark)."""
+    attr = [tuple(a) for a in eng.ns.attr]
+    moved = attr != eng.prev_attr
+    eng.prev_attr = attr
+    if moved or on_show(eng) == collections.Counter((x, y) for a, x, y in eng.live):
+        eng.stale = 0
+        return
+    eng.stale += 1
+    c['most frames sprites behind the figures'] = max(c['most frames sprites behind the figures'], eng.stale)
+    if eng.stale == STALE_MAX + 1:
+        fail('figures drawn but not shown for %d frames' % STALE_MAX, (sorted(eng.live)[:3],))
+
+
+def at_commit(eng, get, mem, c, fail, ex, site_orig):
+    """After a hook that shows the list (44092, 62893): sprites, screen, the player's block, the patch sites."""
+    check_sprites(eng, get, c, fail)
+    check_screen(eng, mem, c, fail, ex)
+    check_player_block(eng, get, fail)
+    for a, v in site_orig.items():
+        if mem[a] != v:
+            fail('game wrote a patch site', (a,))
 
 
 def wipe_model(eng, get):
@@ -626,15 +666,20 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             t = side_entry(eng, get, list(R), WAIT, WAIT_CONT, [(2, 3), (0, 1)], fail, 'wait')
             if t is not None and t > 60:
                 eng.twait.append(t)
-            check_sprites(eng, get, c, fail)
-            check_screen(eng, mem, c, fail, ex)
-            check_player_block(eng, get, fail)
-            for a, v in site_orig.items():
-                if mem[a] != v:
-                    fail('game wrote a patch site', (a,))
+            at_commit(eng, get, mem, c, fail, ex, site_orig)
             if collect and c['collected wait'] < collect and eng.live:
                 c['collected wait'] += 1
                 states.append(('wait', list(R), bytes(mem[a] for a in range(65536))))
+        elif pc == VGW:
+            c['video game waits'] += 1
+            rooms[mem[58693]] += 1
+            t = side_entry(eng, get, list(R), VGW, VGW_CONT, [], fail, 'video game wait', m1=1, a=mem[VG_LEFT])
+            if t is not None and t > 60:
+                eng.twait.append(t)
+            at_commit(eng, get, mem, c, fail, ex, site_orig)
+            if collect and c['collected video game wait'] < collect and eng.live:
+                c['collected video game wait'] += 1
+                states.append(('vgwait', list(R), bytes(mem[a] for a in range(65536))))
         elif pc == WIPE:
             c['wipes'] += 1
             eng.live.clear()
@@ -701,9 +746,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 # the original read its own paint or a figure: the patched game would read something else
                 fail('logic would read a different attribute', (pc, hl, mem[hl], eng.scr[hl - 0x4000]))
 
-    pcs = ({PLOT, PLOT_RET, WAIT, WIPE, CLR, CLR_PIX_DONE, CLR_DONE, ATTR_READ} | set(WRITERS) | set(LDI) | set(XORS) | {BELT_START, BELT_RR} | set(PAINT) | set(SAVE)
+    def frame_end(sim):
+        if st['eng'] is not None:
+            stale_frame(st['eng'], c, fail)
+
+    pcs = ({PLOT, PLOT_RET, WAIT, VGW, WIPE, CLR, CLR_PIX_DONE, CLR_DONE, ATTR_READ} | set(WRITERS) | set(LDI) | set(XORS) | {BELT_START, BELT_RR} | set(PAINT) | set(SAVE)
            | set(INTERIORS) | set(SEQUELS))
-    n, err = RZ.trace(rzx_path, pcs, cb, stop=stop)
+    n, err = RZ.trace(rzx_path, pcs, cb, stop=stop, on_frame_end=frame_end)
     if err:
         c['recording desynced: %s!' % err[:80]] += 1
     for a in INTERIORS:
@@ -803,7 +852,7 @@ def unit_tests(patch, states, neg=None):
     # full list: NMAX shown, the next not shown, none lost
     eng, get = fresh()
     for i in range(NMAX + 3):
-        _call_plot(eng, get, R0, 0, 8 + 4 * i, 48 + i)
+        _call_plot(eng, get, R0, 0, 8 + 3 * i, 48 + i)
     _commit(eng, get, R0)
     if len(eng.ns.visible()) != NMAX:
         c['full list: %d shown!' % len(eng.ns.visible())] += 1
@@ -848,6 +897,26 @@ def unit_tests(patch, states, neg=None):
         if eng.ns.visible():
             c['clear left sprites on show!'] += 1
         c['clear cases'] += 1
+
+    # 1.3: the video games room's delay (62893) shows the list as 44092 does, registers and R as the original's LD A,(62714);
+    # with nothing new drawn it leaves the Next alone
+    for n in (1, 5, NMAX):
+        eng, get = fresh()
+        pos = [(16 + (7 * i) % 210, 48 + 2 * i) for i in range(n)]
+        for i, (x, y) in enumerate(pos):
+            _call_plot(eng, get, R0, 117 + i % 6, x, y)
+        errs = []
+        t = side_entry(eng, get, list(R0), VGW, VGW_CONT, [], lambda k, info=(): errs.append(k), 'video game wait', m1=1,
+                       a=get(VG_LEFT))
+        if t is None or errs:
+            c['video game wait: %s!' % (errs[:1] or ['did not return'])[0]] += 1
+        if sorted((x, y) for s_, x, y in eng.ns.visible()) != sorted(pos):
+            c['video game wait: list not shown!'] += 1
+        before = [list(a) for a in eng.ns.attr]
+        side_entry(eng, get, list(R0), VGW, VGW_CONT, [], lambda k, info=(): errs.append(k), 'video game wait', m1=1, a=get(VG_LEFT))
+        if eng.ns.attr != before or errs:
+            c['video game wait: wrote sprites with nothing new drawn!'] += 1
+        c['video game wait cases'] += 1
 
     # setup: palette, all hidden, sprites on
     ns = NextState()
@@ -906,13 +975,22 @@ def negative_patches(patch):
     out['list never removes'] = _code_patch(patch, 'toggle', '3d32', '0032', span=200)
     out['player paint stays'] = PyjamaramaPatch(patch.prof, colours=patch.colours, palette=patch.palette, drop_sites=(44902, 44908, 44920))
     out['room change leaves sprites'] = PyjamaramaPatch(patch.prof, colours=patch.colours, palette=patch.palette, drop_sites=(57896,))
+    out['video games room never shown'] = PyjamaramaPatch(patch.prof, colours=patch.colours, palette=patch.palette, drop_sites=(62893,))
     return out
 
 
-def negative_real(patch, rzx_path, stop=4000):
-    """Each broken build on a real recording: -> {name: failures}."""
+def negative_real(patch, rzx_path, stop=4000, video=None):
+    """Each broken build on a real recording: -> {name: failures}. The video games room's control runs on `video`, a
+    recording that plays that room (VIDEO_RZX); without one it is left out (None)."""
     res = {}
     for name, q in negative_patches(patch).items():
+        if name == 'video games room never shown':
+            if not video:
+                res[name] = None
+                continue
+            v = verify(q, video, stop=2000)
+            res[name] = sum(n for k, n in v[0].items() if k.endswith('!'))
+            continue
         v = verify(q, rzx_path, stop=stop)
         c = v[0]
         res[name] = sum(n for k, n in c.items() if k.endswith('!'))
@@ -995,7 +1073,8 @@ def auto(a, z80, name, out, say):
     from . import z80tonex as zt
     from .nextboot import check
     say('Game      : %s' % name)
-    say('Engine    : pyjamarama (XOR plotter 43758: screen writes off for figures, parity list -> sprites at 44092)')
+    say('Engine    : pyjamarama (XOR plotter 43758: screen writes off for figures, parity list -> sprites at 44092 and the video '
+        'games room\'s 62893)')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
     conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True)
@@ -1023,11 +1102,13 @@ def auto(a, z80, name, out, say):
         states += st
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         ok = ok and not fails
-        say('Verify    : %s  %d frames, plots %d (figures %d, ULA %d), waits %d, wipes %d, clears %d, screens compared %d, %d sprite '
-            'pixels, most sprites %d, %d graphics, %d attribute reads, %d other screen writes -> %s' % (
-                os.path.basename(r), c['frames'], c['plots'], c['figure plots'], c['plots left on the ULA'], c['waits'], c['wipes'], c['clears'],
-                c['screens compared'], c['sprite pixels'], c['most sprites'], len(extra['frames']), c['attribute reads'],
-                c['other screen writes'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('Verify    : %s  %d frames, plots %d (figures %d, ULA %d), waits %d, video game waits %d, wipes %d, clears %d, screens '
+            'compared %d, %d sprite pixels, most sprites %d, %d graphics, %d attribute reads, %d other screen writes, sprites behind the '
+            'figures at most %d frames -> %s' % (
+                os.path.basename(r), c['frames'], c['plots'], c['figure plots'], c['plots left on the ULA'], c['waits'], c['video game waits'],
+                c['wipes'], c['clears'], c['screens compared'], c['sprite pixels'], c['most sprites'], len(extra['frames']),
+                c['attribute reads'], c['other screen writes'], c['most frames sprites behind the figures'],
+                'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('            rooms %s' % sorted(extra['rooms'].items()))
         say('            %d screen bytes: the original drew a tile over a live figure and lost its bits; the sprite stays whole' % (
             c['screen bytes the original overwrote on a live figure']))
@@ -1042,12 +1123,14 @@ def auto(a, z80, name, out, say):
         ok = ok and not uf
         say('Unit      : %s -> %s' % (', '.join('%s %d' % kv for kv in sorted(u.items())), 'PASS' if not uf else 'FAIL'))
         if a.rzx:
-            res = negative_real(patch, list(a.rzx)[0], stop=min(getattr(a, 'quick', None) or 4000, 4000))
-            miss = [k for k, n in res.items() if not n]
+            video = next((r for r in a.rzx if os.path.basename(r) in VIDEO_RZX), None)
+            res = negative_real(patch, list(a.rzx)[0], stop=min(getattr(a, 'quick', None) or 4000, 4000), video=video)
+            miss = [k for k, n in res.items() if n == 0]
+            res = {k: ('not run: no video games room recording' if n is None else n) for k, n in res.items()}
             ok = ok and not miss
             say('Negative  : %s  %d of %d detected %s' % (os.path.basename(list(a.rzx)[0]), len(res) - len(miss), len(res), miss or ''))
             for k, n in res.items():
-                say('            %s: %d failures' % (k, n))
+                say('            %s: %s failures' % (k, n))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 

@@ -1,16 +1,61 @@
+# Pyjamarama 1.3: the video games room (jattree/nxc#37), 2026-12-01
+
+Report: "a video game room in which Wally plays sort of Space Invaders ... completely dark, no sprites are visible, until
+you die". Reproduced in published 1.2 from its patch menu (OverSpec cab590e): dark, no sprite shown; the death animation
+shows all 24 invaders, then dark again (run folder issue37/work/os/r12_*.png).
+
+Cause: room 21's script runs action 19 (62715) at the VIDEO GAMES door: the invaders game, rooms 30-36, with its own loop
+62635 (43900, 6 x 62380, 62934, 62679 exit, 62751 shot, 63041 bombs, its delay 62893, 48557). Its figures go through
+43758, so the hook took them off the screen into the list, shown only at 44092, which this loop never calls; the death
+animation does. p_s0, p_s21 and p_s24 played the room since 1.1 ("the walk into room 30") and passed: sprites were
+compared only at 44092.
+
+Fix: 62893 LD A,(62714) -> JP e_vgw: commit if dirty, the LD, on at 62896 (R -18). The verifier checks the list there as at
+44092, and at every frame end fails when the sprites differ from the original's figures for 25 frames with no sprite
+change. Negative control 'video games room never shown' (62893 dropped = 1.2): 414 failures on p_vg_lost; p_s21 124
+frames behind.
+
+Sweep (issue37/work/sweep_static.py: 111 of 111 plot calls decoded from the entry points, room scripts and room handlers;
+loops that can pass 43758 without 44092): the room's loop is the only outer one. The rest are bounded inner loops of one
+main-loop pass (room handlers 59440, 60204, 60644, 61302, 61433, 61636; 62267, 62934, 63041 inside the room), the lives
+icons (ULA) and the title cycle (its demo calls 44092 at 63762; title, game-over and ending texts follow a whole clear,
+no figures). Two more faults, that room only: (1) the start-up tail at 0x8110 lay in 0x8000-0x9BFF, which the explosion
+noise 45035 reads 50 bytes a blast as DJNZ lengths, so R and the bombs left the original's (ROM paths check failed on
+p_vg_lost; OverSpec: 1.2 ends 400 passes in another state than the plain build, 1.3 in the same): tail now 0x6000, in
+zeros 0x5ECC-0x64FE that no recording touches (work/scan, 64) and no code names; (2) the room holds up to 36 figures (24
+invaders, Wally 2, shot, 3 bombs, 6 explosions; recordings reach 30) and the list 32: NMAX 64 (lst is 256 bytes).
+
+Build against 1.2 (work/nexdiff.py): bank 0 62893-62895; bank 10 six bytes (the tail address, start-up only); bank 12 one
+byte (cp NMAX) and 1920-1999 (e_vgw, after the tables). Banks 2, 5, 13, 14, 47, header and screen equal.
+
+Recordings (work/rec_vg.py; start room 21 in the snapshot): p_vg_won (Immunity, Infinite energy: all seven waves, out to
+room 21; 31,489 frames), p_vg_lost (no cheat: every life, game over, the paces screen, the title; 3,232 frames).
+Stamp 2026-12-01 (selftest --verify --stamp, PASSED): 64 recordings, 221,407 frames, IDENTICAL both sets; the 62 of 1.1
+unchanged (186,686 frames, 548,249 plots); 16,862 commits at 62893; most sprites 30 in the room, 9 elsewhere; sprites at
+most 14 frames behind; unit 1,407 cases; 10/10 negatives; ROM paths pass (tail never read before written).
+Build MD5: plain 44337797, sprites a1c61cf5, Enhanced 04dcb98c.
+
+Pace (OverSpec 72e9179, frames for the same work, plain .nex control): room 21, 300 main-loop passes +0.66% (1.2 the
+same); the room, 400 passes from one entry state (PC 62715 and R set at a breakpoint; end state equal to the plain
+build's): +5.0% (plot hooks +4.0, the commit +1.0); 1.2 +5.3%. Over the 2% limit: at 24 invaders the loop has no
+delay to absorb the hooks. Unblock: a window hook for the room's own plot calls (skip the dead plotter body, write its
+two operand bytes, alternates and R, hlib_pace_wait for the original plot).
+
+Test copy: ~/nxc-test/Pyjamarama 1.3 test/ (TESTCOPYTBD).
+
 # Pyjamarama v1.1 handoff — 2026-11-05
 
 Local package complete; ready for owner artwork review and subsequent release handling. No hardware test or card installation. Work is isolated in this folder; the other games and published builds were not changed.
 
 ## Owner artwork revision 1 — 2026-11-05
 
-The owner reported that Pyjamarama looks good and edited graphics 85 and 100 in the PAINTING PNG. Both coins now use flat orange edging. Exactly 56 ink pixels changed. The uploaded PNG had 91 blended background pixels; those were removed only in the imported copy. The owner's saved PNG remains untouched. Enlarged before/upload/import comparison: `work/owner-import01/owner-changes-review.png`.
-
-Current deliverables remain `out/pyjamarama_v1.1.nxc` and its Default/Enhanced NEX files. NXC SHA256 `cb17ba32fa801a334fbb6ea0f4ca74e91a003ccc5cf570f0fbda5d6f4905a9b5` (30,886 bytes); Enhanced MD5 `17f853050ea6f38a99d9937291ccd254`. Default is unchanged. The preceding package is archived in `out/before-owner01/`. A fresh clean editing kit is `out/pyjamarama_editable_owner01/` and `.zip`; the owner's original editing folder is retained.
-
-The full-build output matches recolouring the preceding build byte for byte. Only 56 pattern nibbles changed; game code, hooks, palette, header, screen, sprite coverage and black detail are identical. Therefore the preceding timing measurements remain applicable; no new pace measurement is claimed. All 200 graphics passed 1,000 plot/boundary cases, 400 cache recycling cases, reset and setup checks. Two targeted recordings covering both coins passed 4,579 frames. The earlier 62-recording engine proof remains the baseline, not a newly rerun full suite. Actual dot-loader runs on fresh private card copies rebuilt both current outputs byte for byte and reached play in JNext (`jn/real-loader-owner01/`). No hardware test.
-
-Painting import now merges only explicitly changed pixels onto the current map, so an older sheet cannot silently revert newer artwork. Current- and old-sheet no-op imports preserve the current map; the valid-edit and four refusal controls pass. Evidence: `work/owner-import01/`.
+The owner edited graphics 85 and 100 (both coins: flat orange edging), 56 ink pixels; the 91 blended background pixels of
+his upload were dropped in the imported copy only (`work/owner-import01/`, his PNG untouched). Only 56 pattern nibbles
+changed: code, hooks, palette, header and screen identical, so the earlier timing stands. All 200 graphics passed the plot,
+recycling, reset and setup cases; two recordings covering both coins passed 4,579 frames; the dot loader rebuilt both
+outputs byte for byte in JNext (`jn/real-loader-owner01/`). Painting import merges only changed pixels onto the current
+map, so an older sheet cannot revert newer art. Package: `out/pyjamarama_v1.1.nxc`, SHA256 cb17ba32..., Enhanced MD5
+17f85305.
 
 ## Deliverables
 
@@ -81,10 +126,9 @@ Edit only `out/pyjamarama_editable_v1.1/PYJAMARAMA_PAINTING_SPRITES.png` at nati
 # Pyjamarama (Mikro-Gen, 1984, 48K) - engine `pyjamarama` (batch game: unattended, no hardware)
 
 ## Next session
-Stage: 4 (hardware + colour)    State: stages 0-3 done unattended; simulation and JNext only; never run on a Next.
-Inputs: run folder (pyjamarama.z80 md5 1ff27975, ref/pyjamarama/*.rzx, sheets/)
-Start with: the hardware checklist below on a real Next; then a human's answers to "Defaults taken".
-Read: this file. Open: everything under "Open".
+Stage: 4 (owner plays 1.3)    State: 1.3 test copy, OverSpec only; never run on a Next.
+Start with: the owner's word on the video games room; then the room's pace (1.3 section above), hardware.
+Read: the 1.3 section, then this file.
 
 Techniques: `detect.gameplay-screen-readers` (recipe and results: docs/records/pyjamarama.json)
 
@@ -121,12 +165,10 @@ Speed: plot hook 817 T mean, 6,455 max with an upload; commit 1,097 T mean, 1,50
 1. No yellow block round the player. 2. Figures keep one colour and do not cancel with scenery: over ink pixels the original inverted them, so they showed dark on bright; a sprite covers. 3. See-through: only the graphic's own pixels, as there is no mask. 4. A tile drawn over a live figure (rooms 0 and 28: 1,424 screen bytes, on cheat starts and the rare falls past the wall) cuts the figure in the original and leaves XOR garbage when it moves; the sprite stays whole and in front. The verifier computes this per byte, it is not a tolerance.
 
 ## Colours and what vanishes
-Default per graphic: the ink of the cell the game most often draws it in; the player's own bright yellow (70). Nothing painted. Sheets in run folder sheets/; recolour tested (paint/).
-FLAG for the owner, frames in run folder png/ (each original left, sprite build right; drawn from the verifier's patched screen and sprite list, not JNext):
-- png/vanish_bird_room2.png: the bird (graphics 147-152) is bright yellow and disappears over the solid yellow cupboards in room 2 (98 % of its pixels fall on its own colour) and much of the way in room 17 (65 %). The original inverts it to black there, so it was visible.
-- png/vanish_insect_wally_room19.png, lower pair: the player over the yellow bath in room 19 keeps only his outline against black; the body merges (66 % of his pixels). The insect (144-146) merges there too (83 %).
-- png/vanish_wally_room14.png: the player against yellow furniture in room 14 (68 %).
-Averages stay low (7-9 % of pixels at worst for the player, 18 % for the bird in room 2), but these moments are real and the player in the bath is the one to judge. The colour route or a dark outline would fix it; that is the owner's decision, so nothing is painted.
+Default per graphic: the ink of the cell the game most often draws it in; the player bright yellow (70). FLAGGED (run folder
+png/vanish_*.png): the bright yellow bird (147-152) over the yellow cupboards of room 2 (98 % of its pixels) and room 17
+(65 %); the player over the bath in room 19 (66 %) and furniture in room 14 (68 %); the insect (144-146) in room 19 (83 %).
+The original inverted them to black there. Owner's call (later: the solid build, then 1.1 Enhanced).
 
 ## Results
 Stamped by selftest.py --game pyjamarama --verify --stamp: SELFTEST PASSED, log in run folder work/stamp. Totals over 62 recordings, 186,686 frames, every recording IDENTICAL:
@@ -140,6 +182,9 @@ JNext 1.1.104 headless: plain 19c7f0ac and sprites 3b917bec reach play; jn/ shot
 1. Every moving figure a sprite, including static hazards and energy items drawn by the same plotter (graphics 114-199). 2. Items and icons stay on the ULA (they are static and never crossed scenery). 3. Depth: all figures over the scenery; no behind. 4. Colours as above. 5. See-through bodies, no outline. 6. Figures hidden during a room change, as the original wipes them.
 
 ## Lessons
+- [card detect.pacing-structure §Recognise] 1.3: a second update loop with its own delay (the video games room, 62635 / 62893) never reached the commit at 44092, so its figures were never shown; three recordings had played it and passed, as sprites were compared only at the commit.
+- [local: what the player sees, every frame] The verifier now fails when the sprites differ from the original's figures for 25 frames with no sprite change: it fails 1.2 on p_s21 without knowing the new hook.
+- [local: the start-up tail in bytes a sound reads] The room's explosion noise reads 0x8000-0x9BFF as delay lengths, so the tail at 0x8110 changed R and the bombs; "never touched" held only until a recording blew something up. Tail at 0x6000.
 - [local: owner-edited Pyjamarama coins] The owner requested flat orange edging on graphics 85 and 100; the accepted revision changes only 56 existing ink pixels. The supplied PNG and exact import comparison are retained under work/owner-import01.
 - [local: a XOR plotter's own NOPped writes keep every register] The A and B the patched writes read differ, but both are POPped before the RET, so no emulation was needed: the plotter runs on.
 - [local: tiles over live figures look like a failed check] Rooms 0 and 28 failed until the model tracked figure bits lost per byte.
@@ -150,11 +195,11 @@ JNext 1.1.104 headless: plain 19c7f0ac and sprites 3b917bec reach play; jn/ shot
 
 ## Friction
 
-- reuse: [local: Pyjamarama owner artwork] Reused the existing native-pixel sheet, guarded import, pattern build and real-loader recipes.
-- retries: [deferred Open: reconsider when screen-bearing repaint is promoted] The screen-bearing NEX needed its loading payload separated before colour replacement and restored afterwards; the full build independently matched it.
-- environment: [local: isolated owner revision] All builds and private loader cards stayed in this run. No network refresh was permitted; base remains bd1528cf.
-- hand-rolled: [local: these two coin edits] The owner PNG had blended orange ink and grey-background spill; a staged copy snaps only the 56 changed ink pixels to orange and restores the 91 background pixels. The upload is retained.
-- scratch: [local: reproducible owner revision] The run keeps import_owner01.py, verify_owner01.py, accept_owner01.py and real_loader_owner01.py with inputs and results. These scripts are specific to this source and revision.
+- reuse: [local: the first round's disassembly] work/all.dis and the start-room poke (45839) reached the room in the simulator and, by a memory write after the patch menu, in OverSpec.
+- retries: [local: OverSpec breakpoint numbers] "remove N" takes the place in the list, not the number given at creation: a wrong N left the first breakpoint armed and a pace run stopped after one pass.
+- environment: [local: a shared machine] other sessions' jobs ran beside this one; OverSpec was swapped to 72e9179 mid-round (runs after 15:34 name it).
+- hand-rolled: [local: this issue] the loop sweep (recursive descent, then loops that can pass the plotter without the commit) and the OverSpec pace scenarios (frames for N passes from one entry state, R set) are in the run folder; no shared command gives either.
+- scratch: [local: run folder issue37/work] rec_vg.py, sweep_static.py, nexdiff.py, package13.py, quickstart.py, pace/mkpace.py and os/*.json kept with their logs.
 
 ## Technique use
 - detect.gameplay-screen-readers: helped: scan on all recordings shows no logic reads pixels.
@@ -166,8 +211,10 @@ JNext 1.1.104 headless: plain 19c7f0ac and sprites 3b917bec reach play; jn/ shot
 3. Room changes: no stale sprites; items pick up with M; HUD icons fine.
 4. Death: the ghost rises as sprites; game over, title, restart: no figures left over the screens.
 5. Bird over the yellow cupboards in room 2: judge the vanish flagged above.
+6. 1.3: the VIDEO GAMES door in room 21: invaders, Wally, shots, bombs and explosions shown; after a lost life too.
 
 ## Stage log
+- 2026-12-01 1.3 (jattree/nxc#37, unattended): reproduction, cause, fix, sweep, two recordings, stamp, OverSpec test copy.
 - 2026-11-03 stages 0-3 in one session (batch, unattended): about 40 min, about 45 tool calls, 0 user rounds.
 
 ## Open
@@ -175,9 +222,8 @@ JNext 1.1.104 headless: plain 19c7f0ac and sprites 3b917bec reach play; jn/ shot
 - Hardware, CSpect: never run.
 - Game never solved; the 4 unreached callers; rooms beyond 30.
 - Bird vanish: owner's call.
+- 1.3: the video games room runs +5.0% over the original (1.2: +5.3%); see the 1.3 section for what would fix it.
 
-## Solid build (owner, after playing: "colour clash gone", see-through body showed door stripes; outline black at his request)
-Run folder out/pyjamarama_sprites_solid.nex md5 a8f02d1c, by recolour with paint/solid_colours.json (work/solid.py); only pattern banks 13, 14 differ from the verified 3b917bec, so no full re-verification; p_o1, p_r03, p_r14, p_r19 re-run with these patterns: no failures. Not the record's default build.
-Inside = flood from outside on the joined top + bottom, 1-pixel gaps sealed (a plain flood leaked: 23-49 pixels against 74-90 sealed, steady across all 46 pairs); black. Every drawn pixel kept. Black outline, 1 pixel. Bottoms shared by two tops take what both agree on. Others: fill; black outline unless small (134, 135, 144-146, 159, 160, 165-168, 173, 174, 178).
-Limits: no room in a 16 x 16 pattern where ink touches its edge, so the outline is open there (all 46 pairs, about 10 pixels, plus under the feet). On black rooms a black outline shows nothing, so he looks as before there.
-Vanish: bird on cupboards and player on bath and furniture fixed; the insect (144-146) over the bath remains, as it is small and thin. JNext: png/solid_vs_default_jnext.png, evidence builds with start-room pokes in jn/, never released.
+## Solid build (superseded by 1.1 Enhanced)
+Never released: out/pyjamarama_sprites_solid.nex a8f02d1c, a recolour with filled insides and a black 1-pixel outline
+(work/solid.py, paint/solid_colours.json); notes in the run folder.
