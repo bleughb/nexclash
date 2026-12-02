@@ -30,6 +30,11 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   (its MD5 the release's, so the old stamp's proof stands), the new default as it plus only its own bytes
   (counted by place), and the toggle's code in space the old build leaves free (ROM bytes in the hook page),
   written with its site changes only when chosen: the base stays the release byte for byte.
+- A toggle with a lot of data over a published release (Green Beret 1.4 test, Painted scenery: 48,606 bytes): it may
+  not add banks, so its code and packed data go in pages the release lists and leaves zero in every colour build,
+  and buffers in banks used only at run time (a 1MB Next has 0-47); no byte Enhanced writes, so both combine. Alt
+  ROM bytes past a build's own hook range go into Sinclair's ROM copy (bank 47 page 95): the stub copies the hook
+  page only up to the build's register block (games/green_beret.md "Painted scenery").
 
 ## 2. A tape target
 - `nxc.py make BASE.nex GAME.tap --start START.z80 --tape-bank N,N -o OUT.nxc`: the start is the

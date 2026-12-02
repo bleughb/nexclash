@@ -38,23 +38,86 @@
     "md5": "3338d3e48b286e44d151d0bbee1b9391",
     "path": "green_beret/green_beret-loading.scr",
     "role": "The tape's loading screen (Green Beret (1986)(Imagine Software).tzx, as its loader leaves it): the start screen and the _loading build; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base_painted.png",
+    "md5": "95450e8894f71bf9b2bf762c08418f6c",
+    "path": "green_beret/green_beret_stage1_missile_base_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage2_harbour_painted.png",
+    "md5": "e9a8585aefb06c88c7f78dab19d3416e",
+    "path": "green_beret/green_beret_stage2_harbour_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage3_bridge_painted.png",
+    "md5": "08137c3ecd058d06f1a5fa3014d17ca9",
+    "path": "green_beret/green_beret_stage3_bridge_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage4_prison_camp_painted.png",
+    "md5": "914be6044420cb626270916918b9ff86",
+    "path": "green_beret/green_beret_stage4_prison_camp_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_1_missile_base_painted.png",
+    "md5": "6dac95a111d38efc135f0f4ee3e094c0",
+    "path": "green_beret/green_beret_stage_intro_1_missile_base_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_2_harbour_painted.png",
+    "md5": "1b3018e4b79586883f5e1d4b3327658b",
+    "path": "green_beret/green_beret_stage_intro_2_harbour_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_3_bridge_painted.png",
+    "md5": "ac4359758067cbb871b30f4c0035d2dc",
+    "path": "green_beret/green_beret_stage_intro_3_bridge_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_4_prison_camp_painted.png",
+    "md5": "2160a1f66fe241c1b6a393ab2247a683",
+    "path": "green_beret/green_beret_stage_intro_4_prison_camp_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base.png",
+    "md5": "873677580c35f59ec47e10b230caf19a",
+    "path": "green_beret/green_beret_stage1_missile_base.png",
+    "role": "Stage 1 as the game draws it, with its layout (Gamefield painting/Green Beret): the rocket noses' shape and the stage-end ground under the parked truck; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base_layout.json",
+    "md5": "3f7d84923d5618969da0e07042d70e99",
+    "path": "green_beret/green_beret_stage1_missile_base_layout.json",
+    "role": "Stage 1 as the game draws it, with its layout (Gamefield painting/Green Beret): the rocket noses' shape and the stage-end ground under the parked truck; not a recording."
    }
   ]
  },
  "modules": [
   "green_beret",
   "green_beret_intro",
-  "green_beret_art"
+  "green_beret_art",
+  "green_beret_painted"
  ],
  "own_modules": [
   "green_beret",
   "green_beret_intro",
-  "green_beret_art"
+  "green_beret_art",
+  "green_beret_painted"
  ],
  "data": [
   "docs/profiles/green_beret.json",
   "asm/green_beret_hooks.asm",
-  "docs/profiles/green_beret_arcade_colours.json"
+  "docs/profiles/green_beret_arcade_colours.json",
+  "asm/green_beret_painted.asm"
  ],
  "shared_data": [],
  "rebuild": {
@@ -76,7 +139,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "Pilot: scripted random-key recordings; cheats live in the RZX snapshots only. No human player."
+  "note": "Pilot: scripted random-key recordings; cheats live in the RZX snapshots only. No human player. Painted scenery (toggle): green_beret_painted.verify runs the toggle's hooks on a model Next at every hook event of each recording and reads Layer 2 back against the painting after every update."
  },
  "outputs": {
   "plain": {
@@ -98,13 +161,21 @@
   "enhanced_loading": {
    "file": "green_beret_enhanced_loading.nex",
    "md5": "75b25faf2d651d2177f7effd21496354"
+  },
+  "painted_loading": {
+   "file": "green_beret_painted_loading.nex",
+   "md5": "741cdbe36b483adca67a0ac5e90cd9ad"
+  },
+  "enhanced_painted_loading": {
+   "file": "green_beret_enhanced_painted_loading.nex",
+   "md5": "7a6653d4e2faab4fd8c62a4828117093"
   }
  },
  "repro": [],
  "status": {
   "title": "Green Beret",
   "engine_col": "green_beret (green_beret.md)",
-  "build": "Spectrum sprites have a one-pixel dark grey ring. Enhanced has black lines, transparent rims, the owner\u2019s arcade colours and the stage intro tilemap.",
+  "build": "Spectrum sprites have a one-pixel dark grey ring. Enhanced has black lines, transparent rims, the owner’s arcade colours and the stage intro tilemap.",
   "software": "Four scripted recordings per colour choice. Exact figure rasters, intro transitions and boot checks.",
   "hardware": "KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-27, good; 1.3 (no white edge, menu on the loading screen) not yet",
   "next": "Owner's KS3 test of both colour choices."
