@@ -143,7 +143,7 @@
    "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/fairlight.py": "c09ef99ea70343e2",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
@@ -182,7 +182,7 @@
    "recipe": "a4073f76ea76165d",
    "rom": "sinclair"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {
