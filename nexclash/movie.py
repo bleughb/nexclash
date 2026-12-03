@@ -7,7 +7,7 @@ See games/movie.md for the exact source, proof scope and coverage limits.
 import copy
 from collections import Counter
 from skoolkit import CSimulator
-from . import rzx
+from . import enginekit, rzx
 import hashlib
 import json
 import os
@@ -30,7 +30,7 @@ TRAINERS = {
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/movie.json').read_text())
+    return enginekit.load_profile('movie')
 
 
 def is_movie(snap):

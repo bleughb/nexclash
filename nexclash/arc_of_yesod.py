@@ -10,6 +10,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE, ALT_BANK = 24, 12
 PAT_PAGE0 = 26
@@ -66,15 +68,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'arc_of_yesod_colours.json')
 PALETTE = os.path.join(_HERE, '..', 'docs', 'profiles', 'arc_of_yesod_palette.json')     # the Enhanced set's sprite palette: Nodes of Yesod's, as its painted colours are carried over
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'arc_of_yesod.json'), os.path.join(_HERE, 'arc_of_yesod.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('arc_of_yesod.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('arc_of_yesod')
 
 
 def is_arc_of_yesod(snap):

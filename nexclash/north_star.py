@@ -1,12 +1,11 @@
 """North Star (48K). The native compositor supplies the screen, poses and wipe stencil."""
 
 import hashlib
-import json
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import z80tonex
+from . import enginekit, z80tonex
 from .hooklib import CMP_R
 
 CMP = CMP_R
@@ -39,7 +38,7 @@ NATIVE_BLOCKS = (
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('north_star')
 
 
 def word(value):

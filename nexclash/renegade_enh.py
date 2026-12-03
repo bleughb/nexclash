@@ -8,9 +8,8 @@ The design (which colour each body pixel takes) is Jon Attree's paint, passed in
 from target_renegade_enhanced.json beside the snapshot: it holds the game's graphic signatures, so never in this repo).
 """
 import collections
-import json
 import os
-from . import renegade as R
+from . import enginekit, renegade as R
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ENH_PROFILE = os.path.join(_HERE, '..', 'docs', 'profiles', 'target_renegade_enh_speed.json')
@@ -21,7 +20,7 @@ STORE_BYTES = R.NSTORE * 8192
 
 
 def load_profile():
-    return json.load(open(ENH_PROFILE))
+    return enginekit.load_profile('target_renegade_enh_speed')
 
 
 def lpar(level):

@@ -352,7 +352,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/matchday.py": "6a35adbcdb07e218",
+   "nexclash/matchday.py": "eafcfb019fedbf82",
    "nexclash/matchday_v2.py": "259617b908a3f86b",
    "nexclash/matchday_v21.py": "3478bc14fa0bf53a",
    "nexclash/matchday_v23.py": "99e1e8bff31eaf3c",
@@ -380,7 +380,8 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "541f78e71a8b71bb",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair",
+   "nexclash/enginekit.py": "bf7b283664f5d81c"
   },
   "date": "2026-12-01"
  },
@@ -419,7 +420,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
    "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/matchday.py": "6a35adbcdb07e218",
+   "nexclash/matchday.py": "eafcfb019fedbf82",
    "nexclash/matchday_v2.py": "259617b908a3f86b",
    "nexclash/matchday_v21.py": "3478bc14fa0bf53a",
    "nexclash/matchday_v23.py": "99e1e8bff31eaf3c",
@@ -447,7 +448,8 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "541f78e71a8b71bb",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair",
+   "nexclash/enginekit.py": "bf7b283664f5d81c"
   },
   "date": "2026-12-01"
  }

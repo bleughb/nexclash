@@ -6,7 +6,7 @@ import re
 import struct
 from pathlib import Path
 
-from . import tapeset
+from . import enginekit, tapeset
 
 ROOT = Path(__file__).resolve().parents[1]
 TZX = 'fa0fc0af32703563f3038e9698d89bae'
@@ -342,7 +342,6 @@ def layouts(raw):
 # The build: block service, installer, the clash fix's hooks in the FIX_ON levels
 # ---------------------------------------------------------------------------------------------------------------
 import hashlib
-import json
 
 START = 'turrican_2_start.z80'      # tap2sna's 128K load of the TZX up to the main block's unpacker (make_start)
 TAIL_ADDR = 0xA000                  # unpacked over by the main block before anything reads it
@@ -367,12 +366,8 @@ HIDE_SITES = ('wipe_in', 'wipe_out')
 NEW_GAME = '3E 02 32 00 40'         # the main block's new game and continue: LD A,2 (the first level's flag); LD (4000),A
 
 
-def _profile_path():
-    return ROOT / 'docs/profiles/turrican_2.json'
-
-
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('turrican_2')
 
 
 def is_turrican_2(snap):

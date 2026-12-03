@@ -6,7 +6,9 @@ shown as hardware sprites from images precomputed at build time (ink, black fill
 paper, one-pixel outline). Hooks in alt ROM image 1 (0x386E-); state and images in Next pages
 mapped at slot 4 only while a hook runs. See games/lunar_jetman.md.
 """
-import os, json
+import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -55,12 +57,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
 
 
-def _profile_path():
-    return os.path.join(_ROOT, 'docs', 'profiles', 'lunar_jetman.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('lunar_jetman')
 
 
 def is_lunar_jetman(snap):

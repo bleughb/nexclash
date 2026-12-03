@@ -18,7 +18,7 @@ patch.xor-overlay-keep-ula - the game draws its cars as before; the six colour w
 (no clash) and one sprite per car, set when the draw routine has settled each car's move, covers the car's ink
 in the car's colour. Options, each its own build (auto): painted cars, engine sound, painted circuits (2MB).
 """
-from . import l2pal
+from . import enginekit, l2pal
 import collections
 import json
 import os
@@ -48,27 +48,15 @@ COVER_COLOURS = 64          # colours kept for the pixels that cover the game's 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', '3d_stock_car_championship.json'),
-              os.path.join(_HERE, '3d_stock_car_championship.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('3d_stock_car_championship.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('3d_stock_car_championship')
 
 
 def is_stock_car_3d(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------

@@ -17,6 +17,7 @@ import json
 import os
 import collections
 from pathlib import Path
+from . import enginekit
 from .hooklib import CMP_R
 
 CMP = CMP_R
@@ -150,12 +151,8 @@ def sheets(cap, prefix, colours=None):
     return outputs
 
 
-def _profile_path():
-    return HERE.parent/'docs/profiles/gunfright.json'
-
-
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('gunfright')
 
 
 def is_gunfright(snap):

@@ -8,11 +8,10 @@ Facts, design and results: games/renegade_3.md.
 """
 import argparse
 import hashlib
-import json
 from collections import Counter
 from pathlib import Path
 
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
 
 RECORD = 'renegade_3'
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/renegade_3.json'
@@ -82,7 +81,7 @@ RANGES = {
 
 
 def load_profile(enhanced=False):
-    return json.loads((ENHANCED_PROFILE if enhanced else PROFILE).read_text())
+    return enginekit.load_profile('renegade_3_enhanced' if enhanced else 'renegade_3')
 
 
 def _profile_path():

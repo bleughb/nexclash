@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import hooklib, nextboot, z80tonex as zt
+from . import enginekit, hooklib, nextboot, z80tonex as zt
 
 RECORD = 'wanted_monty_mole'
 ROM = 0x386E
@@ -106,13 +106,11 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('wanted_monty_mole')
 
 
 def is_wanted_monty_mole(snap):
-    sig = load_profile()['signature']
-    a, data = sig['addr'], bytes.fromhex(sig['bytes'])
-    return snap.machine == '48K' and bytes(snap.memory[a:a + len(data)]) == data
+    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 class Patch:

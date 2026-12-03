@@ -26,6 +26,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 PAGE_S = 26                 # Next RAM page (bank 13 lower half): hook bodies, state, tables
 PAGE_T = 27                 # plotter layout tables (bank 13 upper half), slot 1 while converting
 PAGE_C1, PAGE_C2 = 28, 29   # canvas page 29 (bank 14) over the screen for the register run
@@ -222,7 +224,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('rainbow_z80n')
 
 
 def colour(v):

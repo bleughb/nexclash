@@ -18,10 +18,9 @@ Dizzy's sprites then cover his mask's opaque pixels too, in palette offset 14; a
 white, as the default.
 """
 import collections
-import json
 import os
 
-from . import dizzy_series as DS
+from . import enginekit, dizzy_series as DS
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -49,12 +48,8 @@ DIZZY_BUF, COMPOSE, COMPOSE_SP = 0x8200, 0xF348, 0x8A4F   # his buffer; the comp
 CTAB, COLPG, COLOFS = 0x1400, 28, 0xE0       # ENHANCED: signature table in the cache page, block pages, palette 14
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('crystal_kingdom_dizzy_sprites')
 
 
 def is_crystal_kingdom_dizzy_sprites(snap):

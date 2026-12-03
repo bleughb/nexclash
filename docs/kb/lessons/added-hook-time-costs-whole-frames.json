@@ -17,8 +17,14 @@
   },
   {
    "game": "games/stormlord.md",
-   "text": "Stormlord (25 updates a second): JNext busy thirds +1.00 to +2.67% until the hooks' 3.5 MHz parts and the wait's half-line poll came off the window targets; then -1.58 to +0.75%.",
+   "text": "Stormlord (25 updates a second): JNext busy thirds +1.00 to +2.67% until the hooks' 3.5 MHz parts and the wait's half-line poll came off the window targets; then -1.58 to +0.75%. 1.1's row wrappers, counted 8 sixteenths against 25: +12.63% / +13.28%, then +0.50 to +1.20%.",
    "quote": "came off the window targets (D_PLOT); then -1.58 to +0.75%",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/uridium.md",
+   "text": "gave +4.67% on quiet updates and +26.67% in the worst 20-update window",
+   "quote": "gave +4.67% on quiet updates and +26.67% in the worst 20-update window",
    "shown_on": "jnext"
   }
  ],

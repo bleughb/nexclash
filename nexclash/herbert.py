@@ -1,6 +1,7 @@
 """Herbert's Dummy Run, Mikro-Gen 48K engine 'herbert' (nxc 1.5): figures as sprites, optional Enhanced painting."""
 import collections,json,os,re,subprocess
 from pathlib import Path
+from . import enginekit
 from .build import rom48,altrom_image
 from .z80tonex import Z80Snapshot
 ROOT=Path(__file__).resolve().parents[1]
@@ -94,19 +95,13 @@ ENHANCED_FLAG = (13, 56)                # bank, offset: the one byte that select
 CMP = list(range(0, 24)) + [26, 27]     # every register, R included (the pilot's replay compares R), not T / MEMPTR
 
 
-def _profile_path():
-    return ROOT / 'docs/profiles/herbert.json'
-
-
 def load_profile():
-    return json.loads(_profile_path().read_text())
+    return enginekit.load_profile('herbert')
 
 
 def is_herbert(snap):
     """The Mikro-Gen 48K release: the OR plotter at 8CA3 (the profile's signature)."""
-    sg = load_profile()['signature']
-    sig = bytes.fromhex(sg['bytes'])
-    return snap.machine == '48K' and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
+    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 def build(snapshot, out, work, screen=None, enhanced=False):

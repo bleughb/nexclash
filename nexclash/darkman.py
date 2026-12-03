@@ -1,6 +1,5 @@
 """Darkman's original Ocean turbo loader, with its tape blocks in Next RAM."""
 import hashlib
-import json
 import struct
 from functools import reduce
 from operator import xor
@@ -9,7 +8,7 @@ from pathlib import Path
 from skoolkit.snapshot import write_snapshot
 from skoolkit.tape import parse_tzx
 
-from . import nxc, z80tonex
+from . import enginekit, nxc, z80tonex
 
 TAPE_MD5 = 'df83ed0c07669720b9a98ec73e0ca2fd'
 START_MD5 = '5b736ef022a435976edf069b5cd4e736'
@@ -44,7 +43,7 @@ BANK_BASE = {40: 4, 42: 6, 46: 3, 56: 6}
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('darkman')
 
 
 def is_darkman(snap):

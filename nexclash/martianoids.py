@@ -8,7 +8,7 @@ separate optional colour set uses the approved, owner-edited painting sheet.
 from pathlib import Path
 from collections import Counter
 import hashlib,json
-from . import hooklib,simpool,z80tonex as zt
+from . import enginekit, hooklib,simpool,z80tonex as zt
 
 ROOT=Path(__file__).resolve().parents[1]
 PROFILE=ROOT/'docs/profiles/martianoids.json'
@@ -25,7 +25,7 @@ def _profile_path():
     return PROFILE
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('martianoids')
 
 def _peek(snap):
     banks=getattr(getattr(snap,'memory',None),'banks',None) or getattr(snap,'banks',None)

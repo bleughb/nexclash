@@ -347,10 +347,10 @@ Toolkit structure
    other edit to nexclash.py (records ALWAYS) still makes every engine's representative due.
 19. Dependency smell: nextboot.py imports dizzy6._rw_simulator, so every game depends on dizzy6.py and
    a Dizzy 6 change counts as shared. Move _rw_simulator into a shared module.
-20. Colour sheets / recolour on older engines: games converted before Midnight Resistance have no
-   sheet; Midnight Resistance has a sheet but no recolour; sheets written before 2026-10-19 use
-   unique=True and join pieces by touching boxes. Bring each to docs/COLOURS.md at its next rework. Not
-   done: a `nexclash.py sheet` command (today `python -m nexclash.<engine> sheet`).
+20. Colour sheets / recolour on older engines: engines before Midnight Resistance have no sheet, Midnight
+   Resistance no recolour; sheets before 2026-10-19 use unique=True and join pieces by touching boxes: bring
+   each to docs/COLOURS.md at its next rework. Not done: a `nexclash.py sheet` command (today `python -m
+   nexclash.<engine> sheet`). recolour.guard: KeyError when the painted build adds banks (Dynamite Dan II).
 21. [MAME] A scripted MAME run (put the .nex in the SD image, load, snapshot) next to run_cspect.bat
    (LEARNINGS 2.7).
 22. nexpatch (contributor: an HTML page rebuilding the .nex from the user's .z80): the .nxc (C4) does it; decision pending.

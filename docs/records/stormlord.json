@@ -31,22 +31,32 @@
     "md5": "e5c462b63880472abb88591095f4eff6",
     "path": "stormlord/stormlord.pok",
     "note": "not a recording: the four cheats in the .nxc, original bytes as guards, each tested (games/stormlord.md Cheats)"
+   },
+   {
+    "name": "Stormlord_PAINTING_SPRITES_layout.json",
+    "md5": "85f9892cc6564878d2b5e1925ab3714d",
+    "path": "stormlord/Stormlord_PAINTING_SPRITES_layout.json",
+    "note": "not a recording: the colour sheet's layout (coloursheet capture of every figure graphic, made from the game); the build reads each figure's shape (no black box) and the Enhanced keys from it"
    }
   ]
  },
  "modules": [
-  "stormlord"
+  "stormlord",
+  "stormlord_paint"
  ],
  "own_modules": [
-  "stormlord"
+  "stormlord",
+  "stormlord_paint"
  ],
  "data": [
   "docs/profiles/stormlord.json",
-  "asm/stormlord_hooks.asm"
+  "asm/stormlord_hooks.asm",
+  "docs/profiles/stormlord_colours.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_iff.asm"
  ],
  "rebuild": {
   "args": [
@@ -64,8 +74,8 @@
    "stormlord_gameover.rzx"
   ],
   "auto_record": false,
-  "minutes": 25,
-  "note": "auto replays both recordings with an event at every plot, redraw and clear (registers, memory, no screen write, sprite pixels and colour against the original plot on a blank screen, the shown set at every commit), runs the unit cases (both clip edges, frames to 0x66, a full half, the clears from every state at four CPU speeds) and 6 negative controls per recording, and rom_paths"
+  "minutes": 70,
+  "note": "auto builds both looks and replays both recordings for each with an event at every plot, row clear, redraw and clear (registers, memory, no screen write; sprite pixels against the original plot on a blank screen in the default look, against the painting in Enhanced colours; each sprite shown as it is plotted, the last redraw's hidden by 0xFF4A's own rule, NextReg 0x7F exact), the slot copier's records, the unit cases (both clip edges, frames to 0x66, Stormlord's flash, a full half, the row hooks' edges, the clears and the slot copier from captured states at four CPU speeds) and the negative controls (9 default, 11 Enhanced), and rom_paths"
  },
  "outputs": {
   "plain": {
@@ -74,37 +84,41 @@
   },
   "sprites": {
    "file": "stormlord_sprites.nex",
-   "md5": "745fe2a8ad456cb29e8c89e22552e72c"
+   "md5": "b76b02c2b82192d7e8f005b4edd6fd9f"
+  },
+  "enhanced": {
+   "file": "stormlord_sprites_enhanced.nex",
+   "md5": "be037dac21c8034aaaf751d0630a1436"
   }
  },
  "repro": [],
  "status": {
   "title": "Stormlord",
   "engine_col": "stormlord (stormlord.md)",
-  "build": "stormlord_sprites.nex (every object the play-area redraw plots as 4-bit sprites in its own colour, the plotters run off screen; pace limiter; tail 0x5E00)",
-  "software": "replay IDENTICAL on 2 recordings (71,562 frames, 159,473 plots, a GAME OVER); unit cases incl. four CPU speeds; 6 negatives detected on each; JNext pace on levels 1-4, two seeds: -0.61% to +0.50%",
-  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-12-01, good",
-  "next": "Published as jattree/nxc Stormlord 1.0 (c8bf5ca; checked by the owner in OverSpec 2026-12-01, good; the colours as the game gives them, approved). Open: 1.0 on a Spectrum Next. Reference files in specnext (pull request 124).",
+  "build": "stormlord_sprites.nex (every object the play-area redraw plots as 4-bit sprites, the figure only (no black box), each shown as plotted and hidden at the game's row clear; the plotters run off screen; pace limiter; tail 0x5E00) and stormlord_sprites_enhanced.nex (the same with the owner's painted colours: menu line Enhanced colours, off by default)",
+  "software": "replay IDENTICAL on 2 recordings in both looks (71,562 frames, 159,473 plots, a GAME OVER; Enhanced against the painting, 24,727,617 pixels); unit cases incl. four CPU speeds and the row hooks' edges; 9 / 11 negatives detected on each; recolour = full build both ways; JNext pace on levels 1-4, two seeds: default -0.00% to +1.20%, Enhanced -0.84% to +0.72%; flicker: no out-of-step frame on levels 1 and 4",
+  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-12-01, good; 1.1 test copy not yet played",
+  "next": "1.1 on branch stormlord-1.1 (no black box, figures in step with the scrolling redraw, Enhanced colours from the owner's edited sheet, off by default): the owner plays the test copy. 1.0 stays published (jattree/nxc c8bf5ca). Open: hardware; the owner's grey pixel 213,156; painted scenery (games/stormlord.md Scenery); the layout json into specnext.",
   "evidence": {
    "functional": {
     "level": "integrated",
-    "scope": "Both recordings: every plot, redraw and clear against the original; sprites against the original plot on a blank screen."
+    "scope": "Both recordings, both looks: every plot, row clear, redraw and clear against the original; sprites against the original plot on a blank screen (default) or the painting (Enhanced)."
    },
    "integration": {
     "level": "integrated",
-    "scope": "The .nxc from the TOSEC TAP rebuilds the sprite build exactly, with each of the four cheats; OverSpec from the .nxc menu to play on levels 1-4."
+    "scope": "The .nxc from the TOSEC TAP rebuilds both builds exactly (the Enhanced colours line off by default), with the four cheats; OverSpec from the .nxc menu to play on levels 1-4 in Enhanced colours."
    },
    "timing": {
     "level": "integrated",
-    "scope": "JNext update-locked pace against the plain control, levels 1-4, two seeds of 600 updates in lockstep: -0.61% to +0.50%."
+    "scope": "JNext update-locked pace against the plain control, levels 1-4, two seeds of 600 updates in lockstep: default -0.00% to +1.20%, Enhanced -0.84% to +0.72% (1.0: -0.61% to +0.50%)."
    },
    "display": {
     "level": "integrated",
-    "scope": "JNext flicker, 300 frames each on levels 1 and 4: no figure vanished, no one-frame attribute change; 34 and 18 out-of-step frames (sprites and the scenery under them change a frame apart: the commit comes at the end of the redraw, mid-frame), warned, not fixed in 1.0."
+    "scope": "JNext flicker, 300 frames each on levels 1 and 4, both looks: no out-of-step frame (1.0: 34 and 18); no one-frame attribute change; level 4's vanished-figure flags (30, 35) are the frame-end state between a row's clear and its plot, the figure in every flagged picture."
    },
    "hardware": {
     "level": "played in emulator",
-    "scope": "The owner, OverSpec, 2026-12-01: good."
+    "scope": "The owner, OverSpec, 2026-12-01: 1.0 good. 1.1 not yet played."
    }
   }
  },
@@ -130,7 +144,7 @@
    "application": "stormlord.pace",
    "id": "patch.pace-limiter",
    "revision": 4,
-   "target": "each plot hook a window waiting for the original plotter's time less the hook's outside time (D_PLOT); the commit in the debt",
+   "target": "each plot hook a window waiting for the original plotter's time less the hook's outside time (D_PLOT); the commit and the redraw's ten row tests in the debt, a hiding row as a constant (D_ROW)",
    "phases": []
   },
   {
@@ -153,16 +167,30 @@
    "revision": 2,
    "target": "JNext pace keyed to 0x8812 (after the frame sync), levels 1-4 by the game's code, two seeds",
    "phases": []
+  },
+  {
+   "application": "stormlord.flash",
+   "id": "optimise.flash-palette-offset",
+   "revision": 1,
+   "target": "Enhanced: Stormlord in another colour than his own shows his default shape through palette bank 15, entry 1 set at the plot",
+   "phases": []
+  },
+  {
+   "application": "stormlord.flicker",
+   "id": "verify.frame-layer-capture",
+   "revision": 1,
+   "target": "JNext video frames 1100-1399 on levels 1 and 4, both looks",
+   "phases": []
   }
  ],
  "feasibility": {
   "pacing": {
    "evidence": [
     "games/stormlord.md#facts",
-    "games/stormlord.md#results-2026-12-01-second-build"
+    "games/stormlord.md#results-11"
    ],
    "coverage": "Pacing structure from the main loop's disassembly and the census of 0x880F / 0x8CDA over both recordings; JNext pace on levels 1-4, two seeds of 600 updates; no hardware timing.",
-   "result": "25 updates a second, each HALT-synced; the plot hooks fit inside the original plotters' times; a hook that spills costs a frame, so the targets leave out the hooks' outside time: -0.61% to +0.50% overall."
+   "result": "25 updates a second, each HALT-synced; the plot hooks fit inside the original plotters' times; a hook that spills costs a frame, so the targets leave out the hooks' outside time and the row hooks' cost goes in the debt: -0.84% to +1.20% overall."
   },
   "dependencies": {
    "evidence": [
@@ -171,55 +199,57 @@
    "coverage": "Every screen reader over the intake survey and both recordings; every EX AF,AF' executed in 61,902 frames; R reads (none); the registers at the plot's only return address.",
    "result": "No logic reads figure pixels; the plot's D, H, L and AF' are dead at 0x9795; the plotters run unchanged off screen, so 0x8DF8, the clip code and the other registers stay the original's."
   },
-  "decision": "Every object the redraw plots as sprites from the plotter's own graphic bytes, double buffered and shown at the redraw's end; the ULA keeps scenery, panel and text; pace limiter per plot.",
+  "decision": "Every object the redraw plots as sprites from the plotter's own graphic bytes (the figure's shape from the colour sheet's layout: no black box), shown as plotted and the last redraw's hidden at the game's row clear; the ULA keeps scenery, panel and text; pace limiter per plot; Enhanced colours from the atlas of painted patterns",
   "next_experiment": "Owner play on a KS3: no clash in front of the scenery on levels 1-4, game speed as the original in busy rooms."
  },
  "results": [
   {
    "application": "stormlord.alt-rom",
    "check": "state.rzx-differential",
-   "scope": "two recordings (61,906 frames over four levels from a start in play; 9,660 frames machine-played from the tape start to GAME OVER); unit cases at four CPU speeds; 6 negatives on each; no hardware",
-   "evidence": "games/stormlord.md \"Results (2026-12-01, second build)\"",
+   "scope": "two recordings (61,906 frames over four levels from a start in play; 9,660 frames machine-played from the tape start to GAME OVER), both looks; unit cases at four CPU speeds; 9 / 11 negatives on each; no hardware",
+   "evidence": "games/stormlord.md \"Results 1.1\"",
    "status": "pass",
-   "build": "745fe2a8"
+   "build": "b76b02c2"
   },
   {
    "application": "stormlord.pace-check",
    "check": "pace.jnext",
    "status": "pass",
-   "build": "745fe2a8",
-   "scope": "levels 1-4 by the game's code, seeds 1 and 2, 600 updates each, the plain build as the control, lockstep at every update; JNext headless; no hardware",
-   "evidence": "games/stormlord.md \"Results (2026-12-01, second build)\""
+   "build": "b76b02c2",
+   "scope": "levels 1-4 by the game's code, seeds 1 and 2, 600 updates each, both looks, the plain build as the control, lockstep at every update; JNext headless; no hardware",
+   "evidence": "games/stormlord.md \"Results 1.1\""
   }
  ],
  "checked": {
   "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/stormlord_hooks.asm": "95ac276872b4d922",
-   "docs/profiles/stormlord.json": "aff57fa2af6adeb4",
+   "asm/stormlord_hooks.asm": "7ff459f922dbc99b",
+   "docs/profiles/stormlord.json": "a5e6c2b36b2c2767",
+   "docs/profiles/stormlord_colours.json": "77168fd1fd6085c5",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "ffd8aea2fcbdec8a",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "db97a20193c10773",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/ikari_warriors.py": "d35ab59540903baf",
    "nexclash/jnext.py": "16f9716515d02ec5",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
@@ -237,7 +267,8 @@
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stormlord.py": "2e8ed6158706fde8",
+   "nexclash/stormlord.py": "ca9a1a6196b99416",
+   "nexclash/stormlord_paint.py": "bbec0f2c4aad0ceb",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
    "nexclash/tid128_colour.py": "ce66058671a99ff5",
    "nexclash/tid128_v11.py": "51639ccea704b091",
@@ -248,39 +279,41 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "e9882c3f68bc7db8",
+   "recipe": "f44957272f5c9a7f",
    "rom": "sinclair"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/stormlord_hooks.asm": "95ac276872b4d922",
-   "docs/profiles/stormlord.json": "aff57fa2af6adeb4",
+   "asm/stormlord_hooks.asm": "7ff459f922dbc99b",
+   "docs/profiles/stormlord.json": "a5e6c2b36b2c2767",
+   "docs/profiles/stormlord_colours.json": "77168fd1fd6085c5",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "ffd8aea2fcbdec8a",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "620e8a784cafa441",
    "nexclash/dizzy5.py": "06dc505821605451",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "db97a20193c10773",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
+   "nexclash/ikari_warriors.py": "d35ab59540903baf",
    "nexclash/jnext.py": "16f9716515d02ec5",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/looksheet.py": "3336e2e27e444ee9",
@@ -298,7 +331,8 @@
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/soak.py": "88d45b5832823b43",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stormlord.py": "2e8ed6158706fde8",
+   "nexclash/stormlord.py": "ca9a1a6196b99416",
+   "nexclash/stormlord_paint.py": "bbec0f2c4aad0ceb",
    "nexclash/tid128.py": "79aec5d9a4ae36d5",
    "nexclash/tid128_colour.py": "ce66058671a99ff5",
    "nexclash/tid128_v11.py": "51639ccea704b091",
@@ -309,9 +343,9 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "pillow": "13.0.0",
-   "recipe": "e9882c3f68bc7db8",
+   "recipe": "f44957272f5c9a7f",
    "rom": "sinclair"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-03"
  }
 }

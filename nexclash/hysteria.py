@@ -1,11 +1,10 @@
 """Hysteria's sparse hardware sprite renderer for the retail and recording starts."""
 
-import json
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import hysteria_atlas, hysteria_pace, hysteria_paint, nextboot, z80tonex
+from . import enginekit, hysteria_atlas, hysteria_pace, hysteria_paint, nextboot, z80tonex
 from .hooklib import CMP_R as CMP  # noqa: F401 - exported engine contract
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria.json"
@@ -58,8 +57,7 @@ def bitmap(x_byte, y):
 
 
 def load_profile(retail=False):
-    profile = PROFILE.with_name("hysteria_retail.json") if retail else PROFILE
-    return json.loads(profile.read_text())
+    return enginekit.load_profile('hysteria_retail' if retail else 'hysteria')
 
 
 class HysteriaPatch:

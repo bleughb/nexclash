@@ -1509,6 +1509,17 @@ def auto(a, z80, name, out, say):
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr),
                                           'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    from . import cobra_enhanced as ce
+    paint = os.path.dirname(os.path.abspath(z80))
+    if ce.present(paint):               # the painted set beside the snapshot: Enhanced colours (1.4) over the sprite build
+        enh = os.path.join(out, name + '_enhanced.nex')
+        data, info = ce.build(open(spr, 'rb').read(), paint)
+        open(enh, 'wb').write(data)
+        say('Enhanced  : %s  %s  (%d painted sprite planes; tiles city %d, country %d, factory %d; banks %s)' % (
+            os.path.basename(enh), md5(enh), info['images with colours'], info['city tiles'], info['country tiles'],
+            info['factory tiles'], info['banks added']))
+    else:
+        say('Enhanced  : none (the painted set is not beside the snapshot: nexclash/cobra_enhanced.py)')
     ok = not bad and not bad2
     states = []
     for r in list(a.rzx or []):

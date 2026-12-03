@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 
+from . import enginekit
 from .hooklib import CMP as _CMP
 
 RECORD = 'rick_dangerous'
@@ -229,13 +230,8 @@ def expected_image(peek, gfx, mirror, cmap, lists):
     return img
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    with open(_profile_path()) as f:
-        return json.load(f)
+    return enginekit.load_profile('rick_dangerous')
 
 
 def is_rick_dangerous(snap):

@@ -22,6 +22,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'super_tank_simulator'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROM_ORG = 0x386E
@@ -95,12 +97,8 @@ DECISIONS = {'engine': RECORD, 'start': START + ' (the tape loader entry 0x6000)
                           'block\'s load'}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('super_tank_simulator')
 
 
 def _md5(b):

@@ -8,6 +8,12 @@
    "text": "Render 47611 copies pixels via row table 33400 (unrolled LDI 47653), 47637 copies attributes; the sprite commit goes at 47637, after the pixel copy.",
    "quote": "0x6B00. Commit at 47637 (after the pixel copy).",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/uridium.md",
+   "text": "the copier stays ahead of the beam, so the new scenery shows whole from frame 2 of the",
+   "quote": "the copier stays ahead of the beam, so the new scenery shows whole from frame 2 of the",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
