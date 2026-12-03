@@ -184,7 +184,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Inferno (inferno_nxc_1_2): `english/Inferno_full_game.nex` c7ed3328f2caf49291329f82671f34a9, `czech/Inferno_full_game.nex` 9aec889372bf8133e430f21e608882f5; verified never
 - RoboCop (Ocean, 1988, 128K) (robocop): `robocop.nex` a7e85f6c3177e29c47ea365921253c72, `robocop_sprites.nex` 4e7d622ef6a68f51803ac258e8142534; verified 2026-12-03
 - Stormlord (stormlord): `stormlord.nex` 79362f1033198b8d4b764ed703afb0b6, `stormlord_sprites.nex` b76b02c2b82192d7e8f005b4edd6fd9f, `stormlord_sprites_enhanced.nex` be037dac21c8034aaaf751d0630a1436; verified 2026-12-03
-- Dan Dare: Pilot of the Future (dan_dare): `dan_dare.nex` b37c4eb023570560cf85e4fbf3d9e55e, `dan_dare_sprites.nex` 36a63ad24db313e34ba1b65833ae609a, `dan_dare_sprites_loading.nex` 16bb82fb8d095e9006323b63f6fabfce; verified 2026-12-01
+- Dan Dare: Pilot of the Future (dan_dare): `dan_dare.nex` b37c4eb023570560cf85e4fbf3d9e55e, `dan_dare_sprites.nex` 36a63ad24db313e34ba1b65833ae609a, `dan_dare_sprites_loading.nex` 16bb82fb8d095e9006323b63f6fabfce; verified 2026-12-03
 - Uridium (uridium): `uridium.nex` 1727abb8be312d04f73b874f4a01630d, `uridium_sprites.nex` 30d1a0428a5b5a60cbe6f19054ce95e7; verified 2026-12-03
 <!-- end generated -->
 

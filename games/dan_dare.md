@@ -217,7 +217,7 @@ Not used. After the pace fix a figure's hook is 2,709 T (3.5 MHz terms) and ever
 - [kb lesson.jnext-basic-wait-stalls: new] JNext (1.1.104, warm start over NextZXOS) stalls a 48K .z80 saved at a
   BASIC key wait: five interrupts, then interrupts off for good, in the plain build too and in IM 1 as well; the
   game's own entry (here USR 39000, which zeroes the BASIC area) starts cleanly and drops the key waits besides.
-- [doc docs/BRIEFING.md §A1. What we rely on] A write to port 0x303B selects the sprite for attribute writes as well
+- [doc docs/NEXT_REGISTERS.md §Ports] A write to port 0x303B selects the sprite for attribute writes as well
   as the pattern: select NR 0x34 again after a pattern upload (the shots' attributes landed on sprites 24-29).
 - [local: this game's code] Two wall-gun shots one step apart on one path: the later one's erase wipes the earlier
   one's drawing; sprites from the table alone showed both (fixed by saving the table before the pass).
