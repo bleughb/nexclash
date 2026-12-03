@@ -1,0 +1,31 @@
+{
+ "id": "lesson.store-to-load-swap-removes-figure",
+ "kind": "method",
+ "claim": "A plotter's LD (HL),A can become LD A,(HL) (same length, T-states and memory cycle): the game keeps its masks, pointers and timing, nothing reaches the ULA, and sprites come from the record after the routine returns.",
+ "limit": "A must be dead after each store, proved per site. The screen differs from the original's by the figure and by scenery the original's erase would have cut.",
+ "evidence": [
+  {
+   "game": "games/dan_dare.md",
+   "text": "Dan Dare: the compositor's ten pass stores, the shots' two and the forced ink's one swapped; 8,043 compositor calls in 20,000 frames equal to the original in every register (R included) and every byte but the screen.",
+   "quote": "The thirteen pixel stores (both passes, the shots' two, the forced ink) become `LD A,(HL)`",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "facts": {
+  "draw": "direct"
+ },
+ "words": [
+  "plotter",
+  "store",
+  "LD (HL),A",
+  "LD A,(HL)",
+  "timing",
+  "contention",
+  "masked",
+  "compositor"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

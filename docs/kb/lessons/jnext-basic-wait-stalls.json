@@ -1,0 +1,31 @@
+{
+ "id": "lesson.jnext-basic-wait-stalls",
+ "kind": "pitfall",
+ "claim": "JNext stalled a 48K .z80 saved at a BASIC key wait (five interrupts, then interrupts off for good), the plain build too; starting the build at the game's own USR entry ran cleanly and dropped the tape's key waits.",
+ "limit": "JNext 1.1.104 warm start over NextZXOS 26.11, one game; OverSpec ran the BASIC wait fine; not run on hardware. The entry must not need the BASIC state (Dan Dare's zeroes it).",
+ "evidence": [
+  {
+   "game": "games/dan_dare.md",
+   "text": "Dan Dare: the TOSEC .z80 sits at line 40 IF INKEY$; JNext pace runs logged INT=5 and DI on every sample; IM 1 made no difference; the build from PC 39000 reached play and measured +0.03 to +0.19 %.",
+   "quote": "(JNext also stalls in the BASIC wait itself: interrupts off after five.)",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "emulator",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "JNext",
+  "BASIC",
+  "loader",
+  "key wait",
+  "USR",
+  "start",
+  "interrupts",
+  "pace"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

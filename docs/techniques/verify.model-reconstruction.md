@@ -60,6 +60,7 @@ None.
 | model != original, XOR 0x5A | an XOR effect under a figure | the XOR writer | log it as an event | excluding the bytes from the check |
 | model != original at the left edge | figure past column 31 wraps | figure column | leave wrapped bytes on the ULA | sprites there |
 | model != original, save-under in ROM | permanent stamp | the plot caller's IY | treat as scenery | a sprite |
+| shadow truth holds pieces nobody plotted | the shadow took every screen write of the routine (Dan Dare: a destroyed gun's tiles in the bullet routine) | the writing PC | key the shadow to the store PCs | all writes of the routine |
 
 ## Verification
 Negative control: drop one modelled writer (an event kind) from the model; the check must fail on
