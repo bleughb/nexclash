@@ -2207,6 +2207,35 @@
      "env": {
       "NEXCLASH_REWORK": "matchday_v21"
      }
+    },
+    {
+     "record": "match_day rework v23",
+     "game": "Match Day",
+     "doc": "match_day.md",
+     "args": [
+      "--altrom-fill",
+      "whole"
+     ],
+     "proof": "differential",
+     "nex": {
+      "plain": "d6d9e6252c3b69215b7b984bd49a776c",
+      "sprites": "c2af178d812ee50fdd5cafad7c60d964",
+      "sprites_loading": "a622ff6cac984cac27ac812c9eea3e5a",
+      "enhanced": "aeaaee9ca72e8e4624585fe9b1be3545",
+      "enhanced_loading": "d241f5e8c5c95a5309ae8715816c172f",
+      "sprites_scenery": "71f5d8e787b394178245e1e6aacc6ace",
+      "sprites_scenery_loading": "a4aace8024e946911b0f0c91b99b71f9",
+      "enhanced_scenery": "93352ce675d6ce295797be84c3f663f6",
+      "enhanced_scenery_loading": "699df3caf3a50bd5f5f15ea67a9c9aad",
+      "sprites_scenery_still": "7208b8ecabc7eb703b0246934b881c02",
+      "sprites_scenery_still_loading": "148a7f5c03ee4cf1f70e7df1770979a5",
+      "enhanced_scenery_still": "d3b982ee25666d4d1a3aed719443d162",
+      "enhanced_scenery_still_loading": "8ee356cb99e98d6ca6568978203e6bd1"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_REWORK": "matchday_v23"
+     }
     }
    ]
   },
