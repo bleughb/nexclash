@@ -304,6 +304,28 @@
     }
    ]
   },
+  "4d0b03ff6cbb862f47142b00e1bfef66": {
+   "game": "Back to Skool",
+   "doc": "back_to_skool.md",
+   "nex": {
+    "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+    "sprites": "71c31023e7150a0d68f12a85dc467245"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "back_to_skool",
+     "game": "Back to Skool",
+     "doc": "back_to_skool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+      "sprites": "71c31023e7150a0d68f12a85dc467245"
+     }
+    }
+   ]
+  },
   "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
    "game": "Batman",
    "doc": "batman.md",

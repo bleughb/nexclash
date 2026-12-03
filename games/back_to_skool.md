@@ -7,7 +7,7 @@ Stage: 4 (owner's play test)   State: test copy built 2026-12-01 (Results below)
 Inputs: reference-local/back_to_skool: back_to_skool.z80 (4d0b03ff...), bak2skool.rzx (157,034 frames), bts_gameover.rzx
   (22,227 frames, machine-played), the owner's painting (both games' painted sheets, his painted school, REF picture and
   layout), back_to_skool_loading.scr; target TAP 503ca15d...
-Branch: add-back-to-skool (from add-skool-daze)    Commit: the branch head    Checks: selftest --verify --stamp
+Branch: add-back-to-skool (from add-skool-daze)    Commit: the branch head    Checks: selftest --verify --stamp PASSED
 Pending user answers: his play test; anything in his painting he wants changed (rebuild: README in his test folder)
 Start with: the owner's notes from ~/nxc-test/Back to Skool 1.0 test/README.txt
 Read: this file, asm/back_to_skool_hooks.asm, nexclash/back_to_skool.py, asm/skool_layer.inc (shared with Skool Daze)
@@ -90,7 +90,13 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
   back_to_skool_sprites_loading.nex 15ba66e6... (= the .nxc applied to the TAP).
 - Target: the TOSEC TAP 503ca15d...: TAP1 takes 47,866 bytes of the start from it (59 copies), carries 979 bytes in
   8 sites (screen, system variables).
-- Replay: STAMP_LINE
+- Replay (whole recordings, the final hook code): bak2skool.rzx 157,034 frames, 130,953 redraws, 201 + 197 scroll
+  calls, 3 new games, 151 message boxes, 4,591,532 sprites checked, 2,626 screen checks (1,757,339 cells, 1,764,168
+  Layer 2 cells), RNG reads of an object pixel 379 of 4,560 -> IDENTICAL; bts_gameover.rzx 22,227 frames, 17,742
+  redraws, 23 + 26 scroll calls, 3 new games, 62 message boxes, 336,220 sprites, 355 screen checks (238,407 cells,
+  238,560 Layer 2 cells) -> IDENTICAL; units (the composer under each object, edges, four speeds, the pool, the Layer 2
+  marks, a box erased over ring column 31) and 17 of 17 negatives. ROM paths pass on all three builds (the hook page's
+  RNG reads listed as known). Stamp: the record's checked/verified (selftest --verify --stamp).
 - Pace (JNext headless, probe 0xF6EA, 1,200 updates keyed to updates, against the same build with no sites applied):
   in lockstep with the RNG made deterministic in both (0x629A LD A,L / XOR H): +1.43%, +1.40%, +1.70% (seeds 2-4;
   quiet thirds 0 to +0.4%, busy +2.4 to +2.8%; seed 1 left lockstep at update 138). Unpatched RNG, not in lockstep:
@@ -178,4 +184,5 @@ Open: the shared layer's update_cell speed (bubbles), pace in quiet updates (Res
 - patch.whole-altrom-image: used: Sinclair's ROM in slot 0, the hook page at slot 1.
 
 ## Stage log
-- 2026-12-01, stages 1-3 in one session (brief-driven), 0 owner rounds.
+- 2026-12-01, stages 1-3 in one session (brief-driven), about 7 h with four stamp restarts, 0 owner rounds. Test
+  copy: ~/nxc-test/Back to Skool 1.0 test (the .nxc 9fd5c93c...).
