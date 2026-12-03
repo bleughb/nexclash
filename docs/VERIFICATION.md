@@ -47,7 +47,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Target Renegade (128K) (target_renegade): `target_renegade.nex` 452e75d8ba20171f9a4a3dc6f7b451d6, `target_renegade_sprites.nex` d8e3e19f2d92cad896b4931fa0c9162a; verified 2026-12-02
 - Jetpac (jetpac): `jetpac.nex` abbbaae6b77a27b8b89d272d33d32327, `jetpac_sprites.nex` cd416e6392e44423646e2f78ce849269; verified 2026-12-02
 - Lode Runner (lode_runner): `lode_runner.nex` 96b073771a9f712f37f3ff97f2dafb44, `lode_runner_sprites.nex` 49a1719bdf70d5db3da4eaf4c0d66b34; verified 2026-12-02
-- Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-12-01
+- Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-12-03
 - Cyclone (cyclone): `cyclone.nex` 0497202d81162430984beb99d2903794, `cyclone_sprites.nex` 3df74d9cf0af961091deac17c7cb2594; verified 2026-12-02
 - The Incredible Shrinking Fireman (incredible_shrinking_fireman-add-OPUS): `incredible_shrinking_fireman-add-OPUS.nex` 9acfda921f6bd72387f1bca61caec186, `incredible_shrinking_fireman-add-OPUS_sprites.nex` f0d136e446f1091be16b51b5de1a9cf9; verified 2026-12-02
 - Atic Atac (atic_atac): `Atic_Atac_1983_Ultimate_Play_The_Game_a.nex` 3a10ced8b127d09de3c68b411f8283da, `Atic_Atac_1983_Ultimate_Play_The_Game_a_sprites.nex` 5ec3d88fb2a28ab604aa9f0bdf42d667; verified never
