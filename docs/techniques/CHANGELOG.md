@@ -126,3 +126,9 @@ scripts are in specnext reference/castle_master/build (not shared code). No runt
 | Before | After | Why |
 |---|---|---|
 | patch.pixel-ownership r4 | r5: a failure row: owned pixels in a cell whose ink and paper match stay hidden, in the build and in the check | Kosmos 1.1 showed aliens over and beyond the blue frame and a killed alien left in the margin, which the original hides by attribute; the verifier modelled the same ownership and passed (a player's KS2, jattree/nxc#16) |
+
+## Pyjamarama 1.3 (2026-12-01)
+
+| Before | After | Why |
+|---|---|---|
+| detect.pacing-structure r3 | r4: a Recognise line: a second update loop with a delay of its own must reach the commit too | Pyjamarama 1.2's video games room was dark until Wally lost a life: its loop 62635 ends in its own delay 62893, not 44092, so the sprite list was never shown; three bot recordings had played the room and passed (jattree/nxc#37) |

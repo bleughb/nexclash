@@ -2708,9 +2708,9 @@
    "game": "Pyjamarama",
    "doc": "pyjamarama.md",
    "nex": {
-    "plain": "43c5611cd261b568aaf15908bf46cff6",
-    "sprites": "878bd94454869e5457941a0af03cbd3b",
-    "enhanced": "bc6c6d85bb625d80c5f90d63505f5a2e"
+    "plain": "443377971b57154c94b8d14dcdf6907e",
+    "sprites": "a1c61cf5c241ce0b04067b934d5998d3",
+    "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
    },
    "proof": "differential",
    "variants": [
@@ -2721,9 +2721,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "43c5611cd261b568aaf15908bf46cff6",
-      "sprites": "878bd94454869e5457941a0af03cbd3b",
-      "enhanced": "bc6c6d85bb625d80c5f90d63505f5a2e"
+      "plain": "443377971b57154c94b8d14dcdf6907e",
+      "sprites": "a1c61cf5c241ce0b04067b934d5998d3",
+      "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      }
     }
    ]

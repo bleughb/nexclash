@@ -17,11 +17,12 @@
 ;   57896 E5 C5 D5      PUSH HL / PUSH BC / PUSH DE  -> JP e_wipe (room change: clears the play area)
 ;   44969 21 00 40      LD HL,16384                  -> JP e_clr  (whole screen clear)
 ;   44902, 44908, 44920 36 46  LD (HL),70            -> 77 00  LD (HL),A / NOP
+;   62893 3A FA F4      LD A,(62714)                 -> JP e_vgw (the video games room's delay, 1.3)
 ; Written at run time: 43840, 43844, 43848 (LD (HL),A = 77, or NOP = 00).
 
         DEVICE ZXSPECTRUMNEXT
 
-NMAX    EQU 32          ; figures at once (the recordings reach 10)
+NMAX    EQU 64          ; figures at once: lst holds 64. 1.3: was 32; the video games room can put up 36 (24 invaders, Wally, the shot, 3 bombs, 6 explosions)
 XPOS    EQU 43755
 YPOS    EQU 43756
 YMIN    EQU 40          ; above this: the HUD, stays on the ULA
@@ -103,7 +104,7 @@ toggle: ld de,(XPOS)            ; E = x, D = y
         djnz .s
 .add:   ld a,(nl)
         cp NMAX
-        ret nc                  ; full: not shown (the verifier counts it; the recordings reach 10)
+        ret nc                  ; full: not shown (the verifier counts it; the recordings reach 30, in the video games room)
         inc a
         ld (nl),a
         ld (hl),c
@@ -343,6 +344,25 @@ lst:    ds 256          ; NMAX x (graphic, x, y, slot)
 pidx:   ds 256          ; graphic -> pattern number, 0xFF = stays on the ULA (filled by the build)
 slotof: ds 256          ; graphic -> slot, 0xFF = none (filled by the build)
 owner:  ds 128          ; slot -> graphic, 0xFF = none (filled by the build)
+
+; ---- 62893: the video games room's own delay (1.3). Its loop at 62635 never reaches 44092, so the list is shown
+; here too, once per pass, as e_wait does. After the tables, so every byte above stays as 1.2 built it.
+e_vgw:  ld (t_sp),sp
+        ld sp,stk
+        push af
+        HLIB_R_IN
+        HLIB_SPEED_IN speed
+        ld a,-18
+        call hlib_r_set
+        ld a,(dirty)
+        or a
+        call nz,commit
+        HLIB_R_OUT
+        pop af
+        HLIB_SPEED_OUT speed
+        ld sp,(t_sp)
+        ld a,(62714)
+        jp 62896
 page_end:
 
 ; --- setup routine (stub bank, 0xD000): palette, hide all, clip, sprites on ---
