@@ -913,7 +913,7 @@ def _sim_class():
 
 
 def _machine(Sim, mem, regs, ns, slot=None):
-    from .rainbow import _machine as m
+    from .nextmodel import _machine as m
     return m(Sim, mem, regs, ns, slot)
 
 

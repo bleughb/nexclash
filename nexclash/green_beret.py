@@ -336,28 +336,7 @@ def colour_identity(peek, prof=None):
 # The patches
 # ---------------------------------------------------------------------------------------------
 
-def restore_tail(p, s):
-    """The start-up tail puts the snapshot's bytes back before the game starts. TAIL_ADDR is a scenery-buffer row that
-    the screen copier (0xA9C7) reads before the game writes it, at the start of play (nextboot.rom_paths: 0 to 26
-    frames of the tail's bytes on screen). As Alien 8's: the tail jumps to code in the alt ROM image's free span after
-    the register block, which copies the backup over the tail and runs the tail's register restore again, so no game
-    memory is assumed dead. Call before extra_banks takes p.page; idempotent (check() applies a copy again)."""
-    from . import z80tonex as zt
-    from .build import rom48
-    tail, _, restore, _ = zt.build_tail(s, p.tail_addr, p.slot1, True)
-    backup = p.slot1[1] + 20
-    entry = backup + len(tail)
-    code = (b'\xF3\x21' + zt.w16(backup) + b'\x11' + zt.w16(p.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0'
-            + tail[restore:])
-    end = entry + len(code)
-    if end > 0x3D00 or set(rom48()[backup:end]) != {0xFF}:
-        raise ValueError('tail restore 0x%04X-0x%04X is not in the 48K ROM\'s free span' % (backup, end))
-    page = bytearray(p.page)
-    page[backup - 0x2000:entry - 0x2000] = bytes(s.read(p.tail_addr + i) for i in range(len(tail)))
-    page[entry - 0x2000:end - 0x2000] = code
-    p.page = bytes(page)
-    p.altrom = (p.altrom[0], end)
-    p.original_pc, p.tail_restore_bytes, s.pc = s.pc, len(tail), entry
+from .enginekit import restore_tail   # the shared pool
 
 
 LOADING_SCREEN = 'green_beret-loading.scr'   # the tape's loading screen, beside the snapshot (6912 bytes)

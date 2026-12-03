@@ -265,7 +265,7 @@ class AttributePatch:
         snap.iff1 = snap.iff2 = 0
 
     def sprite_banks(self, ram):
-        from .lunar_jetman import _shape, patterns
+        from .shapes import _shape, patterns
         pages = {}
         for start, count, page in ((0x9e2a, 128, 32), (0xbb76, 75, 34), (0xceea, 4, 36), (0xc4d7, 8, 48)):
             for index in range(count):
@@ -303,7 +303,7 @@ class AttributePatch:
 
     @staticmethod
     def effect_bank(ram):
-        from .lunar_jetman import _shape
+        from .shapes import _shape
         data = bytearray(16384)
         for address, count, first in ((0xb0aa, 40, 0), (0xba2f, 4, 40), (0xca8f, 4, 44)):
             for index in range(count):
@@ -322,7 +322,7 @@ class AttributePatch:
         A completed descent toggles the one-row delta at home. Its parity
         survives into the next ascent until the room is redrawn.
         """
-        from .lunar_jetman import _shape
+        from .shapes import _shape
         banks = {}
         for base, first_bank in ((0xc496, 20), (0xc476, 21)):
             data = bytearray(16384)
@@ -450,7 +450,7 @@ def package(game, screen_path, output):
 def build(game, nex, screen=None):
     """The build as published: the patch, DivMMC automap off, then the loading screen (when given). -> (patch, tail)"""
     from . import z80tonex
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     patch = AttributePatch()
     _, tail_addr, tail, _ = z80tonex.convert(str(game), str(nex), patch=patch, quiet=True)
     Path(nex).write_bytes(z80tonex.automap_off(Path(nex).read_bytes()))

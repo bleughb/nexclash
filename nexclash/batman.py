@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from . import enginekit, hooklib, nextboot, rzx, simrun, z80tonex
 from .green_beret import PlainPatch
-from .jack_the_nipper import restored_boot_check
+from .enginekit import restored_boot_check
 
 
 SUPPORTED_STARTS = {
@@ -384,7 +384,7 @@ def collision_units(recording, work, trainers):
 
 def auto(a, z80, name, out, say):
     from . import batman_layer2, batman_replay, runchecks
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     source, out = Path(z80), Path(out)
     profile = load_profile()
     a.publisher = getattr(a, 'publisher', None) or 'Ocean, 1986'

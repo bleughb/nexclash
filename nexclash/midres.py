@@ -16,7 +16,8 @@ import copy
 import os
 
 from . import enginekit
-from .rainbow import NextState, _machine, _run, boot_check as _rb_boot_check, _BankMem
+from .nextmodel import NextState, _machine, _run, _BankMem
+from .rainbow import boot_check as _rb_boot_check
 
 PAGE_S = 26
 ALT_PAGE = 24

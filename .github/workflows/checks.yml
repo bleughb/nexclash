@@ -31,6 +31,8 @@ jobs:
         run: python tools/learncheck.py --selfcheck
       - name: stage_close self-check (the Stage log line)
         run: python tools/stage_close.py --selfcheck
+      - name: poolcheck (no game imports another game's module; shared code lives in the pool)
+        run: python tools/poolcheck.py
       - name: doccheck (references, budgets, technique cards, learncheck)
         run: python tools/doccheck.py
       - name: DMA functional checks (no game data; includes no-blitter and CPU fallback)

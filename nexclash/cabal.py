@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from . import enginekit, hooklib, z80tonex
-from .phantis import loading_nex
+from .enginekit import loading_nex
 from .pixel_ownership import EMPTY_ROW, OwnerPlane
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/cabal.json"

@@ -119,28 +119,7 @@ def graphic_lists(m):
     return figs, trucks
 
 
-def _shape(ink, Wd, Hd, outline=True):
-    """ink: set of (x, y) in a Wd x Hd box -> {(x, y): code} 1 ink, 2 enclosed paper, 3 outline."""
-    out = {p: 1 for p in ink}
-    ext = set()
-    todo = [(x, y) for x in range(Wd) for y in (0, Hd - 1)] + [(x, y) for y in range(Hd) for x in (0, Wd - 1)]
-    while todo:
-        p = todo.pop()
-        if p in ext or p in ink or not (0 <= p[0] < Wd and 0 <= p[1] < Hd):
-            continue
-        ext.add(p)
-        x, y = p
-        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
-    for x in range(Wd):
-        for y in range(Hd):
-            if (x, y) not in ink and (x, y) not in ext:
-                out[(x, y)] = 2
-    if outline and len(ink) >= 12:
-        solid = set(out)
-        for (x, y) in list(ext):
-            if any((x + dx, y + dy) in solid for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
-                out[(x, y)] = 3
-    return out
+from .shapes import _shape, patterns   # the shared pool
 
 
 def fig_image(m, p, outline=True):
@@ -175,17 +154,6 @@ def truck_image(m, p, outline=True):
     return out, W, H
 
 
-def patterns(img, cols, rows):
-    """{(x, y): nibble} -> 4-bit patterns, row-major tiles."""
-    out = bytearray()
-    for tr in range(rows):
-        for tc in range(cols):
-            for y in range(16):
-                for x in range(0, 16, 2):
-                    a = img.get((16 * tc + x, 16 * tr + y), 0)
-                    b = img.get((16 * tc + x + 1, 16 * tr + y), 0)
-                    out.append(a << 4 | b)
-    return bytes(out)
 
 
 def build_data(m, outline=True):

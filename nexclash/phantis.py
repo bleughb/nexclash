@@ -665,13 +665,7 @@ def _beside(z80, fname, md5):
     return path
 
 
-def loading_nex(nex, screen):
-    """A built .nex -> the same with the loading screen in the NEX file (header byte 10 = 2), as the published .nxc."""
-    if len(screen) != 6912 or nex[10] != 0:
-        raise ValueError('Expected a .nex without a screen and a 6,912-byte loading screen')
-    head = bytearray(nex[:512])
-    head[10] = 2
-    return bytes(head) + screen + nex[512:]
+from .enginekit import loading_nex   # the shared pool
 
 
 def _replay(z80, enh, rzx, stop, collect):

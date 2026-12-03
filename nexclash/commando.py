@@ -27,7 +27,8 @@ import json
 import os
 
 from . import enginekit
-from .rainbow import NextState, _machine, _run, boot_check as _rb_boot_check, mem64
+from .nextmodel import NextState, _machine, _run, mem64
+from .rainbow import boot_check as _rb_boot_check
 
 ALT_PAGE = 24
 PAGE_LO = 0x2000                            # alt ROM image 1 page we own (the game never executes ROM
@@ -1330,7 +1331,7 @@ LAST_WORLD = [None]
 
 
 def unit_tests(patch, states, neg=None, dtab=None, neg_depth=None, neg_restore=None, neg_iy=None):
-    from .rainbow import _BankMem
+    from .nextmodel import _BankMem
     from .build import rom48
     rom = rom48()
     rom_img = patch.rom_image()
@@ -1528,7 +1529,7 @@ def init_tests(patch, z80, neg=None, n=16, seed=1):
     outside the hook RAM written, hook RAM = the model's start state (except V_SP and the hook
     stack), sprites 0..4*NENT-1 hidden. neg: a broken patch whose result must be caught."""
     import random
-    from .rainbow import _BankMem
+    from .nextmodel import _BankMem
     from .build import rom48
     from . import z80tonex as zt
     zs = zt.Z80Snapshot(z80)

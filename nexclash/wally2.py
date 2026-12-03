@@ -616,7 +616,7 @@ class Model:
 # ------------------------------------------------------------------------ Next state + memory
 
 def _next_state(patch):
-    from .rainbow import NextState
+    from .nextmodel import NextState
 
     class NS(NextState):
         def video_line(self):           # moves on with every reading, so a pace wait ends after a few polls
@@ -653,7 +653,7 @@ def _pair(patch, get, regs, ns, stops, alt, speed=0):
     """Run original and patched code from one state (memory read through get(a)) until PC in stops.
     ns = the patched Next state (mutated); the patched run must end at CPU speed `speed` (the caller's 0, or 3 inside the
     pixel copy's window). Returns (so, o, sp, p, err)."""
-    from .rainbow import _machine, _run
+    from .nextmodel import _machine, _run
     Sim = _sim_class()
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
     err = []
@@ -708,7 +708,7 @@ def _pair(patch, get, regs, ns, stops, alt, speed=0):
                 s.ov[a] = v
     o, p = O(), P()
     ns.events = []
-    from .rainbow import NextState
+    from .nextmodel import NextState
     so = _machine(Sim, o, list(regs), NextState(patch), 'o')
     sp_ = _machine(Sim, p, list(regs), ns, 'p')
     if not (_run(so, stops, 400000) and _run(sp_, stops, 4000000)):
@@ -973,7 +973,7 @@ def unit_tests(patch, states, mem, neg=None):
     mirrored in place, plus a changed byte = passthrough), the plot list full, a joined pair, a
     commit of the pair; a broken patch must FAIL (negative control)."""
     from .build import rom48
-    from .rainbow import _BankMem
+    from .nextmodel import _BankMem
     rom = rom48()
     alt = _alt(patch)
     c = collections.Counter()

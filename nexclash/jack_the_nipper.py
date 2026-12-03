@@ -564,34 +564,7 @@ def store_form_problems(get, pcs):
     return out
 
 
-def restored_boot_check(path, z80, patch, nexload=False):
-    """Boot the .nex on through the tail's restore (restore_tail) to the snapshot's own PC, and compare every register
-    and RAM 0x4000-0xFFFF, the tail's bytes too, with the snapshot (its sites patched). nextboot.check stops at the
-    restore's entry and leaves the tail out. -> problems"""
-    import copy
-    from . import z80tonex as zt, nextboot
-    s = zt.Z80Snapshot(z80)
-    p = copy.deepcopy(patch)
-    p.apply(s)
-    pc0 = getattr(p, 'original_pc', s.pc)
-    try:
-        st = nextboot.boot(path, pc0, nexload=nexload, sysrom=nextboot.system_rom3()[0])
-    except (ValueError, RuntimeError) as e:
-        return [('boot never reached the game start', '%04X' % pc0, str(e)[:120])]
-    R, mem = st['R'], st['mem']
-    w = lambda h, l: R[h] * 256 + R[l]
-    got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11),
-           "BC'": w(18, 19), "DE'": w(20, 21), "HL'": w(22, 23), "AF'": w(16, 17), 'SP': R[12], 'I': R[14],
-           'IM': R[27], 'IFF': R[26]}
-    exp = {'BC': s.bc, 'DE': s.de, 'HL': s.hl, 'AF': s.a * 256 + s.f, 'IX': s.ix, 'IY': s.iy,
-           "BC'": s.bc_, "DE'": s.de_, "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i,
-           'IM': s.im, 'IFF': s.iff1}
-    bad = [('register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-    ram = s.banks[5] + s.banks[2] + s.banks[0]
-    diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000]]
-    if diffs:
-        bad.append(('RAM at the game start differs (the tail too)', len(diffs), ['%04X' % a for a in diffs[:6]]))
-    return bad
+from .enginekit import restored_boot_check   # the shared pool
 
 
 RUN_ON = 400000             # dead_after: at most this many (Jack's own draw, the last of a frame: up to ~185,000)

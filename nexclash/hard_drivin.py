@@ -845,13 +845,7 @@ def find_screen(z80):
     return data
 
 
-def with_screen(src, dst, screen):
-    """dst = the .nex src with the loading screen in the file (header byte 10 = 2: a ULA screen after the header)."""
-    raw = bytearray(Path(src).read_bytes())
-    if raw[10] != 0 or len(screen) != 6912:
-        raise ValueError("Hard Drivin': expected a .nex without a screen and a 6,912-byte loading screen")
-    raw[10] = 2
-    Path(dst).write_bytes(bytes(raw[:512]) + screen + bytes(raw[512:]))
+from .enginekit import with_screen   # the shared pool
 
 
 # ================================================================== route 2a: steps (games/hard_drivin.md "Route 2")

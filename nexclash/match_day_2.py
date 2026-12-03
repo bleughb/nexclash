@@ -1257,7 +1257,7 @@ def negative_patches(patch):
     see_through.at = dict(patch.at, patterns=bytes((0 if b >> 4 == 2 else b & 0xF0) | (0 if b & 15 == 2 else b & 15)
                                                    for b in patch.at['patterns']))
     see_through._banks()
-    from .matchday import enclosed_mask
+    from .shapes import enclosed_mask
     old = atlas(patch.src, enclosed_mask)   # 1.0's fill: only the paper a player encloses
     if old['recs'] != patch.at['recs']:
         raise ValueError('the 1.0 fill numbers the patterns differently: no like-for-like control')

@@ -1565,7 +1565,7 @@ def loading_screen(tape):
 
 
 def loading_output(src, screen):
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     from .nextboot import load_nex
     dst = src.with_stem(src.stem + '_loading')
     with_screen(src, dst, screen)

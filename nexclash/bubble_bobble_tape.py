@@ -297,7 +297,7 @@ def loader_check(nex, loaded_z80, limit=80_000_000):
         for b in range(8):
             if b == FBANK:
                 continue
-            from .seymour import st_page
+            from .nextmodel import st_page
             cur = bytes(st_page(st, 2 * b)) + bytes(st_page(st, 2 * b + 1))
             base = {5: 0x4000, 2: 0x8000}.get(b, 0xC000)
             d = [i for i in range(16384) if cur[i] != exp[b][i]

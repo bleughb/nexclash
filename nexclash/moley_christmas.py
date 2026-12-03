@@ -186,7 +186,7 @@ def build(z80, out, name, say):
     say('Patterns  : %d preloaded patterns match, 128 dirty slots hidden' % len(patch.patterns))
     screen = Path(z80).with_name('moley_loading.scr')
     if screen.exists():
-        from .booty import loading_nex
+        from .enginekit import loading_nex
         scr = screen.read_bytes()
         if hashlib.md5(scr).hexdigest() != 'b4b6127c7c6a9bdf8a57ad81ff5d686d':
             raise ValueError('Unexpected tape loading screen')

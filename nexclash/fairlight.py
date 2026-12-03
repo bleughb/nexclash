@@ -415,7 +415,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
       jump into a changed instruction;
     - every composer entry (0xE3E4 / 0xE3F3) comes from a mode site (no unhooked caller).
     -> (Counter, examples[, states]); failure keys end in '!'."""
-    from .martianoids import trace
+    from .replaytrace import trace
     c = Counter()
     examples = defaultdict(list)
     states = []
