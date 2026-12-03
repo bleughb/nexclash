@@ -881,7 +881,7 @@ def auto(a, z80, name, out, say):
         raise ValueError("Default differs from published 1.0")
     enhanced = Path(out) / (name + "_enhanced.nex")
     from . import coloursheet, recolour as rc
-    colour_file = rc.build_colours_path(_profile_path().with_name("road_runner_colours.json"))
+    colour_file = rc.build_colours_path(Path(__file__).resolve().parents[1] / "docs/profiles/road_runner_colours.json")
     patch = build(z80, enhanced, coloursheet.load(colour_file))
     say("Plain     : " + plain.name)
     say("Sprites   : " + sprites.name)
