@@ -6,7 +6,7 @@ Enhanced colours: Anthony Lycett (Spec256).
 import hashlib
 import json
 from pathlib import Path
-from . import z80tonex as Z, hooklib
+from . import enginekit, z80tonex as Z, hooklib
 
 SOURCE_MD5 = '757bbabf443a643cbe376ebfb11baa79'
 CMP = hooklib.CMP_R
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/head_over_heels.json').read_text())
+    return enginekit.load_profile('head_over_heels')
 
 
 def is_head_over_heels(snap):

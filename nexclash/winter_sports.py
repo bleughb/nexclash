@@ -23,7 +23,7 @@ import os
 import sys
 from collections import Counter
 
-from . import tapeset
+from . import enginekit, tapeset
 from . import winter_sports_dh as dh
 from . import winter_sports_bobsled as bobsled
 from . import winter_sports_ice_hockey as ice_hockey
@@ -53,12 +53,8 @@ BANK_PLAN = {0: (28, 29, 30), 1: (31, 32, 33), 2: (34, 35, 36), 3: (37, 38, 39),
 DISABLE = 0x6D10                               # the loader hook's `CALL DISABLE` routine (every plugin's display-off code), up to 0x6EFF
 
 
-def _profile_path():
-    return os.path.join(ROOT, 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('winter_sports')
 
 
 def is_winter_sports(snap):

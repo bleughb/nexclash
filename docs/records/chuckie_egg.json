@@ -78,43 +78,47 @@
   "deps": {
    "asm/chuckie_hooks.asm": "5fed61c8f674f78b",
    "docs/profiles/chuckie_egg.json": "8cfb95560319426a",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/chuckie.py": "6fd6788ea9e54985",
+   "nexclash/chuckie.py": "f2ddcfafb30684b8",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "2e0e68662adc2973",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "ee47cfd1494baa61",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
-  "date": "2026-11-29"
+  "date": "2026-12-03"
  },
  "verified": {
   "deps": {
    "asm/chuckie_hooks.asm": "5fed61c8f674f78b",
    "docs/profiles/chuckie_egg.json": "8cfb95560319426a",
-   "nexclash.py": "2ac99cf4fa2917e5",
+   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/chuckie.py": "6fd6788ea9e54985",
+   "nexclash/chuckie.py": "f2ddcfafb30684b8",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "b24e01a406607173",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "ee47cfd1494baa61",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "sinclair"
   },
-  "date": "2026-11-29"
+  "date": "2026-12-01"
  },
  "canary": 1
 }

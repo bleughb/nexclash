@@ -5,8 +5,7 @@ each pass's plots; figures' ink goes on a double-buffered Layer 2 in plot order.
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/comando_quatro.json'
@@ -37,7 +36,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('comando_quatro')
 
 
 def is_comando_quatro(snap):

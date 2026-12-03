@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 
+from . import enginekit
 from .hooklib import CMP as _CMP
 from .dizzy6 import _rw_simulator
 
@@ -145,13 +146,8 @@ def bank_of(level, gfx):
     return COLTAB.get((level, s), DEFBANK)
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    with open(_profile_path()) as f:
-        return json.load(f)
+    return enginekit.load_profile('rick_dangerous_2')
 
 
 def is_rick_dangerous_2(snap):

@@ -38,6 +38,8 @@ This module: facts, the colour-sheet capture (PLAYBOOK 3b), the preview. CLI:
 import collections
 import os
 
+from . import enginekit
+
 GFX = 0x7800                               # 8x8 graphics table
 PLOT = 0x9712                              # figure XOR plotter
 PLOT_W1, PLOT_W2 = 0x975B, 0x9761          # its screen writes
@@ -419,12 +421,8 @@ def tile_table(prof):
     return bytes(t)
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'lode_runner_v3.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('lode_runner_v3')
 
 
 ROM_ORG = 0x386E          # alt ROM image 1: the start-up register block (keypad code of ROM 1, never run here)
@@ -452,13 +450,9 @@ def is_loderunner_v3(snap):
     if os.environ.get('NEXCLASH_REWORK') != REWORK:
         return False
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '128K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '128K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def map_entry(cmap, key, g):

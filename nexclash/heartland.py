@@ -12,7 +12,7 @@ import hashlib
 import json
 import os
 
-from . import hooklib
+from . import enginekit, hooklib
 
 ROM_ORG = 0x386E
 ALT_PAGE, WORK = 24, 26               # ALT_PAGE: also the RAM copy the hooks map at slot 1 (the bodies from 0x2000)
@@ -187,15 +187,8 @@ def colour_tables(mem, cmap):
 
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'heartland.json'), os.path.join(_HERE, 'heartland.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('heartland.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('heartland')
 
 
 def is_heartland(snap):

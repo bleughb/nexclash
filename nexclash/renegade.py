@@ -19,8 +19,9 @@ Game facts (analysis of the reference snapshot and Dean's RZX):
   extras of 59404).
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ENTRY = 40576                    # USR target of the loader
 LOADER_PC = 7997                 # ROM PAUSE in the loader snapshot
@@ -402,16 +403,8 @@ RUNTIME = (0x000, 0xC80)         # the run-time part of H (vars, log, cache, fre
 CLIP = (0, 255, 8, 135)          # sprite clip window (ULA coordinates): screen rows 1-16
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'target_renegade.json'),
-              os.path.join(_HERE, 'target_renegade.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('target_renegade.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('target_renegade')
 
 
 def nib_tables():

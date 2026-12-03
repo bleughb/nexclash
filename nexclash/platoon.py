@@ -14,11 +14,10 @@ default map (docs/profiles/platoon_colours.json), the Enhanced colour set the pa
 """
 
 import hashlib
-import json
 import os
 from pathlib import Path
 
-from . import z80tonex
+from . import enginekit, z80tonex
 from .hooklib import CMP_R
 
 CMP = CMP_R
@@ -160,7 +159,7 @@ INTERIORS = tuple((ov, a + 1, a + 2) for ov, a, _, _ in SITES)
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('platoon')
 
 
 def _section_slots(snap):

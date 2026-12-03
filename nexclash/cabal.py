@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from . import hooklib, z80tonex
+from . import enginekit, hooklib, z80tonex
 from .phantis import loading_nex
 from .pixel_ownership import EMPTY_ROW, OwnerPlane
 
@@ -224,7 +224,7 @@ def rom_page(hooks):
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('cabal')
 
 
 def is_cabal(snap):

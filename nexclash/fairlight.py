@@ -19,7 +19,7 @@ import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import hooklib
+from . import enginekit, hooklib
 
 PUBLISHER = 'The Edge, 1985'
 CMP = tuple(hooklib.CMP_R)              # every register, R included
@@ -79,15 +79,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _CACHE = {}
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'fairlight.json'), os.path.join(_HERE, 'fairlight.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('fairlight.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('fairlight')
 
 
 def _sig():

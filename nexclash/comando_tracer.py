@@ -1,11 +1,10 @@
 """Comando Tracer (Dinamic, 1989). Hardware sprites and the original trainer diagnostic."""
 import argparse
 import hashlib
-import json
 from pathlib import Path
 import tempfile
 
-from . import nextboot, nxc, z80tonex
+from . import enginekit, nextboot, nxc, z80tonex
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/comando_tracer.json'
 # Address, original byte, enabled byte. The store at D788 has an FD prefix.
@@ -20,7 +19,7 @@ TRAINERS = {
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('comando_tracer')
 
 
 def is_comando_tracer(snap):

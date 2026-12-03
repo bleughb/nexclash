@@ -2,12 +2,11 @@
 the original shows them; the patch accepts the TOSEC dumps. See games/kosmos.md."""
 import argparse
 from hashlib import md5
-import json
 from pathlib import Path
 import re
 import zlib
 
-from . import nextboot, nxc, z80tonex
+from . import enginekit, nextboot, nxc, z80tonex
 from .build import rom48
 from .comando_quatro import loading_nex
 
@@ -62,8 +61,7 @@ UNPACK = bytes.fromhex('2124f111ffffe501b35fb7ed42e1c87efeb72804eda818ee2b46cb78
 
 
 def load_profile():
-    path = Path(__file__).resolve().parents[1] / 'docs/profiles/kosmos.json'
-    return json.loads(path.read_text())
+    return enginekit.load_profile('kosmos')
 
 
 class Patch:

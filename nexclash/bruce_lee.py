@@ -4,7 +4,7 @@ The original plotter can retain its calculations while omitting its four display
 import os,tempfile,hashlib,json
 from pathlib import Path
 from collections import Counter
-from . import z80tonex as zt,hooklib
+from . import enginekit, z80tonex as zt,hooklib
 CMP=hooklib.CMP_R
 SOURCE_MD5='6e088cc665d1cdbcd32effa061ad6e8e'
 COLOUR_MD5='eba01279d6c7bf307a28b25782aa2083'
@@ -93,7 +93,7 @@ def import_painting(folder,memory,raw,scenery,palette,palette_source):
     return pages,bytes(tiles),palette,dict(changes)
 
 def load_profile():
-    return json.loads((Path(__file__).resolve().parents[1]/'docs/profiles/bruce_lee.json').read_text())
+    return enginekit.load_profile('bruce_lee')
 
 def is_bruce_lee(snap):
     if getattr(snap,'is128',False)or getattr(snap,'machine','48K')!='48K':return False

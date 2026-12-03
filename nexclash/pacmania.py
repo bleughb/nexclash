@@ -16,8 +16,9 @@ stateless commit at the end of the blit sets one hardware sprite per record of t
 import collections
 import copy
 import hashlib
-import json
 import os
+
+from . import enginekit
 
 RECORD = 'pac_mania'
 ROM_ORG = 0x386E
@@ -57,23 +58,15 @@ from .hooklib import CMP_R as CMP   # every register, R included; not T / MEMPTR
 HOOKS = ('e_b1', 'e_b2', 'e_b3', 'e_b4', 'e_hide', 'c1', 'c2', 'c3', 'c4')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('pac_mania')
 
 
 def is_pacmania(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '128K')
     except FileNotFoundError:
         return False
-    if snap.machine != '128K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours():

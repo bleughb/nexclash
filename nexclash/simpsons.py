@@ -13,7 +13,7 @@ import json
 import os
 import re
 
-from . import hooklib
+from . import enginekit, hooklib
 
 ROM_ORG = 0x2000
 ALT_PAGE, WORK, CPAGE = 24, 26, 28
@@ -202,15 +202,8 @@ def colour_tables(cmap, level):
     return pages, pal
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'simpsons.json'), os.path.join(_HERE, 'simpsons.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('simpsons.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('simpsons')
 
 
 def find_sites(mem):

@@ -651,7 +651,8 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-    "sprites": "d5096a93c4052f2737bcc535af48209d"
+    "sprites": "d5096a93c4052f2737bcc535af48209d",
+    "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
    },
    "proof": "differential",
    "variants": [
@@ -663,7 +664,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-      "sprites": "d5096a93c4052f2737bcc535af48209d"
+      "sprites": "d5096a93c4052f2737bcc535af48209d",
+      "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
      }
     }
    ]
@@ -1051,7 +1053,8 @@
    "doc": "dynamite_dan_2.md",
    "nex": {
     "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-    "sprites": "970de29cb522cc0f003d2002f24ef766"
+    "sprites": "970de29cb522cc0f003d2002f24ef766",
+    "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
    },
    "proof": "differential",
    "variants": [
@@ -1063,7 +1066,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
-      "sprites": "970de29cb522cc0f003d2002f24ef766"
+      "sprites": "970de29cb522cc0f003d2002f24ef766",
+      "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
      }
     }
    ]
@@ -1451,7 +1455,9 @@
     "sprites": "f9ee0661576e11216db9598d3d591bf4",
     "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
     "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
-    "enhanced_loading": "75b25faf2d651d2177f7effd21496354"
+    "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
+    "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
+    "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
    },
    "proof": "differential",
    "variants": [
@@ -1466,7 +1472,9 @@
       "sprites": "f9ee0661576e11216db9598d3d591bf4",
       "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
       "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
-      "enhanced_loading": "75b25faf2d651d2177f7effd21496354"
+      "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
+      "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
+      "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
      }
     }
    ]
@@ -2981,6 +2989,28 @@
     }
    ]
   },
+  "f983205b12d6617b068a227ce7800ad4": {
+   "game": "RoboCop (Ocean, 1988, 128K)",
+   "doc": "robocop.md",
+   "nex": {
+    "plain": "a7e85f6c3177e29c47ea365921253c72",
+    "sprites": "4e7d622ef6a68f51803ac258e8142534"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "robocop",
+     "game": "RoboCop (Ocean, 1988, 128K)",
+     "doc": "robocop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a7e85f6c3177e29c47ea365921253c72",
+      "sprites": "4e7d622ef6a68f51803ac258e8142534"
+     }
+    }
+   ]
+  },
   "4b6c490438881cb23d0993d4b32788a2": {
    "game": "Ruff and Reddy in the Space Adventure",
    "doc": "ruff_and_reddy.md",
@@ -3347,6 +3377,30 @@
     }
    ]
   },
+  "5f5282b69eb0631f72ba884b63333c97": {
+   "game": "Stormlord",
+   "doc": "stormlord.md",
+   "nex": {
+    "plain": "79362f1033198b8d4b764ed703afb0b6",
+    "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
+    "enhanced": "be037dac21c8034aaaf751d0630a1436"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "stormlord",
+     "game": "Stormlord",
+     "doc": "stormlord.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "79362f1033198b8d4b764ed703afb0b6",
+      "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
+      "enhanced": "be037dac21c8034aaaf751d0630a1436"
+     }
+    }
+   ]
+  },
   "4043b03c0cd83a6efc95f597393f4873": {
    "game": "Super Tank Simulator",
    "doc": "super_tank_simulator.md",
@@ -3578,6 +3632,28 @@
      "nex": {
       "plain": "8b57d05dd0dff7c43d5f461076957237",
       "sprites": "e45d07f5650fc6b718092e611cd5d9e7"
+     }
+    }
+   ]
+  },
+  "cf5a252f523474c8b620ede1ed804209": {
+   "game": "Uridium",
+   "doc": "uridium.md",
+   "nex": {
+    "plain": "1727abb8be312d04f73b874f4a01630d",
+    "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "uridium",
+     "game": "Uridium",
+     "doc": "uridium.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1727abb8be312d04f73b874f4a01630d",
+      "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
      }
     }
    ]

@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'knight_tyme'
 SIG = (0xAD54, bytes.fromhex('cdbbac'))
 SIG2 = (0x8F84, bytes.fromhex('fdcb41ce0832acb2'))
@@ -68,12 +70,8 @@ def is_knight_tyme(snap):
     return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('knight_tyme')
 
 
 def load_colours(path=COLOURS):

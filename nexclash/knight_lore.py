@@ -13,13 +13,14 @@ set needs the private ASSETS, so it is built with the command above.
 """
 import json, sys
 from pathlib import Path
+from . import enginekit
 from .build import rom48
 
 ROOT = Path(__file__).resolve().parents[1]
 from .hooklib import CMP_R as CMP     # the pilot's replay compared every register, R included
 
 def load_profile():
-    return json.loads((ROOT/'docs/profiles/knight_lore.json').read_text())
+    return enginekit.load_profile('knight_lore')
 
 
 def is_knight_lore(snap):

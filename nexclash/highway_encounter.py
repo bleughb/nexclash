@@ -9,7 +9,7 @@ import json
 import os
 import tempfile
 from collections import Counter
-from . import hooklib, z80tonex as zt
+from . import enginekit, hooklib, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_MD5 = 'ecfe7da10ba9aa395ae54c44301be1af'
@@ -86,7 +86,7 @@ COLOUR_SITES = {0x9933:(bytes.fromhex('69603e18'),'c_9933',0x9937),
 INTERIORS = tuple(a+k for a,(old,_,_) in SITES.items() for k in range(1,len(old)))
 
 def load_profile():
-    return json.loads((ROOT/'docs/profiles/highway_encounter.json').read_text())
+    return enginekit.load_profile('highway_encounter')
 
 def is_highway_encounter(snap):
     if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':

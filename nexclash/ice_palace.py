@@ -17,9 +17,8 @@ from collections import Counter
 from functools import lru_cache
 import copy
 import hashlib
-import json
 import os
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
 from . import hooklib, simpool
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +42,7 @@ DECISIONS = {'figures': 'player, enemies, projectiles: sprites in their original
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('ice_palace')
 
 
 def _peek(snap):

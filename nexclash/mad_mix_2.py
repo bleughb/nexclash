@@ -7,7 +7,7 @@ same T states, same R; A is reloaded before anything reads it. No hooks, no Laye
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/mad_mix_2.json'
@@ -27,7 +27,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('mad_mix_2')
 
 
 def is_mad_mix_2(snap):

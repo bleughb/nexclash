@@ -5,8 +5,7 @@ original picture. The build owns the ROM (Sinclair's 48K ROM as the whole alt RO
 NextZXOS. No hook, no site, not one game byte changes. See games/jillys_farm.md.
 """
 from pathlib import Path
-import json
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/jillys_farm.json'
@@ -25,7 +24,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('jillys_farm')
 
 
 def is_jillys(snap):
