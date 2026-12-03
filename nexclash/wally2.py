@@ -29,9 +29,8 @@ snapshot is laid out. Private inputs beside the snapshot, game data, never in th
 the tape's loading screen (loading_nex, bank 29); ENH_COLOURS + ENH_PALETTE build the Enhanced set (the
 same canvas code with that colour map, and that Layer 2 palette) as <name>_sprites_enhanced.nex.
 """
-from . import l2pal
+from . import enginekit, l2pal
 import collections
-import json
 import os
 
 A_PLOT, B_PLOT, C_PLOT, PAINT, COPY, COMMIT, MIRROR = 45286, 43168, 43069, 61329, 47611, 47637, 61511
@@ -83,12 +82,8 @@ NOTE = ("Everyone's a Wally (updated) figure colours (python -m nexclash.wally2 
         "(, transparent mask)]")
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'everyones_a_wally_updated.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('everyones_a_wally_updated')
 
 
 def cidx(c, bright):

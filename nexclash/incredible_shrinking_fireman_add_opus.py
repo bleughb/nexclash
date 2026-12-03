@@ -36,6 +36,8 @@ import collections
 import json
 import os
 
+from . import enginekit
+
 PALETTE = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
 BLACK = 8                                   # index 0 is transparent: black figures use 8
 PLOT, OBJ, NEWF, GBASE, ATTRMAP = 0xB950, 0xBCF7, 0xBCF6, 0xBD42, 0xBD44
@@ -318,23 +320,15 @@ DECISIONS = {'engine': 'incredible_shrinking_fireman_add_opus',
                         'docs/profiles/%s_colours.json when present' % RECORD}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('incredible_shrinking_fireman-add-OPUS')
 
 
 def is_incredible_shrinking_fireman_add_opus(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def cmap_index(key):

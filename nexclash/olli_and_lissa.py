@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 
-from . import hooklib
+from . import enginekit, hooklib
 
 ROM_ORG = 0x2800
 ALT_PAGE, WORK, CPAGE = 24, 26, 28
@@ -36,15 +36,8 @@ WHITE, BLACK = 0x1FF, 0x000
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'olli_and_lissa.json'), os.path.join(_HERE, 'olli_and_lissa.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('olli_and_lissa.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('olli_and_lissa')
 
 
 def play_view(snap):

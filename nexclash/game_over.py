@@ -5,8 +5,8 @@ figures' ink goes on a double-buffered Layer 2 in plot order. See asm/game_over_
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import hashlib, json
-from . import hooklib, simpool, z80tonex as zt
+import hashlib
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/game_over.json'
@@ -51,7 +51,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('game_over')
 
 
 def is_game_over(snap):

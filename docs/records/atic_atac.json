@@ -368,5 +368,39 @@
    "scope": "untested on a Next",
    "evidence": "STATUS.md"
   }
- ]
+ ],
+ "checked": {
+  "deps": {
+   "asm/atic_atac_hooks.asm": "fb79607bd6b55798",
+   "asm/atic_atac_v13_hooks.asm": "e22652cf85ce595b",
+   "asm/atic_atac_v13_qaop.asm": "5d4aceafbc3d7e84",
+   "asm/atic_atac_v14_hooks.asm": "bf19c349b2e604cb",
+   "asm/atic_atac_v14_qaop.asm": "50aa18417f1213b8",
+   "docs/profiles/atic_atac.json": "7805eca61f1a6618",
+   "docs/profiles/atic_atac_v13.json": "369c4ca0c2cbfbe8",
+   "docs/profiles/atic_atac_v13_qaop.json": "98eb02e07518c3bf",
+   "docs/profiles/atic_atac_v14.json": "4a918ec8297ba68a",
+   "docs/profiles/atic_atac_v14_qaop.json": "85befd281f9be5f0",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/atic_atac.py": "bfdfa517b76c6730",
+   "nexclash/atic_atac_v13.py": "7444d164717ee291",
+   "nexclash/atic_atac_v14.py": "eef803e160ec8945",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "2e0e68662adc2973",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "recipe": "8e3140cf5e4811c1",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-03"
+ }
 }

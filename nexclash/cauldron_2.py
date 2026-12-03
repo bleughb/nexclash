@@ -10,8 +10,9 @@ The collision code reads screen pixels (0xD6A2, 0xD753) and, through 0xDFEE, att
 0xE1D0): every pixel write stays; 0xDFEE returns the screen's attribute XOR the delta, i.e. the original's.
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # alt ROM image (bank 12)
@@ -84,12 +85,8 @@ KINDS = [
 ]
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('cauldron_2')
 
 
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_colours.json')
@@ -107,13 +104,9 @@ def load_colours(path=None):
 
 def is_cauldron_2(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------

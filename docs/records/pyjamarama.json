@@ -610,7 +610,8 @@
    "skoolkit": "10.1",
    "pillow": "13.0.0",
    "recipe": "08a263811abf9d62",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "nexclash/enginekit.py": "bf7b283664f5d81c"
   },
   "date": "2026-12-01"
  },

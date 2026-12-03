@@ -13,9 +13,9 @@ Everything else stays on the ULA.
 """
 import collections
 import copy
-import json
 import os
 
+from . import enginekit
 from .rainbow import NextState, _machine, _run, boot_check as _rb_boot_check, _BankMem
 
 PAGE_S = 26
@@ -75,16 +75,8 @@ CMP = list(range(0, 15)) + list(range(16, 25)) + [26, 27, 28]   # all but R, T, 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'midnight_resistance.json'),
-              os.path.join(_HERE, 'midnight_resistance.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('midnight_resistance.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('midnight_resistance')
 
 
 def cidx(c, bright):

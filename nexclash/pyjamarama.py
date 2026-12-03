@@ -11,6 +11,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 PAGE = 24                   # hook page at MMU slot 1 (bank 12, first half)
 PAT_PAGE = 26               # patterns: pages 26-29 (banks 13, 14), mapped at slot 3 only during an upload
 HOME3 = 11
@@ -52,23 +54,15 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'pyjamarama_colours.json')
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'pyjamarama.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('pyjamarama')
 
 
 def is_pyjamarama(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

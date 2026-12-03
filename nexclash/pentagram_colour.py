@@ -1,10 +1,11 @@
 """Pentagram owner-colour compiler. Graphics are read from the caller's original game."""
 from pathlib import Path
 import json,hashlib
-from . import coloursheet as CS,recolour as RC
+from . import enginekit, coloursheet as CS,recolour as RC
 ROOT=Path(__file__).resolve().parents[1]
 COLOURS=ROOT/'docs/profiles/pentagram_colours.json'
-def art_profile():return json.loads((ROOT/'docs/profiles/pentagram_art.json').read_text())
+def art_profile():
+    return enginekit.load_profile('pentagram_art')
 def load_colours(path=None):return CS.load(str(path or RC.build_colours_path(str(COLOURS))))
 def canonical_memory(peek):
  m=bytearray(peek(a)for a in range(65536));seen=set()

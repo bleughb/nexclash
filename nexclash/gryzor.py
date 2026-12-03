@@ -21,6 +21,8 @@ import os
 from pathlib import Path
 import zlib
 
+from . import enginekit
+
 PAGE = 24                   # hook page, mapped at MMU slot 1 inside a hook (bank 12, first half)
 STATE_PAGES = (10, 11)      # slots 2 + 3, the screen and low RAM
 PLANE = 26                  # first colour plane page (bank 13)
@@ -67,18 +69,14 @@ def _profile_path():
 
 
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('gryzor')
 
 
 def is_gryzor(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

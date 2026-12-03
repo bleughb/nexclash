@@ -21,13 +21,12 @@ published bytes do; the default never reads the art pages (Enhanced off).
 soak and real-loader proofs are the pilot run's (games/chase_hq.md "Evidence"); there is no RZX verifier here yet.
 """
 import hashlib
-import json
 import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import hooklib
+from . import enginekit, hooklib
 from . import z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,12 +45,8 @@ BASE_TOP = 45
 PUBLISHER = 'Ocean, 1989'
 
 
-def _profile_path(name='chase_hq'):
-    return PROFILES / (name + '.json')
-
-
 def load_profile(name='chase_hq'):
-    return json.loads(_profile_path(name).read_text())
+    return enginekit.load_profile(name)
 
 
 def is_chase_hq(snap):

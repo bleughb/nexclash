@@ -16,6 +16,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'match_day_2'
 ROM_ORG = 0x3A08                # after the IM 2 vector bytes 0x39FF-0x3A00 (I = 0x39, kept FF FF)
 ALT_PAGE = 24                   # the alt ROM image's source page (bank 12)
@@ -49,12 +51,8 @@ CMP = list(range(0, 24)) + [26, 27]             # hooklib.CMP_R: every register 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('match_day_2')
 
 
 def is_match_day_2(snap):

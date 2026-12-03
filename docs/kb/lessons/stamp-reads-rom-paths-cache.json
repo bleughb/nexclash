@@ -9,6 +9,18 @@
    "text": "Stormlord: the first stamp run verified OK but failed 'read files the record does not declare' on two ~/.cache/nexclash/rom_paths/*.json files left by auto; the cache off, it stamped.",
    "quote": "replay cache in ~/.cache/nexclash/rom_paths, left by an earlier auto; NEXCLASH_ROM_PATHS_CACHE=off stamps it.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/uridium.md",
+   "text": "its input audit on ~/.cache/nexclash/rom_paths entries the first stamp had written",
+   "quote": "its input audit on ~/.cache/nexclash/rom_paths entries the first stamp had written",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/cobra.md",
+   "text": "Cobra 2026-12-02: the re-stamp after merging main read the replay cache the first stamping run left and failed the input audit; NEXCLASH_ROM_PATHS_CACHE=off stamped it.",
+   "quote": "the second stamping run read the",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

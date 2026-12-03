@@ -5,8 +5,7 @@ own white. See asm/page_pharaoh_hooks.asm.
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/page_pharaoh.json'
@@ -29,7 +28,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('page_pharaoh')
 
 
 def is_page(snap):

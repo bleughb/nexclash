@@ -6,8 +6,7 @@ kept by the graphic's own address; the set's value FF (use the attribute) is tra
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/booty.json'
@@ -43,7 +42,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('booty')
 
 
 def is_booty(snap):

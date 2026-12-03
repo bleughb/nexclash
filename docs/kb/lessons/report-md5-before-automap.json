@@ -1,0 +1,27 @@
+{
+ "id": "lesson.report-md5-before-automap",
+ "kind": "pitfall",
+ "claim": "auto's report prints each .nex's MD5 before nexclash.py finish_outputs turns DivMMC automap off, so the files and the record's outputs differ from the report; an output built from another inside auto can start from the unfinished file.",
+ "limit": "Shown on one game's derived output (Cobra's Enhanced set over its sprite build); automap_off is idempotent and changes only the entry bank's window and the header PC.",
+ "evidence": [
+  {
+   "game": "games/cobra.md",
+   "text": "Report: Sprites 82b05daf, file d5096a93. Enhanced built inside auto from the unfinished sprite build, then finished, equals the one built from the finished file: f3c447f2 both ways.",
+   "quote": "auto's report gives each .nex's MD5 before",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "next_check": "selftest could print the finished file's MD5 beside the report's when they differ.",
+ "words": [
+  "report",
+  "MD5",
+  "automap",
+  "finish_outputs",
+  "derived output",
+  "Enhanced"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

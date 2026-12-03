@@ -11,7 +11,7 @@ original loading screen is added to the .nex, as in the published release.
 
 `nexclash.py auto` (nexclash/engines.py: is_alien_8) builds GAME.nex (default) and GAME_enhanced.nex and boots both.
 """
-from . import l2pal
+from . import enginekit, l2pal
 import hashlib, json, sys
 from collections import deque, Counter
 from pathlib import Path
@@ -45,7 +45,7 @@ ENTRY = 0x3940
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/alien_8.json').read_text())
+    return enginekit.load_profile('alien_8')
 
 
 def is_alien_8(snap):

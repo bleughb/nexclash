@@ -10,6 +10,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE, ALT_BANK = 24, 12
 PAT_PAGE0 = 26
@@ -55,15 +57,8 @@ LOAD_SCREEN = 'nodes_of_yesod_loading.scr'
 LOAD_MD5 = '3afc516842c5c51bc082ac7eb1847221'
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'nodes_of_yesod.json'), os.path.join(_HERE, 'nodes_of_yesod.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('nodes_of_yesod.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('nodes_of_yesod')
 
 
 def is_nodes_of_yesod(snap):

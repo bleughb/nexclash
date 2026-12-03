@@ -10,8 +10,9 @@ set-up and a new game hide them. The game never reads figure pixels or those col
 plotters' own XOR, a crumbling AND, an ink cycle), so its logic is the original's.
 """
 import collections
-import json
 import os
+
+from . import enginekit
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -44,23 +45,15 @@ PAINT_CALL, PAINT_RET = 46325, 46328          # CALL 46491 in the plotter: the p
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('monty_on_the_run')
 
 
 def is_monty_on_the_run(snap):
     try:
-        sg = load_profile()['signature']
+        return enginekit.signature_matches(snap, load_profile(), '48K')
     except FileNotFoundError:
         return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class MontyOnTheRunPatch:

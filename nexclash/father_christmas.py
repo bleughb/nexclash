@@ -5,8 +5,7 @@ goes on a double-buffered Layer 2 in bright white, its colour in the open. See a
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/father_christmas.json'
@@ -28,7 +27,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('father_christmas')
 
 
 def is_father_christmas(snap):

@@ -12,7 +12,7 @@ import hashlib
 import json
 import os
 import tempfile
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT/'docs/profiles/bubbler.json'
@@ -25,7 +25,7 @@ DECISIONS = {'figures': 'original ordered mask/ink pixels', 'scenery': 'original
              'enhanced': 'optional approved MatGubbins colours; default off'}
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('bubbler')
 
 def _peek(snap):
     banks = getattr(getattr(snap, 'memory', None), 'banks', None) or getattr(snap, 'banks', None)

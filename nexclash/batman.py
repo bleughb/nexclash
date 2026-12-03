@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import hooklib, nextboot, rzx, simrun, z80tonex
+from . import enginekit, hooklib, nextboot, rzx, simrun, z80tonex
 from .green_beret import PlainPatch
 from .jack_the_nipper import restored_boot_check
 
@@ -143,7 +143,7 @@ CMP = hooklib.CMP_R + [24]  # include the current PC at each RZX boundary
 
 
 def load_profile():
-    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles/batman.json').read_text())
+    return enginekit.load_profile('batman')
 
 
 def is_batman(snap):

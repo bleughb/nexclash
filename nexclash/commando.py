@@ -26,6 +26,7 @@ import collections
 import json
 import os
 
+from . import enginekit
 from .rainbow import NextState, _machine, _run, boot_check as _rb_boot_check, mem64
 
 ALT_PAGE = 24
@@ -79,7 +80,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('commando')
 
 
 def _derive_depth(snap):
