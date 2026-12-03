@@ -163,7 +163,7 @@
    "nexclash/tid_layer2.py": "ebf85b6b4464a656",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/winter_sports.py": "9ee5f84880dd4886",
+   "nexclash/winter_sports.py": "5541d32ea9359284",
    "nexclash/winter_sports_biathlon.py": "898fc817dd85e7d6",
    "nexclash/winter_sports_bobsled.py": "728d8790fa263733",
    "nexclash/winter_sports_common.py": "430d3c5f5a74afb2",
@@ -201,7 +201,7 @@
    "nexclash/dma.py": "933ce54809650306",
    "nexclash/dma_check.py": "00d9acf9992a2488",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/engines.py": "2e0e68662adc2973",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hookprofile.py": "cac1335153f15daa",
@@ -231,7 +231,7 @@
    "nexclash/tid_layer2.py": "ebf85b6b4464a656",
    "nexclash/userflow.py": "540531aa6a56ef80",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/winter_sports.py": "9ee5f84880dd4886",
+   "nexclash/winter_sports.py": "5541d32ea9359284",
    "nexclash/winter_sports_biathlon.py": "898fc817dd85e7d6",
    "nexclash/winter_sports_bobsled.py": "728d8790fa263733",
    "nexclash/winter_sports_common.py": "430d3c5f5a74afb2",
@@ -248,6 +248,6 @@
    "recipe": "09f006e33ad62a62",
    "rom": "sinclair"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-03"
  }
 }
