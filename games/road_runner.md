@@ -83,6 +83,9 @@ The real OverSpec menu showed four trainers off and the colour fix on. The origi
 
 ## Lessons
 
+- [local: this engine's colour path] 1.1 was written before the engine-kit change and called a profile-path helper
+  that change removed; carried onto main, auto stopped at the Enhanced build until the colour file's path was named
+  directly. Rebuild a carried-over commit before stamping it.
 - [local: the Road Runner media have two distinct endings] Identical title and loading art occur on both releases. The scene-limit instruction and ending distinguish them.
 - [local: the capture branch uses this game's sound flags] Replacing the second decrement with NOP leaves the zero flag from the sound routine live at JR Z.
 
