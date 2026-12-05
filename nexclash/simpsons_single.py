@@ -189,17 +189,35 @@ def build(start, tape, out, package=False, proof=None):
             raise ValueError(f'{name} boot mismatch: {bad[:3]}')
         print(name, hashlib.md5(path.read_bytes()).hexdigest(), 'both boots passed', flush=True)
     if package:
-        summary = {}
-        patch, stats = nxc.make(tape, out / 'simpsons_sprites.nex', {'file': tape.name, 'title': TITLE},
-                         {'publisher': 'Ocean, 1991', 'version': '1.2', 'patch_by': 'Jon Attree',
-                          'colours_by': 'Jon Attree', 'build': 'simpsons_sprites',
-                          'build_screen': str(nxc.tape_blocks(raw, nxc.KIND_TAP)[5][0] + 1),
-                          'notes': 'All five levels load from memory, with no tape changes. Enhanced uses the sprite sheet the owner reviewed and edited.'},
-                         proof=proof, start=start, colours={'Enhanced': out / 'simpsons_enhanced.nex'},
-                         tape_banks=TAPE_BANKS, residual_max=10240, tape_summary=summary,
-                         trainer_blocks=[nxc.trn1('Infinite lives', [(3, LIVES[0][0] - 0xC000, 0)])])
-        (out / 'Simpsons 1.2.nxc').write_bytes(patch)
-        print('Ocean TAP', summary, stats, flush=True)
+        from . import nxcr
+        patch = tape_bytes(start, tape, out / 'simpsons_sprites.nex', out / 'simpsons_enhanced.nex', proof)
+        nxcr.publish(out / 'Simpsons 1.2.nxc', patch, [tape])
+
+
+def tape_bytes(start, tape, default, enhanced, proof=None):
+    raw = tape.read_bytes()
+    from . import nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    summary = {}
+    patch, stats = nxc.make(tape, default, {'file': tape.name, 'title': TITLE},
+                     {'publisher': 'Ocean, 1991', 'version': '1.2', 'patch_by': 'Jon Attree',
+                      'colours_by': 'Jon Attree', 'build': 'simpsons_sprites',
+                      'build_screen': str(nxc.tape_blocks(raw, nxc.KIND_TAP)[5][0] + 1),
+                      'notes': 'All five levels load from memory, with no tape changes. Enhanced uses the sprite sheet the owner reviewed and edited.'},
+                     proof=proof, start=start, colours={'Enhanced': enhanced},
+                     tape_banks=TAPE_BANKS, residual_max=10240, tape_summary=summary,
+                     trainer_blocks=[nxc.trn1('Infinite lives', [(3, LIVES[0][0] - 0xC000, 0)])])
+    print('Ocean TAP', summary, stats, flush=True)
+    return patch
+
+
+def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs=()):
+    tape = Path(a.tape[0])
+    destination = Path(out) / 'Simpsons 1.2.nxc'
+    destination.write_bytes(tape_bytes(Path(z80), tape, Path(spr), Path(colours['Enhanced'])))
+    a.nxcr_media = [tape]
+    say('NXC       : ' + destination.name)
+    return str(destination)
 
 
 def auto(a, z80, out, say):
@@ -207,8 +225,12 @@ def auto(a, z80, out, say):
     if len(a.tape) != 1:
         raise ValueError('expected one Ocean 128K tape')
     start, tape, folder = Path(z80), Path(a.tape[0]), Path(out)
-    build(start, tape, folder, package=not getattr(a, 'no_nxc', False))
-    a.no_nxc = True  # the tape package, when requested, was built above
+    build(start, tape, folder)
+    a.tape_packager = package_tape
+    # The complete-tape engine names its variants independently of the input snapshot.
+    import json
+    outputs = dict(default='simpsons_sprites.nex', colours={'Enhanced': {'default': 'simpsons_enhanced.nex'}})
+    (folder / (start.stem + '_outputs.json')).write_text(json.dumps(outputs), encoding='utf8')
     say('Boot      : simulated with and without the NEXLOAD printer buffer, both builds OK')
     if a.rzx:
         simpsons_single_verify.verify(start, tape, folder, a.rzx, getattr(a, 'quick', None), say)

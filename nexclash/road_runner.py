@@ -780,8 +780,9 @@ def tape_patch(tape_path, start, base, destination, enhanced):
     """Reconstruct all eight banks from the full tape, then test each menu combination."""
     from hashlib import md5
     from itertools import product
-    from . import nxc
+    from . import nxc, nxcout
 
+    nxc.ZX0_DIR = nxcout.zx0_dir()
     tape = Path(tape_path).read_bytes()
     if md5(tape).hexdigest() != TAPE_MD5:
         raise ValueError("Road Runner requires the original full-game [48-128K] TZX")
@@ -914,13 +915,17 @@ def auto(a, z80, name, out, say):
             )
         )
         ok = ok and not bad
-    if ok and not getattr(a, "no_nxc", False):
-        supplied = getattr(a, "tape", []) or [Path(z80).with_name(TAPE_NAME)]
-        if len(supplied) != 1 or not Path(supplied[0]).is_file():
-            raise ValueError("Pass the full [48-128K] TZX with --tape to build the Road Runner NXC")
-        destination = Path(out) / "Road Runner and Wile E. Coyote 1.1.nxc"
-        size = tape_patch(supplied[0], z80, sprites, destination, enhanced)
-        say(f"NXC       : {destination.name}, {size} bytes, all 48 menu selections checked")
-        a.no_nxc = True  # the generic snapshot packager would use a different player file
+    a.tape_packager = package_tape
     say("Result    : " + ("PASSED" if ok else "FAILED"))
     return ok
+
+
+def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs=()):
+    supplied = getattr(a, 'tape', []) or [Path(z80).with_name(TAPE_NAME)]
+    if len(supplied) != 1 or not Path(supplied[0]).is_file():
+        raise ValueError("Pass the full [48-128K] TZX with --tape to build the Road Runner NXC")
+    destination = Path(out) / "Road Runner and Wile E. Coyote 1.1.nxc"
+    size = tape_patch(supplied[0], z80, spr, destination, colours['Enhanced'])
+    say(f"NXC       : {destination.name}, {size} bytes, all 48 menu selections checked")
+    a.nxcr_media = supplied
+    return str(destination)

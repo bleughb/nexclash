@@ -265,13 +265,24 @@ def build_pages(paint_dir, work):
             chunks.append((map_pg + i, mp))
         lst = []
         npacked = 0
+        storage = []
         for dest, raw in chunks:
             packed = zx0(raw)
             npacked += len(packed)
             off = len(data)
-            if off // 8192 != (off + len(packed) - 1) // 8192 and off // 8192 + 1 >= len(DATA_PAGES):
+            if off + len(packed) > len(DATA_PAGES) * 8192:
                 raise ValueError('packed data past page %d' % DATA_PAGES[-1])
             data += packed
+            spans = []
+            cursor = off
+            while cursor < len(data):
+                page_index, page_offset = divmod(cursor, 8192)
+                page_number = DATA_PAGES[page_index]
+                length = min(8192 - page_offset, len(data) - cursor)
+                spans.append(dict(bank=page_number // 2, offset=(page_number % 2) * 8192 + page_offset,
+                                  length=length))
+                cursor += length
+            storage.append(dict(spans=spans, destination_page=dest, decoded_length=len(raw)))
             lst.append((dest, DATA_PAGES[0] + off // 8192, 0xC000 + off % 8192))
         chunk_lists.append(lst)
         e = DIR + p * 16
@@ -284,7 +295,7 @@ def build_pages(paint_dir, work):
         page[e + 8] = rows * 2
         info['pictures'].append({'file': PAINTED[p], 'blocks': nblocks, 'columns': ncols, 'rows': rows,
                                  'raw': len(blk) + sum(map(len, maps)),
-                                 'packed': npacked})
+                                 'packed': npacked, 'chunks': storage})
     if len(data) > len(DATA_PAGES) * 8192:
         raise ValueError('packed pictures %d bytes, room for %d' % (len(data), len(DATA_PAGES) * 8192))
     at = DIR + 8 * 16

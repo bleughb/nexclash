@@ -104,7 +104,7 @@ def validate(archive):
                 raise ValueError('report/patch too large: ' + name)
             data = archive.read(info)
             if is_patch:
-                if not rel.lower().endswith('.nxc') or meta.get('patches', {}).get(rel) != digest(data):
+                if not rel.lower().endswith(('.nxc', '.nxcr')) or meta.get('patches', {}).get(rel) != digest(data):
                     raise ValueError('patch hash/type mismatch: ' + rel)
                 patches.add(rel)
             else:
@@ -116,6 +116,18 @@ def validate(archive):
             raise ValueError('unknown archive member: ' + name)
     if seen != set(expected) or not seen:
         raise ValueError('file manifest differs from archive members, or has no toolkit files')
+    for rel in patches:
+        if rel.lower().endswith('.nxcr'):
+            companion = rel[:-5] + '.nxc'
+            if companion not in patches:
+                raise ValueError('NXCR missing its NXC: ' + rel)
+            recipe = json.loads(extras[destination('contrib_reports/' + branch + '/' + rel)])
+            if not isinstance(recipe, dict) or not isinstance(recipe.get('catalogue', {}), dict):
+                raise ValueError('Invalid contributor recipe: ' + rel)
+            fingerprint = recipe.get('catalogue', {}).get('patch_sha256')
+            patch = extras[destination('contrib_reports/' + branch + '/' + companion)]
+            if recipe.get('format') != 'NXCR' or (fingerprint and hashlib.sha256(patch).hexdigest() != fingerprint):
+                raise ValueError('NXCR does not identify its companion: ' + rel)
     if reports != set(meta.get('reports', [])) or patches != set(meta.get('patches', {})):
         raise ValueError('report/patch manifest differs from archive members')
     return meta, branch, {**files, **extras}

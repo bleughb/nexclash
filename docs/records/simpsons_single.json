@@ -225,7 +225,7 @@
   "decision": "Keep the game loader and serve all six CODE blocks per level from RAM. Boot the first recording. Keep the five published patches.",
   "next_experiment": "Play through the four level endings on a physical Next."
  },
- "verified_json": false,
+ "verified_json": true,
  "checked": {
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",

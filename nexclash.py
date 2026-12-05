@@ -224,6 +224,10 @@ def _cmd_auto(a):
     name = os.path.splitext(os.path.basename(z80))[0]
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_nexclash')
     os.makedirs(out, exist_ok=True)
+    # An engine may refuse the input before _finish writes its report. Retire the
+    # previous run's publication record immediately, while preserving its files.
+    with open(os.path.join(out, name + '_report.txt'), 'w') as report:
+        report.write('Build started; no patch published yet.\n')
     rep = []
     say = lambda s='': (rep.append(s), print(s))
     pin = _record_pin(z80, a)

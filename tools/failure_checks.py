@@ -64,6 +64,23 @@ def archive(path, files=None, originals=None, legacy=False, corrupt=False, extra
 
 
 class FailureChecks(unittest.TestCase):
+    def test_engine_refusal_retires_previous_publication_report(self):
+        from nexclash import userflow
+        entry = load('nexclash.py')
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            report = root/'game_report.txt'
+            report.write_text('NXCR      : game.nxcr\n')
+            for name in ('game.nxc', 'game.nxcr'):
+                (root/name).write_bytes(b'prior work')
+            a = types.SimpleNamespace(z80=str(root/'game.z80'), out=d)
+            with patch.object(entry, '_record_pin', side_effect=ValueError('refused input')):
+                with self.assertRaisesRegex(ValueError, 'refused input'):
+                    entry.cmd_auto(a)
+            self.assertEqual(userflow.contribution_pair(report), [])
+            for name in ('game.nxc', 'game.nxcr'):
+                self.assertEqual((root/name).read_bytes(), b'prior work')
+
     def test_cli_failure_and_success_exit_status(self):
         from skoolkit.snapshot import write_snapshot
         script = """import runpy, sys, types
