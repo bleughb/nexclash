@@ -95,6 +95,22 @@ class ExportChecks(unittest.TestCase):
                 self.assertEqual(files[receiving/'contrib_reports/contrib-example/tape.nxc'], patch_data)
                 self.assertEqual(json.loads(files[receiving/'contrib_reports/contrib-example/tape.nxcr']), recipe)
 
+    def test_report_without_publication_omits_stale_files_from_zip(self):
+        with repository() as (root, git):
+            (root/'nexclash/shared.py').write_text('new code')
+            report = root.parent/'example_report.txt'
+            report.write_text('Result    : FAILED\n')
+            (root.parent/'example.nxc').write_bytes(b'previous build')
+            (root.parent/'example.nxcr').write_bytes(b'previous recipe')
+            options = args(root.parent/'contribution.zip')
+            options.report = [str(report)]
+            with patch.object(u, 'ROOT', str(root)), patch.object(u, 'MANIFEST', str(root/'MANIFEST.json')), redirect_stdout(io.StringIO()):
+                self.assertEqual(u.cmd_contribute(options), 0)
+            with zipfile.ZipFile(options.output) as z:
+                self.assertEqual(json.loads(z.read('CONTRIBUTION.json'))['patches'], {})
+                self.assertFalse(any(n.startswith('patches/') for n in z.namelist()))
+                self.assertEqual(z.read('reports/example_report.txt'), report.read_bytes())
+
     def test_unsupported_changes_block_export_until_explicitly_excluded(self):
         for oversized in [False, True]:
             with self.subTest(oversized=oversized), repository() as (root, git):

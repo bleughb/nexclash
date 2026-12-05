@@ -533,7 +533,7 @@ def package(a):
         report = os.path.join(folder, stem + '_report.txt')
         if os.path.isfile(report):
             with open(report, 'a') as f:
-                f.write('NXC       : disabled (--no-nxc)\n')
+                f.write('NXC       : disabled for this build\n')
         return None
     maker = getattr(a, 'tape_packager', make)
     if getattr(a, 'tape', None) and maker is make:  # a tape-set build: the .nxc's targets are the tapes, not the start state
@@ -572,18 +572,23 @@ def package(a):
                                   for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
                 destination = Path(out) / Path(produced).name
                 try:
-                    recipe = nxcr.publish(destination, Path(produced).read_bytes(),
+                    patch_bytes = Path(produced).read_bytes()
+                    recipe = nxcr.publish(destination, patch_bytes,
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
                                           descriptions={k: v[2] for k, v in tgl.items()})
-                except (OSError, ValueError) as e:
-                    message = 'NXC pair not published: %s (the .nex inputs are kept)' % e
+                except (ImportError, OSError, ValueError) as e:
+                    reason = str(e)
+                    if isinstance(e, ImportError):
+                        reason += '; install the export dependencies with python -m pip install -r requirements.txt'
+                    message = 'NXC pair not published: %s (the .nex inputs are kept)' % reason
                     if os.path.exists(rp):
                         with open(rp, 'a') as report:
                             report.write(message + '\n')
                     raise Refused(message) from e
                 dst = str(destination)
                 lines.append('NXCR      : ' + recipe.name)
+                lines.append('NXC SHA256: ' + nxcr.digest(patch_bytes))
                 doc = json.loads(recipe.read_bytes())
                 lines.append('            verified layouts %d, mapped assets %d, features without mapped assets %d' % (
                     len(doc['views']), len(doc['assets']), sum(not f.get('assets') for f in doc['features'].values())))

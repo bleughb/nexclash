@@ -121,7 +121,7 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
         dict(name=n, kind=nxc.KIND_NAMES[k], size=size, sha256=digest(data))
         for (n, k, size), data in zip(t["files"], media, strict=True)
     ]
-    title = t["title"].decode() or name
+    title = (t["title"] or b"").decode("ascii") or name
     slug = re.sub("[^a-z0-9]+", "-", title.lower()).strip("-") or digest(media[0])[:12]
     entries = nxc.sets(patch) + nxc.big_sets(patch)
     rules = nxc.rules_of(patch) or []
@@ -299,6 +299,11 @@ def publish(destination, patch, paths, **kwargs):
                     raise ValueError(
                         "Keeping existing contributor recipe. Choose a different output folder: "
                         + str(recipe)
+                    )
+                if dst.exists() and digest(dst.read_bytes()) != previous["catalogue"]["patch_sha256"]:
+                    raise ValueError(
+                        "Keeping existing patch: its contents have changed since export. "
+                        "Choose a different output folder: " + str(dst)
                     )
                 doc["revision"] = previous["revision"]
                 # A fresh NXC uses a random key even for byte-identical game layouts.
