@@ -361,7 +361,7 @@ TAPE = 'Alien Highway (1986)(Vortex)[aka Encounter 2].tap'
 POK = 'Alien Highway - Encounter 2 (1986)(Vortex Software).pok'
 
 
-def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks):
+def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs=()):
     """Use the player's tape and the two verified POK entries on both menu paths."""
     from itertools import combinations
     from . import nxc, nxcout
@@ -408,6 +408,7 @@ def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks):
                     bank[offset] = new
                 if {**before, 2: bytes(bank)} != after:
                     raise ValueError(f'Trainer reconstruction differed: {chosen}')
+    a.nxcr_media = [tape]
     destination = Path(out)/(name+'.nxc')
     destination.write_bytes(packed)
     say(f'NXC       : {destination.name}, four trainer combinations on both menu paths')

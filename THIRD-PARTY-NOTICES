@@ -8,6 +8,10 @@ nexclash/nxc.py - the .nxc packager
     To update: copy the new tools/nxc.py, put its commit and SHA-256 here and in nexclash/nxcout.py
     (NXC_PIN), run `python selftest.py --tools`.
 
+docs/formats/NXCR-1.0.schema.json - the NXCR 1.0 contributor recipe schema
+    spec/NXCR-1.0.schema.json of https://github.com/jattree/nxc at commit 7c6385cf70c3185d11bfe048ada167c2d94f48c6
+    (SHA-256 1750720c99f4ae9b87a7d58c104580390b1f46a9be8fb09494af99436595ae49). GPL-3.0 (that repository's LICENSE).
+
 tools/zx0/ - the ZX0 compressor (C sources and LICENSE-zx0; no binary: tools/zx0/README.md)
     https://github.com/einar-saukas/ZX0 at commit ecde3a2ae05061fe06469ed46df81a33b7de7d86
     (tools/zx0/pin.json). BSD-3-Clause, Copyright (c) 2021 Einar Saukas: tools/zx0/LICENSE-zx0.

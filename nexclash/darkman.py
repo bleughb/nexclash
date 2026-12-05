@@ -1,5 +1,6 @@
 """Darkman's original Ocean turbo loader, with its tape blocks in Next RAM."""
 import hashlib
+import json
 import struct
 from functools import reduce
 from operator import xor
@@ -227,19 +228,35 @@ def package(tape, destination, diagnostic=False):
         nex = Path(tmp) / 'darkman.nex'
         tape_start(tape_blocks(tape), start)
         patch = (build if diagnostic else build_sprites)(start, tape, nex)
-        meta = ({'version': 'test', 'fix_label': 'Memory loading',
-                 'notes': 'Memory loader and trainers. Original graphics.'} if diagnostic else
-                {'version': '1.0', 'fix_label': 'Colour clash fix',
-                 'notes': "Moving figures as hardware sprites over Ocean's own picture. Both tape sides load from memory."})
-        summary = {}
-        result, _ = nxc.make(
-            tape, nex, {'file': tape.name, 'title': 'Darkman'},
-            {'publisher': 'Ocean, 1991', 'build_screen': str(0x1F52), **meta},
-            start=start, tape_banks=patch.tape_banks, trainer_blocks=patch.menu,
-            residual_max=0, tape_summary=summary)
-        if summary['sites'] or summary['residual'] or nxc.apply(result, game=tape.read_bytes()) != nex.read_bytes():
-            raise ValueError('the NXC did not reproduce the tape-derived build')
-        Path(destination).write_bytes(result)
+        from . import nxcr
+        nxcr.publish(destination, tape_bytes(tape, start, nex, patch, diagnostic), [tape])
+
+
+def tape_bytes(tape, start, nex, patch, diagnostic=False):
+    from . import nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    meta = ({'version': 'test', 'fix_label': 'Memory loading',
+             'notes': 'Memory loader and trainers. Original graphics.'} if diagnostic else
+            {'version': '1.0', 'fix_label': 'Colour clash fix',
+             'notes': "Moving figures as hardware sprites over Ocean's own picture. Both tape sides load from memory."})
+    summary = {}
+    result, _ = nxc.make(
+        tape, nex, {'file': tape.name, 'title': 'Darkman'},
+        {'publisher': 'Ocean, 1991', 'build_screen': str(0x1F52), **meta},
+        start=start, tape_banks=patch.tape_banks, trainer_blocks=patch.menu,
+        residual_max=0, tape_summary=summary)
+    if summary['sites'] or summary['residual'] or nxc.apply(result, game=tape.read_bytes()) != nex.read_bytes():
+        raise ValueError('the NXC did not reproduce the tape-derived build')
+    return result
+
+
+def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs=()):
+    tape = Path(a.tape[0])
+    dest = Path(out) / (name + '.nxc')
+    dest.write_bytes(tape_bytes(tape, Path(z80), Path(spr), a.darkman_build))
+    a.nxcr_media = [tape]
+    say('NXC       : ' + dest.name)
+    return str(dest)
 
 
 def verify(tape, output):
@@ -281,7 +298,7 @@ def auto(a, z80, name, out, say):
     say('Unit      : 17 source banks match the tape. Ocean rejected a corrupt TITLE.')
     say('Plain     : darkman_memory_loader.nex (original graphics, both tape loads)')
     sprites = Path(out) / 'darkman_sprites.nex'
-    build_sprites(Path(z80), tape, sprites)
+    a.darkman_build = build_sprites(Path(z80), tape, sprites)
     from .darkman_tape_rope import cable_unit_tests
     cable = cable_unit_tests()
     if any(k.endswith('!') for k in cable):
@@ -296,8 +313,9 @@ def auto(a, z80, name, out, say):
         from .darkman_verify import check_sprites
         points = check_sprites(tape, built=sprites)
         say(f'Verify    : PASSED sprite build, {points} handoffs against real tape pulses, RAM equal outside the declared hook sites')
-    if not getattr(a, 'no_nxc', False):
-        package(tape, Path(out) / (name + '.nxc'))
+    a.tape_packager = package_tape
+    outputs = dict(plain=output.name, default=sprites.name)
+    (Path(out) / (name + '_outputs.json')).write_text(json.dumps(outputs), encoding='utf8')
     return True
 
 

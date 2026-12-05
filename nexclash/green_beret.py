@@ -1724,7 +1724,21 @@ def auto(a, z80, name, out, say):
     paint_dir = os.path.dirname(os.path.abspath(z80))
     painted = screen and gbp.present(paint_dir)
     if painted:                 # the owner's painted stages beside the snapshot: the "Painted scenery" toggle's builds
-        gbp.build(out, paint_dir, out, name, say)
+        art = gbp.build(out, paint_dir, out, name, say)
+        a.nxcr_features = {}
+        for picture in art['pictures']:
+            filename = picture['file']
+            key = filename.removeprefix('green_beret_').removesuffix('_painted.png').replace('_', '-')
+            intro = key.startswith('stage-intro')
+            a.nxcr_features[key] = dict(
+                label=key.replace('-', ' ').title(), binding='Painted scenery', effect='display',
+                categories=['stage-intros' if intro else 'playfields'], source=filename,
+                storage=dict(compression='zx0', chunks=picture['chunks']),
+                description='%s uses %d distinct blocks in a %d by %d block map.' %
+                            (filename, picture['blocks'], picture['columns'], picture['rows']),
+                verification='Enable Painted scenery and compare this stage%s with the named painting.' %
+                             (' intro' if intro else ''))
+
         json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
                    'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
                    'toggles': {'Painted scenery': {
