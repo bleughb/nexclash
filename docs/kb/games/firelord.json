@@ -473,7 +473,121 @@
    "6": "rwx",
    "7": "rwx"
   },
-  "attr_writes": 1160466
+  "attr_writes": 1160466,
+  "pace": {
+   "busy": 7739,
+   "halt": 23761,
+   "poll": 6444,
+   "spin": 312
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 37370": 22393,
+   "spin 37476": 2652,
+   "spin 37481": 2252,
+   "spin 37480": 907,
+   "halt 40620": 575,
+   "spin 37479": 487
+  },
+  "wait_gaps": {
+   "1": 28888,
+   "2": 562,
+   "3": 302,
+   "4": 60,
+   "5": 47,
+   "6": 3,
+   "7": 1,
+   "8": 2,
+   "9": 14,
+   "10": 12,
+   "11": 17,
+   "12": 14,
+   "13": 18,
+   "14": 13,
+   "15": 34,
+   "16": 33,
+   "17": 38,
+   "18": 14,
+   "19": 5,
+   "20": 2,
+   "21": 13,
+   "22": 16,
+   "23": 9,
+   "30": 1,
+   "35": 3,
+   "36": 3,
+   "37": 9,
+   "38": 4,
+   "39": 2,
+   "40": 6,
+   "41": 4,
+   "44": 1,
+   "46": 1,
+   "50": 47
+  },
+  "tape": {
+   "ula_reads": 3173453,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 73432,
+   "over": 7335448,
+   "xor": 3869448
+  },
+  "xor_pcs": {
+   "33961": 109598,
+   "33965": 109598,
+   "33971": 109598,
+   "33975": 109598,
+   "33979": 109598,
+   "33983": 109598,
+   "34031": 106613,
+   "34035": 106613
+  },
+  "copies": {
+   "computed": 253445,
+   "fresh": 903153,
+   "scroll": 439806,
+   "static": 3347425,
+   "zero": 6334499
+  },
+  "fresh_pcs": {
+   "34089": 41407,
+   "34103": 40158,
+   "34116": 39768,
+   "34062": 39656,
+   "34076": 39212,
+   "34049": 39035,
+   "34130": 38446,
+   "34035": 36755
+  },
+  "same_source": {
+   "unwritten": 1543743,
+   "written": 890796
+  },
+  "screen_reads": {
+   "attr copy": 177,
+   "attr draw": 496570,
+   "attr logic": 135346,
+   "attr open": 38590,
+   "attr other": 4,
+   "pixel copy": 6894,
+   "pixel draw": 3935992,
+   "pixel logic": 96
+  },
+  "screen_read_pcs": {
+   "attr logic 33285": 61554,
+   "attr logic 36265": 26876,
+   "attr logic 36290": 22463,
+   "attr open 36341": 7627,
+   "attr open 36335": 7398,
+   "attr open 36368": 5441,
+   "attr open 36374": 4893,
+   "attr logic 36368": 4553
+  }
  },
  "predicates": [
   {
@@ -531,6 +645,29 @@
    "scope": "8 recording(s), 44496 frames, every recording whole",
    "basis": {
     "attribute_writes": 1160466
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "8 recording(s), 44496 frames, every recording whole",
+   "basis": {
+    "xor": 3869448,
+    "pixel_writes": 11278328,
+    "fresh": 0.1827,
+    "same": 0.1802
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "8 recording(s), 44496 frames, every recording whole",
+   "basis": {
+    "copies": 4943829,
+    "same": 0.1802,
+    "fresh": 0.1827
    }
   }
  ]

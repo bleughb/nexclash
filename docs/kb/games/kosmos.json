@@ -158,7 +158,70 @@
    "6": "x",
    "7": "rwx"
   },
-  "attr_writes": 1093454
+  "attr_writes": 1093454,
+  "pace": {
+   "busy": 47122,
+   "halt": 81,
+   "spin": 3452
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 59202": 1316,
+   "busy 59198": 1042,
+   "busy 59144": 1023,
+   "spin 59621": 793,
+   "busy 59201": 787,
+   "busy 2825": 749
+  },
+  "wait_gaps": {
+   "1": 80
+  },
+  "tape": {
+   "ula_reads": 828311,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 49150,
+   "orand_rom": 4048,
+   "over": 1976326,
+   "over_rom": 10603,
+   "xor": 12284,
+   "xor_rom": 4204353
+  },
+  "xor_pcs": {
+   "59384": 12284
+  },
+  "copies": {
+   "computed": 115101,
+   "fresh": 751500,
+   "scroll": 12598,
+   "static": 189070,
+   "zero": 969491
+  },
+  "fresh_pcs": {
+   "59242": 729637,
+   "59286": 21851,
+   "59384": 10,
+   "58956": 2
+  },
+  "same_source": {
+   "written": 546326
+  },
+  "screen_reads": {
+   "attr copy": 77447,
+   "attr draw": 533428,
+   "attr other": 58873,
+   "pixel copy": 721221,
+   "pixel draw": 4304456,
+   "pixel logic": 4,
+   "pixel other": 1227
+  },
+  "screen_read_pcs": {
+   "pixel logic 8948": 4
+  }
  },
  "predicates": [
   {
@@ -207,6 +270,29 @@
    "scope": "3 recording(s), 56300 frames, every recording whole",
    "basis": {
     "attribute_writes": 1093454
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 56300 frames, every recording whole",
+   "basis": {
+    "xor": 12284,
+    "pixel_writes": 2037760,
+    "fresh": 0.7035,
+    "same": 0.5114
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 56300 frames, every recording whole",
+   "basis": {
+    "copies": 1068269,
+    "same": 0.5114,
+    "fresh": 0.7035
    }
   }
  ]

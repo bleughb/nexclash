@@ -317,7 +317,63 @@
   },
   "interrupts_accepted": 0,
   "isr_slots": {},
-  "attr_writes": 1110080
+  "attr_writes": 1110080,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 101045,
+   "edge_frames": 2,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 2378447,
+   "over": 4809699,
+   "xor": 13800
+  },
+  "xor_pcs": {
+   "52381": 3479,
+   "52386": 3479,
+   "52403": 3421,
+   "52408": 3421
+  },
+  "copies": {
+   "computed": 408179,
+   "fresh": 1485446,
+   "scroll": 641472,
+   "static": 1462652,
+   "zero": 3204197
+  },
+  "fresh_pcs": {
+   "42337": 395976,
+   "42335": 361339,
+   "42333": 236222,
+   "42339": 199115,
+   "42331": 121415,
+   "42286": 51104,
+   "42284": 46409,
+   "42329": 28088
+  },
+  "same_source": {
+   "unwritten": 386133,
+   "written": 228375
+  },
+  "screen_reads": {
+   "pixel copy": 2722199,
+   "pixel draw": 2392247,
+   "pixel logic": 9116,
+   "pixel open": 25138
+  },
+  "screen_read_pcs": {
+   "pixel open 49985": 24982,
+   "pixel logic 49985": 8428,
+   "pixel logic 56724": 688,
+   "pixel open 56724": 78,
+   "pixel open 56729": 78
+  }
  },
  "predicates": [
   {
@@ -377,6 +433,29 @@
    "scope": "7 recording(s), 39413 frames, every recording whole",
    "basis": {
     "attribute_writes": 1110080
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "7 recording(s), 39413 frames, every recording whole",
+   "basis": {
+    "xor": 13800,
+    "pixel_writes": 7201946,
+    "fresh": 0.3716,
+    "same": 0.0571
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "7 recording(s), 39413 frames, every recording whole",
+   "basis": {
+    "copies": 3997749,
+    "same": 0.0571,
+    "fresh": 0.3716
    }
   }
  ]

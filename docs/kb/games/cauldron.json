@@ -229,7 +229,97 @@
    "0": "rx",
    "2": "rw"
   },
-  "attr_writes": 6032312
+  "attr_writes": 6032312,
+  "pace": {
+   "busy": 83784,
+   "halt": 2422,
+   "spin": 3171
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 25009": 4692,
+   "busy 32562": 4393,
+   "busy 32545": 4239,
+   "busy 25545": 1717,
+   "busy 57084": 1681,
+   "busy 57082": 1466
+  },
+  "wait_gaps": {
+   "1": 1483,
+   "2": 658,
+   "3": 84,
+   "4": 2,
+   "5": 14,
+   "6": 93,
+   "7": 36,
+   "8": 3,
+   "9": 2,
+   "10": 1,
+   "15": 1,
+   "16": 7,
+   "17": 1,
+   "18": 5,
+   "19": 2,
+   "25": 1,
+   "42": 1,
+   "43": 2,
+   "44": 1,
+   "45": 2,
+   "50": 22
+  },
+  "tape": {
+   "ula_reads": 754047,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 11217420,
+   "over_rom": 213128,
+   "xor": 6012460,
+   "xor_rom": 426536
+  },
+  "xor_pcs": {
+   "25549": 3796727,
+   "25538": 1107924,
+   "25534": 1107809
+  },
+  "copies": {
+   "computed": 823414,
+   "fresh": 3119,
+   "scroll": 5155589,
+   "static": 1122653,
+   "zero": 10125105
+  },
+  "fresh_pcs": {
+   "25549": 1431,
+   "57080": 658,
+   "25538": 384,
+   "57056": 332,
+   "25534": 295,
+   "45944": 19
+  },
+  "same_source": {
+   "unwritten": 174531,
+   "written": 1402
+  },
+  "screen_reads": {
+   "attr copy": 62195,
+   "attr draw": 4883239,
+   "attr logic": 7572,
+   "attr open": 1862537,
+   "attr other": 12459,
+   "pixel copy": 11209,
+   "pixel draw": 17638123,
+   "pixel other": 3887
+  },
+  "screen_read_pcs": {
+   "attr open 25498": 1443231,
+   "attr open 25491": 419306,
+   "attr logic 25498": 5624,
+   "attr logic 25491": 1948
+  }
  },
  "predicates": [
   {
@@ -271,6 +361,29 @@
    "scope": "1 recording(s), 89596 frames, every recording whole",
    "basis": {
     "attribute_writes": 6032312
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 89596 frames, every recording whole",
+   "basis": {
+    "xor": 6012460,
+    "pixel_writes": 17229880,
+    "fresh": 0.0004,
+    "same": 0.0002
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 89596 frames, every recording whole",
+   "basis": {
+    "copies": 7104775,
+    "same": 0.0002,
+    "fresh": 0.0004
    }
   }
  ]

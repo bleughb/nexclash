@@ -68,7 +68,8 @@ plus every games/<game>.md that tags it [kb lesson.<name>] (counted, never store
 `enforced_by` names the shared code that now checks the lesson (nexclash.<module>.<function>, or a file):
 such a lesson is kept for its evidence, and `promote` lists the well-met lessons that have none yet, each
 with its `next_check`: what a check for it could test (one sentence), or why a machine cannot check it.
-`facts` are measurable properties of a game (machine, interrupts, draw: see FACTS) that a lesson needs;
+`facts` are measurable properties of a game (machine, interrupts, draw, pace, tape, xor: see FACTS;
+the replay's counts judged by nexclash.surveypred.facts) that a lesson needs;
 `lessons --facts` leaves out a lesson only when the survey measured the opposite, and ranks the rest (rank()).
 Lesson use: games/<game>.md "## Lesson use", `- lesson.<id>: used | helped | no help: <why> | corrected: <what>`
 (the grammar of "## Technique use"); helped / no help / corrected move the lesson's rank for other games.
@@ -100,7 +101,8 @@ AREAS = ('platform', 'emulator', 'toolkit', 'method', 'design', 'process')
 SHOWN = ('simulator', 'jnext', 'cspect', 'mame', 'hardware', 'analysis', 'documentation', 'unknown')
 REVIEW = ('extracted', 'source-checked', 'reviewed')
 FACTS = {'machine': ('48K', '128K'), 'interrupts': ('on', 'off'),
-         'draw': ('back-buffer', 'cell-copier', 'one-routine', 'direct')}
+         'draw': ('back-buffer', 'cell-copier', 'one-routine', 'direct'),
+         'pace': ('frame-wait', 'cpu'), 'tape': ('loads',), 'xor': ('yes', 'no')}
 CLAIM_MAX, EVIDENCE_MAX, EVIDENCE_ITEMS = 240, 300, 6
 NUMBER = re.compile(r'(?:0x|\$|#)?\b(?=[0-9A-Fa-f]*[0-9])[0-9A-Fa-f]{4}\b|\b\d{1,3}(?:,\d{3})+\b|\b\d{3,}\b')
 STOP = set('the a an of to in is and or for it on at by be as that this with not from are was its can must before '
@@ -382,6 +384,18 @@ def game_facts(entry):
         if word in model:
             f['draw'] = v
             break
+    m = entry.get('measured')
+    if m:                                                   # the replay's counts (STANDARD 5) win over the model text
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from nexclash import surveypred
+        mf = surveypred.facts(m)
+        bb = mf.pop('back_buffer', None)
+        if bb == 'yes':
+            f['draw'] = 'back-buffer'
+        elif bb == 'no' and f.get('draw') == 'back-buffer':
+            del f['draw']
+        f.update(mf)
     return f
 
 
@@ -955,6 +969,12 @@ def selfcheck():
             dict(machine='128K', findings=dict(pacing='interrupts on', model='several routines draw to the screen directly'))) != {
             'machine': '128K', 'interrupts': 'on', 'draw': 'direct'}:
         bad.append('selfcheck game_facts: %s' % kf)
+    ms = dict(frames=2000, recordings=1, whole=True, interrupts_accepted=0, pace={}, wait_gaps={}, compose={'over': 50000},
+              copies={'fresh': 30000, 'static': 10000}, same_source={'written': 36000})
+    if game_facts(dict(model='one routine draws most pixels', measured=ms)) != {'draw': 'back-buffer', 'pace': 'cpu'} or \
+            game_facts(dict(model='Back buffer', measured=dict(ms, same_source={}, copies={'static': 40000}))) != {
+            'pace': 'cpu', 'xor': 'no'}:
+        bad.append('selfcheck game_facts from the replay counts')
     if fits(sh[0], kf) or not fits(sh[0], {}) or [x['id'] for x in briefing({'machine': '128K'}, sh)[0]] != ['lesson.a', 'lesson.b'] \
             or briefing(kf, sh) != ([sh[1]], 1):
         bad.append('selfcheck fits / briefing')

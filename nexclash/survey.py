@@ -332,7 +332,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 3,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 4,
               'args': [stop, frames, keys, top, bool(full)]}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -527,6 +527,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('- Predicates measured (STANDARD 5; `python tools/knowledge.py precedent --values %s`): %s.' % (
         os.path.basename(out) + '/survey.json',
         '; '.join('%s %s' % (x['predicate'], str(x['value']).lower()) for x in js['predicates'])))
+    pf = surveypred.facts(js['measured'])
+    say('- Play facts (nexclash.surveypred.facts: pace, tape, xor, back buffer; a fact not shown is not '
+        'measured): %s.' % ('; '.join('%s %s' % kv for kv in sorted(pf.items())) or 'none shown'))
     for sc_, mine, game, theirs, role in known[:6]:
         say('- Known code: %s resembles %s %s in docs/kb/games/%s.json (%.2f)%s - read games/%s.md before designing.'
             % (_h(mine), _h(theirs), ('(%s)' % role) if role else '', game, sc_, '' if sc_ < 1 else ' = same code', game))

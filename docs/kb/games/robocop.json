@@ -375,7 +375,71 @@
    "5": "rw",
    "6": "rwx"
   },
-  "attr_writes": 12301
+  "attr_writes": 12301,
+  "pace": {
+   "busy": 79,
+   "halt": 13896,
+   "spin": 71
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 34039": 10309,
+   "halt 63921": 1858,
+   "halt 64143": 1048,
+   "halt 44156": 438,
+   "halt 64079": 104,
+   "halt 32625": 83
+  },
+  "wait_gaps": {
+   "1": 3520,
+   "2": 57,
+   "3": 10298,
+   "4": 3,
+   "9": 2,
+   "42": 1,
+   "50": 14
+  },
+  "tape": {
+   "ula_reads": 158905,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 59136,
+   "over": 35932788
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 4872,
+   "fresh": 22592969,
+   "scroll": 7857,
+   "static": 96194,
+   "zero": 13290032
+  },
+  "fresh_pcs": {
+   "38090": 479953,
+   "38138": 472927,
+   "38210": 468214,
+   "38114": 464396,
+   "38258": 462167,
+   "38234": 458173,
+   "38099": 453239,
+   "38097": 451772
+  },
+  "same_source": {
+   "unwritten": 11278,
+   "written": 20877144
+  },
+  "screen_reads": {
+   "attr copy": 768,
+   "attr draw": 3835,
+   "pixel copy": 7417,
+   "pixel draw": 96855,
+   "pixel other": 393
+  },
+  "screen_read_pcs": {}
  },
  "predicates": [
   {
@@ -425,6 +489,29 @@
    "scope": "1 recording(s), 38881 frames, every recording whole",
    "basis": {
     "attribute_writes": 12301
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 38881 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 35991924,
+    "fresh": 0.9952,
+    "same": 0.9196
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 38881 frames, every recording whole",
+   "basis": {
+    "copies": 22701892,
+    "same": 0.9196,
+    "fresh": 0.9952
    }
   }
  ]

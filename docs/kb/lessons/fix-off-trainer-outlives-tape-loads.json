@@ -12,6 +12,9 @@
  ],
  "level": "demonstrated",
  "area": "toolkit",
+ "facts": {
+  "tape": "loads"
+ },
  "words": [
   "trainer",
   "fix off",

@@ -142,10 +142,11 @@ snapshots record the phase (an inert relocated copy matches signatures too: BRIE
 tools emit today), `manual` (an agent judges from tool output and disassembly) or `proposed` (a
 field that does not exist yet). Today: survey reports writers, callers, T per call, ISR, free memory
 and block-copy counts; `scan --writers` lists writing PCs and ranks them, but does **not** classify
-XOR vs overwrite; the survey emits no composition field. So `render.composition.*` starts manual.
-An agent never treats a writer listing as evidence of a composition it does not report.
-The survey measures three (`auto`, nexclash.surveypred): exec.game_reads_r (only false: no LD A,R in RAM
-or run), mem.hook_page_slot_free, render.paints_figure_attributes (only false: no attribute write).
+XOR vs overwrite per routine. An agent never treats a writer listing as evidence of a composition.
+The survey measures five (`auto`, nexclash.surveypred): exec.game_reads_r (only false: no LD A,R in RAM
+or run), mem.hook_page_slot_free, render.paints_figure_attributes (only false: no attribute write),
+render.composition.xor (only false: no XOR display write, no buffer copies) and
+render.target.back_buffer (display bytes copied from a stable buffer the game writes, or not).
 It states them in survey.json and docs/kb/games/<game>.json `predicates` (source survey, basis = the
 counts; `python -m nexclash.kb predicates` backfills); the rest stay manual.
 
