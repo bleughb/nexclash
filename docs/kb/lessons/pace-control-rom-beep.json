@@ -12,6 +12,9 @@
  ],
  "level": "observed",
  "area": "emulator",
+ "facts": {
+  "machine": "48K"
+ },
  "when": [
   "hook.faster_than_original"
  ],
