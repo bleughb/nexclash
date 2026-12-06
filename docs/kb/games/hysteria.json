@@ -410,5 +410,90 @@
  "notes": [
   "In 8545 gameplay ground passes, 1159 reversed 20625 recently plotted figure-bit changes. The screen-sampled effect used source bits in 6776 of 16224 writes. See games/hysteria.md.",
   "The survey counted 18953 frame callbacks. The RZX input block holds 18952 frames. Both private plain diagnostics now boot with a write-first tail at 0x8708 and the printer buffer restored."
+ ],
+ "measured": {
+  "frames": 18953,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   10,
+   10
+  ],
+  "ld_a_r_run": {
+   "40186": 8542,
+   "40205": 8542,
+   "43654": 2208234,
+   "43665": 1088586,
+   "43680": 667537,
+   "43690": 588982,
+   "43701": 3757865,
+   "44577": 183,
+   "44600": 556
+  },
+  "interrupts_accepted": 10363,
+  "isr_slots": {
+   "0": "r",
+   "1": "r",
+   "2": "rw",
+   "4": "rwx",
+   "5": "rx",
+   "7": "rwx"
+  },
+  "attr_writes": 278714
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18953 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     10,
+     10
+    ],
+    "ld_a_r_executed": 8329027,
+    "ld_a_r_pcs": [
+     40186,
+     40205,
+     43654,
+     43665,
+     43680,
+     43690,
+     43701,
+     44577
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 18953 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 10363,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     4,
+     5,
+     7
+    ],
+    "free_of_2_to_5": [
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18953 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 278714
+   }
+  }
  ]
 }

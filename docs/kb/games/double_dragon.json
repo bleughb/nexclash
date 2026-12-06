@@ -195,5 +195,81 @@
  "title": "Double Dragon",
  "notes": [
   "Seven snapshots begin seven missions. Replaying each separately preserves all 69,103 recorded frames. Figure masks write pixels only, with no actor ink."
+ ],
+ "measured": {
+  "frames": 15312,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   7,
+   7
+  ],
+  "ld_a_r_run": {
+   "38587": 11,
+   "38594": 11,
+   "39031": 71,
+   "39075": 92,
+   "46656": 10,
+   "46844": 24,
+   "58242": 2118
+  },
+  "interrupts_accepted": 2262,
+  "isr_slots": {
+   "2": "rwx",
+   "7": "r"
+  },
+  "attr_writes": 1529024
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15312 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     7,
+     7
+    ],
+    "ld_a_r_executed": 2337,
+    "ld_a_r_pcs": [
+     38587,
+     38594,
+     39031,
+     39075,
+     46656,
+     46844,
+     58242
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 15312 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 2262,
+    "isr_slots_touched": [
+     2,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15312 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1529024
+   }
+  }
  ]
 }

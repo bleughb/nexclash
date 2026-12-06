@@ -79,5 +79,93 @@
  "title": "Cisco Heat",
  "notes": [
   "smooth engine: 28 MHz update paced to the original + run-ahead in-between frames (games/cisco_heat.md)"
+ ],
+ "measured": {
+  "frames": 38906,
+  "recordings": 6,
+  "whole": true,
+  "episodes": 6,
+  "ld_a_r_in_ram": [
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "ld_a_r_run": {
+   "39084": 29566,
+   "42088": 35
+  },
+  "interrupts_accepted": 38808,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "x",
+   "6": "rwx"
+  },
+  "attr_writes": 3723264
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 38906 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    "ld_a_r_executed": 29601,
+    "ld_a_r_pcs": [
+     39084,
+     42088
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 38906 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 38808,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 38906 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 3723264
+   }
+  }
  ]
 }

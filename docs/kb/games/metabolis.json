@@ -397,5 +397,91 @@
   "Round 7 matched all 1,794 cold and 138 held JNext stack operands and all 1,656 cold and 138 held independent-clock rows. The player and two actors match 1,505 sprite slot samples in title and gameplay. The complete archive and composed scene are still open. The rising platform spans 17 rows of accumulated XOR changes. See games/metabolis.md and the pilot report.",
   "Round 8 matched every first-room video sample from 975 through 988 and all 600 update-locked states. The isolated effect renderer matched 2,534,502 visible pixel samples in the full archive. Independent JNext composition found 1,616 coloured samples where the cold title had black paper and 168 in a player/actor continuation. See games/metabolis.md and the round 8 pilot report.",
   "Round 9 checked native draw order at 2,134 cold-title intersections. Two ink pixels XOR to black at 1,616 samples. Earlier ink under a later enclosed black pixel stays coloured at 285. A private dynamic mask also matched all 236 directed encounter samples. A separate player/item intersection remained grey on native black, and update 51 diverged. The engine remains at round 8."
+ ],
+ "measured": {
+  "frames": 35758,
+  "recordings": 6,
+  "whole": true,
+  "episodes": 6,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 35751,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw",
+   "4": "r",
+   "5": "r",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 1608478
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 35758 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 35758 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 35751,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 35758 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1608478
+   }
+  }
  ]
 }

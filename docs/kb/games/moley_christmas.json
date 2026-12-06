@@ -381,5 +381,95 @@
  "notes": [
   "The death branch reaches the missing two renderer callers and the room redraw. The recording alone reaches six playable rooms and the ending.",
   "The supplied tape and snapshots already have NOP at 38302. The archive trainer also replaces DEC (HL) at 38352."
+ ],
+ "measured": {
+  "frames": 9424,
+  "recordings": 5,
+  "whole": true,
+  "episodes": 5,
+  "ld_a_r_in_ram": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "ld_a_r_run": {
+   "33628": 938,
+   "34330": 28,
+   "40654": 127,
+   "41096": 300
+  },
+  "interrupts_accepted": 9419,
+  "isr_slots": {
+   "2": "rwx",
+   "3": "r",
+   "4": "rwx",
+   "5": "rw",
+   "6": "rwx",
+   "7": "rw"
+  },
+  "attr_writes": 20836
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 9424 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5
+    ],
+    "ld_a_r_executed": 1393,
+    "ld_a_r_pcs": [
+     33628,
+     34330,
+     40654,
+     41096
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 9424 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 9419,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 9424 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 20836
+   }
+  }
  ]
 }

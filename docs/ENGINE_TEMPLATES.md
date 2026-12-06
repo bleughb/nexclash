@@ -20,7 +20,10 @@
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
 2. auto(): runs `unit_tests` and the negative controls itself, fails a run with no coverage, and a replay that loses
-   sync fails (`on_desync`). doccheck checks the calls (AUTO_LEGACY lists the older engines).
+   sync fails (`on_desync`). doccheck checks the calls (AUTO_LEGACY lists the older engines). It counts the
+   negatives with `runchecks.negatives(runchecks.RUN, {control: caught True / missed False / None never reached})`:
+   a control whose data never reached the broken path leaves the run incomplete, not passed (doccheck; NEG_LEGACY
+   lists the older engines).
 3. Hide-type hooks (room set-up, clear screen, window): unit cases from captured states with every sprite shown,
    `hooklib.hide_cases`, so their negative controls never depend on a recording reaching them.
 4. A port re-derives every pin: MD5s of screens, snapshots and tables, addresses, sizes. doccheck refuses one MD5 in

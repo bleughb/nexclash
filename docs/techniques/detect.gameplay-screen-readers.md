@@ -9,7 +9,7 @@
   "title": "Does game logic read figure pixels from the screen?",
   "question": "Would removing a figure from the ULA change what the game decides?",
   "tags": ["analysis", "screen-reads", "collision", "virtual-read"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -75,3 +75,4 @@ For the design it feeds: every screen / attribute read in the patched run sees t
 - games/tid_engine.md (bubbles -> virtual read); games/treasure_island_dizzy.md; LEARNINGS 2.1a
   (screen-reading logic); BRIEFING B3.
 - `grep -n 'def guard_read\|def attr_cells' nexclash/atic_atac.py`.
+Active: records/abu_simbel.json#abu_simbel.screen-readers

@@ -325,14 +325,14 @@ def _h(a):
 
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False):
     from skoolkit.snapshot import Snapshot
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred
     from .simrun import run
     from .identify import identify
     from .engines import find
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 2,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 3,
               'args': [stop, frames, keys, top, bool(full)]}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -379,7 +379,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     js['mode'] = 'full'
 
     # recordings
-    rz = []
+    rz, rec_frames = [], []
     if rzx:
         from skoolkit.rzxplay import parse_rzx
         from . import rzx as RZ
@@ -388,6 +388,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             blocks = parse_rzx(r)
             nsnap = sum(1 for b in blocks if isinstance(b.obj, Snapshot))
             nfr = sum(int.from_bytes(b.data[5:9], 'little') for b in blocks if b.data[0] == 0x80)
+            rec_frames.append(nfr)
             if nfr > LONG and not stop:
                 msg = ('%s: %d frames (%d min of play; the checklist asks for 3-5): the survey replays it twice, '
                        'about %d min. First look: --stop %d.' % (os.path.basename(r), nfr, nfr // 3000, nfr // 3000, FIRST_LOOK))
@@ -449,9 +450,12 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     log('survey: analysis pass (memory, screen writers, interrupts, plot routines) ...')
     screen = '0x4000-0x5AFF'
     watch = [(screen, set(memscan.parse_range(screen, is128)))]
-    sc, it, pt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker()
-    n = run(z80, rz or None, Multi(sc, it, pt), frames=frames, keys=keys, stop=stop)
+    sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
+    n = run(z80, rz or None, Multi(sc, it, pt, mt), frames=frames, keys=keys, stop=stop)
+    mt.finish()
     js['frames'] = n
+    js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
+    js['predicates'] = surveypred.measure(js['measured'])
     mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None)[0]
     mem_notes = memory_notes(sc, n, stop, bool(rz), js)     # now: the static searches below read all memory through sc
     scr_txt = memscan.report(sc, n, rz or None, keys, [screen], None, is128, watch)[0]
@@ -520,6 +524,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('')
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)
+    say('- Predicates measured (STANDARD 5; `python tools/knowledge.py precedent --values %s`): %s.' % (
+        os.path.basename(out) + '/survey.json',
+        '; '.join('%s %s' % (x['predicate'], str(x['value']).lower()) for x in js['predicates'])))
     for sc_, mine, game, theirs, role in known[:6]:
         say('- Known code: %s resembles %s %s in docs/kb/games/%s.json (%.2f)%s - read games/%s.md before designing.'
             % (_h(mine), _h(theirs), ('(%s)' % role) if role else '', game, sc_, '' if sc_ < 1 else ' = same code', game))

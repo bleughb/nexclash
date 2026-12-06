@@ -9,7 +9,7 @@
   "title": "Pace limiter: a faster hook waits until the displaced original's time has passed",
   "question": "Under the ORIGINAL pace target, does a hook take less time than the code it displaces, so the game would run faster than the original?",
   "tags": ["pace", "speed", "timing", "video-line", "hook-library"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["hook.faster_than_original"],
   "rejects": [],
@@ -80,5 +80,6 @@ the window or the window's time before it dropped: each caught.
 
 ## Evidence
 - `grep -n '^hlib_' asm/lib/hlib_pace.asm`; `grep -n 'def _t_' nexclash/hooklib.py`.
-- Users: Three Weeks x_pad (LEAN), Cobra, Gryzor; Cyclone h_r1 / h_r2 (K window).
+- Three Weeks x_pad (LEAN), Cobra, Gryzor; Cyclone h_r1 / h_r2 (K window).
 - Own forms: Quazatron fw_wait / t_dly / isr_in (#98), Match Day v2.1 w_close / ISRACC (#99).
+Active: records/abu_simbel.json#abu_simbel.pace-limiter
