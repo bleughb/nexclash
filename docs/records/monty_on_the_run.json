@@ -64,7 +64,7 @@
   },
   "sprites": {
    "file": "monty_on_the_run_sprites.nex",
-   "md5": "7fdb25d99b58c4413042f4b7a7f919c8"
+   "md5": "bce409a337fd87c156ea6be355f97e0f"
   }
  },
  "repro": [],
@@ -111,15 +111,15 @@
  ],
  "checked": {
   "deps": {
-   "asm/monty_on_the_run_hooks.asm": "577d70d9bbff1d2d",
-   "docs/profiles/monty_on_the_run.json": "86133d2d514e238d",
+   "asm/monty_on_the_run_hooks.asm": "7fac6b4cdf7b35be",
+   "docs/profiles/monty_on_the_run.json": "5c20a41ff87b9c68",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
    "nexclash/engines.py": "2e0e68662adc2973",
-   "nexclash/monty_on_the_run.py": "69bc2a3ab1f7b884",
+   "nexclash/monty_on_the_run.py": "90ba53999fe58973",
    "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -128,22 +128,22 @@
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "149d57642e689810",
+   "recipe": "560c1af43a7126d5",
    "rom": "sinclair"
   },
   "date": "2026-12-03"
  },
  "verified": {
   "deps": {
-   "asm/monty_on_the_run_hooks.asm": "577d70d9bbff1d2d",
-   "docs/profiles/monty_on_the_run.json": "86133d2d514e238d",
+   "asm/monty_on_the_run_hooks.asm": "7fac6b4cdf7b35be",
+   "docs/profiles/monty_on_the_run.json": "5c20a41ff87b9c68",
    "nexclash.py": "b5ed11853a17cab6",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
    "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
-   "nexclash/monty_on_the_run.py": "69bc2a3ab1f7b884",
+   "nexclash/engines.py": "2e0e68662adc2973",
+   "nexclash/monty_on_the_run.py": "90ba53999fe58973",
    "nexclash/nextboot.py": "374781246571a84f",
    "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -152,10 +152,10 @@
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
-   "recipe": "149d57642e689810",
+   "recipe": "560c1af43a7126d5",
    "rom": "sinclair"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-03"
  },
  "results": [
   {

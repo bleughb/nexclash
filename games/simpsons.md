@@ -10,6 +10,25 @@ The single build needs the Ocean 128K TAP (MD5 `8e08c32c3265f6c4a65cf7e5f72b9913
 snapshot and `simpsons_colours_1_2.json`. Put these and the five RZX recordings in `REFERENCE/simpsons`.
 Run `python selftest.py REFERENCE --game simpsons_single --verify --stamp`. The five published
 per-level records use their original `simpsons_colours.json`.
+NXC 1.3 (2026-12-01): the fix off plays every level with no tape ("Fix off with no tape"); the owner's test is pending.
+
+## Fix off with no tape (NXC 1.3, 2026-12-01)
+- The owner's three layers: TAP1 (applied with the fix on and off) holds the start, SIT1 (fix on only) the build.
+  The builds serve LD-BYTES at $82D6 from the alternate ROM; with the fix off there is none, so `tape_start()` gives
+  simpsons_l1.z80 the same reader (multi_read, to multi_begin) and its 30-record directory at bank 0 0x3200/0x3400.
+  No load and no play uses bank 0 (zero in all five level snapshots; the loader pages 1, 3, 4, 6, 7). A 17-byte stub
+  at $8101 (above the IM2 table, below the deepest stack the snapshots show, $8168) maps page 1 into slot 1, puts the
+  $21 back at $8208 (as multi_begin does), calls the reader and gives slot 1 back to the ROM. $82D6 is JP $8101.
+- TAP1 copies the tape banks only in runs of 16 bytes, so level 3's one-byte sixth file is missing with the fix off.
+  The start keeps it after the directory and its record points there (page 1, which the reader maps like any).
+- `delivery_tests()`: from $8190 to $8236, levels 2-5, a restart into level 1 and level 2 again, each with $8208
+  spoilt: the six payloads where the tape puts them, registers (but R), MMU and RAM banks 1-7 as the build's own
+  loads (only the starts' own differences and dead stack below $8180 differ). Six negatives. Run in auto and in
+  `make_nxc()`, which also checks the .nxc's real fix-off pages.
+- JNext, fix off (plain .nex from `nxc.py --original`): attract mode, keys, level 1 played; a forced level end (the
+  handler's JP turned to $AC28, the game's own goals-done path, at frame 5000) loaded level 2's six files through the
+  stub at frame 5001 (12 reader calls, no ROM loader); the mall intro and play followed.
+- NXC 1.3 is built from 1.2's own builds (rebuilt from it): both byte for byte 1.2's. No new hardware claim.
 
 ## Result (2026-11-18)
 Techniques: `patch.xor-overlay-keep-ula`, `patch.runtime-colour-map`, `patch.display-atomic-switch`, `patch.preserve-r`,
@@ -219,6 +238,8 @@ scrolls; no figure left behind after a screen change; music unchanged; Enhanced:
   analysis); the work went on with scan, isr, preview and a trace script.
 - [local: this game's loader] Each of the five loads selects its own graphics sites and timing constants.
   The single build switches both together before the new level starts.
+- [local: this game's tape start] TAP1 drops tape bytes in runs under 16, a whole file when the file is that short:
+  level 3's one-byte sixth file. Check the fix off's tape banks against every payload, not only the long ones.
 
 ## Friction
 - reuse: [local: this game's module] Heartland's hook runner, model and report shape (that branch is not merged).
@@ -252,3 +273,5 @@ scrolls; no figure left behind after a screen change; music unchanged; Enhanced:
   display and restored Homer's arms in all four poses. Both facings are in the test captures.
 - 2026-11-29: traced all 40 Bart bodies and reviewed all 245 sheet entries against Ocean's
   graphics. Reproduced the two reported poses in OverSpec and verified their facings.
+- 2026-12-01: NXC 1.3: the reader in the tape start's bank 0, so the fix off plays with no tape; delivery tests and
+  a JNext run to level 2.

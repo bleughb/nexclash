@@ -16,6 +16,8 @@ import fnmatch
 import hashlib
 import json
 import os
+from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -178,10 +180,10 @@ Git: retain branch and commit; follow docs/LEARNING.md before final verification
 Release zip: retain the whole modified package and MANIFEST.json; do not run Git refresh/commit.
 
 ## When the session is done
-1. `python nexclash.py patch "{z80path}"` builds {game}.nxc (add `--nex` for the .nex files to test on
+1. `python nexclash.py patch "{z80path}"` builds {game}.nxc and {game}.nxcr (add `--nex` for the .nex files to test on
    the Next with the session's checklist; the .nxc loader: github.com/jattree/nxc).
 2. `python nexclash.py contribute "{game}" --report "{report}"`
-   makes nexclash_contribution_{game}.zip: code, profile, notes, results and {game}.nxc - no game data.
+   makes nexclash_contribution_{game}.zip: code, profile, notes, results and the NXC/NXCR pair - no game data.
 3. Upload that zip: {upload}
 '''
 
@@ -346,6 +348,54 @@ def new_lessons(files, source):
     return out
 
 
+def read_report_artifacts(report, report_data):
+    """Snapshot only the artifacts the build reports producing. Old NXC-only reports name their patch."""
+    path = Path(report)
+    filenames = []
+    reported_hash = None
+    for line in report_data.decode().splitlines():
+        if line.startswith(('NXC       : not made', 'NXC pair not published:', 'NXC       : disabled')):
+            return {}
+        if line.startswith('NXCR      : '):
+            name = line.removeprefix('NXCR      : ')
+            if not name.endswith('.nxcr'):
+                raise ValueError('Invalid recipe filename in build report')
+            filenames = [name[:-5] + '.nxc', name]
+        elif line.startswith('NXC SHA256: '):
+            reported_hash = line.removeprefix('NXC SHA256: ')
+        elif not filenames:
+            legacy = re.fullmatch(r'NXC       : (.+?\.nxc)(?:, .*|  \d+ bytes.*)?', line)
+            if legacy:
+                filenames = [legacy[1]]
+    if not filenames:
+        return {}
+    artifacts = {}
+    for name in filenames:
+        if Path(name).name != name or '/' in name or chr(92) in name or ':' in name:
+            raise ValueError('Invalid artifact filename in build report: ' + name)
+        artifact = path.with_name(name)
+        if not artifact.is_file() or artifact.stat().st_size > MAX_NXC:
+            raise ValueError('Missing or oversized build artifact: ' + name)
+        artifacts[artifact] = artifact.read_bytes()
+    patch = path.with_name(filenames[0])
+    fingerprint = hashlib.sha256(artifacts[patch]).hexdigest()
+    if reported_hash is not None and reported_hash != fingerprint:
+        raise ValueError('Patch does not match the build report: ' + patch.name)
+    if len(filenames) == 2:
+        recipe = path.with_name(filenames[1])
+        doc = json.loads(artifacts[recipe])
+        if not isinstance(doc, dict) or not isinstance(doc.get('catalogue', {}), dict):
+            raise ValueError('Invalid contributor recipe: ' + recipe.name)
+        expected = doc.get('catalogue', {}).get('patch_sha256')
+        if doc.get('format') != 'NXCR' or ((expected is not None or reported_hash is not None) and expected != fingerprint):
+            raise ValueError('Contributor recipe does not match ' + patch.name)
+    return artifacts
+
+
+def contribution_pair(report):
+    return list(read_report_artifacts(report, Path(report).read_bytes()))
+
+
 def cmd_contribute(a):
     files = changed_files(getattr(a, 'base', None))
     excluded = sorted(set(getattr(a, 'exclude', None) or []))
@@ -379,18 +429,36 @@ def cmd_contribute(a):
             'files': {f: md5(os.path.join(ROOT, f)) for f in keep}, 'reports': [], 'patches': {}}
     learned = new_lessons(keep, source)
     meta['lessons'] = [dict(file=f, text=x[:300]) for f, x in learned]
+    # Validate and snapshot pairs before opening the output archive. A later rebuild
+    # cannot mix one run's patch with another run's recipe in the contribution.
+    artifacts = {}
+    reports = {}
+    try:
+        for r in a.report or []:
+            path = Path(r)
+            if path.stat().st_size > MAX_FILE or path.name.lower().endswith(GAME_DATA):
+                continue
+            data = path.read_bytes()
+            if path.name in reports and reports[path.name] != data:
+                raise ValueError('Two reports have the same contribution filename: ' + path.name)
+            reports[path.name] = data
+            if path.name.endswith('_report.txt'):
+                for artifact, content in read_report_artifacts(path, data).items():
+                    if artifact.name in artifacts and artifacts[artifact.name] != content:
+                        raise ValueError('Two builds claim the same contribution filename: ' + artifact.name)
+                    artifacts[artifact.name] = content
+    except (OSError, ValueError) as exc:
+        print('Cannot package contribution: ' + str(exc))
+        return 1
     with zipfile.ZipFile(zname, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in keep:
             z.write(os.path.join(ROOT, f), 'files/' + f)
-        for r in a.report or []:                 # nexclash reports: text, results and MD5s only
-            if os.path.getsize(r) <= MAX_FILE and not r.lower().endswith(GAME_DATA):
-                z.write(r, 'reports/' + os.path.basename(r))
-                meta['reports'].append(os.path.basename(r))
-            if r.endswith('_report.txt'):           # the build's .nxc beside its report (nexclash/nxcout.py), never the .nex
-                nxc = r[:-len('_report.txt')] + '.nxc'
-                if os.path.isfile(nxc) and os.path.getsize(nxc) <= MAX_NXC:
-                    z.write(nxc, 'patches/' + os.path.basename(nxc))
-                    meta['patches'][os.path.basename(nxc)] = md5(nxc)
+        for filename, data in reports.items():
+            z.writestr('reports/' + filename, data)
+            meta['reports'].append(filename)
+        for filename, data in artifacts.items():
+            z.writestr('patches/' + filename, data)
+            meta['patches'][filename] = hashlib.md5(data).hexdigest()
         z.writestr('CONTRIBUTION.json', json.dumps(meta, indent=1))
     c = json.load(open(CONTRIB)) if os.path.exists(CONTRIB) else {}
     print('Contribution: %s (%d files%s%s)' % (zname, len(keep), ', %d reports' % len(meta['reports'])

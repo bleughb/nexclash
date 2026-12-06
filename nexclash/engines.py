@@ -53,6 +53,7 @@ ENGINES = [
     ('wally2', 'is_wally2', lambda a: getattr(a, 'engine', None) != 'wally'),  # Everyone's a Wally, updated
     ('wally', 'is_wally', None),                                          # Everyone's a Wally (frozen: --engine wally)
     ('chuckie', 'is_chuckie', None),                                      # Chuckie Egg (48K)
+    ('dan_dare', 'is_dan_dare', None),                                    # Dan Dare: Pilot of the Future (48K)
     ('rambo', 'is_rambo', None),                                          # Rambo (48K)
     ('ikari_warriors', 'is_ikari_warriors', None),                        # Ikari Warriors (48K)
     ('nemesis', 'is_nemesis', None),                                      # Nemesis the Warlock (48K)
@@ -74,6 +75,7 @@ ENGINES = [
     ('smashtv', 'is_smashtv', None),                                      # Smash TV (48K, BASIC loader)
     ('renegade_v12', 'is_renegade_v12', None),                            # Target Renegade v1.2: opt-in rework of renegade (NEXCLASH_REWORK)
     ('renegade', 'is_renegade', None),                                    # Target Renegade (128K, BASIC loader)
+    ('matchday_v23', 'is_matchday_v23', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day 2.3: painted look options over v2.1 (NEXCLASH_REWORK)
     ('matchday_v21', 'is_matchday_v21', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day v2.1: speed pass of matchday_v2 (NEXCLASH_REWORK)
     ('matchday_v2', 'is_matchday', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day: opt-in rework of matchday
     ('matchday', 'is_matchday', None),                                    # Match Day (48K)

@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.hybrid-display-replacement",
-  "revision": 2,
+  "revision": 3,
   "kind": "patch",
   "title": "Hybrid: keep the original game logic, replace its display with Next layers",
   "question": "Can the game's own display work be replaced by tilemap / Layer 2 / sprites while its logic, pace and sound stay original?",
@@ -19,7 +19,7 @@
             "cross": ["layers hide on every exit from gameplay before the game draws a menu",
                       "replaced display time is padded back (patch.pace-limiter)"]},
   "owns": {"next_pages": "param", "sprite_ids": "param", "pattern_slots": "param", "hook_state": ["CW_WOQ"]},
-  "examples": ["inferno", "r_type"],
+  "examples": ["inferno", "r_type", "match_day"],
   "sources": ["specnext reference/inferno/build/hybrid.md (plan, hardware rounds 2026-11-09)"]
 }
 ```
@@ -35,6 +35,7 @@ R-Type: replacing the picture beat recognising the original's cells every update
 the plotter call, all in front (`patch.scenery-edge-masks`; what the original hid:
 `detect.behind-scenery`); 28 MHz only in play (menus time with CPU loops), fixed
 frames per update from the original's histogram (PACE 4); TECHNIQUES 1.9 lists the set.
+Match Day 2.3: a painted picture at the camera, the ULA under it; a copper clip keeps a fixed HUD box the ULA's.
 
 **Assumptions.** A clean source exists (Inferno: tile map 9B00 at 8F7C, actor lists C100); the
 HUD and menus can stay on the ULA under a layer priority that shows them.

@@ -74,6 +74,43 @@ class ExportChecks(unittest.TestCase):
             for name, text in files.items():
                 self.assertEqual((receiving/name).read_text(), text)
 
+    def test_contributor_recipe_and_patch_travel_together(self):
+        importer = load('tools/merge_contribution.py')
+        with repository() as (root, git):
+            receiving = root.parent/'receiving'
+            git('worktree', 'add', '--detach', receiving, 'HEAD')
+            (root/'nexclash/shared.py').write_text('new code')
+            report = root.parent/'start_report.txt'
+            report.write_text('NXCR      : tape.nxcr\n')
+            patch_data = b'synthetic patch'
+            recipe = {'format': 'NXCR', 'catalogue': {'patch_sha256': hashlib.sha256(patch_data).hexdigest()}}
+            (root.parent/'tape.nxcr').write_text(json.dumps(recipe))
+            (root.parent/'tape.nxc').write_bytes(patch_data)
+            options = args(root.parent/'contribution.zip')
+            options.report = [str(report)]
+            with patch.object(u, 'ROOT', str(root)), patch.object(u, 'MANIFEST', str(root/'MANIFEST.json')), redirect_stdout(io.StringIO()):
+                self.assertEqual(u.cmd_contribute(options), 0)
+            with patch.object(importer, 'ROOT', str(receiving)), zipfile.ZipFile(options.output) as z:
+                _, _, files = importer.validate(z)
+                self.assertEqual(files[receiving/'contrib_reports/contrib-example/tape.nxc'], patch_data)
+                self.assertEqual(json.loads(files[receiving/'contrib_reports/contrib-example/tape.nxcr']), recipe)
+
+    def test_report_without_publication_omits_stale_files_from_zip(self):
+        with repository() as (root, git):
+            (root/'nexclash/shared.py').write_text('new code')
+            report = root.parent/'example_report.txt'
+            report.write_text('Result    : FAILED\n')
+            (root.parent/'example.nxc').write_bytes(b'previous build')
+            (root.parent/'example.nxcr').write_bytes(b'previous recipe')
+            options = args(root.parent/'contribution.zip')
+            options.report = [str(report)]
+            with patch.object(u, 'ROOT', str(root)), patch.object(u, 'MANIFEST', str(root/'MANIFEST.json')), redirect_stdout(io.StringIO()):
+                self.assertEqual(u.cmd_contribute(options), 0)
+            with zipfile.ZipFile(options.output) as z:
+                self.assertEqual(json.loads(z.read('CONTRIBUTION.json'))['patches'], {})
+                self.assertFalse(any(n.startswith('patches/') for n in z.namelist()))
+                self.assertEqual(z.read('reports/example_report.txt'), report.read_bytes())
+
     def test_unsupported_changes_block_export_until_explicitly_excluded(self):
         for oversized in [False, True]:
             with self.subTest(oversized=oversized), repository() as (root, git):

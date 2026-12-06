@@ -63,7 +63,7 @@ service uploads it. GPL-3.0-or-later (LICENSE). Status of every game: STATUS.md.
 ```
 python nexclash.py patch MyGame.z80
 ```
-Output in `MyGame_nexclash/`: `MyGame.nxc` and a report. **The `.nxc` is the file to share**: it
+A successful patch export writes `MyGame.nxc`, `MyGame.nxcr` and the build report in `MyGame_nexclash/`. **The `.nxc` is the file to share**: it
 holds the sprite build as a patch and needs the player's own copy of the game (the `.z80` it was built
 from, same MD5), so no game data travels with it. To play it on the Next, put it beside the game on
 the SD card with the `.nxc` loader: loader, card setup and the `nxc.py` tool at
@@ -74,6 +74,10 @@ straight to the card. Once only: `--patch-by "Your Name"` puts you on the menu's
 credit line and is saved for later builds (or set `NEXCLASH_PATCH_BY`). Optional: `--publisher
 "Ocean, 1986"`, `--pok cheats.pok` (default `MyGame.pok` beside the snapshot), `--target-file` (the
 name players have the game under; default the snapshot's own, best in TOSEC style), `--no-nxc`.
+Open the `.nxcr` with the patch and your original in NXC Workbench. It lists options, verified layouts
+and mapped assets. Use `--no-nxc` to skip the pair, or `-o` for a fresh output folder.
+See [contributor recipe export](docs/formats/NXCR-EXPORT.md).
+
 The `.nxc` carries the proof the report gives (`PRF1`), and says "not verified" when there is none.
 The last lines tell you how far it is proven:
 - **Recognised snapshot** - check whether the output matches the reference; see the game notes for its verification and hardware coverage.
@@ -98,7 +102,7 @@ code) that follows this package's CLAUDE.md to add the game. When it works:
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
 builds `nexclash_contribution_MyGame.zip` - only the new code, profile, notes, results and the
-`MyGame.nxc` beside the report (game files and `.nex` files are refused). Upload it as CONTRIBUTING.md says (no GitHub account needed); after review it
+`MyGame.nxc` and `MyGame.nxcr` beside the report (game files and `.nex` files are refused). Upload it as CONTRIBUTING.md says (no GitHub account needed); after review it
 ships in the next release, for everyone.
 
 ## When the report says something is missing

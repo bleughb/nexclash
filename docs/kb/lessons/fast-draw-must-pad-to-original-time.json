@@ -26,6 +26,12 @@
    "text": "The cheapest honest pace fix is a wrapper: halt to the frame interrupt, then draw at 28 MHz (NextReg 0x07 = 3) inside the frame.",
    "shown_on": "unknown",
    "quote": "the cheapest honest pace fix is the wrapper `pace_wrapper(call)`: halt to the frame interrupt, draw at 28 MHz (NextReg 0x07 = 3) inside the vertical"
+  },
+  {
+   "game": "games/dan_dare.md",
+   "text": "The compositor's, shots' and bullets' originals (stores already loads) run at 28 MHz in their hooks; the compositor's JNext ratio per call ran 82-131 x 16 (screen contention), so one K would have made some segments longer than the original's: not padded, the HALT-paced game keeps the original's pace",
+   "quote": "A routine whose stores were made loads can run at 28 MHz with the",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

@@ -806,6 +806,30 @@
     }
    ]
   },
+  "f531730a5fe9f6584dc395daa092b9f3": {
+   "game": "Dan Dare: Pilot of the Future",
+   "doc": "dan_dare.md",
+   "nex": {
+    "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
+    "sprites": "36a63ad24db313e34ba1b65833ae609a",
+    "sprites_loading": "16bb82fb8d095e9006323b63f6fabfce"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "dan_dare",
+     "game": "Dan Dare: Pilot of the Future",
+     "doc": "dan_dare.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
+      "sprites": "36a63ad24db313e34ba1b65833ae609a",
+      "sprites_loading": "16bb82fb8d095e9006323b63f6fabfce"
+     }
+    }
+   ]
+  },
   "0659328fd54fd446e39d1740bafd02e7": {
    "game": "Dizzy: The Ultimate Cartoon Adventure",
    "doc": "dizzy_ultimate_cartoon_adventure.md",
@@ -2183,6 +2207,35 @@
      "env": {
       "NEXCLASH_REWORK": "matchday_v21"
      }
+    },
+    {
+     "record": "match_day rework v23",
+     "game": "Match Day",
+     "doc": "match_day.md",
+     "args": [
+      "--altrom-fill",
+      "whole"
+     ],
+     "proof": "differential",
+     "nex": {
+      "plain": "d6d9e6252c3b69215b7b984bd49a776c",
+      "sprites": "c2af178d812ee50fdd5cafad7c60d964",
+      "sprites_loading": "a622ff6cac984cac27ac812c9eea3e5a",
+      "enhanced": "aeaaee9ca72e8e4624585fe9b1be3545",
+      "enhanced_loading": "d241f5e8c5c95a5309ae8715816c172f",
+      "sprites_scenery": "71f5d8e787b394178245e1e6aacc6ace",
+      "sprites_scenery_loading": "a4aace8024e946911b0f0c91b99b71f9",
+      "enhanced_scenery": "93352ce675d6ce295797be84c3f663f6",
+      "enhanced_scenery_loading": "699df3caf3a50bd5f5f15ea67a9c9aad",
+      "sprites_scenery_still": "7208b8ecabc7eb703b0246934b881c02",
+      "sprites_scenery_still_loading": "148a7f5c03ee4cf1f70e7df1770979a5",
+      "enhanced_scenery_still": "d3b982ee25666d4d1a3aed719443d162",
+      "enhanced_scenery_still_loading": "8ee356cb99e98d6ca6568978203e6bd1"
+     },
+     "rework": true,
+     "env": {
+      "NEXCLASH_REWORK": "matchday_v23"
+     }
     }
    ]
   },
@@ -2303,7 +2356,7 @@
    "doc": "monty_on_the_run.md",
    "nex": {
     "plain": "86c30493dbd683b5076dfa43098180bb",
-    "sprites": "7fdb25d99b58c4413042f4b7a7f919c8"
+    "sprites": "bce409a337fd87c156ea6be355f97e0f"
    },
    "proof": "differential",
    "variants": [
@@ -2315,7 +2368,7 @@
      "proof": "differential",
      "nex": {
       "plain": "86c30493dbd683b5076dfa43098180bb",
-      "sprites": "7fdb25d99b58c4413042f4b7a7f919c8"
+      "sprites": "bce409a337fd87c156ea6be355f97e0f"
      }
     }
    ]
@@ -2684,9 +2737,9 @@
    "game": "Pyjamarama",
    "doc": "pyjamarama.md",
    "nex": {
-    "plain": "43c5611cd261b568aaf15908bf46cff6",
-    "sprites": "878bd94454869e5457941a0af03cbd3b",
-    "enhanced": "bc6c6d85bb625d80c5f90d63505f5a2e"
+    "plain": "443377971b57154c94b8d14dcdf6907e",
+    "sprites": "a1c61cf5c241ce0b04067b934d5998d3",
+    "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
    },
    "proof": "differential",
    "variants": [
@@ -2697,9 +2750,9 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "43c5611cd261b568aaf15908bf46cff6",
-      "sprites": "878bd94454869e5457941a0af03cbd3b",
-      "enhanced": "bc6c6d85bb625d80c5f90d63505f5a2e"
+      "plain": "443377971b57154c94b8d14dcdf6907e",
+      "sprites": "a1c61cf5c241ce0b04067b934d5998d3",
+      "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      }
     }
    ]
@@ -2920,7 +2973,8 @@
    "doc": "road_runner.md",
    "nex": {
     "plain": "0b1500112af17ef8c1bc490cdde1bff2",
-    "sprites": "41946de3d125e1ebc1f817383a1a1565"
+    "sprites": "41946de3d125e1ebc1f817383a1a1565",
+    "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
    },
    "proof": "differential",
    "variants": [
@@ -2932,7 +2986,8 @@
      "proof": "differential",
      "nex": {
       "plain": "0b1500112af17ef8c1bc490cdde1bff2",
-      "sprites": "41946de3d125e1ebc1f817383a1a1565"
+      "sprites": "41946de3d125e1ebc1f817383a1a1565",
+      "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
      }
     }
    ]
@@ -3139,6 +3194,17 @@
       "plain": "550b5e66e48fea5b86e244400680e146",
       "sprites": "2ca0c918cccacc4de78ced515164f6ff",
       "enhanced": "fee0540c463a383b7af513cc6ab5c15d"
+     }
+    },
+    {
+     "record": "simpsons_single",
+     "game": "The Simpsons: Bart vs. the Space Mutants",
+     "doc": "simpsons.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "sprites": "87610d5d4efdf50a309c864a2a5f8b60",
+      "enhanced": "7bfed266ccafdc1296cd3508445c2bd5"
      }
     }
    ]

@@ -6,7 +6,7 @@
    test): `python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt`
    (the report `new`/`auto` wrote; same path as README.md).
    The zip holds only files the session added or changed in the toolkit (code, .asm, profile,
-   docs), the nexclash report, and `MyGame.nxc` from the report's folder: the patch to share, which
+   docs), the nexclash report, and the matching `MyGame.nxc` and `MyGame.nxcr` from the report's folder. The playable patch
    needs the player's own copy of the game (loader and card setup: https://github.com/jattree/nxc).
    Game data (.z80/.rzx/.tap/...) and the .nex files are refused.
    Changed anything outside your own engine (shared modules, shared
@@ -23,7 +23,7 @@
 ## What happens next (maintainers)
 `python tools/merge_contribution.py nexclash_contribution_MyGame.zip` puts the files on a new
 branch after checking a clean checkout, archive hashes and original-file hashes (the report and
-the .nxc go to contrib_reports/, outside git). Conflicts with newer files are refused before writes;
+the patch and recipe go to contrib_reports/, outside git). Conflicts with newer files are refused before writes;
 use a PR to merge them. Legacy zips without original hashes can add files, but cannot replace files. The maintainers review against CLAUDE.md's rules, put their own copy of
 the game in the private reference repo (the game's record, docs/records/<game>.json, names it),
 re-verify it (`selftest.py --game <game> --verify --stamp`), run `selftest.py --affected --verify

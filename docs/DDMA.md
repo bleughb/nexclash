@@ -51,6 +51,18 @@ observation, not a guaranteed rate or a per-hook cost. Do not substitute it into
 
 - 2D length and row count are actual values, not minus one; zero still transfers one byte.
   Strides are distances between row starts; validate clipping and wrap before programming.
+- Vertical flip by a wrapping stride (2026-12-02): strides are unsigned 16-bit, added to the row
+  start. In virtual mode (`$DF` bit 0 clear) the row start wraps at 64K, so a port A stride of
+  `$10000 - n` steps the source back n bytes a row: point port A at the last row for a vertical
+  flip in one transfer (`-2n` also halves the height). In physical mode the same stride is
+  zero-extended: row 1 onwards read 64K - n further on (garbage), so no flip there, and so none
+  with Layer 2 X,Y (needs physical): set the port B address and stride 256 by hand, both ends
+  mapped for the whole transfer. Combines with port A decrementing (horizontal flip) and the
+  transparent byte. Evidence: CSpect, 4 x 4 block, stride `$FFFC`: virtual gives rows 3,2,1,0;
+  physical gives row 3 then wrong bytes. Owner-reported working on a real board (a demo
+  mirroring 256 x 128 of Layer 2 with stride -512, two 32-row transfers a frame); board and core
+  version not recorded, no nexclash hardware test yet. nexclash/dma.py already masks the row
+  start this way (`0xFFFF` virtual, `0x3FFFFF` physical). No engine uses it.
 - Physical addresses have 22 effective bits and board-dependent RAM; banks 5/7 screen storage
   is block RAM and cannot be reached through their physical SRAM addresses. In virtual mode,
   ensure all source/destination pages remain mapped for the whole transfer.

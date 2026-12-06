@@ -10,6 +10,7 @@ set-up and a new game hide them. The game never reads figure pixels or those col
 plotters' own XOR, a crumbling AND, an ink cycle), so its logic is the original's.
 """
 import collections
+import hashlib
 import os
 
 from . import enginekit
@@ -36,6 +37,9 @@ SITES = {   # addr: (original, new bytes or hook symbol, resume, kind)
     46542: ('12', '00', None, 'painter store'),
     46552: ('12', '00', None, 'painter store'),
     46562: ('12', '00', None, 'painter store'),
+    # Tile $BA is the thin checkerboard platform. Allow Monty's pixels through
+    # all eight rows of its player mask at $BC50 + 8 * $3A.
+    0xBE20: ('0000000000', 'ffffffffff', None, 'platform mask'),
 }
 HOOKS = {a: s for a, s in SITES.items() if s[2] is not None}
 INTERIORS = tuple(a + k for a, s in HOOKS.items() for k in range(3, len(s[0]) // 2)) + \
@@ -90,6 +94,18 @@ class MontyOnTheRunPatch:
             else:
                 nb = b'\xC3' + self.syms[new].to_bytes(2, 'little') + bytes(len(old) - 3)
             self.sites.append((a, old, nb))
+        # Only the title menu plays these notes. Its replaced rest loop also
+        # supplies five writable bytes for the title and Freedom Kit controls.
+        for addr, old, opcode, label in (
+                (0xA982, 'cd3eae', 0xCD, 'menu_dispatch'),
+                (0xAA8E, '0100400b78b120fbc9', 0xC3, 'menu_rest'),
+                (0xAABF, 'd3fe082b', 0xC3, 'menu_edge')):
+            old = bytes.fromhex(old)
+            target = self.syms[label].to_bytes(2, 'little')
+            self.sites.append((addr, old, bytes([opcode]) + target + bytes(len(old) - 3)))
+        # Move the kit read after its frame wait so input is used immediately.
+        kit_read = self.syms['kit_read'].to_bytes(2, 'little')
+        self.sites.append((0x92E2, bytes.fromhex('cd3eae767676'), b'\x76\xcd' + kit_read + bytes(2)))
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -104,6 +120,14 @@ class MontyOnTheRunPatch:
             raise ValueError('printer buffer is not empty in this snapshot (tail site)')
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
+        # The published TOSEC snapshot has a one-bit slip from $FEDE to the end of RAM.
+        # This turns Monty's $AFDE drawing buffer into $5FBD, beside the live stack.
+        offset = 0xFEDE - 0x4000
+        damaged = ram[offset:]
+        if hashlib.sha256(damaged).hexdigest() == 'c7de15a03a35e0c1ad04cedebc2dd7b4e0395f04d9fb756c20c5da54f56ed379':
+            ram[offset] = 0xFD  # IM 2 vector table fill, also present in the tape release
+            for i in range(1, len(damaged)):
+                ram[offset + i] = ((damaged[i - 1] & 1) << 7) | (damaged[i] >> 1)
         snap.banks[5] = bytes(ram[0:16384])
         snap.banks[2] = bytes(ram[16384:32768])
         snap.banks[0] = bytes(ram[32768:49152])
