@@ -39,6 +39,8 @@ jobs:
         run: python -m nexclash.dma_check
       - name: Rainbow game tcommit DMA checks (mapped RAM, policies, stalls and negative controls)
         run: python -m nexclash.rainbow_dma_check
+      - name: Assemble the optional Next pause UI
+        run: python tools/check_pause_runtime.py
       - name: Workflow regression checks
         run: python tools/workflow_check.py
       - name: Generated views are current (STATUS.md, VERIFICATION.md checksums, verified.json)
