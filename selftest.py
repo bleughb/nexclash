@@ -1167,6 +1167,15 @@ def tools_check(src):
            r['engine'] == 'chuckie' and r['plain']['boot'].startswith('OK') and r['routines'][0]['routine'] == 43899 and
            rt[43899]['calls'] == 1059 and rt.get(40000, {}).get('calls') == 814 and
            len(rt[40000]['callers_seen']) == 6 and rt[40000]['T_median'] == 665, r['routines'][:2])
+        from nexclash import surveypred, kb as _kb  # measured predicates (STANDARD 5): conservative, cut-short replay
+        pv = {x['predicate']: x['value'] for x in r.get('predicates', [])}
+        m = r.get('measured', {})
+        ok('survey predicates (600 frames): LD A,R in RAM 3 / 3 and run at 45394 -> R unknown; ISR slots 3-7, '
+           'not whole -> slot unknown; 3043 attribute writes -> unknown; kb entry keeps them',
+           pv == dict.fromkeys(surveypred.MEASURED, 'unknown') and m.get('ld_a_r_in_ram') == [3, 3] and
+           m.get('ld_a_r_run') == {'45394': 1} and sorted(m.get('isr_slots', {})) == ['3', '4', '5', '6', '7'] and
+           m.get('attr_writes') == 3043 and m.get('whole') is False and not surveypred.selfcheck() and
+           _kb.from_survey(r).get('predicates') == r.get('predicates'), (m, pv, surveypred.selfcheck()))
         # survey: the suitability warning, the printer buffer line (blind build test, 2026-12)
         fa = survey.figure_activity
         moving = {f: 40 for f in range(0, 3000, 2)}                  # a figure redrawn every other frame

@@ -28,8 +28,8 @@
   python tools/knowledge.py eval                 leave-one-out: do precedents predict the cards used?
   python tools/knowledge.py check                structure only (also run by tools/doccheck.py)
 
-GAME is a record name (docs/records/<name>.json) or `--values FILE`, a JSON object
-{predicate: "true" | "false" | "unknown"} for a game that has no record yet.
+GAME is a record name (docs/records/<name>.json), a docs/kb/games entry name, or `--values FILE`: a JSON
+object {predicate: "true" | "false" | "unknown"}, or a survey.json / kb entry (its `predicates`).
 
 The export reads only files in this repository and writes no dates, so the same commit gives the
 same bytes. Every row has `type`, `id` and `src` (path + first 16 hex digits of its SHA-256, as
@@ -42,6 +42,9 @@ lesson, shared_lesson, technique_use, friction, learning, backlog, risk.
 Predicate values. A record may state them (STANDARD 5, tools/templates/predicates.json):
   "predicates": [{"predicate": id, "value": true|false|unknown|conflicted, "scope": ..., "basis": ...,
                   "source": survey|scan|disassembly|verify|hardware|design, "evidence": optional}]
+The survey states the predicates it measures (nexclash.surveypred; evaluation "auto" in predicates.json) in
+docs/kb/games/<game>.json `predicates` (source survey; no game's dependency, so no stamp moves): they count as
+stated values of the record of that name (or whose notes the entry names) beside the record's own.
 `predicate_implied` rows are NOT statements: an applied card implies someone judged its `requires`
 true and its `rejects` false. They help retrieval and are never used by `eval` (the cards would
 predict themselves). Lookups name which kind each value is.
@@ -84,6 +87,7 @@ LEVELS = ('observed', 'inferred', 'demonstrated')
 TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b:?\s*([^\]]*)\]')
 USE = re.compile(r'([\w./-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')
 RISKS = 'docs/risks.json'
+KBGAMES = 'docs/kb/games'           # survey facts per game; `predicates` = the measured ones (source survey)
 LESSONS = 'docs/kb/lessons'          # one file per shared lesson: <name>.json holds id lesson.<name>
 TYPES = ('fact', 'pitfall', 'failed-approach', 'method', 'owner-rule', 'open')
 AREAS = ('platform', 'emulator', 'toolkit', 'method', 'design', 'process')
@@ -170,7 +174,25 @@ def _value(v):
 
 
 def records():
-    return [(rel, json.loads(_read(rel))) for rel in _rels('docs/records/*.json')]
+    """(rel, record) per docs/records file; `_survey` = the kb entry's measured predicates, `_survey_src` its file."""
+    out, kb = [], surveyed()
+    for rel in _rels('docs/records/*.json'):
+        r = json.loads(_read(rel))
+        k = r.get('name') if r.get('name') in kb else os.path.splitext(r.get('doc') or '')[0]
+        if k in kb:
+            r['_survey_src'], r['_survey'] = kb[k]
+        out.append((rel, r))
+    return out
+
+
+def surveyed():
+    """-> {kb entry name: (its path, [measured predicate statements])} for docs/kb/games entries that hold any."""
+    out = {}
+    for rel in _rels(KBGAMES + '/*.json'):
+        ps = json.loads(_read(rel)).get('predicates')
+        if ps:
+            out[os.path.basename(rel)[:-5]] = (rel, ps)
+    return out
 
 
 def cards():
@@ -394,9 +416,10 @@ def recurring(game_rows, shared_rows, floor=3):
 
 
 def stated(rec):
-    """-> {predicate: value over its scopes}: one value, 'conflicted' when scopes disagree."""
+    """-> {predicate: value over its scopes}: one value, 'conflicted' when scopes disagree. A survey 'unknown' is
+    "not measured": it neither counts nor hides a value an applied card implies."""
     seen = collections.defaultdict(set)
-    for p in rec.get('predicates', []):
+    for p in rec.get('predicates', []) + [x for x in rec.get('_survey', []) if _value(x.get('value')) in ('true', 'false')]:
         seen[p.get('predicate')].add(_value(p.get('value')))
     out = {}
     for k, vs in seen.items():
@@ -452,6 +475,11 @@ def rows():
             yield dict(type='predicate_value', id='%s/%s/%d' % (name, p.get('predicate'), i), game=name,
                        predicate=p.get('predicate'), value=_value(p.get('value')), scope=p.get('scope'),
                        basis=p.get('basis'), source=p.get('source'), evidence=p.get('evidence'), src=src)
+        for i, p in enumerate(r.get('_survey', [])):
+            yield dict(type='predicate_value', id='%s/%s/survey%d' % (name, p.get('predicate'), i), game=name,
+                       predicate=p.get('predicate'), value=_value(p.get('value')), scope=p.get('scope'),
+                       basis=p.get('basis'), source=p.get('source'), evidence=None,
+                       src=dict(path=r['_survey_src'], sha=_sha(r['_survey_src'])))
         for p, (v, why) in sorted(implied(r, cs).items()):
             if p not in stated(r):
                 yield dict(type='predicate_implied', id='%s/%s' % (name, p), game=name, predicate=p, value=v,
@@ -550,7 +578,7 @@ def evaluate(recs, cs, top=3):
     """Leave one out over records with STATED values and applied cards: are the game's patch cards among
     those its `top` precedents applied? -> (games scored, cards hit, cards wanted)."""
     data = {r['name']: (stated(r), {a['id'] for a in r.get('techniques', []) if a.get('id', '').startswith('patch.')})
-            for _, r in recs if r.get('predicates') and r.get('techniques')}
+            for _, r in recs if stated(r) and r.get('techniques')}
     n = hit = want = 0
     for g, (vals, used) in data.items():
         near = precedent(vals, {k: v[0] for k, v in data.items() if k != g}, top)
@@ -587,6 +615,13 @@ def check():
             ev = (p.get('evidence') or '').split('#')[0]
             if ev and not ev.startswith('http') and not os.path.exists(os.path.join(ROOT, ev)):
                 fail.append('%s: evidence file %s not found' % (where, ev))
+    for rel, ps in surveyed().values():
+        for p in ps if isinstance(ps, list) else [{}]:
+            where = '%s: predicate %s' % (rel, p.get('predicate'))
+            if preds.get(p.get('predicate'), {}).get('evaluation') != 'auto':
+                fail.append('%s is not a measured (auto) predicate in docs/techniques/predicates.json' % where)
+            if _value(p.get('value')) not in VALUES or p.get('source') != 'survey' or not p.get('scope') or not p.get('basis'):
+                fail.append('%s: needs value (%s), source survey, scope and basis' % (where, ', '.join(VALUES)))
     ids = set()
     for x in risks():
         where = '%s: risk %s' % (RISKS, x.get('id'))
@@ -707,8 +742,14 @@ def selfcheck():
                      {'g1': {'p.x': 'true', 'p.y': 'false'}, 'g2': {'p.x': 'false', 'p.y': 'false'}, 'g3': {'p.z': 'true'}})
     if [x[3] for x in near] != ['g1', 'g2'] or near[0][:3] != (2, 2, 0):
         bad.append('selfcheck precedent: %s' % near)
-    if stated({'predicates': [dict(predicate='p', value=True), dict(predicate='p', value='false')]}) != {'p': 'conflicted'}:
-        bad.append('selfcheck stated')
+    if stated({'predicates': [dict(predicate='p', value=True), dict(predicate='p', value='false')]}) != {'p': 'conflicted'} \
+            or stated({'predicates': [dict(predicate='p', value=True)], '_survey': [dict(predicate='q', value=False),
+                                                                                   dict(predicate='p', value='unknown')]}) != {
+            'p': 'true', 'q': 'false'}:
+        bad.append('selfcheck stated (record + survey)')
+    sys.path.insert(0, ROOT)
+    from nexclash import surveypred
+    bad.extend(surveypred.selfcheck())
     if applies({'when': ['p.x']}, {'p.x': 'false'}) or not applies({'when': ['p.x']}, {}):
         bad.append('selfcheck applies')
     rec = {'docs/kb/hardware/b-1.json': {'run': {'tests': {'T1': {}}}}}
@@ -762,6 +803,9 @@ def selfcheck():
             for n, v, c in (('a', True, 'patch.a'), ('b', True, 'patch.a'), ('c', False, 'patch.b'))]
     if evaluate(recs, cs, 1) != (3, 2, 3):
         bad.append('selfcheck evaluate: %s' % (evaluate(recs, cs, 1),))
+    surv = [(x, dict(r, _survey=r.pop('predicates'))) for x, r in recs]    # the same values, measured by the survey
+    if evaluate(surv, cs, 1) != (3, 2, 3):
+        bad.append('selfcheck evaluate (survey values): %s' % (evaluate(surv, cs, 1),))
     return bad
 
 
@@ -769,10 +813,14 @@ def _vals(argv, cs):
     """-> (label, {predicate: value}, {predicate: 'stated' | 'implied'})"""
     if argv[:1] == ['--values']:
         raw = json.load(open(argv[1], encoding='utf-8'))
+        if isinstance(raw.get('predicates'), list):         # a survey.json or a docs/kb/games entry
+            raw = stated({'_survey': raw['predicates']})
         return argv[1], {k: _value(v) for k, v in raw.items()}, {k: 'stated' for k in raw}
     rec = dict((r['name'], r) for _, r in records()).get(argv[0] if argv else '')
+    if rec is None and (argv[0] if argv else '') in surveyed():
+        rec = {'name': argv[0], '_survey': surveyed()[argv[0]][1]}  # surveyed, no record yet
     if rec is None:
-        sys.exit('no record %r in docs/records (or use --values FILE)' % (argv[0] if argv else ''))
+        sys.exit('no record or surveyed kb entry %r (or use --values FILE)' % (argv[0] if argv else ''))
     v = values(rec, cs)
     return rec['name'], {k: x[0] for k, x in v.items()}, {k: x[1] for k, x in v.items()}
 
@@ -797,9 +845,12 @@ def main(argv):
     if cmd == 'coverage':
         recs = [r for _, r in records()]
         kinds = collections.Counter(r['type'] for r in rows())
-        print('records %d: with techniques %d, with stated predicates %d, with feasibility %d' % (
-            len(recs), sum(bool(r.get('techniques')) for r in recs), sum(bool(r.get('predicates')) for r in recs),
-            sum(bool(r.get('feasibility')) for r in recs)))
+        print('records %d: with techniques %d, with stated predicates %d (by hand %d, by survey %d; with a true / false '
+              'value %d), with feasibility %d' % (
+                  len(recs), sum(bool(r.get('techniques')) for r in recs), sum(bool(stated(r)) for r in recs),
+                  sum(bool(r.get('predicates')) for r in recs), sum(bool(r.get('_survey')) for r in recs),
+                  sum(any(v in ('true', 'false') for v in stated(r).values()) for r in recs),
+                  sum(bool(r.get('feasibility')) for r in recs)))
         print('cards %d: %s' % (len(cs), ', '.join('%s %d' % kv for kv in sorted(
             collections.Counter(m['lifecycle'] for _, m in cs.values()).items()))))
         print('predicates %d: %s' % (len(preds), ', '.join('%s %d' % kv for kv in sorted(
