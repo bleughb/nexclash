@@ -308,5 +308,94 @@
  "title": "Cabal (Ocean, 128K)",
  "notes": [
   "The 40,001-frame survey is partial. Full replay of 84,718 frames reached all eight flagged calls in the third boss. See games/cabal.md for controlled display and trainer trials."
+ ],
+ "measured": {
+  "frames": 92508,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   15,
+   13,
+   15,
+   13
+  ],
+  "ld_a_r_run": {
+   "30577": 2,
+   "30584": 2,
+   "30591": 2,
+   "38320": 2312,
+   "41446": 1873955,
+   "41456": 1651702,
+   "41475": 7902787,
+   "41488": 9853534,
+   "41511": 836527,
+   "41525": 508810
+  },
+  "interrupts_accepted": 30413,
+  "isr_slots": {
+   "0": "r",
+   "3": "rw",
+   "4": "x",
+   "6": "x",
+   "7": "rx"
+  },
+  "attr_writes": 2937121
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 92508 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     15,
+     13,
+     15,
+     13
+    ],
+    "ld_a_r_executed": 22629633,
+    "ld_a_r_pcs": [
+     30577,
+     30584,
+     30591,
+     38320,
+     41446,
+     41456,
+     41475,
+     41488
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 92508 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 30413,
+    "isr_slots_touched": [
+     0,
+     3,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 92508 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2937121
+   }
+  }
  ]
 }

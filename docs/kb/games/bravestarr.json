@@ -346,5 +346,71 @@
  "title": "BraveStarr",
  "notes": [
   "0xF7D8 transfers a 32-byte viewport from 36-byte rows. The compositor mixes masked save-under figures and XOR effects. At title interrupt 71 the unpacked original matches all but four RZX stack bytes."
+ ],
+ "measured": {
+  "frames": 37219,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 36348,
+  "isr_slots": {
+   "1": "r",
+   "2": "rw",
+   "3": "rw",
+   "4": "rwx",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 2942226
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 37219 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 37219 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 36348,
+    "isr_slots_touched": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37219 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2942226
+   }
+  }
  ]
 }

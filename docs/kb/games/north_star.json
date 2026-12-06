@@ -431,5 +431,80 @@
  "title": "North Star",
  "notes": [
   "Full replay reaches all four actor compositor callers. See games/north_star.md for the 250-frame publication counterexample and the 600-frame native death recording."
+ ],
+ "measured": {
+  "frames": 49458,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   5,
+   5,
+   5,
+   5
+  ],
+  "ld_a_r_run": {
+   "45825": 78,
+   "45837": 164,
+   "45999": 45
+  },
+  "interrupts_accepted": 11693,
+  "isr_slots": {
+   "0": "r",
+   "2": "w",
+   "4": "r",
+   "7": "rwx"
+  },
+  "attr_writes": 4274483
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 49458 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     5,
+     5,
+     5,
+     5
+    ],
+    "ld_a_r_executed": 287,
+    "ld_a_r_pcs": [
+     45825,
+     45837,
+     45999
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 49458 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 11693,
+    "isr_slots_touched": [
+     0,
+     2,
+     4,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 49458 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 4274483
+   }
+  }
  ]
 }

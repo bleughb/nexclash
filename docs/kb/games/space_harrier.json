@@ -307,5 +307,93 @@
  "notes": [
   "The 0x9DE0 caller paints the redefine-keys screen. The R key reaches it in the supplemental recording.",
   "Native graphics jobs replace source art during a stage. Invalidate cached poses at 0xA991 and stage setup at 0xA268."
+ ],
+ "measured": {
+  "frames": 60171,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   7,
+   8,
+   7,
+   8
+  ],
+  "ld_a_r_run": {
+   "38598": 27239,
+   "38656": 99450,
+   "38676": 1132187,
+   "38774": 44952,
+   "39065": 51046,
+   "39272": 46532,
+   "39558": 57533,
+   "41527": 2
+  },
+  "interrupts_accepted": 27868,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "x",
+   "4": "rx",
+   "5": "rwx",
+   "6": "rw",
+   "7": "rwx"
+  },
+  "attr_writes": 839047
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     7,
+     8,
+     7,
+     8
+    ],
+    "ld_a_r_executed": 1458941,
+    "ld_a_r_pcs": [
+     38598,
+     38656,
+     38676,
+     38774,
+     39065,
+     39272,
+     39558,
+     41527
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 27868,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 839047
+   }
+  }
  ]
 }

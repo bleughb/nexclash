@@ -457,5 +457,74 @@
  "family": "Ritman isometric",
  "notes": [
   "The short survey lists nine caller gaps. Full 48K batman1.rzx reaches all five render lists and all twelve masked inner loops. See games/batman.md for the explicit plain tail and replay results."
+ ],
+ "measured": {
+  "frames": 110802,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 110792,
+  "isr_slots": {
+   "0": "r",
+   "1": "r",
+   "3": "rwx",
+   "4": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 426220
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 110802 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 110802 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 110792,
+    "isr_slots_touched": [
+     0,
+     1,
+     3,
+     4,
+     7
+    ],
+    "free_of_2_to_5": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 110802 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 426220
+   }
+  }
  ]
 }

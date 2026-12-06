@@ -448,5 +448,81 @@
   }
  ],
  "title": "Midnight Resistance (128K)",
- "doc": "midnight_resistance.md"
+ "doc": "midnight_resistance.md",
+ "measured": {
+  "frames": 16513,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   6,
+   6,
+   9,
+   6
+  ],
+  "ld_a_r_run": {
+   "33597": 795342,
+   "33607": 713598,
+   "33619": 2992947
+  },
+  "interrupts_accepted": 16434,
+  "isr_slots": {
+   "0": "r",
+   "2": "rw",
+   "3": "rwx",
+   "4": "rw",
+   "7": "rwx"
+  },
+  "attr_writes": 1421541
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16513 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     6,
+     6,
+     9,
+     6
+    ],
+    "ld_a_r_executed": 4501887,
+    "ld_a_r_pcs": [
+     33597,
+     33607,
+     33619
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 16513 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 16434,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16513 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1421541
+   }
+  }
+ ]
 }

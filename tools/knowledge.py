@@ -813,8 +813,8 @@ def _vals(argv, cs):
     """-> (label, {predicate: value}, {predicate: 'stated' | 'implied'})"""
     if argv[:1] == ['--values']:
         raw = json.load(open(argv[1], encoding='utf-8'))
-        if isinstance(raw.get('predicates'), list):         # a survey.json or a docs/kb/games entry
-            raw = stated({'_survey': raw['predicates']})
+        if isinstance(raw.get('predicates'), list) or 'inputs' in raw:     # a survey.json or a docs/kb/games entry
+            raw = stated({'_survey': raw.get('predicates') or []})
         return argv[1], {k: _value(v) for k, v in raw.items()}, {k: 'stated' for k in raw}
     rec = dict((r['name'], r) for _, r in records()).get(argv[0] if argv else '')
     if rec is None and (argv[0] if argv else '') in surveyed():

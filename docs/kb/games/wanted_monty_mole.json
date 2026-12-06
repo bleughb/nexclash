@@ -929,5 +929,87 @@
  "title": "Wanted! Monty Mole",
  "notes": [
   "The 2000-frame survey is a prefix. Full recording counts and original-game trainer checks are in games/wanted_monty_mole.md."
+ ],
+ "measured": {
+  "frames": 79249,
+  "recordings": 5,
+  "whole": true,
+  "episodes": 5,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 77609,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rwx",
+   "3": "r",
+   "4": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 582676
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 79249 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "5 recording(s), 79249 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 77609,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 79249 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 582676
+   }
+  }
  ]
 }

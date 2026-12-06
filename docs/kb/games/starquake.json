@@ -284,5 +284,105 @@
   }
  ],
  "title": "Starquake",
- "doc": "starquake.md"
+ "doc": "starquake.md",
+ "measured": {
+  "frames": 40893,
+  "recordings": 9,
+  "whole": true,
+  "episodes": 9,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 37700,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rwx",
+   "3": "rx",
+   "5": "r",
+   "6": "rwx",
+   "7": "rw"
+  },
+  "attr_writes": 1270232
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "9 recording(s), 40893 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "9 recording(s), 40893 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 37700,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "9 recording(s), 40893 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1270232
+   }
+  }
+ ]
 }

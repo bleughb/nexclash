@@ -27,7 +27,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "Stage 2. Whole-run pace passes on two seeds. Twenty-update windows range from −14.19% to +9.87%. Opaque black fade and source colours verified on the recorded cuts. See games/cyberun.md.",
+ "outcome": "Stage 2. Whole-run pace passes on two seeds. Twenty-update windows range from \u221214.19% to +9.87%. Opaque black fade and source colours verified on the recorded cuts. See games/cyberun.md.",
  "routines": [
   {
    "routine": 44315,
@@ -284,5 +284,100 @@
  "family": "Cyberun",
  "notes": [
   "The m1 survey below is historical. Jon3 reaches 0x93EC 7772 times. The directed cargo delivery reaches 0x9623 98 times."
+ ],
+ "measured": {
+  "frames": 39413,
+  "recordings": 7,
+  "whole": true,
+  "episodes": 7,
+  "ld_a_r_in_ram": [
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8,
+   8
+  ],
+  "ld_a_r_run": {
+   "35133": 1,
+   "35318": 138,
+   "35444": 3228,
+   "35616": 811,
+   "35672": 1529,
+   "36362": 667,
+   "39269": 26
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 1110080
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "7 recording(s), 39413 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8,
+     8
+    ],
+    "ld_a_r_executed": 6400,
+    "ld_a_r_pcs": [
+     35133,
+     35318,
+     35444,
+     35616,
+     35672,
+     36362,
+     39269
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "7 recording(s), 39413 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "7 recording(s), 39413 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1110080
+   }
+  }
  ]
 }

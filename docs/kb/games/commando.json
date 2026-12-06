@@ -179,5 +179,85 @@
   }
  ],
  "title": "Commando",
- "doc": "commando.md"
+ "doc": "commando.md",
+ "measured": {
+  "frames": 3279,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   11,
+   11
+  ],
+  "ld_a_r_run": {
+   "25811": 900,
+   "26051": 41,
+   "33338": 59,
+   "35276": 3646,
+   "35379": 8910,
+   "35547": 7182,
+   "56600": 5
+  },
+  "interrupts_accepted": 3256,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rwx",
+   "4": "rx",
+   "5": "rw",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 207878
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 3279 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     11,
+     11
+    ],
+    "ld_a_r_executed": 20743,
+    "ld_a_r_pcs": [
+     25811,
+     26051,
+     33338,
+     35276,
+     35379,
+     35547,
+     56600
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 3279 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 3256,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 3279 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 207878
+   }
+  }
+ ]
 }

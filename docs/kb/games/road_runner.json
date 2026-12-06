@@ -211,5 +211,74 @@
  "title": "Road Runner and Wile E. Coyote",
  "notes": [
   "These measurements describe the named 48K TOSEC snapshot. The 128K RZX is the eight-scene release on the [48-128K] tape. See games/road_runner.md before selecting a target."
+ ],
+ "measured": {
+  "frames": 37414,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   7,
+   6
+  ],
+  "ld_a_r_run": {
+   "59657": 1572864,
+   "59710": 219
+  },
+  "interrupts_accepted": 12440,
+  "isr_slots": {
+   "2": "rw",
+   "4": "x",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 57753
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     7,
+     6
+    ],
+    "ld_a_r_executed": 1573083,
+    "ld_a_r_pcs": [
+     59657,
+     59710
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 12440,
+    "isr_slots_touched": [
+     2,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 57753
+   }
+  }
  ]
 }
