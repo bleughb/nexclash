@@ -1,8 +1,8 @@
 nexclash is GPL-3.0-or-later (LICENSE). It bundles these, each unmodified, under its own licence:
 
 nexclash/nxc.py - the .nxc packager
-    tools/nxc.py of https://github.com/jattree/nxc at commit dc3c04146a57ca4ad6290b8afc07333d07326405
-    (SHA-256 085c53b25bb6b406a589a8765eff50c46534adfceffa147f07ec2ccf0895a8de; selftest --tools checks it).
+    tools/nxc.py of https://github.com/jattree/nxc at commit 01dd5fd92429efda74b0b6c4dc67c578e3a9f0d3
+    (SHA-256 43be8b1d79bd8b09dce61da1c942eb0c2ad4aeab3e88f5dbc03a4c91dc67c3e3; selftest --tools checks it).
     GPL-3.0 (that repository's LICENSE). Format: spec/NXC-FORMAT.md there. Its .z80 reader follows
     nexclash's own (nexclash/z80tonex.py), as that repository's THIRD-PARTY-NOTICES says.
     To update: copy the new tools/nxc.py, put its commit and SHA-256 here and in nexclash/nxcout.py

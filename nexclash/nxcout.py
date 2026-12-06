@@ -38,8 +38,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
-           'commit': 'dc3c04146a57ca4ad6290b8afc07333d07326405',
-           'sha256': '085c53b25bb6b406a589a8765eff50c46534adfceffa147f07ec2ccf0895a8de'}
+           'commit': '01dd5fd92429efda74b0b6c4dc67c578e3a9f0d3',
+           'sha256': '43be8b1d79bd8b09dce61da1c942eb0c2ad4aeab3e88f5dbc03a4c91dc67c3e3'}
 VERSION = '1.0'
 SHARE = 'github.com/jattree/nxc'
 NAME_MAX = 32                   # what a loader keeps of a credit name (nxc.CREDIT_NAME)
@@ -412,6 +412,47 @@ def _run(nxc, argv):
     return log.getvalue().splitlines()
 
 
+def language_options(profile, colours):
+    """The native build is English. Require a reference for each translated graphics route."""
+    if not profile:
+        return [], colours
+    stock = 'Original graphics'
+    if stock in colours:
+        raise ValueError('Declare Original graphics through the language profile only')
+    if not profile.get('stock') or not profile.get('translations'):
+        raise ValueError('The language profile needs stock graphics and translated reference builds')
+    colours = {**colours, stock: profile['stock']}
+    argv = ['--game-language', 'en', '--game-language-name', 'English', '--stock-graphics']
+    for language, item in profile['translations'].items():
+        if language.casefold() == 'english' or not item.get('code'):
+            raise ValueError('Each alternate language needs a distinct name and a language code')
+        if set(item.get('builds', {})) != {None, *colours}:
+            raise ValueError('Supply a reference build for every graphics choice for ' + language)
+        argv += ['--language', '%s=%s' % (language, item['builds'][None]),
+                 '--language-code', '%s=%s' % (language, item['code'])]
+    return argv, colours
+
+
+def verify_languages(profile, data, game, colours):
+    from pathlib import Path
+    from . import nxc
+    stock = 'Original graphics'
+    if nxc.stock_graphics(data) != stock:
+        raise ValueError('Missing original-graphics profile on the packaged patch')
+    if (nxc.inf1_value(data, 'game_language_name') != b'English'
+            or nxc.inf1_value(data, 'game_language') != b'en'
+            or {e['name'].decode('ascii') for e in nxc.offered(data, nxc.KIND_LANGUAGE)} != set(profile['translations'])):
+        raise ValueError('Packaged language choices differ from the language profile')
+    if nxc.apply(data, game=game, colours=stock) != Path(profile['stock']).read_bytes():
+        raise ValueError('Original graphics differs from its English reference')
+    for language, item in profile['translations'].items():
+        for colour in (None, *colours):
+            rebuilt = nxc.apply(data, game=game, colours=colour, language=language)
+            if rebuilt != Path(item['builds'][colour]).read_bytes():
+                raise ValueError('Translation differs from its reference: %s / %s' %
+                                 (language, colour or 'base graphics'))
+
+
 def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=()):
     """GAME.nxc from the sprite build, its colour sets {SET: .nex path}, its toggles {NAME: (.nex path, logic, what,
     {SET: .nex path})} and the .z80, through nxc.py make (+ import-pok); checks = the run's structured status (PRF1);
@@ -434,6 +475,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     ver = version_of(h, spr_md5)
     dst = os.path.join(out, name + '.nxc')
     argv = ['make', spr, z80, '-o', dst, '--file', tfile, '--patch-version', ver]
+    lang_args, colours = language_options(getattr(a, 'nxc_language_profile', None), colours)
+    argv += lang_args
     if getattr(a, 'nxc_rom', None):
         argv += ['--rom', str(a.nxc_rom)]
     for k, f in colours.items():
@@ -573,6 +616,14 @@ def package(a):
                 destination = Path(out) / Path(produced).name
                 try:
                     patch_bytes = Path(produced).read_bytes()
+                    languages = getattr(a, 'nxc_language_profile', None)
+                    if languages:
+                        _, routes = language_options(languages, sets)
+                        media = getattr(a, 'nxcr_media', [z80])
+                        raw = [Path(p).read_bytes() for p in media]
+                        from . import nxc
+                        game = raw[0] if len(raw) == 1 else nxc.FileSet(raw, [nxc.kind_of_name(p) for p in media])
+                        verify_languages(languages, patch_bytes, game, routes)
                     recipe = nxcr.publish(destination, patch_bytes,
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
@@ -607,6 +658,16 @@ def package(a):
                 os.remove(os.path.join(out, f))
             lines.append('            removed %s: the .nxc holds them (--nex keeps the .nex files)' % ', '.join(held))
         why = dict(skip)
+        profile = getattr(a, 'nxc_language_profile', None)
+        if profile:
+            from pathlib import Path
+            references = {Path(profile['stock']).resolve()}
+            for translation in profile['translations'].values():
+                references.update(Path(p).resolve() for p in translation['builds'].values())
+            checked_refs = [f for f in kept if (Path(out) / f).resolve() in references]
+            if checked_refs:
+                lines.append('            verified language references kept: ' + ', '.join(checked_refs))
+                kept = [f for f in kept if f not in checked_refs]
         if kept:
             lines.append('            kept %s: not in the .nxc' % ', '.join(
                 '%s (%s)' % (f, why.get(f) or ('the plain conversion' if f == m['plain'] else

@@ -24,3 +24,31 @@ the pair. If either file has been edited, use a separate output folder to preser
 records the published patch's SHA-256. Contribution archives check that fingerprint against the patch and
 its recipe. A report with no published artifact contributes only the report. Older success reports that
 explicitly name an NXC can still contribute that patch.
+
+## Original graphics with translations
+
+For a new multilingual Next patch, supply the verified English sprite build as the default.
+Before the normal paired export, the game adapter can declare the other builds on its arguments:
+
+```python
+a.nxc_language_profile = {
+    "stock": stock_english_nex,
+    "translations": {
+        "Russian": {"code": "ru", "builds": {
+            None: enhanced_russian_nex,
+            "Painted": painted_russian_nex,
+            "Original graphics": stock_russian_nex,
+        }},
+    },
+}
+```
+
+List the actual colour inputs in the engine output manifest when reference filenames could be mistaken for colour sets.
+Use a build path for each value. The keys must match the colour sets selected for this run.
+Omit Painted when the game offers only enhanced and original graphics. Add another entry
+for each translated language. Supply its working font, printer and pointers in each relevant
+reference. The exporter checks every translated combination before publishing the pair.
+The original-graphics route uses an ordinary final SET2 stream and the NXC stock-graphics
+profile. It supports trainers. A custom tape packager must produce the same options and
+declare its player input in nxcr_media. Use nxcr_features to describe the mapped assets
+of each translation. Keep the reference NEX files private.

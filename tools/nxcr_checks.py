@@ -143,3 +143,35 @@ class RecipeChecks(unittest.TestCase):
         self.publish(self.make())
         with self.assertRaisesRegex(ValueError, 'does not match the build report'):
             userflow.contribution_pair(report)
+
+    def test_translations_through_normal_paired_export(self):
+        from types import SimpleNamespace
+        from nexclash.machine import Refused
+        def variant(name, edits):
+            data = bytearray(self.build.read_bytes())
+            for pos, value in edits:
+                data[512 + pos] = value
+            path = self.folder / (name + '.nex')
+            path.write_bytes(data)
+            return str(path)
+        variant('original_sprites', [])
+        painted = [(32, 4)]
+        stock = [(32, 7)]
+        russian = [(64, 22)]
+        variant('original_painted', painted)
+        translations = {None: variant('ru', russian),
+                        'Painted': variant('ru-paint', painted + russian),
+                        'Original graphics': variant('ru-stock', stock + russian)}
+        args = SimpleNamespace(z80=str(self.game), out=str(self.folder), nex=True, title='Example',
+                               nxc_language_profile={'stock': variant('stock', stock),
+                                                     'translations': {'Russian': {'code': 'ru', 'builds': translations}}})
+        dest = Path(nxcout.package(args))
+        doc = json.loads(dest.with_suffix('.nxcr').read_bytes())
+        self.assertEqual(len(doc['views']), 6)
+        self.assertNotIn('plain', doc['views'])
+        self.assertEqual(doc['catalogue']['patch_info']['game_language_name'], 'English')
+        original = dest.read_bytes()
+        translations['Original graphics'] = translations['Painted']
+        with self.assertRaisesRegex(Refused, 'differs from its reference'):
+            nxcout.package(args)
+        self.assertEqual(dest.read_bytes(), original)
