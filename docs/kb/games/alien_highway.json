@@ -377,5 +377,70 @@
   "First 3001 replay frames in this survey. The complete recording has 53962 frames.",
   "Full survey reused from the November 21 run after matching both input MD5s. New independent continuous traces cover 53962 frames and all four plotters."
  ],
- "family": "Highway Encounter"
+ "family": "Highway Encounter",
+ "measured": {
+  "frames": 53962,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   5,
+   5
+  ],
+  "ld_a_r_run": {
+   "35190": 19647,
+   "35552": 3,
+   "35559": 3,
+   "43621": 74
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 62688
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 53962 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     5,
+     5
+    ],
+    "ld_a_r_executed": 19727,
+    "ld_a_r_pcs": [
+     35190,
+     35552,
+     35559,
+     43621
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 53962 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 53962 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 62688
+   }
+  }
+ ]
 }

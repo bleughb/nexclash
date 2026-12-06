@@ -222,5 +222,70 @@
   }
  ],
  "title": "Smash TV",
- "doc": "smash_tv.md"
+ "doc": "smash_tv.md",
+ "measured": {
+  "frames": 4085,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 857,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rwx",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 473748
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 4085 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 4085 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 857,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 4085 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 473748
+   }
+  }
+ ]
 }

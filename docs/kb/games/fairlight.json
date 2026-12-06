@@ -323,5 +323,71 @@
    "callers": 2
   }
  ],
- "title": "Fairlight"
+ "title": "Fairlight",
+ "measured": {
+  "frames": 102513,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "62430": 58
+  },
+  "interrupts_accepted": 92070,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rw",
+   "5": "rx",
+   "6": "rwx"
+  },
+  "attr_writes": 226722
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 102513 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 58,
+    "ld_a_r_pcs": [
+     62430
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 102513 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 92070,
+    "isr_slots_touched": [
+     2,
+     3,
+     5,
+     6
+    ],
+    "free_of_2_to_5": [
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 102513 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 226722
+   }
+  }
+ ]
 }
