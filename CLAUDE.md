@@ -2,9 +2,9 @@
 
 `.z80` -> `.nex` with game figures as Next hardware sprites; gameplay proven extremely close (not 1:1;
 owner 2026-11-10) by differential tests against real recordings (PLAYBOOK 6 "Equivalence").
-Sessions: **add a game** (a contributor's SESSION.md, or a maintainer's prompt) and **maintain** (toolkit, releases, contributions: docs/MAINTAIN.md).
+Sessions: **add a game** (a contributor's SESSION.md or a maintainer's prompt), **maintain** (toolkit, releases, contributions: docs/MAINTAIN.md).
 Never put game data (.z80/.rzx/.nex/.tap/...) in this repo or a contribution: the user's files stay
-on their machine; the maintainers' reference files live in bleughb/specnext (currently public).
+on their machine; maintainers' reference files live in bleughb/specnext (currently public).
 
 ## A game, stage by stage (docs/PLAYBOOK.md; meaningful session boundaries)
 0. Intake: `python -m nexclash.survey GAME.z80 --rzx R` -> survey.md (Findings: model, pacing, known
@@ -40,17 +40,17 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   in changed modules and relevant callers/dependencies; avoid rereading unchanged material.
 - Write: change existing files with Edit, never rewrite a large file whole; write a new engine in
   stages (sites, hooks, verify, unit tests), each checked before the next.
-- Print: `python tools/run_logged.py --log run.log -- CMD ARG...` retains the full log and exit
-  status, prints bounded warnings and a tail, and returns the command status. Disassemble only flagged routines.
-- Replies: never re-summarize earlier turns or paste results from files; say what changed.
-- Long runs: in the background; keep logs and exit status.
-- No helper agents unless the user asks (each re-reads the docs). Long chat: carry on in a new chat.
+- Print: `python tools/run_logged.py --log run.log -- CMD ARG...` keeps the full log and exit
+  status, prints bounded warnings and a tail, returns the command status. Disassemble only flagged routines.
+- Replies: never re-summarize earlier turns or paste file results; say what changed.
+- Long runs: in the background, with logs and exit status.
+- No helper agents unless asked (each re-reads the docs). Long chat: continue in a new chat.
 
 ## Rules (contributions are checked against them)
 - For every new game, evaluate DMA and core 3.03.00 DDMA for hook cost, compatibility and fallback
   using docs/DDMA.md: prefer blitter with core gating and a no-blitter option; measure whole hooks
   (docs/DDMA_IMPLEMENTATION.md).
-- Style: terse. Results, decisions and files first.
+- Style: terse; results, decisions, files first.
 - Verify the original bytes at every patch site (the engine refuses a snapshot that differs).
 - Z80N instructions may always be used in hooks; a verifier gets them from `z80n.install(sim,
   nextreg)` (all 29) - never write another per-engine copy.
@@ -75,13 +75,13 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   contributors report shared changes and missing references, and run no other game but the
   canary.
 - Never `pkill -f` / kill by `pgrep -f` pattern (it matches your own shell): `pgrep -fa`, read, kill
-  the PID in the next command. No `pgrep -f` anywhere in a loop (`! pgrep -f X`, `kill -0 $(pgrep -f
+  the PID next. No `pgrep -f` anywhere in a loop (`! pgrep -f X`, `kill -0 $(pgrep -f
   X)`: it matches the loop itself, never ends): `kill -0 PID` read first or the log.
 - The start-up tail must end below 0xC000, 48K too (the stub's bank 10 sits at 0xC000-0xFFFF;
   Trueno never booted). z80tonex.choose_tail_addr refuses such a tail; nextboot.check catches it.
 - Shell heredocs that write docs: quote the delimiter (`<<'EOF'`), or the shell runs every
   backticked example in the text.
-- Analysis: the shared commands first (`survey`, `inspect`, `scan`, `isr`, `cost`, `preview`;
+- Analysis: shared commands first (`survey`, `inspect`, `scan`, `isr`, `cost`, `preview`;
   BRIEFING C4). One falls short -> IMPROVE IT (keep its output lines and arguments, add a golden
   check in selftest.py tools_check, `python selftest.py --tools`), do not copy it into the engine.
   Verifier logic stays per engine; skeleton shared.
@@ -101,10 +101,10 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
   or dropped. "## Technique use": which cards / probes helped. Record matches the build. Grep
   before adding a line anywhere; sharpen the existing one. Say in the reply what you wrote.
-- `python tools/stage_close.py GAME --stage N --note ..` (Stage log, tokens, views, doccheck) must PASS.
+- `python tools/stage_close.py GAME --stage N --note ..` (Stage log, tokens, views, doccheck) must PASS; retries > 0: `--retries N --cause C` (docs/kb/cost-causes.json; `knowledge.py cost`).
 - At delivery or close, contributors provide the contribution zip and upload step; maintainers use
-  a PR and reference files (docs/MAINTAIN.md). Reply with results and available artifacts for the stage;
-  include a hardware checklist with a build and the next session prompt when needed.
+  a PR and reference files (docs/MAINTAIN.md). Reply with results and artifacts;
+  a hardware checklist with a build, the next session prompt when needed.
 
 ## Layout
 | Path | What |

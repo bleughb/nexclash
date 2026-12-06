@@ -1,13 +1,18 @@
 """Close a stage in one command (CLAUDE.md "End of every stage"): the Stage log line, then the checks.
 
     python tools/stage_close.py GAME --stage 2 --note "engine + quick verify" [--hours 1.5] [--calls 120]
-                                [--rounds 1] [--survey DIR] [--usage TEXT | --no-usage] [--dry-run]
+                                [--rounds 1] [--retries N --cause CAUSE ...] [--survey DIR] [--usage TEXT | --no-usage] [--dry-run]
 
 Writes ONE line under "## Stage log" in games/GAME.md (date, stage, note, wall time, tool calls, user rounds,
 token usage), then runs, and prints one result line for each: `python -m nexclash.kb add DIR --game GAME` (with --survey),
 `python -m nexclash.records views`, `python tools/doccheck.py`. Exit 1 when any of them fails; the full output
 of a failing step is printed, a passing one only its last line. It writes nothing else: facts, decisions,
 lessons and the Next session block stay the session's to write, before this command.
+
+The figures are also stored as data, docs/kb/cost/GAME.json (a sidecar: no record, stamp or dependency changes; a game
+without a record works), one entry per stage: date, hours, calls, rounds, tokens by model, cost units, retries, causes.
+--retries N (attempts lost to a toolkit / verifier mistake, the Friction "retries" key) needs one or more --cause CAUSE,
+from the vocabulary in docs/kb/cost-causes.json (an unknown cause is refused). `python tools/knowledge.py cost` reads it.
 
 Usage (the cost per game is how NexClash measures whether it gets cheaper as games are added): read from this
 session's Claude Code transcript (~/.claude/projects/<folder>/<session>.jsonl and its subagents), counted from the
@@ -25,12 +30,32 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CAUSES = os.path.join('docs', 'kb', 'cost-causes.json')     # {"causes": {name: meaning}}: the failure-cause vocabulary
+COST_DIR = os.path.join('docs', 'kb', 'cost')
+
+
+def causes(root=ROOT):
+    return json.load(open(os.path.join(root, CAUSES), encoding='utf-8'))['causes']
+
+
+def cause_problem(retries, given, vocab):
+    """Why these --retries / --cause values are refused, or None."""
+    bad = [c for c in given if c not in vocab]
+    if bad:
+        return 'unknown cause %s (one of: %s)' % (', '.join(bad), ', '.join(vocab))
+    if retries and not [c for c in given if c != 'none']:
+        return '--retries %d needs --cause CAUSE (not none), one of: %s' % (retries, ', '.join(vocab))
+    if retries is not None and retries < 0:
+        return '--retries cannot be negative'
+    return None
 
 
 def log_line(a, today=None):
     parts = [p for p in ('about %g h' % a.hours if a.hours is not None else '',
                          'about %d tool calls' % a.calls if a.calls is not None else '',
                          '%d user round%s' % (a.rounds, '' if a.rounds == 1 else 's') if a.rounds is not None else '',
+                         '%d retr%s (%s)' % (a.retries, 'y' if a.retries == 1 else 'ies', ', '.join(sorted(set(a.cause))))
+                         if getattr(a, 'retries', None) else '',
                          getattr(a, 'usage', None) or '') if p]
     return '- %s stage %s (%s)%s.' % (today or datetime.date.today().isoformat(), a.stage, a.note.strip().rstrip('.'),
                                       ': ' + ', '.join(parts) if parts else '')
@@ -80,11 +105,32 @@ def usage_text(tot, sid, last):
     return 'usage %s (session %s until %s)' % ('; '.join(parts), sid[:8], last[:19] + 'Z')
 
 
+def units_of(v):
+    return v[0] + 0.1 * v[1] + 1.25 * v[2] + 5 * v[3]
+
+
+def cost_entry(a, today, tot=None, until=None):
+    """The data row for one stage (tot: {model: [in, cache read, cache write, out]} or None; None values = not measured)."""
+    units = {k: round(units_of(v), 1) for k, v in sorted((tot or {}).items())}
+    return {'stage': str(a.stage), 'date': today, 'hours': a.hours, 'calls': a.calls, 'rounds': a.rounds,
+            'retries': a.retries or 0, 'causes': sorted(set(a.cause)),
+            'tokens': {k: v for k, v in sorted((tot or {}).items())} or None,
+            'units': units or None, 'units_total': round(sum(units.values()), 1) if units else None, 'until': until}
+
+
+def add_cost(data, game, entry):
+    """The sidecar dict with entry added; an entry of the same stage, date and until replaces its earlier run."""
+    data = data or {'game': game, 'stages': []}
+    key = lambda e: (e['stage'], e['date'], e.get('until'))
+    data['stages'] = [e for e in data['stages'] if key(e) != key(entry)] + [entry]
+    return data
+
+
 def session_usage(folders):
-    """The usage text for this session since its previous stage close, or None when no transcript is found."""
+    """(usage text, tot, last) for this session since its previous stage close; (None, None, None) without a transcript."""
     f = session_file(folders)
     if not f:
-        return None
+        return None, None, None
     sid = os.path.splitext(os.path.basename(f))[0]
     since = ''
     for g in glob.glob(os.path.join(ROOT, 'games', '*.md')):
@@ -97,7 +143,7 @@ def session_usage(folders):
         last = max(last, l)
         for k, v in t.items():
             tot[k] = [a + b for a, b in zip(tot.get(k, [0, 0, 0, 0]), v)]
-    return usage_text(tot, sid, last) if tot else None
+    return (usage_text(tot, sid, last), tot, last) if tot else (None, None, None)
 
 
 def add_line(text, line):
@@ -136,6 +182,30 @@ def selfcheck():
         bad.append(usage_text(tot, 'abcdef12-3456', last))
     if not project_dirs(['C:/1NEXT/x.y'])[0].endswith('C--1NEXT-x-y') and os.name == 'nt':
         bad.append(project_dirs(['C:/1NEXT/x.y'])[0])
+    vocab = {'none': '', 'pacing': '', 'toolkit-gap': ''}
+    a = argparse.Namespace(stage='2', note='n', hours=1.5, calls=120, rounds=1, retries=2, cause=['pacing', 'pacing'])
+    if cause_problem(2, ['pacing'], vocab) or cause_problem(0, [], vocab) or cause_problem(None, ['none'], vocab):
+        bad.append('cause_problem accepts')
+    for r, g, word in ((2, [], 'needs'), (2, ['none'], 'needs'), (1, ['bogus'], 'unknown'), (0, ['bogus'], 'unknown')):
+        if word not in (cause_problem(r, g, vocab) or ''):
+            bad.append('cause_problem refusal %r %r' % (r, g))
+    if not log_line(a, '2026-01-02').endswith('1 user round, 2 retries (pacing).'):
+        bad.append(log_line(a, '2026-01-02'))
+    e = cost_entry(a, '2026-01-02', tot, last)
+    if e['causes'] != ['pacing'] or e['units'] != {'opus': 475010.0} \
+            or e['units_total'] != e['units']['opus'] or e['retries'] != 2 or e['tokens'] != {'opus': [10, 3000000, 100000, 10000]}:
+        bad.append('cost_entry %r' % e)
+    d = add_cost(None, 'g', e)
+    d = add_cost(d, 'g', dict(e, calls=7))                       # the same stage, date and until: replaced, not doubled
+    d = add_cost(d, 'g', dict(e, stage='3'))
+    if [(x['stage'], x['calls']) for x in d['stages']] != [('2', 7), ('3', 120)]:
+        bad.append('add_cost %r' % d)
+    if cost_entry(a, '2026-01-02')['units'] is not None:
+        bad.append('cost_entry without usage')
+    try:
+        causes()
+    except (OSError, ValueError, KeyError) as x:
+        bad.append('vocabulary %s: %s' % (CAUSES, x))
     return bad
 
 
@@ -151,13 +221,21 @@ def main(argv):
     ap.add_argument('--hours', type=float)
     ap.add_argument('--calls', type=int)
     ap.add_argument('--rounds', type=int)
+    ap.add_argument('--retries', type=int, help='attempts lost to a toolkit / verifier mistake (needs --cause)')
+    ap.add_argument('--cause', action='append', default=[], metavar='CAUSE', help='why (repeatable): see docs/kb/cost-causes.json')
     ap.add_argument('--survey', help='the survey folder, for the research database')
     ap.add_argument('--usage', help="token usage as another tool reports it (default: this Claude Code session's)")
     ap.add_argument('--no-usage', action='store_true', help='leave usage out')
     ap.add_argument('--dry-run', action='store_true', help='print the line, write and run nothing')
     a = ap.parse_args(argv)
+    why = cause_problem(a.retries, a.cause, causes())
+    if why:
+        print(why)
+        return 1
+    tot = until = None
     if not a.usage and not a.no_usage:
-        a.usage = session_usage([os.getcwd(), ROOT, os.path.dirname(ROOT)]) or 'usage not found (no Claude Code transcript for this folder: --usage TEXT)'
+        a.usage, tot, until = session_usage([os.getcwd(), ROOT, os.path.dirname(ROOT)])
+        a.usage = a.usage or 'usage not found (no Claude Code transcript for this folder: --usage TEXT)'
     elif a.usage:
         a.usage = 'usage ' + a.usage
     path = os.path.join(ROOT, 'games', a.game + '.md')
@@ -170,6 +248,12 @@ def main(argv):
         return 0
     text = open(path, encoding='utf-8', newline='').read()
     open(path, 'w', encoding='utf-8', newline='').write(add_line(text, line))
+    cpath = os.path.join(ROOT, COST_DIR, a.game + '.json')
+    old = json.load(open(cpath, encoding='utf-8')) if os.path.isfile(cpath) else None
+    os.makedirs(os.path.dirname(cpath), exist_ok=True)
+    with open(cpath, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(add_cost(old, a.game, cost_entry(a, datetime.date.today().isoformat(), tot, until)),
+                           indent=1, sort_keys=True) + '\n')
     steps = ([('kb add', [sys.executable, '-m', 'nexclash.kb', 'add', a.survey, '--game', a.game])] if a.survey else []) + [
         ('records views', [sys.executable, '-m', 'nexclash.records', 'views']),
         ('doccheck', [sys.executable, os.path.join('tools', 'doccheck.py')])]
