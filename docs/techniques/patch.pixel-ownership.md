@@ -9,7 +9,7 @@
   "title": "Keep pixel owners through destructive draws and screen saves",
   "question": "How can sprites follow a game that overwrites parts of figures or saves them with the scenery?",
   "tags": ["masked", "overlap", "sprites", "save-under", "scenery"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["screen.other_writers_change_figure_bits", "design.no_figure_clash"],
   "rejects": [],
@@ -82,5 +82,6 @@ the published patterns, coordinates, colours and slots. Check reads, pace and in
 display apart. Inject the three ownership faults above. Record game over and a level end.
 
 ## Evidence
-`nexclash/pixel_ownership.py`, its `_test.py` and games/heartbroken.md.
+`nexclash/pixel_ownership.py`, `_test.py`, games/heartbroken.md.
 r2: games/comando_tracer.md. r5: games/kosmos.md.
+Active: records/bravestarr.json#bravestarr.owners

@@ -9,7 +9,7 @@
   "title": "Hybrid: keep the original game logic, replace its display with Next layers",
   "question": "Can the game's own display work be replaced by tilemap / Layer 2 / sprites while its logic, pace and sound stay original?",
   "tags": ["hybrid", "tilemap", "sprites", "copper", "renderer", "equivalence"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["routine.display_only_effects"],
   "rejects": ["screen.gameplay_reads_figure_pixels"],
@@ -82,3 +82,4 @@ the original instruction with a negative control (no pad -> early); hardware che
 - `grep -n '^wo_go\|^modal_exit\|^wk_select' asm/inferno_hooks.asm`; nexclash/inferno.py
   copier_window_build (`--cw-driver --cw-full`).
 - hybrid.md hardware lines (observed by the user, not measured).
+Active: records/elite.json#elite.layer2-render
