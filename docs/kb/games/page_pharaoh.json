@@ -1,0 +1,262 @@
+{
+ "game": "page_pharaoh",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "page_pharaoh",
+ "inputs": {
+  "z80": "5d884aa2608879727e43589dfba44bb7",
+  "rzx": [
+   "d4bb7e7a3d22930aafcfecc3f0035d17"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "one routine draws most pixels (3 bytes per call): a copier, or the only plotter",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 3000,
+ "source_buffers": {
+  "35963": [
+   [
+    38976,
+    39551,
+    140256
+   ],
+   [
+    38464,
+    38527,
+    70848
+   ],
+   [
+    38592,
+    38655,
+    70464
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "page_pharaoh.nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/page_pharaoh.json)",
+ "routines": [
+  {
+   "routine": 35963,
+   "role": "screen copier",
+   "pixel_bytes": 560832,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 186944,
+   "T_median": 125,
+   "fingerprint": {
+    "n": 32,
+    "full": "17cdd8a8a0",
+    "win": [
+     "04a546e0fc",
+     "0efd532eda",
+     "11f7111e3f",
+     "2078d26e78",
+     "3448548d91",
+     "34da770e22",
+     "48ded8322e",
+     "491e5946f8",
+     "4cb5b87ca7",
+     "52f688a125",
+     "5d7dc507c4",
+     "88048c95dc",
+     "94887a40df",
+     "b8da5bc8e7",
+     "caaec65117",
+     "cffa0abdf9",
+     "d3b07e9864",
+     "d96006b1f3",
+     "e2e0db1796",
+     "f0debd9056",
+     "f5686473e5",
+     "f697ea2c91",
+     "f7564f5885",
+     "f7e77e9755",
+     "f89eb08e37",
+     "fb0d4f353a",
+     "fcdd139155"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 3652,
+   "role": "plotter",
+   "pixel_bytes": 12288,
+   "attr_bytes": 1536,
+   "block_copy_bytes": 13774,
+   "calls": 2,
+   "T_median": 149972,
+   "callers": 1
+  },
+  {
+   "routine": 34627,
+   "role": "plotter",
+   "pixel_bytes": 13352,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 1669,
+   "T_median": 371,
+   "fingerprint": {
+    "n": 43,
+    "full": "94bb24d0b0",
+    "win": [
+     "05740e6a4e",
+     "1c41a44da4",
+     "283d6b02a2",
+     "4a7ad40d38",
+     "7df4058dcb",
+     "82ecc5ccef",
+     "95156efe3b",
+     "a7ef7b76eb",
+     "b1f3d22c15",
+     "b54f402630",
+     "bd8f91cb7d",
+     "c09c005e5b",
+     "c4522bcc36",
+     "ca2084debd",
+     "ce9c33961a",
+     "dcab6c6ea3",
+     "fb9d1b8557"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 34676,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 1342,
+   "block_copy_bytes": 0,
+   "calls": 1344,
+   "T_median": 769,
+   "fingerprint": {
+    "n": 21,
+    "full": "474f39cde6",
+    "win": [
+     "0bd6e1a6f2",
+     "19aa2d65fb",
+     "2ded9ca07e",
+     "37969284c9",
+     "41936d86e7",
+     "61457eaadc",
+     "7da4bed6af",
+     "9726d418cc",
+     "b061d7737b",
+     "bdb6e5f226",
+     "c0e08b0aa0",
+     "f805fc019c",
+     "fdc289e51c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 35473,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 316,
+   "block_copy_bytes": 0,
+   "calls": 13,
+   "T_median": 37044,
+   "fingerprint": {
+    "n": 43,
+    "full": "0308d3a02d",
+    "win": [
+     "051106ff3b",
+     "05bb301a9b",
+     "0a6ddc8680",
+     "0e778b45df",
+     "17086b61a7",
+     "2a51960d57",
+     "4240560587",
+     "42fa9c3af3",
+     "467531e9fa",
+     "48b3e79521",
+     "4b1d0f1603",
+     "4b1eb701ed",
+     "586dd75be2",
+     "5dcd3fe769",
+     "602c8a6bfd",
+     "6076de5593",
+     "71ba9ac19a",
+     "7e432abc66",
+     "8c0402f78d",
+     "93e0da6ab4",
+     "95846178b2",
+     "9bd10b8a9a",
+     "9dd9d7c344",
+     "a9ab498de6",
+     "b29ebf9745",
+     "c37018712c",
+     "c6f5bd687c",
+     "cd11a241a3",
+     "d80960df8f",
+     "d969e3eaff",
+     "dc3d4a51af",
+     "de69bad7f9",
+     "e0c631ea07",
+     "e2b6eca1f0",
+     "e479c1ba4b",
+     "e92df4599f",
+     "f0e24a5f02",
+     "f7aded9a75"
+    ]
+   },
+   "callers": 12
+  },
+  {
+   "routine": 34191,
+   "role": "plotter",
+   "pixel_bytes": 192,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 4,
+   "T_median": 3501,
+   "fingerprint": {
+    "n": 28,
+    "full": "88fe5cc562",
+    "win": [
+     "03cded53ac",
+     "05686497b9",
+     "228ac84d7c",
+     "284f70cd7d",
+     "291b9a4405",
+     "32eb9f1854",
+     "35a343134c",
+     "389ae2a964",
+     "3f06e11556",
+     "51ca25c37f",
+     "5301303d2e",
+     "57ef322a5f",
+     "66a6c5d0c8",
+     "6f48f4ded5",
+     "6faea481a3",
+     "88c01d15c3",
+     "902f99a523",
+     "939470baa8",
+     "da481a480a",
+     "e60aabd866",
+     "f911ea9d6b",
+     "fc99d65bb6",
+     "fd550c6752"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "Page and the Curse of the Pharaoh",
+ "doc": "page_pharaoh.md"
+}

@@ -1,0 +1,269 @@
+{
+ "game": "mad_mix_2",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "mad_mix_2",
+ "inputs": {
+  "z80": "f5f5262f7a41d3c55408b45878c31d00",
+  "rzx": [
+   "ac54b017f88493b810156b31dcdd0a1f"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2384,
+ "source_buffers": {
+  "43976": [
+   [
+    56064,
+    60671,
+    1880064
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "mad_mix_2.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/mad_mix_2.json)",
+ "routines": [
+  {
+   "routine": 43976,
+   "role": "screen copier",
+   "pixel_bytes": 1880064,
+   "attr_bytes": 235008,
+   "block_copy_bytes": 2105280,
+   "calls": 544,
+   "T_median": 83381,
+   "fingerprint": {
+    "n": 69,
+    "full": "d6cd031d8f",
+    "win": [
+     "0024dc1ffa",
+     "0027563277",
+     "01027e31f3",
+     "068bd6754f",
+     "07b732503b",
+     "07f7321c70",
+     "0e96045fc2",
+     "19a45e462e",
+     "2599366923",
+     "288d7a5925",
+     "2fb67947e5",
+     "39e6cc9a75",
+     "3ef47fe0c0",
+     "3f6a58a270",
+     "410c7ad266",
+     "44fd4ec680",
+     "4b7b5310f1",
+     "4e6f8b860b",
+     "52d0a2cf36",
+     "57b1ee6abe",
+     "5a5f3851de",
+     "5a72754449",
+     "5dff22c1eb",
+     "6ba13763f5",
+     "6c851386ac",
+     "73229e0b54",
+     "739d7f297b",
+     "77fd10c103",
+     "7ac9bfcd09",
+     "83bc08af89",
+     "84a1451b3e",
+     "986133303d",
+     "9c6839506d",
+     "a1c8339f60",
+     "a1d55854ba",
+     "a81c7f3359",
+     "b664cd1c7b",
+     "c5fbd1d95d",
+     "c7623eb663",
+     "c954ba2c77",
+     "d23aef31b7",
+     "ebd2e9d9d2",
+     "f04e125676",
+     "f96d5e0fca",
+     "f9e3bd8be8"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43951,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 2304,
+   "block_copy_bytes": 0,
+   "calls": 3,
+   "T_median": 30679,
+   "fingerprint": {
+    "n": 17,
+    "full": "e8b803a5c2",
+    "win": [
+     "2999681d70",
+     "2fbf081d8c",
+     "52e652958e",
+     "65ea91305a",
+     "73839fc739",
+     "74947619e9",
+     "767dcf31a4",
+     "7eabf912e8",
+     "d9439a264a",
+     "e0e766d811",
+     "f40cf89c09",
+     "f857b3e9d3"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43208,
+   "role": "plotter",
+   "pixel_bytes": 1360,
+   "attr_bytes": 170,
+   "block_copy_bytes": 0,
+   "calls": 170,
+   "T_median": 496,
+   "fingerprint": {
+    "n": 34,
+    "full": "bad708a698",
+    "win": [
+     "19db8e16fd",
+     "1bc54bc45e",
+     "22384a75e3",
+     "2a8fe8b6b6",
+     "2c1d4fa2a6",
+     "3e4c2bc23d",
+     "40a0cee649",
+     "436157aed9",
+     "4895503ebb",
+     "56bf16ea7f",
+     "6bebd40a70",
+     "7083f2b6ec",
+     "775831e60d",
+     "7d866cea8d",
+     "7d8c052744",
+     "8757680853",
+     "95b477dff0",
+     "9a579de6c9",
+     "9e9cb6f69c",
+     "af6789bc6d",
+     "b53d6a33cb",
+     "bded91ad5d",
+     "d14c0a5afc",
+     "dd44b39c0e",
+     "e715a51ff0",
+     "e85b9291e1",
+     "f5e361b120",
+     "f86a8f89c3",
+     "fcb171902e"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43162,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 768,
+   "block_copy_bytes": 767,
+   "calls": 1,
+   "T_median": 93687,
+   "fingerprint": {
+    "n": 10,
+    "full": "770027279b",
+    "win": [
+     "15d0aff9c8",
+     "607d0ff41b",
+     "aa52987e29",
+     "af1ea74e5c",
+     "c121dd1c3d"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43031,
+   "role": "plotter",
+   "pixel_bytes": 432,
+   "attr_bytes": 0,
+   "block_copy_bytes": 432,
+   "calls": 6,
+   "T_median": 4082,
+   "fingerprint": {
+    "n": 21,
+    "full": "b9533bb3a1",
+    "win": [
+     "0c12d23d65",
+     "17499e4d8d",
+     "3c3a807490",
+     "4cbcbae318",
+     "5a43c73945",
+     "5bf64c589c",
+     "5d3cd21632",
+     "8416195563",
+     "8a0907f51c",
+     "8a44879026",
+     "95e28dabb7",
+     "9d7372d7b5",
+     "bd684aee98",
+     "ce98e10add",
+     "e6c1d44c07",
+     "e899f612be"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43100,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 189,
+   "block_copy_bytes": 189,
+   "calls": 9,
+   "T_median": 691,
+   "fingerprint": {
+    "n": 27,
+    "full": "8633cd0c75",
+    "win": [
+     "16fb27ed9d",
+     "1f43568f5b",
+     "230fc885f7",
+     "232f79406a",
+     "27cb25c3b7",
+     "29c3b5068e",
+     "2db5bde5ad",
+     "494f0c7b09",
+     "6544a36f2c",
+     "686dd5da7a",
+     "922007145d",
+     "9565869c95",
+     "9a4d9f93ae",
+     "af4242f636",
+     "bf961a541a",
+     "c2224cc3c7",
+     "cae96fac6e",
+     "cef4788424",
+     "d8199051aa",
+     "df586b15d1",
+     "e4db93818c",
+     "ffbfc46bb6"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "title": "Mad Mix 2 - en el Castillo de los Fantasmas",
+ "doc": "mad_mix_2.md"
+}

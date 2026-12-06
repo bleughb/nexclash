@@ -1,0 +1,322 @@
+{
+ "game": "altered_beast",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "altered_beast",
+ "inputs": {
+  "z80": "9df49e056fdf38a2f6da21fc4dfbf34f",
+  "rzx": [
+   "741757929bd0c29f2f8c1673ff2afa52"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 2727,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2726,
+ "source_buffers": {
+  "24670": [
+   [
+    30720,
+    35647,
+    2080651
+   ],
+   [
+    27392,
+    27711,
+    148616
+   ]
+  ],
+  "24811": [
+   [
+    42176,
+    42879,
+    268949
+   ],
+   [
+    23296,
+    23359,
+    78232
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "altered_beast.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/altered_beast.json)",
+ "routines": [
+  {
+   "routine": 24670,
+   "role": "screen copier",
+   "pixel_bytes": 2080652,
+   "attr_bytes": 0,
+   "block_copy_bytes": 2080652,
+   "calls": 74309,
+   "T_median": 548,
+   "fingerprint": {
+    "n": 39,
+    "full": "8375e8c4a9",
+    "win": [
+     "0da4e5d3bd",
+     "15e22e3358",
+     "39e492becb",
+     "4e6f8b860b",
+     "69f214cb9f",
+     "72a4624a6e",
+     "7bf4ab15e6",
+     "9f8ec54892",
+     "b010148d63",
+     "b14c3f1381",
+     "d7dd0756fa",
+     "e4d90ae985"
+    ]
+   },
+   "callers": 8
+  },
+  {
+   "routine": 24811,
+   "role": "plotter",
+   "pixel_bytes": 532,
+   "attr_bytes": 268950,
+   "block_copy_bytes": 269482,
+   "calls": 489,
+   "T_median": 107500,
+   "fingerprint": {
+    "n": 96,
+    "full": "1c1cd26d79",
+    "win": [
+     "02351eca65",
+     "07c100705e",
+     "07d54eb45c",
+     "081e67f680",
+     "0d46881a56",
+     "10829f2937",
+     "145ebeab9a",
+     "15e22e3358",
+     "1842dc223e",
+     "18627aac36",
+     "1cef148d38",
+     "20684ab441",
+     "268034f913",
+     "2bbe3538de",
+     "3432eb2592",
+     "34e13b5359",
+     "350ef18226",
+     "4e6f8b860b",
+     "4ed491228c",
+     "5822204937",
+     "58df3877f6",
+     "614f9e070c",
+     "61ecd6bb17",
+     "657d88b401",
+     "684ca55246",
+     "6bf6e225ac",
+     "72a4624a6e",
+     "744bf0fef2",
+     "82723c050f",
+     "8b4f0d920b",
+     "94405f1f4d",
+     "9862055a51",
+     "9a968160e5",
+     "9e5a7ad252",
+     "a089c9c2ec",
+     "ac66dc655a",
+     "afa687f201",
+     "b34679ec49",
+     "b7d901d598",
+     "bdd6e1a692",
+     "d037443420",
+     "d3db05abe4",
+     "db5341ebff",
+     "dd6ad82eec",
+     "e46cc3ecbc",
+     "eae469f276",
+     "ebace3f2e1",
+     "f24edb897b",
+     "f4d36fe8b9",
+     "f5c4b0d0ad",
+     "f7437d73f4",
+     "f992527cd3",
+     "fa7a74add1",
+     "fac9694e69",
+     "ff92772645"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 35279,
+   "role": "plotter",
+   "pixel_bytes": 174592,
+   "attr_bytes": 21824,
+   "block_copy_bytes": 196416,
+   "calls": 341,
+   "T_median": 22134,
+   "fingerprint": {
+    "n": 96,
+    "full": "0468cfafd1",
+    "win": [
+     "00e66eff76",
+     "0c42522ffa",
+     "0fa68bbeee",
+     "15cb486916",
+     "1a4b8e2473",
+     "200d409a43",
+     "22014068f2",
+     "225d9fbd75",
+     "29c3e0b608",
+     "2b3c7d426b",
+     "3058e3f2af",
+     "3528eb9517",
+     "36a5d823e5",
+     "43a31feeeb",
+     "5757ddc2a5",
+     "7408be5d50",
+     "757cae2dee",
+     "78ba22a0ad",
+     "7cd2a7e8a6",
+     "81ba0d71a8",
+     "81f8f72888",
+     "835576f8fa",
+     "9719504b62",
+     "99bb73609a",
+     "9c77b387be",
+     "a0429a7321",
+     "a3131ab682",
+     "ae339c94d2",
+     "aef14315d8",
+     "c15b7829b8",
+     "c5883413d3",
+     "cbf77a8285",
+     "cfc6a35461",
+     "d67745a5ac",
+     "da7dbd2b93",
+     "ddd734650d",
+     "e9881cc148",
+     "ec2e60dc8b",
+     "ecd2819b95",
+     "eda276c878",
+     "f027da260a",
+     "f397630054",
+     "faa633ce05",
+     "fbb96e64a7"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 24743,
+   "role": "plotter",
+   "pixel_bytes": 70416,
+   "attr_bytes": 0,
+   "block_copy_bytes": 70416,
+   "calls": 3912,
+   "T_median": 468,
+   "fingerprint": {
+    "n": 44,
+    "full": "1502bccba3",
+    "win": [
+     "0da4e5d3bd",
+     "1326ef75c2",
+     "15e22e3358",
+     "2924357ca1",
+     "2e07263b99",
+     "3cc8b4504f",
+     "463a7b93f2",
+     "4e6f8b860b",
+     "5c3c70d839",
+     "6636b37cfa",
+     "69f214cb9f",
+     "72a4624a6e",
+     "9e5a7ad252",
+     "b14c3f1381",
+     "c61efed8af",
+     "cd31503387",
+     "d8905e40e5",
+     "daf8cb281a",
+     "db5341ebff",
+     "f24edb897b",
+     "f5c4b0d0ad",
+     "f8696b1bcc",
+     "ff92772645"
+    ]
+   },
+   "callers": 8
+  },
+  {
+   "routine": 24644,
+   "role": "plotter",
+   "pixel_bytes": 12288,
+   "attr_bytes": 1536,
+   "block_copy_bytes": 13820,
+   "calls": 2,
+   "T_median": 150236,
+   "fingerprint": {
+    "n": 11,
+    "full": "95610e7fb5",
+    "win": [
+     "400ef98cdf",
+     "4763bf0dff",
+     "7f9e4f41d2",
+     "89f8db0dfa",
+     "970977151c",
+     "b8db101b2c"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 27930,
+   "role": "plotter",
+   "pixel_bytes": 1872,
+   "attr_bytes": 0,
+   "block_copy_bytes": 1872,
+   "calls": 53,
+   "fingerprint": {
+    "n": 31,
+    "full": "6d5f620fc9",
+    "win": [
+     "038b9af7c6",
+     "0b7b420ef3",
+     "0c9d5f0ca4",
+     "216c209ca4",
+     "2b1bf91458",
+     "377001ceef",
+     "50f7df0977",
+     "5dbbde605b",
+     "6fcacaeb29",
+     "742c48c94c",
+     "91ccef47a4",
+     "95e0800fc5",
+     "966ebf18e6",
+     "a20de53f09",
+     "a40987fcc3",
+     "bd3a61dab9",
+     "bfb0b7f1e6",
+     "c3d1ce6328",
+     "ca9fd3ba54",
+     "dc09b7c644",
+     "dcb8c5707a",
+     "de988032da",
+     "dff5cc24c9",
+     "e543067258",
+     "f010b735bb",
+     "ff87375523"
+    ]
+   },
+   "callers": 6
+  }
+ ],
+ "title": "Altered Beast (128K)",
+ "doc": "altered_beast.md"
+}

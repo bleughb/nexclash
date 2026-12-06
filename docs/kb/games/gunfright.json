@@ -1,0 +1,184 @@
+{
+ "game": "gunfright",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "gunfright",
+ "inputs": {
+  "z80": "0cd9e86a2c6c7afa22025f8d593af093",
+  "rzx": [
+   "0846333e993b8d8bc837dc9d4b499a06"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 30,
+ "source_buffers": {
+  "53316": [
+   [
+    54976,
+    57727,
+    2397470
+   ]
+  ]
+ },
+ "coverage_gaps": 4,
+ "plain": {
+  "file": "gunfright.nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/gunfright.json)",
+ "routines": [
+  {
+   "routine": 53316,
+   "role": "screen copier",
+   "pixel_bytes": 2397472,
+   "attr_bytes": 0,
+   "block_copy_bytes": 2397472,
+   "calls": 973,
+   "T_median": 55678,
+   "fingerprint": {
+    "n": 80,
+    "full": "8700f27cfa",
+    "win": [
+     "00437b77a2",
+     "0ed935be01",
+     "1f6c3134eb",
+     "2b97f306dc",
+     "319db2db82",
+     "3328ab5b09",
+     "3d0096d79a",
+     "443cedd64a",
+     "491dcab389",
+     "4c198b59a4",
+     "54ddb23847",
+     "57edc7f6f8",
+     "61228759de",
+     "664621abdb",
+     "6cb92ee9fc",
+     "6d3f0100ff",
+     "7a6ee11a09",
+     "9a811d263c",
+     "9adb17ae67",
+     "a027e95c7f",
+     "a0ac0514ec",
+     "acf7feb923",
+     "bf7d71cefd",
+     "c91ccc9e54",
+     "cf42a6cc55",
+     "e08ad1ee70",
+     "e81ef1f29e",
+     "e82dc0a982",
+     "ef4dec7868",
+     "eff4596dc3",
+     "f99aa29004",
+     "fa481e27cc"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 54996,
+   "role": "plotter",
+   "pixel_bytes": 18432,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 3,
+   "T_median": 239648,
+   "fingerprint": {
+    "n": 10,
+    "full": "221f13736f",
+    "win": [
+     "5a48284e28",
+     "a60fe34bec",
+     "a834aac017",
+     "b5f2ad6c10",
+     "c0174f1390"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 9467,
+   "role": "plotter",
+   "pixel_bytes": 18272,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 1,
+   "callers": 1
+  },
+  {
+   "routine": 54926,
+   "role": "plotter",
+   "pixel_bytes": 5152,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 644,
+   "T_median": 308,
+   "fingerprint": {
+    "n": 7,
+    "full": "1a3174faf8",
+    "win": [
+     "2091134b05",
+     "41d482d9d6"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 54988,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 2304,
+   "block_copy_bytes": 0,
+   "calls": 3,
+   "T_median": 29989,
+   "fingerprint": {
+    "n": 13,
+    "full": "f1add08893",
+    "win": [
+     "5a48284e28",
+     "6daf508649",
+     "78a2076c74",
+     "a60fe34bec",
+     "a834aac017",
+     "b5f2ad6c10",
+     "c0174f1390",
+     "f2ceb7c4d0"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 53993,
+   "role": "plotter",
+   "pixel_bytes": 1696,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 212,
+   "T_median": 204,
+   "fingerprint": {
+    "n": 9,
+    "full": "16114bfbf7",
+    "win": [
+     "25eed8b21d",
+     "8db843ce4e",
+     "9f93c557b6",
+     "f7cf77190c"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "title": "Gunfright",
+ "doc": "gunfright.md"
+}

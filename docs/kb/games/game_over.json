@@ -1,0 +1,237 @@
+{
+ "game": "game_over",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "game_over",
+ "inputs": {
+  "z80": "e1c2ff3cfbd4f6f5a84034d57b666acf",
+  "rzx": [
+   "79fa16a66c92698910c0b99130538917"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 3000,
+ "source_buffers": {
+  "45016": [
+   [
+    24000,
+    31615,
+    4929767
+   ]
+  ],
+  "44875": [
+   [
+    45120,
+    45631,
+    273910
+   ],
+   [
+    46848,
+    46911,
+    4920
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "game_over.nex",
+  "tail": "tail at 0x5B00 (printer buffer never used by the game)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/game_over.json)",
+ "routines": [
+  {
+   "routine": 45016,
+   "role": "screen copier",
+   "pixel_bytes": 2163000,
+   "attr_bytes": 288512,
+   "block_copy_bytes": 2451512,
+   "calls": 163243,
+   "T_median": 490,
+   "fingerprint": {
+    "n": 31,
+    "full": "152da49607",
+    "win": [
+     "4e6f8b860b",
+     "ac51fc0330"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 5676,
+   "role": "plotter",
+   "pixel_bytes": 55632,
+   "attr_bytes": 2,
+   "block_copy_bytes": 0,
+   "calls": 6954,
+   "T_median": 759,
+   "callers": 1
+  },
+  {
+   "routine": 48542,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 6955,
+   "block_copy_bytes": 0,
+   "calls": 6955,
+   "T_median": 93,
+   "fingerprint": {
+    "n": 10,
+    "full": "b3db9d1ad1",
+    "win": [
+     "07f2ab0c5d",
+     "399bfc86fe",
+     "ebfe0d226f",
+     "f4ad11925b",
+     "f9f7a44c6d"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47715,
+   "role": "plotter",
+   "pixel_bytes": 6144,
+   "attr_bytes": 0,
+   "block_copy_bytes": 6143,
+   "calls": 1,
+   "T_median": 148360,
+   "fingerprint": {
+    "n": 18,
+    "full": "09076e0127",
+    "win": [
+     "14b68f126c",
+     "4fa2e2ef8c",
+     "54df7ed98e",
+     "566de43c33",
+     "6c575b7f9f",
+     "74353f31b8",
+     "77cd884b50",
+     "7f6eb89b22",
+     "9d347c4c41",
+     "a357d45777",
+     "da145b56be",
+     "dbf098b67d",
+     "f3cc4a727a"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47746,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 768,
+   "block_copy_bytes": 767,
+   "calls": 36,
+   "T_median": 9435,
+   "fingerprint": {
+    "n": 7,
+    "full": "f521ee48b7",
+    "win": [
+     "566de43c33",
+     "dbf098b67d"
+    ]
+   },
+   "callers": 8
+  },
+  {
+   "routine": 44875,
+   "role": "plotter",
+   "pixel_bytes": 540,
+   "attr_bytes": 0,
+   "block_copy_bytes": 540,
+   "calls": 1296,
+   "T_median": 78205,
+   "fingerprint": {
+    "n": 74,
+    "full": "0a160fe807",
+    "win": [
+     "01f488cbad",
+     "0258783d2a",
+     "0543fa4ed0",
+     "11fac83559",
+     "124bafda30",
+     "1a7cf14609",
+     "1b830f6833",
+     "25a4f08d73",
+     "275251e916",
+     "292b388044",
+     "2c351fe5c7",
+     "2defc97348",
+     "2dff175f76",
+     "319a8d373b",
+     "3556da4dc1",
+     "3a52e77f02",
+     "3e675a0fb5",
+     "41bab41a8c",
+     "45e1906a3b",
+     "460c877765",
+     "49d72c23a3",
+     "4a887a28cf",
+     "4ee0481178",
+     "59669c105f",
+     "5c3c409f52",
+     "5dd337be0b",
+     "5e944cc5fa",
+     "5edf214791",
+     "5f4e538454",
+     "60d539cd5a",
+     "621830c321",
+     "6447d29574",
+     "68d3671d07",
+     "70dbd879ab",
+     "74b1bd2617",
+     "74f3e9a54a",
+     "7bc25c2d8c",
+     "831aa62877",
+     "8803386e1e",
+     "8830c51052",
+     "8f4efd1b93",
+     "926f80b0b1",
+     "98f237170a",
+     "99644300ec",
+     "a076c5cd90",
+     "a2959a609f",
+     "a7e734018a",
+     "a7f2676f7c",
+     "ae9753952b",
+     "b6458cfcb5",
+     "be359d22be",
+     "c8edcd4be5",
+     "cacebc3ebc",
+     "ce96b0565d",
+     "d0c98b9b04",
+     "d3588c215f",
+     "d40bfd0e8d",
+     "d4d24025c1",
+     "d635a572b1",
+     "d88d7f91ef",
+     "d919fc6500",
+     "d9e0127dd1",
+     "e0f66c71aa",
+     "e40889d8ed",
+     "efd5bc93b3",
+     "fc293e4e2d",
+     "fd746db2d1",
+     "fdcd7c45b3",
+     "fe48a8b0ec"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "title": "Game Over",
+ "doc": "game_over.md"
+}

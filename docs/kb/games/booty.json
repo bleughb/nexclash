@@ -1,0 +1,288 @@
+{
+ "game": "booty",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "booty",
+ "inputs": {
+  "z80": "0b2cb0c5a033e853d62c3a5e492f8bc0",
+  "rzx": [
+   "78afb53af394c607ce855ce291227f7f"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "cell copier (8 pixel bytes per call): figures are composed off screen, as cells or in a buffer",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2494,
+ "source_buffers": {
+  "59100": [
+   [
+    41152,
+    41343,
+    139656
+   ],
+   [
+    23680,
+    23743,
+    102168
+   ],
+   [
+    23552,
+    23615,
+    40866
+   ]
+  ],
+  "59271": [
+   [
+    62208,
+    62271,
+    12130
+   ],
+   [
+    23552,
+    23615,
+    1154
+   ]
+  ]
+ },
+ "coverage_gaps": 3,
+ "plain": {
+  "file": "booty.nex",
+  "tail": "tail at 0x5B00 (printer buffer never used by the game)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/booty.json)",
+ "routines": [
+  {
+   "routine": 59100,
+   "role": "screen copier",
+   "pixel_bytes": 163472,
+   "attr_bytes": 20434,
+   "block_copy_bytes": 0,
+   "calls": 20434,
+   "T_median": 647,
+   "fingerprint": {
+    "n": 46,
+    "full": "2cbbfbc77a",
+    "win": [
+     "08c1fb7d29",
+     "11cc9464a6",
+     "14bc7ca8f3",
+     "18c6efa31c",
+     "1910ae06d0",
+     "1da83948b6",
+     "348226e240",
+     "4099606800",
+     "44b9585154",
+     "4609eeb355",
+     "4d4cf274e9",
+     "4e1e3faa8e",
+     "51bf0a1d73",
+     "531294dee3",
+     "53bc5aa1b1",
+     "57f717c848",
+     "5f2202f8b8",
+     "65e49c1b95",
+     "6b9dd88539",
+     "7155427ad1",
+     "7750758221",
+     "77bed2f863",
+     "7e0ece61eb",
+     "7f6618fb6c",
+     "7f8da71dd1",
+     "976c713bb7",
+     "9e4e3951ab",
+     "a35f78a5e1",
+     "a9c4ee20dc",
+     "ac01c2d73c",
+     "b892fc428b",
+     "bce9de7264",
+     "bec56a20ce",
+     "d19d689851",
+     "d71b4fe7ec",
+     "d83803afe8",
+     "f26da79774",
+     "f3ce11d741",
+     "f54c58485f",
+     "f91d2dc521",
+     "fba0b63136"
+    ]
+   },
+   "callers": 9
+  },
+  {
+   "routine": 3652,
+   "role": "plotter",
+   "pixel_bytes": 12288,
+   "attr_bytes": 1536,
+   "block_copy_bytes": 13774,
+   "calls": 2,
+   "T_median": 151660,
+   "callers": 2
+  },
+  {
+   "routine": 53420,
+   "role": "plotter",
+   "pixel_bytes": 11647,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 17,
+   "T_median": 655346,
+   "fingerprint": {
+    "n": 23,
+    "full": "0f9069c635",
+    "win": [
+     "24740a0a4c",
+     "27dcbbf7a2",
+     "37904693df",
+     "39d001cd55",
+     "524d3327a1",
+     "5f9a82bfd8",
+     "6b126fb065",
+     "6b725ff0d2",
+     "72bb1ee426",
+     "842f3d187c",
+     "8ba6f7f531",
+     "8f0e6cad41",
+     "b41900bbae",
+     "b518362764",
+     "b5b7e24df4",
+     "c3484a1362",
+     "e796720734",
+     "ea3d3f1e0f"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43031,
+   "role": "plotter",
+   "pixel_bytes": 2864,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 358,
+   "T_median": 454,
+   "fingerprint": {
+    "n": 23,
+    "full": "bba8cd7080",
+    "win": [
+     "11cc9464a6",
+     "14bc7ca8f3",
+     "18c6efa31c",
+     "1b3a8b302b",
+     "24bc487249",
+     "4609eeb355",
+     "4e1e3faa8e",
+     "53bc5aa1b1",
+     "57f717c848",
+     "77bed2f863",
+     "7e0ece61eb",
+     "a35f78a5e1",
+     "a9c4ee20dc",
+     "ac01c2d73c",
+     "bec56a20ce",
+     "d19d689851",
+     "f3ce11d741",
+     "fba0b63136"
+    ]
+   },
+   "callers": 6
+  },
+  {
+   "routine": 2852,
+   "role": "plotter",
+   "pixel_bytes": 2480,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 310,
+   "T_median": 1143,
+   "callers": 1
+  },
+  {
+   "routine": 59271,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 1734,
+   "block_copy_bytes": 0,
+   "calls": 578,
+   "T_median": 4793,
+   "fingerprint": {
+    "n": 66,
+    "full": "d38cccb7fb",
+    "win": [
+     "04918e3e30",
+     "04acf65fe6",
+     "05e558cbef",
+     "09e157481f",
+     "0c33596228",
+     "0e2eae611c",
+     "0f24d367c9",
+     "12d8706617",
+     "1d38273f19",
+     "204e468da1",
+     "25a1b2a3be",
+     "2c5023b0c1",
+     "2e96a301b6",
+     "2ea7fc6b27",
+     "33777a5ee6",
+     "38d1db6079",
+     "3b95277a6f",
+     "3c75a4ba55",
+     "3f4e6bdc2c",
+     "416124498f",
+     "51d73e72e7",
+     "532885a79a",
+     "5577b6a46f",
+     "58863ebf0c",
+     "5bc4293e65",
+     "5c95294724",
+     "620e210a40",
+     "692cd1f8ab",
+     "6e7cfd5d01",
+     "79fb25ab5f",
+     "7b0858fc67",
+     "7bc39b5a56",
+     "828a1e5d28",
+     "861c601d2f",
+     "8937b05157",
+     "8c34a58752",
+     "8ed554c249",
+     "a039053a3c",
+     "a1e9499c24",
+     "a4dca73c8a",
+     "a6b2c0aa2c",
+     "a97d3a7d74",
+     "af3f65f8e4",
+     "b2cf13d84a",
+     "b53ee12dc0",
+     "b8ca2f864b",
+     "b8ccb92f6b",
+     "be9e5b3895",
+     "bfd488a0f5",
+     "c18bdd7883",
+     "c341ecf05c",
+     "ca53e92960",
+     "cad44c7561",
+     "ccab69ad43",
+     "d329cc192c",
+     "da9afd96ff",
+     "dc6b3c7095",
+     "de67503676",
+     "e371a2db74",
+     "e6cbde54a3",
+     "ebc5ea36dd"
+    ]
+   },
+   "callers": 3
+  }
+ ],
+ "title": "Booty",
+ "doc": "booty.md"
+}

@@ -1,0 +1,179 @@
+{
+ "game": "army_moves",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "army_moves",
+ "inputs": {
+  "z80": "9c14e2564e3f9956ff6ff973dac77537",
+  "rzx": [
+   "e14dea10cd36b6653bbcbcdcaf505774"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2998,
+ "source_buffers": {
+  "42225": [
+   [
+    24000,
+    31103,
+    3768525
+   ]
+  ],
+  "42191": [
+   [
+    44672,
+    44927,
+    104038
+   ],
+   [
+    45120,
+    45375,
+    100972
+   ]
+  ],
+  "42082": [
+   [
+    46848,
+    46975,
+    7736
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "army_moves.nex",
+  "tail": "tail at 0x5B00 (printer buffer never used by the game)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/army_moves.json)",
+ "routines": [
+  {
+   "routine": 42225,
+   "role": "screen copier",
+   "pixel_bytes": 1628160,
+   "attr_bytes": 217056,
+   "block_copy_bytes": 1845216,
+   "calls": 125161,
+   "T_median": 490,
+   "fingerprint": {
+    "n": 34,
+    "full": "549c5b62f0",
+    "win": [
+     "4e6f8b860b",
+     "ac51fc0330"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47715,
+   "role": "plotter",
+   "pixel_bytes": 73728,
+   "attr_bytes": 0,
+   "block_copy_bytes": 73716,
+   "calls": 12,
+   "T_median": 150933,
+   "fingerprint": {
+    "n": 18,
+    "full": "09076e0127",
+    "win": [
+     "14b68f126c",
+     "4fa2e2ef8c",
+     "54df7ed98e",
+     "566de43c33",
+     "6c575b7f9f",
+     "74353f31b8",
+     "77cd884b50",
+     "7f6eb89b22",
+     "9d347c4c41",
+     "a357d45777",
+     "da145b56be",
+     "dbf098b67d",
+     "f3cc4a727a"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 5676,
+   "role": "plotter",
+   "pixel_bytes": 16792,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 2099,
+   "T_median": 759,
+   "callers": 1
+  },
+  {
+   "routine": 47538,
+   "role": "plotter",
+   "pixel_bytes": 14357,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 13884,
+   "T_median": 65,
+   "fingerprint": {
+    "n": 9,
+    "full": "3485abc51d",
+    "win": [
+     "03f62ff7b0",
+     "087d181a44",
+     "3b5192871d",
+     "98d1179d1a"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47746,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 13056,
+   "block_copy_bytes": 13039,
+   "calls": 213,
+   "T_median": 699,
+   "fingerprint": {
+    "n": 7,
+    "full": "f521ee48b7",
+    "win": [
+     "566de43c33",
+     "dbf098b67d"
+    ]
+   },
+   "callers": 12
+  },
+  {
+   "routine": 48542,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 2099,
+   "block_copy_bytes": 0,
+   "calls": 2099,
+   "T_median": 93,
+   "fingerprint": {
+    "n": 10,
+    "full": "b3db9d1ad1",
+    "win": [
+     "07f2ab0c5d",
+     "399bfc86fe",
+     "ebfe0d226f",
+     "f4ad11925b",
+     "f9f7a44c6d"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "Army Moves",
+ "doc": "army_moves.md"
+}

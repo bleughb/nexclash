@@ -1,0 +1,312 @@
+{
+ "game": "comando_quatro",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "comando_quatro",
+ "inputs": {
+  "z80": "47ff99afedc9f0af0030b63d1fa4d098",
+  "rzx": [
+   "14fb1848abad9e9b03e3742350ec9397"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 48,
+ "source_buffers": {
+  "60299": [
+   [
+    62016,
+    64319,
+    692159
+   ],
+   [
+    64768,
+    65087,
+    86520
+   ]
+  ],
+  "60170": [
+   [
+    65088,
+    65151,
+    7415
+   ],
+   [
+    47488,
+    47551,
+    3388
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "comando_quatro.nex",
+  "tail": "FAILED: snapshot with SP=0xECA5 in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00)",
+  "boot": "not run"
+ },
+ "outcome": "converted (docs/records/comando_quatro.json)",
+ "routines": [
+  {
+   "routine": 60299,
+   "role": "screen copier",
+   "pixel_bytes": 692160,
+   "attr_bytes": 86520,
+   "block_copy_bytes": 778680,
+   "calls": 27810,
+   "T_median": 458,
+   "fingerprint": {
+    "n": 29,
+    "full": "f5bcc274f9",
+    "win": [
+     "4e6f8b860b",
+     "ac51fc0330"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 60292,
+   "role": "plotter",
+   "pixel_bytes": 247200,
+   "attr_bytes": 0,
+   "block_copy_bytes": 247200,
+   "calls": 9888,
+   "T_median": 429,
+   "fingerprint": {
+    "n": 32,
+    "full": "8a264dcd50",
+    "win": [
+     "4e6f8b860b",
+     "55f8ce407b",
+     "ac51fc0330",
+     "aec321392c",
+     "b46def180f"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 60238,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 15450,
+   "block_copy_bytes": 15450,
+   "calls": 618,
+   "T_median": 5160,
+   "fingerprint": {
+    "n": 63,
+    "full": "8e36b86fe4",
+    "win": [
+     "02edd9d7cb",
+     "05b9d9bebf",
+     "06e62d8a34",
+     "0c226ba221",
+     "16322dbcc5",
+     "215a6b8c79",
+     "21f5311f0d",
+     "29cc20401a",
+     "3a7b18ab2a",
+     "3c9b95364a",
+     "41e2c50890",
+     "485aebb3c7",
+     "4e6f8b860b",
+     "55f8ce407b",
+     "66ca677feb",
+     "800b4b64f0",
+     "8164d7e3ed",
+     "849bbbca6f",
+     "89b2001c23",
+     "93842a27e1",
+     "94bfe75e2c",
+     "a0f5e2038f",
+     "abec881ee4",
+     "ac51fc0330",
+     "ad3703f00a",
+     "aec321392c",
+     "b46def180f",
+     "b63ee6346e",
+     "bab8cc7b2b",
+     "c4e1a720ac",
+     "c7e1b6250c",
+     "e0d29a6f97",
+     "e717cbdd75",
+     "e9d337d485",
+     "ee6733ee8b",
+     "fcad206ced"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 45431,
+   "role": "plotter",
+   "pixel_bytes": 12288,
+   "attr_bytes": 1538,
+   "block_copy_bytes": 13822,
+   "calls": 119,
+   "T_median": 603,
+   "fingerprint": {
+    "n": 8,
+    "full": "b934b9847b",
+    "win": [
+     "3f4b17a582",
+     "d595370082",
+     "dae3dc964a"
+    ]
+   },
+   "callers": 5
+  },
+  {
+   "routine": 60235,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 8034,
+   "block_copy_bytes": 8034,
+   "calls": 309,
+   "T_median": 10337,
+   "fingerprint": {
+    "n": 64,
+    "full": "9e7727b95d",
+    "win": [
+     "02edd9d7cb",
+     "05b9d9bebf",
+     "06e62d8a34",
+     "0c226ba221",
+     "16322dbcc5",
+     "215a6b8c79",
+     "21f5311f0d",
+     "29cc20401a",
+     "3a7b18ab2a",
+     "3c9b95364a",
+     "41e2c50890",
+     "485aebb3c7",
+     "4e6f8b860b",
+     "55f8ce407b",
+     "66ca677feb",
+     "800b4b64f0",
+     "8164d7e3ed",
+     "849bbbca6f",
+     "89b2001c23",
+     "93842a27e1",
+     "94bfe75e2c",
+     "9bcf3ac805",
+     "a0f5e2038f",
+     "abec881ee4",
+     "ac51fc0330",
+     "ad3703f00a",
+     "aec321392c",
+     "b46def180f",
+     "b63ee6346e",
+     "bab8cc7b2b",
+     "c4e1a720ac",
+     "c7e1b6250c",
+     "e0d29a6f97",
+     "e717cbdd75",
+     "e9d337d485",
+     "ee6733ee8b",
+     "fcad206ced"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 60170,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 7416,
+   "block_copy_bytes": 7416,
+   "calls": 309,
+   "T_median": 69541,
+   "fingerprint": {
+    "n": 96,
+    "full": "b289748863",
+    "win": [
+     "02ae3ea3a8",
+     "02edd9d7cb",
+     "05b9d9bebf",
+     "06e62d8a34",
+     "0c226ba221",
+     "16322dbcc5",
+     "176ad0f2cf",
+     "215a6b8c79",
+     "21f5311f0d",
+     "252bc60f7d",
+     "29cc20401a",
+     "2b0e323c70",
+     "2bd3de41bf",
+     "2d68f968ee",
+     "315bdefc13",
+     "31b93877b2",
+     "3473bea170",
+     "354ba813e0",
+     "358ad7a37e",
+     "36f4bb435c",
+     "3a7b18ab2a",
+     "3c9b95364a",
+     "3d09d29e99",
+     "41e2c50890",
+     "485aebb3c7",
+     "4e6f8b860b",
+     "4f9dd30097",
+     "5314757bb1",
+     "55f8ce407b",
+     "66ca677feb",
+     "6d23e948bd",
+     "6df089c58c",
+     "6e44c8ca3d",
+     "79b06945cd",
+     "7bdb8a990c",
+     "800b4b64f0",
+     "80f75b444c",
+     "8164d7e3ed",
+     "849bbbca6f",
+     "849e1c1812",
+     "89b2001c23",
+     "93842a27e1",
+     "94bfe75e2c",
+     "9bcf3ac805",
+     "a0f5e2038f",
+     "a841ed7e05",
+     "abec881ee4",
+     "ac15eb25df",
+     "ac7dff6e5e",
+     "accd60e6a8",
+     "ad3703f00a",
+     "aec321392c",
+     "b2ad2de727",
+     "b46def180f",
+     "b63ee6346e",
+     "bab8cc7b2b",
+     "baf2b2df7c",
+     "bce64fcd9c",
+     "c1746b6853",
+     "c4e1a720ac",
+     "c7e1b6250c",
+     "c8d2548481",
+     "db18c48843",
+     "e0d29a6f97",
+     "e4404fb81c",
+     "e717cbdd75",
+     "e9d337d485",
+     "ea77095892",
+     "ee04537f36",
+     "ee6733ee8b",
+     "efe33af3f6",
+     "fcad206ced"
+    ]
+   },
+   "callers": 3
+  }
+ ],
+ "title": "Comando Quatro",
+ "doc": "comando_quatro.md"
+}
