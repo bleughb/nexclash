@@ -1,0 +1,145 @@
+"""Exercise paired NXC/NXCR output with a synthetic Spectrum game."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from nexclash import nxc, nxcout, nxcr, userflow
+
+
+class RecipeChecks(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        self.game = self.folder / 'original.z80'
+        self.output = self.folder / 'example.nxc'
+        header = bytearray(30)
+        header[7] = 0x80
+        self.game.write_bytes(header + bytes(3 * nxc.BANK))
+        header = bytearray(512)
+        header[:8] = b'NextV1.2'
+        header[9] = 3
+        for bank in [0, 2, 5]:
+            header[18 + bank] = 1
+        self.build = self.folder / 'build.nex'
+        self.build.write_bytes(header + bytes(3 * nxc.BANK))
+        self.asset = dict(kind='fonts', label='Glyph', file='glyph.png', access='editable',
+                          codec='nxcr.mono@1', params=dict(width=8, height=8),
+                          spans=[dict(bank=5, offset=0, length=8)])
+        self.features = dict(font=dict(binding='base', effect='display', label='Font',
+                                       verification='Check glyph', description='Single glyph',
+                                       categories=['fonts', 'sprites'], mapped=dict(glyph=self.asset)))
+
+    def make(self, title='Synthetic'):
+        with patch.object(nxc, 'ZX0_DIR', nxcout.zx0_dir()):
+            return nxc.make(str(self.game), str(self.build),
+                            dict(title=title, file=self.game.name), {})[0]
+
+    def publish(self, data):
+        return nxcr.publish(self.output, data, [self.game], declarations=self.features)
+
+    def test_untitled_patch_uses_output_stem(self):
+        data = self.make(title=None)
+        self.assertIsNone(nxc.check_key(data, self.game.read_bytes()).target['title'])
+        recipe = json.loads(self.publish(data).read_bytes())
+        self.assertEqual(recipe['game']['title'], self.output.stem)
+        self.assertEqual(nxc.apply(self.output.read_bytes(), game=self.game.read_bytes()), self.build.read_bytes())
+
+    def test_edited_patch_is_preserved_with_its_original_recipe(self):
+        data = self.make()
+        recipe = self.publish(data)
+        before = recipe.read_bytes()
+        edited = bytearray(self.build.read_bytes())
+        edited[512] ^= 0x80
+        self.build.write_bytes(edited)
+        replacement = self.make()
+        self.output.write_bytes(replacement)
+        with self.assertRaisesRegex(ValueError, 'Keeping existing patch'):
+            self.publish(data)
+        self.assertEqual(self.output.read_bytes(), replacement)
+        self.assertEqual(recipe.read_bytes(), before)
+
+    def test_one_pixel_round_trip_and_mask(self):
+        original = self.make()
+        recipe = self.publish(original)
+        first = json.loads(recipe.read_bytes())
+        self.assertEqual(first['views']['base']['coverage']['sprites'], 'unmapped')
+        self.assertIn('music', first['catalogue']['unassessed_categories'])
+        self.assertEqual(first['assets']['glyph']['owner'], 'base')
+        edited = bytearray(nxc.apply(original, game=self.game.read_bytes()))
+        edited[512] ^= 0x80
+        self.build.write_bytes(edited)
+        rebuilt = self.make()
+        self.publish(rebuilt)
+        second = json.loads(recipe.read_bytes())
+        self.assertEqual(nxc.apply(rebuilt, game=self.game.read_bytes()), edited)
+        self.assertEqual(first['views'], second['views'])
+        self.assertEqual(first['revision'], second['revision'])
+        self.assertEqual(second['catalogue']['patch_sha256'], nxcr.digest(rebuilt))
+        edited[520] ^= 1  # immediately outside the glyph
+        self.build.write_bytes(edited)
+        self.publish(self.make())
+        third = json.loads(recipe.read_bytes())
+        self.assertNotEqual(second['views']['base']['banks_sha256'], third['views']['base']['banks_sha256'])
+        self.assertEqual(third['revision'], second['revision'] + 1)
+
+    def test_preserve_previous_pair_and_manual_recipe(self):
+        data = self.make()
+        recipe = self.publish(data)
+        prior = recipe.read_bytes()
+        replace = nxcr.os.replace
+        def fail_patch(source, dest):
+            if dest == self.output:
+                raise OSError('simulated publish failure')
+            replace(source, dest)
+        with patch.object(nxcr.os, 'replace', side_effect=fail_patch), self.assertRaises(OSError):
+            self.publish(self.make())
+        self.assertEqual(prior, recipe.read_bytes())
+        self.assertEqual(data, self.output.read_bytes())
+        doc = json.loads(prior)
+        doc['credits'].append(dict(who='Artist', role='Contributor'))
+        recipe.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(ValueError, 'Keeping existing contributor'):
+            self.publish(self.make())
+        self.assertEqual(data, self.output.read_bytes())
+        self.assertEqual(json.loads(recipe.read_bytes()), doc)
+
+    def test_contribution_carries_exact_pair(self):
+        data = self.make()
+        recipe = self.publish(data)
+        report = self.folder / 'start_report.txt'
+        report.write_text('NXCR      : example.nxcr\n')
+        self.assertEqual(userflow.contribution_pair(report), [self.output, recipe])
+        self.output.write_bytes(b'other')
+        with self.assertRaisesRegex(ValueError, 'does not match'):
+            userflow.contribution_pair(report)
+        recipe.unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing or oversized build artifact'):
+            userflow.contribution_pair(report)
+        report.write_text('NXC       : disabled (--no-nxc)\n')
+        self.assertEqual(userflow.contribution_pair(report), [])
+
+    def test_early_exit_report_cannot_claim_previous_export(self):
+        data = self.make()
+        self.publish(data)
+        report = self.folder / 'example_report.txt'
+        for text in ('Result    : PASSED\n', 'Result    : FAILED\n',
+                     'NXC       : 5 selections rebuilt\n', ''):
+            with self.subTest(report=text):
+                report.write_text(text)
+                self.assertEqual(userflow.contribution_pair(report), [])
+        # Older success reports explicitly name the .nxc. Only that file was published by that run.
+        report.write_text(f'NXC       : {self.output.name}  {len(data)} bytes; applied to original.z80\n')
+        self.assertEqual(userflow.contribution_pair(report), [self.output])
+
+    def test_older_report_refuses_a_newer_valid_pair(self):
+        first = self.make()
+        recipe = self.publish(first)
+        report = self.folder / 'example_report.txt'
+        report.write_text(f'NXCR      : {recipe.name}\nNXC SHA256: {nxcr.digest(first)}\n')
+        self.assertEqual(userflow.contribution_pair(report), [self.output, recipe])
+        self.publish(self.make())
+        with self.assertRaisesRegex(ValueError, 'does not match the build report'):
+            userflow.contribution_pair(report)

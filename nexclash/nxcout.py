@@ -1,6 +1,6 @@
 """The .nxc output of the user-facing builds: `patch`, `new` and `auto` (refactor plan 23). GPL-3.0-or-later.
 
-A build writes GAME.nxc beside its report: the file to share. It holds the sprite build as a patch that needs the
+A packaged build writes GAME.nxc and its data-only GAME.nxcr beside its report. GAME.nxc is the playable patch. It holds the sprite build as a patch that needs the
 player's own copy of the game; the loader and the card setup are at github.com/jattree/nxc. The packager is that
 repository's tools/nxc.py, vendored unmodified as nexclash/nxc.py (THIRD-PARTY-NOTICES); this module only feeds its
 `make` path, which proves the .nxc rebuilds the .nex byte for byte before it writes anything, and checks that again.
@@ -53,8 +53,8 @@ def md5(p):
 
 def add_args(p):
     g = p.add_argument_group('.nxc output (nexclash/nxcout.py)')
-    g.add_argument('--nex', action='store_true', help='keep the .nex files too (default: GAME.nxc and the report)')
-    g.add_argument('--no-nxc', action='store_true', help='no .nxc: the .nex files only, as before')
+    g.add_argument('--nex', action='store_true', help='keep the .nex files too (default: GAME.nxc, GAME.nxcr and the report)')
+    g.add_argument('--no-nxc', action='store_true', help='skip both .nxc and .nxcr, keeping the .nex builds')
     g.add_argument('--patch-by', help='your name for the menu credit; saved once for later builds ($NEXCLASH_PATCH_BY also works)')
     g.add_argument('--title', help='the game\'s title in the .nxc (default: the game nexclash knows the snapshot as)')
     g.add_argument('--publisher', help='the menu\'s publisher line, such as "Ocean, 1986"')
@@ -526,7 +526,14 @@ def package(a):
     manifest (manifest(), selection()): the default or its loading variant and every colour set, each checked on
     read-back. Without --nex only the .nex files the .nxc holds are removed; every other output is kept and named.
     -> the .nxc path or None."""
+    from .machine import Refused
     if getattr(a, 'no_nxc', False):
+        stem = os.path.splitext(os.path.basename(a.z80))[0]
+        folder = a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), stem + '_nexclash')
+        report = os.path.join(folder, stem + '_report.txt')
+        if os.path.isfile(report):
+            with open(report, 'a') as f:
+                f.write('NXC       : disabled for this build\n')
         return None
     maker = getattr(a, 'tape_packager', make)
     if getattr(a, 'tape', None) and maker is make:  # a tape-set build: the .nxc's targets are the tapes, not the start state
@@ -556,10 +563,37 @@ def package(a):
         lines.append('NXC       : not made - the build failed its checks (its .nex files are kept)')
     else:
         try:
-            dst = maker(a, z80, out, name, os.path.join(out, main), rep, lines.append,
-                       {k: os.path.join(out, f) for k, f in sets.items()},
-                       {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
-                        for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
+            from . import nxcr
+            from pathlib import Path
+            with tempfile.TemporaryDirectory(dir=out) as staging:
+                produced = maker(a, z80, staging, name, os.path.join(out, main), rep, lines.append,
+                                 {k: os.path.join(out, f) for k, f in sets.items()},
+                                 {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
+                                  for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
+                destination = Path(out) / Path(produced).name
+                try:
+                    patch_bytes = Path(produced).read_bytes()
+                    recipe = nxcr.publish(destination, patch_bytes,
+                                          getattr(a, 'nxcr_media', [z80]),
+                                          declarations=getattr(a, 'nxcr_features', {}),
+                                          descriptions={k: v[2] for k, v in tgl.items()})
+                except (ImportError, OSError, ValueError) as e:
+                    reason = str(e)
+                    if isinstance(e, ImportError):
+                        reason += '; install the export dependencies with python -m pip install -r requirements.txt'
+                    message = 'NXC pair not published: %s (the .nex inputs are kept)' % reason
+                    if os.path.exists(rp):
+                        with open(rp, 'a') as report:
+                            report.write(message + '\n')
+                    raise Refused(message) from e
+                dst = str(destination)
+                lines.append('NXCR      : ' + recipe.name)
+                lines.append('NXC SHA256: ' + nxcr.digest(patch_bytes))
+                doc = json.loads(recipe.read_bytes())
+                lines.append('            verified layouts %d, mapped assets %d, features without mapped assets %d' % (
+                    len(doc['views']), len(doc['assets']), sum(not f.get('assets') for f in doc['features'].values())))
+        except Refused:
+            raise
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError, SystemExit) as e:
             lines.append('NXC       : not made - %s (the .nex files are kept)' % e)
     if dst:
@@ -676,7 +710,7 @@ def proof_selfcheck():
 
 
 def chuckie_check(z80, work, nexclash_py, python):
-    """selftest --tools with the reference: `patch` on Chuckie Egg writes the .nxc only, nxc.py lists it, and
+    """selftest --tools with the reference: `patch` on Chuckie Egg writes the NXC/NXCR pair, nxc.py lists the patch, and
     applied to the game it gives exactly the sprite .nex `patch --nex` writes (the record's MD5).
     -> [(name, ok, info)]."""
     env = dict(os.environ, NEXCLASH_CONFIG=os.path.join(work, 'config.json'), NEXCLASH_PATCH_BY='selftest')
@@ -685,9 +719,9 @@ def chuckie_check(z80, work, nexclash_py, python):
         subprocess.run([python, nexclash_py, 'patch', z80, '-o', o] + extra, env=env, capture_output=True)
     name = os.path.splitext(os.path.basename(z80))[0]
     pa, spr = os.path.join(a, name + '.nxc'), os.path.join(b, name + '_sprites.nex')
-    left = sorted(f for f in os.listdir(a) if f.endswith(('.nex', '.nxc'))) if os.path.isdir(a) else []
-    res = [('nxc: `patch` Chuckie Egg writes chuckie_egg.nxc and keeps only the plain chuckie_egg.nex (not in the .nxc)',
-            left == [name + '.nex', name + '.nxc'], left)]
+    left = sorted(f for f in os.listdir(a) if f.endswith(('.nex', '.nxc', '.nxcr'))) if os.path.isdir(a) else []
+    res = [('nxc: `patch` Chuckie Egg writes the NXC/NXCR pair and keeps only the plain chuckie_egg.nex (not in the .nxc)',
+            left == [name + '.nex', name + '.nxc', name + '.nxcr'], left)]
     ls = subprocess.run([python, os.path.join(ROOT, 'nexclash', 'nxc.py'), pa], capture_output=True, text=True).stdout
     from nexclash import records
     rec_md5 = records.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here

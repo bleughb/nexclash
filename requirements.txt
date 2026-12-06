@@ -6,3 +6,5 @@
 skoolkit==10.1
 Pillow>=9
 numpy>=1.26
+jsonschema>=4.18
+filelock>=3.12

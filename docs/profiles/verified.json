@@ -3195,6 +3195,17 @@
       "sprites": "2ca0c918cccacc4de78ced515164f6ff",
       "enhanced": "fee0540c463a383b7af513cc6ab5c15d"
      }
+    },
+    {
+     "record": "simpsons_single",
+     "game": "The Simpsons: Bart vs. the Space Mutants",
+     "doc": "simpsons.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "sprites": "87610d5d4efdf50a309c864a2a5f8b60",
+      "enhanced": "7bfed266ccafdc1296cd3508445c2bd5"
+     }
     }
    ]
   },

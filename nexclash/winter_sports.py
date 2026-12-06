@@ -501,37 +501,28 @@ def auto(a, z80, name, out, say):
     colour_ok = diff and diff <= planned
     say('Enhanced  : differs from the default in banks %s only (%s)' % (sorted(diff), 'picture banks of the plugins' if colour_ok else 'NOT picture banks'))
     ok = ok and bool(colour_ok)
-    json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex',
-               'colours': {'Enhanced': {'default': name + '_enhanced.nex'}},
+    json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'loading': name + '_nxc_sprites.nex',
+               'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_nxc_enhanced.nex'}},
                'toggles': {'Original pace': {'logic': False, 'what': 'the free-running pace of the original instead of the even 25 updates a second',
-                                            'default': name + '_origpace.nex',
-                                            'colours': {'Enhanced': {'default': name + '_enhanced_origpace.nex'}}}}},
+                                            'default': name + '_origpace.nex', 'loading': name + '_nxc_origpace.nex',
+                                            'colours': {'Enhanced': {'default': name + '_enhanced_origpace.nex', 'loading': name + '_nxc_enhanced_origpace.nex'}}}}},
               open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
-    if ok and getattr(a, 'no_nxc', False):
-        say('.nxc      : not made (--no-nxc)')    # selftest's builds: no patch, no read of the user's config (patch_by)
-    elif ok:
-        try:
-            say('.nxc      : %s' % make_nxc(a, z80, tapes, out, name, say))
-        except Exception as e:               # the patch is an extra: say why it is not there
-            say('.nxc      : not made (%s)' % e)
+    a.tape_packager = package_tape
     say('Result    : %s' % ('PASSED (differential on the simulator; no RZX, no hardware proof in this run)' if ok else 'FAILED'))
     return ok
 
 
-def make_nxc(a, z80, tapes, out, name, say):
+def package_tape(a, z80, staging, name, spr, rep, say, colours, toggles, checks, needs=()):
     """NAME.nxc from the default build, the colour set Enhanced and the toggle Original pace, for the TAPE as the target and the menu snapshot as its
     start state (nxc.py make NEX TAPE --start): the loader reads the player's own tape from the card. Every build the patch holds is checked on read-back
     (the default, the set, the toggle, set + toggle) against the .nex files. Needs the zx0 compressor ($NXC_ZX0_DIR, tools/zx0). -> its path."""
     from . import nxc, nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
-    dst = os.path.join(out, name + '.nxc')
+    tapes = a.tape
+    a.nxcr_media = [tapes[0]]
+    out = os.path.dirname(spr)
+    dst = os.path.join(staging, name + '.nxc')
     path = lambda tag: os.path.join(out, '%s_nxc_%s.nex' % (name, tag))     # the builds WITHOUT the 5.2 s loading hold: the loader shows the tape's screen from ENTER (build_screen)
-    from . import z80tonex as zt
-    for n in sorted(os.listdir(out)):         # auto's finish_outputs runs after this returns: the builds the .nxc holds get the
-        if n.startswith(name + '_nxc_') and n.endswith('.nex'):     # automap-off start here (docs/NXC_PATCHES.md; Winter Sports 1.0)
-            f = os.path.join(out, n)
-            b = open(f, 'rb').read()
-            open(f, 'wb').write(zt.automap_off(b))
     argv = ['make', path('sprites'), tapes[0], '--start', z80, '-o', dst, '--title', 'Winter Sports', '--patch-version', '1.0',
             '--colours', 'Enhanced=' + path('enhanced'), '--toggle', 'Original pace=' + path('origpace')]
     who, _where = nxcout.patch_by(a)
@@ -568,4 +559,5 @@ def make_nxc(a, z80, tapes, out, name, say):
             raise ValueError('applied%s it does not give %s' % ((' with ' + ' + '.join(x for x in (colours,) + tuple(toggles) if x)) if colours or toggles else '',
                                                                 os.path.basename(path(tag))))
     say('            holds: the default, colour set Enhanced, toggle Original pace, and the set with the toggle: each read back to its .nex exactly')
+    say('NXC       : ' + os.path.basename(dst))
     return dst
