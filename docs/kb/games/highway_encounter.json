@@ -387,5 +387,146 @@
   }
  ],
  "title": "Highway Encounter",
- "doc": "highway_encounter.md"
+ "doc": "highway_encounter.md",
+ "measured": {
+  "frames": 22309,
+  "recordings": 3,
+  "whole": true,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "37318": 4879
+  },
+  "interrupts_accepted": 60,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "7": "rw"
+  },
+  "attr_writes": 528866,
+  "pace": {
+   "halt": 60
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 7997": 60
+  },
+  "wait_gaps": {
+   "1": 58
+  },
+  "tape": {
+   "ula_reads": 1696710,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 3307524,
+   "rmw": 1
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 1566,
+   "fresh": 1929851,
+   "static": 1097234,
+   "zero": 278874
+  },
+  "fresh_pcs": {
+   "39612": 1709851,
+   "38838": 128815,
+   "46009": 90825,
+   "47331": 355,
+   "47338": 5
+  },
+  "same_source": {
+   "unwritten": 3013,
+   "written": 2855334
+  },
+  "screen_reads": {
+   "attr draw": 39489,
+   "pixel draw": 12289
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 22309 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 4879,
+    "ld_a_r_pcs": [
+     37318
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 22309 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 60,
+    "isr_slots_touched": [
+     0,
+     2,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 22309 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 528866
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 22309 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 3307525,
+    "fresh": 0.6372,
+    "same": 0.9428
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 22309 frames, every recording whole",
+   "basis": {
+    "copies": 3028651,
+    "same": 0.9428,
+    "fresh": 0.6372
+   }
+  }
+ ]
 }

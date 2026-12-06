@@ -304,5 +304,167 @@
   }
  ],
  "title": "Solomon's Key",
- "doc": "solomons_key.md"
+ "doc": "solomons_key.md",
+ "measured": {
+  "frames": 185370,
+  "recordings": 6,
+  "whole": true,
+  "episodes": 6,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "53434": 215150
+  },
+  "interrupts_accepted": 1,
+  "isr_slots": {
+   "0": "r",
+   "1": "r",
+   "2": "rx",
+   "4": "x",
+   "6": "rx",
+   "7": "rwx"
+  },
+  "attr_writes": 611924,
+  "pace": {
+   "busy": 1
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 39279": 1
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 23279150,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 49245984,
+   "rmw": 344064
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 15000532,
+   "scroll": 27976,
+   "static": 21009109,
+   "zero": 13552431
+  },
+  "fresh_pcs": {
+   "38607": 5075624,
+   "38605": 4753468,
+   "38609": 3889266,
+   "38677": 447317,
+   "38679": 398361,
+   "38882": 383461,
+   "38681": 48439,
+   "39532": 4596
+  },
+  "same_source": {
+   "unwritten": 154087,
+   "written": 35775925
+  },
+  "screen_reads": {
+   "attr draw": 162997,
+   "pixel draw": 1228656,
+   "pixel open": 1
+  },
+  "screen_read_pcs": {
+   "pixel open 39289": 1
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 185370 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 215150,
+    "ld_a_r_pcs": [
+     53434
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "6 recording(s), 185370 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 1,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 185370 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 611924
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 185370 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 49590048,
+    "fresh": 0.4162,
+    "same": 0.9927
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "6 recording(s), 185370 frames, every recording whole",
+   "basis": {
+    "copies": 36037617,
+    "same": 0.9927,
+    "fresh": 0.4162
+   }
+  }
+ ]
 }

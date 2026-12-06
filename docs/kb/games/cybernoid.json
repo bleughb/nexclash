@@ -485,5 +485,215 @@
   }
  ],
  "title": "Cybernoid - The Fighting Machine",
- "doc": "cybernoid.md"
+ "doc": "cybernoid.md",
+ "measured": {
+  "frames": 25711,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 25707,
+  "isr_slots": {
+   "3": "rwx",
+   "4": "rx",
+   "7": "rwx"
+  },
+  "attr_writes": 833664,
+  "pace": {
+   "busy": 12524,
+   "halt": 2556,
+   "poll": 9093,
+   "spin": 1533
+  },
+  "spin_at_poll_loops": 199,
+  "pace_pcs": {
+   "spin 25962": 3176,
+   "spin 25969": 2433,
+   "spin 25967": 1731,
+   "spin 25965": 1703,
+   "halt 38481": 1700,
+   "halt 34037": 856
+  },
+  "wait_gaps": {
+   "1": 5852,
+   "2": 5720,
+   "3": 10,
+   "4": 44,
+   "5": 10,
+   "6": 15,
+   "7": 3,
+   "8": 13,
+   "9": 2,
+   "10": 7,
+   "11": 3,
+   "12": 8,
+   "14": 3,
+   "15": 6,
+   "16": 13,
+   "17": 8,
+   "18": 8,
+   "19": 1,
+   "20": 6,
+   "21": 7,
+   "22": 4,
+   "23": 3,
+   "24": 2,
+   "25": 1,
+   "26": 3,
+   "27": 1,
+   "28": 4,
+   "29": 2,
+   "30": 1,
+   "31": 6,
+   "32": 2,
+   "33": 2,
+   "34": 3,
+   "35": 2,
+   "36": 3,
+   "37": 3,
+   "38": 3,
+   "39": 5,
+   "40": 3,
+   "41": 1,
+   "42": 2,
+   "44": 1,
+   "46": 3,
+   "49": 1,
+   "50": 44
+  },
+  "tape": {
+   "ula_reads": 709027,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 464,
+   "over": 774820,
+   "rmw": 773424,
+   "xor": 7167005
+  },
+  "xor_pcs": {
+   "33013": 1127577,
+   "33018": 1127566,
+   "33032": 1127485,
+   "33037": 1127480,
+   "41584": 366785,
+   "41589": 366774,
+   "41579": 366771,
+   "41604": 365579
+  },
+  "copies": {
+   "computed": 2139168,
+   "fresh": 10681,
+   "scroll": 2483705,
+   "static": 1176053,
+   "zero": 2906106
+  },
+  "fresh_pcs": {
+   "31282": 1747,
+   "42355": 901,
+   "42359": 888,
+   "34119": 855,
+   "34121": 855,
+   "27757": 634,
+   "34164": 536,
+   "34167": 530
+  },
+  "same_source": {
+   "unwritten": 146544,
+   "written": 22785
+  },
+  "screen_reads": {
+   "attr copy": 14592,
+   "attr draw": 41094,
+   "pixel copy": 14,
+   "pixel draw": 8641574,
+   "pixel other": 1532
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 25711 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 25711 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 25707,
+    "isr_slots_touched": [
+     3,
+     4,
+     7
+    ],
+    "free_of_2_to_5": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 25711 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 833664
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 25711 frames, every recording whole",
+   "basis": {
+    "xor": 7167005,
+    "pixel_writes": 8715713,
+    "fresh": 0.0018,
+    "same": 0.0039
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 25711 frames, every recording whole",
+   "basis": {
+    "copies": 5809607,
+    "same": 0.0039,
+    "fresh": 0.0018
+   }
+  }
+ ]
 }

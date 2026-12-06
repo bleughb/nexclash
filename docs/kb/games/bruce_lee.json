@@ -377,5 +377,153 @@
   }
  ],
  "title": "Bruce Lee",
- "doc": "bruce_lee.md"
+ "doc": "bruce_lee.md",
+ "measured": {
+  "frames": 66002,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "ld_a_r_run": {
+   "55144": 2045,
+   "56004": 8184
+  },
+  "interrupts_accepted": 65238,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw",
+   "4": "r",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 846593,
+  "pace": {
+   "busy": 15751,
+   "halt": 49444,
+   "spin": 43
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 50901": 49164,
+   "busy 51118": 7440,
+   "busy 51115": 4879,
+   "busy 51120": 2716,
+   "halt 51813": 250,
+   "busy 49834": 50
+  },
+  "wait_gaps": {
+   "1": 49436,
+   "50": 6
+  },
+  "tape": {
+   "ula_reads": 962596,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 6603040
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 2029048,
+   "static": 1627229,
+   "zero": 2946763
+  },
+  "fresh_pcs": {
+   "49947": 446167,
+   "49967": 434795,
+   "49943": 362919,
+   "49971": 352239,
+   "49951": 145989,
+   "49963": 136688,
+   "49834": 71367,
+   "49955": 40183
+  },
+  "same_source": {
+   "written": 3650936
+  },
+  "screen_reads": {},
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 66002 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2,
+     2,
+     2
+    ],
+    "ld_a_r_executed": 10229,
+    "ld_a_r_pcs": [
+     55144,
+     56004
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 66002 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 65238,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 66002 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 846593
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 66002 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 6603040,
+    "fresh": 0.5549,
+    "same": 0.9985
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 66002 frames, every recording whole",
+   "basis": {
+    "copies": 3656277,
+    "same": 0.9985,
+    "fresh": 0.5549
+   }
+  }
+ ]
 }

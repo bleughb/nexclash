@@ -524,5 +524,180 @@
   }
  ],
  "title": "Into the Eagle's Nest",
- "doc": "into_the_eagles_nest.md"
+ "doc": "into_the_eagles_nest.md",
+ "measured": {
+  "frames": 51209,
+  "recordings": 6,
+  "whole": true,
+  "episodes": 6,
+  "ld_a_r_in_ram": [
+   12,
+   12,
+   12,
+   12,
+   12,
+   12,
+   12,
+   12,
+   12,
+   12,
+   12,
+   12
+  ],
+  "ld_a_r_run": {
+   "33009": 1,
+   "40839": 3595,
+   "40846": 3595,
+   "42173": 13,
+   "42180": 13
+  },
+  "interrupts_accepted": 51203,
+  "isr_slots": {
+   "4": "rx",
+   "5": "rwx"
+  },
+  "attr_writes": 1635054,
+  "pace": {
+   "busy": 13554,
+   "halt": 37256,
+   "spin": 393
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 35816": 33441,
+   "halt 34339": 2450,
+   "halt 33846": 1365,
+   "busy 34114": 1019,
+   "busy 34118": 886,
+   "busy 36337": 592
+  },
+  "wait_gaps": {
+   "1": 29447,
+   "2": 5900,
+   "3": 1569,
+   "4": 109,
+   "5": 46,
+   "6": 10,
+   "23": 2,
+   "24": 20,
+   "25": 54,
+   "26": 28,
+   "27": 38,
+   "28": 18,
+   "29": 4,
+   "30": 1,
+   "40": 4
+  },
+  "tape": {
+   "ula_reads": 485486,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 10439178,
+   "rmw": 3443419
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 208,
+   "fresh": 13,
+   "scroll": 2644588,
+   "static": 2582690,
+   "zero": 8655098
+  },
+  "fresh_pcs": {
+   "33963": 13
+  },
+  "same_source": {
+   "unwritten": 1997260
+  },
+  "screen_reads": {
+   "attr draw": 920736,
+   "pixel draw": 7365888
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 51209 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     12,
+     12,
+     12,
+     12,
+     12,
+     12,
+     12,
+     12,
+     12,
+     12,
+     12,
+     12
+    ],
+    "ld_a_r_executed": 7217,
+    "ld_a_r_pcs": [
+     33009,
+     40839,
+     40846,
+     42173,
+     42180
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "6 recording(s), 51209 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 51203,
+    "isr_slots_touched": [
+     4,
+     5
+    ],
+    "free_of_2_to_5": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 51209 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1635054
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 51209 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 13882597,
+    "fresh": 0.0,
+    "same": 0.0
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 51209 frames, every recording whole",
+   "basis": {
+    "copies": 5227499,
+    "same": 0.0,
+    "fresh": 0.0
+   }
+  }
+ ]
 }

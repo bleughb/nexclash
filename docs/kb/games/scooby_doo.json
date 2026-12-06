@@ -342,5 +342,214 @@
   }
  ],
  "title": "Scooby Doo in the Castle Mystery",
- "doc": "scooby_doo.md"
+ "doc": "scooby_doo.md",
+ "measured": {
+  "frames": 33308,
+  "recordings": 11,
+  "whole": true,
+  "episodes": 11,
+  "ld_a_r_in_ram": [
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4
+  ],
+  "ld_a_r_run": {
+   "30134": 237,
+   "30213": 448,
+   "34317": 436
+  },
+  "interrupts_accepted": 33296,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "r",
+   "7": "rx"
+  },
+  "attr_writes": 2926842,
+  "pace": {
+   "busy": 17520,
+   "halt": 6552,
+   "poll": 9017,
+   "spin": 201
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 33891": 5371,
+   "busy 33773": 2888,
+   "spin 28499": 2072,
+   "spin 28493": 1994,
+   "spin 28500": 1716,
+   "spin 28502": 1670
+  },
+  "wait_gaps": {
+   "1": 10165,
+   "2": 1110,
+   "3": 2145,
+   "4": 1355,
+   "5": 539,
+   "6": 182,
+   "7": 27,
+   "8": 2,
+   "11": 5,
+   "12": 7,
+   "13": 5,
+   "14": 1,
+   "15": 3,
+   "50": 12
+  },
+  "tape": {
+   "ula_reads": 3737947,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 22718440,
+   "over_rom": 4,
+   "rmw": 990528,
+   "xor_rom": 6676
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 746988,
+   "fresh": 3454827,
+   "scroll": 35150,
+   "static": 10964192,
+   "zero": 8507811
+  },
+  "fresh_pcs": {
+   "33557": 62125,
+   "33559": 61665,
+   "33555": 61137,
+   "33561": 60382,
+   "33569": 60098,
+   "33541": 59609,
+   "33761": 59607,
+   "33567": 59579
+  },
+  "same_source": {
+   "unwritten": 162616,
+   "written": 13730269
+  },
+  "screen_reads": {
+   "attr draw": 162998,
+   "attr other": 1,
+   "pixel copy": 4000,
+   "pixel draw": 1015633,
+   "pixel other": 4
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 33308 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "ld_a_r_executed": 1121,
+    "ld_a_r_pcs": [
+     30134,
+     30213,
+     34317
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "11 recording(s), 33308 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 33296,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 33308 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2926842
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 33308 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 23708968,
+    "fresh": 0.2273,
+    "same": 0.9032
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "11 recording(s), 33308 frames, every recording whole",
+   "basis": {
+    "copies": 15201157,
+    "same": 0.9032,
+    "fresh": 0.2273
+   }
+  }
+ ]
 }

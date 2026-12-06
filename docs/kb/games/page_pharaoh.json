@@ -258,5 +258,283 @@
   }
  ],
  "title": "Page and the Curse of the Pharaoh",
- "doc": "page_pharaoh.md"
+ "doc": "page_pharaoh.md",
+ "measured": {
+  "frames": 21665,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 31,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 21634,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "r",
+   "6": "r",
+   "7": "wx"
+  },
+  "attr_writes": 36545,
+  "pace": {
+   "busy": 490,
+   "poll": 21106,
+   "spin": 7
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 32610": 8090,
+   "spin 32607": 6585,
+   "spin 32611": 6431,
+   "spin 32581": 11,
+   "busy 34680": 8,
+   "busy 34629": 8
+  },
+  "wait_gaps": {
+   "1": 21055,
+   "2": 1,
+   "4": 1,
+   "11": 15,
+   "12": 2,
+   "13": 1
+  },
+  "tape": {
+   "ula_reads": 343071,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 273930,
+   "over_rom": 18432,
+   "xor": 3460750
+  },
+  "xor_pcs": {
+   "35972": 1152176,
+   "35977": 1152176,
+   "35966": 1152175,
+   "34777": 1408,
+   "34781": 1408,
+   "34773": 1407
+  },
+  "copies": {
+   "computed": 960827,
+   "fresh": 10240,
+   "scroll": 462987,
+   "static": 570517,
+   "zero": 1730109
+  },
+  "fresh_pcs": {
+   "35977": 6713,
+   "35972": 2860,
+   "35966": 658,
+   "34666": 2,
+   "34773": 2,
+   "34777": 2,
+   "34650": 1,
+   "34662": 1
+  },
+  "same_source": {
+   "unwritten": 187574,
+   "written": 549
+  },
+  "screen_reads": {
+   "attr draw": 2301,
+   "pixel draw": 3479110,
+   "pixel other": 2
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 21665 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 21665 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 21634,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 21665 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 36545
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 21665 frames, every recording whole",
+   "basis": {
+    "xor": 3460750,
+    "pixel_writes": 3734680,
+    "fresh": 0.0051,
+    "same": 0.0003
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 21665 frames, every recording whole",
+   "basis": {
+    "copies": 2004571,
+    "same": 0.0003,
+    "fresh": 0.0051
+   }
+  }
+ ]
 }

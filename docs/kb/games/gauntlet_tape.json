@@ -241,5 +241,146 @@
   }
  ],
  "title": "Gauntlet",
- "doc": "gauntlet.md"
+ "doc": "gauntlet.md",
+ "measured": {
+  "frames": 2154,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "50239": 1
+  },
+  "interrupts_accepted": 2152,
+  "isr_slots": {
+   "2": "rw",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 82008,
+  "pace": {
+   "busy": 103,
+   "halt": 1399,
+   "poll": 650
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 52303": 1399,
+   "spin 51301": 485,
+   "spin 51305": 162,
+   "busy 50684": 13,
+   "busy 50061": 13,
+   "busy 50650": 13
+  },
+  "wait_gaps": {
+   "1": 2042,
+   "2": 1,
+   "6": 1,
+   "10": 1,
+   "13": 2,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 17216,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 44736
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 500,
+   "static": 9749,
+   "zero": 34487
+  },
+  "fresh_pcs": {
+   "50965": 499,
+   "51392": 1
+  },
+  "same_source": {
+   "unwritten": 444
+  },
+  "screen_reads": {
+   "attr copy": 72,
+   "attr draw": 5180,
+   "pixel copy": 576,
+   "pixel draw": 18432
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 2154 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 1,
+    "ld_a_r_pcs": [
+     50239
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 2154 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 2152,
+    "isr_slots_touched": [
+     2,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 2154 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 82008
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 2154 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 44736,
+    "fresh": 0.0488,
+    "same": 0.0
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 2154 frames, every recording whole",
+   "basis": {
+    "copies": 10249,
+    "same": 0.0,
+    "fresh": 0.0488
+   }
+  }
+ ]
 }

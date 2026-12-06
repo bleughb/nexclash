@@ -353,5 +353,250 @@
   }
  ],
  "title": "Bomb Jack",
- "doc": "bomb_jack.md"
+ "doc": "bomb_jack.md",
+ "measured": {
+  "frames": 52185,
+  "recordings": 16,
+  "whole": true,
+  "episodes": 16,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 44823,
+  "isr_slots": {
+   "0": "rx",
+   "1": "r",
+   "2": "rw",
+   "3": "rw",
+   "4": "rw",
+   "5": "r",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 327861,
+  "pace": {
+   "busy": 35433,
+   "halt": 160,
+   "nested": 2,
+   "poll": 888,
+   "spin": 8339
+  },
+  "spin_at_poll_loops": 6714,
+  "pace_pcs": {
+   "busy 50037": 4849,
+   "busy 50041": 4809,
+   "busy 50034": 4771,
+   "busy 61011": 4764,
+   "busy 61008": 4763,
+   "busy 61012": 4729
+  },
+  "wait_gaps": {
+   "1": 6382,
+   "2": 888,
+   "3": 153,
+   "4": 59,
+   "5": 79,
+   "6": 6,
+   "7": 13,
+   "8": 7,
+   "9": 5,
+   "10": 3,
+   "11": 4,
+   "12": 5,
+   "13": 2,
+   "15": 2,
+   "16": 3,
+   "17": 1,
+   "18": 2,
+   "19": 2,
+   "20": 5,
+   "21": 6,
+   "22": 5,
+   "23": 4,
+   "24": 1,
+   "26": 1,
+   "28": 1,
+   "30": 1,
+   "31": 1,
+   "42": 1,
+   "43": 2,
+   "45": 2,
+   "46": 1,
+   "50": 99
+  },
+  "tape": {
+   "ula_reads": 189416,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 9492988,
+   "over_rom": 13312
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 1524795,
+   "fresh": 224429,
+   "scroll": 1456,
+   "static": 5224604,
+   "zero": 2517704
+  },
+  "fresh_pcs": {
+   "50027": 187432,
+   "59041": 11184,
+   "59051": 11167,
+   "59061": 4351,
+   "59031": 3110,
+   "59021": 2090,
+   "59071": 1618,
+   "60925": 222
+  },
+  "same_source": {
+   "unwritten": 1880591,
+   "written": 1999017
+  },
+  "screen_reads": {
+   "attr copy": 258,
+   "attr draw": 272303,
+   "attr logic": 8,
+   "attr other": 1602,
+   "pixel copy": 380928,
+   "pixel draw": 390976
+  },
+  "screen_read_pcs": {
+   "attr logic 60381": 8
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "16 recording(s), 52185 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "16 recording(s), 52185 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 44823,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "16 recording(s), 52185 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 327861
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "16 recording(s), 52185 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 9492988,
+    "fresh": 0.0322,
+    "same": 0.2866
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "16 recording(s), 52185 frames, every recording whole",
+   "basis": {
+    "copies": 6975284,
+    "same": 0.2866,
+    "fresh": 0.0322
+   }
+  }
+ ]
 }

@@ -158,5 +158,173 @@
   }
  ],
  "title": "Silkworm",
- "doc": "silkworm.md"
+ "doc": "silkworm.md",
+ "measured": {
+  "frames": 57153,
+  "recordings": 7,
+  "whole": true,
+  "episodes": 7,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 28904,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "x",
+   "6": "r",
+   "7": "rwx"
+  },
+  "attr_writes": 270475,
+  "pace": {
+   "busy": 27588,
+   "halt": 602,
+   "poll": 14,
+   "spin": 700
+  },
+  "spin_at_poll_loops": 43,
+  "pace_pcs": {
+   "halt 32162": 602,
+   "busy 49866": 358,
+   "busy 49865": 354,
+   "busy 49868": 340,
+   "busy 49864": 337,
+   "busy 49877": 326
+  },
+  "wait_gaps": {
+   "1": 595,
+   "23": 1,
+   "30": 1,
+   "34": 2,
+   "50": 53
+  },
+  "tape": {
+   "ula_reads": 742498,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 48280534
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 10795879,
+   "static": 87035,
+   "zero": 37397620
+  },
+  "fresh_pcs": {
+   "41625": 473844,
+   "41627": 455067,
+   "41631": 448917,
+   "41623": 442459,
+   "41621": 435600,
+   "41629": 433024,
+   "41619": 431955,
+   "41615": 430341
+  },
+  "same_source": {
+   "unwritten": 66095,
+   "written": 10792295
+  },
+  "screen_reads": {
+   "attr draw": 268596,
+   "pixel draw": 73716
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "7 recording(s), 57153 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "7 recording(s), 57153 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 28904,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "7 recording(s), 57153 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 270475
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "7 recording(s), 57153 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 48280534,
+    "fresh": 0.992,
+    "same": 0.9917
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "7 recording(s), 57153 frames, every recording whole",
+   "basis": {
+    "copies": 10882914,
+    "same": 0.9917,
+    "fresh": 0.992
+   }
+  }
+ ]
 }

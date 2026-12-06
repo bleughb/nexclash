@@ -302,5 +302,168 @@
   }
  ],
  "title": "Crystal Kingdom Dizzy (128K)",
- "doc": "crystal_kingdom_dizzy.md"
+ "doc": "crystal_kingdom_dizzy.md",
+ "measured": {
+  "frames": 42197,
+  "recordings": 5,
+  "whole": true,
+  "episodes": 5,
+  "ld_a_r_in_ram": [
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 42192,
+  "isr_slots": {
+   "2": "w",
+   "4": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 139285,
+  "pace": {
+   "busy": 1416,
+   "halt": 40105,
+   "spin": 671
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 56748": 15904,
+   "halt 62563": 15902,
+   "halt 57915": 8099,
+   "halt 33326": 200,
+   "busy 64029": 156,
+   "busy 64016": 104
+  },
+  "wait_gaps": {
+   "1": 40013,
+   "2": 4,
+   "5": 25,
+   "8": 27,
+   "10": 25,
+   "50": 6
+  },
+  "tape": {
+   "ula_reads": 755548,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 2167200,
+   "over": 5383920
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 648710,
+   "fresh": 666077,
+   "scroll": 295854,
+   "static": 2389912,
+   "zero": 3550567
+  },
+  "fresh_pcs": {
+   "64224": 89410,
+   "63505": 79779,
+   "63518": 79511,
+   "63516": 73326,
+   "63503": 72894,
+   "63513": 40619,
+   "63500": 37251,
+   "63498": 26661
+  },
+  "same_source": {
+   "unwritten": 1724002,
+   "written": 651335
+  },
+  "screen_reads": {
+   "attr copy": 192,
+   "attr draw": 43230,
+   "pixel copy": 2469952
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 42197 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "5 recording(s), 42197 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 42192,
+    "isr_slots_touched": [
+     2,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 42197 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 139285
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 42197 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 7551120,
+    "fresh": 0.1665,
+    "same": 0.1628
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 42197 frames, every recording whole",
+   "basis": {
+    "copies": 4000553,
+    "same": 0.1628,
+    "fresh": 0.1665
+   }
+  }
+ ]
 }

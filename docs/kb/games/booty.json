@@ -284,5 +284,271 @@
   }
  ],
  "title": "Booty",
- "doc": "booty.md"
+ "doc": "booty.md",
+ "measured": {
+  "frames": 46782,
+  "recordings": 5,
+  "whole": true,
+  "episodes": 25,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 38756,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "3": "rw",
+   "4": "r",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 447598,
+  "pace": {
+   "busy": 19670,
+   "poll": 11,
+   "spin": 19062
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 59871": 5776,
+   "spin 59869": 4057,
+   "spin 59870": 2877,
+   "spin 59868": 2760,
+   "busy 61152": 1347,
+   "busy 61250": 826
+  },
+  "wait_gaps": {
+   "5": 1,
+   "8": 1,
+   "10": 1,
+   "12": 1,
+   "15": 2,
+   "17": 1,
+   "20": 1,
+   "28": 1,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 482936,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand_rom": 626,
+   "over": 2994672,
+   "over_rom": 330130,
+   "rmw": 344064,
+   "xor_rom": 61204
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 206929,
+   "fresh": 1780726,
+   "scroll": 41052,
+   "static": 243663,
+   "zero": 1066366
+  },
+  "fresh_pcs": {
+   "59133": 1633170,
+   "54132": 138980,
+   "55486": 8446,
+   "58666": 70,
+   "53441": 44,
+   "43064": 13,
+   "58737": 3
+  },
+  "same_source": {
+   "unwritten": 165165,
+   "written": 1480661
+  },
+  "screen_reads": {
+   "attr draw": 50029,
+   "attr other": 7,
+   "pixel copy": 19,
+   "pixel draw": 745426,
+   "pixel logic": 23362,
+   "pixel open": 679,
+   "pixel other": 141313
+  },
+  "screen_read_pcs": {
+   "pixel logic 60460": 18335,
+   "pixel logic 60467": 4939,
+   "pixel open 59524": 252,
+   "pixel open 59525": 252,
+   "pixel open 53229": 102,
+   "pixel open 59791": 35,
+   "pixel open 59792": 35,
+   "pixel logic 53229": 33
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 46782 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 46782 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 38756,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 46782 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 447598
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 46782 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 3338736,
+    "fresh": 0.7836,
+    "same": 0.6516
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 46782 frames, every recording whole",
+   "basis": {
+    "copies": 2272370,
+    "same": 0.6516,
+    "fresh": 0.7836
+   }
+  }
+ ]
 }

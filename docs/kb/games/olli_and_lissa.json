@@ -408,5 +408,159 @@
   }
  ],
  "title": "Olli and Lissa: The Ghost of Shilmoore Castle",
- "doc": "olli_and_lissa.md"
+ "doc": "olli_and_lissa.md",
+ "measured": {
+  "frames": 147153,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 3285,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "4": "rw"
+  },
+  "attr_writes": 4488556,
+  "pace": {
+   "busy": 537,
+   "spin": 2748
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 65049": 519,
+   "spin 65060": 516,
+   "spin 65071": 502,
+   "spin 65068": 254,
+   "spin 65070": 169,
+   "spin 65069": 163
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 387824,
+   "edge_frames": 99,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 28491591,
+   "rmw": 26624
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 53167,
+   "fresh": 15105106,
+   "scroll": 49690,
+   "static": 3494482,
+   "zero": 9815770
+  },
+  "fresh_pcs": {
+   "35680": 15002614,
+   "35704": 101106,
+   "37335": 962,
+   "35199": 395,
+   "64712": 19,
+   "33599": 2,
+   "33587": 2,
+   "33595": 1
+  },
+  "same_source": {
+   "unwritten": 349958,
+   "written": 10422185
+  },
+  "screen_reads": {
+   "attr copy": 134929,
+   "attr draw": 6206997,
+   "attr logic": 350,
+   "attr open": 42091,
+   "attr other": 79,
+   "pixel copy": 1079296,
+   "pixel draw": 5053402
+  },
+  "screen_read_pcs": {
+   "attr open 64019": 39802,
+   "attr open 64045": 2289,
+   "attr logic 33811": 159,
+   "attr logic 64019": 159,
+   "attr logic 64045": 22,
+   "attr logic 33744": 6,
+   "attr logic 37007": 2,
+   "attr logic 33756": 2
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 147153 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 147153 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 3285,
+    "isr_slots_touched": [
+     0,
+     2,
+     4
+    ],
+    "free_of_2_to_5": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 147153 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 4488556
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 147153 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 28518215,
+    "fresh": 0.8077,
+    "same": 0.5573
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 147153 frames, every recording whole",
+   "basis": {
+    "copies": 18702445,
+    "same": 0.5573,
+    "fresh": 0.8077
+   }
+  }
+ ]
 }
