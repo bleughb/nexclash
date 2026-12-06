@@ -36,6 +36,10 @@
  ],
  "level": "observed",
  "area": "method",
+ "enforced_by": [
+  "nexclash.pace.reached",
+  "nexclash.jnext.profile_problems"
+ ],
  "words": [
   "keys",
   "script",

@@ -15,7 +15,7 @@
     "mask",
     "layout"
   ],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -79,3 +79,4 @@ performed for this new card; keep it candidate until locally exercised and docum
   flag meaning and helper dependencies are Livingstone-specific, not Spectrum conventions.
 - Local motivation: games/midnight_resistance.md describes zig-zag mask/graphic storage;
   games/atic_atac.md records graphics in spans that a recording never touched.
+Active: records/moley_christmas.json#moley_christmas.figures

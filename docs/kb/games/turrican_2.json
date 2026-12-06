@@ -290,5 +290,135 @@
    "callers": 1
   }
  ],
- "title": "Turrican II - The Final Fight"
+ "title": "Turrican II - The Final Fight",
+ "measured": {
+  "frames": 181859,
+  "recordings": 11,
+  "whole": true,
+  "episodes": 11,
+  "ld_a_r_in_ram": [
+   6,
+   6,
+   9,
+   9,
+   5,
+   5,
+   6,
+   6,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   3,
+   3,
+   3,
+   3,
+   4,
+   4,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "29056": 203,
+   "31669": 96,
+   "32437": 134,
+   "35292": 10,
+   "40114": 35,
+   "40141": 156,
+   "40623": 13,
+   "42863": 75,
+   "43072": 310,
+   "43888": 411,
+   "53779": 17,
+   "53788": 17,
+   "54176": 9,
+   "59660": 47,
+   "60855": 52,
+   "62772": 18,
+   "62979": 21,
+   "63245": 175
+  },
+  "interrupts_accepted": 20037,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw"
+  },
+  "attr_writes": 13377968
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 181859 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     6,
+     6,
+     9,
+     9,
+     5,
+     5,
+     6,
+     6,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 1799,
+    "ld_a_r_pcs": [
+     29056,
+     31669,
+     32437,
+     35292,
+     40114,
+     40141,
+     40623,
+     42863
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "11 recording(s), 181859 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 20037,
+    "isr_slots_touched": [
+     0,
+     1,
+     2
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 181859 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 13377968
+   }
+  }
+ ]
 }

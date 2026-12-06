@@ -9,7 +9,7 @@
   "title": "Removal experiment: does gameplay need this original routine at all?",
   "question": "If the original routine is skipped, does anything the game later decides change?",
   "tags": ["analysis", "feasibility", "equivalence", "dependency-map", "hybrid"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -78,3 +78,4 @@ R) and the comparison must report a difference (Inferno: levels 3, 4, 6 diverge 
 - hybrid/skip_results.json, hybrid/taint_results.json (observed, 2,500 frames per level); the probe
   reproduces L1 432/432 and L6 470/471 identical (A1 differs), L6 diverging without R.
 - games/inferno.md "Lessons" (this card's application).
+Active: records/seymour.json#seymour.object-writes

@@ -341,5 +341,64 @@
   }
  ],
  "title": "Lode Runner",
- "doc": "lode_runner.md"
+ "doc": "lode_runner.md",
+ "measured": {
+  "frames": 4567,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 3439,
+  "isr_slots": {
+   "3": "x",
+   "5": "rw"
+  },
+  "attr_writes": 39054
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 4567 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 4567 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 3439,
+    "isr_slots_touched": [
+     3,
+     5
+    ],
+    "free_of_2_to_5": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 4567 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 39054
+   }
+  }
+ ]
 }

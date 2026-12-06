@@ -320,5 +320,82 @@
    },
    "callers": 2
   }
+ ],
+ "measured": {
+  "frames": 40164,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   4,
+   4,
+   4,
+   4
+  ],
+  "ld_a_r_run": {
+   "25433": 52,
+   "25755": 14,
+   "26604": 7,
+   "26636": 1645
+  },
+  "interrupts_accepted": 39988,
+  "isr_slots": {
+   "0": "rx",
+   "1": "r",
+   "2": "rwx",
+   "3": "rwx"
+  },
+  "attr_writes": 860944
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 40164 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     4,
+     4,
+     4,
+     4
+    ],
+    "ld_a_r_executed": 1718,
+    "ld_a_r_pcs": [
+     25433,
+     25755,
+     26604,
+     26636
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 40164 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 39988,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "free_of_2_to_5": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 40164 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 860944
+   }
+  }
  ]
 }

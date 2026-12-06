@@ -588,5 +588,143 @@
    },
    "callers": 1
   }
+ ],
+ "measured": {
+  "frames": 30879,
+  "recordings": 11,
+  "whole": true,
+  "episodes": 11,
+  "ld_a_r_in_ram": [
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23,
+   23
+  ],
+  "ld_a_r_run": {
+   "43367": 10,
+   "43524": 10,
+   "44132": 10346,
+   "49198": 5,
+   "49439": 108,
+   "49609": 43296,
+   "49832": 66,
+   "49955": 239,
+   "49960": 239,
+   "49969": 239,
+   "49993": 233,
+   "50413": 13905,
+   "50732": 505,
+   "50738": 21,
+   "50759": 2090,
+   "50780": 502,
+   "51374": 51968,
+   "52990": 1226,
+   "53004": 33,
+   "55934": 1
+  },
+  "interrupts_accepted": 25228,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rwx",
+   "3": "rwx",
+   "4": "r",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 453991
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 30879 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23,
+     23
+    ],
+    "ld_a_r_executed": 125042,
+    "ld_a_r_pcs": [
+     43367,
+     43524,
+     44132,
+     49198,
+     49439,
+     49609,
+     49832,
+     49955
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "11 recording(s), 30879 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 25228,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "11 recording(s), 30879 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 453991
+   }
+  }
  ]
 }

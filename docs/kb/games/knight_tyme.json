@@ -30,5 +30,85 @@
  "outcome": "converted (docs/records/knight_tyme.json)",
  "routines": [],
  "title": "Knight Tyme (128K)",
- "doc": "knight_tyme.md"
+ "doc": "knight_tyme.md",
+ "measured": {
+  "frames": 8,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 4,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 0
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 8 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 8 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 4,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 8 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 0
+   }
+  }
+ ]
 }

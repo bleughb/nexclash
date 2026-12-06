@@ -4,12 +4,12 @@
 {
   "schema": 3,
   "id": "patch.xor-shadow",
-  "revision": 1,
+  "revision": 2,
   "kind": "patch",
   "title": "1-bit shadow screen for XOR-drawn figures",
   "question": "Can XOR-drawn figures leave the ULA while the original screen stays exactly recoverable?",
   "tags": ["xor", "shadow", "screen", "layer2", "sprites"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["render.composition.xor", "mem.hook_page_slot_free"],
   "rejects": ["screen.gameplay_reads_figure_pixels"],
@@ -30,7 +30,12 @@
 Send converted XOR writes to a 1-bit shadow screen instead of the ULA, so ULA ^ shadow equals the
 original screen at every moment, and show figures from the shadow (Layer 2) or per-image sprites.
 Do not use when gameplay reads figure pixels (the ULA no longer holds them: use
-patch.xor-overlay-keep-ula), or when the composition is not XOR.
+patch.xor-overlay-keep-ula), or when the composition is not XOR. Do not use either when the
+figure is already a sprite and the XOR plot needs no shadow (That Sinking Feeling). Cauldron is the
+worked rejection: its POINT readers need the ULA pixels, so the gate (detect.gameplay-screen-readers)
+rejects this card before any build. The two "no help" lines are correct rejections; the card helped
+twice by stopping the work (games/cauldron.md, games/that_sinking_feeling.md). Applied and passed:
+Atic Atac, Match Day 2.
 
 ## Recognise
 - Pure XOR plotters, many figure kinds, partial draws, thin pieces (Dizzy 1; Atic Atac's rows).
@@ -74,3 +79,4 @@ model by tracked unit; negative controls: no fold for a non-XOR writer must fail
 - `grep -n 'def run_pair\|def compare\|class Model' nexclash/dizzy1.py`;
   `grep -n 'def event\|class Expect' nexclash/atic_atac.py`; asm labels `h_rowa`, `h_o1`, `h_clear`:
   asm/atic_atac_hooks.asm.
+Active: records/atic_atac.json#atic_atac.figures.xor-shadow

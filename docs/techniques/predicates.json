@@ -1,5 +1,5 @@
 {
-  "_note": "The one place a technique predicate is defined (docs/techniques/STANDARD.md 5). evaluation: auto = a field the tools emit today (survey_field set), manual = an agent judges from tool output and disassembly, proposed = no tool yet. Values per routine or figure class are true / false / unknown / conflicted, each with basis and scope.",
+  "_note": "The one place a technique predicate is defined (docs/techniques/STANDARD.md 5). evaluation: auto = the survey measures it (nexclash.surveypred; survey_field says how far), manual = an agent judges from tool output and disassembly, proposed = no tool yet. Values per routine or figure class are true / false / unknown / conflicted, each with basis and scope.",
   "render.composition.xor": {
     "means": "every write the routine makes to its target (screen or buffer) is XOR of the byte read",
     "true_when": "every screen-writing instruction of the routine XORs the old byte (e.g. LD A,(DE) / XOR (HL) / LD (HL),A) over the stated scope",
@@ -111,8 +111,8 @@
     "means": "a Next MMU slot exists that the ISR never touches, so a hook can map its own page there while interrupts are on",
     "true_when": "the full-RZX isr slot scan shows the slot untouched by the handler (and its paging writes)",
     "false_when": "the handler touches every candidate slot",
-    "evaluation": "manual",
-    "survey_field": null,
+    "evaluation": "auto",
+    "survey_field": "predicates[] (survey.json, docs/kb/games): isrinfo slots over the replay; true only over every recording whole",
     "probe": "isr GAME.z80 --rzx R (slots touched)"
   },
   "sprite.working_set_fits": {
@@ -127,8 +127,8 @@
     "means": "the figure plotter writes the attribute cells under the figure (its colour), so scenery around it changes colour (clash)",
     "true_when": "a plotter instruction writes 0x5800-0x5AFF in scope",
     "false_when": "the plotters never write attributes in scope",
-    "evaluation": "manual",
-    "survey_field": null,
+    "evaluation": "auto",
+    "survey_field": "predicates[] (survey.json, docs/kb/games): false only - no attribute byte written in the recordings",
     "probe": "scan GAME.z80 --rzx R --range 0x5800-0x5AFF --writers: plotter PCs among the writers"
   },
   "screen.gameplay_reads_figure_attributes": {
@@ -159,8 +159,8 @@
     "means": "game logic reads the refresh register R (LD A,R) and its result changes what the game does (random numbers, encounters)",
     "true_when": "an LD A,R (ED 5F) in game code feeds a value the game later branches on, in a state the recording or the code reaches",
     "false_when": "no ED 5F in the game's code, or every one only seeds something that never changes play",
-    "evaluation": "manual",
-    "survey_field": null,
+    "evaluation": "auto",
+    "survey_field": "predicates[] (survey.json, docs/kb/games): false only - no ED 5F in RAM at the start / end of each episode and none executed",
     "probe": "search the snapshot's code for ED 5F and read each site (Atic Atac: 9 sites, pilot runs/atic_atac work/PERFORMANCE.md)"
   },
   "hook.faster_than_original": {

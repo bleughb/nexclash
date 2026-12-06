@@ -24,7 +24,7 @@ enter sym+X caps+X left right up down; Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:
   probe                   address executed once per game update (pace, flicker), e.g. "0xA8ED"
   state                   addresses logged at every update (pace: lockstep check), e.g. ["0x6CB6"]
   reach                   some of the state addresses (position, score) the input must change, or pace says
-                          "keys did not reach play"
+                          "keys did not reach play"; required in a play profile kept in docs/profiles (doccheck)
   waits                   PC spans that are known waits ("0x8DD4-0x8DE0"; soak)
 """
 import hashlib
@@ -58,6 +58,19 @@ def load_profile(path):
     p = json.load(open(path))
     p.setdefault('name', os.path.splitext(os.path.basename(path))[0])
     return p
+
+
+def profile_problems(p):
+    """A play profile (start keys and play_from) kept in the repository must name `reach` bytes, all in its `state`
+    list: without them a pace run with keys the game never reads measures nothing (lesson
+    scripted-keys-must-reach-game; tools/doccheck.py checks docs/profiles). -> [problem]; [] for other profiles."""
+    if not (isinstance(p, dict) and isinstance(p.get('start'), list) and 'play_from' in p):
+        return []
+    state = {num(x) for x in p.get('state', [])}
+    reach = [num(x) for x in p.get('reach', [])]
+    if not reach:
+        return ['no "reach" addresses (bytes such as position or score that the input must change)']
+    return ['"reach" 0x%04X is not in "state"' % x for x in reach if x not in state]
 
 
 def num(v):
@@ -501,7 +514,13 @@ def selfcheck():
         bad.append('schedule not repeatable')
     if down(['q', 'K:FIRE', 'K:UP']) != '  press "q"\n  joystick 1 24\n':
         bad.append(('keys', down(['q', 'K:FIRE', 'K:UP'])))
-    return [('play checks: jnext runner (32-bit cycle unwrap, repeatable input, keys)', bad),
+    play = dict(start=[[100, 'space', 4]], play_from=520, state=['0x6CB6', 0x6CB7], reach=['0x6CB6'])
+    for label, p, n in (('reach in state', play, 0), ('no reach', dict(play, reach=[]), 1),
+                        ('reach not in state', dict(play, reach=['0x7000']), 1),
+                        ('not a play profile', {'hooks': {}, 'start': {'pc': 1}}, 0)):
+        if len(profile_problems(p)) != n:
+            bad.append(('profile_problems ' + label, profile_problems(p)))
+    return [('play checks: jnext runner (32-bit cycle unwrap, repeatable input, keys, play profiles name "reach")', bad),
             ('soak: still-picture and tight-loop detectors (synthetic)', soak.selfcheck()),
             ('pace: penalty by update windows, quiet / busy thirds, lockstep, keys that never change a "reach" byte, '
              'a duplicate probe hit around an interrupt (synthetic)', pace.selfcheck()),

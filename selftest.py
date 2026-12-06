@@ -930,6 +930,23 @@ def tools_check(src):
           'untouched records do not, no stamp warns; a --quick run notes output differences and a full run fails them%s' % (
               'OK' if not st else 'FAIL', '' if not st else ' (%s)' % st[:3]))
     bad = list(bad) + st
+    nc = []                                    # doccheck.negatives_contract on made-up engine sources
+    srcs = {'good': 'from . import runchecks\ndef auto():\n    runchecks.negatives(runchecks.RUN, {"a": True})\n',
+            'named': 'from .runchecks import negatives\ndef auto():\n    negatives([], {"a": None})\n',
+            'via_own': 'from . import via_own_verify\n', 'via_own_verify': 'def v():\n    runchecks.negatives([], {})\n',
+            'bad': 'def auto():\n    run_negatives()\n    runchecks.measured([], "negative controls", 3)\n',
+            'old': 'def auto():\n    pass\n'}
+    recs = [{'engine': 'via_own', 'own_modules': ['via_own', 'via_own_verify']}]
+    f_, w_ = doccheck.negatives_contract(['good', 'named', 'via_own', 'bad', 'old'], {'old'}, recs, srcs.get)
+    if sorted(x for v in f_.values() for x in v) != ['nexclash/bad.py'] or len(w_) != 1:
+        nc.append('negatives contract: %s' % dict(f_))
+    f_, _ = doccheck.negatives_contract(['good'], {'good', 'gone'}, [], srcs.get)
+    if sorted(x for v in f_.values() for x in v) != ['gone', 'good']:
+        nc.append('negatives contract: a passing or missing NEG_LEGACY entry is not reported: %s' % dict(f_))
+    print('%-4s tools: negatives contract - a new engine must count its negative controls with runchecks.negatives '
+          '(in its module or an own module), NEG_LEGACY engines warn, stale NEG_LEGACY entries fail%s' % (
+              'OK' if not nc else 'FAIL', '' if not nc else ' (%s)' % nc[:3]))
+    bad = list(bad) + nc
     sb = tape_stage_check()
     print('%-4s tools: tape sets in selftest - every set staged MD5-checked, a shared file once, --tape per set in order, '
           'a wrong MD5 or a missing file refused, a "missing" file skips its set%s' % (
@@ -1167,6 +1184,15 @@ def tools_check(src):
            r['engine'] == 'chuckie' and r['plain']['boot'].startswith('OK') and r['routines'][0]['routine'] == 43899 and
            rt[43899]['calls'] == 1059 and rt.get(40000, {}).get('calls') == 814 and
            len(rt[40000]['callers_seen']) == 6 and rt[40000]['T_median'] == 665, r['routines'][:2])
+        from nexclash import surveypred, kb as _kb  # measured predicates (STANDARD 5): conservative, cut-short replay
+        pv = {x['predicate']: x['value'] for x in r.get('predicates', [])}
+        m = r.get('measured', {})
+        ok('survey predicates (600 frames): LD A,R in RAM 3 / 3 and run at 45394 -> R unknown; ISR slots 3-7, '
+           'not whole -> slot unknown; 3043 attribute writes -> unknown; kb entry keeps them',
+           pv == dict.fromkeys(surveypred.MEASURED, 'unknown') and m.get('ld_a_r_in_ram') == [3, 3] and
+           m.get('ld_a_r_run') == {'45394': 1} and sorted(m.get('isr_slots', {})) == ['3', '4', '5', '6', '7'] and
+           m.get('attr_writes') == 3043 and m.get('whole') is False and not surveypred.selfcheck() and
+           _kb.from_survey(r).get('predicates') == r.get('predicates'), (m, pv, surveypred.selfcheck()))
         # survey: the suitability warning, the printer buffer line (blind build test, 2026-12)
         fa = survey.figure_activity
         moving = {f: 40 for f in range(0, 3000, 2)}                  # a figure redrawn every other frame

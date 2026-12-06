@@ -437,5 +437,91 @@
   }
  ],
  "title": "Renegade (128K)",
- "doc": "renegade.md"
+ "doc": "renegade.md",
+ "measured": {
+  "frames": 106059,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   4,
+   3,
+   4,
+   3,
+   4,
+   3,
+   4,
+   3
+  ],
+  "ld_a_r_run": {
+   "34985": 9,
+   "35357": 2,
+   "35939": 76
+  },
+  "interrupts_accepted": 105769,
+  "isr_slots": {
+   "0": "r",
+   "2": "rw",
+   "3": "rwx",
+   "4": "x",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 55898
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 106059 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     4,
+     3,
+     4,
+     3,
+     4,
+     3,
+     4,
+     3
+    ],
+    "ld_a_r_executed": 87,
+    "ld_a_r_pcs": [
+     34985,
+     35357,
+     35939
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 106059 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 105769,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 106059 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 55898
+   }
+  }
+ ]
 }

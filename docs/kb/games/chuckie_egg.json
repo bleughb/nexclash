@@ -441,5 +441,77 @@
   }
  ],
  "title": "Chuckie Egg",
- "doc": "chuckie_egg.md"
+ "doc": "chuckie_egg.md",
+ "measured": {
+  "frames": 8626,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   3,
+   3
+  ],
+  "ld_a_r_run": {
+   "43748": 5,
+   "45394": 6
+  },
+  "interrupts_accepted": 7397,
+  "isr_slots": {
+   "0": "x",
+   "2": "rw",
+   "3": "rw",
+   "4": "x",
+   "5": "r",
+   "6": "r",
+   "7": "rw"
+  },
+  "attr_writes": 156701
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 8626 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     3,
+     3
+    ],
+    "ld_a_r_executed": 11,
+    "ld_a_r_pcs": [
+     43748,
+     45394
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 8626 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 7397,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 8626 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 156701
+   }
+  }
+ ]
 }

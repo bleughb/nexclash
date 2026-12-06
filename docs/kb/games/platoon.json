@@ -212,5 +212,109 @@
  "title": "Platoon",
  "notes": [
   "0x67CB looks up a word and does not plot. Split figure coverage by the selector at 0x704B."
+ ],
+ "measured": {
+  "frames": 39289,
+  "recordings": 10,
+  "whole": true,
+  "episodes": 10,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "26740": 38233
+  },
+  "interrupts_accepted": 31200,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "rw",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 3916274
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "10 recording(s), 39289 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 38233,
+    "ld_a_r_pcs": [
+     26740
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "10 recording(s), 39289 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 31200,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "10 recording(s), 39289 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 3916274
+   }
+  }
  ]
 }

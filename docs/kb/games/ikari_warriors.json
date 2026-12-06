@@ -231,5 +231,98 @@
   }
  ],
  "title": "Ikari Warriors (48K form)",
- "doc": "ikari_warriors.md"
+ "doc": "ikari_warriors.md",
+ "measured": {
+  "frames": 74872,
+  "recordings": 8,
+  "whole": true,
+  "episodes": 8,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 3545,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "x",
+   "6": "rwx",
+   "7": "rw"
+  },
+  "attr_writes": 13833705
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "8 recording(s), 74872 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "8 recording(s), 74872 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 3545,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "8 recording(s), 74872 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 13833705
+   }
+  }
+ ]
 }

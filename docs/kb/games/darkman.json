@@ -295,5 +295,99 @@
  "title": "Darkman",
  "notes": [
   "Survey snapshot is the first recording start. The TOSEC release differs at level-specific code and trainer addresses."
+ ],
+ "measured": {
+  "frames": 77054,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   9,
+   9,
+   6,
+   6,
+   9,
+   9,
+   9,
+   11
+  ],
+  "ld_a_r_run": {
+   "34390": 3970,
+   "36091": 25,
+   "36357": 891,
+   "37533": 2,
+   "38261": 223,
+   "50392": 1625,
+   "53075": 78
+  },
+  "interrupts_accepted": 34264,
+  "isr_slots": {
+   "0": "r",
+   "2": "rwx",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "rwx",
+   "6": "r",
+   "7": "r"
+  },
+  "attr_writes": 1808628
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 77054 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     9,
+     9,
+     6,
+     6,
+     9,
+     9,
+     9,
+     11
+    ],
+    "ld_a_r_executed": 6814,
+    "ld_a_r_pcs": [
+     34390,
+     36091,
+     36357,
+     37533,
+     38261,
+     50392,
+     53075
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 77054 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 34264,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 77054 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1808628
+   }
+  }
  ]
 }

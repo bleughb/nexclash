@@ -277,5 +277,81 @@
   }
  ],
  "title": "Rainbow Islands (128K, Z80N)",
- "doc": "rainbow_z80n.md"
+ "doc": "rainbow_z80n.md",
+ "measured": {
+  "frames": 18977,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "25475": 1
+  },
+  "interrupts_accepted": 5746,
+  "isr_slots": {
+   "0": "r",
+   "1": "r",
+   "2": "rwx",
+   "3": "rwx",
+   "4": "rw",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 3736668
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 18977 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 1,
+    "ld_a_r_pcs": [
+     25475
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 18977 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 5746,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 18977 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 3736668
+   }
+  }
+ ]
 }

@@ -9,7 +9,7 @@
   "title": "Colour map for patterns built at run time: per-image override tables applied at the upload",
   "question": "How does a painted colour sheet reach sprites whose patterns the hooks build from game graphics at each draw?",
   "tags": ["colour", "recolour", "outline", "sprites"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["sprite.patterns_built_at_runtime", "mem.hook_page_slot_free"],
   "rejects": [],
@@ -75,6 +75,7 @@ shift and screen edge; a wrong check byte must be ignored; negative controls
 equals a full build (selftest guard).
 
 ## Evidence
-- games/cauldron.md "Colour map" (observed: unit cases, synthetic painting quick run).
-- games/nemesis_the_warlock.md "Colour map" (no canvas: AND / OR pair per pattern byte).
+- games/cauldron.md "Colour map" (observed: unit cases, painting run).
+- games/nemesis_the_warlock.md "Colour map" (no canvas: AND/OR pair per pattern byte).
 - `grep -n 'def colour_tables\|def recolour' nexclash/cauldron.py`; asm `ovfind`, `.bpo`. Bake: cauldron_v11.image_cache.
+Active: records/abu_simbel.json#abu_simbel.colour-map

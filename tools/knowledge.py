@@ -3,15 +3,17 @@
 
   python tools/knowledge.py export [-o FILE]     JSON lines (stdout by default)
   python tools/knowledge.py coverage             what is recorded as data, and what is not yet
+  python tools/knowledge.py cost [GAME]          stage cost per game (docs/kb/cost/, written by tools/stage_close.py) and
+                                                 by failure cause (docs/kb/cost-causes.json); says when there is no data
   python tools/knowledge.py eligible GAME        cards eligible / excluded / deferred (STANDARD 5)
   python tools/knowledge.py precedent GAME [-n N]  games whose predicate values agree most
   python tools/knowledge.py risks GAME           hardware-risk items that apply (docs/risks.json)
   python tools/knowledge.py lessons WORD ...     shared lessons (docs/kb/lessons/) holding every word, one line
                                                  each, and the games' own lessons; -n N caps each list (12)
   python tools/knowledge.py lessons --show ID    one shared lesson in full (claim, limit, evidence)
-  python tools/knowledge.py lessons --facts GAME the shared lessons to read before designing GAME: those whose
-                                                 `facts` fit docs/kb/games/GAME.json (or a FILE: survey.json), most specific
-                                                 and best supported first; -n N (25)
+  python tools/knowledge.py lessons --facts GAME the shared lessons to read before designing GAME, ranked: of those whose
+                                                 `facts` fit docs/kb/games/GAME.json (or a FILE: survey.json), the first
+                                                 -n N (10; --all: every one) by score, its parts printed (rank())
   python tools/knowledge.py lessons --game GAME  shared lessons whose `when` predicates do not rule GAME out
   python tools/knowledge.py near WORD ...        before adding a lesson: the shared lessons most like the text
   python tools/knowledge.py evidence ID --game GAME --quote "WORDS FROM ITS NOTES" [--text T] [--shown WHERE]
@@ -25,11 +27,12 @@
   python tools/knowledge.py promote [-n N]       maintainers: lessons N+ games met (5) with no card and no
                                                  enforced_by - make them a check
   python tools/knowledge.py stale                maintainers: toolkit lessons written for an older VERSION
-  python tools/knowledge.py eval                 leave-one-out: do precedents predict the cards used?
+  python tools/knowledge.py eval                 leave-one-out: do precedents predict the cards used? are a game's
+                                                 lessons in the first 10 when its evidence is hidden (rank_recall)?
   python tools/knowledge.py check                structure only (also run by tools/doccheck.py)
 
-GAME is a record name (docs/records/<name>.json) or `--values FILE`, a JSON object
-{predicate: "true" | "false" | "unknown"} for a game that has no record yet.
+GAME is a record name (docs/records/<name>.json), a docs/kb/games entry name, or `--values FILE`: a JSON
+object {predicate: "true" | "false" | "unknown"}, or a survey.json / kb entry (its `predicates`).
 
 The export reads only files in this repository and writes no dates, so the same commit gives the
 same bytes. Every row has `type`, `id` and `src` (path + first 16 hex digits of its SHA-256, as
@@ -37,11 +40,14 @@ nexclash.records hashes dependencies); the first row carries the commit. Any ind
 can be rebuilt from any commit: the files stay the source, nothing here is edited by hand.
 
 Row types: export, game, card, predicate, application, result, predicate_value, predicate_implied,
-lesson, shared_lesson, technique_use, friction, learning, backlog, risk.
+lesson, shared_lesson, technique_use, lesson_use, friction, learning, backlog, risk.
 
 Predicate values. A record may state them (STANDARD 5, tools/templates/predicates.json):
   "predicates": [{"predicate": id, "value": true|false|unknown|conflicted, "scope": ..., "basis": ...,
                   "source": survey|scan|disassembly|verify|hardware|design, "evidence": optional}]
+The survey states the predicates it measures (nexclash.surveypred; evaluation "auto" in predicates.json) in
+docs/kb/games/<game>.json `predicates` (source survey; no game's dependency, so no stamp moves): they count as
+stated values of the record of that name (or whose notes the entry names) beside the record's own.
 `predicate_implied` rows are NOT statements: an applied card implies someone judged its `requires`
 true and its `rejects` false. They help retrieval and are never used by `eval` (the cards would
 predict themselves). Lookups name which kind each value is.
@@ -63,7 +69,9 @@ plus every games/<game>.md that tags it [kb lesson.<name>] (counted, never store
 such a lesson is kept for its evidence, and `promote` lists the well-met lessons that have none yet, each
 with its `next_check`: what a check for it could test (one sentence), or why a machine cannot check it.
 `facts` are measurable properties of a game (machine, interrupts, draw: see FACTS) that a lesson needs;
-`lessons --facts` leaves out a lesson only when the survey measured the opposite.
+`lessons --facts` leaves out a lesson only when the survey measured the opposite, and ranks the rest (rank()).
+Lesson use: games/<game>.md "## Lesson use", `- lesson.<id>: used | helped | no help: <why> | corrected: <what>`
+(the grammar of "## Technique use"); helped / no help / corrected move the lesson's rank for other games.
 
 Checks STRUCTURE, never truth (as techindex / learncheck).
 """
@@ -83,7 +91,9 @@ SOURCES = ('survey', 'scan', 'disassembly', 'verify', 'hardware', 'design')
 LEVELS = ('observed', 'inferred', 'demonstrated')
 TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b:?\s*([^\]]*)\]')
 USE = re.compile(r'([\w./-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')
+LUSE = re.compile(r'(lesson\.[a-z0-9-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')   # "## Lesson use" lines
 RISKS = 'docs/risks.json'
+KBGAMES = 'docs/kb/games'           # survey facts per game; `predicates` = the measured ones (source survey)
 LESSONS = 'docs/kb/lessons'          # one file per shared lesson: <name>.json holds id lesson.<name>
 TYPES = ('fact', 'pitfall', 'failed-approach', 'method', 'owner-rule', 'open')
 AREAS = ('platform', 'emulator', 'toolkit', 'method', 'design', 'process')
@@ -169,8 +179,62 @@ def _value(v):
     return {True: 'true', False: 'false'}.get(v, v) if isinstance(v, (bool, str)) else None
 
 
+def cost_rows():
+    """One dict per stage of every docs/kb/cost/GAME.json (tools/stage_close.py writes them), with its game."""
+    return [dict(x, game=json.loads(_read(rel)).get('game') or os.path.basename(rel)[:-5], _rel=rel)
+            for rel in _rels('docs/kb/cost/*.json') for x in json.loads(_read(rel)).get('stages', [])]
+
+
+def cost_problems():
+    try:
+        vocab = json.loads(_read('docs/kb/cost-causes.json'))['causes']
+    except (OSError, ValueError, KeyError) as e:
+        return ['docs/kb/cost-causes.json: %s' % e]
+    out = []
+    for x in cost_rows():
+        where = '%s stage %s' % (x['_rel'], x.get('stage'))
+        out += ['%s: cause %r not in docs/kb/cost-causes.json' % (where, c) for c in x.get('causes', []) if c not in vocab]
+        if x.get('retries') and not [c for c in x.get('causes', []) if c != 'none']:
+            out.append('%s: retries %s without a cause' % (where, x['retries']))
+        out += ['%s: no %s' % (where, k) for k in ('stage', 'date') if not x.get(k)]
+    return out
+
+
+def cost_summary(rows):
+    """(per game {game: [stages, hours, calls, rounds, units, retries]}, per cause {cause: [stages, retries, units]})."""
+    games, by = {}, {}
+    for x in rows:
+        g = games.setdefault(x['game'], [0, 0.0, 0, 0, 0.0, 0])
+        for i, v in enumerate((1, x.get('hours'), x.get('calls'), x.get('rounds'), x.get('units_total'), x.get('retries'))):
+            g[i] += v or 0
+        for c in x.get('causes') or ['none']:
+            t = by.setdefault(c, [0, 0, 0.0])
+            t[0] += 1
+            t[1] += x.get('retries') or 0
+            t[2] += x.get('units_total') or 0
+    return games, by
+
+
 def records():
-    return [(rel, json.loads(_read(rel))) for rel in _rels('docs/records/*.json')]
+    """(rel, record) per docs/records file; `_survey` = the kb entry's measured predicates, `_survey_src` its file."""
+    out, kb = [], surveyed()
+    for rel in _rels('docs/records/*.json'):
+        r = json.loads(_read(rel))
+        k = r.get('name') if r.get('name') in kb else os.path.splitext(r.get('doc') or '')[0]
+        if k in kb:
+            r['_survey_src'], r['_survey'] = kb[k]
+        out.append((rel, r))
+    return out
+
+
+def surveyed():
+    """-> {kb entry name: (its path, [measured predicate statements])} for docs/kb/games entries that hold any."""
+    out = {}
+    for rel in _rels(KBGAMES + '/*.json'):
+        ps = json.loads(_read(rel)).get('predicates')
+        if ps:
+            out[os.path.basename(rel)[:-5]] = (rel, ps)
+    return out
 
 
 def cards():
@@ -340,6 +404,93 @@ def briefing(facts, shared_rows, top=25, tags=None):
     return ok[:top], len(ok)
 
 
+LEVEL_W, REVIEW_W = {'demonstrated': 1.0, 'observed': 0.5}, {'reviewed': 1.0, 'source-checked': 0.5}
+USE_W = {'helped': 1.0, 'no help': -1.0, 'corrected': -0.5}
+
+
+def lesson_uses(read=None):
+    """{games/<game>.md: [(lesson id, outcome)]} from the notes' "## Lesson use" lines."""
+    out = {}
+    for rel in _rels('games/*.md'):
+        got = [m.group(1, 2) for m in (LUSE.match(i) for i in _bullets((read or _read)(rel), 'Lesson use')) if m]
+        if got:
+            out[rel] = got
+    return out
+
+
+def rarity(kb):
+    """kb {game: facts} -> {(fact, value): weight}: 1 + log2(games that measured the fact / games with that value)."""
+    import math
+    have = collections.Counter(kv for f in kb.values() for kv in f.items())
+    n = collections.Counter(k for f in kb.values() for k in f)
+    return {kv: 1 + math.log2(n[kv[0]] / float(c)) for kv, c in have.items()}
+
+
+def rank(facts, shared_rows, tags, rare=None, near=(), uses=None, hide=None, top=10):
+    """The shared lessons for a game, scored -> ([(score, parts, lesson)] best first, how many fit).
+    parts: spec (each matched fact, rarer values weigh more; no `facts` = 0: being general earns nothing),
+    games (log2(1 + games met)), level, review, prec (games met that are among `near`, the game's precedents;
+    2 at most), use (per "## Lesson use" line: helped +1, no help -1, corrected -0.5). hide: a games/<g>.md
+    left out of every count (eval: the game itself)."""
+    import math
+    tally = collections.defaultdict(float)
+    for g, got in (uses or {}).items():
+        for i, o in got:
+            tally[i] += USE_W.get(o, 0.0) if g != hide else 0.0
+    out = []
+    for x in shared_rows:
+        if not fits(x, facts):
+            continue
+        gs = met(x, tags) - {hide}
+        p = dict(spec=sum((rare or {}).get((k, v), 1.0) for k, v in (x.get('facts') or {}).items() if facts.get(k) == v),
+                 games=math.log2(1 + len(gs)), level=LEVEL_W.get(x.get('level'), 0.0),
+                 review=REVIEW_W.get(x.get('review'), 0.0), prec=min(2.0, len(gs & set(near))), use=tally[x['id']])
+        out.append((sum(p.values()), p, x))
+    out.sort(key=lambda s: (-s[0], s[2]['id']))
+    return out[:top], len(out)
+
+
+def kb_facts():
+    """{games/<game>.md: facts} for every docs/kb/games/<game>.json."""
+    return {'games/%s.md' % os.path.basename(rel)[:-5]: game_facts(json.loads(_read(rel))) for rel in _rels('docs/kb/games/*.json')}
+
+
+def precedent_docs(name, cs, top=5):
+    """games/<doc>.md of a record's `top` precedents that agree on 2+ more predicates than they differ; () if no record."""
+    recs = dict((r['name'], r) for _, r in records())
+    if name not in recs:
+        return ()
+    vals = {k: v[0] for k, v in values(recs[name], cs).items()}
+    pool = {n: {k: v[0] for k, v in values(r, cs).items()} for n, r in recs.items() if n != name}
+    return {'games/' + (recs[g].get('doc') or g + '.md') for s, _, _, g in precedent(vals, pool, top) if s >= 2}
+
+
+def rank_recall(shared_rows, kb, tags, uses, near=None, top=10):
+    """Leave one game out: for each surveyed game hide its evidence, tags and lesson use, rank, and count the
+    lessons it met that come back. -> Counter(pairs, fit (anywhere in the fit list), old (first `top` in
+    briefing order), new (rank's first `top`), chance (expected if `top` were drawn from the fit list), and
+    cross / cross_new: the pairs whose lesson another game also met, and how many of those rank finds)."""
+    rare, r = rarity(kb), collections.Counter()
+    for g, f in sorted(kb.items()):
+        want = {x['id'] for x in shared_rows if g in met(x, tags)}
+        if not want:
+            continue
+        hidden = {i: s - {g} for i, s in tags.items()}
+        rows_h = [dict(x, evidence=[e for e in x.get('evidence', []) if e.get('game') != g]) for x in shared_rows]
+        old = briefing(f, rows_h, 10 ** 6, hidden)[0]
+        new = {s[2]['id'] for s in rank(f, rows_h, hidden, rare, (near or {}).get(g, ()), uses, g, top)[0]}
+        fit = want & {x['id'] for x in old}
+        cross = {x['id'] for x in rows_h if x['id'] in want and met(x, hidden) - {g}}
+        r['pairs'] += len(want)
+        r['fit'] += len(fit)
+        r['old'] += len(want & {x['id'] for x in old[:top]})
+        r['new'] += len(want & new)
+        r['chance'] += len(fit) * min(1.0, top / float(max(1, len(old))))
+        r['cross'] += len(cross)
+        r['cross_new'] += len(cross & new)
+    return r
+
+
 def _norm(tok):
     tok = tok.lower().replace(',', '').lstrip('$#')
     return tok[2:] if tok.startswith('0x') else tok
@@ -394,9 +545,10 @@ def recurring(game_rows, shared_rows, floor=3):
 
 
 def stated(rec):
-    """-> {predicate: value over its scopes}: one value, 'conflicted' when scopes disagree."""
+    """-> {predicate: value over its scopes}: one value, 'conflicted' when scopes disagree. A survey 'unknown' is
+    "not measured": it neither counts nor hides a value an applied card implies."""
     seen = collections.defaultdict(set)
-    for p in rec.get('predicates', []):
+    for p in rec.get('predicates', []) + [x for x in rec.get('_survey', []) if _value(x.get('value')) in ('true', 'false')]:
         seen[p.get('predicate')].add(_value(p.get('value')))
     out = {}
     for k, vs in seen.items():
@@ -452,6 +604,11 @@ def rows():
             yield dict(type='predicate_value', id='%s/%s/%d' % (name, p.get('predicate'), i), game=name,
                        predicate=p.get('predicate'), value=_value(p.get('value')), scope=p.get('scope'),
                        basis=p.get('basis'), source=p.get('source'), evidence=p.get('evidence'), src=src)
+        for i, p in enumerate(r.get('_survey', [])):
+            yield dict(type='predicate_value', id='%s/%s/survey%d' % (name, p.get('predicate'), i), game=name,
+                       predicate=p.get('predicate'), value=_value(p.get('value')), scope=p.get('scope'),
+                       basis=p.get('basis'), source=p.get('source'), evidence=None,
+                       src=dict(path=r['_survey_src'], sha=_sha(r['_survey_src'])))
         for p, (v, why) in sorted(implied(r, cs).items()):
             if p not in stated(r):
                 yield dict(type='predicate_implied', id='%s/%s' % (name, p), game=name, predicate=p, value=v,
@@ -476,6 +633,11 @@ def rows():
             m = USE.match(item)
             if m:
                 yield dict(type='technique_use', id='%s#%s' % (stem, _hid(item)), doc=rel, games=recs,
+                           ref=m.group(1), outcome=m.group(2), note=m.group(3), src=src)
+        for item in _bullets(text, 'Lesson use'):
+            m = LUSE.match(item)
+            if m:
+                yield dict(type='lesson_use', id='%s#%s' % (stem, _hid(item)), doc=rel, games=recs,
                            ref=m.group(1), outcome=m.group(2), note=m.group(3), src=src)
         for item in _bullets(text, 'Friction'):
             key, _, rest = item.partition(':')
@@ -504,6 +666,14 @@ def rows():
             yield dict(type='risk', src=src, **x)
     for rel in _rels(LESSONS + '/*.json'):
         yield dict(type='shared_lesson', src=dict(path=rel, sha=_sha(rel)), **json.loads(_read(rel)))
+    yield from cost_export()
+
+
+def cost_export():
+    for x in sorted(cost_rows(), key=lambda x: (x['game'], x['date'], x['stage'], x.get('until') or '')):
+        rel = x.pop('_rel')
+        yield dict(type='cost', id='%s/%s/%s/%s' % (x['game'], x['stage'], x['date'], x.get('until') or ''),
+                   src=dict(path=rel, sha=_sha(rel)), **x)
 
 
 def export():
@@ -550,7 +720,7 @@ def evaluate(recs, cs, top=3):
     """Leave one out over records with STATED values and applied cards: are the game's patch cards among
     those its `top` precedents applied? -> (games scored, cards hit, cards wanted)."""
     data = {r['name']: (stated(r), {a['id'] for a in r.get('techniques', []) if a.get('id', '').startswith('patch.')})
-            for _, r in recs if r.get('predicates') and r.get('techniques')}
+            for _, r in recs if stated(r) and r.get('techniques')}
     n = hit = want = 0
     for g, (vals, used) in data.items():
         near = precedent(vals, {k: v[0] for k, v in data.items() if k != g}, top)
@@ -587,6 +757,13 @@ def check():
             ev = (p.get('evidence') or '').split('#')[0]
             if ev and not ev.startswith('http') and not os.path.exists(os.path.join(ROOT, ev)):
                 fail.append('%s: evidence file %s not found' % (where, ev))
+    for rel, ps in surveyed().values():
+        for p in ps if isinstance(ps, list) else [{}]:
+            where = '%s: predicate %s' % (rel, p.get('predicate'))
+            if preds.get(p.get('predicate'), {}).get('evaluation') != 'auto':
+                fail.append('%s is not a measured (auto) predicate in docs/techniques/predicates.json' % where)
+            if _value(p.get('value')) not in VALUES or p.get('source') != 'survey' or not p.get('scope') or not p.get('basis'):
+                fail.append('%s: needs value (%s), source survey, scope and basis' % (where, ', '.join(VALUES)))
     ids = set()
     for x in risks():
         where = '%s: risk %s' % (RISKS, x.get('id'))
@@ -605,6 +782,7 @@ def check():
         elif phrase and phrase not in _read(doc):
             fail.append('%s: source text %r not in %s' % (where, phrase, doc))
     fail.extend(check_lessons(cs, preds))
+    fail.extend(cost_problems())
     try:
         text = export()
         seen = collections.Counter((json.loads(l)['type'], json.loads(l)['id']) for l in text.splitlines())
@@ -693,9 +871,49 @@ def check_lessons(cs, preds):
     return fail
 
 
+def _cost_roundtrip():
+    """stage_close's data file in a scratch tree: read back, exported, an unknown cause found."""
+    import argparse
+    import shutil
+    import tempfile
+    global ROOT
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stage_close
+    old, tmp, bad = ROOT, tempfile.mkdtemp(), []
+    try:
+        os.makedirs(os.path.join(tmp, 'docs', 'kb', 'cost'))
+        shutil.copy(os.path.join(old, 'docs', 'kb', 'cost-causes.json'), os.path.join(tmp, 'docs', 'kb'))
+        a = argparse.Namespace(stage='2', hours=1.5, calls=9, rounds=1, retries=1, cause=['pacing'])
+        data = stage_close.add_cost(None, 'g', stage_close.cost_entry(a, '2026-01-02', {'m': [1, 0, 0, 2]}, 'T'))
+        path = os.path.join(tmp, 'docs', 'kb', 'cost', 'g.json')
+        for cause in ('pacing', 'bogus'):
+            data['stages'][0]['causes'] = [cause]
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f)
+            ROOT = tmp
+            rows_, probs = list(cost_export()), cost_problems()
+            ROOT = old
+            if cause == 'pacing' and (probs or [(r['type'], r['id'], r['game'], r['units_total'], r['retries']) for r in rows_]
+                                      != [('cost', 'g/2/2026-01-02/T', 'g', 11.0, 1)]):
+                bad.append('selfcheck cost export: %s %s' % (probs, rows_))
+            if cause == 'bogus' and not any('bogus' in x for x in probs):
+                bad.append('selfcheck cost unknown cause not found: %s' % probs)
+    finally:
+        ROOT = old
+        shutil.rmtree(tmp, ignore_errors=True)
+    return bad
+
+
 def selfcheck():
     """The lookups on made-up values (no repository data)."""
     bad = []
+    g, c = cost_summary([dict(game='a', hours=1.5, calls=10, rounds=1, units_total=100.0, retries=2, causes=['pacing']),
+                         dict(game='a', hours=None, calls=5, rounds=0, units_total=None, retries=0, causes=[]),
+                         dict(game='b', hours=1, calls=1, rounds=1, units_total=50.0, retries=1, causes=['pacing', 'environment'])])
+    bad += _cost_roundtrip()
+    if g != {'a': [2, 1.5, 15, 1, 100.0, 2], 'b': [1, 1, 1, 1, 50.0, 1]} or c != {
+            'pacing': [2, 3, 150.0], 'none': [1, 0, 0.0], 'environment': [1, 1, 50.0]}:
+        bad.append('selfcheck cost_summary: %s %s' % (g, c))
     cs = {'patch.a': ('', dict(requires=['p.x'], rejects=['p.y'])), 'patch.b': ('', dict(requires=['p.z'], rejects=[]))}
     got = {c: s for c, s, _ in eligible({'p.x': 'true', 'p.y': 'false'}, cs, {})}
     if got != {'patch.a': 'eligible', 'patch.b': 'deferred'}:
@@ -707,8 +925,14 @@ def selfcheck():
                      {'g1': {'p.x': 'true', 'p.y': 'false'}, 'g2': {'p.x': 'false', 'p.y': 'false'}, 'g3': {'p.z': 'true'}})
     if [x[3] for x in near] != ['g1', 'g2'] or near[0][:3] != (2, 2, 0):
         bad.append('selfcheck precedent: %s' % near)
-    if stated({'predicates': [dict(predicate='p', value=True), dict(predicate='p', value='false')]}) != {'p': 'conflicted'}:
-        bad.append('selfcheck stated')
+    if stated({'predicates': [dict(predicate='p', value=True), dict(predicate='p', value='false')]}) != {'p': 'conflicted'} \
+            or stated({'predicates': [dict(predicate='p', value=True)], '_survey': [dict(predicate='q', value=False),
+                                                                                   dict(predicate='p', value='unknown')]}) != {
+            'p': 'true', 'q': 'false'}:
+        bad.append('selfcheck stated (record + survey)')
+    sys.path.insert(0, ROOT)
+    from nexclash import surveypred
+    bad.extend(surveypred.selfcheck())
     if applies({'when': ['p.x']}, {'p.x': 'false'}) or not applies({'when': ['p.x']}, {}):
         bad.append('selfcheck applies')
     rec = {'docs/kb/hardware/b-1.json': {'run': {'tests': {'T1': {}}}}}
@@ -734,6 +958,25 @@ def selfcheck():
     if fits(sh[0], kf) or not fits(sh[0], {}) or [x['id'] for x in briefing({'machine': '128K'}, sh)[0]] != ['lesson.a', 'lesson.b'] \
             or briefing(kf, sh) != ([sh[1]], 1):
         bad.append('selfcheck fits / briefing')
+    rk = [dict(id='lesson.m', level='observed', facts={'machine': '128K'}, evidence=[dict(game='games/g1.md')]),
+          dict(id='lesson.n', level='observed', evidence=[dict(game='games/g1.md')]),
+          dict(id='lesson.o', level='observed', facts={'machine': '48K'}, evidence=[dict(game='games/g2.md')])]
+    rare = rarity({'a': {'machine': '128K'}, 'b': {'machine': '48K'}, 'c': {'machine': '48K'}, 'd': {'machine': '48K'}})
+    got = lambda *a, **k: [(s[2]['id'], round(s[0], 2)) for s in rank({'machine': '128K'}, rk, {}, *a, **k)[0]]
+    if got() != [('lesson.m', 2.5), ('lesson.n', 1.5)] or rank({'machine': '128K'}, rk, {})[1] != 2 \
+            or got(rare) != [('lesson.m', 4.5), ('lesson.n', 1.5)] or got(hide='games/g1.md') != [('lesson.m', 1.5), ('lesson.n', 0.5)] \
+            or got(near={'games/g1.md'})[1] != ('lesson.n', 2.5) \
+            or got(uses={'games/g5.md': [('lesson.n', 'helped')] * 2, 'games/g6.md': [('lesson.m', 'no help')]}) != [
+                ('lesson.n', 3.5), ('lesson.m', 1.5)] \
+            or got(uses={'games/g5.md': [('lesson.n', 'helped')]}, hide='games/g5.md')[0][0] != 'lesson.m':
+        bad.append('selfcheck rank (a lesson without facts must not outrank a matched one by being general): %s' % got())
+    lu = lesson_uses(lambda rel: '## Lesson use\n- lesson.m: no help: too general\n- patch.a: used\n')
+    if [m.group(1, 2) for m in map(LUSE.match, ('lesson.m: corrected: x', 'patch.a: used'))
+            if m] != [('lesson.m', 'corrected')] or any(v != [('lesson.m', 'no help')] for v in lu.values()):
+        bad.append('selfcheck lesson use')
+    rr = rank_recall(rk, {'games/g1.md': {'machine': '128K'}, 'games/g2.md': {'machine': '128K'}}, {'lesson.m': {'games/g2.md'}}, {}, top=1)
+    if (rr['pairs'], rr['fit'], rr['new'], rr['cross'], rr['cross_new']) != (4, 3, 2, 2, 2):
+        bad.append('selfcheck rank_recall: %s' % dict(rr))
     if gate(sh[0], lambda g: 'the tail is at $5b00; 1234 bytes') != [('games/g1.md', '999')] or \
             gate(dict(sh[0], claim='at 6000'), lambda g: '5B00 1234 999') != [('claim', '6000')]:
         bad.append('selfcheck gate: %s' % gate(sh[0], lambda g: 'the tail is at $5b00; 1234 bytes'))
@@ -762,6 +1005,9 @@ def selfcheck():
             for n, v, c in (('a', True, 'patch.a'), ('b', True, 'patch.a'), ('c', False, 'patch.b'))]
     if evaluate(recs, cs, 1) != (3, 2, 3):
         bad.append('selfcheck evaluate: %s' % (evaluate(recs, cs, 1),))
+    surv = [(x, dict(r, _survey=r.pop('predicates'))) for x, r in recs]    # the same values, measured by the survey
+    if evaluate(surv, cs, 1) != (3, 2, 3):
+        bad.append('selfcheck evaluate (survey values): %s' % (evaluate(surv, cs, 1),))
     return bad
 
 
@@ -769,10 +1015,14 @@ def _vals(argv, cs):
     """-> (label, {predicate: value}, {predicate: 'stated' | 'implied'})"""
     if argv[:1] == ['--values']:
         raw = json.load(open(argv[1], encoding='utf-8'))
+        if isinstance(raw.get('predicates'), list) or 'inputs' in raw:     # a survey.json or a docs/kb/games entry
+            raw = stated({'_survey': raw.get('predicates') or []})
         return argv[1], {k: _value(v) for k, v in raw.items()}, {k: 'stated' for k in raw}
     rec = dict((r['name'], r) for _, r in records()).get(argv[0] if argv else '')
+    if rec is None and (argv[0] if argv else '') in surveyed():
+        rec = {'name': argv[0], '_survey': surveyed()[argv[0]][1]}  # surveyed, no record yet
     if rec is None:
-        sys.exit('no record %r in docs/records (or use --values FILE)' % (argv[0] if argv else ''))
+        sys.exit('no record or surveyed kb entry %r (or use --values FILE)' % (argv[0] if argv else ''))
     v = values(rec, cs)
     return rec['name'], {k: x[0] for k, x in v.items()}, {k: x[1] for k, x in v.items()}
 
@@ -797,9 +1047,12 @@ def main(argv):
     if cmd == 'coverage':
         recs = [r for _, r in records()]
         kinds = collections.Counter(r['type'] for r in rows())
-        print('records %d: with techniques %d, with stated predicates %d, with feasibility %d' % (
-            len(recs), sum(bool(r.get('techniques')) for r in recs), sum(bool(r.get('predicates')) for r in recs),
-            sum(bool(r.get('feasibility')) for r in recs)))
+        print('records %d: with techniques %d, with stated predicates %d (by hand %d, by survey %d; with a true / false '
+              'value %d), with feasibility %d' % (
+                  len(recs), sum(bool(r.get('techniques')) for r in recs), sum(bool(stated(r)) for r in recs),
+                  sum(bool(r.get('predicates')) for r in recs), sum(bool(r.get('_survey')) for r in recs),
+                  sum(any(v in ('true', 'false') for v in stated(r).values()) for r in recs),
+                  sum(bool(r.get('feasibility')) for r in recs)))
         print('cards %d: %s' % (len(cs), ', '.join('%s %d' % kv for kv in sorted(
             collections.Counter(m['lifecycle'] for _, m in cs.values()).items()))))
         print('predicates %d: %s' % (len(preds), ', '.join('%s %d' % kv for kv in sorted(
@@ -811,9 +1064,29 @@ def main(argv):
             ', '.join('%s %d' % kv for kv in sorted(collections.Counter(x.get('review') for x in sh).items())),
             sum(len(met(x, tags)) <= 1 for x in sh), sum(2 <= len(met(x, tags)) <= 4 for x in sh),
             sum(len(met(x, tags)) >= 5 for x in sh)))
+        cr = cost_rows()
+        print('cost data: %d stages of %d games (docs/kb/cost/; tools/stage_close.py writes them)%s' % (
+            len(cr), len({x['game'] for x in cr}), '' if cr else ': none yet'))
         twice = sorted(r['number'] for r in rows() if r['type'] == 'backlog' and '~' in r['id'])
         if twice:
             print('WARN BRIEFING C2 numbers given twice (a [backlog C2 #N] tag cannot tell them apart): %s' % twice)
+        return 0
+    if cmd == 'cost':
+        rs = [x for x in cost_rows() if not rest or x['game'] == rest[0]]
+        if not rs:
+            print('no cost data%s yet: tools/stage_close.py writes docs/kb/cost/GAME.json at each stage close' % (
+                ' for %s' % rest[0] if rest else ''))
+            return 0
+        g, c = cost_summary(rs)
+        print('%-30s %6s %6s %6s %6s %12s %7s' % ('game', 'stages', 'hours', 'calls', 'rounds', 'cost units', 'retries'))
+        for k, v in sorted(g.items()):
+            print('%-30s %6d %6.1f %6d %6d %12.0f %7d' % ((k,) + tuple(v)))
+        print('%-30s %6s %6s %6s %6s %12s %7s' % ('by cause', 'stages', '', '', '', 'cost units', 'retries'))
+        for k, v in sorted(c.items(), key=lambda kv: (-kv[1][1], kv[0])):
+            print('%-30s %6d %6s %6s %6s %12.0f %7d' % (k, v[0], '', '', '', v[2], v[1]))
+        unmeasured = sum(x.get('units_total') is None for x in rs)
+        if unmeasured:
+            print('%d of %d stages have no token figures (cost units counted as 0)' % (unmeasured, len(rs)))
         return 0
     if cmd == 'eval':
         n, hit, want = evaluate(records(), cs)
@@ -829,6 +1102,14 @@ def main(argv):
         sizes = sorted(briefing(f, shared(), 10 ** 6)[1] for f in kb.values())
         print('lessons: %d shared; %d lesson/game pairs with `facts` and a survey, %d found again by --facts; '
               'lessons that fit a surveyed game: %s to %s' % (len(shared()), n, hit, sizes[0] if sizes else 0, sizes[-1] if sizes else 0))
+        near = {g: precedent_docs(g[6:-3], cs) for g in kb}
+        r = rank_recall(shared(), kb, tagged(), lesson_uses(), near)
+        pc = lambda a, b: 100.0 * a / b if b else 0.0
+        print('lessons ranked, leave one game out (its evidence, tags, lesson use hidden): %d lesson/game pairs, %d fit; '
+              'in the first 10: ranked %d (%.1f%%), old order %d (%.1f%%), 10 drawn from the fit list %.1f (%.1f%%); '
+              'lessons another game also met: %d, ranked first 10 %d (%.1f%%)' % (
+                  r['pairs'], r['fit'], r['new'], pc(r['new'], r['pairs']), r['old'], pc(r['old'], r['pairs']),
+                  r['chance'], pc(r['chance'], r['pairs']), r['cross'], r['cross_new'], pc(r['cross_new'], r['cross'])))
         return 0
     if cmd in ('lessons', 'near', 'gate', 'promote', 'stale', 'evidence', 'duplicates'):
         sys.stdout.reconfigure(encoding='utf-8')
@@ -873,16 +1154,21 @@ def main(argv):
         print('%d pairs among %d lessons' % (len(got), len(sh)))
         return 0
     if cmd == 'lessons' and words[:1] == ['--facts']:
-        name = words[1] if len(words) > 1 else ''
+        name = ([w for w in words[1:] if w != '--all'] or [''])[0]
         path = name if os.path.exists(name) else os.path.join(ROOT, 'docs', 'kb', 'games', name + '.json')
         if not os.path.exists(path):
             sys.exit('lessons --facts GAME: no docs/kb/games/%s.json, and no such file' % name)
-        f = game_facts(json.load(open(path, encoding='utf-8')))
-        got, n = briefing(f, shared(), top or 25)
-        print('%s: %s' % (name, ', '.join('%s %s' % kv for kv in sorted(f.items())) or 'no facts measured'))
-        for x in got:
-            print(_line(x))
-        print('%d of the %d that fit (-n N for more; lessons --show ID for the evidence)' % (len(got), n))
+        entry = json.load(open(path, encoding='utf-8'))
+        f, kb = game_facts(entry), kb_facts()
+        near = precedent_docs(entry.get('game') or name, cs)
+        got, n = rank(f, shared(), tagged(), rarity(kb), near, lesson_uses(), None, 10 ** 6 if '--all' in words else top or 10)
+        print('%s: %s; %d precedents' % (name, ', '.join('%s %s' % kv for kv in sorted(f.items())) or 'no facts measured', len(near)))
+        for score, p, x in got:
+            print('%4.1f = %s  %s' % (score, ' '.join('%s %.1f' % (k[0], p[k]) for k in ('spec', 'games', 'level', 'review',
+                                                                                     'prec', 'use')), _line(x)))
+        print('%d of the %d that fit, best first (-n N, --all; lessons --show ID for the evidence). Score = s: facts matched '
+              '(rarer weighs more) + g: log2(1+games met) + l: level + r: review + p: precedents that met it + u: lesson use'
+              % (len(got), n))
         return 0
     if cmd == 'near':
         if not words:

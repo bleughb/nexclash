@@ -10,6 +10,8 @@ FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - a section reference that resolves to no heading: PLAYBOOK 3c / stage 2, LEARNINGS 2.6,
   BRIEFING C4 / A1, TECHNIQUES 2.6, and BRIEFING C2 #N with no item N (C2 renumbers: check it);
 - an engine in nexclash/engines.py without the REQUIRED names of docs/ENGINE_CONTRACT.md;
+- a new engine (not NEG_LEGACY) that does not count its negative controls with runchecks.negatives, and a play
+  profile in docs/profiles without `reach` bytes in its `state` (jnext.profile_problems);
 - technique cards, predicates.json, records' recipes and the generated index (tools/techindex.py);
 - the learning loop (tools/learncheck.py, docs/LEARNING.md): lesson dispositions, technique use,
   kept probes, schema-4 cards;
@@ -26,6 +28,7 @@ import ast
 import collections
 import functools
 import glob
+import json
 import os
 import re
 import subprocess
@@ -163,6 +166,78 @@ def auto_contract():
             out['engine contract: replays through simrun.play_rzx without on_desync (a lost sync would pass)'].append(
                 'nexclash/%s.py' % mod)
     return out
+
+
+# Engines from before negatives_contract (2026-12-06), whose controls report another way (unit-test Counter keys, a
+# measured() count with no expected): grandfathered as AUTO_LEGACY is; a new engine is never added here.
+NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of_yesod', 'arkanoid', 'army_moves',
+               'atic_atac', 'atic_atac_v13', 'atic_atac_v14', 'atom_ant', 'auf_wiedersehen_monty', 'batman', 'bomb_jack',
+               'booty', 'bravestarr', 'bruce_lee', 'bubble_bobble', 'bubbler', 'cabal', 'cauldron', 'cauldron_2',
+               'cauldron_v11', 'chase_hq', 'chuckie', 'cisco_heat', 'cobra', 'comando_quatro', 'comando_tracer', 'commando',
+               'cookie', 'crystal_kingdom_dizzy_sprites', 'cybernoid', 'cyclone', 'dan_dare', 'darkman', 'double_dragon',
+               'dynamite_dan', 'dynamite_dan_2', 'elite', 'elite_std', 'exolon', 'fairlight', 'father_christmas',
+               'finders_keepers', 'flying_shark', 'fwd128', 'game_over', 'gauntlet', 'gng', 'great_escape', 'green_beret',
+               'gryzor', 'gunfright', 'gunrunner', 'hard_drivin', 'head_over_heels', 'heartbroken', 'heartland', 'herbert',
+               'highway_encounter', 'hysteria', 'ice_palace', 'ikari_warriors', 'impossamole',
+               'incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus', 'into_the_eagles_nest',
+               'jack_the_nipper', 'jack_the_nipper_2', 'jetpac', 'jetpac_v11', 'jillys_farm', 'jsw', 'knight_lore',
+               'knight_tyme', 'kosmos', 'loderunner', 'loderunner_v2', 'loderunner_v3', 'lunar_jetman', 'mad_mix_2',
+               'magicland128', 'manic_miner', 'martianoids', 'match_day_2', 'matchday', 'matchday_v2', 'matchday_v21',
+               'matchday_v23', 'metabolis', 'midres', 'moley_christmas', 'monty_is_innocent', 'monty_on_the_run', 'movie',
+               'nemesis', 'new_zealand_story', 'nightshade', 'nodes_of_yesod', 'north_star', 'olli_and_lissa',
+               'olli_and_lissa_2', 'olli_and_lissa_3', 'pacmania', 'page_pharaoh', 'pentagram', 'phantis', 'platoon', 'pssst',
+               'pyjamarama', 'quazatron', 'r_type', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
+               'renegade128', 'renegade_3', 'renegade_v12', 'rick_dangerous', 'rick_dangerous_2', 'road_runner',
+               'robin_of_the_wood', 'robocop', 'ruff_and_reddy', 'sabre_wulf', 'scooby_doo', 'seymour', 'silkworm',
+               'simpsons', 'smashtv', 'solomons_key', 'spellbound_magic_knight', 'starquake', 'stock_car_3d', 'stormbringer',
+               'stormlord', 'super_tank_simulator', 'that_sinking_feeling', 'three_weeks', 'tid128', 'tid128_v11', 'trantor',
+               'tranz_am', 'turrican_2', 'underwurlde', 'uridium', 'wally', 'wally2', 'wanted_monty_mole', 'winter_sports',
+               'yie_ar_kung_fu', 'yolk128'}
+
+
+def calls_negatives(src):
+    """Does this module source call runchecks.negatives (as runchecks.negatives(..) or an imported negatives(..))?"""
+    t = ast.parse(src)
+    named = any(isinstance(n, ast.ImportFrom) and (n.module or '').endswith('runchecks') and
+                any(a.name == 'negatives' and not a.asname for a in n.names) for n in ast.walk(t))
+    for c in ast.walk(t):
+        if isinstance(c, ast.Call):
+            f = c.func
+            if isinstance(f, ast.Attribute) and f.attr == 'negatives' and getattr(f.value, 'id', None) == 'runchecks':
+                return True
+            if named and isinstance(f, ast.Name) and f.id == 'negatives':
+                return True
+    return False
+
+
+def negatives_contract(engines=None, legacy=None, records=None, read=None):
+    """Lesson negative-control-must-reach-path: an engine counts its negative controls through runchecks.negatives
+    (a control its data never reached leaves the run incomplete, not passed), in its module or one of its record's
+    own_modules. -> (fail {title: lines}, warn {title: lines}); NEG_LEGACY engines are counted in a warning."""
+    from nexclash import records as R
+    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    legacy = NEG_LEGACY if legacy is None else legacy
+    recs = R.all_records() if records is None else records
+    if read is None:
+        def read(m):
+            p = os.path.join(ROOT, 'nexclash', m + '.py')
+            return open(p, encoding='utf-8').read() if os.path.exists(p) else ''
+    fail, warn = collections.defaultdict(list), collections.defaultdict(list)
+    for mod in engines:
+        own = {mod} | {x for r in recs if r.get('engine') == mod for x in r.get('own_modules', [])}
+        ok = any(calls_negatives(read(m) or '') for m in sorted(own))
+        if not ok and mod not in legacy:
+            fail['engine contract: count the negative controls with runchecks.negatives (an unreached one is not a '
+                 'pass; docs/ENGINE_TEMPLATES.md)'].append('nexclash/%s.py' % mod)
+        if ok and mod in legacy:
+            fail['engine contract: NEG_LEGACY entry now passes, take it off (tools/doccheck.py)'].append(mod)
+    old = sorted(set(engines) & set(legacy))
+    if old:
+        warn['engine contract: negative controls not counted by runchecks.negatives'].append(
+            '%d old engines (NEG_LEGACY) not checked; new engines must (lesson negative-control-must-reach-path)' % len(old))
+    for m in sorted(set(legacy) - set(engines)):
+        fail['engine contract: NEG_LEGACY entry is no engine, take it off (tools/doccheck.py)'].append(m)
+    return fail, warn
 
 
 # MD5 literals two engines may share, with why. Any other value in two engine modules is refused: a port
@@ -326,6 +401,20 @@ def main():
         fail[k].extend(v)
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from nexclash import records as _records   # assembly a record's sources INCLUDE must be in its data / shared_data
+    nf, nw = negatives_contract()
+    for k, v in nf.items():
+        fail[k].extend(v)
+    for k, v in nw.items():
+        warn[k].extend(v)
+    from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
+    for f in sorted(glob.glob('docs/profiles/*.json')):
+        try:
+            prof = json.load(open(f, encoding='utf-8'))
+        except ValueError:
+            continue
+        for x in _jnext.profile_problems(prof):
+            fail['play profile: keys not checked to reach play (jnext.profile_problems)'].append(
+                '%s  %s' % (f.replace(os.sep, '/'), x))
     inc = [b for r in _records.all_records() for b in _records.include_problems(r)]
     if inc:
         fail['record dependencies: assembly INCLUDEs not listed (records.include_problems)'].extend(inc)
