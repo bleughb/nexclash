@@ -446,5 +446,70 @@
  "title": "Dynamite Dan II",
  "notes": [
   "no frame sync; tone or delay per pass; R read at 29473; game variables in the printer buffer; shares no code or graphics with Dynamite Dan"
+ ],
+ "measured": {
+  "frames": 90624,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   2,
+   2
+  ],
+  "ld_a_r_run": {
+   "29473": 1068
+  },
+  "interrupts_accepted": 7,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw"
+  },
+  "attr_writes": 2492300
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 90624 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2
+    ],
+    "ld_a_r_executed": 1068,
+    "ld_a_r_pcs": [
+     29473
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 90624 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 7,
+    "isr_slots_touched": [
+     0,
+     2,
+     3
+    ],
+    "free_of_2_to_5": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 90624 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2492300
+   }
+  }
  ]
 }

@@ -9,7 +9,7 @@
   "title": "Pacing structure: what sets the game's speed, where is the slack, who makes the sound?",
   "question": "Where does the original wait, how much usable time is left per update, and does the code hooks would touch also play sound?",
   "tags": ["analysis", "pace", "timing", "budget", "sound", "feasibility"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -81,3 +81,4 @@ the slack table predicts.
 - LEARNINGS 2.1 Rainbow limiter lines; games/rainbow_islands.md.
 - r3: games/impossamole.md "Pace".
 - games/pyjamarama.md 1.3.
+Active: records/cyberun.json#update

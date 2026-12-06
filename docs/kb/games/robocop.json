@@ -349,5 +349,83 @@
   "removal experiment: plots into scratch, whole recording in sync (38,881 frames); plot model exact on 46,093 of 46,304 plots (211 at clipped edges)",
   "removal experiment: plots into scratch, whole recording in sync (38,881 frames); verified IDENTICAL over the whole recording, JNext pace +0.87%"
  ],
- "family": "Ocean / Target Renegade style part plotter (serpentine mask/data rows, mirror table)"
+ "family": "Ocean / Target Renegade style part plotter (serpentine mask/data rows, mirror table)",
+ "measured": {
+  "frames": 38881,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   10,
+   10
+  ],
+  "ld_a_r_run": {
+   "36027": 37701,
+   "36062": 35838,
+   "36111": 41240,
+   "36148": 39756,
+   "38771": 3,
+   "38895": 35,
+   "55257": 14045
+  },
+  "interrupts_accepted": 14046,
+  "isr_slots": {
+   "3": "rwx",
+   "4": "r",
+   "5": "rw",
+   "6": "rwx"
+  },
+  "attr_writes": 12301
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 38881 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     10,
+     10
+    ],
+    "ld_a_r_executed": 168618,
+    "ld_a_r_pcs": [
+     36027,
+     36062,
+     36111,
+     36148,
+     38771,
+     38895,
+     55257
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 38881 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 14046,
+    "isr_slots_touched": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "free_of_2_to_5": [
+     2
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 38881 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 12301
+   }
+  }
+ ]
 }

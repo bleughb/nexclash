@@ -9,7 +9,7 @@
   "title": "Leave R as the original code would, so the game's randomness is unchanged",
   "question": "Does the game take random numbers from R, so that a hook's different instruction count changes the game?",
   "tags": ["refresh-register", "random", "state", "hook-library"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["exec.game_reads_r"],
   "rejects": [],
@@ -78,3 +78,4 @@ a delta one off (`hooklib.NEGATIVES` "wrong R on exit") must give 'R differs!'.
 ## Evidence
 - `grep -n 'MACRO HLIB_R\|^hlib_r_' asm/lib/hlib_r.asm`; `grep -n 'def r_\|def _t_r' nexclash/hooklib.py`.
 - Nightshade: `grep -n 'ld r,a\|mkT' nightshade_hooks.asm` (pilot copy), observed in its verifier.
+Active: records/bubbler.json#bubbler.preserve-r

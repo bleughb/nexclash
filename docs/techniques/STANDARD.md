@@ -144,6 +144,10 @@ field that does not exist yet). Today: survey reports writers, callers, T per ca
 and block-copy counts; `scan --writers` lists writing PCs and ranks them, but does **not** classify
 XOR vs overwrite; the survey emits no composition field. So `render.composition.*` starts manual.
 An agent never treats a writer listing as evidence of a composition it does not report.
+The survey measures three (`auto`, nexclash.surveypred): exec.game_reads_r (only false: no LD A,R in RAM
+or run), mem.hook_page_slot_free, render.paints_figure_attributes (only false: no attribute write).
+It states them in survey.json and docs/kb/games/<game>.json `predicates` (source survey, basis = the
+counts; `python -m nexclash.kb predicates` backfills); the rest stay manual.
 
 Rules:
 - **Matching is conservative.** The matcher sets a predicate only from a structured survey.json
@@ -164,7 +168,7 @@ Rules:
 - **Settled values go in the record** (optional `predicates` list; tools/templates/predicates.json):
   predicate, value, scope (routine or figure class), basis, source (survey / scan / disassembly /
   verify / hardware / design). It is no recipe field: stamps stay valid. `python tools/knowledge.py
-  eligible | precedent | risks GAME` apply the rules above to them; a value only implied by an
+  eligible | precedent | risks GAME` apply the rules above to them and to the survey's; a value only implied by an
   applied card is labelled so and is never evidence.
 
 ## 6. Card template

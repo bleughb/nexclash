@@ -36,6 +36,10 @@
  ],
  "level": "demonstrated",
  "area": "method",
+ "enforced_by": [
+  "nexclash.runchecks.negatives",
+  "tools.doccheck.negatives_contract"
+ ],
  "words": [
   "negative control",
   "n/a",

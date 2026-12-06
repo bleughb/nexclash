@@ -9,7 +9,7 @@
   "title": "Measure a build's pace against the original with input keyed to game updates",
   "question": "Does the build play the same game work in the same time as the original, in quiet and in busy scenes?",
   "tags": ["verification", "speed", "pace", "hook-cost", "jnext"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -76,3 +76,4 @@ Egg); the old Three Weeks build must read over the 2% warning.
 ## Evidence
 - docs/CHECKS.md "pace" (the Three Weeks runs and their result blocks).
 - `grep -n 'def windows\|def phases\|def detect' nexclash/pace.py`.
+Active: records/batman.json#batman.pace

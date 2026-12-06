@@ -408,5 +408,81 @@
   }
  ],
  "title": "Rambo",
- "doc": "rambo.md"
+ "doc": "rambo.md",
+ "measured": {
+  "frames": 55284,
+  "recordings": 3,
+  "whole": true,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   2,
+   1,
+   2,
+   1,
+   2,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 14599,
+  "isr_slots": {
+   "0": "rx",
+   "1": "r",
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "rw",
+   "6": "rw",
+   "7": "rwx"
+  },
+  "attr_writes": 1320147
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 55284 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     1,
+     2,
+     1,
+     2,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "3 recording(s), 55284 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 14599,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 55284 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1320147
+   }
+  }
+ ]
 }

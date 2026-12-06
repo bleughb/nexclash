@@ -39,6 +39,10 @@
  "when": [
   "hook.faster_than_original"
  ],
+ "enforced_by": [
+  "nexclash.pace.table",
+  "nexclash.hooklib.pace_check"
+ ],
  "words": [
   "pad",
   "original duration",

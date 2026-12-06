@@ -333,5 +333,87 @@
  "notes": [
   "Main Gremlin tape has five 20959-byte levels. The recording resumes from a separate snapshot after each tape load. See games/impossamole.md.",
   "The automatic plain conversion above was retried. The clean tape-entry diagnostic passed the simulated boot with an 80-byte tail below SP. It has no level-loader or sprite hooks."
+ ],
+ "measured": {
+  "frames": 214950,
+  "recordings": 6,
+  "whole": true,
+  "episodes": 6,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 183293,
+  "isr_slots": {
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 2758030
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 214950 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "6 recording(s), 214950 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 183293,
+    "isr_slots_touched": [
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 214950 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2758030
+   }
+  }
  ]
 }

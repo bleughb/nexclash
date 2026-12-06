@@ -245,5 +245,82 @@
   }
  ],
  "title": "Nightshade",
- "doc": "nightshade.md"
+ "doc": "nightshade.md",
+ "measured": {
+  "frames": 36080,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "ld_a_r_run": {
+   "49652": 4,
+   "50626": 178652,
+   "55905": 131,
+   "56820": 1283
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 2310006
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36080 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5
+    ],
+    "ld_a_r_executed": 180070,
+    "ld_a_r_pcs": [
+     49652,
+     50626,
+     55905,
+     56820
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 36080 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36080 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2310006
+   }
+  }
+ ]
 }

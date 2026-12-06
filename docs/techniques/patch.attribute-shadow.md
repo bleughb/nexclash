@@ -9,7 +9,7 @@
   "title": "Attribute shadow: clash-free scenery while the game still reads figure colours",
   "question": "Can the ULA keep the scenery's colours when game logic reads the cells the plotter paints?",
   "tags": ["attributes", "clash", "screen-reads", "overlay"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["render.paints_figure_attributes", "screen.gameplay_reads_figure_attributes", "design.no_figure_clash", "mem.hook_page_slot_free"],
   "rejects": [],
@@ -81,3 +81,4 @@ skips the shadow).
 - games/cauldron.md "Build design round 2", "Results" (observed, quick 9,000 frames).
 - `grep -n 'def attrs\|def verify\|def compare' nexclash/cauldron.py`; asm labels `e_peek`, `e_poa`,
   `body2`, `save27`, `rest27`: asm/cauldron_hooks.asm.
+Active: records/cabal.json#cabal.cursor
