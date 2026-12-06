@@ -16,6 +16,7 @@ import hashlib
 import os
 
 from . import enginekit, runchecks
+from .sk import rw_simulator
 from .hooklib import CMP_R as CMP  # noqa: F401 - every register, R included (ENGINE_CONTRACT)
 
 RECORD = 'fred'
@@ -553,11 +554,6 @@ PLURAL = {'stamp': 'stamps', 'un-stamp': 'un-stamps', 'repaint': 'repaints', 'ma
           'map clear': 'map clears', 'start': 'starts'}
 
 
-def _sim():
-    from .dizzy6 import _rw_simulator
-    return _rw_simulator()
-
-
 def _run(sim, stop, limit=LIMIT):
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
     n = 0
@@ -661,7 +657,7 @@ class Check:
         sp0 = R[12]
         ret = base[sp0] | base[(sp0 + 1) & 0xFFFF] << 8
         stop = SITES[pc][2] or ret
-        Sim = _sim()
+        Sim = rw_simulator()
         so = machine(Sim, base, list(R), 'o', copy=True)
         out = _Out()
         so.set_tracer(out)
@@ -924,7 +920,7 @@ def drive(chk, mem, R, stops, limit=9000000):
 def setup_problems(patch):
     """The start-up code's NextReg writes against the list the build needs. -> problems."""
     from .z80n import install
-    Sim = _sim()
+    Sim = rw_simulator()
     m = bytearray(65536)
     m[0xD000:0xD000 + len(patch.stub_extra)] = patch.stub_extra
     m[0xFF00:0xFF02] = b'\x00\x80'
