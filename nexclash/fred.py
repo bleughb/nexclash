@@ -1313,7 +1313,7 @@ def auto(a, z80, name, out, say):
             if fails or not states:
                 outcomes[control] = None
                 continue
-            replay, _, _ = verify(broken, r, stop=min(quick or 600, 600))
+            replay, _ = verify(broken, r, stop=min(quick or 600, 600))
             caught = any(k.endswith('!') and v for k, v in replay.items())
             if not caught:
                 forced = unit_tests(broken, states[:1], per=1)
