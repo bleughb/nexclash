@@ -19,7 +19,7 @@ NOT done until it prints `stamped: <game> (verified)` - hours of work (PLAYBOOK 
 early by choice. After later edits: `selftest.py --game <record> --stamp` (rebuild; doccheck).
 4. Hardware + colour rounds: recolour (skill) for paintings; fixes as stage 2-3.
 5. Close: "End of every stage" below.
-Each stage preserves the "Next session" block in games/<game>.md; provide a new-chat prompt when handing off
+Each stage preserves the "Next session" block in games/<game>.md; give a new-chat prompt when handing off
 (PLAYBOOK "Sessions"); a continuing session starts from that block, never from chat history, then
 in a Git checkout follows the source-freeze and refresh rules (docs/LEARNING.md 1: fetch, read the incoming
 changes, merge). The game may already have notes and files (games/<game>.md, STATUS.md): read them
@@ -44,7 +44,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   status, prints bounded warnings and a tail, and returns the command status. Disassemble only flagged routines.
 - Replies: never re-summarize earlier turns or paste results from files; say what changed.
 - Long runs: in the background; keep logs and exit status.
-- No helper agents unless the user asks (each re-reads the docs). Long chat: hand over, start fresh.
+- No helper agents unless the user asks (each re-reads the docs). Long chat: carry on in a new chat.
 
 ## Rules (contributions are checked against them)
 - For every new game, evaluate DMA and core 3.03.00 DDMA for hook cost, compatibility and fallback
@@ -101,7 +101,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
   or dropped. "## Technique use": which cards / probes helped. Record matches the build. Grep
   before adding a line anywhere; sharpen the existing one. Say in the reply what you wrote.
-- `python tools/stage_close.py GAME --stage N --note ..` (Stage log line, views, doccheck) must PASS.
+- `python tools/stage_close.py GAME --stage N --note ..` (Stage log, tokens, views, doccheck) must PASS.
 - At delivery or close, contributors provide the contribution zip and upload step; maintainers use
   a PR and reference files (docs/MAINTAIN.md). Reply with results and available artifacts for the stage;
   include a hardware checklist with a build and the next session prompt when needed.
