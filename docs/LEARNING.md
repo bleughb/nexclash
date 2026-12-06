@@ -1,8 +1,8 @@
 # The learning loop (every stage; CLAUDE.md "End of every stage")
 
 **At each stage, incorporate or disposition reusable learning and keep the record consistent.**
-`python tools/learncheck.py` (via doccheck and PR CI) checks structure; the session checks substance.
-Capture lessons and reusable scripts before the container goes.
+`python tools/learncheck.py` (doccheck, PR CI) checks structure; the session checks substance.
+Capture lessons and reusable scripts before the container disappears.
 
 ## 1. Source refresh and verification freeze
 Git: refresh before development or final verification, with a clean tree and no verification running.
@@ -22,15 +22,15 @@ worked, a coverage limit - in one or two lines (observation, evidence, limit), s
 disposition tag. Mark observed / inferred / demonstrated. Only "- " bullets (continuation lines
 indented) count; any other line in the section fails. A stage with
 no reusable finding says so: `- [none: <why>]`. A script that answered a question another
-game may ask goes to tools/probes/ (its README) the same day, not to a scratch folder.
+game may ask goes to tools/probes/ (its README) the same day.
 
 ## 2b. Friction sweep (stage end; learncheck)
 games/<game>.md "## Friction": five bullets, each `- <key>: [tag] <answer>` (tags as below,
-`[none: why]` allowed): `reuse` (written from scratch, reusable by another game?), `retries` (a
-toolkit / verifier mistake that cost more than one attempt; the count and `--cause` go to stage_close, `knowledge.py cost`), `environment` (a git / harness /
+`[none: why]` allowed): `reuse` (written from scratch, reusable elsewhere?), `retries` (a
+toolkit / verifier mistake costing more than one attempt; the count and `--cause` go to stage_close, `knowledge.py cost`), `environment` (a git / harness /
 network workaround), `hand-rolled` (a missing command done by hand), `scratch` (scratchpad
-scripts: each kept in tools/probes/ or dropped, why). Toolkit lessons count, not only game facts.
-A `[local]` lesson naming shared code (simpool, rzx, z80tonex, ...) fails: it is a tool / doc / backlog / kb.
+scripts: each kept in tools/probes/ or dropped, why). Toolkit lessons count too.
+A `[local]` lesson naming shared code (simpool, rzx, z80tonex, ...) fails: it is tool / doc / backlog / kb.
 
 ## 3. Dispositions (one or more per lesson, each must resolve)
 | Tag | Meaning | learncheck checks |
@@ -57,22 +57,23 @@ Explain changes in the PR; regenerate with `python tools/techindex.py`.
 
 ## 5. Technique use
 games/<game>.md "## Technique use": one line per card or probe consulted,
-`- <card id | tools/probes/<x>.py>: used | helped | no help: <why> | corrected: <what>`.
-`python tools/learncheck.py --usage` counts distinct games separately from uses. Repeated use in one
-game is not cross-game validation. Revise or deprecate cards that never help or keep needing correction.
+`- <card id | tools/probes/<x>.py>: used | helped | no help: <why> | corrected: <what>`; "## Lesson use":
+the same per shared lesson read (`- lesson.<id>: ...` or `- [none: <why>]`; helped / no help rank it).
+`python tools/learncheck.py --usage` counts distinct games apart from uses. Repeated use in one
+game is not cross-game validation. Revise/deprecate cards that never help or need repeated correction.
 
 ## 6. Scope
 Enforced on files with "## Lessons" and records' game notes changed against origin/main: require
-Lessons + Technique use and a new/changed lesson (or `[none: <why>]`). Changed "## Lesson candidates"
-must migrate; untouched old files stay as they are (MAINTAIN "Lesson consolidation").
-Under CI a missing merge base fails (full history is fetched).
+Lessons + Technique use + Lesson use and a new/changed lesson (or `[none: <why>]`). Changed "## Lesson candidates"
+must migrate; untouched old files stay as they are. Under CI a missing merge base fails.
 New engine records need `feasibility`: copy tools/templates/feasibility.json as that field, replace
-its examples. Pacing and dependency entries link repo files or HTTP(S) evidence, with
-coverage and results; either may be `{"not_applicable": "reason"}`. Include the decision
-and next experiment's success criterion. learncheck validates structure and local files, not conclusions. Old records are exempt unless opted in; new records reusing a baseline
-engine without new own_modules keep the fast path. Packages without Git: do this manually.
+its examples. Pacing and dependency entries link repo-relative files or HTTP(S) evidence, with
+coverage and results; either may instead be `{"not_applicable": "reason"}`. Include the decision
+and next experiment's success criterion. learncheck checks structure and local files
+only. Old records are exempt unless opted in; new records reusing a baseline
+engine without new own_modules keep the fast path. In packages without Git, provide this manually.
 
 ## 7. Record reconciliation
 The record's `techniques` lists every card the build applies (application, target, `owns`) and its
 `results` what was proven (status, scope, evidence); the `Techniques:` line in games/<game>.md
-names the same ids (techindex checks the match). Update both when the implementation changes.
+names the same ids (techindex checks the match). Update both when the build changes.

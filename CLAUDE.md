@@ -99,7 +99,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   / deferred), each acted on now: card or doc amended, wrong or reasonless rules fixed in place,
   recurring mistakes' warnings sharpened, hardware-only failures in BRIEFING A1. "## Friction"
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
-  or dropped. "## Technique use": which cards / probes helped. Record matches the build. Grep
+  or dropped. "## Technique use" / "## Lesson use": which cards / probes / lessons helped. Record matches the build. Grep
   before adding a line anywhere; sharpen the existing one. Say in the reply what you wrote.
 - `python tools/stage_close.py GAME --stage N --note ..` (Stage log, tokens, views, doccheck) must PASS; retries > 0: `--retries N --cause C` (docs/kb/cost-causes.json; `knowledge.py cost`).
 - At delivery or close, contributors provide the contribution zip and upload step; maintainers use
@@ -117,4 +117,4 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 | docs/records/ | one evidence record per game: inputs, dependencies, recipes, outputs, status, stamps (nexclash/records.py) |
 | games/ | one file per game, named like its folder in specnext/reference/ (facts, decisions, results, checklist, lessons, Next session); tid_engine.md = shared TID facts |
 | docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK, ENGINE_CONTRACT (what an engine provides), COLOURS, MAINTAIN, BRIEFING (facts + backlog C2), LEARNINGS, TECHNIQUES (Next techniques, other projects), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
-| tools/ | doccheck.py (+ learncheck.py), probes/, asm2profile.py, sjasmplus/ (pinned assembler), hwtests/, make_package.py (release zip), merge_contribution.py, prototypes |
+| tools/ | doccheck.py (+ learncheck.py), probes/, asm2profile.py, sjasmplus/, hwtests/, make_package.py, merge_contribution.py, prototypes |

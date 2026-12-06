@@ -11,9 +11,9 @@
   python tools/knowledge.py lessons WORD ...     shared lessons (docs/kb/lessons/) holding every word, one line
                                                  each, and the games' own lessons; -n N caps each list (12)
   python tools/knowledge.py lessons --show ID    one shared lesson in full (claim, limit, evidence)
-  python tools/knowledge.py lessons --facts GAME the shared lessons to read before designing GAME: those whose
-                                                 `facts` fit docs/kb/games/GAME.json (or a FILE: survey.json), most specific
-                                                 and best supported first; -n N (25)
+  python tools/knowledge.py lessons --facts GAME the shared lessons to read before designing GAME, ranked: of those whose
+                                                 `facts` fit docs/kb/games/GAME.json (or a FILE: survey.json), the first
+                                                 -n N (10; --all: every one) by score, its parts printed (rank())
   python tools/knowledge.py lessons --game GAME  shared lessons whose `when` predicates do not rule GAME out
   python tools/knowledge.py near WORD ...        before adding a lesson: the shared lessons most like the text
   python tools/knowledge.py evidence ID --game GAME --quote "WORDS FROM ITS NOTES" [--text T] [--shown WHERE]
@@ -27,7 +27,8 @@
   python tools/knowledge.py promote [-n N]       maintainers: lessons N+ games met (5) with no card and no
                                                  enforced_by - make them a check
   python tools/knowledge.py stale                maintainers: toolkit lessons written for an older VERSION
-  python tools/knowledge.py eval                 leave-one-out: do precedents predict the cards used?
+  python tools/knowledge.py eval                 leave-one-out: do precedents predict the cards used? are a game's
+                                                 lessons in the first 10 when its evidence is hidden (rank_recall)?
   python tools/knowledge.py check                structure only (also run by tools/doccheck.py)
 
 GAME is a record name (docs/records/<name>.json), a docs/kb/games entry name, or `--values FILE`: a JSON
@@ -39,7 +40,7 @@ nexclash.records hashes dependencies); the first row carries the commit. Any ind
 can be rebuilt from any commit: the files stay the source, nothing here is edited by hand.
 
 Row types: export, game, card, predicate, application, result, predicate_value, predicate_implied,
-lesson, shared_lesson, technique_use, friction, learning, backlog, risk.
+lesson, shared_lesson, technique_use, lesson_use, friction, learning, backlog, risk.
 
 Predicate values. A record may state them (STANDARD 5, tools/templates/predicates.json):
   "predicates": [{"predicate": id, "value": true|false|unknown|conflicted, "scope": ..., "basis": ...,
@@ -68,7 +69,9 @@ plus every games/<game>.md that tags it [kb lesson.<name>] (counted, never store
 such a lesson is kept for its evidence, and `promote` lists the well-met lessons that have none yet, each
 with its `next_check`: what a check for it could test (one sentence), or why a machine cannot check it.
 `facts` are measurable properties of a game (machine, interrupts, draw: see FACTS) that a lesson needs;
-`lessons --facts` leaves out a lesson only when the survey measured the opposite.
+`lessons --facts` leaves out a lesson only when the survey measured the opposite, and ranks the rest (rank()).
+Lesson use: games/<game>.md "## Lesson use", `- lesson.<id>: used | helped | no help: <why> | corrected: <what>`
+(the grammar of "## Technique use"); helped / no help / corrected move the lesson's rank for other games.
 
 Checks STRUCTURE, never truth (as techindex / learncheck).
 """
@@ -88,6 +91,7 @@ SOURCES = ('survey', 'scan', 'disassembly', 'verify', 'hardware', 'design')
 LEVELS = ('observed', 'inferred', 'demonstrated')
 TAG = re.compile(r'\[(card|doc|tool|backlog|probe|kb|local|deferred|none)\b:?\s*([^\]]*)\]')
 USE = re.compile(r'([\w./-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')
+LUSE = re.compile(r'(lesson\.[a-z0-9-]+):\s*(used|helped|no help|corrected)\b:?\s*(.*)')   # "## Lesson use" lines
 RISKS = 'docs/risks.json'
 KBGAMES = 'docs/kb/games'           # survey facts per game; `predicates` = the measured ones (source survey)
 LESSONS = 'docs/kb/lessons'          # one file per shared lesson: <name>.json holds id lesson.<name>
@@ -400,6 +404,93 @@ def briefing(facts, shared_rows, top=25, tags=None):
     return ok[:top], len(ok)
 
 
+LEVEL_W, REVIEW_W = {'demonstrated': 1.0, 'observed': 0.5}, {'reviewed': 1.0, 'source-checked': 0.5}
+USE_W = {'helped': 1.0, 'no help': -1.0, 'corrected': -0.5}
+
+
+def lesson_uses(read=None):
+    """{games/<game>.md: [(lesson id, outcome)]} from the notes' "## Lesson use" lines."""
+    out = {}
+    for rel in _rels('games/*.md'):
+        got = [m.group(1, 2) for m in (LUSE.match(i) for i in _bullets((read or _read)(rel), 'Lesson use')) if m]
+        if got:
+            out[rel] = got
+    return out
+
+
+def rarity(kb):
+    """kb {game: facts} -> {(fact, value): weight}: 1 + log2(games that measured the fact / games with that value)."""
+    import math
+    have = collections.Counter(kv for f in kb.values() for kv in f.items())
+    n = collections.Counter(k for f in kb.values() for k in f)
+    return {kv: 1 + math.log2(n[kv[0]] / float(c)) for kv, c in have.items()}
+
+
+def rank(facts, shared_rows, tags, rare=None, near=(), uses=None, hide=None, top=10):
+    """The shared lessons for a game, scored -> ([(score, parts, lesson)] best first, how many fit).
+    parts: spec (each matched fact, rarer values weigh more; no `facts` = 0: being general earns nothing),
+    games (log2(1 + games met)), level, review, prec (games met that are among `near`, the game's precedents;
+    2 at most), use (per "## Lesson use" line: helped +1, no help -1, corrected -0.5). hide: a games/<g>.md
+    left out of every count (eval: the game itself)."""
+    import math
+    tally = collections.defaultdict(float)
+    for g, got in (uses or {}).items():
+        for i, o in got:
+            tally[i] += USE_W.get(o, 0.0) if g != hide else 0.0
+    out = []
+    for x in shared_rows:
+        if not fits(x, facts):
+            continue
+        gs = met(x, tags) - {hide}
+        p = dict(spec=sum((rare or {}).get((k, v), 1.0) for k, v in (x.get('facts') or {}).items() if facts.get(k) == v),
+                 games=math.log2(1 + len(gs)), level=LEVEL_W.get(x.get('level'), 0.0),
+                 review=REVIEW_W.get(x.get('review'), 0.0), prec=min(2.0, len(gs & set(near))), use=tally[x['id']])
+        out.append((sum(p.values()), p, x))
+    out.sort(key=lambda s: (-s[0], s[2]['id']))
+    return out[:top], len(out)
+
+
+def kb_facts():
+    """{games/<game>.md: facts} for every docs/kb/games/<game>.json."""
+    return {'games/%s.md' % os.path.basename(rel)[:-5]: game_facts(json.loads(_read(rel))) for rel in _rels('docs/kb/games/*.json')}
+
+
+def precedent_docs(name, cs, top=5):
+    """games/<doc>.md of a record's `top` precedents that agree on 2+ more predicates than they differ; () if no record."""
+    recs = dict((r['name'], r) for _, r in records())
+    if name not in recs:
+        return ()
+    vals = {k: v[0] for k, v in values(recs[name], cs).items()}
+    pool = {n: {k: v[0] for k, v in values(r, cs).items()} for n, r in recs.items() if n != name}
+    return {'games/' + (recs[g].get('doc') or g + '.md') for s, _, _, g in precedent(vals, pool, top) if s >= 2}
+
+
+def rank_recall(shared_rows, kb, tags, uses, near=None, top=10):
+    """Leave one game out: for each surveyed game hide its evidence, tags and lesson use, rank, and count the
+    lessons it met that come back. -> Counter(pairs, fit (anywhere in the fit list), old (first `top` in
+    briefing order), new (rank's first `top`), chance (expected if `top` were drawn from the fit list), and
+    cross / cross_new: the pairs whose lesson another game also met, and how many of those rank finds)."""
+    rare, r = rarity(kb), collections.Counter()
+    for g, f in sorted(kb.items()):
+        want = {x['id'] for x in shared_rows if g in met(x, tags)}
+        if not want:
+            continue
+        hidden = {i: s - {g} for i, s in tags.items()}
+        rows_h = [dict(x, evidence=[e for e in x.get('evidence', []) if e.get('game') != g]) for x in shared_rows]
+        old = briefing(f, rows_h, 10 ** 6, hidden)[0]
+        new = {s[2]['id'] for s in rank(f, rows_h, hidden, rare, (near or {}).get(g, ()), uses, g, top)[0]}
+        fit = want & {x['id'] for x in old}
+        cross = {x['id'] for x in rows_h if x['id'] in want and met(x, hidden) - {g}}
+        r['pairs'] += len(want)
+        r['fit'] += len(fit)
+        r['old'] += len(want & {x['id'] for x in old[:top]})
+        r['new'] += len(want & new)
+        r['chance'] += len(fit) * min(1.0, top / float(max(1, len(old))))
+        r['cross'] += len(cross)
+        r['cross_new'] += len(cross & new)
+    return r
+
+
 def _norm(tok):
     tok = tok.lower().replace(',', '').lstrip('$#')
     return tok[2:] if tok.startswith('0x') else tok
@@ -542,6 +633,11 @@ def rows():
             m = USE.match(item)
             if m:
                 yield dict(type='technique_use', id='%s#%s' % (stem, _hid(item)), doc=rel, games=recs,
+                           ref=m.group(1), outcome=m.group(2), note=m.group(3), src=src)
+        for item in _bullets(text, 'Lesson use'):
+            m = LUSE.match(item)
+            if m:
+                yield dict(type='lesson_use', id='%s#%s' % (stem, _hid(item)), doc=rel, games=recs,
                            ref=m.group(1), outcome=m.group(2), note=m.group(3), src=src)
         for item in _bullets(text, 'Friction'):
             key, _, rest = item.partition(':')
@@ -862,6 +958,25 @@ def selfcheck():
     if fits(sh[0], kf) or not fits(sh[0], {}) or [x['id'] for x in briefing({'machine': '128K'}, sh)[0]] != ['lesson.a', 'lesson.b'] \
             or briefing(kf, sh) != ([sh[1]], 1):
         bad.append('selfcheck fits / briefing')
+    rk = [dict(id='lesson.m', level='observed', facts={'machine': '128K'}, evidence=[dict(game='games/g1.md')]),
+          dict(id='lesson.n', level='observed', evidence=[dict(game='games/g1.md')]),
+          dict(id='lesson.o', level='observed', facts={'machine': '48K'}, evidence=[dict(game='games/g2.md')])]
+    rare = rarity({'a': {'machine': '128K'}, 'b': {'machine': '48K'}, 'c': {'machine': '48K'}, 'd': {'machine': '48K'}})
+    got = lambda *a, **k: [(s[2]['id'], round(s[0], 2)) for s in rank({'machine': '128K'}, rk, {}, *a, **k)[0]]
+    if got() != [('lesson.m', 2.5), ('lesson.n', 1.5)] or rank({'machine': '128K'}, rk, {})[1] != 2 \
+            or got(rare) != [('lesson.m', 4.5), ('lesson.n', 1.5)] or got(hide='games/g1.md') != [('lesson.m', 1.5), ('lesson.n', 0.5)] \
+            or got(near={'games/g1.md'})[1] != ('lesson.n', 2.5) \
+            or got(uses={'games/g5.md': [('lesson.n', 'helped')] * 2, 'games/g6.md': [('lesson.m', 'no help')]}) != [
+                ('lesson.n', 3.5), ('lesson.m', 1.5)] \
+            or got(uses={'games/g5.md': [('lesson.n', 'helped')]}, hide='games/g5.md')[0][0] != 'lesson.m':
+        bad.append('selfcheck rank (a lesson without facts must not outrank a matched one by being general): %s' % got())
+    lu = lesson_uses(lambda rel: '## Lesson use\n- lesson.m: no help: too general\n- patch.a: used\n')
+    if [m.group(1, 2) for m in map(LUSE.match, ('lesson.m: corrected: x', 'patch.a: used'))
+            if m] != [('lesson.m', 'corrected')] or any(v != [('lesson.m', 'no help')] for v in lu.values()):
+        bad.append('selfcheck lesson use')
+    rr = rank_recall(rk, {'games/g1.md': {'machine': '128K'}, 'games/g2.md': {'machine': '128K'}}, {'lesson.m': {'games/g2.md'}}, {}, top=1)
+    if (rr['pairs'], rr['fit'], rr['new'], rr['cross'], rr['cross_new']) != (4, 3, 2, 2, 2):
+        bad.append('selfcheck rank_recall: %s' % dict(rr))
     if gate(sh[0], lambda g: 'the tail is at $5b00; 1234 bytes') != [('games/g1.md', '999')] or \
             gate(dict(sh[0], claim='at 6000'), lambda g: '5B00 1234 999') != [('claim', '6000')]:
         bad.append('selfcheck gate: %s' % gate(sh[0], lambda g: 'the tail is at $5b00; 1234 bytes'))
@@ -987,6 +1102,14 @@ def main(argv):
         sizes = sorted(briefing(f, shared(), 10 ** 6)[1] for f in kb.values())
         print('lessons: %d shared; %d lesson/game pairs with `facts` and a survey, %d found again by --facts; '
               'lessons that fit a surveyed game: %s to %s' % (len(shared()), n, hit, sizes[0] if sizes else 0, sizes[-1] if sizes else 0))
+        near = {g: precedent_docs(g[6:-3], cs) for g in kb}
+        r = rank_recall(shared(), kb, tagged(), lesson_uses(), near)
+        pc = lambda a, b: 100.0 * a / b if b else 0.0
+        print('lessons ranked, leave one game out (its evidence, tags, lesson use hidden): %d lesson/game pairs, %d fit; '
+              'in the first 10: ranked %d (%.1f%%), old order %d (%.1f%%), 10 drawn from the fit list %.1f (%.1f%%); '
+              'lessons another game also met: %d, ranked first 10 %d (%.1f%%)' % (
+                  r['pairs'], r['fit'], r['new'], pc(r['new'], r['pairs']), r['old'], pc(r['old'], r['pairs']),
+                  r['chance'], pc(r['chance'], r['pairs']), r['cross'], r['cross_new'], pc(r['cross_new'], r['cross'])))
         return 0
     if cmd in ('lessons', 'near', 'gate', 'promote', 'stale', 'evidence', 'duplicates'):
         sys.stdout.reconfigure(encoding='utf-8')
@@ -1031,16 +1154,21 @@ def main(argv):
         print('%d pairs among %d lessons' % (len(got), len(sh)))
         return 0
     if cmd == 'lessons' and words[:1] == ['--facts']:
-        name = words[1] if len(words) > 1 else ''
+        name = ([w for w in words[1:] if w != '--all'] or [''])[0]
         path = name if os.path.exists(name) else os.path.join(ROOT, 'docs', 'kb', 'games', name + '.json')
         if not os.path.exists(path):
             sys.exit('lessons --facts GAME: no docs/kb/games/%s.json, and no such file' % name)
-        f = game_facts(json.load(open(path, encoding='utf-8')))
-        got, n = briefing(f, shared(), top or 25)
-        print('%s: %s' % (name, ', '.join('%s %s' % kv for kv in sorted(f.items())) or 'no facts measured'))
-        for x in got:
-            print(_line(x))
-        print('%d of the %d that fit (-n N for more; lessons --show ID for the evidence)' % (len(got), n))
+        entry = json.load(open(path, encoding='utf-8'))
+        f, kb = game_facts(entry), kb_facts()
+        near = precedent_docs(entry.get('game') or name, cs)
+        got, n = rank(f, shared(), tagged(), rarity(kb), near, lesson_uses(), None, 10 ** 6 if '--all' in words else top or 10)
+        print('%s: %s; %d precedents' % (name, ', '.join('%s %s' % kv for kv in sorted(f.items())) or 'no facts measured', len(near)))
+        for score, p, x in got:
+            print('%4.1f = %s  %s' % (score, ' '.join('%s %.1f' % (k[0], p[k]) for k in ('spec', 'games', 'level', 'review',
+                                                                                     'prec', 'use')), _line(x)))
+        print('%d of the %d that fit, best first (-n N, --all; lessons --show ID for the evidence). Score = s: facts matched '
+              '(rarer weighs more) + g: log2(1+games met) + l: level + r: review + p: precedents that met it + u: lesson use'
+              % (len(got), n))
         return 0
     if cmd == 'near':
         if not words:

@@ -291,7 +291,7 @@ def memory_notes(sc, n, stop, recorded, js):
 
 
 def lessons(js, top=10):
-    """Lines for survey.md: the shared lessons (docs/kb/lessons) that fit what this survey measured, best first.
+    """Lines for survey.md: the shared lessons (docs/kb/lessons) that fit what this survey measured, ranked (knowledge.rank).
     [] when this copy has no tools/knowledge.py or no lessons (the survey stands without them)."""
     import importlib.util
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools', 'knowledge.py')
@@ -300,15 +300,17 @@ def lessons(js, top=10):
         K = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(K)
         facts = K.game_facts(js)
-        got, n = K.briefing(facts, K.shared(), top)
+        got, n = K.rank(facts, K.shared(), K.tagged(), K.rarity(K.kb_facts()), (), K.lesson_uses(), None, top)
+        got = [x for _, _, x in got]
     except Exception:                                       # noqa: BLE001 - never fail a survey for its reading list
         return []
     if not got:
         return []
     return (['## Shared lessons that fit (%s)' % (', '.join('%s %s' % kv for kv in sorted(facts.items())) or 'no facts measured'),
-             'What other games learned, best supported first: leads to check, not facts about this game. '
-             '%d of %d that fit; more: `python tools/knowledge.py lessons --facts %s` (or `lessons WORD`); '
-             'evidence: `lessons --show ID`.' % (len(got), n, 'SURVEY_DIR/survey.json')]
+             'What other games learned, ranked (facts matched, games met, level, review, lesson use): leads to check, '
+             'not facts about this game. The first %d of %d that fit; scores and more: `python tools/knowledge.py lessons '
+             '--facts %s -n 25` (or `lessons WORD`); evidence: `lessons --show ID`. Record the ones you read in '
+             '"## Lesson use" (docs/LEARNING.md 5).' % (len(got), n, 'SURVEY_DIR/survey.json')]
             + ['- %s: %s' % (x['id'], x['claim']) for x in got] + [''])
 
 

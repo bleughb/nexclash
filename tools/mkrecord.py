@@ -68,7 +68,7 @@ def record(spec, snap, recs):
 
 
 def notes(spec):
-    """games/<doc>: the Techniques line (doccheck) and a Friction skeleton (learncheck), when missing."""
+    """games/<doc>: the Techniques line (doccheck) and Friction / Lesson use skeletons (learncheck), when missing."""
     p = os.path.join(ROOT, 'games', spec['doc'])
     if not os.path.exists(p):
         return
@@ -79,6 +79,8 @@ def notes(spec):
     if '## Friction' not in t:
         t = t.rstrip('\n') + ('\n\n## Friction\n- reuse: [local: FILL IN]\n- retries: [local: FILL IN]\n'
                               '- environment: [local: FILL IN]\n- hand-rolled: [none: FILL IN]\n- scratch: [none: FILL IN]\n')
+    if '## Lesson use' not in t:                            # docs/LEARNING.md 5: the shared lessons read
+        t = t.rstrip('\n') + '\n\n## Lesson use\n- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]\n'
     open(p, 'w', encoding='utf-8').write(t)
 
 
