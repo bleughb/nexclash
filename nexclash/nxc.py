@@ -6,12 +6,14 @@ byte for byte. See spec/NXC-FORMAT.md.
                  (without GAME, -o finds the game beside the patch, as the loader does: by name, then by length and MD5)
     nxc.py make NEX GAME -o OUT [--zxdb ENTRY] [--title T] [--publisher "Ocean, 1986"] [--patch-by N] [--colours-by N]
                  [--fix-label TEXT] [--patch-version V] [--rom 0|1|2] [--highest-bank N] [--proof KEY=VALUE ...] [--proof-file F] [--colours NAME=NEX ...] [--language NAME=NEX ...]
-    nxc.py make NEX TAPE --start START.z80 -o OUT [--tape-bank N ...] [--residual-max N] [as above]
+    nxc.py make NEX TAPE --start START.z80 -o OUT [--tape-bank N ...] [--tape-map BLOCK=STEPS ...] [--residual-max N] [as above]
+    nxc.py tape-maps TAPE --start START.z80 [--also TAPE ...]   (byte maps a tape's loader decodes with)
     nxc.py add-dump PATCH KNOWN_GAME NEW_DUMP -o OUT [--file NAME] [--zxdb ENTRY] [--title TITLE]   (also add-target)
     nxc.py import-pok PATCH POK GAME -o OUT [--publisher "Ocean, 1986"] [--only "Name,Name"] [--top-bank 0-7]
     nxc.py credit PATCH GAME -o OUT [--patch-by NAME] [--colours-by NAME]
     nxc.py version PATCH GAME VERSION -o OUT   (the patch's own version, such as 1.0, shown as v1.0; '' removes it)
     nxc.py help PATCH GAME -o OUT --line KEY=TEXT ...   (the menu's help: fix, colours, language, trainer_N, toggle_N)
+    nxc.py reject PATCH GAME -o OUT --dump DUMP=MESSAGE ... [--clear]   (REJ1: dumps known not to work, and why)
     nxc.py set PATCH GAME FIELD VALUE -o OUT   (one INF1 or PRF1 field, such as notes, enhanced_N, changes, tested, pace; '' removes it)
     nxc.py handoff-bas -o NXCHAND.BAS
 
@@ -31,7 +33,10 @@ KIND_Z80 = 1; KIND_SNA = 2; KIND_TAP = 3; KIND_TZX = 4
 KIND_NAMES = {KIND_Z80: 'z80', KIND_SNA: 'sna', KIND_TAP: 'tap', KIND_TZX: 'tzx'}
 SNAPSHOT_KINDS = (KIND_Z80, KIND_SNA); TAPE_KINDS = (KIND_TAP, KIND_TZX)
 LOADER_LEVEL = 3                                   # this tool does all there is; the Z80 loader is level 2
-OPT_TAPE = 1; OPT_TAPE_SET = 2; OPT_RULES = 4; LOADER_FLAGS = OPT_TAPE | OPT_TAPE_SET | OPT_RULES   # OPT1 byte 1: what a patch needs besides its level; this tool reads tapes and sets of them, and keeps to OPR1
+OPT_TAPE = 1; OPT_TAPE_SET = 2; OPT_RULES = 4; OPT_TAPE_MAPS = 8   # OPT1 byte 1: what a patch needs besides its level
+LOADER_FLAGS = OPT_TAPE | OPT_TAPE_SET | OPT_RULES | OPT_TAPE_MAPS   # this tool reads tapes and sets of them, keeps to OPR1, and reads byte maps
+MAP_XOR = 1; MAP_ADD = 2; MAP_ROTATE = 3; MAP_STEPS_MAX = 8      # a byte map's steps: XOR, ADD, rotate left; at most 8 of them
+MAP_NAMES = {MAP_XOR: 'xor', MAP_ADD: 'add', MAP_ROTATE: 'rol'}
 KIND_SET = 0x80; SET_FILES_MAX = 8; FILE_SHIFT = 12; BLOCK_MASK = 0x03FF   # a target of several tape files; a copy's file index, above its block
 TAPE_TAG = b'TAP1'; TAPE_TABLE_MAX = 24576; RESIDUAL_MAX = 8192; TAPE_BLOCKS_MAX = 1024   # a tape table, and the data blocks it may name
 START_SIZE = 55; COPY_SIZE = 10; TAPE_FIXED = 2; MIN_RUN = 16        # a .z80 v2 header; one copy; a TAP1's clear head
@@ -51,7 +56,7 @@ BIG_TAG = b'SET3'; BIG_CARRIER_INDEX = 254; BIG_TABLE_INDEX = 253   # an option 
 BIG_KINDS = (KIND_COLOURS, KIND_LANGUAGE); NEXT_1MB = 47; NEXT_2MB = 111   # what a SET3 may be, in this version; the highest 16K bank of each Next
 NEEDS_HELP = 'Needs a 2MB Next'                     # the help a reader shows on the line of an option the machine has too little memory for
 TEXT_READ = 252; CREDIT_NAME = 32  # what a loader reads of INF1, and keeps of a name
-FIX_LABEL = 'Colour clash fix'; FIX_LABEL_MAX = 25; COLOURS_LABEL = 'Enhanced colours'; COLOURS_LABEL_MAX = 16; MENU_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'colours_label', 'version', 'game_language_name', 'build_screen')   # the main line's name without INF1's fix_label
+FIX_LABEL = 'Colour clash fix'; FIX_LABEL_MAX = 25; COLOURS_LABEL = 'Enhanced colours'; COLOURS_LABEL_MAX = 16; MENU_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'stock_graphics')   # the main line's name without INF1's fix_label
 VERSION_MAX = 8; DESC_FIXED = 1; DESC_VERSION = 2; DESC_RULES = 4; DESC_LANG = 8   # INF1's version, shown as v and it; the description's flags
 LANGUAGE_NAME_MAX = 12   # INF1's game_language_name: the Language line's value with no language set chosen, as a set's name is cut
 RULES_TAG = b'OPR1'; RULES_MAX = 32; RULE_SIZE = 5; RULE_EXCLUDES = 1; RULE_NEEDS = 2; RULE_MENU_ONLY = 0x80   # OPR1: which options go together
@@ -119,12 +124,12 @@ def check_value(f, st):
     return Stream.output(s, bytes(CHECK_SIZE))
 
 def zx0(data):
-    if not os.path.exists(os.path.join(ZX0_DIR, 'zx0')):
+    if not os.path.exists(os.path.join(ZX0_DIR, 'zx0.exe' if os.name == 'nt' else 'zx0')):
         raise Wrong('making a patch needs the zx0 compressor: set NXC_ZX0_DIR to its folder')
     with tempfile.TemporaryDirectory() as d:
         a, b = os.path.join(d, 'i'), os.path.join(d, 'o')
         open(a, 'wb').write(data)
-        subprocess.run([os.path.join(ZX0_DIR, 'zx0'), '-f', a, b], check=True, capture_output=True)
+        subprocess.run([os.path.join(ZX0_DIR, 'zx0.exe' if os.name == 'nt' else 'zx0'), '-f', a, b], check=True, capture_output=True)
         return open(b, 'rb').read()
 
 def unzx0(src, limit=BANK):
@@ -366,13 +371,125 @@ def start_snapshot(header, banks, pokes=()):
         out += b'\xff\xff' + bytes((page,)) + data
     return bytes(out)
 
-def tape_table(header, crc, copies, sites):
-    """A TAP1 table's plain bytes. copies: (block, source offset, length, bank, offset); sites: (bank, offset, bytes)."""
+# The plain .nex: the clash fix off for a tape target whose TAP1 makes banks above 7. The start state's banks and the
+# extra banks as TAP1 makes them, and in a spare bank a start-up stub, firmware/plain_stub.asm, the same for every game,
+# with the start state's .z80 header after it. The stub sets the Next up as the original machine and builds a tail in the
+# start state's memory that pages the ROM and the start's bank in, restores every register and jumps to its PC. As
+# nexclash's z80tonex.py does for a .z80; nothing of a game is in it.
+PLAIN_STUB = bytes.fromhex(
+    'f331fedfed9107003e0acd58c1e6efed920a3e06cd58c1e6efed9206afd3e33e05cd58c1e6fbed9205ed911500013b12afed79ed91c0003a'
+    '22c2fe03201c2127c2160001fdffed5106bf7eed792314cb6228f03a26c206ffed7921005b06587eb720082310f911005b18082a08c21198'
+    'ff19ebd52177c1015800edb0dde1dde5e111360019dd7501dd74023a23c24fe6100f0f473a22c2fe032803013004dd7037dd71393e08cd58'
+    'c1e6305f3a1dc20f0fe601b35f3a22c2fe031693200816a3cb692002cbfbdd733bdd723d3a0cc2feff20023e015f0fe607dd773f3a0ac2dd'
+    '77413a1dc2e6035f16002161c1197edd771ddde5e101420009eb3a0bc2e67f4f3a0cc2feff20023e010fe680b14f2165c10612c57e23e521'
+    '00c2856f7e1213e1c110f079d604e67f4779e680b01312133a01c212133a00c2122a08c2dd7530dd74313a1bc2b728023efbdd77322a20c2'
+    'dd7534dd7435dde9013b24ed7904ed78c946565e5e0f10111213141615191a171802030d0e0405310000f101fd1fed79f1067fed79f1ed92'
+    '08f1ed9203f1d3fef1ed47ed56c1d1e1d9f108dde1fde1c1d1e1f1ed4ff131000000c3000000000000000000000000000000000000000000'
+    '000000000000000000000000000000')
+PLAIN_STUB_BANK = 10; PLAIN_STUB_ORG = 0xC000; PLAIN_STUB_SP = 0xDFFE; PLAIN_STUB_HEAD = 0x200
+PLAIN_TAIL_LEN = 88; PLAIN_TAIL_GAP = 16   # the tail's length, and its gap below the start's SP when 0x5B00 is taken
+PLAIN_NEX_ORDER = [5, 2, 0, 1, 3, 4, 6, 7] + list(range(8, 112))
+
+def plain_tail_at(header, bank5):
+    """Where the stub builds its tail, from the start's header and bank 5 as the game starts: 0x5B00 if the
+    PLAIN_TAIL_LEN bytes there are all zero, else PLAIN_TAIL_GAP bytes below the start's SP. Wrong if that is below
+    0x5B00 or the tail would pass 0xBFFF, where the start's own bank 0xC000 takes the stub's away."""
+    if not any(bank5[0x1B00:0x1B00 + PLAIN_TAIL_LEN]): return 0x5B00
+    at = (header[8] | header[9] << 8) - PLAIN_TAIL_LEN - PLAIN_TAIL_GAP
+    if 0x5B00 <= at and at + PLAIN_TAIL_LEN <= 0xC000: return at
+    raise Wrong('the start state has no place for the plain .nex\'s start-up tail: neither 0x5B00 nor below its SP')
+
+def plain_room(header, banks, pokes=()):
+    """Whether the start leaves the plain .nex's tail a place (plain_tail_at), with the POKEs in bank 5."""
+    five = bytearray(banks[5])
+    for b, o, v in pokes:
+        if b == 5: five[o] = v
+    try: plain_tail_at(header, five)
+    except Wrong: return False
+    return True
+
+def plain_nex(header, banks, pokes=(), top=NEXT_2MB):
+    """The plain .nex for a tape start: header, the start's machine banks and every other bank of banks (the extra banks,
+    as TAP1 makes them), with the POKEs in place, each in one of them, and the stub's bank: PLAIN_STUB_BANK, or the lowest
+    bank from 8 that banks does not use if that one is taken. top: the highest bank it may list, OPT1 byte 2. Wrong if
+    the tail has no place, or the stub no bank up to top."""
+    for b, o, v in pokes:
+        if b not in banks: raise Wrong('a trainer POKE is in a bank the game does not have')
+    if max(banks) > top: raise Wrong('the options block says less memory than the tape table makes')
+    out = {b: bytearray(banks[b]) for b in banks}
+    for b, o, v in pokes: out[b][o] = v
+    stub_bank = PLAIN_STUB_BANK if PLAIN_STUB_BANK not in out else next((b for b in range(8, 112) if b not in out), 112)
+    if stub_bank > top: raise Wrong('the plain .nex has no spare bank for its start-up stub within the patch\'s memory')
+    plain_tail_at(header, out[5])
+    out[stub_bank] = PLAIN_STUB + bytes(PLAIN_STUB_HEAD - len(PLAIN_STUB)) + bytes(header)
+    border = 1 if header[12] == 255 else header[12]
+    head = bytearray(512); head[0:8] = b'NextV1.2'
+    head[8] = 1 if max(out) > NEXT_1MB else 0; head[9] = len(out); head[11] = border >> 1 & 7
+    head[12:14] = struct.pack('<H', PLAIN_STUB_SP); head[14:16] = struct.pack('<H', PLAIN_STUB_ORG)
+    for b in out: head[18 + b] = 1
+    head[135:138] = bytes((3, 0, 0)); head[139] = stub_bank
+    body = bytearray(head)
+    for b in PLAIN_NEX_ORDER:
+        if b in out: body += bytes(out[b]) + bytes(16384 - len(out[b]))
+    return bytes(body)
+
+def tape_table(header, crc, copies, sites, maps=()):
+    """A TAP1 table's plain bytes. copies: (block, source offset, length, bank, offset); sites: (bank, offset, bytes);
+    maps: (copy number, steps), each step (op, value), after the sites only if there are any."""
     out = bytearray(header) + struct.pack('<IH', crc, len(copies))
     for k, s, n, b, o in copies: out += struct.pack('<H', k) + s.to_bytes(3, 'little') + struct.pack('<HBH', n, b, o)
     out += struct.pack('<H', len(sites))
     for b, o, d in sites: out += struct.pack('<BHH', b, o, len(d)) + d
+    if maps:
+        out += struct.pack('<H', len(maps))
+        for c, steps in maps: out += struct.pack('<HB', c, len(steps)) + b''.join(bytes(s) for s in steps)
     return bytes(out)
+
+def check_steps(steps):
+    """A byte map's steps, or Wrong: 1 to MAP_STEPS_MAX of them, each XOR or ADD of any value, or a rotation left by 1 to 7."""
+    steps = tuple((int(op), int(v)) for op, v in steps)
+    if not 1 <= len(steps) <= MAP_STEPS_MAX: raise Wrong('a byte map has 1 to %d steps' % MAP_STEPS_MAX)
+    for op, v in steps:
+        if op not in MAP_NAMES or not 0 <= v <= 255 or (op == MAP_ROTATE and not 1 <= v <= 7): raise Wrong('a byte map has a step that cannot be')
+    return steps
+
+def map_byte(steps, v):
+    """One byte through a map's steps, in order."""
+    for op, x in steps:
+        if op == MAP_XOR: v ^= x
+        elif op == MAP_ADD: v = (v + x) & 255
+        else: v = ((v << x) | (v >> (8 - x))) & 255
+    return v
+
+def map_bytes(steps, data):
+    """Bytes through a map."""
+    return bytes(data).translate(bytes(map_byte(steps, v) for v in range(256)))
+
+def steps_text(steps):
+    """A map's steps as the command line takes them: xor:C1,add:11,xor:92."""
+    return ','.join('%s:%02X' % (MAP_NAMES[op], v) for op, v in steps)
+
+def parse_steps(text):
+    """steps_text's inverse, or Wrong. Values are hexadecimal; a rotation's may be 1 to 7."""
+    names = {v: k for k, v in MAP_NAMES.items()}; out = []
+    for part in text.split(','):
+        name, _, value = part.strip().partition(':')
+        try:
+            out.append((names[name.strip().lower()], int(value, 16)))
+        except (KeyError, ValueError):
+            raise Wrong('a byte map is steps such as xor:C1,add:11, not %r' % text)
+    return check_steps(out)
+
+def parse_tape_map(text):
+    """A --tape-map argument, BLOCK=STEPS or FILE:BLOCK=STEPS (FILE from 0 in a set): (its block field, its steps), or Wrong."""
+    where, _, steps = text.partition('=')
+    f_, _, b_ = where.rpartition(':')
+    try:
+        fi, kb = int(f_ or '0', 0), int(b_, 0)
+    except ValueError:
+        raise Wrong('a tape map is BLOCK=STEPS or FILE:BLOCK=STEPS, not %r' % text)
+    if not 0 <= fi < SET_FILES_MAX or not 0 <= kb < TAPE_BLOCKS_MAX: raise Wrong('a tape map names a block a table cannot')
+    return fi << FILE_SHIFT | kb, parse_steps(steps)
 
 def parse_tape_table(table, blocks):
     """A TAP1 table's parts, or Wrong: every rule of the format checked against the tape's data blocks. blocks: a list of
@@ -415,8 +532,22 @@ def parse_tape_table(table, blocks):
         b, o, n = struct.unpack_from('<BHH', table, i); i += 5
         if i + n > len(table): raise Wrong('a tape table is damaged')
         ordered(b, o, n); sites.append((b, o, table[i:i + n])); i += n
+    maps = {}
+    if i < len(table):                                # byte maps: at least one, by rising copy number
+        if i + 2 > len(table): raise Wrong('a tape table is damaged')
+        count = struct.unpack_from('<H', table, i)[0]; i += 2; last = -1
+        if not count: raise Wrong('a tape table is damaged')
+        for _ in range(count):
+            if i + 3 > len(table): raise Wrong('a tape table is damaged')
+            c, n = struct.unpack_from('<HB', table, i); i += 3
+            if c <= last or c >= len(copies) or i + 2 * n > len(table): raise Wrong('a tape table is damaged')
+            try:
+                maps[c] = check_steps(zip(table[i:i + 2 * n:2], table[i + 1:i + 2 * n:2]))
+            except Wrong:
+                raise Wrong('a tape table is damaged')
+            last = c; i += 2 * n
     if i != len(table): raise Wrong('a tape table is damaged')
-    return dict(header=header, crc=crc, copies=copies, sites=sites, is128=header[34] == 3)
+    return dict(header=header, crc=crc, copies=copies, sites=sites, maps=maps, is128=header[34] == 3)
 
 class TapeSnapshot:
     """The banks a tape target supplies, from its TAP1 table, as the same attributes NexClash's Z80Snapshot has: the machine's
@@ -429,43 +560,107 @@ class TapeSnapshot:
         self.header, self.crc, self.is128 = t['header'], t['crc'], t['is128']
         self.port7ffd = self.header[35] if self.is128 else 0
         banks = {b: bytearray(BANK) for b in machine_banks(self.is128)}
-        for k, s, n, b, o in t['copies']:
-            fi = k >> FILE_SHIFT; at = blocks[fi][k & BLOCK_MASK][0] + s; data = files[fi][0]
-            banks.setdefault(b, bytearray(BANK))[o:o + n] = data[at:at + n]
+        self.maps = t['maps']
+        for c, (k, s, n, b, o) in enumerate(t['copies']):
+            fi = k >> FILE_SHIFT; at = blocks[fi][k & BLOCK_MASK][0] + s; data = files[fi][0][at:at + n]
+            banks.setdefault(b, bytearray(BANK))[o:o + n] = map_bytes(t['maps'][c], data) if c in t['maps'] else data
         for b, o, d in t['sites']:
             banks.setdefault(b, bytearray(BANK))[o:o + len(d)] = d
         self.banks = {b: bytes(v) for b, v in banks.items()}
         self.extra = sorted(set(self.banks) - set(machine_banks(self.is128)))
         if zlib.crc32(start_snapshot(self.header, self.banks)) != self.crc: raise Wrong('the game rebuilt from the tape fails its checksum')
 
-def tape_index(tape, blocks, fi=0, index=None):
-    """{MIN_RUN bytes: [(block, offset)]} over the tape's data blocks, at most 16 places for each. A block is named with its
-    file's index above FILE_SHIFT: file 0's are the block numbers themselves."""
+def tape_views(tape, kind, maps=None):
+    """[(block field, steps or None, bytes)]: each data block of a tape, or of each file of a set, as stored, and a block a
+    map names also through that map. maps: {block field: steps}; a map naming a block the tape does not have is Wrong."""
+    files = files_of(tape, kind); views = []; maps = dict(maps or {}); found = set()
+    for fi, (x, xk) in enumerate(files):
+        for kb, (at, n) in enumerate(tape_blocks(x, xk)[:TAPE_BLOCKS_MAX]):
+            k = fi << FILE_SHIFT | kb; data = x[at:at + n]
+            views.append((k, None, data))
+            if k in maps: views.append((k, check_steps(maps[k]), map_bytes(maps[k], data))); found.add(k)
+    if set(maps) - found: raise Wrong('a tape map names a data block the tape does not have')
+    return views
+
+def tape_index(views, index=None):
+    """{MIN_RUN bytes: [(view, offset)]} over tape_views, at most 16 places for each."""
     index = {} if index is None else index
-    for k, (at, n) in enumerate(blocks[:TAPE_BLOCKS_MAX]):
-        for o in range(n - MIN_RUN + 1):
-            places = index.setdefault(tape[at + o:at + o + MIN_RUN], [])
-            if len(places) < 16: places.append((fi << FILE_SHIFT | k, o))
+    for v, (_, _, data) in enumerate(views):
+        for o in range(len(data) - MIN_RUN + 1):
+            places = index.setdefault(data[o:o + MIN_RUN], [])
+            if len(places) < 16: places.append((v, o))
     return index
 
-def tape_copies(want, bank, tape, blocks, index, built):
+def tape_copies(want, bank, views, index, built):
     """Copies taking from the tape every run of MIN_RUN bytes or more of want, a bank's bytes, longest first from each place,
     grown back over bytes not yet taken. Runs of zeros are not looked for: a bank starts as zeros. built gets them.
-    tape and blocks: one file's, or lists of them for a set, indexed by the file index in a copy's block field."""
-    if not isinstance(tape, list): tape, blocks = [tape], [blocks]
+    Each copy is (block field, offset, length, bank, offset, steps or None): steps when it takes a block through its map."""
     out = []; i = 0; taken = 0; zero = bytes(MIN_RUN)
     while i <= BANK - MIN_RUN:
         key = bytes(want[i:i + MIN_RUN])
         if key == zero or key not in index: i += 1; continue
         best = None
-        for k, o in index[key]:
-            t = tape[k >> FILE_SHIFT]; at, n = blocks[k >> FILE_SHIFT][k & BLOCK_MASK]; m = MIN_RUN
-            while i + m < BANK and o + m < n and t[at + o + m] == want[i + m]: m += 1
-            if best is None or m > best[2]: best = (k, o, m)
-        k, o, m = best; t = tape[k >> FILE_SHIFT]; at = blocks[k >> FILE_SHIFT][k & BLOCK_MASK][0]
-        while i > taken and o > 0 and t[at + o - 1] == want[i - 1]: i -= 1; o -= 1; m += 1
-        out.append((k, o, m, bank, i)); built[i:i + m] = want[i:i + m]; i += m; taken = i
+        for v, o in index[key]:
+            t = views[v][2]; n = len(t); m = MIN_RUN
+            while i + m < BANK and o + m < n and t[o + m] == want[i + m]: m += 1
+            if best is None or m > best[2]: best = (v, o, m)
+        v, o, m = best; k, steps, t = views[v]
+        while i > taken and o > 0 and t[o - 1] == want[i - 1]: i -= 1; o -= 1; m += 1
+        out.append((k, o, m, bank, i, steps)); built[i:i + m] = want[i:i + m]; i += m; taken = i
     return out
+
+def find_tape_maps(tape, kind, start, extra=None, least=256):
+    """{block field: steps} for each data block of a tape, or of a set's files, whose bytes become at least least bytes of the
+    start state (a .z80) or of an extra bank ({bank: bytes}) through one byte map of a form fit_steps tries, as a loader that decodes
+    every byte alone the same way leaves them: what to give make or add-target as tape maps. A byte map keeps which bytes
+    are equal, so each block is lined up with the start by that pattern first, then the map is fitted to the bytes."""
+    snap = snapshot_of(start, KIND_Z80)
+    wants = [bytes(snap.banks[b]) for b in machine_banks(snap.is128)] + [bytes(v) for v in (extra or {}).values()]
+    want = b''.join(wants); W = 32
+    def shape(x):
+        seen = {}; return bytes(seen.setdefault(c, len(seen)) for c in x)
+    places = {}
+    for p in range(0, len(want) - W + 1):
+        w = want[p:p + W]
+        if len(set(w)) >= 12: places.setdefault(shape(w), p)
+    out = {}
+    for k, steps, data in tape_views(tape, kind):
+        if len(data) < least: continue
+        for o in range(0, len(data) - W + 1, max(W, len(data) // 64)):
+            w = data[o:o + W]
+            if len(set(w)) < 12 or shape(w) not in places: continue
+            p = places[shape(w)]; pairs = {}; n = 0
+            while o + n < len(data) and p + n < len(want):
+                e, q = data[o + n], want[p + n]
+                if pairs.setdefault(e, q) != q: break
+                n += 1
+            if n < least or all(e == q for e, q in pairs.items()): continue
+            found = fit_steps(pairs)
+            if found: out[k] = found; break
+    return out
+
+def fit_steps(pairs):
+    """The fewest steps of the forms XOR; ADD; a rotation alone, then XOR or ADD, or after XOR; XOR, ADD; ADD, XOR;
+    XOR, ADD, XOR that map every byte of pairs, {from: to}, as it says; or None."""
+    items = sorted(pairs.items()); (x0, p0) = items[0]; few = items[1:6]
+    def fits(steps): return all(map_byte(steps, a) == b for a, b in items)
+    for steps in (((MAP_XOR, x0 ^ p0),), ((MAP_ADD, (p0 - x0) & 255),)):
+        if fits(steps): return steps
+    rol = lambda v, r: ((v << r) | (v >> (8 - r))) & 255
+    for r in range(1, 8):
+        for steps in (((MAP_ROTATE, r),), ((MAP_ROTATE, r), (MAP_XOR, rol(x0, r) ^ p0)), ((MAP_ROTATE, r), (MAP_ADD, (p0 - rol(x0, r)) & 255)),
+                      ((MAP_XOR, x0 ^ rol(p0, 8 - r)), (MAP_ROTATE, r))):
+            if fits(steps): return steps
+    for a in range(256):
+        for steps in (((MAP_XOR, a), (MAP_ADD, (p0 - (x0 ^ a)) & 255)), ((MAP_ADD, a), (MAP_XOR, ((x0 + a) & 255) ^ p0))):
+            if fits(steps): return steps
+    for a in range(256):
+        for b in range(256):
+            c = ((x0 ^ a) + b) & 255 ^ p0
+            if all((((x ^ a) + b) & 255) ^ c == p for x, p in few):
+                steps = ((MAP_XOR, a), (MAP_ADD, b), (MAP_XOR, c))
+                if fits(steps): return steps
+    return None
 
 def residual_sites(want, built, bank):
     """The sites making built into want, joining two that are 4 bytes apart or less."""
@@ -479,17 +674,17 @@ def residual_sites(want, built, bank):
         out.append((bank, i, bytes(want[i:last + 1]))); i = last + 1
     return out
 
-def make_tape_table(tape, kind, start, extra=None):
+def make_tape_table(tape, kind, start, extra=None, maps=None):
     """(the TAP1 table, a summary) for a tape target: the start state's banks, from start (a .z80), taken from the tape
     wherever it holds them and carried as sites where it does not; and each bank of extra, {bank: its bytes}, taken from
     the tape alone, as a build that keeps a multiload's blocks in memory wants them. What the tape does not hold of an extra
-    bank is for SIT1, as any change the build makes."""
-    return build_tape_table(tape, kind, start_header(start), snapshot_of(start, KIND_Z80).banks, extra)
+    bank is for SIT1, as any change the build makes. maps, {block field: steps}: blocks a loader decodes byte by byte, whose
+    bytes are also looked for through their map."""
+    return build_tape_table(tape, kind, start_header(start), snapshot_of(start, KIND_Z80).banks, extra, maps)
 
-def build_tape_table(tape, kind, header, banks, extra=None):
+def build_tape_table(tape, kind, header, banks, extra=None, maps=None):
     """make_tape_table, from the start header and the machine's banks as the state the build starts from has them."""
-    files = files_of(tape, kind); tapes = [x for x, _ in files]; blocks = [tape_blocks(x, xk) for x, xk in files]; index = {}
-    for fi, (x, b_) in enumerate(zip(tapes, blocks)): tape_index(x, b_, fi, index)
+    files = files_of(tape, kind); views = tape_views(tape, kind, maps); index = tape_index(views)
     copies = []; sites = []; extra = extra or {}; machine = machine_banks(header[34] == 3)
     for b in extra:
         if b in machine or not 0 <= b < 112: raise Wrong('bank %d cannot be an extra bank of a %s game' % (b, '128K' if header[34] == 3 else '48K'))
@@ -498,13 +693,15 @@ def build_tape_table(tape, kind, header, banks, extra=None):
         elif b in extra: want = extra[b]
         else: continue
         built = bytearray(BANK)
-        copies += tape_copies(want, b, tapes, blocks, index, built)
+        copies += tape_copies(want, b, views, index, built)
         if b in machine: sites += residual_sites(want, built, b)
     crc = zlib.crc32(start_snapshot(header, banks))
-    table = tape_table(header, crc, copies, sites)
+    mapped = [(c, x[5]) for c, x in enumerate(copies) if x[5]]
+    table = tape_table(header, crc, [x[:5] for x in copies], sites, mapped)
     held = sum(len(d) for _, _, d in sites)
-    return table, dict(copies=len(copies), sites=len(sites), residual=held, table=len(table),
-                       from_tape=sum(c[2] for c in copies if c[3] in machine), blocks=sum(len(x) for x in blocks),
+    return table, dict(copies=len(copies), sites=len(sites), residual=held, table=len(table), maps=len(mapped),
+                       mapped=sum(copies[c][2] for c, _ in mapped),
+                       from_tape=sum(c[2] for c in copies if c[3] in machine), blocks=sum(len(v[2]) for v in views if v[1] is None),
                        from_files=[sum(c[2] for c in copies if c[0] >> FILE_SHIFT == fi) for fi in range(len(files))])
 
 # ---------------------------------------------------------------- trainers
@@ -662,16 +859,42 @@ def import_pok(f, game_path, pok_text, publisher=None, skipped=None, only=None, 
         out.append([t, body])
     return seal(f[:CHECK_AT], out, st)
 
-def original_with_pokes(f, game, chosen, path=None):
+def stock_graphics(f):
+    """Opt-in verified Next build behind the main line's OFF state."""
+    name = 'Original graphics'
+    if (inf1_value(f, 'stock_graphics') != name.encode() or big_sets(f)
+            or toggles_of(f) or rules_of(f)):
+        return None
+    names = colour_sets(f)
+    return name if names and names[-1] == name else None
+
+
+def original_with_pokes(f, game, chosen, path=None, checked=False, ram_top=None, language=None):
     """The player's game with the chosen trainers applied; what the loader writes with the clash fix off. With no trainer it
-    is the game file itself, unchecked, as the format says. With one, the game must unlock the patch, and a .z80 becomes
-    version 2 or 3 with its pages stored whole, under its own header (a version 1 file becomes version 2, 48K; pages other
-    than the RAM banks are not kept), and a .sna keeps its layout. A tape, trainer or not, must unlock the patch, and
-    becomes the start state's .z80, as its TAP1 has it."""
-    if not chosen and not isinstance(game, FileSet) and not any(is_tape(t) and matches(t, game) for t in targets(f)): return game
+    is the game file itself, unchecked, as the format says, if it has a target's length: a file of no target's length is
+    refused as a loader refuses it (with REJ1's message for a dump known not to work), never handed back. With checked,
+    as for a file named on the command line or found under another name, it must unlock the patch even then. With a
+    trainer, the game must unlock the patch, and a .z80 becomes version 2 or 3 with its pages stored whole, under its own
+    header (a version 1 file becomes version 2, 48K; pages other than the RAM banks are not kept), and a .sna keeps its
+    layout. A tape, trainer or not, must unlock the patch, and becomes the start state's .z80, as its TAP1 has it, or,
+    when the table makes banks above 7 for a 128K start that leaves the stub's tail a place (plain_room), the plain .nex
+    of its start and those banks; a 48K start, or one with no place for the tail, keeps the .z80.
+    ram_top: as apply's, for the plain .nex: one listing a bank above it is refused."""
+    stock = stock_graphics(f)
+    if stock:
+        return apply_enter(f, game, chosen=chosen, colours=stock, language=language, ram_top=NEXT_2MB if ram_top is None else ram_top)
+    if language:
+        raise Wrong('this patch does not offer languages with original graphics')
+    ts = targets(f)
+    if (not chosen and not checked and not isinstance(game, FileSet) and any(matches(t, game) for t in ts)
+            and not any(is_tape(t) and matches(t, game) for t in ts)): return game
     opened = check_key(f, game); kind = opened.target['kind'] & ~KIND_SET
     if kind in TAPE_KINDS:
         snap = game_snapshot(opened, game)
+        if snap.is128 and any(b > 7 for b in snap.banks) and plain_room(snap.header, snap.banks, chosen_pokes(f, chosen)):
+            out = plain_nex(snap.header, snap.banks, chosen_pokes(f, chosen), dict(opened[1])[b'OPT1'][2])
+            if ram_top is not None and max(b for b in range(112) if out[18 + b]) > ram_top: raise Wrong('this patch needs a 2MB Next')
+            return out
         return start_snapshot(snap.header, snap.banks, chosen_pokes(f, chosen))
     if not chosen: return game
     snap = snapshot_of(game, kind)
@@ -752,7 +975,7 @@ def target_block(index, kind, game, nonce, master, fields):
     if len({n.lower() for n in names}) != len(names): raise Wrong('two files of a set have one name')
     lines = dict(file=names[0])
     for k, n in enumerate(names[1:], 2): lines['file_%d' % k] = n
-    lines.update(title=fields.get('title'), zxdb_entry=fields.get('zxdb_entry'), md5=hashlib.md5(files[0][0]).hexdigest())
+    lines.update(title=fields.get('title'), zxdb_entry=fields.get('zxdb_entry'), source=fields.get('source'), md5=hashlib.md5(files[0][0]).hexdigest())
     for k, (x, _) in enumerate(files[1:], 2): lines['md5_%d' % k] = hashlib.md5(x).hexdigest()
     body = text(lines)
     found = parse_target_text(body, len(files))
@@ -816,9 +1039,16 @@ def proof_text(proof):
         if k not in PROOF_KEYS and not re.match(r'toggle_[0-9]{1,3}\Z', k): raise ValueError('%s is not a PRF1 key' % k)
     return text(proof or {})
 
+def writer_order(bl):
+    """The blocks as a writer puts them (spec, "File layout"): every block but BNK1 first, in their own order, then the BNK1
+    blocks in theirs, so that a loader's walks for its menu's blocks, which stop at what they want, never step over the
+    banks. A reader takes any order. Since 26.12.05; until then a tool that added a block put it at the end."""
+    return [x for x in bl if x[0] != b'BNK1'] + [x for x in bl if x[0] == b'BNK1']
+
 def seal(head, bl, st):
-    """The file from its header's first 22 bytes and its blocks, with the check value worked out."""
-    f = bytes(head) + bytes(CHECK_SIZE) + b''.join(block(t, d) for t, d in bl)
+    """The file from its header's first 22 bytes and its blocks, in the writer's order (writer_order), with the check
+    value worked out."""
+    f = bytes(head) + bytes(CHECK_SIZE) + b''.join(block(t, d) for t, d in writer_order(bl))
     return f[:CHECK_AT] + check_value(f, st) + f[HEADER:]
 
 def language_info(game_language=None, codes=(), text_by=None, sets=()):
@@ -843,14 +1073,15 @@ def language_info(game_language=None, codes=(), text_by=None, sets=()):
 
 def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colours=None, trainer_blocks=(), master=None, more_dumps=(), languages=None, highest_bank=None,
          toggles=None, rules=None,
-         start=None, tape_banks=(), residual_max=None, tape_summary=None, set_top=None):
+         start=None, tape_banks=(), residual_max=None, tape_summary=None, set_top=None, tape_maps=None, rejects=()):
     """A patch from a game file (.z80, .sna, .tap or .tzx) and the .nex built from it. colours and languages: {name: path of
     the .nex with it, or (path, choice)}. more_dumps: (path, target fields) of others accepted. Before anything is returned,
     every dump named must rebuild exactly that .nex.
     A tape needs start, the .z80 of the state the build starts from, and may name tape_banks: banks the .nex lists beyond
     the game's own that hold blocks of the tape, such as a multiload's, taken from the tape wherever they match it. Refused
     if more than residual_max bytes (RESIDUAL_MAX by default) of the start state are not on the tape. tape_summary, a dict,
-    gets what the tape table holds.
+    gets what the tape table holds. rejects: [(path or bytes, kind, message)], dumps known not to work, for REJ1. tape_maps, {block field: steps}: blocks a tape's loader decodes byte by byte, as
+    find_tape_maps finds them; a table that uses one sets OPT1's byte-map flag.
     rules: OPR1's, as set_rules takes them; None for no block. With rules, options the rules never let be on together may
     change the same bytes, and every combination they allow is built and checked.
     A colour or language .nex that lists banks the build does not becomes a SET3: an option with a memory need and those
@@ -867,15 +1098,15 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
         with open(start, 'rb') as g: first = g.read()
         for b in tape_banks:
             if b not in want: raise Wrong('tape bank %d is not a bank the .nex lists' % b)
-        tape, made_tape = make_tape_table(game, game_kind, first, {b: want[b] for b in tape_banks})
+        tape, made_tape = make_tape_table(game, game_kind, first, {b: want[b] for b in tape_banks}, tape_maps)
         limit = RESIDUAL_MAX if residual_max is None else residual_max
         if made_tape['residual'] > limit:
             raise Wrong('%d bytes of the start state are not on the tape, more than %d: is the tape encrypted or packed?' % (made_tape['residual'], limit))
         if len(tape) > TAPE_TABLE_MAX: raise Wrong('the tape table is %d bytes, more than a loader holds, %d' % (len(tape), TAPE_TABLE_MAX))
         if tape_summary is not None: tape_summary.update(made_tape)
         have = TapeSnapshot(game, game_kind, tape).banks
-    elif start is not None or tape_banks:
-        raise Wrong('--start and --tape-bank are for a tape target')
+    elif start is not None or tape_banks or tape_maps:
+        raise Wrong('--start, --tape-bank and --tape-map are for a tape target')
     else:
         have = snapshot_banks(z80)
     sites = bytearray(); count = 0; whole = []
@@ -898,11 +1129,21 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
     table = st.block(b'SIT1')(zx0(struct.pack('<H', count) + bytes(sites))) if count else b''
     info = dict(info); info.setdefault('credit', CREDIT)
     info = {**{k: info[k] for k in MENU_KEYS if k in info}, **{k: v for k, v in info.items() if k not in MENU_KEYS}}   # what the menu shows, first
+    if info.get('stock_graphics'):
+        stock = info['stock_graphics']
+        if stock != 'Original graphics' or not colours or list(colours)[-1] != stock:
+            raise Wrong('stock_graphics requires Original graphics as the last colour set')
+        if not fix_label_seen(text(info), stock, b'stock_graphics'):
+            raise Wrong('stock_graphics must fit in the menu metadata window')
     if info.get('fix_label') not in (None, ''): check_fix_label(info['fix_label'])
     if info.get('colours_label') not in (None, ''): check_fix_label(info['colours_label'], 'colours label', COLOURS_LABEL_MAX)
+    if info.get('colours_on') not in (None, ''):
+        check_fix_label(info['colours_on'], 'colours on', COLOURS_LABEL_MAX)
+        if len(colours or {}) != 1: raise Wrong('colours_on is for a patch whose colours line offers one colour set, not a SET3')
     if info.get('version') not in (None, ''): check_version(info['version'])
     if not fix_label_seen(text(info), info.get('fix_label')): raise Wrong('fix_label must end within the first %d bytes of INF1' % TEXT_READ)
     if not fix_label_seen(text(info), info.get('colours_label'), b'colours_label'): raise Wrong('colours_label must end within the first %d bytes of INF1' % TEXT_READ)
+    if not fix_label_seen(text(info), info.get('colours_on'), b'colours_on'): raise Wrong('colours_on must end within the first %d bytes of INF1' % TEXT_READ)
     if not fix_label_seen(text(info), info.get('version'), b'version'): raise Wrong('version must end within the first %d bytes of INF1' % TEXT_READ)
     if info.get('game_language_name') not in (None, ''): check_language_name(info['game_language_name'])
     if not fix_label_seen(text(info), info.get('game_language_name'), b'game_language_name'): raise Wrong('game_language_name must end within the first %d bytes of INF1' % TEXT_READ)
@@ -991,6 +1232,8 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
                 + set_use(st, stream_index, BIG_TABLE_INDEX)(struct.pack('<%dI' % len(crcs), *crcs)) + frames)
         bl.append([BIG_TAG, body]); sizes.append(dict(name=name, decoded=plain_size, largest=held, stored=len(frames), banks=len({r[0] for r in ranges}),
                                                       top=top, added=added))
+    if info.get('stock_graphics') and (big_pending or toggles or rules):
+        raise Wrong('the stock graphics profile takes ordinary colour and language sets and trainers')
     for i, one in enumerate(made):
         for other in made[i + 1:]:
             if rules is None and (one[0] != other[0] or one[0] in TOGGLE_KINDS):     # toggles go with everything, even each other; with rules, set_rules checks
@@ -1012,6 +1255,7 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
         part = screen[k:k + SCREEN_CHUNK]; index = k // SCREEN_CHUNK; plain = part.rstrip(b'\0')
         bl.append([b'SCR1', struct.pack('<BH', index, len(plain)) + (st.block(b'SCR1', index)(zx0(plain)) if plain else b'')])
     wanted, flags = options_for([game_kind | (KIND_SET if isinstance(game, FileSet) else 0)], bool(screen))
+    if tape is not None and made_tape['maps']: flags |= OPT_TAPE_MAPS
     if level is not None: wanted = level
     least = lowest_memory(out)
     if highest_bank is None: highest_bank = least
@@ -1019,13 +1263,18 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
     bl.insert(0, [b'OPT1', bytes((wanted, flags, highest_bank))])
     f = seal(MAGIC + bytes((1, 0)) + nonce, bl, st)
     if apply(f, game=game) != out: raise Wrong('the patch does not rebuild the build it was made from')
+    if tape is not None and tape_banks:      # the clash fix off's plain .nex: Wrong if it cannot be made, its tail's place too
+        opened = check_key(f, game); snap = game_snapshot(opened, game)
+        if snap.is128: plain_nex(snap.header, snap.banks, (), dict(opened[1])[b'OPT1'][2])
     for stream_index, kind, choice, name, painted, added in big_pending:
         if apply(f, game=game, **{'colours' if kind == KIND_COLOURS else 'language': name}) != painted:
             raise Wrong('the patch does not rebuild the build with %s' % name)
     for path, fields in more_dumps:
-        if isinstance(path, (list, tuple)): f = add_target(f, game, FileSet([read_file(x) for x in path], [kind_of_name(x) for x in path]), kind_of_name(path[0]), fields)
-        else: f = add_target(f, game, read_file(path), kind_of_name(path), fields)
+        fields = dict(fields); maps = fields.pop('tape_maps', None)
+        if isinstance(path, (list, tuple)): f = add_target(f, game, FileSet([read_file(x) for x in path], [kind_of_name(x) for x in path]), kind_of_name(path[0]), fields, tape_maps=maps)
+        else: f = add_target(f, game, read_file(path), kind_of_name(path), fields, tape_maps=maps)
     if rules is not None: f = set_rules(f, game, rules)
+    if rejects: f = set_rejects(f, game, [(read_file(p_) if isinstance(p_, str) else p_, k_, t_) for p_, k_, t_ in rejects])
     return f, dict(sites=count, site_bytes=len(sites), whole=[b for b, _ in whole], whole_bytes=sum(len(d) for _, d in whole), sets=sizes)
 
 def lowest_memory(nex):
@@ -1048,12 +1297,13 @@ def options_for(kinds, screen=False):
     flags = (0 if snaps else OPT_TAPE) | (OPT_TAPE_SET if all(k & KIND_SET for k in kinds) else 0)
     return (3 if snaps and KIND_Z80 not in snaps else 2 if screen else 1), flags
 
-def add_target(f, known_game, new_game, kind, fields, residual_max=None):
+def add_target(f, known_game, new_game, kind, fields, residual_max=None, tape_maps=None):
     """The patch accepting one more dump. known_game unlocks it. Refused unless the new dump rebuilds the same .nex, byte
     for byte; only the banks matter, as the .nex carries its own start-up state.
     A tape joins the TAP1 of a tape it rebuilds the same banks with, which changes only that block's clear head. Otherwise
     it gets a TAP1 of its own, under the next stream index, made from the known dump's banks and start state: its extra
-    banks must be wholly on the new tape."""
+    banks must be wholly on the new tape. tape_maps: the new tape's byte maps, as make takes them; a table that uses one
+    sets OPT1's byte-map flag, which stays set."""
     opened = check_key(f, known_game); st, bl = opened[:2]
     have = targets(f)
     if len(have) >= TARGETS_MAX: raise Wrong('a patch can accept at most %d dumps' % TARGETS_MAX)
@@ -1086,10 +1336,15 @@ def add_target(f, known_game, new_game, kind, fields, residual_max=None):
     for i, (t, d) in enumerate(bl):
         out.append([t, d])
         if i == last: out.append([b'TGT1', entry])
-    if kind in TAPE_KINDS: out = add_tape_table(out, st, opened, known_game, new_game, kind, len(have), residual_max)
+    mapped = False
+    if kind in TAPE_KINDS: out, mapped = add_tape_table(out, st, opened, known_game, new_game, kind, len(have), residual_max, tape_maps)
+    elif tape_maps: raise Wrong('tape maps are for a tape target')
     kinds = [t['kind'] for t in have] + [kind | (KIND_SET if isinstance(new_game, FileSet) else 0)]
     for e in out:
-        if e[0] == b'OPT1': e[1] = bytes(options_for(kinds, any(t == b'SCR1' for t, _ in bl))) + e[1][2:3]
+        if e[0] == b'OPT1':
+            level, flags = options_for(kinds, any(t == b'SCR1' for t, _ in bl))
+            # the targets decide the tape flags; the byte-map and rules flags are the tables' and OPR1's, and stay
+            e[1] = bytes((level, flags | (e[1][1] & (OPT_TAPE_MAPS | OPT_RULES)) | (OPT_TAPE_MAPS if mapped else 0))) + e[1][2:3]
     made = seal(f[:CHECK_AT], out, st)
     check_structure(blocks(made)[1])
     try:
@@ -1099,8 +1354,9 @@ def add_target(f, known_game, new_game, kind, fields, residual_max=None):
     if not same: raise Wrong('that dump does not rebuild the same banks')
     return made
 
-def add_tape_table(out, st, opened, known_game, new_game, kind, index, residual_max=None):
-    """The blocks with tape target index given a TAP1: a place in one that rebuilds the known dump's banks, or a new one."""
+def add_tape_table(out, st, opened, known_game, new_game, kind, index, residual_max=None, maps=None):
+    """(the blocks, whether a table it made has byte maps), with tape target index given a TAP1: a place in one that
+    rebuilds the known dump's banks, or a new one."""
     known = game_snapshot(opened, known_game)
     for n, (t, d) in enumerate(out):
         if t != TAPE_TAG: continue
@@ -1111,13 +1367,13 @@ def add_tape_table(out, st, opened, known_game, new_game, kind, index, residual_
             fits = False
         if fits:
             out[n] = [t, bytes((e['stream'], len(e['targets']) + 1)) + bytes(e['targets'] + [index]) + e['data']]
-            return out
+            return out, False
     if isinstance(known, TapeSnapshot): header = known.header
     elif opened.target['kind'] == KIND_Z80: header = start_header(known_game)
     else: raise Wrong('a tape can only join a patch through a .z80 or a tape it already accepts')
     machine = machine_banks(header[34] == 3)
     table, made = build_tape_table(new_game, kind, header, {b: known.banks[b] for b in machine},
-                                   {b: known.banks[b] for b in getattr(known, 'extra', ())})
+                                   {b: known.banks[b] for b in getattr(known, 'extra', ())}, maps)
     if made['residual'] > (RESIDUAL_MAX if residual_max is None else residual_max):
         raise Wrong('%d bytes of the start state are not on that tape' % made['residual'])
     if len(table) > TAPE_TABLE_MAX or TapeSnapshot(new_game, kind, table).banks != known.banks:
@@ -1127,7 +1383,7 @@ def add_tape_table(out, st, opened, known_game, new_game, kind, index, residual_
     if stream > 255: raise Wrong('a patch can have at most 256 tape tables')
     at = max(n for n, (t, _) in enumerate(out) if t in (TAPE_TAG, b'SIT1')) + 1
     out.insert(at, [TAPE_TAG, bytes((stream, 1, index)) + st.block(TAPE_TAG, stream)(zx0(table))])
-    return out
+    return out, made['maps'] > 0
 
 def parse_tap1(d):
     """The clear part of a TAP1 block, or Wrong: its stream index, the tape targets it serves, and its stream."""
@@ -1207,9 +1463,10 @@ def spans(offsets):
         else: out.append([o, o + 1])
     return [tuple(r) for r in out]
 
-def read_set(st, e):
+def read_set(st, e, streams=None):
     """(the CRC of the file with this set alone, [(bank, chunk)]) of a parsed SET2 block, or Wrong: its CRC, then chunks of
-    1 byte bank, 2 bytes stream length and the stream, in rising .nex order, each with a good stream and shape."""
+    1 byte bank, 2 bytes stream length and the stream, in rising .nex order, each with a good stream and shape. streams: a
+    dict given gets each chunk's stream, decrypted, by bank."""
     d = e['data']
     if len(d) < SET_CRC: raise Wrong('a set is damaged')
     crc = struct.unpack('<I', set_use(st, e['stream'], SET_CRC_INDEX)(d[:SET_CRC]))[0]
@@ -1224,7 +1481,9 @@ def read_set(st, e):
         b, n = struct.unpack_from('<BH', d, i); i += SET_CHUNK_HEAD
         if b >= 112 or ORDER.index(b) <= last or i + n > len(d): raise Wrong('a set is out of order, or out of range')
         last = ORDER.index(b)
-        chunk = unzx0(set_use(st, e['stream'], b)(d[i:i + n]), SET_CHUNK_MAX); i += n
+        stream = set_use(st, e['stream'], b)(d[i:i + n]); i += n
+        if streams is not None: streams[b] = stream
+        chunk = unzx0(stream, SET_CHUNK_MAX)
         check_chunk(chunk)
         out.append((b, chunk))
     return crc, out
@@ -1516,6 +1775,8 @@ def check_structure(bl):
     if tapes and not snaps and not opt[1] & OPT_TAPE: raise Wrong('a patch with only tape targets must say so in its options block')
     if kinds and not singles and not opt[1] & OPT_TAPE_SET: raise Wrong('a patch with only sets of tape files must say so in its options block')
     if tags.count(RULES_TAG) > 1: raise Wrong('the option rules block is repeated')
+    if tags.count(REJECT_TAG) > 1: raise Wrong('the known-dumps block is repeated')
+    if REJECT_TAG in tags: parse_rejects(d[REJECT_TAG])
     if RULES_TAG in tags: parse_rules(d[RULES_TAG])
     elif opt[1] & OPT_RULES: raise Wrong('the options block asks for option rules the patch does not have')
     plain = {parse_set(x)['stream'] for t, x in bl if t == SET_TAG}
@@ -1551,6 +1812,8 @@ def check_key(f, game):
             found, master = e, plain[8:]
             break
     if found is None:
+        why = reject_for(f, game)
+        if why: raise Wrong('this dump is known not to work: %s' % why)
         if isinstance(game, FileSet): raise Wrong('these are not the files this patch was made for')
         for t, d in bl:
             if t == b'TGT1':
@@ -1590,14 +1853,16 @@ def extended_header(header, e):
     if any(b > NEXT_1MB for b in e['added']): h[8] = 1
     return h
 
-def apply(f, z80=None, game=None, banks=None, colours=None, chosen=None, language=None, toggles=(), ram_top=None, carrier=False):
+def apply(f, z80=None, game=None, banks=None, colours=None, chosen=None, language=None, toggles=(), ram_top=None, carrier=False, info=None):
     """The .nex, from the patch and the player's snapshot; raises Wrong otherwise.
     Nothing is decompressed or written until the key and the keyed check pass, which is
     what keeps a damaged file away from a decompressor with no bounds checks.
     colours, language: a set of each kind, by name, a SET3 option among them. chosen: trainers to apply, by number from 1
     or by name, after the output's checksum. ram_top: the highest 16K bank of the machine it is for (NEXT_1MB, NEXT_2MB),
     or None not to check: an option that needs more is refused. carrier: with nothing chosen, the file a menu .nex starts
-    from when it carries the SET3 option: its banks added and its chunks for them applied, and nothing else."""
+    from when it carries the SET3 option: its banks added and its chunks for them applied, and nothing else. info: a dict
+    given gets what apply_packed needs: each BNK1 bank's decrypted stream, the banks a chosen set or trainer changes,
+    the highest bank the build needs, and the chosen sets, each with its chunks' streams."""
     if game is None:
         with open(z80, 'rb') as g: game = g.read()
     opened = check_key(f, game); st, bl, crc, size = opened[:4]
@@ -1607,7 +1872,7 @@ def apply(f, z80=None, game=None, banks=None, colours=None, chosen=None, languag
     if ram_top is not None and dict(bl)[b'OPT1'][2] > ram_top: raise Wrong('this patch needs a 2MB Next')
     d = dict(bl)[b'SIT1']
     table = unzx0(st.block(b'SIT1')(d), SITE_TABLE_MAX) if d else b''
-    whole = {}
+    whole = {}; streams = {}
     for tag, d in bl:
         if tag == b'BNK1':
             if len(d) < 3: raise Wrong('a bank block is too short')
@@ -1615,7 +1880,8 @@ def apply(f, z80=None, game=None, banks=None, colours=None, chosen=None, languag
             if n > BANK or b >= 112 or b in whole: raise Wrong('a bank block is out of range')
             if not header[18 + b]: raise Wrong('a bank block is for a bank the .nex does not list')
             if not n and len(d) != 3: raise Wrong('a bank block is the wrong length')
-            whole[b] = (unzx0(st.block(b'BNK1', b)(d[3:]), n) if n else b'')
+            streams[b] = st.block(b'BNK1', b)(d[3:]) if n else b''
+            whole[b] = (unzx0(streams[b], n) if n else b'')
             if len(whole[b]) != n: raise Wrong('a bank has the wrong length')
     selected = []; picked = []
     for kind, wanted in ((KIND_COLOURS, colours), (KIND_LANGUAGE, language)):
@@ -1623,13 +1889,15 @@ def apply(f, z80=None, game=None, banks=None, colours=None, chosen=None, languag
         found = [e for e in offered(f, kind, big=True) if e['name'] == wanted.encode()]
         if not found: raise Wrong('this patch has no %s set called %s' % (KIND_NAMES_SET[kind], wanted))
         if not fits(f, found[0], ram_top): raise Wrong('%s: %s' % (wanted, NEEDS_HELP))
-        selected.append(read_set(st, found[0])); picked.append(found[0])
+        found[0]['streams'] = {}
+        selected.append(read_set(st, found[0], found[0]['streams'])); picked.append(found[0])
     on = offered(f, KIND_TOGGLE) + offered(f, KIND_TOGGLE_LOGIC)
     on = sorted(on, key=lambda e: [x['stream'] for x in sets(f)].index(e['stream']))[:TOGGLES_MAX]
     for wanted in toggles or ():
         found = [e for e in on if e['name'] == wanted.encode()]
         if not found: raise Wrong('this patch has no toggle called %s' % wanted)
-        selected.append(read_set(st, found[0])); picked.append(found[0])
+        found[0]['streams'] = {}
+        selected.append(read_set(st, found[0], found[0]['streams'])); picked.append(found[0])
     rules = rules_of(f)
     if rules:
         broken = broken_rules(rules, {(e['kind'], e['choice']) for e in picked}, hard_only=True)
@@ -1695,6 +1963,250 @@ def apply(f, z80=None, game=None, banks=None, colours=None, chosen=None, languag
         if b not in offs: raise Wrong('a trainer POKE is in a bank the build does not have')
         if b in written and written[b][o >> 3] & (0x80 >> (o & 7)): raise Wrong('a trainer and a toggle chosen together change the same byte')
         out[offs[b] + o] = v
+    if info is not None:
+        info.update(streams=streams, touched={b for _, chunks in selected for b, _ in chunks} | {b for b, _, _ in chosen_pokes(f, chosen)},
+                    top=option_top(f, big), opened=opened, sets=picked)
+    return bytes(out)
+
+# ---------------------------------------------------------------- a packed .nex
+
+PAK_TAG = b'PAK1'     # optional: for each BNK1 bank its CRC term and its stream's CRC-32, so a reader need not decode it
+PKS_TAG = b'PKS1'     # optional, one for each set with a chunk on a BNK1 bank or a bank it adds: each such chunk's term and its stream's CRC-32
+PAK_STUB = os.path.join(HERE, '..', 'firmware', 'pakstub.bin')   # assembled from firmware/pakstub.asm
+PAK_PARAMS = 10; PAK_LIST_END = 0x1D00; PAK_ROOM = (0x1E00, 0x2000); PAK_TAIL = 0x2000; PAK_ENTRY = 0xC000
+
+def crc_term(data, reg=0):
+    """The CRC-32 register after data, from reg, as a reader runs it before the final inversion."""
+    return zlib.crc32(data, reg ^ 0xFFFFFFFF) ^ 0xFFFFFFFF
+
+def pak_entries(st, bl):
+    """{bank: (its CRC term, its stream's CRC-32)} for each BNK1 block: the term of the whole 16K bank as built (zeros
+    after its data) from a register of 0, and the CRC-32 of its stream decrypted, as a packed .nex holds it."""
+    out = {}
+    for tag, d in bl:
+        if tag != b'BNK1': continue
+        b, n = struct.unpack_from('<BH', d)
+        stream = st.block(b'BNK1', b)(d[3:]) if n else b''
+        out[b] = (crc_term((unzx0(stream, n) if n else b'').ljust(BANK, b'\0')), zlib.crc32(stream))
+    return out
+
+def pak_bytes(entries):
+    return bytes((len(entries),)) + b''.join(struct.pack('<BII', b, *entries[b]) for b in sorted(entries))
+
+def parse_pak(d):
+    """PAK1, decrypted: {bank: (term, stream CRC)}, or Wrong."""
+    if not d or len(d) != 1 + 9 * d[0]: raise Wrong('the packed banks block is damaged')
+    out = {}
+    for i in range(d[0]):
+        b, t, c = struct.unpack_from('<BII', d, 1 + 9 * i)
+        if b >= 112 or b in out: raise Wrong('the packed banks block is damaged')
+        out[b] = (t, c)
+    return out
+
+def pks_blocks(st, bl):
+    """The PKS1 blocks (spec, "PKS1"): for each SET2 block with a chunk on a BNK1 bank, and each SET3 block with a chunk on
+    a bank it adds (since 26.12.04) or on a BNK1 bank (since 26.12.05), in file order, its stream index, then, encrypted,
+    a count and for each such chunk its bank, the term of the bytes it changes (the bank's term with the chunk applied
+    XOR without, a bank a SET3 adds being zeros without), and the CRC-32 of its stream decrypted."""
+    whole = {}
+    for tag, d in bl:
+        if tag != b'BNK1': continue
+        b, n = struct.unpack_from('<BH', d)
+        whole[b] = (unzx0(st.block(b'BNK1', b)(d[3:]), n) if n else b'').ljust(BANK, b'\0')
+    out = []
+    for tag, d in bl:
+        if tag not in (SET_TAG, BIG_TAG): continue
+        e = parse_set(d, tag == BIG_TAG); streams = {}; entries = {}
+        base = {**whole, **{b: bytes(BANK) for b in e['added']}} if e['big'] else whole
+        for b, chunk in read_set(st, e, streams)[1]:
+            if b not in base: continue
+            new = bytearray(base[b])
+            for place, o in enumerate(chunk_offsets(chunk), BITMAP): new[o] = chunk[place]
+            entries[b] = (crc_term(base[b]) ^ crc_term(bytes(new)), zlib.crc32(streams[b]))
+        if entries: out.append(bytes((e['stream'],)) + st.block(PKS_TAG, e['stream'])(pak_bytes(entries)))
+    return out
+
+def pks_of(f, st, wanted):
+    """{set's stream index: {bank: (term, stream CRC)}} for the stream indices wanted, from the first PKS1 block for each,
+    as the dot command reads them: one of another length than 1 + 9n, n at most 112, is taken as none; a bank of 112 or
+    above, or given twice, is damage."""
+    out = {}
+    for tag, d in blocks(f)[1]:
+        if tag != PKS_TAG or not d or d[0] not in wanted or d[0] in out: continue
+        x = st.block(PKS_TAG, d[0])(d[1:])
+        out[d[0]] = parse_pak(x) if x and x[0] <= 112 and len(x) == 1 + 9 * x[0] else {}
+    return out
+
+def with_pak(f, game):
+    """The patch with PAK1 and its PKS1 blocks (spec, "PAK1", "PKS1"), worked out from its BNK1 and SET2 blocks: the
+    same nonce, key and other blocks, a new check value. Any it had are replaced, so it writes the same bytes again. Its
+    builds are unchanged, byte for byte."""
+    st, bl = check_key(f, game)[:2]
+    out = [[t, d] for t, d in bl if t not in (PAK_TAG, PKS_TAG)]
+    out.append([PAK_TAG, st.block(PAK_TAG)(pak_bytes(pak_entries(st, bl)))])
+    out += [[PKS_TAG, d] for d in pks_blocks(st, bl)]
+    return seal(f[:CHECK_AT], out, st)
+
+def pak_spare(header, m0):
+    """The banks the packed .nex may keep streams in besides its own (spec, "A packed .nex"), highest first: those from 8
+    below the highest the build lists that it does not list, but M0 and the two lowest others (a chunk's pages may be
+    there, pak_chunks)."""
+    holes = [b for b in range(8, 112) if not header[18 + b] and b != m0]
+    top = max(b for b in range(112) if header[18 + b])
+    return sorted((b for b in holes[2:] if b < top), reverse=True)
+
+def pak_layout(packable, lengths, tail_end, spare=(), selfish=()):
+    """Where each packed bank's stream lies: ({bank: (region, offset)}, [banks that must be written whole]). The streams
+    are placed from the highest bank down, each whole and right-aligned in what is left of the first region opened that
+    has the room (since 26.12.04; before, only the last one opened). The regions are opened in this order, as they are
+    needed: M0's second page (region None, room up to tail_end, open from the start), the spare banks (pak_spare, which no stream is decoded
+    into, so any bank's stream may be there), then the packable banks from the top, 16K each, which must be above the
+    stream's own bank: when the next would be that bank or below, the bank is written whole, and that region is not
+    opened. But a bank of selfish, one with no BNK1 stream (since 26.12.04), whose stream (its chunk's) no region opened
+    has the room for, and that is at most 16K, is opened as a region itself and holds it: the stub decodes a bank's chunk
+    before the bank. That region is not opened again in its turn."""
+    order = sorted(packable, reverse=True)
+    seq = [None] + list(spare) + order
+    room = {None: tail_end}; opened = [None]; nxt = 1; placed = {}; raw = []; own = set()   # M0's page open from the start
+    for b in order:
+        n = lengths[b]
+        if not n: continue
+        r = next((r for r in opened if room[r] >= n), 'none')
+        if r == 'none' and b in selfish and n <= BANK:
+            r = b; own.add(b); opened.append(b); room[b] = BANK
+        while r == 'none':
+            while nxt < len(seq) and (seq[nxt] in raw or seq[nxt] in own): nxt += 1
+            if nxt == len(seq) or (seq[nxt] is not None and seq[nxt] not in spare and seq[nxt] <= b):
+                raw.append(b); break
+            r = seq[nxt]; nxt += 1
+            opened.append(r); room[r] = tail_end if r is None else BANK
+            if room[r] < n: r = 'none'
+        else:
+            room[r] -= n; placed[b] = (r, room[r])
+    return placed, raw
+
+def pak_m0(header, m0, ram_top, shadow):
+    """M0, the bank of the packed .nex's stub: m0, the bank after the most the game needs, if the Next has it; otherwise
+    the lowest from 8 the build does not list, after the entry bank in .nex order when the shadow is used (its bytes are
+    the entry bank's, and M0 is written in its own place); None for none (spec, "A packed .nex")."""
+    top = NEXT_2MB if ram_top is None else ram_top
+    if m0 <= top: return m0
+    for b in range(8, top + 1):
+        if not header[18 + b] and (not shadow or header[139] < 8 or b > header[139]): return b
+    return None
+
+def pak_refusal(header, m0, sp, pc):
+    """Why a build is not packed, or None: then the bare .nex is written."""
+    why = menu_refusal(header, m0)
+    if why: return why
+    if pc < PAK_ENTRY: return 'its start address is not in its entry bank'
+    return None
+
+def apply_enter(f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=NEXT_2MB):
+    """What the dot command writes on ENTER with the clash fix on, on a Next whose highest 16K bank is ram_top, with an
+    8K page to spare: the packed .nex when the build can be packed, otherwise the bare .nex."""
+    return apply_packed(f, game, chosen, colours, language, toggles, ram_top) or \
+        apply(f, game=game, colours=colours, chosen=chosen, language=language, toggles=toggles, ram_top=ram_top)
+
+def pak_trainer_banks(f, ram_top):
+    """The banks any trainer the menu offers changes, chosen or not: a packed .nex writes them whole, so that a build kept
+    by the dot command's cache can take any of them later."""
+    shown = sum(1 for line in menu_lines(f, NEXT_2MB if ram_top is None else ram_top) if line[0] == 0)
+    return {b for b, _, _ in chosen_pokes(f, list(range(1, shown + 1)))}
+
+def pak_chunks(f, st, info, header, m0, ram_top, pokes, shadow_high=False):
+    """({bank: its chunk's stream} for each bank the stub can apply a chosen set's chunk to, the three 8K pages it decodes
+    a chunk into), or ({}, ()): one chunk on the bank, with a PKS1 entry for it, of any chosen set on a BNK1 bank (a
+    SET3's since 26.12.05) or (since 26.12.04) of the SET3 on a bank it adds; not a bank a trainer changes (pokes), nor
+    the entry bank. The pages: S1 and S2, the two lowest banks from 8 up that the build does not list, besides M0, on this
+    Next, give 2 x S1, 2 x S1 + 1 and 2 x S2; or (since 26.12.05) with S1 alone, 2 x S1, 2 x S1 + 1 and M0's second page,
+    2 x M0 + 1, unless the shadow is in that page (shadow_high), as the stub would decode over it."""
+    pks = pks_of(f, st, {e['stream'] for e in info['sets']})
+    count = {}
+    for e in info['sets']:
+        for b in e['streams']: count[b] = count.get(b, 0) + 1
+    out = {b: s for e in info['sets'] for b, s in e['streams'].items()
+           if count[b] == 1 and b in pks.get(e['stream'], {}) and b not in pokes and b != header[139]
+           and (b in info['streams'] or (e.get('big') and b in e['added']))}
+    top = NEXT_2MB if ram_top is None else ram_top
+    scratch = [b for b in range(8, top + 1) if not header[18 + b] and b != m0][:2]
+    if out and len(scratch) == 2: return out, (2 * scratch[0], 2 * scratch[0] + 1, 2 * scratch[1])
+    if out and scratch and not shadow_high: return out, (2 * scratch[0], 2 * scratch[0] + 1, 2 * m0 + 1)
+    return {}, ()
+
+def apply_packed(f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=None, bare=None):
+    """The packed .nex (spec, "A packed .nex") for these choices, or None when the build is not packed and the bare .nex
+    is the one. The bare .nex with each BNK1 bank no trainer the menu offers changes (pak_trainer_banks) left out, and no
+    chosen set either unless it is one the stub applies (pak_chunks), its stream lying instead, decrypted, in a bank
+    above it or in M0 (pak_m0), followed by its chunk's stream, whose stub decodes them before it starts the build. So
+    too each bank a chosen SET3 adds whose chunk the stub applies, with no stream of its own; such a bank, or a BNK1 bank
+    with no stream, may hold its chunk's stream itself (pak_layout)."""
+    info = {}
+    full = apply(f, game=game, colours=colours, chosen=chosen, language=language, toggles=toggles, ram_top=ram_top, info=info)
+    if bare is not None and bare != full: raise Wrong('not the bare .nex for these choices')
+    header = bytearray(full[:512])
+    sp, pc = struct.unpack_from('<HH', header, 12)
+    m0 = pak_m0(header, info['top'] + 1, ram_top, ((sp - STUB_SHADOW) & 0xFFFF) >= 0xC000)
+    if m0 is None or pak_refusal(header, m0, sp, pc): return None
+    streams = info['streams']
+    pokes = pak_trainer_banks(f, ram_top)
+    lo = ((sp - STUB_SHADOW) & 0xFFFF) - 0xC000; shadow = lo >= 0
+    hi = lo + STUB_SHADOW
+    chunks, pages = pak_chunks(f, info['opened'][0], info, header, m0, ram_top, pokes, shadow and lo >= PAK_TAIL)
+    packable = sorted(b for b in set(streams) | set(chunks) if (b not in info['touched'] or b in chunks) and b not in pokes and b != header[139])   # the entry bank whole
+    tail_end = BANK - PAK_TAIL
+    if shadow and lo >= PAK_TAIL: tail_end = min(tail_end, lo - PAK_TAIL)
+    if pages and pages[2] == 2 * m0 + 1: tail_end = 0       # M0's second page a chunk's (since 26.12.05): no streams there
+    pieces = {b: streams.get(b, b'') + chunks.get(b, b'') for b in packable}
+    spare = pak_spare(header, m0)
+    placed, raw = pak_layout(packable, {b: len(pieces[b]) for b in packable}, tail_end, spare, {b for b in packable if not streams.get(b)})
+    packed = [b for b in packable if b not in raw]
+    if not any(b in chunks for b in packed): pages = ()
+    regions = {reg for reg, _ in placed.values() if reg is not None}
+    left_out = [b for b in packed if b not in regions]
+    if len(left_out) <= len(regions & set(spare)): return None
+    stub = bytearray(open(PAK_STUB, 'rb').read())
+    listing = bytearray((len(packed),))
+    for b in packed:
+        if b in placed:
+            reg, at = placed[b]; n = len(streams.get(b, b''))
+            listing += struct.pack('<BBHH', b, 2 * m0 + 1 if reg is None else 2 * reg, at if n else 0xFFFF, at + n if b in chunks else 0xFFFF)
+        else:
+            listing += struct.pack('<BBHH', b, 0, 0xFFFF, 0xFFFF)
+    end = len(stub) + len(listing)
+    if end > PAK_LIST_END: return None
+    free = ((end, PAK_LIST_END), PAK_ROOM)
+    jump = pc - PAK_ENTRY
+    if jump and not any(a <= jump and jump + 3 <= z for a, z in free): return None
+    if shadow and lo < PAK_TAIL and (not any(a <= lo and hi <= z for a, z in free) or (jump and jump < hi and lo < jump + 3)): return None
+    stub[-PAK_PARAMS:] = struct.pack('<BHHBB3B', 2 * m0, pc, sp, 2 * header[139], int(shadow), *(pages or (0, 0, 0)))
+    m0_bank = bytearray(BANK)
+    m0_bank[:end] = stub + listing
+    if jump: m0_bank[jump:jump + 3] = bytes((0xC3, PAK_ENTRY & 255, PAK_ENTRY >> 8))
+    offs = {}; at = 512 + screen_size(header[10])
+    for b in ORDER:
+        if header[18 + b]: offs[b] = at; at += BANK
+    if shadow:
+        e = offs[header[139]]
+        m0_bank[lo:hi] = full[e + lo:e + hi]
+    for b, (reg, o) in placed.items():
+        if reg is None: m0_bank[PAK_TAIL + o:PAK_TAIL + o + len(pieces[b])] = pieces[b]
+    region_bank = {r_: bytearray(BANK) for r_ in regions}
+    for b, (reg, o) in placed.items():
+        if reg is not None: region_bank[reg][o:o + len(pieces[b])] = pieces[b]
+    out_header = bytearray(header)
+    for b in left_out: out_header[18 + b] = 0
+    for b in regions: out_header[18 + b] = 1
+    out_header[18 + m0] = 1
+    out_header[9] = sum(out_header[18:18 + 112])
+    out_header[139] = m0
+    if max([m0] + [p >> 1 for p in pages]) > 47: out_header[8] = 1
+    out = bytearray(out_header) + full[512:512 + screen_size(header[10])]
+    for b in ORDER:
+        if not out_header[18 + b]: continue
+        if b == m0: out += m0_bank
+        elif b in regions: out += region_bank[b]
+        else: out += full[offs[b]:offs[b] + BANK]
     return bytes(out)
 
 # ---------------------------------------------------------------- the menu, and a .nex that carries it
@@ -1706,6 +2218,67 @@ STUB_RULES = os.path.join(HERE, '..', 'firmware', 'nxcstub2.bin')   # the same, 
 STUB_LANG = os.path.join(HERE, '..', 'firmware', 'nxcstub3.bin')   # with MENU_RULES and MENU_LANG: for a description with DESC_LANG
 STUB_PARAMS = 8; STUB_DESC_END = 0x1D00; STUB_BLOCK = 57; MENU_ENTRY = 0xC000; NO_DATA = 0xFFFFFF
 STUB_SHADOW = 16; SHADOW_ROOM = ((0x1D40, 0x2000), (0x3F80, 0x4000))   # M0's room for .nexload's bytes below a stack in the entry bank
+
+REJECT_TAG = b'REJ1'; REJECTS_MAX = 32; REJECT_TEXT_MAX = 64; REJECT_FIXED = 26   # dumps known not to work, and why
+
+def parse_rejects(d):
+    """REJ1's entries, [(kind, length, CRC-32, MD5 bytes, message)], or Wrong: every rule checked."""
+    if not d or not 1 <= d[0] <= REJECTS_MAX: raise Wrong('the known-dumps block is damaged')
+    out = []; i = 1
+    for _ in range(d[0]):
+        if i + REJECT_FIXED > len(d): raise Wrong('the known-dumps block is damaged')
+        kind, length, crc = struct.unpack_from('<BII', d, i); md5 = d[i + 9:i + 25]; m = d[i + 25]; i += REJECT_FIXED
+        text = d[i:i + m]; i += m
+        if kind not in KIND_NAMES or not 1 <= m <= REJECT_TEXT_MAX or len(text) != m or any(not 32 <= c < 127 for c in text):
+            raise Wrong('the known-dumps block is damaged')
+        out.append((kind, length, crc, md5, text.decode('ascii')))
+    if i != len(d): raise Wrong('the known-dumps block is damaged')
+    return out
+
+def rejects_of(f):
+    """REJ1's entries, [] without one."""
+    d = [x for t, x in blocks(f)[1] if t == REJECT_TAG]
+    return parse_rejects(d[0]) if d else []
+
+def reject_for(f, game, kind=None):
+    """The message REJ1 gives for a game file, or any file of a set: one with an entry's length and, as a reader checks one
+    or the other, its MD5 or CRC-32; None otherwise. kind: the file's, when known."""
+    files = list(game) if isinstance(game, FileSet) else [game]
+    for kind_, length, crc, md5, text in rejects_of(f):
+        for x in files:
+            if len(x) == length and (kind in (None, kind_)) and (hashlib.md5(x).digest() == md5 or zlib.crc32(x) == crc):
+                return text
+    return None
+
+def reject_entry(data, kind, text):
+    """One REJ1 entry for a dump's bytes, or Wrong if the message is not 1 to REJECT_TEXT_MAX printable ASCII characters."""
+    raw = text.encode('ascii', 'replace') if isinstance(text, str) else bytes(text)
+    if not 1 <= len(raw) <= REJECT_TEXT_MAX or not all(32 <= c < 127 for c in raw) or not text.isascii():
+        raise Wrong('a known dump\'s message is 1 to %d printable ASCII characters' % REJECT_TEXT_MAX)
+    if kind not in KIND_NAMES: raise Wrong('a known dump is a .z80, .sna, .tap or .tzx')
+    return struct.pack('<BII', kind, len(data), zlib.crc32(data)) + hashlib.md5(data).digest() + bytes((len(raw),)) + raw
+
+def set_rejects(f, game, dumps):
+    """The patch with REJ1 naming dumps known not to work, [(bytes, kind, message)], after any it has; none at all removes
+    the block. The same nonce and encrypted blocks, with a new check value. A dump a target accepts, or one named twice,
+    is refused: a reader asks REJ1 only when no target takes the file."""
+    st, bl = check_key(f, game)[:2]
+    entries = rejects_of(f)
+    have = {(k, n, md5) for k, n, _, md5, _ in entries}
+    body = b''.join(struct.pack('<BII', k, n, c) + md5 + bytes((len(t),)) + t.encode() for k, n, c, md5, t in entries)
+    for data, kind, text in dumps:
+        key = (kind, len(data), hashlib.md5(data).digest())
+        if key in have: raise Wrong('a known dump is named twice')
+        for t in targets(f):
+            if t['kind'] & ~KIND_SET == kind and t['length'] == len(data) and hashlib.md5(data).hexdigest() in target_md5s(t)[:1]:
+                raise Wrong('a known dump is one this patch accepts')
+        have.add(key); body += reject_entry(data, kind, text)
+    if len(have) > REJECTS_MAX: raise Wrong('a patch can name at most %d known dumps' % REJECTS_MAX)
+    out = [[t, d] for t, d in bl if t != REJECT_TAG]
+    if have:
+        at = max(i for i, (t, _) in enumerate(out) if t == b'TGT1') + 1
+        out.insert(at, [REJECT_TAG, bytes((len(have),)) + body])
+    return seal(f[:CHECK_AT], out, st)
 
 def help_texts(f):
     """HLP1's lines as a reader takes them: from its first HELP_READ bytes, each value's first HELP_MAX characters, anything
@@ -1736,7 +2309,7 @@ def menu_lines(f, ram_top=None):
     fill what the main line, the kinds and the toggles leave of ten, at most TRAINERS_SHOWN. ram_top: a menu .nex for a
     machine whose highest 16K bank that is leaves out a SET3 option that needs more, as a reader before SET3 does; None
     keeps it."""
-    kinds = [(KIND_NAMES_SET[k], colours_label(f) if k == KIND_COLOURS else 'Language', [e for e in offered(f, k, big=True) if fits(f, e, ram_top)])
+    kinds = [(KIND_NAMES_SET[k], (colours_on(f) or colours_label(f)) if k == KIND_COLOURS else 'Language', [e for e in offered(f, k, big=True) if fits(f, e, ram_top)])
              for k in (KIND_COLOURS, KIND_LANGUAGE)]
     kinds = [x for x in kinds if x[2]]
     tg = [e for e in sets(f) if e['kind'] in TOGGLE_KINDS and e['base'] == BASE_SPRITE][:TOGGLES_MAX]
@@ -1751,13 +2324,13 @@ def set_help(f, game, texts):
     """The patch with HLP1 holding texts, {key: text}, each wrapped as wrap_help does; an empty text removes its key, and
     no keys left removes the block. The same nonce and encrypted blocks, with a new check value."""
     st, bl = check_key(f, game)[:2]
-    keys = {k for _, _, k, _ in menu_lines(f)} | {'colours', 'language', 'fix'}
+    keys = {k for _, _, k, _ in menu_lines(f)} | {'colours', 'language', 'fix', 'colours_on'}
     have = dict(help_texts(f))
     for k, v in texts.items():
         if k not in keys: raise Wrong('this patch has no menu line %s' % k)
         if v: have[k] = wrap_help(v)
         else: have.pop(k, None)
-    order = [k for _, _, k, _ in menu_lines(f) if k in have]
+    order = [k for _, _, k_, _ in menu_lines(f) for k in ([k_, 'colours_on'] if k_ == 'colours' else [k_]) if k in have]   # colours_on's after colours'
     body = b''.join(b'%s=%s\n' % (k.encode(), have[k].encode()) for k in order)
     if len(body) > HELP_READ: raise Wrong('the help must end within the first %d bytes of its block' % HELP_READ)
     out = [[t, d] for t, d in bl if t != HELP_TAG]
@@ -1812,7 +2385,8 @@ def menu_description(f, st=None, presets=None, ram_top=None):
     colours = (inf1_value(f, 'colours_by') or b'') if any(k == 2 and key == 'colours' for k, _, key, _ in lines) else b''
     ver = inf1_value(f, 'version') or b''; rules = rules_of(f)
     own = game_language_name(f) if any(k == 2 and key == 'language' for k, _, key, _ in lines) else ''
-    d = bytearray((DESC_FIXED | (DESC_VERSION if ver else 0) | (DESC_RULES if rules is not None else 0) | (DESC_LANG if own else 0),
+    inv = colours_on(f) if any(k == 2 and key == 'colours' for k, _, key, _ in lines) else ''   # its line [ ON] with no set
+    d = bytearray((DESC_FIXED | (DESC_VERSION if ver else 0) | (DESC_RULES if rules is not None else 0) | (DESC_LANG if own or inv else 0),
                    MENU_HOLD if rules is None else NO_CAP, len(lines)))
     for v, n in ((title.upper() if isinstance(title, bytes) else title.encode().upper(), MENU_TITLE), (pub, MENU_ROW), (colours, CREDIT_NAME), (inf1_value(f, 'patch_by') or b'', CREDIT_NAME)):
         d += menu_text(v, n) + b'\0'
@@ -1820,10 +2394,12 @@ def menu_description(f, st=None, presets=None, ram_top=None):
     data = bytearray(); where = []
     for i, (kind, name, key, payload) in enumerate(lines):
         d += bytes((kind, 1 if kind == 1 else (presets or {}).get(i, 0), len(payload) if kind == 2 else 0))
-        d += menu_text(name.encode(), 25) + b'\0' + menu_text(helps.get(key, '').encode(), HELP_MAX) + b'\0'
+        help_ = (inv and key == 'colours' and helps.get('colours_on')) or helps.get(key, '')
+        d += menu_text(name.encode(), 25) + b'\0' + menu_text(help_.encode(), HELP_MAX) + b'\0'
         if kind == 2:
             for e in payload: d += menu_text(e['name'], 25) + b'\0'
-            if own: d += (own.encode() if key == 'language' else b'') + b'\0'   # only with its flag, so a patch without one has the description it had
+            if own or inv:      # only with its flag, so a patch without one has the description it had; 1: colours_on's line
+                d += (own.encode() if key == 'language' else b'\x01' if inv and key == 'colours' else b'') + b'\0'
         if kind == 1 or (st is None and kind != 0): where.append(NO_DATA); continue
         where.append(len(data))
         if kind == 0:
@@ -1934,6 +2510,19 @@ def colours_label(f):
     if not v: return COLOURS_LABEL
     return ''.join(chr(c) if 32 <= c < 127 else '?' for c in v[:COLOURS_LABEL_MAX])
 
+def colours_on(f):
+    """INF1's colours_on as a loader reads it (spec, "INF1"), for a patch whose colours line offers one set: the line's
+    name, the line then reading [ ON] with no set chosen and [OFF] with its set; '' when it is absent, empty or cut off,
+    or the line offers other than one set."""
+    if len(offered(f, KIND_COLOURS, big=True)) != 1: return ''
+    v = inf1_value(f, 'colours_on') or b''
+    return ''.join(chr(c) if 32 <= c < 127 else '?' for c in v[:COLOURS_LABEL_MAX])
+
+def check_colours_on(f):
+    """Wrong unless the patch's colours line offers exactly one set, a SET2, as colours_on needs."""
+    if len(offered(f, KIND_COLOURS, big=True)) != 1 or big_offered(f, KIND_COLOURS):
+        raise Wrong('colours_on is for a patch whose colours line offers one colour set, not a SET3')
+
 def check_language_name(v):
     if not isinstance(v, str) or not 1 <= len(v) <= LANGUAGE_NAME_MAX or not v.isascii() or not v.isprintable():
         raise Wrong("the game's language name is 1 to %d printable ASCII characters, as the Language line shows it: %r" % (LANGUAGE_NAME_MAX, v))
@@ -2012,8 +2601,8 @@ def set_version(f, game, version):
     return seal(f[:CHECK_AT], out, st)
 
 NOTE_MAX = 1024     # INF1's notes, enhanced_N, changes and tested: one line each, for the .nfo
-INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'colours_label', 'version', 'game_language_name', 'build_screen', 'build', 'nex_md5', 'nexclash', 'credit',
-             'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'tested')   # and enhanced_N
+INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'build', 'nex_md5', 'nexclash', 'credit',
+             'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'tested', 'colours_default')   # and enhanced_N
 NOTE_KEYS = ('notes', 'changes', 'tested')
 PACE_TARGETS = {'ORIGINAL': 'original', 'SLOWDOWN REMOVED': 'slowdown removed', 'TURBO': 'turbo'}
 CHANGE_SEP = ' | '; PACE_SEP = '; '
@@ -2059,7 +2648,7 @@ def check_field(key, value):
         return
     if '\n' in value or not value.isascii() or not value.isprintable(): raise Wrong('%s must be one line of printable ASCII' % key)
     if key == 'fix_label': check_fix_label(value)
-    elif key == 'colours_label': check_fix_label(value, 'colours label', COLOURS_LABEL_MAX)
+    elif key in ('colours_label', 'colours_on'): check_fix_label(value, key.replace('_', ' '), COLOURS_LABEL_MAX)
     elif key == 'version': check_version(value)
     elif key == 'build_screen' and value != 'nex' and not (value.isdigit() and len(value) <= 5 and int(value) < 65536): raise Wrong('build_screen is the offset in the game file of a 6912-byte screen, 0 to 65535, or nex (the patch holds a ULA loading screen)')
     elif key == 'game_language_name': check_language_name(value)
@@ -2089,6 +2678,7 @@ def set_field(f, game, key, value):
     would end them past the first TEXT_READ bytes, where a loader would not see them; another field goes after them."""
     block_tag, key = field_place(f, key)
     check_field(key, value)
+    if key == 'colours_on' and value: check_colours_on(f)
     st, bl = check_key(f, game)[:2]
     if key == 'build_screen' and value == 'nex': check_ula_screen(bl)
     new = b'%s=%s\n' % (key.encode(), value.encode()) if value else b''
@@ -2123,11 +2713,26 @@ def text_fields(f, tag):
     return out
 
 def handoff_bas():
-    """The one-line BASIC program browser.cfg merges into the snapshot loader: line 0, IF %x=1 THEN CLS:.nexload
-    nexclash.nex. A browser.cfg line cannot branch by itself: IF ... ELSE and ON both fell through to the menu when
-    tried from a browser line under JNext, so the branch has to be in a program. A +3DOS file, tokenised by hand."""
-    code = b'\xfa%x=1\xcb\xfb:.nexload nexclash.nex\r'
-    program = bytes((0, 0)) + struct.pack('<H', len(code)) + code
+    """The BASIC program browser.cfg's line and the NXC Games item merge into the snapshot loader (whose lines start
+    at 10 and end before 9000). Line 0: IF %x=1 THEN CLS:.nexload nexclash.nex, the loader's .nex. Line 1: IF %x=3 THEN
+    GO TO 9000, the loader's menu left (BACK, C or BREAK) when NXC Games started it (NR $7F), which then ends with no
+    report: 9000 runs NXC Games again on that game (.nxc back), and a game chosen there is merged in and started as the
+    item starts one; none, the program ends (GO TO 9999), and NextZXOS's menu is back. %x=2, the .z80, falls through to
+    the snapshot loader. A browser.cfg line cannot branch by itself: IF ... ELSE and ON both fell through to the menu
+    when tried from a browser line under JNext, so the branch has to be in a program. "%x=0" is a line of its own, as
+    a dot command after it on its line was not run (OverSpec, NextZXOS 26.11). A +3DOS file, tokenised by hand."""
+    def num(n):                                     # a number in a line: its digits, then 14 and the 5-byte form
+        return str(n).encode() + b'\x0e\x00\x00' + struct.pack('<H', n) + b'\x00'
+    IF, THEN, CLS, GO_TO, MERGE, CD = b'\xfa', b'\xcb', b'\xfb', b'\xec', b'\xd5', b'\xa0'
+    lines = [
+        (0, IF + b'%x=1' + THEN + CLS + b':.nexload nexclash.nex'),
+        (1, IF + b'%x=3' + THEN + GO_TO + num(9000)),
+        (9000, b'%x=0'),
+        (9001, b'.nxc back:' + IF + b'%g' + THEN + MERGE + b'"c:/tmp/nxcgame.bas":' + CD + b'd$:.$ nxcload p$:' + CD
+         + b'"c:/tmp":' + GO_TO + num(0)),
+        (9002, GO_TO + num(9999)),
+    ]
+    program = b''.join(struct.pack('>H', n) + struct.pack('<H', len(code) + 1) + code + b'\r' for n, code in lines)
     head = bytearray(128)
     head[0:11] = b'PLUS3DOS\x1a\x01\x00'
     head[11:15] = struct.pack('<I', 128 + len(program))
@@ -2141,6 +2746,25 @@ def refuse_same(output, *inputs):
     for path in inputs:
         if path and os.path.exists(output) and os.path.samefile(output, path):
             raise Wrong('the output %s is one of the inputs' % output)
+
+def reject_args(items):
+    """[(bytes, kind, message)] from DUMP=MESSAGE arguments."""
+    out = []
+    for item in items:
+        path, eq, text = item.partition('=')
+        if not eq: raise Wrong('%s is not DUMP=MESSAGE' % item)
+        kind = kind_of_name(path)
+        out.append((read_file(path), kind, text))
+    return out
+
+def drop_rejects(f, game):
+    """The patch without REJ1."""
+    st, bl = check_key(f, game)[:2]
+    return seal(f[:CHECK_AT], [[t, d] for t, d in bl if t != REJECT_TAG], st)
+
+def print_rejects(f):
+    for kind, length, crc, md5, text in rejects_of(f):
+        print('known not to work: %s, %d bytes, MD5 %s: %s' % (KIND_NAMES[kind], length, md5.hex(), text))
 
 def read_file(path):
     with open(path, 'rb') as g: return g.read()
@@ -2252,7 +2876,7 @@ def run(argv):
         ap = argparse.ArgumentParser(prog='nxc.py help', description="Set the menu's help text for its lines (HLP1).")
         ap.add_argument('patch'); ap.add_argument('game'); ap.add_argument('-o', '--output', required=True)
         ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the game, for a set of tapes; repeatable, in order')
-        ap.add_argument('--line', action='append', default=[], metavar='KEY=TEXT', help='fix, colours, language, trainer_N or toggle_N, then its help, up to two rows of %d; an empty TEXT removes it; repeatable' % MENU_ROW)
+        ap.add_argument('--line', action='append', default=[], metavar='KEY=TEXT', help='fix, colours, colours_on, language, trainer_N or toggle_N, then its help, up to two rows of %d; an empty TEXT removes it; repeatable' % MENU_ROW)
         a = ap.parse_args(argv[1:])
         refuse_same(a.output, a.patch, a.game, *a.also)
         texts = {}
@@ -2264,6 +2888,20 @@ def run(argv):
         with open(a.output, 'wb') as g: g.write(f)
         for k, v in help_texts(f).items(): print('%s: %r' % (k, v))
         return
+    if argv[:1] == ['reject']:
+        ap = argparse.ArgumentParser(prog='nxc.py reject', description="Name dumps known not to work (REJ1), each with a short reason a reader shows instead of its plain refusal.")
+        ap.add_argument('patch'); ap.add_argument('game'); ap.add_argument('-o', '--output', required=True)
+        ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the game, for a set of tapes; repeatable, in order')
+        ap.add_argument('--dump', action='append', default=[], metavar='DUMP=MESSAGE', help='a dump and why it cannot work, up to %d printable ASCII characters; repeatable' % REJECT_TEXT_MAX)
+        ap.add_argument('--clear', action='store_true', help='remove the entries the patch has first')
+        a = ap.parse_args(argv[1:])
+        refuse_same(a.output, a.patch, a.game, *a.also)
+        f = read_file(a.patch); game = game_arg(a.game, a.also)
+        if a.clear: f = drop_rejects(f, game)
+        f = set_rejects(f, game, reject_args(a.dump))
+        with open(a.output, 'wb') as g: g.write(f)
+        print_rejects(f); print('wrote', a.output, len(f), 'bytes')
+        return
     if argv[:1] == ['version']:
         ap = argparse.ArgumentParser(prog='nxc.py version', description="Set the patch's own version, in INF1, shown on the menu's Patch: row as v and it.")
         ap.add_argument('patch'); ap.add_argument('game'); ap.add_argument('version', help="such as 1.0, up to %d characters, without the v; '' removes it" % VERSION_MAX)
@@ -2274,6 +2912,16 @@ def run(argv):
         f = set_version(read_file(a.patch), game_arg(a.game, a.also), a.version)
         with open(a.output, 'wb') as g: g.write(f)
         print('version:', patch_version(f) or '(none)'); print('menu line:', credit_line(f)); print('wrote', a.output, len(f), 'bytes')
+        return
+    if argv[:1] == ['pak']:
+        ap = argparse.ArgumentParser(prog='nxc.py pak', description="Add PAK1 (spec, \"PAK1\"): each BNK1 bank's CRC term and its stream's CRC-32, so that the dot command need not decode a bank it leaves packed. The same nonce, key and other blocks; every build the same.")
+        ap.add_argument('patch'); ap.add_argument('game'); ap.add_argument('-o', '--output', required=True)
+        ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the game, for a set of tapes; repeatable, in order')
+        a = ap.parse_args(argv[1:])
+        refuse_same(a.output, a.patch, a.game, *a.also)
+        f = with_pak(read_file(a.patch), game_arg(a.game, a.also))
+        with open(a.output, 'wb') as g: g.write(f)
+        print('PAK1: %d banks' % len(parse_pak(check_key(f, game_arg(a.game, a.also))[0].block(PAK_TAG)(dict(blocks(f)[1])[PAK_TAG])))); print('wrote', a.output, len(f), 'bytes')
         return
     if argv[:1] == ['set']:
         ap = argparse.ArgumentParser(prog='nxc.py set', description="Set one field of INF1 or PRF1, such as notes, enhanced_N, changes, tested, credit or pace, keeping the patch's key.")
@@ -2339,8 +2987,11 @@ def run(argv):
         ap.add_argument('--start', help='for a tape: the .z80 of the state the build starts from, taken from that tape')
         ap.add_argument('--tape-bank', action='append', default=[], metavar='N', help='for a tape: a bank the .nex lists beyond the game\'s own that holds blocks of the tape, such as a multiload\'s; repeatable, or N,N')
         ap.add_argument('--residual-max', type=int, help='for a tape: the most bytes of the start state not on the tape that the patch may carry (%d)' % RESIDUAL_MAX)
+        ap.add_argument('--tape-map', action='append', default=[], metavar='BLOCK=STEPS', help='for a tape: a data block its loader decodes byte by byte, and how, such as 5=xor:C1,add:11,xor:92 (FILE:BLOCK in a set, from 0); repeatable; tape-maps finds them')
         ap.add_argument('--file', help='the name a player has the game under; its own name by default')
+        ap.add_argument('--reject', action='append', default=[], metavar='DUMP=MESSAGE', help='a dump known not to work, and why, up to %d characters, which a reader shows instead of its plain refusal; repeatable' % REJECT_TEXT_MAX)
         ap.add_argument('--zxdb', help='its ZXDB entry'); ap.add_argument('--title'); ap.add_argument('--publisher', help='for the menu, such as "Ocean, 1986"')
+        ap.add_argument('--source', help='where a player gets the file, for the .nfo only, such as "TOSEC, ZXDB"')
         ap.add_argument('--patch-by'); ap.add_argument('--colours-by'); ap.add_argument('--credit', help="INF1's credit; a patch from NexClash keeps the default")
         ap.add_argument('--fix-label', metavar='TEXT', help='the menu\'s name for the NexClash build\'s line, 1 to %d characters, for a game "%s" does not fit, such as Colour' % (FIX_LABEL_MAX, FIX_LABEL))
         ap.add_argument('--colours-label', metavar='TEXT', help='the menu\'s name for the colours line, 1 to %d characters, for a patch whose colour option is something else, such as Backgrounds; "%s" without it' % (COLOURS_LABEL_MAX, COLOURS_LABEL))
@@ -2355,6 +3006,7 @@ def run(argv):
         ap.add_argument('--language', action='append', default=[], metavar='NAME=NEX', help='a language set, the same way; repeatable')
         ap.add_argument('--toggle', action='append', default=[], metavar='NAME=NEX', help='a toggle that changes only what is shown: the same build with it on; repeatable, at most %d' % TOGGLES_MAX)
         ap.add_argument('--toggle-logic', action='append', default=[], metavar='NAME=NEX', help='a toggle that changes the game logic, as a bug fix does; needs a toggle_N proof line')
+        ap.add_argument('--stock-graphics', action='store_true', help='use the last colour set, Original graphics, for the main line off, keeping the language selector')
         ap.add_argument('--game-language', metavar='CODE', help="the language the game itself is in, as an ISO 639 code such as en")
         ap.add_argument('--game-language-name', metavar='NAME', help="the language the game itself is in, as the menu's Language line names it with no language set chosen, such as Spanish; 1 to %d characters" % LANGUAGE_NAME_MAX)
         ap.add_argument('--language-code', action='append', default=[], metavar='NAME=CODE', help="a language set's ISO 639 code; repeatable")
@@ -2378,11 +3030,12 @@ def run(argv):
             if '=' not in line: raise Wrong('%s is not KEY=VALUE' % line)
             k, v = line.split('=', 1)
             proof[k.strip()] = v.strip()
-        target = dict(file=a.file or os.path.basename(a.game), title=a.title, zxdb_entry=a.zxdb)
+        target = dict(file=a.file or os.path.basename(a.game), title=a.title, zxdb_entry=a.zxdb, source=a.source)
         if a.also: target['file'] = [target['file']] + [os.path.basename(x) for x in a.also]
         with open(a.nex, 'rb') as g: built = g.read()
         info = dict(publisher=a.publisher, patch_by=a.patch_by, colours_by=a.colours_by, fix_label=a.fix_label, colours_label=a.colours_label, version=a.patch_version, game_language_name=a.game_language_name,
                     build=a.build or os.path.splitext(os.path.basename(a.nex))[0], nex_md5=hashlib.md5(built).hexdigest())
+        if a.stock_graphics: info['stock_graphics'] = 'Original graphics'
         if a.credit: info['credit'] = a.credit
         info.update(language_info(a.game_language, a.language_code, a.text_by, named(a.language)))
         tape_banks = [int(x, 0) for item in a.tape_bank for x in item.split(',') if x.strip()]; summary = {}
@@ -2391,10 +3044,12 @@ def run(argv):
         tog.update({n: (p_, True) for n, p_ in named(a.toggle_logic).items()})
         f, made = make([a.game] + a.also if a.also else a.game, a.nex, target, info, rom=a.rom, proof=proof, colours=named(a.colours), languages=named(a.language), highest_bank=a.highest_bank, toggles=tog,
                        rules=rules_from(a), start=a.start, tape_banks=tape_banks, residual_max=a.residual_max, tape_summary=summary,
+                       tape_maps=dict(parse_tape_map(x) for x in a.tape_map) or None, rejects=reject_args(a.reject),
                        set_top={k: int(v, 0) for k, v in (x.split('=', 1) for x in a.set_highest_bank)})
         if summary:
             print('tape: %d data blocks; %d copies take %d bytes of the start state from it; %d bytes in %d sites are not on it; table %d bytes'
                   % (summary['blocks'], summary['copies'], summary['from_tape'], summary['residual'], summary['sites'], summary['table']))
+            if summary['maps']: print('tape: %d copies take %d bytes through byte maps; the patch needs a loader that reads them' % (summary['maps'], summary['mapped']))
         for key, value in (('publisher', a.publisher), ('patch_by', a.patch_by), ('colours_by', a.colours_by)):
             if value and inf1_value(f, key) is None: raise Wrong('the menu names must end within the first %d bytes of INF1' % TEXT_READ)
         with open(a.output, 'wb') as g: g.write(f)
@@ -2408,19 +3063,33 @@ def run(argv):
             if 'top' in one: print('set %s adds banks %s: %s' % (one['name'], ','.join(map(str, one['added'])), memory_text(one['top'])))
         print('wrote', a.output, len(f), 'bytes')
         return
+    if argv[:1] == ['tape-maps']:
+        ap = argparse.ArgumentParser(prog='nxc.py tape-maps', description="Find a tape's data blocks that its loader decodes byte by byte into the start state, and the maps that do it, for make's --tape-map.")
+        ap.add_argument('tape'); ap.add_argument('--start', required=True, help='the .z80 of the state the build starts from')
+        ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the release; repeatable, in order')
+        a = ap.parse_args(argv[1:])
+        with open(a.start, 'rb') as g: first = g.read()
+        found = find_tape_maps(game_arg(a.tape, a.also), kind_of_name(a.tape), first)
+        for k, steps in sorted(found.items()):
+            print('--tape-map %s%d=%s' % ('%d:' % (k >> FILE_SHIFT) if a.also else '', k & BLOCK_MASK, steps_text(steps)))
+        if not found: print('no block of the tape becomes the start state through a byte map')
+        return
     if argv[:1] in (['add-dump'], ['add-target']):
         ap = argparse.ArgumentParser(prog='nxc.py ' + argv[0], description='Accept one more dump or tape, if it rebuilds the same banks.')
         ap.add_argument('patch'); ap.add_argument('known'); ap.add_argument('new'); ap.add_argument('-o', '--output', required=True)
         ap.add_argument('--file', help='the name a player has it under; the new file\'s own name by default')
         ap.add_argument('--zxdb', help='its ZXDB entry'); ap.add_argument('--title')
+        ap.add_argument('--source', help='as for make')
         ap.add_argument('--residual-max', type=int, help='for a tape: as for make')
         ap.add_argument('--known-also', action='append', default=[], metavar='TAPE', help='a further file of the known release; repeatable, in order')
         ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the new release; repeatable, in order')
+        ap.add_argument('--tape-map', action='append', default=[], metavar='BLOCK=STEPS', help='for a tape: as for make')
         a = ap.parse_args(argv[1:])
         refuse_same(a.output, a.known, a.new, *a.known_also, *a.also)
-        fields = dict(file=a.file or os.path.basename(a.new), zxdb_entry=a.zxdb, title=a.title)
+        fields = dict(file=a.file or os.path.basename(a.new), zxdb_entry=a.zxdb, title=a.title, source=a.source)
         if a.also: fields['file'] = [fields['file']] + [os.path.basename(x) for x in a.also]
-        f = add_target(read_file(a.patch), game_arg(a.known, a.known_also), game_arg(a.new, a.also), kind_of_name(a.new), fields, a.residual_max)
+        f = add_target(read_file(a.patch), game_arg(a.known, a.known_also), game_arg(a.new, a.also), kind_of_name(a.new), fields, a.residual_max,
+                       dict(parse_tape_map(x) for x in a.tape_map) or None)
         with open(a.output, 'wb') as g: g.write(f)
         print('accepts', len(targets(f)), 'dumps; wrote', a.output, len(f), 'bytes')
         return
@@ -2430,13 +3099,15 @@ def run(argv):
     ap.add_argument('--language', help='a language set by name; has no effect with --original')
     ap.add_argument('--toggle', action='append', default=[], help='a toggle by name, on; repeatable; no effect with --original')
     ap.add_argument('--trainer', action='append', help='a trainer by number from 1 or by name; repeatable')
-    ap.add_argument('--original', action='store_true', help='no patch: write the game itself, or with trainers a snapshot of it with them in; for a tape, the start state as a .z80')
+    ap.add_argument('--original', action='store_true', help='no patch: write the game itself, or with trainers a snapshot of it with them in; for a tape, the start state as a .z80, or a .nex when its table makes banks above 7')
     ap.add_argument('--also', action='append', default=[], metavar='TAPE', help='a further file of the game, for a patch that wants a set of tapes; repeatable, in order')
     ap.add_argument('--bare', action='store_true', help='a .nex without the menu, with the choices given here fixed in it; by default the .nex carries the menu, which starts with the choices given here')
+    ap.add_argument('--packed', action='store_true', help='with --bare: the packed .nex the dot command writes on ENTER when it can (spec, "A packed .nex"): its BNK1 banks left out, their streams decoded by a stub as it starts; the bare .nex when it cannot be packed')
     ap.add_argument('--ram', choices=('1mb', '2mb'), help='the Next it is for: an option that needs more memory is refused, and a menu .nex leaves it out; by default nothing is checked and a menu .nex keeps every option')
     a = ap.parse_args(argv); f = read_file(a.patch)
     ram_top = {None: None, '1mb': NEXT_1MB, '2mb': NEXT_2MB}[a.ram]
-    print('colour sets:', ', '.join(['(default)'] + colour_sets(f) + [e['name'].decode('ascii', 'replace') for e in big_offered(f, KIND_COLOURS)]))
+    if colours_on(f): print('colour sets: (default) %s, on; %s, with %s off' % (colours_on(f), colour_sets(f)[0], colours_on(f)))
+    else: print('colour sets:', ', '.join(['(default)'] + colour_sets(f) + [e['name'].decode('ascii', 'replace') for e in big_offered(f, KIND_COLOURS)]))
     for e in big_offered(f):
         print('%s: %s, its own banks %s' % (e['name'].decode('ascii', 'replace'), memory_text(option_top(f, e)), ','.join(map(str, e['added'])) or 'none'))
     if languages(f): print('languages:', ', '.join(['%s (default)' % game_language_name(f) if game_language_name(f) else '(default)'] + languages(f)))
@@ -2445,6 +3116,7 @@ def run(argv):
     print_rules(f)
     print('version:', patch_version(f) or '(none)')
     print('needs', memory_text(dict(blocks(f)[1]).get(b'OPT1', bytes(3))[2:3][0] if len(dict(blocks(f)[1]).get(b'OPT1', b'')) == 3 else 0))
+    print_rejects(f)
     for t in targets(f):
         print('accepts ' + ' + '.join('%s, %s, %d bytes' % (nm, KIND_NAMES.get(k_, 'unknown kind'), n_) for nm, k_, n_ in t['files']))
     for t, d in blocks(f)[1]:
@@ -2456,7 +3128,12 @@ def run(argv):
             found, game = find_game(a.patch, f)
             print('found beside it:', ', '.join(os.path.basename(x) for x in (found if isinstance(found, list) else [found])))
         refuse_same(output, a.patch, *(a.game, *a.also) if a.game else (found if isinstance(found, list) else [found]))
-        if a.original: d = original_with_pokes(f, game, a.trainer)
+        if a.original: d = original_with_pokes(f, game, a.trainer, checked=True, ram_top=ram_top, language=a.language)    # a named file, as one under another name
+        elif a.bare and a.packed:
+            d = apply_packed(f, game, chosen=a.trainer, colours=a.colours, language=a.language, toggles=a.toggle, ram_top=ram_top)
+            if d is None:
+                print('not packed: the bare .nex')
+                d = apply(f, game=game, colours=a.colours, chosen=a.trainer, language=a.language, toggles=a.toggle, ram_top=ram_top)
         elif a.bare: d = apply(f, game=game, colours=a.colours, chosen=a.trainer, language=a.language, toggles=a.toggle, ram_top=ram_top)
         else: d = apply_menu(f, game, chosen=a.trainer, colours=a.colours, language=a.language, toggles=a.toggle, ram_top=ram_top)
         with open(output, 'wb') as g: g.write(d)

@@ -185,7 +185,7 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
             coverage=coverage,
         )
 
-    if not getattr(snap, "extra", ()):
+    if not getattr(snap, "extra", ()) and not nxc.stock_graphics(patch):
         record("plain", "plain", [], snap.banks)
     for selected in selections(entries, rules):
         options = {"toggles": []}
