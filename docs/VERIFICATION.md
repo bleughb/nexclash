@@ -186,6 +186,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Stormlord (stormlord): `stormlord.nex` 79362f1033198b8d4b764ed703afb0b6, `stormlord_sprites.nex` b76b02c2b82192d7e8f005b4edd6fd9f, `stormlord_sprites_enhanced.nex` be037dac21c8034aaaf751d0630a1436; verified 2026-12-03
 - Dan Dare: Pilot of the Future (dan_dare): `dan_dare.nex` b37c4eb023570560cf85e4fbf3d9e55e, `dan_dare_sprites.nex` 36a63ad24db313e34ba1b65833ae609a, `dan_dare_sprites_loading.nex` 16bb82fb8d095e9006323b63f6fabfce; verified 2026-12-03
 - Uridium (uridium): `uridium.nex` 1727abb8be312d04f73b874f4a01630d, `uridium_sprites.nex` 30d1a0428a5b5a60cbe6f19054ce95e7; verified 2026-12-03
+- Fred (fred): `fred.nex` 0e313f674f8081b901f0d5c1b08895b6, `fred_sprites.nex` 3c811c56039ee09fefe74d10fa4d9f04; verified 2026-12-05
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

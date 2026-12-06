@@ -1,0 +1,18 @@
+{
+ "game": "fred",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-06",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "publish",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
