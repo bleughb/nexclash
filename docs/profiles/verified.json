@@ -1286,6 +1286,28 @@
     }
    ]
   },
+  "19d41a3b558a17891b8dc62ecc6df973": {
+   "game": "Fred",
+   "doc": "fred.md",
+   "nex": {
+    "plain": "0e313f674f8081b901f0d5c1b08895b6",
+    "sprites": "3c811c56039ee09fefe74d10fa4d9f04"
+   },
+   "proof": "differential",
+   "variants": [
+    {
+     "record": "fred",
+     "game": "Fred",
+     "doc": "fred.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0e313f674f8081b901f0d5c1b08895b6",
+      "sprites": "3c811c56039ee09fefe74d10fa4d9f04"
+     }
+    }
+   ]
+  },
   "e1c2ff3cfbd4f6f5a84034d57b666acf": {
    "game": "Game Over",
    "doc": "game_over.md",

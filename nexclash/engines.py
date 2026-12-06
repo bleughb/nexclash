@@ -171,6 +171,7 @@ ENGINES = [
     ('metabolis', 'is_metabolis', None),                                  # Metabolis (48K): figures as sprites, attribute shadow
     ('stormlord', 'is_stormlord', None),                                  # Stormlord (48K): the redraw's objects as sprites
     ('uridium', 'is_uridium', None),                                      # Uridium (48K): composed figures and shots as sprites
+    ('fred', 'is_fred', None),                                            # Fred (48K, Spanish tape): cell-map figures as sprites
 ]
 
 

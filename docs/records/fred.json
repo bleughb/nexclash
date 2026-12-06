@@ -1,0 +1,304 @@
+{
+ "name": "fred",
+ "order": 304,
+ "game": "Fred",
+ "doc": "fred.md",
+ "engine": "fred",
+ "representative": true,
+ "reference": "fred",
+ "inputs": {
+  "snapshot": {
+   "name": "fred.z80",
+   "md5": "19d41a3b558a17891b8dc62ecc6df973",
+   "path": "fred/fred.z80",
+   "note": "the tape's start state, made by nexclash.fred.start_state (SkoolKit tap2sna --start 30285 on the Spanish tape); NOT the recording's own snapshot, which carries the infinite-energy POKE"
+  },
+  "recordings": [
+   {
+    "name": "fred.rzx",
+    "md5": "a8c64f23c39926b16b6c0fdb8554cdf1",
+    "path": "fred/fred.rzx",
+    "role": "One game, 129,120 frames, six level ends; MADE WITH the infinite-energy POKE (79C3 = 00 in its snapshot): no energy loss, death or game over in it"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "Indescomp",
+    "files": [
+     {
+      "name": "Fred (1983)(Indescomp)(es).tap",
+      "path": "fred/Fred (1983)(Indescomp)(es).tap",
+      "md5": "c5da29e9c6c77eacaeb2a691e54c6ea5"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "fred"
+ ],
+ "own_modules": [
+  "fred"
+ ],
+ "data": [
+  "docs/profiles/fred.json",
+  "asm/fred_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "fred.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto replays the recording (made with infinite energy, replayed so) with both machines run from the original's state at every stamp, un-stamp, map build, map clear and repaint (registers with R, all memory, port writes, speed and paging back, the stamp log, the sprites shown and their pixels against a model built from the live tiles, each sprite switch in its row pass, the original's figure pixels found on a sprite in the same colour), runs the unit cases (the start hook, every site at four CPU speeds, an interrupt inside each hook, forced death and game over, the log / sprite / figure limits) and 10 negative controls, and rom_paths; set NEXCLASH_NEXT_ROM to model NextZXOS's ROM3"
+ },
+ "outputs": {
+  "plain": {
+   "file": "fred.nex",
+   "md5": "0e313f674f8081b901f0d5c1b08895b6"
+  },
+  "sprites": {
+   "file": "fred_sprites.nex",
+   "md5": "3c811c56039ee09fefe74d10fa4d9f04"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Fred",
+  "engine_col": "fred (fred.md)",
+  "build": "fred_sprites.nex (every figure a sprite except the exit hatch, \"Fred outside\" and the tombstone; solid bodies; each figure switched when the game's own repaint reaches its middle row; Sinclair's ROM as the alt ROM image; infinite energy a trainer, off; tail 0xBB00)",
+  "software": "replay IDENTICAL on 1 recording MADE WITH INFINITE ENERGY (129,121 frames: 9,768 repaints, 40,140 stamps, 38,179 figures as sprites, 9,510,375 sprite pixels, R included); the start hook, death and game over by forced calls only, never in play; unit cases incl. four CPU speeds and interrupts inside every hook; 10 negatives detected; ROM paths pass on NextZXOS's ROM3; one OverSpec look in play",
+  "hardware": "none",
+  "next": "owner play on a Next; a recording without the POKE that dies; the raster check on the sprite switch"
+ },
+ "checks": [
+  "asm2profile:fred"
+ ],
+ "techniques": [
+  {
+   "application": "fred.display",
+   "id": "patch.hybrid-display-replacement",
+   "revision": 3,
+   "target": "sprites over the game's own cell-map repaint; the sprite figures' cells leave the map for the repaint only",
+   "phases": []
+  },
+  {
+   "application": "fred.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two sprite banks; a figure and the one it replaces switched in the row pass of its middle row",
+   "phases": []
+  },
+  {
+   "application": "fred.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair's 48K ROM as alt ROM image 1 with no hook byte in it; the tail's register block in RAM page 27 until the start hook puts the ROM back at slot 1",
+   "phases": []
+  },
+  {
+   "application": "fred.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's NR 7 back on the way out",
+   "phases": []
+  },
+  {
+   "application": "fred.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R left as the original leaves it at every site; the verifier compares R",
+   "phases": []
+  },
+  {
+   "application": "fred.pattern-cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "162 patterns in the 128 slots by a key table; an upload only on a miss",
+   "phases": []
+  },
+  {
+   "application": "fred.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "no HALT, pace = CPU time; one update = one repaint of 8.4 frames",
+   "phases": []
+  },
+  {
+   "application": "fred.removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "composer call 790A display-only: 979 of 979 updates identical without it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/fred.md#feasibility-playbook-3d-measured-before-the-build",
+    "games/fred.md#results-2026-12-05-simulation-one-emulator-look-no-hardware"
+   ],
+   "coverage": "Pacing census of frames 1-6,000 and the stamp log of all 129,120 frames; repaint timing of all 9,767 repaints against a contention model checked with OverSpec; hook time counted in the verifier over the whole recording. No emulator or hardware pace run.",
+   "result": "No HALT and no idle time: pace = CPU time, 13.22 frames an update, the composer 8.34 of them. Hooks add about 14,400 T an update (1.6 %), not compensated."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/fred.md#feasibility-playbook-3d-measured-before-the-build"
+   ],
+   "coverage": "Composer call 790A removed over frames 1-12,000 (979 updates); readers of screen memory listed from the code; the other composer call sites and the death path read from code and forced calls only.",
+   "result": "The composer writes only the screen and its stack; game code reads screen memory for the HUD only. Stamps in the map are game state until the collision routine 6AEE has run, so the hooks put every stamp back before the game goes on."
+  },
+  "decision": "Sprites over the untouched repaint: log the stamps, take the sprite figures out of the map for the repaint only, switch each figure at its middle row. The game reads the whole ROM as random data, so the build gives it Sinclair's ROM as the alt ROM image with no hook byte in it.",
+  "next_experiment": "Owner play on a Next against the original: boots and plays past the first interrupt, no sprite split by the raster during a repaint, pace within about 2 % of the tape's."
+ },
+ "results": [
+  {
+   "application": "fred.display",
+   "check": "state.rzx-differential",
+   "scope": "one recording made with infinite energy (129,121 frames, six level ends, no death); unit cases at four CPU speeds incl. the start hook and forced death / game over; 10 negatives; ROM paths on NextZXOS's ROM3; no hardware",
+   "evidence": "games/fred.md \"Results\"",
+   "status": "pass",
+   "build": "3c811c56"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/fred_hooks.asm": "9e9c807ed7a7d32a",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/fred.json": "cf7caba6493c2de3",
+   "nexclash.py": "f602ef8f1dd4df5d",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "32cc9b6c16039f41",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "222c5c6b9db4e66a",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/fred.py": "1df088edc591e42e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "d35ab59540903baf",
+   "nexclash/jnext.py": "91799f4fc00b7388",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "13f8a6c1efc0c7a5",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "dd6e848dbce6ba22",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/pace.py": "bd20021c4efc7894",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "f4ff6dc7a13ef4bf",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "232d46767e314589",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/userflow.py": "834e24e260a6d143",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "f620b1a5a6c68152",
+   "proof": "710ee270d7414ee4",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-06"
+ },
+ "verified": {
+  "deps": {
+   "asm/fred_hooks.asm": "9e9c807ed7a7d32a",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/fred.json": "cf7caba6493c2de3",
+   "nexclash.py": "f602ef8f1dd4df5d",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "32cc9b6c16039f41",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "620e8a784cafa441",
+   "nexclash/dizzy5.py": "06dc505821605451",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "933ce54809650306",
+   "nexclash/dma_check.py": "00d9acf9992a2488",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "222c5c6b9db4e66a",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/fred.py": "1df088edc591e42e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/ikari_warriors.py": "d35ab59540903baf",
+   "nexclash/jnext.py": "91799f4fc00b7388",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "13f8a6c1efc0c7a5",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "dd6e848dbce6ba22",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/pace.py": "bd20021c4efc7894",
+   "nexclash/recolour.py": "3c55bef376f16c90",
+   "nexclash/recorder.py": "beda3d9e2cc08ed3",
+   "nexclash/records.py": "f4ff6dc7a13ef4bf",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "232d46767e314589",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79aec5d9a4ae36d5",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "51639ccea704b091",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/userflow.py": "834e24e260a6d143",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.1",
+   "pillow": "13.0.0",
+   "recipe": "f620b1a5a6c68152",
+   "proof": "710ee270d7414ee4",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-06"
+ }
+}
