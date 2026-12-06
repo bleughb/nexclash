@@ -930,6 +930,23 @@ def tools_check(src):
           'untouched records do not, no stamp warns; a --quick run notes output differences and a full run fails them%s' % (
               'OK' if not st else 'FAIL', '' if not st else ' (%s)' % st[:3]))
     bad = list(bad) + st
+    nc = []                                    # doccheck.negatives_contract on made-up engine sources
+    srcs = {'good': 'from . import runchecks\ndef auto():\n    runchecks.negatives(runchecks.RUN, {"a": True})\n',
+            'named': 'from .runchecks import negatives\ndef auto():\n    negatives([], {"a": None})\n',
+            'via_own': 'from . import via_own_verify\n', 'via_own_verify': 'def v():\n    runchecks.negatives([], {})\n',
+            'bad': 'def auto():\n    run_negatives()\n    runchecks.measured([], "negative controls", 3)\n',
+            'old': 'def auto():\n    pass\n'}
+    recs = [{'engine': 'via_own', 'own_modules': ['via_own', 'via_own_verify']}]
+    f_, w_ = doccheck.negatives_contract(['good', 'named', 'via_own', 'bad', 'old'], {'old'}, recs, srcs.get)
+    if sorted(x for v in f_.values() for x in v) != ['nexclash/bad.py'] or len(w_) != 1:
+        nc.append('negatives contract: %s' % dict(f_))
+    f_, _ = doccheck.negatives_contract(['good'], {'good', 'gone'}, [], srcs.get)
+    if sorted(x for v in f_.values() for x in v) != ['gone', 'good']:
+        nc.append('negatives contract: a passing or missing NEG_LEGACY entry is not reported: %s' % dict(f_))
+    print('%-4s tools: negatives contract - a new engine must count its negative controls with runchecks.negatives '
+          '(in its module or an own module), NEG_LEGACY engines warn, stale NEG_LEGACY entries fail%s' % (
+              'OK' if not nc else 'FAIL', '' if not nc else ' (%s)' % nc[:3]))
+    bad = list(bad) + nc
     sb = tape_stage_check()
     print('%-4s tools: tape sets in selftest - every set staged MD5-checked, a shared file once, --tape per set in order, '
           'a wrong MD5 or a missing file refused, a "missing" file skips its set%s' % (

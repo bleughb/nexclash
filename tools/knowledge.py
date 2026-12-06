@@ -3,6 +3,8 @@
 
   python tools/knowledge.py export [-o FILE]     JSON lines (stdout by default)
   python tools/knowledge.py coverage             what is recorded as data, and what is not yet
+  python tools/knowledge.py cost [GAME]          stage cost per game (docs/kb/cost/, written by tools/stage_close.py) and
+                                                 by failure cause (docs/kb/cost-causes.json); says when there is no data
   python tools/knowledge.py eligible GAME        cards eligible / excluded / deferred (STANDARD 5)
   python tools/knowledge.py precedent GAME [-n N]  games whose predicate values agree most
   python tools/knowledge.py risks GAME           hardware-risk items that apply (docs/risks.json)
@@ -171,6 +173,42 @@ def _commit():
 
 def _value(v):
     return {True: 'true', False: 'false'}.get(v, v) if isinstance(v, (bool, str)) else None
+
+
+def cost_rows():
+    """One dict per stage of every docs/kb/cost/GAME.json (tools/stage_close.py writes them), with its game."""
+    return [dict(x, game=json.loads(_read(rel)).get('game') or os.path.basename(rel)[:-5], _rel=rel)
+            for rel in _rels('docs/kb/cost/*.json') for x in json.loads(_read(rel)).get('stages', [])]
+
+
+def cost_problems():
+    try:
+        vocab = json.loads(_read('docs/kb/cost-causes.json'))['causes']
+    except (OSError, ValueError, KeyError) as e:
+        return ['docs/kb/cost-causes.json: %s' % e]
+    out = []
+    for x in cost_rows():
+        where = '%s stage %s' % (x['_rel'], x.get('stage'))
+        out += ['%s: cause %r not in docs/kb/cost-causes.json' % (where, c) for c in x.get('causes', []) if c not in vocab]
+        if x.get('retries') and not [c for c in x.get('causes', []) if c != 'none']:
+            out.append('%s: retries %s without a cause' % (where, x['retries']))
+        out += ['%s: no %s' % (where, k) for k in ('stage', 'date') if not x.get(k)]
+    return out
+
+
+def cost_summary(rows):
+    """(per game {game: [stages, hours, calls, rounds, units, retries]}, per cause {cause: [stages, retries, units]})."""
+    games, by = {}, {}
+    for x in rows:
+        g = games.setdefault(x['game'], [0, 0.0, 0, 0, 0.0, 0])
+        for i, v in enumerate((1, x.get('hours'), x.get('calls'), x.get('rounds'), x.get('units_total'), x.get('retries'))):
+            g[i] += v or 0
+        for c in x.get('causes') or ['none']:
+            t = by.setdefault(c, [0, 0, 0.0])
+            t[0] += 1
+            t[1] += x.get('retries') or 0
+            t[2] += x.get('units_total') or 0
+    return games, by
 
 
 def records():
@@ -532,6 +570,14 @@ def rows():
             yield dict(type='risk', src=src, **x)
     for rel in _rels(LESSONS + '/*.json'):
         yield dict(type='shared_lesson', src=dict(path=rel, sha=_sha(rel)), **json.loads(_read(rel)))
+    yield from cost_export()
+
+
+def cost_export():
+    for x in sorted(cost_rows(), key=lambda x: (x['game'], x['date'], x['stage'], x.get('until') or '')):
+        rel = x.pop('_rel')
+        yield dict(type='cost', id='%s/%s/%s/%s' % (x['game'], x['stage'], x['date'], x.get('until') or ''),
+                   src=dict(path=rel, sha=_sha(rel)), **x)
 
 
 def export():
@@ -640,6 +686,7 @@ def check():
         elif phrase and phrase not in _read(doc):
             fail.append('%s: source text %r not in %s' % (where, phrase, doc))
     fail.extend(check_lessons(cs, preds))
+    fail.extend(cost_problems())
     try:
         text = export()
         seen = collections.Counter((json.loads(l)['type'], json.loads(l)['id']) for l in text.splitlines())
@@ -728,9 +775,49 @@ def check_lessons(cs, preds):
     return fail
 
 
+def _cost_roundtrip():
+    """stage_close's data file in a scratch tree: read back, exported, an unknown cause found."""
+    import argparse
+    import shutil
+    import tempfile
+    global ROOT
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stage_close
+    old, tmp, bad = ROOT, tempfile.mkdtemp(), []
+    try:
+        os.makedirs(os.path.join(tmp, 'docs', 'kb', 'cost'))
+        shutil.copy(os.path.join(old, 'docs', 'kb', 'cost-causes.json'), os.path.join(tmp, 'docs', 'kb'))
+        a = argparse.Namespace(stage='2', hours=1.5, calls=9, rounds=1, retries=1, cause=['pacing'])
+        data = stage_close.add_cost(None, 'g', stage_close.cost_entry(a, '2026-01-02', {'m': [1, 0, 0, 2]}, 'T'))
+        path = os.path.join(tmp, 'docs', 'kb', 'cost', 'g.json')
+        for cause in ('pacing', 'bogus'):
+            data['stages'][0]['causes'] = [cause]
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f)
+            ROOT = tmp
+            rows_, probs = list(cost_export()), cost_problems()
+            ROOT = old
+            if cause == 'pacing' and (probs or [(r['type'], r['id'], r['game'], r['units_total'], r['retries']) for r in rows_]
+                                      != [('cost', 'g/2/2026-01-02/T', 'g', 11.0, 1)]):
+                bad.append('selfcheck cost export: %s %s' % (probs, rows_))
+            if cause == 'bogus' and not any('bogus' in x for x in probs):
+                bad.append('selfcheck cost unknown cause not found: %s' % probs)
+    finally:
+        ROOT = old
+        shutil.rmtree(tmp, ignore_errors=True)
+    return bad
+
+
 def selfcheck():
     """The lookups on made-up values (no repository data)."""
     bad = []
+    g, c = cost_summary([dict(game='a', hours=1.5, calls=10, rounds=1, units_total=100.0, retries=2, causes=['pacing']),
+                         dict(game='a', hours=None, calls=5, rounds=0, units_total=None, retries=0, causes=[]),
+                         dict(game='b', hours=1, calls=1, rounds=1, units_total=50.0, retries=1, causes=['pacing', 'environment'])])
+    bad += _cost_roundtrip()
+    if g != {'a': [2, 1.5, 15, 1, 100.0, 2], 'b': [1, 1, 1, 1, 50.0, 1]} or c != {
+            'pacing': [2, 3, 150.0], 'none': [1, 0, 0.0], 'environment': [1, 1, 50.0]}:
+        bad.append('selfcheck cost_summary: %s %s' % (g, c))
     cs = {'patch.a': ('', dict(requires=['p.x'], rejects=['p.y'])), 'patch.b': ('', dict(requires=['p.z'], rejects=[]))}
     got = {c: s for c, s, _ in eligible({'p.x': 'true', 'p.y': 'false'}, cs, {})}
     if got != {'patch.a': 'eligible', 'patch.b': 'deferred'}:
@@ -862,9 +949,29 @@ def main(argv):
             ', '.join('%s %d' % kv for kv in sorted(collections.Counter(x.get('review') for x in sh).items())),
             sum(len(met(x, tags)) <= 1 for x in sh), sum(2 <= len(met(x, tags)) <= 4 for x in sh),
             sum(len(met(x, tags)) >= 5 for x in sh)))
+        cr = cost_rows()
+        print('cost data: %d stages of %d games (docs/kb/cost/; tools/stage_close.py writes them)%s' % (
+            len(cr), len({x['game'] for x in cr}), '' if cr else ': none yet'))
         twice = sorted(r['number'] for r in rows() if r['type'] == 'backlog' and '~' in r['id'])
         if twice:
             print('WARN BRIEFING C2 numbers given twice (a [backlog C2 #N] tag cannot tell them apart): %s' % twice)
+        return 0
+    if cmd == 'cost':
+        rs = [x for x in cost_rows() if not rest or x['game'] == rest[0]]
+        if not rs:
+            print('no cost data%s yet: tools/stage_close.py writes docs/kb/cost/GAME.json at each stage close' % (
+                ' for %s' % rest[0] if rest else ''))
+            return 0
+        g, c = cost_summary(rs)
+        print('%-30s %6s %6s %6s %6s %12s %7s' % ('game', 'stages', 'hours', 'calls', 'rounds', 'cost units', 'retries'))
+        for k, v in sorted(g.items()):
+            print('%-30s %6d %6.1f %6d %6d %12.0f %7d' % ((k,) + tuple(v)))
+        print('%-30s %6s %6s %6s %6s %12s %7s' % ('by cause', 'stages', '', '', '', 'cost units', 'retries'))
+        for k, v in sorted(c.items(), key=lambda kv: (-kv[1][1], kv[0])):
+            print('%-30s %6d %6s %6s %6s %12.0f %7d' % (k, v[0], '', '', '', v[2], v[1]))
+        unmeasured = sum(x.get('units_total') is None for x in rs)
+        if unmeasured:
+            print('%d of %d stages have no token figures (cost units counted as 0)' % (unmeasured, len(rs)))
         return 0
     if cmd == 'eval':
         n, hit, want = evaluate(records(), cs)

@@ -9,7 +9,7 @@
   "title": "Restore the caller's CPU speed at hook exit, never a fixed 3.5 MHz",
   "question": "Does every hook exit leave the CPU at the speed the game was running at when the hook was entered?",
   "tags": ["speed", "nextreg-7", "turbo", "hook-library", "timing"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -76,3 +76,4 @@ Tyme, Spellbound: `_NS.nr_read`).
 ## Evidence
 - `grep -n 'MACRO HLIB_SPEED' asm/lib/hlib_speed.asm`; `grep -n 'def every_site\|def _t_matrix' nexclash/hooklib.py`.
 - Atic Atac v1.1's `save_speed` (pilot runs/atic_atac/nexclash/asm/atic_atac_hooks.asm), observed in JNext.
+Active: records/bubbler.json#bubbler.restore-speed
