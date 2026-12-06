@@ -4,6 +4,7 @@ The owned pilot evidence contains continuous differential replay, renderer
 fixtures, interrupt-injection and JNext checks. The standalone build entry
 requires the exact archive MD5. No game graphics are stored in this module.
 """
+from . import sk as _sk
 from pathlib import Path
 from collections import Counter
 from functools import lru_cache
@@ -701,12 +702,12 @@ def verify(path, z80, mode='normal', enh=False, limit=None, progress=None):
             if (pc>=0xc000 and mo.o7ffd&7) or pc not in WATCH:return
             # Save exact original plot event state, not the patched descriptor.
             events.append((pc,list(so.registers),[bytes(b) for b in mo.banks] if pc in (0xc7dd,0xd702,0xc090) else None))
-           so.exec_frame(fc,None,ot)
+           _sk.exec_frame(so, fc, None, ot)
            ei=0;left=fc
            def pt(rem,pc):
             if pc in WATCH and not (pc>=0xc000 and mp.o7ffd&7):raise Event(rem,pc)
            while left>0:
-            try:sp.exec_frame(left,None,pt);left=0
+            try:_sk.exec_frame(sp, left, None, pt);left=0
             except Event as e:
              left,pc=e.args
              if ei>=len(events) or events[ei][0]!=pc:

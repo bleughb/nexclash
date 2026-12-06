@@ -966,7 +966,7 @@ def _machine(mem, regs, speed=0, slot='o', line=0, rw=False):
     from .hooklib import NextModel
     from . import simpool
     if rw:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         Simulator, slot = _rw_simulator(), slot + 'w'
     sim = simpool.machine(Simulator, mem, list(regs), slot)
     sim.int_active = 0      # an event runs without interrupts: no NMOS LD A,I window either (SkoolKit reads IFF as off

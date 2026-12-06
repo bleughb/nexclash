@@ -146,7 +146,7 @@ FAST = {'h_fast', 'h_right', 'h_left', 'h_up', 'h_down', 'h_step_r', 'h_step_l',
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

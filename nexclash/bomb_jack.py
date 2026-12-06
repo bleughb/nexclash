@@ -619,7 +619,7 @@ def known_block(get):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     if not hasattr(_rw, 'c'):
         _rw.c = _rw_simulator()
     return _rw.c

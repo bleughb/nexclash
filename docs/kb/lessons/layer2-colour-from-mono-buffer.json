@@ -13,6 +13,9 @@
  ],
  "level": "observed",
  "area": "design",
+ "facts": {
+  "draw": "back-buffer"
+ },
  "card": "patch.hybrid-display-replacement",
  "words": [
   "Layer 2",

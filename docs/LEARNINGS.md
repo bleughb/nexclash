@@ -950,10 +950,8 @@ Grouped by question; add a new lesson to its group.
   Read the job PID from `ps -eo pid,sid,args`, or wait for the log's final result.
 - Start the job separately: `a && b && setsid nohup job &` backgrounds the WHOLE chain;
   a failed `a` silently skips the job and loses its output.
-- A tool call is capped at 10 minutes: poll a background job ONCE per ~9 minutes, `sleep 540; tail -3
-  LOG` with the call's timeout raised to 10 minutes (default 2 kills it mid-sleep; lower caps: sleep just
-  under). Every call resends the whole conversation: ten 1-minute polls cost ten times one 9-minute
-  poll and tell nothing more (Chuckie Egg release run ~15 min). Never `cat` a log; `tail -3` or `grep -c '!'`.
+- Waiting for a background job: ONE blocking `python tools/run_logged.py --wait LOG` (again only when it says STILL
+  RUNNING); never sleep-and-tail, each poll resends the whole conversation. Never `cat` a log; `tail -3` or `grep -c '!'`.
 - Run a stamping selftest, or any long run rebuilding from files, in a separate git worktree
   (`git worktree add ../nexclash-verify BRANCH`), apart from edits (R-Type: half-edited input read as
   a slowdown); commit from there.

@@ -16,6 +16,9 @@
  ],
  "level": "observed",
  "area": "method",
+ "facts": {
+  "draw": "back-buffer"
+ },
  "card": "patch.display-atomic-switch",
  "words": [
   "raster phase",

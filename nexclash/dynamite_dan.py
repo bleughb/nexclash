@@ -10,6 +10,7 @@ Overlay: the ULA is left exactly as the original draws it and two sprites cover 
 Enhanced also overlays the four E96B enemy tables, keeping the ULA plot and collision reads intact.
 Airship (room 43): fixed scenery, so its hull and cables are static sprites above Dan, copies of the ULA.
 """
+from . import sk as _sk
 import collections
 import hashlib
 import json
@@ -79,7 +80,7 @@ def derive_start(z80, out):
             raise Done()
     try:
         for _ in range(100000):
-            m.sim.exec_frame(100000, None, tr)
+            _sk.exec_frame(m.sim, 100000, None, tr)
             regs[T] = 0
     except Done:
         pass
@@ -135,7 +136,7 @@ def fg_capture(start):
         m.held, m.ins = h, []
         try:
             while True:
-                m.sim.exec_frame(65000, None, tr)
+                _sk.exec_frame(m.sim, 65000, None, tr)
         except Stop:
             pass
         regs[T] = 0
@@ -645,7 +646,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

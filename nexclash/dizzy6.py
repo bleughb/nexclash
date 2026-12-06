@@ -117,29 +117,7 @@ def first_access(rzx_path, lo, hi):
     return ''.join('.rw'[x] for x in FA)
 
 
-_RW = []
-
-
-def _rw_simulator():
-    """SkoolKit Simulator whose writes below 0x4000 are NOT dropped (slot-1 RAM page). Built once per
-    process: compiling the patched simulator source costs ~30 ms, and some verifiers asked for it per
-    patched call (Target Renegade: twice per event). No engine modifies the class."""
-    if not _RW:
-        _RW.append(_rw_simulator_())
-    return _RW[0]
-
-
-def _rw_simulator_():
-    import skoolkit.simulator as sm
-    import types
-    src = open(sm.__file__).read()
-    if '> 0x3FFF' not in src:           # another SkoolKit wording: unpatched, writes below 0x4000 would be dropped
-        raise RuntimeError('SkoolKit simulator.py has no "> 0x3FFF" write guard to lift: check requirements.txt')
-    src = src.replace('> 0x3FFF', '>= 0')
-    mod = types.ModuleType('sim_rw')
-    mod.__dict__['__name__'] = 'sim_rw'
-    exec(compile(src, 'sim_rw', 'exec'), mod.__dict__)
-    return mod.Simulator
+from .sk import _rw_simulator, _rw_simulator_   # the shared pool (nexclash/sk.py); kept for old imports
 
 
 def mirror_selftest(prof, patch, orig_mem, patched_mem, heights=(80, 120, 160, 184), xs=(2, 14, 30, 46, 56)):

@@ -367,7 +367,7 @@ def _cmd_auto(a):
         if not ok:
             say('RESULT    : sprite build FAILED verification - do not use; send this folder to the agent')
     else:
-        say('Sprites   : not built - unknown engine. Add it with Claude: python nexclash.py new %s' % os.path.basename(z80))
+        say('Sprites   : not built - unknown engine. Add it with an AI assistant: python nexclash.py new %s' % os.path.basename(z80))
     return _finish(out, name, rep)
 
 

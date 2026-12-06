@@ -38,7 +38,7 @@ COVERED = {0xD049: 'room fade attribute clear'}   # the play area's attributes t
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

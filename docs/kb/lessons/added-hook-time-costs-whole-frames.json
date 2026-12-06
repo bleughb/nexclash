@@ -30,6 +30,9 @@
  ],
  "level": "observed",
  "area": "design",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "pacing",
   "frame interrupt",

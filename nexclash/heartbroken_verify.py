@@ -1,6 +1,7 @@
 """Differential Heartbroken replay. SkoolKit runs the tape game's instructions.
 OverSpec runs the assembled NEX between the same original interrupt boundaries.
 """
+from . import sk as _sk
 import ctypes
 from hashlib import sha256
 from io import BytesIO
@@ -159,7 +160,7 @@ class Replay:
         blocks = rzx.parse_rzx(str(path))
         ctx.total_frames = rzx.frame_count(str(path))
         options = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
-        with patch.object(rzxplay, 'trace_exec', trace), patch.object(rzxplay.RZXTracer, 'read_port', read), \
+        with _sk.replay_hook(trace), patch.object(rzxplay.RZXTracer, 'read_port', read), \
              patch.object(rzxplay.RZXTracer, 'next_frame', frame):
             for block in blocks:
                 rzxplay.process_block(block.obj, options, 0, ctx)

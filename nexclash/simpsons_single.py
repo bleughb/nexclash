@@ -407,7 +407,7 @@ def _run(m, regs, rom_code, limit=3_000_000):
     -> the registers."""
     from skoolkit.simutils import PC
     from . import z80n
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     sim = _rw_simulator()(m, {})
     sim.set_tracer(m)
     R = sim.registers

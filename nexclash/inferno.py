@@ -4,6 +4,7 @@
 --cw-english, cheats with --cw-cheats); --copier-window-checks is the gate (games/inferno.md). The earlier
 load-time sprite-store experiments (5-7 Nov 2026) were removed; what they taught is in docs/kb/lessons.
 """
+from . import sk as _sk
 import argparse
 import textwrap
 import re
@@ -750,7 +751,7 @@ def run_capture(patch, memory, registers, state, site, memory_class=CaptureMemor
     boundary, mapping/speed and original register/stack state must be safe for the game ISR.
     """
     from skoolkit.simulator import Simulator, SP
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import z80n, simpool
     source = list(memory)
     if registers[24] != site:
@@ -971,7 +972,7 @@ def driver_pages(driver=None, owned=None):
 def run_loading_driver(memory, registers, speed=0, driver=None, owned=None, limit=400_000_000):
     """Gate + driver as assembled, from 8EF9 to 8EFC, against the original's single instruction."""
     from . import simpool, z80n
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from skoolkit.simulator import Simulator, SP
     patch = PausePatch()
     original = simpool.machine(Simulator, list(memory), registers, 'inferno.driver.original', copy=True)
@@ -1257,13 +1258,13 @@ def driver_boundary_state(path):
         if pc == 0x8EF9 and not hold:
             hold.append((list(context.simulator.memory), list(context.simulator.registers), context.frame_count))
             context.stop = True
-    old, rp.trace_exec = rp.trace_exec, event
+    _hk = _sk.replay_hook(event).__enter__()
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=2000, force=False)
         while blocks and not ctx.stop:
             rp.process_block(blocks.pop(0).obj, opts, 0, ctx)
     finally:
-        rp.trace_exec = old
+        _hk.__exit__()
     if not hold:
         raise AssertionError('8EF9 not reached in %s' % path)
     return hold[0]
@@ -1713,7 +1714,7 @@ def run_cw_window(patch, memory, registers, x=0, clk=1, ctc=True, phase=0, count
     reported: slices, work T, spans). frame: then 8F95 -> 8F98 (run_cw_frame) from the original's
     8F95 state; its page 14/69/68 results must equal run_frame's (the 8F95 work run at 8F95)."""
     from skoolkit.simulator import Simulator, SP
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import z80n, simpool
     source = list(memory)
     site = registers[24]
@@ -1958,7 +1959,7 @@ def run_cw_frame(patch, original, pages, state68, phase=0, count0=0, irq=None, r
     68 (bar the capture stack/SP) and 69's results (WK_RESULT) equal run_frame (FramePatch, the
     work at 8F95) from the same 8F95 state and the capture as the window found it."""
     from skoolkit.simulator import Simulator, SP
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import z80n, simpool
     o, om = original.registers, original.memory
     prev, steps = o[24], 0

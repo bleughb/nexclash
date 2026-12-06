@@ -1023,7 +1023,7 @@ def _boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None):
     checks expect; check() and rom_paths() pass system_rom3(), NextZXOS's when given; pass a different
     ROM to prove an image does not depend on it, BRIEFING C2 #5)."""
     from .nextboot import load_nex, NEXLOAD_PRINTER, system_roms
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from .build import rom48
     banks, sp, pc = load_nex(nex)
     pages = {}

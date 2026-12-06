@@ -881,12 +881,12 @@ class _PatchedView(_OrigView):
 
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 
 def _machine(Sim, mem, regs, ns, slot=None):
-    from .rainbow import _machine as m
+    from .nextmodel import _machine as m
     sim = m(Sim, mem, regs, ns, slot)
     if isinstance(ns, _SmoothVideo):
         ns.mem = mem
@@ -1635,7 +1635,7 @@ def scroll_outputs(a, z80, out, name, builds, say):
         return Path(out) / (name + suffix)
     manifest = dict(default=name + '_sprites.nex', plain=name + '.nex', colours={})
     toggle = dict(logic=True, what='Smooth scroll, changes the game logic pace to 5/6/6 frames', colours={})
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     tapes = getattr(a, 'tape', None) or []
     if len(tapes) > 1:
         raise ValueError('Altered Beast takes one loading-screen tape')

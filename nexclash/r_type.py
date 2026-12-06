@@ -113,7 +113,7 @@ def _until(sim, pc, limit):
 def unpack(snap, level, previous=None):
     """The game's level unpacker (8F31..8F4E) for level digit `level`, as its loader calls it. -> (64K image with
     the gameplay bank 0 at C000, the 8 banks after it)."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     mem = Memory(previous or [bytes(snap.banks[i]) for i in range(8)])
     mem[0x600D] = level                 # the loader's filename digit, written by its low-IX call
     mem[0x719C] = level
@@ -617,7 +617,7 @@ def fetch_runs(snap, extra, digits=UNPACK_LEVELS, fetch=None, slot1=SLOT1_BANK):
     start (banks 0-7); extra: {Next bank: 16K}; fetch: other fetch bytes put at TAPE_FETCH (the negative control); slot1:
     the page in 2000-3FFF when the game calls (the hook page; 255 = ROM, the start alone).
     -> [(digit, bank 0 before, bank 0 after, 600D after the header load, carry both, IFF, MMU after)]"""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     mem = Memory([bytes(snap.banks[i]) for i in range(8)], extra)
     if fetch:
         for k, v in enumerate(fetch):
@@ -650,7 +650,7 @@ def loader_runs(snap, extra, digits=UNPACK_LEVELS, slot1=255):
     """FE03's level load as the game runs it, from LOADER_FROM to its RET (a return address 0100 on a stack at 5BFE),
     per digit with 719C = digit - 1 (FE32 counts it up; '0' takes the REWIND SIDE 2 branch). Stops at the first
     PROMPT_CODE address reached. -> [(digit, that address or None, -1 if no return, bank 0 after, 600D)]"""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     mem = Memory([bytes(snap.banks[i]) for i in range(8)], extra)
     out = []
     for digit in digits:

@@ -352,7 +352,7 @@ class HookMachine:
     """Execute the assembled site on a copy of the recorded state with private Next pages."""
 
     def __init__(self, patch):
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from . import hooklib, nextboot, simpool
 
         self.patch = patch

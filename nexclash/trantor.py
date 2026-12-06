@@ -338,7 +338,7 @@ def auto(a, z80, name, out, say):
     from hashlib import md5
     from pathlib import Path
     from . import nextboot, runchecks, z80tonex as zt
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     plain, sprites, loading = [out/(name+suffix+'.nex') for suffix in ('','_sprites','_sprites_loading')]

@@ -2,7 +2,7 @@
 
   patch GAME.z80        build a supported game (your own snapshot): GAME.nxc, the file to share
                         (it needs the player's own game; --nex keeps the plain + sprite .nex too)
-  new GAME.z80          unsupported game: make a session folder to add it with Claude
+  new GAME.z80          unsupported game: make a session folder to add it with an AI assistant
   contribute NAME       zip what a session added (code, profiles, docs, results, the game's .nxc -
                         never game data) for upload, so everyone gets the game in the next release
 
@@ -119,7 +119,7 @@ def cmd_patch(a, cmd_auto):
     if current is None:
         print('No sprite build: this game is not supported yet (plain .nex only: %s).' % (
             'built' if os.path.exists(plain) else 'not built'))
-        print('Add it with a Claude session: `python nexclash.py new %s` writes its SESSION.md (the prompt to start with).' % z80)
+        print('Add it with an AI assistant session: `python nexclash.py new %s` writes its SESSION.md (the prompt to start with).' % z80)
         return 2
     if 'FAILED' in rep or 'MISMATCH' in rep:
         print('Sprite build FAILED its checks - do not use it. Start a session: python nexclash.py new %s' % z80)
@@ -162,7 +162,8 @@ nexclash could not patch it: {why}
 - This folder, and the nexclash package it came from (or `git clone` of the public repo).
 - A recording: open {z80} in Fuse, Options -> RZX: autosave OFF, "Record from snapshot", then play
   3-5 minutes covering what docs/RECORDING_CHECKLIST.md lists. Save it as {game}.rzx in this folder.
-- A Claude session that can run code (Claude Code, or claude.ai with code execution).
+- An AI assistant session that can run code and read files (any assistant; the instructions are CLAUDE.md,
+  also reached from AGENTS.md).
 
 ## Start the session with (copy-paste, attach {z80} and {game}.rzx)
 > I want to add a game to nexclash (Spectrum Next colour-clash remover, GPL). The package is
@@ -217,7 +218,7 @@ def cmd_new(a, cmd_auto):
         open(os.path.join(folder, 'RECORDING_CHECKLIST.md'), 'w').write(open(rc).read())
     print()
     print('Session folder: %s' % folder)
-    print('Next: read SESSION.md there (record an RZX, then start a Claude session with its prompt).')
+    print('Next: read SESSION.md there (record an RZX, then start an AI assistant session with its prompt).')
     return 0
 
 

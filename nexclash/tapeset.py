@@ -152,7 +152,8 @@ def record_sets(rec):
 
 def check_record(rec):
     """Structural checks of a record's inputs.tapes -> list of problems: each set a name and 1+ files with name, md5
-    (32 hex) and path; no two sets the same MD5s in the same order; a name used twice is the same file (MD5)."""
+    (32 hex) and path; no two sets the same MD5s in the same order; a name used twice is the same file (MD5).
+    A file that is not a tape (a painted sheet, music) is accepted only with a note; a set holds at least one tape."""
     bad, seen, by_name = [], set(), {}
     for s in rec.get('inputs', {}).get('tapes', []):
         if not s.get('set') or not s.get('files'):
@@ -162,11 +163,17 @@ def check_record(rec):
         if key in seen:
             bad.append('tape set %s repeats another set' % s['set'])
         seen.add(key)
+        if not any(str(f.get('name', '')).lower().endswith(('.tap', '.tzx')) for f in s['files']):
+            bad.append('tape set %s holds no .tap or .tzx' % s['set'])
         for f in s['files']:
             if not all(f.get(k) for k in ('name', 'md5', 'path')) or len(f['md5']) != 32:
                 bad.append('tape set %s: a file needs name, md5 (32 hex) and path: %s' % (s['set'], f))
                 continue
-            kind(f['name'])
+            try:
+                kind(f['name'])
+            except ValueError as e:             # a file handed over with the tapes (painted sheet, music): needs its note
+                if not f.get('note'):
+                    bad.append('tape set %s: %s (other files need a note saying what they are)' % (s['set'], e))
             if by_name.setdefault(f['name'], f['md5']) != f['md5']:
                 bad.append('tape name %s names two different files' % f['name'])
     return bad

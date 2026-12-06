@@ -5,11 +5,17 @@ Why: re-proving every game at every release does not scale (1,000 games x an RZX
 A verification is evidence about exact inputs. Each record keeps two stamps of those inputs
 (per-file hashes of everything the build reads):
   checked   - the rebuilt outputs matched the verified MD5s (seconds per game, no recording);
-  verified  - the outputs were replayed against the recordings and PASSED (minutes to an hour).
-What a change needs follows from the files it touched (plan()):
-  a game's OWN files (engine module, .asm, profile, its data)  -> rebuild + re-verify that game;
-  SHARED files only (converter, boot stub, build code, ...)    -> rebuild (MD5s must match), and
-      re-verify one representative game per engine (shared verification code is exercised there).
+  verified  - the outputs were replayed against the recordings and PASSED (minutes to hours).
+A verified stamp follows the game's OUTPUT BYTES, not its source files (owner, 2026-12-03). plan():
+  1 any dependency changed since `checked`, own or shared -> REBUILD. The same MD5s = the same build: `checked` is
+    refreshed, `verified` stays as it is (its date and hashes are the history of when it was earned).
+  2 RE-VERIFY only when (verify_due(); each rule is one `if` there):
+    a the rebuilt outputs differ from the verified MD5s (the run finds it and FAILS the game: selftest run_one);
+    b the recordings / inputs or the verify recipe changed (VERIFY_FIELDS), or another system ROM is supplied;
+    c a declared verifier fault covers the game (VERIFIER_FAULTS);
+    d --full; or the game was never verified.
+  3 shared files changed since a CANARY's verification -> that canary replays (CANARIES: a small set chosen to run
+    the shared verification code; it replaces "one representative per engine").
 Unchanged games are not touched. STATUS.md's table, VERIFICATION.md's checksum list and
 docs/profiles/verified.json are generated from the records (views(); `python -m nexclash.records
 views`), so a game session edits only its own record.
@@ -23,8 +29,9 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   name            file stem; selftest's work folder
   order           STATUS.md row order (unique; next free number)
   game, doc       STATUS title source / games/<doc>
-  engine          engine key; games sharing one form a group for "representative" re-verification
-  representative  true = the game re-verified when shared files change (one per engine)
+  engine          engine key
+  representative  not read since 2026-12-03 (was: the game re-verified per engine when shared files change;
+                  CANARIES replaced it). Left in the records; a new record need not carry it
   reference       folder under specnext/reference/
   inputs          snapshot + recordings: name (canonical name selftest copies to), md5, path (under
                   the reference folder; maintainers fill it); "missing": why = not in the references yet (the
@@ -69,12 +76,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECORDS = os.path.join(ROOT, 'docs', 'records')
 PKG = os.path.join(ROOT, 'nexclash')
 ALWAYS = ['nexclash.py', 'nexclash/engines.py']            # dispatch: every build goes through them
-# Shared files whose change needs a REBUILD only, never a re-verification: they run no verification
-# code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
+# Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
+# verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
 REBUILD_ONLY = {
     'nexclash/engines.py': 'engine registry: a table + a loop that picks the module (engines.py docstring)',
 }
+# Rule 3. The records replayed when a shared file in their closure changed since THEIR verification (name -> why it
+# is in the set). Chosen 2026-12-03 by what each closure and recipe exercises, cheapest first (verify minutes); about
+# 100 minutes together. A list here, not a record field: adjust it in one place. Add a record when a shared
+# verification module is held by none of these (`selftest.py --plan` prints such files).
+CANARIES = {
+    'chuckie_egg': 'the small closure (simpool, simrun, rzx, dizzy6._rw_simulator); 48K snapshot; selftest canary 1 (15 min)',
+    'midnight_resistance': '128K snapshot, the small closure + rainbow; selftest canary 2 (60 min)',
+    'darkman': 'the full closure (verify, machine, z80n, hooklib, dma, dma_check); its own DMA checks; a tape game (2 min)',
+    'dizzy6': 'the module that owns _rw_simulator (118 games import it), verified as its own game (2 min)',
+    'gunfright': 'DMA checks on a snapshot build (3 min)',
+    'gauntlet_tape': 'tape sets (tapeset) on a second engine (5 min)',
+    'fantasy_world_dizzy': "the generic TID path of nexclash.py + verify.py: the one a user's own game takes (8 min)",
+    'road_runner': 'a 128K tape game (8 min)',
+}
+# Rule 2c. Declared verifier faults: a verification that PASSED with a faulty verifier proves nothing, and the game's
+# outputs do not show it. A maintainer adds a line with the fix: every game whose dependencies hold `file` and whose
+# verified stamp is dated before `date` (the first day whose verifications are trusted, YYYY-MM-DD) is due.
+# Lines stay (history); a re-verified game is past its date.
+#   {'file': 'nexclash/simpool.py', 'date': '2027-01-15', 'reason': 'pooled machines kept the last port state'},
+VERIFIER_FAULTS = []
 
 
 # ------------------------------------------------------------------------------------ records
@@ -160,8 +187,8 @@ def deps(rec):
 
 
 def own(rec):
-    """The game's own files: its engine modules and data, and its recipe and ROM identity (PSEUDO): a change ->
-    re-verify this game."""
+    """The game's own files: its engine modules and data, and its recipe and ROM identity (PSEUDO). Everything else
+    in deps() is shared: a canary replays when a shared file changed (CANARIES); own files only rebuild."""
     return {'nexclash/%s.py' % m for m in rec.get('own_modules', [])} | set(rec.get('data', [])) | set(PSEUDO)
 
 
@@ -193,14 +220,23 @@ def hashes(paths, root=ROOT):
 # neither: such a stamp is taken as it is until the next one (migration). 'rom' counts only when a ROM is supplied
 # now (NEXCLASH_NEXT_ROM): a plan without one cannot judge a stamp made with one; a stamp made without one
 # ('sinclair') is due when one is supplied.
-PSEUDO = ('recipe', 'rom')
-# Installed packages a stamp names by version, shared like any shared file (rebuild; the representative re-verifies).
+# 'proof' (2026-12-03) = proof_digest(rec), the part of the recipe a verification is evidence about (VERIFY_FIELDS).
+PSEUDO = ('recipe', 'rom', 'proof')
+# Installed packages a stamp names by version, shared like any shared file (rebuild; the canaries replay).
 # 'pillow' (2026-11-12) is absent from the stamps before it: taken as it is until the next stamp, like PSEUDO.
 VERSIONS = ('skoolkit', 'pillow')
 MIGRATING = PSEUDO + ('pillow',)
 # Fields that decide what a build makes and what its verification proves; prose (note, why, minutes) is left out.
 RECIPE_FIELDS = ('inputs', 'modules', 'own_modules', 'data', 'shared_data', 'rebuild', 'verify', 'outputs', 'repro',
                  'pin', 'rom_paths_known', 'rework', 'checks')
+# Rule 2b. The RECIPE_FIELDS whose change makes a re-verification due, because the replay is evidence about them:
+#   inputs (the snapshot and the recordings replayed), verify (the verify recipe), outputs (the bytes that were
+#   proven: new expected MD5s are another build), repro and rework (builds verified with the record, each with its
+#   own inputs / verify / outputs), pin and rom_paths_known (what the ROM path check is told to accept).
+# NOT here, a change only rebuilds (the MD5s show any effect): modules, own_modules, data, shared_data (the
+# dependency lists: a helper that moves changes them and no byte), rebuild (build arguments), checks (run with
+# every rebuild).
+VERIFY_FIELDS = ('inputs', 'verify', 'outputs', 'repro', 'pin', 'rom_paths_known', 'rework')
 PROSE = ('note', 'why', 'minutes')
 SINCLAIR = 'sinclair'
 
@@ -216,7 +252,16 @@ def _semantic(v):
 def recipe_digest(rec):
     """Canonical digest of the record's recipe: inputs, build / verify arguments, decisions, pins, waivers, reworks,
     expected outputs (RECIPE_FIELDS; stamps, status and prose left out)."""
-    d = {k: _semantic(rec[k]) for k in RECIPE_FIELDS if k in rec}
+    return _digest(rec, RECIPE_FIELDS)
+
+
+def proof_digest(rec):
+    """Digest of the recipe fields a verification is evidence about (VERIFY_FIELDS)."""
+    return _digest(rec, VERIFY_FIELDS)
+
+
+def _digest(rec, fields):
+    d = {k: _semantic(rec[k]) for k in fields if k in rec}
     return hashlib.sha256(json.dumps(d, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:16]
 
 
@@ -230,6 +275,7 @@ def state(rec):
     """What a stamp records now: the dependency hashes + the recipe digest + the ROM identity."""
     now = hashes(deps(rec))
     now['recipe'] = recipe_digest(rec)
+    now['proof'] = proof_digest(rec)
     now['rom'] = rom_identity() or SINCLAIR
     return now
 
@@ -246,66 +292,108 @@ def changed(stamp, now, build=False):
     return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k))
 
 
-def plan(recs=None, full=False):
+def proof_changed(rec, now):
+    """True when the recordings / inputs or the verify recipe (VERIFY_FIELDS) differ from the verified stamp's.
+    A stamp from 2026-12-03 on names them ('proof'). An older one has only the whole-recipe digest: equal = nothing
+    changed; different = it cannot say which field did, so the `checked` stamp vouches - stamp() writes 'proof' into
+    it only while the verification still holds. Neither -> True (a replay, as before 2026-12-03)."""
+    v = (rec.get('verified') or {}).get('deps') or {}
+    if 'proof' in v:
+        return v['proof'] != now['proof']
+    if 'recipe' not in v or v['recipe'] == now['recipe']:
+        return False
+    return ((rec.get('checked') or {}).get('deps') or {}).get('proof') != now['proof']
+
+
+def shared_changed(rec, stamp, now):
+    """Shared files (not the game's own, not REBUILD_ONLY) whose hash differs between a stamp's deps and now."""
+    mine = own(rec)
+    return [p for p in changed(stamp, now) if p not in mine and p not in REBUILD_ONLY]
+
+
+def verify_due(rec, now, faults=None):
+    """-> why the game must be replayed against its recordings, or None. Rules 2b, 2c, 3 and "never verified", one
+    `if` each; --full is in plan(), an output difference (2a) is found by the run. A difference between the verified
+    stamp's FILE hashes and the tree is no reason, except for a canary's shared files."""
+    v = rec.get('verified') or {}
+    vd = v.get('deps') or {}
+    if not v:
+        return 'never verified'
+    if proof_changed(rec, now):                                                         # 2b
+        return 'recordings / inputs or verify recipe changed since verified'
+    if 'rom' in vd and now.get('rom') not in (None, SINCLAIR) and vd['rom'] != now['rom']:   # 2b: the ROM it modelled
+        return 'another system ROM is supplied than the one verified with'
+    for f in (VERIFIER_FAULTS if faults is None else faults):                           # 2c
+        if f['file'] in now and v.get('date', '') < f['date']:
+            return 'verifier fault in %s (%s): verified %s, before %s' % (f['file'], f['reason'], v.get('date'), f['date'])
+    if rec['name'] in CANARIES:                                                         # 3
+        sh = shared_changed(rec, vd, now)
+        if sh:
+            return 'canary: shared files changed since its verification: %s' % ', '.join(sh[:4])
+    return None
+
+
+def plan(recs=None, full=False, faults=None):
     """-> list of (record, action, reason): action 'skip' | 'rebuild' | 'reverify' | 'none' (no
-    automated rebuild for this game yet)."""
+    automated rebuild for this game yet). The module docstring states the rule."""
     recs = recs if recs is not None else all_records()
     out = []
-    shared_hit = {}                             # engine -> shared files changed since a verification
     now_all = {}
     for r in recs:
         now = state(r)
         now_all[r['name']] = now
         ch_checked = changed(r.get('checked', {}).get('deps'), now, build=True)
-        ch_verified = changed(r.get('verified', {}).get('deps'), now)
-        mine = [p for p in ch_verified if p in own(r)]
-        shared = [p for p in ch_verified if p not in own(r) and p not in REBUILD_ONLY]
-        if shared:
-            shared_hit.setdefault(r['engine'], set()).update(shared)
+        due = verify_due(r, now, faults) if r.get('verify') else None
         if r.get('excluded'):
-            out.append([r, 'none', 'excluded: %s' % r['excluded']])
+            out.append((r, 'none', 'excluded: %s' % r['excluded']))
         elif not r.get('rebuild'):
-            out.append([r, 'none', 'no automated rebuild recipe yet'])
+            out.append((r, 'none', 'no automated rebuild recipe yet'))
         elif full and r.get('verify'):
-            out.append([r, 'reverify', '--full'])
-        elif mine and r.get('verify'):
-            out.append([r, 'reverify', 'own files changed since verified: %s' % ', '.join(mine[:4])])
-        elif full and not r.get('verify'):
-            out.append([r, 'rebuild', 'no verify recipe (rebuild only)'])
+            out.append((r, 'reverify', '--full'))
+        elif due:
+            out.append((r, 'reverify', due))
+        elif full:
+            out.append((r, 'rebuild', 'no verify recipe (rebuild only)'))
         elif ch_checked:
-            out.append([r, 'rebuild', 'changed since last check: %s' % ', '.join(ch_checked[:4])])
+            out.append((r, 'rebuild', 'changed since last check: %s' % ', '.join(ch_checked[:4])))
         else:
-            out.append([r, 'skip', 'unchanged since checked'])
-    # one representative per engine re-verifies when shared files changed since ITS verification
-    for item in out:
-        r, act = item[0], item[1]
-        if r.get('representative') and act in ('rebuild', 'skip') and shared_hit.get(r['engine']) and r.get('verify'):
-            sh = sorted(p for p in changed(r.get('verified', {}).get('deps'), now_all[r['name']])
-                        if p not in own(r) and p not in REBUILD_ONLY)
-            if sh:
-                item[1], item[2] = 'reverify', 'representative of engine %s; shared files changed: %s' % (
-                    r['engine'], ', '.join(sh[:4]))
-    # every shared file changed since a member's verification is replayed by a member that READS it: a library only
-    # one member uses would otherwise ride on a representative that does not depend on it (Codex review T3)
-    def shared_changed(r):
-        return {p for p in changed(r.get('verified', {}).get('deps'), now_all[r['name']])
-                if p not in own(r) and p not in REBUILD_ONLY}
-    def verified_now(r):                        # shared files this member verified at their current hash
-        v = r.get('verified', {}).get('deps') or {}
-        n = now_all[r['name']]
-        return {p for p, h in v.items() if n.get(p) == h and p not in own(r) and p not in REBUILD_ONLY}
-    for eng, files in shared_hit.items():
-        items = [i for i in out if i[0]['engine'] == eng]
-        covered = set().union(set(), *(shared_changed(i[0]) for i in items if i[1] == 'reverify'),
-                              *(verified_now(i[0]) for i in items if i[0].get('verify')))
-        for f in sorted(files - covered):
-            cand = sorted((i for i in items if i[1] in ('rebuild', 'skip') and i[0].get('verify')
-                           and f in shared_changed(i[0])), key=lambda i: not i[0].get('representative'))
-            if cand:
-                i = cand[0]
-                i[1], i[2] = 'reverify', 'engine %s: replays shared %s (no member re-verifying reads it)' % (eng, f)
-                covered |= shared_changed(i[0])
-    return [tuple(x) for x in out], now_all
+            out.append((r, 'skip', 'unchanged since checked'))
+    return out, now_all
+
+
+def uncovered(items, now_all):
+    """Shared files changed since a game's last check that no canary's dependencies hold -> {file: games that read
+    it}. Their change is rebuilt everywhere and replayed nowhere: fine for build code, a reason to add a canary
+    (CANARIES) when the file runs verification code."""
+    held = set()
+    for r, _, _ in items:
+        if r['name'] in CANARIES:
+            held |= set(now_all[r['name']])
+    out = {}
+    for r, act, _ in items:
+        if act != 'none':
+            for p in shared_changed(r, r.get('checked', {}).get('deps'), now_all[r['name']]):
+                if p not in held:
+                    out[p] = out.get(p, 0) + 1
+    return out
+
+
+def summary(items, now_all):
+    """The lines `plan` prints under the list: the counts, the replays' cost, files no canary holds."""
+    n = {}
+    for _, act, _ in items:
+        n[act] = n.get(act, 0) + 1
+    rv = [r for r, act, _ in items if act == 'reverify']
+    mins = sum((r.get('verify') or {}).get('minutes') or 0 for r in rv)
+    lines = ['plan: %s' % ', '.join('%d %s' % (n[a], a) for a in ('reverify', 'rebuild', 'skip', 'none') if a in n)]
+    if rv:
+        lines.append('replays: about %d min (%s)' % (mins, ', '.join(
+            r['name'] + (' [canary]' if r['name'] in CANARIES else '') for r in rv[:12]) + (' ...' if len(rv) > 12 else '')))
+    un = uncovered(items, now_all)
+    if un:
+        lines.append('no canary holds: %s' % ', '.join('%s (%d)' % (p, c) for p, c in sorted(un.items())[:12])
+                     + (' ... %d files' % len(un) if len(un) > 12 else ''))
+    return lines
 
 
 EVIDENCE = ('functional', 'integration', 'timing', 'display', 'hardware')
@@ -377,15 +465,22 @@ def evidence_problems(rec):
 
 
 def selfcheck():
-    """plan() on synthetic stamps (no reference files needed): an unchanged tree skips everything; an
-    engine file re-verifies its game only; a shared file rebuilds every dependent and re-verifies
-    only the representative; a re-verification left due survives a rebuild-only stamp; an excluded
+    """plan() on synthetic stamps (no reference files needed), the module docstring's rule case by case: an unchanged
+    tree skips everything; a changed file, own or shared, rebuilds its dependants and replays nothing but the
+    canaries (shared files only); a replay left due survives a rebuild stamp; a declared verifier fault, a changed
+    recording / verify recipe / expected output are due, a changed build argument or module list is not; an excluded
     record is never planned. -> failures"""
     import copy
     recs = [r for r in all_records() if r.get('rebuild') and not r.get('excluded')]
     base = {r['name']: state(r) for r in recs}
+    bad = []
+    for n in CANARIES:                          # the canary set: real records that can be replayed
+        r = next((x for x in all_records() if x['name'] == n), None)
+        if r is None or not r.get('verify') or not r.get('rebuild') or r.get('excluded'):
+            bad.append('CANARIES: %s is not a record with a rebuild and a verify recipe' % n)
 
-    def run(edit=None, verified_edit=None):
+    def stamped(edit=None, verified_edit=None, date='2026-01-01'):
+        """the records, stamped now; `edit` = a file changed since both stamps, `verified_edit` = since verified only"""
         rs = copy.deepcopy(recs)
         for r in rs:
             c = dict(base[r['name']])
@@ -394,53 +489,64 @@ def selfcheck():
                 c[edit] = v[edit] = 'old'
             if verified_edit and verified_edit in v:
                 v[verified_edit] = 'old'
-            r['checked'], r['verified'] = {'deps': c}, {'deps': v}
-        return {r['name']: act for r, act, _ in plan(rs)[0]}
-    bad = []
+            r['checked'], r['verified'] = {'deps': c, 'date': date}, {'deps': v, 'date': date}
+        return rs
+
+    def run(edit=None, verified_edit=None, **kw):
+        return {r['name']: act for r, act, _ in plan(stamped(edit, verified_edit), **kw)[0]}
+
+    def canary(r):
+        return r['name'] in CANARIES and r.get('verify')
     p = run()
     if set(p.values()) != {'skip'}:
         bad.append('unchanged tree: %s' % p)
-    p = run('nexclash/chuckie.py')
-    if p['chuckie_egg'] != 'reverify' or any(a != 'skip' for n, a in p.items() if n != 'chuckie_egg'):
-        bad.append('engine file: %s' % p)
-    tid = [r for r in recs if r['engine'] == 'tid']
-    p = run('nexclash/z80tonex.py')
+    p = run('nexclash/chuckie.py')              # rule 1: a game's own file (a canary's, even) -> rebuild, no replay
+    if p['chuckie_egg'] != 'rebuild' or any(a != 'skip' for n, a in p.items() if n != 'chuckie_egg'):
+        bad.append('own file: %s' % {n: a for n, a in p.items() if a != 'skip'})
+    p = run('nexclash/z80tonex.py')             # rules 1 + 3: a shared file -> every dependant rebuilt, the canaries replayed
     for r in recs:
-        want = 'reverify' if r.get('representative') and r.get('verify') else 'rebuild'
+        want = 'reverify' if canary(r) else 'rebuild'
         if p[r['name']] != want:
             bad.append('shared file: %s %s, want %s' % (r['name'], p[r['name']], want))
-    p = run('nexclash/engines.py')            # rebuild-only shared file: no re-verification anywhere
+    if sum(1 for a in p.values() if a == 'reverify') != len(CANARIES):
+        bad.append('shared file: %d replays, want the %d canaries' % (sum(a == 'reverify' for a in p.values()), len(CANARIES)))
+    p = run('nexclash/engines.py')              # REBUILD_ONLY shared file: no canary replays
     if any(a != 'rebuild' for a in p.values()):
         bad.append('rebuild-only file (engines.py): %s' % {n: a for n, a in p.items() if a != 'rebuild'})
-    if len(tid) < 2:
-        bad.append('need two tid records to test a non-representative')
-    p = run(verified_edit='nexclash/z80tonex.py')
+    p = run(verified_edit='nexclash/z80tonex.py')   # the rebuilds stamped: the canaries' replays stay due, nothing else
     for r in recs:
-        want = 'reverify' if r.get('representative') and r.get('verify') else 'skip'
+        want = 'reverify' if canary(r) else 'skip'
         if p[r['name']] != want:
-            bad.append('due re-verification after a rebuild stamp: %s %s, want %s' % (r['name'], p[r['name']], want))
-    # the representative verified the shared file at its hash now and the others have rebuild stamps only: nothing is
-    # due (a member's older verification is covered by a current one of the same file)
-    rs = copy.deepcopy(recs)
-    for r in rs:
-        c = dict(base[r['name']])
-        v = dict(c)
-        if not (r.get('representative') and r.get('verify')) and 'nexclash/z80tonex.py' in v:
-            v['nexclash/z80tonex.py'] = 'old'
-        r['checked'], r['verified'] = {'deps': c}, {'deps': v}
-    p = {r['name']: act for r, act, _ in plan(rs)[0]}
-    if any(a != 'skip' for a in p.values()):
-        bad.append('shared file the representative verified now: %s, want skip' % {n: a for n, a in p.items() if a != 'skip'})
-    # coverage: an engine whose only verified member is not marked representative still replays a shared change
-    lone = copy.deepcopy([r for r in recs if r['name'] == 'stormbringer'])
-    for r in lone:
-        r['representative'] = False
-        c = dict(base[r['name']])
-        c['nexclash/z80tonex.py'] = 'old'
-        r['checked'], r['verified'] = {'deps': c}, {'deps': dict(c)}
-    acts = [a for r, a, _ in plan(lone)[0]]
-    if acts != ['reverify']:
-        bad.append('shared change with no representative member reading it: %s, want reverify' % acts)
+            bad.append('canary replay due after a rebuild stamp: %s %s, want %s' % (r['name'], p[r['name']], want))
+    p = run(verified_edit='nexclash/chuckie.py')    # an own file differs from the verified stamp only: no reason at all
+    if set(p.values()) != {'skip'}:
+        bad.append('own file changed since verified, rebuild stamped: %s, want skip' % {n: a for n, a in p.items() if a != 'skip'})
+    # rule 2c: a declared verifier fault makes every game that holds the file and was verified before its date due
+    fault = [{'file': 'nexclash/z80tonex.py', 'date': '2026-01-02', 'reason': 'selfcheck'}]
+    p = run(faults=fault)
+    for r in recs:
+        want = 'reverify' if r.get('verify') else 'skip'
+        if p[r['name']] != want:
+            bad.append('verifier fault: %s %s, want %s' % (r['name'], p[r['name']], want))
+    p = {r['name']: act for r, act, _ in plan(stamped(date='2026-01-02'), faults=fault)[0]}
+    if set(p.values()) != {'skip'}:
+        bad.append('verifier fault: games verified on its date are due: %s' % {n: a for n, a in p.items() if a != 'skip'})
+    p = run(faults=[{'file': 'nexclash/chuckie.py', 'date': '2026-01-02', 'reason': 'selfcheck'}])
+    if p['chuckie_egg'] != 'reverify' or any(a != 'skip' for n, a in p.items() if n != 'chuckie_egg'):
+        bad.append('verifier fault in one game\'s file: %s' % {n: a for n, a in p.items() if a != 'skip'})
+    # a shared file no canary holds is named (uncovered), one a canary holds is not
+    held = set().union(*(set(base[r['name']]) for r in recs if r['name'] in CANARIES))
+    lone = next((f for r in recs for f in sorted(base[r['name']]) if f not in held and f not in own(r)
+                 and f not in REBUILD_ONLY), None)
+    if lone:
+        items, now_all = plan(stamped(lone))
+        if lone not in uncovered(items, now_all):
+            bad.append('uncovered: %s (held by no canary) is not named' % lone)
+    items, now_all = plan(stamped('nexclash/z80tonex.py'))
+    if uncovered(items, now_all):
+        bad.append('uncovered: z80tonex.py (every canary holds it) is named: %s' % uncovered(items, now_all))
+    if not summary(items, now_all)[0].startswith('plan: %d reverify, ' % len(CANARIES)):
+        bad.append('summary: %s' % summary(items, now_all)[0])
     # INCLUDE keys are repository paths with '/' whatever the platform writes (a Windows source's "lib\\x.asm")
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, 'asm', 'lib'))
@@ -457,7 +563,8 @@ def selfcheck():
     acts = [a for r, a, _ in plan([ex])[0]]
     if acts != ['none']:
         bad.append('excluded record planned: %s' % acts)
-    # recipe and ROM identity (PSEUDO): a stamped record whose recipe changes is due; prose and stamps are not recipe
+    # rule 2b, recipe and ROM identity (PSEUDO): a stamped record whose recordings, verify recipe or proven outputs
+    # change (VERIFY_FIELDS) is due; the rest of the recipe only rebuilds; prose and stamps are not recipe
     by = {r['name']: r for r in recs}
 
     def one(name, edit, want, env_rom=None, legacy=False):
@@ -512,8 +619,14 @@ def selfcheck():
         r['verify']['note'] = 'changed'
         r.setdefault('status', {})['next'] = 'changed'
 
-    def nothing(r):
-        """no change"""
+    def modules(r):
+        """the modules list (a helper moved)"""
+        r['modules'] = r['modules'] + ['common']
+        r['shared_data'] = list(r.get('shared_data', [])) + ['nexclash.py']
+
+    def verify_arg(r):
+        """a verify argument"""
+        r['verify'].setdefault('args', []).append('--allow-60hz')
     one('jetpac', rework_arg, 'reverify')
     one('chuckie_egg', pin, 'reverify')
     one('knight_tyme', waiver, 'reverify')
@@ -522,10 +635,49 @@ def selfcheck():
         if r['inputs'].get('tapes'):
             one(r['name'], tape_md5, 'reverify' if r.get('verify') else 'rebuild')
             break
-    one('commando', build_arg, 'reverify')
+    one('commando', build_arg, 'rebuild')                      # outputs show a build change: the run decides (2a)
+    one('lunar_jetman', modules, 'rebuild')
+    one('lunar_jetman', verify_arg, 'reverify')
     one('smash_tv', output, 'reverify')
     one('midnight_resistance', prose, 'skip')
     one('commando', pin, 'skip', legacy=True)                  # a stamp before the digest: taken as it is
+    # stamps from before 'proof' (whole-recipe digest only): the checked stamp of a passed rebuild vouches for the
+    # verification from then on - and never while a replay is due
+    def old(r):
+        st = state(r)
+        r['checked'] = r['verified'] = {'deps': {k: v for k, v in st.items() if k != 'proof'}, 'date': '2026-01-01'}
+        return r
+
+    def act(r):
+        return plan([r])[0][0][1]
+    r = old(copy.deepcopy(by['lunar_jetman']))
+    was = copy.deepcopy(r['verified'])
+    if act(r) != 'skip':
+        bad.append('old stamp, nothing changed: %s, want skip' % act(r))
+    modules(r)
+    if act(r) != 'reverify':
+        bad.append('old stamp, modules changed, no rebuild stamp since: %s, want reverify (it cannot tell)' % act(r))
+    r = old(copy.deepcopy(by['lunar_jetman']))
+    stamp(r, 'checked', state(r), '2026-01-03')
+    if r['verified'] != was or 'proof' not in r['checked']['deps']:
+        bad.append('stamp: a rebuild stamp changed the verified stamp, or carries no proof digest')
+    modules(r)
+    if act(r) != 'rebuild':
+        bad.append('old stamp + rebuild stamp, modules changed: %s, want rebuild' % act(r))
+    verify_arg(r)
+    stamp(r, 'checked', state(r), '2026-01-04')        # the rebuild passes and is stamped: the replay stays due
+    modules(r)
+    if act(r) != 'reverify' or 'proof' in r['checked']['deps']:
+        bad.append('old stamp, verify recipe changed, rebuild stamped: %s, want reverify' % act(r))
+    stamp(r, 'verified', state(r), '2026-01-05')
+    if act(r) != 'skip' or r['verified']['deps'].get('proof') != proof_digest(r):
+        bad.append('re-verified: %s, want skip with the proof digest in the stamp' % act(r))
+    r = copy.deepcopy(by['lunar_jetman'])
+    r.pop('verified', None)
+    if act(r) != 'reverify':
+        bad.append('never verified: %s, want reverify' % act(r))
+    if [a for _, a, _ in plan(stamped(), full=True)[0] if a != 'reverify'] != ['rebuild'] * sum(1 for x in recs if not x.get('verify')):
+        bad.append('--full: every record with a verify recipe replays, the others rebuild')
     rom = os.path.join(ROOT, 'docs', 'records', 'chuckie_egg.json')   # any file: a stand-in "ROM"
     one('chuckie_egg', lambda r: os.environ.__setitem__('NEXCLASH_NEXT_ROM', os.path.join(ROOT, 'README.md')),
         'reverify', env_rom=rom)                                # another ROM supplied
@@ -541,7 +693,7 @@ def selfcheck():
         if changed({k: v for k, v in now.items() if k != 'pillow'}, now):
             bad.append('pillow: a stamp from before the entry is reported as changed')
         if 'pillow' in own(pil):
-            bad.append('pillow: counted as the game\'s own file (it is shared: rebuild, representative re-verifies)')
+            bad.append('pillow: counted as the game\'s own file (it is shared: rebuild, the canaries replay)')
     # evidence levels: the play test (category 'hardware') has its own three; an old level or a missing scope is refused
     for lvl, scope, want in (('played on hardware', 's', 0), ('played in emulator', 's', 0), ('not played', '', 0),
                              ('played', 's', 1), ('host', 's', 1), ('played on hardware', '', 1), ('played in emulator', '', 1)):
@@ -567,12 +719,16 @@ def selfcheck():
 
 
 def stamp(rec, kind, now, date, extra=None):
-    """Record a passed check ('checked') or verification ('verified', implies checked)."""
-    s = {'deps': now, 'date': date}
+    """Record a passed check ('checked') or verification ('verified', implies checked). A check never touches the
+    verified stamp. While a re-verification is due for the recipe (proof_changed) the checked stamp leaves 'proof'
+    out, so a passed rebuild cannot vouch for recordings that were never replayed."""
+    s = {'deps': dict(now), 'date': date}
     s.update(extra or {})
-    rec['checked'] = dict(s)
     if kind == 'verified':
-        rec['verified'] = dict(s)
+        rec['verified'] = {'deps': dict(now), **{k: v for k, v in s.items() if k != 'deps'}}
+    elif proof_changed(rec, now):
+        s['deps'].pop('proof', None)
+    rec['checked'] = s
 
 
 # -------------------------------------------------------------------------------------- views
@@ -771,9 +927,10 @@ def main(argv):
         print('\n'.join(bad) or 'plan selfcheck OK')
         return 1 if bad else 0
     if argv[:1] == ['plan']:
-        items, _ = plan(full='--full' in argv)
+        items, now_all = plan(full='--full' in argv)
         for r, act, why in items:
             print('%-9s %-24s %s' % (act, r['name'], why))
+        print('\n'.join(summary(items, now_all)))
         return 0
     print(__doc__)
     return 2

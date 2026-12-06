@@ -144,7 +144,7 @@ def negative_control(patch, archive, image):
 def auto(a, z80, name, out, say):
     from . import runchecks
     from .comando_tracer_stream import run as uninterrupted
-    from .comando_quatro import loading_nex
+    from .enginekit import loading_nex
     from .comando_tracer_sprites import SpritePatch, build
     profile = load_profile()
     snapshot, dest = Path(z80), Path(out)

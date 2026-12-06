@@ -1,4 +1,5 @@
 """Minimal RZX writer/reader (snapshot + input-recording segments)."""
+from . import sk as _sk
 import os
 import struct
 from skoolkit.rzxplay import parse_rzx, InputRecording
@@ -237,8 +238,7 @@ def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
             fresh[0] = None
         if pc in pcs:
             on_pc(pc, context.simulator)
-    old = rp.trace_exec
-    rp.trace_exec = hook
+    _hk = _sk.replay_hook(hook).__enter__()
     err = None
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
@@ -249,5 +249,5 @@ def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
     except SkoolKitError as e:
         err = str(e)
     finally:
-        rp.trace_exec = old
+        _hk.__exit__()
     return ctx.frame_count, err

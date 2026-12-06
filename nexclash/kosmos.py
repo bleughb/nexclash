@@ -8,7 +8,7 @@ import zlib
 
 from . import enginekit, nextboot, nxc, z80tonex
 from .build import rom48
-from .comando_quatro import loading_nex
+from .enginekit import loading_nex
 
 
 # Each guard covers the whole instruction replaced. Keep these Kosmos-specific,

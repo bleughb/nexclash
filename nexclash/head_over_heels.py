@@ -267,7 +267,7 @@ def main(argv=None):
 # Independent colour model and per-event CPU/pixel verifier. No private game data.
 import collections,time
 from . import rzx, z80n
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 class Mem:
  def __init__(self,pages,mapping,rom):self.pages=pages;self.mapping=mapping;self.rom=rom
  def __len__(self):return 65536

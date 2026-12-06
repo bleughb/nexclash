@@ -4,6 +4,7 @@ The play area is one attribute per stage, so there is no clash to remove. The co
 0xFF: nothing on a 128K, Timex hi-colour in a Next .nex (the picture is garbage; NextZXOS's snapshot loader shows it fine). Both writes become IN A,(0xFF): same bytes,
 same T states, same R; A is reloaded before anything reads it. No hooks, no Layer 2, no sprites.
 """
+from . import sk as _sk
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
@@ -194,7 +195,7 @@ class _Machine:
             if watch is not None and at in watch:
                 watch[at](self)
         try:
-            self.sim.exec_frame(65535, None, tr)
+            _sk.exec_frame(self.sim, 65535, None, tr)
         except End:
             pass
         else:
@@ -578,7 +579,7 @@ class _EState:
 
 
 def _run_hook(patch, st, mem, regs, stop_pc, stop_sp=None, limit=8000000, speed=0, inject=None):
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     v = _EView(mem, patch, st)
     s = simpool.machine(_rw_simulator(), v, list(regs), 'mm2-hook')
     s.low_writes = True

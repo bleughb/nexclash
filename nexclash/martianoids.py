@@ -5,6 +5,7 @@ ordered mask/XOR renderer and does not claim an attribute-clash improvement
 where none exists. The sound-free render span is accelerated and paced; a
 separate optional colour set uses the approved, owner-edited painting sheet.
 """
+from . import sk as _sk
 from pathlib import Path
 from collections import Counter
 import hashlib,json
@@ -27,11 +28,7 @@ def _profile_path():
 def load_profile():
     return enginekit.load_profile('martianoids')
 
-def _peek(snap):
-    banks=getattr(getattr(snap,'memory',None),'banks',None) or getattr(snap,'banks',None)
-    if banks is not None:return lambda a:banks[{1:5,2:2,3:0}[a>>14]][a&16383]
-    ram=snap.ram(-1)
-    return lambda a:ram[a-16384]
+_peek=enginekit.peek
 
 def is_martianoids(snap):
     if getattr(snap,'machine','48K')!='48K' or getattr(snap,'is128',False):return False
@@ -154,7 +151,7 @@ class Model(hooklib.NextModel):
 
 def run_hook(mem,regs,patch,page=None,speed=0,real=0,pages=None,nr=None):
     """Execute just the hook prelude to the original CALL target, preserving its SP."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     Simulator=_rw_simulator()
     v=View(mem,patch,page,pages);s=simpool.machine(Simulator,v,list(regs),'martianoids-hook')
     model=Model(s,speed);model.real=real;v.model=model
@@ -233,31 +230,7 @@ def verify(patch,rzx_path,stop=None,collect=0,progress=None):
     if opened is not None:c['unfinished render window at recording end']+=1
     return (c,dict(examples),states) if collect else (c,dict(examples))
 
-def trace(rzx_path,pcs,on_pc,stop=None):
-    """Bounded C-simulator recording trace, using the shared probe's hook protocol."""
-    import skoolkit.rzxplay as rp
-    from skoolkit import SkoolKitError
-    from skoolkit.snapshot import Snapshot
-    from types import SimpleNamespace
-    blocks=rp.parse_rzx(str(rzx_path))
-    while blocks and isinstance(blocks[-1].obj,Snapshot):blocks.pop()
-    ctx=rp.RZXContext(None)
-    ctx.total_frames=sum(len(b.obj.frames) for b in blocks if isinstance(b.obj,rp.InputRecording))
-    if stop:ctx.total_frames=min(stop,ctx.total_frames)
-    class Sink:
-        def write(self,s):pass
-    ctx.tracefile=Sink();wanted=frozenset(pcs)
-    def visit(tf,c,fc,pc):
-        if pc in wanted:on_pc(pc,c.simulator,c.frame_count,fc)
-    old=rp.trace_exec;rp.trace_exec=visit;error=None
-    try:
-        opts=SimpleNamespace(cmio=False,python=False,quiet=True,stop=stop or 0,force=False)
-        while blocks:
-            rp.process_block(blocks.pop(0).obj,opts,0,ctx)
-            if ctx.stop:break
-    except SkoolKitError as e:error=str(e)
-    finally:rp.trace_exec=old
-    return ctx.frame_count,error
+from .replaytrace import trace   # the shared pool
 
 from .martianoids_art import COLOURS,load_colours,colour_identity
 RECOLOUR={'game':'martianoids','output':'sprites','colours':'docs/profiles/martianoids_colours.json','clear':False,

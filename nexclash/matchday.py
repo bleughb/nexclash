@@ -484,30 +484,7 @@ def load_colours(path=None):
     return cs.load(path or build_colours_path(COLOURS))
 
 
-def enclosed_mask(rows, w=16):
-    """rows (ints, w bits, bit w-1 = leftmost) -> per row the bits of paper enclosed by ink
-    (not reachable from outside the box through paper, 4-connected)."""
-    h = len(rows)
-    ink = lambda x, y: rows[y] >> (w - 1 - x) & 1
-    seen = set()
-    st = [(x, y) for x in range(-1, w + 1) for y in (-1, h)] + [(x, y) for y in range(h) for x in (-1, w)]
-    seen.update(st)
-    while st:
-        x, y = st.pop()
-        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if -1 <= q[0] <= w and -1 <= q[1] <= h and q not in seen:
-                if 0 <= q[0] < w and 0 <= q[1] < h and ink(*q):
-                    continue
-                seen.add(q)
-                st.append(q)
-    out = []
-    for y in range(h):
-        m = 0
-        for x in range(w):
-            if not ink(x, y) and (x, y) not in seen:
-                m |= 1 << (w - 1 - x)
-        out.append(m)
-    return out
+from .shapes import enclosed_mask   # the shared pool
 
 
 def row_nibbles(peek, cmap):
@@ -791,7 +768,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

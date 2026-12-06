@@ -754,16 +754,7 @@ def delivery_tests(start, tapes, neg=True):
     return c
 
 
-def st_page(st, n):
-    """A page of nextboot.boot's machine (its Mem reads through the MMU; pages kept in a closure): map it at
-    slot 2 through the machine's own MMU list for the read."""
-    mem, mmu = st['mem'], st['mmu']
-    old = mmu[2]
-    mmu[2] = n
-    try:
-        return bytes(mem[0x4000 + i] for i in range(8192))
-    finally:
-        mmu[2] = old
+from .nextmodel import st_page   # the shared pool
 
 
 # ---------------------------------------------------------------------------------------------

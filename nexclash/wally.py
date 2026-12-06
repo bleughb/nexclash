@@ -18,7 +18,9 @@ import collections
 import json
 import os
 
-from .rainbow import NextState, _machine, _run, boot_check as _rb_boot_check, mem64, _BankMem
+from .nextmodel import NextState, _machine, _run, mem64, _BankMem
+
+from .rainbow import boot_check as _rb_boot_check
 
 PAGE_S = 26
 ALT_PAGE = 24
@@ -170,7 +172,7 @@ def boot_check(nex, z80, patch=None):
 # ---------------------------------------------------------------------------------------------
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

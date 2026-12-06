@@ -340,7 +340,7 @@ class Runner:
     """One persistent simulator each for the hooks (alt ROM, z80n) and for the original instructions."""
 
     def __init__(self, patch, l2=None):
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from skoolkit.simulator import Simulator
         self.patch = patch
         self.l2 = l2 if l2 is not None else bytearray([TRANS]) * 49152
@@ -415,7 +415,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
       jump into a changed instruction;
     - every composer entry (0xE3E4 / 0xE3F3) comes from a mode site (no unhooked caller).
     -> (Counter, examples[, states]); failure keys end in '!'."""
-    from .martianoids import trace
+    from .replaytrace import trace
     c = Counter()
     examples = defaultdict(list)
     states = []

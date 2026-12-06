@@ -5,7 +5,7 @@ import collections,copy,hashlib
 from .hooklib import CMP_R
 from . import pentagram_colour as PC
 from . import z80n,nextboot,rzx
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 from .dma import DMA
 import numpy as np
 class Live:

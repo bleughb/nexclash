@@ -54,6 +54,7 @@ service uploads it. GPL-3.0-or-later (LICENSE). Status of every game: STATUS.md.
 1. Download and unzip the latest release, or clone this repository, then enter its directory.
 2. With Python 3.10+, create a virtual environment (`python -m venv .venv`), activate it,
    then run `python -m pip install -r requirements.txt`.
+   `python tools/setup_check.py` then lists what is installed and where to get what is missing.
 3. For the `.nxc`: a C compiler (`cc`, `gcc` or `clang`) builds the bundled ZX0 compressor once; on Windows
    without one, download upstream's zx0.exe into tools/zx0/ (tools/zx0/README.md). Without either the build
    keeps its `.nex` files and the report says why.
@@ -62,7 +63,7 @@ service uploads it. GPL-3.0-or-later (LICENSE). Status of every game: STATUS.md.
 ```
 python nexclash.py patch MyGame.z80
 ```
-A successful patch export writes `MyGame.nxc`, `MyGame.nxcr` and the build report in `MyGame_nexclash/`. **The `.nxc` is the file to share**: it
+A successful build writes `MyGame.nxc`, `MyGame.nxcr` and a report in `MyGame_nexclash/`. **The `.nxc` is the file to share**: it
 holds the sprite build as a patch and needs the player's own copy of the game (the `.z80` it was built
 from, same MD5), so no game data travels with it. To play it on the Next, put it beside the game on
 the SD card with the `.nxc` loader: loader, card setup and the `nxc.py` tool at
@@ -73,10 +74,8 @@ straight to the card. Once only: `--patch-by "Your Name"` puts you on the menu's
 credit line and is saved for later builds (or set `NEXCLASH_PATCH_BY`). Optional: `--publisher
 "Ocean, 1986"`, `--pok cheats.pok` (default `MyGame.pok` beside the snapshot), `--target-file` (the
 name players have the game under; default the snapshot's own, best in TOSEC style), `--no-nxc`.
-Open the `.nxcr` with the patch and your original in NXC Workbench. It lists options, verified layouts
-and mapped assets. Use `--no-nxc` to skip the pair, or `-o` for a fresh output folder.
-See [contributor recipe export](docs/formats/NXCR-EXPORT.md).
-
+Open the `.nxcr` with the patch and your original in NXC Workbench: options, verified layouts, mapped
+assets ([docs/formats/NXCR-EXPORT.md](docs/formats/NXCR-EXPORT.md)). `--no-nxc` skips the pair.
 The `.nxc` carries the proof the report gives (`PRF1`), and says "not verified" when there is none.
 The last lines tell you how far it is proven:
 - **Recognised snapshot** - check whether the output matches the reference; see the game notes for its verification and hardware coverage.
@@ -90,13 +89,13 @@ Snapshot tips: taken at the title screen, controls set to keyboard. The .nex for
 the verified builds); `--allow-60hz` keeps the Next's own setting (then the report cannot match the
 verified MD5s).
 
-## Your game is not supported yet: add it with Claude
+## Your game is not supported yet: add it with an AI assistant
 ```
 python nexclash.py new MyGame.z80
 ```
 makes `MyGame_session/` with a plain `.nex`, what nexclash found, a recording checklist and
-`SESSION.md`: a ready-made prompt for a Claude session (Claude Code, or claude.ai with code
-execution) that follows this package's CLAUDE.md to add the game. When it works:
+`SESSION.md`: a ready-made prompt for any AI assistant that can run code; it follows this
+package's CLAUDE.md to add the game. When it works:
 ```
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
@@ -110,7 +109,7 @@ ships in the next release, for everyone.
 | `weak recording` / `start=none detected` | add `--start "SPACE"` (or the real start keys, e.g. `--start "4 5, wait 20, 0 5"`) |
 | `inputs=none responded` | add `--keys Z,X,SPACE` (Kempston: `--keys K:LEFT,K:RIGHT,K:FIRE`) or `--input kempston` |
 | `dead stack ... 54 needed` | record an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and rerun with `--rzx MY.rzx` |
-| `unknown engine` / `needs a virtual read` / `FAILED` | `python nexclash.py new GAME.z80` (add it with Claude, below) |
+| `unknown engine` / `needs a virtual read` / `FAILED` | `python nexclash.py new GAME.z80` (add it with an AI assistant, below) |
 
 Your own recordings are always welcome: `--rzx A.rzx --rzx B.rzx` analyses and
 verifies each one. A recording you supply is remembered as evidence for that game

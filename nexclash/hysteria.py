@@ -472,7 +472,7 @@ def enhanced_unit_tests(read):
 def auto(a, z80, name, out, say):
     """Build both graphics modes and verify supplied recordings from their own start."""
     from . import hysteria_verify, runchecks
-    from .phantis import loading_nex
+    from .enginekit import loading_nex
 
     if getattr(a, "tape", None):
         say("Result    : FAILED. Hysteria uses the original snapshot as its patch target.")

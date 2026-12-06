@@ -32,7 +32,7 @@ import os
 
 from . import enginekit
 from .hooklib import CMP as _CMP
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 
 RECORD = 'rick_dangerous_2'
 _HERE = os.path.dirname(os.path.abspath(__file__))

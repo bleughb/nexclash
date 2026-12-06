@@ -9,6 +9,10 @@
     python selftest.py                     release: rebuild EVERY game (MD5s) + run the due re-verifications
     python selftest.py --full              every game rebuilt AND re-verified against its recordings (~2.5 h)
     python selftest.py --game NAME [--verify]   one game
+    python selftest.py --game NAME --verify --quick N   the working loop while building a game: the same record-driven
+                                           run (inputs staged, rebuild MD5s, verify recipe, check status) over the first
+                                           N frames of each recording - minutes, not the full replay. Never stamps: the
+                                           full run (--verify --stamp) is for the finished build, once.
     python selftest.py --plan              what --affected would do, without running anything
     python selftest.py --tools             the analysis commands (inspect/scan/isr/cost) and the .nxc output
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
@@ -21,7 +25,9 @@
                                            runs stage 2 too and says which it is.
   options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
-  --jobs N (games in parallel), --human (also verify against the extra recordings a record lists).
+  --jobs N (games in parallel), --human (also verify against the extra recordings a record lists),
+  --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
+  for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
 Rebuild = the record's recipe: snapshot (+ the recordings it names) + the stored build decisions, no
 analysis, no verification - seconds per game. Re-verify = the record's verify recipe: auto recording or
@@ -30,9 +36,10 @@ and a record's opt-in reworks ("rework": [{name, version, args, env, inputs, reb
 rebuilt and re-verified with the record: auto with those args, environment and recipes; only a record that lists one
 runs it - Jetpac's v1.1, 2026-11-04). A record input marked "missing" (not in the references) is not staged: the
 verification that needs it is skipped (reported, nothing stamped), the rebuild and the reworks still run.
-Which games need which is plan() in nexclash/records.py: own files changed -> re-verify that game;
-shared files changed -> rebuild everything that depends on them + re-verify one representative per
-engine. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
+Which games need which is plan() in nexclash/records.py: a verified stamp follows the OUTPUT BYTES. Any file
+changed -> rebuild its dependants (the same MD5s keep the verified stamp; other MD5s FAIL the game: re-verify);
+a replay only for changed recordings / verify recipe, a declared verifier fault, --full, and the canary set when
+shared files changed. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
 
 WITHOUT PUSH ACCESS to the nexclash repo (contributors, other users; Dean 2026-10-21) only ONE game
 other than your own is ever run: --canary stage 1 (Chuckie Egg rebuilt, MD5s; stage 2 is a maintainer
@@ -133,9 +140,24 @@ def _tapes(rec, d, k=0):
     return [a for it in sets[k]['files'] for a in ('--tape', os.path.join(d, it['name']))]
 
 
+QUICK = None        # --quick N: the verify recipes replay only the first N frames (no stamp)
+WORKDIR = None      # --work DIR: run folders and command logs go here instead of the system temp folder
+
+
+def _quick_soft(n, lines, start):
+    """A quick run derives its outputs and decisions from the first N frames only: a difference in them (lines from
+    `start`) is a NOTE, not a failure - the rebuild before it checked the build's MD5s, and the full run decides."""
+    if not QUICK:
+        return n
+    for i in range(start, len(lines)):
+        if lines[i].startswith('FAIL'):
+            lines[i] = 'NOTE' + lines[i][4:] + ' [quick: only %d frames analysed; the full run decides]' % QUICK
+    return 0
+
+
 def _run(cmd, env=None, lines=None):
     """Count subprocess failures even if it wrote expected outputs; retain its full diagnostic log."""
-    fd, log = tempfile.mkstemp(prefix='nexclash_command_', suffix='.log')
+    fd, log = tempfile.mkstemp(prefix='nexclash_command_', suffix='.log', dir=WORKDIR)
     with os.fdopen(fd, 'wb') as stream:
         try:
             result = subprocess.run(cmd, stdout=stream, stderr=subprocess.STDOUT, env=env)
@@ -475,6 +497,8 @@ def reverify(rec, d, lines, human=False):
     z80 = os.path.join(d, rec['inputs']['snapshot']['name'])
     out = os.path.join(d, 'verify')
     cmd = [sys.executable, NEXCLASH, 'auto', '--no-nxc', z80] + v.get('args', []) + _tapes(rec, d)
+    if QUICK:
+        cmd += ['--quick', str(QUICK)]
     rz = list(v.get('rzx', [])) + (list(v.get('human_rzx', [])) if human else [])
     for r in rz:
         cmd += ['--rzx', os.path.join(d, r)]
@@ -496,15 +520,17 @@ def reverify(rec, d, lines, human=False):
         lines.append('SKIP %s verification: superseded by %s (record); its reworks run' % (rec['name'], v['superseded']))
         return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
     bad = _run(cmd + ['-o', out], env, lines)
-    bad += _check_outputs(rec, out, lines, stage_='verify') + _verify_report(_report(out, name), rec['name'], lines, rec)
+    k = len(lines)
+    bad += _quick_soft(_check_outputs(rec, out, lines, stage_='verify'), lines, k)
+    bad += _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
     dec_p = os.path.join(out, name + '_decisions.json')
     stored = (rec.get('rebuild') or {}).get('decisions')
     if stored is not None:
         got = json.load(open(dec_p)) if os.path.exists(dec_p) else None
         ok = got == stored
-        bad += not ok
         lines.append('%-4s %s build decisions = stored%s' % ('OK' if ok else 'FAIL', rec['name'], '' if ok else ' (got %s)' % got))
+        bad += _quick_soft(not ok, lines, len(lines) - 1)
     auto = os.path.join(out, name + '_auto.rzx')
     if v.get('auto_rzx_md5') and os.path.exists(auto) and md5(auto) != v['auto_rzx_md5']:
         lines.append('NOTE %s auto recording %s differs from the recorded one %s (recorder or explorer changed)'
@@ -512,10 +538,13 @@ def reverify(rec, d, lines, human=False):
     for x in rec.get('repro', []):
         ro = os.path.join(d, 'verify_' + x['strategy'])
         rcmd = [sys.executable, NEXCLASH, 'auto', '--no-nxc', z80, '--no-record', '--strategy', x['strategy'], '-o', ro]
+        if QUICK:
+            rcmd += ['--quick', str(QUICK)]
         for r in ([auto] if os.path.exists(auto) else []) + [os.path.join(d, r) for r in rz]:
             rcmd += ['--rzx', r]
         bad += _run(rcmd, env, lines)
-        bad += _check_outputs(rec, ro, lines, {'repro': x}, 'verify')
+        k = len(lines)
+        bad += _quick_soft(_check_outputs(rec, ro, lines, {'repro': x}, 'verify'), lines, k)
         bad += _verify_report(_report(ro, name), '%s --strategy %s' % (rec['name'], x['strategy']), lines)
         bad += _checks_status(ro, name, '%s --strategy %s' % (rec['name'], x['strategy']), lines, True, rec)
     return bad + _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
@@ -533,7 +562,7 @@ def _reworks_start(rec, d, z80):
             ro = os.path.join(d, 'verify_rework_' + x['name'])
             xenv, xlog = _audit_env(d, 'verify_rework_' + x['name'])
             xl = []
-            cmd = _rework_cmd(z80, x, 'verify', d) + ['-o', ro]
+            cmd = _rework_cmd(z80, x, 'verify', d) + (['--quick', str(QUICK)] if QUICK else []) + ['-o', ro]
             jobs[x['name']] = (ro, xl, xlog, ex.submit(_run, cmd, dict(xenv, **x.get('env', {})), xl))
         ex.shutdown(wait=False)
     return jobs
@@ -553,7 +582,8 @@ def _reverify_reworks(rec, jobs, lines, name):
         ro, xl, xlog, fut = jobs[x['name']]
         bad += fut.result()
         lines.extend(xl)
-        bad += _check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name'])
+        k = len(lines)
+        bad += _quick_soft(_check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name']), lines, k)
         xn = os.path.splitext(x['snapshot'])[0] if x.get('snapshot') else name
         bad += _verify_report(_report(ro, xn), '%s rework %s' % (rec['name'], x['name']), lines)
         bad += _checks_status(ro, xn, '%s rework %s' % (rec['name'], x['name']), lines,
@@ -569,6 +599,11 @@ def run_one(rec, action, src, work, human):
     if d is None:
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
+    if any(x.startswith('FAIL') and ' rebuild' in x and '(got ' in x for x in lines):
+        # records.py rule 2a: other bytes than the verified ones - the verified stamp does not cover this build
+        lines.append('DUE  %s: the rebuilt outputs differ from the verified MD5s, so the verified stamp does not cover '
+                     'this build. Unintended -> undo the change. Intended -> put the new MD5s in the record\'s outputs '
+                     'and re-verify: `python selftest.py --game %s --verify --stamp`' % (rec['name'], rec['name']))
     if action == 'reverify' and rec.get('verify'):
         for item in rec['verify'].get('files', []):
             why = _stage_one(item, src, d)
@@ -835,17 +870,66 @@ def tools_check(src):
     from nexclash import snapinfo, memscan, isrinfo, drawcost
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
-    from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk
+    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
+    bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
     bad += [b for r in R.all_records() for b in R.include_problems(r)]
-    print('%-4s tools: records plan() on synthetic stamps, recipe digest and ROM identity mutations%s' % (
+    print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
     from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
     tb = tapeset.selfcheck() + [b for r in R.all_records() for b in tapeset.check_record(r)]
     print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file), '
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import copy
+    import doccheck
+    st = []
+    srec = next((copy.deepcopy(x) for x in R.all_records() if x.get('verify') and x.get('verified') and not x.get('excluded')
+                 and not R.proof_changed(x, R.state(x))), None)
+    if srec is None:
+        st.append('no record with a verified stamp to test with')
+    else:
+        R.stamp(srec, 'checked', R.state(srec), 'tools')       # a rebuild check passed now, whatever the tree's state
+        rel = 'docs/records/%s.json' % srec['name']
+        edited = copy.deepcopy(srec)
+        edited['shared_data'] = list(edited.get('shared_data', [])) + ['nexclash.py']
+        prose = copy.deepcopy(srec)
+        prose['note'] = 'prose only'
+        bare = copy.deepcopy(srec)
+        del bare['verified']
+        vedit = copy.deepcopy(srec)
+        vedit['verify'] = dict(vedit['verify'], args=list(vedit['verify'].get('args', [])) + ['--allow-60hz'])
+        if doccheck.stale_stamps([srec], manifest=set()) != ([], []):
+            st.append('a current stamp is reported')
+        f_, w_ = doccheck.stale_stamps([edited], manifest=set())
+        if len(f_) != 1 or 'recipe' not in f_[0] or w_ or '--game %s --stamp' % srec['name'] not in f_[0]:
+            st.append('a new record edited after its stamp does not FAIL with the rebuild check as the fix')
+        f_, w_ = doccheck.stale_stamps([vedit], manifest=set())
+        if len(f_) != 1 or w_ or '--verify --stamp' not in f_[0]:
+            st.append('a new record whose verify recipe changed does not FAIL with the full verification as the fix')
+        if doccheck.stale_stamps([prose], manifest=set()) != ([], []):
+            st.append('a prose-only edit is reported')
+        f_, w_ = doccheck.stale_stamps([bare], manifest=set())
+        if f_ or len(w_) != 1:
+            st.append('a new record without a stamp does not WARN')
+        if doccheck.stale_stamps([edited], manifest={rel}) != ([], []):
+            st.append('an untouched existing record is reported')
+    global QUICK
+    was, QUICK = QUICK, 2000
+    ql = ['OK   a', 'FAIL g verify x.nex (got 1)']
+    if _quick_soft(1, ql, 1) != 0 or not ql[1].startswith('NOTE g verify') or ql[0] != 'OK   a':
+        st.append('--quick: an output difference is not a NOTE')
+    QUICK = None
+    if _quick_soft(1, ['FAIL x'], 0) != 1:
+        st.append('a full run softens a failure')
+    QUICK = was
+    print('%-4s tools: stale stamps - a new record edited after its verified stamp FAILS doccheck, prose edits and '
+          'untouched records do not, no stamp warns; a --quick run notes output differences and a full run fails them%s' % (
+              'OK' if not st else 'FAIL', '' if not st else ' (%s)' % st[:3]))
+    bad = list(bad) + st
     sb = tape_stage_check()
     print('%-4s tools: tape sets in selftest - every set staged MD5-checked, a shared file once, --tape per set in order, '
           'a wrong MD5 or a missing file refused, a "missing" file skips its set%s' % (
@@ -1083,6 +1167,31 @@ def tools_check(src):
            r['engine'] == 'chuckie' and r['plain']['boot'].startswith('OK') and r['routines'][0]['routine'] == 43899 and
            rt[43899]['calls'] == 1059 and rt.get(40000, {}).get('calls') == 814 and
            len(rt[40000]['callers_seen']) == 6 and rt[40000]['T_median'] == 665, r['routines'][:2])
+        # survey: the suitability warning, the printer buffer line (blind build test, 2026-12)
+        fa = survey.figure_activity
+        moving = {f: 40 for f in range(0, 3000, 2)}                  # a figure redrawn every other frame
+        bursts = {f: 2000 for f in range(0, 3000, 500)}              # a picture every 10 s ...
+        bursts.update({f: 8 for f in range(3, 3000, 7)})             # ... and typed letters between
+        ok('survey: moving figures - redrawn through most seconds = likely; pictures in bursts + typed letters = none '
+           'seen (a WARNING to look, in a recording only); short or half-idle = unclear; Chuckie Egg = likely',
+           fa(moving, 3000)['verdict'] == 'likely' and fa(bursts, 3000)['verdict'] == 'none seen' and
+           fa(bursts, 600)['verdict'] == 'unclear' and fa({f: 40 for f in range(0, 900, 2)}, 3000)['verdict'] == 'unclear' and
+           'WARNING' in survey.figure_line(fa(bursts, 3000), 0.6, True) and
+           'WARNING' not in survey.figure_line(fa(bursts, 3000), 0.6, False) and
+           r['findings']['figures']['verdict'] == 'likely' and '- Moving figures: likely' in smd,
+           (fa(moving, 3000), fa(bursts, 3000), r['findings'].get('figures')))
+        from nexclash import memscan as _ms
+        pbs = _ms.Scanner()
+        pbs.on_read(0x5B10, 30000, None)                             # read first: the snapshot's byte is relied on
+        pbs.on_write(0x5B20, 0, 30000, None)
+        pbs.on_read(0x5B20, 30003, None)                             # written first: the game's own value
+        pj = {}
+        pl = survey.memory_notes(pbs, 100, 100, True, pj)
+        ok('survey: printer buffer line - a byte read before it is written warns (NEXLOAD, keep_printer_buffer, no tail '
+           'at 0x5B00), --stop is named as the limit of "untouched"; Chuckie Egg does not touch it',
+           pj['printer_buffer'] == {'read': 2, 'written': 1, 'executed': 0, 'read_before_write': 1, 'first': 0x5B10} and
+           'keep_printer_buffer' in pl[1] and '--stop 100' in pl[0] and
+           r['printer_buffer']['read'] == 0 and '- Printer buffer 0x5B00-0x5BFF: not touched' in smd, (pj, r.get('printer_buffer')))
 
         # survey findings, routine fingerprints, the research database (nexclash/kb.py) and result reuse
         from nexclash import kb
@@ -1800,21 +1909,37 @@ def _arg(name, default=None):
 
 
 def main():
-    vals = {_arg(x) for x in ('--game', '--jobs')}
+    global QUICK, WORKDIR
+    vals = {_arg(x) for x in ('--game', '--jobs', '--quick', '--work')}
     pos = [x for x in sys.argv[1:] if not x.startswith('--') and x not in vals]
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human'}
+             '--stamp', '--jobs', '--human', '--quick', '--work'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
     if '--plan' in flags:
-        items, _ = R.plan(full='--full' in flags)
+        items, now_all = R.plan(full='--full' in flags)
         for r, act, why in items:
             print('%-9s %-24s %s' % (act, r['name'], why))
+        print('\n'.join(R.summary(items, now_all)))
         return 0
+    if '--quick' in flags:
+        q = _arg('--quick') or ''
+        if not q.isdigit() or not int(q) or not {'--game', '--verify'} <= flags or flags & {'--stamp', '--affected', '--full'}:
+            print('selftest: --quick N is the working loop for one game: `python selftest.py --game NAME --verify --quick 2000`.\n'
+                  'It replays only the first N frames, so it proves nothing and never stamps: --stamp needs the full run\n'
+                  '(`python selftest.py --game NAME --verify --stamp`, once, on the finished build).')
+            return 2
+        QUICK = int(q)
+    if '--work' in flags:
+        WORKDIR = os.path.abspath(_arg('--work') or '')
+        os.makedirs(WORKDIR, exist_ok=True)
+        ig = os.path.join(WORKDIR, '.gitignore')
+        if not os.path.exists(ig):              # the run folder holds copies of the game files: never committed
+            open(ig, 'w').write('*\n')
     gate = contributor_gate(flags, _arg('--game'))
     if gate:
         print(gate)
@@ -1848,7 +1973,7 @@ def main():
     for r, act, why in items:
         if act == 'none':
             print('--   %s: %s' % (r['name'], why))
-    work = tempfile.mkdtemp(prefix='nexclash_selftest_')
+    work = tempfile.mkdtemp(prefix='nexclash_selftest_', dir=WORKDIR)
     fails, skipped, passed, failed = 0, [], [], []
     human = '--human' in flags
     jobs = int(_arg('--jobs', '1'))
@@ -1890,7 +2015,10 @@ def main():
         print('SKIPPED: %s' % '; '.join(skipped))
     res = 'FAILED: %d problem(s)' % fails if fails else 'PASSED' if not skipped else \
         'PASSED for the games run (%d skipped)' % len(skipped)
-    print('SELFTEST %s (%s)' % (res, work))
+    if QUICK:
+        print('QUICK run: first %d frames of each recording. Not a verification, nothing stamped; the finished build '
+              'needs the full run once: python selftest.py --game %s --verify --stamp' % (QUICK, game))
+    print('SELFTEST %s (run folder, reports and logs: %s)' % (res, work))
     return 1 if fails else 2 if skipped else 0
 
 

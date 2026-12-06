@@ -28,6 +28,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from nexclash import sk as _sk       # noqa: E402  the replay hook, the same on every SkoolKit
 
 
 def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), sample_limit=1):
@@ -75,8 +76,7 @@ def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), samp
                 r = context.simulator.registers
                 v = r[6] << 8 | r[7]
                 hls[pc]['screen' if 0x4000 <= v < 0x5800 else 'attributes' if 0x5800 <= v < 0x5B00 else 'other'] += 1
-    old = rp.trace_exec
-    rp.trace_exec = hook
+    _hk = _sk.replay_hook(hook).__enter__()
     err = None
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
@@ -87,7 +87,7 @@ def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), samp
     except SkoolKitError as e:
         err = str(e)
     finally:
-        rp.trace_exec = old
+        _hk.__exit__()
     if hl:
         for pc in pcs:
             out[pc]['hl'] = dict(hls[pc])
