@@ -1,0 +1,134 @@
+{
+ "game": "jillys_farm",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "jillys_farm",
+ "inputs": {
+  "z80": "34e23d4a382e4187de49eb77a33a4758",
+  "rzx": [
+   "1726ce9df506ad1b589ac574951ecfac"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "one routine draws most pixels (2 bytes per call): a copier, or the only plotter",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2985,
+ "source_buffers": {
+  "35821": [
+   [
+    64512,
+    64639,
+    1047666
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "jillys_farm.nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/jillys_farm.json)",
+ "routines": [
+  {
+   "routine": 35821,
+   "role": "screen copier",
+   "pixel_bytes": 28288,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 10905,
+   "T_median": 3382,
+   "fingerprint": {
+    "n": 8,
+    "full": "d60e41d95c",
+    "win": [
+     "415c1b8364",
+     "97fbfc2c87",
+     "e822f79e63"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 35413,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 9860,
+   "block_copy_bytes": 0,
+   "calls": 3348,
+   "T_median": 518,
+   "fingerprint": {
+    "n": 39,
+    "full": "947892cac8",
+    "win": [
+     "0c11155627",
+     "0ece884862",
+     "0f78b0ddfd",
+     "1dbbdaff80",
+     "27dfa4b694",
+     "2825b91362",
+     "456c55b1e0",
+     "4be7d3c29d",
+     "4da015379d",
+     "566d61f493",
+     "5ae91711a3",
+     "5ca34ab351",
+     "657cb246e6",
+     "65aa135abc",
+     "6e8647fae6",
+     "77ed558bc5",
+     "979df4f1ec",
+     "a11134030e",
+     "b349859409",
+     "b62d9613d1",
+     "bff38bb975",
+     "c37adbaa71",
+     "c8bf70698b",
+     "cdc3004a50",
+     "d71e3a1cad",
+     "db4a62bb54",
+     "dbe2c308b6",
+     "dcadaada11",
+     "ddefe2daa8",
+     "e1214a389a",
+     "e8e444d388",
+     "f257826e2b",
+     "f83e2a8bca",
+     "fb8a6eee6b"
+    ]
+   },
+   "callers": 4
+  },
+  {
+   "routine": 35817,
+   "role": "plotter",
+   "pixel_bytes": 6144,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 1,
+   "T_median": 236593,
+   "fingerprint": {
+    "n": 10,
+    "full": "c94f5a26c2",
+    "win": [
+     "40c637732f",
+     "415c1b8364",
+     "97fbfc2c87",
+     "b919a83409",
+     "e822f79e63"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "Jilly's Farm Volume 1 - SokoBAArn!",
+ "doc": "jillys_farm.md"
+}

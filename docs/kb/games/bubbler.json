@@ -1,0 +1,172 @@
+{
+ "game": "bubbler",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "bubbler",
+ "inputs": {
+  "z80": "85d7841306333321838d372ea8797ff2",
+  "rzx": [
+   "284fab24e97cc2e3b7665cf7379a7c34"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "several routines draw to the screen directly",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 538,
+ "source_buffers": {},
+ "coverage_gaps": 3,
+ "plain": {
+  "file": "bubbler.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/bubbler.json)",
+ "routines": [
+  {
+   "routine": 43266,
+   "role": "plotter",
+   "pixel_bytes": 64676,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 874,
+   "T_median": 3880,
+   "fingerprint": {
+    "n": 17,
+    "full": "758812b50f",
+    "win": [
+     "2ee6f7deb3",
+     "4086626620",
+     "5fec1dd1d5",
+     "64fad1639a",
+     "7a01bcc9b8",
+     "9453727e7c",
+     "b3ef12033a",
+     "c626489b79",
+     "d1894163d5",
+     "d4d37e49ee",
+     "f4aeacd0f9",
+     "f4db8cff0c"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 43233,
+   "role": "plotter",
+   "pixel_bytes": 30720,
+   "attr_bytes": 0,
+   "block_copy_bytes": 30720,
+   "calls": 5,
+   "T_median": 73935,
+   "fingerprint": {
+    "n": 10,
+    "full": "6249dff9f0",
+    "win": [
+     "56d14b39e2",
+     "600eaae3dd",
+     "9a1128d377",
+     "b98d79ad5a",
+     "f2d58ab554"
+    ]
+   },
+   "callers": 5
+  },
+  {
+   "routine": 42369,
+   "role": "plotter",
+   "pixel_bytes": 6118,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 874,
+   "T_median": 308,
+   "fingerprint": {
+    "n": 11,
+    "full": "b2c57e4cb5",
+    "win": [
+     "451ddb1051",
+     "56a0fdd91b",
+     "836b30a9f3",
+     "e676c6aed2",
+     "f49936444c",
+     "fb4bab01cc"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 43217,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 3840,
+   "block_copy_bytes": 3840,
+   "calls": 5,
+   "T_median": 9323,
+   "fingerprint": {
+    "n": 15,
+    "full": "b19b61db68",
+    "win": [
+     "0f40cfef72",
+     "3aee74501c",
+     "56d14b39e2",
+     "600eaae3dd",
+     "7ca93182ba",
+     "9a1128d377",
+     "b98d79ad5a",
+     "cb0ae9bd7c",
+     "f2d58ab554",
+     "ff8f7f5ce9"
+    ]
+   },
+   "callers": 5
+  },
+  {
+   "routine": 43386,
+   "role": "plotter",
+   "pixel_bytes": 2401,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 252,
+   "T_median": 726,
+   "fingerprint": {
+    "n": 28,
+    "full": "ba8cf4752f",
+    "win": [
+     "02a70634ed",
+     "0d809f0723",
+     "1a248bb7d0",
+     "364d5e4cfc",
+     "37ccba0d1e",
+     "4a2f40861e",
+     "4a58835ad8",
+     "54b55e9527",
+     "6204af0a26",
+     "6350fdde76",
+     "77fdd401f9",
+     "7fbe86360d",
+     "83ecdc8806",
+     "976cca50a3",
+     "a404e6674f",
+     "ab115998ee",
+     "c1b215c768",
+     "c5ecf64daa",
+     "dac0e5dc7d",
+     "e2b098b480",
+     "ebb37fde62",
+     "f05ed3957c",
+     "fab6551270"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "Bubbler",
+ "doc": "bubbler.md"
+}

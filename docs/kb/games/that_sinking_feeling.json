@@ -1,0 +1,207 @@
+{
+ "game": "that_sinking_feeling",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "that_sinking_feeling",
+ "inputs": {
+  "z80": "ff400566fee18b14e2b52647ae64eaae",
+  "rzx": [
+   "5cea5f035eeea5450522bc6f236047fd"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "one routine draws most pixels (3 bytes per call): a copier, or the only plotter",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 3000,
+ "source_buffers": {
+  "35972": [
+   [
+    38336,
+    38719,
+    473853
+   ],
+   [
+    37952,
+    38015,
+    44838
+   ],
+   [
+    38080,
+    38143,
+    43650
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "that_sinking_feeling.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/that_sinking_feeling.json)",
+ "routines": [
+  {
+   "routine": 35972,
+   "role": "screen copier",
+   "pixel_bytes": 684237,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 228079,
+   "T_median": 125,
+   "fingerprint": {
+    "n": 32,
+    "full": "17cdd8a8a0",
+    "win": [
+     "04a546e0fc",
+     "0efd532eda",
+     "11f7111e3f",
+     "2078d26e78",
+     "3448548d91",
+     "34da770e22",
+     "48ded8322e",
+     "491e5946f8",
+     "4cb5b87ca7",
+     "52f688a125",
+     "5d7dc507c4",
+     "88048c95dc",
+     "94887a40df",
+     "b8da5bc8e7",
+     "caaec65117",
+     "cffa0abdf9",
+     "d3b07e9864",
+     "d96006b1f3",
+     "e2e0db1796",
+     "f0debd9056",
+     "f5686473e5",
+     "f697ea2c91",
+     "f7564f5885",
+     "f7e77e9755",
+     "f89eb08e37",
+     "fb0d4f353a",
+     "fcdd139155"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 34669,
+   "role": "plotter",
+   "pixel_bytes": 48427,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 6075,
+   "T_median": 371,
+   "fingerprint": {
+    "n": 43,
+    "full": "94bb24d0b0",
+    "win": [
+     "05740e6a4e",
+     "1c41a44da4",
+     "283d6b02a2",
+     "4a7ad40d38",
+     "7df4058dcb",
+     "82ecc5ccef",
+     "95156efe3b",
+     "a7ef7b76eb",
+     "b1f3d22c15",
+     "b54f402630",
+     "bd8f91cb7d",
+     "c09c005e5b",
+     "c4522bcc36",
+     "ca2084debd",
+     "ce9c33961a",
+     "dcab6c6ea3",
+     "fb9d1b8557"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 34724,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 5859,
+   "block_copy_bytes": 0,
+   "calls": 5886,
+   "T_median": 769,
+   "fingerprint": {
+    "n": 21,
+    "full": "474f39cde6",
+    "win": [
+     "0bd6e1a6f2",
+     "19aa2d65fb",
+     "2ded9ca07e",
+     "37969284c9",
+     "41936d86e7",
+     "61457eaadc",
+     "7da4bed6af",
+     "9726d418cc",
+     "b061d7737b",
+     "bdb6e5f226",
+     "c0e08b0aa0",
+     "f805fc019c",
+     "fdc289e51c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 3652,
+   "role": "plotter",
+   "pixel_bytes": 1347,
+   "attr_bytes": 0,
+   "block_copy_bytes": 1341,
+   "calls": 2,
+   "callers": 1
+  },
+  {
+   "routine": 34234,
+   "role": "plotter",
+   "pixel_bytes": 288,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 6,
+   "T_median": 3501,
+   "fingerprint": {
+    "n": 28,
+    "full": "88fe5cc562",
+    "win": [
+     "03cded53ac",
+     "05686497b9",
+     "228ac84d7c",
+     "284f70cd7d",
+     "291b9a4405",
+     "32eb9f1854",
+     "35a343134c",
+     "389ae2a964",
+     "3f06e11556",
+     "51ca25c37f",
+     "5301303d2e",
+     "57ef322a5f",
+     "66a6c5d0c8",
+     "6f48f4ded5",
+     "6faea481a3",
+     "88c01d15c3",
+     "902f99a523",
+     "939470baa8",
+     "da481a480a",
+     "e60aabd866",
+     "f911ea9d6b",
+     "fc99d65bb6",
+     "fd550c6752"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "That Sinking Feeling",
+ "doc": "that_sinking_feeling.md"
+}

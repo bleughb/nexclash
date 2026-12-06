@@ -1,0 +1,207 @@
+{
+ "game": "pentagram",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "pentagram",
+ "inputs": {
+  "z80": "75b969b9da612b72c7780e11a862dbdd",
+  "rzx": [
+   "de93ba0cff3012c1f09dc279ace8589b"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "no interrupts",
+ "interrupts_accepted": 0,
+ "source_buffers": {
+  "45688": [
+   [
+    56192,
+    61567,
+    92330
+   ]
+  ]
+ },
+ "coverage_gaps": 2,
+ "plain": {
+  "file": "pentagram.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/pentagram.json)",
+ "routines": [
+  {
+   "routine": 45688,
+   "role": "screen copier",
+   "pixel_bytes": 92826,
+   "attr_bytes": 0,
+   "block_copy_bytes": 92826,
+   "calls": 887,
+   "T_median": 5451,
+   "fingerprint": {
+    "n": 24,
+    "full": "73ed2a1159",
+    "win": [
+     "02deddd4fd",
+     "102277abc8",
+     "29be48249f",
+     "2d285a8488",
+     "5b2d4014a3",
+     "7f03ab6ab9",
+     "863ecc14e1",
+     "89299db54d",
+     "8bdc909870",
+     "9b4c7e5481",
+     "a1a087cb49",
+     "c358de9a09",
+     "c75d1b1b61",
+     "ca8461578b",
+     "d61b7c5017",
+     "dfa17ecabd",
+     "e07dfbcf6d",
+     "f3d6d5195d",
+     "fc36fb5230"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 45432,
+   "role": "plotter",
+   "pixel_bytes": 12288,
+   "attr_bytes": 0,
+   "block_copy_bytes": 12288,
+   "calls": 2,
+   "T_median": 147842,
+   "fingerprint": {
+    "n": 24,
+    "full": "5cf7354a7e",
+    "win": [
+     "102277abc8",
+     "1a9d2c9e81",
+     "5a4960b481",
+     "5b2d4014a3",
+     "5eeb97aee3",
+     "77057dbdbd",
+     "81eaeb149f",
+     "863ecc14e1",
+     "89299db54d",
+     "8bdc909870",
+     "98ca08c379",
+     "9b4c7e5481",
+     "9bd0afc45f",
+     "bc7aa1e0df",
+     "e07dfbcf6d",
+     "e3c1f91d80",
+     "f3d6d5195d",
+     "fc36fb5230",
+     "ffdf348258"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 48230,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 10484,
+   "block_copy_bytes": 0,
+   "calls": 767,
+   "T_median": 12117,
+   "fingerprint": {
+    "n": 53,
+    "full": "3074b4ccbb",
+    "win": [
+     "0515a81984",
+     "0843f8d2b8",
+     "0921b61637",
+     "14ae05e10e",
+     "2046693072",
+     "2255912278",
+     "227571f2ae",
+     "2de8195361",
+     "362e35302f",
+     "3a1fcd30d1",
+     "532a2365a7",
+     "5fd39c71f7",
+     "613beb1e3e",
+     "645b83c359",
+     "71398df282",
+     "87b13e6158",
+     "8f1662e9c9",
+     "9a6889f40c",
+     "a6b1e06c4a",
+     "a6fcd0d4ce",
+     "a7b0f43d3a",
+     "acc714e6a5",
+     "b291d7d6a8",
+     "b2d02470e2",
+     "b3f21ee380",
+     "b858706fa3",
+     "b8c0a993ab",
+     "bd408c60c4",
+     "bfed14b8d9",
+     "c1ac61f6c0",
+     "c5f25d6cc2",
+     "cf293966ba",
+     "d12c5f8cdf",
+     "d792ada41a",
+     "dcf5e5cd8e",
+     "df55266c6c",
+     "e0dab4339e",
+     "e55cbbbeb0",
+     "e581060bcf",
+     "e7aa5e916c",
+     "ea72211c21",
+     "eca894b82f",
+     "f4759f9ad6"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 52060,
+   "role": "plotter",
+   "pixel_bytes": 6144,
+   "attr_bytes": 1,
+   "block_copy_bytes": 6144,
+   "calls": 1,
+   "T_median": 129069,
+   "fingerprint": {
+    "n": 6,
+    "full": "7f9e4f41d2",
+    "win": [
+     "7f9e4f41d2"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 52074,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 2304,
+   "block_copy_bytes": 2301,
+   "calls": 3,
+   "T_median": 16170,
+   "fingerprint": {
+    "n": 6,
+    "full": "5fcca5be02",
+    "win": [
+     "5fcca5be02"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "title": "Pentagram",
+ "doc": "pentagram.md"
+}

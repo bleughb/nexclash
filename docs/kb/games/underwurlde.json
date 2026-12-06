@@ -1,0 +1,209 @@
+{
+ "game": "underwurlde",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "underwurlde",
+ "inputs": {
+  "z80": "9f2db0ec44da647aa1d7469f1f25ed67",
+  "rzx": [
+   "8d8296b9bcb323cd7c2edfdad3338cb1"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 675,
+ "model": "several routines draw to the screen directly",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 327,
+ "source_buffers": {},
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "underwurlde.nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted (docs/records/underwurlde.json)",
+ "routines": [
+  {
+   "routine": 38881,
+   "role": "plotter",
+   "pixel_bytes": 44244,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 10668,
+   "T_median": 196,
+   "fingerprint": {
+    "n": 96,
+    "full": "9f7555a2bb",
+    "win": [
+     "0d2bcc9b82",
+     "12412804be",
+     "1dc01b1f50",
+     "21ecd78371",
+     "2387fd7cd1",
+     "38bf979c0b",
+     "4f27b4ffab",
+     "59927c45d0",
+     "5aa0591e4e",
+     "6fefece074",
+     "b0b75b0c61",
+     "b3b3cd0aa1",
+     "bc67d532f5",
+     "bec807a931",
+     "d08a6a4d7e",
+     "d1c51318e3",
+     "e554131bd2",
+     "fa28dfe08c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 38747,
+   "role": "plotter",
+   "pixel_bytes": 41159,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 10199,
+   "T_median": 196,
+   "fingerprint": {
+    "n": 96,
+    "full": "9f7555a2bb",
+    "win": [
+     "0d2bcc9b82",
+     "12412804be",
+     "1dc01b1f50",
+     "21ecd78371",
+     "2387fd7cd1",
+     "38bf979c0b",
+     "4f27b4ffab",
+     "59927c45d0",
+     "5aa0591e4e",
+     "6fefece074",
+     "b0b75b0c61",
+     "b3b3cd0aa1",
+     "bc67d532f5",
+     "bec807a931",
+     "d08a6a4d7e",
+     "d1c51318e3",
+     "e554131bd2",
+     "fa28dfe08c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 39339,
+   "role": "plotter",
+   "pixel_bytes": 16896,
+   "attr_bytes": 2112,
+   "block_copy_bytes": 0,
+   "calls": 3,
+   "T_median": 189008,
+   "fingerprint": {
+    "n": 21,
+    "full": "30671bc5ff",
+    "win": [
+     "0775ae832c",
+     "0f298c5dd2",
+     "2194c9fdf0",
+     "26fbc5961e",
+     "292c2792f3",
+     "3a38ab32fa",
+     "57cd25c459",
+     "86195bb155",
+     "8f72a81d10",
+     "a44e7fb744",
+     "dd56954e96",
+     "e48e0a828b",
+     "f100155bca",
+     "f295521063",
+     "f9f44523d6",
+     "fdc941ede6"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 38269,
+   "role": "plotter",
+   "pixel_bytes": 18432,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 3,
+   "T_median": 260511,
+   "fingerprint": {
+    "n": 21,
+    "full": "5a8cef3a79",
+    "win": [
+     "2320b61e38",
+     "24170897c2",
+     "26183b6ae6",
+     "56b74fb74e",
+     "6875340059",
+     "793aa1b211",
+     "7b0f8659ca",
+     "9baba87c56",
+     "b979dfa23d",
+     "c02cbd049a",
+     "e6105bf8c8",
+     "e644f60636",
+     "e7f52f331d",
+     "f2504f648d",
+     "f3732e1a97",
+     "fcad6438b1"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 39135,
+   "role": "plotter",
+   "pixel_bytes": 2648,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 331,
+   "T_median": 499,
+   "fingerprint": {
+    "n": 30,
+    "full": "c94caf44d0",
+    "win": [
+     "067e856827",
+     "0d4460d41e",
+     "1067a9378a",
+     "11deee8109",
+     "127b445f87",
+     "2137eceb76",
+     "22aefe7539",
+     "2a8fe8b6b6",
+     "30295772e9",
+     "33909d665a",
+     "4123776dd3",
+     "5489f8bc72",
+     "58e4871e1b",
+     "665d30417e",
+     "786a45ad3b",
+     "802e798b1d",
+     "8a7844f6db",
+     "8c5b044f7d",
+     "92f76b6739",
+     "a8cbf8ae0f",
+     "b18276faf6",
+     "c83d54b239",
+     "d3b1b0735b",
+     "e02f05569b",
+     "fdf06b6d34"
+    ]
+   },
+   "callers": 4
+  }
+ ],
+ "title": "Underwurlde",
+ "doc": "underwurlde.md"
+}

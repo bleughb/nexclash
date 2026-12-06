@@ -1,0 +1,162 @@
+{
+ "game": "silkworm",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "silkworm",
+ "inputs": {
+  "z80": "8fad50cd8c218ade32bf3c2332c8ee03",
+  "rzx": [
+   "52de5245a73b59063b82e7747c2b0461"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 1485,
+ "source_buffers": {
+  "41566": [
+   [
+    32768,
+    36863,
+    2523135
+   ]
+  ],
+  "40451": [
+   [
+    40128,
+    40255,
+    885
+   ],
+   [
+    65024,
+    65279,
+    768
+   ],
+   [
+    32384,
+    32511,
+    475
+   ]
+  ]
+ },
+ "coverage_gaps": 14,
+ "plain": {
+  "file": "silkworm.nex",
+  "tail": "FAILED: snapshot with SP=0xFFFD in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/silkworm.json)",
+ "routines": [
+  {
+   "routine": 41566,
+   "role": "screen copier",
+   "pixel_bytes": 2523136,
+   "attr_bytes": 0,
+   "block_copy_bytes": 2433024,
+   "calls": 704,
+   "T_median": 61006,
+   "fingerprint": {
+    "n": 39,
+    "full": "e15b47f027",
+    "win": [
+     "0830ff084c",
+     "154828373a",
+     "161afd6f2b",
+     "1e6e44c0a8",
+     "3920088232",
+     "4e6f8b860b",
+     "596613956f",
+     "5e5f7fbdd3",
+     "600057eb1a",
+     "8c151dc55b",
+     "9b40e79d07",
+     "ac660b380c",
+     "d4db1bbc74"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 40451,
+   "role": "plotter",
+   "pixel_bytes": 12288,
+   "attr_bytes": 997,
+   "block_copy_bytes": 13232,
+   "calls": 61,
+   "fingerprint": {
+    "n": 15,
+    "full": "c0a6a5bd4e",
+    "win": [
+     "227f1aab9d",
+     "48ce7dd10c",
+     "4ea15e9e22",
+     "6e3b8e25d5",
+     "99962c17b5",
+     "a9fa21273d",
+     "b048d15d9c",
+     "b4cf77dc14",
+     "d4ca398efb",
+     "d6c933b08b"
+    ]
+   },
+   "callers": 20
+  },
+  {
+   "routine": 64597,
+   "role": "plotter",
+   "pixel_bytes": 7272,
+   "attr_bytes": 0,
+   "block_copy_bytes": 7272,
+   "calls": 909,
+   "T_median": 208,
+   "fingerprint": {
+    "n": 23,
+    "full": "e704c7fac1",
+    "win": [
+     "0705c3e386",
+     "8c50089d7f",
+     "c84327f7d7",
+     "e21184f253"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 40022,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 2016,
+   "block_copy_bytes": 2004,
+   "calls": 4,
+   "T_median": 10672,
+   "fingerprint": {
+    "n": 20,
+    "full": "efc1c8b62f",
+    "win": [
+     "281a0cdf95",
+     "296a702def",
+     "663e5f5f33",
+     "6d86fe1c4c",
+     "909b55f9a4",
+     "9d0202c61c",
+     "b70e844b78",
+     "bfaf4fda24",
+     "ce32ded8f3",
+     "d6ba18d9a8",
+     "f9783a0992"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "title": "Silkworm",
+ "doc": "silkworm.md"
+}
