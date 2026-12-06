@@ -1085,3 +1085,9 @@ def verify_builds(a, patch, ep, say, ok=True):
                                                                  '' if not missed else '; NOT detected: ' + ', '.join(missed)))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+def delivery_tests(start, tapes, **kw):
+    """The single build's tape start (records name this engine): simpsons_single.delivery_tests."""
+    from . import simpsons_single
+    return simpsons_single.delivery_tests(start, tapes, **kw)
