@@ -9,7 +9,7 @@
   "title": "Read the caller's IFF safely, restore it, and keep DI windows short",
   "question": "Can a hook leave interrupts off, or hold them off across the frame's interrupt, when the original would have taken it?",
   "tags": ["interrupt", "iff", "timing", "hook-library"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -71,3 +71,4 @@ selftest --tools fails on any 'once' or 'pair' in asm/, and on any of its made-u
 ## Evidence
 - `grep -n 'MACRO HLIB_IFF' asm/lib/hlib_iff.asm`; `grep -n 'def _t_iff\|def iff_audit' nexclash/hooklib.py`.
 - Quazatron session 6 (pilot runs/quazatron/HANDOFF-SESSION6.md): observed in JNext.
+Active: records/bubbler.json#bubbler.iff-safe-read

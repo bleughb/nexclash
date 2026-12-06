@@ -9,7 +9,7 @@
   "title": "Overlay: keep every ULA write, cover XOR figures with sprites",
   "question": "Can figures become sprites without changing a single screen byte the game reads?",
   "tags": ["xor", "overlay", "sprites", "screen-reads"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["render.composition.xor", "design.figures_in_front"],
   "rejects": [],
@@ -81,4 +81,5 @@ painter; negative controls.
 - games/incredible_shrinking_fireman-add-OPUS.md "Build", "Hardware round 1-2"; PLAYBOOK 4 (overlay row);
   LEARNINGS 2.1a (coordinate unit from the address helper).
 - `grep -n 'class Model\|def event\|def cover_of\|def verify' nexclash/incredible_shrinking_fireman_add_opus.py`;
-  asm labels `e_ent`, `e_plot`, `e_item`: asm/incredible_shrinking_fireman-add-OPUS_hooks.asm.
+  labels `e_ent`, `e_plot`, `e_item`: asm/incredible_shrinking_fireman-add-OPUS_hooks.asm.
+Active: records/auf_wiedersehen_monty.json#auf_wiedersehen_monty.overlay

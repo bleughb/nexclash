@@ -132,3 +132,14 @@ scripts are in specnext reference/castle_master/build (not shared code). No runt
 | Before | After | Why |
 |---|---|---|
 | detect.pacing-structure r3 | r4: a Recognise line: a second update loop with a delay of its own must reach the commit too | Pyjamarama 1.2's video games room was dark until Wally lost a life: its loop 62635 ends in its own delay 62893, not 44092, so the sprite list was never shown; three bot recordings had played the room and passed (jattree/nxc#37) |
+
+## Card status review (2026-12-06)
+
+Lifecycle was never applied: all 46 cards were `candidate` although records hold scoped `pass` results. Rule applied (docs/LEARNING.md 4, STANDARD 3): `active` needs a record `pass` result for an application of the card; each promoted card names one in its Evidence. Promotion is not claimed for the 21 cards left `candidate`: 20 have no `pass` result for any of their applications (15 have no application in any record), and `detect.tracked-unit` stays `candidate` by its own rule (STANDARD 11: a second game must exercise the row-mask path).
+
+| Before | After | Why |
+|---|---|---|
+| 25 cards `candidate` | `active`: detect.drawing-parameters, gameplay-screen-readers, graphics-record-layout, pacing-structure, routine-removal; optimise.pattern-cache; patch.attribute-shadow, display-atomic-switch, hybrid-display-replacement, iff-safe-read, inbetween-views, isr-deferral, loader-screen-from-game-file, pace-limiter, pixel-ownership, preserve-r, restore-speed, runtime-colour-map, scratch-redirect, substep-updates, whole-altrom-image, xor-overlay-keep-ula, xor-shadow; verify.frame-layer-capture, update-locked-pace | a record `pass` result for an application of each (named in its Evidence) |
+| patch.isr-deferral r2 | r3: a "Check first" line and the not-applicable games | 7 games consulted it, 0 helped, 4 no help (Scooby-Doo, Head over Heels: the handler must run on time; Castle Master: handler already safe; Rainbow Islands: a pacing question), 3 corrections (the latch row, already in r2); only Fireman applied it |
+| patch.scratch-redirect r1 | r2: a "Check first" line: when not to use it | 8 games, 5 no help: Altered Beast and Solomon's Key (blit reads the clean copy instead), Heartbroken (destination is the live ULA), Inferno (tile writes carry collision ownership), Rick Dangerous (stores become loads, no scratch gained) |
+| patch.xor-shadow r1 | r2: not for figures that are already sprites; Cauldron as the worked rejection | 4 games, 2 no help: That Sinking Feeling (sprite figures need no shadow), Cauldron (POINT reads the ULA; the gate rejected the card as it predicts) |
