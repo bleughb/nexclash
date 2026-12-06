@@ -303,5 +303,162 @@
   }
  ],
  "title": "Beyond the Ice Palace (128K)",
- "doc": "beyond_the_ice_palace.md"
+ "doc": "beyond_the_ice_palace.md",
+ "measured": {
+  "frames": 24703,
+  "recordings": 3,
+  "whole": true,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   2,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "32716": 17
+  },
+  "interrupts_accepted": 6482,
+  "isr_slots": {
+   "2": "rw",
+   "3": "x",
+   "4": "wx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 2121608,
+  "pace": {
+   "busy": 5469,
+   "poll": 1,
+   "spin": 1011
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 37706": 414,
+   "busy 37692": 413,
+   "busy 37701": 356,
+   "busy 37709": 354,
+   "busy 37695": 345,
+   "busy 37704": 305
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 3621703,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 16743188
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 6948500,
+   "scroll": 29491,
+   "static": 15411,
+   "zero": 9749786
+  },
+  "fresh_pcs": {
+   "27800": 390158,
+   "27796": 387196,
+   "27802": 383533,
+   "27804": 380842,
+   "27806": 378629,
+   "27808": 376361,
+   "27798": 372538,
+   "27810": 325430
+  },
+  "same_source": {
+   "unwritten": 7272,
+   "written": 6505434
+  },
+  "screen_reads": {
+   "attr copy": 13,
+   "attr draw": 54520,
+   "attr logic": 4847,
+   "attr open": 60762,
+   "pixel draw": 79344
+  },
+  "screen_read_pcs": {
+   "attr open 39360": 54195,
+   "attr open 37068": 6567,
+   "attr logic 39360": 4847
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 24703 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 17,
+    "ld_a_r_pcs": [
+     32716
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 24703 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 6482,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 24703 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2121608
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 24703 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 16743188,
+    "fresh": 0.9936,
+    "same": 0.9302
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 24703 frames, every recording whole",
+   "basis": {
+    "copies": 6993402,
+    "same": 0.9302,
+    "fresh": 0.9936
+   }
+  }
+ ]
 }

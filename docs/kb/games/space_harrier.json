@@ -339,7 +339,87 @@
    "6": "rw",
    "7": "rwx"
   },
-  "attr_writes": 839047
+  "attr_writes": 839047,
+  "pace": {
+   "busy": 1204,
+   "halt": 24955,
+   "poll": 10,
+   "spin": 1697
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 47508": 24955,
+   "spin 36192": 784,
+   "spin 40165": 450,
+   "spin 36191": 234,
+   "busy 36192": 136,
+   "spin 40164": 82
+  },
+  "wait_gaps": {
+   "2": 20684,
+   "3": 2798,
+   "4": 337,
+   "5": 612,
+   "6": 131,
+   "7": 182,
+   "8": 62,
+   "9": 52,
+   "10": 31,
+   "11": 22,
+   "12": 1,
+   "13": 10,
+   "14": 6,
+   "15": 6,
+   "17": 1,
+   "18": 1,
+   "19": 1,
+   "20": 1,
+   "22": 2,
+   "25": 1,
+   "31": 1,
+   "32": 1,
+   "37": 1,
+   "40": 1,
+   "46": 1,
+   "50": 18
+  },
+  "tape": {
+   "ula_reads": 198209,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 10096280,
+   "over": 124599277
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 14998247,
+   "fresh": 1815064,
+   "scroll": 1865597,
+   "static": 35571313,
+   "zero": 80445336
+  },
+  "fresh_pcs": {
+   "38407": 59947,
+   "38377": 59700,
+   "38404": 59690,
+   "38397": 59648,
+   "38409": 59638,
+   "38429": 59591,
+   "38402": 59579,
+   "38399": 59573
+  },
+  "same_source": {
+   "unwritten": 11327842,
+   "written": 4371453
+  },
+  "screen_reads": {
+   "pixel draw": 10096280
+  },
+  "screen_read_pcs": {}
  },
  "predicates": [
   {
@@ -393,6 +473,29 @@
    "scope": "2 recording(s), 60171 frames, every recording whole",
    "basis": {
     "attribute_writes": 839047
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 134695557,
+    "fresh": 0.0335,
+    "same": 0.0806
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "copies": 54250221,
+    "same": 0.0806,
+    "fresh": 0.0335
    }
   }
  ]

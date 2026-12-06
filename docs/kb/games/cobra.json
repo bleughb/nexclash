@@ -232,5 +232,201 @@
   }
  ],
  "title": "Cobra",
- "doc": "cobra.md"
+ "doc": "cobra.md",
+ "measured": {
+  "frames": 37054,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "ld_a_r_run": {
+   "40912": 489370,
+   "40922": 455856,
+   "41006": 8511600,
+   "41017": 3081847,
+   "41031": 7851300
+  },
+  "interrupts_accepted": 28174,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw",
+   "4": "rwx",
+   "5": "rx",
+   "7": "rwx"
+  },
+  "attr_writes": 498237,
+  "pace": {
+   "busy": 3077,
+   "halt": 7541,
+   "nested": 1720,
+   "poll": 28,
+   "spin": 15807
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 42629": 6156,
+   "spin 41009": 1897,
+   "spin 41034": 1874,
+   "spin 33224": 1479,
+   "spin 41006": 1343,
+   "spin 41031": 1255
+  },
+  "wait_gaps": {
+   "1": 7274,
+   "3": 10,
+   "4": 56,
+   "5": 4,
+   "6": 17,
+   "9": 1,
+   "11": 1,
+   "13": 4,
+   "15": 2,
+   "18": 1,
+   "19": 1,
+   "21": 1,
+   "22": 1,
+   "23": 1,
+   "26": 1,
+   "33": 1,
+   "37": 1,
+   "38": 1,
+   "41": 1,
+   "42": 1,
+   "45": 1,
+   "47": 1,
+   "50": 183
+  },
+  "tape": {
+   "ula_reads": 1254975,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 3145382,
+   "over": 37161655,
+   "rmw": 24697
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 5811636,
+   "fresh": 25452,
+   "scroll": 862231,
+   "static": 31487599,
+   "zero": 2144816
+  },
+  "fresh_pcs": {
+   "35076": 558,
+   "35073": 554,
+   "40326": 505,
+   "40329": 505,
+   "40332": 505,
+   "40335": 505,
+   "40325": 501,
+   "40328": 501
+  },
+  "same_source": {
+   "unwritten": 261450,
+   "written": 16170999
+  },
+  "screen_reads": {
+   "attr draw": 412178,
+   "pixel copy": 320,
+   "pixel draw": 3477354,
+   "pixel logic": 33233
+  },
+  "screen_read_pcs": {
+   "pixel logic 41075": 25613,
+   "pixel logic 41080": 7620
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 37054 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5
+    ],
+    "ld_a_r_executed": 20389973,
+    "ld_a_r_pcs": [
+     40912,
+     40922,
+     41006,
+     41017,
+     41031
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 37054 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 28174,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 37054 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 498237
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 37054 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 40331734,
+    "fresh": 0.0007,
+    "same": 0.4235
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 37054 frames, every recording whole",
+   "basis": {
+    "copies": 38186918,
+    "same": 0.4235,
+    "fresh": 0.0007
+   }
+  }
+ ]
 }

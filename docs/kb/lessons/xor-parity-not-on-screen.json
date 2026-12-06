@@ -12,6 +12,9 @@
  ],
  "level": "observed",
  "area": "design",
+ "facts": {
+  "xor": "yes"
+ },
  "words": [
   "XOR",
   "parity",

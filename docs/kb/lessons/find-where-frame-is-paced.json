@@ -18,6 +18,9 @@
  ],
  "level": "observed",
  "area": "method",
+ "facts": {
+  "pace": "cpu"
+ },
  "card": "patch.pace-limiter",
  "words": [
   "limiter",

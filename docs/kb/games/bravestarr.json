@@ -367,7 +367,84 @@
    "6": "rwx",
    "7": "rwx"
   },
-  "attr_writes": 2942226
+  "attr_writes": 2942226,
+  "pace": {
+   "busy": 27551,
+   "halt": 6638,
+   "nested": 1,
+   "spin": 2158
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 51721": 6458,
+   "busy 63467": 2768,
+   "busy 63471": 714,
+   "busy 63515": 479,
+   "busy 63958": 394,
+   "spin 59939": 380
+  },
+  "wait_gaps": {
+   "1": 70,
+   "2": 58,
+   "3": 724,
+   "4": 1487,
+   "5": 2020,
+   "6": 1743,
+   "7": 427,
+   "8": 51,
+   "9": 18,
+   "10": 7,
+   "11": 5,
+   "12": 8,
+   "13": 1,
+   "14": 1,
+   "19": 1,
+   "23": 3,
+   "34": 1,
+   "37": 2,
+   "43": 1,
+   "44": 1,
+   "50": 8
+  },
+  "tape": {
+   "ula_reads": 15420,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 11040,
+   "over": 23496468
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 18170,
+   "fresh": 7272147,
+   "scroll": 5621,
+   "static": 1956487,
+   "zero": 14255083
+  },
+  "fresh_pcs": {
+   "63497": 316180,
+   "63495": 291996,
+   "63499": 291426,
+   "63493": 238469,
+   "63501": 235653,
+   "63487": 227588,
+   "63503": 227368,
+   "63489": 227143
+  },
+  "same_source": {
+   "unwritten": 20363,
+   "written": 9183942
+  },
+  "screen_reads": {
+   "attr draw": 1916,
+   "pixel copy": 5520,
+   "pixel draw": 11040
+  },
+  "screen_read_pcs": {}
  },
  "predicates": [
   {
@@ -410,6 +487,29 @@
    "scope": "1 recording(s), 37219 frames, every recording whole",
    "basis": {
     "attribute_writes": 2942226
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37219 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 23507508,
+    "fresh": 0.786,
+    "same": 0.9926
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 37219 frames, every recording whole",
+   "basis": {
+    "copies": 9252425,
+    "same": 0.9926,
+    "fresh": 0.786
    }
   }
  ]

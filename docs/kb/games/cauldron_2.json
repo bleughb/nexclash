@@ -242,7 +242,86 @@
    "6": "rwx",
    "7": "rwx"
   },
-  "attr_writes": 1291294
+  "attr_writes": 1291294,
+  "pace": {
+   "busy": 21737,
+   "halt": 77216,
+   "poll": 14,
+   "spin": 28185
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 56256": 75778,
+   "spin 56305": 8299,
+   "spin 56302": 5111,
+   "spin 52894": 4712,
+   "spin 56303": 3702,
+   "spin 56304": 3318
+  },
+  "wait_gaps": {
+   "1": 42918,
+   "2": 24332,
+   "3": 7377,
+   "4": 1316,
+   "5": 252,
+   "6": 179,
+   "7": 113,
+   "8": 66,
+   "12": 4,
+   "13": 12,
+   "14": 314,
+   "15": 317,
+   "16": 18,
+   "17": 8,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 636819,
+   "edge_frames": 1,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 3597498,
+   "xor": 8165590
+  },
+  "xor_pcs": {
+   "57223": 5281638,
+   "57163": 2883952
+  },
+  "copies": {
+   "computed": 134126,
+   "fresh": 699967,
+   "scroll": 384837,
+   "static": 1751534,
+   "zero": 8792624
+  },
+  "fresh_pcs": {
+   "57223": 658135,
+   "57163": 41780,
+   "54489": 52
+  },
+  "same_source": {
+   "unwritten": 421288,
+   "written": 856868
+  },
+  "screen_reads": {
+   "attr copy": 10461,
+   "attr draw": 850530,
+   "attr other": 6,
+   "pixel copy": 171932,
+   "pixel draw": 8227010,
+   "pixel logic": 118429,
+   "pixel open": 595930,
+   "pixel other": 218
+  },
+  "screen_read_pcs": {
+   "pixel open 55123": 539300,
+   "pixel logic 55123": 115623,
+   "pixel open 54946": 56630,
+   "pixel logic 54946": 2806
+  }
  },
  "predicates": [
   {
@@ -292,6 +371,29 @@
    "scope": "3 recording(s), 136717 frames, every recording whole",
    "basis": {
     "attribute_writes": 1291294
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 136717 frames, every recording whole",
+   "basis": {
+    "xor": 8165590,
+    "pixel_writes": 11763088,
+    "fresh": 0.2356,
+    "same": 0.2885
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 136717 frames, every recording whole",
+   "basis": {
+    "copies": 2970464,
+    "same": 0.2885,
+    "fresh": 0.2356
    }
   }
  ]

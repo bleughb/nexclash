@@ -465,7 +465,70 @@
    "2": "rw",
    "3": "rw"
   },
-  "attr_writes": 2492300
+  "attr_writes": 2492300,
+  "pace": {
+   "busy": 7
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 1015": 5,
+   "busy 1014": 2
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 235160,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 72792,
+   "over": 15828768,
+   "rmw": 20502,
+   "xor": 5504
+  },
+  "xor_pcs": {
+   "27098": 5504
+  },
+  "copies": {
+   "computed": 1357927,
+   "fresh": 477606,
+   "scroll": 16573,
+   "static": 6923889,
+   "zero": 7151571
+  },
+  "fresh_pcs": {
+   "26983": 328491,
+   "31857": 149036,
+   "27216": 45,
+   "27228": 31,
+   "31906": 3
+  },
+  "same_source": {
+   "unwritten": 2425211,
+   "written": 1159705
+  },
+  "screen_reads": {
+   "attr copy": 80635,
+   "attr draw": 1410705,
+   "attr logic": 131015,
+   "attr open": 3841602,
+   "pixel copy": 284369,
+   "pixel draw": 230130,
+   "pixel logic": 1445,
+   "pixel open": 90840
+  },
+  "screen_read_pcs": {
+   "attr open 27185": 1761608,
+   "attr open 30695": 1199296,
+   "attr open 33775": 338197,
+   "attr open 30609": 265524,
+   "attr open 32346": 187978,
+   "attr open 27251": 47301,
+   "pixel open 30609": 42027,
+   "attr logic 27185": 40759
+  }
  },
  "predicates": [
   {
@@ -509,6 +572,29 @@
    "scope": "1 recording(s), 90624 frames, every recording whole",
    "basis": {
     "attribute_writes": 2492300
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 90624 frames, every recording whole",
+   "basis": {
+    "xor": 5504,
+    "pixel_writes": 15927566,
+    "fresh": 0.0544,
+    "same": 0.1321
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 90624 frames, every recording whole",
+   "basis": {
+    "copies": 8775995,
+    "same": 0.1321,
+    "fresh": 0.0544
    }
   }
  ]

@@ -345,5 +345,164 @@
   }
  ],
  "title": "Auf Wiedersehen Monty",
- "doc": "auf_wiedersehen_monty.md"
+ "doc": "auf_wiedersehen_monty.md",
+ "measured": {
+  "frames": 321815,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   3,
+   3
+  ],
+  "ld_a_r_run": {
+   "37451": 132922,
+   "43946": 33,
+   "44053": 7
+  },
+  "interrupts_accepted": 156036,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw"
+  },
+  "attr_writes": 5304973,
+  "pace": {
+   "busy": 1,
+   "halt": 156035
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 41448": 155935,
+   "halt 41167": 100,
+   "busy 41447": 1
+  },
+  "wait_gaps": {
+   "1": 99,
+   "2": 152409,
+   "3": 2383,
+   "4": 1,
+   "5": 569,
+   "6": 169,
+   "7": 101,
+   "8": 128,
+   "9": 35,
+   "10": 1,
+   "12": 1,
+   "20": 36,
+   "21": 35,
+   "32": 19,
+   "33": 24,
+   "40": 24
+  },
+  "tape": {
+   "ula_reads": 2007664,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 80992198,
+   "rmw": 4255544
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 3195421,
+   "fresh": 29331523,
+   "scroll": 536368,
+   "static": 19382529,
+   "zero": 32801901
+  },
+  "fresh_pcs": {
+   "41594": 3891751,
+   "41599": 3830453,
+   "41596": 3813098,
+   "41589": 3785297,
+   "41584": 3657083,
+   "41586": 3619492,
+   "41591": 3577390,
+   "41601": 3156841
+  },
+  "same_source": {
+   "unwritten": 345733,
+   "written": 40794842
+  },
+  "screen_reads": {
+   "attr draw": 9072,
+   "pixel draw": 4267832
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 321815 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     3,
+     3
+    ],
+    "ld_a_r_executed": 132962,
+    "ld_a_r_pcs": [
+     37451,
+     43946,
+     44053
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 321815 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 156036,
+    "isr_slots_touched": [
+     0,
+     1,
+     2
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 321815 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 5304973
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 321815 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 85247742,
+    "fresh": 0.5593,
+    "same": 0.7778
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 321815 frames, every recording whole",
+   "basis": {
+    "copies": 52445841,
+    "same": 0.7778,
+    "fresh": 0.5593
+   }
+  }
+ ]
 }

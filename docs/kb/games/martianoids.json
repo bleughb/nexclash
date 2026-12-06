@@ -295,5 +295,169 @@
   }
  ],
  "title": "Martianoids",
- "doc": "martianoids.md"
+ "doc": "martianoids.md",
+ "measured": {
+  "frames": 18001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   8,
+   8
+  ],
+  "ld_a_r_run": {
+   "39210": 1,
+   "39337": 2936,
+   "42906": 74,
+   "42996": 342,
+   "43030": 200,
+   "44863": 736,
+   "49266": 641,
+   "49298": 2414
+  },
+  "interrupts_accepted": 105,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw"
+  },
+  "attr_writes": 26010,
+  "pace": {
+   "halt": 105
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 48028": 85,
+   "halt 7997": 20
+  },
+  "wait_gaps": {
+   "1": 103,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 6981,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 6859466,
+   "xor": 21784
+  },
+  "xor_pcs": {
+   "40620": 7904,
+   "40624": 7904,
+   "44722": 2988,
+   "44727": 2988
+  },
+  "copies": {
+   "computed": 10512,
+   "fresh": 6540846,
+   "scroll": 51665,
+   "static": 73858,
+   "zero": 204369
+  },
+  "fresh_pcs": {
+   "45660": 655878,
+   "45653": 655865,
+   "45618": 655644,
+   "45667": 655506,
+   "45639": 655466,
+   "45674": 653096,
+   "45646": 652862,
+   "45681": 652661
+  },
+  "same_source": {
+   "unwritten": 65299,
+   "written": 6456939
+  },
+  "screen_reads": {
+   "attr draw": 836,
+   "attr logic": 726,
+   "pixel draw": 171470
+  },
+  "screen_read_pcs": {
+   "attr logic 45054": 176,
+   "attr logic 45087": 176,
+   "attr logic 45031": 170,
+   "attr logic 45094": 167,
+   "attr logic 45061": 19,
+   "attr logic 44977": 18
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     8,
+     8
+    ],
+    "ld_a_r_executed": 7344,
+    "ld_a_r_pcs": [
+     39210,
+     39337,
+     42906,
+     42996,
+     43030,
+     44863,
+     49266,
+     49298
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 105,
+    "isr_slots_touched": [
+     0,
+     2
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 26010
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "xor": 21784,
+    "pixel_writes": 6881250,
+    "fresh": 0.9796,
+    "same": 0.9671
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "copies": 6676881,
+    "same": 0.9671,
+    "fresh": 0.9796
+   }
+  }
+ ]
 }

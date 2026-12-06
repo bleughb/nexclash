@@ -404,5 +404,167 @@
   }
  ],
  "title": "Phantis / Game Over 2, part 1",
- "doc": "phantis.md"
+ "doc": "phantis.md",
+ "measured": {
+  "frames": 48037,
+  "recordings": 3,
+  "whole": true,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 36397,
+  "isr_slots": {
+   "0": "r",
+   "2": "rw",
+   "5": "rwx",
+   "6": "r",
+   "7": "rwx"
+  },
+  "attr_writes": 4403273,
+  "pace": {
+   "busy": 16752,
+   "halt": 11205,
+   "spin": 8439
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 51478": 11205,
+   "spin 48400": 6752,
+   "busy 51264": 4708,
+   "spin 51223": 584,
+   "busy 51253": 580,
+   "busy 51256": 529
+  },
+  "wait_gaps": {
+   "2": 612,
+   "3": 7351,
+   "4": 2032,
+   "5": 790,
+   "6": 286,
+   "7": 45,
+   "8": 2,
+   "9": 1,
+   "16": 1,
+   "17": 7,
+   "18": 21,
+   "19": 35,
+   "20": 3,
+   "21": 1,
+   "50": 15
+  },
+  "tape": {
+   "ula_reads": 323960,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 35431816
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 2342801,
+   "static": 2164684,
+   "zero": 30924331
+  },
+  "fresh_pcs": {
+   "51544": 260522,
+   "51546": 246356,
+   "51548": 178919,
+   "51542": 177068,
+   "51550": 146448,
+   "51524": 126756,
+   "51522": 124849,
+   "51526": 108729
+  },
+  "same_source": {
+   "unwritten": 32142,
+   "written": 4449679
+  },
+  "screen_reads": {
+   "attr draw": 26078,
+   "pixel draw": 417758
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 48037 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 48037 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 36397,
+    "isr_slots_touched": [
+     0,
+     2,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 48037 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 4403273
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 48037 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 35431816,
+    "fresh": 0.5198,
+    "same": 0.9872
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 48037 frames, every recording whole",
+   "basis": {
+    "copies": 4507485,
+    "same": 0.9872,
+    "fresh": 0.5198
+   }
+  }
+ ]
 }

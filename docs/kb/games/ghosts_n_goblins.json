@@ -255,5 +255,196 @@
   }
  ],
  "title": "Ghosts 'n Goblins",
- "doc": "ghosts_n_goblins.md"
+ "doc": "ghosts_n_goblins.md",
+ "measured": {
+  "frames": 52071,
+  "recordings": 8,
+  "whole": true,
+  "episodes": 8,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   2,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 25214,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rwx",
+   "3": "rw",
+   "4": "x",
+   "5": "rw"
+  },
+  "attr_writes": 400603,
+  "pace": {
+   "busy": 77,
+   "halt": 24995,
+   "spin": 142
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 36083": 23861,
+   "halt 24369": 1134,
+   "spin 24017": 108,
+   "spin 24018": 26,
+   "busy 23971": 10,
+   "busy 23969": 9
+  },
+  "wait_gaps": {
+   "1": 1126,
+   "2": 23673,
+   "3": 15,
+   "8": 3,
+   "9": 45,
+   "16": 2,
+   "17": 54,
+   "18": 14,
+   "19": 2,
+   "21": 1,
+   "22": 3,
+   "23": 3,
+   "24": 6,
+   "25": 1,
+   "27": 1,
+   "31": 3,
+   "35": 6,
+   "38": 26,
+   "50": 3
+  },
+  "tape": {
+   "ula_reads": 344862,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 6769698,
+   "over": 128054479,
+   "xor": 44336
+  },
+  "xor_pcs": {
+   "37012": 11084,
+   "37016": 11084,
+   "37021": 11084,
+   "37025": 11084
+  },
+  "copies": {
+   "computed": 19139267,
+   "fresh": 241905,
+   "scroll": 978733,
+   "static": 36231995,
+   "zero": 78276613
+  },
+  "fresh_pcs": {
+   "46893": 8020,
+   "46894": 8020,
+   "46895": 8020,
+   "46896": 8020,
+   "46897": 8020,
+   "46898": 8020,
+   "46899": 8020,
+   "46900": 8020
+  },
+  "same_source": {
+   "unwritten": 182854,
+   "written": 22123027
+  },
+  "screen_reads": {
+   "pixel draw": 6814034
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "8 recording(s), 52071 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "8 recording(s), 52071 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 25214,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "8 recording(s), 52071 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 400603
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "8 recording(s), 52071 frames, every recording whole",
+   "basis": {
+    "xor": 44336,
+    "pixel_writes": 134868513,
+    "fresh": 0.0043,
+    "same": 0.3909
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "8 recording(s), 52071 frames, every recording whole",
+   "basis": {
+    "copies": 56591900,
+    "same": 0.3909,
+    "fresh": 0.0043
+   }
+  }
+ ]
 }

@@ -404,5 +404,170 @@
   }
  ],
  "title": "Ruff and Reddy in the Space Adventure",
- "doc": "ruff_and_reddy.md"
+ "doc": "ruff_and_reddy.md",
+ "measured": {
+  "frames": 36114,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 28565,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "6": "rwx"
+  },
+  "attr_writes": 63450,
+  "pace": {
+   "halt": 28565
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 55052": 24598,
+   "halt 42232": 3547,
+   "halt 53597": 420
+  },
+  "wait_gaps": {
+   "1": 24946,
+   "2": 69,
+   "3": 3527,
+   "5": 1,
+   "6": 10,
+   "8": 1,
+   "15": 1,
+   "20": 1,
+   "50": 5
+  },
+  "tape": {
+   "ula_reads": 631321,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 15274108
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 692024,
+   "static": 8624776,
+   "zero": 5957308
+  },
+  "fresh_pcs": {
+   "42285": 22278,
+   "42391": 22148,
+   "42444": 21934,
+   "42393": 21723,
+   "42338": 21702,
+   "42446": 21547,
+   "42340": 21311,
+   "42287": 21018
+  },
+  "same_source": {
+   "unwritten": 31404,
+   "written": 9207461
+  },
+  "screen_reads": {
+   "attr copy": 30,
+   "attr logic": 4381,
+   "attr open": 1157,
+   "pixel copy": 41600
+  },
+  "screen_read_pcs": {
+   "attr logic 34237": 1592,
+   "attr logic 33772": 579,
+   "attr open 34237": 457,
+   "attr logic 34070": 306,
+   "attr open 34358": 285,
+   "attr logic 34378": 279,
+   "attr logic 34368": 246,
+   "attr open 34537": 227
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36114 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 36114 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 28565,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     6
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36114 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 63450
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36114 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 15274108,
+    "fresh": 0.0743,
+    "same": 0.9883
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 36114 frames, every recording whole",
+   "basis": {
+    "copies": 9316800,
+    "same": 0.9883,
+    "fresh": 0.0743
+   }
+  }
+ ]
 }

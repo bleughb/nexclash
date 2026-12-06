@@ -330,7 +330,95 @@
    "6": "r",
    "7": "r"
   },
-  "attr_writes": 1808628
+  "attr_writes": 1808628,
+  "pace": {
+   "halt": 34264
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 37916": 11004,
+   "halt 54487": 5527,
+   "halt 47401": 3971,
+   "halt 36902": 3186,
+   "halt 34530": 2863,
+   "halt 49169": 1821
+  },
+  "wait_gaps": {
+   "1": 12171,
+   "2": 4645,
+   "3": 15949,
+   "4": 1464,
+   "5": 4,
+   "6": 1,
+   "7": 3,
+   "8": 3,
+   "20": 2,
+   "21": 1,
+   "24": 1,
+   "27": 1,
+   "29": 2,
+   "31": 1,
+   "33": 3,
+   "34": 1,
+   "39": 1,
+   "40": 1,
+   "46": 1,
+   "50": 5
+  },
+  "tape": {
+   "ula_reads": 20439,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 9598200,
+   "over": 85740192,
+   "rmw": 46688
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 11139708,
+   "fresh": 523264,
+   "scroll": 5045324,
+   "static": 45450951,
+   "zero": 33225833
+  },
+  "fresh_pcs": {
+   "35247": 22560,
+   "35250": 22560,
+   "35252": 22560,
+   "35255": 22503,
+   "35270": 22182,
+   "35272": 22182,
+   "35275": 21855,
+   "35245": 21733
+  },
+  "same_source": {
+   "unwritten": 8102403,
+   "written": 10297566
+  },
+  "screen_reads": {
+   "attr copy": 27,
+   "attr draw": 64058,
+   "attr logic": 5923,
+   "attr open": 89,
+   "attr other": 846,
+   "pixel copy": 317891,
+   "pixel draw": 13774229,
+   "pixel other": 243047
+  },
+  "screen_read_pcs": {
+   "attr logic 44409": 894,
+   "attr logic 44428": 868,
+   "attr logic 44265": 635,
+   "attr logic 36037": 421,
+   "attr logic 44659": 316,
+   "attr logic 44666": 313,
+   "attr logic 44673": 313,
+   "attr logic 44349": 311
+  }
  },
  "predicates": [
   {
@@ -387,6 +475,29 @@
    "scope": "4 recording(s), 77054 frames, every recording whole",
    "basis": {
     "attribute_writes": 1808628
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 77054 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 95385080,
+    "fresh": 0.0084,
+    "same": 0.1657
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 77054 frames, every recording whole",
+   "basis": {
+    "copies": 62159247,
+    "same": 0.1657,
+    "fresh": 0.0084
    }
   }
  ]

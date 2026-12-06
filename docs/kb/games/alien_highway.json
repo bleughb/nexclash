@@ -395,7 +395,58 @@
   },
   "interrupts_accepted": 0,
   "isr_slots": {},
-  "attr_writes": 62688
+  "attr_writes": 62688,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 1615027,
+   "edge_frames": 9,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 42048,
+   "over": 11730449,
+   "rmw": 7,
+   "xor": 6
+  },
+  "xor_pcs": {
+   "35150": 6
+  },
+  "copies": {
+   "computed": 15455,
+   "fresh": 8747561,
+   "scroll": 10461,
+   "static": 2501766,
+   "zero": 497267
+  },
+  "fresh_pcs": {
+   "37222": 1100056,
+   "37215": 1093599,
+   "37246": 1090712,
+   "37239": 1083125,
+   "37227": 1079938,
+   "37251": 1076150,
+   "37210": 1061547,
+   "37234": 1059249
+  },
+  "same_source": {
+   "unwritten": 8478,
+   "written": 11035847
+  },
+  "screen_reads": {
+   "attr draw": 35039,
+   "pixel copy": 4729,
+   "pixel draw": 68432,
+   "pixel logic": 6,
+   "pixel other": 1
+  },
+  "screen_read_pcs": {
+   "pixel logic 35139": 6
+  }
  },
  "predicates": [
   {
@@ -440,6 +491,29 @@
    "scope": "1 recording(s), 53962 frames, every recording whole",
    "basis": {
     "attribute_writes": 62688
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 53962 frames, every recording whole",
+   "basis": {
+    "xor": 6,
+    "pixel_writes": 11772510,
+    "fresh": 0.7758,
+    "same": 0.9788
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 53962 frames, every recording whole",
+   "basis": {
+    "copies": 11275243,
+    "same": 0.9788,
+    "fresh": 0.7758
    }
   }
  ]

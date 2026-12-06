@@ -203,5 +203,128 @@
   }
  ],
  "title": "Pentagram",
- "doc": "pentagram.md"
+ "doc": "pentagram.md",
+ "measured": {
+  "frames": 18001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   6,
+   6
+  ],
+  "ld_a_r_run": {
+   "44972": 2,
+   "45068": 105942,
+   "52193": 16,
+   "53790": 68,
+   "53882": 10
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 21109,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 4174,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 955693
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 574393,
+   "static": 139999,
+   "zero": 241301
+  },
+  "fresh_pcs": {
+   "45693": 539532,
+   "45445": 34861
+  },
+  "same_source": {
+   "written": 708953
+  },
+  "screen_reads": {
+   "attr copy": 13,
+   "attr draw": 9971,
+   "pixel draw": 12288
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     6,
+     6
+    ],
+    "ld_a_r_executed": 106038,
+    "ld_a_r_pcs": [
+     44972,
+     45068,
+     52193,
+     53790,
+     53882
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 21109
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 955693,
+    "fresh": 0.804,
+    "same": 0.9924
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 18001 frames, every recording whole",
+   "basis": {
+    "copies": 714392,
+    "same": 0.9924,
+    "fresh": 0.804
+   }
+  }
+ ]
 }

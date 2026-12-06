@@ -207,7 +207,87 @@
    "6": "rwx",
    "7": "rwx"
   },
-  "attr_writes": 207878
+  "attr_writes": 207878,
+  "pace": {
+   "busy": 1655,
+   "halt": 281,
+   "idle": 67,
+   "nested": 1,
+   "poll": 1186,
+   "spin": 66
+  },
+  "spin_at_poll_loops": 2,
+  "pace_pcs": {
+   "spin 57004": 712,
+   "spin 57008": 473,
+   "halt 31324": 186,
+   "halt 29277": 68,
+   "idle 64913": 67,
+   "busy 39488": 17
+  },
+  "wait_gaps": {
+   "1": 326,
+   "2": 1170,
+   "3": 16,
+   "4": 4,
+   "5": 1,
+   "6": 8,
+   "8": 4,
+   "10": 1,
+   "15": 1,
+   "33": 1,
+   "47": 1,
+   "50": 2
+  },
+  "tape": {
+   "ula_reads": 28892,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 944708,
+   "over": 558184,
+   "rmw": 144704
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 117083,
+   "fresh": 1558,
+   "scroll": 267354,
+   "static": 859436,
+   "zero": 402165
+  },
+  "fresh_pcs": {
+   "26506": 992,
+   "39460": 78,
+   "39434": 51,
+   "39468": 48,
+   "40694": 29,
+   "39451": 26,
+   "39443": 23,
+   "39426": 22
+  },
+  "same_source": {
+   "unwritten": 181434,
+   "written": 9119
+  },
+  "screen_reads": {
+   "attr copy": 1273,
+   "attr draw": 99636,
+   "attr logic": 617,
+   "attr open": 14938,
+   "attr other": 12,
+   "pixel draw": 1089412,
+   "pixel other": 182
+  },
+  "screen_read_pcs": {
+   "attr open 33089": 14869,
+   "attr logic 33089": 589,
+   "attr open 33101": 69,
+   "attr logic 33101": 28
+  }
  },
  "predicates": [
   {
@@ -257,6 +337,29 @@
    "scope": "1 recording(s), 3279 frames, every recording whole",
    "basis": {
     "attribute_writes": 207878
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 3279 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 1647596,
+    "fresh": 0.0013,
+    "same": 0.0073
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 3279 frames, every recording whole",
+   "basis": {
+    "copies": 1245431,
+    "same": 0.0073,
+    "fresh": 0.0013
    }
   }
  ]

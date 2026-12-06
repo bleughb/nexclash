@@ -374,5 +374,146 @@
   }
  ],
  "title": "Exolon",
- "doc": "exolon.md"
+ "doc": "exolon.md",
+ "measured": {
+  "frames": 8496,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   3,
+   3,
+   3,
+   3
+  ],
+  "ld_a_r_run": {
+   "31787": 11116,
+   "39000": 5988
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 123420,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 154335,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 115254,
+   "rmw": 12288,
+   "xor": 3879297
+  },
+  "xor_pcs": {
+   "31290": 392629,
+   "31294": 392629,
+   "31299": 392629,
+   "31321": 392628,
+   "31326": 392628,
+   "31331": 392628,
+   "37672": 275576,
+   "37676": 275576
+  },
+  "copies": {
+   "computed": 266420,
+   "fresh": 78242,
+   "scroll": 235789,
+   "static": 141082,
+   "zero": 3285306
+  },
+  "fresh_pcs": {
+   "31294": 11838,
+   "31321": 11137,
+   "30752": 11101,
+   "30747": 10696,
+   "30743": 7956,
+   "31326": 6880,
+   "31299": 5778,
+   "30783": 3797
+  },
+  "same_source": {
+   "unwritten": 14550,
+   "written": 19013
+  },
+  "screen_reads": {
+   "attr copy": 3840,
+   "attr draw": 6613,
+   "pixel draw": 3931149
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 8496 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "ld_a_r_executed": 17104,
+    "ld_a_r_pcs": [
+     31787,
+     39000
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 8496 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 8496 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 123420
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 8496 frames, every recording whole",
+   "basis": {
+    "xor": 3879297,
+    "pixel_writes": 4006839,
+    "fresh": 0.1084,
+    "same": 0.0264
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 8496 frames, every recording whole",
+   "basis": {
+    "copies": 721533,
+    "same": 0.0264,
+    "fresh": 0.1084
+   }
+  }
+ ]
 }

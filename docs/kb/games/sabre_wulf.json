@@ -280,5 +280,188 @@
   }
  ],
  "title": "Sabre Wulf",
- "doc": "sabre_wulf.md"
+ "doc": "sabre_wulf.md",
+ "measured": {
+  "frames": 123770,
+  "recordings": 5,
+  "whole": true,
+  "episodes": 5,
+  "ld_a_r_in_ram": [
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "ld_a_r_run": {
+   "39376": 737453,
+   "40484": 17,
+   "41707": 4226
+  },
+  "interrupts_accepted": 75712,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw"
+  },
+  "attr_writes": 6734315,
+  "pace": {
+   "busy": 72052,
+   "halt": 100,
+   "poll": 37,
+   "spin": 3523
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 47261": 2119,
+   "busy 47267": 2102,
+   "busy 47263": 2083,
+   "busy 47219": 1971,
+   "busy 47265": 1880,
+   "busy 47222": 1869
+  },
+  "wait_gaps": {
+   "1": 95,
+   "16": 1,
+   "50": 36
+  },
+  "tape": {
+   "ula_reads": 972668,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 43172098,
+   "xor": 23244400
+  },
+  "xor_pcs": {
+   "47851": 2599457,
+   "47844": 2599437,
+   "47861": 2590461,
+   "47724": 2515196,
+   "47717": 2515165,
+   "47734": 2507468,
+   "47839": 2131221,
+   "47712": 2065272
+  },
+  "copies": {
+   "computed": 6806807,
+   "fresh": 39649,
+   "scroll": 2943659,
+   "static": 25319114,
+   "zero": 31307269
+  },
+  "fresh_pcs": {
+   "48152": 27377,
+   "47844": 3662,
+   "47861": 1894,
+   "47839": 1823,
+   "47832": 1254,
+   "47717": 1093,
+   "47827": 823,
+   "47851": 514
+  },
+  "same_source": {
+   "unwritten": 20318884,
+   "written": 1148999
+  },
+  "screen_reads": {
+   "attr copy": 2,
+   "attr draw": 1370878,
+   "attr logic": 9677,
+   "attr open": 3869,
+   "attr other": 231,
+   "pixel copy": 8,
+   "pixel draw": 23244400,
+   "pixel other": 1394
+  },
+  "screen_read_pcs": {
+   "attr logic 47943": 9677,
+   "attr open 47943": 3869
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 123770 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    "ld_a_r_executed": 741696,
+    "ld_a_r_pcs": [
+     39376,
+     40484,
+     41707
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "5 recording(s), 123770 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 75712,
+    "isr_slots_touched": [
+     0,
+     2
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 123770 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 6734315
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "5 recording(s), 123770 frames, every recording whole",
+   "basis": {
+    "xor": 23244400,
+    "pixel_writes": 66416498,
+    "fresh": 0.0011,
+    "same": 0.0327
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "5 recording(s), 123770 frames, every recording whole",
+   "basis": {
+    "copies": 35109229,
+    "same": 0.0327,
+    "fresh": 0.0011
+   }
+  }
+ ]
 }

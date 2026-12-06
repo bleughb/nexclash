@@ -130,5 +130,184 @@
   }
  ],
  "title": "Jilly's Farm Volume 1 - SokoBAArn!",
- "doc": "jillys_farm.md"
+ "doc": "jillys_farm.md",
+ "measured": {
+  "frames": 36745,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "36776": 31
+  },
+  "interrupts_accepted": 35307,
+  "isr_slots": {
+   "3": "rx",
+   "4": "rwx",
+   "5": "rw",
+   "7": "rw"
+  },
+  "attr_writes": 410230,
+  "pace": {
+   "busy": 18796,
+   "halt": 12710,
+   "poll": 149,
+   "spin": 3651
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 43283": 9218,
+   "halt 35196": 1310,
+   "halt 35228": 1260,
+   "halt 27153": 732,
+   "busy 42672": 610,
+   "spin 35826": 485
+  },
+  "wait_gaps": {
+   "1": 12453,
+   "2": 106,
+   "3": 33,
+   "4": 4,
+   "5": 9,
+   "6": 12,
+   "7": 69,
+   "8": 7,
+   "10": 12,
+   "11": 16,
+   "12": 1,
+   "17": 2,
+   "18": 5,
+   "19": 3,
+   "21": 1,
+   "22": 2,
+   "23": 2,
+   "24": 1,
+   "31": 2,
+   "33": 1,
+   "40": 2,
+   "41": 2,
+   "42": 19,
+   "43": 8,
+   "44": 1,
+   "45": 1,
+   "46": 2,
+   "48": 1,
+   "49": 1,
+   "50": 77
+  },
+  "tape": {
+   "ula_reads": 2612795,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 726784
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 362880,
+   "static": 35,
+   "zero": 363869
+  },
+  "fresh_pcs": {
+   "36013": 6934,
+   "36001": 6709,
+   "35997": 6605,
+   "36099": 6539,
+   "35970": 6511,
+   "35974": 6502,
+   "35884": 6295,
+   "35966": 6294
+  },
+  "same_source": {
+   "written": 358544
+  },
+  "screen_reads": {},
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36745 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 31,
+    "ld_a_r_pcs": [
+     36776
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 36745 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 35307,
+    "isr_slots_touched": [
+     3,
+     4,
+     5,
+     7
+    ],
+    "free_of_2_to_5": [
+     2
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36745 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 410230
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 36745 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 726784,
+    "fresh": 0.9999,
+    "same": 0.988
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 36745 frames, every recording whole",
+   "basis": {
+    "copies": 362915,
+    "same": 0.988,
+    "fresh": 0.9999
+   }
+  }
+ ]
 }

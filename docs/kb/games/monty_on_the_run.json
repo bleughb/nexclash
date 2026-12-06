@@ -337,5 +337,175 @@
   }
  ],
  "title": "Monty on the Run",
- "doc": "monty_on_the_run.md"
+ "doc": "monty_on_the_run.md",
+ "measured": {
+  "frames": 61198,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 58644,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "4": "rwx",
+   "5": "r",
+   "6": "rw",
+   "7": "rwx"
+  },
+  "attr_writes": 1457496,
+  "pace": {
+   "busy": 28240,
+   "halt": 30226,
+   "poll": 1,
+   "spin": 177
+  },
+  "spin_at_poll_loops": 46,
+  "pace_pcs": {
+   "halt 44320": 28187,
+   "busy 45394": 1717,
+   "busy 45397": 1629,
+   "busy 45429": 1189,
+   "busy 45401": 1032,
+   "busy 45413": 982
+  },
+  "wait_gaps": {
+   "1": 1932,
+   "2": 28068,
+   "3": 99,
+   "4": 13,
+   "5": 3,
+   "6": 16,
+   "7": 41,
+   "8": 75,
+   "9": 18,
+   "10": 3,
+   "12": 1,
+   "15": 1,
+   "19": 1,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 915082,
+   "edge_frames": 50,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 147208,
+   "over": 2879589,
+   "xor": 12032805
+  },
+  "xor_pcs": {
+   "46448": 4280307,
+   "46454": 4254384,
+   "63227": 1364256,
+   "63233": 1356912,
+   "46384": 112909,
+   "46389": 112909,
+   "46394": 112909,
+   "46348": 112857
+  },
+  "copies": {
+   "computed": 2067633,
+   "fresh": 3190276,
+   "scroll": 1126441,
+   "static": 2556913,
+   "zero": 6118339
+  },
+  "fresh_pcs": {
+   "46454": 2192825,
+   "46448": 378428,
+   "63227": 184988,
+   "63233": 170078,
+   "58271": 103984,
+   "46348": 41416,
+   "46353": 40607,
+   "46384": 39883
+  },
+  "same_source": {
+   "unwritten": 461936,
+   "written": 1925906
+  },
+  "screen_reads": {
+   "attr copy": 40544,
+   "attr draw": 28153,
+   "pixel draw": 12233773,
+   "pixel other": 51
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 61198 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 61198 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 58644,
+    "isr_slots_touched": [
+     0,
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 61198 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1457496
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 61198 frames, every recording whole",
+   "basis": {
+    "xor": 12032805,
+    "pixel_writes": 15059602,
+    "fresh": 0.3568,
+    "same": 0.2154
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 61198 frames, every recording whole",
+   "basis": {
+    "copies": 8941263,
+    "same": 0.2154,
+    "fresh": 0.3568
+   }
+  }
+ ]
 }

@@ -4,18 +4,16 @@
     "means": "every write the routine makes to its target (screen or buffer) is XOR of the byte read",
     "true_when": "every screen-writing instruction of the routine XORs the old byte (e.g. LD A,(DE) / XOR (HL) / LD (HL),A) over the stated scope",
     "false_when": "any write in scope is overwrite, OR or AND",
-    "evaluation": "manual",
-    "survey_field": null,
-    "survey_field_proposed": "routines[].composition",
+    "evaluation": "auto",
+    "survey_field": "predicates[] (survey.json, docs/kb/games): false only - no display pixel byte written as XOR of the byte read there, 25 % or less of nonzero ones copied from a fresh buffer or a stable written source, every recording whole (1,000 frames or more); per routine stays manual",
     "probe": "scan GAME.z80 --rzx R --range 0x4000-0x57FF --writers lists the writing PCs (it does not classify them); disassemble those PCs (PLAYBOOK 2)"
   },
   "render.target.back_buffer": {
     "means": "the figure plotter draws into a RAM buffer that a separate routine copies to the screen",
     "true_when": "the plotter's writes land in a RAM range and a block copy (LDIR / LDI / PUSH) from that range writes the screen",
     "false_when": "the plotter writes the screen bitmap directly",
-    "evaluation": "manual",
-    "survey_field": null,
-    "survey_field_proposed": "routines[].target",
+    "evaluation": "auto",
+    "survey_field": "predicates[] (survey.json, docs/kb/games), game level: true - 80 % or more of 10,000+ nonzero display pixel bytes copied from the RAM address their last copy came from, RAM the game wrote; false - 25 % or less so and 25 % or less fresh copies, every recording whole; a buffer whose origin moves (scrolling window) stays unknown",
     "probe": "survey.md block-copy rows hint at it; scan GAME.z80 --rzx R --range BUF --writers on the copied range"
   },
   "render.unit.partial_image": {

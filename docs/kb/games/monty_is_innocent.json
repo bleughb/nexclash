@@ -321,5 +321,151 @@
   }
  ],
  "title": "Monty is Innocent",
- "doc": "monty_is_innocent.md"
+ "doc": "monty_is_innocent.md",
+ "measured": {
+  "frames": 6242,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 5437,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw",
+   "3": "rw"
+  },
+  "attr_writes": 80105,
+  "pace": {
+   "busy": 2729,
+   "poll": 3,
+   "spin": 2705
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 56331": 582,
+   "spin 56328": 321,
+   "spin 55087": 238,
+   "spin 51990": 204,
+   "spin 56329": 196,
+   "spin 56330": 189
+  },
+  "wait_gaps": {
+   "35": 1,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 47796,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 270680,
+   "xor": 1112152
+  },
+  "xor_pcs": {
+   "54601": 1112152
+  },
+  "copies": {
+   "computed": 365551,
+   "fresh": 13227,
+   "scroll": 129215,
+   "static": 152335,
+   "zero": 722504
+  },
+  "fresh_pcs": {
+   "54601": 13226,
+   "54671": 1
+  },
+  "same_source": {
+   "unwritten": 31128,
+   "written": 1025
+  },
+  "screen_reads": {
+   "attr draw": 16589,
+   "attr logic": 44,
+   "attr open": 15157,
+   "attr other": 8,
+   "pixel copy": 1,
+   "pixel draw": 1112152,
+   "pixel other": 103
+  },
+  "screen_read_pcs": {
+   "attr open 54755": 15157,
+   "attr logic 54755": 44
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6242 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6242 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 5437,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "free_of_2_to_5": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6242 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 80105
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6242 frames, every recording whole",
+   "basis": {
+    "xor": 1112152,
+    "pixel_writes": 1382832,
+    "fresh": 0.02,
+    "same": 0.0016
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6242 frames, every recording whole",
+   "basis": {
+    "copies": 660328,
+    "same": 0.0016,
+    "fresh": 0.02
+   }
+  }
+ ]
 }

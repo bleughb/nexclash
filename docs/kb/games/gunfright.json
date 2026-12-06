@@ -180,5 +180,148 @@
   }
  ],
  "title": "Gunfright",
- "doc": "gunfright.md"
+ "doc": "gunfright.md",
+ "measured": {
+  "frames": 11502,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "ld_a_r_run": {
+   "49353": 26496,
+   "49358": 26496
+  },
+  "interrupts_accepted": 30,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "7": "rw"
+  },
+  "attr_writes": 10050,
+  "pace": {
+   "busy": 10,
+   "halt": 20
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 7997": 20,
+   "busy 23455": 10
+  },
+  "wait_gaps": {
+   "1": 19
+  },
+  "tape": {
+   "ula_reads": 194113,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 288,
+   "over": 4202608
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 4704,
+   "fresh": 911618,
+   "scroll": 4,
+   "static": 30560,
+   "zero": 3256010
+  },
+  "fresh_pcs": {
+   "53341": 125702,
+   "53336": 119632,
+   "53346": 119313,
+   "53361": 116697,
+   "53351": 101588,
+   "53356": 87102,
+   "53366": 64433,
+   "53371": 57384
+  },
+  "same_source": {
+   "written": 906530
+  },
+  "screen_reads": {
+   "pixel draw": 288
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 11502 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2,
+     2,
+     2
+    ],
+    "ld_a_r_executed": 52992,
+    "ld_a_r_pcs": [
+     49353,
+     49358
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 11502 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 30,
+    "isr_slots_touched": [
+     0,
+     2,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 11502 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 10050
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 11502 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 4202896,
+    "fresh": 0.9628,
+    "same": 0.9574
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 11502 frames, every recording whole",
+   "basis": {
+    "copies": 946886,
+    "same": 0.9574,
+    "fresh": 0.9628
+   }
+  }
+ ]
 }

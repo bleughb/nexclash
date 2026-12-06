@@ -515,7 +515,79 @@
    "6": "r",
    "7": "rx"
   },
-  "attr_writes": 180943
+  "attr_writes": 180943,
+  "pace": {
+   "busy": 6024,
+   "halt": 60,
+   "poll": 12632,
+   "spin": 308
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 30820": 3664,
+   "spin 30825": 2969,
+   "spin 30828": 2903,
+   "spin 37922": 2860,
+   "busy 36792": 2536,
+   "busy 36055": 304
+  },
+  "wait_gaps": {
+   "1": 7795,
+   "2": 4749,
+   "4": 94,
+   "12": 1,
+   "26": 3,
+   "50": 2
+  },
+  "tape": {
+   "ula_reads": 295791,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 94263,
+   "over": 706386,
+   "xor": 685666
+  },
+  "xor_pcs": {
+   "36074": 103314,
+   "36214": 93220,
+   "36222": 93220,
+   "38696": 54970,
+   "38700": 54970,
+   "38705": 54970,
+   "38709": 54970,
+   "38473": 45044
+  },
+  "copies": {
+   "computed": 258588,
+   "fresh": 18361,
+   "scroll": 95729,
+   "static": 495960,
+   "zero": 617677
+  },
+  "fresh_pcs": {
+   "36273": 11549,
+   "36259": 2568,
+   "38647": 1503,
+   "37693": 975,
+   "36074": 830,
+   "38700": 501,
+   "38705": 229,
+   "38696": 150
+  },
+  "same_source": {
+   "unwritten": 351934,
+   "written": 15280
+  },
+  "screen_reads": {
+   "pixel copy": 116124,
+   "pixel draw": 604817,
+   "pixel other": 384283
+  },
+  "screen_read_pcs": {}
  },
  "predicates": [
   {
@@ -651,6 +723,29 @@
    "scope": "3 recording(s), 19104 frames, every recording whole",
    "basis": {
     "attribute_writes": 180943
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 19104 frames, every recording whole",
+   "basis": {
+    "xor": 685666,
+    "pixel_writes": 1486315,
+    "fresh": 0.0211,
+    "same": 0.0176
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "3 recording(s), 19104 frames, every recording whole",
+   "basis": {
+    "copies": 868638,
+    "same": 0.0176,
+    "fresh": 0.0211
    }
   }
  ]

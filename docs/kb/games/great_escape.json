@@ -322,5 +322,140 @@
   }
  ],
  "title": "The Great Escape",
- "doc": "great_escape.md"
+ "doc": "great_escape.md",
+ "measured": {
+  "frames": 53161,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 28474,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 1946279,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 32434821
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 8609556,
+   "static": 4919195,
+   "zero": 18906070
+  },
+  "fresh_pcs": {
+   "61251": 795350,
+   "61261": 786072,
+   "61291": 757583,
+   "61281": 756094,
+   "61271": 749926,
+   "61177": 238017,
+   "61185": 235223,
+   "61187": 226844
+  },
+  "same_source": {
+   "written": 6677250
+  },
+  "screen_reads": {
+   "attr copy": 8,
+   "attr draw": 2305,
+   "attr logic": 10658,
+   "pixel draw": 18429,
+   "pixel logic": 1911
+  },
+  "screen_read_pcs": {
+   "attr logic 40936": 8488,
+   "attr logic 40954": 2170,
+   "pixel logic 41136": 1911
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 53161 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 53161 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 53161 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 28474
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 53161 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 32434821,
+    "fresh": 0.6364,
+    "same": 0.4936
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 53161 frames, every recording whole",
+   "basis": {
+    "copies": 13528751,
+    "same": 0.4936,
+    "fresh": 0.6364
+   }
+  }
+ ]
 }

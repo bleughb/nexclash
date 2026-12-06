@@ -347,5 +347,166 @@
   }
  ],
  "title": "Atom Ant",
- "doc": "atom_ant.md"
+ "doc": "atom_ant.md",
+ "measured": {
+  "frames": 7045,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 341,
+  "isr_slots": {
+   "0": "rx",
+   "1": "x",
+   "2": "rw"
+  },
+  "attr_writes": 7361,
+  "pace": {
+   "busy": 4,
+   "halt": 337
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 59366": 116,
+   "halt 47993": 91,
+   "halt 48122": 80,
+   "halt 48064": 50,
+   "busy 59824": 2,
+   "busy 59758": 2
+  },
+  "wait_gaps": {
+   "1": 333,
+   "3": 2
+  },
+  "tape": {
+   "ula_reads": 5399,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand_rom": 4,
+   "over": 9423036,
+   "over_rom": 44,
+   "rmw": 16,
+   "rmw_rom": 8,
+   "xor": 37656
+  },
+  "xor_pcs": {
+   "41205": 5280,
+   "41224": 5280,
+   "41243": 5280,
+   "59497": 2808,
+   "59516": 2808,
+   "59535": 2808,
+   "48299": 2328,
+   "48303": 2328
+  },
+  "copies": {
+   "computed": 4361,
+   "fresh": 8613987,
+   "scroll": 454,
+   "static": 17817,
+   "zero": 824089
+  },
+  "fresh_pcs": {
+   "41389": 189552,
+   "41391": 188644,
+   "41438": 187982,
+   "41440": 187105,
+   "41369": 186517,
+   "41371": 186484,
+   "41393": 186444,
+   "41418": 185541
+  },
+  "same_source": {
+   "unwritten": 2751,
+   "written": 8617245
+  },
+  "screen_reads": {
+   "attr copy": 4,
+   "attr draw": 3068,
+   "pixel draw": 62288,
+   "pixel logic": 4
+  },
+  "screen_read_pcs": {
+   "pixel logic 14502": 4
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 7045 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 7045 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 341,
+    "isr_slots_touched": [
+     0,
+     1,
+     2
+    ],
+    "free_of_2_to_5": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 7045 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 7361
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 7045 frames, every recording whole",
+   "basis": {
+    "xor": 37656,
+    "pixel_writes": 9460708,
+    "fresh": 0.9974,
+    "same": 0.9978
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "2 recording(s), 7045 frames, every recording whole",
+   "basis": {
+    "copies": 8636619,
+    "same": 0.9978,
+    "fresh": 0.9974
+   }
+  }
+ ]
 }

@@ -287,7 +287,126 @@
    "6": "x",
    "7": "rwx"
   },
-  "attr_writes": 1532605
+  "attr_writes": 1532605,
+  "pace": {
+   "busy": 26409,
+   "nested": 8741,
+   "poll": 11096,
+   "spin": 10812
+  },
+  "spin_at_poll_loops": 2064,
+  "pace_pcs": {
+   "spin 41286": 6701,
+   "spin 41287": 6427,
+   "spin 62003": 3308,
+   "spin 62011": 2183,
+   "nested 41287": 1235,
+   "busy 62003": 918
+  },
+  "wait_gaps": {
+   "1": 10393,
+   "2": 266,
+   "3": 116,
+   "4": 242,
+   "5": 661,
+   "6": 176,
+   "7": 65,
+   "8": 83,
+   "9": 135,
+   "10": 140,
+   "11": 118,
+   "12": 61,
+   "13": 96,
+   "14": 71,
+   "15": 60,
+   "16": 28,
+   "17": 35,
+   "18": 39,
+   "19": 25,
+   "20": 26,
+   "21": 27,
+   "22": 21,
+   "23": 26,
+   "24": 15,
+   "25": 14,
+   "26": 19,
+   "27": 21,
+   "28": 5,
+   "29": 5,
+   "30": 5,
+   "31": 7,
+   "32": 8,
+   "33": 7,
+   "34": 6,
+   "35": 2,
+   "36": 2,
+   "37": 9,
+   "38": 5,
+   "39": 9,
+   "40": 7,
+   "41": 3,
+   "42": 1,
+   "43": 3,
+   "44": 2,
+   "45": 5,
+   "46": 4,
+   "47": 1,
+   "48": 5,
+   "49": 4,
+   "50": 72
+  },
+  "tape": {
+   "ula_reads": 10182387,
+   "edge_frames": 2,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 3484896,
+   "rmw": 2048,
+   "xor": 19411197
+  },
+  "xor_pcs": {
+   "47225": 2154103,
+   "46394": 628644,
+   "46379": 618918,
+   "46374": 608964,
+   "46369": 603210,
+   "46364": 596721,
+   "46359": 592307,
+   "46354": 592305
+  },
+  "copies": {
+   "computed": 3404225,
+   "fresh": 86453,
+   "scroll": 1160150,
+   "static": 6321325,
+   "zero": 11925988
+  },
+  "fresh_pcs": {
+   "46507": 60574,
+   "47225": 4761,
+   "38691": 3742,
+   "46909": 1590,
+   "46399": 786,
+   "46394": 770,
+   "46364": 754,
+   "46369": 754
+  },
+  "same_source": {
+   "unwritten": 53292,
+   "written": 2533016
+  },
+  "screen_reads": {
+   "attr copy": 1536,
+   "attr draw": 1416800,
+   "attr other": 276,
+   "pixel copy": 7023,
+   "pixel draw": 19413245,
+   "pixel other": 901
+  },
+  "screen_read_pcs": {}
  },
  "predicates": [
   {
@@ -337,6 +456,29 @@
    "scope": "4 recording(s), 57067 frames, every recording whole",
    "basis": {
     "attribute_writes": 1532605
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 57067 frames, every recording whole",
+   "basis": {
+    "xor": 19411197,
+    "pixel_writes": 22898141,
+    "fresh": 0.0079,
+    "same": 0.2309
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 57067 frames, every recording whole",
+   "basis": {
+    "copies": 10972153,
+    "same": 0.2309,
+    "fresh": 0.0079
    }
   }
  ]

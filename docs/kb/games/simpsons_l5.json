@@ -305,5 +305,158 @@
   }
  ],
  "title": "The Simpsons: Bart vs. the Space Mutants",
- "doc": "simpsons.md"
+ "doc": "simpsons.md",
+ "measured": {
+  "frames": 36844,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   2,
+   2
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 29566,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rw",
+   "4": "rwx",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rw"
+  },
+  "attr_writes": 294940,
+  "pace": {
+   "idle": 29566
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "idle 34101": 29566
+  },
+  "wait_gaps": {
+   "1": 29398,
+   "2": 23,
+   "6": 2,
+   "10": 91,
+   "11": 23,
+   "44": 1,
+   "50": 27
+  },
+  "tape": {
+   "ula_reads": 147495,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 4176298,
+   "over": 6093326
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 1074115,
+   "fresh": 2974706,
+   "scroll": 845499,
+   "static": 3034981,
+   "zero": 2340323
+  },
+  "fresh_pcs": {
+   "39494": 456809,
+   "39492": 439562,
+   "39498": 431302,
+   "39482": 330083,
+   "39484": 327640,
+   "39533": 303111,
+   "39537": 294197,
+   "39531": 276803
+  },
+  "same_source": {
+   "unwritten": 1025696,
+   "written": 12733
+  },
+  "screen_reads": {
+   "attr draw": 111888,
+   "attr logic": 58000,
+   "attr open": 1322,
+   "pixel copy": 4176298,
+   "pixel draw": 71088
+  },
+  "screen_read_pcs": {
+   "attr logic 40395": 26742,
+   "attr logic 40509": 5874,
+   "attr logic 40524": 5874,
+   "attr logic 40531": 5874,
+   "attr logic 40568": 4616,
+   "attr logic 40561": 4512,
+   "attr logic 40546": 4508,
+   "attr open 40546": 363
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 36844 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 36844 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 29566,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 36844 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 294940
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 36844 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 10269624,
+    "fresh": 0.3752,
+    "same": 0.0016
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 36844 frames, every recording whole",
+   "basis": {
+    "copies": 7929301,
+    "same": 0.0016,
+    "fresh": 0.3752
+   }
+  }
+ ]
 }

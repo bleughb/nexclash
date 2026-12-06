@@ -234,5 +234,192 @@
   }
  ],
  "title": "Abu Simbel Profanation",
- "doc": "abu_simbel.md"
+ "doc": "abu_simbel.md",
+ "measured": {
+  "frames": 69938,
+  "recordings": 10,
+  "whole": true,
+  "episodes": 10,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   2,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 54761,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw",
+   "4": "w",
+   "5": "x",
+   "6": "x"
+  },
+  "attr_writes": 667300,
+  "pace": {
+   "busy": 39205,
+   "poll": 72,
+   "spin": 15482
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 41427": 2153,
+   "spin 41429": 2010,
+   "spin 41428": 1665,
+   "spin 41430": 1558,
+   "spin 41573": 1455,
+   "spin 41580": 813
+  },
+  "wait_gaps": {
+   "40": 2,
+   "49": 1,
+   "50": 59
+  },
+  "tape": {
+   "ula_reads": 595450,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 5200682,
+   "over_rom": 73475,
+   "xor_rom": 6941
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 1797380,
+   "scroll": 297039,
+   "static": 150148,
+   "zero": 2956115
+  },
+  "fresh_pcs": {
+   "57079": 1797380
+  },
+  "same_source": {
+   "unwritten": 34593,
+   "written": 1570389
+  },
+  "screen_reads": {
+   "attr copy": 153508,
+   "attr draw": 616763,
+   "attr logic": 4407,
+   "attr other": 3914,
+   "pixel copy": 8992,
+   "pixel draw": 1713873,
+   "pixel other": 3
+  },
+  "screen_read_pcs": {
+   "attr logic 65179": 2138,
+   "attr logic 65082": 1441,
+   "attr logic 65158": 454,
+   "attr logic 65130": 318,
+   "attr logic 65109": 32,
+   "attr logic 65127": 9,
+   "attr logic 65079": 6,
+   "attr logic 65155": 6
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "10 recording(s), 69938 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "10 recording(s), 69938 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 54761,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "10 recording(s), 69938 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 667300
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "10 recording(s), 69938 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 5200682,
+    "fresh": 0.8008,
+    "same": 0.6996
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "10 recording(s), 69938 frames, every recording whole",
+   "basis": {
+    "copies": 2244567,
+    "same": 0.6996,
+    "fresh": 0.8008
+   }
+  }
+ ]
 }

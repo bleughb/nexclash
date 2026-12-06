@@ -7,9 +7,10 @@
     python -m nexclash.kb list                      one line per game
     python -m nexclash.kb seed [--reference DIR] [--stop N] [--only REC]   maintainers: entries for the
                                                     recorded games whose reference files are present
-    python -m nexclash.kb predicates [--reference DIR] [--only G] [-j N]  maintainers: the measured predicates
-                                                    (nexclash.surveypred) of existing entries, from the record's
-                                                    snapshot and every recording, replayed whole
+    python -m nexclash.kb predicates [--reference DIR] [--only G] [-j N] [--counts]  maintainers: the measured
+                                                    predicates (nexclash.surveypred) of existing entries, from the
+                                                    record's snapshot and every recording, replayed whole
+                                                    (--counts: judge the stored counts again, no replay)
 
 Entries: docs/kb/games/<game>.json (facts only: addresses, counts, routine fingerprints - never game
 bytes). `add` reads survey.json (python -m nexclash.survey) and keeps the hand-written fields of an
@@ -190,27 +191,36 @@ def measure_one(name, reference):
     return name, surveypred.counts(tr, it, n, len(rz), True), 'ok'
 
 
-def backfill(reference, only=None, jobs=1, log=print):
-    """Measured predicates for existing entries (maintainers; the replays take minutes per game). -> {name: why}."""
+def backfill(reference, only=None, jobs=1, log=print, counts=False):
+    """Measured predicates for existing entries (maintainers; the replays take minutes per game), each entry written
+    as its replay ends. counts: no replay - judge the entries' stored `measured` counts again (after a rule change).
+    -> {name: why}."""
     from . import surveypred
     names = [n for n in entries() if not only or n in only]
     out = {}
-    if jobs > 1:
-        from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(jobs) as ex:
-            got = list(ex.map(measure_one, names, [reference] * len(names)))
-    else:
-        got = [measure_one(n, reference) for n in names]
-    for name, m, why in got:
+
+    def keep(name, m, why):
         out[name] = why
         if m is None:
             log('%-34s skipped: %s' % (name, why))
-            continue
+            return
         dest = os.path.join(GAMES, name + '.json')
         e = json.load(open(dest))
         e['measured'], e['predicates'] = m, surveypred.measure(m)
         json.dump(e, open(dest, 'w', newline='\n'), indent=1)
         log('%-34s %s' % (name, ', '.join('%s %s' % (x['predicate'], x['value']) for x in e['predicates'])))
+    if counts:
+        have = entries()
+        for n in names:
+            keep(n, have[n].get('measured'), 'ok' if have[n].get('measured') else 'no stored counts')
+    elif jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        with ProcessPoolExecutor(jobs) as ex:
+            for f in as_completed([ex.submit(measure_one, n, reference) for n in names]):
+                keep(*f.result())
+    else:
+        for n in names:
+            keep(*measure_one(n, reference))
     return out
 
 
@@ -257,6 +267,7 @@ def main(argv=None):
     p_.add_argument('--reference', default=None)
     p_.add_argument('--only', action='append')
     p_.add_argument('-j', type=int, default=1)
+    p_.add_argument('--counts', action='store_true', help='no replay: judge the stored counts again')
     a = ap.parse_args(argv)
     if a.cmd == 'add':
         if not re.fullmatch(r'[a-z0-9_]+', a.game):
@@ -298,7 +309,8 @@ def main(argv=None):
         print('kb: seeded %d, skipped %d' % (len(done), len(skipped)))
     elif a.cmd == 'predicates':
         from . import common
-        got = backfill(a.reference or common.reference_dir(), a.only, a.j, log=lambda m: print(m, flush=True))
+        got = backfill(None if a.counts else a.reference or common.reference_dir(), a.only, a.j,
+                       log=lambda m: print(m, flush=True), counts=a.counts)
         print('kb: measured %d, skipped %d' % (sum(v == 'ok' for v in got.values()), sum(v != 'ok' for v in got.values())))
     else:
         for g, e in entries().items():

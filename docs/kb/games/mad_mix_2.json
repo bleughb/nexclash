@@ -265,5 +265,200 @@
   }
  ],
  "title": "Mad Mix 2 - en el Castillo de los Fantasmas",
- "doc": "mad_mix_2.md"
+ "doc": "mad_mix_2.md",
+ "measured": {
+  "frames": 70078,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 4,
+  "ld_a_r_in_ram": [
+   5,
+   6,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "ld_a_r_run": {
+   "38709": 26,
+   "39463": 3,
+   "40564": 669,
+   "43590": 7852
+  },
+  "interrupts_accepted": 63457,
+  "isr_slots": {
+   "0": "r",
+   "2": "rw",
+   "3": "rx",
+   "4": "r",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "r"
+  },
+  "attr_writes": 2615950,
+  "pace": {
+   "busy": 19572,
+   "halt": 37995,
+   "poll": 5815,
+   "spin": 74
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 43007": 37957,
+   "spin 42303": 2660,
+   "spin 42307": 2359,
+   "spin 42306": 797,
+   "busy 42932": 301,
+   "busy 42899": 228
+  },
+  "wait_gaps": {
+   "1": 37881,
+   "2": 81,
+   "3": 3,
+   "4": 442,
+   "5": 4126,
+   "6": 1094,
+   "7": 60,
+   "8": 32,
+   "9": 11,
+   "10": 7,
+   "11": 2,
+   "12": 1,
+   "13": 3,
+   "14": 12,
+   "15": 7,
+   "16": 10,
+   "21": 1,
+   "24": 7,
+   "31": 1,
+   "33": 1,
+   "34": 1,
+   "36": 1,
+   "37": 1,
+   "38": 1,
+   "40": 2,
+   "41": 1,
+   "42": 1,
+   "43": 2,
+   "46": 1,
+   "50": 13
+  },
+  "tape": {
+   "ula_reads": 1100079,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 20206328,
+   "rmw": 61040
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 15073408,
+   "static": 994490,
+   "zero": 4199470
+  },
+  "fresh_pcs": {
+   "44042": 681368,
+   "44050": 675998,
+   "44036": 674392,
+   "44066": 660161,
+   "44046": 651320,
+   "44068": 649920,
+   "44070": 647862,
+   "44064": 639797
+  },
+  "same_source": {
+   "unwritten": 25663,
+   "written": 15957103
+  },
+  "screen_reads": {
+   "attr draw": 2444008,
+   "pixel copy": 30520,
+   "pixel draw": 61040
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 70078 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     5,
+     6,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5
+    ],
+    "ld_a_r_executed": 8550,
+    "ld_a_r_pcs": [
+     38709,
+     39463,
+     40564,
+     43590
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 70078 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 63457,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 70078 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2615950
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 70078 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 20267368,
+    "fresh": 0.9381,
+    "same": 0.9931
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 70078 frames, every recording whole",
+   "basis": {
+    "copies": 16067898,
+    "same": 0.9931,
+    "fresh": 0.9381
+   }
+  }
+ ]
 }

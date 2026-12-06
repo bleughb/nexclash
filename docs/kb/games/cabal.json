@@ -337,10 +337,130 @@
    "0": "r",
    "3": "rw",
    "4": "x",
-   "6": "x",
+   "6": "rx",
    "7": "rx"
   },
-  "attr_writes": 2937121
+  "attr_writes": 2937121,
+  "pace": {
+   "busy": 494,
+   "halt": 24977,
+   "spin": 4942
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 41328": 16411,
+   "halt 44860": 2845,
+   "halt 43936": 1558,
+   "halt 45679": 689,
+   "spin 41449": 617,
+   "halt 45673": 604
+  },
+  "wait_gaps": {
+   "1": 9543,
+   "2": 1932,
+   "3": 2649,
+   "4": 6224,
+   "5": 2464,
+   "6": 47,
+   "7": 141,
+   "8": 524,
+   "9": 705,
+   "10": 72,
+   "11": 9,
+   "12": 101,
+   "13": 118,
+   "14": 62,
+   "15": 22,
+   "16": 22,
+   "17": 25,
+   "18": 30,
+   "19": 17,
+   "20": 14,
+   "21": 5,
+   "22": 7,
+   "23": 12,
+   "24": 3,
+   "25": 11,
+   "26": 4,
+   "27": 14,
+   "28": 4,
+   "29": 3,
+   "30": 2,
+   "31": 4,
+   "32": 5,
+   "33": 1,
+   "34": 4,
+   "36": 4,
+   "37": 2,
+   "38": 1,
+   "39": 2,
+   "40": 2,
+   "41": 5,
+   "42": 2,
+   "43": 1,
+   "44": 2,
+   "45": 4,
+   "46": 3,
+   "47": 1,
+   "48": 4,
+   "49": 3,
+   "50": 139
+  },
+  "tape": {
+   "ula_reads": 840281,
+   "edge_frames": 11,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 4142813,
+   "over": 49431641,
+   "rmw": 245760,
+   "xor": 9564164
+  },
+  "xor_pcs": {
+   "34739": 2051308,
+   "34743": 2051308,
+   "34748": 2051308,
+   "34752": 2051308,
+   "42814": 142784,
+   "42818": 142784,
+   "42823": 142784,
+   "42827": 142784
+  },
+  "copies": {
+   "computed": 5262984,
+   "fresh": 35836771,
+   "scroll": 3159789,
+   "static": 11003519,
+   "zero": 8121315
+  },
+  "fresh_pcs": {
+   "39167": 1217344,
+   "39145": 1205011,
+   "39143": 1204376,
+   "39169": 1195431,
+   "39165": 1189251,
+   "39159": 1188759,
+   "39163": 1187202,
+   "39187": 1180002
+  },
+  "same_source": {
+   "unwritten": 2125513,
+   "written": 40709111
+  },
+  "screen_reads": {
+   "attr copy": 89508,
+   "attr draw": 35575,
+   "attr logic": 2007,
+   "attr other": 29,
+   "pixel copy": 2754448,
+   "pixel draw": 14204600
+  },
+  "screen_read_pcs": {
+   "attr logic 35791": 2007
+  }
  },
  "predicates": [
   {
@@ -395,6 +515,29 @@
    "scope": "2 recording(s), 92508 frames, every recording whole",
    "basis": {
     "attribute_writes": 2937121
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 92508 frames, every recording whole",
+   "basis": {
+    "xor": 9564164,
+    "pixel_writes": 63384378,
+    "fresh": 0.6485,
+    "same": 0.7366
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 92508 frames, every recording whole",
+   "basis": {
+    "copies": 55263063,
+    "same": 0.7366,
+    "fresh": 0.6485
    }
   }
  ]

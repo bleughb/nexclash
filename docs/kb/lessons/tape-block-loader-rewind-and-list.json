@@ -18,6 +18,9 @@
  ],
  "level": "inferred",
  "area": "toolkit",
+ "facts": {
+  "tape": "loads"
+ },
  "words": [
   "bank loader",
   "tape block list",

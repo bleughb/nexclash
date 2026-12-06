@@ -12,11 +12,24 @@ Conservative (STANDARD 5): a value is stated only when the counts prove it over 
                                    every recording replayed whole; false: the handler touched all of 2-5.
   render.paints_figure_attributes  false: no attribute byte (0x5800-0x5AFF, bank 7 too) written in the
                                    recordings; true stays manual (which writer is a figure plotter).
+  render.composition.xor          false: no display pixel byte written as XOR of the byte read there, and
+                                   25 % or less of nonzero ones copied from a freshly drawn buffer or a stable
+                                   written source (a buffer could hold XOR figures), every recording whole;
+                                   true stays manual.
+  render.target.back_buffer        true: at least 80 % of the nonzero display pixel bytes the game writes
+                                   (10,000 or more) are copied from the RAM address the byte's last copy
+                                   came from, RAM the game wrote; false: 25 % or less of them so, and 25 %
+                                   or less fresh copies, every recording whole. A buffer whose origin moves
+                                   (a scrolling window) stays unknown. Every false needs 1,000 frames or more.
+`facts(counts)` gives the game facts lessons are matched on (tools/knowledge.py FACTS): pace frame-wait /
+cpu, tape loads, xor yes / no, back_buffer yes / no (thresholds in facts()). The display-read counts are kept
+as leads, not a fact: a read followed by a branch is often a branch on another register (Elite's line drawer).
 Game-independent; no game's dependency (docs/records): changing it re-verifies nothing.
 """
 import collections
 
-MEASURED = ('exec.game_reads_r', 'mem.hook_page_slot_free', 'render.paints_figure_attributes')
+MEASURED = ('exec.game_reads_r', 'mem.hook_page_slot_free', 'render.paints_figure_attributes',
+            'render.composition.xor', 'render.target.back_buffer')
 SLOTS = (2, 3, 4, 5)        # where a hook may map its own page with interrupts on (isrinfo.report)
 LDAR = b'\xed\x5f'
 
@@ -29,18 +42,90 @@ def ram_of(mem):
     return bytes(mem[0x4000:0x10000])
 
 
+XOR, ORAND, COND, IN, OUT, ED, IXY = 1, 2, 3, 4, 5, 6, 7
+OPK = bytearray(256)                                    # first opcode byte -> the class the trackers need
+for _o in list(range(0xA8, 0xB0)) + [0xEE]:
+    OPK[_o] = XOR
+for _o in list(range(0xA0, 0xA8)) + list(range(0xB0, 0xB8)) + [0xE6, 0xF6]:
+    OPK[_o] = ORAND
+for _o in (0x20, 0x28, 0x30, 0x38) + tuple(range(0xC0, 0x100, 8)) + tuple(range(0xC2, 0x100, 8)) + tuple(range(0xC4, 0x100, 8)):
+    OPK[_o] = COND                                      # JR cc, RET cc, JP cc, CALL cc
+OPK[0xDB], OPK[0xD3], OPK[0xED], OPK[0xDD], OPK[0xFD] = IN, OUT, ED, IXY, IXY
+INREG = (2, 3, 4, 5, 6, 7, None, 0)                     # IN r,(C): B C D E H L (F: no value) A -> register index
+RING, WIN, NEAR, USE = 16, 24, 8, 32                    # instructions: spin window; copy window; read-to-write; read-to-use
+LD_EDGE = (0x05E3, 0x05E7)                              # the 48K ROM's tape edge routine (LD-EDGE-2, LD-EDGE-1)
+
+
+def _scr(a, mem):
+    """Display-memory offset (0-6911) of a 64K address, bank 7 seen at 0xC000 included; else None."""
+    if 0x4000 <= a < 0x5B00:
+        return a - 0x4000
+    if 0xC000 <= a < 0xDB00 and getattr(mem, 'o7ffd', 0) & 7 == 7:
+        return a - 0xC000
+    return None
+
+
 class Tracker:
-    """simrun hooks: LD A,R in RAM per episode (start and end) and executed; attribute writes."""
+    """simrun hooks: LD A,R in RAM per episode (start and end) and executed; attribute writes; and the play
+    measurements (counts only, judged by measure() / facts()):
+      pace     each accepted interrupt: where it found the game - HALT, a jump to itself, a short loop reading
+               a byte the handler then writes (a frame-counter poll), another short loop, inside the previous
+               handler, or at work; frames between waits.
+      tape     per frame: EAR (bit 6) changes between reads of port 0xFE that the game's own OUT (bits 3-4) did
+               not cause, and runs of the 48K ROM's edge routine.
+      compose  each display pixel byte the game writes: XOR of the byte read there in the last 8 instructions,
+               OR / AND of it, or written without reading it (overwrite).
+      copies   each nonzero display pixel byte written: equal to a byte read in the last 24 instructions from RAM
+               that was written since it was last read (fresh: a buffer drawn first), from RAM not rewritten or
+               ROM (static), from the display (scroll), or none (computed); same source: copied from the address
+               the byte's last copy came from, RAM the game wrote (a back buffer) or not (fixed graphics).
+      reads    each display read, by its first use: the next write outside the stack is to the display (draw),
+               the same value elsewhere (copy), anything after a conditional jump, call or return within 4
+               instructions (logic), else other; a read branched on with no write within 32 is open."""
 
     def __init__(self):
         self.sim, self.episodes, self.ram_ldar = None, 0, []
         self.ldar_run = collections.Counter()           # pc -> LD A,R executions
         self.attr = 0
+        self.k, self.mk, self.frame, self.raw = 0, 0, 0, None     # instructions: all / outside the handler
+        self.ring = [0] * RING                          # last PCs (spin test)
+        self.rd = [(-99, -1)] * RING                    # last data reads (k, address) of the main code
+        self.lastw = -99                                # k of the last write outside the stack and the handler
+        self.isr, self.isrw, self.cand = None, set(), None
+        self.pace = collections.Counter()               # halt / idle / poll / spin / nested / busy
+        self.pace_pcs = collections.Counter()           # (kind, last PC of the main code) at each interrupt
+        self.waits, self.starts = [], []                # frames of each wait (HALT, idle, poll); episode starts
+        self.loop_frames = collections.defaultdict(list)   # loop PC -> frames an interrupt found it spinning
+        self.loops = collections.Counter()              # (loop PC, poll / spin) for each short loop an interrupt found
+        self.cand_pc = None
+        self.pin, self.out34, self.outchg, self.ear = None, None, False, None
+        self.edges, self.ula_reads, self.tape_frames, self.edge_frames = 0, 0, collections.Counter(), 0
+        self.rom_edge, self.rom_edge_frames, self._rom_seen = 0, 0, False
+        self.scr_rk = [-99] * 6912                      # k of the last read of each display byte
+        self.alu = [-99, -99]                           # k of the last XOR, OR / AND
+        self.compose = collections.Counter()            # xor / orand / over (+ _rom)
+        self.xor_pcs = collections.Counter()
+        self.dirty = bytearray(0x30000)                 # written since last read: 64K view + 8 banks of 16K
+        self.cr = [(-99, 0, 0, 0, -1)] * 32             # last data reads: (k, value, source kind, fresh, address key)
+        self.wrote = bytearray(0x30000)                 # RAM written by the game at any time in the run
+        self.dsrc = [-1] * 6144                         # address key each display pixel byte was last copied from
+        self.same = collections.Counter()               # copies from the source of the byte's last copy: written / unwritten RAM
+        self.cn = 0
+        self.copies = collections.Counter()             # fresh / static / scroll / computed / zero
+        self.fresh_pcs = collections.Counter()
+        self.pend = []                                  # display reads waiting for their use: [k, offset, value, branched, pc]
+        self.reads = collections.Counter()              # (pixel | attr) x (logic | draw | copy | other | open)
+        self.read_pcs = collections.Counter()
 
     def on_sim(self, sim):
         self.finish()
         self.sim, self.episodes = sim, self.episodes + 1
         self.ram_ldar.append(ram_of(sim.memory).count(LDAR))
+        m = sim.memory
+        self.raw = (lambda a: m.memory[a >> 14][a & 0x3FFF]) if hasattr(m, 'banks') else \
+            (lambda a: m.m[a]) if hasattr(m, 'm') else (lambda a: m[a])
+        self.isr, self.cand, self.pend = None, None, []
+        self.starts.append(self.frame)
 
     def finish(self):
         """Count the ending RAM of the current episode (call once after the run)."""
@@ -48,14 +133,205 @@ class Tracker:
             self.ram_ldar.append(ram_of(self.sim.memory).count(LDAR))
             self.sim = None
 
+    def _key(self, a, mem):
+        if a >= 0xC000 and hasattr(mem, 'o7ffd'):
+            return 0x10000 + (mem.o7ffd & 7) * 0x4000 + (a - 0xC000)
+        return a
+
+    def on_frame(self, n):
+        self.frame += 1
+        if self.edges >= 16:                            # a tape signal: edges the game did not make itself
+            self.tape_frames[min(self.edges // 16, 8)] += 1
+        if self.edges:
+            self.edge_frames += 1
+        if self._rom_seen:
+            self.rom_edge_frames += 1
+        self.edges, self._rom_seen = 0, False
+
+    def on_interrupt(self, sim, prev_pc):
+        R, m = sim.registers, sim.memory
+        mk, last = self.mk, self.ring[self.mk % RING]
+        if self.isr is not None:
+            kind = 'nested'
+            if self.cand is not None:
+                self.pace['spin'] += 1
+                self.loops[(self.cand_pc, 'spin')] += 1
+                self.loop_frames[self.cand_pc].append(self.frame)
+                self.cand = None
+        elif m[last] == 0x76:
+            kind = 'halt'
+        elif (m[last] == 0x18 and m[(last + 1) & 0xFFFF] == 0xFE) or \
+                (m[last] == 0xC3 and m[(last + 1) & 0xFFFF] | m[(last + 2) & 0xFFFF] << 8 == last):
+            kind = 'idle'
+        else:
+            pcs = set(self.ring)
+            kind = 'busy'
+            if mk > RING and self.lastw <= mk - RING and len(pcs) <= 8 and max(pcs) - min(pcs) <= 32:
+                kind = 'spin'
+                self.cand = {a for kk, a in self.rd if kk > mk - RING}
+                self.cand_pc = last
+        if kind in ('halt', 'idle'):
+            self._wait()
+        if kind != 'spin':
+            self.pace[kind] += 1
+        self.pace_pcs[(kind, last)] += 1
+        self.isr, self.isrw = (R[24], R[12]), set()
+
+    def _wait(self):
+        self.waits.append(self.frame)
+
     def before(self, pc):
-        m = self.sim.memory
-        if m[pc] == 0xED and m[(pc + 1) & 0xFFFF] == 0x5F:
-            self.ldar_run[pc] += 1
+        sim = self.sim
+        m, R = sim.memory, sim.registers
+        k = self.k = self.k + 1
+        if self.isr is not None and pc == self.isr[0] and R[12] == self.isr[1]:
+            if self.cand is not None:
+                poll = bool(self.cand & self.isrw)
+                self.pace['poll' if poll else 'spin'] += 1
+                self.loops[(self.cand_pc, 'poll' if poll else 'spin')] += 1
+                if poll:
+                    self._wait()
+                else:
+                    self.loop_frames[self.cand_pc].append(self.frame)
+            self.isr, self.cand = None, None
+        if self.isr is None:
+            self.mk += 1
+            self.ring[self.mk % RING] = pc
+        if pc < 0x4000 and pc in LD_EDGE and (getattr(m, 'o7ffd', 0x10) & 0x10):
+            self.rom_edge += 1
+            self._rom_seen = True
+        if self.pend and k - self.pend[0][0] > USE:
+            self._settle(k)
+        op = m[pc]
+        c = OPK[op]
+        if c == 0:
+            return
+        if c == IXY:
+            c = OPK[m[(pc + 1) & 0xFFFF]]
+            if c not in (XOR, ORAND):
+                return
+        if c == XOR:
+            self.alu[0] = k
+        elif c == ORAND:
+            self.alu[1] = k
+        elif c == COND:
+            for p in self.pend:
+                if k - p[0] <= 4:
+                    p[3] = True
+        elif c == IN:
+            if not m[(pc + 1) & 0xFFFF] & 1:
+                self.pin = 0
+        elif c == OUT:
+            if not m[(pc + 1) & 0xFFFF] & 1:
+                self._out(R[0])
+        elif c == ED:
+            o2 = m[(pc + 1) & 0xFFFF]
+            if o2 == 0x5F:
+                self.ldar_run[pc] += 1
+            elif o2 & 0xC7 == 0x40 and not R[3] & 1:
+                self.pin = INREG[(o2 >> 3) & 7]
+            elif o2 & 0xC7 == 0x41 and not R[3] & 1:
+                r = INREG[(o2 >> 3) & 7]
+                self._out(0 if r is None else R[r])
+
+    def _out(self, v):
+        v &= 0x18
+        if self.out34 is not None and v != self.out34:
+            self.outchg = True
+        self.out34 = v
+
+    def after(self, pc, dt):
+        if self.pin is not None:
+            v = self.sim.registers[self.pin] & 0x40
+            self.pin = None
+            self.ula_reads += 1
+            if self.ear is not None and v != self.ear and not self.outchg:
+                self.edges += 1
+            self.ear, self.outchg = v, False
+
+    def _settle(self, k):
+        keep = []
+        for p in self.pend:
+            if k - p[0] <= USE:
+                keep.append(p)
+            elif p[3]:
+                self._use(p, 'open')
+        self.pend = keep
+
+    def _use(self, p, how):
+        kind = ('pixel ' if p[1] < 6144 else 'attr ') + how
+        self.reads[kind] += 1
+        if how in ('logic', 'open'):
+            self.read_pcs[(kind, p[4])] += 1
+
+    def on_read(self, a, pc, mem):
+        if pc <= a <= pc + 3:
+            return                                      # the instruction's own bytes
+        k = self.k
+        if self.isr is None:
+            self.rd[self.mk % RING] = (self.mk, a)
+        s = _scr(a, mem)
+        v = self.raw(a)
+        if s is not None:
+            if s < 6144:
+                self.scr_rk[s] = k
+            self.cr[self.cn % 32] = (k, v, 2, 0, -1)
+            self.cn += 1
+            if len(self.pend) < 64:
+                self.pend.append([k, s, v, False, pc])
+            return
+        if a < 0x4000:
+            self.cr[self.cn % 32] = (k, v, 1, 0, a)
+        else:
+            key = self._key(a, mem)
+            self.cr[self.cn % 32] = (k, v, 1, self.dirty[key], key)
+            self.dirty[key] = 0
+        self.cn += 1
 
     def on_write(self, a, v, pc, mem):
-        if 0x5800 <= a < 0x5B00 or 0xD800 <= a < 0xDB00 and getattr(mem, 'o7ffd', 0) & 7 == 7:
+        if self.isr is not None:
+            self.isrw.add(a)
+        elif not -64 < a - self.sim.registers[12] < 64:
+            self.lastw = self.mk
+        s = _scr(a, mem)
+        if self.pend and (s is not None or not -64 < a - self.sim.registers[12] < 64):
+            for p in self.pend:                     # a display read's first use: the next write outside the stack
+                self._use(p, 'draw' if s is not None else 'copy' if p[2] == v else 'logic' if p[3] else 'other')
+            self.pend = []
+        if s is None:
+            if a >= 0x4000:
+                key = self._key(a, mem)
+                self.dirty[key] = self.wrote[key] = 1
+            return
+        if s >= 6144:
             self.attr += 1
+            return
+        k = self.k
+        rk = self.scr_rk[s]
+        kind = ('xor' if self.alu[0] >= rk else 'orand' if self.alu[1] >= rk else 'rmw') if rk >= k - NEAR else 'over'
+        self.compose[kind if pc >= 0x4000 else kind + '_rom'] += 1
+        if kind == 'xor' and pc >= 0x4000:
+            self.xor_pcs[pc] += 1
+        if pc < 0x4000:
+            return
+        if not v:
+            self.copies['zero'] += 1
+            return
+        got = 'computed'
+        for i in range(1, 33):
+            rk2, rv, src, fresh, key = self.cr[(self.cn - i) % 32]
+            if rk2 < k - WIN:
+                break
+            if rv == v:
+                got = 'scroll' if src == 2 else 'fresh' if fresh else 'static'
+                if src == 1:
+                    if self.dsrc[s] == key:
+                        self.same['written' if self.wrote[key] else 'unwritten'] += 1
+                    self.dsrc[s] = key
+                break
+        self.copies[got] += 1
+        if got == 'fresh':
+            self.fresh_pcs[pc] += 1
 
 
 def counts(tr, isr, frames, recordings, whole):
@@ -63,7 +339,39 @@ def counts(tr, isr, frames, recordings, whole):
     return {'frames': frames, 'recordings': recordings, 'whole': bool(whole), 'episodes': tr.episodes,
             'ld_a_r_in_ram': tr.ram_ldar, 'ld_a_r_run': {str(k): v for k, v in sorted(tr.ldar_run.items())},
             'interrupts_accepted': isr.count, 'isr_slots': {str(k): ''.join(sorted(v)) for k, v in sorted(isr.slots.items())},
-            'attr_writes': tr.attr}
+            'attr_writes': tr.attr,
+            'pace': dict(sorted(tr.pace.items())), 'spin_at_poll_loops': _spin_polled(tr.loops),
+            'pace_pcs': {'%s %d' % k: v for k, v in tr.pace_pcs.most_common(6)}, 'wait_gaps': {str(k): v for k, v in sorted(_gaps(tr).items())},
+            'tape': {'ula_reads': tr.ula_reads, 'edge_frames': tr.edge_frames,
+                     'signal_frames': {str(16 * k): v for k, v in sorted(tr.tape_frames.items())},
+                     'rom_edge_runs': tr.rom_edge, 'rom_edge_frames': tr.rom_edge_frames},
+            'compose': dict(sorted(tr.compose.items())), 'xor_pcs': _top(tr.xor_pcs),
+            'copies': dict(sorted(tr.copies.items())), 'fresh_pcs': _top(tr.fresh_pcs),
+            'same_source': dict(sorted(tr.same.items())),
+            'screen_reads': dict(sorted(tr.reads.items())),
+            'screen_read_pcs': {'%s %d' % k: v for k, v in tr.read_pcs.most_common(8)}}
+
+
+def _gaps(tr):
+    """Frames from each wait to the next (capped at 50), within an episode; a spin at a polling loop is a wait."""
+    polled = {pc for pc, how in tr.loops if how == 'poll'}
+    frames = sorted(set(tr.waits).union(*[tr.loop_frames[pc] for pc in polled]))
+    starts, gaps = set(tr.starts), collections.Counter()
+    for a, b in zip(frames, frames[1:]):
+        if b > a and not any(a < x <= b for x in starts):
+            gaps[min(b - a, 50)] += 1
+    return gaps
+
+
+def _spin_polled(loops):
+    """Spins at a loop that, at another interrupt, read a byte the handler wrote: the same frame wait in a frame
+    whose handler left the flag alone (an update of 2 or more frames)."""
+    polled = {pc for pc, how in loops if how == 'poll'}
+    return sum(v for (pc, how), v in loops.items() if how == 'spin' and pc in polled)
+
+
+def _top(c, n=8):
+    return {str(k): v for k, v in c.most_common(n)}
 
 
 def measure(m):
@@ -86,7 +394,69 @@ def measure(m):
         {'interrupts_accepted': m.get('interrupts_accepted'), 'isr_slots_touched': used, 'free_of_2_to_5': free})
     say('render.paints_figure_attributes', False if rec and m.get('attr_writes') == 0 else 'unknown',
         {'attribute_writes': m.get('attr_writes')})
+    d = _draw(m)
+    whole = rec and m.get('whole') and m.get('frames', 0) >= MIN_FRAMES
+    say('render.composition.xor', False if whole and d and d['xor'] == 0 and max(d['fresh'], d['same']) <= LOW else 'unknown',
+        {k: d[k] for k in ('xor', 'pixel_writes', 'fresh', 'same')} if d else {'counted': False})
+    bb = 'unknown'
+    if rec and d and d['copies'] >= MIN_COPIES and d['same'] >= HIGH:
+        bb = True
+    elif whole and d and d['copies'] >= MIN_COPIES and d['same'] <= LOW and d['fresh'] <= LOW:
+        bb = False
+    say('render.target.back_buffer', bb, {k: d[k] for k in ('copies', 'same', 'fresh')} if d else {'counted': False})
     return out
+
+
+HIGH, LOW, MIN_COPIES = 0.80, 0.25, 10000      # back buffer: share of copies from a stable written source
+MIN_FRAMES = 1000                              # a negative (false, cpu, no) needs this many frames replayed
+XOR_YES = 0.01                                 # xor fact: share of game display pixel writes that XOR
+WAIT, CPU, NESTED = 0.5, 0.15, 0.05            # pace: share of frames inside wait-to-wait gaps of 8 or fewer
+
+
+def _draw(m):
+    """Shares from the display-write counts (None when the entry predates them)."""
+    c, cp, same = m.get('compose'), m.get('copies'), m.get('same_source')
+    if c is None or cp is None or same is None:
+        return None
+    w = sum(v for k, v in c.items() if not k.endswith('_rom'))
+    nz = sum(v for k, v in cp.items() if k != 'zero')
+    return {'xor': c.get('xor', 0), 'pixel_writes': w, 'xor_share': round(c.get('xor', 0) / w, 4) if w else 0.0,
+            'copies': nz, 'same': round(same.get('written', 0) / nz, 4) if nz else 0.0,
+            'fresh': round(cp.get('fresh', 0) / nz, 4) if nz else 0.0}
+
+
+def facts(m):
+    """`measured` block -> {fact: value} for tools/knowledge.py (a fact not shown is left out):
+      pace          frame-wait: half the frames or more lie in gaps of 8 frames or fewer between waits (HALT,
+                    a jump to itself, a loop polling a byte the handler writes); cpu: 15 % or fewer, under 5 %
+                    of interrupts nested, every recording whole (no interrupts at all is cpu).
+      tape          loads: the 48K ROM's edge routine ran, or 10 frames carried 16 or more EAR edges the game's
+                    own OUTs did not make (no value for none: recordings usually start after the load).
+      xor           yes: 1 % or more of the game's display pixel writes XOR; no: as render.composition.xor false.
+      back_buffer   yes / no as render.target.back_buffer."""
+    rec, f = m.get('recordings', 0) > 0, {}
+    if not rec or 'pace' not in m:
+        return f
+    whole, frames = bool(m.get('whole')) and m.get('frames', 0) >= MIN_FRAMES, max(m.get('frames', 0), 1)
+    pace, ints = m['pace'], m.get('interrupts_accepted', 0)
+    cover = sum(int(k) * v for k, v in m.get('wait_gaps', {}).items() if int(k) <= 8) / float(frames)
+    if cover >= WAIT:
+        f['pace'] = 'frame-wait'
+    elif whole and cover <= CPU and pace.get('nested', 0) < NESTED * max(ints, 1):
+        f['pace'] = 'cpu'
+    t = m.get('tape') or {}
+    if t.get('rom_edge_frames', 0) or sum((t.get('signal_frames') or {}).values()) >= 10:
+        f['tape'] = 'loads'
+    d = _draw(m)
+    if d and d['pixel_writes']:
+        if d['xor_share'] >= XOR_YES:
+            f['xor'] = 'yes'
+        elif whole and d['xor'] == 0 and max(d['fresh'], d['same']) <= LOW:
+            f['xor'] = 'no'
+    bb = {x['predicate']: x['value'] for x in measure(m)}.get('render.target.back_buffer')
+    if bb is not None and bb != 'unknown':
+        f['back_buffer'] = 'yes' if bb else 'no'
+    return f
 
 
 def selfcheck():
@@ -95,7 +465,8 @@ def selfcheck():
     base = dict(frames=100, recordings=1, whole=True, ld_a_r_in_ram=[0, 0], ld_a_r_run={}, interrupts_accepted=0,
                 isr_slots={}, attr_writes=0)
     v = lambda m: {x['predicate']: x['value'] for x in measure(m)}
-    if v(base) != {'exec.game_reads_r': False, 'mem.hook_page_slot_free': True, 'render.paints_figure_attributes': False}:
+    if v(base) != {'exec.game_reads_r': False, 'mem.hook_page_slot_free': True, 'render.paints_figure_attributes': False,
+                   'render.composition.xor': 'unknown', 'render.target.back_buffer': 'unknown'}:
         bad.append('surveypred: clean whole recording %s' % v(base))
     if set(v(dict(base, recordings=0)).values()) != {'unknown'}:
         bad.append('surveypred: a free run states nothing %s' % v(dict(base, recordings=0)))
@@ -107,8 +478,57 @@ def selfcheck():
         bad.append('surveypred: slot free needs the whole recording; all of 2-5 touched is false on any part')
     if v(dict(base, attr_writes=5))['render.paints_figure_attributes'] != 'unknown':
         bad.append('surveypred: attribute writes leave the plotters unknown')
+    play = dict(base, frames=2000, interrupts_accepted=2000, pace={'halt': 1000, 'busy': 1000}, wait_gaps={'2': 999},
+                tape={'rom_edge_frames': 0, 'signal_frames': {}}, compose={'over': 50000, 'xor_rom': 9},
+                copies={'static': 40000, 'zero': 10000}, same_source={'unwritten': 30000}, screen_reads={'pixel draw': 5})
+    buf = dict(play, copies={'fresh': 30000, 'static': 10000}, same_source={'written': 36000})
+    cpu = dict(play, pace={'busy': 2000}, wait_gaps={'1': 100})
+    got = [facts(play), v(play), facts(buf), v(buf), facts(cpu), facts(dict(cpu, whole=False)),
+           facts(dict(cpu, pace={'busy': 1800, 'nested': 200})), facts(dict(cpu, frames=500, wait_gaps={}))]
+    want = [{'pace': 'frame-wait', 'xor': 'no', 'back_buffer': 'no'},
+            dict(v(base), **{'render.composition.xor': False, 'render.target.back_buffer': False}),
+            {'pace': 'frame-wait', 'back_buffer': 'yes'},
+            dict(v(base), **{'render.composition.xor': 'unknown', 'render.target.back_buffer': True}),
+            {'pace': 'cpu', 'xor': 'no', 'back_buffer': 'no'}, {}, {'xor': 'no', 'back_buffer': 'no'}, {}]
+    if got != want:
+        bad.append('surveypred: pace / xor / back buffer from counts %s'
+                   % [(i, g) for i, (g, w) in enumerate(zip(got, want)) if g != w])
+    tape = lambda t: facts(dict(cpu, tape=t)).get('tape')
+    if tape({'rom_edge_frames': 3}) != 'loads' or tape({'signal_frames': {'16': 9}}) or \
+            tape({'signal_frames': {'16': 6, '32': 4}}) != 'loads' or \
+            facts(dict(play, compose={'xor': 1000, 'over': 50000})).get('xor') != 'yes' or \
+            facts(dict(play, compose={'xor': 10, 'over': 50000})).get('xor') or \
+            facts(dict(play, screen_reads={'attr logic': 1})).get('screen_reads') or \
+            facts(dict(base, recordings=0, pace={}, wait_gaps={})) != {}:
+        bad.append('surveypred: tape / xor share / free run facts (display reads are no fact)')
     t = Tracker()
-    t.sim = type('S', (), {'memory': [0] * 0x8000 + [0xED, 0x5F] + [0] * 0x7FFE})()
+    mem = [0] * 0x10000
+    mem[0x8000], mem[0x8011], mem[0x8021], mem[0x9000] = 0x76, 0xAE, 0x28, 7   # HALT; XOR (HL); JR Z; buffer byte
+    reg = [0] * 28
+    t.on_sim(type('S', (), {'memory': mem, 'registers': reg})())
+    reg[12], reg[24] = 0xFF00, 0x8001
+    t.before(0x8000)
+    t.on_interrupt(t.sim, 0x8000)
+    t.before(0x0038)
+    t.before(0x8001)                                                   # back from the handler
+    t.on_read(0x4000, 0x8010, mem)
+    t.before(0x8011)
+    t.on_write(0x4000, 0x55, 0x8012, mem)                              # XOR of the byte read there
+    for i in range(2):                                                 # a buffer byte drawn, then copied twice
+        t.on_write(0x9000, 7, 0x8030, mem)
+        t.before(0x8031)
+        t.on_read(0x9000, 0x8032, mem)
+        t.before(0x8033)
+        t.on_write(0x4100, 7, 0x8034, mem)
+    t.on_read(0x4200, 0x8020, mem)
+    t.before(0x8021)
+    t.on_write(0x9100, 3, 0x8023, mem)                                 # branched on, then a write elsewhere
+    c = counts(t, type('I', (), {'count': 1, 'slots': {}})(), 2, 1, True)
+    if c['pace'] != {'halt': 1} or c['compose'] != {'xor': 1, 'over': 2} or c['copies'] != {'computed': 1, 'fresh': 2} or \
+            c['same_source'] != {'written': 1} or c['screen_reads'] != {'pixel draw': 1, 'pixel logic': 1}:
+        bad.append('surveypred: tracker play counts %s' % {k: c[k] for k in ('pace', 'compose', 'copies', 'same_source', 'screen_reads')})
+    t = Tracker()
+    t.sim = type('S', (), {'memory': [0] * 0x8000 + [0xED, 0x5F] + [0] * 0x7FFE, 'registers': [0] * 28})()
     t.before(0x8000)
     t.before(0x8001)
     t.on_write(0x5800, 1, 0x8000, None)

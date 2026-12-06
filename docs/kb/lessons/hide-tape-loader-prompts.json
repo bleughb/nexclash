@@ -18,6 +18,9 @@
  ],
  "level": "demonstrated",
  "area": "design",
+ "facts": {
+  "tape": "loads"
+ },
  "words": [
   "tape loading",
   "prompts",

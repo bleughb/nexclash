@@ -193,5 +193,216 @@
   }
  ],
  "title": "The Official Father Christmas Game",
- "doc": "father_christmas.md"
+ "doc": "father_christmas.md",
+ "measured": {
+  "frames": 47181,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 7,
+  "ld_a_r_in_ram": [
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15
+  ],
+  "ld_a_r_run": {
+   "33070": 500,
+   "35972": 11,
+   "36648": 164,
+   "36818": 172,
+   "37188": 20,
+   "37236": 113,
+   "38313": 66
+  },
+  "interrupts_accepted": 37743,
+  "isr_slots": {
+   "0": "rx",
+   "1": "r",
+   "2": "rw",
+   "3": "rw",
+   "4": "rx",
+   "7": "rwx"
+  },
+  "attr_writes": 94708,
+  "pace": {
+   "halt": 37743
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 35150": 9521,
+   "halt 35151": 9519,
+   "halt 35127": 6099,
+   "halt 35128": 6099,
+   "halt 37647": 4464,
+   "halt 37952": 578
+  },
+  "wait_gaps": {
+   "1": 37467,
+   "2": 15,
+   "3": 19,
+   "4": 2,
+   "5": 99,
+   "6": 13,
+   "7": 10,
+   "9": 64,
+   "13": 1,
+   "22": 5,
+   "34": 1,
+   "43": 1,
+   "44": 1,
+   "49": 1,
+   "50": 37
+  },
+  "tape": {
+   "ula_reads": 7825528,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 1811296,
+   "over": 5946831,
+   "rmw": 134400
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 290476,
+   "fresh": 832988,
+   "scroll": 124980,
+   "static": 3082037,
+   "zero": 3562046
+  },
+  "fresh_pcs": {
+   "37663": 68984,
+   "37667": 68665,
+   "37669": 68173,
+   "37665": 67960,
+   "37671": 66890,
+   "37673": 66602,
+   "37675": 66126,
+   "37677": 64536
+  },
+  "same_source": {
+   "unwritten": 148214,
+   "written": 1901944
+  },
+  "screen_reads": {
+   "attr draw": 26450,
+   "attr logic": 37963,
+   "attr open": 9997,
+   "pixel copy": 755632,
+   "pixel draw": 2031712,
+   "pixel logic": 11428,
+   "pixel open": 1856
+  },
+  "screen_read_pcs": {
+   "attr logic 36611": 8092,
+   "attr logic 36569": 7023,
+   "attr logic 36740": 6506,
+   "attr logic 36782": 6194,
+   "pixel logic 38383": 4432,
+   "attr logic 35782": 4098,
+   "pixel logic 38394": 3504,
+   "pixel logic 38399": 3492
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 47181 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15
+    ],
+    "ld_a_r_executed": 1046,
+    "ld_a_r_pcs": [
+     33070,
+     35972,
+     36648,
+     36818,
+     37188,
+     37236,
+     38313
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 47181 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 37743,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 47181 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 94708
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 47181 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 7892527,
+    "fresh": 0.1924,
+    "same": 0.4392
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 47181 frames, every recording whole",
+   "basis": {
+    "copies": 4330481,
+    "same": 0.4392,
+    "fresh": 0.1924
+   }
+  }
+ ]
 }

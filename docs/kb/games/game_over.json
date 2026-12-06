@@ -233,5 +233,161 @@
   }
  ],
  "title": "Game Over",
- "doc": "game_over.md"
+ "doc": "game_over.md",
+ "measured": {
+  "frames": 30121,
+  "recordings": 6,
+  "whole": true,
+  "episodes": 6,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 30108,
+  "isr_slots": {
+   "0": "x",
+   "2": "rw",
+   "4": "rx",
+   "5": "rwx",
+   "7": "r"
+  },
+  "attr_writes": 2976020,
+  "pace": {
+   "busy": 29234,
+   "spin": 874
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 46450": 551,
+   "busy 46435": 482,
+   "busy 46389": 459,
+   "busy 46386": 446,
+   "busy 45034": 419,
+   "busy 45074": 411
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 242104,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 22369235
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 11070427,
+   "static": 614242,
+   "zero": 10684566
+  },
+  "fresh_pcs": {
+   "45064": 500483,
+   "45062": 483242,
+   "45074": 393579,
+   "45070": 360988,
+   "45060": 335199,
+   "45066": 310655,
+   "45068": 298649,
+   "45072": 296966
+  },
+  "same_source": {
+   "unwritten": 276929,
+   "written": 11390966
+  },
+  "screen_reads": {
+   "attr draw": 14573,
+   "pixel draw": 116717
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "6 recording(s), 30121 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "6 recording(s), 30121 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 30108,
+    "isr_slots_touched": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "free_of_2_to_5": [
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 30121 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 2976020
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "6 recording(s), 30121 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 22369235,
+    "fresh": 0.9474,
+    "same": 0.9749
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "6 recording(s), 30121 frames, every recording whole",
+   "basis": {
+    "copies": 11684669,
+    "same": 0.9749,
+    "fresh": 0.9474
+   }
+  }
+ ]
 }

@@ -251,5 +251,233 @@
   }
  ],
  "title": "Spellbound Dizzy (Dizzy V)",
- "doc": "spellbound_dizzy.md"
+ "doc": "spellbound_dizzy.md",
+ "measured": {
+  "frames": 6243,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 16,
+  "ld_a_r_in_ram": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 6098,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "4": "rwx",
+   "5": "rwx",
+   "6": "x",
+   "7": "r"
+  },
+  "attr_writes": 9560,
+  "pace": {
+   "busy": 136,
+   "halt": 38,
+   "poll": 5895,
+   "spin": 13
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 37050": 1691,
+   "spin 37049": 1607,
+   "spin 37046": 1325,
+   "spin 37052": 1288,
+   "halt 7997": 20,
+   "halt 37041": 18
+  },
+  "wait_gaps": {
+   "1": 5908,
+   "16": 8,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 12313,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 800,
+   "over": 68155,
+   "xor": 232544
+  },
+  "xor_pcs": {
+   "40333": 29093,
+   "40344": 29093,
+   "40355": 29093,
+   "40367": 29093,
+   "40427": 29043,
+   "40431": 29043,
+   "40436": 29043,
+   "40440": 29043
+  },
+  "copies": {
+   "computed": 94826,
+   "fresh": 2875,
+   "scroll": 62219,
+   "static": 24391,
+   "zero": 117188
+  },
+  "fresh_pcs": {
+   "37671": 1166,
+   "40431": 531,
+   "40440": 385,
+   "40427": 258,
+   "40436": 240,
+   "37693": 165,
+   "37347": 130
+  },
+  "same_source": {
+   "unwritten": 1856,
+   "written": 10299
+  },
+  "screen_reads": {
+   "pixel copy": 49909,
+   "pixel draw": 127237,
+   "pixel logic": 4941,
+   "pixel open": 22410,
+   "pixel other": 196102
+  },
+  "screen_read_pcs": {
+   "pixel open 39858": 4165,
+   "pixel open 39868": 4165,
+   "pixel open 51924": 3543,
+   "pixel open 37261": 2152,
+   "pixel open 39879": 2039,
+   "pixel open 39890": 1999,
+   "pixel open 39900": 1999,
+   "pixel logic 51924": 1897
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6243 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6243 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 6098,
+    "isr_slots_touched": [
+     0,
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6243 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 9560
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6243 frames, every recording whole",
+   "basis": {
+    "xor": 232544,
+    "pixel_writes": 301499,
+    "fresh": 0.0156,
+    "same": 0.0559
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6243 frames, every recording whole",
+   "basis": {
+    "copies": 184311,
+    "same": 0.0559,
+    "fresh": 0.0156
+   }
+  }
+ ]
 }
