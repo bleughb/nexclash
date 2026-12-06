@@ -13,7 +13,9 @@
  ],
  "level": "demonstrated",
  "area": "toolkit",
- "facts": {},
+ "facts": {
+  "interrupts": "on"
+ },
  "next_check": "A verifier's own replay loop can be run on its original machine alone against rzxplay's port-read counts.",
  "words": [
   "rzx",

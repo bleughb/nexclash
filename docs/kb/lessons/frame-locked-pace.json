@@ -21,6 +21,9 @@
  ],
  "level": "demonstrated",
  "area": "method",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "frame lock",
   "HALT",
