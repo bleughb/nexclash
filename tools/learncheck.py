@@ -3,8 +3,8 @@
 resolves, technique use is recorded, kept probes are complete, new cards carry their evidence.
 
     python tools/learncheck.py            exit 0 = PASS, 1 = FAIL (doccheck runs check() too)
-    python tools/learncheck.py --usage    per card / probe: in how many distinct games, how often it
-                                          was used, helped, did not help, was corrected
+    python tools/learncheck.py --usage    per card / probe / shared lesson: in how many distinct games, how often
+                                          it was used, helped, did not help, was corrected
     python tools/learncheck.py --selfcheck  the parser and counting rules on synthetic notes (CI)
 
 Checks STRUCTURE, never technical truth. Scope (docs/LEARNING.md 6): games/<game>.md files with a
@@ -221,6 +221,30 @@ def check_friction(rel, t, cs, ps, ctx, required):
     return bad
 
 
+def check_lesson_use(rel, t, required, ids):
+    """docs/LEARNING.md 5: "## Lesson use" - `- lesson.<id>: used | helped | no help: why | corrected: what` per shared
+    lesson read, or `- [none: <why>]`. Required only in notes changed since it was introduced (old notes are left
+    as they are); validated wherever it is. ids: the shared lesson ids. -> problems."""
+    stray, bad = [], []
+    use = _section(t, 'Lesson use', stray)
+    if use is None:
+        return ['%s: changed but no "## Lesson use" (docs/LEARNING.md 5; none read: "- [none: <why>]")' % rel] if required else []
+    bad += ['%s: "## Lesson use": not a "- " bullet: %s' % (rel, line[:70]) for line in stray]
+    if not use:
+        bad.append('%s: "## Lesson use" is empty (none read: "- [none: <why>]")' % rel)
+    for item in use:
+        m = re.match(r'(lesson\.[a-z0-9-]+):\s*(used|helped|no help|corrected)\b(.*)', item)
+        if item.startswith('[none'):
+            p = _check_tag('none', item[5:].split(']')[0], t, {}, {}, {})
+            bad += ['%s: lesson use: %s' % (rel, p)] if p else []
+        elif not m or (m.group(2) in ('no help', 'corrected') and not re.match(r':\s*\S', m.group(3))):
+            bad.append('%s: lesson use line "%s" (want "lesson.<id>: used | helped | no help: why | corrected: what")'
+                       % (rel, item[:60]))
+        elif m.group(1) not in ids:
+            bad.append('%s: lesson use names no shared lesson: %s' % (rel, m.group(1)))
+    return bad
+
+
 def merge_base():
     """The merge base with origin/main, or None (no git / no origin/main)."""
     try:
@@ -302,6 +326,7 @@ def check(ctx=None):
     elif changed is None:
         print('learncheck: no Git merge base with origin/main; changed-game checks skipped')
     rdocs = record_docs()
+    lesson_ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
     for g in sorted(glob.glob(os.path.join(ROOT, 'games', '*.md'))):
         rel = os.path.relpath(g, ROOT).replace(os.sep, '/')    # git's and the records' paths use '/' (Windows)
         t = open(g).read()
@@ -346,6 +371,7 @@ def check(ctx=None):
                 if p:
                     bad.append('%s: lesson %d: %s' % (rel, i, p))
         bad += check_friction(rel, t, cs, ps, ctx, revisited)
+        bad += check_lesson_use(rel, t, revisited, lesson_ids)
         ustray = []
         use = _section(t, 'Technique use', ustray)
         for line in ustray:
@@ -384,14 +410,14 @@ def _active_evidence(cid):
 
 
 def usage_counts(texts=None):
-    """-> {card or probe: Counter(uses, used, helped, ...)}, {card or probe: set of games}. A game with
-    several lines for one card counts once in the games (cross-game evidence is distinct games).
-    texts: {game file name: text} instead of games/*.md."""
+    """-> {card, probe or shared lesson: Counter(uses, used, helped, ...)}, {the same: set of games}. A game with
+    several lines for one card counts once in the games (cross-game evidence is distinct games). Reads
+    "## Technique use" and "## Lesson use". texts: {game file name: text} instead of games/*.md."""
     cnt, games = collections.defaultdict(collections.Counter), collections.defaultdict(set)
     if texts is None:
         texts = {os.path.basename(g): open(g).read() for g in glob.glob(os.path.join(ROOT, 'games', '*.md'))}
     for g, text in texts.items():
-        for item in _section(text, 'Technique use') or []:
+        for item in (_section(text, 'Technique use') or []) + (_section(text, 'Lesson use') or []):
             m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
             if m:
                 cnt[m.group(1)][m.group(2)] += 1
@@ -431,6 +457,16 @@ def selfcheck():
     cnt, games = usage_counts({'g1.md': use, 'g2.md': '## Technique use\n- patch.b: no help: why\n'})
     if (len(games['patch.a']), cnt['patch.a']['uses'], len(games['patch.b']), cnt['patch.b']['uses']) != (1, 2, 2, 2):
         bad.append('usage: distinct games vs uses %r %r' % (dict(cnt), dict(games)))
+    lu = '## Lesson use\n- lesson.a: helped\n- lesson.a: no help: too general\n- lesson.a: corrected: the address\n'
+    cnt, games = usage_counts({'g1.md': use + '\n' + lu})
+    if (len(games['lesson.a']), cnt['lesson.a']['uses'], cnt['lesson.a']['no help']) != (1, 3, 1):
+        bad.append('usage: lesson use not counted %r' % dict(cnt))
+    for text, req, n in ((lu, True, 0), ('## Lesson use\n- [none: no shared lesson read]\n', True, 0), ('', False, 0),
+                         ('', True, 1), ('## Lesson use\n', False, 1), ('## Lesson use\n- lesson.b: used\n', False, 1),
+                         ('## Lesson use\n- lesson.a: no help\n', False, 1), ('## Lesson use\n- lesson.a helped\n', False, 1),
+                         ('## Lesson use\nlesson.a: used\n', False, 2),('## Lesson use\n- [none: ]\n', False, 1)):
+        if len(check_lesson_use('g.md', text, req, {'lesson.a'})) != n:
+            bad.append('lesson use %r (required %s): %r' % (text, req, check_lesson_use('g.md', text, req, {'lesson.a'})))
     good = ('## Lessons\n- [none: x]\n\n## Friction\n' +
             ''.join('- %s: [none: nothing]\n' % k for k in FRICTION_KEYS))
     if check_friction('g.md', good, {}, {}, {}, True):
