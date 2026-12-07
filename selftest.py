@@ -1037,9 +1037,10 @@ def tools_check(src):
     cbad += len(tbad)
     from nexclash import search                 # `python -m nexclash.search`: a made-up game, no game data
     sbad = search.selfcheck()
-    print('%-4s tools: search recorder - saved-state search to 4+ rooms as ONE replaying segment, record.json valid '
-          'for records, dropped states freed, desync / failed check / unreached state are WARNINGs (exit 3), old side '
-          'files cleared, pokes (wrong original or 128K bank refused), attract, seeds, stuck files%s' % (
+    print('%-4s tools: search recorder - weighted saved-state search to 4+ rooms as ONE replaying segment, '
+          'record.json valid for records (tool by base names, declared cheats), dropped states freed, desync / failed '
+          'check / unreached state are WARNINGs (exit 3), old side files cleared, pokes (wrong original or 128K bank '
+          'refused), attract, seeds, stuck files%s' % (
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
     from nexclash import jnext                  # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
