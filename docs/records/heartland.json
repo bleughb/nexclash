@@ -21,32 +21,38 @@
    {
     "name": "heartR_1.rzx",
     "md5": "9ed29f0cccd2dd137e5c22f6a0cdcb33",
-    "path": "heartland/heartR_1.rzx"
+    "path": "heartland/heartR_1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "heartR_2.rzx",
     "md5": "841ae9ba10437f2ba24838d80f01d422",
-    "path": "heartland/heartR_2.rzx"
+    "path": "heartland/heartR_2.rzx",
+    "played_by": "machine"
    },
    {
     "name": "heartR_3.rzx",
     "md5": "6772e251d73d2a2a38f915adf7f07dab",
-    "path": "heartland/heartR_3.rzx"
+    "path": "heartland/heartR_3.rzx",
+    "played_by": "machine"
    },
    {
     "name": "heartR_4.rzx",
     "md5": "a315cb3f4f140f1b4a4954a0275b1605",
-    "path": "heartland/heartR_4.rzx"
+    "path": "heartland/heartR_4.rzx",
+    "played_by": "machine"
    },
    {
     "name": "heartR_5.rzx",
     "md5": "edec13dbf45bf4075e3629c3c8afa056",
-    "path": "heartland/heartR_5.rzx"
+    "path": "heartland/heartR_5.rzx",
+    "played_by": "machine"
    },
    {
     "name": "heartR_6.rzx",
     "md5": "43916e9acc1857033ca5b0418ac7871c",
-    "path": "heartland/heartR_6.rzx"
+    "path": "heartland/heartR_6.rzx",
+    "played_by": "machine"
    }
   ]
  },

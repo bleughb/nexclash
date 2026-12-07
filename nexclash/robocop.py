@@ -381,7 +381,7 @@ def boot_check(nex, z80, patch=None, tail=None):
 # on a 0x00 and a 0xFF buffer (ink, body, transparent), in plot order, then the shots, then the crosshair.
 # ---------------------------------------------------------------------------------------------------------------
 
-import numpy as np
+# numpy is imported by the functions that use it (verification only): detection and the build run without it.
 
 BUF = 0xF000
 PLOT_SITES = (0x8C0C, 0x8E25)
@@ -521,6 +521,7 @@ def _site_ranges(patch, o7ffd):
 
 
 def _mask(ranges):
+    import numpy as np
     m = np.ones(65536, bool)
     for lo, hi in ranges:
         m[lo:hi] = False
@@ -529,6 +530,7 @@ def _mask(ranges):
 
 def buf_pixels(buf):
     """4096 buffer bytes -> 128 x 256 bit image (line, x) of the buffer's columns 0-31."""
+    import numpy as np
     a = np.frombuffer(bytes(buf), np.uint8).reshape(16, 8, 32)       # [line & 15][band][col]
     a = a.transpose(1, 0, 2).reshape(128, 32)
     return np.unpackbits(a, axis=1)
@@ -543,6 +545,7 @@ def truth(b0, b1):
 def sprite_layer(state):
     """The sprite layer in the clip window: 192 x 256 int image of colours (RRRGGGBB through the sprite palette),
     -1 transparent."""
+    import numpy as np
     img = np.full((192, 256), -1, np.int16)
     pat, pal = state['pattern'], state['palette']
     for n, a in enumerate(state['attrs']):
@@ -575,6 +578,7 @@ def expected_layer(parts, shots, cross, crossc=(0, 0)):
     """The figures the original drew, in the painting's colours (each part's and shot's 'colour' image, nine-bit,
     -1 transparent): -1 transparent; loose = dissolving pixels (opaque must match, the colour is any: the static is
     the hook's own). crossc: the crosshair's line and border colours."""
+    import numpy as np
     img = np.full((192, 256), -1, np.int16)
     loose = np.zeros((192, 256), bool)
     for p in parts + shots:
@@ -608,6 +612,7 @@ def colour_image(patch, g, kind, level, rows, width, pairs, opq, ink, top, x0, m
     """The colours a part (or shot) of graphic g shows at its opaque pixels (opq: the game's own drawing, 128 x 256),
     as the hooks paint it: the painting's colour field (nibble 0 = clear), or for a graphic with no painting the
     kind's fallback slice (1 ink, 2 body, 3 the head rows). -> (int16 image, painted)."""
+    import numpy as np
     col = np.full(opq.shape, -1, np.int16)
     e = find_image(patch.look, g, kind, level)
     pal = patch.pal9
@@ -720,6 +725,7 @@ class Verifier(object):
         return out[0] == out[1]
 
     def compare(self, site, o_mem, o_regs, psim, nm, skip=(), dead=()):
+        import numpy as np
         R = psim.registers
         diffs = [REG_NAMES[i] for i in CMP if R[i] != o_regs[i]]
         dd = [i for i in CMP if R[i] != o_regs[i] and i in dead]
@@ -827,6 +833,7 @@ class Verifier(object):
             self.c['crosshair hooks'] += 1
 
     def plot_event(self, pc, regs, banks, o7, frame):
+        import numpy as np
         if o7 & 7:
             self.bad('plot with bank %d at 0xC000!' % (o7 & 7), frame)
             return
@@ -901,6 +908,7 @@ class Verifier(object):
 
     def shots_truth(self, t, each, m, frame):
         """The shots the routine drew (the game's pixels), coloured as the hooks paint each one (the last on top)."""
+        import numpy as np
         ink, opq = truth(t[0x00], t[0xFF])
         if not opq.any():
             return
@@ -957,6 +965,7 @@ class Verifier(object):
 
     def layer_check(self):
         """The sprite layer after the attribute burst (the blit's return) against the figures of the last commit."""
+        import numpy as np
         exp, loose, boxed, frame = self.cmp_pend
         self.cmp_pend = None
         if self.state['clip'] != CLIP_FULL:

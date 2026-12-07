@@ -24,7 +24,8 @@
     "name": "stormlord_gameover.rzx",
     "md5": "3ac201687cb23d37473d80d4f0d34538",
     "path": "stormlord/stormlord_gameover.rzx",
-    "role": "machine-played from stormlord.z80: title, keys, level 1, eight lives lost, GAME OVER, the title again (9,660 frames)"
+    "role": "machine-played from stormlord.z80: title, keys, level 1, eight lives lost, GAME OVER, the title again (9,660 frames)",
+    "played_by": "machine"
    },
    {
     "name": "stormlord.pok",

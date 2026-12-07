@@ -24,7 +24,8 @@
     "name": "uridium_gameover.rzx",
     "md5": "3d79ce705942259751d77c7ad7faf9f7",
     "path": "uridium/uridium_gameover.rzx",
-    "role": "machine-played from uridium-start.z80 (SPACE held from frame 10): six lives lost, the Manta's explosion, two GAME OVERs and the title (3,332 frames)"
+    "role": "machine-played from uridium-start.z80 (SPACE held from frame 10): six lives lost, the Manta's explosion, two GAME OVERs and the title (3,332 frames)",
+    "played_by": "machine"
    },
    {
     "name": "uridium.pok",

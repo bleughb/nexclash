@@ -15,27 +15,47 @@
    {
     "name": "c1.rzx",
     "md5": "d0108afb83091d38879e88035c02a7da",
-    "path": "gryzor/c1.rzx"
+    "path": "gryzor/c1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives cheat: NOPs DEC A at 34919 in the RZX's own snapshot"
+     ]
+    }
    },
    {
     "name": "c2.rzx",
     "md5": "6b28d0e61c7dc9d98657d8534026b7c1",
-    "path": "gryzor/c2.rzx"
+    "path": "gryzor/c2.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives cheat: NOPs DEC A at 34919 in the RZX's own snapshot"
+     ]
+    }
    },
    {
     "name": "c3.rzx",
     "md5": "0397361333782305c0d856d54817c262",
-    "path": "gryzor/c3.rzx"
+    "path": "gryzor/c3.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives cheat: NOPs DEC A at 34919 in the RZX's own snapshot"
+     ]
+    }
    },
    {
     "name": "n2.rzx",
     "md5": "a0458e0b8cefd70f9f42ccd69eaf7b6e",
-    "path": "gryzor/n2.rzx"
+    "path": "gryzor/n2.rzx",
+    "played_by": "machine"
    },
    {
     "name": "n3.rzx",
     "md5": "27dd03cde109598268e0698aae17d789",
-    "path": "gryzor/n3.rzx"
+    "path": "gryzor/n3.rzx",
+    "played_by": "machine"
    }
   ],
   "tapes": [

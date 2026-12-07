@@ -16,12 +16,14 @@
    {
     "name": "t1.rzx",
     "md5": "f11c4b5902bfd78eb20b7515db1d9d29",
-    "path": "dynamite_dan/t1.rzx"
+    "path": "dynamite_dan/t1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "n1.rzx",
     "md5": "55dd68308812cf2490e6e15330e81b79",
-    "path": "dynamite_dan/n1.rzx"
+    "path": "dynamite_dan/n1.rzx",
+    "played_by": "machine"
    }
   ]
  },

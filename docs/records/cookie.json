@@ -36,13 +36,15 @@
     "name": "cookie_m2.rzx",
     "md5": "4835522afbec6a1f37ac66e9a493fe2e",
     "path": "cookie/cookie_m2.rzx",
-    "role": "Machine-played from the snapshot (Kempston), one unbroken recording of 20,272 frames, 6 games: the rzxarchive has a recording but denies its distribution."
+    "role": "Machine-played from the snapshot (Kempston), one unbroken recording of 20,272 frames, 6 games: the rzxarchive has a recording but denies its distribution.",
+    "played_by": "machine"
    },
    {
     "name": "cookie_m3.rzx",
     "md5": "8afe9a8ccd225722fb6a6190e73792b7",
     "path": "cookie/cookie_m3.rzx",
-    "role": "The same from another seed: 20,152 frames, 6 games."
+    "role": "The same from another seed: 20,152 frames, 6 games.",
+    "played_by": "machine"
    }
   ]
  },

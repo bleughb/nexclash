@@ -18,25 +18,34 @@
     "name": "sb_walk.rzx",
     "md5": "7e44da58174ed219553e701ffe78d4c1",
     "path": "stormbringer/sb_walk.rzx",
-    "role": "machine-played: menu, walking right and left through the first rooms, command windows"
+    "role": "machine-played: menu, walking right and left through the first rooms, command windows",
+    "played_by": "machine"
    },
    {
     "name": "sb_rooms.rzx",
     "md5": "d310eab6833d29d1fe365b375e6c759c",
     "path": "stormbringer/sb_rooms.rzx",
-    "role": "machine-played: 63 rooms, one segment each (exit table poked), the room build and its figures"
+    "role": "machine-played: 63 rooms, one segment each (exit table poked), the room build and its figures",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "exit table poked"
+     ]
+    }
    },
    {
     "name": "sb_cmds.rzx",
     "md5": "525096004f25556e2f49893121c432b2",
     "path": "stormbringer/sb_cmds.rzx",
-    "role": "machine-played: random commands and windows, the lightning that ends the game, back at the title"
+    "role": "machine-played: random commands and windows, the lightning that ends the game, back at the title",
+    "played_by": "machine"
    },
    {
     "name": "sb_cmds2.rzx",
     "md5": "48e3a7b130bab341524a0497f3d0a508",
     "path": "stormbringer/sb_cmds2.rzx",
-    "role": "machine-played: as sb_cmds with another seed, longer walks, key definition at the title"
+    "role": "machine-played: as sb_cmds with another seed, longer walks, key definition at the title",
+    "played_by": "machine"
    }
   ]
  },

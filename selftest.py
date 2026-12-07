@@ -884,8 +884,9 @@ def tools_check(src):
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
     gb = R.grade_selfcheck() + [b for r in R.all_records() for b in R.grade_problems(r)]   # made-up records, no game data
-    print('%-4s tools: recording grade - machine recordings below a person\'s, poked / forced lowest, a machine-only '
-          'record never the top grade, labels outside the digests, defer flag and views%s' % (
+    print('%-4s tools: recording grade - human / unconfirmed / machine-played / none from what each verification '
+          'replays (empty lists, auto recordings, reworks), never human by default; pokes and cheats apart, labels '
+          'outside the digests, defer flag and views%s' % (
               'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
     bad = list(bad) + gb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
@@ -986,6 +987,11 @@ def tools_check(src):
     print('%-4s tools: survey fan-out calls every tracker hook with the same arguments in the same order%s' % (
         'OK' if not fo else 'FAIL', '' if not fo else ' (%s)' % fo[:3]))
     bad = list(bad) + fo
+    from nexclash import gate as _gate
+    gb = _gate.selfcheck()
+    print('%-4s tools: gate on a made-up snapshot and recording - pixel writes from RAM pass, none rejects (no moving figures, no RAM '
+          'plotter), Pentagon header = the survey refusal%s' % ('OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
+    bad = list(bad) + gb
     global _PUSH
     keep, _PUSH = _PUSH, False                  # the no-push-access gate (Dean 2026-10-21)
     try:
@@ -1031,7 +1037,22 @@ def tools_check(src):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
-    from nexclash import jnext                  # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
+    slbad = mach.saveload_selfcheck()
+    if not mach.saveload_selfcheck(spoil=lambda m: m.sim.registers.__setitem__(mach.T, m.sim.registers[mach.T] + 1)):
+        slbad.append('negative control (one T-state more after each load) passed')
+    print('%-4s tools: Machine save -> load -> run = the uninterrupted run, 48K and 128K (a made-up program that halts, '
+          'pages all eight banks, writes the AY and re-runs every frame exactly): every register, bank, port state, '
+          'fetch count and port read; a halted save restores halted; control: one T-state off is caught%s' % (
+              'OK' if not slbad else 'FAIL', '' if not slbad else ' (%s)' % str(slbad)[:200]))
+    cbad += len(slbad)
+    rpbad = mach.replay_selfcheck()
+    if not mach.replay_selfcheck(spoil=lambda m: setattr(m, '_exact', (lambda f: lambda: (f()[0], m.sim.registers[mach.PC]))(m._exact))):
+        rpbad.append('negative control (the frame-end HALT test on the next instruction, not the last run) passed')
+    print('%-4s tools: Machine recording = its replay in rzxplay, 48K and 128K, frame for frame (registers, memory, '
+          'fetches, port reads; frames that end halted, cut mid-code and just before an unexecuted HALT); control: the '
+          'HALT test on the next instruction is caught%s' % ('OK' if not rpbad else 'FAIL', '' if not rpbad else ' (%s)' % str(rpbad)[:200]))
+    cbad += len(rpbad)
+    from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
         cbad += len(jbad)

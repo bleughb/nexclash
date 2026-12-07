@@ -30,19 +30,22 @@
     "name": "scripted.rzx",
     "md5": "99b61ddd5d9e5a2acf8f903c1f662d59",
     "path": "wanted_monty_mole/scripted.rzx",
-    "role": "keyboard play and death, 2870 frames"
+    "role": "keyboard play and death, 2870 frames",
+    "played_by": "machine"
    },
    {
     "name": "options.rzx",
     "md5": "68d471680d3ff5514e80c6f956568d99",
     "path": "wanted_monty_mole/options.rzx",
-    "role": "keyboard menu choices, three lost lives and game over, 10969 frames"
+    "role": "keyboard menu choices, three lost lives and game over, 10969 frames",
+    "played_by": "machine"
    },
    {
     "name": "fall.rzx",
     "md5": "71a93947aa283ed2d48dcd24c2f25624",
     "path": "wanted_monty_mole/fall.rzx",
-    "role": "Kempston fall from the state at wanted.rzx frame 2600, 352 frames"
+    "role": "Kempston fall from the state at wanted.rzx frame 2600, 352 frames",
+    "played_by": "machine"
    },
    {
     "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).pok",

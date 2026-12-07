@@ -42,13 +42,15 @@
     "name": "a1.rzx",
     "md5": "d4bb7e7a3d22930aafcfecc3f0035d17",
     "path": "page_pharaoh/a1.rzx",
-    "role": "Level 1 from the start state, scripted play to the game over, 9,039 frames. Also the ABI states' and broken builds' recording."
+    "role": "Level 1 from the start state, scripted play to the game over, 9,039 frames. Also the ABI states' and broken builds' recording.",
+    "played_by": "machine"
    },
    {
     "name": "rooms.rzx",
     "md5": "3687d0a1a810a7a453a29fe04df4eee0",
     "path": "page_pharaoh/rooms.rzx",
-    "role": "Scripted play through rooms of several levels, 12,595 frames."
+    "role": "Scripted play through rooms of several levels, 12,595 frames.",
+    "played_by": "machine"
    }
   ]
  },

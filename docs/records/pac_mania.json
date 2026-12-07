@@ -16,42 +16,82 @@
    {
     "name": "pm_first.rzx",
     "md5": "d1085f0bba37802a4b1209df81fa1801",
-    "path": "pac_mania/pm_first.rzx"
+    "path": "pac_mania/pm_first.rzx",
+    "played_by": "machine"
    },
    {
     "name": "pm_idle.rzx",
     "md5": "3ad2e8684720618ebb49c9a55a703da6",
-    "path": "pac_mania/pm_idle.rzx"
+    "path": "pac_mania/pm_idle.rzx",
+    "played_by": "machine"
    },
    {
     "name": "pm_lives.rzx",
     "md5": "0112720b53aadc53b750780e96278137",
-    "path": "pac_mania/pm_lives.rzx"
+    "path": "pac_mania/pm_lives.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x8945 NOP"
+     ]
+    }
    },
    {
     "name": "pm_rounds.rzx",
     "md5": "47dca4b8476cb9338246abc710c416f7",
-    "path": "pac_mania/pm_rounds.rzx"
+    "path": "pac_mania/pm_rounds.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x8945 NOP",
+      "0x9601 RET",
+      "0x8BD9 LD HL,1"
+     ]
+    }
    },
    {
     "name": "pm_l4.rzx",
     "md5": "f6ca1e8e257f99a53fdde2da09e4ead9",
-    "path": "pac_mania/pm_l4.rzx"
+    "path": "pac_mania/pm_l4.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x8945 NOP"
+     ]
+    }
    },
    {
     "name": "pm_l5.rzx",
     "md5": "2ec3290fe8eee523604b39450ad51ccf",
-    "path": "pac_mania/pm_l5.rzx"
+    "path": "pac_mania/pm_l5.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x8945 NOP"
+     ]
+    }
    },
    {
     "name": "pm_b11.rzx",
     "md5": "8bc6d4b11ea67f4284a0818e35244656",
-    "path": "pac_mania/pm_b11.rzx"
+    "path": "pac_mania/pm_b11.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x8945 NOP"
+     ]
+    }
    },
    {
     "name": "pm_b12.rzx",
     "md5": "5d182d4cecc0d468e69052287f872773",
-    "path": "pac_mania/pm_b12.rzx"
+    "path": "pac_mania/pm_b12.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x8945 NOP"
+     ]
+    }
    },
    {
     "name": "pac_mania.pok",

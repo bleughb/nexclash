@@ -24,19 +24,22 @@
     "name": "a1.rzx",
     "md5": "14fb1848abad9e9b03e3742350ec9397",
     "path": "comando_quatro/a1.rzx",
-    "role": "Scripted keyboard play from the title: menu, the first rooms, a wipe between zones; 9,024 frames. The broken builds and the ABI cases use its first 5,000 frames."
+    "role": "Scripted keyboard play from the title: menu, the first rooms, a wipe between zones; 9,024 frames. The broken builds and the ABI cases use its first 5,000 frames.",
+    "played_by": "machine"
    },
    {
     "name": "a2.rzx",
     "md5": "b6c3b91d7f6a27c87baa8a3347a6bb15",
     "path": "comando_quatro/a2.rzx",
-    "role": "Scripted keyboard play through all four commandos' zones, deaths, game over and a new game; 45,046 frames, replayed to frame 22,000 (STOPS), as in the review run."
+    "role": "Scripted keyboard play through all four commandos' zones, deaths, game over and a new game; 45,046 frames, replayed to frame 22,000 (STOPS), as in the review run.",
+    "played_by": "machine"
    },
    {
     "name": "a3.rzx",
     "md5": "74f732e1946ae22de18da86dad157ad1",
     "path": "comando_quatro/a3.rzx",
-    "role": "Scripted keyboard play over the four zones, another seed; 20,054 frames."
+    "role": "Scripted keyboard play over the four zones, another seed; 20,054 frames.",
+    "played_by": "machine"
    }
   ]
  },

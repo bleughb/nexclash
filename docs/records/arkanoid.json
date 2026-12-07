@@ -16,32 +16,58 @@
    {
     "name": "ark_play.rzx",
     "md5": "4c610277d707d4cfb9c05a794cd33abf",
-    "path": "arkanoid/ark_play.rzx"
+    "path": "arkanoid/ark_play.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ark_r9.rzx",
     "md5": "c0daeb93d809f1ab1bc146f6794da5b0",
-    "path": "arkanoid/ark_r9.rzx"
+    "path": "arkanoid/ark_r9.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the game's continue flag and round counter poked at the title, before the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ark_r17.rzx",
     "md5": "c997392952e94f2868165f454afce5ce",
-    "path": "arkanoid/ark_r17.rzx"
+    "path": "arkanoid/ark_r17.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the game's continue flag and round counter poked at the title, before the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ark_r25.rzx",
     "md5": "f708f9983888ef93d09233e0ae450071",
-    "path": "arkanoid/ark_r25.rzx"
+    "path": "arkanoid/ark_r25.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the game's continue flag and round counter poked at the title, before the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ark_doh.rzx",
     "md5": "8f7d1ae2e48fb0b975182ae3bb1f9818",
-    "path": "arkanoid/ark_doh.rzx"
+    "path": "arkanoid/ark_doh.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "round 33; pokes 0x8259 (AND $3F) and the saved SP 0x94CA"
+     ]
+    }
    },
    {
     "name": "ark_demo.rzx",
     "md5": "5ba0bf290c272fd55e57032e7467c50c",
-    "path": "arkanoid/ark_demo.rzx"
+    "path": "arkanoid/ark_demo.rzx",
+    "played_by": "machine"
    }
   ]
  },

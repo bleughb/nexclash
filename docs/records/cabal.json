@@ -22,7 +22,8 @@
     "name": "cabal-gameover.rzx",
     "md5": "ef4b4f7e7a971b6737f0963a33c88f08",
     "path": "cabal/cabal-gameover.rzx",
-    "role": "Machine-played from the TOSEC start (2026-11-30): play to the last life, CONTINUE Y/N, the high-score entry, the table and a second game."
+    "role": "Machine-played from the TOSEC start (2026-11-30): play to the last life, CONTINUE Y/N, the high-score entry, the table and a second game.",
+    "played_by": "machine"
    },
    {
     "name": "cabal_loading.scr",

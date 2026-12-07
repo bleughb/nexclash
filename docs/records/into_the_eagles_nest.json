@@ -30,37 +30,68 @@
     "name": "p1.rzx",
     "md5": "d0984e56652467f1a7607a44ba518546",
     "path": "into_the_eagles_nest/p1.rzx",
-    "role": "The [a][a] dump from its menu: scripted Kempston play."
+    "role": "The [a][a] dump from its menu: scripted Kempston play.",
+    "played_by": "machine"
    },
    {
     "name": "c1.rzx",
     "md5": "ebe7acb74310153bace228b2ba57f9c9",
     "path": "into_the_eagles_nest/c1.rzx",
-    "role": "A test fixture of the dump with the archive's cheats, scripted Kempston play over several floors; coverage, not clean play. Replayed to frame 6,000 (STOPS), as in the review run's last verify."
+    "role": "A test fixture of the dump with the archive's cheats, scripted Kempston play over several floors; coverage, not clean play. Replayed to frame 6,000 (STOPS), as in the review run's last verify.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive's cheats"
+     ]
+    }
    },
    {
     "name": "f0.rzx",
     "md5": "85c582fcc5bd2419b2b95bf791fca98d",
     "path": "into_the_eagles_nest/f0.rzx",
-    "role": "Floor 0 (BF59 = 0) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play."
+    "role": "Floor 0 (BF59 = 0) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive's cheats"
+     ]
+    }
    },
    {
     "name": "f2.rzx",
     "md5": "fe60ab0568c516a9ffa3bd2bf0fef982",
     "path": "into_the_eagles_nest/f2.rzx",
-    "role": "Floor 2 (BF59 = 2) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play."
+    "role": "Floor 2 (BF59 = 2) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive's cheats"
+     ]
+    }
    },
    {
     "name": "f4.rzx",
     "md5": "a7dd65fc73cc3317094da6c0c1d5bfbf",
     "path": "into_the_eagles_nest/f4.rzx",
-    "role": "Floor 4 (BF59 = 4) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play."
+    "role": "Floor 4 (BF59 = 4) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive's cheats"
+     ]
+    }
    },
    {
     "name": "f6.rzx",
     "md5": "1cc4bcb8d72d1e64554356419b72577a",
     "path": "into_the_eagles_nest/f6.rzx",
-    "role": "Floor 6 (BF59 = 6) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play. The broken builds and the ABI cases use its first 1,500 frames."
+    "role": "Floor 6 (BF59 = 6) from a test fixture with the archive's cheats, scripted Kempston play; coverage, not clean play. The broken builds and the ABI cases use its first 1,500 frames.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive's cheats"
+     ]
+    }
    }
   ]
  },
