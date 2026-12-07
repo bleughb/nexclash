@@ -1,9 +1,10 @@
 # nexclash dependencies: pip install -r requirements.txt (add --break-system-packages on a managed Python)
 # SkoolKit: Z80 snapshots, ROM, emulation (every command). Pillow: colour sheets, recolour, previews.
 # numpy: Jilly's Farm Enhanced builds; Sabre Wulf and Quazatron floor checks.
-# SkoolKit: 10.1 and 10.2 are tested (every game builds the same bytes on both; nexclash/sk.py hides what differs).
+# SkoolKit: 10.2 only (10.1 dropped 2026-12-07). nexclash/sk.py is the one place that uses its internals; another
+# version stops at import with one line.
 # A record stamp names the version it was made with: after changing it, rebuild (`selftest.py --affected --stamp`).
-skoolkit>=10.1,<10.3
+skoolkit>=10.2,<10.3
 Pillow>=9
 numpy>=1.26
 jsonschema>=4.18
