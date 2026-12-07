@@ -52,8 +52,7 @@ preserve the handoff either way. Stages do not force new chats.
 - Mid-stage: a completed design, passing quick run or delivered build is a handoff boundary.
   When context is large, save the block and work (commit in Git; retain the package otherwise),
   then provide the continuation prompt. Tool-call counts alone do not force a restart.
-- The block replaces any older one; the facts it points to (decisions, design, open items) stay in
-  their sections of games/<game>.md, written as they happen (above).
+- The block replaces any older one; the facts it points to stay in their sections of games/<game>.md.
 - Git source refresh and proof freeze: docs/LEARNING.md 1; end: the learning
   loop (dispositioned "## Lessons", "## Technique use", probes kept).
 
@@ -264,7 +263,7 @@ tests capture states from, or the run FAILS for lack of a state (Lode Runner at 
 verifier at ~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases). One quick run per
 change; read its counters before changing anything else. Record written: `selftest.py --game <record> --verify
 --quick N` rehearses the stamping run in minutes (staging, MD5s, decisions, check status; no stamp); `--work DIR`
-keeps its run folder and logs in the workspace, not the temp folder.
+keeps its run folder and logs.
 Unreached paths: unit cases run the game's own routine (fields poked); index values from its
 writers, not its name (Jetpac rocket, fuel).
 Unit cases: cross only the inputs that interact. Every graphic x every position edge is one
@@ -279,7 +278,7 @@ headless JNext checks (nexclash/jnext.py, set up at intake); waiting blocks noth
 (dropped updates) needs the user's agreement once demonstrated.
 Report status.evidence: functional / integration / timing / display at host, assembled, integrated or
 hardware; hardware (the play test) at not played, played in emulator or played on hardware; with artifact, inputs and
-environment; absent reads not assessed (legacy unchanged).
+environment; absent = not assessed.
 Stage 2 ends: intended functionality integrated, quick runs PASS (counters in games/<game>.md), the evidence record written
 (step 7), committed; the Next session block (stage 3). Component tests alone do not end it for an unknown engine.
 
@@ -292,7 +291,7 @@ refresh source before this boundary (docs/LEARNING.md 1), write the record (step
 delivery; record the source commit and output hashes. The stamp follows the OUTPUT bytes: after any later
 change `python selftest.py --game <record> --stamp` (rebuild, seconds); the same MD5s keep it. Never a separate full `auto`
 as well (Commando ran the ~55 min full check five or six times); the quick rehearsal (6) passes first.
-Other MD5s, or a changed recording / verify recipe / expected output (the record's inputs, verify, outputs), need
+Other MD5s, or a changed recording / verify recipe / expected output need
 the full run again. doccheck fails a new game's record whose rebuild check is stale.
 Long runs (survey, verify): `python tools/run_logged.py --log L -- CMD` in the background, then ONE blocking
 `python tools/run_logged.py --wait L`; never sleep-and-tail (a poll costs a turn).
@@ -309,10 +308,12 @@ Ask the user to try CSpect first if a build changes memory layout or start-up.
 `<game>.nxc` + the `--nex` builds, builder, asm; a short results
 table; a hardware checklist. Add the new profile (and signature if a new
 engine) to docs/profiles/, games/<game>.md, and the evidence record docs/records/<game>.json
-(`tools/mkrecord.py` writes it: the spec and its fields are in its docstring; docs/techniques/STANDARD.md 3), then
-`python -m nexclash.records views` (regenerates STATUS / VERIFICATION
-checksums / verified.json). Check it: `python -m nexclash.records deps <game>` lists what your
-game's evidence depends on; the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
+(`tools/mkrecord.py` writes it; spec and fields: its docstring; docs/techniques/STANDARD.md 3), then
+`python -m nexclash.records views`. Check it: `python -m nexclash.records deps <game>` lists its dependencies;
+the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
+A recording no person played: `"played_by": "machine"` on its entry: first-round evidence,
+graded below a person's (records.py grade; STATUS says so). Complications in such a conversion:
+`python -m nexclash.records defer <game> --reason ..`; a person records it.
 No .nxc from `auto`, or options on the loader's menu: docs/NXC_PATCHES.md.
 Send with the sprite build: the colour sheets (docs/COLOURS.md "What to send") and the hardware
 checklist, so the user tests and paints in the same pass.

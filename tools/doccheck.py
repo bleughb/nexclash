@@ -418,6 +418,9 @@ def main():
     inc = [b for r in _records.all_records() for b in _records.include_problems(r)]
     if inc:
         fail['record dependencies: assembly INCLUDEs not listed (records.include_problems)'].extend(inc)
+    gp = [b for r in _records.all_records() for b in _records.grade_problems(r)]
+    if gp:
+        fail['recording grade / defer flag (records.grade_problems)'].extend(gp)
     sf, sw = stale_stamps()
     if sf:
         fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)

@@ -1084,6 +1084,11 @@ def main(argv):
             ', '.join('%s %d' % kv for kv in sorted(collections.Counter(x.get('review') for x in sh).items())),
             sum(len(met(x, tags)) <= 1 for x in sh), sum(2 <= len(met(x, tags)) <= 4 for x in sh),
             sum(len(met(x, tags)) >= 5 for x in sh)))
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from nexclash import records as R           # recording grade (records.grade): who played the verified recordings
+        print('records by grade: %s; deferred to a person %d' % (', '.join('%s %d' % (g, n) for g, n in (
+            (g, sum(R.grade(r) == g for r in recs)) for g in reversed(R.GRADES)) if n), sum(bool(r.get('defer')) for r in recs)))
         cr = cost_rows()
         print('cost data: %d stages of %d games (docs/kb/cost/; tools/stage_close.py writes them)%s' % (
             len(cr), len({x['game'] for x in cr}), '' if cr else ': none yet'))

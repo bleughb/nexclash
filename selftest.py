@@ -883,6 +883,11 @@ def tools_check(src):
     print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file), '
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
+    gb = R.grade_selfcheck() + [b for r in R.all_records() for b in R.grade_problems(r)]   # made-up records, no game data
+    print('%-4s tools: recording grade - machine recordings below a person\'s, poked / forced lowest, a machine-only '
+          'record never the top grade, labels outside the digests, defer flag and views%s' % (
+              'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
+    bad = list(bad) + gb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
