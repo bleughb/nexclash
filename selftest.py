@@ -983,6 +983,10 @@ def tools_check(src):
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
         'OK' if not sb2 else 'FAIL', '' if not sb2 else ' (%s)' % sb2[:3]))
     bad = list(bad) + sb2
+    fo = _survey.fanout_check()
+    print('%-4s tools: survey fan-out calls every tracker hook with the same arguments in the same order%s' % (
+        'OK' if not fo else 'FAIL', '' if not fo else ' (%s)' % fo[:3]))
+    bad = list(bad) + fo
     from nexclash import gate as _gate
     gb = _gate.selfcheck()
     print('%-4s tools: gate on a made-up snapshot and recording - pixel writes from RAM pass, none rejects (no moving figures, no RAM '
