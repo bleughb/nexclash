@@ -40,7 +40,7 @@
     "md5": "88e6d05083913ac5b7d3fa7c2b6d16e7",
     "path": "match_day_2/match_day_2_cup_league.rzx",
     "role": "13,496 frames from matchdy2-start.z80: team names (a name typed), colour schemes, a whole cup and a whole league computer v computer, unattended",
-    "played_by": "unconfirmed"
+    "played_by": "machine"
    },
    {
     "name": "matchdy2-start.z80",
