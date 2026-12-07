@@ -11,12 +11,14 @@ read(screen, rom, ram, chars) -> Reading: the display's text, cell by cell, from
   are not read (no general OCR). No font bytes are kept here: every font comes from the machine being recorded.
 prompts(lines, inputs) -> Prompts: start candidates in the order to try (control menu: keyboard first; "x TO
   START", "PRESS x", item menus "1 KEYBOARD" / "K. KEYBOARD"; a key-definition prompt answered Q A O P SPACE;
-  Y/N; "PRESS ANY KEY") and control hints ("Q UP A DOWN O LEFT P RIGHT", "LEFT - Z"). Plain pattern rules,
-  never a table per game.
+  Y/N; "PRESS ANY KEY"; the 128K / +3 ROM menu) and control hints ("Q UP A DOWN O LEFT P RIGHT", "LEFT - Z");
+  a tape action or a typed-input prompt gives no start key and is reported instead. Plain pattern and word-list
+  rules (a few in Spanish / German / Polish wording), never a table per game.
 PromptRecorder / record(), `python -m nexclash.screentext GAME.z80 -o OUT.rzx` (the options of `nexclash.py record`;
   kept out of nexclash.py so no build's dependencies change): the recorder with both: each start round tries what
   the screen says first and falls back to the fixed start keys; input learning tests the hinted keys first. A
-  screen without text, or text no rule matches, leaves each round exactly as recorder.Recorder runs it (same seed, same recording).
+  screen without text leaves each round exactly as recorder.Recorder runs it (same seed, same recording); after
+  text no rule matches, the fallback round breaks ties between equally good keys in BLIND_ORDER.
 selfcheck(): made-up fonts and screens (no game or ROM bytes), for selftest.py --tools."""
 import re
 from .recorder import Recorder, START_CANDIDATES, parse_script
@@ -225,18 +227,52 @@ def read(scr, rom=None, ram=None, base=0x5B00, chars=None):
 
 NAMED = {'SPACE': 'SPACE', 'SPACEBAR': 'SPACE', 'ENTER': 'ENTER', 'RETURN': 'ENTER', 'NEWLINE': 'ENTER',
          'FIRE': 'FIRE', 'CAPS': 'SHIFT', 'SHIFT': 'SHIFT', 'SYMBOL': 'SYM', 'SYM': 'SYM'}
-VERBS = ('PRESS', 'HIT', 'PUSH', 'TYPE', 'TAP', 'USE')
+VERBS = ('PRESS', 'HIT', 'PUSH', 'TYPE', 'TAP', 'USE', 'PULSA', 'PULSE', 'PRESIONA', 'DRUECKE', 'DRUCKE', 'WCISNIJ',
+         'NACISNIJ')
+QUOTES = ("'", '"', '`')
 HINT = ('UP', 'DOWN', 'LEFT', 'RIGHT', 'FIRE', 'JUMP', 'RISE', 'CLIMB', 'DUCK', 'SHOOT', 'THRUST')
 FIRE_WORDS = ('FIRE', 'SHOOT')
 DEFINE_ANSWER = {'UP': 'Q', 'DOWN': 'A', 'LEFT': 'O', 'RIGHT': 'P', 'FIRE': 'SPACE', 'JUMP': 'M', 'RISE': 'Q',
                  'CLIMB': 'Q', 'DUCK': 'A', 'SHOOT': 'SPACE', 'THRUST': 'Q'}
 CONTROL = [('KEYBOARD', 0), ('KEYS', 0), ('KEY', 0), ('TECLADO', 0), ('TASTATUR', 0), ('CLAVIER', 0), ('CURSOR', 1), ('CURSORS', 1),
            ('SINCLAIR', 2), ('INTERFACE', 2), ('KEMPSTON', 3), ('JOYSTICK', 4), ('PROTEK', 4), ('FULLER', 4), ('AGF', 4)]
-START = ('START', 'PLAY', 'BEGIN', 'GAME', 'PLAYER', 'GO', 'CONTINUE', 'PLAYERS')
+STRONG_START = ('START', 'BEGIN', 'PLAY', 'JUGAR', 'COMENZAR', 'EMPEZAR', 'STARTEN', 'SPIELEN', 'SPIELBEGINN')
+START = STRONG_START + ('GAME', 'PLAYER', 'GO', 'CONTINUE', 'PLAYERS', 'SPIEL', 'JUEGO')
 AVOID = ('DEFIN', 'REDEF', 'INSTRUC', 'HELP', 'SCORE', 'HISCORE', 'MUSIC', 'SOUND', 'DEMO', 'CREDIT', 'QUIT',
          'EXIT', 'LOAD', 'SAVE', 'PAUSE', 'ABORT', 'OPTION', 'TUNE', 'INFO', 'STORY', 'CHANGE', 'SELECT', 'CHOOSE',
          'ABOUT', 'HALL', 'FAME', 'TAPE', 'DISK', 'BREAK', 'RESET', 'ON', 'OFF', 'TWO', 'LEVEL', 'SKILL', '2ND',
          'SECOND')
+# The patterns below run on a line's tokens joined by single spaces ("(S/N)?" reads "( S / N ) ?").
+# the 128K / +3 ROM's own start menu (Tape Loader / 128 BASIC / Calculator / 48 BASIC; Loader / +3 BASIC ...):
+# ENTER takes its first item, the loader
+ROM_MENU = re.compile(r'\b128 BASIC\b.*\b(CALCULATOR|48 BASIC)\b|\bLOADER\b.*(\+ 3 BASIC|\bCALCULATOR\b|\bAMSTRAD\b)')
+# "any key" with no PRESS in front, and its usual Spanish / German / Polish forms
+ANY_KEY = re.compile(r'\bANY (OTHER )?KEY\b|\bA KEY TO\b|\bKEY TO (START|PLAY|CONTINUE|BEGIN)\b'
+                     r'|\b(UNA|CUALQUIER) TECLA\b|\bTECLA PARA\b|\b(BELIEBIGE|EINE) TASTE\b'
+                     r'|\bTASTE (DRUECKEN|DRUCKEN)\b|^TASTE$|\b(WCISNIJ|NACISNIJ)\b.*\bKEY\b')
+# yes / no: (Y/N), (S/N), (J/N), YES/NO, SI/NO, JA/NEIN, Y OR N; the affirmative's key
+YES_NO = re.compile(r'\b([YSJ]) / N\b|\b([YSJ]) OR N\b|\b(YES) / NO\b|\b(SI) / NO\b|\b(JA) / NEIN\b')
+AFFIRM = {'YES': 'Y', 'SI': 'S', 'JA': 'J'}
+NO_FIRST = ('INSTRUC', 'DEFIN', 'HELP', 'CHANGE', 'SURE', 'QUIT', 'MUSIC', 'SOUND', 'LOAD', 'SAVE')
+GO_ON = re.compile(r'\b(PLAY|START|CONTINUE|READY|ANOTHER|AGAIN|RESTART|BEGIN|JUGAR|OTRA|NOCHMAL|WEITER)\b')
+# a tape action the recorder cannot do: turn / insert / start / stop / rewind a tape or side (English, Spanish,
+# German wording); not on a numbered or lettered menu, where "SIDE 2" or "PART TWO" is an item to choose
+TAPE_ACTION = re.compile(
+    r'\b(INSERT|TURN|CHANGE|FLIP|REVERSE|SWAP)\b.{0,24}\b(TAPE|SIDE|CASSETTE)\b|\bTAPE OVER\b|\bOTHER SIDE\b'
+    r'|\bSIDE (B|TWO|2)\b|\b(START|STOP) (THE |YOUR )?(TAPE|CASSETTE)\b|\bREWIND\b'
+    r'|\bPLAY (THE |NEXT )?(TAPE|CASSETTE)\b|\bNEXT (TAPE|SIDE)\b|\bSET (THE )?TAPE\b|\bREBOBIN'
+    r'|\b(GIRA|VUELTA|CAMBIA|INTRODUCE|INSERTA|PON|PARA|DETEN|ARRANCA)\b.{0,24}\bCINTA\b|\bCARA (B|2|DOS)\b'
+    r'|\bOTRA CARA\b|\b(KASSETTE|BAND)\b.{0,24}\b(UMDREHEN|WENDEN|WECHSELN|STOPPEN|ANHALTEN|STARTEN|EINLEGEN)\b'
+    r'|\bSEITE (B|2|ZWEI)\b|\bZURUECKSPULEN\b')
+TAPE_INDEX = re.compile(r'\bSIDE (1|A|ONE)\b.*\bSIDE (2|B|TWO)\b')
+# the program already running and waiting for typed words (a text adventure's prompt)
+TYPED = re.compile(r'\bWHAT NOW\b|\bYOUR COMMAND\b|\bWHAT (DO|SHALL|WILL|SHOULD) (YOU|I) (DO|WANT)\b'
+                   r'|\bWHAT ARE YOUR ORDERS\b|^> ?(_ ?)?$')
+# a BASIC report ("0 OK, 0:1") or tape header ("Program: NAME", "Bytes: NAME"): typing RUN, not a start key
+BASIC = re.compile(r'^[0-9A-R] [A-Z][A-Z ]* , \d+ : \d+$|^(PROGRAM|BYTES) : ')
+# the fixed start keys in the order they started games most often when no text rule applied (measured on recorded
+# screens): only a tie-break in the prompt-aware recorders' fallback round after a screen was read with no rule
+BLIND_ORDER = ('ENTER', 'SPACE', '1', '5', '2', '3', '4', '0', 'K:FIRE', 'S', 'P', 'N', 'Y', 'J', 'K')
 KEYSLOT_PUNCT = '.-:=)]>'
 
 
@@ -354,6 +390,8 @@ class Prompts:
     def __init__(self):
         self.start = []             # [(rule, input string for parse_inputs)] in the order to try
         self.hints = []             # [(word, key)]
+        self.stop = None            # 'tape action wanted' / 'program is waiting for typed input': no start key
+        self.notes = []             # what the screen shows that no key answers ('BASIC report/listing on screen')
 
     def add(self, rule, key):
         if key not in [k for _, k in self.start]:
@@ -361,9 +399,10 @@ class Prompts:
 
 
 def _expand(key, inputs):
-    """Inputs to try for a key named on screen: FIRE is the joystick's fire button or a usual fire key."""
+    """Inputs to try for a key named on screen: FIRE is a usual fire key or the joystick's fire button (0 first:
+    the key games most often take for fire), SPACE kept last but one."""
     if key == 'FIRE':
-        ks = ['SPACE', 'K:FIRE', '0', 'M']
+        ks = ['0', 'K:FIRE', 'SPACE', 'M']
     elif key == 'ANY':
         ks = ['SPACE', 'ENTER']
     elif key == 'SYM':
@@ -374,20 +413,45 @@ def _expand(key, inputs):
             and not (inputs == 'kempston' and not k.startswith('K:') and key not in ('ANY',))]
 
 
+def _verb_keys(t, avoid):
+    """[(verb, key)] for keys written after PRESS / HIT ... in one line's tokens, quoted or not ("HIT 'Y' TO")."""
+    out = []
+    for i in range(1, len(t)):
+        k = _key_at(t, i)
+        if not k or k[0] in avoid:
+            continue
+        if t[i - 1] in VERBS:
+            out.append((t[i - 1], k[0]))
+        elif t[i - 1] in QUOTES and i >= 2 and t[i - 2] in VERBS:
+            out.append((t[i - 2], k[0]))
+    return out
+
+
 def prompts(lines, inputs='auto'):
-    """Start candidates and control hints from screen text lines (Reading.lines). Order: a key-definition prompt's
-    answers, the control menu's keyboard (or joystick) item, start items and "x TO START", Y/N and yes/no
-    questions, keys after PRESS / HIT ("PRESS ANY KEY": SPACE, ENTER), last the first item of a numbered menu."""
+    """Start candidates and control hints from screen text lines (Reading.lines). Order: the 128K / +3 ROM menu
+    (ENTER, alone); the control menu's keyboard (or joystick) item; an explicit PRESS ENTER / PRESS SPACE; a
+    key-definition prompt's answers; start items and "x TO START"; Y/N and yes/no questions; keys after PRESS / HIT
+    (quoted or not; "PRESS ANY KEY": SPACE, ENTER); "ANY KEY" without PRESS; last the first item of a numbered menu.
+    A tape action asked for (turn / insert / start / stop the tape), not on a menu, gives no start key and sets
+    .stop; so does a typed-input prompt ("WHAT NOW?", ">") when no other rule gave a key. A BASIC report or tape
+    header is noted in .notes (RUN would be typed there, which no start key expresses)."""
     p = Prompts()
     toks = [_tokens(x) for x in lines]
-    controls, starts, plain, avoid = [], [], [], set()
+    said = [' '.join(t) for t in toks]
+    if ROM_MENU.search(' | '.join(said)):
+        p.add('ROM start menu', 'ENTER')
+        return p
+    controls, starts, plain, avoid, item_keys = [], [], [], set(), set()
     for t in toks:
         pk = max((_pairs(t, True), _pairs(t, False)), key=len)
         for w, k in pk:
             if (w, k) not in p.hints:
                 p.hints.append((w, k))
-        for key, words, said in _items(t):
+        for key, words, sd in _items(t):
+            item_keys.add(key)
             c, rank = _cls(words)
+            if c == 'avoid' and sd and words[:1] == ['LOAD'] and len(key) == 1:
+                c, rank = 'start', 1                    # "HIT 'Y' TO LOAD": the game's own data, said as the step
             if c == 'control':
                 if inputs == 'kempston':
                     rank = rank - 3 if rank >= 3 else rank + 10
@@ -395,11 +459,19 @@ def prompts(lines, inputs='auto'):
                     continue                    # a joystick item: the recorder learns the keyboard (or picks K: inputs)
                 controls.append((rank, key, words[0]))
             elif c == 'start':
-                starts.append((rank, 0 if said else 1, key, ' '.join(words[:2])))
+                starts.append((rank, 0 if sd else 1, key, ' '.join(words[:2])))
             elif c == 'avoid':
                 avoid.add(key)
             elif c is None and key.isdigit() and len(words[0]) >= 3 and words[0].isalpha():
                 plain.append((key, words[0]))
+    verb_keys = [vk for t in toks for vk in _verb_keys(t, avoid)]
+    for rank, key, w in sorted(controls)[:1]:            # the best control only: it may be selected already
+        if key not in avoid:
+            for k in _expand(key, inputs):
+                p.add('menu %s %s' % (key, w), k)
+    for v, key in verb_keys:                             # "PRESS ENTER" / "PRESS SPACE" said outright
+        if key in ('ENTER', 'SPACE'):
+            p.add('%s %s' % (v, key), key)
     # a key-definition screen ("REDEFINE ... FOR LEFT", "PRESS KEY FOR LEFT", "LEFT ?"): answer each word asked
     flat = [w for t in toks for w in t]
     defining = any(w.startswith(('DEFIN', 'REDEF')) for w in flat)
@@ -409,40 +481,56 @@ def prompts(lines, inputs='auto'):
             if len(ws) == 1 and not _pairs(t, True) and not _pairs(t, False) and (
                     defining or 'KEY' in t or 'KEYS' in t or t[-1:] == ['?']):
                 p.add('define %s' % ws[0], DEFINE_ANSWER[ws[0]])
-    for rank, key, w in sorted(controls)[:1]:            # the best control only: it may be selected already
-        if key not in avoid:
-            for k in _expand(key, inputs):
-                p.add('menu %s %s' % (key, w), k)
     for _, _, key, w in sorted(starts):
         if key not in avoid:
             for k in _expand(key, inputs):
                 p.add('%s %s' % (key, w), k)
-    for t in toks:
-        s = ' '.join(t)
-        yn = re.search(r'\b(Y / N|YES / NO|Y OR N)\b', s)
+    for t, s in zip(toks, said):
+        yn = YES_NO.search(s)
         ask = t[-1:] == ['?'] and t[0] in ('DO', 'ARE', 'WILL', 'WOULD', 'IS', 'SHALL', 'CAN')
         if yn or ask:
-            no_first = any(a in s for a in ('INSTRUC', 'DEFIN', 'HELP', 'CHANGE', 'SURE', 'QUIT', 'MUSIC', 'SOUND',
-                                            'LOAD', 'SAVE'))
-            for k in ('N', 'Y') if no_first else ('Y', 'N'):
+            # N first by default: startup questions (instructions, music, a saved game) are usually declined, and
+            # declining moved the screen on most recorded answers; the affirmative first where the question is about
+            # playing / starting / going on. Both answers stay in the list: no recorded screen had both tried.
+            yes = AFFIRM.get(next(g for g in yn.groups() if g), next(g for g in yn.groups() if g)) if yn else 'Y'
+            go_on = GO_ON.search(s) and not any(a in s for a in NO_FIRST)
+            for k in (yes, 'N') if go_on else ('N', yes):
                 p.add('Y/N', k)
-        for i in range(1, len(t)):
-            k = _key_at(t, i)
-            if k and t[i - 1] in VERBS and k[0] not in avoid:
-                for kk in _expand(k[0], inputs):
-                    p.add('%s %s' % (t[i - 1], k[0]), kk)
+    for v, key in verb_keys:
+        for kk in _expand(key, inputs):
+            p.add('%s %s' % (v, key), kk)
+    if any(ANY_KEY.search(s) for s in said):
+        for kk in _expand('ANY', inputs):
+            p.add('any key', kk)
     if len({k for k, _ in plain}) >= 3 and not p.start:
         key, w = min(plain)
         if key not in avoid:
             p.add('first item %s %s' % (key, w), key)
+    menu = len(item_keys) >= 2 or any(TAPE_INDEX.search(s) for s in said)
+    if not menu and any(TAPE_ACTION.search(s) for s in said):
+        p.start, p.stop = [], 'tape action wanted'
+    elif not p.start and any(TYPED.search(s) for s in said):
+        p.stop = 'program is waiting for typed input'
+    if any(BASIC.search(s) for s in said):
+        p.notes.append('BASIC report/listing on screen')
     return p
 
 
 # ------------------------------------------------------------------------------------------- the recorder
 
+def blind_sort(scores, unruled):
+    """The fixed start keys' [(new code, key)] best first. Every key is tried and the most new code wins; a tie goes
+    to the later key name (Recorder's order, kept whenever no screen text was read, so the recording stays
+    recorder.record's), or, after a screen was read that no rule gave a key for, to BLIND_ORDER."""
+    if not unruled:
+        return sorted(scores, reverse=True)
+    return sorted(scores, key=lambda s: (-s[0], BLIND_ORDER.index(s[1]) if s[1] in BLIND_ORDER else len(BLIND_ORDER)))
+
+
 class PromptRecorder(Recorder):
     """Recorder whose start rounds try what the screen says before the fixed start keys, and whose input learning
-    tests the screen's control hints first. With no text (or no rule matched) a round runs as Recorder's."""
+    tests the screen's control hints first. With no text a round runs as Recorder's (after text no rule matched,
+    ties in the fallback round go by BLIND_ORDER)."""
     text_rounds = 4
 
     def __init__(self, *a, **k):
@@ -450,6 +538,8 @@ class PromptRecorder(Recorder):
         self.hints = []
         self.texts = []
         self.picked = None                     # the screen lines a control-menu item was chosen on
+        self.unruled = False                   # a screen was read that no rule gave a start key for
+        self.wants = []                        # what screens asked for that no key gives (tape, typed input, RUN)
 
     def screen(self):
         """The display's text now; its control hints are kept for learn_inputs."""
@@ -459,9 +549,16 @@ class PromptRecorder(Recorder):
         r = read(self._attrs(0x4000, 0x5B00), rom, ram, 0x5B00, chars)
         if r and r.text() not in [t for t, _ in self.texts]:
             self.texts.append((r.text(), r.fonts))
-            for h in prompts(r.lines, self.inputs).hints:
+            p = prompts(r.lines, self.inputs)
+            for h in p.hints:
                 if h not in self.hints:
                     self.hints.append(h)
+            if not p.start:
+                self.unruled = True
+            for w in ([p.stop] if p.stop else []) + p.notes:
+                if w not in self.wants:
+                    self.wants.append(w)
+                    self.report['screen_wants'] = '; '.join(self.wants)
         return r
 
     def _effect(self, base, steps, frames, idle):
@@ -530,7 +627,7 @@ class PromptRecorder(Recorder):
                     continue
                 c = self._cov_after(base, [(parse_inputs(k), 5), (frozenset(), 2)], 150)
                 scores.append((len(c - idle), k))
-            scores.sort(reverse=True)
+            scores = blind_sort(scores, self.unruled)
             self.m.load(base)
             if not scores or scores[0][0] < 40:
                 break
@@ -655,9 +752,15 @@ def selfcheck():
     - a font in RAM (ROM glyphs shifted one pixel, codes 40-90 from an odd address) reads a control menu (start: 1,
       the keyboard), and so does the table CHARS points at; random graphic cells read no text;
     - the rules: control hints both ways round, PRESS ANY KEY, Y/N with instructions (N first), REDEFINE KEYS
-      skipped, a key-definition prompt answered, "A GAME BY" not taken for a key;
+      skipped, a key-definition prompt answered, "A GAME BY" not taken for a key; each later rule with a made-up
+      positive and a near miss: the 128K / +3 ROM menu (ENTER), "any key" without PRESS and its Spanish / German /
+      Polish forms, quoted keys after a verb, PRESS ENTER / SPACE before a menu's first item or a hint key, FIRE as
+      0 first, yes / no in other languages (N first; the affirmative first for play / start / go on), start words
+      in other languages, a tape action (no key, .stop; not on a part-select or side-index menu), typed input, a
+      BASIC report noted, the blind tie-break order only after an unruled screen;
     - the recorder: on a made-up snapshot waiting for 8 under "PRESS 8 TO START" the screen's key starts it (the
-      fixed start keys do not hold 8); with the text blanked it records the same bytes as recorder.record;
+      fixed start keys do not hold 8); with the text blanked it records the same bytes as recorder.record; under
+      "STOP THE TAPE THEN PRESS 8" no key is pressed and the report says a tape action is wanted;
     - the command line: a Pentagon or +3 header, a cut-short file or a refusal ends in one line (exit 1)."""
     import os, tempfile, shutil
     from skoolkit.snapshot import write_snapshot
@@ -712,7 +815,57 @@ def selfcheck():
         (['A GAME BY SOMEONE'], 'start', []),
         (['1 KEMPSTON', '2 FULLER'], 'start', []),
         (['3 PLAY GAME', '4 PLAY 2ND'], 'start', [('3 PLAY GAME', '3')]),
+        # the 128K and +3 ROM start menus; near miss: a game's own "128 BASIC" credit line
+        (['TAPE LOADER', '128 BASIC', 'CALCULATOR', '48 BASIC', 'TAPE TESTER'], 'start', [('ROM start menu', 'ENTER')]),
+        (['128 +3', 'LOADER', '+3 BASIC', 'CALCULATOR', '48 BASIC'], 'start', [('ROM start menu', 'ENTER')]),
+        (['WRITTEN IN 128 BASIC', 'PRESS 5'], 'start', [('PRESS 5', '5')]),
+        # "any key" without PRESS, other languages; near miss: a German hint line naming a key
+        (['ANY KEY TO PLAY AGAIN'], 'start', [('any key', 'SPACE'), ('any key', 'ENTER')]),
+        (['PULSA UNA TECLA'], 'start', [('any key', 'SPACE'), ('any key', 'ENTER')]),
+        (['WCISNIJ KEY TO START', 'OR PRESS "Q" TO QUIT'], 'start', [('any key', 'SPACE'), ('any key', 'ENTER')]),
+        (["TASTE '8' NACH RECHTS"], 'start', []),
+        # quoted keys after a verb; near miss: a quoted key to quit
+        (["HIT 'Y' TO LOAD THE DATA"], 'start', [('Y LOAD THE', 'Y')]),
+        (['PRESS "I" TO READ'], 'start', [('PRESS I', 'I')]),
+        (['PRESS "Q" TO QUIT'], 'start', []),
+        # PRESS ENTER / SPACE outranks a menu's first item and a hint key; near miss: a control menu stays first
+        (['MENU', '>1 PLAY', '2 INSTRUCTIONS', 'PRESS ENTER'], 'start', [('PRESS ENTER', 'ENTER'), ('1 PLAY', '1')]),
+        (['USE KEYS O FOR LEFT', 'THEN PRESS SPACE'], 'start', [('PRESS SPACE', 'SPACE'), ('define LEFT', 'O')]),
+        (['1 KEYBOARD', '2 KEMPSTON', 'PRESS SPACE'], 'start', [('menu 1 KEYBOARD', '1'), ('PRESS SPACE', 'SPACE')]),
+        # FIRE: 0 and the joystick's fire before SPACE; near miss: keyboard-only input drops the joystick
+        (['PRESS FIRE TO START'], 'start', [('FIRE START', '0'), ('FIRE START', 'K:FIRE'), ('FIRE START', 'SPACE'),
+                                            ('FIRE START', 'M')]),
+        # yes / no in other languages, N first; play / start / go on: the affirmative first; near miss: ON/OFF
+        (['INSTRUCCIONES (S/N)?'], 'start', [('Y/N', 'N'), ('Y/N', 'S')]),
+        (['NOCHMAL SPIELEN (J/N)'], 'start', [('Y/N', 'J'), ('Y/N', 'N')]),
+        (['ANOTHER GAME? YES/NO'], 'start', [('Y/N', 'Y'), ('Y/N', 'N')]),
+        (['QUIERES MUSICA SI/NO'], 'start', [('Y/N', 'N'), ('Y/N', 'S')]),
+        (['MUSIC ON/OFF'], 'start', []),
+        # start words in other languages; near miss: a word that only begins like one
+        (['A. VER INDICES', 'B. COMENZAR'], 'start', [('B COMENZAR', 'B')]),
+        (['1 = SPIELFELDEDITOR', '2 = SPIELBEGINN', '3 = INFORMATION'], 'start', [('2 SPIELBEGINN', '2')]),
+        (['1 SPIELFELDEDITOR'], 'start', []),
+        # a tape action: no key (stop); near misses: a part-select menu and a side index stay menus
+        (['REWIND TO START OF SIDE TWO', 'STOP TAPE. PRESS ENTER'], 'stop', 'tape action wanted'),
+        (['SET TAPE AT START OF SIDE 2', 'ANY KEY'], 'start', []),
+        (['DA LA VUELTA A LA CINTA'], 'stop', 'tape action wanted'),
+        (['SELECT THE PART', '1:PART ONE', '2:PART TWO', '3:PART THREE'], 'stop', None),
+        (['SIDE 1 SIDE 2', '1 RAIDERS', '2 PATROL'], 'stop', None),
+        # typed input: no key, said; near miss: a key asked for on the same screen
+        (['WHAT NOW?'], 'stop', 'program is waiting for typed input'),
+        (['>'], 'stop', 'program is waiting for typed input'),
+        (['PRESS Z TO START.', 'WHAT NOW?'], 'start', [('Z START', 'Z')]),
+        # a BASIC report is noted; near miss: a score line
+        (['0 OK, 0:1'], 'notes', ['BASIC report/listing on screen']),
+        (['LEVEL 0 : 1'], 'notes', []),
     ]
+    if prompts(['PRESS FIRE TO START'], 'keyboard').start != [('FIRE START', '0'), ('FIRE START', 'SPACE'),
+                                                               ('FIRE START', 'M')]:
+        bad.append('FIRE with keyboard input: %s' % prompts(['PRESS FIRE TO START'], 'keyboard').start)
+    sc = [(50, 'SPACE'), (50, 'ENTER'), (60, '5'), (50, '1')]
+    if blind_sort(sc, False) != sorted(sc, reverse=True) or [k for _, k in blind_sort(sc, True)] != [
+            '5', 'ENTER', 'SPACE', '1']:
+        bad.append('blind tie-break: %s / %s' % (blind_sort(sc, False), blind_sort(sc, True)))
     for text, what, want in cases:
         got = getattr(prompts(text), what)
         if got != want:
@@ -745,6 +898,14 @@ def selfcheck():
         plain_record(z0, os.path.join(t, 'b.rzx'), frames=200, budget=200, log=None)
         if open(os.path.join(t, 'a.rzx'), 'rb').read() != open(os.path.join(t, 'b.rzx'), 'rb').read():
             bad.append('no screen text: the recording differs from recorder.record\'s')
+        scr = bytearray(mem[:6912])
+        _put(scr, 10, 2, 'STOP THE TAPE THEN PRESS 8', machine_rom)
+        mem[:6912] = list(scr)
+        z2 = os.path.join(t, 'tape.z80')
+        write_snapshot(z2, mem, ('pc=32768', 'sp=65000'), (), '48K')
+        rep = record(z2, os.path.join(t, 'tape.rzx'), frames=200, budget=200, log=None)
+        if rep.get('start') != 'none detected' or rep.get('screen_wants') != 'tape action wanted':
+            bad.append('recorder on a tape action: start %r, wants %r' % (rep.get('start'), rep.get('screen_wants')))
         # the command line on made-up headers: Pentagon / +3 / cut short / a refusal -> one line, exit 1, no traceback
         from .machine import Refused
 

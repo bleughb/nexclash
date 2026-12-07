@@ -12,8 +12,9 @@ Progress is code: the RAM addresses (>= 0x4000) the CPU executes. The attribute 
 - attract   the same snapshot run with no input for as many frames: the recording's code and rooms beyond that run
             are the ones that need input (demo rooms are not counted as play).
 - stuck     when no state was kept in the second half of the budget, OUT.stuck.txt (screen text, start keys and
-            inputs tried) with .stuck.scr and .stuck.png beside the recording: a person or a later tool can give
-            --start / --script. No network or model is used.
+            inputs tried, and a tape action, typed input or BASIC report the screens asked for) with .stuck.scr
+            and .stuck.png beside the recording: a person or a later tool can give --start / --script. No network
+            or model is used.
 - --attract N  records N frames with no input (labelled attract); --seeds 1,2,3 searches with each seed and keeps the
             recordings that add RAM code (OUT.rzx, OUT-seed2.rzx, ...: for `nexclash.py rzx merge`).
 - pokes     --poke [BANK:]ADDR,VALUE[,ORIGINAL] / --pokes FILE change the START state only (caller data; an
@@ -28,7 +29,7 @@ import re
 import numpy as np
 from .machine import Machine, parse_inputs
 from .recorder import Recorder, parse_script, PLAY_ATTRS
-from .screentext import PromptRecorder, read as read_text, ROM_FONT, CHARS
+from .screentext import PromptRecorder, prompts, read as read_text, ROM_FONT, CHARS
 
 RAMLO = 0x4000
 MIN_NEW = 10                    # new RAM code addresses that make a kept state
@@ -237,6 +238,13 @@ class SearchRecorder(PromptRecorder):
                  'start keys: %s' % r.get('start'), 'start prompts: %s' % r.get('prompts', '-'),
                  'inputs: %s' % r.get('inputs'), 'screen text at the best state (frame %d):' % best.frames]
         lines += ['  ' + t for t in (rd.lines if rd else [])] or ['  (none read)']
+        wants = list(self.wants)               # tape action, typed input, a BASIC report: no start key gives these
+        p = prompts(rd.lines, self.inputs) if rd else None
+        for w in ([p.stop] if p and p.stop else []) + (p.notes if p else []):
+            if w not in wants:
+                wants.append(w)
+        if wants:
+            lines.append('the screen asks for what no start key gives: %s' % '; '.join(wants))
         lines += ['screen: %s.stuck.scr / .png' % os.path.basename(stem),
                   'give the keys that get further with --start "KEY 5, wait 50, ..." or --script FILE']
         open(stem + '.stuck.txt', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
