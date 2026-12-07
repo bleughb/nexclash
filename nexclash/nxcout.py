@@ -179,8 +179,8 @@ def _verified():
 
 
 def _records():
-    from nexclash import records
-    return records.all_records()
+    from nexclash import recstore
+    return recstore.all_records()
 
 
 def title(a, z80, h):
@@ -784,8 +784,8 @@ def chuckie_check(z80, work, nexclash_py, python):
     res = [('nxc: `patch` Chuckie Egg writes the NXC/NXCR pair and keeps only the plain chuckie_egg.nex (not in the .nxc)',
             left == [name + '.nex', name + '.nxc', name + '.nxcr'], left)]
     ls = subprocess.run([python, os.path.join(ROOT, 'nexclash', 'nxc.py'), pa], capture_output=True, text=True).stdout
-    from nexclash import records
-    rec_md5 = records.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here
+    from nexclash import recstore
+    rec_md5 = recstore.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here
     want = ['accepts %s, z80, 19515 bytes' % os.path.basename(z80), 'version=1.0', 'patch_by=selftest',
             'credit=Built with NexClash by Dean Woodyatt (Bleugh.biz, bleughb/nexclash, GPL-3.0-or-later)',
             'replay=RZX IDENTICAL, unit PASS (NexClash record chuckie_egg', 'nex_md5=' + rec_md5]
@@ -828,10 +828,10 @@ def multi_check(src, work, nexclash_py, python, stage):
     with Enhanced) packages every variant, keeps the outputs the .nxc does not hold, and each variant read back from
     the .nxc is its record's MD5. stage = selftest.stage. -> [(name, ok, info)], or [('SKIP', why)] per record whose
     reference files are missing."""
-    from nexclash import nxc, records
+    from nexclash import nxc, recstore
     res = []
     for game, rw, want, keep in MULTI:
-        rec = records.load(game)
+        rec = recstore.load(game)
         d, why = stage(rec, src, os.path.join(work, 'multi'))
         x = next((r for r in rec.get('rework', []) if r['name'] == rw), None) if rw else None
         if d is None or (x or {}).get('_missing'):
@@ -885,8 +885,8 @@ def proof_check(src, work, nexclash_py, python, stage):
     -> [(name, ok, info)] or [('SKIP', why)]."""
     from unittest import mock
     from types import SimpleNamespace
-    from nexclash import nxc, records, runchecks
-    rec = records.load('nightshade')
+    from nexclash import nxc, recstore, runchecks
+    rec = recstore.load('nightshade')
     d, why = stage(rec, src, os.path.join(work, 'proof'))
     if d is None:
         return [('SKIP', 'nxc PRF1 status regressions: %s' % why)]
@@ -925,7 +925,7 @@ def proof_check(src, work, nexclash_py, python, stage):
             open(os.path.join(o, name + '_report.txt'), 'w').write('\n'.join(rep) + '\n')
             a = SimpleNamespace(z80=z80, out=o, nex=False, no_nxc=False)
             with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
-                    sys.modules[__name__], '_records', side_effect=lambda: [] if not rec_on else records.all_records()):
+                    sys.modules[__name__], '_records', side_effect=lambda: [] if not rec_on else recstore.all_records()):
                 dst = package(a)
             p = _prf1(open(dst, 'rb').read()) if dst else {}
             same = bool(dst) and hashlib.md5(nxc.apply(open(dst, 'rb').read(), game=open(z80, 'rb').read())).hexdigest() \

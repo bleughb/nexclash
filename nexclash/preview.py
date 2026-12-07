@@ -16,11 +16,9 @@ Game-independent; extend freely (keep existing report lines; add new ones) and r
 """
 import collections
 from .simrun import run
+from .ulaimg import PAL, GROUP_COL, screen_img as _screen_img      # shared with an engine's own frame preview: not a dependency on this file
 
 CALLOPS = {0xCD, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC}
-PAL = [(0, 0, 0), (0, 0, 192), (192, 0, 0), (192, 0, 192), (0, 192, 0), (0, 192, 192), (192, 192, 0), (192, 192, 192)]
-GROUP_COL = [(255, 0, 0), (0, 255, 0), (0, 128, 255), (255, 0, 255), (255, 160, 0), (0, 255, 255), (255, 255, 0),
-             (160, 80, 255), (255, 128, 128), (128, 255, 128), (128, 128, 255), (200, 200, 0)]
 
 
 def screen_xy(a):
@@ -92,27 +90,6 @@ class Preview:
                 a, st, ln = self.buffer
                 buf = bytes(m[a + i] for i in range(st * ln))
             self.shots.append((n, bytes(m[0x4000 + i] for i in range(6912)), buf, dict(self.drawn)))
-
-
-def _screen_img(scr, drawn):
-    from PIL import Image
-    im = Image.new('RGB', (256, 192))
-    px = im.load()
-    for y in range(192):
-        base = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2)
-        for cx in range(32):
-            v, at = scr[base + cx], scr[0x1800 + (y >> 3) * 32 + cx]
-            ink, paper = PAL[at & 7], PAL[(at >> 3) & 7]
-            g = drawn.get(0x4000 + base + cx)
-            for i in range(8):
-                on = v & (0x80 >> i)
-                if g is None:
-                    c = ink if on else paper
-                else:
-                    gc = GROUP_COL[g % len(GROUP_COL)]
-                    c = gc if on else tuple(k // 4 for k in gc)
-                px[cx * 8 + i, y] = c
-    return im
 
 
 def _buffer_img(buf, buffer, drawn):

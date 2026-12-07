@@ -708,12 +708,8 @@ def verification_selfcheck():
     A checker exception, an early partial replay, no coverage, a ROM select not modelled, recordings given but no check
     run -> INCOMPLETE (no stamp; PRF1 checks=INCOMPLETE, except the last, which only selftest knows); a fault -> FAIL; the record pin (waived) and a last-frame
     truncation -> complete. -> failures"""
-    import importlib.util
     from unittest import mock
-    from nexclash import nextboot, nxcout
-    spec = importlib.util.spec_from_file_location('nexclash_cli_selfcheck', NEXCLASH)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
+    from nexclash import buildcore as cli, nextboot, nxcout
     bad = []
     rep0 = ['Verify    : synthetic.rzx 100 frames -> IDENTICAL', 'Result    : PASSED']
 
@@ -863,6 +859,53 @@ def tape_stage_check():
     return bad
 
 
+def dependency_rule_check():
+    """The dependency rule of records.py: no record depends on the launcher or on a development-only module (a change
+    to record / survey / scan / ... code never makes a game due); the build core and the engine table are dependencies
+    of every record; the launcher is a table and a loop (imports argparse / os / sys, defines main only), its command
+    table matches the two command modules in the order --help lists; a development import planted in a game module
+    is caught. -> failures"""
+    import ast
+    from nexclash import records as R, buildcore, devcli
+    bad = list(R.dependency_problems())
+    src = open(os.path.join(HERE, 'nexclash.py'), encoding='utf-8').read()
+    tree = ast.parse(src)
+    top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+    if [n.name for n in top] != ['main']:
+        bad.append('launcher: defines %s (the build and verify code lives in buildcore.py)' % [n.name for n in top])
+    mods = {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names}
+    mods |= {n.module for n in tree.body if isinstance(n, ast.ImportFrom)}
+    if mods - {'argparse', 'os', 'sys', 'skoolkit'}:
+        bad.append('launcher: module-level imports %s' % sorted(mods))
+    ns = {}
+    exec(compile(ast.Module([n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id in ('ORDER', 'DEV')], []), 'launcher', 'exec'), ns)
+    if sorted(ns['ORDER']) != sorted(buildcore.COMMANDS + devcli.COMMANDS) or             sorted(ns['DEV']) != sorted(devcli.COMMANDS) or len(set(ns['ORDER'])) != len(ns['ORDER']):
+        bad.append('launcher: ORDER / DEV differ from the command modules')
+    if set(buildcore.COMMANDS) & set(devcli.COMMANDS):
+        bad.append('a command is in both command modules')
+    # a planted fault: a game module importing a development module is reported
+    rec = R.load('chuckie_egg')
+    path = os.path.join(R.PKG, rec['modules'][0] + '.py')
+    old = R._IMPORTS.get(path)
+    try:
+        R._IMPORTS[path] = (R._module_imports(path) | {'search'}, False)
+        got = R.dependency_problems([rec])
+        if not any('development-only search' in g for g in got):
+            bad.append('a development module imported by a game module was not reported: %s' % got)
+    finally:
+        R._IMPORTS.pop(path, None)
+        if old is not None:
+            R._IMPORTS[path] = old
+    # a record that gained the launcher as a file dependency is reported; a clean one is not
+    r2 = json.loads(json.dumps(rec))
+    r2['shared_data'] = list(r2.get('shared_data', [])) + ['nexclash.py']
+    if not any('launcher' in g for g in R.dependency_problems([r2])):
+        bad.append('a launcher dependency was not reported')
+    if R.dependency_problems([rec]):
+        bad.append('a clean record reported: %s' % R.dependency_problems([rec]))
+    return bad
+
+
 def record_dispatch_check():
     """`nexclash.py record` goes to nexclash.search unless --classic (then the first recorder, as before); stubs, no
     game data. -> failures"""
@@ -871,11 +914,12 @@ def record_dispatch_check():
     spec = importlib.util.spec_from_file_location('nexclash_cli', os.path.join(HERE, 'nexclash.py'))
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
+    from nexclash import devcli
     seen, bad = [], []
-    saved = (search.main, cli.do_record, sys.argv, screentext.run_cli, search._main)
+    saved = (search.main, devcli.do_record, sys.argv, screentext.run_cli, search._main)
     try:
         search.main = lambda argv=None, prog=None: seen.append(('search', list(argv), prog))
-        cli.do_record = lambda a, z80, out: seen.append(('classic', z80, out, a.seed, a.classic)) or 'rec'
+        devcli.do_record = lambda a, z80, out: seen.append(('classic', z80, out, a.seed, a.classic)) or 'rec'
         for argv in (['record', 'g.z80', '-o', 'x.rzx', '--poke', '0x8000,1', '--seeds', '1,2'],
                      ['record', 'g.z80'], ['record', '--classic', 'g.z80', '-o', 'y.rzx', '--seed', '3']):
             sys.argv = ['nexclash.py'] + argv
@@ -899,7 +943,7 @@ def record_dispatch_check():
         if out.returncode or '--no-record' not in out.stdout or '--poke' in out.stdout:
             bad.append('auto -h changed')
     finally:
-        search.main, cli.do_record, sys.argv, screentext.run_cli, search._main = saved
+        search.main, devcli.do_record, sys.argv, screentext.run_cli, search._main = saved
     return bad
 
 
@@ -1125,6 +1169,12 @@ def tools_check(src):
           'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
               'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
     cbad += len(tsb)
+    depbad = dependency_rule_check()
+    print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
+          '(records.DEV_ONLY), the build core buildcore.py and the engine table are dependencies of every record, the '
+          'launcher holds only its command table, a planted development import is reported%s' % (
+              'OK' if not depbad else 'FAIL', '' if not depbad else ' (%s)' % str(depbad)[:300]))
+    cbad += len(depbad)
     dbad = record_dispatch_check()
     print('%-4s tools: nexclash.py record - the search recorder by default (its options, tool line starting '
           '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (

@@ -1045,7 +1045,7 @@ def _rw():
 
 def preview_pair(get,world,frame):
     from PIL import Image,ImageDraw
-    from .preview import _screen_img
+    from .ulaimg import screen_img as _screen_img
     from .coloursheet import palette_rgb
     raw=bytes(get(a) for a in range(0x4000,0x5B00))
     clean=bytearray(raw)

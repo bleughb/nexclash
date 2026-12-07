@@ -1303,8 +1303,8 @@ def unpack_writes(data, lo, hi, rom=None):
 
 def rom_known():
     """The record's rom_paths_known as nextboot.rom_paths takes them: [(image, lo, hi, why)]."""
-    from . import records
-    rec = next(r for r in records.all_records() if r['name'] == 'turrican_2')
+    from . import recstore
+    rec = next(r for r in recstore.all_records() if r['name'] == 'turrican_2')
     return [(k['image'], int(k['from'], 16), int(k['to'], 16), k['why']) for k in rec.get('rom_paths_known', [])]
 
 

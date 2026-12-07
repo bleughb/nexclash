@@ -78,9 +78,21 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RECORDS = os.path.join(ROOT, 'docs', 'records')
+from .recstore import RECORDS, load, all_records, rom_identity       # reading: build modules import recstore, not this file
 PKG = os.path.join(ROOT, 'nexclash')
-ALWAYS = ['nexclash.py', 'nexclash/engines.py']            # dispatch: every build goes through them
+# Every build and verification goes through the build core (the command code of auto / verify / convert ...: nexclash/
+# buildcore.py) and the engine table. nexclash.py is only the launcher (a command table and a loop, no build or verify
+# code) and is NOT a dependency: a change to a development-only command never makes a game due.
+ALWAYS = ['nexclash/buildcore.py', 'nexclash/engines.py']
+# The shared modules the build core itself runs for every game, whatever its engine: finish_outputs (z80tonex automap_off,
+# nextboot automap_check / nexload_check), the ROM path check and check status (nextboot, runchecks), the record pin
+# (recstore). Their import closure is part of every record's dependencies, besides the closure of its own `modules`.
+CORE_MODULES = ('z80tonex', 'nextboot', 'runchecks', 'recstore')
+# Development-only modules: they analyse or record, and never make or judge a .nex. No record's closure may hold one
+# (selftest --tools: dependency_rule_check); a build or verify module that needs a piece of one moves it to a shared
+# module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
+DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
+            'isrinfo', 'drawcost', 'tape2snap', 'records')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
@@ -98,7 +110,7 @@ CANARIES = {
     'dizzy6': 'the module that owns _rw_simulator (118 games import it), verified as its own game (2 min)',
     'gunfright': 'DMA checks on a snapshot build (3 min)',
     'gauntlet_tape': 'tape sets (tapeset) on a second engine (5 min)',
-    'fantasy_world_dizzy': "the generic TID path of nexclash.py + verify.py: the one a user's own game takes (8 min)",
+    'fantasy_world_dizzy': "the generic TID path of buildcore.py + verify.py: the one a user's own game takes (8 min)",
     'road_runner': 'a 128K tape game (8 min)',
 }
 # Rule 2c. Declared verifier faults: a verification that PASSED with a faulty verifier proves nothing, and the game's
@@ -111,17 +123,9 @@ VERIFIER_FAULTS = []
 
 # ------------------------------------------------------------------------------------ records
 
-def load(name):
-    return json.load(open(os.path.join(RECORDS, name + '.json'), encoding='utf-8'))
-
-
 def save(rec):
     with open(os.path.join(RECORDS, rec['name'] + '.json'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
-
-
-def all_records():
-    return [json.load(open(p, encoding='utf-8')) for p in sorted(glob.glob(os.path.join(RECORDS, '*.json')))]
 
 
 # ------------------------------------------------------------------------------- dependencies
@@ -185,10 +189,34 @@ def closure(modules):
 def deps(rec):
     """Repository-relative paths the game's build and verification read (sorted), plus the
     pseudo-entries 'skoolkit' (its version) and, for a build whose modules import PIL, 'pillow'."""
-    mods = closure(rec['modules'])
+    mods = closure(list(rec['modules']) + list(CORE_MODULES))
     files = set(ALWAYS) | {'nexclash/%s.py' % m for m in mods} | set(rec.get('data', [])) \
         | set(rec.get('shared_data', []))
     return sorted(files) + ['skoolkit'] + (['pillow'] if uses_pillow(mods) else [])
+
+
+def dependency_problems(recs=None):
+    """The dependency rule (selftest --tools): a record's dependencies are the build core, the engine table and the
+    closure of its modules, never the launcher or a development-only module (DEV_ONLY: a change there would make
+    games due that it cannot affect). Also the build core's own import closure. -> problems (empty = rule holds)"""
+    out = []
+    dev = {'nexclash/%s.py' % m: m for m in DEV_ONLY}
+    for r in recs if recs is not None else all_records():
+        have = set(deps(r))
+        out += ['%s: %s is not a dependency' % (r['name'], f) for f in ALWAYS if f not in have]
+        if 'nexclash.py' in have:
+            out.append('%s: the launcher nexclash.py is a dependency' % r['name'])
+        out += ['%s: development-only %s is a dependency (imported by %s)' % (r['name'], dev[f], _importers(r, dev[f]))
+                for f in sorted(have & set(dev))]
+    for m in sorted(closure([a[len('nexclash/'):-3] for a in ALWAYS] + list(CORE_MODULES)) & set(DEV_ONLY)):
+        out.append('the build core imports development-only %s' % m)
+    return out
+
+
+def _importers(rec, target):
+    """The modules of the record's closure that import `target`, for the message."""
+    return ', '.join(sorted(m for m in closure(list(rec['modules']) + list(CORE_MODULES))
+                            if target in _module_imports(os.path.join(PKG, m + '.py')))) or '?'
 
 
 def own(rec):
@@ -272,12 +300,6 @@ def proof_digest(rec):
 def _digest(rec, fields):
     d = {k: _semantic(rec[k]) for k in fields if k in rec}
     return hashlib.sha256(json.dumps(d, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:16]
-
-
-def rom_identity():
-    """MD5 (16 hex) of the system ROM a verification models now ($NEXCLASH_NEXT_ROM), None without one."""
-    p = os.environ.get('NEXCLASH_NEXT_ROM')
-    return hashlib.md5(open(p, 'rb').read()).hexdigest()[:16] if p and os.path.isfile(p) else None
 
 
 def state(rec):

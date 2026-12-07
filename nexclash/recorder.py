@@ -65,19 +65,25 @@ class Recorder:
         self.m.cov = self.cov
         return c
 
+    def start_scores(self, base):
+        """One start round from the saved state `base`: each fixed start key held 5 frames, scored by the new code it
+        runs against 150 idle frames -> [(new addresses, key)] in candidate order."""
+        idle = self._cov_after(base, [], 150)
+        scores = []
+        for k in START_CANDIDATES:
+            if self.inputs == 'keyboard' and k.startswith('K:'):
+                continue
+            if self.inputs == 'kempston' and not k.startswith('K:'):
+                continue
+            c = self._cov_after(base, [(parse_inputs(k), 5), (frozenset(), 2)], 150)
+            scores.append((len(c - idle), k))
+        return scores
+
     def auto_start(self, rounds=3):
         chosen = []
         for _ in range(rounds):
             base = self.m.save()
-            idle = self._cov_after(base, [], 150)
-            scores = []
-            for k in START_CANDIDATES:
-                if self.inputs == 'keyboard' and k.startswith('K:'):
-                    continue
-                if self.inputs == 'kempston' and not k.startswith('K:'):
-                    continue
-                c = self._cov_after(base, [(parse_inputs(k), 5), (frozenset(), 2)], 150)
-                scores.append((len(c - idle), k))
+            scores = self.start_scores(base)
             scores.sort(reverse=True)
             self.m.load(base)
             if not scores or scores[0][0] < 40:
@@ -93,11 +99,21 @@ class Recorder:
         movement (screen changes, no attribute change), action (a few attribute cells,
         e.g. an inventory box) and menu (large attribute change: map, pause, other
         screens). Inputs with an identical effect are merged (Z / 6 / Sinclair keys)."""
+        res, _ = self.probe_inputs(list(KEYPOS) + list(KEMPSTON))
+        self.atoms = [k for d, k, c in res if c == 0][:keep]
+        self.actions = [k for d, k, c in res if 0 < c <= 58][:3]
+        self.menus = [k for d, k, c in res if c > 58][:3]
+        return self.report_inputs()
+
+    def probe_inputs(self, order, hinted=()):
+        """Hold each input of `order` for 40 frames from the same state; keep those whose effect on RAM differs from the
+        others' -> ([(bytes changed, key, attribute cells changed)] largest first, the `hinted` keys that moved things
+        without a big attribute change)."""
         g = self.m.save()
         self.run(40)
         idle_ram, idle_attr = self._ram(), self._attrs()
-        seen, res = {}, []
-        for k in list(KEYPOS) + list(KEMPSTON):
+        seen, res, ok = {}, [], []
+        for k in order:
             if self.inputs == 'keyboard' and k in KEMPSTON:
                 continue
             if self.inputs == 'kempston' and k in KEYPOS:
@@ -111,17 +127,55 @@ class Recorder:
             seen[ram] = k
             c = sum(1 for a, b in zip(self._attrs(), idle_attr) if a != b)
             res.append((d, k, c))
+            if k in hinted and c <= 58:
+                ok.append(k)
         self.m.load(g)
         res.sort(reverse=True)
-        self.atoms = [k for d, k, c in res if c == 0][:keep]
-        self.actions = [k for d, k, c in res if 0 < c <= 58][:3]
-        self.menus = [k for d, k, c in res if c > 58][:3]
+        return res, ok
+
+    def report_inputs(self):
+        """After atoms / actions / menus are chosen: the report line (no movement input: the actions take its place)."""
         if not self.atoms:
             self.atoms, self.actions = self.actions, []
         self.report['inputs'] = ' '.join(self.atoms) if self.atoms else 'none responded'
         if self.actions or self.menus:
             self.report['inputs'] += ' (actions: %s; menus: %s)' % (' '.join(self.actions) or '-', ' '.join(self.menus) or '-')
         return self.atoms
+
+    def lead_in(self):
+        """The first 20 frames of the recording, run from the snapshot as it is (coverage on from here)."""
+        self.m.cov = self.cov
+        self.run(20, frozenset(), self.first)
+
+    def start_game(self, start=None):
+        """lead_in, then the start keys: `start` (a script, steps as parse_script) or the ones auto_start finds, then
+        50 quiet frames."""
+        self.lead_in()
+        if start:
+            self.play(parse_script(start))
+            self.report['start'] = start
+        else:
+            self.auto_start()
+        self.run(50, frozenset(), self.first)
+
+    def choose_inputs(self, keys=None):
+        """The inputs to explore with: `keys` as given, or learned from the game."""
+        if keys:
+            self.atoms = [k for k in keys]
+            self.report['inputs'] = ' '.join(self.atoms) + ' (given)'
+        else:
+            self.learn_inputs()
+
+    def before_write(self):
+        """Hook: report entries a recorder subclass adds once the recording is chosen, before it is written."""
+
+    def write(self, out_rzx, segs):
+        """Write the recording and report where and how long."""
+        from .rzx import write_rzx
+        self.before_write()
+        write_rzx(out_rzx, segs)
+        self.report['rzx'] = out_rzx
+        self.report['frames'] = sum(len(f) for _, f in segs)
 
     def _view(self, lo, hi, kind='view'):
         f = getattr(self.m, kind, None) or getattr(self.m, 'view', None)
@@ -203,30 +257,19 @@ class Recorder:
 
 
 def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, budget=20000, seed=1, keys=None,
-           log=print, room_threshold=0.25):
-    from .rzx import write_rzx
-    r = Recorder(z80, seed, inputs, log, room_threshold)
-    r.m.cov = r.cov
-    r.run(20, frozenset(), r.first)
+           log=print, room_threshold=0.25, recorder_cls=None):
+    """One explored recording -> report dict. recorder_cls: a Recorder subclass (default Recorder; the screen-text
+    recorder of nexclash/screentext.py)."""
+    r = (recorder_cls or Recorder)(z80, seed, inputs, log, room_threshold)
     if script:
+        r.lead_in()
         r.play(parse_script(script))
         r.report['start'] = 'script'
         segs = [(r.first_z80, r.first)]
         r.report['inputs'] = 'script'
     else:
-        if start:
-            r.play(parse_script(start))
-            r.report['start'] = start
-        else:
-            r.auto_start()
-        r.run(50, frozenset(), r.first)
-        if keys:
-            r.atoms = [k for k in keys]
-            r.report['inputs'] = ' '.join(r.atoms) + ' (given)'
-        else:
-            r.learn_inputs()
+        r.start_game(start)
+        r.choose_inputs(keys)
         segs = [(r.first_z80, r.first)] + r.explore(budget, frames)
-    write_rzx(out_rzx, segs)
-    r.report['rzx'] = out_rzx
-    r.report['frames'] = sum(len(f) for _, f in segs)
+    r.write(out_rzx, segs)
     return r.report

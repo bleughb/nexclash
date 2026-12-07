@@ -66,7 +66,7 @@ def archive(path, files=None, originals=None, legacy=False, corrupt=False, extra
 class FailureChecks(unittest.TestCase):
     def test_engine_refusal_retires_previous_publication_report(self):
         from nexclash import userflow
-        entry = load('nexclash.py')
+        entry = load('nexclash/buildcore.py')
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             report = root/'game_report.txt'
@@ -104,7 +104,7 @@ runpy.run_path(entry, run_name='__main__')
                         self.assertEqual('PACKAGED' in result.stdout, success and command == 'auto')
 
     def test_finish_and_engine_failure_are_not_overridden(self):
-        entry = load('nexclash.py')
+        entry = load('nexclash/buildcore.py')
         with tempfile.TemporaryDirectory() as d, patch.object(entry, '_rom_paths'), redirect_stdout(io.StringIO()):
             for report, checks, wanted in [(['Result : PASSED'], [], True), (['Boot : MISMATCH'], [], False),
                     (['Result : FAILED'], [], False), ([], [{'check': 'test', 'status': 'fail', 'why': '', 'required': True}], False)]:
@@ -299,7 +299,7 @@ runpy.run_path(entry, run_name='__main__')
                     zt.convert(str(z80), str(out), quiet=True, patch=self._patch(**lost))
 
     def test_evidence_file_is_rewritten_only_when_something_is_learned(self):
-        entry = load('nexclash.py')
+        entry = load('nexclash/buildcore.py')
         with tempfile.TemporaryDirectory() as d:
             evidence = Path(d)/'evidence.json'
             text = '{"fp": {"game": "G", "stack_low_water": 40000, "source": "first"}}'   # not json.dump's layout
