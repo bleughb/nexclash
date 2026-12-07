@@ -205,14 +205,14 @@ def check_friction(rel, t, cs, ps, ctx, required):
             seen.add(m.group(1))
             tags = TAG.findall(m.group(2)[:400])
             if not tags:
-                bad.append('%s: friction %s: no disposition tag' % (rel, m.group(1)))
+                bad.append('%s: friction %s: no disposition tag (want "- %s: [none: why]", or card / doc / tool / local ...)' % (rel, m.group(1), m.group(1)))
             for kind, arg in tags:
                 p = _check_tag(kind, arg, t, cs, ps, ctx)
                 if p:
                     bad.append('%s: friction %s: %s' % (rel, m.group(1), p))
         for k in FRICTION_KEYS:
             if k not in seen:
-                bad.append('%s: "## Friction" has no "%s:" line' % (rel, k))
+                bad.append('%s: "## Friction" has no "- %s: [tag: reason]" line' % (rel, k))
     if required:
         for i, item in enumerate(_section(t, 'Lessons') or [], 1):
             if item.startswith('[local') and SHARED.search(item):
@@ -298,6 +298,54 @@ def probe_registry():
     return reg, funcs, runs
 
 
+def notes_problems(rel, t, lessons, stray, required, cs, ps, ctx, lesson_ids):
+    """The format rules of one game's notes (docs/LEARNING.md): lessons with tags, Friction, Lesson use, Technique use.
+    required: the file counts as changed (Friction and Lesson use must be there). -> problems."""
+    bad = []
+    for line in stray:
+        bad.append('%s: "## Lessons": not a "- " bullet (or an indented continuation): %s' % (rel, line[:70]))
+    if not lessons:
+        bad.append('%s: "## Lessons" is empty (nothing new: "- [none: <why>]")' % rel)
+    for i, item in enumerate(lessons, 1):
+        tags = TAG.findall(item[:400])
+        if not tags or not item.startswith('['):
+            bad.append('%s: lesson %d has no disposition tag at its start: %s' % (rel, i, item[:70]))
+            continue
+        for kind, arg in tags:
+            p = _check_tag(kind, arg, t, cs, ps, ctx)
+            if p:
+                bad.append('%s: lesson %d: %s' % (rel, i, p))
+    bad += check_friction(rel, t, cs, ps, ctx, required)
+    bad += check_lesson_use(rel, t, required, lesson_ids)
+    ustray = []
+    use = _section(t, 'Technique use', ustray)
+    for line in ustray:
+        bad.append('%s: "## Technique use": not a "- " bullet: %s' % (rel, line[:70]))
+    if use is None:
+        bad.append('%s: "## Lessons" needs "## Technique use" (docs/LEARNING.md 5)' % rel)
+    else:
+        for item in use:
+            m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
+            if not m:
+                bad.append('%s: technique use line "%s" (want "<card id | probe>: used | helped | '
+                           'no help: why | corrected: what")' % (rel, item[:60]))
+            elif m.group(1) not in cs and os.path.basename(m.group(1)) not in ps:
+                bad.append('%s: technique use names no card or probe: %s' % (rel, m.group(1)))
+    return bad
+
+
+def notes_check(rel, t, ctx=None):
+    """One game's notes as stage_close --dry-run checks them (the rules of a changed record game; no git, no writes,
+    no other file read): the format problems of text t, each with the expected form. -> problems."""
+    ctx = ctx or _ctx()
+    stray = []
+    lessons = _section(t, 'Lessons', stray)
+    if lessons is None:
+        return ['%s: no "## Lessons" section (docs/LEARNING.md 2; nothing new: "- [none: <why>]")' % rel]
+    ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
+    return notes_problems(rel, t, lessons, stray, True, cards(), probes(), ctx, ids)
+
+
 def check(ctx=None):
     """-> list of problems (strings)."""
     ctx = ctx or _ctx()
@@ -343,10 +391,7 @@ def check(ctx=None):
             continue
         if re.search(r'^## Lesson candidates', t, re.M):
             bad.append('%s: both "## Lessons" and "## Lesson candidates"' % rel)
-        for line in stray:
-            bad.append('%s: "## Lessons": not a "- " bullet (or an indented continuation): %s' % (rel, line[:70]))
-        if not lessons:
-            bad.append('%s: "## Lessons" is empty (nothing new: "- [none: <why>]")' % rel)
+        bad += notes_problems(rel, t, lessons, stray, revisited, cs, ps, ctx, lesson_ids)
         if revisited and base:
             old = set(_section(_at_base(base, rel), 'Lessons') or [])
             import knowledge
@@ -361,31 +406,6 @@ def check(ctx=None):
             if not [x for x in lessons if x not in old]:
                 bad.append('%s: changed since %s but no lesson added or changed (nothing new: add '
                            '"- [none: <why>]", docs/LEARNING.md 2)' % (rel, base[:7]))
-        for i, item in enumerate(lessons, 1):
-            tags = TAG.findall(item[:400])
-            if not tags or not item.startswith('['):
-                bad.append('%s: lesson %d has no disposition tag at its start: %s' % (rel, i, item[:70]))
-                continue
-            for kind, arg in tags:
-                p = _check_tag(kind, arg, t, cs, ps, ctx)
-                if p:
-                    bad.append('%s: lesson %d: %s' % (rel, i, p))
-        bad += check_friction(rel, t, cs, ps, ctx, revisited)
-        bad += check_lesson_use(rel, t, revisited, lesson_ids)
-        ustray = []
-        use = _section(t, 'Technique use', ustray)
-        for line in ustray:
-            bad.append('%s: "## Technique use": not a "- " bullet: %s' % (rel, line[:70]))
-        if use is None:
-            bad.append('%s: "## Lessons" needs "## Technique use" (docs/LEARNING.md 5)' % rel)
-        else:
-            for item in use:
-                m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
-                if not m:
-                    bad.append('%s: technique use line "%s" (want "<card id | probe>: used | helped | '
-                               'no help: why | corrected: what")' % (rel, item[:60]))
-                elif m.group(1) not in cs and os.path.basename(m.group(1)) not in ps:
-                    bad.append('%s: technique use names no card or probe: %s' % (rel, m.group(1)))
     for cid, (meta, heads, text) in cs.items():
         if meta.get('schema', 3) < 4:
             continue                          # migrated when next revised (docs/LEARNING.md 4)

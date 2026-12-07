@@ -1,12 +1,15 @@
 """Close a stage in one command (CLAUDE.md "End of every stage"): the Stage log line, then the checks.
 
     python tools/stage_close.py GAME --stage 2 --note "engine + quick verify" [--hours 1.5] [--calls 120]
-                                [--rounds 1] [--retries N --cause CAUSE ...] [--survey DIR] [--usage TEXT | --no-usage] [--dry-run]
+                                [--rounds 1] [--retries N --cause CAUSE ...] [--survey DIR] [--usage TEXT | --no-usage]
+    python tools/stage_close.py --dry-run GAME      the format checks of games/GAME.md alone (template: tools/templates/game_notes.md)
 
 Writes ONE line under "## Stage log" in games/GAME.md (date, stage, note, wall time, tool calls, user rounds,
 token usage), then runs, and prints one result line for each: `python -m nexclash.kb add DIR --game GAME` (with --survey),
 `python -m nexclash.records views`, `python tools/doccheck.py`. Exit 1 when any of them fails; the full output
-of a failing step is printed, a passing one only its last line. It writes nothing else: facts, decisions,
+of a failing step is printed, a passing one only its last line. --dry-run writes and runs nothing else: it prints every format rule
+games/GAME.md breaks (lessons and their tags, Friction, Technique use, Lesson use, size budget) with the expected form, exit 1
+when there is one; no Stage log line, cost data, views or other game's notes. It writes nothing else: facts, decisions,
 lessons and the Next session block stay the session's to write, before this command.
 
 The figures are also stored as data, docs/kb/cost/GAME.json (a sidecar: no record, stamp or dependency changes; a game
@@ -158,6 +161,20 @@ def add_line(text, line):
     return text[:m.end()] + (body + nl if body else '') + line + nl + (nl if nxt else '') + text[end:]
 
 
+def notes_problems(game, text=None):
+    """The format problems of games/GAME.md (text: that notes text instead of the file), each with the expected form."""
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import doccheck
+    import learncheck
+    rel = 'games/%s.md' % game
+    if text is None:
+        text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
+    bad = learncheck.notes_check(rel, text)
+    cap = doccheck.GAME_GRANDFATHERED.get(rel, doccheck.GAME_BUDGET)
+    size = len(text.replace('\r\n', '\n').encode('utf-8'))
+    return bad + (['%s: %d > %d bytes (size budget: consolidate, docs/MAINTAIN.md)' % (rel, size, cap)] if size > cap else [])
+
+
 def selfcheck():
     a = argparse.Namespace(stage='2', note='engine.', hours=1.5, calls=120, rounds=1)
     line = log_line(a, '2026-01-02')
@@ -202,6 +219,14 @@ def selfcheck():
         bad.append('add_cost %r' % d)
     if cost_entry(a, '2026-01-02')['units'] is not None:
         bad.append('cost_entry without usage')
+    tpl = open(os.path.join(ROOT, 'tools', 'templates', 'game_notes.md'), encoding='utf-8').read()
+    if notes_problems('g', tpl):
+        bad.append('notes template fails the format rules: %r' % notes_problems('g', tpl))
+    broken = tpl.replace('- retries: [none:', '- retries: [nope:').replace('## Technique use', '## Technique usage')
+    if len(notes_problems('g', broken)) < 2:
+        bad.append('--dry-run misses a broken retries line / Technique use heading: %r' % notes_problems('g', broken))
+    if not notes_problems('g', '# g\n'):
+        bad.append('--dry-run passes notes without ## Lessons')
     try:
         causes()
     except (OSError, ValueError, KeyError) as x:
@@ -216,8 +241,8 @@ def main(argv):
         return 1 if bad else 0
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('game')
-    ap.add_argument('--stage', required=True)
-    ap.add_argument('--note', required=True, help='what the session did, a few words')
+    ap.add_argument('--stage')
+    ap.add_argument('--note', help='what the session did, a few words')
     ap.add_argument('--hours', type=float)
     ap.add_argument('--calls', type=int)
     ap.add_argument('--rounds', type=int)
@@ -226,8 +251,19 @@ def main(argv):
     ap.add_argument('--survey', help='the survey folder, for the research database')
     ap.add_argument('--usage', help="token usage as another tool reports it (default: this Claude Code session's)")
     ap.add_argument('--no-usage', action='store_true', help='leave usage out')
-    ap.add_argument('--dry-run', action='store_true', help='print the line, write and run nothing')
+    ap.add_argument('--dry-run', action='store_true', help='only check games/GAME.md against the format rules (no --stage / --note needed); write and run nothing else')
     a = ap.parse_args(argv)
+    if a.dry_run:
+        if not os.path.isfile(os.path.join(ROOT, 'games', a.game + '.md')):
+            print('no games/%s.md: copy tools/templates/game_notes.md there first' % a.game)
+            return 1
+        bad = notes_problems(a.game)
+        for b in bad:
+            print('FAIL ' + b)
+        print('stage_close --dry-run %s: %s (nothing written)' % (a.game, 'FAIL' if bad else 'PASS'))
+        return 1 if bad else 0
+    if not (a.stage and a.note):
+        ap.error('--stage and --note are required (except with --dry-run)')
     why = cause_problem(a.retries, a.cause, causes())
     if why:
         print(why)
@@ -244,8 +280,6 @@ def main(argv):
         return 1
     line = log_line(a)
     print(line)
-    if a.dry_run:
-        return 0
     text = open(path, encoding='utf-8', newline='').read()
     open(path, 'w', encoding='utf-8', newline='').write(add_line(text, line))
     cpath = os.path.join(ROOT, COST_DIR, a.game + '.json')

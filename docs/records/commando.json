@@ -83,7 +83,7 @@
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/commando.json": "4350dd5be1e17450",
-   "nexclash.py": "cf25c77604e94bf1",
+   "nexclash.py": "3c556e4b6522accf",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/coloursheet.py": "c30f031b7af47f41",
    "nexclash/commando.py": "955a7882ebcb93ba",
@@ -105,7 +105,7 @@
    "proof": "15addcd6810b6fc1",
    "rom": "sinclair"
   },
-  "date": "2026-12-07"
+  "date": "2026-12-08"
  },
  "verified": {
   "deps": {

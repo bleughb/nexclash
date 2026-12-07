@@ -439,6 +439,12 @@ def _idle_frames(blocks, stop):
     return n
 
 
+def rank_routines(pix, attr):
+    """Routines that wrote screen bytes, most bytes first; equal totals by address (ascending; 'top' / 'ISR' after the
+    addresses), so the order does not depend on set order, which differs between interpreters."""
+    return sorted(set(pix) | set(attr), key=lambda r: (-(pix[r] + attr[r]), not isinstance(r, int), r if isinstance(r, int) else str(r)))
+
+
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True):
     from skoolkit.snapshot import Snapshot, SnapshotError
@@ -597,7 +603,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
 
     # plot routines
     ran = lambda a: _code_ran_near(sc.flags, a, is128)
-    rank = sorted(set(pt.pix) | set(pt.attr), key=lambda r: -(pt.pix[r] + pt.attr[r]))
+    rank = rank_routines(pt.pix, pt.attr)
     rows, gaps, routines = [], 0, []
     mem = pt.sim.memory if pt.sim is not None else s.memory
     for r in rank[:top]:
