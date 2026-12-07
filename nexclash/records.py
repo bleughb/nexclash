@@ -604,6 +604,8 @@ def grade_problems(rec):
             if v.get('played_by') != 'machine':
                 bad.append('%s: verify played_by %r (a free run is machine only)' % (who, v.get('played_by')))
             bad += _machine_run_problems(who, 'verify', v.get('played_by'), v.get('machine_run'))
+            if not str((v.get('machine_run') or {}).get('tool') or '').strip():
+                bad.append('%s: verify played_by needs machine_run.tool (the script that ran)' % who)
     for x in [None] + list(rec.get('rework', [])):
         said = (x if x is not None else rec).get('grade')
         if said is None:
@@ -664,9 +666,10 @@ def grade_selfcheck():
              (rec(dict(U, machine_run={'cheats': ['a code typed']})), 'unconfirmed'), (rec(M, grade='machine'), 'machine'),
              (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'machine_run': {'tool': 'a key schedule'}}),
               'machine'),                                                                   # a scripted free run, no .rzx
-             (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine'}), 'machine'),
-             (dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'played_by': 'machine'}), 'human'),     # never lowers a person's
-             (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'superseded': 'rework v2'}), 'none')]
+             (dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'played_by': 'machine',
+                                    'machine_run': {'tool': 'k'}}), 'human'),     # never lowers a person's
+             (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'machine_run': {'tool': 'k'},
+                                    'superseded': 'rework v2'}), 'none')]
     for r, want in cases:
         if grade(r) != want or grade_problems(r):
             bad.append('grade %s != %s (%s; verify %s)' % (grade(r), want, grade_problems(r), r.get('verify')))
@@ -695,8 +698,10 @@ def grade_selfcheck():
               dict(H, rework=[dict(own, inputs=[{'name': 'w.rzx', 'played_by': 'robot'}])]),
               dict(H, rework=[dict(own, grade='human')]),
               rec(M, defer={'reason': ' ', 'date': '2026-12-07'}), rec(M, defer={'reason': 'x'}),
-              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'human'}),                # a free run is machine only
-              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'unconfirmed'}),
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine'}),               # no tool named
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'machine_run': {'seed': 1}}),
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'human', 'machine_run': {'tool': 'k'}}),                # a free run is machine only
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'unconfirmed', 'machine_run': {'tool': 'k'}}),
               dict(H, verify={'args': NR, 'rzx': [], 'machine_run': {'tool': 'k'}}),
               dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'machine_run': {'seed': '1'}}),
               dict(H, rework=[dict(own, verify={'rzx': [], 'played_by': 'bot'})])):
