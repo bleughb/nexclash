@@ -1051,9 +1051,10 @@ def tools_check(src):
     from nexclash import screentext             # `record` reads the screen text (made-up fonts and screens)
     tbad = screentext.selfcheck()
     print('%-4s tools: screen text - ROM / CHARS / RAM fonts, inverse and hidden cells, no text from graphics; prompt '
-          'rules and control hints (ROM menu, any key, quoted keys, FIRE, yes / no, other-language words, tape action '
-          'and typed input stop, BASIC noted: each with a near miss); the recorder starts on the screen\'s key, '
-          'presses nothing on a tape action, with no text records as before; one-line refusals%s' % (
+          'rules and control hints (ROM menu, any key, quoted keys, FIRE, yes / no, other-language words, key choices '
+          'with no verb, tape wording with no key asked for and typed input stop, BASIC noted: each with a near miss); '
+          'the recorder starts on the screen\'s key, presses the key asked for next to tape wording, nothing on a tape '
+          'swap, ENTER / SPACE / 1 in order where no rule reads, with no text records as before; one-line refusals%s' % (
               'OK' if not tbad else 'FAIL', '' if not tbad else ' (%s)' % str(tbad)[:300]))
     cbad += len(tbad)
     from nexclash import search                 # `python -m nexclash.search`: a made-up game, no game data
