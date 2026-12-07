@@ -17,14 +17,19 @@ tape still holds after this point (later levels, a second side) is not in it, an
             ends the load there (the rest counts as tape left); at the very start it is UNSUPPORTED_BLOCK.
 RUNNING is proven only by evidence: at most 30% of the last 100 frames in the ROM, no ROM menu or loader text on the screen,
 a screen the program drew (loader text alone does not count), and signs of life (the PC in 3+ places, or RAM above the system
-variables or the screen still changing). Port reads are no sign: the ROM's own interrupt routine scans the keyboard.
+variables or the screen still changing, or the program's own key poll). Key poll: the program, not the ROM interrupt routine,
+reads port 0xFE with keyboard half-rows selected; with a screen drawn and no tape left that is RUNNING, detail "waits for a
+key" (on either machine, DI or EI). A tight loop reading 0xFE for EAR edges (over 500 reads a frame, no half-row selected)
+is tape-edge polling: WAITING_FOR_TAPE.
 Outcome states: RUNNING, RUNNING_ROM (PC mostly in ROM: a BASIC program or a ROM routine; 30-80% ROM is never RUNNING),
-RUNNING_BLANK (RAM code with signs of life, nothing drawn), IDLE_STILL (a screen is drawn but nothing moves: a hung program,
-or one that only waits in a HALT loop), STUCK_BLANK (nothing drawn, no life), KEY_WAIT_TAPE_LEFT (partial load: tape
+RUNNING_BLANK (RAM code with signs of life, nothing drawn), IDLE_STILL (a screen is drawn, no key is read and nothing moves: a
+hung program, or a title waiting without a key read), STUCK_BLANK (nothing drawn, no life), KEY_WAIT_TAPE_LEFT (partial load: tape
 remains, a key is waited for), LOADER_STOP (the ROM's report / menu / BASIC listing: loading ended without a game),
 WAITING_FOR_TAPE (a loader waits for more tape than there is), STILL_LOADING (a time cap), LOAD_ERROR (tape loading error,
 or the load failed), UNSUPPORTED_BLOCK (a TZX block SkoolKit cannot play comes first), NOT_LOADED (no usable tape).
-The best outcome of the machines tried wins (RUNNING first); a second machine's result never replaces a better one.
+The best outcome of the machines tried wins (RUNNING first), but a second machine only replaces the first machine's result for
+a reason, recorded as machine_reason in the sidecar: the first ended in a failure state (load error, loader stop, ROM menu,
+waiting for tape, nothing drawn), or the program wrote to the 128K paging port (0x7FFD). Otherwise the first machine is kept.
 Output: OUT.z80 and the sidecar OUT.tape2snap.json (tool, machine and how it was chosen, outcome state, tape sha256, tape
 remaining and cut, keys pressed; proven_running is the measured state, complete is false while tape is left): a tape-derived
 snapshot is always labelled; a refusal writes it too, with snapshot null. Side files an earlier run left for the same output
@@ -353,7 +358,25 @@ def runon(z80_in, min_frames, max_frames, typed=None):
     """Phase 2: the loaded state run frame by frame on nexclash.machine.Machine, no keys, until the evidence says the
     program runs (PC mostly in RAM, screen not blank) after min_frames, or max_frames. -> (machine, facts)."""
     from .machine import Machine
-    m = Machine(z80_in)
+    from skoolkit.simutils import PC
+
+    class Probe(Machine):
+        """Notes the ULA-port reads made by code in RAM (the program's own key poll: the ROM interrupt routine runs in the
+        ROM and is not counted) with the port's high byte, and any write that decodes as 128K paging (A15 and A1 low)."""
+        ula_ram, paged = [], False
+
+        def read_port(self, registers, port):
+            if port & 1 == 0 and registers[PC] >= 0x4000:
+                self.ula_ram.append(port >> 8)
+            return super().read_port(registers, port)
+
+        def write_port(self, registers, port, value, offset=0):
+            if port & 0x8002 == 0:
+                self.paged = True
+            return super().write_port(registers, port, value, offset)
+    m = Probe(z80_in)
+    m.ula_ram = []
+    kreads, khi = [], []
     pcs, iffs, hashes, ins = [], [], [], []
     seen = set()
     reason = None
@@ -361,7 +384,10 @@ def runon(z80_in, min_frames, max_frames, typed=None):
     f = 0
     while f < max_frames:
         f += 1
+        m.ula_ram = []
         _, got = m.frame(frozenset([KEY]) if held > 0 else frozenset())
+        kreads.append(len(m.ula_ram))
+        khi.append(set(m.ula_ram))
         ins.append(len(got))
         held -= 1
         pc, iff = pre_int(m.sim.registers, m.sim.memory)
@@ -393,7 +419,8 @@ def runon(z80_in, min_frames, max_frames, typed=None):
         reason = 'run-on %d frames (max)' % max_frames
     # more than a few bytes: the 128K ROM keeps a 4-byte counter near the stack
     ram_changed = f > 100 and sum(1 for x, y in zip(ram0, bytes(m.view(0x5D00, 0x10000))) if x != y) > 8
-    return m, {'frames': len(pcs), 'ram_changed': ram_changed, 'pcs': pcs, 'iffs': iffs, 'ins_per_frame': sum(ins[-50:]) / max(1, len(ins[-50:])),
+    return m, {'frames': len(pcs), 'ram_changed': ram_changed, 'paged128': m.paged,
+               'key_reads_pf': sum(kreads[-50:]) / max(1, len(kreads[-50:])), 'key_hi': set().union(*khi[-50:]) if khi else set(), 'pcs': pcs, 'iffs': iffs, 'ins_per_frame': sum(ins[-50:]) / max(1, len(ins[-50:])),
                'hashes': hashes, 'distinct_screens': len(seen), 'reason': reason}
 
 
@@ -422,9 +449,24 @@ def read_text(m):
 
 def _alive(p2):
     """Evidence of life over the run-on: the PC (sampled once a frame, before the interrupt) visits 3+ places, the RAM above
-    the system variables changes, or the screen still changes at the end. A program that only sits (DI + JR $, an EI + HALT loop that draws nothing) shows none of them.
-    Port reads are not counted: the ROM's own interrupt routine scans the keyboard every frame."""
-    return len(set(p2['pcs'][-100:])) >= 3 or p2['ram_changed'] or _settle(p2['hashes']) not in ('settled', 'unknown')
+    the system variables changes, the program itself polls the keyboard (_keypoll), or the screen still changes at the end.
+    A program that only sits (DI + JR $, an EI + HALT loop that draws nothing) shows none of them. Port reads by the ROM's
+    own interrupt routine (a keyboard scan every frame) are not counted."""
+    return (len(set(p2['pcs'][-100:])) >= 3 or p2['ram_changed'] or _keypoll(p2)
+            or _settle(p2['hashes']) not in ('settled', 'unknown'))
+
+
+def _keypoll(p2):
+    """The program itself reads the keyboard port (code in RAM, in the last 50 frames): a wait for a key. A tight loop
+    sampling the port at LOADER_INS reads a frame or more is a tape-edge poll, not a key poll, when no key row is selected
+    (high byte 0xFF), only the SPACE row is (0x7F), or the tape has more blocks (a loader sampling EAR); any other row mask
+    or a slower poll is keys."""
+    rate, hi = p2['key_reads_pf'], p2['key_hi']
+    if rate <= 0 or hi <= {0xFF}:
+        return False
+    if rate >= LOADER_INS and p2.get('tape_left'):         # a tight poll while the tape has more: a loader sampling EAR
+        return False
+    return not (rate >= LOADER_INS and hi <= {0x7F, 0xFF})
 
 
 def _loader_residue(lines, scr):
@@ -439,6 +481,7 @@ def classify(p1, p2, lines, scr):
     if p2 is None:
         e = p1.get('error') or 'no load started'
         return 'LOAD_ERROR', e
+    p2 = dict(p2, tape_left=(p1.get('blocks_consumed') or 0) < (p1.get('blocks_on_tape') or 0))
     text = ' | '.join(lines)
     up = text.upper()
     pcs, iffs = p2['pcs'][-100:], p2['iffs'][-100:]
@@ -470,7 +513,7 @@ def classify(p1, p2, lines, scr):
         if any(REPORT.match(x) for x in lines) or blank or (lines and all(LOADERISH.search(x) for x in lines)):
             return 'LOADER_STOP', 'PC in ROM %.0f%%, loader text only: %s' % (in_rom * 100, text[:80] or '(none)')
         return 'RUNNING_ROM', 'PC in ROM %.0f%% (BASIC program with machine code?); text: %s' % (in_rom * 100, text[:80] or '(none)')
-    if di > 0.95 and settle == 'settled' and p2['ins_per_frame'] >= LOADER_INS:
+    if di > 0.95 and settle == 'settled' and p2['ins_per_frame'] >= LOADER_INS and not _keypoll(p2):
         return 'WAITING_FOR_TAPE', ('PC in RAM, DI, still screen, %d port reads per frame: a custom loader waiting for '
                                     'edges after the tape' % p2['ins_per_frame'])
     if blank:
@@ -481,11 +524,15 @@ def classify(p1, p2, lines, scr):
     if not alive:
         return 'IDLE_STILL', 'PC in RAM, DI %.0f%%, screen drawn but nothing moves: PC in %d place(s), %s' % (
             di * 100, len(set(p2['pcs'][-100:])), settle)
-    return 'RUNNING', 'PC in RAM %.0f%%, DI %.0f%%, %s, %d port reads per frame' % ((1 - in_rom) * 100, di * 100, settle,
-                                                                                 p2['ins_per_frame'])
+    return 'RUNNING', 'PC in RAM %.0f%%, DI %.0f%%, %s%s' % ((1 - in_rom) * 100, di * 100, settle,
+                                                          ', waits for a key (the program reads the keyboard port)'
+                                                          if _keypoll(p2) else '')
 
 
 GOOD = ('RUNNING',)
+# states in which the first machine did not get a game going: only then may the other machine's result replace it
+FIRST_MACHINE_FAILED = ('LOAD_ERROR', 'LOADER_STOP', 'WAITING_FOR_TAPE', 'STILL_LOADING', 'STUCK_BLANK', 'UNSUPPORTED_BLOCK',
+                        'RUNNING_ROM')
 RANK = {'KEY_WAIT_TAPE_LEFT': 4, 'RUNNING': 9, 'RUNNING_ROM': 7, 'RUNNING_BLANK': 5, 'IDLE_STILL': 5, 'LOADER_STOP': 4,
         'WAITING_FOR_TAPE': 3, 'STILL_LOADING': 3, 'STUCK_BLANK': 2, 'LOAD_ERROR': 1, 'UNSUPPORTED_BLOCK': 0}
 ADVICE = {
@@ -494,11 +541,27 @@ ADVICE = {
     'WAITING_FOR_TAPE': 'a loader waits for more tape than the load gave it',
     'LOAD_ERROR': 'the load failed (tape loading error or a simulator failure)',
     'STUCK_BLANK': 'nothing drawn by the program and nothing moves',
-    'IDLE_STILL': 'a screen is drawn but the program shows no life (PC in one or two places, screen still)',
+    'IDLE_STILL': 'a screen is drawn and the program is idle: it reads no keys, its PC sits in one or two places and the screen is still (a title waiting without a key read looks like this, so does a hung program): look at it',
     'RUNNING_BLANK': 'RAM code runs but the program has drawn nothing',
     'RUNNING_ROM': 'PC is in the ROM (a BASIC program or a ROM routine), not a machine-code game',
     'STILL_LOADING': 'a time cap ended the load before it finished',
     'UNSUPPORTED_BLOCK': 'the tape starts with a block SkoolKit cannot play'}
+
+
+def replaces(best, att):
+    """Does `att` (a try on the same or another machine) replace the best so far? On the same machine (a key press retry)
+    the higher rank wins. The other machine's result needs a reason from the first one: it ended in a failure state or its
+    program wrote to the 128K paging port. A non-failure state (a title that idles, a key wait with tape left) is kept: the
+    other machine's difference would be sampling luck. -> (bool, why)."""
+    if RANK.get(att['class'], 0) <= RANK.get(best['class'], 0):
+        return False, None
+    if att['machine'] == best['machine']:
+        return True, None
+    if best['class'] in FIRST_MACHINE_FAILED:
+        return True, 'the %sK attempt ended in %s' % (best['machine'], best['class'])
+    if best.get('paged128'):
+        return True, 'the program wrote to the 128K paging port on %sK' % best['machine']
+    return False, None
 
 
 # ------------------------------------------------------------------------------------------- one tape
@@ -536,7 +599,7 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
     if p1.get('press_block') and not any(REPORT.search(x) for x in lines):
         cls, det = 'KEY_WAIT_TAPE_LEFT', 'program waits for a key before block %s of the tape; %s' % (p1['press_block'], det)
     att.update({'class': cls, 'detail': det, 'runon_frames': p2['frames'], 'runon_reason': p2['reason'],
-                'text': lines[:8], 'pc': m.sim.registers[PC], 'iff': m.sim.registers[IFF], 'z80_machine': mach})
+                'text': lines[:8], 'paged128': p2['paged128'], 'pc': m.sim.registers[PC], 'iff': m.sim.registers[IFF], 'z80_machine': mach})
     return att, m
 
 
@@ -573,6 +636,7 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
     tag = os.path.splitext(os.path.basename(out_z80))[0]
     os.makedirs(tmpdir, exist_ok=True)
     best, tried, capped = None, [], False
+    reason = {'forced': 'forced by --machine', 'content:0x33': 'the hardware block of the tape'}.get(source, 'first machine of the ladder')
     for mch in order:
         presses = {}
         while True:
@@ -581,8 +645,15 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
                 break
             att, mach = attempt(fname, data, mch, limit, tmpdir, tag, presses, max(1.0, min(WALL_CAP_S, deadline - time.time())))
             tried.append([mch, att['class']])
-            if best is None or RANK.get(att['class'], 0) > RANK.get(best[0]['class'], 0):
+            if best is None:
                 best = (att, mach)
+            else:
+                yes, why = replaces(best[0], att)
+                if yes:
+                    best = (att, mach)
+                    reason = why or reason
+                elif att['machine'] != best[0]['machine'] and RANK.get(att['class'], 0) > RANK.get(best[0]['class'], 0):
+                    reason = 'kept the %sK attempt (%s is not a failure state)' % (best[0]['machine'], best[0]['class'])
             n = att.get('press_block')
             if n and n not in presses and len(presses) < MAX_PRESSES:
                 presses = dict(presses)
@@ -596,7 +667,7 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
         if os.path.exists(p):
             os.remove(p)
     att, m = best
-    info.update(outcome=att['class'], detail=att['detail'], machine=att['machine'], tried=tried, time_cap_reached=capped,
+    info.update(outcome=att['class'], detail=att['detail'], machine=att['machine'], machine_reason=reason, tried=tried, time_cap_reached=capped,
                 keys_pressed=['%s when the tape reached block %d (program waited for a key with tape left)' % (k, n)
                               for n, k in sorted(att.get('presses', {}).items())] + att.get('typed', []),
                 finished_because='%s; %s' % (att.get('stop'), att.get('runon_reason')), text=att.get('text', []))
@@ -633,7 +704,7 @@ def sidecar(info, argv=None, accepted=False):
     rem = info['tape_remaining']
     keys = ['TAPE' if a == info['tape'] else os.path.basename(a) for a in (argv or [])]
     return {'tool': ' '.join([TOOL] + keys), 'label': LABEL, 'tape': info['tape'], 'tape_sha256': info['sha256'],
-            'snapshot': info['z80'], 'machine': info['machine'], 'machine_source': info['machine_source'],
+            'snapshot': info['z80'], 'machine': info['machine'], 'machine_source': info['machine_source'], 'machine_reason': info.get('machine_reason'),
             'tried': info.get('tried'), 'outcome': info['outcome'], 'proven_running': info['outcome'] in GOOD,
             'complete': not rem['more'], 'accept_tape_left': accepted, 'detail': info['detail'],
             'tape_remaining': rem, 'time_cap_reached': info.get('time_cap_reached', False),
@@ -869,6 +940,30 @@ def selfcheck():
         rc, err, wrote, sc, _ = run('g.tap', good, out=os.path.join(d, 'other.TZX'))
         if rc != 1 or wrote:
             bad.append('output with a tape extension: rc %s' % rc)
+        # a title waiting for a key: the program's own key poll is a usable state, on either machine, with or without HALT
+        halt_poll = FILL + bytes([0xFB, 0x76, 0x3E, 0xFD, 0xDB, 0xFE, 0x18, 0xF8])     # EI; loop: HALT; LD A,FD; IN A,(FE); JR
+        busy_poll = FILL + bytes([0xFB, 0x3E, 0xFD, 0xDB, 0xFE, 0x18, 0xFA])           # EI; loop: LD A,FD; IN A,(FE); JR
+        di_poll = FILL + bytes([0xF3, 0x3E, 0xFD, 0xDB, 0xFE, 0x18, 0xFA])             # the same with interrupts off
+        for k, code, args in (('EI HALT key poll', halt_poll, ()), ('busy EI key poll 48K', busy_poll, ('--machine', '48')),
+                              ('busy EI key poll 128K', busy_poll, ('--machine', '128')), ('DI key poll', di_poll, ())):
+            rc, err, wrote, sc, _ = run('k.tap', _tape(code), *args)
+            if (rc != 0 or sc is None or sc['outcome'] != 'RUNNING' or not sc['proven_running']
+                    or 'waits for a key' not in sc['detail'] or not sc['machine_reason']):
+                bad.append('%s: rc %s %s' % (k, rc, sc and (sc['outcome'], sc['detail'])))
+        rc, err, wrote, sc, _ = run('t.tap', _tape(FILL + bytes([0xF3, 0x3E, 0x7F, 0xDB, 0xFE, 0x18, 0xFA])))   # EAR-edge style poll
+        if rc != WARN_EXIT or sc is None or sc['outcome'] != 'WAITING_FOR_TAPE':
+            bad.append('DI tape-edge poll: rc %s %s' % (rc, sc and sc['outcome']))
+        rc, err, wrote, sc, _ = run('b.tap', _tape(busy_poll))          # a 48K tape stays 48K and says why
+        if sc is None or sc['machine'] != '48' or [t[0] for t in sc['tried']] != ['48'] or 'first machine' not in sc['machine_reason']:
+            bad.append('48K tape: %s' % (sc and (sc['machine'], sc['tried'], sc['machine_reason'])))
+        a48 = {'class': 'IDLE_STILL', 'machine': '48'}
+        rules = [(replaces(a48, {'class': 'RUNNING', 'machine': '128'})[0], False),       # sampling luck: keep the first machine
+                 (replaces(dict(a48, **{'class': 'LOADER_STOP'}), {'class': 'RUNNING', 'machine': '128'})[0], True),
+                 (replaces(dict(a48, paged128=True), {'class': 'RUNNING', 'machine': '128'})[0], True),
+                 (replaces({'class': 'KEY_WAIT_TAPE_LEFT', 'machine': '48'}, {'class': 'RUNNING', 'machine': '128'})[0], False),
+                 (replaces(a48, {'class': 'RUNNING', 'machine': '48'})[0], True)]
+        if any(got is not want for got, want in rules):
+            bad.append('machine replacement rules: %s' % [g for g, w in rules])
         st = static_check(tzx)
         if machine_order(st) != (['128', '48'], 'content:0x33') or machine_order(static_check(good)) != (['48', '128'], 'ladder'):
             bad.append('machine order: %s %s' % (st['hardware'], machine_order(st)))
