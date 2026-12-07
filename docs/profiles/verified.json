@@ -2193,6 +2193,36 @@
     }
    ]
   },
+  "9319573580e2aa892ac17e9878ecc63d": {
+   "game": "Light Force",
+   "doc": "lightforce.md",
+   "nex": {
+    "plain": "4d8a1afa11efdc4e7a03aa8475f7e7cd",
+    "sprites": "353b79a714f4b9d50651451dd2d629c4",
+    "stock": "859d5631ed1dc2d22a4752a0ff06cbdc",
+    "sprites_es": "60f517d1751dd8160ce951963a3c8bcd",
+    "stock_es": "a86d5c555fc2b8e010344dd73db34539"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "lightforce",
+     "game": "Light Force",
+     "doc": "lightforce.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4d8a1afa11efdc4e7a03aa8475f7e7cd",
+      "sprites": "353b79a714f4b9d50651451dd2d629c4",
+      "stock": "859d5631ed1dc2d22a4752a0ff06cbdc",
+      "sprites_es": "60f517d1751dd8160ce951963a3c8bcd",
+      "stock_es": "a86d5c555fc2b8e010344dd73db34539"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "47c265e30f51a9b7eb5c98db6cd994c5": {
    "game": "Lode Runner",
    "doc": "lode_runner.md",
