@@ -311,9 +311,9 @@ engine) to docs/profiles/, games/<game>.md, and the evidence record docs/records
 (`tools/mkrecord.py` writes it; spec and fields: its docstring; docs/techniques/STANDARD.md 3), then
 `python -m nexclash.records views`. `python -m nexclash.records deps <game>` lists its dependencies;
 the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
-A recording's `"played_by"`: machine / unconfirmed (absent = a person; records.py grade). Machine-played is
-first-round evidence; on complications `python -m nexclash.records defer <game> --reason ..`. Pokes: memory
-changed from outside (trainer, lives byte); cheats: the game's own, used in play.
+A recording's `"played_by"`: machine / unconfirmed (absent = a person; records.py); a scripted free run,
+no .rzx: `verify.played_by` machine. Machine-played = first round; on complications `python -m
+nexclash.records defer <game> --reason ..`. Pokes: changed from outside; cheats: the game's own.
 No .nxc from `auto`, or options on the loader's menu: docs/NXC_PATCHES.md.
 Send with the sprite build: the colour sheets (docs/COLOURS.md "What to send") and the hardware
 checklist, so the user tests and paints in the same pass.

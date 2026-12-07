@@ -45,7 +45,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Midnight Resistance (128K) (midnight_resistance): `midnight_resistance.nex` 6d489652889fcfbadb7980c4fe92806e, `midnight_resistance_sprites.nex` f28fbbc0e861c5aebcfd47b9de583837; verified 2026-12-07
 - Smash TV (smash_tv): `smash_tv.nex` 68b2f357221f36338d7ec704b15560b4, `smash_tv_sprites.nex` af7a59f22315e03299bda91758fbe20e; verified 2026-12-02
 - Target Renegade (128K) (target_renegade): `target_renegade.nex` 452e75d8ba20171f9a4a3dc6f7b451d6, `target_renegade_sprites.nex` d8e3e19f2d92cad896b4931fa0c9162a; verified 2026-12-02
-- Jetpac (jetpac): `jetpac.nex` abbbaae6b77a27b8b89d272d33d32327, `jetpac_sprites.nex` cd416e6392e44423646e2f78ce849269; verified 2026-12-02
+- Jetpac (jetpac): `jetpac.nex` abbbaae6b77a27b8b89d272d33d32327, `jetpac_sprites.nex` cd416e6392e44423646e2f78ce849269; verified 2026-12-02 (machine-played)
 - Lode Runner (lode_runner): `lode_runner.nex` 96b073771a9f712f37f3ff97f2dafb44, `lode_runner_sprites.nex` 49a1719bdf70d5db3da4eaf4c0d66b34; verified 2026-12-02
 - Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-12-03
 - Cyclone (cyclone): `cyclone.nex` 0497202d81162430984beb99d2903794, `cyclone_sprites.nex` 3df74d9cf0af961091deac17c7cb2594; verified 2026-12-02
@@ -134,7 +134,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Cookie (cookie): `cookie.nex` f79626650e54545a5818fd0067e33ee5, `cookie_sprites.nex` 350767afe81d88de4126c88db1e5d7df, `cookie_enhanced.nex` cd1ec11109c2fd8833178d33527310a7; verified 2026-12-02 (machine-played)
 - Tranz Am (tranz_am): `tranz_am.nex` 5b7ed517c752b2899bddd6539aaedfc9, `tranz_am_sprites.nex` 62b76f0325fec6055b068f57434bf602, `tranz_am_enhanced.nex` 2d9e69880cf7a8c9a8a8fc27303bc0b3; verified 2026-12-02 (machine-played)
 - R-Type (r_type): `r_type_sprites.nex` aa2444ed66209dec6b4af69b7ea86a68, `r_type_sprites_loading.nex` 0d89f7d7f57f068dd627187a39574f3a, `r_type_tape_sprites.nex` e93916e042b91d57a4292bd874ede9de, `r_type_tape_sprites_loading.nex` 16e4645ef701f4678d4de7d4fb915cac, `r_type_tape_start.z80` e9642d1a06747f8398481b0b2dfffc1c; verified 2026-12-02
-- Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03
+- Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03 (machine-played)
 - Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-02
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` ba99b0cb1058987d0ab4549eac9ce46e; verified 2026-12-01 (machine-played)
 - Monty on the Run (monty_on_the_run): `monty_on_the_run.nex` 86c30493dbd683b5076dfa43098180bb, `monty_on_the_run_sprites.nex` bce409a337fd87c156ea6be355f97e0f; verified 2026-12-03

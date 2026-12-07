@@ -107,7 +107,11 @@
    },
    "verify": {
     "args": [],
-    "rzx": []
+    "rzx": [],
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.jetpac_v11.free_keys: scripted 6000-frame key schedule (menu, then walk / fly / fire), no recording"
+    }
    },
    "outputs": {
     "plain": {

@@ -2115,7 +2115,7 @@
       "enhanced": "7087a09f94e0ca5175f2d5bf75b9a7a0"
      },
      "rework": true,
-     "grade": "none"
+     "grade": "machine-played"
     }
    ]
   },
@@ -4051,7 +4051,7 @@
     "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
    },
    "proof": "not differential",
-   "grade": "none",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "winter_sports",
@@ -4063,7 +4063,7 @@
       "plain": "518144ff82bc534b5fa33a7df8d49176",
       "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
      },
-     "grade": "none"
+     "grade": "machine-played"
     }
    ]
   },

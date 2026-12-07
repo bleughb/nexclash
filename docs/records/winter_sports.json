@@ -75,7 +75,11 @@
   "auto_record": false,
   "minutes": 3,
   "differential": false,
-  "note": "no recording: (1) per event the patched menu vs the original menu fed from the tape at ROM 0x0562; hook unit tests with a negative control; (2) Downhill on Layer 2: the same key script through the original and the hybrid, scroll position per update against the original's one-pixel-step model, poles at state-matched updates, update counts; hook step timing (16 steps) with negative controls (wrong-sign scroll, rotated pad table)"
+  "note": "no recording: (1) per event the patched menu vs the original menu fed from the tape at ROM 0x0562; hook unit tests with a negative control; (2) Downhill on Layer 2: the same key script through the original and the hybrid, scroll position per update against the original's one-pixel-step model, poles at state-matched updates, update counts; hook step timing (16 steps) with negative controls (wrong-sign scroll, rotated pad table)",
+  "played_by": "machine",
+  "machine_run": {
+   "tool": "nexclash.winter_sports_dh_test.verify_downhill: one Downhill key script (start, a run, two turns) through the original and the build, no recording"
+  }
  },
  "outputs": {
   "plain": {

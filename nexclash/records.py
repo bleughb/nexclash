@@ -482,6 +482,9 @@ def evidence_problems(rec):
 # mode, its own level select; nothing written from outside). Pokes and cheats classify a run; they are not grades.
 # The displayed grade (owner): human-played if a replayed recording is human, else player unconfirmed if one is
 # unconfirmed, else machine-played; 'none' where the recipe replays nothing.
+# A verification that plays a scripted free run instead of a recording (a key schedule through the game, no .rzx) says so
+# in its own verify recipe (the record's, or a rework's): "played_by": "machine" + machine_run {tool: the script}; labels,
+# so outside the digests like the entries' (LABELS). Only 'machine' is taken there: a free run is never a person's.
 # The tree holds no data that tells a whole human playthrough from a partial one, so there is no grade for it.
 PLAYED_BY = ('human', 'machine', 'unconfirmed')
 MACHINE_RUN = {'tool': str, 'seed': int, 'forced': str, 'pokes': list, 'cheats': list}
@@ -498,7 +501,9 @@ def replayed(rec, x=None):
     dedicated engine records nothing (auto_record false / absent). A record whose verify recipe is absent or {}, and a
     superseded build (rebuilt, never replayed), replay nothing; a rework without one still runs `auto` with its own
     args. verify.rzx names an entry of the rework's own inputs first, then the record's; an empty list replays none.
-    verify.human_rzx are replayed only by `selftest.py --human`, which a stamp does not record: they do not count."""
+    verify.human_rzx are replayed only by `selftest.py --human`, which a stamp does not record: they do not count.
+    verify.played_by 'machine' (+ machine_run) labels a scripted free run the verification plays with no recording
+    file (a key schedule, no person): one '(free run)' entry, never above machine (grade_problems)."""
     v = (x if x is not None else rec).get('verify')
     if (x is None and not v) or (v or {}).get('superseded'):
         return []
@@ -510,6 +515,8 @@ def replayed(rec, x=None):
     out = [have[n] for n in v.get('rzx') or [] if n in have]
     if v.get('auto_record') and '--no-record' not in list((x or {}).get('args', [])) + list(v.get('args', [])):
         out.append({'name': '(auto)', 'played_by': 'machine'})
+    if 'played_by' in v:                                # a scripted free run the verification makes of itself (no .rzx)
+        out.append({'name': '(free run)', 'played_by': v['played_by'], 'machine_run': v.get('machine_run')})
     return out
 
 
@@ -564,6 +571,23 @@ def _entries(rec):
         yield x, x.get('inputs', [])
 
 
+def _machine_run_problems(n, what, p, m):
+    """machine_run (an entry's or a verify recipe's) refused: not an object, on a human, an unknown key or value."""
+    bad = []
+    if m is not None and (p == 'human' or not isinstance(m, dict)):
+        bad.append('%s: %s machine_run needs played_by machine / unconfirmed and an object' % (n, what))
+    for k, v in (m.items() if isinstance(m, dict) else ()):
+        ok = k in MACHINE_RUN and isinstance(v, MACHINE_RUN[k]) and not isinstance(v, bool)
+        if ok and isinstance(v, str):
+            ok = bool(v.strip())
+        if ok and isinstance(v, list):
+            ok = bool(v) and all(isinstance(s, str) and s.strip() for s in v)
+        if not ok:
+            bad.append('%s: %s machine_run %s=%r (%s; strings and list items non-empty)' % (
+                n, what, k, v, ', '.join(MACHINE_RUN)))
+    return bad
+
+
 def grade_problems(rec):
     """Unknown played_by / machine_run values, a stated grade unknown or above the recordings', a malformed defer."""
     bad, n = [], rec.get('name', '?')
@@ -572,18 +596,14 @@ def grade_problems(rec):
             p = i.get('played_by', 'human')
             if p not in PLAYED_BY:
                 bad.append('%s: %s played_by %r (%s)' % (n, i.get('name'), p, ' / '.join(PLAYED_BY)))
-            m = i.get('machine_run')
-            if m is not None and (p == 'human' or not isinstance(m, dict)):
-                bad.append('%s: %s machine_run needs played_by machine / unconfirmed and an object' % (n, i.get('name')))
-            for k, v in (m.items() if isinstance(m, dict) else ()):
-                ok = k in MACHINE_RUN and isinstance(v, MACHINE_RUN[k]) and not isinstance(v, bool)
-                if ok and isinstance(v, str):
-                    ok = bool(v.strip())
-                if ok and isinstance(v, list):
-                    ok = bool(v) and all(isinstance(s, str) and s.strip() for s in v)
-                if not ok:
-                    bad.append('%s: %s machine_run %s=%r (%s; strings and list items non-empty)' % (
-                        n, i.get('name'), k, v, ', '.join(MACHINE_RUN)))
+            bad += _machine_run_problems(n, i.get('name'), p, i.get('machine_run'))
+    for x in [None] + list(rec.get('rework', [])):
+        v = (x if x is not None else rec).get('verify') or {}
+        if 'played_by' in v or 'machine_run' in v:
+            who = n if x is None else '%s rework %s' % (n, x.get('name'))
+            if v.get('played_by') != 'machine':
+                bad.append('%s: verify played_by %r (a free run is machine only)' % (who, v.get('played_by')))
+            bad += _machine_run_problems(who, 'verify', v.get('played_by'), v.get('machine_run'))
     for x in [None] + list(rec.get('rework', [])):
         said = (x if x is not None else rec).get('grade')
         if said is None:
@@ -641,7 +661,12 @@ def grade_selfcheck():
              (dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'superseded': 'rework v2'}), 'none'),   # never replayed
              (dict(H, verify={}), 'none'), (dict(H, verify=None), 'none'),                  # B4: no recipe, no replay
              (rec(U), 'unconfirmed'), (rec(U, M), 'unconfirmed'), (rec(U, {}), 'human'),
-             (rec(dict(U, machine_run={'cheats': ['a code typed']})), 'unconfirmed'), (rec(M, grade='machine'), 'machine')]
+             (rec(dict(U, machine_run={'cheats': ['a code typed']})), 'unconfirmed'), (rec(M, grade='machine'), 'machine'),
+             (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'machine_run': {'tool': 'a key schedule'}}),
+              'machine'),                                                                   # a scripted free run, no .rzx
+             (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine'}), 'machine'),
+             (dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'played_by': 'machine'}), 'human'),     # never lowers a person's
+             (dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'superseded': 'rework v2'}), 'none')]
     for r, want in cases:
         if grade(r) != want or grade_problems(r):
             bad.append('grade %s != %s (%s; verify %s)' % (grade(r), want, grade_problems(r), r.get('verify')))
@@ -669,12 +694,20 @@ def grade_selfcheck():
               rec(dict(M, machine_run={'cheats': []})), rec(dict(M, machine_run={'tool': ' '})),
               dict(H, rework=[dict(own, inputs=[{'name': 'w.rzx', 'played_by': 'robot'}])]),
               dict(H, rework=[dict(own, grade='human')]),
-              rec(M, defer={'reason': ' ', 'date': '2026-12-07'}), rec(M, defer={'reason': 'x'})):
+              rec(M, defer={'reason': ' ', 'date': '2026-12-07'}), rec(M, defer={'reason': 'x'}),
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'human'}),                # a free run is machine only
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'unconfirmed'}),
+              dict(H, verify={'args': NR, 'rzx': [], 'machine_run': {'tool': 'k'}}),
+              dict(H, verify={'args': NR, 'rzx': [], 'played_by': 'machine', 'machine_run': {'seed': '1'}}),
+              dict(H, rework=[dict(own, verify={'rzx': [], 'played_by': 'bot'})])):
         if not grade_problems(r):
             bad.append('not refused: %s' % json.dumps(r)[:120])
     if grade(rec(M, grade='human')) != 'machine' or grade(rec({'played_by': 'bot'})) != 'none' \
             or grade(rec(U, grade='human')) != 'unconfirmed':
         bad.append('a machine-only record took the top grade by hand')
+    fr = dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'played_by': 'machine', 'machine_run': {'tool': 'k'}})
+    if proof_digest(fr) != proof_digest(dict(H, verify={'args': NR, 'rzx': ['r0.rzx']}))             or recipe_digest(fr) != recipe_digest(dict(H, verify={'args': NR, 'rzx': ['r0.rzx']})):
+        bad.append('a free-run label changed the digests (it would rebuild / replay)')
     if proof_digest(rec(poked)) != proof_digest(H) or recipe_digest(rec(forced)) != recipe_digest(H) \
             or proof_digest(rec(cheat)) != proof_digest(H):
         bad.append('a recording label changed the digests (it would rebuild / replay)')
