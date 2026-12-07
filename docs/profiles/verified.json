@@ -1,5 +1,5 @@
 {
- "_note": "GENERATED from docs/records by `python -m nexclash.records views` - do not edit. Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default release; variants = every release of that snapshot (args: how it is selected; proof: differential = replayed against a recording, otherwise not).",
+ "_note": "GENERATED from docs/records by `python -m nexclash.records views` - do not edit. Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default release; variants = every release of that snapshot (args: how it is selected; proof: differential = replayed against a recording, otherwise not; grade: human-played / machine-played / none, who played the recordings its verification replays).",
  "snapshots": {
   "56f151581bbcada775bb9e180bf4df9d": {
    "game": "3D Stock Car Championship",
@@ -9,7 +9,7 @@
     "sprites": "413b1ec2c76898abd7ec96aa3b274e7a"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "3d_stock_car_championship",
@@ -21,7 +21,7 @@
       "plain": "1e5d9d12cce23a4dac0e146576f2a2d9",
       "sprites": "413b1ec2c76898abd7ec96aa3b274e7a"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -36,7 +36,7 @@
     "english_enhanced": "1661e9c766c7284b6961623caf145ec5"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "abu_simbel",
@@ -51,7 +51,7 @@
       "english": "0678b953370ede18d99a326a10b4ee5b",
       "english_enhanced": "1661e9c766c7284b6961623caf145ec5"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -63,6 +63,7 @@
     "sprites": "4169efbd290b4c136b4023d46ffb68b4"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "alien_highway",
@@ -73,7 +74,8 @@
      "nex": {
       "plain": "5e81768e428adca7fedd571d184e5ee9",
       "sprites": "4169efbd290b4c136b4023d46ffb68b4"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -92,7 +94,7 @@
     "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "altered_beast",
@@ -111,7 +113,7 @@
       "enhanced_loading": "ac6e6430999025c19cc5ec2ea0cf293b",
       "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -126,6 +128,7 @@
     "enhanced_loading": "bfa951c58d234fdc36335c9bb56523d8"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "arc_of_yesod",
@@ -139,7 +142,8 @@
       "enhanced": "fd94d49792885b3d23b06889b039f479",
       "sprites_loading": "71f9d93964c723c65568a8b2a2559d67",
       "enhanced_loading": "bfa951c58d234fdc36335c9bb56523d8"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -151,7 +155,7 @@
     "sprites": "cf5589795b281d555be085094bd10f41"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "arkanoid",
@@ -163,7 +167,7 @@
       "plain": "636dcef8d4e456e35bfc1b63f46c8298",
       "sprites": "cf5589795b281d555be085094bd10f41"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -175,7 +179,7 @@
     "loading": "a2edd6afce2aadb34e6153895fc8080c"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "army_moves",
@@ -187,7 +191,7 @@
       "sprites": "fd03197076dc02dd70516a8219e63c3d",
       "loading": "a2edd6afce2aadb34e6153895fc8080c"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     },
     {
      "record": "army_moves rework enhanced",
@@ -204,6 +208,7 @@
       "enhanced_nobd_loading": "f7a264a5f3933c6fcc855f245faf3861"
      },
      "rework": true,
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_ARMY_MOVES_ENHANCED": "1"
      }
@@ -218,6 +223,7 @@
     "sprites": "5ec3d88fb2a28ab604aa9f0bdf42d667"
    },
    "proof": "rebuild only (superseded by rework v14 (the published .nxc 1.7))",
+   "grade": "none",
    "variants": [
     {
      "record": "atic_atac",
@@ -228,7 +234,8 @@
      "nex": {
       "plain": "3a10ced8b127d09de3c68b411f8283da",
       "sprites": "5ec3d88fb2a28ab604aa9f0bdf42d667"
-     }
+     },
+     "grade": "none"
     },
     {
      "record": "atic_atac rework v13",
@@ -243,6 +250,7 @@
       "enhanced_qaop": "645eb2568dd1b44d2abc1a2dc383352c"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_REWORK": "atic_atac_v13"
      }
@@ -260,6 +268,7 @@
       "enhanced_qaop": "cb66f86d3af333cf30ec8de1074d926a"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_REWORK": "atic_atac_v14"
      }
@@ -276,6 +285,7 @@
     "enhanced_loading": "9add845f2ed6d7b2237d4f93b8db4646"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "atom_ant",
@@ -288,7 +298,8 @@
       "loading": "90d513dc30b322aa46b0c49d58179e54",
       "enhanced": "32ecbdebb2aaa1c17fa5c51b5057b8a4",
       "enhanced_loading": "9add845f2ed6d7b2237d4f93b8db4646"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -300,6 +311,7 @@
     "sprites": "ad20fe1d69ccc920798b6c1dc5ba89d9"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "auf_wiedersehen_monty",
@@ -310,7 +322,8 @@
      "nex": {
       "plain": "a29cf9b873dec7c71238c90004b8df9c",
       "sprites": "ad20fe1d69ccc920798b6c1dc5ba89d9"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -324,6 +337,7 @@
     "enhanced_loading": "3382e888d7047f2d31927cdf80e69256"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "batman",
@@ -336,7 +350,8 @@
       "loading": "b09d9c7fa45c4a25df8102c73dbbc780",
       "enhanced": "3608b680e7dd95453e2734b2b3337377",
       "enhanced_loading": "3382e888d7047f2d31927cdf80e69256"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -348,7 +363,7 @@
     "sprites_loading": "5b05d5236cac7e451d9a6f59bbc2f609"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "beyond_the_ice_palace",
@@ -360,7 +375,7 @@
       "sprites": "54f755bd59ee680e5ed4c7f6060ba177",
       "sprites_loading": "5b05d5236cac7e451d9a6f59bbc2f609"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -372,7 +387,7 @@
     "sprites": "3494df60c092860d2c9ad18987d92920"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "bomb_jack",
@@ -384,7 +399,7 @@
       "plain": "55a84a1452b6624d726f682917027d34",
       "sprites": "3494df60c092860d2c9ad18987d92920"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -398,6 +413,7 @@
     "enhanced_loading": "2982ad3b1e4ba850fcb1eeb03975ca29"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "booty",
@@ -410,7 +426,8 @@
       "loading": "5fa9ab15cd91d6041cc67521cd5cf6c5",
       "enhanced": "0ffd319cd2693cc607303f71ae376420",
       "enhanced_loading": "2982ad3b1e4ba850fcb1eeb03975ca29"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -422,6 +439,7 @@
     "sprites": "be574f299977ab6a30192e916d35136b"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "bravestarr",
@@ -432,7 +450,8 @@
      "nex": {
       "plain": "501885aeb33805e4ad66ec9b77cd38da",
       "sprites": "be574f299977ab6a30192e916d35136b"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -447,6 +466,7 @@
     "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "bruce_lee",
@@ -462,7 +482,8 @@
       "enhanced": "45d870293a6c0b3fb4feb682c27242de",
       "loading": "a1fedc58046f2e6c2bbf405e75ae7528",
       "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -477,6 +498,7 @@
     "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "bubble_bobble",
@@ -490,7 +512,8 @@
       "loading": "2788435271e04090d5cf37394e99e697",
       "enhanced": "10756ff45a0acab5dfd4c8c555f90865",
       "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -503,6 +526,7 @@
     "enhanced": "31be2226ce2867037c792680dbe7a889"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "bubbler",
@@ -514,7 +538,8 @@
       "plain": "bbd7dda43b96377795776c8e6cdf52fd",
       "sprites": "1a4bcd4eaeabd335559e2db20d060452",
       "enhanced": "31be2226ce2867037c792680dbe7a889"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -529,6 +554,7 @@
     "enhanced_loading": "cce2a4cc0ce2e660d80a175ee7ea1ef1"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "cabal",
@@ -542,7 +568,8 @@
       "loading": "61d34110ff8426f76c9ba9bf709002ef",
       "enhanced": "dcf1e37ab7a5ada8b1e67ef5b61d501b",
       "enhanced_loading": "cce2a4cc0ce2e660d80a175ee7ea1ef1"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -554,6 +581,7 @@
     "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "cauldron",
@@ -564,7 +592,8 @@
      "nex": {
       "plain": "b2de3ca3afe037e39e95d3050cb2d197",
       "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -576,6 +605,7 @@
     "sprites": "7a506fdcc4c5de00f6523009fd58f313"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "cauldron_2",
@@ -586,7 +616,8 @@
      "nex": {
       "plain": "1f6c4364e2ae2f2f4fedd483194cd77e",
       "sprites": "7a506fdcc4c5de00f6523009fd58f313"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -599,6 +630,7 @@
     "orig_pace": "a6a78043039c4b98bebaaf13e2f1942f"
    },
    "proof": "rebuild only",
+   "grade": "none",
    "variants": [
     {
      "record": "chase_hq",
@@ -612,7 +644,8 @@
       "plain": "26d072e215166d94b4a1050b9b1afb50",
       "speed": "440824a836c77a29abbf5690f66265f8",
       "orig_pace": "a6a78043039c4b98bebaaf13e2f1942f"
-     }
+     },
+     "grade": "none"
     }
    ]
   },
@@ -624,6 +657,7 @@
     "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "chuckie_egg",
@@ -634,7 +668,8 @@
      "nex": {
       "plain": "daa588edf9cd3a913689da0439f32081",
       "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -646,6 +681,7 @@
     "orig_pace": "95421e2f3ce3534be441a24d07e1f2d5"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "cisco_heat",
@@ -656,7 +692,8 @@
      "nex": {
       "plain": "0319b44327eebba269c88f9de9954385",
       "orig_pace": "95421e2f3ce3534be441a24d07e1f2d5"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -669,7 +706,7 @@
     "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "cobra",
@@ -682,7 +719,7 @@
       "sprites": "d5096a93c4052f2737bcc535af48209d",
       "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -694,7 +731,7 @@
     "loading": "4d5b233a4e42580fd2993ea5089ab1ca"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "comando_quatro",
@@ -706,7 +743,7 @@
       "sprites": "4c043b47801164617477c423da9b9ff8",
       "loading": "4d5b233a4e42580fd2993ea5089ab1ca"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -719,6 +756,7 @@
     "loading": "6b8d30a7c56e602c18098876e97b9a6a"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "comando_tracer",
@@ -730,7 +768,8 @@
       "plain": "ef30f4332766ee0f515b8cf6ad171587",
       "sprites": "a70ebf33d22b2f2d7708c130a0cea65b",
       "loading": "6b8d30a7c56e602c18098876e97b9a6a"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -742,6 +781,7 @@
     "sprites": "04b29c6403638def8f74c3971f70bd81"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "commando",
@@ -752,7 +792,8 @@
      "nex": {
       "plain": "509b4ad6c9ef57ea95dedc91f0830a48",
       "sprites": "04b29c6403638def8f74c3971f70bd81"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -765,7 +806,7 @@
     "enhanced": "cd1ec11109c2fd8833178d33527310a7"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "cookie",
@@ -778,7 +819,7 @@
       "sprites": "350767afe81d88de4126c88db1e5d7df",
       "enhanced": "cd1ec11109c2fd8833178d33527310a7"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -790,6 +831,7 @@
     "sprites": "c08867f3174b9b8c73cbad5af84d25c7"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "cybernoid",
@@ -800,7 +842,8 @@
      "nex": {
       "plain": "7c7bd61154709c7c0ac37ef63e59e165",
       "sprites": "c08867f3174b9b8c73cbad5af84d25c7"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -812,6 +855,7 @@
     "sprites": "3df74d9cf0af961091deac17c7cb2594"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "cyclone",
@@ -822,7 +866,8 @@
      "nex": {
       "plain": "0497202d81162430984beb99d2903794",
       "sprites": "3df74d9cf0af961091deac17c7cb2594"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -835,6 +880,7 @@
     "sprites_loading": "16bb82fb8d095e9006323b63f6fabfce"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "dan_dare",
@@ -846,7 +892,8 @@
       "plain": "b37c4eb023570560cf85e4fbf3d9e55e",
       "sprites": "36a63ad24db313e34ba1b65833ae609a",
       "sprites_loading": "16bb82fb8d095e9006323b63f6fabfce"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -858,6 +905,7 @@
     "sprites": "90e4ce0e37bdd1f9f542dd4066450172"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "dizzy1",
@@ -871,7 +919,8 @@
      "nex": {
       "plain": "7714c95e4d1c43d37f7b7e292770274a",
       "sprites": "90e4ce0e37bdd1f9f542dd4066450172"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "dizzy1 rework enhanced",
@@ -890,6 +939,7 @@
       "enhanced_loading": "3aba69634675a735979a67805a9c30c8"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
@@ -911,6 +961,7 @@
       "enhanced_loading": "be4033172f6e3f53888598b35f836397"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
       "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
@@ -927,6 +978,7 @@
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "dizzy5",
@@ -937,7 +989,8 @@
      "nex": {
       "plain": "11d43878aaea551e4ddc10f76a6b5b38",
       "sprites": "3c676bbdae0b762d244240c14da11110"
-     }
+     },
+     "grade": "machine-played"
     },
     {
      "record": "dizzy5 rework v11",
@@ -950,6 +1003,7 @@
       "sprites": "25562eb845a32c3eee27abacafb19621"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_DIZZY_WHITE": "1"
      }
@@ -965,6 +1019,7 @@
       "sprites": "572dced2b61fdf043c2171452879faa3"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
       "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
@@ -980,6 +1035,7 @@
     "sprites": "6f22200d2cbd27d07ae0273f34dba6fc"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "dizzy6",
@@ -990,7 +1046,8 @@
      "nex": {
       "plain": "0b29b580915cb360df5837cff95032d2",
       "sprites": "6f22200d2cbd27d07ae0273f34dba6fc"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1002,6 +1059,7 @@
     "sprites": "db4bc831a4bf171efbf59ba1801775f7"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "double_dragon",
@@ -1012,7 +1070,8 @@
      "nex": {
       "plain": "34cba67385395864db8818e020f18d97",
       "sprites": "db4bc831a4bf171efbf59ba1801775f7"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1024,7 +1083,7 @@
     "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.2 default))",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "dynamite_dan",
@@ -1036,7 +1095,7 @@
       "plain": "772dc3336f75dc8ba1f28ac62871cb18",
       "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     },
     {
      "record": "dynamite_dan rework v11",
@@ -1049,6 +1108,7 @@
       "sprites": "b4aa27d5f08f28e59fca5566173c68cd"
      },
      "rework": true,
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_REWORK": "dynamite_dan_v11"
      }
@@ -1064,6 +1124,7 @@
       "sprites": "583dc54a4ab073d9d2141c9abb2fb236"
      },
      "rework": true,
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_REWORK": "dynamite_dan_v14"
      }
@@ -1079,6 +1140,7 @@
     "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "dynamite_dan_2",
@@ -1090,7 +1152,8 @@
       "plain": "bd2f61c4cb9afa242807c1db5c6f3ab1",
       "sprites": "970de29cb522cc0f003d2002f24ef766",
       "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1102,6 +1165,7 @@
     "sprites": "93c35409631f7682e8e505dcd0284139"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "elite",
@@ -1112,7 +1176,8 @@
      "nex": {
       "plain": "e611573d6c45159be56936fc09dfd84d",
       "sprites": "93c35409631f7682e8e505dcd0284139"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1123,6 +1188,7 @@
     "plain": "4b3cbe16f9839c4746e04f92f1ecbf7e"
    },
    "proof": "differential",
+   "grade": "none",
    "variants": [
     {
      "record": "elite_std",
@@ -1132,7 +1198,8 @@
      "proof": "differential",
      "nex": {
       "plain": "4b3cbe16f9839c4746e04f92f1ecbf7e"
-     }
+     },
+     "grade": "none"
     }
    ]
   },
@@ -1144,6 +1211,7 @@
     "sprites": "2ea43029d47a2c502c7bc2004182a9e8"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "everyones_a_wally_updated",
@@ -1154,7 +1222,8 @@
      "nex": {
       "plain": "d4e66ebf9ea8c1ff3d6d758eb4786e04",
       "sprites": "2ea43029d47a2c502c7bc2004182a9e8"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "wally",
@@ -1168,7 +1237,8 @@
      "nex": {
       "plain": "d4e66ebf9ea8c1ff3d6d758eb4786e04",
       "sprites": "dac2ee8116d5e7fbcfa29dcd0853b2ba"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1183,6 +1253,7 @@
     "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "exolon",
@@ -1198,7 +1269,8 @@
       "enhanced": "2d15ad71bd55dd916f9a7b8afd6e5e09",
       "loading": "34e7926e29f814e4f23b469f4fef99e4",
       "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -1210,6 +1282,7 @@
     "colour": "07b0a4ad792807e4cbec606e7de2d41b"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "fairlight",
@@ -1220,7 +1293,8 @@
      "nex": {
       "plain": "53c1d2e831f9901cc057941cce989909",
       "colour": "07b0a4ad792807e4cbec606e7de2d41b"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1232,6 +1306,7 @@
     "sprites": "7e972f511ceb19c707b1e0358b7d4231"
    },
    "proof": "differential",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "fantasy_world_dizzy",
@@ -1242,7 +1317,8 @@
      "nex": {
       "plain": "1f0c272a669c8d557f8ee21d8d7a93b9",
       "sprites": "7e972f511ceb19c707b1e0358b7d4231"
-     }
+     },
+     "grade": "machine-played"
     }
    ]
   },
@@ -1253,7 +1329,7 @@
     "sprites": "0a9357198747b9db78648c36b8bb25a4"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "father_christmas",
@@ -1264,7 +1340,7 @@
      "nex": {
       "sprites": "0a9357198747b9db78648c36b8bb25a4"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1276,7 +1352,7 @@
     "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "finders_keepers",
@@ -1288,7 +1364,7 @@
       "plain": "b434bc905a813514567d3cbd38dbe670",
       "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1299,7 +1375,7 @@
     "sprites": "62def398462731ce0e858bb73ab909b5"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "flying_shark",
@@ -1310,7 +1386,7 @@
      "nex": {
       "sprites": "62def398462731ce0e858bb73ab909b5"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1322,6 +1398,7 @@
     "sprites": "3c811c56039ee09fefe74d10fa4d9f04"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "fred",
@@ -1332,7 +1409,8 @@
      "nex": {
       "plain": "0e313f674f8081b901f0d5c1b08895b6",
       "sprites": "3c811c56039ee09fefe74d10fa4d9f04"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -1344,7 +1422,7 @@
     "loading": "df968f3774d4c577fd74ac1ae4f60d14"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "game_over",
@@ -1356,7 +1434,7 @@
       "sprites": "c2879a731b23ff57e6f47064fb4769e1",
       "loading": "df968f3774d4c577fd74ac1ae4f60d14"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     },
     {
      "record": "game_over rework enhanced",
@@ -1373,6 +1451,7 @@
       "enhanced_nobd_loading": "a4701a450326649f9f2dfce97b40018a"
      },
      "rework": true,
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_GAME_OVER_ENHANCED": "1"
      }
@@ -1388,6 +1467,7 @@
     "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "gauntlet",
@@ -1399,7 +1479,8 @@
       "plain": "24d0b7b932ccfef4119beb8d686d5283",
       "sprites": "f53ba7424f6366cab9898b733fa0a77c",
       "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1411,6 +1492,7 @@
     "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "gauntlet_tape",
@@ -1421,7 +1503,8 @@
      "nex": {
       "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
       "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1436,7 +1519,7 @@
     "enhanced_loading": "d1627c16e3edf7f691f24d73614bf64f"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "ghosts_n_goblins",
@@ -1453,7 +1536,7 @@
       "loading": "5f2bd47639ddecd8960998536be05f79",
       "enhanced_loading": "d1627c16e3edf7f691f24d73614bf64f"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1476,6 +1559,7 @@
     "mcqueen_loading": "72dd767a771dcd33690555b63f7f3fe2"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "great_escape",
@@ -1497,7 +1581,8 @@
       "mcqueen_enhanced": "23981f529b0a4e6ca57ce359c203a868",
       "mcqueen_enhanced_loading": "cd20b24059632b6900aa296f71f293a5",
       "mcqueen_loading": "72dd767a771dcd33690555b63f7f3fe2"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1514,7 +1599,7 @@
     "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "green_beret",
@@ -1531,7 +1616,7 @@
       "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
       "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1545,7 +1630,7 @@
     "loading": "cfb3414faf1c998fbe4727dda1b177b7"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "gryzor",
@@ -1559,7 +1644,7 @@
       "outline": "33c0296d5b725560557e3ae52551df31",
       "loading": "cfb3414faf1c998fbe4727dda1b177b7"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     },
     {
      "record": "gryzor rework cpc",
@@ -1572,6 +1657,7 @@
       "cpc_loading": "7af8711407b579d12312fdb497e21dea"
      },
      "rework": true,
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_REWORK": "gryzor_cpc"
      }
@@ -1586,6 +1672,7 @@
     "enhanced": "90a75069a4dbec52349c574f101300f6"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "gunfright",
@@ -1598,7 +1685,8 @@
      "nex": {
       "plain": "a0893534af6db797084760dbe867e407",
       "enhanced": "90a75069a4dbec52349c574f101300f6"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1612,6 +1700,7 @@
     "enhanced_loading": "f509de2eb7fff67cbd12d1afb91ec3fe"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "gunrunner",
@@ -1624,7 +1713,8 @@
       "loading": "7cb1984f1758022536799ce706d73597",
       "enhanced": "2b8991079d665f55ebf523e58a781d05",
       "enhanced_loading": "f509de2eb7fff67cbd12d1afb91ec3fe"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1639,6 +1729,7 @@
     "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "hard_drivin",
@@ -1652,7 +1743,8 @@
       "steps": "9cc6f829055ca1f17c491609de22b016",
       "loading": "9d1a130d7e723c9395cca8266181da4b",
       "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -1664,6 +1756,7 @@
     "sprites": "f205cc013390f38571ab188dcef8a70e"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "heartbroken",
@@ -1674,7 +1767,8 @@
      "nex": {
       "plain": "7edf42d593bfdfab3f93c2939570314b",
       "sprites": "f205cc013390f38571ab188dcef8a70e"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1687,6 +1781,7 @@
     "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "heartland",
@@ -1698,7 +1793,8 @@
       "plain": "62ee38aed9832c67c07dd3b4e088db2e",
       "sprites": "8ffaeb05bd51a15ec871a5c99c4df7d7",
       "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1712,6 +1808,7 @@
     "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
    },
    "proof": "rebuild only",
+   "grade": "none",
    "variants": [
     {
      "record": "herberts_dummy_run",
@@ -1724,7 +1821,8 @@
       "sprites_loading": "7df91b7cfde9eefb8d4b484ebde02ca0",
       "enhanced": "d845854b1012156d78c6c366de822f09",
       "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
-     }
+     },
+     "grade": "none"
     }
    ]
   },
@@ -1739,6 +1837,7 @@
     "enhanced_loading": "fccadbf8626aed9c9c92778f84a3a2ec"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "highway_encounter",
@@ -1754,7 +1853,8 @@
       "enhanced": "120660f84965bfedc4d9c55df33a7bc7",
       "loading": "d67f82c483459c4c10b94b4d7730cea0",
       "enhanced_loading": "fccadbf8626aed9c9c92778f84a3a2ec"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1769,6 +1869,7 @@
     "enhanced_loading": "d0adb0b5d3cd2505f70d40ef4e4e82ff"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "hysteria",
@@ -1782,7 +1883,8 @@
       "loading": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
       "enhanced": "f9e1dd30bbd5dfbb3f174928f3e9c025",
       "enhanced_loading": "d0adb0b5d3cd2505f70d40ef4e4e82ff"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1795,7 +1897,7 @@
     "enhanced": "def27c350118aaee48b4216a3418d6da"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "ikari_warriors",
@@ -1808,7 +1910,7 @@
       "sprites": "3a063dfb187e60010525ea2528dd0985",
       "enhanced": "def27c350118aaee48b4216a3418d6da"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1820,6 +1922,7 @@
     "sprites": "5f705c8398ed2c168792661d1b4edf21"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "impossamole",
@@ -1830,7 +1933,8 @@
      "nex": {
       "plain": "6efa5ef1570236a18b16e36b1ce6d000",
       "sprites": "5f705c8398ed2c168792661d1b4edf21"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1842,6 +1946,7 @@
     "sprites": "f0d136e446f1091be16b51b5de1a9cf9"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "incredible_shrinking_fireman-add-GPT6_ASTRA",
@@ -1852,7 +1957,8 @@
      "nex": {
       "plain": "3b5fb60c50e7b2cc1391a02e0c2f4adb",
       "sprites": "a96d5d9b45de8e28eb59ac81d89fc4f2"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "incredible_shrinking_fireman-add-OPUS",
@@ -1863,7 +1969,8 @@
      "nex": {
       "plain": "9acfda921f6bd72387f1bca61caec186",
       "sprites": "f0d136e446f1091be16b51b5de1a9cf9"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1877,7 +1984,7 @@
     "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "into_the_eagles_nest",
@@ -1891,7 +1998,7 @@
       "enhanced": "829c1eba9bf1a785cfb407bcb717d688",
       "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1904,6 +2011,7 @@
     "enhanced": "645fdaf327d95fc2b7591ef99af5d423"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "jack_the_nipper",
@@ -1915,7 +2023,8 @@
       "plain": "e16cf411e852104abab355c4757ed0f5",
       "sprites": "dfee03ae40053a4dcaced7e2b762d3b9",
       "enhanced": "645fdaf327d95fc2b7591ef99af5d423"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1928,6 +2037,7 @@
     "enhanced": "bc99c10512829195519e0179f19847bb"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "jack_the_nipper_2",
@@ -1939,7 +2049,8 @@
       "plain": "e63f00da62e1ac853765bf7825f2241a",
       "sprites": "24d8b204ec3948616bd372dbc2e497f2",
       "enhanced": "bc99c10512829195519e0179f19847bb"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -1951,7 +2062,7 @@
     "sprites": "e7e16baae5df2b97ec66d615a0579f78"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "jet_set_willy",
@@ -1963,7 +2074,7 @@
       "plain": "e6da94d233366f87aec67f9da2358859",
       "sprites": "e7e16baae5df2b97ec66d615a0579f78"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -1975,6 +2086,7 @@
     "sprites": "cd416e6392e44423646e2f78ce849269"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.4))",
+   "grade": "none",
    "variants": [
     {
      "record": "jetpac",
@@ -1985,7 +2097,8 @@
      "nex": {
       "plain": "abbbaae6b77a27b8b89d272d33d32327",
       "sprites": "cd416e6392e44423646e2f78ce849269"
-     }
+     },
+     "grade": "none"
     },
     {
      "record": "jetpac rework v11",
@@ -2001,7 +2114,8 @@
       "sprites": "64a7d15f57a6150e0652bee2cae51c3e",
       "enhanced": "7087a09f94e0ca5175f2d5bf75b9a7a0"
      },
-     "rework": true
+     "rework": true,
+     "grade": "machine-played"
     }
    ]
   },
@@ -2015,6 +2129,7 @@
     "enhanced_loading": "04450eafe454c5fb60cf5621c8993355"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "jillys_farm",
@@ -2027,7 +2142,8 @@
       "loading": "7414c1e97d936421998d89c8bed5e774",
       "enhanced": "57dfada5da227093a3adc00b2768a5af",
       "enhanced_loading": "04450eafe454c5fb60cf5621c8993355"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -2039,6 +2155,7 @@
     "sprites": "5c8c9d657225adab30cea7a16eea16f6"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "knight_tyme",
@@ -2049,7 +2166,8 @@
      "nex": {
       "plain": "ec43a9c6bd1ac6631ab7c8dde3ee36dd",
       "sprites": "5c8c9d657225adab30cea7a16eea16f6"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2060,6 +2178,7 @@
     "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "kosmos",
@@ -2069,7 +2188,8 @@
      "proof": "differential",
      "nex": {
       "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2081,6 +2201,7 @@
     "sprites": "49a1719bdf70d5db3da4eaf4c0d66b34"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "lode_runner",
@@ -2091,7 +2212,8 @@
      "nex": {
       "plain": "96b073771a9f712f37f3ff97f2dafb44",
       "sprites": "49a1719bdf70d5db3da4eaf4c0d66b34"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2106,6 +2228,7 @@
     "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "lunar_jetman",
@@ -2119,7 +2242,8 @@
       "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
       "enhanced": "1620d594d38d532f645c56078b2a1d97",
       "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2133,6 +2257,7 @@
     "enhanced_loading": "edc192338a25df497455260c684ac46e"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "mad_mix_2",
@@ -2147,7 +2272,8 @@
       "loading": "1c1d116585a067ecdaa89c3fc1a38762",
       "enhanced": "532c47182be034001b0e6398efb98352",
       "enhanced_loading": "edc192338a25df497455260c684ac46e"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -2159,6 +2285,7 @@
     "sprites": "f0e32785990472fb01a8370e3a187e78"
    },
    "proof": "differential",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "magicland_dizzy",
@@ -2169,7 +2296,8 @@
      "nex": {
       "plain": "d4209fa73afd96c05936b3b90bf496a6",
       "sprites": "f0e32785990472fb01a8370e3a187e78"
-     }
+     },
+     "grade": "machine-played"
     }
    ]
   },
@@ -2181,7 +2309,7 @@
     "sprites": "57e9b6df0fc78205566d09648a9553a5"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "manic_miner",
@@ -2193,7 +2321,7 @@
       "plain": "6b205fc37cc5791dc07d5caa4df5b139",
       "sprites": "57e9b6df0fc78205566d09648a9553a5"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2206,6 +2334,7 @@
     "enhanced": "73e08730f0216e0a43133157c77abf57"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "martianoids",
@@ -2217,7 +2346,8 @@
       "plain": "1c1204e84911a63e37d3b80d2b1d6832",
       "sprites": "a222a3dd8b632184998cdee9ed9b041c",
       "enhanced": "73e08730f0216e0a43133157c77abf57"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2229,6 +2359,7 @@
     "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
    },
    "proof": "rebuild only (superseded by rework v21 (the published .nxc 2.2))",
+   "grade": "human-played",
    "variants": [
     {
      "record": "match_day",
@@ -2239,7 +2370,8 @@
      "nex": {
       "plain": "7241054fac66f2752c4f7375de91a874",
       "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "match_day rework v2",
@@ -2254,7 +2386,8 @@
       "plain": "d6d9e6252c3b69215b7b984bd49a776c",
       "sprites": "fc855f723d7106527481698c762fbf6c"
      },
-     "rework": true
+     "rework": true,
+     "grade": "human-played"
     },
     {
      "record": "match_day rework v21",
@@ -2270,6 +2403,7 @@
       "sprites": "c2af178d812ee50fdd5cafad7c60d964"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_REWORK": "matchday_v21"
      }
@@ -2299,6 +2433,7 @@
       "enhanced_scenery_still_loading": "8ee356cb99e98d6ca6568978203e6bd1"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_REWORK": "matchday_v23"
      }
@@ -2313,6 +2448,7 @@
     "sprites": "2feebffefc0f0b298d4055471a910806"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "match_day_2",
@@ -2323,7 +2459,8 @@
      "nex": {
       "plain": "18789c671a998d3c79ce652269f18a59",
       "sprites": "2feebffefc0f0b298d4055471a910806"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -2335,6 +2472,7 @@
     "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
    },
    "proof": "rebuild only",
+   "grade": "none",
    "variants": [
     {
      "record": "metabolis",
@@ -2345,7 +2483,8 @@
      "nex": {
       "sprites": "f120facd7d0b2f40f9a58765a0dba0e0",
       "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
-     }
+     },
+     "grade": "none"
     }
    ]
   },
@@ -2357,6 +2496,7 @@
     "sprites": "f28fbbc0e861c5aebcfd47b9de583837"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "midnight_resistance",
@@ -2367,7 +2507,8 @@
      "nex": {
       "plain": "6d489652889fcfbadb7980c4fe92806e",
       "sprites": "f28fbbc0e861c5aebcfd47b9de583837"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2380,6 +2521,7 @@
     "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "moley_christmas",
@@ -2391,7 +2533,8 @@
       "plain": "ef9cbf7fca2de1b4c142ad34e7b5bf5a",
       "sprites": "d9d24db1042374a3647a28c55a787774",
       "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2403,6 +2546,7 @@
     "sprites": "a776f3429f34364eb7263a1cde03b1c8"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "monty_is_innocent",
@@ -2413,7 +2557,8 @@
      "nex": {
       "plain": "673011349213f7feceff3f528bf9b4ea",
       "sprites": "a776f3429f34364eb7263a1cde03b1c8"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2425,6 +2570,7 @@
     "sprites": "bce409a337fd87c156ea6be355f97e0f"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "monty_on_the_run",
@@ -2435,7 +2581,8 @@
      "nex": {
       "plain": "86c30493dbd683b5076dfa43098180bb",
       "sprites": "bce409a337fd87c156ea6be355f97e0f"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2450,6 +2597,7 @@
     "enhanced_loading": "58ba78940b60c9e23cda63dbbda136fb"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "movie",
@@ -2463,7 +2611,8 @@
       "enhanced": "85639bf0956d54bde4e764fadc1063a3",
       "loading": "efb645298dd12a25a6ba6f320e7ff902",
       "enhanced_loading": "58ba78940b60c9e23cda63dbbda136fb"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2475,6 +2624,7 @@
     "sprites": "9e20d8e7cf40ae4d654bdc59ba7111dd"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "nemesis_the_warlock",
@@ -2485,7 +2635,8 @@
      "nex": {
       "plain": "d1f685c80642ca96b8f454b7171f34b8",
       "sprites": "9e20d8e7cf40ae4d654bdc59ba7111dd"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2498,6 +2649,7 @@
     "enhanced": "a09286f6c193f4f911a87a2a2317ebb8"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "nightshade",
@@ -2509,7 +2661,8 @@
       "plain": "c2555ad8f43e1ebda5f07094a48bd041",
       "sprites": "37a5c792172120f2c5f5406e476e83bf",
       "enhanced": "a09286f6c193f4f911a87a2a2317ebb8"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2528,6 +2681,7 @@
     "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "nodes_of_yesod",
@@ -2545,7 +2699,8 @@
       "enhanced_loading": "cee16a75581f01be8a7c3623cac610a4",
       "backdrops_loading": "b325e2ea42bcadd1159486a53f75eda4",
       "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2558,6 +2713,7 @@
     "loading": "650eddff57431785a87e4d6bfb04eb2d"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "north_star",
@@ -2569,7 +2725,8 @@
       "plain": "a0c2e0d9be915208303046c30d80ed43",
       "sprites": "cdbec73ced1545d678d849a508bdbf35",
       "loading": "650eddff57431785a87e4d6bfb04eb2d"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2582,6 +2739,7 @@
     "enhanced": "75c66a0ddedf6c218b5d55cde3bc51a0"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "olli_and_lissa",
@@ -2593,7 +2751,8 @@
       "plain": "cc6e717b9aa35e6d08d5a772bd5c7310",
       "sprites": "76d0bbf64039237d7270eb181f7c4919",
       "enhanced": "75c66a0ddedf6c218b5d55cde3bc51a0"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2606,6 +2765,7 @@
     "enhanced": "ae8c4eaa53adf3286c768cc78e4c3347"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "olli_and_lissa_2",
@@ -2617,7 +2777,8 @@
       "plain": "2713f076427d909706660b204c27e1a1",
       "sprites": "5b710e071b0623cab32e48c8966863f2",
       "enhanced": "ae8c4eaa53adf3286c768cc78e4c3347"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2630,7 +2791,7 @@
     "enhanced": "d529d4139e9adbb4a105369533575e9f"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "olli_and_lissa_3",
@@ -2643,7 +2804,7 @@
       "sprites": "a536ceb5a6e77b0fcb1b52ec3deddfaf",
       "enhanced": "d529d4139e9adbb4a105369533575e9f"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2655,7 +2816,7 @@
     "enhanced": "a131a2abc9617b478d2d23b889fc2bfc"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "pac_mania",
@@ -2667,7 +2828,7 @@
       "sprites": "90ea1da25f0cdf6c8dd5b86bf34f67ae",
       "enhanced": "a131a2abc9617b478d2d23b889fc2bfc"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2681,7 +2842,7 @@
     "enhanced_loading": "fb742cd5b18e72c6dda1a5a46e870642"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "page_pharaoh",
@@ -2695,7 +2856,7 @@
       "enhanced": "f9f705e610465dcc2f42c99f4de73763",
       "enhanced_loading": "fb742cd5b18e72c6dda1a5a46e870642"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2711,6 +2872,7 @@
     "enhanced_loading": "c69d345bc266693dd0d83eb0fcd9c061"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "pentagram",
@@ -2725,7 +2887,8 @@
       "plain_loading": "eccd4ef26576435ed8a29c7da29e86cb",
       "sprites_loading": "795ff97eba947bd9ad3e2a9c976f03cb",
       "enhanced_loading": "c69d345bc266693dd0d83eb0fcd9c061"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2739,6 +2902,7 @@
     "enhanced_loading": "873aa581572cd978c3ac7a6fb4947952"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "phantis",
@@ -2753,7 +2917,8 @@
       "loading": "f54f7969be2f6aa68930dc165cbfb27a",
       "enhanced": "7b754be4bb97a99bff3429839c526853",
       "enhanced_loading": "873aa581572cd978c3ac7a6fb4947952"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -2765,6 +2930,7 @@
     "loading": "fc07a3048883981f6f620730285ee4b6"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "phantis2",
@@ -2777,7 +2943,8 @@
      "nex": {
       "sprites": "684bdadd06394e0409a3ae347335f7e2",
       "loading": "fc07a3048883981f6f620730285ee4b6"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -2790,7 +2957,7 @@
     "enhanced": "1a45b565ee8eb3e56b98be2e171fd0f0"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "pssst",
@@ -2803,7 +2970,7 @@
       "sprites": "275dcd59c5d7fc9563913619f2f117f2",
       "enhanced": "1a45b565ee8eb3e56b98be2e171fd0f0"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2816,7 +2983,7 @@
     "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "pyjamarama",
@@ -2829,7 +2996,7 @@
       "sprites": "a1c61cf5c241ce0b04067b934d5998d3",
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2844,6 +3011,7 @@
     "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
    },
    "proof": "not differential",
+   "grade": "none",
    "variants": [
     {
      "record": "r_type",
@@ -2857,7 +3025,8 @@
       "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
       "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
       "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
-     }
+     },
+     "grade": "none"
     }
    ]
   },
@@ -2870,6 +3039,7 @@
     "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "rainbow",
@@ -2884,7 +3054,8 @@
       "plain": "66d3262c22b7a3a7e38acb01b1146186",
       "sprites": "7a751370fc7422aa4f6d79ae73cec21b",
       "diagnostic": "3bf9d2a3f51c18a39e2bc2c9e645d02e"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "rainbow_z80n",
@@ -2896,7 +3067,8 @@
       "plain": "66d3262c22b7a3a7e38acb01b1146186",
       "sprites": "391128c5f5b6215c254661fd8e6951b1",
       "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "rainbow_z80n rework sky",
@@ -2910,6 +3082,7 @@
       "diagnostic": "b64bf4d74c29895386e3a0e50c8b6f0f"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_REWORK": "rainbow_z80n_sky"
      }
@@ -2925,7 +3098,7 @@
     "enhanced": "42c234ddd73912b69e8954315ed1a422"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "rambo",
@@ -2938,7 +3111,7 @@
       "sprites": "f2dcfb9dc70a9f334402faf098509032",
       "enhanced": "42c234ddd73912b69e8954315ed1a422"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2953,7 +3126,7 @@
     "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "renegade",
@@ -2968,7 +3141,7 @@
       "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
       "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -2983,6 +3156,7 @@
     "enhanced_loading": "591b778e63962850ab6b014a0dbb4f4d"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "renegade_3",
@@ -2996,7 +3170,8 @@
       "loading": "ddd85b5ea1123ef3cfafbfb0b17e52d1",
       "enhanced": "3c223170bc15a30b36364802cd86d54d",
       "enhanced_loading": "591b778e63962850ab6b014a0dbb4f4d"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3009,6 +3184,7 @@
     "enhanced": "c17182c907fb7f7451ca08adffbb547f"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "rick_dangerous",
@@ -3020,7 +3196,8 @@
       "plain": "dbad3abc75a5233b899fd30497c64e4c",
       "sprites": "cf99af97db20885a95922fa8c02570a6",
       "enhanced": "c17182c907fb7f7451ca08adffbb547f"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3033,6 +3210,7 @@
     "enhanced": "132f715d8eb5b37ba24824a7415bb6fc"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "rick_dangerous_2",
@@ -3044,7 +3222,8 @@
       "plain": "ec9e41fd3bc47d8adb62816261acdf76",
       "sprites": "8b05f13d28238ba4131551de0d67adec",
       "enhanced": "132f715d8eb5b37ba24824a7415bb6fc"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3057,6 +3236,7 @@
     "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "road_runner",
@@ -3068,7 +3248,8 @@
       "plain": "0b1500112af17ef8c1bc490cdde1bff2",
       "sprites": "41946de3d125e1ebc1f817383a1a1565",
       "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3083,6 +3264,7 @@
     "enhanced": "639782ad4c646de640aac15234693bca"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "robin_of_the_wood",
@@ -3096,7 +3278,8 @@
       "sprites": "6a7b1bc5601b0446eaee6514bf5ad77c",
       "enhanced_raw": "06d4ad74f551530b92a7e1d63ad9127b",
       "enhanced": "639782ad4c646de640aac15234693bca"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3108,6 +3291,7 @@
     "sprites": "4e7d622ef6a68f51803ac258e8142534"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "robocop",
@@ -3118,7 +3302,8 @@
      "nex": {
       "plain": "a7e85f6c3177e29c47ea365921253c72",
       "sprites": "4e7d622ef6a68f51803ac258e8142534"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3132,6 +3317,7 @@
     "enhanced_loading": "e6b3a2e82407295ad217947b6e1f1e09"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "ruff_and_reddy",
@@ -3144,7 +3330,8 @@
       "loading": "174008d46ed1b4dac423c14d2e25a461",
       "enhanced": "e8017c93011341ec41acecbf417a949e",
       "enhanced_loading": "e6b3a2e82407295ad217947b6e1f1e09"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -3156,7 +3343,7 @@
     "sprites": "70e9ea08a649c3b562b3ed9674d43016"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "sabre_wulf",
@@ -3168,7 +3355,7 @@
       "plain": "774de1f0205a19b3cdd107203cdc73fe",
       "sprites": "70e9ea08a649c3b562b3ed9674d43016"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3182,6 +3369,7 @@
     "enhanced_loading": "66f664b0198e7beef5ec783513ffdbdd"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "scooby_doo",
@@ -3196,7 +3384,8 @@
       "loading": "d0cc766ed1cf99af5b4764d4b35008c1",
       "enhanced": "03425207a4562dc6de85cbee19a2434e",
       "enhanced_loading": "66f664b0198e7beef5ec783513ffdbdd"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -3212,7 +3401,7 @@
     "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "seymour",
@@ -3228,7 +3417,7 @@
       "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
       "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3242,7 +3431,7 @@
     "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "silkworm",
@@ -3256,7 +3445,7 @@
       "enhanced": "98bb762e2023873e09ef911851135113",
       "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3269,6 +3458,7 @@
     "enhanced": "fee0540c463a383b7af513cc6ab5c15d"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "simpsons_l1",
@@ -3280,7 +3470,8 @@
       "plain": "550b5e66e48fea5b86e244400680e146",
       "sprites": "2ca0c918cccacc4de78ced515164f6ff",
       "enhanced": "fee0540c463a383b7af513cc6ab5c15d"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "simpsons_single",
@@ -3291,7 +3482,8 @@
      "nex": {
       "sprites": "87610d5d4efdf50a309c864a2a5f8b60",
       "enhanced": "7bfed266ccafdc1296cd3508445c2bd5"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3304,6 +3496,7 @@
     "enhanced": "27db6520e93230788b7ff1d5bc3f430d"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "simpsons_l2",
@@ -3315,7 +3508,8 @@
       "plain": "b3a0365e78f6ac5d9b03240b0245646f",
       "sprites": "3479fe6f18c92c31ec8586c8493787f9",
       "enhanced": "27db6520e93230788b7ff1d5bc3f430d"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3328,6 +3522,7 @@
     "enhanced": "0bb06480bdda67a094328ea483b39db7"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "simpsons_l3",
@@ -3339,7 +3534,8 @@
       "plain": "b126213428643bd14d968451e33c01df",
       "sprites": "0fd724c79f63ebfdeaff2bba6624de9e",
       "enhanced": "0bb06480bdda67a094328ea483b39db7"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3352,6 +3548,7 @@
     "enhanced": "dff5e185e031e6b0742de631e1f77dbf"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "simpsons_l4",
@@ -3363,7 +3560,8 @@
       "plain": "0ead1c229f029f4a3233b557665f4787",
       "sprites": "6e0a23e9ea0a3a722f19f9c28da38256",
       "enhanced": "dff5e185e031e6b0742de631e1f77dbf"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3376,6 +3574,7 @@
     "enhanced": "05a6527d7607b730667358be7fd2fea5"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "simpsons_l5",
@@ -3387,7 +3586,8 @@
       "plain": "10d969b7422baa73a56d6ca966d5ab1a",
       "sprites": "bd94f22adc91666f0f246aa59d6dd14e",
       "enhanced": "05a6527d7607b730667358be7fd2fea5"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3399,6 +3599,7 @@
     "sprites": "af7a59f22315e03299bda91758fbe20e"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "smash_tv",
@@ -3409,7 +3610,8 @@
      "nex": {
       "plain": "68b2f357221f36338d7ec704b15560b4",
       "sprites": "af7a59f22315e03299bda91758fbe20e"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3421,7 +3623,7 @@
     "sprites": "e01332fe4eda912929e7535a132e9968"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "solomons_key",
@@ -3433,7 +3635,7 @@
       "plain": "c537a1c7dc6223a42b9e9d015971db36",
       "sprites": "e01332fe4eda912929e7535a132e9968"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3446,6 +3648,7 @@
     "enhanced": "0e325f510a58f5b366faffb759ec18ec"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "spellbound_magic_knight",
@@ -3457,7 +3660,8 @@
       "plain": "a3a71c4bc642afb58842e368ebf64682",
       "sprites": "9c89ad385253830e0e073e3ed782a002",
       "enhanced": "0e325f510a58f5b366faffb759ec18ec"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -3470,6 +3674,7 @@
     "loading": "ab0ed1b4fa860c10747d950d0ade1756"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "starquake",
@@ -3481,7 +3686,8 @@
       "plain": "85ae15cc51b64c370489185dde3ab48a",
       "sprites": "a6033f392f2164eaa8219dc5b4208909",
       "loading": "ab0ed1b4fa860c10747d950d0ade1756"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3493,7 +3699,7 @@
     "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "stormbringer",
@@ -3505,7 +3711,7 @@
       "plain": "74f64c674eda981e940da907018aa9b2",
       "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3518,6 +3724,7 @@
     "enhanced": "be037dac21c8034aaaf751d0630a1436"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "stormlord",
@@ -3529,7 +3736,8 @@
       "plain": "79362f1033198b8d4b764ed703afb0b6",
       "sprites": "b76b02c2b82192d7e8f005b4edd6fd9f",
       "enhanced": "be037dac21c8034aaaf751d0630a1436"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3547,7 +3755,7 @@
     "option_painted": "82367ab1d641e8bd9922478e64898257"
    },
    "proof": "differential",
-   "grade": "machine (poked or forced)",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "super_tank_simulator",
@@ -3565,7 +3773,7 @@
       "option_level2": "89325a0687863f61889a30f271d54065",
       "option_painted": "82367ab1d641e8bd9922478e64898257"
      },
-     "grade": "machine (poked or forced)"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3577,6 +3785,7 @@
     "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
    },
    "proof": "rebuild only (superseded by rework v12 (the published .nxc 1.3))",
+   "grade": "human-played",
    "variants": [
     {
      "record": "target_renegade",
@@ -3587,7 +3796,8 @@
      "nex": {
       "plain": "452e75d8ba20171f9a4a3dc6f7b451d6",
       "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
-     }
+     },
+     "grade": "human-played"
     },
     {
      "record": "target_renegade rework v12",
@@ -3600,6 +3810,7 @@
       "enhanced": "1da0bff51cc138f07f1037c13f3d1b74"
      },
      "rework": true,
+     "grade": "human-played",
      "env": {
       "NEXCLASH_REWORK": "target_renegade_v12"
      }
@@ -3616,6 +3827,7 @@
     "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
    },
    "proof": "differential",
+   "grade": "player unconfirmed",
    "variants": [
     {
      "record": "that_sinking_feeling",
@@ -3628,7 +3840,8 @@
       "loading": "8c5de872254801323acd7c1fd2916cce",
       "enhanced": "eb9baa5c0a847826b5d47daa72eff769",
       "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
-     }
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -3641,6 +3854,7 @@
     "enhanced": "0c7ca78122a257696323d86e90170957"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "three_weeks",
@@ -3652,7 +3866,8 @@
       "plain": "40e4041f450f383f993cb1b230d403f2",
       "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
       "enhanced": "0c7ca78122a257696323d86e90170957"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3665,6 +3880,7 @@
     "loading": "ef270e801843d826eac56bf41afbc7d8"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "trantor",
@@ -3676,7 +3892,8 @@
       "plain": "5a595a3c7a952cf255cec0dbc04e3eaa",
       "sprites": "c012477004ecd176dd3f8e3616e0dfa6",
       "loading": "ef270e801843d826eac56bf41afbc7d8"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3689,7 +3906,7 @@
     "enhanced": "2d9e69880cf7a8c9a8a8fc27303bc0b3"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "tranz_am",
@@ -3702,7 +3919,7 @@
       "sprites": "62b76f0325fec6055b068f57434bf602",
       "enhanced": "2d9e69880cf7a8c9a8a8fc27303bc0b3"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   },
@@ -3714,6 +3931,7 @@
     "sprites": "7251663345f34cef7f3b1626a57a8c9c"
    },
    "proof": "not differential",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "treasure_island_dizzy",
@@ -3724,7 +3942,8 @@
      "nex": {
       "plain": "6dc4fec1e4dd2bd28882d520c70456dc",
       "sprites": "7251663345f34cef7f3b1626a57a8c9c"
-     }
+     },
+     "grade": "machine-played"
     }
    ]
   },
@@ -3736,6 +3955,7 @@
     "sprites": "3f887a8475fc214d7174cd59259f8fb4"
    },
    "proof": "not differential",
+   "grade": "none",
    "variants": [
     {
      "record": "treasure_island_title",
@@ -3746,7 +3966,8 @@
      "nex": {
       "plain": "cc8fcb90942d294d66d33c0b836f24c1",
       "sprites": "3f887a8475fc214d7174cd59259f8fb4"
-     }
+     },
+     "grade": "none"
     }
    ]
   },
@@ -3758,6 +3979,7 @@
     "sprites": "e45d07f5650fc6b718092e611cd5d9e7"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "underwurlde",
@@ -3768,7 +3990,8 @@
      "nex": {
       "plain": "8b57d05dd0dff7c43d5f461076957237",
       "sprites": "e45d07f5650fc6b718092e611cd5d9e7"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3780,6 +4003,7 @@
     "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "uridium",
@@ -3790,7 +4014,8 @@
      "nex": {
       "plain": "1727abb8be312d04f73b874f4a01630d",
       "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3802,6 +4027,7 @@
     "sprites": "1de678300cc8c7868bcf469af434dba8"
    },
    "proof": "differential",
+   "grade": "human-played",
    "variants": [
     {
      "record": "wanted_monty_mole",
@@ -3812,7 +4038,8 @@
      "nex": {
       "plain": "0d8d704da79d5220664fa54ff19cc1b4",
       "sprites": "1de678300cc8c7868bcf469af434dba8"
-     }
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -3824,6 +4051,7 @@
     "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
    },
    "proof": "not differential",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "winter_sports",
@@ -3834,7 +4062,8 @@
      "nex": {
       "plain": "518144ff82bc534b5fa33a7df8d49176",
       "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
-     }
+     },
+     "grade": "machine-played"
     }
    ]
   },
@@ -3849,7 +4078,7 @@
     "enhanced_loading": "82ff5e89b13f10a27864405403765741"
    },
    "proof": "differential",
-   "grade": "machine",
+   "grade": "machine-played",
    "variants": [
     {
      "record": "yie_ar_kung_fu",
@@ -3864,7 +4093,7 @@
       "loading": "eb58ab251db00cd1ea508b41dc08a2b2",
       "enhanced_loading": "82ff5e89b13f10a27864405403765741"
      },
-     "grade": "machine"
+     "grade": "machine-played"
     }
    ]
   }

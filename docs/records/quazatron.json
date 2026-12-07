@@ -19,7 +19,8 @@
     "name": "quazatron-c1.rzx",
     "path": "quazatron/quazatron-c1.rzx",
     "md5": "50337166a31d83c806304a95b98ae48d",
-    "role": "v1.0 recording c1 (pilot work/c1): the proof matrix's first recording, 3,004 frames replayed in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "v1.0 recording c1 (pilot work/c1): the proof matrix's first recording, 3,004 frames replayed in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "unconfirmed"
    },
    {
     "name": "quazatron-b1.rzx",
@@ -39,19 +40,22 @@
     "name": "quazatron-d1.rzx",
     "path": "quazatron/quazatron-d1.rzx",
     "md5": "dd231867886ffd979b3a605b59375f8b",
-    "role": "v1.0 recording d1 (pilot work/s3/d1), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "v1.0 recording d1 (pilot work/s3/d1), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "unconfirmed"
    },
    {
     "name": "quazatron-u2.rzx",
     "path": "quazatron/quazatron-u2.rzx",
     "md5": "fd342b75a76c60bd8f9bddd506d89309",
-    "role": "v1.0 recording u2 (pilot work/s3/u2), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "v1.0 recording u2 (pilot work/s3/u2), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "unconfirmed"
    },
    {
     "name": "quazatron-u3.rzx",
     "path": "quazatron/quazatron-u3.rzx",
     "md5": "253d5a5b2852fd1a3da5f537ccdbaec2",
-    "role": "v1.0 recording u3 (pilot work/s3/u3), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "v1.0 recording u3 (pilot work/s3/u3), 5,004 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "unconfirmed"
    },
    {
     "name": "quazatron-t5.rzx",

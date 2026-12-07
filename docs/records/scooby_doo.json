@@ -43,7 +43,8 @@
     "name": "clean.rzx",
     "md5": "c4b172121d01b00b8c43329223070532",
     "path": "scooby_doo/clean.rzx",
-    "role": "The BASIC loader, title, level 1, deaths, game over and restart, no poke, 9,016 frames."
+    "role": "The BASIC loader, title, level 1, deaths, game over and restart, no poke, 9,016 frames.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "lv1.rzx",

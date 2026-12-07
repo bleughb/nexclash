@@ -55,19 +55,22 @@
     "name": "over.rzx",
     "md5": "9b94c738232d24fcc4c8e956afe2337b",
     "path": "booty/over.rzx",
-    "role": "From the start: three deaths to game over, the title, define keys, a new game. Replayed to frame 9,000 (STOPS), as in the review run."
+    "role": "From the start: three deaths to game over, the title, define keys, a new game. Replayed to frame 9,000 (STOPS), as in the review run.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "die.rzx",
     "md5": "b11f5d670217fc435256a179f5f347bb",
     "path": "booty/die.rzx",
-    "role": "Down to one life by a test POKE, game over, the title, the menu, a new game; coverage, not clean play."
+    "role": "Down to one life by a test POKE, game over, the title, the menu, a new game; coverage, not clean play.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "hid.rzx",
     "md5": "ae23a51543b9478d5ae9f82e970b966c",
     "path": "booty/hid.rzx",
-    "role": "The hidden game by the cheat's POKEs on the release, its text and play; coverage, not clean play."
+    "role": "The hidden game by the cheat's POKEs on the release, its text and play; coverage, not clean play.",
+    "played_by": "unconfirmed"
    }
   ]
  },

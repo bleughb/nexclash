@@ -37,7 +37,7 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   inputs          snapshot + recordings: name (canonical name selftest copies to), md5, path (under
                   the reference folder; maintainers fill it); "missing": why = not in the references yet (the
                   verify that needs it is skipped, nothing stamped; the rebuild and the reworks run);
-                  a recording's played_by: human (absent) | machine, machine_run its details (grade());
+                  a recording's played_by: human (absent) | machine | unconfirmed, machine_run its details (grade());
                   tapes (a game built from its tape files, nexclash/tapeset.py): [{set, files: [{name, md5, path}]}]
                   alternative releases, each its files in order; the rebuild and verify pass set 0 (`--tape`), every
                   other set must rebuild the same outputs; a file two sets share has one name (staged once)
@@ -62,7 +62,7 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
                   --full); `selftest.py --game NAME [--verify]` still runs it explicitly
   canary          1 = tool-chain canary stage 1, 2 = stage 2 (selftest --canary); canary_quick =
                   frames of the stage-2 quick verify
-  grade           optional, only to state a LOWER grade than the recordings give (GRADES; grade())
+  grade           optional, only to state a LOWER grade than the recordings give (GRADES; grade()); a rework too
   defer           {reason, date}: a conversion built on machine recordings hit complications - a person plays it
                   next (`defer` above); shown in the views until cleared
   checked / verified   stamps written by selftest --stamp (dependency hashes, date); never by hand
@@ -474,67 +474,106 @@ def evidence_problems(rec):
 
 
 # Recording grade (owner, 2026-12-07): a machine-made recording proves only the code it reached; it is first-round
-# evidence, graded below a person's. inputs.recordings[].played_by: 'human' (absent = human, as every recording
-# labelled before this) or 'machine', with machine_run {tool: the command, seed, pokes: [what the start state was
-# poked with], forced: what was forced (a state play may not reach)}, every key optional. The tree holds no data that
-# tells a whole human playthrough from a partial one, so there is no grade for it.
-PLAYED_BY = ('human', 'machine')
-MACHINE_RUN = {'tool': str, 'seed': int, 'pokes': list, 'forced': str}
-GRADES = ('none', 'machine (poked or forced)', 'machine', 'human')      # lowest first; 'none' = no recording verified
-FIRST_ROUND = GRADES[1:3]
+# evidence, graded below a person's. inputs.recordings[].played_by (rework inputs[] alike): 'human' (absent = human),
+# 'machine', or 'unconfirmed' (nobody has written down who played it: to be confirmed later), with machine_run (on a
+# machine or unconfirmed recording), every key optional: tool (the command), seed, forced (a state play may not reach),
+# pokes (changes made from OUTSIDE the game to its memory or start state: a trainer, an infinite-lives byte, a room
+# written into the snapshot) and cheats (the game's OWN cheat reached as a player would: a code or keys typed, a hidden
+# mode, its own level select; nothing written from outside). Pokes and cheats classify a run; they are not grades.
+# The displayed grade (owner): human-played if a replayed recording is human, else player unconfirmed if one is
+# unconfirmed, else machine-played; 'none' where the recipe replays nothing.
+# The tree holds no data that tells a whole human playthrough from a partial one, so there is no grade for it.
+PLAYED_BY = ('human', 'machine', 'unconfirmed')
+MACHINE_RUN = {'tool': str, 'seed': int, 'forced': str, 'pokes': list, 'cheats': list}
+GRADES = ('none', 'machine', 'unconfirmed', 'human')   # lowest first; 'none' = the recipe replays no recording
+SHOWN = {'none': 'none', 'machine': 'machine-played', 'unconfirmed': 'player unconfirmed', 'human': 'human-played'}
+LEGEND = ('Every game listed passed its replay check. "machine-played": the recordings it was checked against were '
+          'played by a script, not a person, which covers less of the game; such games are first-round and may be '
+          'deferred to a person if problems appear. "player unconfirmed": not yet recorded who played them.')
 
 
-def verified_recordings(rec):
-    """The inputs.recordings entries the verify recipe replays (verify.rzx by name; without it, every .rzx), present."""
-    have = [x for x in rec.get('inputs', {}).get('recordings', []) if not x.get('missing')]
-    names = (rec.get('verify') or {}).get('rzx')
-    return [x for x in have if (x['name'] in names if names else x['name'].lower().endswith('.rzx'))]
+def replayed(rec, x=None):
+    """What the verification of a record (x None) or of its rework x replays: [recording entry], where an entry the
+    run records itself (`auto` without --no-record) is {'played_by': 'machine', 'name': '(auto)'}. A record whose verify
+    recipe is absent or {} replays nothing (the selftest skips it); a rework without one still runs `auto` with its own
+    args. verify.rzx names an entry of the rework's own inputs first, then the record's; an empty list replays none.
+    verify.human_rzx are replayed only by `selftest.py --human`, which a stamp does not record: they do not count."""
+    v = (x if x is not None else rec).get('verify')
+    if x is None and not v:
+        return []
+    v = v or {}
+    have = {}
+    for i in rec.get('inputs', {}).get('recordings', []) + list((x or {}).get('inputs', [])):
+        if not i.get('missing'):
+            have[i['name']] = i                         # the rework's own entry wins over the record's
+    out = [have[n] for n in v.get('rzx') or [] if n in have]
+    if '--no-record' not in list((x or {}).get('args', [])) + list(v.get('args', [])):
+        out.append({'name': '(auto)', 'played_by': 'machine'})
+    return out
 
 
-def recording_grade(x):
-    if x.get('played_by', 'human') == 'human':
-        return 'human'
-    m = x.get('machine_run') or {}
-    return GRADES[1] if m.get('pokes') or m.get('forced') else 'machine'
+def recording_grade(i):
+    p = i.get('played_by', 'human')
+    return p if p in PLAYED_BY else 'none'          # an unknown value (grade_problems) never counts as a person's
 
 
-def grade(rec):
-    """The record's evidence grade: the best of its verified recordings' (any human one -> 'human'). A record may state
-    a lower `grade` by hand, never a higher one (grade_problems)."""
-    got = max([recording_grade(x) for x in verified_recordings(rec)] or ['none'], key=GRADES.index)
-    said = rec.get('grade')
+def _derived(rec, x=None):
+    return max([recording_grade(i) for i in replayed(rec, x)] or ['none'], key=GRADES.index)
+
+
+def grade(rec, x=None):
+    """The evidence grade of a record (or of its rework x): the best of the recordings its verification replays (any
+    human one -> 'human'). A record may state a lower `grade` by hand, never a higher one (grade_problems)."""
+    got = _derived(rec, x)
+    said = (x if x is not None else rec).get('grade')
     return said if said in GRADES and GRADES.index(said) < GRADES.index(got) else got
 
 
 def grade_note(rec):
-    """What the views add for a record below the top grade or deferred to a person ('' otherwise)."""
-    g, d = grade(rec), rec.get('defer')
-    out = ['evidence: %s recordings only, first round' % g] if g in FIRST_ROUND else []
+    """What STATUS / VERIFICATION add to a record's line: machine-played, deferred ('' for human-played or none)."""
+    d = rec.get('defer')
+    g = grade(rec)
+    out = [SHOWN[g]] if g in ('machine', 'unconfirmed') else []
     if d:
-        out.append('DEFERRED to a person %s: %s' % (d.get('date', '?'), d.get('reason', '')))
+        out.append('deferred to a person %s: %s' % (d.get('date', '?'), d.get('reason', '')))
     return '; '.join(out)
+
+
+def _entries(rec):
+    yield None, rec.get('inputs', {}).get('recordings', [])
+    for x in rec.get('rework', []):
+        yield x, x.get('inputs', [])
 
 
 def grade_problems(rec):
     """Unknown played_by / machine_run values, a stated grade unknown or above the recordings', a malformed defer."""
     bad, n = [], rec.get('name', '?')
-    for x in rec.get('inputs', {}).get('recordings', []):
-        p = x.get('played_by', 'human')
-        if p not in PLAYED_BY:
-            bad.append('%s: %s played_by %r (%s)' % (n, x.get('name'), p, ' / '.join(PLAYED_BY)))
-        m = x.get('machine_run')
-        if m is not None and (p != 'machine' or not isinstance(m, dict)):
-            bad.append('%s: %s machine_run needs played_by machine and an object' % (n, x.get('name')))
-        for k, v in (m.items() if isinstance(m, dict) else ()):
-            if k not in MACHINE_RUN or not isinstance(v, MACHINE_RUN[k]) or isinstance(v, bool):
-                bad.append('%s: %s machine_run %s=%r (%s)' % (n, x.get('name'), k, v, ', '.join(MACHINE_RUN)))
-    said = rec.get('grade')
-    if said is not None:
-        got = max([recording_grade(x) for x in verified_recordings(rec)] or ['none'], key=GRADES.index)
+    for _, entries in _entries(rec):
+        for i in entries:
+            p = i.get('played_by', 'human')
+            if p not in PLAYED_BY:
+                bad.append('%s: %s played_by %r (%s)' % (n, i.get('name'), p, ' / '.join(PLAYED_BY)))
+            m = i.get('machine_run')
+            if m is not None and (p == 'human' or not isinstance(m, dict)):
+                bad.append('%s: %s machine_run needs played_by machine / unconfirmed and an object' % (n, i.get('name')))
+            for k, v in (m.items() if isinstance(m, dict) else ()):
+                ok = k in MACHINE_RUN and isinstance(v, MACHINE_RUN[k]) and not isinstance(v, bool)
+                if ok and isinstance(v, str):
+                    ok = bool(v.strip())
+                if ok and isinstance(v, list):
+                    ok = bool(v) and all(isinstance(s, str) and s.strip() for s in v)
+                if not ok:
+                    bad.append('%s: %s machine_run %s=%r (%s; strings and list items non-empty)' % (
+                        n, i.get('name'), k, v, ', '.join(MACHINE_RUN)))
+    for x in [None] + list(rec.get('rework', [])):
+        said = (x if x is not None else rec).get('grade')
+        if said is None:
+            continue
+        got, who = _derived(rec, x), n if x is None else '%s rework %s' % (n, x.get('name'))
         if said not in GRADES:
-            bad.append('%s: grade %r (%s)' % (n, said, ' / '.join(GRADES)))
+            bad.append('%s: grade %r (%s)' % (who, said, ' / '.join(GRADES)))
         elif GRADES.index(said) > GRADES.index(got):
-            bad.append('%s: grade %r above its recordings\' (%s)' % (n, said, got))
+            bad.append('%s: grade %r above its recordings\' (%s)' % (who, said, got))
     d = rec.get('defer')
     if d is not None and not (isinstance(d, dict) and str(d.get('reason', '')).strip() and '\n' not in d['reason']
                               and re.fullmatch(r'\d{4}-\d\d-\d\d', str(d.get('date', '')))):
@@ -556,39 +595,77 @@ def set_defer(rec, reason, date):
 
 def grade_selfcheck():
     """grade() / grade_problems() / views on made-up records (no game data). -> failures"""
+    NR = ['--no-record']
+
     def rec(*runs, **kw):
         rs = [dict({'name': 'r%d.rzx' % i, 'md5': '0' * 32, 'path': 'g/r%d.rzx' % i}, **x) for i, x in enumerate(runs)]
         return dict({'name': 'g', 'game': 'G', 'engine': 'e', 'doc': 'g.md', 'inputs': {'recordings': rs},
-                     'verify': {'rzx': [x['name'] for x in rs]}, 'status': {'software': 'replay IDENTICAL'}}, **kw)
+                     'verify': {'args': NR, 'rzx': [x['name'] for x in rs]}, 'status': {'software': 'replay IDENTICAL'}},
+                    **kw)
     M = {'played_by': 'machine'}
     poked = {'played_by': 'machine', 'machine_run': {'tool': 'python -m nexclash.search', 'seed': 2, 'pokes': ['1,2']}}
+    cheat = {'played_by': 'machine', 'machine_run': {'cheats': ['the code typed at the title']}}
     forced = {'played_by': 'machine', 'machine_run': {'forced': '0x8000=3'}}
+    U = {'played_by': 'unconfirmed'}
+    H = rec({})
     bad = []
-    for r, want in ((rec({}), 'human'), (rec(M), 'machine'), (rec(M, {}), 'human'), (rec(poked), GRADES[1]),
-                    (rec(forced, M), 'machine'), (rec(), 'none'), (rec(M, grade='none'), 'none'),
-                    (rec(M, {'played_by': 'machine', 'missing': 'x'}), 'machine')):
+    cases = [(H, 'human'), (rec(M), 'machine'), (rec(M, {}), 'human'), (rec(poked), 'machine'), (rec(cheat), 'machine'),
+             (rec(forced, M), 'machine'), (rec(), 'none'), (rec(M, grade='none'), 'none'),
+             (rec(M, {'played_by': 'machine', 'missing': 'x'}), 'machine'),
+             (dict(H, verify={'args': NR, 'rzx': []}), 'none'),                             # B1: [] replays none
+             (dict(H, verify={'args': NR, 'rzx': [], 'human_rzx': ['r0.rzx']}), 'none'),    # B2: --human runs only
+             (dict(H, verify={'args': [], 'rzx': []}), 'machine'),                          # B3: auto records its own
+             (dict(H, verify={'args': [], 'rzx': ['r0.rzx']}), 'human'),
+             (dict(H, verify={}), 'none'), (dict(H, verify=None), 'none'),                  # B4: no recipe, no replay
+             (rec(U), 'unconfirmed'), (rec(U, M), 'unconfirmed'), (rec(U, {}), 'human'),
+             (rec(dict(U, machine_run={'cheats': ['a code typed']})), 'unconfirmed'), (rec(M, grade='machine'), 'machine')]
+    for r, want in cases:
         if grade(r) != want or grade_problems(r):
-            bad.append('grade %s != %s (%s)' % (grade(r), want, grade_problems(r)))
+            bad.append('grade %s != %s (%s; verify %s)' % (grade(r), want, grade_problems(r), r.get('verify')))
+    own = {'name': 'v2', 'args': NR, 'inputs': [dict({'name': 'w.rzx', 'md5': '1' * 32}, **M)], 'verify': {'rzx': ['w.rzx']}}
+    for x, want in ((own, 'machine'), (dict(own, verify={'rzx': ['r0.rzx']}), 'human'),             # B5: own / base's
+                    (dict(own, verify=None), 'none'), (dict(own, args=[], verify=None), 'machine'),
+                    (dict(own, inputs=[{'name': 'r0.rzx', 'md5': '1' * 32, 'played_by': 'machine'}],   # its own entry
+                          verify={'rzx': ['r0.rzx']}), 'machine')):                                  # of that name
+        if grade(H, x) != want:
+            bad.append('rework grade %s != %s (%s)' % (grade(H, x), want, x))
     for r in (rec(M, grade='human'), rec({'played_by': 'bot'}), rec(dict(M, machine_run={'speed': 1})),
-              rec({'machine_run': {}}), rec(M, grade='full'), rec(M, defer={'reason': ' ', 'date': '2026-12-07'}),
-              rec(M, defer={'reason': 'x'})):
+              rec({'machine_run': {}}), rec(M, grade='full'), rec(M, grade='machine (poked or forced)'),
+              rec(dict(M, machine_run={'seed': '2'})), rec(dict(M, machine_run={'seed': True})),
+              rec(dict(M, machine_run={'pokes': 'lives'})), rec(dict(M, machine_run={'pokes': ['']})),
+              rec(dict(M, machine_run={'cheats': []})), rec(dict(M, machine_run={'tool': ' '})),
+              dict(H, rework=[dict(own, inputs=[{'name': 'w.rzx', 'played_by': 'robot'}])]),
+              dict(H, rework=[dict(own, grade='human')]),
+              rec(M, defer={'reason': ' ', 'date': '2026-12-07'}), rec(M, defer={'reason': 'x'})):
         if not grade_problems(r):
             bad.append('not refused: %s' % json.dumps(r)[:120])
-    if grade(rec(M, grade='human')) != 'machine':
+    if grade(rec(M, grade='human')) != 'machine' or grade(rec({'played_by': 'bot'})) != 'none'             or grade(rec(U, grade='human')) != 'unconfirmed':
         bad.append('a machine-only record took the top grade by hand')
-    if proof_digest(rec(poked)) != proof_digest(rec({})) or recipe_digest(rec(forced)) != recipe_digest(rec({})):
+    if proof_digest(rec(poked)) != proof_digest(H) or recipe_digest(rec(forced)) != recipe_digest(H) \
+            or proof_digest(rec(cheat)) != proof_digest(H):
         bad.append('a recording label changed the digests (it would rebuild / replay)')
-    r = rec(M)
+    r = rec(M, order=1)
     if not set_defer(r, '  ', '2026-12-07') or 'defer' in r:
         bad.append('an empty defer reason was taken')
     if set_defer(r, 'hooks  differ\nafter level 2', '2026-12-07') or r['defer']['reason'] != 'hooks differ after level 2':
         bad.append('defer reason not one line: %r' % r.get('defer'))
-    row = view_status([r]).split('\n')[3]
-    if 'machine recordings only' not in row or 'DEFERRED to a person 2026-12-07: hooks differ' not in row:
-        bad.append('STATUS row: %s' % row)
-    if 'machine recordings only' not in view_checksums([dict(r, outputs={})]):
+    view = view_status([r, dict(H, name='h', order=2)]).split('\n')
+    if not view[3].endswith('| replay IDENTICAL (machine-played; deferred to a person 2026-12-07: hooks differ after '
+                            'level 2) | - | - |') or not view[4].endswith('| replay IDENTICAL | - | - |') \
+            or LEGEND not in view or '**' in view[3]:
+        bad.append('STATUS: %s' % view[3:])
+    if '(machine-played; deferred' not in view_checksums([dict(r, outputs={})]):
         bad.append('checksum list: no grade')
-    if set_defer(r, None, '') or 'defer' in r or grade_note(rec({})) or grade_note(rec(M, {})):
+    vr = dict(r, inputs=dict(r['inputs'], snapshot={'md5': 's' * 32}), rebuild={}, outputs={},
+              rework=[dict(own, outputs={'sprites': {'md5': 'x'}}),
+                      dict(own, name='v3', inputs=[{'name': 'h.rzx'}], verify={'rzx': ['h.rzx']},
+                           outputs={'sprites': {'md5': 'y'}})])
+    got = {v['record']: v.get('grade') for v in view_verified([vr])['snapshots']['s' * 32]['variants']}
+    if got != {'g': 'machine-played', 'g rework v2': 'machine-played', 'g rework v3': 'human-played'}:   # B6
+        bad.append('verified.json variants: %s' % got)
+    if grade_note(rec(U)) != 'player unconfirmed' or not grade_problems(rec(U, grade='human')):
+        bad.append('unconfirmed: %r' % grade_note(rec(U)))
+    if set_defer(r, None, '') or 'defer' in r or grade_note(H) or grade_note(rec(M, {})):
         bad.append('defer not cleared, or a human record noted')
     return bad
 
@@ -882,8 +959,8 @@ def view_status(recs):
         st, note = r.get('status', {}), grade_note(r)
         rows.append('| %s | %s | %s | %s | %s | %s |' % (
             st.get('title', r['game']), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
-            st.get('software', '-') + (' **[%s]**' % note if note else ''), st.get('hardware', '-'), st.get('next', '-')))
-    return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n' + GEN_END
+            st.get('software', '-') + (' (%s)' % note if note else ''), st.get('hardware', '-'), st.get('next', '-')))
+    return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n\n' + LEGEND + '\n' + GEN_END
 
 
 def view_checksums(recs):
@@ -896,7 +973,7 @@ def view_checksums(recs):
         v, note = r.get('verified', {}), grade_note(r)
         lines.append('- %s (%s): %s; verified %s%s%s' % (
             r['game'], r['name'], ', '.join(parts), v.get('date', 'never'),
-            '' if r.get('rebuild') else ' (no automated rebuild yet)', ' [%s]' % note if note else ''))
+            '' if r.get('rebuild') else ' (no automated rebuild yet)', ' (%s)' % note if note else ''))
     return GEN_BEGIN + '\n' + '\n'.join(lines) + '\n' + GEN_END
 
 
@@ -918,11 +995,9 @@ def _releases(r):
     game = r['verified_json_game'] if r.get('verified_json_game') else r['game']
     base = {'record': r['name'], 'game': game, 'doc': r['doc'],
             'args': [x for x in r['rebuild'].get('args', []) if x != '--no-record'], 'proof': _proof(r),
-            'nex': {k: v['md5'] for k, v in r['outputs'].items()}}
-    if grade_note(r):                                       # below the top grade, or deferred: said, never implied
-        base['grade'] = grade(r)
-        if r.get('defer'):
-            base['deferred'] = dict(r['defer'])
+            'nex': {k: v['md5'] for k, v in r['outputs'].items()}, 'grade': SHOWN[grade(r)]}   # every release says
+    if r.get('defer'):                                                                  # its grade: never implied
+        base['deferred'] = dict(r['defer'])
     yield snap, base
     for x in r.get('rework', []):
         if x.get('snapshot') and next((i['md5'] for i in x.get('inputs', []) if i.get('name') == x['snapshot']), None) != snap:
@@ -931,7 +1006,7 @@ def _releases(r):
             continue
         v = {'record': '%s rework %s' % (r['name'], x['name']), 'game': game, 'doc': r['doc'],
              'args': [a for a in x.get('args', []) if a != '--no-record'], 'proof': _proof(x),
-             'nex': {k: o['md5'] for k, o in x['outputs'].items()}, 'rework': True}
+             'nex': {k: o['md5'] for k, o in x['outputs'].items()}, 'rework': True, 'grade': SHOWN[grade(r, x)]}
         if x.get('env'):
             v['env'] = dict(x['env'])
         yield snap, v
@@ -956,7 +1031,8 @@ def view_verified(recs):
     return {'_note': 'GENERATED from docs/records by `python -m nexclash.records views` - do not edit. '
                      'Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default '
                      'release; variants = every release of that snapshot (args: how it is selected; proof: '
-                     'differential = replayed against a recording, otherwise not).', 'snapshots': snaps}
+                     'differential = replayed against a recording, otherwise not; grade: human-played / '
+                     'machine-played / none, who played the recordings its verification replays).', 'snapshots': snaps}
 
 
 def verified_selfcheck():
