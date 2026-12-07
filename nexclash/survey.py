@@ -423,7 +423,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         return refusal(name, out, inputs, 'unreadable-snapshot',
                        'not supported: unreadable snapshot (%s); if it came out of a recording (rzx extract) the embedded '
                        'snapshot is cut short: ask for the game\'s own snapshot or a new recording' % e, log)
-    if s.machine is None:                       # SkoolKit models 48K / 128K / +2 only; no Machine, no detector can read it
+    if getattr(s, 'machine', '') is None:                       # SkoolKit models 48K / 128K / +2 only; no Machine, no detector can read it
         return refusal(name, out, inputs, 'unsupported-hardware',
                        'not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only (no Pentagon timing, '
                        'no +2A / +3 1FFD paging), so nothing is replayed or converted. Take the snapshot on a 48K or 128K '
