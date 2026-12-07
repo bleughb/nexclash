@@ -42,43 +42,80 @@
     "name": "p1.rzx",
     "md5": "52de5245a73b59063b82e7747c2b0461",
     "path": "silkworm/p1.rzx",
-    "role": "The release from its title: scripted Kempston play."
+    "role": "The release from its title: scripted Kempston play.",
+    "played_by": "machine"
    },
    {
     "name": "w0.rzx",
     "md5": "512d20a22365917bee70a9558943f027",
     "path": "silkworm/w0.rzx",
-    "role": "Wave 1 from a test fixture of the release, scripted Kempston play; coverage, not clean play."
+    "role": "Wave 1 from a test fixture of the release, scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test fixture of the release (wave 1)"
+     ]
+    }
    },
    {
     "name": "w2.rzx",
     "md5": "4049c146e0cfb9ecb157f01321359622",
     "path": "silkworm/w2.rzx",
-    "role": "Wave 3 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play."
+    "role": "Wave 3 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test fixture of the release (a jump to wave 3)"
+     ]
+    }
    },
    {
     "name": "w5.rzx",
     "md5": "e099139e6de17dfe1adf98ca5ffcf77d",
     "path": "silkworm/w5.rzx",
-    "role": "Wave 6 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play."
+    "role": "Wave 6 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test fixture of the release (a jump to wave 6)"
+     ]
+    }
    },
    {
     "name": "w7.rzx",
     "md5": "8190503b4d272f1b99b2ab57d07c9959",
     "path": "silkworm/w7.rzx",
-    "role": "Wave 8 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play."
+    "role": "Wave 8 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test fixture of the release (a jump to wave 8)"
+     ]
+    }
    },
    {
     "name": "w10.rzx",
     "md5": "8677072a2b4821504793e870cbe0d9e6",
     "path": "silkworm/w10.rzx",
-    "role": "Wave 11 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play."
+    "role": "Wave 11 from a test fixture of the release (a jump to that wave), scripted Kempston play; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test fixture of the release (a jump to wave 11)"
+     ]
+    }
    },
    {
     "name": "wend.rzx",
     "md5": "bd832e125624f5ab87ed2f2304565452",
     "path": "silkworm/wend.rzx",
-    "role": "The ending: a test fixture of the release that jumps from the game's start to the ending at 7C27, scripted; coverage, not clean play."
+    "role": "The ending: a test fixture of the release that jumps from the game's start to the ending at 7C27, scripted; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test fixture of the release that jumps from the game's start to the ending at 7C27"
+     ]
+    }
    }
   ]
  },

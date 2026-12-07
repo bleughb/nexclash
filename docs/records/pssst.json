@@ -36,13 +36,15 @@
     "name": "pssst_m2.rzx",
     "md5": "082ca95560d51b9bf46aa393aae3054c",
     "path": "pssst/pssst_m2.rzx",
-    "role": "Machine-played from the snapshot (Kempston), one unbroken recording of 20,097 frames, 7 games of the first level: the rzxarchive has a recording but denies its distribution."
+    "role": "Machine-played from the snapshot (Kempston), one unbroken recording of 20,097 frames, 7 games of the first level: the rzxarchive has a recording but denies its distribution.",
+    "played_by": "machine"
    },
    {
     "name": "pssst_m3.rzx",
     "md5": "29b61290f011aaa6069378d056f8955f",
     "path": "pssst/pssst_m3.rzx",
-    "role": "The same from another seed: 20,082 frames, 7 games."
+    "role": "The same from another seed: 20,082 frames, 7 games.",
+    "played_by": "machine"
    }
   ]
  },

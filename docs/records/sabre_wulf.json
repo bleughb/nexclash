@@ -16,27 +16,49 @@
    {
     "name": "sw_nocheat.rzx",
     "md5": "61160ddc364b44c924a4549f4e471f56",
-    "path": "sabre_wulf/sw_nocheat.rzx"
+    "path": "sabre_wulf/sw_nocheat.rzx",
+    "played_by": "machine"
    },
    {
     "name": "sw_two.rzx",
     "md5": "c9bda75a5ef909f4582774b2ca3a29ca",
-    "path": "sabre_wulf/sw_two.rzx"
+    "path": "sabre_wulf/sw_two.rzx",
+    "played_by": "machine"
    },
    {
     "name": "sw_roam1.rzx",
     "md5": "b6854ee3d38138bb9464b908b0b42684",
-    "path": "sabre_wulf/sw_roam1.rzx"
+    "path": "sabre_wulf/sw_roam1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives (43575)",
+      "immunity (43848)"
+     ]
+    }
    },
    {
     "name": "sw_roam2.rzx",
     "md5": "0bd6e245010f778d21e1584fb5e800cd",
-    "path": "sabre_wulf/sw_roam2.rzx"
+    "path": "sabre_wulf/sw_roam2.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives (43575)",
+      "immunity (43848)"
+     ]
+    }
    },
    {
     "name": "sw_ending.rzx",
     "md5": "d1f764a839eb30f6550fa45a1f409518",
-    "path": "sabre_wulf/sw_ending.rzx"
+    "path": "sabre_wulf/sw_ending.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "room test removed (41361)"
+     ]
+    }
    }
   ]
  },

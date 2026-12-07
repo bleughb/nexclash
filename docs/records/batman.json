@@ -17,7 +17,8 @@
     "name": "batman-target.rzx",
     "path": "batman/batman-target.rzx",
     "md5": "dc2777673dee05ec7591157bebdbd97b",
-    "role": "Scripted play from the exact player target"
+    "role": "Scripted play from the exact player target",
+    "played_by": "machine"
    },
    {
     "name": "batman1.rzx",

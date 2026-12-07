@@ -6,11 +6,10 @@ A game module never patches SkoolKit itself and never takes these from another g
                                          instruction of an rzxplay replay
     rw_simulator()                       Simulator class whose writes below 0x4000 are kept (slot 0/1 RAM pages)
     exec_frame(sim, n, exec_map, hook)   CSimulator.exec_frame with hook(fetch_count, pc) BEFORE each instruction
-    AFTER                                True when this SkoolKit calls trace hooks after the instruction (10.2+)
 
-Why: SkoolKit 10.2 changed the trace callback from (fetch_count, pc) before the instruction to
-(fetch_count, pc, timestamp) after it. Every nexclash hook reads registers and memory as they are before the
-instruction, so the 10.1 meaning is the contract here, on every supported version. selfcheck() proves it.
+Why: SkoolKit 10.2 (the one supported version, requirements.txt) calls its trace callback as (fetch_count, pc,
+timestamp) AFTER each instruction; 10.1 called (fetch_count, pc) before it. Every nexclash hook reads registers and
+memory as they are before the instruction, so that meaning is the contract here. selfcheck() proves it.
 """
 import inspect
 
@@ -18,12 +17,16 @@ PC, T = 24, 25                         # skoolkit.simutils register indices
 _RW = []
 
 
-def _after():
+def _check():
+    """The trace callback this module adapts: (fetch_count, pc, timestamp) after the instruction (SkoolKit 10.2)."""
+    import skoolkit
     from skoolkit import rzxplay
-    return 'timestamp' in inspect.signature(rzxplay.trace_exec).parameters
+    if 'timestamp' not in inspect.signature(rzxplay.trace_exec).parameters:
+        raise RuntimeError('nexclash needs SkoolKit 10.2 (this one is %s): pip install -r requirements.txt'
+                           % skoolkit.VERSION)
 
 
-AFTER = _after()
+_check()
 
 
 def rw_simulator():
@@ -55,7 +58,7 @@ def exec_frame(sim, n, exec_map=None, hook=None):
     """sim.exec_frame(n, exec_map, hook) with hook(fetch_count, pc) called before each instruction: fetch_count is
     what is left INCLUDING that instruction, pc its address, and the registers and memory are as before it runs.
     A hook may raise to stop: the instruction at pc has then not run."""
-    if hook is None or not AFTER:
+    if hook is None:
         return sim.exec_frame(n, exec_map, hook)
     regs = sim.registers
     if n > 0:
@@ -115,7 +118,7 @@ def _before_class(base):
 class replay_hook:
     """`with sk.replay_hook(hook):` around rzxplay.process_block(...): hook(tracefile, context, fetch_count, pc)
     is called BEFORE each instruction of the replay (context.tracefile must be set, as SkoolKit wants). Replaces
-    assigning rzxplay.trace_exec, which means something else from SkoolKit 10.2 on. The simulator must be
+    assigning rzxplay.trace_exec, which SkoolKit 10.2 calls after each instruction. The simulator must be
     created inside the block (the snapshot block is processed there)."""
 
     def __init__(self, hook):
@@ -125,9 +128,6 @@ class replay_hook:
         from skoolkit import rzxplay as rp
         hook = self.hook
         self.old = (rp.trace_exec, rp.CSimulator, rp.Simulator)
-        if not AFTER:
-            rp.trace_exec = hook
-            return self
 
         def adapter(tracefile, context, fc, pc, timestamp):
             if timestamp is not _MARK:
@@ -197,8 +197,6 @@ def selfcheck():
         mem = [0] * 65536
         mem[0x8000:0x8000 + len(prog)] = prog
         sim, seen = _before_class(base)(mem, {'PC': 0x8000, 'A': 0}, config={'int_active': 0}), []
-        if not AFTER and base is CS:
-            continue                    # 10.1's own exec_frame already calls before; the wrapper is for 10.2 on
         sim.exec_frame(7, None, lambda fc, pc, ts: seen.append((fc, pc, sim.registers[0])))
         if seen != want:
             bad.append('sk wrapped %s hook calls %s, wanted %s' % (base.__name__, seen, want))
@@ -215,5 +213,5 @@ def selfcheck():
 if __name__ == '__main__':
     import skoolkit
     b = selfcheck()
-    print('sk selfcheck on SkoolKit %s (hooks called %s): %s' % (skoolkit.VERSION, 'after' if AFTER else 'before', 'OK' if not b else b))
+    print('sk selfcheck on SkoolKit %s: %s' % (skoolkit.VERSION, 'OK' if not b else b))
     raise SystemExit(1 if b else 0)

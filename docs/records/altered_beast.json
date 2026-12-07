@@ -16,22 +16,36 @@
    {
     "name": "ab_first.rzx",
     "md5": "741757929bd0c29f2f8c1673ff2afa52",
-    "path": "altered_beast/ab_first.rzx"
+    "path": "altered_beast/ab_first.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ab_walk.rzx",
     "md5": "5ab87d148e1a091e784683be67c0502b",
-    "path": "altered_beast/ab_walk.rzx"
+    "path": "altered_beast/ab_walk.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ab_level.rzx",
     "md5": "2d8a91e847f7a29239abfbc377b72200",
-    "path": "altered_beast/ab_level.rzx"
+    "path": "altered_beast/ab_level.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "archive .pok pokes 61330 / 61350 (infinite energy, lives) embedded in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ab_2p.rzx",
     "md5": "1f0c421180e88a59f8d65f00a79508ee",
-    "path": "altered_beast/ab_2p.rzx"
+    "path": "altered_beast/ab_2p.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "archive .pok pokes 61330 / 61350 (infinite energy, lives) embedded in the RZX snapshot"
+     ]
+    }
    }
   ],
   "tapes": [

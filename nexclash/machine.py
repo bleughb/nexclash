@@ -5,7 +5,7 @@ from . import sk as _sk
 import tempfile, os
 from skoolkit import CSimulator
 from skoolkit.simulator import Simulator
-from skoolkit.simutils import from_snapshot, get_state, R, T, IFF, PC
+from skoolkit.simutils import from_memory, from_snapshot, get_state, R, T, IFF, PC
 
 FAST = CSimulator is not None
 from skoolkit.snapshot import Snapshot, write_snapshot
@@ -165,6 +165,114 @@ def selfcheck():
     return bad
 
 
+# saveload_selfcheck's made-up program. 0x8000: LD A,R; LD R,A; DI; IM 2; I = BE; EI; then a loop at 0x800C: HALT;
+# INC (C000) (the paged bank); LD A,R; LD R,A; a DJNZ delay of 1-32 turns (counter & 31); JR to the loop. Every frame
+# runs an LD R,A, so frame() re-runs every frame exactly: a save / load inside frame().
+_SL_MAIN = 'ED5F ED4F F3 ED5E 3EBE ED47 FB 76 2100C0 34 ED5F ED4F 3A0090 E61F 3C 47 10FE 18EC'
+# IM 2 handler at 0xBDBD (table 0xBE00-0xBF00 = BD): the flags of BIT 0,(9000) kept at 9002; counter (9000) + 1;
+# 7FFD = 10h | counter & 7; AY register (counter & 7) = counter; border = counter & 7; EI; RETI.
+_SL_ISR = ('F5 C5 E5 210090 CB46 F5 C1 79 320290 34 7E E607 F610 01FD7F ED79 E60F 06FF ED79 06BF 7E ED79 E607 D3FE'
+           ' E1 C1 F1 FB ED4D')
+
+
+def _sl_snapshot(d, mach, code):
+    """A made-up snapshot: code at 0x8000 (+ the handler and its table for the loop program), SP 0x7F00, interrupts
+    off (the program sets them up). 128K: bank 2 at 0x8000, 7FFD = 10h."""
+    img = bytearray(0xC000)                             # 0x4000-0xFFFF
+    img[0x4000:0x4000 + len(code)] = code
+    if code == bytes.fromhex(_SL_MAIN):
+        isr = bytes.fromhex(_SL_ISR)
+        img[0xBDBD - 0x4000:0xBDBD - 0x4000 + len(isr)] = isr
+        img[0xBE00 - 0x4000:0xBF01 - 0x4000] = b'\xBD' * 257
+    if mach == '48K':
+        ram, state = list(img), ('iff=0',)
+    else:
+        ram = [[0] * 16384 for _ in range(8)]
+        ram[5][:], ram[2][:] = list(img[0:0x4000]), list(img[0x4000:0x8000])
+        ram[0][:] = list(img[0x8000:0xC000])
+        state = ('7ffd=16', 'iff=0')
+    z = os.path.join(d, '%s_%d.z80' % (mach, len(code)))
+    write_snapshot(z, ram, ('pc=32768', 'sp=32512'), state, mach)
+    return z
+
+
+def _sl_sig(m):
+    """Everything a run from here depends on: all 30 registers (T, IFF, IM, HALT and MEMPTR included), the memory
+    (128K: the eight banks and the 7FFD paging), the last 7FFD / FFFD writes, the AY registers, the border."""
+    if m.is128:
+        mem = (tuple(bytes(b) for b in m.sim.memory.banks), m.sim.memory.o7ffd)
+    else:
+        mem = bytes(m.sim.memory[0x4000:0x10000])
+    return tuple(m.sim.registers[:30]), mem, m.out7ffd, m.outfffd, tuple(m.ay), m.outfe
+
+
+def saveload_selfcheck(frames=40, spoil=None):
+    """Machine.save -> load -> run is the run that was not interrupted (selftest --tools; made-up programs, no game
+    files), on 48K and 128K. The loop program above, three runs of `frames` frames: ref (_NoRewind: no load at all),
+    run (as the recorder runs it: each frame rewound by a load and re-run exactly) and saveload (each frame: save, two
+    frames on, load, the frame). After every frame all three have the same _sl_sig, fetch count and port reads. Then
+    DI; HALT: a save taken halted restores halted. The .z80 round trip this replaced lost the HALT state, MEMPTR and the
+    in-frame T-states (a resumed 128K game diverged in its first frame). spoil(machine) after each load is the
+    negative control. -> failures"""
+    import shutil
+
+    class _NoRewind(Machine):
+        """The reference: every frame run exactly from where the last one ended (what frame() does after its rewind),
+        with no save or load at all."""
+
+        def frame(self, held=frozenset()):
+            self.held, self.ins = held, []
+            fetches, pc = self._exact()
+            regs, mem = self.sim.registers, self.sim.memory
+            regs[T] = 0
+            if regs[IFF]:
+                if mem[pc] == 0x76:
+                    regs[PC] = (regs[PC] + 1) % 65536
+                self.sim.accept_interrupt(regs, mem, 0)
+            return fetches, self.ins
+    bad, t = [], tempfile.mkdtemp(prefix='nexclash_sl_')
+    try:
+        for mach in ('48K', '128K'):
+            z = _sl_snapshot(t, mach, bytes.fromhex(_SL_MAIN))
+            out = {}
+            for mode in ('ref', 'run', 'saveload'):
+                m, seq = (_NoRewind if mode == 'ref' else Machine)(z), []
+                for _ in range(frames):
+                    if mode == 'saveload':
+                        st = m.save()
+                        m.frame(frozenset({'SPACE'}))
+                        m.frame()
+                        m.load(st)
+                        if spoil:
+                            spoil(m)
+                    f = m.frame()
+                    seq.append((f[0], tuple(f[1]), _sl_sig(m)))
+                out[mode] = seq, m.exact_frames
+            if out['run'][1] != frames:
+                bad.append('%s: %d of %d frames re-run exactly (the load inside frame())' % (mach, out['run'][1], frames))
+            for mode in ('run', 'saveload'):
+                k = next((i for i, (a, b) in enumerate(zip(out['ref'][0], out[mode][0])) if a != b), None)
+                if k is not None:
+                    bad.append('%s %s: state, fetch count or port reads differ from the uninterrupted run after frame %d'
+                               % (mach, mode, k))
+            if len({s[2][5] for s in out['ref'][0]}) < 2 or (mach == '128K' and (
+                    len({s[2][4] for s in out['ref'][0]}) < 2 or len({s[2][1][1] for s in out['ref'][0]}) < 8)):
+                bad.append('%s: the program did not run as made (border, AY registers, eight banks paged)' % mach)
+            m = Machine(_sl_snapshot(t, mach, bytes.fromhex('F376')))            # DI; HALT
+            m.frame()
+            st = m.save()
+            m.frame(frozenset({'SPACE'}))
+            m.load(st)
+            if spoil:
+                spoil(m)
+            if st[1][28] != 1 or list(m.sim.registers[:30]) != list(st[1][:30]):
+                bad.append('%s: halted state not restored (saved HALT %d; registers %s, want %s)' % (
+                    mach, st[1][28], list(m.sim.registers[:30]), list(st[1][:30])))
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    return bad
+
+
 def _tmp_z80(d, data):
     p = os.path.join(d, 'block.z80')
     open(p, 'wb').write(data)
@@ -281,6 +389,7 @@ class Machine:
             fetches += (regs[R] - r0) & 0x7F
         if start is not None and not fset.isdisjoint(self.ldr):
             self.load(start)
+            regs = self.sim.registers                   # 128K: load() starts a new C core with its own registers
             self.ins = []
             fetches, pc = self._exact()
             self.exact_frames += 1
@@ -358,14 +467,23 @@ class Machine:
         return (mem, list(self.sim.registers), self.outfe)
 
     def load(self, st):
+        """Restore a save(): the run from here is the run from where it was saved, bit for bit (saveload_selfcheck)."""
         mem, regs, fe = st
         if self.is128:
             banks, o7ffd, self.out7ffd, self.outfffd, ay = mem
-            m = self.sim.memory
-            for b, d in enumerate(banks):
-                m.banks[b][:] = d
-            m.out7ffd(o7ffd)
             self.ay = list(ay)
+            if CSimulator is not None and isinstance(self.sim, CSimulator):
+                # SkoolKit's C core keeps its own bank pointers and paging lock: a new core on the saved banks and 7FFD.
+                # Built directly, not through a .z80 (that format has no HALT state or MEMPTR and re-derives the
+                # T-states); every register is then set from the save below.
+                memory = Memory([list(d) for d in banks], o7ffd, self.sim.memory.machine)
+                self.sim = from_memory(CSimulator, memory, config={'int_active': 0})
+                self.sim.set_tracer(self)
+            else:
+                m = self.sim.memory
+                for b, d in enumerate(banks):
+                    m.banks[b][:] = d
+                m.out7ffd(o7ffd)
         else:
             self.sim.memory[:] = mem
         r = self.sim.registers
@@ -375,16 +493,6 @@ class Machine:
             r[:] = type(r)(r.typecode, regs)
         self.outfe = fe
         self.border = [(0, fe)]
-        if self.is128 and CSimulator is not None and isinstance(self.sim, CSimulator):
-            # SkoolKit's C core keeps its own bank pointers and paging lock: start a new one from the restored state
-            fd, path = tempfile.mkstemp(suffix='.z80')
-            os.close(fd)
-            try:
-                open(path, 'wb').write(self.z80_bytes())
-                self.sim = from_snapshot(CSimulator, Snapshot.get(path), config={'int_active': 0})
-            finally:
-                os.remove(path)
-            self.sim.set_tracer(self)
 
     def z80_bytes(self):
         """Current state as .z80 bytes (for an RZX snapshot block)."""

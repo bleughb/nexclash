@@ -30,19 +30,22 @@
     "name": "p1a.rzx",
     "md5": "5327d93143e67bb2fe8cd63ac52058d4",
     "path": "phantis/p1a.rzx",
-    "role": "Part 1, scripted original play, 12,016 frames; the ABI states and the broken builds come from its start."
+    "role": "Part 1, scripted original play, 12,016 frames; the ABI states and the broken builds come from its start.",
+    "played_by": "machine"
    },
    {
     "name": "p1b.rzx",
     "md5": "f066cc469e9062037d09a9694b39aa0f",
     "path": "phantis/p1b.rzx",
-    "role": "Part 1, a second scripted run, 12,014 frames."
+    "role": "Part 1, a second scripted run, 12,014 frames.",
+    "played_by": "machine"
    },
    {
     "name": "p1li.rzx",
     "md5": "3feb542683c37a5b49559ae4b4e93330",
     "path": "phantis/p1li.rzx",
-    "role": "Part 1 with infinite lives into the later scenes, 24,004 frames."
+    "role": "Part 1 with infinite lives into the later scenes, 24,004 frames.",
+    "played_by": "unconfirmed"
    }
   ]
  },

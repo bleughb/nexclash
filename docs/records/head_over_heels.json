@@ -18,19 +18,22 @@
     "name": "head_over_heels_walk.rzx",
     "path": "head_over_heels/head_over_heels_walk.rzx",
     "md5": "08552b0445b2658eb16e50a99e4e0bce",
-    "role": "Recorded original input; death/game_over have declared initial collision and lives setup"
+    "role": "Recorded original input; death/game_over have declared initial collision and lives setup",
+    "played_by": "unconfirmed"
    },
    {
     "name": "head_over_heels_death.rzx",
     "path": "head_over_heels/head_over_heels_death.rzx",
     "md5": "c7f8d7457c8adbf0a27af9b558b64298",
-    "role": "Recorded original input; death/game_over have declared initial collision and lives setup"
+    "role": "Recorded original input; death/game_over have declared initial collision and lives setup",
+    "played_by": "unconfirmed"
    },
    {
     "name": "head_over_heels_game_over.rzx",
     "path": "head_over_heels/head_over_heels_game_over.rzx",
     "md5": "1e4c07e1a6083f9cda747d97aeffd85f",
-    "role": "Recorded original input; death/game_over have declared initial collision and lives setup"
+    "role": "Recorded original input; death/game_over have declared initial collision and lives setup",
+    "played_by": "unconfirmed"
    },
    {
     "name": "colours.bin",

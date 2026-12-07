@@ -16,52 +16,62 @@
    {
     "name": "arc_a1.rzx",
     "md5": "f4b47a0ca10c75e89b5b731b9f6db84f",
-    "path": "arc_of_yesod/arc_a1.rzx"
+    "path": "arc_of_yesod/arc_a1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_a2.rzx",
     "md5": "bd662a3bb1848e35a59bb1ef9a8b4f33",
-    "path": "arc_of_yesod/arc_a2.rzx"
+    "path": "arc_of_yesod/arc_a2.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_a3.rzx",
     "md5": "195dbf965ee2bf62ec46327fcbcd169d",
-    "path": "arc_of_yesod/arc_a3.rzx"
+    "path": "arc_of_yesod/arc_a3.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_a4.rzx",
     "md5": "b371df0b56e022feef713e0062f37ec1",
-    "path": "arc_of_yesod/arc_a4.rzx"
+    "path": "arc_of_yesod/arc_a4.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_a5.rzx",
     "md5": "bd634955b38e4e1321bc779ffd6eb391",
-    "path": "arc_of_yesod/arc_a5.rzx"
+    "path": "arc_of_yesod/arc_a5.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_a6.rzx",
     "md5": "437974ffc7af9b4b8ce37fe9b0e0159d",
-    "path": "arc_of_yesod/arc_a6.rzx"
+    "path": "arc_of_yesod/arc_a6.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_end.rzx",
     "md5": "a3b31139f22237be72982b0e39b91956",
-    "path": "arc_of_yesod/arc_end.rzx"
+    "path": "arc_of_yesod/arc_end.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_over.rzx",
     "md5": "0cbcb9da51f767a3d547dc86a6fac9d3",
-    "path": "arc_of_yesod/arc_over.rzx"
+    "path": "arc_of_yesod/arc_over.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_s1.rzx",
     "md5": "4b0c817392bf743abaaadd51ba7fd5cd",
-    "path": "arc_of_yesod/arc_s1.rzx"
+    "path": "arc_of_yesod/arc_s1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_tele.rzx",
     "md5": "13caed59a7255a053ea180163401f847",
-    "path": "arc_of_yesod/arc_tele.rzx"
+    "path": "arc_of_yesod/arc_tele.rzx",
+    "played_by": "machine"
    },
    {
     "name": "arc_h1.rzx",

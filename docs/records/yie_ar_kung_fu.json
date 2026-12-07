@@ -18,19 +18,22 @@
     "name": "t1.rzx",
     "md5": "31cbfb60cdc2de6598f6e568b58db19a",
     "path": "yie_ar_kung_fu/t1.rzx",
-    "role": "machine-played, 6,002 frames"
+    "role": "machine-played, 6,002 frames",
+    "played_by": "machine"
    },
    {
     "name": "t2.rzx",
     "md5": "9b486fa3ebffc7effccb602d5eb63bf4",
     "path": "yie_ar_kung_fu/t2.rzx",
-    "role": "machine-played, 12,002 frames"
+    "role": "machine-played, 12,002 frames",
+    "played_by": "machine"
    },
    {
     "name": "t3.rzx",
     "md5": "7fd960fd3c8da26737ed5f5a4f136a72",
     "path": "yie_ar_kung_fu/t3.rzx",
-    "role": "machine-played, 15,004 frames: Feedle's caves and the courtyard level"
+    "role": "machine-played, 15,004 frames: Feedle's caves and the courtyard level",
+    "played_by": "machine"
    },
    {
     "name": "yie_ar_kung_fu.pok",

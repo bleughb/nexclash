@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.join(HERE, 'nexclash'))
 try:
     import skoolkit  # noqa
 except ImportError:
-    for p in (r'C:\skoolkit-10.1', os.path.expanduser('~/skoolkit')):
+    for p in (r'C:\skoolkit-10.2', os.path.expanduser('~/skoolkit')):
         if os.path.isdir(p):
             sys.path.insert(0, p)
     import skoolkit  # noqa

@@ -24,25 +24,39 @@
     "name": "p1full.rzx",
     "md5": "e14dea10cd36b6653bbcbcdcaf505774",
     "path": "army_moves/p1full.rzx",
-    "role": "Part 1, scripted original play, attract and game over."
+    "role": "Part 1, scripted original play, attract and game over.",
+    "played_by": "machine"
    },
    {
     "name": "p1cheat.rzx",
     "md5": "8cb9720d9347e5a8598bf0bfe06f94dd",
     "path": "army_moves/p1cheat.rzx",
-    "role": "Part 1 phases 1 to 4, reached with test pokes; coverage, not clean play."
+    "role": "Part 1 phases 1 to 4, reached with test pokes; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "test pokes"
+     ]
+    }
    },
    {
     "name": "p2full.rzx",
     "md5": "50b1928e1879dee86850f1767a520332",
     "path": "army_moves/p2full.rzx",
-    "role": "Part 2's jungle, scripted original play."
+    "role": "Part 2's jungle, scripted original play.",
+    "played_by": "machine"
    },
    {
     "name": "p2cheat.rzx",
     "md5": "7f0cb9ad6ab67f6a0e544010625de632",
     "path": "army_moves/p2cheat.rzx",
-    "role": "Part 2, reached with test pokes; coverage, not clean play."
+    "role": "Part 2, reached with test pokes; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "test pokes"
+     ]
+    }
    }
   ]
  },
