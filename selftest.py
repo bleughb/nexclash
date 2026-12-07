@@ -1041,6 +1041,13 @@ def tools_check(src):
           'fetch count and port read; a halted save restores halted; control: one T-state off is caught%s' % (
               'OK' if not slbad else 'FAIL', '' if not slbad else ' (%s)' % str(slbad)[:200]))
     cbad += len(slbad)
+    rpbad = mach.replay_selfcheck()
+    if not mach.replay_selfcheck(spoil=lambda m: setattr(m, '_exact', (lambda f: lambda: (f()[0], m.sim.registers[mach.PC]))(m._exact))):
+        rpbad.append('negative control (the frame-end HALT test on the next instruction, not the last run) passed')
+    print('%-4s tools: Machine recording = its replay in rzxplay, 48K and 128K, frame for frame (registers, memory, '
+          'fetches, port reads; frames that end halted, cut mid-code and just before an unexecuted HALT); control: the '
+          'HALT test on the next instruction is caught%s' % ('OK' if not rpbad else 'FAIL', '' if not rpbad else ' (%s)' % str(rpbad)[:200]))
+    cbad += len(rpbad)
     from nexclash import screentext             # `record` reads the screen text (made-up fonts and screens)
     tbad = screentext.selfcheck()
     print('%-4s tools: screen text - ROM / CHARS / RAM fonts, inverse and hidden cells, no text from graphics; prompt '
