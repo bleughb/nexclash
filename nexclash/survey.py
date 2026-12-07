@@ -439,42 +439,13 @@ def _idle_frames(blocks, stop):
     return n
 
 
-def find_engine(s):
-    """engines.find(s, no args). A few engine modules import numpy or PIL at load, only for their builds: where one is not
-    installed (PyPy), detection retries with a placeholder that raises on any use, so the detector still reads the
-    snapshot and the survey reports the same engine. The placeholders are removed again."""
-    import types
-    from .engines import find
-    args = argparse.Namespace(engine=None)
-    try:
-        return find(s, args)
-    except ImportError:
-        pass
-
-    class Missing(types.ModuleType):
-        def __getattr__(self, n):                           # attributes read while the module loads: more placeholders
-            if n.startswith('__'):
-                raise AttributeError(n)
-            return Missing('%s.%s' % (self.__name__, n))
-
-        def __call__(self, *a, **k):
-            raise ImportError('%s is not installed: needed only to build, not to survey' % self.__name__)
-    added = [n for n in ('numpy', 'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageFont') if n not in sys.modules]
-    try:
-        for n in added:
-            sys.modules[n] = Missing(n)
-        return find(s, args)
-    finally:
-        for n in added:
-            sys.modules.pop(n, None)
-
-
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True):
     from skoolkit.snapshot import Snapshot, SnapshotError
     from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred
     from .simrun import run
     from .identify import identify
+    from .engines import find
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
@@ -511,7 +482,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('```\n' + snapinfo.report(z80) + '\n```')
 
     # engine
-    eng = find_engine(s)
+    eng = find(s, argparse.Namespace(engine=None))
     prof = identify(s.memory[0:65536]) if not is128 else {'engine': None}
     js['engine'] = eng.__name__.split('.')[-1] if eng else prof.get('engine')
     say('## Engine')
