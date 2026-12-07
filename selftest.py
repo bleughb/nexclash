@@ -1028,6 +1028,14 @@ def tools_check(src):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
+    slbad = mach.saveload_selfcheck()
+    if not mach.saveload_selfcheck(spoil=lambda m: m.sim.registers.__setitem__(mach.T, m.sim.registers[mach.T] + 1)):
+        slbad.append('negative control (one T-state more after each load) passed')
+    print('%-4s tools: Machine save -> load -> run = the uninterrupted run, 48K and 128K (a made-up program that halts, '
+          'pages all eight banks, writes the AY and re-runs every frame exactly): every register, bank, port state, '
+          'fetch count and port read; a halted save restores halted; control: one T-state off is caught%s' % (
+              'OK' if not slbad else 'FAIL', '' if not slbad else ' (%s)' % str(slbad)[:200]))
+    cbad += len(slbad)
     from nexclash import screentext             # `record` reads the screen text (made-up fonts and screens)
     tbad = screentext.selfcheck()
     print('%-4s tools: screen text - ROM / CHARS / RAM fonts, inverse and hidden cells, no text from graphics; prompt '
@@ -1043,7 +1051,7 @@ def tools_check(src):
           'refused), attract, seeds, stuck files%s' % (
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
-    from nexclash import jnext                  # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
+    from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
         cbad += len(jbad)
