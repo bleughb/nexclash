@@ -3,7 +3,8 @@ as ONE linear recording from the snapshot. `python -m nexclash.search GAME.z80 -
 
 Progress is code: the RAM addresses (>= 0x4000) the CPU executes. The attribute room count stays as a second figure.
 - search    a state is kept wherever new RAM code runs (>= MIN_NEW addresses) or a new room shows (play-area
-            attributes, as recorder.find_room); each burst of inputs starts from a kept state chosen at random.
+            attributes, as recorder.find_room); each burst of inputs starts from a kept state picked by its gain
+            and how often it was used (Node.weight).
             Every kept state carries the inputs that lead to it; the recording is the path to the kept state whose
             path executed the most RAM code within --frames, extended with play to --frames, re-run from the
             snapshot and replayed (rzx.scan) before it is reported. Nothing is written to emulated memory except
@@ -78,9 +79,25 @@ def clear_side_files(out_rzx, seeds=False):
     return gone
 
 
-def write_record_json(out_rzx, tool=None, seed=None, pokes=None):
+def tool_line(prog, argv, files):
+    """The command line for machine_run.tool: prog and argv, each file argument (`files`: the snapshot, -o, --pokes,
+    --script values as given) cut to its base name, so no local folder goes into a committed record."""
+    import shlex
+    files = {f for f in files if f}
+
+    def base(x):
+        return re.split(r'[\\/]', x)[-1] if x in files else x
+    out = []
+    for x in argv:
+        k, eq, v = x.partition('=')
+        out.append(k + eq + base(v) if eq and k.startswith('--') else base(x))
+    return ' '.join([prog] + [shlex.quote(x) for x in out])
+
+
+def write_record_json(out_rzx, tool=None, seed=None, pokes=None, cheats=None):
     """OUT.record.json: the object to paste into a record's inputs.recordings[] entry for this recording
-    (records.py PLAYED_BY / MACHINE_RUN), with only the machine_run keys that apply."""
+    (records.py PLAYED_BY / MACHINE_RUN), with only the machine_run keys that apply. cheats: the game's own cheats
+    the caller declared (--cheat), recorded only."""
     import json
     run = {}
     if tool:
@@ -89,6 +106,8 @@ def write_record_json(out_rzx, tool=None, seed=None, pokes=None):
         run['seed'] = int(seed)
     if pokes:
         run['pokes'] = [p[4] for p in pokes]
+    if cheats:
+        run['cheats'] = list(cheats)
     obj = {'played_by': 'machine', 'machine_run': run}
     with open(os.path.splitext(out_rzx)[0] + '.record.json', 'w', encoding='utf-8') as f:
         json.dump(obj, f, indent=1)
@@ -97,11 +116,17 @@ def write_record_json(out_rzx, tool=None, seed=None, pokes=None):
 
 
 class Node:
-    __slots__ = ('parent', 'steps', 'state', 'cov', 'frames', 'count')
+    __slots__ = ('parent', 'steps', 'state', 'cov', 'frames', 'count', 'gain', 'visits')
 
-    def __init__(self, parent, steps, state, cov, frames):
+    def __init__(self, parent, steps, state, cov, frames, gain=0):
         self.parent, self.steps, self.state, self.cov, self.frames = parent, steps, state, cov, frames
-        self.count = int(np.count_nonzero(cov))
+        self.count, self.gain, self.visits = int(np.count_nonzero(cov)), gain, 0
+
+    def weight(self):
+        """How likely a burst starts here: more for a state that gained more, less each time it is used. Where one
+        kept state leads on to the rest of a game, uniform picking spends most bursts on states that do not; the
+        weighting keeps going back to the state that opened new code (measured: much deeper code on such games)."""
+        return (1 + min(self.gain, 400)) ** 0.5 / (1 + self.visits)
 
     def path(self):
         chain, n = [], self
@@ -140,6 +165,10 @@ class SearchRecorder(PromptRecorder):
     def _load(self, st):
         self.m.load(st)
 
+    def _pick(self, archive, limit):
+        live = [n for n in archive if n.frames < limit] or archive[:1]
+        return self.rng.choices(live, [n.weight() for n in live])[0]
+
     def _burst(self, atoms):
         plan, prev = [], None
         for _ in range(self.rng.randint(6, 12)):
@@ -159,7 +188,8 @@ class SearchRecorder(PromptRecorder):
         room_index(rooms, self.room(), self.room_threshold)
         explored, last_gain, evicted = 0, 0, 0
         while explored < budget:
-            node = self.rng.choice([n for n in archive if n.frames < limit] or archive[:1])
+            node = self._pick(archive, limit)
+            node.visits += 1
             self._load(node.state)
             base, steps, extra = node, [], set()
             m.cov = set()
@@ -175,16 +205,16 @@ class SearchRecorder(PromptRecorder):
                 _, new_room = room_index(rooms, self.room(), self.room_threshold)
                 if len(new) >= MIN_NEW or new_room:
                     frames = base.frames + sum(k for _, k in steps)
-                    child = Node(base, steps, m.save(), _mask(base.cov, extra), frames)
+                    child = Node(base, steps, m.save(), _mask(base.cov, extra), frames, len(new) + 50 * new_room)
                     archive.append(child)
                     last_gain = explored
                     if frames <= limit and child.count > best.count:
                         best = child
                     base, steps, extra = child, [], set()
                     if len(archive) > MAX_NODES:
-                        # the oldest kept state that is not the start, the best or the newest goes; its children keep
-                        # its inputs through `parent`, so its saved state and mask are dropped (bounded memory)
-                        drop = next(n for n in archive[1:] if n is not best and n is not child)
+                        # the least likely start (not the start state, the best or the newest) goes; its children
+                        # keep its inputs through `parent`, so its saved state and mask are dropped (bounded memory)
+                        drop = min((n for n in archive[1:] if n is not best and n is not child), key=Node.weight)
                         archive.remove(drop)
                         drop.state = drop.cov = None
                         evicted += 1
@@ -387,7 +417,7 @@ def _finish(r, z80, out_rzx, path, check, machine, threshold):
 
 def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, budget=20000, seed=1, keys=None,
            log=print, room_threshold=0.25, use_prompts=True, stuck=True, machine=Machine, pokes=None, code_out=None,
-           tool=None):
+           tool=None, cheats=None):
     """One search recording (see the module docstring) -> report dict. pokes: parse_pokes() list, applied to the
     start state first (poke_snapshot); tool: the command line for OUT.record.json."""
     clear_side_files(out_rzx)
@@ -399,7 +429,9 @@ def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, bu
         rep = text_record(z80, out_rzx, start, script, inputs, frames, budget, seed, keys, log, room_threshold)
         if poked:
             rep['pokes'] = '; '.join(poked)
-        write_record_json(out_rzx, tool, seed, pokes)
+        if cheats:
+            rep['cheats'] = '; '.join(cheats)
+        write_record_json(out_rzx, tool, seed, pokes, cheats)
         return rep
     r = SearchRecorder(z80, seed, inputs, log, room_threshold, machine, use_prompts)
     r.m.cov = r.cov
@@ -423,8 +455,10 @@ def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, bu
     path = r.extend(best, frames)
     if poked:
         r.report['pokes'] = '; '.join(poked)
+    if cheats:
+        r.report['cheats'] = '; '.join(cheats)
     seen = _finish(r, z80, out_rzx, path, (best.frames, best.state), machine, room_threshold)
-    write_record_json(out_rzx, tool, seed, pokes)
+    write_record_json(out_rzx, tool, seed, pokes, cheats)
     if code_out is not None:
         code_out.append(seen)
     r.report['best_state_frame'] = best.frames
@@ -435,7 +469,8 @@ def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, bu
     return r.report
 
 
-def record_attract(z80, out_rzx, frames, machine=Machine, room_threshold=0.25, pokes=None, tool=None, log=print):
+def record_attract(z80, out_rzx, frames, machine=Machine, room_threshold=0.25, pokes=None, tool=None, log=print,
+                   cheats=None):
     """`frames` frames with no input from the snapshot (poked first if pokes are given), labelled attract."""
     clear_side_files(out_rzx)
     poked = None
@@ -445,8 +480,10 @@ def record_attract(z80, out_rzx, frames, machine=Machine, room_threshold=0.25, p
     r.report['mode'] = 'attract (no input)'
     if poked:
         r.report['pokes'] = '; '.join(poked)
+    if cheats:
+        r.report['cheats'] = '; '.join(cheats)
     _finish(r, z80, out_rzx, [(frozenset(), frames)], None, machine, room_threshold)
-    write_record_json(out_rzx, tool, None, pokes)
+    write_record_json(out_rzx, tool, None, pokes, cheats)
     return r.report
 
 
@@ -496,7 +533,7 @@ def report_cli(rep):
 
 def main(argv=None):
     """python -m nexclash.search GAME.z80 [-o OUT.rzx] [options]: a search recording (see the module docstring)."""
-    import argparse, sys, shlex
+    import argparse, sys
     ap = argparse.ArgumentParser(prog='python -m nexclash.search', description=main.__doc__,
                                  epilog='exit status: 0 ok; 1 refused; 3 WARNING (written, replay or re-run not proven)')
     ap.add_argument('z80')
@@ -515,8 +552,12 @@ def main(argv=None):
                     help='[BANK:]ADDR,VALUE[,ORIGINAL] on the start state (repeatable). On 128K, 0xC000-0xFFFF needs '
                          'BANK: (the paged bank is not assumed); 0x4000-0xBFFF is banks 5 and 2')
     ap.add_argument('--pokes', help='file of pokes, one per line as --poke (# comments)')
+    ap.add_argument('--cheat', action='append', default=[], metavar='TEXT',
+                    help='declare a cheat of the game\'s own given through --start / --script (a code or keys typed): '
+                         'recorded in the report and OUT.record.json machine_run.cheats only, never acted on')
     a = ap.parse_args(argv)
-    tool = ' '.join(['python -m nexclash.search'] + [shlex.quote(x) for x in (sys.argv[1:] if argv is None else argv)])
+    tool = tool_line('python -m nexclash.search', sys.argv[1:] if argv is None else argv,
+                     (a.z80, a.output, a.pokes, a.script))
     from .screentext import run_cli
     run_cli(lambda: _main(a, tool), a.z80)
 
@@ -530,10 +571,11 @@ def _main(a, tool=None):
     clear_side_files(out, seeds=True)
     if a.attract:
         return report_cli(record_attract(a.z80, out, a.attract, room_threshold=a.room_threshold, pokes=pokes,
-                                         tool=tool))
+                                         tool=tool, cheats=a.cheat))
     k = dict(start=a.start, script=script, inputs=a.input, frames=a.frames,
              budget=a.budget if FAST else min(a.budget, 8000), keys=keys, room_threshold=a.room_threshold,
-             use_prompts=not a.no_prompts, stuck=not a.no_stuck, pokes=pokes, tool=tool)
+             use_prompts=not a.no_prompts, stuck=not a.no_stuck, pokes=pokes, tool=tool,
+             cheats=a.cheat)
     if a.seeds:
         report_cli(record_seeds(a.z80, out, [int(s) for s in a.seeds.split(',')], **k))
     else:
@@ -662,11 +704,12 @@ def selfcheck():
     (all attributes repainted, new code run per room). -> failures
     - the search reaches 4+ rooms in 2500 frames and writes ONE segment that replays, the search's state reproduced,
       with OUT.record.json valid for records.py (played_by machine, machine_run tool / seed);
-    - kept states dropped past MAX_NODES lose their saved state and mask; a re-run that does not reach the search's
+    - the pick is weighted by gain and use; kept states dropped past MAX_NODES lose their saved state and mask; a re-run that does not reach the search's
       state, a desync and a failed check are WARNINGs (exit status WARN_EXIT), a crash in the check is not a desync;
     - side files of an earlier run for the same name go (and dropped seeds' files), other files stay;
     - pokes apply (an ORIGINAL that differs is refused, a 128K poke at 0xC000+ needs BANK:), the recording embeds
-      them, the report and record.json list them (also with --script), the default name says poked;
+      them, the report and record.json list them (also with --script), the default name says poked; a declared
+      --cheat is recorded only; machine_run.tool keeps file arguments' base names only;
     - --attract records N frames with no input; a snapshot that never responds writes the stuck files."""
     import tempfile, shutil, json
     from skoolkit.snapshot import write_snapshot
@@ -730,6 +773,17 @@ def selfcheck():
                     sum(1 for n in dropped if n.state is not None or n.cov is not None)))
         finally:
             MAX_NODES = old
+        # the pick favours a state that gained more and less each time it is used; uniform picking (25% here) fails
+        import random
+
+        class Rng:
+            rng = random.Random(1)
+        nodes = [Node(None, [], None, np.zeros(1, bool), 0, g) for g in (0, 0, 0, 400)]
+        fresh = sum(SearchRecorder._pick(Rng, nodes, 10) is nodes[3] for _ in range(400)) / 400
+        nodes[3].visits = 40
+        used = sum(SearchRecorder._pick(Rng, nodes, 10) is nodes[3] for _ in range(400)) / 400
+        if not fresh > 0.7 or not used < 0.2:
+            bad.append('weighted pick: the gaining state taken %.2f fresh, %.2f after 40 visits' % (fresh, used))
         # warnings: a state the re-run does not reach, a desync, a check that cannot run
         r = Recorder(z, log=None)
         wrong = r.m.save()
@@ -767,8 +821,20 @@ def selfcheck():
         if rj['machine_run'].get('pokes') != ['0x9002,9,0', '36865,2'] or 'tool' in rj['machine_run']:
             bad.append('poked record.json %r' % rj)
         valid(rj, 'poked')
-        if records.recording_grade(rj) != records.GRADES[1]:
+        if records.recording_grade(rj) != 'machine':
             bad.append('poked recording graded %r' % records.recording_grade(rj))
+        rc = record(z, os.path.join(t, 'c.rzx'), frames=100, budget=100, log=None, start='P 5',
+                    cheats=['typed a made-up code'])
+        rj = json.load(open(os.path.join(t, 'c.record.json')))
+        if rj['machine_run'].get('cheats') != ['typed a made-up code'] or 'made-up' not in rc.get('cheats', ''):
+            bad.append('declared cheat: record.json %r, report %r' % (rj, rc.get('cheats')))
+        valid(rj, 'cheat')
+        # machine_run.tool: file arguments by base name only
+        got = tool_line('python -m nexclash.search', [r'C:\x\y\G.z80', '-o', 'd/e/G_search.rzx', r'--pokes=f\p.txt',
+                                                      '--script', 'g/s.txt', '--seeds', '1,2', '--start', 'P 5'],
+                        (r'C:\x\y\G.z80', 'd/e/G_search.rzx', r'f\p.txt', 'g/s.txt'))
+        if got != "python -m nexclash.search G.z80 -o G_search.rzx --pokes=p.txt --script s.txt --seeds 1,2 --start 'P 5'":
+            bad.append('tool line %r' % got)
         r5 = record(z, os.path.join(t, 'ps.rzx'), script='P 5', frames=100, budget=100, log=None,
                     pokes=parse_pokes(['36865,2']))
         if 'pokes' not in r5 or not os.path.exists(os.path.join(t, 'ps.record.json')):

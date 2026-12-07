@@ -782,6 +782,14 @@ def selfcheck():
                     bad.append('%s: %r' % (fn, msg))
             except Exception as e:              # noqa: BLE001 - a traceback is the failure checked for
                 bad.append('%s: %s escaped (a traceback)' % (fn, type(e).__name__))
+        # the command line's OUT.record.json: machine_run.tool names files by base name only, a --cheat is recorded
+        import io, json, contextlib
+        with contextlib.redirect_stdout(io.StringIO()):
+            main([z0, '-o', os.path.join(t, 'cli.rzx'), '--frames', '100', '--budget', '100', '--cheat', 'a code'])
+        rj = json.load(open(os.path.join(t, 'cli.record.json')))
+        if rj.get('machine_run') != {'tool': 'python -m nexclash.screentext blank.z80 -o cli.rzx --frames 100 --budget '
+                                             '100 --cheat \'a code\'', 'seed': 1, 'cheats': ['a code']}:
+            bad.append('record.json from the command line: %r' % rj)
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad
@@ -821,7 +829,7 @@ def run_cli(fn, z80):
 
 def main(argv=None):
     """python -m nexclash.screentext GAME.z80 [-o OUT.rzx] [record options]: `record` with the screen's prompts."""
-    import argparse, os, shlex, sys
+    import argparse, os, sys
     from .machine import FAST
     ap = argparse.ArgumentParser(prog='python -m nexclash.screentext', description=main.__doc__)
     ap.add_argument('z80'); ap.add_argument('-o', '--output')
@@ -831,8 +839,13 @@ def main(argv=None):
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--room-threshold', type=float, default=0.25)
     ap.add_argument('--no-prompts', action='store_true', help='the fixed start keys only (as `nexclash.py record`)')
+    ap.add_argument('--cheat', action='append', default=[], metavar='TEXT',
+                    help='declare a cheat of the game\'s own given through --start / --script: recorded in '
+                         'OUT.record.json machine_run.cheats only, never acted on')
     a = ap.parse_args(argv)
-    tool = ' '.join(['python -m nexclash.screentext'] + [shlex.quote(x) for x in (sys.argv[1:] if argv is None else argv)])
+    from .search import tool_line
+    tool = tool_line('python -m nexclash.screentext', sys.argv[1:] if argv is None else argv,
+                     (a.z80, a.output, a.script))
 
     def go():
         from .search import write_record_json
@@ -841,7 +854,7 @@ def main(argv=None):
         out = a.output or os.path.splitext(a.z80)[0] + '_auto.rzx'
         print(record(a.z80, out, a.start, script, a.input, a.frames, a.budget if FAST else min(a.budget, 8000), a.seed,
                      keys, room_threshold=a.room_threshold, use_prompts=not a.no_prompts))
-        write_record_json(out, tool, a.seed)
+        write_record_json(out, tool, a.seed, cheats=a.cheat)
     run_cli(go, a.z80)
 
 
