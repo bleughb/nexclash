@@ -147,7 +147,7 @@
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "222c5c6b9db4e66a",
-   "nexclash/machine.py": "d507788a65934c65",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/manic_miner.py": "1480ee38fb1138e2",
    "nexclash/nextboot.py": "a89a4b99333347c4",
    "nexclash/recorder.py": "beda3d9e2cc08ed3",
