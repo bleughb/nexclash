@@ -10,6 +10,7 @@ on their machine; maintainers' reference files live in bleughb/specnext (current
 0. Intake: `python -m nexclash.survey GAME.z80 --rzx R` -> survey.md (Findings: model, pacing, known
    code). Unreached callers or a desync (WARNING with the frame) -> ask for a recording first.
    No moving figures (its WARNING; look at the game) -> stop: not suitable.
+   Notes: start from tools/templates/game_notes.md; `stage_close.py --dry-run GAME` checks the format.
 1. Design: ONE question - the design defaults + this game's exceptions, preview, plain .nex (3c); unknown engine: feasibility first (3d).
 2. Build: engine files only; quick runs ONLY (`--quick 2000`; then the evidence record and
    `selftest.py --game <record> --verify --quick 2000`), never the full replay.
@@ -30,7 +31,7 @@ first. Names: folder and games/<game>.md after the game, lower case, underscores
 edits) is bundled and pinned: `python tools/asm2profile.py <engine>` assembles and updates the profile (never build or download another
 version; tools/sjasmplus/README.md). Maintainers: repos and reference files in docs/MAINTAIN.md.
 
-## Tokens: read, write and print as little as the task needs
+## Tokens: read, write, print as little as needed
 - Read: this file, PLAYBOOK intro + your stage, games/<game>.md, survey.md. Look things up in
   BRIEFING (platform + toolkit facts, C2 = backlog), LEARNINGS (lessons; all: `python tools/knowledge.py lessons WORD` | `--facts GAME`), TECHNIQUES (Next techniques):
   `grep -n '^#' FILE` is the map, then grep the subject and Read +-30 lines - never end to end.
@@ -41,9 +42,9 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 - Write: change existing files with Edit, never rewrite a large file whole; write a new engine in
   stages (sites, hooks, verify, unit tests), each checked before the next.
 - Print: `python tools/run_logged.py --log run.log -- CMD ARG...` keeps the full log and exit
-  status, prints bounded warnings and a tail, returns the command status. Disassemble only flagged routines.
-- Replies: never re-summarize earlier turns or paste file results; say what changed.
-- Long runs: in the background, with logs and exit status.
+  status, prints bounded warnings and a tail, returns the command status; long runs in the background.
+  Disassemble only flagged routines (BRIEFING SkoolKit Disassembler).
+- Replies: no recaps or file pastes; say what changed.
 - No helper agents unless asked (each re-reads the docs). Long chat: continue in a new chat.
 
 ## Rules (contributions are checked against them)
@@ -74,13 +75,11 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   doccheck; record changes use records views + plan. Maintainers run --affected (docs/MAINTAIN.md);
   contributors report shared changes and missing references, and run no other game but the
   canary.
-- Never `pkill -f` / kill by `pgrep -f` pattern (it matches your own shell): `pgrep -fa`, read, kill
-  the PID next. No `pgrep -f` anywhere in a loop (`! pgrep -f X`, `kill -0 $(pgrep -f
-  X)`: it matches the loop itself, never ends): `kill -0 PID` read first or the log.
+- Never `pkill -f` / `pgrep -f` to kill, or in a loop (`! pgrep -f X`, `kill -0 $(pgrep -f X)`): the pattern matches your own
+  shell or the loop itself and never ends. `pgrep -fa`, read the PID, then `kill -0 PID` / kill it; or read the log.
 - The start-up tail must end below 0xC000, 48K too (the stub's bank 10 sits at 0xC000-0xFFFF;
   Trueno never booted). z80tonex.choose_tail_addr refuses such a tail; nextboot.check catches it.
-- Shell heredocs that write docs: quote the delimiter (`<<'EOF'`), or the shell runs every
-  backticked example in the text.
+- Heredocs that write docs: quote the delimiter (`<<'EOF'`), or the shell runs backticked examples.
 - Analysis: shared commands first (`survey`, `gate`, `inspect`, `scan`, `isr`, `cost`, `preview`;
   BRIEFING C4). One falls short -> IMPROVE IT (keep its output lines and arguments, add a golden
   check in selftest.py tools_check, `python selftest.py --tools`), never copy it.
