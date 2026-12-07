@@ -24,6 +24,7 @@ views`), so a game session edits only its own record.
     python -m nexclash.records views [--check] regenerate (or check) the generated views
     python -m nexclash.records deps GAME       the files GAME's build depends on
     python -m nexclash.records selfcheck       plan() on synthetic stamps (selftest --tools runs it)
+    python -m nexclash.records defer GAME --reason TEXT | --clear   raise / clear the defer-to-a-person flag
 
 Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   name            file stem; selftest's work folder
@@ -36,6 +37,7 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   inputs          snapshot + recordings: name (canonical name selftest copies to), md5, path (under
                   the reference folder; maintainers fill it); "missing": why = not in the references yet (the
                   verify that needs it is skipped, nothing stamped; the rebuild and the reworks run);
+                  a recording's played_by: human (absent) | machine, machine_run its details (grade());
                   tapes (a game built from its tape files, nexclash/tapeset.py): [{set, files: [{name, md5, path}]}]
                   alternative releases, each its files in order; the rebuild and verify pass set 0 (`--tape`), every
                   other set must rebuild the same outputs; a file two sets share has one name (staged once)
@@ -60,6 +62,9 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
                   --full); `selftest.py --game NAME [--verify]` still runs it explicitly
   canary          1 = tool-chain canary stage 1, 2 = stage 2 (selftest --canary); canary_quick =
                   frames of the stage-2 quick verify
+  grade           optional, only to state a LOWER grade than the recordings give (GRADES; grade())
+  defer           {reason, date}: a conversion built on machine recordings hit complications - a person plays it
+                  next (`defer` above); shown in the views until cleared
   checked / verified   stamps written by selftest --stamp (dependency hashes, date); never by hand
 """
 import ast
@@ -238,12 +243,16 @@ RECIPE_FIELDS = ('inputs', 'modules', 'own_modules', 'data', 'shared_data', 'reb
 # every rebuild).
 VERIFY_FIELDS = ('inputs', 'verify', 'outputs', 'repro', 'pin', 'rom_paths_known', 'rework')
 PROSE = ('note', 'why', 'minutes')
+# Who made a recording (grade()): labels, not bytes. Left out of the digests like prose, so labelling a recording
+# later rebuilds and replays nothing.
+LABELS = ('played_by', 'machine_run')
 SINCLAIR = 'sinclair'
 
 
 def _semantic(v):
     if isinstance(v, dict):
-        return {k: _semantic(x) for k, x in sorted(v.items()) if k not in PROSE and not k.startswith('_')}
+        return {k: _semantic(x) for k, x in sorted(v.items())
+                if k not in PROSE and k not in LABELS and not k.startswith('_')}
     if isinstance(v, list):
         return [_semantic(x) for x in v]
     return v
@@ -461,6 +470,126 @@ def evidence_problems(rec):
             bad.append('%s: evidence %s level %s' % (rec['name'], c, e.get('level')))
         elif e['level'] != levels(c)[0] and not e.get('scope'):
             bad.append('%s: evidence %s has no scope (artifact, inputs, environment)' % (rec['name'], c))
+    return bad
+
+
+# Recording grade (owner, 2026-12-07): a machine-made recording proves only the code it reached; it is first-round
+# evidence, graded below a person's. inputs.recordings[].played_by: 'human' (absent = human, as every recording
+# labelled before this) or 'machine', with machine_run {tool: the command, seed, pokes: [what the start state was
+# poked with], forced: what was forced (a state play may not reach)}, every key optional. The tree holds no data that
+# tells a whole human playthrough from a partial one, so there is no grade for it.
+PLAYED_BY = ('human', 'machine')
+MACHINE_RUN = {'tool': str, 'seed': int, 'pokes': list, 'forced': str}
+GRADES = ('none', 'machine (poked or forced)', 'machine', 'human')      # lowest first; 'none' = no recording verified
+FIRST_ROUND = GRADES[1:3]
+
+
+def verified_recordings(rec):
+    """The inputs.recordings entries the verify recipe replays (verify.rzx by name; without it, every .rzx), present."""
+    have = [x for x in rec.get('inputs', {}).get('recordings', []) if not x.get('missing')]
+    names = (rec.get('verify') or {}).get('rzx')
+    return [x for x in have if (x['name'] in names if names else x['name'].lower().endswith('.rzx'))]
+
+
+def recording_grade(x):
+    if x.get('played_by', 'human') == 'human':
+        return 'human'
+    m = x.get('machine_run') or {}
+    return GRADES[1] if m.get('pokes') or m.get('forced') else 'machine'
+
+
+def grade(rec):
+    """The record's evidence grade: the best of its verified recordings' (any human one -> 'human'). A record may state
+    a lower `grade` by hand, never a higher one (grade_problems)."""
+    got = max([recording_grade(x) for x in verified_recordings(rec)] or ['none'], key=GRADES.index)
+    said = rec.get('grade')
+    return said if said in GRADES and GRADES.index(said) < GRADES.index(got) else got
+
+
+def grade_note(rec):
+    """What the views add for a record below the top grade or deferred to a person ('' otherwise)."""
+    g, d = grade(rec), rec.get('defer')
+    out = ['evidence: %s recordings only, first round' % g] if g in FIRST_ROUND else []
+    if d:
+        out.append('DEFERRED to a person %s: %s' % (d.get('date', '?'), d.get('reason', '')))
+    return '; '.join(out)
+
+
+def grade_problems(rec):
+    """Unknown played_by / machine_run values, a stated grade unknown or above the recordings', a malformed defer."""
+    bad, n = [], rec.get('name', '?')
+    for x in rec.get('inputs', {}).get('recordings', []):
+        p = x.get('played_by', 'human')
+        if p not in PLAYED_BY:
+            bad.append('%s: %s played_by %r (%s)' % (n, x.get('name'), p, ' / '.join(PLAYED_BY)))
+        m = x.get('machine_run')
+        if m is not None and (p != 'machine' or not isinstance(m, dict)):
+            bad.append('%s: %s machine_run needs played_by machine and an object' % (n, x.get('name')))
+        for k, v in (m.items() if isinstance(m, dict) else ()):
+            if k not in MACHINE_RUN or not isinstance(v, MACHINE_RUN[k]) or isinstance(v, bool):
+                bad.append('%s: %s machine_run %s=%r (%s)' % (n, x.get('name'), k, v, ', '.join(MACHINE_RUN)))
+    said = rec.get('grade')
+    if said is not None:
+        got = max([recording_grade(x) for x in verified_recordings(rec)] or ['none'], key=GRADES.index)
+        if said not in GRADES:
+            bad.append('%s: grade %r (%s)' % (n, said, ' / '.join(GRADES)))
+        elif GRADES.index(said) > GRADES.index(got):
+            bad.append('%s: grade %r above its recordings\' (%s)' % (n, said, got))
+    d = rec.get('defer')
+    if d is not None and not (isinstance(d, dict) and str(d.get('reason', '')).strip() and '\n' not in d['reason']
+                              and re.fullmatch(r'\d{4}-\d\d-\d\d', str(d.get('date', '')))):
+        bad.append('%s: defer needs a one-line reason and a date YYYY-MM-DD' % n)
+    return bad
+
+
+def set_defer(rec, reason, date):
+    """Raise (reason) or clear (reason None) the record's defer-to-a-person flag. -> problems (nothing saved then)"""
+    if reason is None:
+        rec.pop('defer', None)
+        return []
+    reason = ' '.join((reason or '').split())
+    if not reason:
+        return ['%s: defer needs a reason' % rec['name']]
+    rec['defer'] = {'reason': reason, 'date': date}
+    return grade_problems(rec)
+
+
+def grade_selfcheck():
+    """grade() / grade_problems() / views on made-up records (no game data). -> failures"""
+    def rec(*runs, **kw):
+        rs = [dict({'name': 'r%d.rzx' % i, 'md5': '0' * 32, 'path': 'g/r%d.rzx' % i}, **x) for i, x in enumerate(runs)]
+        return dict({'name': 'g', 'game': 'G', 'engine': 'e', 'doc': 'g.md', 'inputs': {'recordings': rs},
+                     'verify': {'rzx': [x['name'] for x in rs]}, 'status': {'software': 'replay IDENTICAL'}}, **kw)
+    M = {'played_by': 'machine'}
+    poked = {'played_by': 'machine', 'machine_run': {'tool': 'python -m nexclash.search', 'seed': 2, 'pokes': ['1,2']}}
+    forced = {'played_by': 'machine', 'machine_run': {'forced': '0x8000=3'}}
+    bad = []
+    for r, want in ((rec({}), 'human'), (rec(M), 'machine'), (rec(M, {}), 'human'), (rec(poked), GRADES[1]),
+                    (rec(forced, M), 'machine'), (rec(), 'none'), (rec(M, grade='none'), 'none'),
+                    (rec(M, {'played_by': 'machine', 'missing': 'x'}), 'machine')):
+        if grade(r) != want or grade_problems(r):
+            bad.append('grade %s != %s (%s)' % (grade(r), want, grade_problems(r)))
+    for r in (rec(M, grade='human'), rec({'played_by': 'bot'}), rec(dict(M, machine_run={'speed': 1})),
+              rec({'machine_run': {}}), rec(M, grade='full'), rec(M, defer={'reason': ' ', 'date': '2026-12-07'}),
+              rec(M, defer={'reason': 'x'})):
+        if not grade_problems(r):
+            bad.append('not refused: %s' % json.dumps(r)[:120])
+    if grade(rec(M, grade='human')) != 'machine':
+        bad.append('a machine-only record took the top grade by hand')
+    if proof_digest(rec(poked)) != proof_digest(rec({})) or recipe_digest(rec(forced)) != recipe_digest(rec({})):
+        bad.append('a recording label changed the digests (it would rebuild / replay)')
+    r = rec(M)
+    if not set_defer(r, '  ', '2026-12-07') or 'defer' in r:
+        bad.append('an empty defer reason was taken')
+    if set_defer(r, 'hooks  differ\nafter level 2', '2026-12-07') or r['defer']['reason'] != 'hooks differ after level 2':
+        bad.append('defer reason not one line: %r' % r.get('defer'))
+    row = view_status([r]).split('\n')[3]
+    if 'machine recordings only' not in row or 'DEFERRED to a person 2026-12-07: hooks differ' not in row:
+        bad.append('STATUS row: %s' % row)
+    if 'machine recordings only' not in view_checksums([dict(r, outputs={})]):
+        bad.append('checksum list: no grade')
+    if set_defer(r, None, '') or 'defer' in r or grade_note(rec({})) or grade_note(rec(M, {})):
+        bad.append('defer not cleared, or a human record noted')
     return bad
 
 
@@ -750,10 +879,10 @@ def view_status(recs):
     for r in sorted(recs, key=lambda r: r.get('order', 999)):
         if not r.get('in_status', True):
             continue
-        st = r.get('status', {})
+        st, note = r.get('status', {}), grade_note(r)
         rows.append('| %s | %s | %s | %s | %s | %s |' % (
             st.get('title', r['game']), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
-            st.get('software', '-'), st.get('hardware', '-'), st.get('next', '-')))
+            st.get('software', '-') + (' **[%s]**' % note if note else ''), st.get('hardware', '-'), st.get('next', '-')))
     return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n' + GEN_END
 
 
@@ -764,10 +893,10 @@ def view_checksums(recs):
         parts = ['`%s` %s' % (v['file'], v['md5']) for k, v in o.items()]
         parts += ['`%s --strategy %s` %s%s' % (x['file'], x['strategy'], x['md5'], ' (%s)' % x['note'] if x.get('note') else '')
                   for x in r.get('repro', [])]
-        v = r.get('verified', {})
-        lines.append('- %s (%s): %s; verified %s%s' % (
+        v, note = r.get('verified', {}), grade_note(r)
+        lines.append('- %s (%s): %s; verified %s%s%s' % (
             r['game'], r['name'], ', '.join(parts), v.get('date', 'never'),
-            '' if r.get('rebuild') else ' (no automated rebuild yet)'))
+            '' if r.get('rebuild') else ' (no automated rebuild yet)', ' [%s]' % note if note else ''))
     return GEN_BEGIN + '\n' + '\n'.join(lines) + '\n' + GEN_END
 
 
@@ -787,9 +916,14 @@ def _releases(r):
     snapshot's default build where the rework needs options (Cauldron v1.1: --altrom-fill whole)."""
     snap = r['inputs']['snapshot']['md5']
     game = r['verified_json_game'] if r.get('verified_json_game') else r['game']
-    yield snap, {'record': r['name'], 'game': game, 'doc': r['doc'],
-                 'args': [x for x in r['rebuild'].get('args', []) if x != '--no-record'], 'proof': _proof(r),
-                 'nex': {k: v['md5'] for k, v in r['outputs'].items()}}
+    base = {'record': r['name'], 'game': game, 'doc': r['doc'],
+            'args': [x for x in r['rebuild'].get('args', []) if x != '--no-record'], 'proof': _proof(r),
+            'nex': {k: v['md5'] for k, v in r['outputs'].items()}}
+    if grade_note(r):                                       # below the top grade, or deferred: said, never implied
+        base['grade'] = grade(r)
+        if r.get('defer'):
+            base['deferred'] = dict(r['defer'])
+    yield snap, base
     for x in r.get('rework', []):
         if x.get('snapshot') and next((i['md5'] for i in x.get('inputs', []) if i.get('name') == x['snapshot']), None) != snap:
             continue
@@ -818,7 +952,7 @@ def view_verified(recs):
         variants = sorted(vs, key=lambda v: v['record'])
         d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), '--engine' in v['args'],
                                          len(v['game']), v['record']))
-        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof')}, variants=variants)
+        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'deferred') if k in d}, variants=variants)
     return {'_note': 'GENERATED from docs/records by `python -m nexclash.records views` - do not edit. '
                      'Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default '
                      'release; variants = every release of that snapshot (args: how it is selected; proof: '
@@ -921,6 +1055,17 @@ def main(argv):
     if argv[:1] == ['evidence'] and len(argv) > 1:
         for c, e in evidence(load(argv[1])).items():
             print('%-12s %-13s %s' % (c, e['level'], e.get('scope', '')))
+        return 0
+    if argv[:1] == ['defer'] and len(argv) > 2 and argv[2] in ('--reason', '--clear'):
+        import datetime
+        r = load(argv[1])
+        bad = set_defer(r, None if argv[2] == '--clear' else ' '.join(argv[3:]), datetime.date.today().isoformat())
+        if bad:
+            print('\n'.join(bad))
+            return 1
+        save(r)
+        print('%s: %s; now run `python -m nexclash.records views`' % (
+            r['name'], 'deferred to a person: %s' % r['defer']['reason'] if r.get('defer') else 'defer cleared'))
         return 0
     if argv[:1] == ['selfcheck']:
         bad = selfcheck()

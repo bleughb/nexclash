@@ -44,12 +44,12 @@ nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 ## The patch object (what z80tonex.convert and nextboot.check read)
 `name`; `sites` = [(addr, original bytes, new bytes)] - `apply(snap)` refuses a snapshot whose
 bytes differ; `stub_extra` + `setup_call` (setup code the stub runs), `hook_page_data`,
-`extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000); alt-ROM hooks:
+`extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000; no place: card patch.tail-restore); alt-ROM hooks:
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine, Cauldron): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
-z80tonex.altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with the
-alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, z80tonex.altrom0); older strategies `slot1`,
+altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with the
+alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
 `keep_printer_buffer`, `max_tail`. New verifiers' alt ROM image: nextboot.alt_image.
 
 For replaced loader prefixes, `nextboot.rom_paths(..., start_pc=ENTRY)` requires exact
@@ -67,7 +67,7 @@ See ENGINE_TEMPLATES.
 At each RZX hook site, copy state, run original and patched code to return (`simpool.machine`),
 compare CMP, memory and sprite pixels; keep 5 failures per key. Count site writes and jumps into
 INTERIORS (a site whose first instruction is 1 byte: the original itself runs the next bytes - count
-them against the site's own count, SEQUELS; Fireman, Cauldron). Hook asm may use Z80N: the verifier installs it with `z80n.install(sim, nextreg)`.
+them against the site's own count, SEQUELS; Fireman, Cauldron). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
 A hook wrapping a routine meets the original at its CALLER return (Cauldron 0x6357);
 skip nested sites until then (`span`) or they apply twice.
 Return shortcut (Nemesis): push a trampoline, run the original routine; verify the full patched

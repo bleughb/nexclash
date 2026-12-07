@@ -883,6 +883,11 @@ def tools_check(src):
     print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file), '
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
+    gb = R.grade_selfcheck() + [b for r in R.all_records() for b in R.grade_problems(r)]   # made-up records, no game data
+    print('%-4s tools: recording grade - machine recordings below a person\'s, poked / forced lowest, a machine-only '
+          'record never the top grade, labels outside the digests, defer flag and views%s' % (
+              'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
+    bad = list(bad) + gb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
@@ -1054,6 +1059,19 @@ def tools_check(src):
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
         'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
+    from nexclash import tailplace, survey as _sv, z80tonex as _zt   # tail restore fallback (patch.tail-restore)
+    tpw = tempfile.mkdtemp(prefix='nexclash_tail_')
+    tbad = tailplace.selfcheck(tpw)
+    try:
+        _zt.convert(os.path.join(tpw, 'tp_hard1.z80'), os.path.join(tpw, 'plain.nex'), quiet=True)
+        tbad.append('the plain conversion placed a tail for SP 0xFFF0')
+    except ValueError as e:
+        tbad += [] if 'patch.tail-restore' in _sv.tail_hint(e, False) and not _sv.tail_hint(e, True) else ['survey hint']
+    shutil.rmtree(tpw, ignore_errors=True)
+    print('%-4s tools: tail restore - converter refuses SP 0xFFF0, place() restores 0x5B00 (boot = snapshot, IFF on/off), '
+          'broken backup caught, converter\'s place byte-identical, no alt ROM refused, survey names the card%s' % (
+              'OK' if not tbad else 'FAIL', '' if not tbad else ' (%s)' % str(tbad)[:300]))
+    cbad += len(tbad)
     import importlib.util
     from nexclash import master_palette         # the palette standard (docs/COLOURS.md); off-standard games only warn
     mbad = master_palette.selfcheck()
