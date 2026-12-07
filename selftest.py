@@ -982,6 +982,11 @@ def tools_check(src):
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
         'OK' if not sb2 else 'FAIL', '' if not sb2 else ' (%s)' % sb2[:3]))
     bad = list(bad) + sb2
+    from nexclash import gate as _gate
+    gb = _gate.selfcheck()
+    print('%-4s tools: gate on a made-up snapshot and recording - pixel writes from RAM pass, none rejects (no moving figures, no RAM '
+          'plotter), Pentagon header = the survey refusal%s' % ('OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
+    bad = list(bad) + gb
     global _PUSH
     keep, _PUSH = _PUSH, False                  # the no-push-access gate (Dean 2026-10-21)
     try:

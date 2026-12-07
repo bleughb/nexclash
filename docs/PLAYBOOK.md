@@ -2,7 +2,7 @@
 
 | Stage | Who | Ends with (the gate) |
 |---|---|---|
-| 0 Intake | tools: `python -m nexclash.survey` | the recording reaches every plotter's callers, or the user records more (before any design work) |
+| 0 Intake | tools: `python -m nexclash.survey` | the recording reaches every plotter's callers, or the user records more |
 | 1 Design | design | recorded user answers and approved design in games/<game>.md |
 | 2 Build | build | early integrated diagnostic; then intended functionality integrated, quick checks PASS, evidence record written, committed |
 | 3 Prove + deliver | proof boundary | the one full verification stamped; sprite build + colour sheets to the user |
@@ -59,12 +59,11 @@ preserve the handoff either way. Stages do not force new chats.
 # Stage 0 - Intake (tools, before any design work)
 
 ## Survey (one command)
-`python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames, silent; long
+`python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames; long
 recording: `--stop 15000` first; same inputs: reused) runs
 the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers by routine, callers, T per call,
-ISR, free memory), a preview pass; writes `<game>_survey/`: survey.md (one page + shared lessons that fit, ~3K
-tokens), survey.json, preview.png (what each top plot routine draws, per caller), the plain .nex.
-A KNOWN engine returns a recognition-only report before replay/conversion; use `auto`, no stage 1-2.
+ISR, free memory), a preview pass; writes `<game>_survey/`: survey.md (one page + shared lessons, ~3K tokens), survey.json, preview.png (top plot routines, per caller), the plain .nex.
+A KNOWN engine returns a recognition-only report (no replay); use `auto`, no stage 1-2.
 `survey --full` explicitly analyses a known game; recognition is not verification. Read survey.md first; run the single commands below
 only for what it leaves open. Its routine attribution is a shadow call stack (BRIEFING C4): a game
 that drops return addresses or blits with SP can blur it - check a surprising row with `cost --at`.
@@ -72,9 +71,10 @@ Coverage gate (survey.md GATE line): CALL sites near executed code; JP sites are
 tracked, and unseen code can contain further callers. An unreached CALL to a FIGURE plotter in code that ran -> ask the user
 for a recording that reaches it (RECORDING_CHECKLIST.md) BEFORE stage 1 (Cyclone needed a second
 recording halfway through its build); to a text / score printer it is usually a message that did
-not come up - note it in games/<game>.md.
+not come up: note it in games/<game>.md.
 Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
 in play (text adventure, stills) -> stop here, record "not suitable", tell the user.
+First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R`.
 
 ## 0. Inputs (ask once, up front)
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
