@@ -322,9 +322,81 @@ def _md5(path):
 def _h(a):
     return '%d (0x%04X)' % (a, a) if isinstance(a, int) else str(a)
 
+# Z80 header byte 34 (version 2 / 3): the hardware the snapshot was taken on
+Z80_HW_V3 = {0: '48K', 1: '48K + Interface 1', 2: 'SamRam', 3: '48K + MGT', 4: '128K', 5: '128K + Interface 1',
+             6: '128K + MGT', 7: '+3', 8: '+3', 9: 'Pentagon 128', 10: 'Scorpion ZS 256', 11: 'Didaktik Kompakt',
+             12: '+2', 13: '+2A', 14: 'TC2048', 15: 'TC2068', 128: 'TS2068'}
+Z80_HW_V2 = {0: '48K', 1: '48K + Interface 1', 2: 'SamRam', 3: '128K', 4: '128K + Interface 1'}
+
+
+def hardware_name(snap):
+    """-> the hardware a SkoolKit Snapshot says it came from, for a machine the toolkit does not model (snap.machine
+    is None: SkoolKit knows only 48K, 128K and +2). Z80 files carry an id; other formats give a generic name."""
+    h = getattr(snap, 'header', None)
+    if getattr(snap, 'type', None) == 'Z80' and h and len(h) > 34 and h[6] + h[7] == 0:
+        v3 = len(h) > 55
+        hid = h[34]
+        name = Z80_HW_V3.get(hid) if v3 or hid > 4 else Z80_HW_V2.get(hid)       # ids above 4 mean the same in v2 headers
+        return '%s (Z80 hardware id %d)' % (name or 'unknown hardware', hid)
+    return 'unknown hardware (%s snapshot)' % getattr(snap, 'type', '?')
+
+
+def refusal(name, out, inputs, mode, message, log):
+    """A snapshot the survey cannot analyse: write survey.md / survey.json with the one-line result and return them
+    (main exits 2) instead of a traceback."""
+    log('survey: ' + message)
+    text = '# Survey: %s\n\nResult: %s\n' % (name, message)
+    js = {'game': name, 'inputs': inputs, 'mode': mode, 'outcome': message}
+    open(os.path.join(out, 'survey.md'), 'w').write(text)
+    json.dump(js, open(os.path.join(out, 'survey.json'), 'w'), indent=1)
+    return text, js
+
+
+def selfcheck():
+    """Made-up Z80 headers: an unmodelled machine (Pentagon, +3) or a cut-short snapshot is a one-line refusal, a
+    48K / 128K snapshot is read as before. -> failures."""
+    import tempfile
+    from skoolkit.snapshot import Snapshot
+    bad, t = [], tempfile.mkdtemp(prefix='nexclash_survey_hw_')
+
+    def z80(hw, banks, v3=True):
+        h = bytearray(32 + (54 if v3 else 23))
+        h[30:32] = (54 if v3 else 23).to_bytes(2, 'little')
+        h[32:34] = (0x8000).to_bytes(2, 'little')
+        h[34] = hw
+        body = b''.join(b'\xff\xff' + bytes([3 + b]) + bytes(16384) for b in banks)
+        return bytes(h) + body
+    cases = [('pent', z80(9, range(8)), 'Pentagon 128 (Z80 hardware id 9)'), ('plus3', z80(7, range(8)), '+3 (Z80 hardware id 7)')]
+    for fn, data, want in cases:
+        path = os.path.join(t, fn + '.z80')
+        open(path, 'wb').write(data)
+        s = Snapshot.get(path)
+        text, js = survey(path, None, os.path.join(t, fn), log=lambda m: None, full=True)
+        if (s.machine is not None or hardware_name(s) != want or js.get('mode') != 'unsupported-hardware' or
+                not js['outcome'].startswith('not supported: ' + want) or 'Traceback' in text or
+                not os.path.exists(os.path.join(t, fn, 'survey.json'))):
+            bad.append('%s: %s %s' % (fn, hardware_name(s), js.get('outcome')))
+    path = os.path.join(t, 'cut.z80')
+    open(path, 'wb').write(z80(0, [], False)[:32 + 23] + bytes(100))
+    text, js = survey(path, None, os.path.join(t, 'cut'), log=lambda m: None, full=True)
+    if js.get('mode') != 'unreadable-snapshot' or not js['outcome'].startswith('not supported: unreadable snapshot'):
+        bad.append('cut: %s' % js.get('outcome'))
+    return bad
+
+
+def _idle_frames(blocks, stop):
+    """Frames among the first `stop` of a recording that carry no fetched instructions: SkoolKit's replay steps over them
+    without a frame of its own, so a run to --stop N reports N minus these."""
+    from skoolkit.rzxplay import InputRecording
+    n = 0
+    for b in blocks:
+        if isinstance(b.obj, InputRecording):
+            n += sum(1 for f in b.obj.frames[:stop or None] if f.fetch_counter <= 0)
+    return n
+
 
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False):
-    from skoolkit.snapshot import Snapshot
+    from skoolkit.snapshot import Snapshot, SnapshotError
     from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred
     from .simrun import run
     from .identify import identify
@@ -345,7 +417,17 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             return open(old_md).read(), js
     md, js = [], {'game': name, 'inputs': inputs}
     say = md.append
-    s = Snapshot.get(z80)
+    try:
+        s = Snapshot.get(z80)
+    except SnapshotError as e:
+        return refusal(name, out, inputs, 'unreadable-snapshot',
+                       'not supported: unreadable snapshot (%s); if it came out of a recording (rzx extract) the embedded '
+                       'snapshot is cut short: ask for the game\'s own snapshot or a new recording' % e, log)
+    if getattr(s, 'machine', '') is None:                       # SkoolKit models 48K / 128K / +2 only; no Machine, no detector can read it
+        return refusal(name, out, inputs, 'unsupported-hardware',
+                       'not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only (no Pentagon timing, '
+                       'no +2A / +3 1FFD paging), so nothing is replayed or converted. Take the snapshot on a 48K or 128K '
+                       'setting in the emulator and record again' % hardware_name(s), log)
     is128 = len(s.ram(-1)) == 0x20000
     js['machine'] = '128K' if is128 else '48K'
     say('# Survey: %s (%s)' % (name, '128K' if is128 else '48K'))
@@ -401,6 +483,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (auto, os.path.basename(r2))
                               if auto else 'no autosave snapshots' + (
                                   ' (%d recorder episodes, each from its own snapshot)' % nsnap if nsnap > 1 else '')))
+            idle = _idle_frames(blocks, stop)
+            if idle:
+                say('  - %d of the first %s recording frames hold no emulated time (the emulator was paused or lagging): '
+                    'the replay skips them, so "frames analysed" reads %d lower than --stop and is not a cut-short replay.'
+                    % (idle, stop or 'all', idle))
             rz.append(r2 if auto else r)
         say('')
 
@@ -589,7 +676,7 @@ def main(argv=None):
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
                       fresh=a.fresh)
     print(text)
-    return 0
+    return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot') else 0
 
 
 if __name__ == '__main__':
