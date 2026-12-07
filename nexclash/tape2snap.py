@@ -13,17 +13,28 @@ tape still holds after this point (later levels, a second side) is not in it, an
             pressed, at most 3 times, and recorded in the sidecar.
 - run-on    the loaded state runs on frame by frame on nexclash.machine.Machine (no keys) until the evidence shows a running
             program, then it is classified (below) and written.
-Outcome states: RUNNING (PC in RAM, screen drawn: the only proven state), RUNNING_ROM (PC in ROM: a BASIC program or a ROM
-routine), RUNNING_BLANK (RAM code, blank screen, moving), KEY_WAIT_TAPE_LEFT (partial load: tape remains, a key is waited
-for), LOADER_STOP (the ROM's report / menu / BASIC listing: loading ended without a game), WAITING_FOR_TAPE (a loader waits
-for more tape that is not there), STUCK_BLANK (blank still screen, interrupts off), STILL_LOADING (a time cap), LOAD_ERROR
-(tape loading error, or the load failed), UNSUPPORTED_BLOCK (a TZX block SkoolKit cannot play), NOT_LOADED (no usable tape).
+- format    TAP or TZX is decided by the tape's content, not its extension (PZX is refused). A TZX block SkoolKit cannot play
+            ends the load there (the rest counts as tape left); at the very start it is UNSUPPORTED_BLOCK.
+RUNNING is proven only by evidence: at most 30% of the last 100 frames in the ROM, no ROM menu or loader text on the screen,
+a screen the program drew (loader text alone does not count), and signs of life (the PC in 3+ places, or RAM above the system
+variables or the screen still changing). Port reads are no sign: the ROM's own interrupt routine scans the keyboard.
+Outcome states: RUNNING, RUNNING_ROM (PC mostly in ROM: a BASIC program or a ROM routine; 30-80% ROM is never RUNNING),
+RUNNING_BLANK (RAM code with signs of life, nothing drawn), IDLE_STILL (a screen is drawn but nothing moves: a hung program,
+or one that only waits in a HALT loop), STUCK_BLANK (nothing drawn, no life), KEY_WAIT_TAPE_LEFT (partial load: tape
+remains, a key is waited for), LOADER_STOP (the ROM's report / menu / BASIC listing: loading ended without a game),
+WAITING_FOR_TAPE (a loader waits for more tape than there is), STILL_LOADING (a time cap), LOAD_ERROR (tape loading error,
+or the load failed), UNSUPPORTED_BLOCK (a TZX block SkoolKit cannot play comes first), NOT_LOADED (no usable tape).
+The best outcome of the machines tried wins (RUNNING first); a second machine's result never replaces a better one.
 Output: OUT.z80 and the sidecar OUT.tape2snap.json (tool, machine and how it was chosen, outcome state, tape sha256, tape
-remaining, keys pressed): a tape-derived snapshot is always labelled; a refusal writes it too, with snapshot null. Side files an earlier run left for the same output name
-are removed first. One line on stdout; the machine run is deterministic.
-Exit status: 0 RUNNING (written; a NOTE line says when tape is left); 1 refused: nothing written (one line; not a tape, empty,
-an unsupported block first, no state); 3 WARNING: OUT.z80 written but NOT a proven running game (any other state): do not
-treat it as a game start without looking at it."""
+remaining and cut, keys pressed; proven_running is the measured state, complete is false while tape is left): a tape-derived
+snapshot is always labelled; a refusal writes it too, with snapshot null. Side files an earlier run left for the same output
+name are removed first; an output that is the tape, has a tape extension or is a folder is refused. One line on stdout; the
+machine run is deterministic. --time-cap SECONDS (default 300) starts no new attempt after it (one attempt takes up to 150 s).
+Exit status: 0 RUNNING with no tape left; 1 refused: nothing written (one line: not a tape, empty, an unsupported block first,
+no state, a bad output name); 3 WARNING: OUT.z80 written but NOT a game start to use unseen: any other state, or RUNNING with
+tape left (or cut), unless --accept-tape-left (a NOTE, exit 0).
+SkoolKit: the load drives SkoolKit 10.2's tap2sna internals (check_skoolkit: one-line refusal for another version). The patching
+of its module globals is not re-entrant: one load at a time per process."""
 import argparse
 import hashlib
 import json
@@ -56,6 +67,9 @@ KSCAN_LO, KSCAN_HI = 0x028E, 0x02BF         # ROM KEY-SCAN
 KEY = 'ENTER'                               # the one key pressed when a key is waited for (recorded in the sidecar)
 MAX_PRESSES = 3
 WALL_CAP_S = 150                            # wall-clock cap per attempt
+TIME_CAP_S = 300                            # wall-clock cap for the whole command (--time-cap): no new attempt after it
+TAPE_EXTS = ('.tap', '.tzx', '.pzx', '.csw', '.wav')   # an output with one of these is refused (it could be a tape)
+MENU = ('128 BASIC', 'TAPE LOADER', 'TO CANCEL - PRESS BREAK')   # the ROM's own menu / loader prompt on the screen
 
 LOADERISH = re.compile(r'(PROGRAM:|BYTES:|NUMBER ARRAY:|CHARACTER ARRAY:|START TAPE|PRESS PLAY|TAPE LOADING ERROR|'
                        r'SINCLAIR RESEARCH|AMSTRAD|^\s*\d+ OK|\bOK, ?\d+:\d+|TAPE LOADER|TAPE TESTER|CALCULATOR|'
@@ -79,7 +93,8 @@ def static_check(raw):
     from skoolkit.tape import parse_tap, parse_tzx, TapeError
     kind = 'tzx' if raw[:8] == b'ZXTape!\x1a' else 'tap'
     res = {'kind': kind, 'size': len(raw), 'blocks': 0, 'data_blocks': 0, 'bad_checksum': [], 'unsupported': [],
-           'error': None, 'hardware': [], 'blocks_after_stop': 0, 'direct': 0, 'verdict': None, 'verdict_class': None}
+           'error': None, 'hardware': [], 'blocks_after_stop': 0, 'direct': 0, 'verdict': None, 'verdict_class': None,
+           'stop48': [], 'data_before_cut': 0}
     try:
         if kind == 'tzx':
             tape = parse_tzx(raw, info=True, timings=False)
@@ -99,7 +114,11 @@ def static_check(raw):
         bid = b.block_id if kind == 'tzx' else 0x10
         res['blocks'] += 1
         if bid in UNSUPPORTED:
+            if not res['unsupported']:
+                res['data_before_cut'] = res['data_blocks'] + res['direct']
             res['unsupported'].append((b.number, '%02X' % bid))
+        if bid == 0x2A and kind == 'tzx':
+            res['stop48'].append(b.number)
         if bid == 0x33 and kind == 'tzx':
             # info lines: '- Type: Computer', '  Name: ZX Spectrum 48K Plus', '  Info: Runs on ...'
             lines = [x.strip() for x in b.info]
@@ -175,7 +194,8 @@ class Watch:
     tap2sna itself stops when the tape has ended (PC in RAM / custom loader / 1 s after); the watcher stops earlier
     only when the tape has NOT ended but the program evidently no longer needs it, or at the caps."""
 
-    def __init__(self):
+    def __init__(self, wall_cap=WALL_CAP_S):
+        self.wall_cap = wall_cap
         self.tracer = None
         self.frames = 0
         self.t0 = time.time()
@@ -230,8 +250,8 @@ class Watch:
                                       % (ei * 100, ram * 100, ALIVE_FRAMES))
         if f > SIM_CAP_S * FPS:
             return self._stop('simulated time cap %d s' % SIM_CAP_S, True)
-        if time.time() - self.t0 > WALL_CAP_S:
-            return self._stop('wall-clock cap %d s' % WALL_CAP_S, True)
+        if time.time() - self.t0 > self.wall_cap:
+            return self._stop('wall-clock cap %d s' % self.wall_cap, True)
         return True
 
     def _stop(self, reason, timeout=False):
@@ -250,14 +270,25 @@ def _blank(scr):
     return sum(1 for b in scr[:6144] if b) < 40
 
 
-def run_load(name, data, machine, limit=None, presses=None):
+def check_skoolkit():
+    """The SkoolKit 10.2 internals this module drives, checked once: a clear one-line refusal instead of a traceback."""
+    import skoolkit
+    from skoolkit import tap2sna as T2S, loadtracer as LTM
+    miss = [n for n in ('_set_sim_load_config', '_get_tape_blocks', 'sim_load', 'get_screen', 'LoadTracer', 'write_line')
+            if not hasattr(T2S, n)] + [n for n in ('write_line', 'write', 'LoadTracer') if not hasattr(LTM, n)]
+    if getattr(skoolkit, 'VERSION', None) != '10.2' or miss:
+        raise RuntimeError('tape2snap drives SkoolKit 10.2 tap2sna internals; this SkoolKit is %s%s: pip install -r requirements.txt'
+                           % (getattr(skoolkit, 'VERSION', '?'), ' (missing %s)' % ', '.join(miss) if miss else ''))
+
+
+def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S):
     """Phase 1: tap2sna's simulated LOAD (in process; SkoolKit 10.2's tap2sna internals) -> dict with the watcher."""
     from skoolkit import tap2sna as T2S
     from skoolkit import loadtracer as LTM
     from skoolkit.config import get_config
     from skoolkit.loadtracer import LoadTracer
     from skoolkit.tape import TapeError
-    w = Watch()
+    w = Watch(wall_cap)
 
     class LT(LoadTracer):
         def __init__(self, *a, **k):
@@ -278,6 +309,7 @@ def run_load(name, data, machine, limit=None, presses=None):
     t0 = time.time()
     so = sys.stdout
     sys.stdout = open(os.devnull, 'w')
+    blocks = []
     try:
         tape_blocks = T2S._get_tape_blocks([(name, data)], True, 1, limit or 0, (), machine == '48')
         blocks = [b for b in tape_blocks if b.timings]
@@ -295,19 +327,23 @@ def run_load(name, data, machine, limit=None, presses=None):
     res['seconds'] = round(time.time() - t0, 2)
     tr = w.tracer
     if tr is not None:
-        st = tr.state
-        res['tape_ended'] = bool(st[2])
-        res['custom_loader'] = bool(st[5])
-        res['blocks_on_tape'] = len(tr.blocks)
-        res['blocks_consumed'] = len(tr.blocks) if st[2] else sum(1 for b in tr.blocks if b.end <= st[1])
-        tot = sum(len(b.data) for b in tr.blocks)
-        done = tot if st[2] else sum(len(b.data) for b in tr.blocks if b.end <= st[1])
-        res['data_share_read'] = round(done / tot, 3) if tot else None
-        res['stop'] = w.reason or (log[-1] if log else '')
-        if w.key_wait:
-            cands = [b for b in blocks if b.data or (b.timings and b.timings.data)]
-            bi = tr.block_index
-            res['press_block'] = cands[bi].number if bi < len(cands) else None
+        try:
+            st = tr.state
+            res['tape_ended'] = bool(st[2])
+            res['custom_loader'] = bool(st[5])
+            res['blocks_on_tape'] = len(tr.blocks)
+            res['blocks_consumed'] = len(tr.blocks) if st[2] else sum(1 for b in tr.blocks if b.end <= st[1])
+            tot = sum(len(b.data) for b in tr.blocks)
+            done = tot if st[2] else sum(len(b.data) for b in tr.blocks if b.end <= st[1])
+            res['data_share_read'] = round(done / tot, 3) if tot else None
+            res['stop'] = w.reason or (log[-1] if log else '')
+            if w.key_wait:
+                cands = [b for b in blocks if b.data or (b.timings and b.timings.data)]
+                bi = tr.block_index
+                res['press_block'] = cands[bi].number if bi < len(cands) else None
+        except Exception as e:
+            w.tracer = None
+            res['error'] = 'SkoolKit load tracer not as expected (%s: %s)' % (type(e).__name__, e)
     return res
 
 
@@ -331,6 +367,8 @@ def runon(z80_in, min_frames, max_frames, typed=None):
         pc, iff = pre_int(m.sim.registers, m.sim.memory)
         pcs.append(pc)
         iffs.append(iff)
+        if f == 100:
+            ram0 = bytes(m.view(0x5D00, 0x10000))      # above the system variables / printer buffer
         if f % 25 == 0:
             scr = m.display_view(0x4000, 0x5B00)
             h = hashlib.md5(scr).hexdigest()[:12]
@@ -353,7 +391,9 @@ def runon(z80_in, min_frames, max_frames, typed=None):
                     break
     if reason is None:
         reason = 'run-on %d frames (max)' % max_frames
-    return m, {'frames': len(pcs), 'pcs': pcs, 'iffs': iffs, 'ins_per_frame': sum(ins[-50:]) / max(1, len(ins[-50:])),
+    # more than a few bytes: the 128K ROM keeps a 4-byte counter near the stack
+    ram_changed = f > 100 and sum(1 for x, y in zip(ram0, bytes(m.view(0x5D00, 0x10000))) if x != y) > 8
+    return m, {'frames': len(pcs), 'ram_changed': ram_changed, 'pcs': pcs, 'iffs': iffs, 'ins_per_frame': sum(ins[-50:]) / max(1, len(ins[-50:])),
                'hashes': hashes, 'distinct_screens': len(seen), 'reason': reason}
 
 
@@ -380,12 +420,24 @@ def read_text(m):
 
 # ------------------------------------------------------------------------------------------- classify
 
+def _alive(p2):
+    """Evidence of life over the run-on: the PC (sampled once a frame, before the interrupt) visits 3+ places, the RAM above
+    the system variables changes, or the screen still changes at the end. A program that only sits (DI + JR $, an EI + HALT loop that draws nothing) shows none of them.
+    Port reads are not counted: the ROM's own interrupt routine scans the keyboard every frame."""
+    return len(set(p2['pcs'][-100:])) >= 3 or p2['ram_changed'] or _settle(p2['hashes']) not in ('settled', 'unknown')
+
+
+def _loader_residue(lines, scr):
+    """The screen holds only what the ROM printed while loading (Program: / Bytes: lines, a menu): a few hundred pixel
+    bytes, every text line loader text. The program has drawn nothing of its own."""
+    return bool(lines) and all(LOADERISH.search(x) for x in lines) and sum(1 for b in scr[:6144] if b) < 600
+
+
 def classify(p1, p2, lines, scr):
-    """-> (state, detail). p1: phase-1 facts; p2: run-on facts or None."""
+    """-> (state, detail). p1: phase-1 facts; p2: run-on facts or None. RUNNING needs evidence: RAM code (at most 30% of
+    the last 100 frames in the ROM), a screen the program has drawn, and signs of life (_alive)."""
     if p2 is None:
         e = p1.get('error') or 'no load started'
-        if 'not supported' in e:
-            return 'UNSUPPORTED_BLOCK', e
         return 'LOAD_ERROR', e
     text = ' | '.join(lines)
     up = text.upper()
@@ -396,7 +448,8 @@ def classify(p1, p2, lines, scr):
     in_loader = sum(1 for p in pcs if LOADER_LO <= p < LOADER_HI) / n
     di = sum(1 for i in iffs if not i) / n
     settle = _settle(p2['hashes'])
-    blank = _blank(scr)
+    blank = _blank(scr) or _loader_residue(lines, scr)
+    alive = _alive(p2)
     w = p1['watch']
     if w.timeout or 'timed out' in (p1.get('stop') or ''):
         return 'STILL_LOADING', '%s; PC in ROM loader %.0f%%, DI %.0f%%' % (w.reason, in_loader * 100, di * 100)
@@ -404,47 +457,56 @@ def classify(p1, p2, lines, scr):
         return 'LOAD_ERROR', 'screen: Tape loading error'
     if in_loader > 0.5:
         return 'WAITING_FOR_TAPE', 'PC in ROM loader %.0f%% after the tape' % (in_loader * 100)
-    if in_rom > 0.8 and in_rom_ei < 0.5:
-        return 'RUNNING', 'PC in ROM %.0f%% with interrupts off: a ROM routine called by the program; %s' % (in_rom * 100, settle)
+    if any(k in up for k in MENU):
+        return 'LOADER_STOP', 'the ROM menu / loader prompt is on the screen (PC in ROM %.0f%%); text: %s' % (in_rom * 100, text[:80])
     if in_rom > 0.8:
-        if any(REPORT.match(x) for x in lines) or 'SINCLAIR RESEARCH' in up or 'AMSTRAD' in up or '128 BASIC' in up \
-                or 'TAPE LOADER' in up or any(LISTING.match(x) for x in lines) or blank:
+        if in_rom_ei < 0.5 and alive and not blank:
+            return 'RUNNING', 'PC in ROM %.0f%% with interrupts off: a ROM routine called by the program; %s' % (in_rom * 100, settle)
+        if (any(REPORT.match(x) for x in lines) or 'SINCLAIR RESEARCH' in up or 'AMSTRAD' in up
+                or any(LISTING.match(x) for x in lines) or blank):
             return 'LOADER_STOP', 'PC in ROM %.0f%%; text: %s' % (in_rom * 100, text[:80] or '(none)')
         return 'RUNNING_ROM', 'PC in ROM %.0f%% (BASIC program?); text: %s' % (in_rom * 100, text[:80] or '(none; picture on screen)')
-    if blank:
-        if di > 0.9 and settle == 'settled':
-            return 'STUCK_BLANK', 'PC in RAM, DI, blank settled screen'
-        return 'RUNNING_BLANK', 'PC in RAM, blank screen, %s' % settle
+    if in_rom > 0.3:                # mixed ROM / RAM: a BASIC program or a ROM menu, not a machine-code game
+        if any(REPORT.match(x) for x in lines) or blank or (lines and all(LOADERISH.search(x) for x in lines)):
+            return 'LOADER_STOP', 'PC in ROM %.0f%%, loader text only: %s' % (in_rom * 100, text[:80] or '(none)')
+        return 'RUNNING_ROM', 'PC in ROM %.0f%% (BASIC program with machine code?); text: %s' % (in_rom * 100, text[:80] or '(none)')
     if di > 0.95 and settle == 'settled' and p2['ins_per_frame'] >= LOADER_INS:
         return 'WAITING_FOR_TAPE', ('PC in RAM, DI, still screen, %d port reads per frame: a custom loader waiting for '
                                     'edges after the tape' % p2['ins_per_frame'])
-    lstop = [x for x in lines if LOADERISH.search(x)]
-    if lines and len(lstop) == len(lines) and in_rom > 0.3:
-        return 'LOADER_STOP', 'loader text only: ' + text[:80]
-    return 'RUNNING', 'PC in RAM %.0f%%, DI %.0f%%, %s' % ((1 - in_rom) * 100, di * 100, settle)
+    if blank:
+        if alive:
+            return 'RUNNING_BLANK', 'PC in RAM, nothing drawn but the program shows life, %s' % settle
+        return 'STUCK_BLANK', 'PC in RAM, nothing drawn (blank or loader text only), PC in %d place(s), %s' % (
+            len(set(p2['pcs'][-100:])), settle)
+    if not alive:
+        return 'IDLE_STILL', 'PC in RAM, DI %.0f%%, screen drawn but nothing moves: PC in %d place(s), %s' % (
+            di * 100, len(set(p2['pcs'][-100:])), settle)
+    return 'RUNNING', 'PC in RAM %.0f%%, DI %.0f%%, %s, %d port reads per frame' % ((1 - in_rom) * 100, di * 100, settle,
+                                                                                 p2['ins_per_frame'])
 
 
 GOOD = ('RUNNING',)
-RANK = {'KEY_WAIT_TAPE_LEFT': 4, 'RUNNING': 9, 'RUNNING_ROM': 7, 'RUNNING_BLANK': 5, 'LOADER_STOP': 4,
-        'WAITING_FOR_TAPE': 3, 'STILL_LOADING': 3, 'STUCK_BLANK': 2, 'LOAD_ERROR': 1, 'UNSUPPORTED_BLOCK': 1}
+RANK = {'KEY_WAIT_TAPE_LEFT': 4, 'RUNNING': 9, 'RUNNING_ROM': 7, 'RUNNING_BLANK': 5, 'IDLE_STILL': 5, 'LOADER_STOP': 4,
+        'WAITING_FOR_TAPE': 3, 'STILL_LOADING': 3, 'STUCK_BLANK': 2, 'LOAD_ERROR': 1, 'UNSUPPORTED_BLOCK': 0}
 ADVICE = {
     'KEY_WAIT_TAPE_LEFT': 'partial load: the program waits for a key with tape left (a menu, a level or side prompt)',
     'LOADER_STOP': 'loading ended at the ROM (report, menu or BASIC listing), no game running',
     'WAITING_FOR_TAPE': 'a loader waits for more tape than the load gave it',
     'LOAD_ERROR': 'the load failed (tape loading error or a simulator failure)',
-    'STUCK_BLANK': 'blank screen, interrupts off, nothing moves',
-    'RUNNING_BLANK': 'RAM code runs but the screen is blank',
+    'STUCK_BLANK': 'nothing drawn by the program and nothing moves',
+    'IDLE_STILL': 'a screen is drawn but the program shows no life (PC in one or two places, screen still)',
+    'RUNNING_BLANK': 'RAM code runs but the program has drawn nothing',
     'RUNNING_ROM': 'PC is in the ROM (a BASIC program or a ROM routine), not a machine-code game',
     'STILL_LOADING': 'a time cap ended the load before it finished',
-    'UNSUPPORTED_BLOCK': 'the tape has a block SkoolKit cannot play'}
+    'UNSUPPORTED_BLOCK': 'the tape starts with a block SkoolKit cannot play'}
 
 
 # ------------------------------------------------------------------------------------------- one tape
 
-def attempt(name, data, machine, limit, tmpdir, tag, presses=None):
+def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL_CAP_S):
     from skoolkit.snapshot import write_snapshot
     from skoolkit.simutils import get_state, PC, IFF, T
-    p1 = run_load(name, data, machine, limit, presses)
+    p1 = run_load(name, data, machine, limit, presses, wall_cap)
     w = p1['watch']
     att = {'machine': machine, 'load_frames': w.frames, 'stop': p1.get('stop'), 'error': p1.get('error'),
            'presses': dict(presses or {}), 'press_block': p1.get('press_block'), 'typed': []}
@@ -462,7 +524,7 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None):
     if p1.get('tape_ended') and not w.timeout:
         mn, mx = RUNON_MIN, RUNON_MIN + RUNON_MAX
     else:
-        mn, mx = 25, 100
+        mn, mx = 125, 250                       # tape left: long enough to see whether the program lives
     try:
         m, p2 = runon(z1, mn, mx, att['typed'])
     except Exception as e:
@@ -478,9 +540,10 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None):
     return att, m
 
 
-def convert(tape_path, out_z80, machine='auto'):
+def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
     """-> the result dict (see sidecar()); the snapshot is written to out_z80 when a state was reached."""
     t0 = time.time()
+    deadline = t0 + time_cap
     data = read_bin_file(tape_path)
     name = os.path.basename(tape_path)
     st = static_check(data)
@@ -489,23 +552,34 @@ def convert(tape_path, out_z80, machine='auto'):
         order, source = [machine], 'forced'
     info = {'tape': name, 'sha256': hashlib.sha256(data).hexdigest(), 'machine_source': source, 'machine_order': order,
             'tape_blocks': st['blocks'], 'hardware_blocks': st['hardware'], 'bad_checksum_blocks': st['bad_checksum'],
-            'z80': None, 'keys_pressed': [], 'outcome': None, 'detail': None, 'machine': None}
+            'z80': None, 'keys_pressed': [], 'outcome': None, 'detail': None, 'machine': None, 'tape_cut': None}
     if st['verdict'] in ('NOT_A_TAPE', 'UNSUPPORTED_FORMAT') or st['verdict_class'] == 'EMPTY':
         info.update(outcome='NOT_LOADED', detail=st['verdict'] or 'no data blocks', seconds=round(time.time() - t0, 2))
-        info.update(_remaining(st, None))
+        info.update(_remaining(st, None, None, None))
         return info
     limit = None
     if st['unsupported']:
-        limit = st['unsupported'][0][0]
-        info['tape_cut'] = 'tape cut before block %d (unsupported TZX 0x%s)' % (limit, st['unsupported'][0][1])
+        blk, bid = st['unsupported'][0]
+        if not st['data_before_cut']:
+            info.update(outcome='UNSUPPORTED_BLOCK', seconds=round(time.time() - t0, 2),
+                        detail='block %d is TZX 0x%s (%s) and nothing playable comes before it' % (blk, bid, UNSUPPORTED[int(bid, 16)]))
+            info.update(_remaining(st, None, None, None))
+            return info
+        limit = blk
+        info['tape_cut'] = 'tape cut before block %d (unsupported TZX 0x%s, %s): the rest is not played' % (
+            blk, bid, UNSUPPORTED[int(bid, 16)])
+    fname = 'tape.' + st['kind']                 # SkoolKit picks the reader by extension: the detected format decides
     tmpdir = os.path.dirname(os.path.abspath(out_z80))
     tag = os.path.splitext(os.path.basename(out_z80))[0]
     os.makedirs(tmpdir, exist_ok=True)
-    best, tried = None, []
+    best, tried, capped = None, [], False
     for mch in order:
         presses = {}
         while True:
-            att, mach = attempt(name, data, mch, limit, tmpdir, tag, presses)
+            if best is not None and time.time() > deadline:
+                capped = True
+                break
+            att, mach = attempt(fname, data, mch, limit, tmpdir, tag, presses, max(1.0, min(WALL_CAP_S, deadline - time.time())))
             tried.append([mch, att['class']])
             if best is None or RANK.get(att['class'], 0) > RANK.get(best[0]['class'], 0):
                 best = (att, mach)
@@ -515,19 +589,18 @@ def convert(tape_path, out_z80, machine='auto'):
                 presses[n] = KEY
                 continue
             break
-        if best[0]['class'] in GOOD:
+        if capped or best[0]['class'] in GOOD:
             break
     for mch in order:
         p = os.path.join(tmpdir, '%s.p1_%s.z80' % (tag, mch))
         if os.path.exists(p):
             os.remove(p)
     att, m = best
-    info.update(outcome=att['class'], detail=att['detail'], machine=att['machine'],
-                tried=tried,
+    info.update(outcome=att['class'], detail=att['detail'], machine=att['machine'], tried=tried, time_cap_reached=capped,
                 keys_pressed=['%s when the tape reached block %d (program waited for a key with tape left)' % (k, n)
                               for n, k in sorted(att.get('presses', {}).items())] + att.get('typed', []),
                 finished_because='%s; %s' % (att.get('stop'), att.get('runon_reason')), text=att.get('text', []))
-    info.update(_remaining(st, att))
+    info.update(_remaining(st, att, info['tape_cut'], att['machine']))
     if m is not None:
         with open(out_z80, 'wb') as f:
             f.write(m.z80_bytes())
@@ -536,9 +609,14 @@ def convert(tape_path, out_z80, machine='auto'):
     return info
 
 
-def _remaining(st, att):
-    """The tape remaining after the point the snapshot was taken."""
+def _remaining(st, att, cut, machine):
+    """The tape remaining after the point the snapshot was taken (a cut at an unsupported block counts as left)."""
     more = []
+    if cut:
+        more.append(cut)
+    if machine == '48' and st['stop48']:
+        more.append('stop-if-48K block %d: SkoolKit stops a 48K load there, the rest of the tape is not played'
+                    % st['stop48'][0])
     if st['blocks_after_stop']:
         more.append('%d data block(s) after a stop-the-tape block' % st['blocks_after_stop'])
     c, n = (att or {}).get('blocks_consumed'), (att or {}).get('blocks_on_tape')
@@ -548,14 +626,18 @@ def _remaining(st, att):
                                'more': '; '.join(more) or None}}
 
 
-def sidecar(info, argv=None):
-    """The small object written beside the snapshot: how it was made. A tape-derived snapshot is always labelled."""
+def sidecar(info, argv=None, accepted=False):
+    """The small object written beside the snapshot: how it was made. A tape-derived snapshot is always labelled.
+    proven_running is the measured state; complete is false while tape is left (or cut): the snapshot is then only
+    where the load stopped."""
     rem = info['tape_remaining']
     keys = ['TAPE' if a == info['tape'] else os.path.basename(a) for a in (argv or [])]
     return {'tool': ' '.join([TOOL] + keys), 'label': LABEL, 'tape': info['tape'], 'tape_sha256': info['sha256'],
             'snapshot': info['z80'], 'machine': info['machine'], 'machine_source': info['machine_source'],
-            'tried': info.get('tried'), 'outcome': info['outcome'], 'proven_running': info['outcome'] in GOOD, 'detail': info['detail'],
-            'tape_remaining': rem, 'keys_pressed': info['keys_pressed'], 'text': info.get('text', [])}
+            'tried': info.get('tried'), 'outcome': info['outcome'], 'proven_running': info['outcome'] in GOOD,
+            'complete': not rem['more'], 'accept_tape_left': accepted, 'detail': info['detail'],
+            'tape_remaining': rem, 'time_cap_reached': info.get('time_cap_reached', False),
+            'keys_pressed': info['keys_pressed'], 'text': info.get('text', [])}
 
 
 def main(argv=None):
@@ -565,20 +647,41 @@ def main(argv=None):
     ap.add_argument('-o', '--out', help='the snapshot to write (default: the tape name with .z80, in this folder)')
     ap.add_argument('--machine', default='auto', choices=('auto', '48', '128'),
                     help='auto: by the tape\'s hardware block, else 48K then 128K, best outcome wins')
+    ap.add_argument('--time-cap', type=float, default=TIME_CAP_S, metavar='SECONDS',
+                    help='wall-clock cap for the whole command, default %d: no new attempt starts after it (one attempt '
+                         'may take up to %d s)' % (TIME_CAP_S, WALL_CAP_S))
+    ap.add_argument('--accept-tape-left', action='store_true',
+                    help='exit 0 for a RUNNING snapshot although tape is left (trailing blocks known to be harmless)')
     a = ap.parse_args(argv)
+    try:
+        check_skoolkit()
+    except RuntimeError as e:
+        print('tape2snap: %s' % e)
+        return 1
     if not os.path.isfile(a.tape):
         print('tape2snap: no such tape: %s' % a.tape)
         return 1
     out = a.out or os.path.splitext(os.path.basename(a.tape))[0] + '.z80'
+    if os.path.realpath(out) == os.path.realpath(a.tape) or os.path.splitext(out)[1].lower() in TAPE_EXTS:
+        print('tape2snap: refused: the output %s is the tape or has a tape extension; give a .z80 name' % out)
+        return 1
+    if os.path.isdir(out):
+        print('tape2snap: refused: the output %s is a folder; give a .z80 file name' % out)
+        return 1
     base = os.path.splitext(out)[0]
-    for ext in SIDE + ('.z80',):
-        if os.path.exists(base + ext) and (ext != '.z80' or base + ext == out):
-            os.remove(base + ext)
-    info = convert(a.tape, out, a.machine)
-    side = sidecar(info, sys.argv[1:] if argv is None else argv)
-    with open(base + '.tape2snap.json', 'w') as f:
-        json.dump(side, f, indent=1)
-        f.write('\n')
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        for ext in SIDE + ('.z80',):
+            if os.path.exists(base + ext) and (ext != '.z80' or base + ext == out):
+                os.remove(base + ext)
+        info = convert(a.tape, out, a.machine, a.time_cap)
+        side = sidecar(info, sys.argv[1:] if argv is None else argv, a.accept_tape_left)
+        with open(base + '.tape2snap.json', 'w') as f:
+            json.dump(side, f, indent=1)
+            f.write('\n')
+    except OSError as e:
+        print('tape2snap: refused: cannot write %s: %s' % (out, e))
+        return 1
     line = 'tape2snap: %s: %s on %s (%s) in %.1fs: %s' % (info['tape'], info['outcome'], info['machine'] or '-',
                                                           info['machine_source'], info['seconds'], info['detail'])
     print(line)
@@ -587,9 +690,14 @@ def main(argv=None):
         return 1
     more = info['tape_remaining']['more']
     if info['outcome'] in GOOD:
-        if more:
+        if not more:
+            return 0
+        if a.accept_tape_left:
             print('NOTE: tape left after this point (%s): first-round input only' % more, file=sys.stderr)
-        return 0
+            return 0
+        print('WARNING: RUNNING but tape is left (%s); %s written is where the load stopped, not a complete game start: '
+              'look at it, or give --accept-tape-left if the rest is harmless (%s)' % (more, info['z80'], LABEL), file=sys.stderr)
+        return WARN_EXIT
     print('WARNING: %s: %s; %s written but NOT a proven running game%s - look at it before use (%s)'
           % (info['outcome'], ADVICE.get(info['outcome'], ''), info['z80'], ' (tape left: %s)' % more if more else '',
              LABEL), file=sys.stderr)
@@ -630,14 +738,30 @@ def _tape(code, tail=b''):
                  (0, _header(3, 'code', len(code), 0x8000, 0x8000)), (0xFF, code)]) + tail
 
 
-# LD HL,4000: LD B,0 / fill: LD (HL),AA: INC HL: DJNZ; (96 bytes of bitmap) then EI, HALT, JR back
-CODE = bytes([0x21, 0x00, 0x40, 0x06, 0x00, 0x36, 0xAA, 0x23, 0x10, 0xFB, 0xFB, 0x76, 0x18, 0xFD])
+# LD HL,4000: LD B,0 / fill: LD (HL),AA: INC HL: DJNZ (256 bitmap bytes); then loop: EI, HALT, LD HL,4000, INC (HL), JR loop
+# (the program draws and keeps changing the screen: signs of life)
+FILL = bytes([0x21, 0x00, 0x40, 0x06, 0x00, 0x36, 0xAA, 0x23, 0x10, 0xFB])
+CODE = FILL + bytes([0xFB, 0x76, 0x21, 0x00, 0x40, 0x34, 0x18, 0xF8])
+
+
+def _tzx(tap):
+    """The same blocks as a TZX (standard speed data blocks)."""
+    out, i = b'ZXTape!\x1a\x01\x14', 0
+    while i < len(tap):
+        n = tap[i] | tap[i + 1] << 8
+        out += b'\x10\xe8\x03' + tap[i:i + 2 + n]
+        i += 2 + n
+    return out
 
 
 def selfcheck():
-    """Made-up tapes (no game data), the real simulated load: a loader + code tape reaches RUNNING with a labelled sidecar,
-    exit 0; a wrong checksum, a BASIC-only tape (the ROM report) and a headerless tape are WARNING / refusals with a
-    sidecar that says so; the machine comes from the hardware block only; a tape of any name is the same tape. -> failures."""
+    """Made-up tapes (no game data), the real simulated load. A loader + code tape reaches RUNNING with a labelled sidecar
+    (exit 0); RUNNING with tape left, or cut at an unsupported block, exits 3 unless --accept-tape-left; a BASIC GO TO loop,
+    DI + JR $, an EI + HALT loop that draws nothing and a drawn but frozen screen are never RUNNING; a wrong checksum, a
+    BASIC-only tape and junk are a WARNING (3) or a refusal (1); output named like the tape, a folder or in a missing
+    folder are clean refusals; TZX / TAP content decides the format, not the extension; the machine comes from the
+    hardware block only; --time-cap stops the ladder. -> failures."""
+    import io
     import tempfile
     bad = []
     good = _tape(CODE)
@@ -645,52 +769,106 @@ def selfcheck():
     flip[-3] ^= 0x55                                            # a byte inside the code block: its checksum fails
     prog = bytes([0, 10, 4, 0, 0xF1, ord('a'), ord('='), ord('1'), 0x0D])     # 10 LET a=1 (never run, no autostart)
     basic = _tap([(0, _header(0, 'prog', len(prog), 0x8000, len(prog))), (0xFF, prog)])
-    tzx = (b'ZXTape!\x1a\x01\x14' + bytes([0x33, 1, 0, 3, 0]))     # hardware block: Computer 3 = ZX Spectrum 128K, runs
+    line = b'\xec10' + _num(10) + b'\r'                          # 10 GO TO 10, autostart at line 10
+    goto = (10).to_bytes(2, 'big') + len(line).to_bytes(2, 'little') + line
+    tail = _tap([(0, _header(3, 'next', 4, 0xC000, 0)), (0xFF, b'abcd')])
+    gototape = _tap([(0, _header(0, 'loop', len(goto), 10, len(goto))), (0xFF, goto)]) + tail
+    tzx = b'ZXTape!\x1a\x01\x14' + bytes([0x33, 1, 0, 3, 0])     # hardware block: Computer 3 = ZX Spectrum 128K, runs
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-        def run(name, raw, *args):
+        def run(name, raw, *args, out=None):
             p = os.path.join(d, name)
             with open(p, 'wb') as f:
                 f.write(raw)
-            o = os.path.join(d, os.path.splitext(name)[0] + '_out.z80')
-            import io
+            o = out or os.path.join(d, os.path.splitext(name)[0] + '_out.z80')
             so, se = sys.stdout, sys.stderr
             sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
             try:
                 rc = main([p, '-o', o] + list(args))
-                err = sys.stderr.getvalue()
+                err = sys.stdout.getvalue() + sys.stderr.getvalue()
+            except BaseException as e:                          # a traceback is a failure of its own
+                rc, err = 'raised %s: %s' % (type(e).__name__, e), ''
             finally:
                 sys.stdout, sys.stderr = so, se
             side = o[:-4] + '.tape2snap.json'
             return rc, err, os.path.exists(o), (json.load(open(side)) if os.path.exists(side) else None), o
+
+        def never_running(k, name, raw, *args):
+            rc, err, wrote, sc, _ = run(name, raw, *args)
+            if rc != WARN_EXIT or sc is None or sc['proven_running'] or sc['outcome'] == 'RUNNING' or 'WARNING' not in err:
+                bad.append('%s: rc %s %s %s' % (k, rc, err[-200:], sc and (sc['outcome'], sc['tried'])))
+            return sc
         rc, err, wrote, sc, out = run('(128K) game.tap', good)          # the file name must not matter
         if (rc != 0 or not wrote or sc is None or sc['outcome'] != 'RUNNING' or not sc['proven_running'] or sc['machine'] != '48'
                 or sc['machine_source'] != 'ladder' or sc['tape_sha256'] != hashlib.sha256(good).hexdigest()
-                or sc['label'] != LABEL or sc['snapshot'] != os.path.basename(out) or sc['tape_remaining']['more']
-                or sc['keys_pressed'] or 'WARNING' in err):
+                or sc['label'] != LABEL or sc['snapshot'] != os.path.basename(out) or not sc['complete']
+                or sc['tape_remaining']['more'] or sc['keys_pressed'] or 'WARNING' in err):
             bad.append('good tape: rc %s %s %s' % (rc, err[:200], sc))
         elif wrote:
             from skoolkit.snapshot import Snapshot
             s = Snapshot.get(out)
-            if s.ram(0)[0x8000 - 0x4000:0x800E - 0x4000] != list(CODE):
+            if s.ram(0)[0x8000 - 0x4000:0x8000 - 0x4000 + len(CODE)] != list(CODE):
                 bad.append('good tape: the code is not in the snapshot')
-        rc, err, wrote, sc, _ = run('more.tap', _tape(CODE, _tap([(0, _header(3, 'next', 4, 0xC000, 0)), (0xFF, b'abcd')])),
-                                    '--machine', '128')
-        if (rc != 0 or sc is None or sc['machine_source'] != 'forced' or sc['machine'] != '128' or 'NOTE' not in err
-                or not sc['tape_remaining']['more']):
-            bad.append('forced machine / more tape: rc %s %s' % (rc, sc))
+        more = _tape(CODE, tail)                                        # (11) RUNNING with tape left
+        rc, err, wrote, sc, _ = run('more.tap', more, '--machine', '128')
+        if (rc != WARN_EXIT or sc is None or sc['machine_source'] != 'forced' or sc['machine'] != '128' or not sc['proven_running']
+                or sc['complete'] or not sc['tape_remaining']['more'] or 'WARNING' not in err or not wrote):
+            bad.append('tape left: rc %s %s' % (rc, sc))
+        rc, err, wrote, sc, _ = run('more2.tap', more, '--accept-tape-left')
+        if rc != 0 or sc is None or sc['complete'] or not sc['accept_tape_left'] or 'NOTE' not in err:
+            bad.append('accept tape left: rc %s %s' % (rc, sc))
+        for k, ext in (('tzx as .tap', 'x.tap'), ('tap as .tzx', 'x.tzx')):          # (6) content decides the format
+            rc, err, wrote, sc, _ = run(ext, _tzx(good) if 'tzx as' in k else good)
+            if rc != 0 or sc is None or sc['outcome'] != 'RUNNING':
+                bad.append('%s: rc %s %s' % (k, rc, err[-200:]))
+        sc = never_running('GO TO loop (1)', 'goto.tap', gototape)           # (1) not RUNNING on either machine
+        if sc is not None and [t[0] for t in sc['tried']].count('128') == 0 and sc['outcome'] != 'LOADER_STOP':
+            bad.append('GO TO loop: the 128K attempt was not made: %s' % sc['tried'])
+        sc = never_running('DI JR $ (2)', 'di.tap', _tape(bytes([0xF3, 0x18, 0xFE])))
+        sc is not None and sc['outcome'] != 'STUCK_BLANK' and bad.append('DI JR $: %s' % sc['outcome'])
+        sc = never_running('frozen screen (2)', 'fz.tap', _tape(FILL + bytes([0xF3, 0x18, 0xFE])))
+        sc is not None and sc['outcome'] != 'IDLE_STILL' and bad.append('frozen: %s' % sc['outcome'])
+        sc = never_running('EI HALT nothing drawn (2)', 'bh.tap', _tape(bytes([0xFB, 0x76, 0x18, 0xFD])))
+        sc is not None and sc['outcome'] != 'STUCK_BLANK' and bad.append('EI HALT: %s' % sc['outcome'])
         rc, err, wrote, sc, _ = run('sum.tap', bytes(flip))
         if rc == 0 or sc is None or sc['proven_running'] or sc['outcome'] == 'RUNNING' or (wrote and 'WARNING' not in err) \
                 or (not wrote and rc != 1):
             bad.append('wrong checksum: rc %s %s %s' % (rc, err[:200], sc))
-        rc, err, wrote, sc, _ = run('basic.tap', basic)
-        if rc != WARN_EXIT or not wrote or sc is None or sc['proven_running'] or 'WARNING' not in err or sc['outcome'] == 'RUNNING':
-            bad.append('BASIC only: rc %s %s %s' % (rc, err[:200], sc))
+        never_running('BASIC only', 'basic.tap', basic)
         rc, err, wrote, sc, _ = run('junk.tap', b'\x05\x00abc')
         if rc != 1 or wrote or (sc is not None and sc['snapshot']):
             bad.append('junk: rc %s %s' % (rc, sc))
         rc, err, wrote, sc, _ = run('empty.tzx', b'ZXTape!\x1a\x01\x14')
         if rc != 1 or wrote:
             bad.append('empty tzx: rc %s' % rc)
+        cut = b'\x16' + (8).to_bytes(4, 'little') + bytes(8)            # (5) a TZX 0x16 block after the game
+        rc, err, wrote, sc, _ = run('cut.tzx', _tzx(good) + cut + _tzx(good)[10:])
+        if rc != WARN_EXIT or sc is None or sc['complete'] or 'tape cut' not in (sc['tape_remaining']['more'] or '') or not wrote:
+            bad.append('cut tape: rc %s %s' % (rc, sc and sc['tape_remaining']))
+        rc, err, wrote, sc, _ = run('stop48.tzx', _tzx(good) + b'\x2a' + bytes(4) + _tzx(good)[10:])
+        if rc != WARN_EXIT or sc is None or sc['complete'] or 'stop-if-48K' not in (sc['tape_remaining']['more'] or ''):
+            bad.append('stop if 48K: rc %s %s' % (rc, sc and sc['tape_remaining']))
+        rc, err, wrote, sc, _ = run('first.tzx', b'ZXTape!\x1a\x01\x14' + b'\x19' + (14).to_bytes(4, 'little') + bytes(14)
+                                    + _tzx(good)[10:])               # (7) unsupported block first
+        if rc != 1 or wrote or sc is None or sc['outcome'] != 'UNSUPPORTED_BLOCK':
+            bad.append('unsupported first: rc %s %s' % (rc, sc and sc['outcome']))
+        rc, err, wrote, sc, _ = run('cap.tap', basic, '--time-cap', '0.01')   # (8) the ladder stops at the cap
+        if sc is None or len(sc['tried']) != 1 or not sc['time_cap_reached']:
+            bad.append('time cap: %s' % (sc and (sc['tried'], sc['time_cap_reached'])))
+        # (3) (4) output names
+        rc, err, wrote, sc, _ = run('e.tap', b'\x05\x00abc', out=os.path.join(d, 'nodir', 'sub', 'x.z80'))
+        if rc != 1 or 'Traceback' in err:
+            bad.append('missing output folder: %s %s' % (rc, err[-200:]))
+        os.makedirs(os.path.join(d, 'adir.z80'))
+        rc, err, wrote, sc, _ = run('f.tap', good, out=os.path.join(d, 'adir.z80'))
+        if rc != 1 or not os.path.isdir(os.path.join(d, 'adir.z80')):
+            bad.append('output is a folder: %s %s' % (rc, err[-200:]))
+        same = os.path.join(d, 'same.tap')
+        rc, err, wrote, sc, _ = run('same.tap', good, out=same)
+        if rc != 1 or open(same, 'rb').read() != good:
+            bad.append('output is the tape: rc %s' % rc)
+        rc, err, wrote, sc, _ = run('g.tap', good, out=os.path.join(d, 'other.TZX'))
+        if rc != 1 or wrote:
+            bad.append('output with a tape extension: rc %s' % rc)
         st = static_check(tzx)
         if machine_order(st) != (['128', '48'], 'content:0x33') or machine_order(static_check(good)) != (['48', '128'], 'ladder'):
             bad.append('machine order: %s %s' % (st['hardware'], machine_order(st)))

@@ -91,11 +91,13 @@ Layers - never mix their facts:
    "tilemap must sit in 0x4000-0x7FFF" predates the bank-7 option we use);
    github.com/breakintoprogram/lib-spectrum-next (sjasmplus, Dean Belfield: lib/dma.z80 = copy and
    FILL with the full WR6 command list, lib/math.z80 = MUL D,E multiplies). Examples, not authority.
-Guide r3 reviewed chapter by chapter, with where each finding was filed: docs/GUIDE_R3_REVIEW.md (2026-10-19).
+Full review of guide r3 (every chapter + its companion code) against these docs, chapter by chapter
+with where each finding was filed: docs/GUIDE_R3_REVIEW.md (2026-10-19).
 Rules: a new fact from the guide or wiki is "documented", not "verified", until a boot sim, RZX
 test or hardware test backs it; record its source (page name) where you file it. Faster I/O
 (port 0x57 / $75-$79 sprite attributes, relative sprites, zxnDMA, copper, $64 line offset,
-line interrupt): researched 2026-10-19, none used yet - TECHNIQUES 1 and NEXT_REGISTERS "Not used yet". From docs/VHDL (2026-09-29): per-line sprite limit, locked 7FFD vs MMU, NextReg
+line interrupt): researched 2026-10-19, documented, none used yet - TECHNIQUES 1 (with the
+reasons each can break a game) and NEXT_REGISTERS "Not used yet". Resolved 2026-09-29 from docs/VHDL: per-line sprite limit, locked 7FFD vs MMU, NextReg
 $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
 
 ### A1. What we rely on
@@ -213,7 +215,6 @@ sprite .nex -> verify (each RZX) -> report. Refuses instead of guessing.
 | machine.py | Machine(snap).frame(held) -> (fetches, ins) | C simulator, config int_active=0 (as rzxplay); fetches = R deltas in 100-fetch chunks; frames that run LD R,A are re-run exactly via the trace callback; pure-Python fallback |
 | recorder.py | record(...) | auto_start (coverage gain); learn_inputs by 40-frame effect: movement (attrs same), action (<=58 attr cells; used 6%), menu (>58: map/pause; used 1%); explore: room = attributes rows 3-20, same if <=25% differ (--room-threshold), <=4 start states a room, 30% hold a direction 50-150 frames, no repeat press, all episodes kept; script: docstring |
 | screentext.py, search.py | -m | record + screen text -> start keys; search: new code from saved states -> 1 RZX |
-| tape2snap.py | -m | tape -> .z80 + .tape2snap.json; 0 RUNNING, 3 WARNING, 1 refused; first-round input only |
 | rzx.py | write_rzx, read_segments, merge, info | segments = own snapshot + input block; frames defined by fetch counts -> replay identical in rzxplay/Fuse |
 | analyse.py | analyse(prof or None, rzx, sp) | one Python-sim pass; classify()/apply_write() screen model; syncs at first wipe per segment |
 | build.py | TidPatch(prof, strategy, low_water), plain(), choose_tid_strategy() | templates.json = assembled templates + relocation offsets (8 symbols) |
