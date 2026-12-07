@@ -29,7 +29,9 @@
 4. A port re-derives every pin: MD5s of screens, snapshots and tables, addresses, sizes. doccheck refuses one MD5 in
    two engines (SHARED_MD5 for real sharing, with why).
 5. NEXLOAD: a snapshot with its stack, code or live data in 0x5B00-0x5BFF needs `keep_printer_buffer` (48K and 128K)
-   or the game's own set-up putting it back; boot with `nextboot.boot(..., nexload=True)` to see it.
+   or the game's own set-up putting it back; boot with `nextboot.boot(..., nexload=True)` to see it. The converter
+   finds no place for the start-up tail (alt ROM builds, 48K): `tailplace.place(patch, snap)` last in `apply()`
+   (card patch.tail-restore), then `tailplace.boot_check`.
 6. Review (Codex or a person) the first engine commit, before the record and the patch exist: fixes are cheaper then.
 7. Assembler traps (tools/sjasmplus/README.md "New engine convention"): a new label needs `asm2profile --add-sym`
    once; a plain label ends the local-label scope; alt-ROM code ends below 0x3D00, so share code between hooks as

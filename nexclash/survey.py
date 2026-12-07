@@ -261,6 +261,15 @@ def findings(pt, it, n, routines):
     return out, js
 
 
+def tail_hint(err, is128):
+    """The plain step's addition when the converter found no place for the start-up tail: plain conversions stay
+    without an alt ROM, a 48K engine build can use the tail restore. '' for any other failure."""
+    if is128 or 'place for the start-up tail' not in str(err):
+        return ''
+    return ('. An engine build with an alt ROM can start it anyway: the tail restore (card patch.tail-restore, '
+            'nexclash.tailplace.place) puts the tail\'s bytes back before the game starts')
+
+
 def memory_notes(sc, n, stop, recorded, js):
     """What the scan's "untouched" list does and does not prove, and the printer buffer's own line. The scan counts
     reads, writes and execution alike, but only in the frames replayed; and 0x5B00-0x5BFF is special: NEXLOAD
@@ -284,7 +293,8 @@ def memory_notes(sc, n, stop, recorded, js):
             line += (' WARNING: %d of them are read or run before the game writes them (first 0x%04X, PC %d). NEXLOAD '
                      'overwrites this page before the game starts (BRIEFING C2 #36), so the build needs '
                      '`keep_printer_buffer`, and with it the start-up tail cannot go at 0x5B00 whatever the plain '
-                     'conversion above chose: pick another proven-untouched span (`--tail ADDR`). None of '
+                     'conversion above chose: pick another proven-untouched span (`--tail ADDR`), or in an engine '
+                     'build restore the tail (card patch.tail-restore). None of '
                      '0x5B00-0x5BFF is free for hook state.' % (len(first), first[0], sc.first[first[0]][1]))
         out.append(line)
     return out
@@ -514,7 +524,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     try:
         where = B.plain(z80, plain, an, log=lambda *x: None)
     except ValueError as e:
-        where = 'FAILED: %s' % e
+        where = 'FAILED: %s%s' % (e, tail_hint(e, is128))
     finally:
         zt.convert = orig
     boot = 'not run'
