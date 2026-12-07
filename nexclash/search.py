@@ -82,10 +82,10 @@ class Node:
 
 
 class SearchRecorder(PromptRecorder):
-    def __init__(self, z80, seed=1, inputs='auto', log=print, room_threshold=0.25, machine=Machine, prompts=True,
+    def __init__(self, z80, seed=1, inputs='auto', log=print, room_threshold=0.25, machine=Machine, use_prompts=True,
                  frontier=True, edges=True, hold_lives=False):
         super().__init__(z80, seed, inputs, log, room_threshold, machine)
-        if not prompts:
+        if not use_prompts:
             self.text_rounds = 0
         self.frontier, self.edges, self.hold_lives = frontier, edges, hold_lives
         self.steps = []                         # the inputs of self.first as (held, frames)
@@ -494,7 +494,7 @@ def _finish(r, z80, out_rzx, path, check, machine, threshold):
 
 
 def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, budget=20000, seed=1, keys=None,
-           log=print, room_threshold=0.25, prompts=True, frontier=True, edges=True, hold_lives=False, stuck=True,
+           log=print, room_threshold=0.25, use_prompts=True, frontier=True, edges=True, hold_lives=False, stuck=True,
            machine=Machine, pokes=None, force_room=False, code_out=None):
     """One search recording (see the module docstring) -> report dict. pokes: parse_pokes() list, applied to the
     start state first (poke_snapshot); force_room: also record from forced room-variable states (labelled)."""
@@ -504,7 +504,7 @@ def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, bu
     if script:
         from .screentext import record as text_record
         return text_record(z80, out_rzx, start, script, inputs, frames, budget, seed, keys, log, room_threshold)
-    r = SearchRecorder(z80, seed, inputs, log, room_threshold, machine, prompts, frontier, edges, hold_lives)
+    r = SearchRecorder(z80, seed, inputs, log, room_threshold, machine, use_prompts, frontier, edges, hold_lives)
     r.m.cov = r.cov
     r.run(20, frozenset(), r.first)
     if start:
@@ -582,7 +582,6 @@ def record_seeds(z80, out_rzx, seeds, log=print, **k):
 def main(argv=None):
     """python -m nexclash.search GAME.z80 [-o OUT.rzx] [options]: a search recording (see the module docstring)."""
     import argparse
-    from .machine import FAST
     ap = argparse.ArgumentParser(prog='python -m nexclash.search', description=main.__doc__)
     ap.add_argument('z80'); ap.add_argument('-o', '--output')
     ap.add_argument('--start'); ap.add_argument('--script'); ap.add_argument('--keys')
@@ -601,6 +600,12 @@ def main(argv=None):
     ap.add_argument('--poke', action='append', default=[], help='[BANK:]ADDR,VALUE[,ORIGINAL] on the start state')
     ap.add_argument('--pokes', help='file of pokes, one per line as --poke')
     a = ap.parse_args(argv)
+    from .screentext import run_cli
+    run_cli(lambda: _main(a), a.z80)
+
+
+def _main(a):
+    from .machine import FAST
     out = a.output or os.path.splitext(a.z80)[0] + '_search.rzx'
     pokes = parse_pokes(a.poke + (open(a.pokes).read().splitlines() if a.pokes else []))
     if a.attract:
@@ -614,7 +619,7 @@ def main(argv=None):
     script = open(a.script).read() if a.script else None
     k = dict(start=a.start, script=script, inputs=a.input, frames=a.frames,
              budget=a.budget if FAST else min(a.budget, 8000), keys=keys, room_threshold=a.room_threshold,
-             prompts=not a.no_prompts, frontier=not a.no_frontier, edges=not a.no_edges, hold_lives=a.hold_lives,
+             use_prompts=not a.no_prompts, frontier=not a.no_frontier, edges=not a.no_edges, hold_lives=a.hold_lives,
              stuck=not a.no_stuck, pokes=pokes, force_room=a.force_room)
     if a.seeds:
         print(record_seeds(a.z80, out, [int(s) for s in a.seeds.split(',')], **k))

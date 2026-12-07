@@ -593,10 +593,10 @@ class PromptRecorder(Recorder):
 
 
 def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, budget=20000, seed=1, keys=None,
-           log=print, room_threshold=0.25, prompts=True):
-    """recorder.record with PromptRecorder (prompts=False or a script: recorder.record itself)."""
+           log=print, room_threshold=0.25, use_prompts=True):
+    """recorder.record with PromptRecorder (use_prompts=False or a script: recorder.record itself)."""
     from . import recorder
-    if not prompts or script:
+    if not use_prompts or script:
         return recorder.record(z80, out_rzx, start, script, inputs, frames, budget, seed, keys, log, room_threshold)
     from .rzx import write_rzx
     r = PromptRecorder(z80, seed, inputs, log, room_threshold)
@@ -657,7 +657,8 @@ def selfcheck():
     - the rules: control hints both ways round, PRESS ANY KEY, Y/N with instructions (N first), REDEFINE KEYS
       skipped, a key-definition prompt answered, "A GAME BY" not taken for a key;
     - the recorder: on a made-up snapshot waiting for 8 under "PRESS 8 TO START" the screen's key starts it (the
-      fixed start keys do not hold 8); with the text blanked it records the same bytes as recorder.record."""
+      fixed start keys do not hold 8); with the text blanked it records the same bytes as recorder.record;
+    - the command line: a Pentagon or +3 header, a cut-short file or a refusal ends in one line (exit 1)."""
     import os, tempfile, shutil
     from skoolkit.snapshot import write_snapshot
     from .recorder import record as plain_record
@@ -744,9 +745,66 @@ def selfcheck():
         plain_record(z0, os.path.join(t, 'b.rzx'), frames=200, budget=200, log=None)
         if open(os.path.join(t, 'a.rzx'), 'rb').read() != open(os.path.join(t, 'b.rzx'), 'rb').read():
             bad.append('no screen text: the recording differs from recorder.record\'s')
+        # the command line on made-up headers: Pentagon / +3 / cut short / a refusal -> one line, exit 1, no traceback
+        from .machine import Refused
+
+        def header(hw, banks, v3=True):
+            h = bytearray(32 + (54 if v3 else 23))
+            h[30:32] = (54 if v3 else 23).to_bytes(2, 'little')
+            h[32:34] = (0x8000).to_bytes(2, 'little')
+            h[34] = hw
+            return bytes(h) + b''.join(b'\xff\xff' + bytes([3 + b]) + bytes(16384) for b in banks)
+
+        def boom():
+            raise Refused('refused for a reason')
+        for fn, data, want, fn_run in (('pent', header(9, range(8)), 'Pentagon', None),
+                                       ('plus3', header(7, range(8)), '+3', None),
+                                       ('cut', header(0, [], False)[:55] + bytes(100), 'unreadable snapshot', None),
+                                       ('ok', None, 'refused for a reason', boom)):
+            path = z0 if data is None else os.path.join(t, fn + '.z80')
+            if data is not None:
+                open(path, 'wb').write(data)
+            try:
+                run_cli(fn_run or (lambda: bad.append('%s: recorded' % fn)), path)
+                bad.append('%s: no refusal' % fn)
+            except SystemExit as e:
+                msg = str(e.code)
+                if not msg.startswith('nexclash: ') or want not in msg or '\n' in msg:
+                    bad.append('%s: %r' % (fn, msg))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad
+
+
+def check_snapshot(z80):
+    """-> None, or the one-line reason the recorder cannot take this snapshot (the survey's wording): a file SkoolKit
+    cannot read (cut short) or hardware it does not model (Pentagon, +3)."""
+    from skoolkit import SkoolKitError
+    from skoolkit.snapshot import Snapshot
+    try:
+        s = Snapshot.get(z80)
+    except SkoolKitError as e:                  # SnapshotError included
+        return 'not supported: unreadable snapshot (%s)' % e
+    if getattr(s, 'machine', '') is None:
+        from .survey import hardware_name
+        return ('not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only; take the snapshot on a 48K '
+                'or 128K setting and record again' % hardware_name(s))
+    return None
+
+
+def run_cli(fn, z80):
+    """fn() for a command line on `z80`: a snapshot the recorder cannot take, a refusal or a SkoolKit error ends
+    in one line (exit 1, as `nexclash.py`), not a traceback."""
+    import sys
+    from skoolkit import SkoolKitError
+    from .machine import Refused
+    why = check_snapshot(z80)
+    if why:
+        sys.exit('nexclash: %s: %s' % (z80, why))
+    try:
+        return fn()
+    except (Refused, SkoolKitError) as e:
+        sys.exit('nexclash: %s' % e)
 
 
 def main(argv=None):
@@ -765,8 +823,8 @@ def main(argv=None):
     keys = [k for s in a.keys.split(',') for k in parse_inputs(s)] if a.keys else None
     script = open(a.script).read() if a.script else None
     out = a.output or os.path.splitext(a.z80)[0] + '_auto.rzx'
-    print(record(a.z80, out, a.start, script, a.input, a.frames, a.budget if FAST else min(a.budget, 8000), a.seed,
-                 keys, room_threshold=a.room_threshold, prompts=not a.no_prompts))
+    run_cli(lambda: print(record(a.z80, out, a.start, script, a.input, a.frames, a.budget if FAST else min(a.budget, 8000),
+                                 a.seed, keys, room_threshold=a.room_threshold, use_prompts=not a.no_prompts)), a.z80)
 
 
 if __name__ == '__main__':
