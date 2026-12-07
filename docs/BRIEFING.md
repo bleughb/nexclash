@@ -144,9 +144,9 @@ $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
 - 48K and 128K: the tail must end below 0xC000. The stub runs with its own bank 10 at C000-FFFF and
   the tail's OUT 0x7FFD maps bank 0 back under the PC (El Capitan Trueno: a 48K tail at 0xFF97
   never reached the game); z80tonex refuses it, nextboot.check catches it too.
-- The tail's location must be memory the game never uses (proved by access scan):
-  printer buffer 0x5B00, or dead stack below SP (between SP and the stack low-water
-  mark). The converter prints where it went; the toolkit checks it.
+- The tail's place is memory the game never uses (access scan): printer buffer 0x5B00 or
+  dead stack below SP (to the low-water mark); the converter prints it, the toolkit checks it.
+  Else (alt ROM, 48K): card patch.tail-restore.
 - Verified: NEX RAM byte-identical to the snapshot; tail simulated -> every register
   restored, no game memory touched.
 
