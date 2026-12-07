@@ -16,6 +16,7 @@
    "shown_on": "unknown"
   }
  ],
+ "limit": "A 48K alt ROM engine build needs no write-first site: the tail restore (card patch.tail-restore, nexclash.tailplace) puts the tail's bytes back.",
  "level": "demonstrated",
  "area": "toolkit",
  "facts": {
