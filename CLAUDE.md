@@ -81,9 +81,9 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   Trueno never booted). z80tonex.choose_tail_addr refuses such a tail; nextboot.check catches it.
 - Shell heredocs that write docs: quote the delimiter (`<<'EOF'`), or the shell runs every
   backticked example in the text.
-- Analysis: shared commands first (`survey`, `inspect`, `scan`, `isr`, `cost`, `preview`;
+- Analysis: shared commands first (`survey`, `gate`, `inspect`, `scan`, `isr`, `cost`, `preview`;
   BRIEFING C4). One falls short -> IMPROVE IT (keep its output lines and arguments, add a golden
-  check in selftest.py tools_check, `python selftest.py --tools`), do not copy it into the engine.
+  check in selftest.py tools_check, `python selftest.py --tools`), never copy it.
   Verifier logic stays per engine; skeleton shared.
 
 ## End of every stage
