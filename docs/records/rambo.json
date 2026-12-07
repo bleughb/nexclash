@@ -16,17 +16,30 @@
    {
     "name": "play1.rzx",
     "md5": "6b7160ce81c84b44698c33f44dfadd71",
-    "path": "rambo/play1.rzx"
+    "path": "rambo/play1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "north1.rzx",
     "md5": "bb38c96d3c3abb7578efb8e02cd58dad",
-    "path": "rambo/north1.rzx"
+    "path": "rambo/north1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok's infinite lives + immunity (27401, 27402, 30263, 38841) in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "mix2.rzx",
     "md5": "ed370e68f21dd067092c784ae9781611",
-    "path": "rambo/mix2.rzx"
+    "path": "rambo/mix2.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok's infinite lives + immunity (27401, 27402, 30263, 38841) in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "rambo_loading.scr",

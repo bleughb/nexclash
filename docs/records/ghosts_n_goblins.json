@@ -16,42 +16,50 @@
    {
     "name": "c0.rzx",
     "md5": "d084850ff6f30fb556ea20e98fd1fd4d",
-    "path": "ghosts_n_goblins/c0.rzx"
+    "path": "ghosts_n_goblins/c0.rzx",
+    "played_by": "machine"
    },
    {
     "name": "c2.rzx",
     "md5": "68327e074a999bd6743931cbd8300b4d",
-    "path": "ghosts_n_goblins/c2.rzx"
+    "path": "ghosts_n_goblins/c2.rzx",
+    "played_by": "machine"
    },
    {
     "name": "c4.rzx",
     "md5": "01e8345a498a3d04010da94fe3f727fe",
-    "path": "ghosts_n_goblins/c4.rzx"
+    "path": "ghosts_n_goblins/c4.rzx",
+    "played_by": "machine"
    },
    {
     "name": "c6.rzx",
     "md5": "73f4c9ac745a18b4cb01757e8368800a",
-    "path": "ghosts_n_goblins/c6.rzx"
+    "path": "ghosts_n_goblins/c6.rzx",
+    "played_by": "machine"
    },
    {
     "name": "c8.rzx",
     "md5": "8215dbe936fa91f5e4a3d5a07e3e2a20",
-    "path": "ghosts_n_goblins/c8.rzx"
+    "path": "ghosts_n_goblins/c8.rzx",
+    "played_by": "machine"
    },
    {
     "name": "c10.rzx",
     "md5": "42d602dadef75d3bf5cbd622a965828d",
-    "path": "ghosts_n_goblins/c10.rzx"
+    "path": "ghosts_n_goblins/c10.rzx",
+    "played_by": "machine"
    },
    {
     "name": "n1.rzx",
     "md5": "5736dfb21cc73cb00679447f6526094f",
-    "path": "ghosts_n_goblins/n1.rzx"
+    "path": "ghosts_n_goblins/n1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "n2.rzx",
     "md5": "37fa00cab6a4c003b0ae65f1794e0d91",
-    "path": "ghosts_n_goblins/n2.rzx"
+    "path": "ghosts_n_goblins/n2.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ghosts_n_goblins_loading.scr",

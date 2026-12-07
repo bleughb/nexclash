@@ -236,7 +236,7 @@ Hooks: asm/<engine>_hooks.asm (+ asm/lib, ENGINE_CONTRACT) with `SAVEBIN "<prefi
 `"hooks": {"source": "asm/<engine>_hooks.asm", ...}` in the profile; after every edit
 `python tools/asm2profile.py <engine>` (pinned sjasmplus -> profile hex + symbols).
 What the module must provide: docs/ENGINE_CONTRACT.md (doccheck-checked). The cards' example
-functions first; then copy the nearest engine (docs/ENGINE_TEMPLATES.md, with its New engine checklist), one function at a time.
+functions first; then copy the nearest engine (docs/ENGINE_TEMPLATES.md), one function at a time.
 Change the profile block + site list, rebuild the asm; every site keeps its original-byte check.
 Sessions build with `--nex`: tests, recolour and play checks use the .nex.
 Colour map (every game): build it and its verify as docs/ENGINE_TEMPLATES.md "Colour map".
@@ -309,11 +309,11 @@ Ask the user to try CSpect first if a build changes memory layout or start-up.
 table; a hardware checklist. Add the new profile (and signature if a new
 engine) to docs/profiles/, games/<game>.md, and the evidence record docs/records/<game>.json
 (`tools/mkrecord.py` writes it; spec and fields: its docstring; docs/techniques/STANDARD.md 3), then
-`python -m nexclash.records views`. Check it: `python -m nexclash.records deps <game>` lists its dependencies;
+`python -m nexclash.records views`. `python -m nexclash.records deps <game>` lists its dependencies;
 the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
-A recording no person played: `"played_by": "machine"` on its entry: first-round evidence,
-graded below a person's (records.py grade; STATUS says so). Complications in such a conversion:
-`python -m nexclash.records defer <game> --reason ..`; a person records it.
+A recording's `"played_by"`: machine / unconfirmed (absent = a person; records.py grade). Machine-played is
+first-round evidence; on complications `python -m nexclash.records defer <game> --reason ..`. Pokes: memory
+changed from outside (trainer, lives byte); cheats: the game's own, used in play.
 No .nxc from `auto`, or options on the loader's menu: docs/NXC_PATCHES.md.
 Send with the sprite build: the colour sheets (docs/COLOURS.md "What to send") and the hardware
 checklist, so the user tests and paints in the same pass.

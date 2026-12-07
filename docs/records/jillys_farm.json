@@ -42,25 +42,29 @@
     "name": "a1.rzx",
     "md5": "1726ce9df506ad1b589ac574951ecfac",
     "path": "jillys_farm/a1.rzx",
-    "role": "Levels 1 and 2 from the start state, scripted play, 9,050 frames. Also the ABI states' and broken builds' recording, to frame 400."
+    "role": "Levels 1 and 2 from the start state, scripted play, 9,050 frames. Also the ABI states' and broken builds' recording, to frame 400.",
+    "played_by": "machine"
    },
    {
     "name": "levels.rzx",
     "md5": "dd7c9e3e8cce92d03396bb1008f4b6b4",
     "path": "jillys_farm/levels.rzx",
-    "role": "Levels 3 to 30 reached by the game's own level codes, 18,150 frames. Also the 'wipe not done' broken build's recording, to frame 2,500 (it needs a level change)."
+    "role": "Levels 3 to 30 reached by the game's own level codes, 18,150 frames. Also the 'wipe not done' broken build's recording, to frame 2,500 (it needs a level change).",
+    "played_by": "unconfirmed"
    },
    {
     "name": "editor.rzx",
     "md5": "542a7b86b88cf0304d4bcc2cff39462a",
     "path": "jillys_farm/editor.rzx",
-    "role": "The level editor from the menu, random keys, 2,514 frames."
+    "role": "The level editor from the menu, random keys, 2,514 frames.",
+    "played_by": "machine"
    },
    {
     "name": "editor2.rzx",
     "md5": "694c4de9313371bc46b99a85aa266a13",
     "path": "jillys_farm/editor2.rzx",
-    "role": "The level editor, a second run, 7,027 frames."
+    "role": "The level editor, a second run, 7,027 frames.",
+    "played_by": "unconfirmed"
    }
   ]
  },

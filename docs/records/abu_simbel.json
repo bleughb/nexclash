@@ -16,52 +16,92 @@
    {
     "name": "attract.rzx",
     "md5": "3928e5ffbdeacc81d1161ba09bd3619e",
-    "path": "abu_simbel/attract.rzx"
+    "path": "abu_simbel/attract.rzx",
+    "played_by": "machine"
    },
    {
     "name": "gameover.rzx",
     "md5": "fc18efd4ebca20d01057d685ae40c9a1",
-    "path": "abu_simbel/gameover.rzx"
+    "path": "abu_simbel/gameover.rzx",
+    "played_by": "machine"
    },
    {
     "name": "nocheat1.rzx",
     "md5": "8f65776f3040ec82e7ecbe5ecee5d15e",
-    "path": "abu_simbel/nocheat1.rzx"
+    "path": "abu_simbel/nocheat1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "rand1.rzx",
     "md5": "93ef3855c756bed29709ec3a267ed027",
-    "path": "abu_simbel/rand1.rzx"
+    "path": "abu_simbel/rand1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "c_r1.rzx",
     "md5": "7f4a377fc80f09762d7631a240b72529",
-    "path": "abu_simbel/c_r1.rzx"
+    "path": "abu_simbel/c_r1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok cheats and a poked start room in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "c_r8.rzx",
     "md5": "82ef895cf62b88b51fb8cbe2f8071a12",
-    "path": "abu_simbel/c_r8.rzx"
+    "path": "abu_simbel/c_r8.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok cheats and a poked start room in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "c_r16.rzx",
     "md5": "7fbabfb46a9aa13385daf5f190197b21",
-    "path": "abu_simbel/c_r16.rzx"
+    "path": "abu_simbel/c_r16.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok cheats and a poked start room in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "c_r24.rzx",
     "md5": "c40116b8e408eec357b11bf4a2113291",
-    "path": "abu_simbel/c_r24.rzx"
+    "path": "abu_simbel/c_r24.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok cheats and a poked start room in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "c_r32.rzx",
     "md5": "11bfd0bdd6f50129f5a588d26bb1a73c",
-    "path": "abu_simbel/c_r32.rzx"
+    "path": "abu_simbel/c_r32.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok cheats and a poked start room in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "c_r40.rzx",
     "md5": "44700a0525e54f94d7a2fa842b733120",
-    "path": "abu_simbel/c_r40.rzx"
+    "path": "abu_simbel/c_r40.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive .pok cheats and a poked start room in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "abu_simbel.pok",

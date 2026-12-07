@@ -18,13 +18,25 @@
     "name": "super_tank_simulator-bot.rzx",
     "md5": "6ae0d00c92975fce993f29ff00adb65e",
     "path": "super_tank_simulator/super_tank_simulator-bot.rzx",
-    "role": "machine-played recording (3 segments, 13,117 frames: the desert, the front view, level 3 and the fortress with the archive POKEs in segment B, three deaths, game over, the title, a new game)"
+    "role": "machine-played recording (3 segments, 13,117 frames: the desert, the front view, level 3 and the fortress with the archive POKEs in segment B, three deaths, game over, the title, a new game)",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the archive POKEs in segment B"
+     ]
+    }
    },
    {
     "name": "super_tank_simulator-hiscore.rzx",
     "md5": "f0e6ba57de07936261ff6fb0fcbab86e",
     "path": "super_tank_simulator/super_tank_simulator-hiscore.rzx",
-    "role": "machine-played recording (one segment, 2,946 frames, from segment B's end at the fortress with the POKEs put back and the score set to 1,500: three deaths, game over, the high-score entry (NXC), the table, the title and a new game)"
+    "role": "machine-played recording (one segment, 2,946 frames, from segment B's end at the fortress with the POKEs put back and the score set to 1,500: three deaths, game over, the high-score entry (NXC), the table, the title and a new game)",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the score set to 1,500"
+     ]
+    }
    },
    {
     "name": "super_tank_simulator-loaded.z80",

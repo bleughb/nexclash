@@ -16,22 +16,44 @@
    {
     "name": "mm_play1.rzx",
     "md5": "3b7d23ae550ec0186c328703d2dc7492",
-    "path": "manic_miner/mm_play1.rzx"
+    "path": "manic_miner/mm_play1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "cheats": [
+      "the game's own cheat 6031769"
+     ]
+    }
    },
    {
     "name": "mm_demo.rzx",
     "md5": "42bb30ecb3cd3392eccdd0ef868eb5aa",
-    "path": "manic_miner/mm_demo.rzx"
+    "path": "manic_miner/mm_demo.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script"
+    }
    },
    {
     "name": "mm_bot.rzx",
     "md5": "3bef95414dc109e99e6699e8c184a1b9",
-    "path": "manic_miner/mm_bot.rzx"
+    "path": "manic_miner/mm_bot.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script"
+    }
    },
    {
     "name": "mm_kong.rzx",
     "md5": "a65d04f1b015eba729fe3c196f587b80",
-    "path": "manic_miner/mm_kong.rzx"
+    "path": "manic_miner/mm_kong.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "cheats": [
+      "cheat"
+     ]
+    }
    }
   ]
  },

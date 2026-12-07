@@ -17,47 +17,56 @@
    {
     "name": "t1.rzx",
     "md5": "cffcfedb21ec24ed8f1b73e0770f72c3",
-    "path": "spellbound_magic_knight/t1.rzx"
+    "path": "spellbound_magic_knight/t1.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t2.rzx",
     "md5": "2a3e914408590fbc20dd1869f7d1874c",
-    "path": "spellbound_magic_knight/t2.rzx"
+    "path": "spellbound_magic_knight/t2.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t3.rzx",
     "md5": "fa2fc4736732ecdc4dd34ba48fa5c98e",
-    "path": "spellbound_magic_knight/t3.rzx"
+    "path": "spellbound_magic_knight/t3.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t4.rzx",
     "md5": "69d49f418626f928cd42eedc07df990f",
-    "path": "spellbound_magic_knight/t4.rzx"
+    "path": "spellbound_magic_knight/t4.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t_over.rzx",
     "md5": "9c64ad064c3ec7e652fe2cc2c5f43272",
-    "path": "spellbound_magic_knight/t_over.rzx"
+    "path": "spellbound_magic_knight/t_over.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t_walk.rzx",
     "md5": "a973d466126cd7c8cc82ac62afa8e13c",
-    "path": "spellbound_magic_knight/t_walk.rzx"
+    "path": "spellbound_magic_knight/t_walk.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t_rooms.rzx",
     "md5": "eb35179bb10cf85c84c876d6f7bec7f3",
-    "path": "spellbound_magic_knight/t_rooms.rzx"
+    "path": "spellbound_magic_knight/t_rooms.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t_chars.rzx",
     "md5": "7df3f5fa22f71ebcde4cc4091605b028",
-    "path": "spellbound_magic_knight/t_chars.rzx"
+    "path": "spellbound_magic_knight/t_chars.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "t_balls.rzx",
     "md5": "7d129df10d7d0bc4a3ef2427ca3fb19e",
-    "path": "spellbound_magic_knight/t_balls.rzx"
+    "path": "spellbound_magic_knight/t_balls.rzx",
+    "played_by": "unconfirmed"
    }
   ]
  },

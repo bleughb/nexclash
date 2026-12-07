@@ -16,22 +16,44 @@
    {
     "name": "nocheat.rzx",
     "md5": "8c9784064feee5b0d1db23c215c9f3ce",
-    "path": "renegade/nocheat.rzx"
+    "path": "renegade/nocheat.rzx",
+    "played_by": "machine"
    },
    {
     "name": "levels.rzx",
     "md5": "ee8b83e19b6cba4676df5ffa8f6d8bfb",
-    "path": "renegade/levels.rzx"
+    "path": "renegade/levels.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "infinite lives"
+     ]
+    }
    },
    {
     "name": "nodeath1.rzx",
     "md5": "38bca63dd3e6bc3c4f8fea7c39b750c4",
-    "path": "renegade/nodeath1.rzx"
+    "path": "renegade/nodeath1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "no death",
+      "infinite lives"
+     ]
+    }
    },
    {
     "name": "run2.rzx",
     "md5": "005970e558a2623abb33ccdfc9de73c3",
-    "path": "renegade/run2.rzx"
+    "path": "renegade/run2.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "no death",
+      "easy fight",
+      "infinite lives and time"
+     ]
+    }
    },
    {
     "name": "renegade_enhanced_colours.json",

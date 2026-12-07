@@ -36,31 +36,41 @@
     "name": "a1.rzx",
     "md5": "78afb53af394c607ce855ce291227f7f",
     "path": "booty/a1.rzx",
-    "role": "The release from its title: scripted play. Replayed to frame 6,000 (STOPS), as in the review run."
+    "role": "The release from its title: scripted play. Replayed to frame 6,000 (STOPS), as in the review run.",
+    "played_by": "machine"
    },
    {
     "name": "rooms.rzx",
     "md5": "cef0d72dfb456e41b47aeb95966a601d",
     "path": "booty/rooms.rzx",
-    "role": "A segment a room (21): at the main loop a test-only CALL EE84 enters the room, then random play; coverage, not clean play. First for the broken builds; its states and die's give the ABI cases."
+    "role": "A segment a room (21): at the main loop a test-only CALL EE84 enters the room, then random play; coverage, not clean play. First for the broken builds; its states and die's give the ABI cases.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test-only CALL EE84 enters the room"
+     ]
+    }
    },
    {
     "name": "over.rzx",
     "md5": "9b94c738232d24fcc4c8e956afe2337b",
     "path": "booty/over.rzx",
-    "role": "From the start: three deaths to game over, the title, define keys, a new game. Replayed to frame 9,000 (STOPS), as in the review run."
+    "role": "From the start: three deaths to game over, the title, define keys, a new game. Replayed to frame 9,000 (STOPS), as in the review run.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "die.rzx",
     "md5": "b11f5d670217fc435256a179f5f347bb",
     "path": "booty/die.rzx",
-    "role": "Down to one life by a test POKE, game over, the title, the menu, a new game; coverage, not clean play."
+    "role": "Down to one life by a test POKE, game over, the title, the menu, a new game; coverage, not clean play.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "hid.rzx",
     "md5": "ae23a51543b9478d5ae9f82e970b966c",
     "path": "booty/hid.rzx",
-    "role": "The hidden game by the cheat's POKEs on the release, its text and play; coverage, not clean play."
+    "role": "The hidden game by the cheat's POKEs on the release, its text and play; coverage, not clean play.",
+    "played_by": "unconfirmed"
    }
   ]
  },
