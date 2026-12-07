@@ -1118,6 +1118,13 @@ def tools_check(src):
           'refused), attract, seeds, stuck files%s' % (
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
+    from nexclash import tape2snap              # `python -m nexclash.tape2snap`: made-up tapes, no game data
+    tsb = tape2snap.selfcheck()
+    print('%-4s tools: tape2snap - made-up tapes: loader + code = RUNNING (exit 0; tape left or cut = exit 3 unless --accept-tape-left), '
+          'a GO TO loop, DI + JR $, a frozen or undrawn screen are never RUNNING, a wrong checksum / BASIC only / junk / unsupported '
+          'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
+              'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
+    cbad += len(tsb)
     dbad = record_dispatch_check()
     print('%-4s tools: nexclash.py record - the search recorder by default (its options, tool line starting '
           '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (
