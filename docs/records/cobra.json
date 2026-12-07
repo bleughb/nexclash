@@ -16,22 +16,45 @@
    {
     "name": "cobra_colour_lives.rzx",
     "md5": "fc88a7c3a48ca12986a21665c01c67dc",
-    "path": "cobra/cobra_colour_lives.rzx"
+    "path": "cobra/cobra_colour_lives.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives"
+     ]
+    }
    },
    {
     "name": "cobra_colour_all.rzx",
     "md5": "03fd4a0c9201a852cec29cf71f2d6553",
-    "path": "cobra/cobra_colour_all.rzx"
+    "path": "cobra/cobra_colour_all.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "weapons",
+      "round end"
+     ]
+    }
    },
    {
     "name": "cobra_mono_all.rzx",
     "md5": "91a9635ae07cfcda15f69c22e476cd78",
-    "path": "cobra/cobra_mono_all.rzx"
+    "path": "cobra/cobra_mono_all.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "weapons",
+      "round end"
+     ]
+    }
    },
    {
     "name": "cobra_colour_nocheat.rzx",
     "md5": "9fca29663b99a44dd2422312d58a6ae1",
-    "path": "cobra/cobra_colour_nocheat.rzx"
+    "path": "cobra/cobra_colour_nocheat.rzx",
+    "played_by": "machine"
    },
    {
     "name": "cobra_city_painted.png",

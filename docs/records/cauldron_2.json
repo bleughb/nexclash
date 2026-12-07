@@ -30,7 +30,13 @@
     "name": "cauldron2-gameover.rzx",
     "md5": "35c33c1943893580700807fbdfbd1eef",
     "path": "cauldron_2/cauldron2-gameover.rzx",
-    "role": "machine-played (4,811 frames): from cauldron2.rzx frame 48,300 with the lives set to 0, the death, GAME OVER and its message, the title, a new game and play"
+    "role": "machine-played (4,811 frames): from cauldron2.rzx frame 48,300 with the lives set to 0, the death, GAME OVER and its message, the title, a new game and play",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the lives set to 0"
+     ]
+    }
    },
    {
     "name": "Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software).tap",

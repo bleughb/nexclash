@@ -18,31 +18,42 @@
     "name": "ck_w1.rzx",
     "md5": "8e2f9945de04c75dec2d0be427113d1f",
     "path": "crystal_kingdom_dizzy/ck_w1.rzx",
-    "role": "machine-played walk 1 (the toolkit recorder, ~9,000 frames)"
+    "role": "machine-played walk 1 (the toolkit recorder, ~9,000 frames)",
+    "played_by": "machine"
    },
    {
     "name": "ck_w2.rzx",
     "md5": "507ee7833a1aa0aaf70c270e33ef531d",
     "path": "crystal_kingdom_dizzy/ck_w2.rzx",
-    "role": "machine-played walk 2 (the toolkit recorder, ~9,000 frames)"
+    "role": "machine-played walk 2 (the toolkit recorder, ~9,000 frames)",
+    "played_by": "machine"
    },
    {
     "name": "ck_w3.rzx",
     "md5": "0600bcfcf237ef2f5eeab4d2b4385892",
     "path": "crystal_kingdom_dizzy/ck_w3.rzx",
-    "role": "machine-played walk 3 (the toolkit recorder, ~9,000 frames)"
+    "role": "machine-played walk 3 (the toolkit recorder, ~9,000 frames)",
+    "played_by": "machine"
    },
    {
     "name": "ck_w4.rzx",
     "md5": "20626cc7601aa71e971b630c104b702c",
     "path": "crystal_kingdom_dizzy/ck_w4.rzx",
-    "role": "machine-played walk 4 (the toolkit recorder, ~9,000 frames)"
+    "role": "machine-played walk 4 (the toolkit recorder, ~9,000 frames)",
+    "played_by": "machine"
    },
    {
     "name": "ck_die.rzx",
     "md5": "58960499fd914a37837ee3f8a6e5573a",
     "path": "crystal_kingdom_dizzy/ck_die.rzx",
-    "role": "machine-played walk 5 (the 128K walk recorder, seed 4, 6,013 frames) on a copy whose heart loss takes a life (0xED89 JR Z -> JR, a death-forcing poke): five lives lost, a game over, a new game"
+    "role": "machine-played walk 5 (the 128K walk recorder, seed 4, 6,013 frames) on a copy whose heart loss takes a life (0xED89 JR Z -> JR, a death-forcing poke): five lives lost, a game over, a new game",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 4,
+     "pokes": [
+      "a death-forcing poke on the game copy (0xED89 JR Z -> JR: heart loss takes a life)"
+     ]
+    }
    },
    {
     "name": "crystal_kingdom_dizzy.pok",

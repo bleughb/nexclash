@@ -16,12 +16,14 @@
    {
     "name": "exolon_moving.rzx",
     "path": "exolon/exolon_moving.rzx",
-    "md5": "1d0d19f70a770ecf7da7cdb76631f97d"
+    "md5": "1d0d19f70a770ecf7da7cdb76631f97d",
+    "played_by": "unconfirmed"
    },
    {
     "name": "exolon_lifecycle.rzx",
     "path": "exolon/exolon_lifecycle.rzx",
-    "md5": "d1781eec03758e9eb889492761594545"
+    "md5": "d1781eec03758e9eb889492761594545",
+    "played_by": "unconfirmed"
    },
    {
     "name": "colour-source.256",

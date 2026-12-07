@@ -18,25 +18,35 @@
     "name": "s1.rzx",
     "md5": "63b831f2689f719a26e0c1e6ca59fe93",
     "path": "father_christmas/s1.rzx",
-    "role": "Scripted keyboard play in level 1 from the menu. The broken builds and the ABI cases use its first 2,500 frames."
+    "role": "Scripted keyboard play in level 1 from the menu. The broken builds and the ABI cases use its first 2,500 frames.",
+    "played_by": "machine"
    },
    {
     "name": "full1.rzx",
     "md5": "a26887ce8127e88b95dbc35953feda02",
     "path": "father_christmas/full1.rzx",
-    "role": "Clean scripted keyboard walk in level 1: name wheel, rooms, ladders, the table, elves; 9,200 frames."
+    "role": "Clean scripted keyboard walk in level 1: name wheel, rooms, ladders, the table, elves; 9,200 frames.",
+    "played_by": "machine"
    },
    {
     "name": "full2.rzx",
     "md5": "cca35c29a9ef5a1a33ee70bc6248bcb1",
     "path": "father_christmas/full2.rzx",
-    "role": "A second clean scripted walk in level 1, another seed; 9,200 frames."
+    "role": "A second clean scripted walk in level 1, another seed; 9,200 frames.",
+    "played_by": "machine"
    },
    {
     "name": "deep1.rzx",
     "md5": "6dc6434bc006cb0a9e1f71393e164500",
     "path": "father_christmas/deep1.rzx",
-    "role": "A test fixture with pokes (infinite time, level 1 marked done), scripted play through levels 2 and 3 with the overlay off; 19,072 frames; coverage, not clean play."
+    "role": "A test fixture with pokes (infinite time, level 1 marked done), scripted play through levels 2 and 3 with the overlay off; 19,072 frames; coverage, not clean play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "infinite time",
+      "level 1 marked done"
+     ]
+    }
    }
   ]
  },

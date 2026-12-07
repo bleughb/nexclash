@@ -18,7 +18,11 @@
     "name": "seymour-bot.rzx",
     "md5": "cde19574f1eb67a767252b1cf8f8b3a9",
     "path": "seymour/seymour-bot.rzx",
-    "role": "machine-played recording (nexclash.py record from seymour-loaded.z80, 94 episodes each from its own snapshot, 41,530 frames)"
+    "role": "machine-played recording (nexclash.py record from seymour-loaded.z80, 94 episodes each from its own snapshot, 41,530 frames)",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record"
+    }
    },
    {
     "name": "seymour-loaded.z80",

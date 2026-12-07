@@ -48,13 +48,15 @@
     "name": "k1.rzx",
     "md5": "df71849a88441ad93352ef77b126df8a",
     "path": "atom_ant/k1.rzx",
-    "role": "Level 1 from the start state, scripted play, 4,041 frames. Also the broken builds' and ABI states' recording, to frame 500."
+    "role": "Level 1 from the start state, scripted play, 4,041 frames. Also the broken builds' and ABI states' recording, to frame 500.",
+    "played_by": "machine"
    },
    {
     "name": "k2.rzx",
     "md5": "191fb968108fb2d690ee83341aac85a0",
     "path": "atom_ant/k2.rzx",
-    "role": "Level 1 from the start state with deaths, 3,002 frames."
+    "role": "Level 1 from the start state with deaths, 3,002 frames.",
+    "played_by": "unconfirmed"
    }
   ]
  },

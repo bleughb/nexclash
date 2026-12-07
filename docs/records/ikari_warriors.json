@@ -16,42 +16,60 @@
    {
     "name": "ik_play1.rzx",
     "md5": "aa9446c86c779acce7069ce72f60ede7",
-    "path": "ikari_warriors/ik_play1.rzx"
+    "path": "ikari_warriors/ik_play1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ik_cheat1.rzx",
     "md5": "856299605798df587b18624efd579a09",
-    "path": "ikari_warriors/ik_cheat1.rzx"
+    "path": "ikari_warriors/ik_cheat1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "archive .pok lives / immunity / fuel / ammo / grenades in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ik_bot2_1.rzx",
     "md5": "d7161332ec81549162a5895f13d071d5",
-    "path": "ikari_warriors/ik_bot2_1.rzx"
+    "path": "ikari_warriors/ik_bot2_1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "archive .pok lives / immunity / fuel / ammo / grenades in the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ik_2p.rzx",
     "md5": "ae13f910692376158e218a6623ccaf3b",
-    "path": "ikari_warriors/ik_2p.rzx"
+    "path": "ikari_warriors/ik_2p.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ik_2pw.rzx",
     "md5": "08f44dc34a3407b9ce5beb103b4de5c8",
-    "path": "ikari_warriors/ik_2pw.rzx"
+    "path": "ikari_warriors/ik_2pw.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ik_att.rzx",
     "md5": "b946a703910347ec2751de4d99f2a26c",
-    "path": "ikari_warriors/ik_att.rzx"
+    "path": "ikari_warriors/ik_att.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ik_gameover.rzx",
     "md5": "00ed15d1e411c4d98d4ce1b47afdf594",
-    "path": "ikari_warriors/ik_gameover.rzx"
+    "path": "ikari_warriors/ik_gameover.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ik_tank.rzx",
     "md5": "f8d67aa1a577e5eb87db89cc51dc737c",
-    "path": "ikari_warriors/ik_tank.rzx"
+    "path": "ikari_warriors/ik_tank.rzx",
+    "played_by": "machine"
    }
   ]
  },

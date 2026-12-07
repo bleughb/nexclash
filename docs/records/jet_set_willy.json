@@ -16,17 +16,32 @@
    {
     "name": "jsw_play1.rzx",
     "md5": "cb89e62430891efa2291e2cc3ef37d0c",
-    "path": "jet_set_willy/jsw_play1.rzx"
+    "path": "jet_set_willy/jsw_play1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "cheats": [
+      "the game's own WRITETYPER cheat"
+     ]
+    }
    },
    {
     "name": "jsw_rope.rzx",
     "md5": "e60ac37dd32da84ba2cacef7aa5100db",
-    "path": "jet_set_willy/jsw_rope.rzx"
+    "path": "jet_set_willy/jsw_rope.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script"
+    }
    },
    {
     "name": "jsw_idle.rzx",
     "md5": "35c93f0bfb094dcead7eda7a5374cb05",
-    "path": "jet_set_willy/jsw_idle.rzx"
+    "path": "jet_set_willy/jsw_idle.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script"
+    }
    }
   ]
  },

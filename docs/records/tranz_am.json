@@ -36,13 +36,15 @@
     "name": "tranz_am_m2.rzx",
     "md5": "d67376ef04f97ec5a92513f94fd322c1",
     "path": "tranz_am/tranz_am_m2.rzx",
-    "role": "Machine-played from the snapshot (Kempston), one unbroken recording of 20,132 frames, 7 games: the rzxarchive has no downloadable recording."
+    "role": "Machine-played from the snapshot (Kempston), one unbroken recording of 20,132 frames, 7 games: the rzxarchive has no downloadable recording.",
+    "played_by": "machine"
    },
    {
     "name": "tranz_am_m3.rzx",
     "md5": "888777678088e221c3082ea1b7d1f8bb",
     "path": "tranz_am/tranz_am_m3.rzx",
-    "role": "The same from another seed: 20,030 frames, 7 games."
+    "role": "The same from another seed: 20,030 frames, 7 games.",
+    "played_by": "machine"
    }
   ]
  },

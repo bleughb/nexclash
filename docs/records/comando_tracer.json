@@ -22,12 +22,14 @@
    {
     "name": "target-play.rzx",
     "md5": "1ea21e29f2c01eaf0b5f6dfcb74cc1af",
-    "path": "comando_tracer/target-play.rzx"
+    "path": "comando_tracer/target-play.rzx",
+    "played_by": "unconfirmed"
    },
    {
     "name": "gameover-play.rzx",
     "md5": "c63f4a4319ac091ce0a7a4102dfae454",
-    "path": "comando_tracer/gameover-play.rzx"
+    "path": "comando_tracer/gameover-play.rzx",
+    "played_by": "unconfirmed"
    }
   ],
   "tapes": [

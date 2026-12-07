@@ -1,4 +1,5 @@
-"""mkrecord.py SPEC.json REFERENCE_DIR [--stamp]: write a new game's evidence record in one go.
+"""mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--played-by machine|unconfirmed]: write a new game's evidence record in
+one go. --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
@@ -89,6 +90,17 @@ def main(argv):
     ref = os.path.abspath(argv[1])
     py = sys.executable
     snap, recs = stage(spec, ref)
+    if '--played-by' in argv:                   # who played the spec's recordings (nexclash/records.py grade)
+        sys.path.insert(0, ROOT)
+        from nexclash.records import PLAYED_BY
+        k = argv.index('--played-by') + 1
+        who = argv[k] if k < len(argv) else ''
+        if who not in PLAYED_BY:
+            sys.exit('--played-by: one of %s' % ' / '.join(PLAYED_BY))
+        names = {x[1] for x in spec.get('recordings', [])}
+        for x in recs:
+            if x['name'] in names and who != 'human':       # absent = human
+                x['played_by'] = who
     rec = record(spec, snap, recs)
     p = os.path.join(ROOT, 'docs', 'records', spec['name'] + '.json')
     json.dump(rec, open(p, 'w'), indent=1)

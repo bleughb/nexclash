@@ -16,32 +16,79 @@
    {
     "name": "sk_d1.rzx",
     "md5": "785be81e3687d020cdc1a19459745729",
-    "path": "solomons_key/sk_d1.rzx"
+    "path": "solomons_key/sk_d1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "time",
+      "fireballs",
+      "room skip"
+     ]
+    }
    },
    {
     "name": "sk_o1.rzx",
     "md5": "f676e9060e332eb628c44c25fb4ebac7",
-    "path": "solomons_key/sk_o1.rzx"
+    "path": "solomons_key/sk_o1.rzx",
+    "played_by": "machine"
    },
    {
     "name": "sk_l0.rzx",
     "md5": "39cdc4b5799519a44864bae08f5f70e2",
-    "path": "solomons_key/sk_l0.rzx"
+    "path": "solomons_key/sk_l0.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "time",
+      "fireballs",
+      "room skip",
+      "immunity"
+     ]
+    }
    },
    {
     "name": "sk_l1.rzx",
     "md5": "8c7ff6d9839bdaf55ee00f7e735d4366",
-    "path": "solomons_key/sk_l1.rzx"
+    "path": "solomons_key/sk_l1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "time",
+      "fireballs",
+      "room skip",
+      "immunity"
+     ]
+    }
    },
    {
     "name": "sk_h1.rzx",
     "md5": "1f9641efabdfdd94f46d671ac35e0a70",
-    "path": "solomons_key/sk_h1.rzx"
+    "path": "solomons_key/sk_h1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "time",
+      "fireballs",
+      "room skip",
+      "immunity",
+      "starts in room 20"
+     ]
+    }
    },
    {
     "name": "sk_x1.rzx",
     "md5": "ff23a6db99c0add81afcc68d1a1692b5",
-    "path": "solomons_key/sk_x1.rzx"
+    "path": "solomons_key/sk_x1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "door open and always reached"
+     ]
+    }
    }
   ]
  },

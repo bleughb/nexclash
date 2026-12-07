@@ -36,67 +36,123 @@
     "name": "a1.rzx",
     "md5": "f898a71188aeaa32ee36c712b2dc1deb",
     "path": "scooby_doo/a1.rzx",
-    "role": "Scripted original play, the first round."
+    "role": "Scripted original play, the first round.",
+    "played_by": "machine"
    },
    {
     "name": "clean.rzx",
     "md5": "c4b172121d01b00b8c43329223070532",
     "path": "scooby_doo/clean.rzx",
-    "role": "The BASIC loader, title, level 1, deaths, game over and restart, no poke, 9,016 frames."
+    "role": "The BASIC loader, title, level 1, deaths, game over and restart, no poke, 9,016 frames.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "lv1.rzx",
     "md5": "44c5f4850404cdd6f729827b23fc276c",
     "path": "scooby_doo/lv1.rzx",
-    "role": "Level 1 by a test poke, scripted play; the ABI states and the broken builds come from its first 900 frames."
+    "role": "Level 1 by a test poke, scripted play; the ABI states and the broken builds come from its first 900 frames.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 1 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv2.rzx",
     "md5": "c4784e3a788484b08b2865321aec219b",
     "path": "scooby_doo/lv2.rzx",
-    "role": "Level 2 by a test poke, scripted play."
+    "role": "Level 2 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 2 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv3.rzx",
     "md5": "c97bd5fbee42e1656cbe87f7b2ffda38",
     "path": "scooby_doo/lv3.rzx",
-    "role": "Level 3 by a test poke, scripted play."
+    "role": "Level 3 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 3 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv4.rzx",
     "md5": "72c10936ee3055a800e5f0c97978be5e",
     "path": "scooby_doo/lv4.rzx",
-    "role": "Level 4 by a test poke, scripted play."
+    "role": "Level 4 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 4 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv5.rzx",
     "md5": "0b3d557ee58b3c7b53a82818c8b442cb",
     "path": "scooby_doo/lv5.rzx",
-    "role": "Level 5 by a test poke, scripted play."
+    "role": "Level 5 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 5 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv6.rzx",
     "md5": "4e8a68152c9eed57e5a4903591707670",
     "path": "scooby_doo/lv6.rzx",
-    "role": "Level 6 by a test poke, scripted play."
+    "role": "Level 6 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 6 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv7.rzx",
     "md5": "3b0289b7b32dba0251cc29844e4da2d4",
     "path": "scooby_doo/lv7.rzx",
-    "role": "Level 7 by a test poke, scripted play."
+    "role": "Level 7 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 7 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv8.rzx",
     "md5": "5d7faae23ee9ebcba943a0b20769d924",
     "path": "scooby_doo/lv8.rzx",
-    "role": "Level 8 by a test poke, scripted play."
+    "role": "Level 8 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 8 by a test poke"
+     ]
+    }
    },
    {
     "name": "lv9.rzx",
     "md5": "39f4ea7268709a8c7bfcf8581473dac7",
     "path": "scooby_doo/lv9.rzx",
-    "role": "Level 9 by a test poke, scripted play."
+    "role": "Level 9 by a test poke, scripted play.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "Level 9 by a test poke"
+     ]
+    }
    }
   ]
  },

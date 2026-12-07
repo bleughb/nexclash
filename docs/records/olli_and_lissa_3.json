@@ -24,13 +24,15 @@
     "name": "olli3_car1.rzx",
     "md5": "b9e89b92d462963268531bbe6ecc13e2",
     "path": "olli_and_lissa_3/olli3_car1.rzx",
-    "role": "Machine-played from the snapshot (Kempston, car 1, colour 1), one unbroken recording of 20,210 frames, 7 rooms: the rzxarchive has a recording but denies its distribution."
+    "role": "Machine-played from the snapshot (Kempston, car 1, colour 1), one unbroken recording of 20,210 frames, 7 rooms: the rzxarchive has a recording but denies its distribution.",
+    "played_by": "machine"
    },
    {
     "name": "olli3_car2.rzx",
     "md5": "96dd763d42677115cbdc320675c9e3b9",
     "path": "olli_and_lissa_3/olli3_car2.rzx",
-    "role": "The same with car 2, colour 4, another seed: 20,168 frames."
+    "role": "The same with car 2, colour 4, another seed: 20,168 frames.",
+    "played_by": "machine"
    }
   ]
  },
