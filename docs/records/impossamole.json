@@ -48,7 +48,8 @@
     "name": "impossamole-gameover.rzx",
     "path": "impossamole/impossamole-gameover.rzx",
     "md5": "cb37c4ae69d8458d5aa39d66e93e672e",
-    "role": "Machine-played: level 1 start, no input until game over, the title with LAST SCORE"
+    "role": "Machine-played: level 1 start, no input until game over, the title with LAST SCORE",
+    "played_by": "machine"
    }
   ],
   "tapes": [

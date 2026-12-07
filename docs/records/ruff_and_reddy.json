@@ -42,19 +42,22 @@
     "name": "s1.rzx",
     "md5": "17b0fd3c12d6258871a9dd1dc0b47676",
     "path": "ruff_and_reddy/s1.rzx",
-    "role": "The start of the game, scripted play, 6,008 frames."
+    "role": "The start of the game, scripted play, 6,008 frames.",
+    "played_by": "machine"
    },
    {
     "name": "s2.rzx",
     "md5": "10c098e87803069e3db7c76f8504c84d",
     "path": "ruff_and_reddy/s2.rzx",
-    "role": "The start of the game, scripted play, 9,035 frames. Also the broken builds' recording (default to frame 1,500, Enhanced to 1,000)."
+    "role": "The start of the game, scripted play, 9,035 frames. Also the broken builds' recording (default to frame 1,500, Enhanced to 1,000).",
+    "played_by": "machine"
    },
    {
     "name": "s3.rzx",
     "md5": "aae44b620368d5d6d92dd68904ea1375",
     "path": "ruff_and_reddy/s3.rzx",
-    "role": "The start of the game, scripted play, 9,005 frames."
+    "role": "The start of the game, scripted play, 9,005 frames.",
+    "played_by": "machine"
    },
    {
     "name": "q1.rzx",

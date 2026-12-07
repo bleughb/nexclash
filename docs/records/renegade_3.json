@@ -24,13 +24,20 @@
     "name": "renegade3-gameover.rzx",
     "md5": "af511c489158450fdb78c021f8dd1840",
     "path": "renegade_3/renegade3-gameover.rzx",
-    "role": "Machine-played from the start: no input until four lives are lost, GAME OVER, the hi-score table, the menu, a second game"
+    "role": "Machine-played from the start: no input until four lives are lost, GAME OVER, the hi-score table, the menu, a second game",
+    "played_by": "machine"
    },
    {
     "name": "renegade3-timeup.rzx",
     "md5": "6b00e2146e2967b69a6b8d87ecb77d38",
     "path": "renegade_3/renegade3-timeup.rzx",
-    "role": "Machine-played from renegade3.rzx frame 30,000 with the clock poked to 0:05 in its snapshot: OUT OF TIME, GAME OVER, the hi-score name entry, the table, the menu, a second game"
+    "role": "Machine-played from renegade3.rzx frame 30,000 with the clock poked to 0:05 in its snapshot: OUT OF TIME, GAME OVER, the hi-score name entry, the table, the menu, a second game",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the clock poked to 0:05 in its snapshot"
+     ]
+    }
    },
    {
     "name": "renegade3_loading.scr",

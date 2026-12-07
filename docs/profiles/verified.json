@@ -9,6 +9,7 @@
     "sprites": "413b1ec2c76898abd7ec96aa3b274e7a"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "3d_stock_car_championship",
@@ -19,7 +20,8 @@
      "nex": {
       "plain": "1e5d9d12cce23a4dac0e146576f2a2d9",
       "sprites": "413b1ec2c76898abd7ec96aa3b274e7a"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -34,6 +36,7 @@
     "english_enhanced": "1661e9c766c7284b6961623caf145ec5"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "abu_simbel",
@@ -47,7 +50,8 @@
       "enhanced": "8f8aec94d62cbcf37c7c2e10c803d79a",
       "english": "0678b953370ede18d99a326a10b4ee5b",
       "english_enhanced": "1661e9c766c7284b6961623caf145ec5"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -88,6 +92,7 @@
     "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "altered_beast",
@@ -105,7 +110,8 @@
       "smooth_loading": "3d3b51aec6c75ef3c21e0fdb18117f0b",
       "enhanced_loading": "ac6e6430999025c19cc5ec2ea0cf293b",
       "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -145,6 +151,7 @@
     "sprites": "cf5589795b281d555be085094bd10f41"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "arkanoid",
@@ -155,7 +162,8 @@
      "nex": {
       "plain": "636dcef8d4e456e35bfc1b63f46c8298",
       "sprites": "cf5589795b281d555be085094bd10f41"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -167,6 +175,7 @@
     "loading": "a2edd6afce2aadb34e6153895fc8080c"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "army_moves",
@@ -177,7 +186,8 @@
      "nex": {
       "sprites": "fd03197076dc02dd70516a8219e63c3d",
       "loading": "a2edd6afce2aadb34e6153895fc8080c"
-     }
+     },
+     "grade": "machine"
     },
     {
      "record": "army_moves rework enhanced",
@@ -338,6 +348,7 @@
     "sprites_loading": "5b05d5236cac7e451d9a6f59bbc2f609"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "beyond_the_ice_palace",
@@ -348,7 +359,8 @@
      "nex": {
       "sprites": "54f755bd59ee680e5ed4c7f6060ba177",
       "sprites_loading": "5b05d5236cac7e451d9a6f59bbc2f609"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -360,6 +372,7 @@
     "sprites": "3494df60c092860d2c9ad18987d92920"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "bomb_jack",
@@ -370,7 +383,8 @@
      "nex": {
       "plain": "55a84a1452b6624d726f682917027d34",
       "sprites": "3494df60c092860d2c9ad18987d92920"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -655,6 +669,7 @@
     "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "cobra",
@@ -666,7 +681,8 @@
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
       "sprites": "d5096a93c4052f2737bcc535af48209d",
       "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -678,6 +694,7 @@
     "loading": "4d5b233a4e42580fd2993ea5089ab1ca"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "comando_quatro",
@@ -688,7 +705,8 @@
      "nex": {
       "sprites": "4c043b47801164617477c423da9b9ff8",
       "loading": "4d5b233a4e42580fd2993ea5089ab1ca"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -747,6 +765,7 @@
     "enhanced": "cd1ec11109c2fd8833178d33527310a7"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "cookie",
@@ -758,7 +777,8 @@
       "plain": "f79626650e54545a5818fd0067e33ee5",
       "sprites": "350767afe81d88de4126c88db1e5d7df",
       "enhanced": "cd1ec11109c2fd8833178d33527310a7"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1004,6 +1024,7 @@
     "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.2 default))",
+   "grade": "machine",
    "variants": [
     {
      "record": "dynamite_dan",
@@ -1014,7 +1035,8 @@
      "nex": {
       "plain": "772dc3336f75dc8ba1f28ac62871cb18",
       "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
-     }
+     },
+     "grade": "machine"
     },
     {
      "record": "dynamite_dan rework v11",
@@ -1231,6 +1253,7 @@
     "sprites": "0a9357198747b9db78648c36b8bb25a4"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "father_christmas",
@@ -1240,7 +1263,8 @@
      "proof": "differential",
      "nex": {
       "sprites": "0a9357198747b9db78648c36b8bb25a4"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1252,6 +1276,7 @@
     "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "finders_keepers",
@@ -1262,7 +1287,8 @@
      "nex": {
       "plain": "b434bc905a813514567d3cbd38dbe670",
       "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1273,6 +1299,7 @@
     "sprites": "62def398462731ce0e858bb73ab909b5"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "flying_shark",
@@ -1282,7 +1309,8 @@
      "proof": "differential",
      "nex": {
       "sprites": "62def398462731ce0e858bb73ab909b5"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1316,6 +1344,7 @@
     "loading": "df968f3774d4c577fd74ac1ae4f60d14"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "game_over",
@@ -1326,7 +1355,8 @@
      "nex": {
       "sprites": "c2879a731b23ff57e6f47064fb4769e1",
       "loading": "df968f3774d4c577fd74ac1ae4f60d14"
-     }
+     },
+     "grade": "machine"
     },
     {
      "record": "game_over rework enhanced",
@@ -1406,6 +1436,7 @@
     "enhanced_loading": "d1627c16e3edf7f691f24d73614bf64f"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "ghosts_n_goblins",
@@ -1421,7 +1452,8 @@
       "enhanced": "fff9a32e8e4ab38f395550639c8af3b7",
       "loading": "5f2bd47639ddecd8960998536be05f79",
       "enhanced_loading": "d1627c16e3edf7f691f24d73614bf64f"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1482,6 +1514,7 @@
     "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "green_beret",
@@ -1497,7 +1530,8 @@
       "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
       "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
       "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1511,6 +1545,7 @@
     "loading": "cfb3414faf1c998fbe4727dda1b177b7"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "gryzor",
@@ -1523,7 +1558,8 @@
       "sprites": "f956832d10fa5592423bfaf563beaaf2",
       "outline": "33c0296d5b725560557e3ae52551df31",
       "loading": "cfb3414faf1c998fbe4727dda1b177b7"
-     }
+     },
+     "grade": "machine"
     },
     {
      "record": "gryzor rework cpc",
@@ -1759,6 +1795,7 @@
     "enhanced": "def27c350118aaee48b4216a3418d6da"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "ikari_warriors",
@@ -1770,7 +1807,8 @@
       "plain": "ac6de2c937b824f92167616d3aad6960",
       "sprites": "3a063dfb187e60010525ea2528dd0985",
       "enhanced": "def27c350118aaee48b4216a3418d6da"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1839,6 +1877,7 @@
     "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "into_the_eagles_nest",
@@ -1851,7 +1890,8 @@
       "loading": "c042ccfd28323cbdbe1a293b389bd48d",
       "enhanced": "829c1eba9bf1a785cfb407bcb717d688",
       "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -1911,6 +1951,7 @@
     "sprites": "e7e16baae5df2b97ec66d615a0579f78"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "jet_set_willy",
@@ -1921,7 +1962,8 @@
      "nex": {
       "plain": "e6da94d233366f87aec67f9da2358859",
       "sprites": "e7e16baae5df2b97ec66d615a0579f78"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2139,6 +2181,7 @@
     "sprites": "57e9b6df0fc78205566d09648a9553a5"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "manic_miner",
@@ -2149,7 +2192,8 @@
      "nex": {
       "plain": "6b205fc37cc5791dc07d5caa4df5b139",
       "sprites": "57e9b6df0fc78205566d09648a9553a5"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2586,6 +2630,7 @@
     "enhanced": "d529d4139e9adbb4a105369533575e9f"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "olli_and_lissa_3",
@@ -2597,7 +2642,8 @@
       "plain": "bed57f9136b944c575ab52f9f6f8c525",
       "sprites": "a536ceb5a6e77b0fcb1b52ec3deddfaf",
       "enhanced": "d529d4139e9adbb4a105369533575e9f"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2609,6 +2655,7 @@
     "enhanced": "a131a2abc9617b478d2d23b889fc2bfc"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "pac_mania",
@@ -2619,7 +2666,8 @@
      "nex": {
       "sprites": "90ea1da25f0cdf6c8dd5b86bf34f67ae",
       "enhanced": "a131a2abc9617b478d2d23b889fc2bfc"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2633,6 +2681,7 @@
     "enhanced_loading": "fb742cd5b18e72c6dda1a5a46e870642"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "page_pharaoh",
@@ -2645,7 +2694,8 @@
       "loading": "75b7ae1bdb9038f610c39765283399d0",
       "enhanced": "f9f705e610465dcc2f42c99f4de73763",
       "enhanced_loading": "fb742cd5b18e72c6dda1a5a46e870642"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2740,6 +2790,7 @@
     "enhanced": "1a45b565ee8eb3e56b98be2e171fd0f0"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "pssst",
@@ -2751,7 +2802,8 @@
       "plain": "acb40bf686174fcfc9ae2b68375faf2d",
       "sprites": "275dcd59c5d7fc9563913619f2f117f2",
       "enhanced": "1a45b565ee8eb3e56b98be2e171fd0f0"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2764,6 +2816,7 @@
     "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "pyjamarama",
@@ -2775,7 +2828,8 @@
       "plain": "443377971b57154c94b8d14dcdf6907e",
       "sprites": "a1c61cf5c241ce0b04067b934d5998d3",
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2871,6 +2925,7 @@
     "enhanced": "42c234ddd73912b69e8954315ed1a422"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "rambo",
@@ -2882,7 +2937,8 @@
       "plain": "415bec0fff4c750e7e9847a3e42fbf9c",
       "sprites": "f2dcfb9dc70a9f334402faf098509032",
       "enhanced": "42c234ddd73912b69e8954315ed1a422"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -2897,6 +2953,7 @@
     "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "renegade",
@@ -2910,7 +2967,8 @@
       "sprites_nooutline": "99f6d3abbb8f34ff8d6c1d28e6497b53",
       "sprites_blackoutline": "4e9b74e76a5467ce4556bc04cb7366c2",
       "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3098,6 +3156,7 @@
     "sprites": "70e9ea08a649c3b562b3ed9674d43016"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "sabre_wulf",
@@ -3108,7 +3167,8 @@
      "nex": {
       "plain": "774de1f0205a19b3cdd107203cdc73fe",
       "sprites": "70e9ea08a649c3b562b3ed9674d43016"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3152,6 +3212,7 @@
     "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "seymour",
@@ -3166,7 +3227,8 @@
       "option_orig": "05d7a642038dda59603a14fdc1496193",
       "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
       "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3180,6 +3242,7 @@
     "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "silkworm",
@@ -3192,7 +3255,8 @@
       "loading": "696d4c1811af50f822fdcbd0080602cb",
       "enhanced": "98bb762e2023873e09ef911851135113",
       "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3357,6 +3421,7 @@
     "sprites": "e01332fe4eda912929e7535a132e9968"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "solomons_key",
@@ -3367,7 +3432,8 @@
      "nex": {
       "plain": "c537a1c7dc6223a42b9e9d015971db36",
       "sprites": "e01332fe4eda912929e7535a132e9968"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3427,6 +3493,7 @@
     "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "stormbringer",
@@ -3437,7 +3504,8 @@
      "nex": {
       "plain": "74f64c674eda981e940da907018aa9b2",
       "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3479,6 +3547,7 @@
     "option_painted": "82367ab1d641e8bd9922478e64898257"
    },
    "proof": "differential",
+   "grade": "machine (poked or forced)",
    "variants": [
     {
      "record": "super_tank_simulator",
@@ -3495,7 +3564,8 @@
       "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
       "option_level2": "89325a0687863f61889a30f271d54065",
       "option_painted": "82367ab1d641e8bd9922478e64898257"
-     }
+     },
+     "grade": "machine (poked or forced)"
     }
    ]
   },
@@ -3619,6 +3689,7 @@
     "enhanced": "2d9e69880cf7a8c9a8a8fc27303bc0b3"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "tranz_am",
@@ -3630,7 +3701,8 @@
       "plain": "5b7ed517c752b2899bddd6539aaedfc9",
       "sprites": "62b76f0325fec6055b068f57434bf602",
       "enhanced": "2d9e69880cf7a8c9a8a8fc27303bc0b3"
-     }
+     },
+     "grade": "machine"
     }
    ]
   },
@@ -3777,6 +3849,7 @@
     "enhanced_loading": "82ff5e89b13f10a27864405403765741"
    },
    "proof": "differential",
+   "grade": "machine",
    "variants": [
     {
      "record": "yie_ar_kung_fu",
@@ -3790,7 +3863,8 @@
       "enhanced": "08202f53b44b02d0ea78fc34c67191d2",
       "loading": "eb58ab251db00cd1ea508b41dc08a2b2",
       "enhanced_loading": "82ff5e89b13f10a27864405403765741"
-     }
+     },
+     "grade": "machine"
     }
    ]
   }

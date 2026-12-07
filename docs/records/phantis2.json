@@ -24,19 +24,22 @@
     "name": "p2a.rzx",
     "md5": "fee72c85065f45ccb0f7ef61fdd5eda4",
     "path": "phantis/p2a.rzx",
-    "role": "Part 2, scripted original play, 6,021 frames; the ABI states and the broken builds come from its start."
+    "role": "Part 2, scripted original play, 6,021 frames; the ABI states and the broken builds come from its start.",
+    "played_by": "machine"
    },
    {
     "name": "p2b.rzx",
     "md5": "f3d6e34089aa03c5626a7c81be00f6f0",
     "path": "phantis/p2b.rzx",
-    "role": "Part 2, a second scripted run, 8,020 frames."
+    "role": "Part 2, a second scripted run, 8,020 frames.",
+    "played_by": "machine"
    },
    {
     "name": "p2c.rzx",
     "md5": "3914786daf87b4da45b17d2df1a64a71",
     "path": "phantis/p2c.rzx",
-    "role": "Part 2, a third scripted run, 8,000 frames."
+    "role": "Part 2, a third scripted run, 8,000 frames.",
+    "played_by": "machine"
    },
    {
     "name": "p2li.rzx",

@@ -25,13 +25,15 @@
     "name": "quazatron-b1.rzx",
     "path": "quazatron/quazatron-b1.rzx",
     "md5": "bb9741aaba7a874699c6ea60e160b743",
-    "role": "v1.0 bot recording b1 (pilot work/b1), 3,016 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "v1.0 bot recording b1 (pilot work/b1), 3,016 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "machine"
    },
    {
     "name": "quazatron-b2.rzx",
     "path": "quazatron/quazatron-b2.rzx",
     "md5": "c536eb67a0b6c3d06545cdae3468621d",
-    "role": "v1.0 bot recording b2 (pilot work/b2), 4,085 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "v1.0 bot recording b2 (pilot work/b2), 4,085 frames in 4 states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "machine"
    },
    {
     "name": "quazatron-d1.rzx",
@@ -55,25 +57,29 @@
     "name": "quazatron-t5.rzx",
     "path": "quazatron/quazatron-t5.rzx",
     "md5": "1de474dcd3a66fc7062e653f03b40700",
-    "role": "bot recording t5 against the Centred reference game (pilot work/s8/t5), 2,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "bot recording t5 against the Centred reference game (pilot work/s8/t5), 2,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "machine"
    },
    {
     "name": "quazatron-r6.rzx",
     "path": "quazatron/quazatron-r6.rzx",
     "md5": "ea43f892ec385f2e22460c60b55a0272",
-    "role": "bot recording r6 against the Centred reference game (pilot work/s8/r6), 5,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "bot recording r6 against the Centred reference game (pilot work/s8/r6), 5,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "machine"
    },
    {
     "name": "quazatron-r7.rzx",
     "path": "quazatron/quazatron-r7.rzx",
     "md5": "4190c2d786819c6f23d803f8b28fcc19",
-    "role": "bot recording r7 against the Centred reference game (pilot work/s8/r7), 5,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "bot recording r7 against the Centred reference game (pilot work/s8/r7), 5,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "machine"
    },
    {
     "name": "quazatron-r8.rzx",
     "path": "quazatron/quazatron-r8.rzx",
     "md5": "c6a31d30152bb416ae02667c8e754380",
-    "role": "bot recording r8 against the Centred reference game, no cheats (pilot work/s8/r8), 4,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)"
+    "role": "bot recording r8 against the Centred reference game, no cheats (pilot work/s8/r8), 4,000 frames in 4 Centred states; not replayed by selftest (no toolkit verifier: the colour model is the pilot's)",
+    "played_by": "machine"
    }
   ]
  },

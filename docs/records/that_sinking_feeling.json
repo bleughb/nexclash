@@ -78,13 +78,15 @@
     "name": "a1.rzx",
     "md5": "5cea5f035eeea5450522bc6f236047fd",
     "path": "that_sinking_feeling/a1.rzx",
-    "role": "Room 1 from the start state, scripted play, 3,027 frames; both modes. Also the ABI states' recording and the first for the broken builds."
+    "role": "Room 1 from the start state, scripted play, 3,027 frames; both modes. Also the ABI states' recording and the first for the broken builds.",
+    "played_by": "machine"
    },
    {
     "name": "over.rzx",
     "md5": "adc104184ef88cd2d9d81bac9c4e8c19",
     "path": "that_sinking_feeling/over.rzx",
-    "role": "Scripted play to the game over, 2,054 frames; both modes."
+    "role": "Scripted play to the game over, 2,054 frames; both modes.",
+    "played_by": "machine"
    },
    {
     "name": "tour.rzx",

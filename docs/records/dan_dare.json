@@ -24,7 +24,8 @@
     "name": "dandare_mekon.rzx",
     "md5": "64b70bf4ac37eb329a1f74b3ecca9e9a",
     "path": "dan_dare/dandare_mekon.rzx",
-    "role": "machine-played in OverSpec from dandare.rzx's state at frame 50,800 (room 62, sector 5): right into room 63, the Mekon's hologram (types 45-47), the Treens' capture, a fade, sector 4 (1,010 frames)"
+    "role": "machine-played in OverSpec from dandare.rzx's state at frame 50,800 (room 62, sector 5): right into room 63, the Mekon's hologram (types 45-47), the Treens' capture, a fade, sector 4 (1,010 frames)",
+    "played_by": "machine"
    },
    {
     "name": "dan_dare.pok",

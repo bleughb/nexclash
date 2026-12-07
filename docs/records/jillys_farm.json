@@ -42,7 +42,8 @@
     "name": "a1.rzx",
     "md5": "1726ce9df506ad1b589ac574951ecfac",
     "path": "jillys_farm/a1.rzx",
-    "role": "Levels 1 and 2 from the start state, scripted play, 9,050 frames. Also the ABI states' and broken builds' recording, to frame 400."
+    "role": "Levels 1 and 2 from the start state, scripted play, 9,050 frames. Also the ABI states' and broken builds' recording, to frame 400.",
+    "played_by": "machine"
    },
    {
     "name": "levels.rzx",
@@ -54,7 +55,8 @@
     "name": "editor.rzx",
     "md5": "542a7b86b88cf0304d4bcc2cff39462a",
     "path": "jillys_farm/editor.rzx",
-    "role": "The level editor from the menu, random keys, 2,514 frames."
+    "role": "The level editor from the menu, random keys, 2,514 frames.",
+    "played_by": "machine"
    },
    {
     "name": "editor2.rzx",

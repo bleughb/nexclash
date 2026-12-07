@@ -36,7 +36,8 @@
     "name": "a1.rzx",
     "md5": "8b631bfc098fad13291dae5f2bd351df",
     "path": "mad_mix_2/a1.rzx",
-    "role": "Scripted play, stage 1, 6,030 frames."
+    "role": "Scripted play, stage 1, 6,030 frames.",
+    "played_by": "machine"
    },
    {
     "name": "fx1.rzx",
