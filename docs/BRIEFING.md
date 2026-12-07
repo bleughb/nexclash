@@ -214,7 +214,7 @@ sprite .nex -> verify (each RZX) -> report. Refuses instead of guessing.
 | identify.py | identify(mem) | KNOWN dict -> dedicated builders; TID profile by byte patterns; frame table validated by parsing 39 frames; entry at signature-116 accepted (PUSH IX variant); two plot callers with one `LD L,(IX+3) / CALL` -> engine 'tid_mirror' (plot_site2); `undo_ptr` when the eraser uses LD SP,(nn) |
 | machine.py | Machine(snap).frame(held) -> (fetches, ins) | C simulator, config int_active=0 (as rzxplay); fetches = R deltas in 100-fetch chunks; frames that run LD R,A are re-run exactly via the trace callback; pure-Python fallback |
 | recorder.py | record(...) | auto_start (coverage gain); learn_inputs by 40-frame effect: movement (attrs same), action (<=58 attr cells; used 6%), menu (>58: map/pause; used 1%); explore: room = attributes rows 3-20, same if <=25% differ (--room-threshold), <=4 start states a room, 30% hold a direction 50-150 frames, no repeat press, all episodes kept; script: docstring |
-| screentext.py | -m, record() | record + screen text (ROM/CHARS/RAM font) -> start keys, hints first |
+| screentext.py, search.py | -m | record + screen text -> start keys; search: new code from saved states -> 1 RZX |
 | rzx.py | write_rzx, read_segments, merge, info | segments = own snapshot + input block; frames defined by fetch counts -> replay identical in rzxplay/Fuse |
 | analyse.py | analyse(prof or None, rzx, sp) | one Python-sim pass; classify()/apply_write() screen model; syncs at first wipe per segment |
 | build.py | TidPatch(prof, strategy, low_water), plain(), choose_tid_strategy() | templates.json = assembled templates + relocation offsets (8 symbols) |

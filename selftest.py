@@ -1022,6 +1022,13 @@ def tools_check(src):
           'rules and control hints; the recorder starts on the screen\'s key, and with no text records as before%s' % (
               'OK' if not tbad else 'FAIL', '' if not tbad else ' (%s)' % str(tbad)[:300]))
     cbad += len(tbad)
+    from nexclash import search                 # `python -m nexclash.search`: a made-up game, no game data
+    sbad = search.selfcheck()
+    print('%-4s tools: search recorder - saved-state search to 4+ rooms as ONE replaying segment, moves, lives and '
+          'room-variable candidates, frontier / edges off, lives hold and forced rooms labelled, pokes (a wrong '
+          'original refused), attract, stuck files%s' % ('OK' if not sbad else 'FAIL',
+                                                         '' if not sbad else ' (%s)' % str(sbad)[:300]))
+    cbad += len(sbad)
     from nexclash import jnext                  # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
