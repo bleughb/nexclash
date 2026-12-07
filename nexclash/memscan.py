@@ -51,7 +51,7 @@ class Scanner:
                 self.active = True
             else:
                 return
-        i = self._idx(a, mem)
+        i = a if a < 0xC000 else self._idx(a, mem)
         k = EXEC if a == pc else READ
         if self.watch and k == READ and not pc < a <= pc + 3:
             self._who(i, pc, self.rd)
