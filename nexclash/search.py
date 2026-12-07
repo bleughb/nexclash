@@ -142,20 +142,6 @@ class SearchRecorder(PromptRecorder):
         if not use_prompts:
             self.text_rounds = 0
         self.steps = []                         # the inputs of self.first as (held, frames)
-        m = self.m
-        if getattr(m, 'is128', False):
-            # Machine.load on 128K rebuilds the C simulator through a .z80, which loses the R register's top bit
-            # (R as counted), the T-state count and the HALT flag (a machine.py matter): this recorder's machine sets
-            # the whole saved register array back after every load, so its saved states (start rounds included)
-            # are exact and the re-run from the snapshot reaches them.
-            load = m.load
-
-            def exact_load(st):
-                load(st)
-                r = m.sim.registers
-                if not isinstance(r, list):
-                    r[:] = type(r)(r.typecode, st[1])
-            m.load = exact_load
 
     def run(self, frames, held=frozenset(), rec=None):
         if rec is self.first and frames:
