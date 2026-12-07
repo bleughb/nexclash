@@ -863,6 +863,46 @@ def tape_stage_check():
     return bad
 
 
+def record_dispatch_check():
+    """`nexclash.py record` goes to nexclash.search unless --classic (then the first recorder, as before); stubs, no
+    game data. -> failures"""
+    import importlib.util
+    from nexclash import search, screentext
+    spec = importlib.util.spec_from_file_location('nexclash_cli', os.path.join(HERE, 'nexclash.py'))
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    seen, bad = [], []
+    saved = (search.main, cli.do_record, sys.argv, screentext.run_cli, search._main)
+    try:
+        search.main = lambda argv=None, prog=None: seen.append(('search', list(argv), prog))
+        cli.do_record = lambda a, z80, out: seen.append(('classic', z80, out, a.seed, a.classic)) or 'rec'
+        for argv in (['record', 'g.z80', '-o', 'x.rzx', '--poke', '0x8000,1', '--seeds', '1,2'],
+                     ['record', 'g.z80'], ['record', '--classic', 'g.z80', '-o', 'y.rzx', '--seed', '3']):
+            sys.argv = ['nexclash.py'] + argv
+            cli.main()
+        want = [('search', ['g.z80', '-o', 'x.rzx', '--poke', '0x8000,1', '--seeds', '1,2'], 'nexclash.py record'),
+                ('search', ['g.z80'], 'nexclash.py record'), ('classic', 'g.z80', 'y.rzx', 3, True)]
+        if seen != want:
+            bad.append('dispatch: %s' % seen)
+        # the real search.main with prog: the tool line OUT.record.json carries names the command, base names only
+        got = []
+        search.main, search._main = saved[0], lambda a, tool=None: got.append(tool)
+        screentext.run_cli = lambda fn, z80: fn()
+        search.main(['/some/dir/g.z80', '-o', '/some/dir/x.rzx', '--seed', '2'], prog='nexclash.py record')
+        if got != ['nexclash.py record g.z80 -o x.rzx --seed 2']:
+            bad.append('tool line: %s' % got)
+        import subprocess
+        out = subprocess.run([sys.executable, os.path.join(HERE, 'nexclash.py'), 'record', '-h'], capture_output=True, text=True)
+        if out.returncode or 'usage: nexclash.py record' not in out.stdout or '--poke' not in out.stdout:
+            bad.append('record -h is not the search recorder help')
+        out = subprocess.run([sys.executable, os.path.join(HERE, 'nexclash.py'), 'auto', '-h'], capture_output=True, text=True)
+        if out.returncode or '--no-record' not in out.stdout or '--poke' in out.stdout:
+            bad.append('auto -h changed')
+    finally:
+        search.main, cli.do_record, sys.argv, screentext.run_cli, search._main = saved
+    return bad
+
+
 def tools_check(src):
     """The shared analysis commands (inspect / scan / isr / cost / preview / survey) against known Chuckie Egg facts
     (~1 min). Returns the number of failures. A session that improves a command keeps these passing
@@ -1078,6 +1118,11 @@ def tools_check(src):
           'refused), attract, seeds, stuck files%s' % (
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
+    dbad = record_dispatch_check()
+    print('%-4s tools: nexclash.py record - the search recorder by default (its options, tool line starting '
+          '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (
+              'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
+    cbad += len(dbad)
     from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))

@@ -511,7 +511,7 @@ def record_seeds(z80, out_rzx, seeds, log=print, **k):
 
 
 def default_output(z80, pokes=None):
-    """Beside the snapshot, as `nexclash.py record` (GAME_auto.rzx): GAME_search.rzx, or GAME_search_poked.rzx when
+    """Beside the snapshot, as `nexclash.py record --classic` (GAME_auto.rzx): GAME_search.rzx, or GAME_search_poked.rzx when
     the start state is poked."""
     return os.path.splitext(z80)[0] + ('_search_poked.rzx' if pokes else '_search.rzx')
 
@@ -525,14 +525,15 @@ def report_cli(rep):
         sys.exit(WARN_EXIT)
 
 
-def main(argv=None):
-    """python -m nexclash.search GAME.z80 [-o OUT.rzx] [options]: a search recording (see the module docstring)."""
+def main(argv=None, prog='python -m nexclash.search'):
+    """python -m nexclash.search GAME.z80 [-o OUT.rzx] [options]: a search recording (see the module docstring).
+    `nexclash.py record` runs it with prog 'nexclash.py record' (the name its OUT.record.json tool starts with)."""
     import argparse, sys
-    ap = argparse.ArgumentParser(prog='python -m nexclash.search', description=main.__doc__,
+    ap = argparse.ArgumentParser(prog=prog, description=main.__doc__,
                                  epilog='exit status: 0 ok; 1 refused; 3 WARNING (written, replay or re-run not proven)')
     ap.add_argument('z80')
     ap.add_argument('-o', '--output', help='default: beside the snapshot as GAME_search.rzx (GAME_search_poked.rzx '
-                    'with pokes), as `nexclash.py record` writes GAME_auto.rzx')
+                    'with pokes); `nexclash.py record --classic` writes GAME_auto.rzx')
     ap.add_argument('--start'); ap.add_argument('--script'); ap.add_argument('--keys')
     ap.add_argument('--input', default='auto', choices=['auto', 'keyboard', 'kempston'])
     ap.add_argument('--frames', type=int, default=6000, help='length of the recording (default 6000)')
@@ -550,7 +551,7 @@ def main(argv=None):
                     help='declare a cheat of the game\'s own given through --start / --script (a code or keys typed): '
                          'recorded in the report and OUT.record.json machine_run.cheats only, never acted on')
     a = ap.parse_args(argv)
-    tool = tool_line('python -m nexclash.search', sys.argv[1:] if argv is None else argv,
+    tool = tool_line(prog, sys.argv[1:] if argv is None else argv,
                      (a.z80, a.output, a.pokes, a.script))
     from .screentext import run_cli
     run_cli(lambda: _main(a, tool), a.z80)

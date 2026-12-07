@@ -11,7 +11,9 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
       --altrom-fill whole|rom3          alt ROM fill (default whole; existing games: rom3 via their record pin)
       --next-rom enNextZX.rom           the Next's ROMs for the boot model + ROM path check (or $NEXCLASH_NEXT_ROM)
   python nexclash.py identify GAME.z80                  which engine (and the derived profile)
-  python nexclash.py record GAME.z80 [-o OUT.rzx]       automatic (or scripted) RZX recording
+  python nexclash.py record GAME.z80 [-o OUT.rzx]       automatic (or scripted) RZX recording: the search recorder
+                                                        (nexclash/search.py: -h; writes OUT.record.json, exit 3 = unproven)
+      --classic                         the first recorder (nexclash/recorder.py; GAME_auto.rzx), as `auto` records
   python nexclash.py convert GAME.z80 [--rzx R]         plain .nex only (tail placement checked)
   python nexclash.py verify GAME.z80 --rzx R            differential test of the patched build
   python nexclash.py recolour GAME_sprites.nex PAINTED.png   painted colour sheet -> GAME_sprites_painted.nex
@@ -643,6 +645,9 @@ def _finish(out, name, rep):
 
 
 def main():
+    if sys.argv[1:2] == ['record'] and '--classic' not in sys.argv[2:]:         # the search recorder: its own options
+        from nexclash import search
+        return search.main(sys.argv[2:], prog='nexclash.py record')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     from nexclash import nxcout                         # .nxc output of patch / new / auto
@@ -674,6 +679,7 @@ def main():
     p.add_argument('--exclude', action='append', help='explicitly omit an unrelated changed path (repeatable; recorded in metadata)')
     p = sub.add_parser('identify'); p.add_argument('z80')
     p = sub.add_parser('record'); p.add_argument('z80'); p.add_argument('-o', '--output'); rec_args(p)
+    p.add_argument('--classic', action='store_true', help='the first recorder (see the module docstring)')
     p = sub.add_parser('convert'); p.add_argument('z80'); p.add_argument('--rzx', action='append'); p.add_argument('-o', '--output')
     p.add_argument('--tail', type=lambda v: int(v, 0), help='start-up tail address (128K: must end below 0xC000)')
     p.add_argument('--allow-60hz', action='store_true', help='do not force 50 Hz video')
