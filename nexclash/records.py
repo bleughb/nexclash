@@ -487,19 +487,20 @@ PLAYED_BY = ('human', 'machine', 'unconfirmed')
 MACHINE_RUN = {'tool': str, 'seed': int, 'forced': str, 'pokes': list, 'cheats': list}
 GRADES = ('none', 'machine', 'unconfirmed', 'human')   # lowest first; 'none' = the recipe replays no recording
 SHOWN = {'none': 'none', 'machine': 'machine-played', 'unconfirmed': 'player unconfirmed', 'human': 'human-played'}
-LEGEND = ('Every game listed passed its replay check. "machine-played": the recordings it was checked against were '
-          'played by a script, not a person, which covers less of the game; such games are first-round and may be '
-          'deferred to a person if problems appear. "player unconfirmed": not yet recorded who played them.')
+LEGEND = ('Notes in brackets say who played the recordings a game was checked against. "machine-played": a script, '
+          'not a person, which covers less of the game; such games are first-round and may be deferred to a person if '
+          'problems appear. "player unconfirmed": not yet recorded who played them.')
 
 
 def replayed(rec, x=None):
-    """What the verification of a record (x None) or of its rework x replays: [recording entry], where an entry the
-    run records itself (`auto` without --no-record) is {'played_by': 'machine', 'name': '(auto)'}. A record whose verify
-    recipe is absent or {} replays nothing (the selftest skips it); a rework without one still runs `auto` with its own
+    """What the verification of a record (x None) or of its rework x replays: [recording entry], where the recording a
+    generic `auto` run makes of itself (verify.auto_record true) is {'played_by': 'machine', 'name': '(auto)'}; a
+    dedicated engine records nothing (auto_record false / absent). A record whose verify recipe is absent or {}, and a
+    superseded build (rebuilt, never replayed), replay nothing; a rework without one still runs `auto` with its own
     args. verify.rzx names an entry of the rework's own inputs first, then the record's; an empty list replays none.
     verify.human_rzx are replayed only by `selftest.py --human`, which a stamp does not record: they do not count."""
     v = (x if x is not None else rec).get('verify')
-    if x is None and not v:
+    if (x is None and not v) or (v or {}).get('superseded'):
         return []
     v = v or {}
     have = {}
@@ -507,9 +508,27 @@ def replayed(rec, x=None):
         if not i.get('missing'):
             have[i['name']] = i                         # the rework's own entry wins over the record's
     out = [have[n] for n in v.get('rzx') or [] if n in have]
-    if '--no-record' not in list((x or {}).get('args', [])) + list(v.get('args', [])):
+    if v.get('auto_record') and '--no-record' not in list((x or {}).get('args', [])) + list(v.get('args', [])):
         out.append({'name': '(auto)', 'played_by': 'machine'})
     return out
+
+
+def row_variant(rec):
+    """The build a record's STATUS / VERIFICATION line stands for: None (the record's own), or the rework that
+    supersedes it (verify.superseded 'rework NAME ...', followed along a chain)."""
+    x, seen = None, set()
+    while True:
+        s = str(((x if x is not None else rec).get('verify') or {}).get('superseded') or '').split()
+        nxt = [w for w in rec.get('rework', []) if len(s) > 1 and s[0] == 'rework' and w.get('name') == s[1]]
+        if not nxt or s[1] in seen:
+            return x
+        seen.add(s[1])
+        x = nxt[0]
+
+
+def row_grade(rec):
+    """The grade a record's line shows: its own, or that of the rework superseding it."""
+    return grade(rec, row_variant(rec))
 
 
 def recording_grade(i):
@@ -532,7 +551,7 @@ def grade(rec, x=None):
 def grade_note(rec):
     """What STATUS / VERIFICATION add to a record's line: machine-played, deferred ('' for human-played or none)."""
     d = rec.get('defer')
-    g = grade(rec)
+    g = row_grade(rec)
     out = [SHOWN[g]] if g in ('machine', 'unconfirmed') else []
     if d:
         out.append('deferred to a person %s: %s' % (d.get('date', '?'), d.get('reason', '')))
@@ -614,8 +633,12 @@ def grade_selfcheck():
              (rec(M, {'played_by': 'machine', 'missing': 'x'}), 'machine'),
              (dict(H, verify={'args': NR, 'rzx': []}), 'none'),                             # B1: [] replays none
              (dict(H, verify={'args': NR, 'rzx': [], 'human_rzx': ['r0.rzx']}), 'none'),    # B2: --human runs only
-             (dict(H, verify={'args': [], 'rzx': []}), 'machine'),                          # B3: auto records its own
-             (dict(H, verify={'args': [], 'rzx': ['r0.rzx']}), 'human'),
+             (dict(H, verify={'args': [], 'rzx': [], 'auto_record': True}), 'machine'),     # B3: auto records its own
+             (dict(H, verify={'args': [], 'rzx': []}), 'none'),             # a dedicated engine records nothing
+             (dict(H, verify={'args': [], 'rzx': [], 'auto_record': False}), 'none'),
+             (dict(H, verify={'args': NR, 'rzx': [], 'auto_record': True}), 'none'),
+             (dict(H, verify={'args': [], 'rzx': ['r0.rzx'], 'auto_record': True}), 'human'),
+             (dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'superseded': 'rework v2'}), 'none'),   # never replayed
              (dict(H, verify={}), 'none'), (dict(H, verify=None), 'none'),                  # B4: no recipe, no replay
              (rec(U), 'unconfirmed'), (rec(U, M), 'unconfirmed'), (rec(U, {}), 'human'),
              (rec(dict(U, machine_run={'cheats': ['a code typed']})), 'unconfirmed'), (rec(M, grade='machine'), 'machine')]
@@ -624,11 +647,21 @@ def grade_selfcheck():
             bad.append('grade %s != %s (%s; verify %s)' % (grade(r), want, grade_problems(r), r.get('verify')))
     own = {'name': 'v2', 'args': NR, 'inputs': [dict({'name': 'w.rzx', 'md5': '1' * 32}, **M)], 'verify': {'rzx': ['w.rzx']}}
     for x, want in ((own, 'machine'), (dict(own, verify={'rzx': ['r0.rzx']}), 'human'),             # B5: own / base's
-                    (dict(own, verify=None), 'none'), (dict(own, args=[], verify=None), 'machine'),
+                    (dict(own, verify=None), 'none'), (dict(own, args=[], verify=None), 'none'),
+                    (dict(own, args=[], verify={'auto_record': True}), 'machine'),
+                    (dict(own, verify={'rzx': ['w.rzx'], 'superseded': 'rework v3'}), 'none'),
                     (dict(own, inputs=[{'name': 'r0.rzx', 'md5': '1' * 32, 'played_by': 'machine'}],   # its own entry
                           verify={'rzx': ['r0.rzx']}), 'machine')):                                  # of that name
         if grade(H, x) != want:
             bad.append('rework grade %s != %s (%s)' % (grade(H, x), want, x))
+    sup = dict(H, verify={'args': NR, 'rzx': ['r0.rzx'], 'superseded': 'rework v2 (the published one)'},
+               rework=[own])                        # superseded: its line shows the build replacing it, along a chain
+    v3 = dict(own, name='v3', inputs=[{'name': 'h.rzx'}], verify={'rzx': ['h.rzx']})
+    chain = dict(sup, rework=[dict(own, verify={'rzx': ['w.rzx'], 'superseded': 'rework v3'}), v3])
+    if grade(sup) != 'none' or row_grade(sup) != 'machine' or grade_note(sup) != 'machine-played' \
+            or row_variant(chain) is not chain['rework'][1] or row_grade(chain) != 'human' or grade_note(chain) \
+            or row_variant(dict(sup, rework=[])) is not None:
+        bad.append('superseded: %s / %s / %s' % (grade(sup), row_grade(sup), row_grade(chain)))
     for r in (rec(M, grade='human'), rec({'played_by': 'bot'}), rec(dict(M, machine_run={'speed': 1})),
               rec({'machine_run': {}}), rec(M, grade='full'), rec(M, grade='machine (poked or forced)'),
               rec(dict(M, machine_run={'seed': '2'})), rec(dict(M, machine_run={'seed': True})),
@@ -639,7 +672,8 @@ def grade_selfcheck():
               rec(M, defer={'reason': ' ', 'date': '2026-12-07'}), rec(M, defer={'reason': 'x'})):
         if not grade_problems(r):
             bad.append('not refused: %s' % json.dumps(r)[:120])
-    if grade(rec(M, grade='human')) != 'machine' or grade(rec({'played_by': 'bot'})) != 'none'             or grade(rec(U, grade='human')) != 'unconfirmed':
+    if grade(rec(M, grade='human')) != 'machine' or grade(rec({'played_by': 'bot'})) != 'none' \
+            or grade(rec(U, grade='human')) != 'unconfirmed':
         bad.append('a machine-only record took the top grade by hand')
     if proof_digest(rec(poked)) != proof_digest(H) or recipe_digest(rec(forced)) != recipe_digest(H) \
             or proof_digest(rec(cheat)) != proof_digest(H):
@@ -959,7 +993,8 @@ def view_status(recs):
         st, note = r.get('status', {}), grade_note(r)
         rows.append('| %s | %s | %s | %s | %s | %s |' % (
             st.get('title', r['game']), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
-            st.get('software', '-') + (' (%s)' % note if note else ''), st.get('hardware', '-'), st.get('next', '-')))
+            note if note and st.get('software') == 'TBD' else st.get('software', '-') + (' (%s)' % note if note else ''),
+            st.get('hardware', '-'), st.get('next', '-')))
     return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n\n' + LEGEND + '\n' + GEN_END
 
 

@@ -250,7 +250,7 @@
       "enhanced_qaop": "645eb2568dd1b44d2abc1a2dc383352c"
      },
      "rework": true,
-     "grade": "human-played",
+     "grade": "none",
      "env": {
       "NEXCLASH_REWORK": "atic_atac_v13"
      }
@@ -939,7 +939,7 @@
       "enhanced_loading": "3aba69634675a735979a67805a9c30c8"
      },
      "rework": true,
-     "grade": "human-played",
+     "grade": "none",
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
@@ -978,7 +978,7 @@
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
-   "grade": "machine-played",
+   "grade": "none",
    "variants": [
     {
      "record": "dizzy5",
@@ -990,7 +990,7 @@
       "plain": "11d43878aaea551e4ddc10f76a6b5b38",
       "sprites": "3c676bbdae0b762d244240c14da11110"
      },
-     "grade": "machine-played"
+     "grade": "none"
     },
     {
      "record": "dizzy5 rework v11",
@@ -1003,7 +1003,7 @@
       "sprites": "25562eb845a32c3eee27abacafb19621"
      },
      "rework": true,
-     "grade": "human-played",
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_DIZZY_WHITE": "1"
      }
@@ -1019,7 +1019,7 @@
       "sprites": "572dced2b61fdf043c2171452879faa3"
      },
      "rework": true,
-     "grade": "human-played",
+     "grade": "machine-played",
      "env": {
       "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
       "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
@@ -1083,7 +1083,7 @@
     "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.2 default))",
-   "grade": "machine-played",
+   "grade": "none",
    "variants": [
     {
      "record": "dynamite_dan",
@@ -1095,7 +1095,7 @@
       "plain": "772dc3336f75dc8ba1f28ac62871cb18",
       "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
      },
-     "grade": "machine-played"
+     "grade": "none"
     },
     {
      "record": "dynamite_dan rework v11",
@@ -2115,7 +2115,7 @@
       "enhanced": "7087a09f94e0ca5175f2d5bf75b9a7a0"
      },
      "rework": true,
-     "grade": "machine-played"
+     "grade": "none"
     }
    ]
   },
@@ -2359,7 +2359,7 @@
     "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
    },
    "proof": "rebuild only (superseded by rework v21 (the published .nxc 2.2))",
-   "grade": "human-played",
+   "grade": "none",
    "variants": [
     {
      "record": "match_day",
@@ -2371,7 +2371,7 @@
       "plain": "7241054fac66f2752c4f7375de91a874",
       "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
      },
-     "grade": "human-played"
+     "grade": "none"
     },
     {
      "record": "match_day rework v2",
@@ -2387,7 +2387,7 @@
       "sprites": "fc855f723d7106527481698c762fbf6c"
      },
      "rework": true,
-     "grade": "human-played"
+     "grade": "none"
     },
     {
      "record": "match_day rework v21",
@@ -3785,7 +3785,7 @@
     "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
    },
    "proof": "rebuild only (superseded by rework v12 (the published .nxc 1.3))",
-   "grade": "human-played",
+   "grade": "none",
    "variants": [
     {
      "record": "target_renegade",
@@ -3797,7 +3797,7 @@
       "plain": "452e75d8ba20171f9a4a3dc6f7b451d6",
       "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
      },
-     "grade": "human-played"
+     "grade": "none"
     },
     {
      "record": "target_renegade rework v12",
@@ -4051,7 +4051,7 @@
     "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
    },
    "proof": "not differential",
-   "grade": "machine-played",
+   "grade": "none",
    "variants": [
     {
      "record": "winter_sports",
@@ -4063,7 +4063,7 @@
       "plain": "518144ff82bc534b5fa33a7df8d49176",
       "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
      },
-     "grade": "machine-played"
+     "grade": "none"
     }
    ]
   },

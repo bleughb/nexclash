@@ -134,7 +134,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Cookie (cookie): `cookie.nex` f79626650e54545a5818fd0067e33ee5, `cookie_sprites.nex` 350767afe81d88de4126c88db1e5d7df, `cookie_enhanced.nex` cd1ec11109c2fd8833178d33527310a7; verified 2026-12-02 (machine-played)
 - Tranz Am (tranz_am): `tranz_am.nex` 5b7ed517c752b2899bddd6539aaedfc9, `tranz_am_sprites.nex` 62b76f0325fec6055b068f57434bf602, `tranz_am_enhanced.nex` 2d9e69880cf7a8c9a8a8fc27303bc0b3; verified 2026-12-02 (machine-played)
 - R-Type (r_type): `r_type_sprites.nex` aa2444ed66209dec6b4af69b7ea86a68, `r_type_sprites_loading.nex` 0d89f7d7f57f068dd627187a39574f3a, `r_type_tape_sprites.nex` e93916e042b91d57a4292bd874ede9de, `r_type_tape_sprites_loading.nex` 16e4645ef701f4678d4de7d4fb915cac, `r_type_tape_start.z80` e9642d1a06747f8398481b0b2dfffc1c; verified 2026-12-02
-- Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03 (machine-played)
+- Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03
 - Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-02
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` ba99b0cb1058987d0ab4549eac9ce46e; verified 2026-12-01 (machine-played)
 - Monty on the Run (monty_on_the_run): `monty_on_the_run.nex` 86c30493dbd683b5076dfa43098180bb, `monty_on_the_run_sprites.nex` bce409a337fd87c156ea6be355f97e0f; verified 2026-12-03
@@ -148,7 +148,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Batman (batman): `Batman.nex` 0d606cdd8fddf6d61e7bc5add1c6d0cf, `Batman_loading.nex` b09d9c7fa45c4a25df8102c73dbbc780, `Batman_enhanced.nex` 3608b680e7dd95453e2734b2b3337377, `Batman_enhanced_loading.nex` 3382e888d7047f2d31927cdf80e69256; verified 2026-11-29
 - Comando Tracer (comando_tracer): `Comando Tracer (1989)(Dinamic Software)(es).nex` ef30f4332766ee0f515b8cf6ad171587, `Comando Tracer (1989)(Dinamic Software)(es)_sprites.nex` a70ebf33d22b2f2d7708c130a0cea65b, `Comando Tracer (1989)(Dinamic Software)(es)_sprites_loading.nex` 6b8d30a7c56e602c18098876e97b9a6a; verified 2026-11-29
 - Cyberun (cyberun): `cyberun_trainer_baseline.nex` a96f34ce8f491dee4f27e9e12cf721f5; verified never (no automated rebuild yet)
-- Darkman (darkman): `darkman_memory_loader.nex` d17768d88cd5f9cd42d7c1cce8f0746a, `darkman_sprites.nex` cce7b152dd3aeaabef9ec0ebc326ad5e; verified 2026-12-02 (machine-played)
+- Darkman (darkman): `darkman_memory_loader.nex` d17768d88cd5f9cd42d7c1cce8f0746a, `darkman_sprites.nex` cce7b152dd3aeaabef9ec0ebc326ad5e; verified 2026-12-02
 - Double Dragon (double_dragon): `double_dragon_start.nex` 34cba67385395864db8818e020f18d97, `double_dragon_start_sprites.nex` db4bc831a4bf171efbf59ba1801775f7; verified 2026-11-28
 - Fairlight (fairlight): `fairlight.nex` 53c1d2e831f9901cc057941cce989909, `fairlight_colour.nex` 07b0a4ad792807e4cbec606e7de2d41b; verified 2026-12-02
 - Firelord (firelord): `Firelord trainer diagnostic.nxc` e285cd0ca4a1e96fee069fc33af507ca, `Firelord actor diagnostic.nxc` f52a84f82b4e2a8b5620484050a9ce7f, `firelord-actors.nex` f5ee0065c8a4d7f0337977a57f64e45b; verified never (no automated rebuild yet)
