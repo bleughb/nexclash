@@ -16,7 +16,8 @@
    {
     "name": "dizzy5_auto.rzx",
     "md5": "9768b55b1f115db9b5989ac7f12090ec",
-    "path": "spellbound_dizzy/Dizzy_V_auto.rzx"
+    "path": "spellbound_dizzy/Dizzy_V_auto.rzx",
+    "played_by": "machine"
    }
   ]
  },
@@ -254,7 +255,8 @@
     {
      "name": "dizzy5_auto.rzx",
      "md5": "9768b55b1f115db9b5989ac7f12090ec",
-     "path": "spellbound_dizzy/Dizzy_V_auto.rzx"
+     "path": "spellbound_dizzy/Dizzy_V_auto.rzx",
+     "played_by": "machine"
     }
    ],
    "outputs": {
@@ -301,7 +303,8 @@
     {
      "name": "dizzy5_auto.rzx",
      "md5": "9768b55b1f115db9b5989ac7f12090ec",
-     "path": "spellbound_dizzy/Dizzy_V_auto.rzx"
+     "path": "spellbound_dizzy/Dizzy_V_auto.rzx",
+     "played_by": "machine"
     },
     {
      "name": "colour-source.256",

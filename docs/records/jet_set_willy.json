@@ -20,7 +20,7 @@
     "played_by": "machine",
     "machine_run": {
      "tool": "nexclash.py record --script",
-     "pokes": [
+     "cheats": [
       "the game's own WRITETYPER cheat"
      ]
     }

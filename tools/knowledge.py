@@ -1087,8 +1087,13 @@ def main(argv):
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)
         from nexclash import records as R           # recording grade (records.grade): who played the verified recordings
-        print('records by grade: %s; deferred to a person %d' % (', '.join('%s %d' % (g, n) for g, n in (
-            (g, sum(R.grade(r) == g for r in recs)) for g in reversed(R.GRADES)) if n), sum(bool(r.get('defer')) for r in recs)))
+        mach = [r for r in recs if R.row_grade(r) == 'machine']   # the grade each record's STATUS line shows
+
+        def runs(r, key):                           # a machine-played record whose replayed runs state pokes / cheats
+            return any((i.get('machine_run') or {}).get(key) for i in R.replayed(r, R.row_variant(r)))
+        print('records by grade: %s; of machine: %d with pokes, %d with cheats; deferred to a person %d' % (
+            ', '.join('%s %d' % (g, sum(R.row_grade(r) == g for r in recs)) for g in reversed(R.GRADES)),
+            sum(runs(r, 'pokes') for r in mach), sum(runs(r, 'cheats') for r in mach), sum(bool(r.get('defer')) for r in recs)))
         cr = cost_rows()
         print('cost data: %d stages of %d games (docs/kb/cost/; tools/stage_close.py writes them)%s' % (
             len(cr), len({x['game'] for x in cr}), '' if cr else ': none yet'))

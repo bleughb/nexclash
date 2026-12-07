@@ -49,7 +49,8 @@
     "name": "levels.rzx",
     "md5": "dd7c9e3e8cce92d03396bb1008f4b6b4",
     "path": "jillys_farm/levels.rzx",
-    "role": "Levels 3 to 30 reached by the game's own level codes, 18,150 frames. Also the 'wipe not done' broken build's recording, to frame 2,500 (it needs a level change)."
+    "role": "Levels 3 to 30 reached by the game's own level codes, 18,150 frames. Also the 'wipe not done' broken build's recording, to frame 2,500 (it needs a level change).",
+    "played_by": "unconfirmed"
    },
    {
     "name": "editor.rzx",
@@ -62,7 +63,8 @@
     "name": "editor2.rzx",
     "md5": "694c4de9313371bc46b99a85aa266a13",
     "path": "jillys_farm/editor2.rzx",
-    "role": "The level editor, a second run, 7,027 frames."
+    "role": "The level editor, a second run, 7,027 frames.",
+    "played_by": "unconfirmed"
    }
   ]
  },

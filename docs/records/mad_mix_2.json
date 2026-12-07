@@ -30,7 +30,8 @@
     "name": "a2.rzx",
     "md5": "ac54b017f88493b810156b31dcdd0a1f",
     "path": "mad_mix_2/a2.rzx",
-    "role": "Long play: deaths, game over, restart, 20,009 frames; the handler cases and the broken builds run on its start."
+    "role": "Long play: deaths, game over, restart, 20,009 frames; the handler cases and the broken builds run on its start.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "a1.rzx",
@@ -43,13 +44,15 @@
     "name": "fx1.rzx",
     "md5": "900625afa8063d78dbe2899b4a412ea0",
     "path": "mad_mix_2/fx1.rzx",
-    "role": "A test copy through all 9 stages, banks 3 and 4 paged, 14,028 frames."
+    "role": "A test copy through all 9 stages, banks 3 and 4 paged, 14,028 frames.",
+    "played_by": "unconfirmed"
    },
    {
     "name": "stg.rzx",
     "md5": "5313b06c286b8f115e7e871f77d73dcf",
     "path": "mad_mix_2/stg.rzx",
-    "role": "The test copy that ends each stage at its first pill, 30,007 frames."
+    "role": "The test copy that ends each stage at its first pill, 30,007 frames.",
+    "played_by": "unconfirmed"
    }
   ]
  },

@@ -20,7 +20,7 @@
     "played_by": "machine",
     "machine_run": {
      "tool": "nexclash.py record --script",
-     "pokes": [
+     "cheats": [
       "the game's own cheat 6031769"
      ]
     }
@@ -50,7 +50,7 @@
     "played_by": "machine",
     "machine_run": {
      "tool": "nexclash.py record --script",
-     "pokes": [
+     "cheats": [
       "cheat"
      ]
     }
