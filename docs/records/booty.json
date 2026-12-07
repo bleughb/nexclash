@@ -36,13 +36,20 @@
     "name": "a1.rzx",
     "md5": "78afb53af394c607ce855ce291227f7f",
     "path": "booty/a1.rzx",
-    "role": "The release from its title: scripted play. Replayed to frame 6,000 (STOPS), as in the review run."
+    "role": "The release from its title: scripted play. Replayed to frame 6,000 (STOPS), as in the review run.",
+    "played_by": "machine"
    },
    {
     "name": "rooms.rzx",
     "md5": "cef0d72dfb456e41b47aeb95966a601d",
     "path": "booty/rooms.rzx",
-    "role": "A segment a room (21): at the main loop a test-only CALL EE84 enters the room, then random play; coverage, not clean play. First for the broken builds; its states and die's give the ABI cases."
+    "role": "A segment a room (21): at the main loop a test-only CALL EE84 enters the room, then random play; coverage, not clean play. First for the broken builds; its states and die's give the ABI cases.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "a test-only CALL EE84 enters the room"
+     ]
+    }
    },
    {
     "name": "over.rzx",

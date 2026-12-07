@@ -18,25 +18,43 @@
     "name": "fk_s1.rzx",
     "md5": "25f65d59dbc2da108f436471ae8a4651",
     "path": "finders_keepers/fk_s1.rzx",
-    "role": "machine-played, exploring, seed 1"
+    "role": "machine-played, exploring, seed 1",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 1
+    }
    },
    {
     "name": "fk_s2.rzx",
     "md5": "eee69339117239f63d25eed54cdc8b31",
     "path": "finders_keepers/fk_s2.rzx",
-    "role": "machine-played, exploring, seed 2"
+    "role": "machine-played, exploring, seed 2",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 2
+    }
    },
    {
     "name": "fk_s3.rzx",
     "md5": "221cac9f20119f7f401b8fee6e911599",
     "path": "finders_keepers/fk_s3.rzx",
-    "role": "machine-played, exploring, seed 3"
+    "role": "machine-played, exploring, seed 3",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 3
+    }
    },
    {
     "name": "fk_rooms.rzx",
     "md5": "77b308d34cd1027d4f95f825abd3caba",
     "path": "finders_keepers/fk_rooms.rzx",
-    "role": "rooms 0-22, 600 frames each, room poked in the RZX snapshots only"
+    "role": "rooms 0-22, 600 frames each, room poked in the RZX snapshots only",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "room poked in the RZX snapshots"
+     ]
+    }
    },
    {
     "name": "finders_keepers.pok",

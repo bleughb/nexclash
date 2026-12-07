@@ -16,22 +16,49 @@
    {
     "name": "gb_nocheat.rzx",
     "md5": "611ba6de6e0153c602c902b6364e4939",
-    "path": "green_beret/gb_nocheat.rzx"
+    "path": "green_beret/gb_nocheat.rzx",
+    "played_by": "machine"
    },
    {
     "name": "gb_cheat.rzx",
     "md5": "0bcc05b3d80db4bceadc34612b213f59",
-    "path": "green_beret/gb_cheat.rzx"
+    "path": "green_beret/gb_cheat.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "immunity"
+     ]
+    }
    },
    {
     "name": "gb_weap.rzx",
     "md5": "1c17398d4693cd650925a084aa085215",
-    "path": "green_beret/gb_weap.rzx"
+    "path": "green_beret/gb_weap.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "immunity",
+      "weapon",
+      "ammo"
+     ]
+    }
    },
    {
     "name": "gb_stage4.rzx",
     "md5": "215f89d38964f24b0d34881ad1b6469d",
-    "path": "green_beret/gb_stage4.rzx"
+    "path": "green_beret/gb_stage4.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "immunity",
+      "weapon",
+      "ammo",
+      "stage poke 3"
+     ]
+    }
    },
    {
     "name": "green_beret-loading.scr",

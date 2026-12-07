@@ -36,7 +36,8 @@
     "name": "bubble_2p_gameover.rzx",
     "md5": "ee84ddce7f539b7b09ab201962774dc3",
     "path": "bubble_bobble/bubble_2p_gameover.rzx",
-    "role": "128K, 3,903 frames from bubble_bobble.z80 (OverSpec, seeded random play, 2026-11-30): a two-player game (Bob, struct 0xFD8A) to game over and back to the title"
+    "role": "128K, 3,903 frames from bubble_bobble.z80 (OverSpec, seeded random play, 2026-11-30): a two-player game (Bob, struct 0xFD8A) to game over and back to the title",
+    "played_by": "machine"
    },
    {
     "name": "Bubble_Bobble_PAINTING_SPRITES_layout.json",

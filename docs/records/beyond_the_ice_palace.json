@@ -16,18 +16,27 @@
    {
     "name": "intake.rzx",
     "md5": "13acb231b6461b7b1e45f111a631e4af",
-    "path": "beyond_the_ice_palace/intake.rzx"
+    "path": "beyond_the_ice_palace/intake.rzx",
+    "played_by": "machine"
    },
    {
     "name": "explore.rzx",
     "md5": "cfeb20c2020750571f452ca27c72c4f3",
-    "path": "beyond_the_ice_palace/explore.rzx"
+    "path": "beyond_the_ice_palace/explore.rzx",
+    "played_by": "machine"
    },
    {
     "name": "death.rzx",
     "md5": "5384195b422d93678a7452119585efd3",
     "path": "beyond_the_ice_palace/death.rzx",
-    "note": "a one-life fixture: explore's state at frame 9,999 with 0x7AC0 = 1 (lives) and 0x7AD1 bit 5 cleared (start invulnerability), to reach death, game over and attract"
+    "note": "a one-life fixture: explore's state at frame 9,999 with 0x7AC0 = 1 (lives) and 0x7AD1 bit 5 cleared (start invulnerability), to reach death, game over and attract",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "0x7AC0 = 1 (lives)",
+      "0x7AD1 bit 5 cleared (start invulnerability)"
+     ]
+    }
    },
    {
     "name": "beyond_the_ice_palace.scr",

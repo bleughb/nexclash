@@ -18,19 +18,27 @@
     "name": "s1.rzx",
     "md5": "4a09a43c5417063f204a9fd74c2a7f25",
     "path": "flying_shark/s1.rzx",
-    "role": "Clean scripted Kempston play from the loading screen, 3,000 frames. The broken builds and the ABI cases use its first 1,300 frames."
+    "role": "Clean scripted Kempston play from the loading screen, 3,000 frames. The broken builds and the ABI cases use its first 1,300 frames.",
+    "played_by": "machine"
    },
    {
     "name": "full1.rzx",
     "md5": "14d881f9e88e7ffc730b0267008fb71c",
     "path": "flying_shark/full1.rzx",
-    "role": "Clean scripted Kempston play: title, play, deaths, game over, name entry and a new game, 9,019 frames."
+    "role": "Clean scripted Kempston play: title, play, deaths, game over, name entry and a new game, 9,019 frames.",
+    "played_by": "machine"
    },
    {
     "name": "deep1.rzx",
     "md5": "de807e87a8ebac5b2fb29163894b4b98",
     "path": "flying_shark/deep1.rzx",
-    "role": "A test fixture with an infinite lives poke, scripted Kempston play into later scenery, 24,026 frames; coverage, not clean play. Not in the verify list: it starts mid-game (PC FDFD, after the unpack), not from the snapshot, so the ROM path check's tail and printer buffer model, which assumes the build's own start, does not fit it (the game's own data sits at the tail's address there). Replayed whole with auto --rzx on this tree: IDENTICAL, every ROM byte as recorded."
+    "role": "A test fixture with an infinite lives poke, scripted Kempston play into later scenery, 24,026 frames; coverage, not clean play. Not in the verify list: it starts mid-game (PC FDFD, after the unpack), not from the snapshot, so the ROM path check's tail and printer buffer model, which assumes the build's own start, does not fit it (the game's own data sits at the tail's address there). Replayed whole with auto --rzx on this tree: IDENTICAL, every ROM byte as recorded.",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "an infinite lives poke"
+     ]
+    }
    }
   ]
  },

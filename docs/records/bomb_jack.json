@@ -16,82 +16,188 @@
    {
     "name": "bj_play.rzx",
     "md5": "94292dd440ba9177d6447bd0e5f00d4e",
-    "path": "bomb_jack/bj_play.rzx"
+    "path": "bomb_jack/bj_play.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script"
+    }
    },
    {
     "name": "bj_random.rzx",
     "md5": "c56ac01ea55a393b3fbc9d621cb10d95",
-    "path": "bomb_jack/bj_random.rzx"
+    "path": "bomb_jack/bj_random.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script"
+    }
    },
    {
     "name": "bj_pow1.rzx",
     "md5": "d381e9ced9ec5e3c6138528380f8c186",
-    "path": "bomb_jack/bj_pow1.rzx"
+    "path": "bomb_jack/bj_pow1.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_pow3.rzx",
     "md5": "bfe11851d69f027b5c6b84bca7fa68db",
-    "path": "bomb_jack/bj_pow3.rzx"
+    "path": "bomb_jack/bj_pow3.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl01.rzx",
     "md5": "1c70aabb91c95d9de95400edd0809188",
-    "path": "bomb_jack/bj_lvl01.rzx"
+    "path": "bomb_jack/bj_lvl01.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl02.rzx",
     "md5": "e9a3137cb70a52e38668516512c042b9",
-    "path": "bomb_jack/bj_lvl02.rzx"
+    "path": "bomb_jack/bj_lvl02.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl03.rzx",
     "md5": "b14a78389e3b5c8b3b6a651f0114c2d2",
-    "path": "bomb_jack/bj_lvl03.rzx"
+    "path": "bomb_jack/bj_lvl03.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl04.rzx",
     "md5": "68586f24df7b911757be5e61f3a36e10",
-    "path": "bomb_jack/bj_lvl04.rzx"
+    "path": "bomb_jack/bj_lvl04.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl05.rzx",
     "md5": "c8259202a1add6a124e2e4c3d9ca7cd5",
-    "path": "bomb_jack/bj_lvl05.rzx"
+    "path": "bomb_jack/bj_lvl05.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl06.rzx",
     "md5": "2ca323412665abe86600b9609ec5d0c5",
-    "path": "bomb_jack/bj_lvl06.rzx"
+    "path": "bomb_jack/bj_lvl06.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl07.rzx",
     "md5": "058fce0c65fd577c6a6c991b5d3462ef",
-    "path": "bomb_jack/bj_lvl07.rzx"
+    "path": "bomb_jack/bj_lvl07.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl08.rzx",
     "md5": "40f3e7b2908ec705a6ad21cd0a0f9621",
-    "path": "bomb_jack/bj_lvl08.rzx"
+    "path": "bomb_jack/bj_lvl08.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl09.rzx",
     "md5": "1b2ef227b4aec0be107502b1192bc3a4",
-    "path": "bomb_jack/bj_lvl09.rzx"
+    "path": "bomb_jack/bj_lvl09.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl10.rzx",
     "md5": "726792a8b9bd8f8d3a28130ee0bbc935",
-    "path": "bomb_jack/bj_lvl10.rzx"
+    "path": "bomb_jack/bj_lvl10.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl11.rzx",
     "md5": "88d63efc01671d1245e979ae6386fea2",
-    "path": "bomb_jack/bj_lvl11.rzx"
+    "path": "bomb_jack/bj_lvl11.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    },
    {
     "name": "bj_lvl12.rzx",
     "md5": "b52ada8629070d827983a1e9002d16b4",
-    "path": "bomb_jack/bj_lvl12.rzx"
+    "path": "bomb_jack/bj_lvl12.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "nexclash.py record --script",
+     "pokes": [
+      "cheat snapshot embedded in the RZX: data pokes only (layout and background counters, lives 9, one bomb left)"
+     ]
+    }
    }
   ]
  },
