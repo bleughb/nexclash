@@ -966,6 +966,12 @@ def tools_check(src):
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
         'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
     bad = list(bad) + rb
+    from nexclash import survey as _survey
+    hb = _survey.selfcheck()
+    print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
+          '"not supported" result in survey.md / survey.json, no traceback%s' % (
+              'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
+    bad = list(bad) + hb
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
