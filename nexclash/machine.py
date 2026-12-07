@@ -175,12 +175,23 @@ _SL_ISR = ('F5 C5 E5 210090 CB46 F5 C1 79 320290 34 7E E607 F610 01FD7F ED79 E60
            ' E1 C1 F1 FB ED4D')
 
 
-def _sl_snapshot(d, mach, code):
-    """A made-up snapshot: code at 0x8000 (+ the handler and its table for the loop program), SP 0x7F00, interrupts
-    off (the program sets them up). 128K: bank 2 at 0x8000, 7FFD = 10h."""
+# replay_selfcheck's made-up program: the set-up and loop above, then after LD R,A a delay of (9004) turns of DEC BC
+# ... JR NZ (26 T), a jump into a slide of 32 NOPs at 32 - (counter & 31), JR to the HALT. The delay is set per machine
+# so the frame's end sweeps across the slide, the JR and the HALT: frames that end halted, frames the interrupt cuts
+# in the slide and frames that end on the instruction just before an unexecuted HALT.
+_RP_MAIN = ('ED5F ED4F F3 ED5E 3EBE ED47 FB 76 2100C0 34 ED5F ED4F ED4B0490 0B 78 B1 20FB 3A0090 E61F 6F 2600 112B80 19 E9'
+            + ' 00' * 32 + ' 18BF')
+_RP_DELAY = {'48K': 2670, '128K': 2709}
+
+
+def _sl_snapshot(d, mach, code, delay=None):
+    """A made-up snapshot: code at 0x8000 (+ the handler and its table for the loop programs; delay at 0x9004), SP
+    0x7F00, interrupts off (the program sets them up). 128K: bank 2 at 0x8000, 7FFD = 10h."""
     img = bytearray(0xC000)                             # 0x4000-0xFFFF
     img[0x4000:0x4000 + len(code)] = code
-    if code == bytes.fromhex(_SL_MAIN):
+    if delay is not None:
+        img[0x9004 - 0x4000:0x9006 - 0x4000] = delay.to_bytes(2, 'little')
+    if code in (bytes.fromhex(_SL_MAIN), bytes.fromhex(_RP_MAIN)):
         isr = bytes.fromhex(_SL_ISR)
         img[0xBDBD - 0x4000:0xBDBD - 0x4000 + len(isr)] = isr
         img[0xBE00 - 0x4000:0xBF01 - 0x4000] = b'\xBD' * 257
@@ -271,6 +282,64 @@ def saveload_selfcheck(frames=40, spoil=None):
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad
+
+
+def replay_selfcheck(frames=64, spoil=None):
+    """The recording Machine writes replays in SkoolKit's rzxplay (nexclash.rzx) frame for frame (selftest --tools;
+    made-up program _RP_MAIN, no game files), 48K and 128K: after every frame k the replay stopped at k (interrupt
+    accepted) has the machine's 30 registers and memory, and uses up exactly that frame's fetches and port reads. The
+    run must include frames that end halted, frames the interrupt cuts mid-code, and a frame that ends on the
+    instruction just before an unexecuted HALT (rzxplay tests the LAST instruction run for HALT; a 128K game's
+    recording desynced there). spoil(machine) on the new machine is the negative control. -> failures"""
+    import shutil
+    from skoolkit import SkoolKitError
+    from . import rzx
+    bad, t = [], tempfile.mkdtemp(prefix='nexclash_rp_')
+    try:
+        for mach in ('48K', '128K'):
+            m = Machine(_sl_snapshot(t, mach, bytes.fromhex(_RP_MAIN), _RP_DELAY[mach]))
+            if spoil:
+                spoil(m)
+            z80 = m.z80_bytes()
+            ends, run = {'halted': 0, 'cut': 0, 'before HALT': 0}, m._exact
+
+            def exact():
+                f, pc = run()
+                regs, mem = m.sim.registers, m.sim.memory
+                if regs[IFF]:
+                    nxt = mem[regs[PC]] == 0x76
+                    ends['before HALT' if nxt and mem[pc] != 0x76 else 'halted' if nxt else 'cut'] += 1
+                return f, pc
+            m._exact = exact
+            rec, sig = [], []
+            for _ in range(frames):
+                f = m.frame()
+                rec.append((f[0], list(f[1])))
+                sig.append(_rp_sig(m.sim))
+            p = os.path.join(t, '%s.rzx' % mach)
+            rzx.write_rzx(p, [(z80, rec)])
+            for k in range(1, frames + 1):
+                try:
+                    ctx, _ = rzx._replay(p, stop=k)
+                except SkoolKitError as e:
+                    bad.append('%s: the recording desyncs in the replay at frame %d (%s)' % (mach, k, e))
+                    break
+                if ctx.frame_count != k or _rp_sig(ctx.simulator) != sig[k - 1]:
+                    bad.append('%s: after frame %d the replay is not the machine (registers or memory)' % (mach, k))
+                    break
+            if min(ends.values()) < 1 or m.exact_frames < frames // 2:
+                bad.append('%s: the program did not run as made (frame ends %s, %d frames re-run exactly)'
+                           % (mach, ends, m.exact_frames))
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    return bad
+
+
+def _rp_sig(sim):
+    mem = sim.memory
+    if hasattr(mem, 'banks'):
+        return tuple(sim.registers[:30]), tuple(bytes(b) for b in mem.banks), mem.o7ffd
+    return tuple(sim.registers[:30]), bytes(mem[0x4000:0x10000])
 
 
 def _tmp_z80(d, data):
@@ -422,15 +491,16 @@ class Machine:
 
     def _exact(self):
         regs = self.sim.registers
-        left = [0, 0]
+        left = [0, regs[PC]]            # pc: the LAST instruction run, as rzxplay's exec_frame returns it (its HALT test)
 
         class _Stop(Exception):
             pass
 
         def tr(fc, pc):
             if regs[T] >= self.frame_t:
-                left[0], left[1] = fc, pc
+                left[0] = fc
                 raise _Stop()
+            left[1] = pc
         try:
             _sk.exec_frame(self.sim, 65535, None, tr)
         except _Stop:
