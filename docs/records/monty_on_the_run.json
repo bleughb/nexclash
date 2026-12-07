@@ -113,25 +113,26 @@
   "deps": {
    "asm/monty_on_the_run_hooks.asm": "7fac6b4cdf7b35be",
    "docs/profiles/monty_on_the_run.json": "5c20a41ff87b9c68",
-   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash.py": "cf25c77604e94bf1",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "2e0e68662adc2973",
-   "nexclash/monty_on_the_run.py": "90ba53999fe58973",
-   "nexclash/nextboot.py": "374781246571a84f",
-   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "222c5c6b9db4e66a",
+   "nexclash/monty_on_the_run.py": "f20ca64c06a06db7",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "skoolkit": "10.2",
    "recipe": "560c1af43a7126d5",
+   "proof": "5e0345e29f41c417",
    "rom": "sinclair"
   },
-  "date": "2026-12-03"
+  "date": "2026-12-07"
  },
  "verified": {
   "deps": {
