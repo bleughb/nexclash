@@ -1,6 +1,6 @@
 """Stage 0 (PLAYBOOK): one command that does the mechanical part of a new game before any design work.
 
-    python -m nexclash.survey GAME.z80 [--rzx R ...] [--stop N] [--frames N --keys K] [--full] [-o DIR]
+    python -m nexclash.survey GAME.z80 [--rzx R ...] [--stop N] [--frames N --keys K] [--full] [--no-plain] [--no-preview] [-o DIR]
 
 Known engines return survey.md/json with recognition only; --full opts into all steps below.
 Writes DIR (default <game>_survey/ next to the snapshot): survey.md (one page: read it first),
@@ -12,6 +12,8 @@ survey.json (the raw numbers), preview.png (what each plot routine draws, per ca
   3. ONE pass over the recording(s) with three trackers: memory access + screen writers (`scan`),
      the interrupt handler (`isr`), and the plot routines (below),
   4. a preview pass for the top plot routines (`preview --plot`).
+--no-plain / --no-preview (mass runs) skip step 2 and its replay / step 4; the default runs everything. Runs under
+CPython or PyPy; with no imaging library the preview is skipped with a line saying so.
 Plot routines: every screen write is put on the innermost CALL (or interrupt) that is running - a
 shadow call stack, so a game that drops return addresses or uses SP as a data pointer can blur it.
 Per routine: screen bytes written, calls, callers seen, T-states per call (interrupts included),
@@ -133,10 +135,17 @@ class Multi:
     """Fan the simrun hooks out to several trackers (one pass instead of one per command)."""
 
     def __init__(self, *ts):
-        for name in ('on_sim', 'before', 'after', 'on_read', 'on_write', 'on_interrupt', 'on_frame'):
+        # Fixed-arity fan-out: a generated function that calls each tracker directly (no *args tuple and no list per call;
+        # these run for every instruction and memory access). Same calls, same order, results unused.
+        arity = {'on_sim': 1, 'before': 1, 'after': 2, 'on_read': 3, 'on_write': 4, 'on_interrupt': 2, 'on_frame': 1}
+        for name, k in arity.items():
             fs = [getattr(t, name) for t in ts if hasattr(t, name)]
             if fs:
-                setattr(self, name, (lambda fs: lambda *x: [f(*x) for f in fs])(fs))
+                args = ','.join('a%d' % i for i in range(k))
+                src = 'def f(%s):' % args + chr(10) + ''.join('    f%d(%s)' % (j, args) + chr(10) for j in range(len(fs)))
+                ns = {'f%d' % j: f for j, f in enumerate(fs)}
+                exec(src, ns)
+                setattr(self, name, ns['f'])
 
 
 def _code_ran_near(flags, addr, is128):
@@ -362,6 +371,31 @@ def refusal(name, out, inputs, mode, message, log):
     return text, js
 
 
+def fanout_check():
+    """Self-test: Multi calls every tracker's hook with the same arguments, in tracker order -> [problems]."""
+    log, bad = [], []
+
+    class T:
+        def __init__(self, n, hooks):
+            for h in hooks:
+                setattr(self, h, lambda *a, _h=h: log.append((n, _h, a)))
+    m = Multi(T(1, ('on_sim', 'before', 'after', 'on_read', 'on_write', 'on_interrupt', 'on_frame')),
+              T(2, ('before', 'on_read', 'on_frame')))
+    m.on_sim('s')
+    m.before(1)
+    m.after(2, 3)
+    m.on_read(4, 5, 6)
+    m.on_write(7, 8, 9, 10)
+    m.on_interrupt(11, 12)
+    m.on_frame(13)
+    want = [(1, 'on_sim', ('s',)), (1, 'before', (1,)), (2, 'before', (1,)), (1, 'after', (2, 3)), (1, 'on_read', (4, 5, 6)),
+            (2, 'on_read', (4, 5, 6)), (1, 'on_write', (7, 8, 9, 10)), (1, 'on_interrupt', (11, 12)), (1, 'on_frame', (13,)),
+            (2, 'on_frame', (13,))]
+    if log != want:
+        bad.append('Multi fan-out: %s' % log[:3])
+    return bad
+
+
 def selfcheck():
     """Made-up Z80 headers: an unmodelled machine (Pentagon, +3) or a cut-short snapshot is a one-line refusal, a
     48K / 128K snapshot is read as before. -> failures."""
@@ -405,17 +439,47 @@ def _idle_frames(blocks, stop):
     return n
 
 
-def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False):
+def find_engine(s):
+    """engines.find(s, no args). A few engine modules import numpy or PIL at load, only for their builds: where one is not
+    installed (PyPy), detection retries with a placeholder that raises on any use, so the detector still reads the
+    snapshot and the survey reports the same engine. The placeholders are removed again."""
+    import types
+    from .engines import find
+    args = argparse.Namespace(engine=None)
+    try:
+        return find(s, args)
+    except ImportError:
+        pass
+
+    class Missing(types.ModuleType):
+        def __getattr__(self, n):                           # attributes read while the module loads: more placeholders
+            if n.startswith('__'):
+                raise AttributeError(n)
+            return Missing('%s.%s' % (self.__name__, n))
+
+        def __call__(self, *a, **k):
+            raise ImportError('%s is not installed: needed only to build, not to survey' % self.__name__)
+    added = [n for n in ('numpy', 'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageFont') if n not in sys.modules]
+    try:
+        for n in added:
+            sys.modules[n] = Missing(n)
+        return find(s, args)
+    finally:
+        for n in added:
+            sys.modules.pop(n, None)
+
+
+def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
+           plain=True, preview=True):
     from skoolkit.snapshot import Snapshot, SnapshotError
     from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred
     from .simrun import run
     from .identify import identify
-    from .engines import find
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
     inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 4,
-              'args': [stop, frames, keys, top, bool(full)]}
+              'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
         try:
@@ -447,7 +511,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('```\n' + snapinfo.report(z80) + '\n```')
 
     # engine
-    eng = find(s, argparse.Namespace(engine=None))
+    eng = find_engine(s)
     prof = identify(s.memory[0:65536]) if not is128 else {'engine': None}
     js['engine'] = eng.__name__.split('.')[-1] if eng else prof.get('engine')
     say('## Engine')
@@ -503,9 +567,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
 
     # plain conversion + boot
     log('survey: plain conversion ...')
-    plain = os.path.join(out, name + '.nex')
+    plain_nex = os.path.join(out, name + '.nex')
     an, note = None, ''
-    if rz:              # 128K too: below 0xC000 (where a tail must end) banks 5 and 2 never move, so 'rd'/'wr' are exact there
+    if rz and plain:    # 128K too: below 0xC000 (where a tail must end) banks 5 and 2 never move, so 'rd'/'wr' are exact there
         from .analyse import analyse, merge_scans
         ans = [analyse(None, r, s.sp, stop=stop) for r in rz]
         an = dict(ans[0])
@@ -522,25 +586,27 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         return cap['c']
     zt.convert = conv
     try:
-        where = B.plain(z80, plain, an, log=lambda *x: None)
+        where = B.plain(z80, plain_nex, an, log=lambda *x: None) if plain else 'skipped (--no-plain)'
     except ValueError as e:
         where = 'FAILED: %s%s' % (e, tail_hint(e, is128))
     finally:
         zt.convert = orig
     boot = 'not run'
-    if is128:
+    if not plain:
+        boot = 'not run (--no-plain)'
+    elif is128:
         boot = "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
     elif 'c' in cap:
         c = cap['c']
         try:
-            bad = nextboot.check(plain, z80, None, (c[1], c[1] + len(c[2])))
+            bad = nextboot.check(plain_nex, z80, None, (c[1], c[1] + len(c[2])))
             boot = 'OK (registers, RAM, ROM view, paging)' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]
         except Exception as e:                              # noqa: BLE001 - report, do not hide
             boot = 'boot simulation error: %s' % e
-    js['plain'] = {'file': os.path.basename(plain), 'tail': where, 'boot': boot}
+    js['plain'] = {'file': os.path.basename(plain_nex), 'tail': where, 'boot': boot}
     say('## Plain conversion')
     say('- %s: %s%s; simulated boot: %s. The user tests it on the Next with the stage-1 question.'
-        % (os.path.basename(plain), where, note, boot))
+        % (os.path.basename(plain_nex), where, note, boot))
     say('')
 
     # the combined pass
@@ -646,7 +712,13 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
 
     # preview
     plots = [r for r in rank[:top] if isinstance(r, int) and r >= 0x4000][:6]
-    if n >= 8:
+    import importlib.util
+    if n >= 8 and (not preview or importlib.util.find_spec('PIL') is None):
+        why = 'skipped (--no-preview)' if not preview else 'skipped: imaging library not available'
+        log('survey: preview ' + why)
+        say('## Preview %s' % why)
+        say('')
+    elif n >= 8:
         log('survey: preview pass ...')
         step = max(1, n // 8)
         at = list(range(step, n + 1, step))[:8]
@@ -680,11 +752,14 @@ def main(argv=None):
     ap.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N"')
     ap.add_argument('--fresh', action='store_true', help='run again even when survey.json has the same inputs')
     ap.add_argument('--full', action='store_true', help='analyse even a recognised game (default: recognition only)')
+    ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion and its replay (about 10%% of the time; '
+                    'no .nex, no tail proof, no boot check)')
+    ap.add_argument('--no-preview', action='store_true', help='mass runs: skip the preview replay and preview.png (about 9%% of the time)')
     ap.add_argument('--top', type=int, default=6, help='plot routines to report (default 6)')
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
     a = ap.parse_args(argv)
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
-                      fresh=a.fresh)
+                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview)
     print(text)
     return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot') else 0
 
