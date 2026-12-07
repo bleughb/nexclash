@@ -2,9 +2,10 @@
 
 Read this for: a maintainer's game session at stage 3 or 5 (PR, specnext files), merging a
 contribution, a release, lesson consolidation. An add-a-game session by a contributor never needs it.
-(Moved out of CLAUDE.md 2026-10-26, unchanged in substance, so every session does not load it.)
+(From CLAUDE.md, 2026-10-26.)
 
 ## Repos and setup
+- SkoolKit 10.2 only (requirements.txt): a stamp names it.
 - Clone bleughb/nexclash and bleughb/specnext side by side; a cloud session attaches both with push
   access first (LEARNINGS 2.6). specnext is large: a sparse checkout of `reference/<game>` is enough
   for one game.
