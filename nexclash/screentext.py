@@ -18,9 +18,9 @@ prompts(lines, inputs) -> Prompts: start candidates in the order to try (control
 PromptRecorder / record(), `python -m nexclash.screentext GAME.z80 -o OUT.rzx` (the options of `nexclash.py record`;
   kept out of nexclash.py so no build's dependencies change): the recorder with both: each start round tries what
   the screen says first and falls back to the fixed start keys; input learning tests the hinted keys first. A
-  screen without text leaves each round exactly as recorder.Recorder runs it (same seed, same recording); on
-  text no rule matches, ENTER, SPACE, 1 are tried in that order, then the fallback round breaks ties between
-  equally good keys in BLIND_ORDER.
+  screen without text leaves each round exactly as recorder.Recorder runs it (same seed, same recording); after
+  text no rule matches, the fallback round breaks ties between equally good keys in BLIND_ORDER, and when no
+  fixed start key starts anything ENTER, SPACE, 1 are tried in that order, held 5 then 25 frames.
 selfcheck(): made-up fonts and screens (no game or ROM bytes), for selftest.py --tools."""
 import re
 from .recorder import Recorder, START_CANDIDATES, parse_script
@@ -283,8 +283,8 @@ BASIC = re.compile(r'^[0-9A-R] [A-Z][A-Z ]* , \d+ : \d+$|^(PROGRAM|BYTES) : ')
 # the fixed start keys in the order they started games most often when no text rule applied (measured on recorded
 # screens): only a tie-break in the prompt-aware recorders' fallback round after a screen was read with no rule
 BLIND_ORDER = ('ENTER', 'SPACE', '1', '5', '2', '3', '4', '0', 'K:FIRE', 'S', 'P', 'N', 'Y', 'J', 'K')
-# keys tried in order, first that does something taken, on a read screen no rule gave a key for (ENTER first: also
-# the key a BASIC report or listing takes); then the fallback round with ties in BLIND_ORDER
+# on a read screen no rule gave a key for, when the fallback round started nothing: these keys in order, held 5 then
+# 25 frames, the first that does something taken (ENTER first: also the key a BASIC report or listing takes)
 FALLBACK = BLIND_ORDER[:3]
 KEYSLOT_PUNCT = '.-:=)]>'
 
@@ -607,14 +607,15 @@ class PromptRecorder(Recorder):
         scr = self._attrs(0x4000, 0x5B00)
         return len(c - idle[0]), sum(1 for x, y in zip(scr, idle[1]) if x != y)
 
-    def _try_text(self, base, reading, wait, tried):
+    def _try_text(self, base, reading, wait, tried, fallback=False):
         """The first start candidate from this screen text that does something -> (rule, key, frames held) or None.
-        Each is held 5 frames, then (none did anything) 25: some games read the keys only now and then."""
+        Each is held 5 frames, then (none did anything) 25: some games read the keys only now and then. fallback:
+        the candidates are ENTER, SPACE, 1, and only on text no rule gives a key or a stop for."""
         p = prompts(reading.lines, self.inputs)
         lines = tuple(reading.lines)          # one control choice; again only while that menu is still shown
         start = p.start
-        if not start and not p.stop and self.inputs != 'kempston':
-            start = [('no rule: %s' % k, k) for k in FALLBACK]           # ENTER, SPACE, 1 in order
+        if fallback:
+            start = [] if p.start or p.stop else [('no rule: %s' % k, k) for k in FALLBACK]
         cands = [rk for rk in start if tried.count(rk[1]) < 2
                  and not (rk[0].startswith('menu') and self.picked not in (None, lines))]
         cands.sort(key=lambda rk: rk[1] in tried)                       # keys already pressed go last
@@ -635,7 +636,7 @@ class PromptRecorder(Recorder):
         for _ in range(rounds + self.text_rounds):
             base = self.m.save()
             hit, wait = None, 0
-            if len(used) < self.text_rounds:
+            if len([u for u in used if not u.startswith('no rule')]) < self.text_rounds:
                 rd = self.screen()
                 if rd:
                     hit = self._try_text(base, rd, 0, tried)
@@ -646,6 +647,33 @@ class PromptRecorder(Recorder):
                         hit = self._try_text(base, rd2, 150, tried)
                         wait = 150
                 self.m.load(base)
+            if not hit and plain >= rounds:
+                break
+            if not hit:
+                plain += 1
+                # Recorder.auto_start's round, unchanged
+                idle = self._cov_after(base, [], 150)
+                scores = []
+                for k in START_CANDIDATES:
+                    if self.inputs == 'keyboard' and k.startswith('K:'):
+                        continue
+                    if self.inputs == 'kempston' and not k.startswith('K:'):
+                        continue
+                    c = self._cov_after(base, [(parse_inputs(k), 5), (frozenset(), 2)], 150)
+                    scores.append((len(c - idle), k))
+                scores = blind_sort(scores, self.unruled)
+                self.m.load(base)
+                if scores and scores[0][0] >= 40:
+                    k = scores[0][1]
+                    chosen.append(k)
+                    self.play([(parse_inputs(k), 5), (frozenset(), 60)])
+                    continue
+                # nothing started it: on text no rule reads, ENTER, SPACE, 1 in order, held 5 then 25 frames
+                rd = self.screen() if self.inputs != 'kempston' else None
+                hit = rd and self._try_text(base, rd, 0, tried, fallback=True)
+                self.m.load(base)
+                if not hit:
+                    break
             if hit:
                 rule, k, hold, lines = hit
                 if rule.startswith('menu') and self.picked is None:
@@ -656,27 +684,6 @@ class PromptRecorder(Recorder):
                 if wait:
                     self.play([(frozenset(), wait)])
                 self.play([(parse_inputs(k), hold), (frozenset(), 60)])
-                continue
-            if plain >= rounds:
-                break
-            plain += 1
-            # Recorder.auto_start's round, unchanged
-            idle = self._cov_after(base, [], 150)
-            scores = []
-            for k in START_CANDIDATES:
-                if self.inputs == 'keyboard' and k.startswith('K:'):
-                    continue
-                if self.inputs == 'kempston' and not k.startswith('K:'):
-                    continue
-                c = self._cov_after(base, [(parse_inputs(k), 5), (frozenset(), 2)], 150)
-                scores.append((len(c - idle), k))
-            scores = blind_sort(scores, self.unruled)
-            self.m.load(base)
-            if not scores or scores[0][0] < 40:
-                break
-            k = scores[0][1]
-            chosen.append(k)
-            self.play([(parse_inputs(k), 5), (frozenset(), 60)])
         self.report['start'] = ' then '.join(chosen) if chosen else 'none detected'
         if used:
             self.report['prompts'] = '; '.join(used)
@@ -806,8 +813,8 @@ def selfcheck():
     - the recorder: on a made-up snapshot waiting for 8 under "PRESS 8 TO START" the screen's key starts it (the
       fixed start keys do not hold 8); with the text blanked it records the same bytes as recorder.record; under
       "STOP THE TAPE THEN PRESS 8" 8 is pressed and the tape wording noted; under "TURN THE TAPE OVER" no key is
-      pressed and the report says a tape action is wanted; on a story screen no rule reads, waiting for 1, the
-      fallback tries ENTER, SPACE, then 1;
+      pressed and the report says a tape action is wanted; on a story screen no rule reads, waiting for 1 held 20
+      frames (the fixed start keys, held 5, start nothing), ENTER, SPACE, then 1 are tried and 1 held 25 starts it;
     - the command line: a Pentagon or +3 header, a cut-short file or a refusal ends in one line (exit 1)."""
     import os, tempfile, shutil
     from skoolkit.snapshot import write_snapshot
@@ -984,16 +991,18 @@ def selfcheck():
         rep = record(z2, os.path.join(t, 'swap.rzx'), frames=200, budget=200, log=None)
         if rep.get('start') != 'none detected' or rep.get('screen_wants') != 'tape action wanted':
             bad.append('recorder on a tape swap: start %r, wants %r' % (rep.get('start'), rep.get('screen_wants')))
-        # no rule on a read screen: ENTER, SPACE, 1 tried in order (a program waiting for 1: port 0xF7FE bit 0)
+        # no rule on a read screen, no fixed start key works: ENTER, SPACE, 1 in order (a program that wants 1 held
+        # 20 frames: EI; loop: LD B,20; l2: HALT; LD A,F7; IN A,(FE); BIT 0,A; JR NZ,loop; DJNZ l2; then as above)
         mem1 = list(mem)
-        mem1[0x8000 - 0x4000:0x8000 - 0x4000 + len(code)] = list(code[:1] + bytes.fromhex('3EF7DBFECB47') + code[7:])
+        held = bytes.fromhex('FB' '0614' '76' '3EF7' 'DBFE' 'CB47' '20F5' '10F5') + code[7:]
+        mem1[0x8000 - 0x4000:0x8000 - 0x4000 + len(held)] = list(held)
         scr = bytearray(mem1[:6912])
         _put(scr, 10, 2, 'A LONG STORY ABOUT A HERO', machine_rom)
         mem1[:6912] = list(scr)
         z3 = os.path.join(t, 'story.z80')
         write_snapshot(z3, mem1, ('pc=32768', 'sp=65000'), (), '48K')
         rep = record(z3, os.path.join(t, 'story.rzx'), frames=200, budget=200, log=None)
-        if not rep.get('start', '').startswith('1') or rep.get('prompts') != 'no rule: 1':
+        if rep.get('start') != '1 25' or rep.get('prompts') != 'no rule: 1':
             bad.append('recorder with no rule: start %r, prompts %r' % (rep.get('start'), rep.get('prompts')))
         # the command line on made-up headers: Pentagon / +3 / cut short / a refusal -> one line, exit 1, no traceback
         from .machine import Refused
