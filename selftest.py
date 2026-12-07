@@ -987,6 +987,14 @@ def tools_check(src):
     print('%-4s tools: survey fan-out calls every tracker hook with the same arguments in the same order%s' % (
         'OK' if not fo else 'FAIL', '' if not fo else ' (%s)' % fo[:3]))
     bad = list(bad) + fo
+    import collections as _co, itertools as _it
+    _tie = {a: 100 for a in (40000, 38000, 39000, 36000)}
+    _got = {tuple(_survey.rank_routines(_co.Counter({r: _tie[r] for r in o}), _co.Counter({'top': 100, 'ISR': 100})))
+            for o in _it.permutations(_tie)}
+    rk = [] if len(_got) == 1 and list(_got)[0] == (36000, 38000, 39000, 40000, 'ISR', 'top') else ['tied routines ranked by input order']
+    print('%-4s tools: survey ranks routines with equal screen bytes by address, whatever order they arrive in%s' % (
+        'OK' if not rk else 'FAIL', '' if not rk else ' (%s)' % rk[:3]))
+    bad = list(bad) + rk
     from nexclash import gate as _gate
     gb = _gate.selfcheck()
     print('%-4s tools: gate on a made-up snapshot and recording - pixel writes from RAM pass, none rejects (no moving figures, no RAM '
