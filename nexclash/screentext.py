@@ -129,7 +129,7 @@ def own_fonts(unknown, ram, base, shapes, limit=128):
     """Fonts in RAM holding the unread cells' glyphs. unknown: glyph bytes; ram: bytes from address `base`.
     -> [{glyph: char}], each from one table (one address residue mod 8, glyphs within 96 of each other)."""
     hits = {}
-    for g in list(unknown)[:limit]:
+    for g in sorted(unknown)[:limit]:
         for v in (g, _inv(g)):
             i, n = ram.find(v), 0
             while i >= 0 and n < 6:
@@ -757,7 +757,16 @@ def selfcheck():
 
         def boom():
             raise Refused('refused for a reason')
+
+        def bad_poke():
+            from .search import parse_pokes
+            parse_pokes(['0x9000'])
+
+        def no_file():
+            open(os.path.join(t, 'no such script.txt')).read()
         for fn, data, want, fn_run in (('pent', header(9, range(8)), 'Pentagon', None),
+                                       ('poke', None, 'want [BANK:]ADDR,VALUE', bad_poke),
+                                       ('file', None, 'no such script.txt', no_file),
                                        ('plus3', header(7, range(8)), '+3', None),
                                        ('cut', header(0, [], False)[:55] + bytes(100), 'unreadable snapshot', None),
                                        ('ok', None, 'refused for a reason', boom)):
@@ -771,6 +780,8 @@ def selfcheck():
                 msg = str(e.code)
                 if not msg.startswith('nexclash: ') or want not in msg or '\n' in msg:
                     bad.append('%s: %r' % (fn, msg))
+            except Exception as e:              # noqa: BLE001 - a traceback is the failure checked for
+                bad.append('%s: %s escaped (a traceback)' % (fn, type(e).__name__))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad
@@ -793,8 +804,9 @@ def check_snapshot(z80):
 
 
 def run_cli(fn, z80):
-    """fn() for a command line on `z80`: a snapshot the recorder cannot take, a refusal or a SkoolKit error ends
-    in one line (exit 1, as `nexclash.py`), not a traceback."""
+    """fn() for a command line on `z80`: a snapshot the recorder cannot take, a refusal, a SkoolKit error, a bad
+    value (a --poke or key that does not parse) or a file that cannot be read (--script, --pokes) ends in one line
+    (exit 1, as `nexclash.py`), not a traceback."""
     import sys
     from skoolkit import SkoolKitError
     from .machine import Refused
@@ -803,13 +815,13 @@ def run_cli(fn, z80):
         sys.exit('nexclash: %s: %s' % (z80, why))
     try:
         return fn()
-    except (Refused, SkoolKitError) as e:
-        sys.exit('nexclash: %s' % e)
+    except (Refused, SkoolKitError, ValueError, OSError) as e:
+        sys.exit('nexclash: %s' % ' '.join(str(e).split()))
 
 
 def main(argv=None):
     """python -m nexclash.screentext GAME.z80 [-o OUT.rzx] [record options]: `record` with the screen's prompts."""
-    import argparse, os
+    import argparse, os, shlex, sys
     from .machine import FAST
     ap = argparse.ArgumentParser(prog='python -m nexclash.screentext', description=main.__doc__)
     ap.add_argument('z80'); ap.add_argument('-o', '--output')
@@ -820,11 +832,17 @@ def main(argv=None):
     ap.add_argument('--room-threshold', type=float, default=0.25)
     ap.add_argument('--no-prompts', action='store_true', help='the fixed start keys only (as `nexclash.py record`)')
     a = ap.parse_args(argv)
-    keys = [k for s in a.keys.split(',') for k in parse_inputs(s)] if a.keys else None
-    script = open(a.script).read() if a.script else None
-    out = a.output or os.path.splitext(a.z80)[0] + '_auto.rzx'
-    run_cli(lambda: print(record(a.z80, out, a.start, script, a.input, a.frames, a.budget if FAST else min(a.budget, 8000),
-                                 a.seed, keys, room_threshold=a.room_threshold, use_prompts=not a.no_prompts)), a.z80)
+    tool = ' '.join(['python -m nexclash.screentext'] + [shlex.quote(x) for x in (sys.argv[1:] if argv is None else argv)])
+
+    def go():
+        from .search import write_record_json
+        keys = [k for s in a.keys.split(',') for k in parse_inputs(s)] if a.keys else None
+        script = open(a.script).read() if a.script else None
+        out = a.output or os.path.splitext(a.z80)[0] + '_auto.rzx'
+        print(record(a.z80, out, a.start, script, a.input, a.frames, a.budget if FAST else min(a.budget, 8000), a.seed,
+                     keys, room_threshold=a.room_threshold, use_prompts=not a.no_prompts))
+        write_record_json(out, tool, a.seed)
+    run_cli(go, a.z80)
 
 
 if __name__ == '__main__':
