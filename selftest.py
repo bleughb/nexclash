@@ -1070,6 +1070,13 @@ def tools_check(src):
           'refused), attract, seeds, stuck files%s' % (
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
+    from nexclash import tape2snap              # `python -m nexclash.tape2snap`: made-up tapes, no game data
+    tsb = tape2snap.selfcheck()
+    print('%-4s tools: tape2snap - a made-up loader + code tape loads as a RUNNING 48K / 128K snapshot (exit 0, labelled sidecar '
+          'with the tape sha256, the file name does not pick the machine, tape left is noted); a wrong checksum, a BASIC-only '
+          'tape and junk are a WARNING (exit 3) or a refusal (exit 1); the TZX hardware block orders the machines%s' % (
+              'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
+    cbad += len(tsb)
     from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))

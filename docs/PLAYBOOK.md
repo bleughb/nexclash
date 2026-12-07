@@ -11,17 +11,17 @@
 
 Tools do mechanical work; the agent handles judgement. Cheap checks precede expensive ones.
 Collect recording, design and hardware/painting feedback in batches; recolour follows the build.
-Read: this intro, Sessions, then ONLY your stage when you reach it; survey.md before any other doc (it lists the
+Read: this intro, Sessions, ONLY your stage when you reach it; survey.md before any other doc (it lists the
 lessons that fit). Stage 2 adds ENGINE_CONTRACT, the ENGINE_TEMPLATES checklist, at most 3 cards. Grep the rest.
 
-Known games (`auto` PASS): a few tool runs and a short report. Disassemble only what the tools flag.
+Known games (`auto` PASS): a few tool runs, a short report. Disassemble only what the tools flag.
 An unknown engine is hours of work: survey (minutes), design + question, build (most of it: hooks, verifier,
 unit tests, many quick runs), one full replay (10-40 min). Done = stage 3 prints `stamped: <game> (verified)`.
 Stop earlier only for what only the user has (design answer, recording) or an unsuitable game - never because
-it "will not fit the session": save the Next session block and continue.
+it "will not fit the session": save the Next session block, continue.
 
 Write decisions and open questions to games/<game>.md as they happen, so a new session can pick up
-any stage - and in stage 2 the build's DESIGN too (sites, memory used, how each figure becomes a
+any stage - in stage 2 the build's DESIGN too (sites, memory used, how each figure becomes a
 sprite, what the verify checks), before the first quick run.
 Rounds on a long game (stage 4): offer to collect the user's whole list in one pass through the
 game, fix all of it, then check everything in ONE new pass; never restart the emulator unasked
@@ -78,23 +78,23 @@ First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R`.
 
 ## 0. Inputs (ask once, up front)
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
-  Fantasy World Dizzy's Kempston byte caused phantom input). A loader snapshot needs extra steps (0b).
+  Fantasy World Dizzy's Kempston byte gave phantom input). A loader snapshot needs extra steps (0b).
 - RZX recording made per RECORDING_CHECKLIST.md, from that same snapshot.
-- A tape multiload: the start state after loading + every tape file (`auto --tape`).
+- A tape multiload: the start state after loading + every tape file (`auto --tape`). Only a tape: `-m nexclash.tape2snap` (first-round input).
 - Menus and windows: ask whether the game opens a pause, menus or message windows over the play
-  area (and screens without play: end of a part, codes). They are drawn in the ULA, so Layer 2
+  area (and screens without play: part ends, codes). They are drawn in the ULA, so Layer 2
   and the sprites cover them (step 4). Else offer to find them in the code:
-  PC and stack while one is up, the key poll leading there (Trueno's pause menu).
+  PC and stack while one is up, the key poll leading there (Trueno).
 - A test cheat: offer to find one now (immortality: the store of the reduced energy -> NOP),
-  marked TEMPORARY in games/<game>.md; remove it before delivery and check the game over.
-  (rounds reach far into the game only with it).
+  marked TEMPORARY in games/<game>.md; remove it before delivery and check the game over
+  (rounds reach far only with it)
 
 ## 0b. Snapshot check (before anything else, ~10 min)
 `python nexclash.py inspect GAME.z80` answers most of it (and lists a loader's BASIC + USR targets).
 In-game, the title screen, or a LOADER (BASIC program running, PC in ROM)? 48K or 128K?
 Which ROM is selected, which interrupt mode, where is the stack? A 128K BASIC loader pages
 ROM 0, which the Next does not have (Commando's first builds crashed on the first key). Record
-the answers in games/<game>.md.
+them in games/<game>.md.
 
 ## 1. Plain conversion
 `python nexclash.py convert GAME.z80 [--rzx R]` (survey does it). The user tests it with the design question.
