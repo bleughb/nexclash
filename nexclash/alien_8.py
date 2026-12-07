@@ -15,7 +15,6 @@ from . import enginekit, l2pal
 import hashlib, json, sys
 from collections import deque, Counter
 from pathlib import Path
-from PIL import Image, ImageDraw
 from .build import rom48
 from .machine import Machine
 from . import z80tonex as Z
@@ -61,6 +60,7 @@ def is_alien_8(snap):
 def original_graphics(mem):
     """The game's masked graphic table -> (records, {id: RGBA image}): ink (232,232,232), mask-only black, clear.
     Rows run as the source stores them, bottom row first; the header's flip bits are applied at run time."""
+    from PIL import Image                 # imported here: detection runs without Pillow
     table = int(load_profile()['graphics_table'], 16)
     records, images = [], {}
     end = 65536                           # the table ends where the first graphic begins: words past it are not
@@ -84,6 +84,7 @@ def original_graphics(mem):
 
 def load_colours():
     """docs/profiles/alien_8_colours.json -> ({id: RGBA image}, floor RGBA image)."""
+    from PIL import Image
     c = json.loads(COLOURS.read_text())
     pal = [tuple(p) for p in c['palette']]
     def image(rows):
@@ -132,6 +133,7 @@ def hud_top(originals):
 
 def compile_assets(game, enhanced=True):
     """The renderer's pages from the game snapshot and the colour profile: {page: 8192 bytes}, report."""
+    from PIL import Image, ImageDraw
     mem = Machine(str(game)).sim.memory
     records, originals = original_graphics(mem)
     if enhanced:
