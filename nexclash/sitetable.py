@@ -216,6 +216,8 @@ def read(snap, addr, n, bank=None):
             if banks is None:
                 banks = getattr(getattr(snap, 'memory', None), 'banks', None)
             data = banks[bank] if banks is not None else snap.ram(bank)
+            if data is None:                        # a banked site read from a snapshot without that bank (a 48K one)
+                return None
             o = addr & 0x3FFF
             return bytes(data[o:o + n])
         if addr + n > 0x10000:
@@ -226,7 +228,7 @@ def read(snap, addr, n, bank=None):
         from . import enginekit
         rd = enginekit.peek(snap)
         return bytes(rd(addr + i) for i in range(n))
-    except (IndexError, AttributeError, KeyError, TypeError):
+    except (IndexError, AttributeError, KeyError):
         return None
 
 

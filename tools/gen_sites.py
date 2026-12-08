@@ -48,6 +48,9 @@ def signatures(prof):
 
 MAX_WINDOW = 32                 # bytes of one routine kept in a site
 MAX_ROUTINE_SITES = 24
+DERIVED_MIN = 32                # compared bytes a derived table needs (the sitetable minimum is 16)
+UNIQUE_MIN = 16                 # of them, bytes found in no other derived table (generic library code is no evidence)
+SHINGLE = 8
 PROBES = (0x00, 0xFF, 0x55, 0xAA)
 
 
@@ -120,13 +123,13 @@ def routine_sites(kb, snap):
             except Exception:                               # noqa: BLE001
                 break
             b = list(ins.bytes)
-            if len(data) + len(b) > MAX_WINDOW or a + len(b) > 0x10000 or (bank is not None and (a & 0x3FFF) + len(b) > 0x4000):
+            if (banked and addr < 0xC000 < a + len(b)) or len(data) + len(b) > MAX_WINDOW or a + len(b) > 0x10000 or (bank is not None and (a & 0x3FFF) + len(b) > 0x4000):
                 break
             data += b
             mask += _mask(b)
             a += len(b)
             n += 1
-        if sum(1 for i in range(0, len(mask), 2) if mask[i:i + 2] != '00') < ST.MIN_SITE_BYTES:
+        if sum(1 for i in range(0, len(mask), 2) if mask[i:i + 2] != '00') < ST.MIN_SITE_BYTES or (n < want.get('n', 0) and n < K.WINDOW):
             continue
         site = {'name': 'local.%s_%04x' % (re.sub(r'\W+', '_', str(r.get('role', 'routine')).strip().lower()) or 'routine', addr),
                 'addr': '0x%04X' % addr, 'bytes': bytes(data).hex(), 'mask': mask,
@@ -148,8 +151,8 @@ def table_for(engine, prof, kb, snap=None):
     for addr, h in signatures(prof):
         if len(h) < 2 * ST.MIN_SITE_BYTES or addr + len(h) // 2 > 0x10000 or addr in seen:
             continue
-        if machine == '128K' and addr >= 0xC000:
-            continue                                       # the bank is not recorded
+        if machine == '128K' and (addr >= 0xC000 or addr + len(h) // 2 > 0xC000):
+            continue                                       # the bank is not recorded / the window would cross into banked RAM
         if snap is not None:
             got = ST.read(snap, addr, len(h) // 2)
             if got is None or got.hex() != h:
@@ -164,7 +167,7 @@ def table_for(engine, prof, kb, snap=None):
     sites += [x for x in rsites if int(x['addr'], 16) not in seen]
     eff = sum(sum(1 for i in range(0, len(x.get('mask', 'ff' * (len(x['bytes']) // 2))), 2)
                   if x.get('mask', 'ff' * (len(x['bytes']) // 2))[i:i + 2] != '00') for x in sites)
-    if eff < ST.MIN_TABLE_BYTES:
+    if eff < DERIVED_MIN:
         return None, 'too few proven bytes (%d)' % eff
     sites.sort(key=lambda s: s['addr'])
     t = {'game': (prof.get('game') or (kb or {}).get('title') or engine), 'machine': machine, 'edition_of': None,
@@ -180,6 +183,9 @@ def generate(root=ROOT, ref=None):
     src = open(os.path.join(root, 'nexclash', 'engines.py'), encoding='utf-8').read()
     engines = sorted(set(re.findall(r"^\s*\('(\w+)',\s*'is_", src, re.M)))
     gf = json.load(open(os.path.join(root, 'docs', 'sites', 'grandfathered.json'), encoding='utf-8'))['engines']
+    if len(engines) < max(1, len(gf) * 9 // 10):
+        raise SystemExit('gen_sites: only %d engines found in nexclash/engines.py (grandfather list: %d): the discovery '
+                         'pattern no longer matches' % (len(engines), len(gf)))
     made, skipped = {}, {}
     for e in engines:
         if e not in gf or os.path.exists(os.path.join(root, 'docs', 'sites', e + '.json')):
@@ -198,11 +204,149 @@ def generate(root=ROOT, ref=None):
             made[e] = t
         else:
             skipped[e] = why
+    for e, why in weak_tables(made, root).items():
+        skipped[e] = why
+        del made[e]
     return made, skipped
+
+
+def _shingles(t):
+    """-> {offset-free key: set of compared byte positions} for a table: SHINGLE-byte runs of compared bytes."""
+    out = {}
+    for i, x in enumerate(t['sites']):
+        b = bytes.fromhex(x['bytes'])
+        m = bytes.fromhex(x['mask']) if x.get('mask') else bytes([255]) * len(b)
+        for j in range(len(b) - SHINGLE + 1):
+            if all(m[j:j + SHINGLE]):
+                out.setdefault(b[j:j + SHINGLE], set()).update((i, j + k) for k in range(SHINGLE))
+    return out
+
+
+def twin_groups(tables, root=ROOT):
+    """-> {engine: group id}: engines of the same game share a group: the same primary snapshot (record MD5) or the same
+    profile game id. Data only."""
+    parent = {e: e for e in tables}
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+    seen = {}
+    for e in sorted(tables):
+        keys = []
+        rp, pp = (os.path.join(root, 'docs', d, e + '.json') for d in ('records', 'profiles'))
+        try:
+            keys.append(('snap', json.load(open(rp, encoding='utf-8'))['inputs']['snapshot']['md5']))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        try:
+            g = json.load(open(pp, encoding='utf-8')).get('game')
+            if isinstance(g, str) and g:
+                keys.append(('game', g))
+        except (OSError, ValueError, AttributeError):
+            pass
+        for k in keys:
+            if k in seen:
+                parent[find(e)] = find(seen[k])
+            else:
+                seen[k] = e
+    return {e: find(e) for e in tables}
+
+
+def unique_bytes(tables, root=ROOT):
+    """-> {engine: number of its compared bytes that lie in a SHINGLE-byte run found in no table of another game."""
+    grp = twin_groups(tables, root)
+    sh = {e: _shingles(t) for e, t in tables.items()}
+    owners = {}
+    for e, d in sh.items():
+        for k in d:
+            owners.setdefault(k, set()).add(grp[e])
+    out = {}
+    for e, d in sh.items():
+        pos = set()
+        for k, ps in d.items():
+            if owners[k] == {grp[e]}:
+                pos |= ps
+        out[e] = len(pos)
+    return out
+
+
+def weak_tables(tables, root=ROOT):
+    """-> {engine: why} for tables whose evidence is generic: fewer than UNIQUE_MIN bytes found in no other game's table."""
+    u = unique_bytes(tables, root)
+    return {e: 'too few bytes found in no other table (%d)' % n for e, n in sorted(u.items()) if n < UNIQUE_MIN}
 
 
 def text(table):
     return json.dumps(table, indent=1, sort_keys=False) + '\n'
+
+
+def instructions(data):
+    """-> [bytes of each instruction] when `data` is whole instructions, else None."""
+    from nexclash import kb as K
+    m = [0] * 0x4000 + list(data) + [0] * 8
+    dis, out, a = K._disassembler(m), [], 0x4000
+    while a < 0x4000 + len(data):
+        b = list(dis.disassemble(a, a + 1, 'd')[0].bytes)
+        out.append(b)
+        a += len(b)
+    return out if a == 0x4000 + len(data) else None
+
+
+def site_problems(site, routines):
+    """Problems of one committed routine site, from the table alone: the mask is the one _mask() gives for its
+    instructions, its address is a kb routine, and its bytes reproduce that routine's fingerprint."""
+    import hashlib
+    from nexclash import kb as K
+    addr = int(site['addr'], 0)
+    r = next((x for x in routines if x.get('routine') == addr), None)
+    if r is None:
+        return ['%s: %s is no kb routine address' % (site['name'], site['addr'])]
+    ins = instructions(bytes.fromhex(site['bytes']))
+    if ins is None:
+        return ['%s: bytes are not whole instructions' % site['name']]
+    if ''.join(_mask(b) for b in ins) != site.get('mask'):
+        return ['%s: mask is not the one the instructions give' % site['name']]
+    texts = [_text(b)[0] for b in ins]
+    h = lambda xs: hashlib.sha1('|'.join(xs).encode()).hexdigest()[:10]
+    want = r.get('fingerprint') or {}
+    if len(texts) == want.get('n'):
+        ok = h(texts) == want.get('full') and (len(texts) >= K.WINDOW or h(texts) in want.get('win', []))
+    else:
+        wins = [h(texts[i:i + K.WINDOW]) for i in range(len(texts) - K.WINDOW + 1)]
+        ok = bool(wins) and all(w in want.get('win', []) for w in wins)
+    return [] if ok else ['%s: bytes do not reproduce the kb fingerprint of %s' % (site['name'], site['addr'])]
+
+
+def negative_cases(tabs, root):
+    """Planted faults the CI check must catch (no snapshot needed)."""
+    bad = []
+    for e, t in sorted(tabs.items()):
+        kp = os.path.join(root, 'docs', 'kb', 'games', e + '.json')
+        site = next((x for x in t['sites'] if not x.get('note', '').startswith('profile signature')
+                     and len(x['bytes']) >= 16 and os.path.exists(kp)), None)
+        if site is None:
+            continue
+        routines = json.load(open(kp, encoding='utf-8')).get('routines', [])
+        ins = instructions(bytes.fromhex(site['bytes'])) or []
+        if site_problems(site, routines):
+            continue
+        b = bytes.fromhex(site['bytes'])
+        edits = {'a flipped opcode byte': dict(site, bytes=bytes([b[0] ^ 0x08]).hex() + b[1:].hex()),
+                 'a shrunk mask': dict(site, mask='00' + site['mask'][2:] if site['mask'][:2] != '00' else 'ff' + site['mask'][2:]),
+                 'a moved address': dict(site, addr='0x%04X' % (int(site['addr'], 0) + 1)),
+                 'a cut instruction': dict(site, bytes=b[:-1].hex(), mask=site['mask'][:-2])}
+        if len(ins[-1]) == 1:
+            del edits['a cut instruction']
+        for what, bad_site in edits.items():
+            if not site_problems(bad_site, routines):
+                bad.append('gen_sites: negative case not caught: %s (%s %s)' % (what, e, site['name']))
+        break
+    one = {'game': 'x', 'machine': '48K', 'sites': [{'name': 'local.a', 'addr': '0x8000', 'bytes': 'f3c5d5e5aabbccdd0102030405060708',
+                                                       'note': 'n'}]}
+    if len(weak_tables({'zz_one': one, 'zz_two': one}, root)) != 2:
+        bad.append('gen_sites: two tables sharing all their bytes are not both weak')
+    return bad
 
 
 def selfcheck(root=ROOT, ref=None):
@@ -217,6 +361,7 @@ def selfcheck(root=ROOT, ref=None):
     d = os.path.join(root, 'docs', 'sites', OUT)
     have = sorted(f[:-5] for f in os.listdir(d)) if os.path.isdir(d) else []
     gf = json.load(open(os.path.join(root, 'docs', 'sites', 'grandfathered.json'), encoding='utf-8'))['engines']
+    tabs = {}
     for e in have:
         try:
             t = ST.load_any(e)
@@ -229,10 +374,20 @@ def selfcheck(root=ROOT, ref=None):
             sigs = {('0x%04X' % x, h) for x, h in signatures(prof)}
             bad += ['gen_sites: %s %s is not in the profile' % (e, s['name']) for s in t.data['sites']
                     if s.get('note', '').startswith('profile signature') and (s['addr'], s['bytes']) not in sigs]
+            kp = os.path.join(root, 'docs', 'kb', 'games', e + '.json')
+            routines = json.load(open(kp, encoding='utf-8')).get('routines', []) if os.path.exists(kp) else []
+            for x in t.data['sites']:
+                if not x.get('note', '').startswith('profile signature'):
+                    bad += ['gen_sites: %s %s' % (e, w) for w in site_problems(x, routines)]
+            if t.effective_total() < DERIVED_MIN:
+                bad.append('gen_sites: %s compares %d bytes, a derived table needs %d' % (e, t.effective_total(), DERIVED_MIN))
+            tabs[e] = t.data
             bad += ['gen_sites: %s %s: window over %d bytes' % (e, s['name'], MAX_WINDOW) for s in t.data['sites']
                     if not s.get('note', '').startswith('profile signature') and len(s['bytes']) > 2 * MAX_WINDOW]
         except (OSError, ValueError, KeyError) as x:
             bad.append('gen_sites: %s does not load: %s' % (e, x))
+    bad += ['gen_sites: %s: %s' % (e, w) for e, w in weak_tables(tabs, root).items()]
+    bad += negative_cases(tabs, root)
     if ref:                         # the games whose snapshot the folder holds (a partial folder checks fewer)
         full = generate(root, ref)
         for e in sorted(set(have) | set(full[0])):
@@ -266,8 +421,26 @@ def main(argv=None):
         bad = selfcheck(ROOT, ref)
         print(chr(10).join(bad) or 'gen_sites selfcheck: OK')
         return 3 if bad else 0
-    made, skipped = generate(ROOT, ref)
+    prof_only = '--profile-only' in a
+    a = [x for x in a if x != '--profile-only']
     d = os.path.join(ROOT, 'docs', 'sites', OUT)
+    if ref and os.path.isdir(d):
+        gone = [f[:-5] for f in sorted(os.listdir(d)) if 'kb routine' in open(os.path.join(d, f), encoding='utf-8').read()
+                and load_reference_snapshot(ROOT, ref, f[:-5])[0] is None]
+        if gone and a != ['--check']:
+            print('gen_sites: the reference folder lacks the snapshot of %d committed table(s) (%s ...): regenerating would '
+                  'downgrade them; nothing written' % (len(gone), ', '.join(gone[:3])))
+            return 1
+    made, skipped = generate(ROOT, ref)
+    if not ref:
+        if a == ['--check']:
+            print('gen_sites --check compares with the reference snapshots: give --reference DIR (without it use --selfcheck)')
+            return 0
+        if not prof_only:
+            print('gen_sites: without --reference DIR the routine sites cannot be made and committed tables would be '
+                  'downgraded: nothing written. (--profile-only adds a profile-only table for an engine that has none.)')
+            return 1
+        made = {e: t for e, t in made.items() if not os.path.exists(os.path.join(d, e + '.json'))}
     stale = []
     if a != ['--check']:
         os.makedirs(d, exist_ok=True)
@@ -278,12 +451,13 @@ def main(argv=None):
             stale.append(e)
             if a != ['--check']:
                 open(p, 'w', encoding='utf-8', newline='\n').write(text(t))
-    extra = [f for f in sorted(os.listdir(d)) if os.path.isdir(d) and f[:-5] not in made] if os.path.isdir(d) else []
+    extra = [f for f in sorted(os.listdir(d)) if f[:-5] not in made] if os.path.isdir(d) and ref else []
     if a == ['--check']:
         extra and print('not generated any more: ' + ', '.join(extra))
         stale and print('stale: ' + ', '.join(stale))
         return 3 if stale or extra else 0
     for f in extra:
+        print('dropped table:', f[:-5], '-', skipped.get(f[:-5], 'no longer generated'))
         os.remove(os.path.join(d, f))
     counts = sorted(len(t['sites']) for t in made.values())
     print('%d tables, %d skipped; sites per table: median %s' % (len(made), len(skipped), counts[len(counts) // 2] if counts else 0))
