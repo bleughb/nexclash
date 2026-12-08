@@ -31,8 +31,10 @@ T.check(snap)                    # [(name, expected, found)]: the footprint test
 ```
 Hook assembly: set `"sites": "my_game"` in the profile's `hooks` section; `tools/asm2profile.py` then passes
 `SITE_PLOTTER_ENTRY` (name upper-cased, dots to `_`, `_BANK` for a banked site) and `HW_SCREEN` ... as -D values.
-`python -m nexclash.sites equ my_game` prints the same as an include. A detector may accept by
-`sitetable.load('my_game').accepts(snap)` (all expected bytes match) instead of one signature.
+`python -m nexclash.sites equ my_game` prints the same as an include. Existing detectors keep their one signature; a NEW engine's
+detector accepts by `sitetable.load('my_game').accepts(snap)` (all expected bytes match) from the start.
+A table is a dependency of its game: records.deps adds docs/sites/<engine>.json and vocabulary.json by itself
+(`records.sites_data`); sitetable.py and hwaddr.py arrive through the import closure.
 
 Commands: `python -m nexclash.sites list GAME`; `check GAME SNAPSHOT` (exit 0 match, 3 differing sites listed, 1 usage);
 `rules` (the enforcement check; `selftest.py --rules` runs it in CI). The command is development only (DEV_ONLY).

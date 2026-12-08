@@ -282,12 +282,20 @@ def closure(modules):
     return seen
 
 
+def sites_data(rec, root=ROOT):
+    """The sites table files of a record (docs/SITES.md): docs/sites/<module>.json of each of its modules that has
+    one, plus the shared vocabulary. [] for every game without a table (all of them until a new engine adds one)."""
+    have = ['docs/sites/%s.json' % m for m in rec['modules'] if m not in ('vocabulary', 'exemptions', 'grandfathered')
+            and os.path.exists(os.path.join(root, 'docs', 'sites', m + '.json'))]
+    return have + ['docs/sites/vocabulary.json'] if have else []
+
+
 def deps(rec):
     """Repository-relative paths the game's build and verification read (sorted), plus the
     pseudo-entries 'skoolkit' (its version) and, for a build whose modules import PIL, 'pillow'."""
     mods = closure(list(rec['modules']) + list(CORE_MODULES)) | dispatch_closure()
     files = set(ALWAYS) | {'nexclash/%s.py' % m for m in mods} | set(rec.get('data', [])) \
-        | set(rec.get('shared_data', []))
+        | set(rec.get('shared_data', [])) | set(sites_data(rec))
     return sorted(files) + ['skoolkit'] + (['pillow'] if uses_pillow(mods) else [])
 
 
@@ -318,7 +326,8 @@ def _importers(rec, target):
 def own(rec):
     """The game's own files: its engine modules and data, and its recipe and ROM identity (PSEUDO). Everything else
     in deps() is shared: a canary replays when a shared file changed (CANARIES); own files only rebuild."""
-    return {'nexclash/%s.py' % m for m in rec.get('own_modules', [])} | set(rec.get('data', [])) | set(PSEUDO)
+    return {'nexclash/%s.py' % m for m in rec.get('own_modules', [])} | set(rec.get('data', [])) | set(PSEUDO) \
+        | {f for f in sites_data(rec) if not f.endswith('vocabulary.json')}
 
 
 def _version(package):

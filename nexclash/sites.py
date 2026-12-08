@@ -211,16 +211,9 @@ def rules_problems(root=ROOT, base=None, engines=None):
 
 # ---------------------------------------------------------------- the command
 def _snapshot(path):
-    if path.lower().endswith('.z80'):
-        from . import z80tonex
-        s = z80tonex.Z80Snapshot(path)
-        s.machine = getattr(s, 'machine', None) or ('128K' if len(getattr(s, 'banks', [])) > 3 else '48K')
-        return s
+    """.z80 / .sna / .szx through SkoolKit: .machine, the 64K view .memory and .memory.banks (RAM banks)."""
     from skoolkit.snapshot import Snapshot
-    s = Snapshot.get(path)
-    mem = bytes(s.ram(-1))
-    s.memory = bytes(0x4000) + mem
-    return s
+    return Snapshot.get(path)
 
 
 def main(argv=None):
@@ -393,6 +386,24 @@ def selfcheck():
     with tempfile.TemporaryDirectory() as tmp:
         _tree(tmp)
         expect('a game added to the grandfather list', rules_problems(tmp, base=set()), 'added since the merge base')
+    # dependency tracking (records.sites_data / deps): a game with a table depends on it and on the vocabulary; a game
+    # without one is unchanged; editing the table changes the hashes a stamp compares (the game is due)
+    from . import records as R
+    with tempfile.TemporaryDirectory() as tmp:
+        _tree(tmp)
+        rec = {'modules': ['syn_game']}
+        want = ['docs/sites/syn_game.json', 'docs/sites/vocabulary.json']
+        if R.sites_data(rec, tmp) != want:
+            bad.append('sites: record deps of a game with a table: %s' % R.sites_data(rec, tmp))
+        if R.sites_data({'modules': ['old_game']}, tmp):
+            bad.append('sites: a game without a table got site dependencies')
+        before = R.hashes(want, tmp)
+        p = os.path.join(tmp, 'docs', 'sites', 'syn_game.json')
+        open(p, 'a').write(' ')
+        if R.changed(before, R.hashes(want, tmp)) != ['docs/sites/syn_game.json']:
+            bad.append('sites: editing the table did not change the dependency hashes of its game')
+    if any(R.sites_data(r) for r in R.all_records()):       # no game has a table yet: every existing record unchanged
+        bad.append('sites: an existing record has site dependencies')
     # the table API and the footprint test
     t = ST.Table(SYN_TABLE)
     expect('the synthetic table is valid', t.problems(ST.vocabulary()), None)
@@ -408,6 +419,19 @@ def selfcheck():
     s3 = _good_snap().put(0x9001, b'\x77')          # inside the mask
     expect('a byte under the mask may vary', t.check(s3), None)
     expect('a byte in a banked site', t.check(_good_snap().put(0xC101, b'\x00', bank=0)), 'copier.entry')
+    class _Mem(bytearray):                          # SkoolKit style: banks live on .memory, none on the snapshot
+        pass
+
+    class _SkSnap:
+        machine = '128K'
+        def __init__(self, src, change=None):
+            self.memory = _Mem(src.memory)
+            self.memory.banks = [bytearray(b) for b in src.banks]
+            if change:
+                self.memory.banks[0][change] ^= 0xFF
+    expect('a banked site read through memory.banks', t.check(_SkSnap(_good_snap())), None)
+    expect('a changed byte in a bank, memory.banks layout', t.check(_SkSnap(_good_snap(), 0x101)), 'copier.entry')
+    expect('the bank, not the paged 0xC000, is read', t.check(_good_snap().put(0xC100, b'\x00\x00\x00')), None)
     expect('the wrong machine type', t.check(_Snap('48K')), 'machine')
     eq = t.equates()
     if eq.get('SITE_PLOTTER_ENTRY') != 0x8000 or eq.get('SITE_COPIER_ENTRY_BANK') != 0 or eq.get('HW_SCREEN') != 0x4000 \
