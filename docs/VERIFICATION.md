@@ -34,7 +34,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Everyone's a Wally (wally): `wally.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `wally_sprites.nex` dac2ee8116d5e7fbcfa29dcd0853b2ba; verified 2026-10-13
 - Everyone's a Wally (updated) (everyones_a_wally_updated): `everyones_a_wally_updated.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `everyones_a_wally_updated_sprites.nex` 2ea43029d47a2c502c7bc2004182a9e8; verified 2026-12-02
 - Spellbound Dizzy (Dizzy V) (dizzy5): `dizzy5.nex` 11d43878aaea551e4ddc10f76a6b5b38, `dizzy5_sprites.nex` 3c676bbdae0b762d244240c14da11110, `dizzy5_sprites.nex --strategy slot1` e9f945be3984028b8f1ab8eeac664731 (re-checked 2026-09-28; 00a7c496... had an EMPTY font page: dialogue text blank on hardware); verified 2026-12-02 (machine-played)
-- Prince of the Yolkfolk (Dizzy 6) (dizzy6): `Dizzy6.nex` 0b29b580915cb360df5837cff95032d2, `Dizzy6_sprites.nex` 6f22200d2cbd27d07ae0273f34dba6fc; verified 2026-11-05
+- Prince of the Yolkfolk (Dizzy 6) (dizzy6): `Dizzy6.nex` 0b29b580915cb360df5837cff95032d2, `Dizzy6_sprites.nex` 6f22200d2cbd27d07ae0273f34dba6fc; verified 2026-12-09
 - Fantasy World Dizzy (fantasy_world_dizzy): `fantasy_world_dizzy.nex` 1f0c272a669c8d557f8ee21d8d7a93b9, `fantasy_world_dizzy_sprites.nex` 7e972f511ceb19c707b1e0358b7d4231, `fantasy_world_dizzy_sprites.nex --strategy printer` 51129bd72539e57939d4d4fa00584cd4; verified 2026-12-08 (machine-played)
 - Magicland Dizzy (magicland_dizzy): `magicland_dizzy.nex` d4209fa73afd96c05936b3b90bf496a6, `magicland_dizzy_sprites.nex` f0e32785990472fb01a8370e3a187e78, `magicland_dizzy_sprites.nex --strategy slot1` 8ff3d10c0a600924a938d0541cd87fa2; verified 2026-10-13 (machine-played)
 - Treasure Island Dizzy (treasure_island_dizzy): `treasure_island_dizzy.nex` 6dc4fec1e4dd2bd28882d520c70456dc, `treasure_island_dizzy_sprites.nex` 7251663345f34cef7f3b1626a57a8c9c; verified 2026-12-02 (machine-played)
@@ -87,7 +87,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Bubbler (bubbler): `bubbler.nex` bbd7dda43b96377795776c8e6cdf52fd, `bubbler_sprites.nex` 1a4bcd4eaeabd335559e2db20d060452, `bubbler_enhanced.nex` 31be2226ce2867037c792680dbe7a889; verified 2026-12-02
 - Martianoids (martianoids): `martianoids.nex` 1c1204e84911a63e37d3b80d2b1d6832, `martianoids_sprites.nex` a222a3dd8b632184998cdee9ed9b041c, `martianoids_enhanced.nex` 73e08730f0216e0a43133157c77abf57; verified 2026-12-02
 - Cybernoid - The Fighting Machine (cybernoid): `cybernoid.nex` 7c7bd61154709c7c0ac37ef63e59e165, `cybernoid_sprites.nex` c08867f3174b9b8c73cbad5af84d25c7; verified 2026-12-02
-- Underwurlde (underwurlde): `underwurlde.nex` 8b57d05dd0dff7c43d5f461076957237, `underwurlde_sprites.nex` e45d07f5650fc6b718092e611cd5d9e7; verified never
+- Underwurlde (underwurlde): `underwurlde.nex` 8b57d05dd0dff7c43d5f461076957237, `underwurlde_sprites.nex` e45d07f5650fc6b718092e611cd5d9e7; verified 2026-12-09
 - Knight Lore (knight_lore): `knight_lore.nex` 3d886bf550b0de02cad356748288e315; verified never
 - Alien 8 (alien_8): `alien_8.nex` bf107e59d0a9d51820a067b119916a90, `alien_8_enhanced.nex` 185d218f6b0bd77d46ce5e10609ef6dc; verified never
 - Gunfright (gunfright): `gunfright.nex` a0893534af6db797084760dbe867e407, `gunfright_enhanced.nex` 90a75069a4dbec52349c574f101300f6; verified 2026-12-08
