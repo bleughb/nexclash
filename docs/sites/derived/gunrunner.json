@@ -1,0 +1,32 @@
+{
+ "game": "Gunrunner",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/gunrunner.json signature and docs/kb/games/gunrunner.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_bc0c",
+   "addr": "0xBC0C",
+   "bytes": "cda3d5cdb1d5cd3ddd",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_cac6",
+   "addr": "0xCAC6",
+   "bytes": "dd7e053281e6",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_d3c4",
+   "addr": "0xD3C4",
+   "bytes": "ed7398eced7b9aecf3",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_f230",
+   "addr": "0xF230",
+   "bytes": "38f7b65c8c45",
+   "note": "profile signature"
+  }
+ ]
+}

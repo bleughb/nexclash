@@ -1,0 +1,26 @@
+{
+ "game": "Darkman",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/darkman.json signature and docs/kb/games/darkman.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_bad0",
+   "addr": "0xBAD0",
+   "bytes": "00180fcb11adc0791f4f1318",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_bed0",
+   "addr": "0xBED0",
+   "bytes": "5449544c45004d41494e434f4445004d41494e4c4432",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_bf2f",
+   "addr": "0xBF2F",
+   "bytes": "01ffff21d0be110080cd00ba",
+   "note": "profile signature"
+  }
+ ]
+}

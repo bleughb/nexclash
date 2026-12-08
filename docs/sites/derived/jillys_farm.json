@@ -1,0 +1,20 @@
+{
+ "game": "Jilly's Farm Volume 1 - SokoBAArn!",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/jillys_farm.json signature and docs/kb/games/jillys_farm.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_8181",
+   "addr": "0x8181",
+   "bytes": "f5e5218fa134",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_8200",
+   "addr": "0x8200",
+   "bytes": "31c0fef33e80ed47ed5efb",
+   "note": "profile signature"
+  }
+ ]
+}

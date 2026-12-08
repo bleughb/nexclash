@@ -1,0 +1,14 @@
+{
+ "game": "Match Day II (Ocean, 1987)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/match_day_2.json signature and docs/kb/games/match_day_2.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b342",
+   "addr": "0xB342",
+   "bytes": "ddcb0186281bdd5e15dd5616dd6e17dd6618dd4619dd4e1a3a6ba7323bb3cdf3",
+   "note": "profile signature"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "game": "North Star (Gremlin Graphics Software, 1988, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/north_star.json signature and docs/kb/games/north_star.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_fb39",
+   "addr": "0xFB39",
+   "bytes": "eda0eda0eda0eda0eda0eda0eda0eda0",
+   "note": "profile signature"
+  }
+ ]
+}

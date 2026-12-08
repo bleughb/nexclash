@@ -1,0 +1,14 @@
+{
+ "game": "Cobra (Ocean, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cobra.json signature and docs/kb/games/cobra.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9b8b",
+   "addr": "0x9B8B",
+   "bytes": "087ab7fa409bcd2ea5798781c62bd96f26885e2c562c7ec6236f7e2c08e606866f7e2c666f19ed73f9a2f9d90847d17ea3b2772cd17ea3b2772cd17e",
+   "note": "profile signature"
+  }
+ ]
+}

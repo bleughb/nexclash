@@ -62,6 +62,10 @@ class Table:
             self.sites[s['name']] = s
         self.directory = directory
 
+    def with_directory(self, directory):
+        self.directory = directory                  # where the vocabulary is, for problems()
+        return self
+
     # ---- reading
     def _s(self, name):
         if name not in self.sites:
@@ -229,6 +233,14 @@ def read(snap, addr, n, bank=None):
 def load(game, directory=DIR):
     with open(os.path.join(directory, game + '.json'), encoding='utf-8') as f:
         return Table(json.load(f), directory)
+
+
+def load_any(game, directory=DIR):
+    """A real table, else the DERIVED one (docs/sites/derived/<game>.json, tools/gen_sites.py): reference data for the
+    footprint test of an existing engine, never a dependency of the game (records.sites_data ignores it)."""
+    if os.path.exists(os.path.join(directory, game + '.json')):
+        return load(game, directory)
+    return load(game, os.path.join(directory, 'derived')).with_directory(directory)
 
 
 def has_table(game, directory=DIR):

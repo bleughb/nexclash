@@ -1,0 +1,14 @@
+{
+ "game": "Moley Christmas",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/moley_christmas.json signature and docs/kb/games/moley_christmas.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_87c4",
+   "addr": "0x87C4",
+   "bytes": "3eff32dc8cdd2121810608c5dde5cd118ac5e17ce6f867e57c0f0f0fe60367e5",
+   "note": "profile signature"
+  }
+ ]
+}

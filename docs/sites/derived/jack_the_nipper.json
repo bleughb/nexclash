@@ -1,0 +1,14 @@
+{
+ "game": "Jack the Nipper",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/jack_the_nipper.json signature and docs/kb/games/jack_the_nipper.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_87bb",
+   "addr": "0x87BB",
+   "bytes": "dd7e0008dd7e0fa7caca8708c3db87dd",
+   "note": "profile signature"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "game": "Monty on the Run (Gremlin Graphics, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/monty_on_the_run.json signature and docs/kb/games/monty_on_the_run.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b4f5",
+   "addr": "0xB4F5",
+   "bytes": "cd9bb59028533045ed44fe10304b6ff5d9e5cdb3b71aae772c131aae772c131a",
+   "note": "profile signature"
+  }
+ ]
+}

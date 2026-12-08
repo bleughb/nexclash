@@ -1,0 +1,14 @@
+{
+ "game": "Uridium (Hewson Consultants, 1985)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/uridium.json signature and docs/kb/games/uridium.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_a000",
+   "addr": "0xA000",
+   "bytes": "2190d32258d7af321ddb3a7bd8a7cc49a0",
+   "note": "profile signature"
+  }
+ ]
+}

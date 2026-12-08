@@ -1,0 +1,14 @@
+{
+ "game": "Stormlord (Hewson Consultants, 1989)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/stormlord.json signature and docs/kb/games/stormlord.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9795",
+   "addr": "0x9795",
+   "bytes": "2149ff34d1ddcb00c6c33c9790da68dbb0db",
+   "note": "profile signature"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "game": "Dynamite Dan II - Dr. Blitzen and the Islands of Arcanum (Mirrorsoft, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/dynamite_dan_2.json signature and docs/kb/games/dynamite_dan_2.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_7c24",
+   "addr": "0x7C24",
+   "bytes": "22e95bed43eb5bdd7300e5cd077febe101a066e5d9e1cd106711200006030e04",
+   "note": "profile signature"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "game": "Wanted! Monty Mole (Gremlin Graphics, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/wanted_monty_mole.json signature and docs/kb/games/wanted_monty_mole.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_ebe0",
+   "addr": "0xEBE0",
+   "bytes": "3adeece607fe043805cda2ec1807fe0028f7cd6fec",
+   "note": "profile signature"
+  }
+ ]
+}

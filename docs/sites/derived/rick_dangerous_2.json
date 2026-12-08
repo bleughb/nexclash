@@ -1,0 +1,26 @@
+{
+ "game": "Rick Dangerous 2",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/rick_dangerous_2.json signature and docs/kb/games/rick_dangerous_2.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_7443",
+   "addr": "0x7443",
+   "bytes": "ed73b374",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_76d4",
+   "addr": "0x76D4",
+   "bytes": "3eff32006a211f67",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_85fa",
+   "addr": "0x85FA",
+   "bytes": "3e0232b077",
+   "note": "profile signature"
+  }
+ ]
+}

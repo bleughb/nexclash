@@ -1,0 +1,14 @@
+{
+ "game": "Cauldron (Palace Software, 1985; 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cauldron.json signature and docs/kb/games/cauldron.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_6357",
+   "addr": "0x6357",
+   "bytes": "5e235623d5dde14e2346237e23f5c5e5cdaa224febe14679",
+   "note": "profile signature"
+  }
+ ]
+}

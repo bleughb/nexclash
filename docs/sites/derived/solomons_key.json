@@ -1,0 +1,14 @@
+{
+ "game": "Solomon's Key (U.S. Gold / Probe, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/solomons_key.json signature and docs/kb/games/solomons_key.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_94cd",
+   "addr": "0x94CD",
+   "bytes": "f5c5d5e5dde56f26002929292929290122de09ed73e395f97be607876f260001d395094e2346dd21",
+   "note": "profile signature"
+  }
+ ]
+}

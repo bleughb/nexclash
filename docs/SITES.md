@@ -56,4 +56,8 @@ engine that cannot have a table + the `files` exempt + why). A reason needs 3 re
 **Grandfathered**: the 156 engines that existed on 2026-12-08 are listed in `grandfathered.json`. The list only
 shrinks: when an engine gets a table, remove it; adding a name fails against the merge base on origin/main (CI also fails
 when that base cannot be read; locally a loud warning).
+**Derived tables (existing engines)**: `tools/gen_sites.py` writes `docs/sites/derived/<engine>.json` from the profile signature
+and the kb entry only (a kb fingerprint is a hash, so it adds no bytes). They are reference data for `sites list|check`
+(`sitetable.load_any`): not in `records.deps`, not a "table" for the rule, the engine stays grandfathered. Never edit by hand
+(`gen_sites.py --check`, selfcheck in `selftest.py --tools`).
 **Sharing between games**: a routine hook is shared only on byte proof (byte-identical with addresses masked).

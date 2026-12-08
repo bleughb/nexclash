@@ -1,0 +1,14 @@
+{
+ "game": "Heartland (Odin, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/heartland.json signature and docs/kb/games/heartland.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_ae80",
+   "addr": "0xAE80",
+   "bytes": "01000009eb09eb3e04d604ed444f0600d9eb73237223360423eb0e2206047e1213d9a6ebb6eb2313",
+   "note": "profile signature"
+  }
+ ]
+}

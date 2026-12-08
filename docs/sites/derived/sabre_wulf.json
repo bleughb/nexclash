@@ -1,0 +1,14 @@
+{
+ "game": "Sabre Wulf (Ultimate Play The Game, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/sabre_wulf.json signature and docs/kb/games/sabre_wulf.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b9a9",
+   "addr": "0xB9A9",
+   "bytes": "cd69b9d9cd39b93aa196dd9604caf4b9facbb94f3aa396b9daf4b99132a396c3dab9d9ed444f3aa4",
+   "note": "profile signature"
+  }
+ ]
+}

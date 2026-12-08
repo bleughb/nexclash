@@ -1,0 +1,14 @@
+{
+ "game": "Abu Simbel Profanation (Dinamic, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/abu_simbel.json signature and docs/kb/games/abu_simbel.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_dd78",
+   "addr": "0xDD78",
+   "bytes": "f3fd2153dcdd210097cd6cdccda9dccd9adecdefdcfd7e00cde3dcfd7e01b7280bf5",
+   "note": "profile signature"
+  }
+ ]
+}

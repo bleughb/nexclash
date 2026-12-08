@@ -1,0 +1,14 @@
+{
+ "game": "Arkanoid (Imagine, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/arkanoid.json signature and docs/kb/games/arkanoid.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9c6a",
+   "addr": "0x9C6A",
+   "bytes": "ed73c894f90608e11aad121c1aac121ce11aad121c1aac12141d1d1d10e97bc6",
+   "note": "profile signature"
+  }
+ ]
+}

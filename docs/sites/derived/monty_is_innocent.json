@@ -1,0 +1,14 @@
+{
+ "game": "Monty is Innocent (Gremlin Graphics, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/monty_is_innocent.json signature and docs/kb/games/monty_is_innocent.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_d52e",
+   "addr": "0xD52E",
+   "bytes": "e5c5d5cd65d5d92a8061ed4b7e61cd65d53e30d9f53e03e5f51aae771323f13d",
+   "note": "profile signature"
+  }
+ ]
+}

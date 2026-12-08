@@ -1,0 +1,14 @@
+{
+ "game": "Finders Keepers (Mastertronic, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/finders_keepers.json signature and docs/kb/games/finders_keepers.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9a05",
+   "addr": "0x9A05",
+   "bytes": "327ca187878706004f2170aa09e57e326ea14f237e326fa147237e326da12323",
+   "note": "profile signature"
+  }
+ ]
+}

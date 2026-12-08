@@ -1,0 +1,14 @@
+{
+ "game": "Alien Highway (Vortex, 1986)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/alien_highway.json signature and docs/kb/games/alien_highway.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_8eea",
+   "addr": "0x8EEA",
+   "bytes": "dd214080210083220b883600dd7e00fefeca648f",
+   "note": "profile signature"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "game": "Trantor - The Last Stormtrooper (Go!, 1987)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/trantor.json signature and docs/kb/games/trantor.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_d526",
+   "addr": "0xD526",
+   "bytes": "c5e506081a4f1fb14f1fb177241c10f4e123c1c9",
+   "note": "profile signature"
+  }
+ ]
+}

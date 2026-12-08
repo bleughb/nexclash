@@ -1,0 +1,14 @@
+{
+ "game": "Rambo - First Blood Part II (Ocean, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/rambo.json signature and docs/kb/games/rambo.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_83d1",
+   "addr": "0x83D1",
+   "bytes": "3a2cff2100fefd2a2dff47af324fffc511f6fffd19fde5e5fd6e08fd6609e5dde1",
+   "note": "profile signature"
+  }
+ ]
+}

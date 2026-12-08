@@ -1,0 +1,14 @@
+{
+ "game": "Bomb Jack (Elite Systems, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/bomb_jack.json signature and docs/kb/games/bomb_jack.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_d929",
+   "addr": "0xD929",
+   "bytes": "2194f93e0b32b4f2e511a9f2eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0cdb5d9",
+   "note": "profile signature"
+  }
+ ]
+}

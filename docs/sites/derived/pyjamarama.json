@@ -1,0 +1,14 @@
+{
+ "game": "Pyjamarama (Mikro-Gen, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/pyjamarama.json signature and docs/kb/games/pyjamarama.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_aaee",
+   "addr": "0xAAEE",
+   "bytes": "f3f5e5c5d5dde5d96f2600292929292911eb91193aebaa47e6073c3232ab78e6f80f0f0f3226abd9",
+   "note": "profile signature"
+  }
+ ]
+}

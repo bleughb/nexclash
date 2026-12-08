@@ -1,0 +1,14 @@
+{
+ "game": "Fred (Indescomp, 1983, 48K, Spanish tape)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/fred.json signature and docs/kb/games/fred.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_7c19",
+   "addr": "0x7C19",
+   "bytes": "cde17dcd3b60c3647616090910071100534520414341424f20",
+   "note": "profile signature"
+  }
+ ]
+}

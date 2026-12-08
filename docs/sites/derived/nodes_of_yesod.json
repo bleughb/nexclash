@@ -1,0 +1,14 @@
+{
+ "game": "Nodes of Yesod (Odin, 1985, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/nodes_of_yesod.json signature and docs/kb/games/nodes_of_yesod.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_8d82",
+   "addr": "0x8D82",
+   "bytes": "ddcb004ec8ddcb008edde5e111160019eb2e044d4419edb0",
+   "note": "profile signature"
+  }
+ ]
+}

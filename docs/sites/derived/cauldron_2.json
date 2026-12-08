@@ -1,0 +1,14 @@
+{
+ "game": "Cauldron II: The Pumpkin Strikes Back (Palace Software, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cauldron_2.json signature and docs/kb/games/cauldron_2.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_df6a",
+   "addr": "0xDF6A",
+   "bytes": "f5e5d5c5c5f5e57acddbdf16007bcb3fcb3fe61f5f19d1e5e5c5411aae772313",
+   "note": "profile signature"
+  }
+ ]
+}

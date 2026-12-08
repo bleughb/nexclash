@@ -1,0 +1,26 @@
+{
+ "game": "Bubble Bobble",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/bubble_bobble.json signature and docs/kb/games/bubble_bobble.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_8d72",
+   "addr": "0x8D72",
+   "bytes": "f3f5c5d5e5dde5d908",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_a461",
+   "addr": "0xA461",
+   "bytes": "fd7e02fec0d2d9a5",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_a600",
+   "addr": "0xA600",
+   "bytes": "fd7e05fd77036f1f1f1fe61f4f7dd9e606c2f3a6",
+   "note": "profile signature"
+  }
+ ]
+}

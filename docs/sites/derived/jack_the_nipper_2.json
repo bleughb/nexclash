@@ -1,0 +1,14 @@
+{
+ "game": "Jack the Nipper II - In Coconut Capers",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/jack_the_nipper_2.json signature and docs/kb/games/jack_the_nipper_2.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b28b",
+   "addr": "0xB28B",
+   "bytes": "ddcb086ec0ddcb0266281a3a3288b728",
+   "note": "profile signature"
+  }
+ ]
+}

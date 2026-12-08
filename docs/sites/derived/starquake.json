@@ -1,0 +1,14 @@
+{
+ "game": "Starquake (Bubble Bus Software, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/starquake.json signature and docs/kb/games/starquake.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_df71",
+   "addr": "0xDF71",
+   "bytes": "aff50f0f0fc6186f26dde54e2c462c5e2c562c7e2ce5ed7371e06069f90604",
+   "note": "profile signature"
+  }
+ ]
+}

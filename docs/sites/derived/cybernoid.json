@@ -1,0 +1,14 @@
+{
+ "game": "Cybernoid (Hewson, 1988, 48K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cybernoid.json signature and docs/kb/games/cybernoid.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_80bd",
+   "addr": "0x80BD",
+   "bytes": "f5c5d5e5878787876f260029294a7be67c0f0f32ef803202817be603878787875f1600191161ec19",
+   "note": "profile signature"
+  }
+ ]
+}

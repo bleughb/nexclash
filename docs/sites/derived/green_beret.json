@@ -1,0 +1,14 @@
+{
+ "game": "Green Beret (Imagine, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/green_beret.json signature and docs/kb/games/green_beret.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_a78f",
+   "addr": "0xA78F",
+   "bytes": "5e2c56ed538da72c4e2c722ce5cd4da9d1eb732c72d57987874f0600213f5b095e2356237e23087e87c6806f26a07e2c666fe53a8da7e606c6c66f26",
+   "note": "profile signature"
+  }
+ ]
+}

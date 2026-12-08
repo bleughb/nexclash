@@ -1,0 +1,14 @@
+{
+ "game": "Auf Wiedersehen Monty (Gremlin Graphics, 1987, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/auf_wiedersehen_monty.json signature and docs/kb/games/auf_wiedersehen_monty.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_a2ad",
+   "addr": "0xA2AD",
+   "bytes": "3e05dd212ea40e41d911058201fd7fd9f5d9ebcdbca3ebd9dd7e01e6f80f0f0f",
+   "note": "profile signature"
+  }
+ ]
+}

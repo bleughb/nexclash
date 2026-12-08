@@ -1,0 +1,14 @@
+{
+ "game": "Cyclone (Vortex Software, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cyclone.json signature and docs/kb/games/cyclone.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_762c",
+   "addr": "0x762C",
+   "bytes": "1e00dd214ef70e080617c5dd6e0026fe16587e12cb7d2013164026002929293efa846706087e12231410fac1dd231c10d93e0983",
+   "note": "profile signature"
+  }
+ ]
+}

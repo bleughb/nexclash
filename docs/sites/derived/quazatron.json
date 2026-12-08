@@ -1,0 +1,14 @@
+{
+ "game": "Quazatron (Hewson, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/quazatron.json signature and docs/kb/games/quazatron.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b07d",
+   "addr": "0xB07D",
+   "bytes": "7e233204af4e23eb2a0eaf79179f470901070009eb7aa7c2",
+   "note": "profile signature"
+  }
+ ]
+}

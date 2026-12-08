@@ -1,0 +1,14 @@
+{
+ "game": "Commando",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/commando.json signature and docs/kb/games/commando.json; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9922",
+   "addr": "0x9922",
+   "bytes": "ddcb0beedd5604dd5e00dd72007ac602fe2238087bc602fe22d2de9fdd4605dd",
+   "note": "profile signature"
+  }
+ ]
+}
