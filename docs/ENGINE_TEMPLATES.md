@@ -19,6 +19,8 @@
 1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
+   Offenders that came in before CI ran the audits are listed in `docs/audit_open.json` (real defects, shrink-only:
+   `selftest.py --rules` fails a new file, a higher count or a stale pin; `--tools` still fails on all of them).
 2. auto(): runs `unit_tests` and the negative controls itself, fails a run with no coverage, and a replay that loses
    sync fails (`on_desync`). doccheck checks the calls (AUTO_LEGACY lists the older engines). It counts the
    negatives with `runchecks.negatives(runchecks.RUN, {control: caught True / missed False / None never reached})`:

@@ -1075,6 +1075,9 @@ def dependency_rule_check():
         bad.append('a clean record reported: %s' % R.dependency_problems([rec]))
     from nexclash import sites                  # sites tables (docs/SITES.md): the literal / name rules, planted faults
     bad += sites.rules_problems() + sites.selfcheck()
+    line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
+    print(line)
+    bad += ab + sites._t_audit_open_rules()
     return bad
 
 
