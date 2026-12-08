@@ -12,7 +12,8 @@ Works for every profile with a "hooks" section that names its source ("source": 
   already uses; new blocks upper-case);
 - hooks["syms"] keeps its own key set (plus --add-sym) and is refreshed from the symbol file,
   in the profile's existing format ("0x3600" or "3600");
-- hooks["assembled_with"] records the assembler version.
+- hooks["assembled_with"] records the assembler version;
+- hooks["sites"] = "<game>" passes the sites table of docs/sites/<game>.json as -D SITE_* / HW_* names (docs/SITES.md).
 Nothing else in the profile is touched. --check exits 1 on any difference (bytes, sizes,
 symbols, a missing/extra block) - the test for an assembler upgrade and for a stale profile.
 """
@@ -27,7 +28,9 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
+sys.path.insert(0, ROOT)
 import sjasm  # noqa: E402
+from nexclash import sitetable  # noqa: E402
 
 PROFILES = os.path.join(ROOT, 'docs', 'profiles')
 SAVEBIN = re.compile(r'^\s*SAVEBIN\s+"([^"]+)"', re.M | re.I)
@@ -94,7 +97,9 @@ def run(name, exe, check, add_syms=()):
 
 def update_blocks(name, h, exe, check, add_syms):
     src = os.path.join(ROOT, h['source'])
-    blocks, syms = assemble(src, exe, h.get('defines', ()))
+    # "sites": "<game>" in the hooks section: the game's sites table (docs/sites) is passed as SITE_* / HW_* -D names
+    defs = list(h.get('defines', ())) + (sitetable.load(h['sites']).defines() if h.get('sites') else [])
+    blocks, syms = assemble(src, exe, defs)
     problems = []
     for key, data in blocks.items():
         old = h.get(key)

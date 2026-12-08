@@ -1072,6 +1072,8 @@ def dependency_rule_check():
         bad.append('a launcher dependency was not reported')
     if R.dependency_problems([rec]):
         bad.append('a clean record reported: %s' % R.dependency_problems([rec]))
+    from nexclash import sites                  # sites tables (docs/SITES.md): the literal / name rules, planted faults
+    bad += sites.rules_problems() + sites.selfcheck()
     return bad
 
 
