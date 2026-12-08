@@ -257,6 +257,96 @@ def base_grandfathered(root):
         return 'unreadable', str(e)
 
 
+def base_file(root, rel):
+    """-> ('ok', text) of `rel` at the merge base with origin/main; ('intro', None) when the base lacks the file (the
+    change that introduces it); ('unreadable', why) without git, a shallow clone, no ref."""
+    def git(*a):
+        return subprocess.run(['git'] + list(a), cwd=root, capture_output=True, text=True, timeout=30)
+    try:
+        base = git('merge-base', 'HEAD', 'origin/main')
+        if base.returncode:
+            return 'unreadable', 'no merge base with origin/main (shallow clone or no ref)'
+        sha = base.stdout.strip()
+        shown = git('show', sha + ':' + rel)
+        if shown.returncode == 0:
+            return 'ok', shown.stdout
+        if git('cat-file', '-e', sha + ':nexclash/sites.py').returncode == 0:
+            return 'intro', None
+        return 'unreadable', rel + ' unreadable at the merge base'
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return 'unreadable', str(e)
+
+
+def audit_found(root=ROOT):
+    from nexclash import hooklib
+    """The offenders the two audits find now, as {audit: {file: count}}: a single LD A,I trusted for IFF (not the
+    harness's control), and fixed NEXTREG 7 writes beyond a file's SPEED_LEGACY pin."""
+    iff = {}
+    for f, _, _, v in hooklib.iff_audit(root):
+        if v in ('once', 'pair') and not f.endswith('hlib_selftest.asm'):
+            iff[os.path.basename(f)] = iff.get(os.path.basename(f), 0) + 1
+    sp = {f: len(w) - hooklib.SPEED_LEGACY.get(f, 0) for f, w in hooklib.speed_audit(root).items()}
+    return {'iff': iff, 'speed': {f: n for f, n in sp.items() if n > 0}}
+
+
+def audit_open_problems(found, openl, base):
+    """docs/audit_open.json: the known offenders left, by audit, shrink-only. `found` = audit_found(), `openl` = the
+    list now, `base` = the list at the merge base (a dict, or None when the file is new there). -> failures"""
+    bad = []
+    for kind in sorted(found):
+        have, pin, was = found[kind], openl.get(kind, {}), (base or {}).get(kind)
+        for f in sorted(have):
+            if f not in pin:
+                bad.append('%s audit: %s is not on docs/audit_open.json (%d new offenders: fix them, the list never grows)'
+                           % (kind, f, have[f]))
+            elif have[f] > pin[f]:
+                bad.append('%s audit: %s has %d offenders, %d open: the list never grows!' % (kind, f, have[f], pin[f]))
+        for f in sorted(pin):
+            if have.get(f, 0) < pin[f]:
+                bad.append('%s audit: docs/audit_open.json pins %d for %s, %d found: lower it (or remove the file)!'
+                           % (kind, pin[f], f, have.get(f, 0)))
+            if was is not None and pin[f] > was.get(f, 0):
+                bad.append('%s audit: docs/audit_open.json %s rose from %d to %d since the merge base (shrink-only)!'
+                           % (kind, f, was.get(f, 0), pin[f]))
+    return bad
+
+
+def audit_open_check(root=ROOT):
+    """-> (one line, failures) for selftest --rules: both audits against docs/audit_open.json and its merge base."""
+    from nexclash import hooklib
+    openl = json.load(open(os.path.join(root, 'docs', 'audit_open.json'), encoding='utf-8'))
+    status, what = base_file(root, 'docs/audit_open.json')
+    base = json.loads(what) if status == 'ok' else None
+    bad = audit_open_problems(audit_found(root), openl, base)
+    if status == 'unreadable':
+        bad.append('docs/audit_open.json could not be compared with the merge base (%s): the shrink-only list needs '
+                   'the full history of origin/main' % what)
+    n = {k: sum(openl.get(k, {}).values()) for k in ('iff', 'speed')}
+    return ('audits: %d known offenders still open (%d IFF, %d speed; docs/audit_open.json, real defects)'
+            % (sum(n.values()), n['iff'], n['speed']), bad)
+
+
+def _t_audit_open_rules():
+    """audit_open_problems on made-up lists, with planted faults. -> failures"""
+    found = {'iff': {'a.asm': 2}, 'speed': {'b.asm': 3}}
+    ok = {'iff': {'a.asm': 2}, 'speed': {'b.asm': 3}}
+    cases = (('same as found', found, ok, ok, 0), ('no base (file is new)', found, ok, None, 0),
+             ('a new offender file', {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}}, ok, ok, 1),
+             ('a raised count', {'iff': {'a.asm': 3}, 'speed': {'b.asm': 3}}, ok, ok, 1),
+             ('a stale pin', {'iff': {'a.asm': 1}, 'speed': {'b.asm': 3}}, ok, ok, 1),
+             ('a fixed file left in the list', {'iff': {}, 'speed': {'b.asm': 3}}, ok, ok, 1),
+             ('a pin raised with the offenders', {'iff': {'a.asm': 3}, 'speed': {'b.asm': 3}},
+              {'iff': {'a.asm': 3}, 'speed': {'b.asm': 3}}, ok, 1),
+             ('a file added to the list', {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}},
+              {'iff': {'a.asm': 2, 'c.asm': 1}, 'speed': {'b.asm': 3}}, ok, 1))
+    bad = []
+    for name, fd, op, bs, want in cases:
+        got = audit_open_problems(fd, op, bs)
+        if len(got) != want:
+            bad.append('audit open list rule "%s": %d failures, %d expected: %s' % (name, len(got), want, got))
+    return bad
+
+
 def rules_report(root=ROOT, base=None, engines=None, ci=None):
     """The whole enforcement check on a repository tree. `base` = the grandfather list to compare with, as a set (None:
     ask git). `ci` = fail when the base cannot be read (None: the CI environment variable is set).
