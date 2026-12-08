@@ -31,5 +31,8 @@
    "mask": "ffffffffffffffffffff0000ff0000ffffffffffffffffff0000ff0000ffff",
    "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
+ ],
+ "siblings": [
+  "arc_of_yesod"
  ]
 }

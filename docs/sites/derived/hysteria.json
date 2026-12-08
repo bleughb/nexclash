@@ -32,5 +32,9 @@
    "mask": "ff0000ffff0000ff0000ff00ff00ffffffffffffffffffffffffffffffffff00",
    "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
+ ],
+ "siblings": [
+  "rick_dangerous_2",
+  "silkworm"
  ]
 }
