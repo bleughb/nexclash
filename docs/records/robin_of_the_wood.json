@@ -109,14 +109,23 @@
   "deps": {
    "asm/robin_of_the_wood_hooks.asm": "65efaf0098aa20c4",
    "docs/profiles/robin_of_the_wood.json": "d2ed36c679870136",
-   "nexclash.py": "cf25c77604e94bf1",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
    "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "222c5c6b9db4e66a",
+   "nexclash/engines.py": "b72d0e8c3d25e74f",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/robin_enhanced.py": "6851a8763bffc824",
-   "nexclash/robin_of_the_wood.py": "ae51a1f36f1a999e",
+   "nexclash/robin_of_the_wood.py": "f1c6db2ad5899563",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sk.py": "9ea6afb7e6841592",
@@ -128,7 +137,7 @@
    "proof": "d99c905da076e764",
    "rom": "sinclair"
   },
-  "date": "2026-12-07"
+  "date": "2026-12-08"
  },
  "verified": {
   "deps": {
