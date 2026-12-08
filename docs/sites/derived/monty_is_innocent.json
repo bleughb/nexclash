@@ -2,13 +2,48 @@
  "game": "Monty is Innocent (Gremlin Graphics, 1985, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/monty_is_innocent.json signature and docs/kb/games/monty_is_innocent.json; reference only, no build dependency",
+ "derived": "from docs/profiles/monty_is_innocent.json signature, docs/kb/games/monty_is_innocent.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_d52e",
    "addr": "0xD52E",
    "bytes": "e5c5d5cd65d5d92a8061ed4b7e61cd65d53e30d9f53e03e5f51aae771323f13d",
    "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_d57b",
+   "addr": "0xD57B",
+   "bytes": "21fff7d5c5eb26006f29292919ebcde4d406081a77241310fac1d1cd0bd572c9",
+   "mask": "ff0000ffffffff00ffffffffffffff0000ff00ffffffffff00ffffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d57e",
+   "addr": "0xD57E",
+   "bytes": "d5c5eb26006f29292919ebcde4d406081a77241310fac1d1cd0bd572c9",
+   "mask": "ffffffff00ffffffffffffff0000ff00ffffffffff00ffffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_d59b",
+   "addr": "0xD59B",
+   "bytes": "3eff4623b8c84e2356235e237ee5f5cd0bd501e0fff1e5d577231d20fbd1e109",
+   "mask": "ff00ffffffffffffffffffffffffffff0000ff0000ffffffffffffff00ffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_d5d8",
+   "addr": "0xD5D8",
+   "bytes": "e5c5d5cd0bd50604c506037ee607ab0020057ee6f8b2772310f101ddff09c1",
+   "mask": "ffffffff0000ff00ffff00ffff00ffffff00ffff00ffffffff00ff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d8d2",
+   "addr": "0xD8D2",
+   "bytes": "2100400100183600230b79b020f821005801000372230b79b020f9c9",
+   "mask": "ff0000ff0000ff00ffffffffff00ff0000ff0000ffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

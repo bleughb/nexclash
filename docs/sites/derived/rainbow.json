@@ -1,0 +1,29 @@
+{
+ "game": "Rainbow Islands (128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/rainbow.json signature, docs/kb/games/rainbow.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_5b07",
+   "addr": "0x5B07",
+   "bytes": "af775d54130bedb0c9",
+   "mask": "ffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_605d",
+   "addr": "0x605D",
+   "bytes": "06081a4fcb3fb1e67f77132410f4c9",
+   "mask": "ff00ffffffffffff00ffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_bb19",
+   "addr": "0xBB19",
+   "bytes": "210dbb7ea7c8352003c30b5e210cbb1108580608180f3aab692fe67fc0210ebb",
+   "mask": "ff0000ffffffffff00ff0000ff0000ff0000ff00ff00ff0000ffff00ffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

@@ -2,8 +2,36 @@
  "game": "Uridium (Hewson Consultants, 1985)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/uridium.json signature and docs/kb/games/uridium.json; reference only, no build dependency",
+ "derived": "from docs/profiles/uridium.json signature, docs/kb/games/uridium.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.attribute_writer_8bc4",
+   "addr": "0x8BC4",
+   "bytes": "ed73218ced5b06ff3ad8d84fd908211a581120003e8008d9fb76f3afd3fe3e3e",
+   "mask": "ffff0000ffff0000ff0000ffffffff0000ff0000ff00ffffffffffffff00ff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8eac",
+   "addr": "0x8EAC",
+   "bytes": "ed4bddd82adbd81120002c22dbd82d71ddcb0046280521605b180c197021003c",
+   "mask": "ffff0000ff0000ff0000ffff0000ffffffffffffff00ff0000ff00ffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8fa7",
+   "addr": "0x8FA7",
+   "bytes": "fb76f321005811015801ff023600edb02100401101400100183600edb0afd3fe",
+   "mask": "ffffffff0000ff0000ff0000ff00ffffff0000ff0000ff0000ff00ffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_954c",
+   "addr": "0x954C",
+   "bytes": "3a9ad92183580e12112000fb76f3061ae5772c10fce1190d20f4c9",
+   "mask": "ff0000ff0000ff00ff0000ffffffff00ffffffff00ffffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_a000",
    "addr": "0xA000",

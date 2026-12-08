@@ -2,7 +2,7 @@
  "game": "Gunrunner",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/gunrunner.json signature and docs/kb/games/gunrunner.json; reference only, no build dependency",
+ "derived": "from docs/profiles/gunrunner.json signature, docs/kb/games/gunrunner.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_bc0c",
@@ -17,10 +17,45 @@
    "note": "profile signature"
   },
   {
+   "name": "local.plotter_d082",
+   "addr": "0xD082",
+   "bytes": "2299d0dd7e0087878757dd23dd5e00dd23cd89d5e5eb210000dd7e00fefd2814",
+   "mask": "ff0000ffffffffffffffffffffffffffffff0000ffffff0000ffffffff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
    "name": "local.sig_d3c4",
    "addr": "0xD3C4",
    "bytes": "ed7398eced7b9aecf3",
    "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_d5a3",
+   "addr": "0xD5A3",
+   "bytes": "110140210040360001ff1aedb0c9",
+   "mask": "ff0000ff0000ff00ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_d5e5",
+   "addr": "0xD5E5",
+   "bytes": "dd46000411200021e0571910fddd7e01856fdd4e03e5dd4602dd7e04772310fc",
+   "mask": "ffffffffff0000ff0000ffff00ffffffffffffffffffffffffffffffffffff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_df3c",
+   "addr": "0xDF3C",
+   "bytes": "21884411016a0e600610e51a77132c10fa21120019ebe1cd21d40d20ebc9",
+   "mask": "ff0000ff0000ff00ff00ffffffffffff00ff0000ffffffff0000ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ef42",
+   "addr": "0xEF42",
+   "bytes": "1e012102400ec0061ce5732c10fce1cd21d4b7cb1330021e010d20eb216740",
+   "mask": "ff00ff0000ff00ff00ffffffff00ffff0000ffffffff00ff00ffff00ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   },
   {
    "name": "local.sig_f230",

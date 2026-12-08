@@ -2,13 +2,55 @@
  "game": "Bomb Jack (Elite Systems, 1986, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/bomb_jack.json signature and docs/kb/games/bomb_jack.json; reference only, no build dependency",
+ "derived": "from docs/profiles/bomb_jack.json signature, docs/kb/games/bomb_jack.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_d929",
    "addr": "0xD929",
    "bytes": "2194f93e0b32b4f2e511a9f2eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0cdb5d9",
    "note": "profile signature"
+  },
+  {
+   "name": "local.screen_copier_e506",
+   "addr": "0xE506",
+   "bytes": "3aaaf2e6f81f1f1f4f3aaef22ab2f21600e6060f0f0f5f0f835f30011419dde1",
+   "mask": "ff0000ff00ffffffffff0000ff0000ff00ff00ffffffffffffffff00ffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e582",
+   "addr": "0xE582",
+   "bytes": "ed73d9fd3aaef22ab2f2110000cb3fcb3fcb1b1f4fcb1b7b1f835f30011419f9",
+   "mask": "ffff0000ff0000ff0000ff0000ffffffffffffffffffffffffffffff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e646",
+   "addr": "0xE646",
+   "bytes": "ed73d9fd3aaef22ab2f2010000cb3fcb3fcb191f5fcb19791f814f30010409f9",
+   "mask": "ffff0000ff0000ff0000ff0000ffffffffffffffffffffffffffffff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e6f6",
+   "addr": "0xE6F6",
+   "bytes": "225ce7210040225ae72a5ce7235e23561b061ad9ed5b5ae72a5ce72323234623",
+   "mask": "ff0000ff0000ff0000ff0000ffffffffffff00ffffff0000ff0000ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ec21",
+   "addr": "0xEC21",
+   "bytes": "2100403ed83600545d13011900edb0110700193d20efc9",
+   "mask": "ff0000ff00ff00ffffffff0000ffffff0000ffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ee50",
+   "addr": "0xEE50",
+   "bytes": "3a8eeea7c82a90eee9",
+   "mask": "ff0000ffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

@@ -2,13 +2,55 @@
  "game": "Solomon's Key (U.S. Gold / Probe, 1987, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/solomons_key.json signature and docs/kb/games/solomons_key.json; reference only, no build dependency",
+ "derived": "from docs/profiles/solomons_key.json signature, docs/kb/games/solomons_key.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_94cd",
    "addr": "0x94CD",
    "bytes": "f5c5d5e5dde56f26002929292929290122de09ed73e395f97be607876f260001d395094e2346dd21",
    "note": "profile signature"
+  },
+  {
+   "name": "local.screen_copier_96a9",
+   "addr": "0x96A9",
+   "bytes": "7afe08daf0966a2600292929292906737be6f80f0f0f4f09e5cdea98ebe1",
+   "mask": "ffff00ff0000ffff00ffffffffffff00ffff00ffffffffffffff0000ffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_981b",
+   "addr": "0x981B",
+   "bytes": "f5c5d5e5cd089811005819111f00712c7119712c71e1d1c1f1c9",
+   "mask": "ffffffffff0000ff0000ffff0000ffffffffffffffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_98b9",
+   "addr": "0x98B9",
+   "bytes": "21ff5a11fe5a71010003edb8360001ff17edb8c9",
+   "mask": "ff0000ff0000ffff0000ffffff00ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9a4c",
+   "addr": "0x9A4C",
+   "bytes": "f5d5e5c5876f2600292901dadc097ae6f8f640477a50e6070f0f0f835f06087e",
+   "mask": "ffffffffffffff00ffffff0000ffffff00ff00ffffffff00ffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9b30",
+   "addr": "0x9B30",
+   "bytes": "3a90a3fe042804af32abc3cd91a33a90a3876f260001039c095e2356ed53c6a8",
+   "mask": "ff0000ff00ff00ffff0000ff0000ff0000ffffff00ff0000ffffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_a9ba",
+   "addr": "0xA9BA",
+   "bytes": "3ac3a8b7c03ab7a7b720043289aac9",
+   "mask": "ff0000ffffff0000ffff00ff0000ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

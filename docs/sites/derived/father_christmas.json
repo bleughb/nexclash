@@ -1,0 +1,29 @@
+{
+ "game": "The Official Father Christmas Game",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/father_christmas.json signature, docs/kb/games/father_christmas.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.attribute_writer_8019",
+   "addr": "0x8019",
+   "bytes": "ed73aa7f2aae7f7e21c0c5f547042323232310faed5bb27feda0eda0ed53b27f",
+   "mask": "ffff0000ff0000ffff0000ffffffffffffffff00ffff0000ffffffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_834b",
+   "addr": "0x834B",
+   "bytes": "e5c5d5782600878787873005cbcc871805873002cbc46f060009444d21005809",
+   "mask": "ffffffffff00ffffffffff00ffffffff00ffff00ffffffff00ffffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_839f",
+   "addr": "0x839F",
+   "bytes": "afd3fefb76f3210058110158013f023600edb02100401101400100103600edb0",
+   "mask": "ffff00ffffffff0000ff0000ff0000ff00ffffff0000ff0000ff0000ff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

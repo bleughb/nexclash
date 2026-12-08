@@ -1,0 +1,50 @@
+{
+ "game": "Elite",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/elite.json signature, docs/kb/games/elite.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_7898",
+   "addr": "0x7898",
+   "bytes": "3add7e3d2013cda8f93e1e32e670cdb1783e1032e670cdb1783ae370fe00",
+   "mask": "ff0000ffff00ff0000ff00ff0000ff0000ff00ff0000ff0000ff0000ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_7fbe",
+   "addr": "0x7FBE",
+   "bytes": "2100c0112040cdcd7f2100c1112041063cc5e5d5012000edb0d1e1c1cde37f",
+   "mask": "ff0000ff0000ff0000ff0000ff0000ff00ffffffff0000ffffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_7fcd",
+   "addr": "0x7FCD",
+   "bytes": "063cc5e5d5012000edb0d1e1c1cde37fcde37f10edc9",
+   "mask": "ff00ffffffff0000ffffffffffff0000ff0000ff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_7fe3",
+   "addr": "0x7FE3",
+   "bytes": "ebcde77f247ce607cc4584c9",
+   "mask": "ffff0000ffffff00ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_98cd",
+   "addr": "0x98CD",
+   "bytes": "3ac4963dc032c496af0e08212a50060be5772c10fce1240d20f4010500af",
+   "mask": "ff0000ffffff0000ffff00ff0000ff00ffffffff00ffffffff00ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a1ea",
+   "addr": "0xA1EA",
+   "bytes": "dde5dde5fde3dd19ebfd19dd7e02dd5601dd5e0047a9e680f5cbb9cbb8d5",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffff00ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

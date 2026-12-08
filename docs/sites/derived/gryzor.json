@@ -2,13 +2,55 @@
  "game": "Gryzor (Ocean, 1987, 48K form)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/gryzor.json signature and docs/kb/games/gryzor.json; reference only, no build dependency",
+ "derived": "from docs/profiles/gryzor.json signature, docs/kb/games/gryzor.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.attribute_writer_943c",
+   "addr": "0x943C",
+   "bytes": "2a19b47e320bb4ed5b0ab413ed530ab4bb2022237efeff2013235e235623",
+   "mask": "ff0000ffff0000ffff0000ffffff0000ffff00ffffff00ff00ffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_9a85",
+   "addr": "0x9A85",
+   "bytes": "3ae6b3b7207521c79a22fe9a2168b4d9ed7301b4dd210a9cdd360010dd360108",
+   "mask": "ff0000ffff00ff0000ff0000ff0000ffffff0000ffff0000ffffff00ffffff00",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9d79",
+   "addr": "0x9D79",
+   "bytes": "5e2356234e2346237e23fe0328047eb720023e1032d3b369607bb7faae9cfe70",
+   "mask": "ffffffffffffffffffffff00ff00ffffff00ff00ff0000ffffffffff0000ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_9db1",
    "addr": "0x9DB1",
    "bytes": "f3ed7301b4f9ebd17ea2b3772cd17ea2b3772c",
    "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_9e38",
+   "addr": "0x9E38",
+   "bytes": "3ae1b3feffc83a05b4fe0328bbfe02206ced5b03b47ac61057cd82a4eb2a1bb4",
+   "mask": "ff0000ff00ffff0000ff00ff00ff00ff00ffff0000ffff00ffff0000ffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9f5e",
+   "addr": "0x9F5E",
+   "bytes": "dd5600dd7e01b7f2b79feeffcb3fcb3f1e003cdd4606b8d04f78914108dd4e07",
+   "mask": "ffffffffffffffff0000ff00ffffffffff00ffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a3b8",
+   "addr": "0xA3B8",
+   "bytes": "e15e235623e5eb5e235623cde8a37ed620b7faada3d5e56f2600ed4bc9b32929",
+   "mask": "ffffffffffffffffffffffff0000ffff00ffff0000ffffffff00ffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

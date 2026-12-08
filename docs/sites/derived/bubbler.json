@@ -2,7 +2,7 @@
  "game": "Bubbler (Ultimate Play The Game, 1987, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/bubbler.json signature and docs/kb/games/bubbler.json; reference only, no build dependency",
+ "derived": "from docs/profiles/bubbler.json signature, docs/kb/games/bubbler.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_f000",

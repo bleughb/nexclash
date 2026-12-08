@@ -2,8 +2,43 @@
  "game": "Commando",
  "machine": "128K",
  "edition_of": null,
- "derived": "from docs/profiles/commando.json signature and docs/kb/games/commando.json; reference only, no build dependency",
+ "derived": "from docs/profiles/commando.json signature, docs/kb/games/commando.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_676b",
+   "addr": "0x676B",
+   "bytes": "3a1d683d321d68cc9d671e0201072021ff56d5111e681d7b815febcb16ebd1",
+   "mask": "ff0000ffff0000ff0000ff00ff0000ff0000ffff0000ffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_69b4",
+   "addr": "0x69B4",
+   "bytes": "3e1f92cb3c84d61067cd9668e53e1f935f61cd0c80d9d5d9d119d1edb0c9",
+   "mask": "ff00ffffffffff00ffff0000ffff00ffffffff0000ffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_75be",
+   "addr": "0x75BE",
+   "bytes": "505d772c10fc42087bc6206f300124080d20eec9",
+   "mask": "ffffffffff00ffffffff00ffff00ffffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_89f3",
+   "addr": "0x89F3",
+   "bytes": "79d947cbb97ee638b1772310f819d9c9",
+   "mask": "ffffffffffffff00ffffffff00ffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_8a03",
+   "addr": "0x8A03",
+   "bytes": "79d947cbb97ee638f601772310f719d9c9",
+   "mask": "ffffffffffffff00ff00ffffff00ffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_9922",
    "addr": "0x9922",

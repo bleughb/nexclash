@@ -1,0 +1,47 @@
+{
+ "game": "Ruff and Reddy in the Space Adventure",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/ruff_and_reddy.json signature, docs/kb/games/ruff_and_reddy.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.attribute_writer_aadd",
+   "addr": "0xAADD",
+   "bytes": "ed736dac2100003e1431805ae5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e53dc2e9aa",
+   "mask": "ffff0000ff0000ff00ff0000ffffffffffffffffffffffffffffffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d332",
+   "addr": "0xD332",
+   "bytes": "2e2e20205345414e20434f4e52414eff212550cd01d42e2e2043484f4f5345",
+   "mask": "ff00ff00ffffffffff00ffffffffffffff0000ff0000ff00ff00ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot",
+   "bank": 3
+  },
+  {
+   "name": "local.attribute_writer_d392",
+   "addr": "0xD392",
+   "bytes": "01c2bad33e7fdbfee604c2bad33edfdbfee608c2bad33efddbfee602c2bad3",
+   "mask": "ff0000ff00ffff00ff00ff0000ff00ff00ff00ff0000ff00ff00ff00ff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot",
+   "bank": 3
+  },
+  {
+   "name": "local.plotter_d401",
+   "addr": "0xD401",
+   "bytes": "d11a13d5feffc8e5fe20ca4fd46f260029292901003c09d1d5eb1a7713247724",
+   "mask": "ffffffffff00ffffff00ff0000ffff00ffffffff0000ffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot",
+   "bank": 3
+  },
+  {
+   "name": "local.plotter_d47a",
+   "addr": "0xD47A",
+   "bytes": "afd3feed73d7d4676f3100583ec0e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e53d",
+   "mask": "ffff00ffff0000ffffff0000ff00ffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot",
+   "bank": 3
+  }
+ ]
+}

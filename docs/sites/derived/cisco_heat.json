@@ -1,0 +1,21 @@
+{
+ "game": "Cisco Heat",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cisco_heat.json signature, docs/kb/games/cisco_heat.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_8854",
+   "addr": "0x8854",
+   "bytes": "e50608c5e50608c5e5b7eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffff00ffffff00ffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_9d6e",
+   "addr": "0x9D6E",
+   "bytes": "ed73479e",
+   "note": "profile signature"
+  }
+ ]
+}

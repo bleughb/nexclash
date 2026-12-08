@@ -2,8 +2,50 @@
  "game": "Jack the Nipper II - In Coconut Capers",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/jack_the_nipper_2.json signature and docs/kb/games/jack_the_nipper_2.json; reference only, no build dependency",
+ "derived": "from docs/profiles/jack_the_nipper_2.json signature, docs/kb/games/jack_the_nipper_2.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_935e",
+   "addr": "0x935E",
+   "bytes": "21405a06407efe6f201a545d2650cb0e24cb0624cb0e24cb0e24cb0624cb0e24",
+   "mask": "ff0000ff00ffff00ff00ffffff00ffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_939f",
+   "addr": "0x939F",
+   "bytes": "4e234678b128196978e603070707f640670604c5e57eee0177cb0ee123c110f3",
+   "mask": "ffffffffffff00ffffff00ffffffff00ffff00ffffffff00ffffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_967f",
+   "addr": "0x967F",
+   "bytes": "f5cd6b96f16f26002929294d4429290901005b0922cf95eb2100f80605c5e5",
+   "mask": "ffff0000ffffff00ffffffffffffffffff0000ffff0000ffff0000ff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9acc",
+   "addr": "0x9ACC",
+   "bytes": "4f21c09acbbe21bd9a79d66438064fcd089b18f22379d60a38064fcd089b18f5",
+   "mask": "ffff0000ffffff0000ffff00ff00ffff0000ff00ffffff00ff00ffff0000ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9b1a",
+   "addr": "0x9B1A",
+   "bytes": "c5e5d9e17ce6180f0f0fc65867c1d9d5e51acbbf6f260029292911f4bc19ebe1",
+   "mask": "ffffffffffff00ffffffff00ffffffffffffffffffff00ffffffff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_b25f",
+   "addr": "0xB25F",
+   "bytes": "3a4eabb72008cd56ba3e0332f1bd3af2bd47dd21e288c5dde5cd919dcd8bb2",
+   "mask": "ff0000ffff00ff0000ff00ff0000ff0000ffffff0000ffffffff0000ff0000",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_b28b",
    "addr": "0xB28B",

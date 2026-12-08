@@ -1,0 +1,36 @@
+{
+ "game": "Game Over",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/game_over.json signature, docs/kb/games/game_over.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_af4b",
+   "addr": "0xAF4B",
+   "bytes": "3eeb32cbaf32cfafcd7daf21bdaf22d2af3e006f260029ed5b38b719e5dde1",
+   "mask": "ff00ff0000ff0000ff0000ff0000ff0000ff00ffff00ffffff0000ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ba63",
+   "addr": "0xBA63",
+   "bytes": "3a8f5c3283ba210058010003cd82baaf3283ba210000229db7210040010018",
+   "mask": "ff0000ff0000ff0000ff0000ff0000ffff0000ff0000ff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_ba82",
+   "addr": "0xBA82",
+   "bytes": "3600e5d1130bedb0c9",
+   "mask": "ff00ffffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_bd9e",
+   "addr": "0xBD9E",
+   "bytes": "216000293a9eb7856f110058193a8f5c77c9",
+   "mask": "ff0000ffff0000ffffff0000ffff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

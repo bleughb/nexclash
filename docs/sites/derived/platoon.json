@@ -1,0 +1,49 @@
+{
+ "game": "Platoon",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/platoon.json signature, docs/kb/games/platoon.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_659e",
+   "addr": "0x659E",
+   "bytes": "116f503a135bb7283c3a155b878787878721a362856f8c9567f601c3e365",
+   "mask": "ff0000ff0000ffff00ff0000ffffffffffff0000ffffffffffff00ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_67cb",
+   "addr": "0x67CB",
+   "bytes": "cdba677e23666fc9",
+   "mask": "ff0000ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_68d2",
+   "addr": "0x68D2",
+   "bytes": "e52a616d7d8467d511cdab19d122616d7dace1c9",
+   "mask": "ffff0000ffffffffff0000ffffff0000ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_6c4a",
+   "addr": "0x6C4A",
+   "bytes": "e57ea01223147ea01223147ea01223147ea01223147ea01223147ea01223147e",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_76af",
+   "addr": "0x76AF",
+   "bytes": "3e0bcdc46afb767676763e0ccdc46acd2c6bcd3b6930eefe0320021835fe14",
+   "mask": "ff00ff0000ffffffffffff00ff0000ff0000ff0000ff00ff00ff00ff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_82f9",
+   "addr": "0x82F9",
+   "bytes": "f5f53a995f",
+   "note": "profile signature"
+  }
+ ]
+}

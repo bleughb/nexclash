@@ -2,13 +2,55 @@
  "game": "Alien Highway (Vortex, 1986)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/alien_highway.json signature and docs/kb/games/alien_highway.json; reference only, no build dependency",
+ "derived": "from docs/profiles/alien_highway.json signature, docs/kb/games/alien_highway.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_8c42",
+   "addr": "0x8C42",
+   "bytes": "2100fd1101fd3607013f02edb03a1ca9a7c4598cc3b88c2105d9545ddd210068",
+   "mask": "ff0000ff0000ff00ff0000ffffff0000ffff0000ff0000ff0000ffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_8eea",
    "addr": "0x8EEA",
    "bytes": "dd214080210083220b883600dd7e00fefeca648f",
    "note": "profile signature"
+  },
+  {
+   "name": "local.screen_copier_913d",
+   "addr": "0x913D",
+   "bytes": "2100877e2c5e2c562cd55e2c562c4e2c462ce3dd670aa7ca8c913d027e1215",
+   "mask": "ff0000ffffffffffffffffffffffffffffffffffffffffff0000ffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__a6ea",
+   "addr": "0xA6EA",
+   "bytes": "af320ba9320da93e0e320ea921084f2203a92128482207a921e8e12201a9",
+   "mask": "ffff0000ff0000ff00ff0000ff0000ff0000ff0000ff0000ff0000ff0000",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a8de",
+   "addr": "0xA8DE",
+   "bytes": "3a1ba94ea1dd67eb4e3a1ba92fa1ddb4eb12d5ed5b18a919d13a1aa9825710e0",
+   "mask": "ff0000ffffffffffffff0000ffffffffffffffffff0000ffffff0000ffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ad42",
+   "addr": "0xAD42",
+   "bytes": "7e121412142310f8c9",
+   "mask": "ffffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_aecc",
+   "addr": "0xAECC",
+   "bytes": "c5e53600545d13010f00edb0e124c110efc9",
+   "mask": "ffffff00ffffffff0000ffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

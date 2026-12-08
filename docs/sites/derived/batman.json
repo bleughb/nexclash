@@ -2,8 +2,29 @@
  "game": "Batman (Ocean, 1986, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/batman.json signature and docs/kb/games/batman.json; reference only, no build dependency",
+ "derived": "from docs/profiles/batman.json signature, docs/kb/games/batman.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.fill_room_attributes_6780",
+   "addr": "0x6780",
+   "bytes": "4f8781874f0600213867097e32e682afd3fe7e235e2356ed53b16711e78223",
+   "mask": "ffffffffffff00ff0000ffffff0000ffff00ffffffffffffff0000ff0000ff",
+   "note": "kb routine (fill room attributes), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.object_update_dispatch_7549",
+   "addr": "0x7549",
+   "bytes": "ed530875d5fde13d87c6166fce7695677e23666faf32237ffd7e0b320a75",
+   "mask": "ffff0000ffffffffffff00ffff00ffffffffffffffff0000ffffffff0000",
+   "note": "kb routine (object update dispatch), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.clear_screen_bitmap_83e3",
+   "addr": "0x83E3",
+   "bytes": "210040010018c3d68ef5c5d5af320d835078845fed53d38c7941854fed43d18c",
+   "mask": "ff0000ff0000ff0000ffffffffff0000ffffffffffff0000ffffffffffff0000",
+   "note": "kb routine (clear screen bitmap), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_86a4",
    "addr": "0x86A4",
@@ -11,10 +32,31 @@
    "note": "profile signature"
   },
   {
+   "name": "local.room_dirty_rectangle_8d17",
+   "addr": "0x8D17",
+   "bytes": "cd098d18123e48bbd016481811cde98ccd098d7bfef1d07abbd0fe4838e7",
+   "mask": "ff0000ff00ff00ffffff00ff00ff0000ff0000ffff00ffffffffff00ff00",
+   "note": "kb routine (room dirty rectangle), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.object_dirty_rectangle_8d24",
+   "addr": "0x8D24",
+   "bytes": "cde98ccd098d7bfef1d07abbd0fe4838e7ed53d38ccd3d883a3f6ae60c28455f",
+   "mask": "ff0000ff0000ffff00ffffffffff00ff00ffff0000ff0000ff0000ff00ff00ff",
+   "note": "kb routine (object dirty rectangle), fingerprint reproduced in the reference snapshot"
+  },
+  {
    "name": "local.sig_8d35",
    "addr": "0x8D35",
    "bytes": "ed53d38ccd3d883a",
    "note": "profile signature"
+  },
+  {
+   "name": "local.text_and_hud_9f03",
+   "addr": "0x9F03",
+   "bytes": "c3069ffe803021d620382ecdd5672104083a029fa7c4b69fed4b009f79c604",
+   "mask": "ff0000ff00ff00ff00ff00ff0000ff0000ff0000ffff0000ffff0000ffff00",
+   "note": "kb routine (text and HUD), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

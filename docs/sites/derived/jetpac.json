@@ -1,0 +1,14 @@
+{
+ "game": "Jetpac (Ultimate Play The Game, 1983, 16K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/jetpac.json signature, docs/kb/games/jetpac.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_773a",
+   "addr": "0x773A",
+   "bytes": "79a728390dc5e51a2fa677132c7de61f20047dd6206f10efe1cdee72c1d979a728180dc5e51ab677",
+   "note": "profile signature"
+  }
+ ]
+}

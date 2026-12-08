@@ -1,0 +1,36 @@
+{
+ "game": "Double Dragon (Mastertronic Plus, 1988)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/double_dragon.json signature, docs/kb/games/double_dragon.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.attribute_writer_b982",
+   "addr": "0xB982",
+   "bytes": "2135581120583a185ba72801eb22a5b9eb01045bcdacb93a085b21045b86fe02",
+   "mask": "ff0000ff0000ff0000ffff00ffff0000ffff0000ff0000ff0000ff0000ffff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_b9ac",
+   "addr": "0xB9AC",
+   "bytes": "3a085ba728160aa73e0020103a145b4ffe233e00d2c8b979e601c64577545d13",
+   "mask": "ff0000ffff00ffffff00ff00ff0000ffff00ff00ff0000ffff00ff00ffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ba75",
+   "addr": "0xBA75",
+   "bytes": "c630e511b6baa72805d62011003d6f260029292919ebe1e53e01a7200b06081a",
+   "mask": "ff00ffff0000ffff00ff00ff0000ffff00ffffffffffffffff00ffff00ff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_baa9",
+   "addr": "0xBAA9",
+   "bytes": "e506041a772477241310f8e1c9",
+   "mask": "ffff00ffffffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

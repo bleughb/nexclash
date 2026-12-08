@@ -2,7 +2,7 @@
  "game": "Darkman",
  "machine": "128K",
  "edition_of": null,
- "derived": "from docs/profiles/darkman.json signature and docs/kb/games/darkman.json; reference only, no build dependency",
+ "derived": "from docs/profiles/darkman.json signature, docs/kb/games/darkman.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_bad0",

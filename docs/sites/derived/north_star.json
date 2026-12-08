@@ -2,8 +2,22 @@
  "game": "North Star (Gremlin Graphics Software, 1988, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/north_star.json signature and docs/kb/games/north_star.json; reference only, no build dependency",
+ "derived": "from docs/profiles/north_star.json signature, docs/kb/games/north_star.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_c0b6",
+   "addr": "0xC0B6",
+   "bytes": "218398118358060fc5011a00edb00e0609eb09ebc110f1218380119c80af3c3c",
+   "mask": "ff0000ff0000ff00ffff0000ffffff00ffffffffffff00ff0000ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_c498",
+   "addr": "0xC498",
+   "bytes": "d6200600c517cb1017cb1017cb10eb21003d4f09ebc1c579e610280ae52c3600",
+   "mask": "ff00ff00ffffffffffffffffffffffff0000ffffffffffffff00ff00ffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_fb39",
    "addr": "0xFB39",

@@ -2,8 +2,50 @@
  "game": "Rambo - First Blood Part II (Ocean, 1985, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/rambo.json signature and docs/kb/games/rambo.json; reference only, no build dependency",
+ "derived": "from docs/profiles/rambo.json signature, docs/kb/games/rambo.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_6c62",
+   "addr": "0x6C62",
+   "bytes": "f5c5d5e55f3e18a1c64067798787878787806fe56b260029292911006419ebe1",
+   "mask": "ffffffffffff00ffff00ffffffffffffffffffffffff00ffffffff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_6c8f",
+   "addr": "0x6C8F",
+   "bytes": "110140210040360001ff1aedb0c9",
+   "mask": "ff0000ff0000ff00ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_6cbe",
+   "addr": "0x6CBE",
+   "bytes": "c5e52600694f29292929297d806f3e58846779feff20047ee1c1c9",
+   "mask": "ffffff00ffffffffffffffffffffff00ffffffff00ff00ffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__6d5f",
+   "addr": "0x6D5F",
+   "bytes": "cd8f6c0e01cd476c21a66701060911470d3e46cd6972212158060a364f2310fb",
+   "mask": "ff0000ff00ff0000ff0000ff0000ff0000ff00ff0000ff0000ff00ff00ffff00",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__7600",
+   "addr": "0x7600",
+   "bytes": "0e133e17210058112000062ad910fed910fa4136002310fb4736001910fb41",
+   "mask": "ff00ff00ff0000ff0000ff00ffff00ffff00ffff00ffff00ffff00ffff00ff",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__8000",
+   "addr": "0x8000",
+   "bytes": "3e04324cffc3dc8cdd21f678c3688a7ae607dd5e0add770a932837c53019ed44",
+   "mask": "ff00ff0000ff0000ffff0000ff0000ffff00ffffffffffffffff00ffff00ffff",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_83d1",
    "addr": "0x83D1",

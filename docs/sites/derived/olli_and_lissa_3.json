@@ -1,0 +1,50 @@
+{
+ "game": "olli_and_lissa_3",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/olli_and_lissa_3.json signature, docs/kb/games/olli_and_lissa_3.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.screen_copier_8863",
+   "addr": "0x8863",
+   "bytes": "2a08887e3cc8dde5110a00dd2a088821e75d220c88dd7e05dd7707dd7e06",
+   "mask": "ff0000ffffffffffff0000ffff0000ff0000ff0000ffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_89e2",
+   "addr": "0x89E2",
+   "bytes": "0608d901c0021100d82100581ae6477713eda1eaee893e0a10fe3d20fbd910e2",
+   "mask": "ff00ffff0000ff0000ff0000ffff00ffffffffff0000ff00ff00ffff00ffff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_8a03",
+   "addr": "0x8A03",
+   "bytes": "160801c0022100587e5fe6072801357be63828047ed60877eda1ea0b8a3e0a",
+   "mask": "ff00ff0000ff0000ffffff00ff00ffffff00ff00ffff00ffffffff0000ff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_90ef",
+   "addr": "0x90EF",
+   "bytes": "216e9135c03e003ce60732f590217391856f8c95677e326e9111c05121c27b",
+   "mask": "ff0000ffffff00ffff00ff0000ff0000ffffffffffffff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9a56",
+   "addr": "0x9A56",
+   "bytes": "21004011014075010010edb00120305841af772c10fc437d916f3f7cce0067",
+   "mask": "ff0000ff0000ffff0000ffffff0000ffffffffffff00ffffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a092",
+   "addr": "0xA092",
+   "bytes": "2100407511014001ff1aedb0c9",
+   "mask": "ff0000ffff0000ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

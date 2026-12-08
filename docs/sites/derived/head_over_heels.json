@@ -1,0 +1,50 @@
+{
+ "game": "Head Over Heels",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/head_over_heels.json signature, docs/kb/games/head_over_heels.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.attribute_writer_7404",
+   "addr": "0x7404",
+   "bytes": "4f8781874f060021bb73097e32e4931f1f1fd3fe3203747e235e2356ed533a74",
+   "mask": "ffffffffffff00ff0000ffffff0000ffffffff00ff0000ffffffffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_93e8",
+   "addr": "0x93E8",
+   "bytes": "2a52a07cd640874f7d941f1fe6073d875f1600211894195e2356d52a54a07d94",
+   "mask": "ff0000ffff00ffffffffffffff00ffffffff00ff0000ffffffffffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__9507",
+   "addr": "0x9507",
+   "bytes": "1e04210040010018f5f17e1ff5a677160c1520fd230b78b120ef0100182bf17e",
+   "mask": "ff00ff0000ff0000ffffffffffffffff00ffff00ffffffffff00ff0000ffffff",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a098",
+   "addr": "0xA098",
+   "bytes": "cd8aa018123e48bbd016481811cd6aa0cd8aa07bfef1d07abbd0fe4838e7",
+   "mask": "ff0000ff00ff00ffffff00ff00ff0000ff0000ffff00ffffffffff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a0a5",
+   "addr": "0xA0A5",
+   "bytes": "cd6aa0cd8aa07bfef1d07abbd0fe4838e7ed5354a0cdbe9b3a1677e60c28455f",
+   "mask": "ff0000ff0000ffff00ffffffffff00ff00ffff0000ff0000ff0000ff00ff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__b682",
+   "addr": "0xB682",
+   "bytes": "c385b6fe803031d620383ecd3c742104083a80b6a7c45fb7ed4b7eb679c604",
+   "mask": "ff0000ff00ff00ff00ff00ff0000ff0000ff0000ffff0000ffff0000ffff00",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

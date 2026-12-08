@@ -1,0 +1,14 @@
+{
+ "game": "alien_8",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/alien_8.json signature, docs/kb/games/alien_8.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_a68e",
+   "addr": "0xA68E",
+   "bytes": "dd21885b3100f121c0a6e5dd7e18dd77",
+   "note": "profile signature"
+  }
+ ]
+}

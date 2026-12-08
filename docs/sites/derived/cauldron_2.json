@@ -2,8 +2,36 @@
  "game": "Cauldron II: The Pumpkin Strikes Back (Palace Software, 1986, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/cauldron_2.json signature and docs/kb/games/cauldron_2.json; reference only, no build dependency",
+ "derived": "from docs/profiles/cauldron_2.json signature, docs/kb/games/cauldron_2.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.attribute_writer_d3c5",
+   "addr": "0xD3C5",
+   "bytes": "2180581181583600017f02fb76edb0c9",
+   "mask": "ff0000ff0000ff00ff0000ffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d4c0",
+   "addr": "0xD4C0",
+   "bytes": "c5d5f56f260029292919eb782103e6cd33e0060009e506081a77132410fae1f1",
+   "mask": "ffffffffff00ffffffffffffff0000ff0000ff00ffffff00ffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_d4e3",
+   "addr": "0xD4E3",
+   "bytes": "11805821a15e010003fb76edb0c9",
+   "mask": "ff0000ff0000ff0000ffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_dee2",
+   "addr": "0xDEE2",
+   "bytes": "f53ad65db72809fe012805f1cd5edfc9",
+   "mask": "ffff0000ffff00ff00ff00ffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_df6a",
    "addr": "0xDF6A",

@@ -2,13 +2,34 @@
  "game": "Green Beret (Imagine, 1986, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/green_beret.json signature and docs/kb/games/green_beret.json; reference only, no build dependency",
+ "derived": "from docs/profiles/green_beret.json signature, docs/kb/games/green_beret.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_63e0",
+   "addr": "0x63E0",
+   "bytes": "7e23feffc8d921e063e5fe20300a8721fa67cde065c3ef65d9e508ed5b82ff",
+   "mask": "ffffff00ffffff0000ffff00ff00ffff0000ff0000ff0000ffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_a334",
+   "addr": "0xA334",
+   "bytes": "21875806147eee04772c10f9212a59060c7e3ce647772c10f8afed4f4bc3b6aa",
+   "mask": "ff0000ff00ffff00ffffff00ff0000ff00ffffff00ffffff00ffffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_a78f",
    "addr": "0xA78F",
    "bytes": "5e2c56ed538da72c4e2c722ce5cd4da9d1eb732c72d57987874f0600213f5b095e2356237e23087e87c6806f26a07e2c666fe53a8da7e606c6c66f26",
    "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_a87f",
+   "addr": "0xA87F",
+   "bytes": "3e6896d8c8fe1838023e18cb3f470e002c7e2c666f712c712c712c7124712d71",
+   "mask": "ff00ffffffff00ff00ff00ffffffff00ffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

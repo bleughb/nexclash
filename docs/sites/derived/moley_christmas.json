@@ -2,8 +2,36 @@
  "game": "Moley Christmas",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/moley_christmas.json signature and docs/kb/games/moley_christmas.json; reference only, no build dependency",
+ "derived": "from docs/profiles/moley_christmas.json signature, docs/kb/games/moley_christmas.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_8367",
+   "addr": "0x8367",
+   "bytes": "0608c5e5af0604cb162dcb162dcb162dcb162dcb162dcb162dcb162dcb162d",
+   "mask": "ff00ffffffff00ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_854a",
+   "addr": "0x854A",
+   "bytes": "320781fe062813cd21853eff320881cd09873e7f320d81cd6d873a0781672e00",
+   "mask": "ff0000ff00ff00ff0000ff00ff0000ff0000ff00ff0000ff0000ff0000ffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8709",
+   "addr": "0x8709",
+   "bytes": "210058110158013f023600edb02100000612c5e57c070707f640670608e5c5",
+   "mask": "ff0000ff0000ff0000ff00ffffff0000ff00ffffffffffffff00ffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_878a",
+   "addr": "0x878A",
+   "bytes": "0602c5d506104a7e2312147ae6072005517bc6205f10f0d11cc110e6c9",
+   "mask": "ff00ffffff00ffffffffffffff00ff00ffffff00ffff00ffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_87c4",
    "addr": "0x87C4",

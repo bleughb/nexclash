@@ -2,13 +2,34 @@
  "game": "Nodes of Yesod (Odin, 1985, 128K)",
  "machine": "128K",
  "edition_of": null,
- "derived": "from docs/profiles/nodes_of_yesod.json signature and docs/kb/games/nodes_of_yesod.json; reference only, no build dependency",
+ "derived": "from docs/profiles/nodes_of_yesod.json signature, docs/kb/games/nodes_of_yesod.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.plotter_85dc",
+   "addr": "0x85DC",
+   "bytes": "21135bcbee4f3a0d5b47cb19ce00cb19de00e60f57781f1f1f1fcb19ce00cb19",
+   "mask": "ff0000ffffffff0000ffffffff00ffffff00ff00ffffffffffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
   {
    "name": "local.sig_8d82",
    "addr": "0x8D82",
    "bytes": "ddcb004ec8ddcb008edde5e111160019eb2e044d4419edb0",
    "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_970a",
+   "addr": "0x970A",
+   "bytes": "21949735010700f22097cb38cb193002cbf8ed430f973a7b83b7f237973a9497",
+   "mask": "ff0000ffff0000ff0000ffffffffff00ffffffff0000ff0000ffff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_99ea",
+   "addr": "0x99EA",
+   "bytes": "f3e3fde5dde5d5c5f53a289a32299a5e2356237e23e5eb32289a01fd7fcbe7",
+   "mask": "ffffffffffffffffffff0000ff0000ffffffffffffffffff0000ff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

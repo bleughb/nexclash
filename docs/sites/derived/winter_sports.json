@@ -1,0 +1,20 @@
+{
+ "game": "Winter Sports (Electric Dreams Software, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/winter_sports.json signature, docs/kb/games/winter_sports.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_627e",
+   "addr": "0x627E",
+   "bytes": "140815f33e0fd3fecd6205",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_63c0",
+   "addr": "0x63C0",
+   "bytes": "ff444f574e2f534c414c4f4d2020",
+   "note": "profile signature"
+  }
+ ]
+}

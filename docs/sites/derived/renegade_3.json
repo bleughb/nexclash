@@ -1,0 +1,36 @@
+{
+ "game": "Renegade III - The Final Chapter",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/renegade_3.json signature, docs/kb/games/renegade_3.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_644b",
+   "addr": "0x644B",
+   "bytes": "c35664225864c32064c630d921bd502c2258642dd62087875fafcb238fc65b57",
+   "mask": "ff0000ff0000ff0000ff00ffff0000ffff0000ffff00ffffffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8bdd",
+   "addr": "0x8BDD",
+   "bytes": "21265f11a1500608c5e50e08060005faf78b7e120d1c23c3eb8baf0dfa018c12",
+   "mask": "ff0000ff0000ff00ffffff00ff00ffff0000ffffffffffff0000ffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_98f3",
+   "addr": "0x98F3",
+   "bytes": "225864c394640102020202030400877e756c635a51483f362d241b120900",
+   "mask": "ff0000ff0000ff0000ffffffffffffffffffffffffffffff00ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_9c11",
+   "addr": "0x9C11",
+   "bytes": "dd2e142100bf01f800545dcbba2414eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffff00ff0000ff0000ffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

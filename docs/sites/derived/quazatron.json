@@ -2,13 +2,48 @@
  "game": "Quazatron (Hewson, 1986, 48K)",
  "machine": "48K",
  "edition_of": null,
- "derived": "from docs/profiles/quazatron.json signature and docs/kb/games/quazatron.json; reference only, no build dependency",
+ "derived": "from docs/profiles/quazatron.json signature, docs/kb/games/quazatron.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.sig_b07d",
    "addr": "0xB07D",
    "bytes": "7e233204af4e23eb2a0eaf79179f470901070009eb7aa7c2",
    "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_b1fb",
+   "addr": "0xB1FB",
+   "bytes": "ed5363b27ea7c84fed530eb0232210b07efeff2010eb2a63b2cd70b0cd70b0",
+   "mask": "ffff0000ffffffffffff0000ffff0000ffff00ff00ffff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b2c9",
+   "addr": "0xB2C9",
+   "bytes": "21004011014001ff0f77edb021005016080660772c10fc2e00241520f4c9",
+   "mask": "ff0000ff0000ff0000ffffffff0000ff00ff00ffffff00ff00ffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_b2e7",
+   "addr": "0xB2E7",
+   "bytes": "21005877110158015f02edb0c9",
+   "mask": "ff0000ffff0000ff0000ffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_b424",
+   "addr": "0xB424",
+   "bytes": "3a17af473a15af4ffe98381680d2f0b4caf0b43206af79ed44320aafaf3215af",
+   "mask": "ff0000ffff0000ffff00ff00ffff0000ff0000ff0000ffffffff0000ffff0000",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_c05a",
+   "addr": "0xC05A",
+   "bytes": "1100832100403e08083e08012000ebedb0eb01e000093dc265c00120f809083d",
+   "mask": "ff0000ff0000ff00ffff00ff0000ffffffffff0000ffffff0000ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
   }
  ]
 }

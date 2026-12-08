@@ -1,0 +1,36 @@
+{
+ "game": "That Sinking Feeling",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/that_sinking_feeling.json signature, docs/kb/games/that_sinking_feeling.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_85ba",
+   "addr": "0x85BA",
+   "bytes": "2311317deda0eda011ddff19c3db87211a7dbed0cdee85c8eb211b7dbeeb2011",
+   "mask": "ffff0000ffffffffff0000ffff0000ff0000ffffff0000ffffff0000ffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_876d",
+   "addr": "0x876D",
+   "bytes": "0707075fe607577be6f85f2ac58619cd27877e1223147e1223147e1223147e12",
+   "mask": "ffffffffff00ffffff00ffff0000ffff0000ffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_87a4",
+   "addr": "0x87A4",
+   "bytes": "475f16002a437d194ecd3d8771785f16002a417d194ecd55877178cd6d87",
+   "mask": "ffffff00ff0000ffffff0000ffffffff00ff0000ffffff0000ffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_8c84",
+   "addr": "0x8C84",
+   "bytes": "1aa1ae772c2c1aa0ae77132d1aae77132d247ce607c07cd608677dc6206fd07c",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff00ffffff00ffffff00ffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

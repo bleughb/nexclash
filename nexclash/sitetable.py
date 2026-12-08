@@ -226,7 +226,7 @@ def read(snap, addr, n, bank=None):
         from . import enginekit
         rd = enginekit.peek(snap)
         return bytes(rd(addr + i) for i in range(n))
-    except (IndexError, AttributeError, KeyError):
+    except (IndexError, AttributeError, KeyError, TypeError):
         return None
 
 

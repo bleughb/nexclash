@@ -1,0 +1,43 @@
+{
+ "game": "Phantis / Game Over 2, part 1",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/phantis.json signature, docs/kb/games/phantis.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_c6ce",
+   "addr": "0xC6CE",
+   "bytes": "21004011014001ff173600edb0c9",
+   "mask": "ff0000ff0000ff0000ff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d0de",
+   "addr": "0xD0DE",
+   "bytes": "e5c578cdd4d0c159a7cb1b19d1e51aa71f473225d1131ae67f3204d1323dd113",
+   "mask": "ffffffff0000ffffffffffffffffffffffffff0000ffffff00ff0000ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d298",
+   "addr": "0xD298",
+   "bytes": "cd68d2c5e506081a7713cd54d110f8e1e5cd47d13a10c977e123d11afeffc8",
+   "mask": "ff0000ffffff00ffffffff0000ff00ffffff0000ff0000ffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d2bc",
+   "addr": "0xD2BC",
+   "bytes": "cd68d2c5e506081a77cd54d11a77cd54d11310f3e1e5cd47d1360511200019",
+   "mask": "ff0000ffffff00ffffff0000ffffff0000ffff00ffffff0000ff00ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e47b",
+   "addr": "0xE47B",
+   "bytes": "3acdc6a7ca9fe43d32cdc6e6013e0728023e42324ead010698214cadcdded0",
+   "mask": "ff0000ffff0000ffff0000ff00ff00ff00ff00ff0000ff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}
