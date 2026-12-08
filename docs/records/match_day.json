@@ -351,7 +351,7 @@
    "nexclash/matchday.py": "05f9af708a9cb4ad",
    "nexclash/matchday_v2.py": "a34d7336ce5e3448",
    "nexclash/matchday_v21.py": "cf606069860b7f36",
-   "nexclash/matchday_v23.py": "8233c62c5d78e0d2",
+   "nexclash/matchday_v23.py": "fee3cfbdd27ed73c",
    "nexclash/nextboot.py": "a89a4b99333347c4",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
@@ -380,7 +380,7 @@
    "proof": "b3f8c4f8060a6869",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

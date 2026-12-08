@@ -245,7 +245,7 @@
    "docs/profiles/bubble_bobble.json": "17505fb4c40b427d",
    "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/bubble_bobble.py": "d3759a44bec637c2",
+   "nexclash/bubble_bobble.py": "e8d784e0c9af81d0",
    "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
    "nexclash/bubble_bobble_tape.py": "9c68c057fc24f00e",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -296,7 +296,7 @@
    "proof": "ef16646cebd23e61",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

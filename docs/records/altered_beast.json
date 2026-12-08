@@ -160,7 +160,7 @@
  ],
  "checked": {
   "deps": {
-   "asm/altered_beast_build.asm": "150f74d1113fecbe",
+   "asm/altered_beast_build.asm": "cffabd7f6eb4f7b9",
    "asm/altered_beast_hooks.asm": "32bded2f359f72bb",
    "asm/altered_beast_smooth.asm": "bb7b0da87a8f32b4",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
@@ -198,7 +198,7 @@
    "proof": "ddc875e106b21c21",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {
