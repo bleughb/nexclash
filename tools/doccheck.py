@@ -131,7 +131,8 @@ def engine_contract():
         names = defs.get(mod, set())
         miss = [x for x in (det,) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
-            out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md)'].append('nexclash/%s.py  %s' % (mod, ', '.join(miss)))
+            out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md; the detector is_<engine> goes in nexclash/detectors.py)'].append(
+                '%s  %s' % ('nexclash/detectors.py' if det in miss else 'nexclash/%s.py' % mod, ', '.join(miss)))
         if ('RECOLOUR' in names) != ('recolour' in names):
             out['engine contract: RECOLOUR and recolour() go together'].append('nexclash/%s.py' % mod)
     return out

@@ -8,7 +8,7 @@ validation. doccheck checks REQUIRED names only.
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
 `python tools/asm2profile.py <engine>`), games/<game>.md, docs/records/<record>.json, one line in
-engines.py: `('<engine>', D.is_<engine>, None)` + detectors.py.
+engines.py: `('<engine>', 'is_<engine>', None)` + detectors.py.
 
 ## Module names
 REQUIRED (doccheck):

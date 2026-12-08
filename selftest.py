@@ -949,6 +949,27 @@ def dispatch_trace_check(src):
     return bad + dispatch_planted_check(), n
 
 
+def yolk128_copy_problems(dizzy6_src, detectors_src):
+    """detectors.py's yolk128 copy of dizzy6.layout, _ABS_OPS and _w (it may not import an engine module) must equal
+    the original: bodies and values compared as ASTs (the names aside)."""
+    import ast
+
+    def get(src, name):
+        for n in ast.parse(src).body:
+            if isinstance(n, ast.FunctionDef) and n.name == name:
+                return ast.dump(ast.Module(n.body, []))
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == name:
+                return ast.dump(n.value)
+        return None
+
+    def norm(d):
+        return d and d.replace("id='yolk128__ABS_OPS'", "id='_ABS_OPS'").replace("id='yolk128__w'", "id='_w'")
+
+    return ['detectors.%s differs from dizzy6.%s (a verbatim copy)' % (b, a)
+            for a, b in (('layout', 'yolk128_layout'), ('_ABS_OPS', 'yolk128__ABS_OPS'), ('_w', 'yolk128__w'))
+            if get(dizzy6_src, a) is None or get(dizzy6_src, a) != norm(get(detectors_src, b))]
+
+
 def dispatch_planted_check():
     """The trace check itself, on planted faults (no game data): a detector that runs a module outside the record's
     dependencies, one that imports an engine module, and one that only imports (never calls) an untracked module are
@@ -985,6 +1006,13 @@ def dispatch_planted_check():
             bad.append('a clean planted detector reported: %s' % got)
     finally:
         sys.modules.pop('nexclash.zz_untracked_probe', None)
+    dz = open(os.path.join(R.PKG, 'dizzy6.py'), encoding='utf-8').read()
+    de = open(os.path.join(R.PKG, 'detectors.py'), encoding='utf-8').read()
+    for what, old, new_ in (('_ABS_OPS', '0x21}', '0x20}'), ('_w', 'def yolk128__w(m, a):', 'def yolk128__w(m, a):' + chr(10) + '    a ^= 1')):
+        if old not in de or yolk128_copy_problems(dz, de.replace(old, new_, 1)) == []:
+            bad.append('a planted change to the yolk128 copy of %s was not caught' % what)
+    if yolk128_copy_problems(dz, de):
+        bad.append('the yolk128 copy differs from dizzy6: %s' % yolk128_copy_problems(dz, de))
     # engine table: every detector is a function of detectors.py, and detectors.py imports no engine module itself
     for name, det, _ in engines.ENGINES:
         f = getattr(engines.D, det, None)
@@ -993,16 +1021,9 @@ def dispatch_planted_check():
     direct = R._module_imports(os.path.join(R.PKG, 'detectors.py')) & engine_mods
     if direct:
         bad.append('detectors.py imports engine module(s) %s' % sorted(direct))
-    # the yolk128 detector's copy of dizzy6.layout is the same code
-    def fn_dump(path, name):
-        t = ast.parse(open(path, encoding='utf-8').read())
-        f = next(n for n in t.body if isinstance(n, ast.FunctionDef) and n.name == name)
-        return ast.dump(ast.Module(f.body, []))          # the body, not the name
-
-    a = fn_dump(os.path.join(R.PKG, 'dizzy6.py'), 'layout').replace("id='_ABS_OPS'", "id='X'").replace("id='_w'", "id='W'")
-    b = fn_dump(os.path.join(R.PKG, 'detectors.py'), 'yolk128_layout').replace("id='yolk128__ABS_OPS'", "id='X'").replace("id='yolk128__w'", "id='W'")
-    if a != b:
-        bad.append('detectors.yolk128_layout differs from dizzy6.layout (a verbatim copy)')
+    # the yolk128 detector's copy of dizzy6.layout, _ABS_OPS and _w is the same code
+    bad += yolk128_copy_problems(open(os.path.join(R.PKG, 'dizzy6.py'), encoding='utf-8').read(),
+                                 open(os.path.join(R.PKG, 'detectors.py'), encoding='utf-8').read())
     return bad
 
 

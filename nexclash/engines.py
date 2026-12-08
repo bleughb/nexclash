@@ -182,6 +182,10 @@ def find(snapshot, args=None):
     """-> the engine module that builds this snapshot, or None (generic path). Only the detectors of the engines
     ahead of the accepted one run; the accepted engine's module is imported after its detector said yes."""
     for name, detector, cond in ENGINES:
-        if getattr(D, detector)(snapshot) and (cond is None or cond(args)):
+        fn = getattr(D, detector, None)
+        if fn is None:
+            raise RuntimeError("engines.py row '%s' names detector %s, which nexclash/detectors.py does not define: "
+                               "move the engine's is_%s there (its block, in table order)" % (name, detector, name))
+        if fn(snapshot) and (cond is None or cond(args)):
             return importlib.import_module('nexclash.' + name)
     return None
