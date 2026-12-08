@@ -147,7 +147,8 @@ def main():
     policy.add_argument('--no-blitter', action='store_true', help='ordinary DMA/CPU only; no DDMA commands')
     policy.add_argument('--cpu-only', action='store_true', help='disable ordinary DMA as well as the blitter')
     args = parser.parse_args()
-    from .dma_check import check_policy
+    import importlib                    # the functional check is QA, not a dependency of the model (records.DEV_ONLY)
+    check_policy = importlib.import_module('nexclash.dma_check').check_policy
     define = 'HLIB_CPU_ONLY' if args.cpu_only else 'HLIB_NO_BLITTER' if args.no_blitter else None
     check_policy(define, verbose=True)
 

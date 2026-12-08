@@ -88,11 +88,19 @@ ALWAYS = ['nexclash/buildcore.py', 'nexclash/engines.py']
 # nextboot automap_check / nexload_check), the ROM path check and check status (nextboot, runchecks), the record pin
 # (recstore). Their import closure is part of every record's dependencies, besides the closure of its own `modules`.
 CORE_MODULES = ('z80tonex', 'nextboot', 'runchecks', 'recstore')
+# Engine dispatch (engines.find) runs the detector of every engine ahead of the game's own in the table, on the
+# snapshot, and the first that accepts builds it: which engine builds a game is a function of that code. The shared
+# helpers those detectors call (identify.identify, the Dizzy family's profile code, ...) are therefore part of every
+# game's dependencies, whatever its own modules are (these modules only, not their imports: the trace lists what runs). Found by tracing engines.find over the games that run here
+# (selftest --tools: dispatch_trace_check fails on a shared helper a detector runs that is missing here). The
+# detectors themselves, in the other engines' modules, are NOT dependencies of a game (engines.py only: known hole).
+DISPATCH_MODULES = ('identify', 'dizzy5', 'dizzy_patch', 'crystal_kingdom_dizzy_sprites', 'ikari_warriors',
+                    'tid128', 'tid128_v11', 'nextmodel', 'pixel_ownership', 'enginekit')
 # Development-only modules: they analyse or record, and never make or judge a .nex. No record's closure may hold one
 # (selftest --tools: dependency_rule_check); a build or verify module that needs a piece of one moves it to a shared
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
-            'isrinfo', 'drawcost', 'tape2snap', 'records')
+            'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
@@ -189,7 +197,7 @@ def closure(modules):
 def deps(rec):
     """Repository-relative paths the game's build and verification read (sorted), plus the
     pseudo-entries 'skoolkit' (its version) and, for a build whose modules import PIL, 'pillow'."""
-    mods = closure(list(rec['modules']) + list(CORE_MODULES))
+    mods = closure(list(rec['modules']) + list(CORE_MODULES)) | set(DISPATCH_MODULES)
     files = set(ALWAYS) | {'nexclash/%s.py' % m for m in mods} | set(rec.get('data', [])) \
         | set(rec.get('shared_data', []))
     return sorted(files) + ['skoolkit'] + (['pillow'] if uses_pillow(mods) else [])
@@ -208,14 +216,14 @@ def dependency_problems(recs=None):
             out.append('%s: the launcher nexclash.py is a dependency' % r['name'])
         out += ['%s: development-only %s is a dependency (imported by %s)' % (r['name'], dev[f], _importers(r, dev[f]))
                 for f in sorted(have & set(dev))]
-    for m in sorted(closure([a[len('nexclash/'):-3] for a in ALWAYS] + list(CORE_MODULES)) & set(DEV_ONLY)):
+    for m in sorted(closure([a[len('nexclash/'):-3] for a in ALWAYS] + list(CORE_MODULES) + list(DISPATCH_MODULES)) & set(DEV_ONLY)):
         out.append('the build core imports development-only %s' % m)
     return out
 
 
 def _importers(rec, target):
     """The modules of the record's closure that import `target`, for the message."""
-    return ', '.join(sorted(m for m in closure(list(rec['modules']) + list(CORE_MODULES))
+    return ', '.join(sorted(m for m in closure(list(rec['modules']) + list(CORE_MODULES)) | set(DISPATCH_MODULES)
                             if target in _module_imports(os.path.join(PKG, m + '.py')))) or '?'
 
 

@@ -4,7 +4,7 @@ convert / recolour / rzx / identify / contribute), and the argument parsers of t
 records.ALWAYS names this file: a change here can alter a built .nex or a verification outcome, so every game's
 evidence depends on it. Development-only commands (record, inspect, scan, isr, cost, preview) are in devcli.py and
 are not dependencies; nexclash.py is only the launcher (command table + routing). Keep this file free of them."""
-import argparse, json, os, sys, time
+import argparse, importlib, json, os, sys, time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the repository folder
 
@@ -12,6 +12,12 @@ from skoolkit.snapshot import Snapshot
 from nexclash.identify import identify
 from nexclash import recorder, rzx as rzxmod, build as B, z80tonex as zt, runchecks
 from nexclash.machine import parse_inputs, FAST
+
+def _game(name):
+    """A game or engine module by name, imported when the generic path reaches it (like engines.find): the build core
+    holds no import of a game module (tools/poolcheck.py). Each record whose games take that path lists the module."""
+    return importlib.import_module('nexclash.' + name)
+
 
 COMMANDS = ('auto', 'patch', 'new', 'contribute', 'identify', 'convert', 'verify', 'recolour', 'rzx')
 
@@ -39,84 +45,6 @@ class _SnapInfo:
 
 
 
-def _auto_dizzy6(a, s, z80, name, out, rzxs, prof, say, rep, dec=None):
-    """TID engine + mirrored player copy (Dizzy 6): one analysis + one first-access pass per RZX,
-    tail in the player's undo buffer (proven write-first), plain + sprite build, verify, mirror selftest."""
-    from nexclash.analyse import analyse
-    from nexclash.verify import verify
-    from nexclash import dizzy6 as D6
-    if not rzxs and dec is None:
-        say('Sprites   : not built - needs a recording'); return _finish(out, name, rep)
-    mem = list(s.memory[0:65536])
-    tprof = dict(prof, engine='tid')
-    U, USZ = tprof['undo_buffer'], 88
-    proven, analyses = True, []
-    for r in ([] if dec is not None else rzxs):
-        t = time.time()
-        an = analyse(tprof, r, s.sp, stop=a.quick)
-        fa = D6.first_access(r, U, U + USZ)
-        analyses.append((r, an))
-        ev = an['events']
-        say('Analysis  : %s (%.0fs) plots %d, boxes %d, pixel tests %d, player-dependent %d; undo buffer first access %s' % (
-            os.path.basename(r), time.time() - t, ev.get('plot (not drawn)', 0) + ev.get('plot (drawn)', 0),
-            ev.get('box (drawn)', 0) + ev.get('box (not drawn)', 0), ev.get('pixel tests', 0),
-            ev.get('PIXEL TESTS THAT DEPEND ON THE PLAYER', 0), 'write' if set(fa) == {'w'} else 'NOT write-first: ' + fa))
-        proven &= set(fa) == {'w'}
-    if dec is not None:
-        an, proven = _an_from_decisions(dec), dec['tail_proven']
-        vread, smod = dec['virtual_read_needed'], dec['self_modified_sites']
-    else:
-        an = _combine([x for _, x in analyses])
-        vread = any(x['virtual_read_needed'] for _, x in analyses)
-        smod = any(bool(x['self_modified_sites']) for _, x in analyses)
-        _write_decisions(out, name, an, {'tail_proven': proven, 'virtual_read_needed': vread,
-                                         'self_modified_sites': smod})
-    tail = U if proven else None
-    plain = os.path.join(out, name + '.nex')
-    zt.convert(z80, plain, tail, True, quiet=True)
-    say('Plain     : %s  %s' % (os.path.basename(plain), ('tail in the player undo buffer at %d (write-first in every RZX)' % U)
-                                if proven else 'WARNING: tail unproven; converter default used'))
-    sprites = os.path.join(out, name + '_sprites.nex')
-    why = []
-    if not proven:
-        why.append('undo buffer not proven write-first')
-    if an['rom_used']:
-        why.append('game reads the ROM (slot-1 page would hide it)')
-    if vread:
-        why.append("game logic reads the player's pixels")
-    if smod:
-        why.append('the game writes to a patch site')
-    if a.strategy not in (None, 'slot1'):
-        why.append('--strategy %s: Dizzy 6 keeps its self-modifying plotter copy in the slot-1 RAM page (slot1 only)'
-                   % a.strategy)
-    if why:
-        say('Sprites   : not built - ' + '; '.join(why)); return _finish(out, name, rep)
-    patch = D6.Dizzy6Patch(tprof, mem, U, USZ)
-    conv = zt.convert(z80, sprites, None, True, quiet=True, patch=patch)
-    _boot(say, z80, sprites, patch, conv)
-    say('Sprites   : %s  (slot1 + mirror copy at 0x%04X; %d patterns%s)' % (
-        os.path.basename(sprites), D6.COPY_ORG, patch.num_patterns, '; rebuilt, not re-verified' if dec else ''))
-    if dec is not None:
-        return _finish(out, name, rep)
-    ok = True
-    for r, _ in analyses:
-        t = time.time()
-        v = verify(tprof, patch, r, stop=a.quick)
-        ok &= v['passed']
-        say('Verify    : %s %s (%.0fs)' % (os.path.basename(r), 'PASSED' if v['passed'] else 'FAILED', time.time() - t))
-        say('            ' + ', '.join('%s %d' % kv for kv in sorted(v['stats'].items())))
-        for e in v['examples']:
-            say('            example: %s' % (e,))
-    p2 = D6.Dizzy6Patch(tprof, mem, U, USZ)
-    zs = zt.Z80Snapshot(z80)
-    p2.apply(zs)
-    pm = [0] * 0x2000 + list(p2.page) + list(zs.banks[5] + zs.banks[2] + zs.banks[0])
-    n, bad = D6.mirror_selftest(tprof, p2, mem, pm)
-    ok &= not bad
-    say('Mirror    : copy vs original plotter/eraser, %d cases, %s' % (n, 'IDENTICAL' if not bad else 'MISMATCH %s' % bad[:3]))
-    if not ok:
-        say('RESULT    : sprite build FAILED verification - do not use; send this folder to the agent')
-    _finish(out, name, rep)
 
 def _record_pin(z80, a):
     """An existing game keeps the shared behaviour it was verified with (Dean, 2026-11-04: games are
@@ -245,9 +173,9 @@ def _cmd_auto(a):
     if not rzxs and dec is None:
         say('No recording: plain conversion uses the converter default tail (unchecked).')
     if eng in ('dizzy5', 'dizzy5_like'):
-        return _auto_dizzy5(a, s, z80, name, out, rzxs, say, rep, dec)
+        return _game('dizzy5').auto_generic(sys.modules[__name__], a, s, z80, name, out, rzxs, say, rep, dec)
     if eng == 'tid_mirror' and prof.get('ok'):
-        return _auto_dizzy6(a, s, z80, name, out, rzxs, prof, say, rep, dec)
+        return _game('dizzy6').auto_tid_mirror(sys.modules[__name__], a, s, z80, name, out, rzxs, prof, say, rep, dec)
     tid = eng == 'tid' and prof.get('ok')
     analyses = []
     for r in ([] if dec is not None else rzxs):
@@ -278,14 +206,14 @@ def _cmd_auto(a):
     say('Plain     : %s  %s' % (os.path.basename(plain), why))
     sprites = os.path.join(out, name + '_sprites.nex')
     if eng == 'dizzy1_xor':                                    # Dizzy 1: every figure on Layer 2
-        from nexclash import dizzy1 as _d1
+        _d1 = _game('dizzy1')
         if a.strategy not in (None, 'altrom'):
             say('            note: the Dizzy 1 engine is altrom-only; --strategy %s ignored' % a.strategy)
         _d1.auto(a, z80, sprites, say, rzxs if dec is None else [], _boot)
     elif eng == 'tid_legacy':
         if a.strategy not in (None, 'printer'):
             say('            note: dedicated builder is printer-only; --strategy %s ignored' % a.strategy)
-        mod = __import__('dizzy_patch')
+        mod = _game('dizzy_patch')
         p = mod.DizzyPatch()
         conv = zt.convert(z80, sprites, None, True, quiet=True, patch=p)
         _boot(say, z80, sprites, p, conv)
@@ -334,105 +262,6 @@ def _cmd_auto(a):
     return _finish(out, name, rep)
 
 
-def _auto_dizzy5(a, s, z80, name, out, rzxs, say, rep, dec=None):
-    """Dizzy V engine: optional loader pre-run, one analysis pass per RZX, plain + sprite build,
-    differential verify."""
-    from nexclash import dizzy5 as D5
-    from nexclash.loader import prerun
-    if not rzxs:
-        say('Plain     : %s  %s' % (name + '.nex', B.plain(z80, os.path.join(out, name + '.nex'),
-                                                     _an_from_decisions(dec) if dec else None)))
-        say('Sprites   : not built - needs a recording (%s)' % (
-            'the loader start state is replayed from it' if dec else 'to prove the patch is safe'))
-        return _finish(out, name, rep)
-    src = z80
-    prof = D5.identify5(s.memory[0:65536])
-    if not (prof and prof.get('engine') == 'dizzy5'):
-        pre = os.path.join(out, name + '_start.z80')
-        ok = lambda mem: (D5.identify5(mem) or {}).get('engine') == 'dizzy5'
-        path, frame, pc = prerun(rzxs[0], ok, pre)
-        if path is None:
-            say('Start     : engine never appears in %s - send this folder to the agent' % os.path.basename(rzxs[0]))
-            return _finish(out, name, rep)
-        src = path
-        prof = D5.identify5(Snapshot.get(path).memory[0:65536])
-        say('Start     : loader snapshot; game relocated by frame %d of %s -> start state PC=%d (%s)'
-            % (frame, os.path.basename(rzxs[0]), pc, os.path.basename(path)))
-    json.dump({k: v for k, v in prof.items()}, open(os.path.join(out, name + '_profile.json'), 'w'), indent=1)
-    if not prof.get('ok'):
-        say('Sprites   : not built - profile incomplete: ' + '; '.join(prof.get('notes', [])))
-        return _finish(out, name, rep)
-    smem = Snapshot.get(src).memory[0:65536]
-    if dec is not None:                        # rebuild: start state from the recording, facts stored
-        plain = os.path.join(out, name + '.nex')
-        say('Plain     : %s  %s' % (os.path.basename(plain), B.plain(z80, plain, _an_from_decisions(dec))))
-        patch = D5.D5Patch(prof, prof['undo_buffer'], prof['undo_size'], strategy=a.strategy or 'altrom')
-        sprites = os.path.join(out, name + '_sprites.nex')
-        conv = zt.convert(src, sprites, None, True, quiet=True, patch=patch)
-        _boot(say, src, sprites, patch, conv)
-        say('Sprites   : %s  (%s; rebuilt, not re-verified)' % (os.path.basename(sprites), patch.strategy))
-        return _finish(out, name, rep)
-    ans = []
-    for r in rzxs:
-        t = time.time()
-        x = D5.analyse5(prof, r, s.sp, stop=a.quick)
-        ans.append((r, x))
-        ev = x['events']
-        say('Analysis  : %s (%.0fs) plots %d, erases %d, frames %s, overwrites while drawn %d (visual only)' % (
-            os.path.basename(r), time.time() - t, ev.get('plot (not drawn)', 0) + ev.get('plot (DRAWN)', 0),
-            ev.get('erase (drawn)', 0) + ev.get('erase (NOT DRAWN)', 0), len(x['frames']),
-            sum(n for (pc, cls, when), n in x['diff_writes'] if when == 'drawn' and cls != 'xor')))
-    an = _combine([x for _, x in ans])
-    an['fa'] = bytes(min(v for v in col if v) if any(col) else 0 for col in zip(*[x['fa'] for _, x in ans])) \
-        if len(ans) > 1 else ans[0][1]['fa']
-    _write_decisions(out, name, an)
-    plain = os.path.join(out, name + '.nex')
-    say('Plain     : %s  %s' % (os.path.basename(plain), B.plain(z80, plain, an)))
-    why = [w for _, x in ans for w in D5.refusals(prof, x, smem)]
-    # hook page = ROM copy; the game must never read the ROM bytes the hooks replace
-    patch = D5.D5Patch(prof, prof['undo_buffer'], prof['undo_size'], strategy=a.strategy or 'altrom')
-    lo, hi = D5.ORG, D5.ORG + len(patch.code) + 8 * prof['num_frames'] + 20
-    if any(x['rd_game'][q] for _, x in ans for q in range(lo, hi)):
-        why.append('the game reads ROM 0x%04X-0x%04X (hook page area)' % (lo, hi))
-    # start-up tail goes in the undo buffer: written by every plot before the eraser reads it
-    U = prof['undo_buffer']
-    if any(x['fa_game'][q] == 1 for _, x in ans for q in range(U, U + prof['undo_size'])):
-        why.append('undo buffer is read before it is written (tail location not proven)')
-    if why:
-        say('Sprites   : not built - ' + why[0])
-        for w_ in why[1:4]:
-            say('            ' + w_)
-        return _finish(out, name, rep)
-    sprites = os.path.join(out, name + '_sprites.nex')
-    conv = zt.convert(src, sprites, None, True, quiet=True, patch=patch)
-    _boot(say, src, sprites, patch, conv)
-    # every ROM byte the game reads in 0x2000-0x3FFF must read the same from the slot-1 page
-    from skoolkit import ROM48, read_bin_file
-    rom = read_bin_file(ROM48, 16384)
-    wrong = [q for q in range(0x2000, 0x4000) if any(x['rd_game'][q] for _, x in ans)
-             and patch.page[q - 0x2000] != rom[q]]
-    if wrong:
-        os.remove(sprites)
-        say('Sprites   : not built - slot-1 page differs from ROM at %d byte(s) the game reads (first 0x%04X)'
-            % (len(wrong), wrong[0]))
-        return _finish(out, name, rep)
-    say('ROM page  : matches the ROM at all %d ROM bytes the recordings read in 0x2000-0x3FFF' % sum(
-        1 for q in range(0x2000, 0x4000) if any(x['rd_game'][q] for _, x in ans)))
-    say('Sprites   : %s  (%s: hooks in a ROM copy at 0x%04X, tail in the undo buffer 0x%04X; %d patterns)'
-        % (os.path.basename(sprites), patch.strategy, D5.ORG, U, patch.num_patterns))
-    ok = True
-    from nexclash.dizzy5 import verify5
-    for r, _ in ans:
-        t = time.time()
-        v = verify5(prof, patch, r, stop=a.quick)
-        ok &= v['passed']
-        say('Verify    : %s %s (%.0fs)' % (os.path.basename(r), 'PASSED' if v['passed'] else 'FAILED', time.time() - t))
-        say('            ' + ', '.join('%s %d' % kv for kv in sorted(v['stats'].items())))
-        for e in v['examples']:
-            say('            example: %s' % (e,))
-    if not ok:
-        say('RESULT    : sprite build FAILED verification - do not use; send this folder to the agent')
-    return _finish(out, name, rep)
 
 
 def _boot(say, src, nex, patch, conv):

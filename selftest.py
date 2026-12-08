@@ -17,6 +17,7 @@
     python selftest.py --tools             the analysis commands (inspect/scan/isr/cost) and the .nxc output
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
                                            hook library's unit tests + negative controls (nexclash/hooklib.py)
+    python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
     python selftest.py --canary            two-stage tool-chain check (Dean, 2026-10-13): stage 1 = the
                                            record marked "canary": 1 (Chuckie Egg) rebuilt, MD5s, seconds;
                                            if it fails, stage 2 = "canary": 2 (Midnight Resistance) rebuilt
@@ -859,6 +860,47 @@ def tape_stage_check():
     return bad
 
 
+def dispatch_trace_check(src):
+    """Engine dispatch (engines.find) runs engine detectors on the snapshot, and they call shared helpers (identify, the
+    Dizzy profile code ...): the helper that decides which engine builds a game is a dependency of that game. Traces
+    engines.find for every record whose snapshot is in the reference folder and fails on a module it executes that is
+    not in deps(), except the modules of the engines in the table and their own files (every game's dispatch runs the detectors of the
+    engines ahead of its own, which are in no closure: the known hole, records.DISPATCH_MODULES).
+    -> (failures, number of games traced)"""
+    import argparse
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, buildcore
+    ap = argparse.ArgumentParser()
+    buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
+    table = {e[0] for e in engines.ENGINES} | {'robin_enhanced'}     # the engine side (robin_enhanced: robin_of_the_wood's palette module)
+    pkg = R.PKG.replace(os.sep, '/') + '/'
+    bad, n = [], 0
+    for r in R.all_records():
+        it = r['inputs']['snapshot']
+        z80 = os.path.join(src, it.get('path', ''))
+        if not it.get('path') or not os.path.isfile(z80) or (it.get('md5') and md5(z80) != it['md5']):
+            continue
+        n += 1
+        extra = r['rebuild'].get('args', []) if r['rebuild'].get('cmd') != 'convert' else []
+        a = ap.parse_known_args(['auto', z80, '--no-record'] + extra)[0]
+        s, seen = Snapshot.get(z80), set()
+
+        def prof(frame, event, arg):
+            c = frame.f_code
+            if event == 'call' and c.co_flags & 2 and c.co_filename.replace(os.sep, '/').startswith(pkg):
+                seen.add(os.path.basename(c.co_filename)[:-3])
+        sys.setprofile(prof)
+        try:
+            engines.find(s, a)
+        finally:
+            sys.setprofile(None)
+        have = {f[len('nexclash/'):-3] for f in R.deps(r) if f.startswith('nexclash/') and f.endswith('.py')}
+        miss = sorted(m for m in seen - have if not any(m == e or m.startswith(e + '_') for e in table))
+        if miss:
+            bad.append('%s: engines.find runs %s, not in the record dependencies (records.DISPATCH_MODULES)' % (r['name'], ', '.join(miss)))
+    return bad, n
+
+
 def dependency_rule_check():
     """The dependency rule of records.py: no record depends on the launcher or on a development-only module (a change
     to record / survey / scan / ... code never makes a game due); the build core and the engine table are dependencies
@@ -1175,6 +1217,11 @@ def tools_check(src):
           'launcher holds only its command table, a planted development import is reported%s' % (
               'OK' if not depbad else 'FAIL', '' if not depbad else ' (%s)' % str(depbad)[:300]))
     cbad += len(depbad)
+    trbad, trn = dispatch_trace_check(src)
+    print('%-4s tools: engine dispatch - engines.find traced for %d game(s) with a snapshot here: every shared helper its '
+          'detectors run is a dependency of the record (records.DISPATCH_MODULES)%s' % (
+              'OK' if not trbad else 'FAIL', trn, '' if not trbad else ' (%s)' % str(trbad)[:300]))
+    cbad += len(trbad)
     dbad = record_dispatch_check()
     print('%-4s tools: nexclash.py record - the search recorder by default (its options, tool line starting '
           '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (
@@ -2118,11 +2165,15 @@ def main():
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human', '--quick', '--work'}
+             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
+    if '--rules' in flags:                      # no game data: the dependency rule (CI runs it on every pull request)
+        bad = dependency_rule_check()
+        print(chr(10).join(bad) or 'dependency rule: OK')
+        return 1 if bad else 0
     if '--plan' in flags:
         items, now_all = R.plan(full='--full' in flags)
         for r, act, why in items:

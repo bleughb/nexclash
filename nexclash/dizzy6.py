@@ -175,3 +175,87 @@ def mirror_selftest(prof, patch, orig_mem, patched_mem, heights=(80, 120, 160, 1
                     if d:
                         bad.append((tag, f, x, y, d))
     return n, bad[:8]
+
+
+# The generic build path of the engine, called by buildcore (BC) when identify() names it; kept here so the build core
+# imports no game module.
+def auto_tid_mirror(BC, a, s, z80, name, out, rzxs, prof, say, rep, dec=None):
+    """TID engine + mirrored player copy (Dizzy 6): one analysis + one first-access pass per RZX,
+    tail in the player's undo buffer (proven write-first), plain + sprite build, verify, mirror selftest."""
+    import os, time
+    from nexclash import z80tonex as zt
+    from nexclash.analyse import analyse
+    from nexclash.verify import verify
+    from nexclash import dizzy6 as D6
+    if not rzxs and dec is None:
+        say('Sprites   : not built - needs a recording'); return BC._finish(out, name, rep)
+    mem = list(s.memory[0:65536])
+    tprof = dict(prof, engine='tid')
+    U, USZ = tprof['undo_buffer'], 88
+    proven, analyses = True, []
+    for r in ([] if dec is not None else rzxs):
+        t = time.time()
+        an = analyse(tprof, r, s.sp, stop=a.quick)
+        fa = D6.first_access(r, U, U + USZ)
+        analyses.append((r, an))
+        ev = an['events']
+        say('Analysis  : %s (%.0fs) plots %d, boxes %d, pixel tests %d, player-dependent %d; undo buffer first access %s' % (
+            os.path.basename(r), time.time() - t, ev.get('plot (not drawn)', 0) + ev.get('plot (drawn)', 0),
+            ev.get('box (drawn)', 0) + ev.get('box (not drawn)', 0), ev.get('pixel tests', 0),
+            ev.get('PIXEL TESTS THAT DEPEND ON THE PLAYER', 0), 'write' if set(fa) == {'w'} else 'NOT write-first: ' + fa))
+        proven &= set(fa) == {'w'}
+    if dec is not None:
+        an, proven = BC._an_from_decisions(dec), dec['tail_proven']
+        vread, smod = dec['virtual_read_needed'], dec['self_modified_sites']
+    else:
+        an = BC._combine([x for _, x in analyses])
+        vread = any(x['virtual_read_needed'] for _, x in analyses)
+        smod = any(bool(x['self_modified_sites']) for _, x in analyses)
+        BC._write_decisions(out, name, an, {'tail_proven': proven, 'virtual_read_needed': vread,
+                                         'self_modified_sites': smod})
+    tail = U if proven else None
+    plain = os.path.join(out, name + '.nex')
+    zt.convert(z80, plain, tail, True, quiet=True)
+    say('Plain     : %s  %s' % (os.path.basename(plain), ('tail in the player undo buffer at %d (write-first in every RZX)' % U)
+                                if proven else 'WARNING: tail unproven; converter default used'))
+    sprites = os.path.join(out, name + '_sprites.nex')
+    why = []
+    if not proven:
+        why.append('undo buffer not proven write-first')
+    if an['rom_used']:
+        why.append('game reads the ROM (slot-1 page would hide it)')
+    if vread:
+        why.append("game logic reads the player's pixels")
+    if smod:
+        why.append('the game writes to a patch site')
+    if a.strategy not in (None, 'slot1'):
+        why.append('--strategy %s: Dizzy 6 keeps its self-modifying plotter copy in the slot-1 RAM page (slot1 only)'
+                   % a.strategy)
+    if why:
+        say('Sprites   : not built - ' + '; '.join(why)); return BC._finish(out, name, rep)
+    patch = D6.Dizzy6Patch(tprof, mem, U, USZ)
+    conv = zt.convert(z80, sprites, None, True, quiet=True, patch=patch)
+    BC._boot(say, z80, sprites, patch, conv)
+    say('Sprites   : %s  (slot1 + mirror copy at 0x%04X; %d patterns%s)' % (
+        os.path.basename(sprites), D6.COPY_ORG, patch.num_patterns, '; rebuilt, not re-verified' if dec else ''))
+    if dec is not None:
+        return BC._finish(out, name, rep)
+    ok = True
+    for r, _ in analyses:
+        t = time.time()
+        v = verify(tprof, patch, r, stop=a.quick)
+        ok &= v['passed']
+        say('Verify    : %s %s (%.0fs)' % (os.path.basename(r), 'PASSED' if v['passed'] else 'FAILED', time.time() - t))
+        say('            ' + ', '.join('%s %d' % kv for kv in sorted(v['stats'].items())))
+        for e in v['examples']:
+            say('            example: %s' % (e,))
+    p2 = D6.Dizzy6Patch(tprof, mem, U, USZ)
+    zs = zt.Z80Snapshot(z80)
+    p2.apply(zs)
+    pm = [0] * 0x2000 + list(p2.page) + list(zs.banks[5] + zs.banks[2] + zs.banks[0])
+    n, bad = D6.mirror_selftest(tprof, p2, mem, pm)
+    ok &= not bad
+    say('Mirror    : copy vs original plotter/eraser, %d cases, %s' % (n, 'IDENTICAL' if not bad else 'MISMATCH %s' % bad[:3]))
+    if not ok:
+        say('RESULT    : sprite build FAILED verification - do not use; send this folder to the agent')
+    BC._finish(out, name, rep)

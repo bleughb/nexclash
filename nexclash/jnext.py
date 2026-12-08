@@ -301,9 +301,7 @@ def errors(log):
 
 
 # ---- machine state (.jns) ---------------------------------------------------------------------------------
-def rgb333(v):
-    r, g, b = v >> 6 & 7, v >> 3 & 7, v & 7
-    return (r * 255 // 7, g * 255 // 7, b * 255 // 7)
+from .coloursheet import rgb333     # one definition (the Dizzy 1 sheet uses it too)
 
 
 class Frame:

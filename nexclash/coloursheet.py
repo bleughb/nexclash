@@ -37,6 +37,12 @@ import collections
 import json
 import os
 
+
+def rgb333(v):
+    """A Next 9-bit colour (0x1FF: RRRGGGBBB) as an 8-bit RGB triple."""
+    r, g, b = v >> 6 & 7, v >> 3 & 7, v & 7
+    return (r * 255 // 7, g * 255 // 7, b * 255 // 7)
+
 TRANSP_RGB = (100, 100, 100)        # transparent pixels on the sheet (not a palette colour)
 BG_RGB = (150, 150, 175)            # between figures
 SW = 8                              # swatch size
