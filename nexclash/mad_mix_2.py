@@ -211,11 +211,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     states = []
     for snap, rec, _ in read_segments(rzx_path):
         break
-    from tempfile import NamedTemporaryFile
+    import os
+    from tempfile import TemporaryDirectory
     from .rzx import extract
-    with NamedTemporaryFile(suffix='.z80') as t:
-        extract(rzx_path, t.name)
-        orig, new = _Machine(t.name), _Machine(t.name, patch.sites)
+    with TemporaryDirectory() as td:
+        snap_path = os.path.join(td, 'start.z80')
+        extract(rzx_path, snap_path)
+        orig, new = _Machine(snap_path), _Machine(snap_path, patch.sites)
     live_a = [False]
     passes = Counter()
 
@@ -757,7 +759,8 @@ def verify_enhanced(patch, rzx_path, stop=None, collect=0):
     """Replay the original; at every changed site run the hook on a copy of the state and the original beside it: every register with R,
     all RAM but the changed bytes and the stack below SP, the clock, the MMU, the write map. At every flip the picture against the model."""
     from .rzx import read_segments, extract
-    from tempfile import NamedTemporaryFile
+    import os
+    from tempfile import TemporaryDirectory
     c, examples = Counter(), defaultdict(list)
     states = []
 
@@ -767,9 +770,10 @@ def verify_enhanced(patch, rzx_path, stop=None, collect=0):
             examples[key].append(detail)
     for snap, rec, _ in read_segments(rzx_path):
         break
-    with NamedTemporaryFile(suffix='.z80') as t:
-        extract(rzx_path, t.name)
-        orig = _Machine(t.name)
+    with TemporaryDirectory() as td:
+        snap_path = os.path.join(td, 'start.z80')
+        extract(rzx_path, snap_path)
+        orig = _Machine(snap_path)
     st = _EState(patch)
     pic = EPicture(patch.colours)
     panel = _l2_window.__name__ and None
