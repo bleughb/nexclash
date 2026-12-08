@@ -28,7 +28,7 @@ import os
 
 from . import enginekit
 from .nextmodel import NextState, _machine, _run, mem64
-from .rainbow import boot_check as _rb_boot_check
+from .bootcheck import boot_check as _rb_boot_check
 from .detectors import (
     commando_CLEAN_PC as CLEAN_PC,
     commando_is_clean_release as is_clean_release,

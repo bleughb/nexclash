@@ -25,7 +25,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KNOWN = {
     'batman': {'green_beret'},                  # PlainPatch
     'batman_layer2': {'green_beret'},
-    'commando': {'rainbow'},                    # boot_check
     'cyberun': {'green_beret'},
     'dizzy_series': {'dizzy1', 'tid128_colour'},
     'dizzy_sheets': {'crystal_kingdom_dizzy_sprites', 'dizzy1', 'tid128_colour'},
@@ -33,7 +32,6 @@ KNOWN = {
     'hookprofile': {'ikari_warriors'},
     'identify': {'dizzy5'},
     'jack_the_nipper_2': {'jack_the_nipper'},
-    'midres': {'rainbow'},
     'moley_christmas': {'auf_wiedersehen_monty'},
     'rainbow_dma': {'rainbow_z80n_sky'},
     'rainbow_dma_check': {'rainbow_z80n_sky'},
@@ -45,7 +43,7 @@ KNOWN = {
     'tid128_colour': {'tid128_v11'},
     'tid128_v11': {'tid128', 'tid128_colour'},
     'tid_layer2': {'tid128_colour'},
-    'wally': {'rainbow'},
+    'wally': {'rainbow'},                       # boot_check (frozen engine, kept unchanged)
     'yolk128': {'dizzy6'},
 }
 
