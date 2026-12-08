@@ -51,6 +51,9 @@ MAX_ROUTINE_SITES = 24
 DERIVED_MIN = 32                # compared bytes a derived table needs (the sitetable minimum is 16)
 UNIQUE_MIN = 16                 # of them, bytes found in no other derived table (generic library code is no evidence)
 SHINGLE = 8
+GENERIC_MIN = 4                 # a run found in this many games is generic library code (data: 1556 runs in 1 table, 54 in 2, 1 in 3, then 16 and 17)
+SIB_BYTES = 8                   # siblings: shared non-generic compared bytes, at least this many ...
+SIB_FRAC = 0.15                 # ... and this share of EACH table's compared bytes (data: real pairs 0.16-0.32, next 0.13)
 PROBES = (0x00, 0xFF, 0x55, 0xAA)
 
 
@@ -207,6 +210,8 @@ def generate(root=ROOT, ref=None):
     for e, why in weak_tables(made, root).items():
         skipped[e] = why
         del made[e]
+    for e, sib in sibling_lists(made, root).items():
+        made[e]['siblings'] = sib
     return made, skipped
 
 
@@ -253,10 +258,59 @@ def twin_groups(tables, root=ROOT):
     return {e: find(e) for e in tables}
 
 
-def unique_bytes(tables, root=ROOT):
-    """-> {engine: number of its compared bytes that lie in a SHINGLE-byte run found in no table of another game."""
-    grp = twin_groups(tables, root)
+def _groups(tables, root=ROOT):
+    """-> ({engine: group id}, {engine: shingles}, generic): the group of an engine = its twins plus its byte siblings.
+    A SHINGLE run found in GENERIC_MIN or more games is generic library code: it is neither sibling nor unique evidence.
+    Two games are siblings when the non-generic runs they share cover at least SIB_BYTES compared bytes and at least
+    SIB_FRAC of EACH table's compared bytes; the group is the connected set (printed by --groups)."""
+    twin = twin_groups(tables, root)
     sh = {e: _shingles(t) for e, t in tables.items()}
+    owners = {}
+    for e, d in sh.items():
+        for k in d:
+            owners.setdefault(k, set()).add(twin[e])
+    generic = {k for k, o in owners.items() if len(o) >= GENERIC_MIN}
+    parent = {e: twin[e] for e in tables}
+
+    def find(x):
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+    size = {e: max(1, t_eff(t)) for e, t in tables.items()}
+    for a in sorted(tables):
+        for b in sorted(tables):
+            if a < b and twin[a] != twin[b]:
+                ks = (set(sh[a]) & set(sh[b])) - generic
+                if not ks:
+                    continue
+                pa = set().union(*[sh[a][k] for k in ks])
+                pb = set().union(*[sh[b][k] for k in ks])
+                if min(len(pa), len(pb)) >= SIB_BYTES and min(len(pa) / size[a], len(pb) / size[b]) >= SIB_FRAC:
+                    parent[find(twin[a])] = find(twin[b])
+    return {e: find(twin[e]) for e in tables}, sh, generic
+
+
+def t_eff(t):
+    """Compared bytes of a table (dict)."""
+    return sum(sum(1 for i in range(0, len(x['bytes']), 2) if (x.get('mask') or 'ff' * (len(x['bytes']) // 2))[i:i + 2] != '00')
+               for x in t['sites'])
+
+
+def sibling_lists(tables, root=ROOT):
+    """-> {engine: sorted list of the OTHER engines of its group} (twins and byte siblings), only non-empty ones."""
+    grp = _groups(tables, root)[0]
+    out = {}
+    for e in tables:
+        o = sorted(x for x in tables if x != e and grp[x] == grp[e])
+        if o:
+            out[e] = o
+    return out
+
+
+def unique_bytes(tables, root=ROOT):
+    """-> {engine: number of its compared bytes that lie in a SHINGLE-byte run found in no table outside its group
+    (twins and byte siblings) and that is not generic."""
+    grp, sh, generic = _groups(tables, root)
     owners = {}
     for e, d in sh.items():
         for k in d:
@@ -265,16 +319,26 @@ def unique_bytes(tables, root=ROOT):
     for e, d in sh.items():
         pos = set()
         for k, ps in d.items():
-            if owners[k] == {grp[e]}:
+            if k not in generic and owners[k] == {grp[e]}:
                 pos |= ps
         out[e] = len(pos)
     return out
 
 
 def weak_tables(tables, root=ROOT):
-    """-> {engine: why} for tables whose evidence is generic: fewer than UNIQUE_MIN bytes found in no other game's table."""
-    u = unique_bytes(tables, root)
-    return {e: 'too few bytes found in no other table (%d)' % n for e, n in sorted(u.items()) if n < UNIQUE_MIN}
+    """-> {engine: why} for tables whose evidence is generic: fewer than UNIQUE_MIN bytes found in no table outside the
+    sibling group. Repeated until stable (dropping a table can change groups and generic runs), so the surviving set
+    passes the same test the CI selfcheck re-applies to the committed files."""
+    left, out = dict(tables), {}
+    while left:
+        u = unique_bytes(left, root)
+        weak = {e: 'too few bytes found in no table outside its sibling group (%d)' % n for e, n in sorted(u.items()) if n < UNIQUE_MIN}
+        if not weak:
+            break
+        out.update(weak)
+        for e in weak:
+            del left[e]
+    return out
 
 
 def text(table):
@@ -342,10 +406,25 @@ def negative_cases(tabs, root):
             if not site_problems(bad_site, routines):
                 bad.append('gen_sites: negative case not caught: %s (%s %s)' % (what, e, site['name']))
         break
-    one = {'game': 'x', 'machine': '48K', 'sites': [{'name': 'local.a', 'addr': '0x8000', 'bytes': 'f3c5d5e5aabbccdd0102030405060708',
-                                                       'note': 'n'}]}
-    if len(weak_tables({'zz_one': one, 'zz_two': one}, root)) != 2:
-        bad.append('gen_sites: two tables sharing all their bytes are not both weak')
+    import hashlib
+
+    def blob(tag, n):
+        return b''.join(hashlib.sha1((tag + str(i)).encode()).digest() for i in range(n // 20 + 1))[:n]
+
+    def tab(*parts):
+        return {'game': 'x', 'machine': '48K', 'sites': [{'name': 'local.a', 'addr': '0x8000', 'bytes': b''.join(parts).hex(), 'note': 'n'}]}
+    s28, s40, g32 = blob('s', 28), blob('t', 40), blob('g', 32)
+    cases = [('a table whose only non-generic evidence is shared with an unrelated table is not weak',
+              {'zz_x': tab(s28, blob('u', 4)), 'zz_y': tab(s28, blob('v', 240))}, {'zz_x'}),
+             ('four tables sharing one generic block are all weak',
+              {'zz_g%d' % i: tab(g32, blob('o%d' % i, 8)) for i in range(4)}, {'zz_g%d' % i for i in range(4)}),
+             ('siblings sharing most of their bytes pass through the group', {'zz_a': tab(s40, blob('a', 4)), 'zz_b': tab(s40, blob('b', 4))}, set()),
+             ('two unrelated tables with their own bytes pass', {'zz_a': tab(blob('a', 40)), 'zz_b': tab(blob('b', 40))}, set())]
+    for what, tabs_, want in cases:
+        if set(weak_tables(tabs_, root)) != want:
+            bad.append('gen_sites: planted case failed: %s (weak %s, expected %s)' % (what, sorted(weak_tables(tabs_, root)), sorted(want)))
+    if sibling_lists({'zz_a': tab(s40, blob('a', 4)), 'zz_b': tab(s40, blob('b', 4)), 'zz_c': tab(blob('c', 44))}, root) !=             {'zz_a': ['zz_b'], 'zz_b': ['zz_a']}:
+        bad.append('gen_sites: planted siblings not grouped as expected')
     return bad
 
 
@@ -388,6 +467,9 @@ def selfcheck(root=ROOT, ref=None):
             bad.append('gen_sites: %s does not load: %s' % (e, x))
     bad += ['gen_sites: %s: %s' % (e, w) for e, w in weak_tables(tabs, root).items()]
     bad += negative_cases(tabs, root)
+    want_sib = sibling_lists(tabs, root)
+    bad += ['gen_sites: %s: siblings %s, the tables give %s' % (e, t.get('siblings', []), want_sib.get(e, []))
+            for e, t in sorted(tabs.items()) if t.get('siblings', []) != want_sib.get(e, [])]
     if ref:                         # the games whose snapshot the folder holds (a partial folder checks fewer)
         full = generate(root, ref)
         for e in sorted(set(have) | set(full[0])):
