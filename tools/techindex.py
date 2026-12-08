@@ -43,7 +43,7 @@ def _cards():
     out = {}
     for p in sorted(glob.glob(os.path.join(TDIR, '*.md'))):
         if os.path.basename(p) not in NOT_CARDS:
-            out[os.path.basename(p)] = open(p).read()
+            out[os.path.basename(p)] = open(p, encoding='utf-8').read()
     return out
 
 
@@ -112,7 +112,7 @@ def check():
     """-> list of FAIL strings (empty = PASS)."""
     fail = []
     try:
-        preds = json.load(open(os.path.join(TDIR, 'predicates.json')))
+        preds = json.load(open(os.path.join(TDIR, 'predicates.json'), encoding='utf-8'))
     except (OSError, ValueError) as e:
         return ['docs/techniques/predicates.json: %s' % e]
     for name, p in preds.items():
@@ -174,7 +174,7 @@ def check():
                 if ref not in ids:
                     fail.append('card %s: %s %r is not a card' % (meta['id'], k, ref))
     for r in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))):
-        rec = json.load(open(r))
+        rec = json.load(open(r, encoding='utf-8'))
         where = 'docs/records/' + os.path.basename(r)
         apps = rec.get('techniques')
         if apps is None:
@@ -217,7 +217,7 @@ def check():
                                 where, na, nb, key[0], key[1]))
         doc = os.path.join(ROOT, 'games', rec.get('doc') or rec['name'] + '.md')
         if os.path.exists(doc):
-            line = re.search(r'^Techniques: (.+)$', open(doc).read(), re.M)
+            line = re.search(r'^Techniques: (.+)$', open(doc, encoding='utf-8').read(), re.M)
             used = {a.get('id') for a in apps}
             listed = set(re.findall(r'`((?:detect|patch|optimise|verify)\.[a-z0-9.-]+)`', line.group(1))) if line else set()
             if not line:
@@ -225,7 +225,7 @@ def check():
             elif listed - used:
                 fail.append('%s: Techniques line lists %s not in the record' % (os.path.relpath(doc, ROOT), sorted(listed - used)))
     try:
-        if json.load(open(INDEX)) != build():
+        if json.load(open(INDEX, encoding='utf-8')) != build():
             fail.append('docs/techniques/index.json is stale: python tools/techindex.py')
     except (OSError, ValueError):
         fail.append('docs/techniques/index.json missing: python tools/techindex.py')
