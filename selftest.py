@@ -941,7 +941,8 @@ def dispatch_trace_check(src):
         if not it.get('path') or not os.path.isfile(z80) or (it.get('md5') and md5(z80) != it['md5']):
             continue
         n += 1
-        extra = r['rebuild'].get('args', []) if r['rebuild'].get('cmd') != 'convert' else []
+        rb = r.get('rebuild') or {}                 # a record may carry "rebuild": null
+        extra = rb.get('args', []) if rb.get('cmd') != 'convert' else []
         a = ap.parse_known_args(['auto', z80, '--no-record'] + extra)[0]
         have = {f[len('nexclash/'):-3] for f in R.deps(r) if f.startswith('nexclash/') and f.endswith('.py')}
         _, b = _dispatch_run(engines.find, Snapshot.get(z80), a, have, engine_mods)

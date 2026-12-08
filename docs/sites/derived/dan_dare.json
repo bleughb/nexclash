@@ -1,0 +1,49 @@
+{
+ "game": "Dan Dare: Pilot of the Future (Virgin Games, 1986)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/dan_dare.json signature, docs/kb/games/dan_dare.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_9a5e",
+   "addr": "0x9A5E",
+   "bytes": "c5212150011d10c5e5545d230600edb0e1cda39ac110f021225a11215a011d00",
+   "mask": "ffff0000ff0000ffffffffffff00ffffffff0000ffff00ff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_af37",
+   "addr": "0xAF37",
+   "bytes": "af18023eff329662dde5d1210f0019",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_b03e",
+   "addr": "0xB03E",
+   "bytes": "c5e53ac9624f1800cb1138041a2fa677132ccb1138041a2fa677132ccb113804",
+   "mask": "ffffff0000ffff00ffffff00ffffffffffffffffff00ffffffffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b096",
+   "addr": "0xB096",
+   "bytes": "c5e53aca624f1800cb1138031ab677132ccb1138031ab677132ccb1138031ab6",
+   "mask": "ffffff0000ffff00ffffff00ffffffffffffffff00ffffffffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b556",
+   "addr": "0xB556",
+   "bytes": "112100011e12af3201e4327eb56b7a878787f640677ac65857c5d5e50608af77",
+   "mask": "ff0000ff0000ffff0000ff0000ffffffffffff00ffffff00ffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b608",
+   "addr": "0xB608",
+   "bytes": "c506087e122c1410fac11cc87ad60857c9",
+   "mask": "ffff00ffffffffff00ffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}
