@@ -58,7 +58,7 @@ GENERIC_PATH = {'buildcore': {'dizzy1', 'dizzy5', 'dizzy6'}}
 
 def games(root=ROOT):
     src = open(os.path.join(root, 'nexclash', 'engines.py'), encoding='utf-8').read()
-    names = set(re.findall(r"^\s*\('(\w+)',\s*D\.", src, re.M))
+    names = set(re.findall(r"^\s*\('(\w+)',\s*'is_", src, re.M))
     names |= {os.path.basename(f)[:-5] for f in glob.glob(os.path.join(root, 'docs', 'records', '*.json'))}
     return names
 
