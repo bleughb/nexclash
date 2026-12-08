@@ -1476,10 +1476,7 @@ def tools_check(src, ci=False):
     rec = R.load('chuckie_egg')
     work = tempfile.mkdtemp(prefix='nexclash_tools_')
     if ci:                                      # the rest of this function replays Chuckie Egg from the reference folder
-        import inspect
-        tail = inspect.getsource(tools_check).split('from nexclash import rzx as rzxmod', 1)[1]
-        ci_skipped.append('the reference block: %d checks (Chuckie Egg replays, survey, rom paths ...), %s'
-                          % (tail.count('ok('), 'run plain --tools with the reference folder'))
+        ci_skipped.append('the reference block (Chuckie Egg replays, survey, rom paths ...), run plain --tools with the reference folder')
         return cbad + len(bad)
     d, why = stage(rec, src, work)
     if d is None:
