@@ -66,7 +66,6 @@ SITE_KIND = {NW: 'nw', E1: 'er', E2: 'er', CLS[0]: 'cls', CLS[1]: 'cls', CLS[2]:
 SITE_KIND.update({a: 'at' for a in list(AT_SITES) + list(AT_LEFT)})
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6,
           0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-SIGNATURE = (0x763A, '79a728100dcd7176d979a728040dcdaf76d918ecd979a720f4d93a195f4f3a1a5fb1c8af32195fd9')
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
@@ -74,16 +73,6 @@ _ROOT = os.path.join(_HERE, '..')
 
 def load_profile():
     return enginekit.load_profile('cookie')
-
-
-def is_cookie(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = bytes.fromhex(SIGNATURE[1])
-    try:
-        return bytes(snap.memory[SIGNATURE[0]:SIGNATURE[0] + len(sig)]) == sig
-    except Exception:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

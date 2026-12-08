@@ -15,6 +15,10 @@ import json
 import os
 
 from . import hooklib
+from .detectors import (
+    gauntlet_SIGNATURE as SIGNATURE,
+    gauntlet_TITLE_SIG as TITLE_SIG,
+    gauntlet_play_view as play_view)
 
 ROM_ORG = 0x2800
 ALT_PAGE, WORK, TPAGE, EPAGE, DPAGE = 24, 26, 14, 28, 31
@@ -26,14 +30,12 @@ PRE, C1, C2, C3, CL = 0x9CD9, 0x9CE1, 0x9CE9, 0x9CF1, 0x9CFE
 LD0, LOAD, LOADED = 0x9203, 0x9247, 0x924A     # the level loader: its first CALL, its CALL of the ROM's loader, after it
 TAPE_SITES = {LD0: ('cdffb4', 'e_ld0', 0xC3), LOAD: ('cd6b05', 'e_load', 0xCD)}
 REWIND = (0xB494, 'dd21b7b4', 'c921b7b4')    # the "rewind tape to start of side 2, then press space" prompt: a RET in its place
-TITLE_SIG = (0xFF00, bytes.fromhex('31005cdd2100861110523e80cd3bffcdf2c1'))     # the tape's loader, the front end loaded
 TITLE_SITE = (0xFF12, '210000', 'e_main')       # its LD HL,0 after the front end returns: the two blocks from memory instead
 MAIN_AT, B81_AT = 0x8400, 0x73DA        # where the loader puts side A's blocks 0x82 (the main game) and 0x81
 MPAGE = 52                              # from here: those two blocks
 LPAGE = 40                              # from here: the tape's level blocks, one after another
 NBLK = 31
 SITES_ORIG = {PRE: ('cdfbb8', 'e_pre'), C1: ('cd3b9d', 'e_c1'), C2: ('cda39d', 'e_c2'), C3: ('cd3b9d', 'e_c3'), CL: ('cdffb4', 'e_cl')}
-SIGNATURE = (0x9CD7, bytes.fromhex('76f3cdfbb83e402100c0cd3b9d3e282100d8cda39d3e602100c8cd3b9d'))
 KIND, WIDE, ROCK = 0x8CB6, 0x8DFB, 0x8EBF
 SHOT_SITES = {KIND: ('ddcb0376', 'e_kind'), WIDE: ('f3f97a', 'e_wide'), ROCK: ('f3f97a', 'e_rock')}
 SHOTPAGE = 58
@@ -84,22 +86,6 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 def load_profile():
     return enginekit.load_profile('gauntlet')
-
-
-def play_view(snap):
-    """64K of a SkoolKit 128K snapshot as the game sees it (ROM zeros)."""
-    from .simrun import addr_view
-    return bytes(addr_view(snap))
-
-
-def is_gauntlet(snap):
-    if getattr(snap, 'machine', '48K') == '48K':
-        return False
-    try:
-        m = play_view(snap)
-        return m[SIGNATURE[0]:SIGNATURE[0] + len(SIGNATURE[1])] == SIGNATURE[1] or m[TITLE_SIG[0]:TITLE_SIG[0] + len(TITLE_SIG[1])] == TITLE_SIG[1]
-    except Exception:
-        return False
 
 
 def tape_sets():

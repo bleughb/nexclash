@@ -50,9 +50,15 @@ KNOWN = {
 }
 
 
+# The build core's generic path (buildcore._game): the Dizzy engines a snapshot no detector accepts is built by.
+# Not a KNOWN pair (those are shared code taking from a game): the core calls them by name on purpose, each record
+# whose games take that path lists the module (records.py closure), and nothing else may be added here.
+GENERIC_PATH = {'buildcore': {'dizzy1', 'dizzy5', 'dizzy6'}}
+
+
 def games(root=ROOT):
     src = open(os.path.join(root, 'nexclash', 'engines.py'), encoding='utf-8').read()
-    names = set(re.findall(r"^\s*\('(\w+)',\s*'", src, re.M))
+    names = set(re.findall(r"^\s*\('(\w+)',\s*'is_", src, re.M))
     names |= {os.path.basename(f)[:-5] for f in glob.glob(os.path.join(root, 'docs', 'records', '*.json'))}
     return names
 
@@ -62,9 +68,43 @@ def family(mod, names):
     return max(c, key=len) if c else None
 
 
-def targets(tree):
-    """The nexclash modules a parsed module imports (any depth: imports inside functions count)."""
+def _name_arg(node):
+    """The module a by-name import gives as a constant ('x', 'nexclash.x', 'nexclash.' + 'x'), else None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value[len('nexclash.'):] if node.value.startswith('nexclash.') else node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add) and _name_arg(node.left) == '' and _name_arg(node.right):
+        return _name_arg(node.right)
+    return None
+
+
+def _called(call):
+    f = call.func
+    return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+
+
+def wrappers(trees):
+    """Names of the functions that import `'nexclash.' + <their first parameter>` by name (buildcore._game)."""
+    out = set()
+    for t in trees:
+        for fn in ast.walk(t):
+            if isinstance(fn, ast.FunctionDef) and fn.args.args:
+                p = fn.args.args[0].arg
+                if any(_called(c) == 'import_module' and c.args and isinstance(c.args[0], ast.BinOp) and
+                       _name_arg(c.args[0].left) == '' and getattr(c.args[0].right, 'id', None) == p
+                       for c in ast.walk(fn) if isinstance(c, ast.Call)):
+                    out.add(fn.name)
+    return out
+
+
+def targets(tree, wrapped=()):
+    """The nexclash modules a parsed module imports (any depth: imports inside functions count), by name too:
+    importlib.import_module('nexclash.x'), __import__('nexclash.x') and a call of a by-name wrapper with a
+    constant (`wrapped`: the names wrappers() found) such as buildcore._game('x')."""
     for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and n.args and (_called(n) in ('import_module', '__import__') or _called(n) in wrapped):
+            c = _name_arg(n.args[0])
+            if c:
+                yield c
         if isinstance(n, ast.ImportFrom):
             if n.level == 1 and n.module:
                 yield n.module.split('.')[0]
@@ -83,9 +123,11 @@ def pairs(sources, names):
     """sources: {module: source text}. -> {importer: {game modules of another game it imports}}."""
     names = names & set(sources)
     out = {}
-    for mod, src in sources.items():
+    trees = {mod: ast.parse(src) for mod, src in sources.items()}
+    wrapped = wrappers(trees.values())
+    for mod, tree in trees.items():
         mine = family(mod, names)
-        for t in targets(ast.parse(src)):
+        for t in targets(tree, wrapped):
             f = family(t, names) if t in sources else None
             if f and f != mine:
                 out.setdefault(mod, set()).add(t)
@@ -105,6 +147,14 @@ def selfcheck():
     assert found == {'aa': {'bb'}, 'pool': {'aa'}, 'cc': {'bb'}}, found
     assert check(found, {'aa': {'bb'}, 'pool': {'aa'}, 'cc': {'bb'}}) == ([], [])
     assert check(found, {'aa': {'bb'}, 'cc': {'bb', 'aa'}}) == (['pool imports aa'], ['cc <- aa'])
+    # by-name imports count: a direct import_module / __import__ with a constant, and a wrapper called with one
+    src = {'aa': 'x = 1\n', 'bb': 'x = 1\n',
+           'pool': 'import importlib\ndef f():\n    importlib.import_module("nexclash." + "aa")\n',
+           'pool2': 'def g():\n    return __import__("nexclash.bb", fromlist=["x"])\n',
+           'pool3': 'import importlib\ndef _game(n):\n    return importlib.import_module("nexclash." + n)\ndef h():\n    _game("aa")\n',
+           'pool4': 'import importlib\ndef k(n):\n    return importlib.import_module("nexclash." + n)\n'}
+    got = pairs(src, {'aa', 'bb'})
+    assert got == {'pool': {'aa'}, 'pool2': {'bb'}, 'pool3': {'aa'}}, got
 
 
 def main(argv):
@@ -116,6 +166,7 @@ def main(argv):
         for m in sorted(found):
             print('%-28s <- %s' % (m, ', '.join(sorted(found[m]))))
         return 0
+    found = {m: ts - GENERIC_PATH.get(m, set()) for m, ts in found.items() if ts - GENERIC_PATH.get(m, set())}
     new, stale = check(found)
     for x in new:
         print('poolcheck: %s: a game module. Move the shared code to a pool module and import it there.' % x)

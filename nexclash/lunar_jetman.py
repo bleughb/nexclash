@@ -9,6 +9,12 @@ mapped at slot 4 only while a hook runs. See games/lunar_jetman.md.
 import os
 
 from . import enginekit
+from .detectors import (
+    lunar_jetman_CRYPT_LO as CRYPT_LO,
+    lunar_jetman_CRYPT_N as CRYPT_N,
+    lunar_jetman_DECRYPTER as DECRYPTER,
+    lunar_jetman_SITES as SITES,
+    lunar_jetman_decrypt as decrypt)
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -33,18 +39,6 @@ SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7
 WHITE_INKS = (7, 15)
 OUTLINE_BLACK, OUTLINE_WHITE = 0x00, 0xFF
 
-# (address, original, new, hook symbol or None)
-SITES = [
-    (34558, '0ec9', None, 'h_new'),        # LD C,0 / RET (end of the plotter's new-image setup) -> JP
-    (34431, 'afdd7709', None, 'h_clr'),    # XOR A / LD (IX+9),A (object outside the window: its state cleared)
-    (34368, 'af32595e', None, 'h_eo'),     # XOR A / LD (24153),A (erase-only entry)
-    (34383, 'af32595e', None, 'h_teo'),    # XOR A / LD (24153),A (truck erase-only entry)
-    (34958, '0ec9', None, 'h_tnew'),       # LD C,0 / RET (end of the truck plotter's setup)
-    (34011, 'cdad84', None, 'h_cls'),      # CALL 33965 (pixel clear of the whole screen, 34008)
-    (35749, '21bf57', None, 'h_msg'),      # LD HL,22463 (entry of the play-area clear: missile warning, new screens)
-]
-SITES[0] = (34558, '0e00c9', None, 'h_new')
-SITES[4] = (34958, '0e00c9', None, 'h_tnew')
 SITE_OP = {'h_cls': 0xCD}
 STORE_NOPS = [34245, 34249, 34282, 34286, 34290, 34314, 34318, 34755, 34793]   # LD (HL),A figure XOR
 XOR_NOPS = [34244, 34248, 34281, 34285, 34289, 34313, 34317, 34754, 34792]     # XOR (HL) before each: its A only fed the
@@ -61,43 +55,8 @@ def load_profile():
     return enginekit.load_profile('lunar_jetman')
 
 
-def is_lunar_jetman(snap):
-    try:
-        ram = snap.ram()
-    except Exception:
-        return False
-    if len(ram) != 49152:
-        return False
-    m = bytes(16384) + bytes(ram)
-    ok = lambda m: all(m[a:a + len(bytes.fromhex(o))] == bytes.fromhex(o) for a, o, _, _ in SITES)
-    if ok(m):
-        return True
-    # the file's own state at the decrypter (the build input, rzx/s_pre.z80): the sites after decryption
-    return m[0x5B80:0x5B80 + len(DECRYPTER)] == DECRYPTER and ok(decrypt(m)[0])
-
-
 def w16(m, a):
     return m[a] | m[a + 1] << 8
-
-
-# The tape's code is stored nibble-rotated: the printer-buffer decrypter at 0x5B80 (XOR A; RRD from 0x7FFF up,
-# 0x7C00 bytes; JP 0x8000) restores it at the start. A build from the archive file (stopped at 0x5B80) keeps it so:
-# the patched bytes are written in the same rotation, so the decrypter yields the patched game, and the file and
-# the .nex differ only where the patch does.
-CRYPT_LO, CRYPT_N = 0x7FFF, 0x7C00
-DECRYPTER = bytes.fromhex('21ff7f017c00afed67231 0fb0d20f8c30080'.replace(' ', ''))
-
-
-def decrypt(m):
-    """m: 64K image (encrypted) -> decrypted copy (and A's low nibble left over)."""
-    d = bytearray(m)
-    a = 0
-    for i in range(CRYPT_N):
-        x = CRYPT_LO + i
-        old = m[x]
-        d[x] = (a << 4 | old >> 4) & 0xFF
-        a = old & 15
-    return d, a
 
 
 def encrypt(d, last_lo):
@@ -152,8 +111,6 @@ def truck_image(m, p, outline=True):
     for q, c in sh.items():
         out[q] = ink[q] if c == 1 else (8 if c == 2 else 8)     # fill black; outline black (white figure)
     return out, W, H
-
-
 
 
 def build_data(m, outline=True):

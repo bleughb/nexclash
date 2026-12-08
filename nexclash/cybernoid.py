@@ -12,6 +12,7 @@ import hashlib
 import os
 
 from . import enginekit
+from .detectors import cybernoid_load_profile as load_profile
 
 ROM_ORG = 0x2800
 ALT_PAGE = 24
@@ -49,23 +50,6 @@ FIXED = [None, None, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0xE7,
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'cybernoid_colours.json')
-
-
-def load_profile():
-    return enginekit.load_profile('cybernoid')
-
-
-def is_cybernoid(snap):
-    """Machine + the profile's signature bytes. The code at the signature is what the sites depend on."""
-    try:
-        s = load_profile()['signature']
-        b = bytes.fromhex(s['bytes'])
-        ram = snap.ram()
-        if len(snap.ram(-1)) != 131072:
-            return False
-        return bytes(ram[s['addr'] - 16384:s['addr'] - 16384 + len(b)]) == b
-    except (AttributeError, KeyError, ValueError):
-        return False
 
 
 def load_colours(path=None):
@@ -1237,7 +1221,6 @@ def negative_real(patch, rzx_path, stop=1500):
         cc, _ = verify(q, rzx_path, stop=stop)
         out.append((name, sum(v for k, v in cc.items() if k.endswith('!'))))
     return out
-
 
 
 def boot_check(nex, z80, patch=None, tail=None):

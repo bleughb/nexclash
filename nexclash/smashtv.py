@@ -22,6 +22,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import smashtv_is_locked48 as is_locked48, smashtv_load_profile as load_profile
 
 PG = 26                     # hook page (slot 7 during hooks)
 GPG = 1                     # the game's page at slot 7
@@ -58,27 +59,6 @@ PALETTE = [0x00, 0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x03, 0xE0, 0xE
 CLIP = (16, 239, 24, 183)   # play area (buffer columns 2-29, lines 48-207)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('smash_tv')
-
-
-def is_smashtv(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K' and not is_locked48(snap):
-        return False
-    a, sig = int(sg['addr']), bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[a:a + len(sig)]) == sig
-
-
-def is_locked48(snap):
-    """A 128K snapshot locked in 48K mode (7FFD bit 5): the clean release's .z80 (the published patch's target,
-    MD5 78a6c5b0), its BASIC loader waiting in the 48K ROM."""
-    return snap.machine != '48K' and bool(getattr(snap, 'out7ffd', 0) & 0x20)
 
 
 def to48(z80, out_z80):

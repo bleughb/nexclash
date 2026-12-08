@@ -72,7 +72,6 @@ SITE_KIND = {NW: 'nw', E1: 'er', CLS[0]: 'cls'}
 SITE_KIND.update({a: 'at' for a in list(AT_SITES) + list(AT_LEFT)})
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6,
           0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-SIGNATURE = (0x7170, '79a728570de53a405e47ebd556235e23a728eaebaf298f10fcebe32fa6772c7a2fa6772c7b2fa677')
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
@@ -80,16 +79,6 @@ _ROOT = os.path.join(_HERE, '..')
 
 def load_profile():
     return enginekit.load_profile('tranz_am')
-
-
-def is_tranz_am(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = bytes.fromhex(SIGNATURE[1])
-    try:
-        return bytes(snap.memory[SIGNATURE[0]:SIGNATURE[0] + len(sig)]) == sig
-    except Exception:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

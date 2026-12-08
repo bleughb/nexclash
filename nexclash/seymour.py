@@ -19,8 +19,8 @@ import json
 import os
 
 from . import enginekit
+from .detectors import seymour_START_PC as START_PC, seymour_load_profile as load_profile
 
-RECORD = 'seymour'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # 16K bank 12: page 24 = alt ROM image of 0x2000-0x3FFF, page 25 = the hook page
@@ -35,7 +35,6 @@ PLACED = 0xA9B0                 # the entry code after its copy into place (t_in
 FEED = 0x5E00                   # the tape start's feeder (feed_code): the spent BASIC, which the copy into place overwrites
 INST2 = (0xA9AB, 'eeff32')      # t_inst's site in the entry code
 OBJ_DONE = 0xB434               # after an object's plot (an interrupt before it finds the plot unfinished)
-START_PC = 0x80A4
 NSLOT = 9
 PSPR, PPAT = 122, 108
 TZX = 'Seymour at the Movies (1991)(Codemasters)[128K].tzx'
@@ -76,26 +75,8 @@ DECISIONS = {'engine': 'seymour', 'start': 'seymour-start.z80 (the loader entry 
              'packaging': 'tape blocks 1-5 as Next pages 32-40; feeder at 0x8000, installer at the final jump'}
 
 
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
 def _md5(b):
     return hashlib.md5(b).hexdigest()
-
-
-def is_seymour(snap):
-    """The start state (PC 0x80A4, the loader copied to 0x8000) or the unpacked game (the plot entry)."""
-    if getattr(snap, 'machine', '') != '128K':
-        return False
-    m = snap.memory
-    try:
-        if snap.pc == START_PC and bytes(m[0x8000:0x8003]) == bytes.fromhex('e5dde1') \
-                and bytes(m[0x816F:0x8172]) == bytes.fromhex('2180a9'):
-            return True
-        return enginekit.signature_matches(snap, load_profile(), '128K')
-    except (IndexError, KeyError, FileNotFoundError):
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

@@ -83,19 +83,20 @@ PKG = os.path.join(ROOT, 'nexclash')
 # Every build and verification goes through the build core (the command code of auto / verify / convert ...: nexclash/
 # buildcore.py) and the engine table. nexclash.py is only the launcher (a command table and a loop, no build or verify
 # code) and is NOT a dependency: a change to a development-only command never makes a game due.
-ALWAYS = ['nexclash/buildcore.py', 'nexclash/engines.py']
+ALWAYS = ['nexclash/buildcore.py', 'nexclash/engines.py', 'nexclash/detectors.py']
 # The shared modules the build core itself runs for every game, whatever its engine: finish_outputs (z80tonex automap_off,
 # nextboot automap_check / nexload_check), the ROM path check and check status (nextboot, runchecks), the record pin
 # (recstore). Their import closure is part of every record's dependencies, besides the closure of its own `modules`.
 CORE_MODULES = ('z80tonex', 'nextboot', 'runchecks', 'recstore')
 # Engine dispatch (engines.find) runs the detector of every engine ahead of the game's own in the table, on the
-# snapshot, and the first that accepts builds it: which engine builds a game is a function of that code. The shared
-# helpers those detectors call (identify.identify, the Dizzy family's profile code, ...) are therefore part of every
-# game's dependencies, whatever its own modules are (these modules only, not their imports: the trace lists what runs). Found by tracing engines.find over the games that run here
-# (selftest --tools: dispatch_trace_check fails on a shared helper a detector runs that is missing here). The
-# detectors themselves, in the other engines' modules, are NOT dependencies of a game (engines.py only: known hole).
-DISPATCH_MODULES = ('identify', 'dizzy5', 'dizzy_patch', 'crystal_kingdom_dizzy_sprites', 'ikari_warriors',
-                    'tid128', 'tid128_v11', 'nextmodel', 'pixel_ownership', 'enginekit')
+# snapshot, and the first that accepts builds it: which engine builds a game is a function of that code. The
+# detectors are all in nexclash/detectors.py (an engine module is imported only AFTER its detector accepted), so
+# dispatch_closure() is part of every game's dependencies, whatever its own modules are: detectors.py, identify.py
+# (the detectors call identify.identify), the function-level imports of those two (identify's dizzy5) and what all of
+# them import at module level, transitively. detectors.py is REBUILD_ONLY (a detector can only change WHICH engine
+# builds a game; an unchanged build MD5 proves it did not). selftest --tools: dispatch_trace_check fails on any module
+# engines.find runs or imports that is not a dependency of a game, and on an engine module imported before one accepted.
+DISPATCH_MODULES = ('detectors', 'identify')      # their function-level imports run in dispatch too
 # Development-only modules: they analyse or record, and never make or judge a .nex. No record's closure may hold one
 # (selftest --tools: dependency_rule_check); a build or verify module that needs a piece of one moves it to a shared
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
@@ -106,6 +107,7 @@ DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gat
 # give the reason; a file that runs verification code never belongs here.
 REBUILD_ONLY = {
     'nexclash/engines.py': 'engine registry: a table + a loop that picks the module (engines.py docstring)',
+    'nexclash/detectors.py': 'engine detectors: which engine accepts a snapshot, nothing built or verified (detectors.py docstring)',
 }
 # Rule 3. The records replayed when a shared file in their closure changed since THEIR verification (name -> why it
 # is in the set). Chosen 2026-12-03 by what each closure and recipe exercises, cheapest first (verify minutes); about
@@ -158,10 +160,71 @@ def _parsed(path):
     return _IMPORTS[path]
 
 
-def _parse_imports(path):
+# By-name imports a shared module makes on purpose and no build or verification runs: (importer, imported) -> why.
+# dma.py's command line is the QA check (python -m nexclash.dma), never reached from a build.
+BYNAME_OK = {('dma', 'dma_check'): 'QA command line, not part of the model'}
+_WRAPPERS = []
+
+
+def _name_arg(node):
+    """The module name a by-name import call gives as a constant ('x', 'nexclash.x', 'nexclash.' + 'x'), else None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value[len('nexclash.'):] if node.value.startswith('nexclash.') else node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add) and _name_arg(node.left) == '' and _name_arg(node.right):
+        return _name_arg(node.right)
+    return None
+
+
+def _by_name_wrappers():
+    """Names of the functions that import `'nexclash.' + <their argument>` (buildcore._game): a call with a constant
+    argument is a by-name import of that module. Found once, over every module."""
+    if not _WRAPPERS:
+        names = set()
+        for f in glob.glob(os.path.join(PKG, '*.py')):
+            text = open(f, encoding='utf-8').read()
+            if 'import_module(' not in text:
+                continue
+            for fn in ast.walk(ast.parse(text)):
+                params = [a.arg for a in fn.args.args] if isinstance(fn, ast.FunctionDef) else []
+                if params and any(_call_name(c) == 'import_module' and c.args and isinstance(c.args[0], ast.BinOp)
+                                  and _name_arg(c.args[0].left) == '' and getattr(c.args[0].right, 'id', None) == params[0]
+                                  for c in ast.walk(fn) if isinstance(c, ast.Call)):
+                    names.add(fn.name)
+        _WRAPPERS.append(names)
+    return _WRAPPERS[0]
+
+
+def _call_name(call):
+    f = call.func
+    return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+
+
+def by_name_imports(tree):
+    """Modules a parsed module imports by name with a constant: __import__('nexclash.x'), importlib.import_module(
+    'nexclash.x' / 'nexclash.' + 'x'), and a call of a by-name wrapper with a constant (buildcore._game('x'))."""
+    out = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and n.args:
+            if _call_name(n) in ('__import__', 'import_module') or _call_name(n) in _by_name_wrappers():
+                c = _name_arg(n.args[0])
+                if c:
+                    out.add(c)
+    return out
+
+
+def _module_level(tree):
+    """The nodes of a module that run when it is imported: everything except the bodies of its functions."""
+    todo = [tree]
+    while todo:
+        n = todo.pop()
+        yield n
+        todo += [c for c in ast.iter_child_nodes(n) if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))]
+
+
+def _parse_imports(path, top=False):
     tree = ast.parse(open(path).read())
     names = set()
-    for n in ast.walk(tree):
+    for n in (_module_level(tree) if top else ast.walk(tree)):
         if isinstance(n, ast.ImportFrom):
             mod = n.module or ''
             if n.level or mod == 'nexclash' or mod.startswith('nexclash.'):
@@ -175,11 +238,36 @@ def _parse_imports(path):
         elif isinstance(n, ast.Import):
             for a in n.names:
                 names.add(a.name.split('.')[-1] if a.name.startswith('nexclash.') else a.name.split('.')[0])
-        elif isinstance(n, ast.Call) and getattr(n.func, 'id', None) == '__import__' and n.args:
-            for c in ast.walk(n.args[0]):
-                if isinstance(c, ast.Constant) and isinstance(c.value, str):
-                    names.add(c.value)
+    me = os.path.basename(path)[:-3]
+    names |= {x for x in by_name_imports(tree if not top else ast.Module(list(_module_level(tree)), [])) if (me, x) not in BYNAME_OK}
     return {x for x in names if os.path.exists(os.path.join(PKG, x + '.py'))}, 'PIL' in names
+
+
+_TOP = {}
+
+
+def dispatch_closure():
+    """The modules engine dispatch runs besides the engines' own: DISPATCH_MODULES with ALL their imports (also the
+    ones inside functions: identify.identify imports dizzy5 when called), and everything those import at module level
+    (what runs when a module is first imported), transitively. Over-approximates a little, never misses an import."""
+    if not _TOP:
+        seen, todo = set(), list(DISPATCH_MODULES)
+        while todo:
+            m = todo.pop()
+            if m in seen:
+                continue
+            seen.add(m)
+            path = os.path.join(PKG, m + '.py')
+            todo += sorted((_module_imports(path) if m in DISPATCH_MODULES else _toplevel_imports(path)) - seen)
+        _TOP.update(dict.fromkeys(seen))
+    return set(_TOP)
+
+
+def _toplevel_imports(path):
+    key = ('top', path)
+    if key not in _IMPORTS:
+        _IMPORTS[key] = _parse_imports(path, True)
+    return _IMPORTS[key][0]
 
 
 def closure(modules):
@@ -197,7 +285,7 @@ def closure(modules):
 def deps(rec):
     """Repository-relative paths the game's build and verification read (sorted), plus the
     pseudo-entries 'skoolkit' (its version) and, for a build whose modules import PIL, 'pillow'."""
-    mods = closure(list(rec['modules']) + list(CORE_MODULES)) | set(DISPATCH_MODULES)
+    mods = closure(list(rec['modules']) + list(CORE_MODULES)) | dispatch_closure()
     files = set(ALWAYS) | {'nexclash/%s.py' % m for m in mods} | set(rec.get('data', [])) \
         | set(rec.get('shared_data', []))
     return sorted(files) + ['skoolkit'] + (['pillow'] if uses_pillow(mods) else [])
@@ -216,14 +304,14 @@ def dependency_problems(recs=None):
             out.append('%s: the launcher nexclash.py is a dependency' % r['name'])
         out += ['%s: development-only %s is a dependency (imported by %s)' % (r['name'], dev[f], _importers(r, dev[f]))
                 for f in sorted(have & set(dev))]
-    for m in sorted(closure([a[len('nexclash/'):-3] for a in ALWAYS] + list(CORE_MODULES) + list(DISPATCH_MODULES)) & set(DEV_ONLY)):
+    for m in sorted((closure([a[len('nexclash/'):-3] for a in ALWAYS] + list(CORE_MODULES)) | dispatch_closure()) & set(DEV_ONLY)):
         out.append('the build core imports development-only %s' % m)
     return out
 
 
 def _importers(rec, target):
     """The modules of the record's closure that import `target`, for the message."""
-    return ', '.join(sorted(m for m in closure(list(rec['modules']) + list(CORE_MODULES)) | set(DISPATCH_MODULES)
+    return ', '.join(sorted(m for m in closure(list(rec['modules']) + list(CORE_MODULES)) | dispatch_closure()
                             if target in _module_imports(os.path.join(PKG, m + '.py')))) or '?'
 
 
@@ -818,9 +906,10 @@ def selfcheck():
             bad.append('shared file: %s %s, want %s' % (r['name'], p[r['name']], want))
     if sum(1 for a in p.values() if a == 'reverify') != len(CANARIES):
         bad.append('shared file: %d replays, want the %d canaries' % (sum(a == 'reverify' for a in p.values()), len(CANARIES)))
-    p = run('nexclash/engines.py')              # REBUILD_ONLY shared file: no canary replays
-    if any(a != 'rebuild' for a in p.values()):
-        bad.append('rebuild-only file (engines.py): %s' % {n: a for n, a in p.items() if a != 'rebuild'})
+    for f in ('nexclash/engines.py', 'nexclash/detectors.py'):      # REBUILD_ONLY shared files: no canary replays
+        p = run(f)
+        if any(a != 'rebuild' for a in p.values()):
+            bad.append('rebuild-only file (%s): %s' % (f, {n: a for n, a in p.items() if a != 'rebuild'}))
     p = run(verified_edit='nexclash/z80tonex.py')   # the rebuilds stamped: the canaries' replays stay due, nothing else
     for r in recs:
         want = 'reverify' if canary(r) else 'skip'

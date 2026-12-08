@@ -2,6 +2,7 @@
 
 from . import enginekit
 from .pixel_ownership import BITS, EMPTY_ROW, OwnerPlane, sprite_tiles
+from .detectors import trantor_load_profile as load_profile
 
 PIXELS = 0x6400
 END = 0x7400
@@ -290,18 +291,6 @@ build_diagnostic = build_sprites  # Compatibility with the earlier diagnostic en
 # The recording samples R explicitly twice. Native replay supplies those
 # recorded inputs. Free-running JNext separately checks the natural seed.
 from .hooklib import CMP
-
-def load_profile():
-    return enginekit.load_profile('trantor')
-
-
-def is_trantor(snap):
-    if getattr(snap, 'machine', None) != '48K':
-        return False
-    signature = load_profile()['signature']
-    addr = signature['addr']
-    expected = bytes.fromhex(signature['bytes'])
-    return bytes(snap.memory[addr:addr+len(expected)]) == expected
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):

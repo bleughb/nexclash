@@ -12,6 +12,7 @@ from . import enginekit, bravestarr_atlas, nxc, z80tonex
 from .bravestarr_colours import colour_identity, nex_peek, recolour, sheets
 from .hooklib import CMP_R as CMP
 from tools.prototypes.bravestarr_packed import packed_nex, TARGET_MD5, TRAINERS
+from .detectors import bravestarr_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 COLOURS = ROOT/'docs/profiles/bravestarr_colours.json'
@@ -30,19 +31,6 @@ SITES = {
     0xca0a: 'cdd8f7', 0xceff: 'cdd8f7', 0xc99e: 'cdd8f7',
     0xe147: '210048', 0xc806: '210048', 0xcd43: '2174cd', 0xe914: 'cdf8ea',
 }
-
-
-def load_profile():
-    return enginekit.load_profile('bravestarr_render')
-
-
-def is_bravestarr(snap):
-    if getattr(snap, 'machine', '') != '128K' or snap.pc != 0x5bad:
-        return False
-    signature = load_profile()['signature']
-    start = int(signature['address'], 16)
-    expected = bytes.fromhex(signature['hex'])
-    return bytes(snap.memory[start:start+len(expected)]) == expected
 
 
 def unpack(target):

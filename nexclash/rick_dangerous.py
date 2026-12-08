@@ -23,6 +23,7 @@ import os
 
 from . import enginekit
 from .hooklib import CMP as _CMP
+from .detectors import rick_dangerous_load_profile as load_profile
 
 RECORD = 'rick_dangerous'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -228,22 +229,6 @@ def expected_image(peek, gfx, mirror, cmap, lists):
                 v = paint.get((y, x), pen)
             img[y][23 - x if mirror else x] = v
     return img
-
-
-def load_profile():
-    return enginekit.load_profile('rick_dangerous')
-
-
-def is_rick_dangerous(snap):
-    """True only for Rick Dangerous's 128K run: the copier, the figure walk and the aligned draw's entry."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[int(a, 16):int(a, 16) + len(bytes.fromhex(v))]) == bytes.fromhex(v)
-               for a, v in sg.items())
 
 
 def tables():

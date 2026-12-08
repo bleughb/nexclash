@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 
 from . import enginekit, hooklib, simpool, z80tonex as Z
+from .detectors import is_r_type as is_r_type, r_type_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs' / 'profiles' / 'r_type.json'
@@ -28,29 +29,6 @@ UNPACK_IX = 0xC4AE
 PUBLISHER = 'Electric Dreams, 1988'
 CMP = tuple(hooklib.CMP_R)
 VERIFIED = False                                      # emulator evidence only; the simulator proof is a later stage
-
-
-def load_profile():
-    return enginekit.load_profile('r_type')
-
-
-def is_r_type(snap):
-    """The 128K game at its display code: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory)."""
-    sig = load_profile()['signature']
-    banks = getattr(snap, 'banks', None)
-    try:
-        if banks is None:
-            if getattr(snap, 'machine', '48K') == '48K':
-                return False
-            return all(bytes(snap.memory[int(a, 16):int(a, 16) + len(v) // 2]) == bytes.fromhex(v) for a, v in sig.items())
-        if not getattr(snap, 'is128', False):
-            return False
-        return all(bytes(banks[2][int(a, 16) - 0x8000:int(a, 16) - 0x8000 + len(v) // 2]) == bytes.fromhex(v)
-                   if int(a, 16) < 0xC000 else
-                   bytes(banks[0][int(a, 16) - 0xC000:int(a, 16) - 0xC000 + len(v) // 2]) == bytes.fromhex(v)
-                   for a, v in sig.items())
-    except (KeyError, TypeError, IndexError):
-        return False
 
 
 # ---------------------------------------------------------------- level graphics, by the game's own unpacker

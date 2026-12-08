@@ -14,6 +14,7 @@ import hashlib
 import os
 
 from . import enginekit
+from .detectors import monty_on_the_run_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -47,17 +48,6 @@ INTERIORS = tuple(a + k for a, s in HOOKS.items() for k in range(3, len(s[0]) //
 SEQUELS = {57985: 57984, 37387: 37386, 43364: 43363}   # the original's next instruction after a 1-byte DI: not a jump in
 PAINT_CALL, PAINT_RET = 46325, 46328          # CALL 46491 in the plotter: the patched painter as an event
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
-
-
-def load_profile():
-    return enginekit.load_profile('monty_on_the_run')
-
-
-def is_monty_on_the_run(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 class MontyOnTheRunPatch:

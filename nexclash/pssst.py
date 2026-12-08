@@ -68,7 +68,6 @@ SITE_KIND = {NW: 'nw', E1: 'er', E2: 'er', E3: 'er', CLS: 'cls'}
 SITE_KIND.update({a: 'at' for a in list(AT_SITES) + list(AT_LEFT)})
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6,
           0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-SIGNATURE = (0x75D0, '79a728270dc5e51a2fa677132c10f8e1cd8575c1d979a7280f0dc5e51ab677132c10f9e1cd8575c1d918d5')
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
@@ -76,16 +75,6 @@ _ROOT = os.path.join(_HERE, '..')
 
 def load_profile():
     return enginekit.load_profile('pssst')
-
-
-def is_pssst(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = bytes.fromhex(SIGNATURE[1])
-    try:
-        return bytes(snap.memory[SIGNATURE[0]:SIGNATURE[0] + len(sig)]) == sig
-    except Exception:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

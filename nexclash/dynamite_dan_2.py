@@ -21,17 +21,19 @@ import hashlib
 import itertools
 import json
 import os
+from .detectors import (
+    dynamite_dan_2_RECORD as RECORD,
+    dynamite_dan_2__HERE as _HERE,
+    dynamite_dan_2_load_profile as load_profile)
 
 ROM_ORG = 0x386E
 HPAGE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, mapped at 0x0000 inside e_dan / e_ring
 ALT_PAGE = 24
-RECORD = 'dynamite_dan_2'
 DAN_POS, CLIP = 23529, 23550
 GFX_BG = (0x66A0, 0x6700)       # the background under Dan (the plot's XOR source)
 SCREEN = (0x4000, 0x5800)
 MIMG, CUR = 0x0400, 0x0480      # hook page: the masked image, the set shown last
 CYAN = 0x1F                     # sprite palette index 1: bright cyan, the owner's colour for Dan (as Dynamite Dan)
-_HERE = os.path.dirname(os.path.abspath(__file__))
 
 SITES = {   # addr: (original, hook symbol, resume, kind)
     31796: ('01a066', 'e_dan', 31799, 'plot'),
@@ -46,28 +48,8 @@ CMP = list(range(0, 24)) + [26, 27]             # hooklib.CMP_R: every register 
 LOOP = 27826                                    # the main loop's pass head
 
 
-def _profile_path(enhanced=False):
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + ('_enhanced' if enhanced else '') + '.json')
-
-
-def load_profile(enhanced=False):
-    return json.load(open(_profile_path(enhanced)))
-
-
 ENHANCED_COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_enhanced_colours.json')
 SETUP_MAX = 96                          # bank 10 bytes 0x1000+: the longer setup (Enhanced: 90 bytes), zero-padded
-
-
-def is_dynamite_dan_2(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K' or not sg.get('bytes'):
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    a = int(sg['addr'])
-    return bytes(snap.memory[a:a + len(sig)]) == sig
 
 
 def tables():

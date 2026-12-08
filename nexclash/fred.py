@@ -18,8 +18,8 @@ import os
 from . import enginekit, runchecks
 from .sk import rw_simulator
 from .hooklib import CMP_R as CMP  # noqa: F401 - every register, R included (ENGINE_CONTRACT)
+from .detectors import is_fred as is_fred, fred_load_profile as load_profile
 
-RECORD = 'fred'
 PUBLISHER = 'Indescomp, 1983'
 TAPE = 'Fred (1983)(Indescomp)(es).tap'
 TAPE_SHA256 = '37613b12b06415135be654be774b10998d370002d723d7979ae23a90cea79ee2'
@@ -62,17 +62,6 @@ FIGS = (('fred', 160, 4, 4, 10), ('rat', 320, 2, 1, 4), ('drop', 328, 2, 1, 7), 
 GFX = (TILES + 8 * 160, TILES + 8 * 722)        # the sprite figures' tile bytes
 LOADING = (58, 'af6665d4870c70ea5a0df512bd3fd3193500d1dc4c19c5994a69cdc76cf225cc')   # the picture in the tape file
 PALETTE = (0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)   # BRIGHT colour n, as the setup writes it
-
-
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
-def is_fred(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ------------------------------------------------------------------------------------------ figures -> patterns

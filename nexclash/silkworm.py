@@ -9,26 +9,15 @@ from pathlib import Path
 from . import enginekit, l2pal
 import pickle
 from . import z80tonex as zt
+from .detectors import is_silkworm as is_silkworm
 ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE_MD5 = '8fad50cd8c218ade32bf3c2332c8ee03'
-SIGNATURE = {0x946B: 'CD5EA2', 0x9483: 'C32194', 0xA25E: 'F3ED738D9C313EA0', 0x5B00: 'F331FFFFCD039E'}
 TAIL_ADDR = 0x90B0                 # zero bytes the game never reads or writes (all eleven waves, the ending)
 TAIL_MAX = 0x50                    # 0x9000-0x901F takes writes past the back buffer; 0x9100 up is read
 PRINTER = 0x5B00                   # game code; NEXLOAD leaves its own routines here
 DECISIONS = {'figures': 'the original monochrome play area', 'scenery': 'the original attributes',
              'outline': 'none', 'enhanced': "the Spec256 set's colours as they are, on Layer 2, off by default"}
-
-
-def is_silkworm(snap):
-    """The 128K release at its title: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory)."""
-    if getattr(snap, 'banks', None) is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    return all(bytes(snap.read(a + i) for i in range(len(v) // 2)) == bytes.fromhex(v) for a, v in SIGNATURE.items())
 
 
 class Patch:

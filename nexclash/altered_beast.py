@@ -82,14 +82,6 @@ CBLACK = 8
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast_colours.json')
 ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast_enhanced.json')   # the Enhanced set's map
-SIG = (0xCF0B, bytes.fromhex('0608c50669'))
-SIG2 = (0xAE3F, bytes.fromhex('76cdeb60cde46d'))
-
-
-def is_altered_beast(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
 def cidx(c, bright):

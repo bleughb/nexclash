@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 from . import hooklib, z80tonex as Z
+from .detectors import movie_load_profile as load_profile
 
 SOURCE_MD5 = 'facf9b90032759b7012abd91602b4b45'
 LOADING_SHA256 = '7fffacad76b83ba6bb939ee850c0ede6688993e00cb084712f9b955359732acd'
@@ -27,18 +28,6 @@ TRAINERS = {
     'Skip final film check': ((0x78C2,0xCD,0xAF),(0x78C3,0xF9,0),(0x78C4,0x78,0)),
     'Start with film reel': ((0xFC2E,0,11),(0xFC0A,0x22,0),(0xFC0B,0x2E,0),(0xFC0C,0xFC,0)),
 }
-
-
-def load_profile():
-    return enginekit.load_profile('movie')
-
-
-def is_movie(snap):
-    sig = load_profile()['signature']
-    if getattr(snap, 'machine', '') not in ('48K', '48K/128K'):
-        return False
-    memory = snap.memory() if callable(getattr(snap, 'memory', None)) else snap.memory
-    return bytes(memory[sig['addr']:sig['addr'] + len(bytes.fromhex(sig['hex']))]) == bytes.fromhex(sig['hex'])
 
 
 def word(m, a):

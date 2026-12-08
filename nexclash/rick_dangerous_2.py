@@ -33,6 +33,7 @@ import os
 from . import enginekit
 from .hooklib import CMP as _CMP
 from .sk import _rw_simulator
+from .detectors import rick_dangerous_2_load_profile as load_profile
 
 RECORD = 'rick_dangerous_2'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -144,22 +145,6 @@ def bank_of(level, gfx):
     """The palette bank of a figure (asm `bank`)."""
     s = (gfx - GFX0) // 128 if gfx >= GFX0 else NSLOT
     return COLTAB.get((level, s), DEFBANK)
-
-
-def load_profile():
-    return enginekit.load_profile('rick_dangerous_2')
-
-
-def is_rick_dangerous_2(snap):
-    """True only for Rick Dangerous 2's 128K run: the copier, the figure walk and the aligned draw's entry."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[int(a, 16):int(a, 16) + len(bytes.fromhex(v))]) == bytes.fromhex(v)
-               for a, v in sg.items())
 
 
 def tables():

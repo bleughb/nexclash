@@ -16,8 +16,6 @@ import os
 from . import enginekit
 
 RECORD = 'knight_tyme'
-SIG = (0xAD54, bytes.fromhex('cdbbac'))
-SIG2 = (0x8F84, bytes.fromhex('fdcb41ce0832acb2'))
 ROM_ORG = 0x386E
 ALT_PAGE, HPG, GP4, GP5, STORE, NSTORE = 24, 26, 4, 5, 28, 16
 KSLOT = 122
@@ -62,12 +60,6 @@ CMP = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21,
 # Bytes allowed to differ between original and patched: the pictures and the buffers built from them.
 EXCL_B5 = [(0x0000, 0x1800), (0x5D05 - 0x4000, 0x5DC5 - 0x4000), (0x64E0 - 0x4000, 0x6540 - 0x4000)]
 EXCL_B7 = [(0x2000, 0x3800)]      # 0xE000-0xF7FF: the room's clean copy
-
-
-def is_knight_tyme(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
 def load_profile():
@@ -1156,7 +1148,6 @@ def build(z80, out, name, say=print, outline=False):
     return (not bad and not bad2), (plain, spr), patch
 
 
-
 # Negatives that must fail for their own reason: a control that breaks something else proves nothing about it.
 NEG_EXPECT = {'speed not restored': 'MMU / speed not restored!', 'speed given back as 3.5 MHz': 'MMU / speed not restored!'}
 
@@ -1796,7 +1787,6 @@ def loading_check(base, nex, screen, frames_key=None):
         bad.append(('never polled the keyboard',))
     st['frames'] = st['n'] // 624
     return bad
-
 
 
 NEG_STOP = 1500             # frames each negative control replays (games/knight_tyme.md "Results")

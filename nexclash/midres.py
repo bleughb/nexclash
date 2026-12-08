@@ -18,6 +18,7 @@ import os
 from . import enginekit
 from .nextmodel import NextState, _machine, _run, _BankMem
 from .rainbow import boot_check as _rb_boot_check
+from .detectors import midres_load_profile as load_profile, midres_mem64 as mem64
 
 PAGE_S = 26
 ALT_PAGE = 24
@@ -76,10 +77,6 @@ CMP = list(range(0, 15)) + list(range(16, 25)) + [26, 27, 28]   # all but R, T, 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def load_profile():
-    return enginekit.load_profile('midnight_resistance')
-
-
 def cidx(c, bright):
     return CBLACK if c == 0 else c + 8 * bright
 
@@ -111,24 +108,6 @@ def tables(swap=False):
                 0x5A if d in (0x9F, 0x3F) else d for d in range(256))
     return {NIBTAB: nibtab(swap), FIX: fix, INKI: bytes(ink_of(a) for a in range(256)),
             PAPI: bytes(paper_of(a) for a in range(256))}
-
-
-def identify_midres(mem):
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def mem64(snap):
-    b = snap.memory.banks
-    return bytes(16384) + bytes(b[5]) + bytes(b[2]) + bytes(b[0])
-
-
-def is_midres(snap):
-    try:
-        return snap.machine != '48K' and identify_midres(mem64(snap))
-    except FileNotFoundError:
-        return False
 
 
 def static_check(code, org, data_ranges=()):

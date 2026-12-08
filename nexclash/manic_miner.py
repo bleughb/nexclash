@@ -17,6 +17,7 @@ import hashlib
 import os
 
 from . import enginekit
+from .detectors import manic_miner_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -54,17 +55,6 @@ HL_DEAD = {0x87A2}          # HL = 0x8000 vs 0x7000; both paths from 0x87B1 relo
 FIGS = ('wil', 'hg', 'eug', 'sky', 'vg', 'kfl', 'kst', 'item', 'port')
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('manic_miner')
-
-
-def is_manic_miner(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

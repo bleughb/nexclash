@@ -10,6 +10,7 @@ from skoolkit.snapshot import write_snapshot
 from skoolkit.tape import parse_tzx
 
 from . import enginekit, nxc, z80tonex
+from .detectors import darkman_load_profile as load_profile
 
 TAPE_MD5 = 'df83ed0c07669720b9a98ec73e0ca2fd'
 START_MD5 = '5b736ef022a435976edf069b5cd4e736'
@@ -41,17 +42,6 @@ TRAINERS = {
 }
 # Physical destination at the end of Ocean's load, before the level exchanges.
 BANK_BASE = {40: 4, 42: 6, 46: 3, 56: 6}
-
-
-def load_profile():
-    return enginekit.load_profile('darkman')
-
-
-def is_darkman(snap):
-    if snap.machine != '128K' or snap.pc != 0xBF2F:
-        return False
-    return all(bytes(snap.memory[s['addr']:s['addr'] + len(s['bytes'])//2]).hex() == s['bytes']
-               for s in load_profile()['signature'])
 
 
 def tape_blocks(path):

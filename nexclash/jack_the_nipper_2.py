@@ -18,6 +18,7 @@ import os
 
 from . import enginekit, jack_the_nipper as J1
 from .hooklib import CMP as _CMP
+from .detectors import jack_the_nipper_2_load_profile as load_profile
 
 CMP = _CMP                  # every register but R, T, MEMPTR (R: no LD A,R in the code)
 JTN_PAGE = J1.JTN_PAGE
@@ -41,22 +42,6 @@ X_DRAWN = 0xB2D5            # the draw's x (stored at 0xB2B3)
 PLAY = (256, 160)           # the play area: 32 x 20 cells
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('jack_the_nipper_2')
-
-
-def is_jack_the_nipper_2(snap):
-    """True only for Jack the Nipper II: 48K and the draw 0xB28B's first bytes."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    a, sig = int(sg['addr']), bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[a:a + len(sig)]) == sig
 
 
 class _Page(J1._PagePatch):

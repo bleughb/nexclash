@@ -13,6 +13,7 @@ import json
 import os
 
 from . import enginekit, hooklib
+from .detectors import heartland_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE, WORK = 24, 26               # ALT_PAGE: also the RAM copy the hooks map at slot 1 (the bodies from 0x2000)
@@ -183,23 +184,6 @@ def colour_tables(mem, cmap):
         hpl += bytes(key + (sh, fn))
         hpl[0] += 1
     return bytes(lpl), bytes(spl), bytes(epl), bytes(hpl), pages, [c for ln in pal for c in ln]
-
-
-
-
-def load_profile():
-    return enginekit.load_profile('heartland')
-
-
-def is_heartland(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def _whole_rom_page(stubs=b'', code=b''):

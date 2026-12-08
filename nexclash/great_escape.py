@@ -7,6 +7,7 @@ import hashlib,copy,json,os,collections
 from functools import lru_cache
 from skoolkit import CSimulator
 from . import enginekit, z80tonex as Z,hooklib
+from .detectors import great_escape_load_profile as load_profile
 SOURCE_MD5='ff5eae3b61188cb5095a6177c3c34a06'
 SHEET_GREY=(48,52,58)
 SEE_THROUGH=255  # Source-only marker. All ordinary bright paint uses indices 0..127.
@@ -30,11 +31,6 @@ TRAINERS={
     'Pass through doors':((0xB368,0xC0,0x00),),
 }
 
-def is_great_escape(snap):
-    signature=load_profile()['signature'];at=signature['addr'];data=bytes.fromhex(signature['hex'])
-    if getattr(snap,'is128',False) or getattr(snap,'machine','48K')!='48K' or snap.pc!=0x5BC5:return False
-    peek=enginekit.peek(snap);actual=bytes(peek(a) for a in range(at,at+len(data)))
-    return actual==data
 
 def native(snap):
     regs={n.upper():getattr(snap,n) for n in ('a','f','bc','de','hl','ix','iy','sp','i','r','pc')}
@@ -130,10 +126,6 @@ def boot_problems(nex,source,patch):
         diffs=[i for i in range(16384) if state['mem'][i]!=image[i]]
         if diffs:bad.append(('hidden ROM',loader,len(diffs),diffs[:8]))
     return bad
-
-
-def load_profile():
-    return enginekit.load_profile('great_escape')
 
 
 @lru_cache(maxsize=4)

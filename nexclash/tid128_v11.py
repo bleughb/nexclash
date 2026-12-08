@@ -25,10 +25,6 @@ def load_profile():
     return dict(old.PROFILE, **json.loads(PROFILE.read_text()))
 
 
-def is_tid128_v11(snap):
-    return os.environ.get('NEXCLASH_REWORK') == 'tid128_v11' and old.is_tid128(snap)
-
-
 def plot_budgets(memory):
     """Original CALL+plot costs at every real frame and both four-pixel alignments.
 

@@ -12,6 +12,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import pyjamarama_load_profile as load_profile
 
 PAGE = 24                   # hook page at MMU slot 1 (bank 12, first half)
 PAT_PAGE = 26               # patterns: pages 26-29 (banks 13, 14), mapped at slot 3 only during an upload
@@ -52,17 +53,6 @@ CMP = list(range(0, 13)) + [14, 15] + list(range(16, 25)) + [26, 27]   # all arc
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'pyjamarama_colours.json')
-
-
-def load_profile():
-    return enginekit.load_profile('pyjamarama')
-
-
-def is_pyjamarama(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def load_colours(path=None):

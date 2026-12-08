@@ -21,6 +21,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import chuckie_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -45,17 +46,6 @@ INTERIORS = (39501, 39502, 37728, 37729, 39828, 37708, 43935, 43936, 44701, 4470
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6]
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('chuckie_egg')
-
-
-def is_chuckie(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

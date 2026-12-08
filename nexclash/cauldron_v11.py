@@ -58,6 +58,7 @@ import struct
 import zlib
 
 from . import enginekit
+from .detectors import cauldron_v11_load_profile as load_profile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = 'cauldron'
@@ -141,17 +142,6 @@ DECISIONS = {'engine': 'cauldron_v11', 'base': "Dean's cauldron (a copy; his fil
              'interrupts': 'left on (the ROM IM 1 handler touches slots 0 and 2 only)',
              'tail': '0x5E00 (0x5D52-0x5FB9 free in the whole RZX); printer buffer put back (the game reads '
                      '0x5B00 / 0x5B01)'}
-
-
-def load_profile():
-    return enginekit.load_profile('cauldron_v11')     # v1.1 hooks (Dean's: cauldron.json)
-
-
-def is_cauldron(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 def rzx_snapshot(rzx_path):

@@ -19,6 +19,11 @@ from pathlib import Path
 
 from . import enginekit, z80tonex
 from .hooklib import CMP_R
+from .detectors import (
+    platoon_SITES as SITES,
+    platoon__locate as _locate,
+    platoon_load_profile as load_profile,
+    platoon_read as read)
 
 CMP = CMP_R
 
@@ -137,55 +142,10 @@ def variant_of(ov, kind):
 # draw mode (00 masked, B1 OR C).
 BASES = ((0, 0x833E, "1152CD"), (0, 0x8452, "1152CD"), (2, 0x7AA2, "21"), (2, 0x7AA6, "21"))
 
-# (overlay, address, original bytes, hook symbol). Overlay None = resident code.
-SITES = (
-    (None, 0x6876, "F48268", "isr_h"),
-    (0, 0x82F9, "F5F53A995F", "h_82f9"),
-    (0, 0x7BF9, "DD7E00FECB", "h_7bf9"),
-    (0, 0x812A, "F3ED738481", "h_c0"),
-    (0, 0x856C, "2147583E09", "h_panel"),
-    (1, 0x8BA6, "F5212383", "h_8ba6"),
-    (1, 0x8A7C, "F3ED73D48A", "h_c1"),
-    (1, 0x851F, "06090EFFEDA0", "h_851f"),
-    (2, 0x84ED, "CDF284FBC9", "h_84ed"),
-    (2, 0x8659, "CD5E86FBC9", "h_8659"),
-    (2, 0x7A6A, "CD6F7AFBC9", "h_7a6a"),
-    (2, 0x88E4, "ED733D8931", "h_c2"),
-)
 # The copies' exits the hooks jump to (LD SP,nn / EI / ...), checked as well.
 EXITS = ((0, 0x8183, "31"), (1, 0x8AD3, "31"), (2, 0x893C, "31"))
 # Patched-instruction interiors (bytes after each 3-byte JP that belonged to the displaced code).
 INTERIORS = tuple((ov, a + 1, a + 2) for ov, a, _, _ in SITES)
-
-
-def load_profile():
-    return enginekit.load_profile('platoon')
-
-
-def _section_slots(snap):
-    """(overlay in place, overlay stored from bank 3) from the game's own table at 0x704B / 0x704C."""
-    return snap.banks[5][0x304B], snap.banks[5][0x304C]
-
-
-def _locate(snap, overlay, addr):
-    """(bank, offset) of a code byte: in place for the loaded overlay and resident code, else in the banks
-    the exchange keeps it in (3/4 for the overlay named at 0x704C, 6/7 for the other)."""
-    here, low = _section_slots(snap)
-    if overlay is None or overlay == here or not 0x7100 <= addr < 0xE680:
-        return {0x4000: 5, 0x8000: 2, 0xC000: 0}[addr & 0xC000], addr & 0x3FFF
-    bank = 3 if overlay == low else 6
-    off = addr - 0x7100
-    return bank + off // 0x4000, off % 0x4000
-
-
-def read(snap, overlay, addr, n):
-    out = bytearray()
-    while n:
-        bank, off = _locate(snap, overlay, addr)
-        k = min(n, 0x4000 - off)
-        out += bytes(snap.banks[bank][off:off + k])
-        addr, n = addr + k, n - k
-    return bytes(out)
 
 
 # ------------------------------------------------------------------------------------------ figure geometry
@@ -635,20 +595,6 @@ def build(source, output, native=False, tail=None, colours=None):
     path = Path(output)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
     return patch, result
-
-
-def is_platoon(snap):
-    """128K and the profile's signature at the jungle figure routine (z80tonex.Z80Snapshot or skoolkit's)."""
-    sig = load_profile()["signature"]
-    addr, code = int(sig["addr"], 16), bytes.fromhex(sig["bytes"])
-    if hasattr(snap, "is128") and hasattr(snap, "banks"):
-        if not snap.is128:
-            return False
-        return bytes(snap.banks[2][addr - 0x8000:addr - 0x8000 + len(code)]) == code and all(
-            read(snap, ov, a, len(bytes.fromhex(old))) == bytes.fromhex(old) for ov, a, old, _ in SITES)
-    if getattr(snap, "machine", "48K") == "48K":
-        return False
-    return bytes(snap.memory[addr:addr + len(code)]) == code
 
 
 def md5(path):

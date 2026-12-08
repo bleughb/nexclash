@@ -32,6 +32,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import matchday_load_profile as load_profile
 
 PLOT, BUILD, BALL, BALL_ROWS = 0x8B45, 0x8DEC, 0x9FCF, 0xA044
 FIG_XOR = (0x8EF0, 0x9168)          # player XOR loops (screen writes)
@@ -437,7 +438,6 @@ def _main(argv=None):
         print('-> %s' % a.output)
 
 
-
 # =============================================================================================
 # The build (phase B): screen writes -> NOP, hooks in alt ROM image 1 (asm/matchday_hooks.asm)
 # =============================================================================================
@@ -465,17 +465,6 @@ SCREEN_NOPS = [0x8EF9, 0x8F02, 0x8F0B, 0x8F3F, 0x8F44, 0x8F49, 0x8F61, 0x8F66, 0
                0x90A0, 0x90A5, 0x90BD, 0x90C2, 0x90DF, 0x90E4, 0x90FC, 0x9119, 0x9131, 0x914E,
                0x9356, 0x935D, 0x9364, 0x9371, 0x9378, 0x9385, 0xA048, 0xA04D, 0xA05A, 0xA05F]
 NOP_ORIG = {a: (0x77 if 0x934E <= a < 0x938A else 0x12) for a in SCREEN_NOPS}
-
-
-def load_profile():
-    return enginekit.load_profile('match_day')
-
-
-def is_matchday(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 def load_colours(path=None):

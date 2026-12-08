@@ -19,6 +19,7 @@ import os
 
 from .hooklib import CMP_R
 from . import enginekit, bubble_bobble_art as ART
+from .detectors import bubble_bobble_load_profile as load_profile
 
 RECORD = 'bubble_bobble'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,47 +108,6 @@ RECOLOUR = {'game': RECORD, 'output': 'enhanced', 'colours': COLOURS, 'clear': T
 DEAD = 12
 UNKNOWN = 0xFF                  # bank 0, index 2: a graphic no kind lists (white; the verify counts them)
 MUTABLE = ((0xD380, 0xD500), (0xFF50, 0xFFB0))    # copies the game rewrites (games/bubble_bobble.md "Patterns")
-
-
-def load_profile():
-    return enginekit.load_profile('bubble_bobble')
-
-
-def is_bubble_bobble(snap):
-    """128K and the profile's signature bytes (z80tonex.Z80Snapshot or SkoolKit's Snapshot)."""
-    try:
-        sig = load_profile()['signature']
-    except (OSError, ValueError, KeyError):
-        return False
-    if not getattr(snap, 'is128', getattr(snap, 'machine', '') == '128K'):
-        return False
-    mem = _addr_reader(snap)
-    for a, hx in sig.items():
-        a = int(a, 16)
-        want = bytes.fromhex(hx)
-        if bytes(mem(a + k) for k in range(len(want))) != want:
-            return False
-    return True
-
-
-def _addr_reader(snap):
-    if hasattr(snap, 'banks') and isinstance(snap.banks, (list, dict)) and not hasattr(snap, 'ram'):
-        o7 = getattr(snap, 'port7ffd', None)
-        if o7 is None:
-            o7 = getattr(snap, 'out7ffd', 0)
-        banks = snap.banks
-        top = o7 & 7
-
-        def get(a):
-            if a < 0x8000:
-                return banks[5][a - 0x4000]
-            if a < 0xC000:
-                return banks[2][a - 0x8000]
-            return banks[top][a - 0xC000]
-        return get
-    from .simrun import addr_view
-    m = addr_view(snap)
-    return lambda a: m[a]
 
 
 def bank_of(graphic, figure=0, path='A'):

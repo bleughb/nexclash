@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from . import enginekit, hooklib, nextboot, rzx, simrun, z80tonex
 from .green_beret import PlainPatch
 from .enginekit import restored_boot_check
+from .detectors import batman_load_profile as load_profile
 
 
 SUPPORTED_STARTS = {
@@ -141,16 +142,6 @@ def upgrade_patch(approved, tape_path, start, enhanced_loading, output):
 
 CMP = hooklib.CMP_R + [24]  # include the current PC at each RZX boundary
 
-
-def load_profile():
-    return enginekit.load_profile('batman')
-
-
-def is_batman(snap):
-    if snap.machine != '48K' or snap.memory[0x8E1D] != 0xE9:
-        return False
-    return all(bytes(snap.memory[s['addr']:s['addr'] + len(s['bytes']) // 2]).hex() == s['bytes']
-               for s in load_profile()['signature'])
 
 # Each indirect target at 8E1D selects a clipped width and source stride.
 BLITS = {

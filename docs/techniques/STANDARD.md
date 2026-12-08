@@ -19,7 +19,7 @@ Document a technique as a reusable decision procedure:
 **question -> observations -> probe -> conclusion -> permitted action -> verification.**
 A card must let the next agent decide without rereading another game's module.
 
-- Exact-game detection (engines.py `is_<engine>`) stays as the fast path for supported builds.
+- Exact-game detection (detectors.py `is_<engine>`) stays as the fast path for supported builds.
 - An unknown game is investigated per routine and per figure class, never per game: one game
   can mix drawing systems (Match Day: an overwriting plotter beside its normal ones).
 - No engine name is needed before investigating behaviour.

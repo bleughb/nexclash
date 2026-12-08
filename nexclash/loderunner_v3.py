@@ -39,6 +39,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import loderunner_v3_load_profile as load_profile
 
 GFX = 0x7800                               # 8x8 graphics table
 PLOT = 0x9712                              # figure XOR plotter
@@ -312,8 +313,6 @@ def main(argv=None):
         print('->', a.out)
 
 
-
-
 # ---------------------------------------------------------------------------------------------
 # Build: hooks in game RAM (0xA460, asm/loderunner_hooks.asm), 30 4-bit patterns in bank 11
 # ---------------------------------------------------------------------------------------------
@@ -421,10 +420,6 @@ def tile_table(prof):
     return bytes(t)
 
 
-def load_profile():
-    return enginekit.load_profile('lode_runner_v3')
-
-
 ROM_ORG = 0x386E          # alt ROM image 1: the start-up register block (keypad code of ROM 1, never run here)
 ALT_PAGE = 24             # the alt image's 0x2000-0x3FFF page (bank 12), copied by the stub
 ISR_STACK = 16            # the 128K music handler: bytes below the interrupted SP (`isr`, 3000-frame free run)
@@ -439,20 +434,6 @@ def rom128_1():
     from .nextboot import KEYPAD_CODE
     r1, r48 = read_bin_file(ROM128[1], 16384), read_bin_file(ROM48, 16384)
     return bytes(r48[a] if a < KEYPAD_CODE else r1[a] for a in range(16384))
-
-
-REWORK = 'loderunner_v3'                 # NEXCLASH_REWORK value that opts in (engines.py: before loderunner_v2)
-
-
-def is_loderunner_v3(snap):
-    """The 128K release with Dean's plotter (the 48K file goes to his `loderunner`), and the opt-in asked for:
-    NEXCLASH_REWORK=loderunner_v3. Without it the 128K file still goes to loderunner_v2 (1.0, as published)."""
-    if os.environ.get('NEXCLASH_REWORK') != REWORK:
-        return False
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '128K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 def map_entry(cmap, key, g):

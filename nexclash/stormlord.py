@@ -15,8 +15,8 @@ import os
 
 from . import enginekit
 from . import stormlord_paint as sp
+from .detectors import stormlord_RECORD as RECORD, stormlord_load_profile as load_profile
 
-RECORD = 'stormlord'
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # the alt ROM image's source page (bank 12)
 STATE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, at slot 3 inside the hooks
@@ -60,17 +60,6 @@ COLOURS = 'docs/profiles/stormlord_colours.json'       # the Enhanced set's map:
 RECOLOUR = {'game': 'stormlord', 'output': 'sprites', 'colours': COLOURS, 'clear': True,
             'note': 'Stormlord: keys %04X canonical source byte (@%02X: an item\'s ink attribute), bit 0 the left '
                     'pixel; indices into the sheet palette (stormlord_paint.py). The map is the Enhanced colours set.'}
-
-
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
-def is_stormlord(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def tab1():

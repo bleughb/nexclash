@@ -7,6 +7,7 @@ ROM) so the game runs the same on any NextZXOS. No hook, no site, not one game b
 from pathlib import Path
 import json
 from . import enginekit, z80tonex as zt
+from .detectors import is_gunrunner as is_gunrunner
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/gunrunner.json'
@@ -14,7 +15,6 @@ SOURCE_MD5 = 'c9d8ff6b87d413df486a42c988c7079e'
 REGBLOCK = 0x3C00                  # in Sinclair's unused 0x386E-0x3CFF: the stub writes the start-up registers here
 REGS_LEN = 20
 PAGE = 25
-SIGNATURE = {0xBC0C: 'CDA3D5CDB1D5CD3DDD', 0xD3C4: 'ED7398ECED7B9AECF3', 0xCAC6: 'DD7E053281E6', 0xF230: '38F7B65C8C45'}
 DECISIONS = {'figures': 'unchanged: monochrome play area, figures have their own black masks', 'scenery': 'unchanged',
              'pace': 'original: no hook', 'outline': 'none',
              'enhanced': "the Spec256 set's colours for the play window on a double-buffered Layer 2, off by default"}
@@ -27,14 +27,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('gunrunner')
-
-
-def is_gunrunner(snap):
-    try:
-        mem = snap.memory if hasattr(snap, 'memory') else (bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[0])
-        return all(bytes(mem[a:a + len(bytes.fromhex(v))]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (AttributeError, KeyError, TypeError, IndexError):
-        return False
 
 
 class Patch:

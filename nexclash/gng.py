@@ -10,6 +10,7 @@ import os
 import zlib
 
 from . import enginekit
+from .detectors import gng_load_profile as load_profile
 
 PAGE = 24                   # hook page at MMU slot 1 (bank 12, first half)
 PLANE = 26                  # colour nibbles: 8 pages (banks 13-16)
@@ -49,19 +50,6 @@ KIND_ROW = {'m3': 10, 'o3': 6, 'x2': 4}
 LAYOUT = {'m3': [[(5, 4), (3, 2), (1, 0)], [(6, 4), (7, 2), (9, 8)]],
           'o3': [[(2, None), (1, None), (0, None)], [(3, None), (4, None), (5, None)]],
           'x2': [[(0, None), (1, None)], [(2, None), (3, None)]]}
-
-
-def load_profile():
-    return enginekit.load_profile('ghosts_n_goblins')
-
-
-def is_gng(snap):
-    if len(snap.ram(-1)) != 49152:
-        return False
-    sig = load_profile()['signature']
-    b = bytes.fromhex(sig['bytes'])
-    m = snap.memory
-    return bytes(m[sig['addr'] + k] for k in range(len(b))) == b
 
 
 def load_colours(path=None):

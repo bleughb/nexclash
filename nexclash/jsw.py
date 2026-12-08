@@ -16,6 +16,7 @@ import hashlib
 import os
 
 from . import enginekit
+from .detectors import jsw_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -60,17 +61,6 @@ RECORD = 'jet_set_willy'
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_colours.json')
-
-
-def load_profile():
-    return enginekit.load_profile('jet_set_willy')
-
-
-def is_jsw(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 class JswPatch:

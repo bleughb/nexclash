@@ -3,12 +3,12 @@
 Start with tools/templates/verify_contract.py (CMP_R, measured coverage, stable case reruns).
 Exact where cheap; PLAYBOOK 6 permits evidence-backed exceptions (record state, consumers, replay
 treatment and limits first). Supplied-R replay also needs natural-play
-validation. doccheck checks REQUIRED names, not behaviour.
+validation. doccheck checks REQUIRED names only.
 
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
 `python tools/asm2profile.py <engine>`), games/<game>.md, docs/records/<record>.json, one line in
-nexclash/engines.py: `('<engine>', 'is_<engine>', None)`.
+engines.py: `('<engine>', 'is_<engine>', None)` + detectors.py.
 
 ## Module names
 REQUIRED (doccheck):

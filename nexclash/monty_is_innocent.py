@@ -14,6 +14,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import monty_is_innocent_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -35,27 +36,6 @@ SITES = {   # addr: (original, new bytes or hook symbol, resume, kind)
 HOOKS = {a: s for a, s in SITES.items() if s[2] is not None}
 INTERIORS = (54575, 54576, 55507, 55508)
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
-
-
-def load_profile():
-    return enginekit.load_profile('monty_is_innocent')
-
-
-def is_monty_is_innocent(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    sig, a = bytes.fromhex(sg['bytes']), sg['addr']
-    banks = getattr(snap, 'banks', None)
-    if banks is not None:                       # the 48K game only: build() keeps the printer buffer (48K in the converter)
-        if getattr(snap, 'is128', False):
-            return False
-        mem = bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
-        return mem[a - 0x4000:a - 0x4000 + len(sig)] == sig
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    return bytes(snap.memory[a:a + len(sig)]) == sig
 
 
 class MontyIsInnocentPatch:

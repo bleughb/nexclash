@@ -795,19 +795,6 @@ def verify(path, z80, mode='normal', enh=False, limit=None, progress=None):
 
 LOADING = 'robin_of_the_wood.scr'     # the tape's loading screen (block 4), beside the snapshot (record input)
 LOAD_BANK = 34
-SITES_ORIG = {0xC7DD: 'CD7EC6', 0xC08D: 'CD55C9', 0xC16B: '21027C', 0xC05F: 'CD73CE', 0xBBB5: 'CDECBB',
-              0xBBCB: 'CDECBB', 0xD702: '32C2D8', 0xD6F1: 'AF321DD8'}
-
-
-def is_robin_of_the_wood(snap):
-    """The 128K release: every patch site holds RobinPatch's original bytes (bank 0 at 0xC000, as the game runs)."""
-    if getattr(snap, 'machine', '48K') == '48K':
-        return False
-    banks = getattr(getattr(snap, 'memory', None), 'banks', None)
-    if not banks:
-        return False
-    peek = lambda a: banks[{1: 5, 2: 2, 3: 0}[a >> 14]][a & 0x3FFF]
-    return all(bytes(peek(a + k) for k in range(len(o) // 2)) == bytes.fromhex(o) for a, o in SITES_ORIG.items())
 
 
 def loading_nex(nex, scr):

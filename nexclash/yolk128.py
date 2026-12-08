@@ -46,10 +46,9 @@ from . import sprites as S
 from . import tid_layer2 as TL
 from . import dizzy6 as D6
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
+from .detectors import yolk128_load_profile as load_profile
 
-PROFILE_FILE = os.path.join(os.path.dirname(__file__), '..', 'docs', 'profiles', 'dizzy6_prince_of_the_yolkfolk.json')
 TAIL, TAIL_MAX = 0x5C00, 88    # Dean's 48K decision: the player's undo buffer (written by every plot before a read)
-AY_CALL = (0xF046, bytes.fromhex('cdda78'))          # the ISR's CALL 0x78DA: bank 3 paged, the AY player, bank 0 back
 STACK = (0x9B00, 0x9D00)        # the stack area (SP 0x9C8F-0x9C97 in play; the plotter's SP points at data elsewhere)
 CODE_END = 0x9C33               # the game's code ends at 0x9C32; 0x9C33-0x9C68 is the never-written stack filler
 P24 = B.T['slot1']['page']      # RAM page 24: the alt ROM image's copy source, mapped at slot 1 by the trampoline
@@ -60,36 +59,6 @@ DECISIONS = {'engine': 'yolk128', 'base': "Dean's tid_mirror build (dizzy6.py: b
                          'map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz',
              'tail': TAIL}
 HEAD_LEN, TAILW_LEN = 27, 11
-
-
-def load_profile():
-    """Dean's profile (docs/profiles/dizzy6_prince_of_the_yolkfolk.json) as his _auto_dizzy6 uses it."""
-    p = json.load(open(PROFILE_FILE))
-    return dict(p, engine='tid')
-
-
-def _flat(banks):
-    return bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
-
-
-def is_yolk128(snap):
-    if snap.machine != '128K':
-        return False
-    b = snap.memory.banks
-    if any(x is None for x in (b[0], b[2], b[5])):
-        return False
-    ram = _flat(b)
-    prof = load_profile()
-    if ram[AY_CALL[0] - 0x4000:AY_CALL[0] - 0x4000 + 3] != AY_CALL[1]:
-        return False
-    if not all(ram[a - 0x4000:a - 0x4000 + len(old)] == old for a, old, new in B.tid_sites(prof, B.T['slot1']['syms'])):
-        return False
-    m = [0] * 0x4000 + list(ram)
-    try:
-        D6.layout(prof, m)
-    except AssertionError:
-        return False
-    return True
 
 
 def head(t_plot):

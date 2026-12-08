@@ -12,6 +12,7 @@ import hashlib
 import os
 
 from . import enginekit
+from .detectors import sabre_wulf_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -58,10 +59,6 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'sabre_wulf_colours.json')
 
 
-def load_profile():
-    return enginekit.load_profile('sabre_wulf')
-
-
 def load_qprofile():
     """The "QAOP + Space" toggle build's hooks: the base's rom and setup, byte for byte, + h_qaop at QAOP_ORG."""
     return enginekit.load_profile('sabre_wulf_qaop')
@@ -79,17 +76,6 @@ def palette_offset(col, i, sabreman_banks=False):
     """The sprites' palette offset for object i with colour col: ink + 8 if bright; with the Enhanced hooks
     (sabreman_banks) Sabreman (i = 0) keeps the ink alone, offsets 0-7 being his."""
     return (col & 7) | (8 if col & 0x40 and not (sabreman_banks and i == 0) else 0)
-
-
-def is_sabre_wulf(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

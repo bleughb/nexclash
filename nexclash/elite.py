@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 
 from . import enginekit, hooklib
+from .detectors import elite__read as _read, elite_load_profile as load_profile
 
 PUBLISHER = 'Firebird, 1985'
 CMP = [i for i in hooklib.CMP_R if i not in (14, 15)]   # not I (the IM 2 table moved) nor R (supplied: elite_verify)
@@ -55,38 +56,6 @@ IM2_I = 0x39                # alt ROM 0x3900-0x3A00 all 0x3A: vector 0x3A3A = h_
 DATA_SITES = ((0xFF4C, '3efd', '3e39'),)      # the game's "IM 2 on": LD A,0xFD / LD I,A -> I = IM2_I
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_CACHE = {}
-
-
-def load_profile():
-    return enginekit.load_profile('elite')
-
-
-def _sig():
-    if 'sig' not in _CACHE:
-        _CACHE['sig'] = {int(a, 16): bytes.fromhex(v) for a, v in load_profile()['signature'].items()}
-    return _CACHE['sig']
-
-
-def _read(banks, port7ffd, a):
-    bank = 5 if 0x4000 <= a < 0x8000 else 2 if 0x8000 <= a < 0xC000 else port7ffd & 7
-    return banks[bank][a & 0x3FFF]
-
-
-def is_elite(snap):
-    """The Russian 128K hack: 128K and the profile's signature bytes - the ship draw wrapper's JP at 0x9E44 and its
-    body at 0xF8B4 (bank 0 at 0xC000). snap: zt.Z80Snapshot or skoolkit's Snapshot (engines.find)."""
-    banks = getattr(snap, 'banks', None)
-    try:
-        if banks is not None and hasattr(snap, 'is128'):
-            if not snap.is128:
-                return False
-            return all(bytes(_read(banks, snap.port7ffd, a + i) for i in range(len(v))) == v for a, v in _sig().items())
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v)]) == v for a, v in _sig().items())
-    except (KeyError, TypeError, IndexError, AttributeError):
-        return False
 
 
 def sites(syms):

@@ -13,6 +13,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import cauldron_2_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # alt ROM image (bank 12)
@@ -85,10 +86,6 @@ KINDS = [
 ]
 
 
-def load_profile():
-    return enginekit.load_profile('cauldron_2')
-
-
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_colours.json')
 
 
@@ -100,13 +97,6 @@ def load_colours(path=None):
     if not p or not os.path.exists(p):
         return {}
     return load(p)
-
-
-def is_cauldron_2(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

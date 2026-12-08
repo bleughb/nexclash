@@ -19,6 +19,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import cobra_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -56,17 +57,6 @@ PIDX, PENT = 0x1800, 0x1240 # the prepared-pattern store's index and entries, of
 PBASE, PIDXN = 46544, 1812  # asm PBASE / PIDXN: (address - PBASE) / 8 indexes PIDX
 SPG, NSP = 36, 6            # store pages 36-41 (banks 18-20), mapped at slot 6 only for its OTIR
 STORE_BANKS = (18, 19, 20)
-
-
-def load_profile():
-    return enginekit.load_profile('cobra')
-
-
-def is_cobra(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def class_table(a=1, b=2):

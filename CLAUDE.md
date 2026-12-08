@@ -61,8 +61,8 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   control that uses the broken patch's own tables - restore only the run-time byte ranges of captured
   states (a copy of the whole state area puts the good tables back and the control passes: Smash TV).
 - Keep changes additive and limited to the new engine: one module, one .asm, one profile, one
-  games/ file, one line in nexclash/engines.py, one record docs/records/<game>.json. engines.py is
-  rebuild-only (it only picks the module), so a new game re-verifies alone - no other code there.
+  games/ file, one line in nexclash/engines.py + is_<game> in detectors.py, one record docs/records/<game>.json.
+  Both are rebuild-only (they pick the module), so a new game re-verifies alone.
 - Speed: every simulator a verifier builds per event comes from `simpool.machine(Sim, mem, regs,
   slot)` (~3 ms each, more than the code it runs). Profile before guessing: `python -m cProfile -s
   tottime nexclash.py auto ... --quick 300 | head -30`.

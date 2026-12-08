@@ -14,6 +14,7 @@ import os
 import re
 
 from . import enginekit, hooklib
+from .detectors import simpsons_find_sites as find_sites, simpsons_play_view as play_view
 
 ROM_ORG = 0x2000
 ALT_PAGE, WORK, CPAGE = 24, 26, 28
@@ -21,16 +22,8 @@ A_, F_, SP_, R_, PC_, T_, IFF_ = 0, 1, 12, 15, 24, 25, 26
 CMP = list(hooklib.CMP_R)
 STACK = 2                               # bytes below SP a hook writes on the game's stack
 T_LINE, LINES = 228, 311                # the 128K's frame
-SIG_ENTRY = bytes.fromhex('DD5E00DD7E01E607')       # LD E,(IX+0) / LD A,(IX+1) / AND 7, 14 bytes after the entry
-SIG_SHAPE = bytes.fromhex('E1D1F97BCB3FCB3F47')     # POP HL / POP DE / LD SP,HL / LD A,E / SRL A / SRL A / LD B,A
-def _pat(*parts):
-    """A byte pattern: hex strings are literal bytes, None is one operand word (a group)."""
-    return re.compile(b''.join(b'(..)' if p is None else re.escape(bytes.fromhex(p)) for p in parts), re.S)
 
 
-RE_NOTE = _pat('22', None, 'EB78D90203D9')       # LD (nn),HL / EX DE,HL / LD A,B / EXX / LD (BC),A / INC BC / EXX
-RE_ALL = _pat('2A', None, '36003A')              # LD HL,(nn) / LD (HL),0 / LD A,(nn): the draw pass, after its counter
-RE_FLIP = _pat('EE0132', None, '21')             # XOR 1 / LD (nn),A / LD HL,nn, after LD A,n whose operand it stores
 WBYTES = (1, 2, 3, 4, 1, 2, 3, 4)       # bytes a row by width code; 5-7 are mirrored
 _REV = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -204,43 +197,6 @@ def colour_tables(cmap, level):
 
 def load_profile():
     return enginekit.load_profile('simpsons')
-
-
-def find_sites(mem):
-    """The sites in a level's memory (64K as in play: banks 5, 2 and the paged one) -> dict, or None when the routines
-    are not there. A the routine that draws every object, S the shape taken, N the width loop chosen, P the flip; F the
-    draw routine's entry (not patched: the verifier times the original there)."""
-    mem = bytes(mem)
-    i = mem.find(SIG_ENTRY, 0x5B00)
-    if i < 0 or mem.find(SIG_ENTRY, i + 1) >= 0:
-        return None
-    f = i - 14
-    if mem[f:f + 2] != b'\xED\x73':
-        return None
-    s = mem.find(SIG_SHAPE, f, f + 0x200)
-    n = RE_NOTE.search(mem, s, s + 0x200) if s >= 0 else None
-    flips = [m for m in RE_FLIP.finditer(mem, 0x5B00) if int.from_bytes(m.group(1), 'little') == m.start() - 1 and mem[m.start() - 2] == 0x3E]
-    alls = list(RE_ALL.finditer(mem, f - 0x80, f))
-    if s < 0 or not n or len(flips) != 1 or len(alls) != 1:
-        return None
-    p = flips[0].start() + 2
-    return {'A': alls[0].start(), 'F': f, 'S': s, 'N': n.start(), 'P': p, 'a_hl': int.from_bytes(alls[0].group(1), 'little'),
-            'n_op': int.from_bytes(n.group(1), 'little'), 'p_op': int.from_bytes(flips[0].group(1), 'little')}
-
-
-def play_view(snap):
-    """64K of a SkoolKit 128K snapshot as the game sees it (ROM zeros)."""
-    from .simrun import addr_view
-    return bytes(addr_view(snap))
-
-
-def is_simpsons(snap):
-    if getattr(snap, 'machine', '48K') == '48K':
-        return False
-    try:
-        return find_sites(play_view(snap)) is not None
-    except Exception:
-        return False
 
 
 def work_page():

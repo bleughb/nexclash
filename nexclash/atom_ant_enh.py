@@ -3,7 +3,7 @@ not touched by this module. See asm/atom_ant_hooks.asm."""
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
-from . import atom_ant as A, atom_ant_art as ART, hooklib, simpool, z80tonex as zt
+from . import atom_ant as A, detectors as DET, atom_ant_art as ART, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/atom_ant.json'
@@ -77,7 +77,7 @@ class Patch:
         self.top_page = max(self.pages)
 
     def apply(self, snap):
-        if not A.is_atom_ant(snap):
+        if not DET.is_atom_ant(snap):
             raise ValueError('Not the 128K start state of Atom Ant (tape MD5 %s)' % A.TAPE_MD5)
         b2 = bytearray(snap.banks[2])
         for a, old, new in self.sites:

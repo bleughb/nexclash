@@ -20,6 +20,7 @@ import os
 
 from . import enginekit
 from .recolour import build_colours_path
+from .detectors import rambo_load_profile as load_profile
 
 RECORD = 'rambo'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,17 +66,6 @@ IN_SITES = (0x6D06, 0x8B37, 0x8B57, 0x8F7E, 0x8F86, 0x8F8D, 0x8F99, 0x7224, 0x72
             0x7256, 0x8FA1)
 CMP = [2, 3, 8, 9, 10, 11, 12, 14, 18, 19, 20, 21, 22, 23, 26, 27]   # live at the blit: BC, IX, IY, SP, I, BC', DE', HL', IFF, IM
 # Dead at the blit, left out: AF, DE, HL (reloaded before use), AF' (only the wait loop uses it).
-
-
-def load_profile():
-    return enginekit.load_profile('rambo')
-
-
-def is_rambo(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def load_colours(path=None):

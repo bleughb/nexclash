@@ -28,6 +28,10 @@ import tempfile
 from pathlib import Path
 
 from . import enginekit, z80tonex as zt, hooklib
+from .detectors import (
+    cisco_heat__read as _read,
+    is_cisco_heat as is_cisco_heat,
+    cisco_heat_load_profile as load_profile)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ROOT / 'docs' / 'profiles'
@@ -58,34 +62,6 @@ SCREENS = ((5, 0x0000, 0x1B00), (7, 0x0000, 0x1B00), (5, 0x2000, 0x3B00))   # (b
 DISPLAY = (0x5B8B, 0x5B8C)
 HANDLER_SCRATCH = (0x9E47, 0x9E69)            # the handler's saved SP and own stack: dead after it returns
 SP_SCRATCH = (0xA62D, 0xA62F)                 # a draw routine's saved SP (LD (0xA62D),SP .. LD SP,(0xA62D)): one call level deeper
-
-
-def load_profile(name='cisco_heat'):
-    return enginekit.load_profile(name)
-
-
-def _sig():
-    return {int(a, 16): bytes.fromhex(v) for a, v in load_profile()['signature'].items()}
-
-
-def _read(banks, port7ffd, a):
-    bank = 5 if 0x4000 <= a < 0x8000 else 2 if 0x8000 <= a < 0xC000 else port7ffd & 7
-    return banks[bank][a & 0x3FFF]
-
-
-def is_cisco_heat(snap):
-    """128K and the profile's signature bytes (zt.Z80Snapshot or skoolkit's Snapshot)."""
-    banks = getattr(snap, 'banks', None)
-    try:
-        if banks is not None and hasattr(snap, 'is128'):
-            if not snap.is128:
-                return False
-            return all(bytes(_read(banks, snap.port7ffd, a + i) for i in range(len(v))) == v for a, v in _sig().items())
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v)]) == v for a, v in _sig().items())
-    except (KeyError, TypeError, IndexError, AttributeError):
-        return False
 
 
 # ----------------------------------------------------------------------------------------------- stages

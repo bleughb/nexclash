@@ -37,6 +37,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import incredible_shrinking_fireman_add_opus_load_profile as load_profile
 
 PALETTE = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
 BLACK = 8                                   # index 0 is transparent: black figures use 8
@@ -191,7 +192,6 @@ def _peek(z80):
     return bytearray(bytes(16384) + bytes(s.memory[16384:65536])).__getitem__
 
 
-
 # =============================================================================================
 # Build: sites, patch, Next-side model, differential verify (games/<record>.md "Phase B design")
 # =============================================================================================
@@ -318,17 +318,6 @@ DECISIONS = {'engine': 'incredible_shrinking_fireman_add_opus',
                      '(the game reads 0x5B41)',
              'colours': 'live inks (fireman white, figures the room ink, diamonds their cell ink) + '
                         'docs/profiles/%s_colours.json when present' % RECORD}
-
-
-def load_profile():
-    return enginekit.load_profile('incredible_shrinking_fireman-add-OPUS')
-
-
-def is_incredible_shrinking_fireman_add_opus(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 def cmap_index(key):

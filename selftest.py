@@ -860,20 +860,80 @@ def tape_stage_check():
     return bad
 
 
+def _dispatch_run(find, snapshot, args, have, engine_mods):
+    """Runs `find(snapshot, args)` (engines.find) and traces it: -> (accepted module name or None, problems).
+    Problems: a nexclash module that runs (function or module-level code) or is imported while the detectors run and
+    is not in `have` (the stems of the record's dependencies), and any engine module (`engine_mods`: the table's
+    modules) imported while the detectors run. The one import engines.find makes after a detector accepted (it is
+    called from engines.py) is the engine's own module: it is not traced, and must itself be in `have`."""
+    import builtins
+    import importlib
+    pkg = R.PKG.replace(os.sep, '/') + '/'
+    seen, imported, state = set(), set(), {'on': True, 'accepted': None}
+    real_import, real_import_module = builtins.__import__, importlib.import_module
+
+    def note(name):
+        if state['on'] and name.startswith('nexclash.'):
+            imported.add(name.split('.')[1])
+
+    def hook(name, globals=None, locals=None, fromlist=(), level=0):
+        full = name
+        if level and globals:
+            base = (globals.get('__package__') or globals.get('__name__', '')).split('.')
+            base = '.'.join(base[:len(base) - level + 1])
+            full = base + ('.' + name if name else '')
+        note(full)
+        for f in fromlist or ():
+            note(full + '.' + f)
+        return real_import(name, globals, locals, fromlist, level)
+
+    def hook_module(name, package=None):
+        caller = sys._getframe(1).f_code.co_filename.replace(os.sep, '/')
+        if caller.endswith('nexclash/engines.py'):         # engines.find importing the accepted engine's module
+            state['on'] = False
+            state['accepted'] = name.split('.')[-1]
+        else:
+            note(name)
+        return real_import_module(name, package)
+
+    def prof(frame, event, arg):
+        if state['on'] and event == 'call':
+            f = frame.f_code.co_filename.replace(os.sep, '/')
+            if f.startswith(pkg):
+                seen.add(os.path.basename(f)[:-3])
+    builtins.__import__, importlib.import_module = hook, hook_module
+    sys.setprofile(prof)
+    try:
+        mod = find(snapshot, args)
+    finally:
+        sys.setprofile(None)
+        builtins.__import__, importlib.import_module = real_import, real_import_module
+    bad = []
+    run = (seen | imported)
+    miss = sorted(m for m in run if m not in have)
+    if miss:
+        bad.append('engines.find runs %s, not in the record dependencies (records.DISPATCH_MODULES, detectors.py imports)' % ', '.join(miss))
+    eng = sorted((run | seen) & engine_mods)
+    if eng:
+        bad.append('engines.find runs or imports engine module(s) %s before an engine accepted (detectors.py holds the detectors)' % ', '.join(eng))
+    if state['accepted'] and state['accepted'] not in have:
+        bad.append('the accepted engine module %s is not in the record dependencies' % state['accepted'])
+    return state['accepted'], bad
+
+
 def dispatch_trace_check(src):
-    """Engine dispatch (engines.find) runs engine detectors on the snapshot, and they call shared helpers (identify, the
-    Dizzy profile code ...): the helper that decides which engine builds a game is a dependency of that game. Traces
-    engines.find for every record whose snapshot is in the reference folder and fails on a module it executes that is
-    not in deps(), except the modules of the engines in the table and their own files (every game's dispatch runs the detectors of the
-    engines ahead of its own, which are in no closure: the known hole, records.DISPATCH_MODULES).
+    """Engine dispatch (engines.find) runs every engine's detector ahead of the game's own (nexclash/detectors.py): the
+    code they run decides which engine builds a game, so it is a dependency of that game. Traces engines.find for every
+    record whose snapshot is in the reference folder and fails on ANY nexclash module it runs or imports that is not in
+    deps() (no exception: detectors.py and what it imports are in every record's dependencies, records.DISPATCH_MODULES),
+    on an engine module imported before one accepted, and on a detector copy that differs from its source.
     -> (failures, number of games traced)"""
     import argparse
     from skoolkit.snapshot import Snapshot
     from nexclash import engines, buildcore
     ap = argparse.ArgumentParser()
     buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
-    table = {e[0] for e in engines.ENGINES} | {'robin_enhanced'}     # the engine side (robin_enhanced: robin_of_the_wood's palette module)
-    pkg = R.PKG.replace(os.sep, '/') + '/'
+    engine_mods = {e[0] for e in engines.ENGINES}
     bad, n = [], 0
     for r in R.all_records():
         it = r['inputs']['snapshot']
@@ -883,22 +943,89 @@ def dispatch_trace_check(src):
         n += 1
         extra = r['rebuild'].get('args', []) if r['rebuild'].get('cmd') != 'convert' else []
         a = ap.parse_known_args(['auto', z80, '--no-record'] + extra)[0]
-        s, seen = Snapshot.get(z80), set()
-
-        def prof(frame, event, arg):
-            c = frame.f_code
-            if event == 'call' and c.co_flags & 2 and c.co_filename.replace(os.sep, '/').startswith(pkg):
-                seen.add(os.path.basename(c.co_filename)[:-3])
-        sys.setprofile(prof)
-        try:
-            engines.find(s, a)
-        finally:
-            sys.setprofile(None)
         have = {f[len('nexclash/'):-3] for f in R.deps(r) if f.startswith('nexclash/') and f.endswith('.py')}
-        miss = sorted(m for m in seen - have if not any(m == e or m.startswith(e + '_') for e in table))
-        if miss:
-            bad.append('%s: engines.find runs %s, not in the record dependencies (records.DISPATCH_MODULES)' % (r['name'], ', '.join(miss)))
-    return bad, n
+        _, b = _dispatch_run(engines.find, Snapshot.get(z80), a, have, engine_mods)
+        bad += ['%s: %s' % (r['name'], x) for x in b]
+    return bad + dispatch_planted_check(), n
+
+
+def yolk128_copy_problems(dizzy6_src, detectors_src):
+    """detectors.py's yolk128 copy of dizzy6.layout, _ABS_OPS and _w (it may not import an engine module) must equal
+    the original: bodies and values compared as ASTs (the names aside)."""
+    import ast
+
+    def get(src, name):
+        for n in ast.parse(src).body:
+            if isinstance(n, ast.FunctionDef) and n.name == name:
+                return ast.dump(ast.Module(n.body, []))
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == name:
+                return ast.dump(n.value)
+        return None
+
+    def norm(d):
+        return d and d.replace("id='yolk128__ABS_OPS'", "id='_ABS_OPS'").replace("id='yolk128__w'", "id='_w'")
+
+    return ['detectors.%s differs from dizzy6.%s (a verbatim copy)' % (b, a)
+            for a, b in (('layout', 'yolk128_layout'), ('_ABS_OPS', 'yolk128__ABS_OPS'), ('_w', 'yolk128__w'))
+            if get(dizzy6_src, a) is None or get(dizzy6_src, a) != norm(get(detectors_src, b))]
+
+
+def dispatch_planted_check():
+    """The trace check itself, on planted faults (no game data): a detector that runs a module outside the record's
+    dependencies, one that imports an engine module, and one that only imports (never calls) an untracked module are
+    reported; the engine table's own detectors are clean for a record; the yolk128 layout copy equals dizzy6's."""
+    import ast
+    import types
+    from nexclash import engines
+    bad = []
+    rec = R.load('chuckie_egg')
+    have = {f[len('nexclash/'):-3] for f in R.deps(rec) if f.startswith('nexclash/') and f.endswith('.py')}
+    engine_mods = {e[0] for e in engines.ENGINES}
+    probe = types.ModuleType('nexclash.zz_untracked_probe')
+    probe.__file__ = os.path.join(R.PKG, 'zz_untracked_probe.py')
+    exec(compile('def poke():\n    return 0\n', probe.__file__, 'exec'), probe.__dict__)
+    sys.modules['nexclash.zz_untracked_probe'] = probe
+    mine = {'__name__': 'nexclash.detectors', '__package__': 'nexclash', '__file__': os.path.join(R.PKG, 'detectors.py')}
+
+    def plant(*lines):
+        ns = dict(mine)
+        exec(compile(chr(10).join(('def is_planted(snap):',) + lines), mine['__file__'], 'exec'), ns)
+        return lambda snapshot, args=None: (ns['is_planted'](snapshot), None)[1]    # a find() that runs the planted detector only
+    cases = ((('    from . import zz_untracked_probe', '    return zz_untracked_probe.poke() == 1'), 'zz_untracked_probe', 'a called untracked module'),
+             (('    from . import zz_untracked_probe', '    return False'), 'zz_untracked_probe', 'an imported untracked module'),
+             (('    import importlib', '    importlib.import_module("nexclash.zz_untracked_probe")', '    return False'),
+              'zz_untracked_probe', 'a by-name untracked import'),
+             (('    from . import chuckie', '    return False'), 'engine module', 'an engine module import'))
+    try:
+        for body, want, what in cases:
+            _, got = _dispatch_run(plant(*body), object(), None, have, engine_mods)
+            if not any(want in g for g in got):
+                bad.append('planted fault not reported (%s): %s' % (what, got))
+        _, got = _dispatch_run(plant('    return False'), object(), None, have, engine_mods)
+        if got:
+            bad.append('a clean planted detector reported: %s' % got)
+    finally:
+        sys.modules.pop('nexclash.zz_untracked_probe', None)
+    dz = open(os.path.join(R.PKG, 'dizzy6.py'), encoding='utf-8').read()
+    de = open(os.path.join(R.PKG, 'detectors.py'), encoding='utf-8').read()
+    for what, old, new_ in (('_ABS_OPS', '0x21}', '0x20}'), ('_w', 'def yolk128__w(m, a):', 'def yolk128__w(m, a):' + chr(10) + '    a ^= 1')):
+        if old not in de or yolk128_copy_problems(dz, de.replace(old, new_, 1)) == []:
+            bad.append('a planted change to the yolk128 copy of %s was not caught' % what)
+    if yolk128_copy_problems(dz, de):
+        bad.append('the yolk128 copy differs from dizzy6: %s' % yolk128_copy_problems(dz, de))
+    # engine table: every detector is a function of detectors.py, and detectors.py imports no engine module itself
+    for name, det, _ in engines.ENGINES:
+        f = getattr(engines.D, det, None)
+        if getattr(f, '__module__', '') != 'nexclash.detectors':
+            bad.append('engine table: %s detector %s is not a function of detectors.py' % (name, det))
+    direct = R._module_imports(os.path.join(R.PKG, 'detectors.py')) & engine_mods
+    if direct:
+        bad.append('detectors.py imports engine module(s) %s' % sorted(direct))
+    # the yolk128 detector's copy of dizzy6.layout, _ABS_OPS and _w is the same code
+    bad += yolk128_copy_problems(open(os.path.join(R.PKG, 'dizzy6.py'), encoding='utf-8').read(),
+                                 open(os.path.join(R.PKG, 'detectors.py'), encoding='utf-8').read())
+    return bad
+
 
 
 def dependency_rule_check():
@@ -1218,8 +1345,10 @@ def tools_check(src):
               'OK' if not depbad else 'FAIL', '' if not depbad else ' (%s)' % str(depbad)[:300]))
     cbad += len(depbad)
     trbad, trn = dispatch_trace_check(src)
-    print('%-4s tools: engine dispatch - engines.find traced for %d game(s) with a snapshot here: every shared helper its '
-          'detectors run is a dependency of the record (records.DISPATCH_MODULES)%s' % (
+    print('%-4s tools: engine dispatch - engines.find traced for %d game(s) with a snapshot here: every module it runs or '
+          'imports is a dependency of the record (detectors.py, records.DISPATCH_MODULES), no engine module is imported '
+          'before one accepted; planted faults (an untracked module called / imported / imported by name, an engine module '
+          'imported) are reported, the yolk128 layout copy equals dizzy6.layout%s' % (
               'OK' if not trbad else 'FAIL', trn, '' if not trbad else ' (%s)' % str(trbad)[:300]))
     cbad += len(trbad)
     dbad = record_dispatch_check()

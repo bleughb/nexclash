@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import json
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_mad_mix_2 as is_mad_mix_2
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/mad_mix_2.json'
@@ -17,7 +18,6 @@ CMP = tuple(hooklib.CMP_R)
 SITES = ((0xABEF, b'\xd3\xff', b'\xdb\xff'), (0xAC43, b'\xd3\xff', b'\xdb\xff'))
 A_RELOAD = {0xABEF: 0xABF4, 0xAC43: 0xAA62}     # where each site's A dies: LD A,$90 and the handler's next LD A,(6001)
 REGBLOCK = 0x3900                               # Sinclair's unused 0xFF fill; the game reads ROM only at 0000-015F
-SIGNATURE = {0xABEF: 'D3FF', 0xAC43: 'D3FF', 0x6001: '01', 0x8818: 'CD76A7'}
 DECISIONS = {'figures': 'the original look: no clash to remove, one attribute per stage', 'outline': 'none: figures have their own black edge and white fill',
              'pace': 'unchanged code at the game clock', 'enhanced': 'the Spec256 colours for stage group 1, a menu option, off by default'}
 PUBLISHER = 'Topo Soft, 1990'
@@ -29,21 +29,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('mad_mix_2')
-
-
-def is_mad_mix_2(snap):
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    bank = {0x4000: 5, 0x8000: 2}
-    try:
-        return all(bytes(banks[bank[a & 0xC000]][a & 0x3FFF:(a & 0x3FFF) + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (KeyError, TypeError, IndexError):
-        return False
 
 
 class Patch:

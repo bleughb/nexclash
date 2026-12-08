@@ -32,6 +32,7 @@ same canvas code with that colour map, and that Layer 2 palette) as <name>_sprit
 from . import enginekit, l2pal
 import collections
 import os
+from .detectors import wally2_identify as identify, wally2_load_profile as load_profile
 
 A_PLOT, B_PLOT, C_PLOT, PAINT, COPY, COMMIT, MIRROR = 45286, 43168, 43069, 61329, 47611, 47637, 61511
 RESTORE, CLEAR = 61090, 47362
@@ -80,10 +81,6 @@ NOTE = ("Everyone's a Wally (updated) figure colours (python -m nexclash.wally2 
         "(masked graphics byte, plotters A/B), 'O:addr' (OR graphics byte, plotter C), 'RM:/RO:base.n' "
         "(the outline ring around a graphic, 8 pixels per key) -> [check, kind, 8 nibbles (0 = default)"
         "(, transparent mask)]")
-
-
-def load_profile():
-    return enginekit.load_profile('everyones_a_wally_updated')
 
 
 def cidx(c, bright):
@@ -265,26 +262,6 @@ def _mem_of(z80):
     from skoolkit.snapshot import Snapshot
     s = Snapshot.get(z80)
     return bytearray(bytes(16384) + bytes(s.memory[16384:65536]))
-
-
-def mem64(snap):
-    b = snap.memory.banks
-    return bytes(16384) + bytes(b[5]) + bytes(b[2]) + bytes(b[0])
-
-
-def identify(mem):
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def is_wally2(snap):
-    try:
-        if snap.machine == '48K':
-            return identify(bytes(snap.memory[0:65536]))      # the clean release: auto wraps it (to128)
-        return identify(mem64(snap))
-    except FileNotFoundError:
-        return False
 
 
 def to128(z80, out_z80):

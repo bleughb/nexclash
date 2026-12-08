@@ -22,6 +22,7 @@ from . import enginekit, l2pal
 import collections
 import json
 import os
+from .detectors import stock_car_3d_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -46,17 +47,6 @@ INDEX_ROOM, ENTRY = 1024, 35        # the index: ENTRY bytes a circuit (track da
 COVER_COLOURS = 64          # colours kept for the pixels that cover the game's own stands, trees and flags
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('3d_stock_car_championship')
-
-
-def is_stock_car_3d(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

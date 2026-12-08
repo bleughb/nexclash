@@ -5,6 +5,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import bomb_jack_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -53,17 +54,6 @@ NOTE = ('Bomb Jack colours, read back from a painted bomb_jack_PAINTING_SPRITES.
         '(0 = default), bit mask = painted transparent.')
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'bomb_jack_colours.json')
-
-
-def load_profile():
-    return enginekit.load_profile('bomb_jack')
-
-
-def is_bomb_jack(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def block_rows(peek, src):

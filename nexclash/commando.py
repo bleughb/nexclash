@@ -29,6 +29,10 @@ import os
 from . import enginekit
 from .nextmodel import NextState, _machine, _run, mem64
 from .rainbow import boot_check as _rb_boot_check
+from .detectors import (
+    commando_CLEAN_PC as CLEAN_PC,
+    commando_is_clean_release as is_clean_release,
+    commando_load_profile as load_profile)
 
 ALT_PAGE = 24
 PAGE_LO = 0x2000                            # alt ROM image 1 page we own (the game never executes ROM
@@ -80,10 +84,6 @@ def _profile_path():
     raise FileNotFoundError('commando.json profile not found')
 
 
-def load_profile():
-    return enginekit.load_profile('commando')
-
-
 def _derive_depth(snap):
     """(depth table with variant pointers, shape blob, model) from a game-state snapshot (the RZX's
     start snapshot): the game's own drawer + box builder per type and variant."""
@@ -113,31 +113,6 @@ def depth_profile(rzx, check=False):
         open(path, 'w').write(json.dumps(prof, indent=1))
         msg += ' -> written to %s' % path
     return same, msg
-
-
-def identify_commando(mem):
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def is_commando(snap):
-    try:
-        if snap.machine == '48K':
-            return is_clean_release(snap)
-        return identify_commando(mem64(snap))
-    except FileNotFoundError:
-        return False
-
-
-CLEAN_PC = 0xFCFC                               # the clean release (.z80, 48K): saved at the IM 2 handler's entry
-
-
-def is_clean_release(snap):
-    """The clean (untrained) release as a 48K .z80, saved in play at the IM 2 handler (64764): the published
-    patch's target (MD5 ddd8f28c). Built from its RAM re-entered at the game entry 25630 (clean_start)."""
-    return snap.machine == '48K' and snap.pc == CLEAN_PC and identify_commando(
-        bytes(16384) + bytes(snap.memory[0x4000:0x10000]))
 
 
 def clean_start(z80, out_path):
@@ -1249,7 +1224,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, dtab=None, entr
     c['fill pixels'] = getattr(world, 'filled', 0)
     c.update(ghost)
     return (c, dict(ex), states) if collect else (c, dict(ex))
-
 
 
 # ---------------------------------------------------------------------------------------------

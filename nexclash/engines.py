@@ -1,20 +1,23 @@
 """Engine registry: which dedicated engine builds a snapshot (`nexclash.py auto`, cmd_auto).
 
-A new engine adds ONE line here (and nothing in buildcore.py). Order matters: the first engine
-whose detector accepts the snapshot builds it; snapshots no detector accepts go to the generic
-TID / Dizzy path in buildcore.py.
+A new engine adds ONE line here and its detector `is_<engine>` to nexclash/detectors.py (nothing in buildcore.py).
+Order matters: the first engine whose detector accepts the snapshot builds it; snapshots no detector accepts go to
+the generic TID / Dizzy path in buildcore.py.
 
-Why a separate file (2026-10-20): every game's evidence depends on buildcore.py, so the dispatch
-line a new game used to add there was a shared-code change, and `selftest.py --affected --verify`
-then replayed games (today: the canary set, records.CANARIES) for a one-line table entry. This file
-runs no verification code - it only picks the module - so records.plan() treats it as rebuild-only
-(REBUILD_ONLY: no canary replays): a wrong or missing entry changes which engine builds a game, and
-the rebuild's MD5s catch that.
+Why separate files: every game's evidence depends on buildcore.py, so the dispatch line a new game used to add there
+was a shared-code change, and `selftest.py --affected --verify` then replayed games (records.CANARIES) for a one-line
+table entry. This file and detectors.py run no verification code - they only pick the module - so records.plan()
+treats both as rebuild-only (REBUILD_ONLY: no canary replays): a wrong or missing entry or a detector that accepts
+the wrong snapshot changes which engine builds a game, and the rebuild's MD5s catch that.
+The detectors are in detectors.py, not in the engine modules, so a game's build runs the detectors of the engines
+ahead of its own and imports ONLY the accepted engine's module (selftest --tools: dispatch_trace_check).
 Keep it that way: a table and a loop, nothing else.
 """
 import importlib
 
-# (module, detector, extra condition on the auto arguments or None)
+from . import detectors as D
+
+# (module, detector (its name in nexclash/detectors.py), extra condition on the auto arguments or None)
 ENGINES = [
     ('robocop', 'is_robocop', None),                                    # RoboCop (Ocean, 128K), figures, shots and crosshair as sprites
     ('darkman', 'is_darkman', None),                                    # Ocean tape start, original graphics
@@ -44,11 +47,11 @@ ENGINES = [
     ('martianoids', 'is_martianoids', None),                            # Martianoids (48K)
     ('gng', 'is_gng', None),                                            # Ghosts 'n Goblins (48K)
     ('quazatron', 'is_quazatron', None),                                  # Quazatron (48K): monochrome base, Colour set (nxc 1.5)
-    ('rainbow_z80n_sky', 'is_rainbow_sky', None),                          # Rainbow Islands sky fix: opt-in rework of rainbow_z80n (NEXCLASH_REWORK)
+    ('rainbow_z80n_sky', 'is_rainbow_z80n_sky', None),                          # Rainbow Islands sky fix: opt-in rework of rainbow_z80n (NEXCLASH_REWORK)
     ('nodes_of_yesod', 'is_nodes_of_yesod', None),
     ('arc_of_yesod', 'is_arc_of_yesod', None),
     ('pyjamarama', 'is_pyjamarama', None),
-    ('rainbow_z80n', 'is_rainbow', lambda a: getattr(a, 'engine', None) != 'rainbow'),  # Rainbow Islands (128K), Z80N
+    ('rainbow_z80n', 'is_rainbow_z80n', lambda a: getattr(a, 'engine', None) != 'rainbow'),  # Rainbow Islands (128K), Z80N
     ('rainbow', 'is_rainbow', None),                                      # Rainbow Islands: deprecated (--engine rainbow)
     ('wally2', 'is_wally2', lambda a: getattr(a, 'engine', None) != 'wally'),  # Everyone's a Wally, updated
     ('wally', 'is_wally', None),                                          # Everyone's a Wally (frozen: --engine wally)
@@ -57,7 +60,7 @@ ENGINES = [
     ('rambo', 'is_rambo', None),                                          # Rambo (48K)
     ('ikari_warriors', 'is_ikari_warriors', None),                        # Ikari Warriors (48K)
     ('nemesis', 'is_nemesis', None),                                      # Nemesis the Warlock (48K)
-    ('jetpac_v11', 'is_jetpac', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Jet Pac v1.1: opt-in rework of jetpac
+    ('jetpac_v11', 'is_jetpac_v11', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Jet Pac v1.1: opt-in rework of jetpac
     ('jetpac', 'is_jetpac', None),                                        # Jetpac (16K)
     ('pssst', 'is_pssst', None),                                          # Pssst (16K): the game's own colours
     ('cookie', 'is_cookie', None),                                        # Cookie (16K): the game's own colours
@@ -77,16 +80,16 @@ ENGINES = [
     ('renegade', 'is_renegade', None),                                    # Target Renegade (128K, BASIC loader)
     ('matchday_v23', 'is_matchday_v23', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day 2.3: painted look options over v2.1 (NEXCLASH_REWORK)
     ('matchday_v21', 'is_matchday_v21', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day v2.1: speed pass of matchday_v2 (NEXCLASH_REWORK)
-    ('matchday_v2', 'is_matchday', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day: opt-in rework of matchday
+    ('matchday_v2', 'is_matchday_v2', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day: opt-in rework of matchday
     ('matchday', 'is_matchday', None),                                    # Match Day (48K)
     ('cyclone', 'is_cyclone', None),                                      # Cyclone (48K)
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'is_fireman', lambda a: getattr(a, 'z80', '').endswith('-add-GPT6_ASTRA.z80')),
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'is_incredible_shrinking_fireman_add_GPT6_ASTRA', lambda a: getattr(a, 'z80', '').endswith('-add-GPT6_ASTRA.z80')),
     ('incredible_shrinking_fireman_add_opus', 'is_incredible_shrinking_fireman_add_opus', None),  # The Incredible Shrinking Fireman (48K)
     ('atic_atac_v14', 'is_atic_atac_v14', None),                          # Atic Atac v1.4: opt-in rework (v1.3 + pace limiter; NEXCLASH_REWORK)
     ('atic_atac_v13', 'is_atic_atac_v13', None),                          # Atic Atac v1.3: opt-in rework of atic_atac (NEXCLASH_REWORK)
     ('atic_atac', 'is_atic_atac', None),                                  # Atic Atac (48K)
     ('renegade128', 'is_renegade128', None),                              # Renegade (128K release)
-    ('cauldron_v11', 'is_cauldron', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Cauldron v1.1: opt-in rework of cauldron
+    ('cauldron_v11', 'is_cauldron_v11', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Cauldron v1.1: opt-in rework of cauldron
     ('cauldron', 'is_cauldron', None),                                    # Cauldron (48K)
     ('nightshade', 'is_nightshade', None),                                # Nightshade (48K)
     ('knight_tyme', 'is_knight_tyme', None),                              # Knight Tyme (128K)
@@ -136,11 +139,11 @@ ENGINES = [
     ('scooby_doo', 'is_scooby_doo', None),                                # Scooby Doo in the Castle Mystery (48K): default, Enhanced (local set)
     ('trantor', 'is_trantor', None),                                  # Trantor (48K Go!)
     ('booty', 'is_booty', None),                                          # Booty (48K): default and Enhanced
-    ('page_pharaoh', 'is_page', None),                                    # Page and the Curse of the Pharaoh (48K): default and Enhanced
+    ('page_pharaoh', 'is_page_pharaoh', None),                                    # Page and the Curse of the Pharaoh (48K): default and Enhanced
     ('mad_mix_2', 'is_mad_mix_2', None),                                  # Mad Mix 2 (128K): default, Enhanced stages 1-3 (local table)
     ('flying_shark', 'is_flying_shark', None),                            # Flying Shark (48K): Layer 2 outline
-    ('jillys_farm', 'is_jillys', None),                                   # Jilly's Farm Volume 1 - SokoBAArn! (48K): default and Enhanced
-    ('that_sinking_feeling', 'is_tsf', None),                             # That Sinking Feeling (128K tape form): default and Enhanced
+    ('jillys_farm', 'is_jillys_farm', None),                                   # Jilly's Farm Volume 1 - SokoBAArn! (48K): default and Enhanced
+    ('that_sinking_feeling', 'is_that_sinking_feeling', None),                             # That Sinking Feeling (128K tape form): default and Enhanced
     ('jsw', 'is_jsw', None),                                              # Jet Set Willy (48K)
     ('altered_beast', 'is_altered_beast', None),                          # Altered Beast (128K)
     ('bomb_jack', 'is_bomb_jack', None),                                  # Bomb Jack (48K)
@@ -176,9 +179,13 @@ ENGINES = [
 
 
 def find(snapshot, args=None):
-    """-> the engine module that builds this snapshot, or None (generic path)."""
+    """-> the engine module that builds this snapshot, or None (generic path). Only the detectors of the engines
+    ahead of the accepted one run; the accepted engine's module is imported after its detector said yes."""
     for name, detector, cond in ENGINES:
-        mod = importlib.import_module('nexclash.' + name)
-        if getattr(mod, detector)(snapshot) and (cond is None or cond(args)):
-            return mod
+        fn = getattr(D, detector, None)
+        if fn is None:
+            raise RuntimeError("engines.py row '%s' names detector %s, which nexclash/detectors.py does not define: "
+                               "move the engine's is_%s there (its block, in table order)" % (name, detector, name))
+        if fn(snapshot) and (cond is None or cond(args)):
+            return importlib.import_module('nexclash.' + name)
     return None
