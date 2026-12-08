@@ -987,8 +987,9 @@ def dispatch_planted_check():
         sys.modules.pop('nexclash.zz_untracked_probe', None)
     # engine table: every detector is a function of detectors.py, and detectors.py imports no engine module itself
     for name, det, _ in engines.ENGINES:
-        if getattr(det, '__module__', '') != 'nexclash.detectors':
-            bad.append('engine table: %s detector is %s.%s' % (name, getattr(det, '__module__', '?'), getattr(det, '__name__', '?')))
+        f = getattr(engines.D, det, None)
+        if getattr(f, '__module__', '') != 'nexclash.detectors':
+            bad.append('engine table: %s detector %s is not a function of detectors.py' % (name, det))
     direct = R._module_imports(os.path.join(R.PKG, 'detectors.py')) & engine_mods
     if direct:
         bad.append('detectors.py imports engine module(s) %s' % sorted(direct))

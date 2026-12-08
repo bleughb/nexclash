@@ -96,7 +96,7 @@ def _engines():
     """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...); the detectors are in detectors.py."""
     t = ast.parse(open(os.path.join(ROOT, 'nexclash', 'engines.py'), encoding='utf-8').read())
     table = next(n.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'ENGINES')
-    return tuple((e.elts[0].value, e.elts[1].attr) for e in table.elts)     # D.is_<engine>: nexclash/detectors.py
+    return tuple((e.elts[0].value, e.elts[1].value) for e in table.elts)    # 'is_<engine>': in nexclash/detectors.py
 
 
 @functools.lru_cache(maxsize=None)
