@@ -1273,7 +1273,7 @@ def verify_parallel(patch, rzx_path, stop=None, collect=0, workers=None, chunk=N
     chunk = chunk or max(500, -(-total // (workers * 2)))
     jobs = [(patch, rzx_path, s, min(chunk, total - s), collect) for s in range(0, total, chunk)]
     c, ex, states = collections.Counter(), collections.defaultdict(list), collections.defaultdict(list)
-    with mp.get_context('fork').Pool(workers) as pool:
+    with mp.get_context('fork' if 'fork' in mp.get_all_start_methods() else 'spawn').Pool(workers) as pool:
         for res in pool.imap(_chunk, jobs):
             c.update({k: v for k, v in res[0].items() if not k.startswith('hook T')})
             for k, v in res[0].items():

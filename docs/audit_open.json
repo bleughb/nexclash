@@ -1,7 +1,6 @@
 {
- "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted. Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry. Of the IFF entries, bravestarr_figures, tid_layer2 and wanted_monty_mole_hooks (1 each) are known false positives (I read as a value) awaiting source markers; altered_beast_build is a start-up write awaiting its marker.",
+ "note": "2026-12-08: known defects awaiting byte-changing fixes (rebuild, replay, re-stamp), not exemptions. IFF: a single LD A,I whose P/V is trusted. Speed: a fixed NEXTREG 7 write in a hook. Shrink-only: no file may be added, no count may rise, and a count that falls must be lowered here (selftest.py --rules). hooklib.selfcheck (selftest.py --tools) still fails on every entry. Of the IFF entries, tid_layer2 and wanted_monty_mole_hooks (1 each) are known false positives (I read as a value) awaiting an audit rule change.",
  "iff": {
-  "bravestarr_figures.asm": 1,
   "cabal_hooks.asm": 2,
   "cobra_enhanced_bridge.asm": 1,
   "comando_tracer_hooks.asm": 1,
@@ -18,7 +17,6 @@
   "yie_ar_kung_fu_hooks.asm": 1
  },
  "speed": {
-  "altered_beast_build.asm": 1,
   "batman_hooks.asm": 12,
   "bravestarr_figures.asm": 1,
   "bravestarr_hooks.asm": 2,
