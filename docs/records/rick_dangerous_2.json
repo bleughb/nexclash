@@ -301,7 +301,7 @@
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/rick_dangerous_2.py": "b76297bd80954fd5",
+   "nexclash/rick_dangerous_2.py": "f095ada7fb413b51",
    "nexclash/runchecks.py": "2f09f0e926d842ab",
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
@@ -321,7 +321,7 @@
    "proof": "3976f39dae23af5d",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

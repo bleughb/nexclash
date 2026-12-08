@@ -255,7 +255,7 @@
  },
  "checked": {
   "deps": {
-   "asm/bravestarr_figures.asm": "327325830d3f7ec1",
+   "asm/bravestarr_figures.asm": "631c849cda3197dd",
    "asm/bravestarr_hooks.asm": "40edae4786d170c1",
    "asm/bravestarr_render.asm": "ebb6ee96339bd187",
    "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
@@ -318,7 +318,7 @@
    "proof": "19f0cfc855ccd918",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

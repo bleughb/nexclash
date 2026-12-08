@@ -1209,7 +1209,7 @@ def _pool(fn, jobs):
     if workers <= 1:
         return [fn(j) for j in jobs]
     import multiprocessing
-    with concurrent.futures.ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context('fork')) as pool:
+    with concurrent.futures.ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn')) as pool:
         return list(pool.map(fn, jobs))
 
 
