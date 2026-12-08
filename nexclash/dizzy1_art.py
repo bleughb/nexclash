@@ -6,7 +6,7 @@ is imported: each graphics byte is checked against the user's target release.
 import hashlib
 import json
 from pathlib import Path
-from . import dizzy1 as G, coloursheet as C, jnext as J
+from . import dizzy1 as G, coloursheet as C
 
 
 def intake(z80, planes, palette):
@@ -104,7 +104,7 @@ def sheets(z80, art, prefix):
         path = str(prefix) + suffix
         if Path(path + '.png').exists() or (Path(path + '_layout.json').exists() or Path(path + '_layout.json.gz').exists()):
             raise ValueError('artwork already exists; choose a new prefix to preserve owner edits')
-        count = C.write(comps, path + '.png', path + '_layout.json', [J.rgb333(v) for v in values], colours,
+        count = C.write(comps, path + '.png', path + '_layout.json', [C.rgb333(v) for v in values], colours,
                         width=512, unique=unique, paint_clear=True, identity=G.colour_identity(mem.__getitem__))
         results.append((path + '.png', count))
     return results

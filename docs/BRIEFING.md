@@ -210,7 +210,7 @@ sprite .nex -> verify (each RZX) -> report. Refuses instead of guessing.
 
 | Module | Key entry points | Notes |
 |---|---|---|
-| nexclash.py | cmd_auto, main | CLI; evidence.json handling (_fingerprint = MD5 of plotter+512 bytes) |
+| buildcore.py | cmd_auto, run | build core (nexclash.py: launcher); evidence.json (_fingerprint = MD5 of plotter+512 bytes) |
 | identify.py | identify(mem) | KNOWN dict -> dedicated builders; TID profile by byte patterns; frame table validated by parsing 39 frames; entry at signature-116 accepted (PUSH IX variant); two plot callers with one `LD L,(IX+3) / CALL` -> engine 'tid_mirror' (plot_site2); `undo_ptr` when the eraser uses LD SP,(nn) |
 | machine.py | Machine(snap).frame(held) -> (fetches, ins) | C simulator, config int_active=0 (as rzxplay); fetches = R deltas in 100-fetch chunks; frames that run LD R,A are re-run exactly via the trace callback; pure-Python fallback |
 | recorder.py | record(...) | auto_start (coverage gain); learn_inputs by 40-frame effect: movement (attrs same), action (<=58 attr cells; used 6%), menu (>58: map/pause; used 1%); explore: room = attributes rows 3-20, same if <=25% differ (--room-threshold), <=4 start states a room, 30% hold a direction 50-150 frames, no repeat press, all episodes kept; script: docstring |
@@ -345,7 +345,7 @@ Toolkit structure
    tool refuses and hands over).
 18. Engine registry: auto dispatches through nexclash/engines.py; identify / patch do not yet, and
    `identify` says unknown for every dedicated engine (add signatures.json / identify entries). Any
-   other edit to nexclash.py (records ALWAYS) still makes every engine's representative due.
+   edit to buildcore.py (records ALWAYS) makes every game due; nexclash.py, devcli.py do not.
 19. Dependency smell: nextboot.py imports dizzy6._rw_simulator, so every game depends on dizzy6.py and
    a Dizzy 6 change counts as shared. Move _rw_simulator into a shared module.
 20. Colour sheets / recolour on older engines: engines before Midnight Resistance have no sheet, Midnight
@@ -472,8 +472,8 @@ Logic must be exact at both levels; visuals "good enough" where Dean agreed (gam
 ### C4. Shared analysis commands (any game; Dean 2026-10-12: harness stays per engine)
 `nexclash.py inspect | scan | isr | cost | preview` (modules snapinfo, memscan, isrinfo, drawcost, preview on the
 runner simrun.py) and `python -m nexclash.survey` (stage 0: all of them in one pass + plain build,
-boot, engine, plot routines, coverage; a module, not a subcommand: every game's evidence depends on
-nexclash.py, so a change there puts them all up for a rebuild). Game-independent: game facts come in
+boot, engine, plot routines, coverage; a module, not a subcommand; records.DEV_ONLY: never a
+dependency). Game-independent: game facts come in
 as arguments (addresses, ranges, keys).
 - survey: inspect + engine detectors + the plain conversion as `convert` does it (autosave snapshots
   stripped first: analyse() desyncs on them) + the 48K boot check, then ONE pass with memscan.Scanner,

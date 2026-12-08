@@ -23,7 +23,7 @@ PromptRecorder / record(), `python -m nexclash.screentext GAME.z80 -o OUT.rzx` (
   fixed start key starts anything ENTER, SPACE, 1 are tried in that order, held 5 then 25 frames.
 selfcheck(): made-up fonts and screens (no game or ROM bytes), for selftest.py --tools."""
 import re
-from .recorder import Recorder, START_CANDIDATES, parse_script
+from .recorder import Recorder
 from .machine import parse_inputs, KEYPOS, KEMPSTON
 
 ROM_FONT = 0x3D00
@@ -577,6 +577,14 @@ class PromptRecorder(Recorder):
         self.wants = []                        # what screens asked for that no key gives (tape, typed input, RUN)
         self.seen = []                         # tape wording next to a key asked for (the key is pressed)
 
+    def report_texts(self):
+        """The first screen text read and the fonts it was read with, once any screen was read."""
+        if self.texts:
+            self.report['screen_text'] = self.texts[0][0]
+            self.report['text_fonts'] = ' '.join(sorted({f for _, fs in self.texts for f in fs}))
+
+    before_write = report_texts
+
     def screen(self):
         """The display's text now; its control hints are kept for learn_inputs."""
         rom = self._view(ROM_FONT, 0x4000)
@@ -651,17 +659,7 @@ class PromptRecorder(Recorder):
                 break
             if not hit:
                 plain += 1
-                # Recorder.auto_start's round, unchanged
-                idle = self._cov_after(base, [], 150)
-                scores = []
-                for k in START_CANDIDATES:
-                    if self.inputs == 'keyboard' and k.startswith('K:'):
-                        continue
-                    if self.inputs == 'kempston' and not k.startswith('K:'):
-                        continue
-                    c = self._cov_after(base, [(parse_inputs(k), 5), (frozenset(), 2)], 150)
-                    scores.append((len(c - idle), k))
-                scores = blind_sort(scores, self.unruled)
+                scores = blind_sort(self.start_scores(base), self.unruled)       # Recorder.auto_start's round
                 self.m.load(base)
                 if scores and scores[0][0] >= 40:
                     k = scores[0][1]
@@ -701,40 +699,15 @@ class PromptRecorder(Recorder):
                     hinted.append((w, x))
         if not hinted:
             return super().learn_inputs(keep)
-        g = self.m.save()
-        self.run(40)
-        idle_ram, idle_attr = self._ram(), self._attrs()
-        seen, res, hint_ok = {}, [], []
         order = [x for _, x in hinted] + [k for k in list(KEYPOS) + list(KEMPSTON) if k not in [x for _, x in hinted]]
         word = dict((x, w) for w, x in hinted)
-        for k in order:
-            if self.inputs == 'keyboard' and k in KEMPSTON:
-                continue
-            if self.inputs == 'kempston' and k in KEYPOS:
-                continue
-            self.m.load(g)
-            self.run(40, frozenset([k]))
-            ram = self._ram()
-            d = sum(1 for a, b in zip(ram, idle_ram) if a != b)
-            if not d or ram in seen:
-                continue
-            seen[ram] = k
-            c = sum(1 for a, b in zip(self._attrs(), idle_attr) if a != b)
-            res.append((d, k, c))
-            if k in word and c <= 58:
-                hint_ok.append(k)
-        self.m.load(g)
-        res.sort(reverse=True)
+        res, hint_ok = self.probe_inputs(order, word)
         move = [k for k in hint_ok if word[k] not in FIRE_WORDS]
         fire = [k for k in hint_ok if word[k] in FIRE_WORDS]
         self.atoms = (move + [k for d, k, c in res if c == 0 and k not in hint_ok])[:max(keep, len(move))]
         self.actions = (fire + [k for d, k, c in res if 0 < c <= 58 and k not in hint_ok])[:3]
         self.menus = [k for d, k, c in res if c > 58][:3]
-        if not self.atoms:
-            self.atoms, self.actions = self.actions, []
-        self.report['inputs'] = ' '.join(self.atoms) if self.atoms else 'none responded'
-        if self.actions or self.menus:
-            self.report['inputs'] += ' (actions: %s; menus: %s)' % (' '.join(self.actions) or '-', ' '.join(self.menus) or '-')
+        self.report_inputs()
         self.report['hints'] = ' '.join('%s=%s' % (w, k) for w, k in self.hints)
         return self.atoms
 
@@ -743,31 +716,8 @@ def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, bu
            log=print, room_threshold=0.25, use_prompts=True):
     """recorder.record with PromptRecorder (use_prompts=False or a script: recorder.record itself)."""
     from . import recorder
-    if not use_prompts or script:
-        return recorder.record(z80, out_rzx, start, script, inputs, frames, budget, seed, keys, log, room_threshold)
-    from .rzx import write_rzx
-    r = PromptRecorder(z80, seed, inputs, log, room_threshold)
-    r.m.cov = r.cov
-    r.run(20, frozenset(), r.first)
-    if start:
-        r.play(parse_script(start))
-        r.report['start'] = start
-    else:
-        r.auto_start()
-    r.run(50, frozenset(), r.first)
-    if keys:
-        r.atoms = [k for k in keys]
-        r.report['inputs'] = ' '.join(r.atoms) + ' (given)'
-    else:
-        r.learn_inputs()
-    segs = [(r.first_z80, r.first)] + r.explore(budget, frames)
-    if r.texts:
-        r.report['screen_text'] = r.texts[0][0]
-        r.report['text_fonts'] = ' '.join(sorted({f for _, fs in r.texts for f in fs}))
-    write_rzx(out_rzx, segs)
-    r.report['rzx'] = out_rzx
-    r.report['frames'] = sum(len(f) for _, f in segs)
-    return r.report
+    return recorder.record(z80, out_rzx, start, script, inputs, frames, budget, seed, keys, log, room_threshold,
+                           recorder_cls=PromptRecorder if use_prompts and not script else None)
 
 
 # ------------------------------------------------------------------------------------------- self-check

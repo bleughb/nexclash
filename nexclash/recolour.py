@@ -86,7 +86,7 @@ def splice(nex, new_banks):
 
 def engines():
     """{record name: engine module} for every record whose own module defines RECOLOUR."""
-    from . import records as R
+    from . import recstore as R
     res = {}
     for rec in R.all_records():
         for m in rec.get('own_modules', []):

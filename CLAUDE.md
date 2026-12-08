@@ -108,7 +108,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 ## Layout
 | Path | What |
 |---|---|
-| nexclash.py | CLI: patch / new / contribute (users), auto / identify / record / convert / verify / recolour / rzx, analysis: inspect / scan / isr / cost / preview |
+| nexclash.py | CLI launcher: users patch / new / contribute; builds in nexclash/buildcore.py; record / inspect / scan / isr / cost / preview in devcli.py |
 | selftest.py | acceptance test, driven by docs/records (needs the reference files) |
 | nexclash/ | toolkit modules + engines (one module per engine: nexclash/engines.py; games: STATUS.md; build.py = TID generic); simpool.py = reusable verify simulators; userflow.py = patch/new/contribute; survey (`python -m nexclash.survey`) + simrun + snapinfo/memscan/isrinfo/drawcost = the analysis commands |
 | asm/ | hook sources (Setup); dizzy5_hooks.asm: dizzy5.py emits the bytes, selftest compares them |

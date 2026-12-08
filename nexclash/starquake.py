@@ -939,8 +939,8 @@ def fixtures(rzxs):
     """The recordings given, by the record's name for their MD5 ({'m1': path, ...}): a negative's fixture is the
     record's recording, whatever the file is called; another file called m1.rzx is not it."""
     import hashlib
-    from . import records
-    names = {r['md5']: os.path.splitext(r['name'])[0] for r in records.load('starquake')['inputs']['recordings']}
+    from . import recstore
+    names = {r['md5']: os.path.splitext(r['name'])[0] for r in recstore.load('starquake')['inputs']['recordings']}
     out = {}
     for p in rzxs:
         k = names.get(hashlib.md5(open(p, 'rb').read()).hexdigest())

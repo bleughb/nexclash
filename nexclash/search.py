@@ -28,7 +28,7 @@ import os
 import re
 import numpy as np
 from .machine import Machine, parse_inputs
-from .recorder import Recorder, parse_script, PLAY_ATTRS
+from .recorder import Recorder, PLAY_ATTRS
 from .screentext import PromptRecorder, prompts, read as read_text, ROM_FONT, CHARS
 
 RAMLO = 0x4000
@@ -428,23 +428,10 @@ def record(z80, out_rzx, start=None, script=None, inputs='auto', frames=6000, bu
         write_record_json(out_rzx, tool, seed, pokes, cheats)
         return rep
     r = SearchRecorder(z80, seed, inputs, log, room_threshold, machine, use_prompts)
-    r.m.cov = r.cov
-    r.run(20, frozenset(), r.first)
-    if start:
-        r.play(parse_script(start))
-        r.report['start'] = start
-    else:
-        r.auto_start()
-    r.run(50, frozenset(), r.first)
+    r.start_game(start)
     start_cov = set(r.cov)
-    if keys:
-        r.atoms = list(keys)
-        r.report['inputs'] = ' '.join(r.atoms) + ' (given)'
-    else:
-        r.learn_inputs()
-    if r.texts:
-        r.report['screen_text'] = r.texts[0][0]
-        r.report['text_fonts'] = ' '.join(sorted({f for _, fs in r.texts for f in fs}))
+    r.choose_inputs(keys)
+    r.report_texts()
     best = r.search(budget, frames, start_cov)
     path = r.extend(best, frames)
     if poked:

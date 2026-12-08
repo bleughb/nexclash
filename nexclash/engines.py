@@ -1,10 +1,10 @@
 """Engine registry: which dedicated engine builds a snapshot (`nexclash.py auto`, cmd_auto).
 
-A new engine adds ONE line here (and nothing in nexclash.py). Order matters: the first engine
+A new engine adds ONE line here (and nothing in buildcore.py). Order matters: the first engine
 whose detector accepts the snapshot builds it; snapshots no detector accepts go to the generic
-TID / Dizzy path in nexclash.py.
+TID / Dizzy path in buildcore.py.
 
-Why a separate file (2026-10-20): every game's evidence depends on nexclash.py, so the dispatch
+Why a separate file (2026-10-20): every game's evidence depends on buildcore.py, so the dispatch
 line a new game used to add there was a shared-code change, and `selftest.py --affected --verify`
 then replayed games (today: the canary set, records.CANARIES) for a one-line table entry. This file
 runs no verification code - it only picks the module - so records.plan() treats it as rebuild-only

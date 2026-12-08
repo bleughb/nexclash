@@ -1,0 +1,80 @@
+"""Development-only commands of `nexclash.py`: record (the search recorder; --classic the first recorder), inspect, scan,
+isr, cost, preview. They analyse a snapshot or write a recording; none makes or verifies a .nex.
+
+Not a dependency of any game's evidence (records.py DEV_ONLY says so and selftest --tools checks it): a change here
+never makes a game due. The build and verify commands are in buildcore.py. Keep them apart: nothing in buildcore.py or
+in a game's import closure may import this file or the modules it calls (search, screentext, survey, kb, gate, preview,
+snapinfo, memscan, isrinfo, drawcost, tape2snap)."""
+import os
+import sys
+
+from nexclash import buildcore
+
+COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
+
+
+def is_search(argv):
+    """`record` without --classic: the search recorder, which has its own options (nexclash/search.py)."""
+    return argv[:1] == ['record'] and '--classic' not in argv[1:]
+
+
+def run_search(argv):
+    from nexclash import search
+    return search.main(argv[1:], prog='nexclash.py record')
+
+
+def add_parser(sub, cmd):
+    """Add the argument parser of one development command to the launcher's subparsers."""
+    if cmd == 'record':
+        p = sub.add_parser('record'); p.add_argument('z80'); p.add_argument('-o', '--output'); buildcore.rec_args(p)
+        p.add_argument('--classic', action='store_true', help='the first recorder (see the module docstring)')
+        return
+    p = sub.add_parser(cmd); p.add_argument('z80')
+    if cmd == 'inspect':
+        return
+    p.add_argument('--rzx', action='append', help='recording(s) to play (default: free run)')
+    p.add_argument('--frames', type=int, help='free run: frames (default 500)')
+    p.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N" (K:LEFT... = Kempston)')
+    p.add_argument('--stop', type=int, help='RZX: stop after N frames')
+    if cmd == 'scan':
+        p.add_argument('--range', action='append', help='LO-HI or bankN:0xC000-0xFFFF (repeatable)')
+        p.add_argument('--after', type=lambda v: int(v, 0), help='count only once PC reaches this address')
+        p.add_argument('--writers', action='store_true', help='per --range: the instructions that write / read it, with counts')
+    if cmd == 'cost':
+        p.add_argument('--at', type=lambda v: int(v, 0), required=True, help='routine entry address')
+        p.add_argument('--group', choices=['A', 'BC', 'DE', 'HL', 'IX', 'IY'], help='break down by register at entry')
+    if cmd == 'preview':
+        p.add_argument('--at', help='frames to show, e.g. 100,600,1200 (default: 8 evenly spaced)')
+        p.add_argument('--every', type=int, help='a shot every N frames (max 24)')
+        p.add_argument('--plot', action='append', type=lambda v: int(v, 0), help='plot routine entry: colour what it draws, per caller (repeatable)')
+        p.add_argument('--buffer', help='back buffer ADDR:STRIDE:LINES (e.g. 0x5B00:32:128) drawn next to the screen')
+        p.add_argument('-o', '--out', default='preview.png', help='contact sheet (PNG)')
+
+
+def do_record(a, z80, out):
+    """`record --classic`: the first recorder, as `auto` records (buildcore.do_record)."""
+    return buildcore.do_record(a, z80, out)
+
+
+def run(a):
+    """Run one parsed development command -> the exit status (None = 0)."""
+    if a.cmd == 'inspect':
+        from nexclash import snapinfo
+        print(snapinfo.report(a.z80))
+    elif a.cmd == 'scan':
+        from nexclash import memscan
+        print(memscan.scan(a.z80, a.rzx, a.frames, a.keys, a.range, a.stop, a.after, a.writers)[0])
+    elif a.cmd == 'isr':
+        from nexclash import isrinfo
+        print(isrinfo.isr(a.z80, a.rzx, a.frames, a.keys, a.stop)[0])
+    elif a.cmd == 'cost':
+        from nexclash import drawcost
+        print(drawcost.cost(a.z80, a.at, a.rzx, a.frames, a.keys, a.stop, a.group)[0])
+    elif a.cmd == 'preview':
+        from nexclash import preview
+        buf = tuple(int(x, 0) for x in a.buffer.split(':')) if a.buffer else None
+        at = [int(x) for x in a.at.split(',')] if a.at else None
+        print(preview.preview(a.z80, a.rzx, a.out, at, a.every, a.plot, buf, a.frames, a.keys, a.stop)[0])
+    elif a.cmd == 'record':
+        out = a.output or os.path.splitext(a.z80)[0] + '_auto.rzx'
+        print(do_record(a, a.z80, out))
