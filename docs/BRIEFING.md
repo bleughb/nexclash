@@ -140,7 +140,7 @@ $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
   $8C=0, restores slots 6/7, jumps back, restores slots 4/5. No stack use in between.
 - nextboot.py simulates that boot on a Next model (every sprite build prints a `Boot` line; NR 0x1F steps
   a line per read). New builds add `ROM paths` (nextboot.rom_paths, docstring: what recordings it copes
-  with; $NEXCLASH_NEXT_ROM = your card's enNextZX.rom (_common/); a record's `rom_paths_known` = accepted).
+  with; $NEXCLASH_NEXT_ROM = your card's enNextZX.rom (_common/); an engine's own ROM writes, e.g. IM 1 jumps: the record's `rom_paths_known`).
 - 48K and 128K: the tail must end below 0xC000. The stub runs with its own bank 10 at C000-FFFF and
   the tail's OUT 0x7FFD maps bank 0 back under the PC (El Capitan Trueno: a 48K tail at 0xFF97
   never reached the game); z80tonex refuses it, nextboot.check catches it too.

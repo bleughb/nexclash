@@ -1510,6 +1510,22 @@ def negative_real(patch, rzx_path, stop=1500, only=None):
     return out
 
 
+def negative_any(patch, rzx_paths, stop=2000):
+    """Every broken build against the recordings in turn, each until one catches it (as yolk128's loop): a control that
+    reaches its target only in some recordings (game over, a teleport, an item paint) is shown by the first that does.
+    A control no recording catches in `stop` frames stays undetected and fails the run. -> [(name, caught, recording)]."""
+    out = []
+    for name, q in negative_patches(patch).items():
+        hit = None
+        for r in rzx_paths:
+            cc, _ = verify(q, r, stop=stop, scaled=name.startswith('pace'))
+            if any(k.endswith('!') for k in cc):
+                hit = os.path.basename(r)
+                break
+        out.append((name, hit is not None, hit))
+    return out
+
+
 def loading_nex(nex, screen):
     """A built .nex -> the same with the loading screen in the NEX file (header byte 10 = 2), as the published .nxc."""
     if len(screen) != 6912 or nex[10] != 0:
@@ -1576,10 +1592,13 @@ def auto(a, z80, name, out, say):
         ok = ok and not uf
         say('Unit      : %s -> %s' % (', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.endswith('!')), 'PASS' if not uf else 'FAIL %s' % str(uf)[:400]))
     if a.rzx:
-        nr = negative_real(patch, list(a.rzx)[0], stop=getattr(a, 'quick', None) or 2000)
-        miss = [n for n, k in nr if not k]
+        nr = negative_any(patch, list(a.rzx), stop=getattr(a, 'quick', None) or 2000)
+        miss = [n for n, k, _ in nr if not k]
         ok = ok and not miss
         say('Negative  : %d of %d detected %s' % (len(nr) - len(miss), len(nr), miss))
+        for n, k, r in nr:
+            if k and r != os.path.basename(list(a.rzx)[0]):
+                say('Negative  : %s -> detected by %s' % (n, r))
         pc_, _ = verify(patch, list(a.rzx)[0], stop=getattr(a, 'quick', None) or 2000, scaled=True)   # v1.6: the windows on a speed-true line clock
         pf = {k: v for k, v in pc_.items() if k.endswith('!')}
         ok = ok and not pf
