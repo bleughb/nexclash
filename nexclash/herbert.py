@@ -15,7 +15,7 @@ def assemble(mem,work):
  (work/'paint.bin').write_bytes(bytes(mem[0x9261:0x92bd]));(work/'unpaint.bin').write_bytes(bytes(mem[0x92dd:0x931b]))
  src=(ROOT/'asm/herbert_hooks.asm').read_text().replace('"paint.bin"','"'+str(work/'paint.bin')+'"').replace('"unpaint.bin"','"'+str(work/'unpaint.bin')+'"')
  (work/'hooks.asm').write_text(src)
- exe=ROOT/'tools/sjasmplus/sjasmplus-1.24.0-linux-x86_64'
+ import sys;sys.path.insert(0,str(ROOT/'tools/sjasmplus'));import sjasm;exe=sjasm.find()
  r=subprocess.run([str(exe),'--zxnext','--sym=hooks.sym','hooks.asm'],cwd=work,capture_output=True,text=True)
  (work/'assembly.log').write_text(r.stdout+r.stderr)
  if r.returncode:raise RuntimeError(r.stdout+r.stderr)
