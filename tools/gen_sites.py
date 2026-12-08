@@ -16,7 +16,7 @@ left out. The tables are committed as made with the folder; without it the gener
 --regroup: rewrite only the `siblings` lists from the committed tables (no reference folder needed).
 Groups are decided here, with the reference folder, and committed: the CI selfcheck trusts the committed `siblings` lists and
 tests them locally (sound groups; no two tables of different groups collide), so adding a table never regroups or invalidates
-another one. A new table can fail only itself or the one table it collides with.
+another one. A new table can fail itself or a table it collides with.
 """
 import json
 import os
@@ -372,10 +372,13 @@ def collision_text(a, b, n):
             % (a, b, a, n, b, PAIR_MIN))
 
 
-def group_problems(tables, root=ROOT):
+def group_problems(tables, root=ROOT, base_sibs=None):
     """-> [problem] of the committed `siblings` lists, from the committed tables alone (no other table matters): every name
     is a table, lists are symmetric and closed (one list per group), and each group is held together by pairs that
-    are twins (data) or share >= SIB_BYTES compared bytes and >= SIB_KEEP of EACH table's (all shared runs count here)."""
+    are twins (record data: the same profile game id or primary snapshot, no byte evidence) or share >= SIB_BYTES compared
+    bytes and >= SIB_KEEP of EACH table's (all shared runs count). A pair that was not siblings at the merge base
+    (`base_sibs`: {engine: siblings}; None = no base known, every pair counts as old) must reach SIB_FORM and does not count
+    generic runs, as in generation."""
     bad = []
     lists = {e: list(t.get('siblings') or []) for e, t in tables.items()}
     for e in sorted(tables):
@@ -390,15 +393,22 @@ def group_problems(tables, root=ROOT):
     sh = {e: _shingles(t) for e, t in tables.items()}
     size = {e: max(1, t_eff(t)) for e, t in tables.items()}
 
+    owners = {}
+    for e, d in sh.items():
+        for k in d:
+            owners.setdefault(k, set()).add(twin[e])
+    generic = {k for k, o in owners.items() if len(o) >= GENERIC_MIN}
+
     def linked(a, b):
         if twin[a] == twin[b]:
             return True
-        ks = set(sh[a]) & set(sh[b])
+        old = base_sibs is None or b in base_sibs.get(a, ()) or a in base_sibs.get(b, ())
+        ks = set(sh[a]) & set(sh[b]) if old else (set(sh[a]) & set(sh[b])) - generic
         if not ks:
             return False
         pa = set().union(*[sh[a][k] for k in ks])
         pb = set().union(*[sh[b][k] for k in ks])
-        return min(len(pa), len(pb)) >= SIB_BYTES and min(len(pa) / size[a], len(pb) / size[b]) >= SIB_KEEP
+        return min(len(pa), len(pb)) >= SIB_BYTES and min(len(pa) / size[a], len(pb) / size[b]) >= (SIB_KEEP if old else SIB_FORM)
     for g in sorted({tuple(sorted(set(lists[e]) | {e})) for e in tables if lists[e]}):
         comp = {x: x for x in g}
 
@@ -420,14 +430,57 @@ def group_problems(tables, root=ROOT):
     return bad
 
 
-def committed_problems(tables, root=ROOT):
+def committed_problems(tables, root=ROOT, changed=(), base_sibs=None):
     """The CI test of committed tables, local: the stored groups are sound (group_problems) and no two tables of different
-    groups collide (collisions). A new table can fail itself or the one table it collides with, and nothing else."""
-    bad = group_problems(tables, root)
+    groups collide (collisions). Tables in `changed` (new or changed against the merge base) must also keep UNIQUE_MIN
+    compared bytes outside the union of every table not in their group; unchanged tables are never retested against later
+    additions. A new table fails itself or a table it collides with (the message names both), no other."""
+    bad = group_problems(tables, root, base_sibs)
     if bad:
         return bad
     lists = {e: set(t.get('siblings') or []) for e, t in tables.items()}
-    return [collision_text(*c) for c in collisions(tables, lambda a, b: b in lists[a])]
+    bad = [collision_text(*c) for c in collisions(tables, lambda a, b: b in lists[a])]
+    for e in sorted(set(changed) & set(tables)):
+        others = {x: t for x, t in tables.items() if x != e and x not in lists[e]}
+        sa, ca = _shingles(tables[e]), _cells(tables[e])
+        cov = set()
+        for x, t in others.items():
+            sx, cx = _shingles(t), _cells(t)
+            for k in set(sa) & set(sx):
+                cov |= sa[k]
+            cov |= {pos for key, (v, pos) in ca.items() if key in cx and cx[key][0] == v}
+        if t_eff(tables[e]) - len(cov) < UNIQUE_MIN:
+            bad.append('gen_sites: %s is new or changed and keeps only %d compared bytes outside the other tables of other groups '
+                       'taken together (needs %d)' % (e, t_eff(tables[e]) - len(cov), UNIQUE_MIN))
+    return bad
+
+
+def base_state(root=ROOT):
+    """-> (changed, base_sibs) of the derived tables against the merge base with origin/main: engines new or whose file
+    differs, and {engine: siblings at the base}. (None, None) when the base cannot be read."""
+    import subprocess
+
+    def git(*a):
+        r = subprocess.run(('git',) + a, cwd=root, capture_output=True)
+        return r.stdout if r.returncode == 0 else None
+    mb = git('merge-base', 'HEAD', 'origin/main')
+    if not mb:
+        return None, None
+    mb = mb.decode().strip()
+    names = git('ls-tree', '--name-only', mb, 'docs/sites/derived/')
+    if names is None:
+        return None, None
+    old = {}
+    for n in names.decode().split():
+        b = git('show', mb + ':' + n)
+        if b is not None:
+            old[os.path.basename(n)[:-5]] = b.decode('utf-8')
+    d = os.path.join(root, 'docs', 'sites', OUT)
+    changed = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if old.get(f[:-5]) != open(os.path.join(d, f), encoding='utf-8', newline='').read():
+            changed.append(f[:-5])
+    return changed, {e: (json.loads(b).get('siblings') or []) for e, b in old.items()}
 
 
 def unique_bytes(tables, root=ROOT, prior=None):
@@ -604,6 +657,37 @@ def planted_group_cases(tabs, root, tab, blob):
     if got:
         bad.append('gen_sites: planted case failed: adding unrelated tables (one sharing a single %d-byte run with %s) changed the verdict: %s'
                    % (SHINGLE, weakest, got[0]))
+    base = {e: list(t.get('siblings') or []) for e, t in tabs.items()}
+    sh0 = {e: _shingles(t) for e, t in tabs.items()}
+
+    def keys_of(e, n):
+        out, used = [], set()
+        for k, ps in sorted(sh0[e].items()):
+            if not ps & used:
+                out.append(k)
+                used |= ps
+            if len(out) == n:
+                break
+        return out
+    loners = [e for e in names if not base[e]]
+    if len(loners) >= 3:
+        mix = b''.join(b''.join(keys_of(e, 3)) for e in loners[:3])
+        planted = {'zz_mix': tab(mix)}
+        if committed_problems(dict(tabs, **planted), root, ['zz_mix'], base) == []:
+            bad.append('gen_sites: planted case failed: a new table made of windows copied from three other tables was accepted')
+        if committed_problems(dict(tabs, **planted), root, [], base):
+            bad.append('gen_sites: planted case failed: an unchanged table was retested against a later addition')
+        small = min(loners, key=lambda e: t_eff(tabs[e]))
+        newm = dict(tab(keys_of(small, 1)[0], blob('w', 72)), siblings=[small])
+        hand = dict(tabs, zz_new=newm)
+        hand[small] = dict(tabs[small], siblings=['zz_new'])
+        if not committed_problems(hand, root, ['zz_new', small], base):
+            bad.append('gen_sites: planted case failed: a new sibling linked below %.2f was accepted' % SIB_FORM)
+        gen_keys = sorted(_groups(tabs, root)[2])
+        if gen_keys:
+            g1, g2 = dict(tab(gen_keys[0], blob('x', 32)), siblings=['zz_g2']), dict(tab(gen_keys[0], blob('y', 32)), siblings=['zz_g1'])
+            if not committed_problems(dict(tabs, zz_g1=g1, zz_g2=g2), root, ['zz_g1', 'zz_g2'], base):
+                bad.append('gen_sites: planted case failed: two new siblings linked only by a generic run were accepted')
     tt = copy.deepcopy(tabs)
     tt.update(adds)
     prior = {e: t.get('siblings', []) for e, t in tt.items()}
@@ -615,7 +699,7 @@ def planted_group_cases(tabs, root, tab, blob):
     return bad
 
 
-def selfcheck(root=ROOT, ref=None):
+def selfcheck(root=ROOT, ref=None, changed=None):
     """-> failures. Always: the profile-only generation is stable; every derived table loads (sitetable.load_any),
     passes validation (so is not all masked), belongs to a grandfathered engine, is no dependency of any record, and its
     profile-signature sites are the profile's. With the reference folder: regeneration is identical to the files."""
@@ -652,7 +736,14 @@ def selfcheck(root=ROOT, ref=None):
                     if not s.get('note', '').startswith('profile signature') and len(s['bytes']) > 2 * MAX_WINDOW]
         except (OSError, ValueError, KeyError) as x:
             bad.append('gen_sites: %s does not load: %s' % (e, x))
-    bad += committed_problems(tabs, root)
+    base_sibs = None
+    if changed is None:
+        changed, base_sibs = base_state(root)
+        if changed is None and os.environ.get('CI'):
+            bad.append('gen_sites: the merge base with origin/main cannot be read: new tables cannot be told from old ones '
+                       '(fetch origin/main, or give --changed ENGINE...)')
+        changed = changed or []
+    bad += committed_problems(tabs, root, changed, base_sibs)
     bad += negative_cases(tabs, root)
     if ref:                         # the games whose snapshot the folder holds (a partial folder checks fewer)
         full = generate(root, ref)
@@ -706,8 +797,8 @@ def main(argv=None):
         i = a.index('--reference')
         ref = os.path.abspath(a[i + 1])
         del a[i:i + 2]
-    if a == ['--selfcheck']:
-        bad = selfcheck(ROOT, ref)
+    if a[:1] == ['--selfcheck']:
+        bad = selfcheck(ROOT, ref, a[2:] if a[1:2] == ['--changed'] else None)
         print(chr(10).join(bad) or 'gen_sites selfcheck: OK')
         return 3 if bad else 0
     if a == ['--regroup', '--check'] or a == ['--regroup']:
