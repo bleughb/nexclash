@@ -448,7 +448,7 @@ def main(argv=None):
                   '%s: footprint matches (%d sites)' % (a[1], len(t.sites)))
             sib = t.data.get('siblings')
             if sib and not diff:
-                print('note: this table shares most of its derived bytes with %s: a match means this game or one of them' % ', '.join(sib))
+                print('note: this table shares derived bytes with a sibling group (%s): a match means this game or one of them' % ', '.join(sib))
             return 3 if diff else 0
     except FileNotFoundError as e:
         print('sites: %s' % e)
