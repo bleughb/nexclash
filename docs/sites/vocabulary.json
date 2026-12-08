@@ -1,14 +1,17 @@
 {
- "about": "Standard site and role names, one shared vocabulary for every game's sites table (docs/SITES.md). A name states a ROLE, never an interface: two games sharing a name does not make their routines interchangeable. Local names start with local.",
+ "about": "Standard site and role names, one shared vocabulary for every game's sites table (docs/SITES.md). A name states a ROLE, never an interface: two games sharing a name does not make their routines interchangeable. `kinds` lists the kinds a name may have (default code/data). Local names start with local.",
  "names": {
   "plotter.entry": "first instruction of the routine that draws one figure or sprite to the screen or a buffer",
   "plotter.write": "the instruction (or call) where a plotter stores pixels: the screen-write point a hook replaces or redirects",
-  "plotter.exit": "where the plotter returns to its caller (its RET, or the instruction after the last store)",
+  "plotter.exit": "the plotter routine's return point (its RET), where control goes back to the caller",
+  "plotter.last_store": "the point just after the plotter's last pixel store, when that differs from its return point",
+  "screen.base": "start of the display the player sees (0x4000 or a shadow screen), distinct from the back buffer",
   "buffer.base": "start address of the back buffer the game composes a frame in",
-  "buffer.size": "size of the back buffer in bytes (value)",
+  "buffer.size": "size of the back buffer in bytes",
   "copier.entry": "first instruction of the routine that copies the back buffer (or a room) to the screen",
   "copier.exit": "where the screen copier returns to its caller",
   "attr.writer": "the routine that writes colour attributes (a colour cell, a row or the whole attribute area)",
+  "attr.shadow": "base of the attribute shadow or colour map the game keeps beside the screen",
   "screen.clear": "the routine that clears the screen or the back buffer",
   "frame.wait": "the wait for the frame interrupt (HALT loop, FRAMES poll or sync routine)",
   "irq.handler": "the interrupt service routine the game installs (address its vector points to)",
@@ -18,16 +21,145 @@
   "sound.play": "the routine that starts or steps music or a sound effect",
   "start.entry": "the address the game starts at (its snapshot PC or loader jump)",
   "start.tail": "the start-up area that is safe to overwrite or place the Next start-up tail in",
-  "figure.table": "base of the table of figure records (sprites, enemies, objects)",
-  "figure.size": "size of one figure record in bytes (value)",
-  "figure.count": "where the number of live figures is kept, or the table length (value or data)",
-  "figure.x": "offset of the horizontal position within a figure record (field)",
-  "figure.y": "offset of the vertical position within a figure record (field)",
-  "figure.sprite": "offset of the graphic or frame number within a figure record (field)",
-  "figure.flags": "offset of the flags (facing, state, visibility) within a figure record (field)",
-  "figure.colour": "offset of the attribute or colour within a figure record (field)",
+  "scratch.area": "a free or scratch memory area an engine may use",
+  "room.state": "the variables that hold the current room or level",
+  "map.cells": "base of the scenery cell map (tiles, blocks) of the current room",
+  "map.owner": "base of the owner map: which object or figure owns each cell",
+  "mask.table": "base of the table of sprite masks",
   "gfx.table": "base of the table of sprite or tile graphics",
+  "figure.table": "base of the table of figure records (sprites, enemies, objects)",
+  "figure.size": "size of one figure record in bytes",
+  "figure.count": "the number of figure records the table holds",
+  "figure.x": "offset of the horizontal position within a figure record",
+  "figure.y": "offset of the vertical position within a figure record",
+  "figure.sprite": "offset of the graphic or frame number within a figure record",
+  "figure.flags": "offset of the flags (facing, state, visibility) within a figure record",
+  "figure.colour": "offset of the attribute or colour within a figure record",
   "state.lives": "the byte that holds the player's lives",
   "state.score": "the first byte of the score"
+ },
+ "kinds": {
+  "plotter.entry": [
+   "code"
+  ],
+  "plotter.write": [
+   "code"
+  ],
+  "plotter.exit": [
+   "code"
+  ],
+  "plotter.last_store": [
+   "code"
+  ],
+  "screen.base": [
+   "value",
+   "data"
+  ],
+  "buffer.base": [
+   "value",
+   "data"
+  ],
+  "buffer.size": [
+   "value"
+  ],
+  "copier.entry": [
+   "code"
+  ],
+  "copier.exit": [
+   "code"
+  ],
+  "attr.writer": [
+   "code"
+  ],
+  "attr.shadow": [
+   "value",
+   "data"
+  ],
+  "screen.clear": [
+   "code"
+  ],
+  "frame.wait": [
+   "code"
+  ],
+  "irq.handler": [
+   "code"
+  ],
+  "irq.vector": [
+   "data",
+   "value"
+  ],
+  "main.loop": [
+   "code"
+  ],
+  "keys.read": [
+   "code"
+  ],
+  "sound.play": [
+   "code"
+  ],
+  "start.entry": [
+   "code"
+  ],
+  "start.tail": [
+   "value",
+   "data"
+  ],
+  "scratch.area": [
+   "value",
+   "data"
+  ],
+  "room.state": [
+   "data",
+   "value"
+  ],
+  "map.cells": [
+   "data",
+   "value"
+  ],
+  "map.owner": [
+   "data",
+   "value"
+  ],
+  "mask.table": [
+   "data",
+   "value"
+  ],
+  "gfx.table": [
+   "data",
+   "value"
+  ],
+  "figure.table": [
+   "data",
+   "value"
+  ],
+  "figure.size": [
+   "value"
+  ],
+  "figure.count": [
+   "value"
+  ],
+  "figure.x": [
+   "field"
+  ],
+  "figure.y": [
+   "field"
+  ],
+  "figure.sprite": [
+   "field"
+  ],
+  "figure.flags": [
+   "field"
+  ],
+  "figure.colour": [
+   "field"
+  ],
+  "state.lives": [
+   "data",
+   "value"
+  ],
+  "state.score": [
+   "data",
+   "value"
+  ]
  }
 }

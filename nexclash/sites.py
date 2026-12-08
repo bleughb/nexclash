@@ -24,6 +24,7 @@ import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -58,11 +59,15 @@ def scan_python(text):
     return sorted(out)
 
 
-_ASM_NUM = re.compile(r"(?<![\w.$])(?:0[xX]([0-9A-Fa-f]+)|\$([0-9A-Fa-f]+)|#([0-9A-Fa-f]{2,})|([0-9][0-9A-Fa-f]*)[hH]|(\d{4,}))(?![\w.])")
+_ASM_NUM = re.compile(
+    r"(?<![\w.$%])(?:0[xX]([0-9A-Fa-f]+)|\$([0-9A-Fa-f]+)|#([0-9A-Fa-f]{2,})|0[bB]([01]+)|%([01]{8,})|([01]{8,})[bB]"
+    r"|([0-7]+)[qQoO]|([0-9][0-9A-Fa-f]*)[hH]|(\d{4,}))(?![\w.])")
+_BASES = (16, 16, 16, 2, 2, 2, 8, 16, 10)
 
 
 def scan_asm(text):
-    """-> [(line, value, source line)] for sjasmplus source: comments and string / character literals are skipped."""
+    """-> [(line, value, source line)] for sjasmplus source (hex 0x / $ / # / h, binary 0b / % / b, octal q / o,
+    decimal): comments and string / character literals are skipped."""
     out = []
     for i, raw in enumerate(text.splitlines(), 1):
         code = re.sub(r'"[^"]*"|\'[^\']*\'', '""', raw)
@@ -70,11 +75,29 @@ def scan_asm(text):
         if code.lstrip().startswith('//'):
             continue
         for m in _ASM_NUM.finditer(code):
-            hexs = m.group(1) or m.group(2) or m.group(3) or m.group(4)
-            v = int(hexs, 16) if hexs else int(m.group(5))
-            if _flag(v):
-                out.append((i, v, raw.strip()))
+            for g, base in zip(m.groups(), _BASES):
+                if g:
+                    v = int(g, base)
+                    if _flag(v):
+                        out.append((i, v, raw.strip()))
+                    break
     return out
+
+
+MARK_PY = re.compile(r'#\s*not-address:(.*)$')
+MARK_ASM = re.compile(r';\s*not-address:(.*)$')
+
+
+def _marker(src, asm):
+    """The reason after a `not-address:` tag on the source line (comment `#` / `;`), '' for a tag without one, None
+    when there is no tag."""
+    m = (MARK_ASM if asm else MARK_PY).search(src)
+    return None if not m else m.group(1).strip()
+
+
+def real_words(text, n=3):
+    """True when text holds at least n words of letters and is not filler (a repeated character)."""
+    return len(re.findall(r'[A-Za-z]{2,}', text or '')) >= n and len(set(re.sub(r'\W', '', text).lower())) >= 6
 
 
 # ---------------------------------------------------------------- the check
@@ -89,23 +112,53 @@ def _parse_lit(s):
         return None
 
 
-def exemption_problems(ex):
-    """-> problems of the exemption list itself (reasons)."""
+_PROBES = ('', 'x', 'LD HL,0x8000', 'A = 0x1234', 'foo bar baz', 'call 0x9ABC')
+
+
+def pattern_problem(pat):
+    """Why an exemption pattern is too broad (it must name the literal's own line), or ''."""
+    try:
+        rx = re.compile(pat)
+    except re.error as e:
+        return 'not a regular expression (%s)' % e
+    if len(re.sub(r'[^A-Za-z0-9_]', '', pat)) < 3:
+        return 'fewer than 3 literal characters'
+    if sum(1 for s in _PROBES if rx.search(s)) >= 4:
+        return 'matches almost any line'
+    return ''
+
+
+def exemption_problems(ex, root=None):
+    """-> problems of the exemption list itself (reasons, breadth, engine entries)."""
     bad = []
     for e in ex.get('literals', []):
+        who = '%s %s' % (e.get('file'), e.get('literal') or e.get('pattern'))
         if not e.get('file') or not (e.get('literal') or e.get('pattern')):
             bad.append('exemption %r: needs file and literal or pattern' % e)
-        elif len((e.get('why') or '').strip()) < MIN_WHY:
-            bad.append('exemption %s %s: no written justification (why)' % (e.get('file'), e.get('literal') or e.get('pattern')))
+            continue
+        if e.get('literal') and e.get('pattern'):
+            bad.append('exemption %s: give a literal or a pattern, not both' % who)
+        if not real_words(e.get('why')):
+            bad.append('exemption %s: no written justification (why: at least 3 words saying why)' % who)
+        if e.get('pattern') and pattern_problem(e['pattern']):
+            bad.append('exemption %s: pattern too broad: %s' % (who, pattern_problem(e['pattern'])))
+        if e.get('literal') and _parse_lit(e['literal']) is None:
+            bad.append('exemption %s: literal is not a number' % who)
     for e in ex.get('engines', []):
-        if not e.get('engine') or len((e.get('why') or '').strip()) < MIN_WHY:
+        files = e.get('files')
+        if not e.get('engine') or not real_words(e.get('why')):
             bad.append('engine exemption %r: needs engine and a written justification (why)' % e)
+        elif not files or not isinstance(files, list):
+            bad.append('engine exemption %s: list what is exempt ("files": the engine files)' % e['engine'])
+        elif root is not None:
+            bad += ['stale engine exemption %s: %s does not exist' % (e['engine'], f) for f in files
+                    if not os.path.exists(os.path.join(root, f))]
     return bad
 
 
-def literal_problems(table, files, ex, used):
-    """files {repo path: text}; ex = exemptions dict; used = set the exemptions that matched are added to (as ids).
-    -> problems."""
+def literal_problems(table, files, ex, used, markers=None):
+    """files {repo path: text}; ex = exemptions dict; used = set the exemptions that matched are added to (as ids);
+    markers = list that collects (path, line, value, reason) of `not-address:` tags. -> problems."""
     bad = []
     names = set(table.sites)
     for path, text in sorted(files.items()):
@@ -115,20 +168,36 @@ def literal_problems(table, files, ex, used):
         except SyntaxError as e:
             bad.append('%s: not parseable (%s)' % (path, e))
             continue
+        pats = {}
         for line, value, src in hits:
+            mark = _marker(src, asm)
+            if mark is not None:
+                if real_words(mark, 2):
+                    if markers is not None:
+                        markers.append((path, line, value, mark))
+                else:
+                    bad.append('%s:%d: not-address tag without a reason (two words at least)' % (path, line))
+                continue
             ok = False
             for i, e in enumerate(ex.get('literals', [])):
                 if e.get('file') != path:
                     continue
                 if (e.get('literal') and _parse_lit(e['literal']) == value) or \
-                        (e.get('pattern') and re.search(e['pattern'], src)):
+                        (e.get('pattern') and not pattern_problem(e['pattern']) and re.search(e['pattern'], src)):
                     used.add(i)
                     ok = True
+                    if e.get('pattern'):
+                        pats.setdefault(i, []).append(line)
             if not ok:
                 hw = _hw_values().get(value)
                 bad.append('%s:%d: literal 0x%X in game code: %s  [%s]' % (
                     path, line, value, src[:70],
-                    'hardware: use hwaddr.%s / HW_%s' % (hw, hw) if hw else 'take it from the sites table: site() / SITE_*'))
+                    'hardware: use hwaddr.%s / HW_%s' % (hw, hw) if hw else
+                    'take it from the sites table: site() / SITE_*; a size or mask: tag the line `not-address: reason`'))
+        for i, lines in pats.items():
+            if len(hits) >= 3 and len(lines) == len(hits):
+                bad.append('%s: exemption pattern %r matches every literal of the file: name the literal' % (
+                    path, ex['literals'][i]['pattern']))
         if not asm:
             for n in ast.walk(ast.parse(text)):
                 if isinstance(n, ast.Call) and getattr(n.func, 'attr', getattr(n.func, 'id', '')) == 'site' and n.args \
@@ -148,43 +217,68 @@ def engine_modules(root=ROOT):
 
 
 def game_files(root, engine, table):
-    cand = ['nexclash/%s.py' % engine, 'nexclash/%s_verify.py' % engine, 'asm/%s_hooks.asm' % engine] + list(table.data.get('files', []))
-    return {p: open(os.path.join(root, p), encoding='utf-8').read() for p in cand if os.path.exists(os.path.join(root, p))}
+    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
+    the table's own `files`."""
+    cand = set(table.data.get('files', []))
+    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
+        d = os.path.join(root, sub)
+        if os.path.isdir(d):
+            cand |= {'%s/%s' % (sub, f) for f in os.listdir(d) if f.endswith(ext) and (f == engine + ext or f.startswith(engine + '_'))}
+    rd = os.path.join(root, 'docs', 'records')
+    for f in sorted(os.listdir(rd)) if os.path.isdir(rd) else []:
+        try:
+            rec = json.load(open(os.path.join(rd, f), encoding='utf-8'))
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and engine in rec.get('modules', []):
+            cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', [])
+                     if m not in ('sitetable', 'hwaddr')}
+            cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
+    return {p: open(os.path.join(root, p), encoding='utf-8').read() for p in sorted(cand) if os.path.exists(os.path.join(root, p))}
 
 
 def base_grandfathered(root):
-    """The grandfather list at the merge base with origin/main, or None when git or the ref is not there."""
+    """-> ('ok', set) the grandfather list at the merge base with origin/main; ('intro', None) when the base has no
+    docs/sites at all (the change that introduces them); ('unreadable', why) without git, a shallow clone, no ref."""
+    def git(*a):
+        return subprocess.run(['git'] + list(a), cwd=root, capture_output=True, text=True, timeout=30)
     try:
-        base = subprocess.run(['git', 'merge-base', 'HEAD', 'origin/main'], cwd=root, capture_output=True, text=True, timeout=30)
+        base = git('merge-base', 'HEAD', 'origin/main')
         if base.returncode:
-            return None
-        shown = subprocess.run(['git', 'show', base.stdout.strip() + ':docs/sites/grandfathered.json'], cwd=root,
-                               capture_output=True, text=True, timeout=30)
-        return set(json.loads(shown.stdout)['engines']) if shown.returncode == 0 else None     # not there yet: this change introduces it
-    except (OSError, ValueError, subprocess.SubprocessError, KeyError):
-        return None
+            return 'unreadable', 'no merge base with origin/main (shallow clone or no ref)'
+        sha = base.stdout.strip()
+        shown = git('show', sha + ':docs/sites/grandfathered.json')
+        if shown.returncode == 0:
+            return 'ok', set(json.loads(shown.stdout)['engines'])
+        if git('cat-file', '-e', sha + ':docs/sites/vocabulary.json').returncode:
+            return 'intro', None
+        return 'unreadable', 'grandfathered.json missing at the merge base'
+    except (OSError, ValueError, subprocess.SubprocessError, KeyError) as e:
+        return 'unreadable', str(e)
 
 
-def rules_problems(root=ROOT, base=None, engines=None):
-    """The whole enforcement check on a repository tree. `base` = the grandfather list to compare with (None:
-    ask git; no git: the comparison is skipped). -> problems (empty = OK)."""
+def rules_report(root=ROOT, base=None, engines=None, ci=None):
+    """The whole enforcement check on a repository tree. `base` = the grandfather list to compare with, as a set (None:
+    ask git). `ci` = fail when the base cannot be read (None: the CI environment variable is set).
+    -> (problems, not-address markers)"""
     d = os.path.join(root, 'docs', 'sites')
     vocab = ST.vocabulary(d)
+    kinds_of = ST.vocabulary_kinds(d)
     ex = _load_json(os.path.join(d, 'exemptions.json'), {})
     gf = _load_json(os.path.join(d, 'grandfathered.json'), {}).get('engines', [])
     engines = engine_modules(root) if engines is None else engines
-    bad = exemption_problems(ex)
-    used = set()
+    bad = exemption_problems(ex, root)
+    used, markers = set(), []
     tables = [f[:-5] for f in sorted(os.listdir(d)) if f.endswith('.json') and f[:-5] not in ST.RESERVED]
     for g in tables:
         if g not in engines:
             bad.append('docs/sites/%s.json: %s is not an engine of nexclash/engines.py' % (g, g))
             continue
         t = ST.load(g, d)
-        bad += ['%s: %s' % (g, p) for p in t.problems(vocab)]
-        bad += literal_problems(t, game_files(root, g, t), ex, used)
+        bad += ['%s: %s' % (g, p) for p in t.problems(vocab, kinds_of)]
+        bad += literal_problems(t, game_files(root, g, t), ex, used, markers)
     for i, e in enumerate(ex.get('literals', [])):
-        game = next((g for g in tables if e.get('file', '').startswith(('nexclash/%s' % g, 'asm/%s_' % g))), None)
+        game = next((g for g in tables if e.get('file', '').startswith(('nexclash/%s' % g, 'asm/%s' % g))), None)
         if i not in used:
             bad.append('stale exemption: %s %s matches nothing' % (e.get('file'), e.get('literal') or e.get('pattern')))
         elif game is None:
@@ -202,11 +296,22 @@ def rules_problems(root=ROOT, base=None, engines=None):
         if g not in tables and g not in gf and g not in exempt_engines:
             bad.append('engine %s has no docs/sites/%s.json: new engines use named sites (docs/SITES.md), or ask for an '
                        'engine exemption with a written reason' % (g, g))
-    if base is None:
-        base = base_grandfathered(root)
-    if base is not None and set(gf) - base:
-        bad.append('grandfathered.json: added since the merge base: %s (the list is shrink-only)' % ', '.join(sorted(set(gf) - base)))
-    return bad
+    status, what = ('ok', set(base)) if isinstance(base, (set, frozenset)) else base_grandfathered(root)
+    if status == 'ok' and set(gf) - what:
+        bad.append('grandfathered.json: added since the merge base: %s (the list is shrink-only)' % ', '.join(sorted(set(gf) - what)))
+    elif status == 'unreadable':
+        ci = bool(os.environ.get('CI')) if ci is None else ci
+        msg = 'the shrink-only grandfather list could not be compared with the merge base (%s)' % what
+        if ci:
+            bad.append(msg + ': CI needs the full history of origin/main')
+        else:
+            sys.stderr.write('*' * 70 + '\nWARNING sites: ' + msg + '.\nA name added to grandfathered.json would pass '
+                             'here; CI fails in this case.\n' + '*' * 70 + '\n')
+    return bad, markers
+
+
+def rules_problems(root=ROOT, base=None, engines=None, ci=None):
+    return rules_report(root, base, engines, ci)[0]
 
 
 # ---------------------------------------------------------------- the command
@@ -226,8 +331,11 @@ def main(argv=None):
         del a[i:i + 2]
     try:
         if a[:1] == ['rules'] and len(a) == 1:
-            bad = rules_problems()
+            bad, marks = rules_report()
             print('\n'.join(bad) or 'sites rules: OK')
+            for path, line, value, why in marks:
+                print('not-address %s:%d 0x%X  %s' % (path, line, value, why))
+            print('%d not-address tag(s)' % len(marks))
             return 3 if bad else 0
         if a[:1] == ['list'] and len(a) == 2:
             t = ST.load(a[1], where)
@@ -265,10 +373,10 @@ SYN_TABLE = {
     'sites': [
         {'name': 'plotter.entry', 'addr': '0x8000', 'bytes': 'f3c5d5e5', 'note': 'made up'},
         {'name': 'plotter.exit', 'addr': '0x8040', 'bytes': 'e1d1c1fb', 'mask': 'ffffffff'},
-        {'name': 'frame.wait', 'addr': '0x9000', 'bytes': '3a0000c9', 'mask': 'ff0000ff', 'note': 'operand may vary'},
-        {'name': 'copier.entry', 'addr': '0xC100', 'bank': 0, 'bytes': 'aabbcc'},
+        {'name': 'frame.wait', 'addr': '0x9000', 'bytes': '3a0000c9ffee0102', 'mask': 'ff0000ffffffffff', 'note': 'operand may vary'},
+        {'name': 'copier.entry', 'addr': '0xC100', 'bank': 0, 'bytes': 'aabbccdd'},
         {'name': 'figure.size', 'kind': 'value', 'value': 9},
-        {'name': 'local.hud_row', 'addr': '0xA000', 'bytes': '0102'},
+        {'name': 'local.hud_row', 'addr': '0xA000', 'bytes': '01020304'},
     ]}
 SYN_ENGINE = '''"""synthetic engine"""
 from nexclash import hwaddr, sitetable
@@ -301,11 +409,12 @@ def _tree(root, table=None, files=None, ex=None, gf=None, vocab=None):
     os.makedirs(os.path.join(root, 'asm'), exist_ok=True)
     put = lambda p, text: open(os.path.join(root, p), 'w', encoding='utf-8', newline='').write(text)
     put('nexclash/engines.py', "ENGINES = [\n    ('syn_game', 'is_syn_game', None),\n    ('old_game', 'is_old_game', None),\n]\n")
-    json.dump({'names': vocab or ST.vocabulary()}, open(os.path.join(d, 'vocabulary.json'), 'w'))
+    shutil.copy(os.path.join(ST.DIR, 'vocabulary.json'), os.path.join(d, 'vocabulary.json'))
     json.dump(table or SYN_TABLE, open(os.path.join(d, 'syn_game.json'), 'w'))
     json.dump(ex or {'literals': [], 'engines': []}, open(os.path.join(d, 'exemptions.json'), 'w'))
     json.dump({'engines': ['old_game'] if gf is None else gf}, open(os.path.join(d, 'grandfathered.json'), 'w'))
-    f = {'nexclash/syn_game.py': SYN_ENGINE, 'nexclash/syn_game_verify.py': SYN_VERIFY, 'asm/syn_game_hooks.asm': SYN_ASM}
+    f = {'nexclash/syn_game.py': SYN_ENGINE, 'nexclash/syn_game_verify.py': SYN_VERIFY, 'asm/syn_game_hooks.asm': SYN_ASM,
+         'nexclash/old_game.py': 'X = 1\n'}
     f.update(files or {})
     for p, text in f.items():
         put(p, text)
@@ -327,8 +436,8 @@ class _Snap:
 
 def _good_snap():
     s = _Snap()
-    s.put(0x8000, bytes.fromhex('f3c5d5e5')).put(0x8040, bytes.fromhex('e1d1c1fb')).put(0x9000, bytes.fromhex('3a1234c9'))
-    s.put(0xC100, bytes.fromhex('aabbcc'), bank=0).put(0xA000, bytes.fromhex('0102'))
+    s.put(0x8000, bytes.fromhex('f3c5d5e5')).put(0x8040, bytes.fromhex('e1d1c1fb')).put(0x9000, bytes.fromhex('3a1234c9ffee0102'))
+    s.put(0xC100, bytes.fromhex('aabbccdd'), bank=0).put(0xA000, bytes.fromhex('01020304'))
     return s
 
 
@@ -379,8 +488,8 @@ def selfcheck():
     expect('an exemption without a reason', run(files=plant, ex=ex_nowhy), 'no written justification')
     expect('a stale exemption', run(ex=ex_ok), 'stale exemption')
     expect('a new engine without a table', run(gf=[]), 'engine old_game has no docs/sites')
-    expect('an engine exemption passes', run(gf=[], ex={'literals': [], 'engines': [{'engine': 'old_game', 'why': 'a hand-made tape loader, no snapshot'}]}), None)
-    expect('a stale engine exemption', run(ex={'literals': [], 'engines': [{'engine': 'syn_game', 'why': 'this one has a table now'}]}), 'stale engine exemption')
+    expect('an engine exemption passes', run(gf=[], ex={'literals': [], 'engines': [{'engine': 'old_game', 'files': ['nexclash/old_game.py'], 'why': 'a hand-made tape loader, no snapshot'}]}), None)
+    expect('a stale engine exemption', run(ex={'literals': [], 'engines': [{'engine': 'syn_game', 'files': ['nexclash/syn_game.py'], 'why': 'this one has a table now'}]}), 'stale engine exemption')
     expect('a grandfathered game with a table', run(gf=['old_game', 'syn_game']), 'has a sites table now')
     expect('a grandfather entry that is no engine', run(gf=['old_game', 'ghost']), 'is not an engine')
     with tempfile.TemporaryDirectory() as tmp:
@@ -463,6 +572,87 @@ def selfcheck():
                 _snapshot = real
         finally:
             pass
+    # ---- 1: weak tables and machine types
+    def clone(**kw):
+        d = json.loads(json.dumps(SYN_TABLE))
+        d.update(kw)
+        return d
+    zero = clone()
+    for s in zero['sites']:
+        if 'bytes' in s:
+            s['mask'] = '00' * (len(s['bytes']) // 2)
+    zt = ST.Table(zero)
+    expect('all-zero masks in problems()', zt.problems(ST.vocabulary(), ST.vocabulary_kinds()), 'compared bytes')
+    if zt.accepts(_good_snap()) or zt.accepts(_Snap()):
+        bad.append('sites: a table with all-zero masks accepted a snapshot')
+    expect('a short site', ST.Table(clone(sites=[{'name': 'local.a', 'addr': 0x8000, 'bytes': 'f3c5', 'bank': None}] + SYN_TABLE['sites'])).problems(
+        ST.vocabulary(), ST.vocabulary_kinds()), 'only 2 compared bytes')
+    nom = ST.Table(clone(machine=None))
+    expect('a table without machine', nom.problems(ST.vocabulary(), ST.vocabulary_kinds()), 'machine None')
+    if nom.accepts(_good_snap()):
+        bad.append('sites: a table without machine accepted a snapshot')
+
+    class _NoMachine:
+        memory = _good_snap().memory
+        banks = _good_snap().banks
+    if ST.Table(SYN_TABLE).accepts(_NoMachine()):
+        bad.append('sites: a snapshot without machine was accepted')
+    # ---- 2: kinds, banks
+    voc, kin = ST.vocabulary(), ST.vocabulary_kinds()
+    expect('a wrong kind for a standard name', ST.Table(clone(sites=[{'name': 'figure.size', 'kind': 'code', 'addr': 0x8000, 'bytes': 'f3c5d5e5'}])).problems(voc, kin), 'the vocabulary allows')
+    expect('bank given as text', ST.Table(clone(sites=[{'name': 'local.b', 'addr': 0xC000, 'bank': 'x', 'bytes': 'f3c5d5e5'}])).problems(voc, kin), 'bank')
+    expect('a 128K site at 0xC000 without a bank', ST.Table(clone(sites=[{'name': 'local.b', 'addr': 0xC000, 'bytes': 'f3c5d5e5'}])).problems(voc, kin), 'needs its bank')
+    expect('a bank on a 48K table', ST.Table(clone(machine='48K')).problems(voc, kin), 'a 48K table has no banks')
+    # ---- 3: the shrink-only list when the base cannot be read
+    import contextlib
+    import io
+    with tempfile.TemporaryDirectory() as tmp:
+        _tree(tmp)
+        expect('an unreadable base fails under CI', rules_report(tmp, base=None, ci=True)[0], 'could not be compared')
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            got = rules_report(tmp, base=None, ci=False)[0]
+        expect('an unreadable base only warns locally', got, None)
+        if 'WARNING' not in err.getvalue():
+            bad.append('sites: no loud warning for an unreadable base')
+    # ---- 4: exemptions
+    def why(text, **kw):
+        e = {'file': 'nexclash/syn_game.py', 'literal': '0x8123', 'why': text}
+        e.update(kw)
+        return {'literals': [e], 'engines': []}
+    plant = {'nexclash/syn_game.py': SYN_ENGINE + '\nX = 0x8123\n'}
+    for what, ex, sub in (('a match-everything pattern', why('a reason of real words', pattern='.*', literal=None), 'too broad'),
+                          ('a .+ pattern', why('a reason of real words', pattern='.+', literal=None), 'too broad'),
+                          ('a one-character pattern', why('a reason of real words', pattern='X', literal=None), 'fewer than 3'),
+                          ('a filler reason', why('xxxxxxxxxxxx'), 'no written justification'),
+                          ('a two-word reason', why('because needed'), 'no written justification'),
+                          ('an engine exemption without files', {'literals': [], 'engines': [{'engine': 'old_game', 'why': 'a hand-made tape loader'}]}, 'list what is exempt')):
+        expect(what, run(files=plant, ex=ex, gf=[] if 'engine' in what else None), sub)
+    wide = SYN_ENGINE + '\nA = 0x8123\nB = 0x8124\nC = 0x8125\n'
+    expect('a pattern that matches every literal of the file', run(files={'nexclash/syn_game.py': wide},
+           ex={'literals': [{'file': 'nexclash/syn_game.py', 'pattern': r'= 0x81', 'why': 'all of them are sizes'}], 'engines': []}), 'matches every literal')
+    # ---- 5: the whole set of the game's files, more literal forms
+    expect('another module of the game', run(files={'nexclash/syn_game_art.py': 'Q = 0xA123\n'}), 'syn_game_art.py:1')
+    expect('another asm file of the game', run(files={'asm/syn_game_extra.asm': '        ld hl,0xA123\n'}), 'syn_game_extra.asm:1')
+    for form in ('0b1010000100100011', '%1010000100100011', '1010000100100011b', '120443q', '$A123', '0A123h'):
+        expect('asm literal form %s' % form, run(files={'asm/syn_game_hooks.asm': SYN_ASM + '        ld hl,%s\n' % form}), 'literal 0xA123')
+    with tempfile.TemporaryDirectory() as tmp:
+        _tree(tmp, files={'nexclash/syn_helper.py': 'Z = 0xA123\n'})
+        os.makedirs(os.path.join(tmp, 'docs', 'records'))
+        json.dump({'modules': ['syn_game', 'syn_helper'], 'own_modules': ['syn_game'], 'data': []}, open(os.path.join(tmp, 'docs', 'records', 'syn.json'), 'w'))
+        expect('a module named in the record', rules_problems(tmp, base={'old_game'}), 'syn_helper.py:1')
+    # ---- 6: the not-address tag
+    tagged = SYN_ENGINE + '\nFILL = 0x5555  # not-address: pattern fill byte pair\n'
+    got, marks = None, []
+    with tempfile.TemporaryDirectory() as tmp:
+        _tree(tmp, files={'nexclash/syn_game.py': tagged, 'asm/syn_game_hooks.asm': SYN_ASM + '        ld bc,6144 ; not-address: size of the screen bitmap\n'})
+        got, marks = rules_report(tmp, base={'old_game'})
+    expect('tagged sizes pass', got, None)
+    if len(marks) != 2:
+        bad.append('sites: the not-address tags were not counted: %s' % marks)
+    expect('a tag without a reason fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address:\n'}), 'without a reason')
+    expect('a one-word tag fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address: size\n'}), 'without a reason')
+    expect('an untagged size fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555\n'}), 'literal 0x5555')
     return bad
 
 

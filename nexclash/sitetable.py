@@ -26,6 +26,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, 'docs', 'sites')
 RESERVED = ('vocabulary', 'exemptions', 'grandfathered')       # files in docs/sites that are not game tables
 KINDS = ('code', 'data', 'field', 'value')
+MIN_SITE_BYTES = 4              # unmasked expected bytes a code / data site must hold
+MIN_TABLE_BYTES = 16            # and the whole table
 NAME_RE = re.compile(r'^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$')
 
 
@@ -37,6 +39,12 @@ def vocabulary(directory=DIR):
     """-> {standard name: one-line meaning}"""
     with open(os.path.join(directory, 'vocabulary.json'), encoding='utf-8') as f:
         return json.load(f)['names']
+
+
+def vocabulary_kinds(directory=DIR):
+    """-> {standard name: allowed kinds}; a name without an entry may be code or data."""
+    with open(os.path.join(directory, 'vocabulary.json'), encoding='utf-8') as f:
+        return json.load(f).get('kinds', {})
 
 
 def asm_name(name):
@@ -76,24 +84,43 @@ class Table:
         return bytes.fromhex(s['bytes']) if s.get('bytes') else b''
 
     # ---- footprint
+    def effective(self, name):
+        """Number of expected bytes of the site that are really compared (mask byte not 00)."""
+        s = self._s(name)
+        exp = self.expected(name)
+        if not exp:
+            return 0
+        mask = bytes.fromhex(s['mask']) if s.get('mask') else b'\xff' * len(exp)
+        return sum(1 for m in mask[:len(exp)] if m)
+
+    def effective_total(self):
+        return sum(self.effective(n) for n in self.sites)
+
     def check(self, snap):
-        """-> mismatches [(name, expected hex, found hex)]; a wrong machine type reports ('machine', ...)."""
+        """-> mismatches [(name, expected, found)]; a table without machine, a snapshot without machine or of another
+        type, a table too weak to identify anything: reported as 'machine' / 'table'."""
         out = []
-        if self.machine and getattr(snap, 'machine', None) not in (None, self.machine):
-            out.append(('machine', self.machine, str(snap.machine)))
+        sm = getattr(snap, 'machine', None)
+        if self.machine not in ('48K', '128K'):
+            out.append(('machine', 'table declares none', str(sm)))
+        elif sm != self.machine:
+            out.append(('machine', self.machine, str(sm)))
+        if self.effective_total() < MIN_TABLE_BYTES:
+            out.append(('table', '>=%d compared bytes' % MIN_TABLE_BYTES, str(self.effective_total())))
         for name, s in self.sites.items():
             exp = self.expected(name)
             if not exp:
                 continue
             mask = bytes.fromhex(s['mask']) if s.get('mask') else b'\xff' * len(exp)
             got = read(snap, self.site(name), len(exp), self.bank(name))
-            if got is None or any((g ^ e) & m for g, e, m in zip(got, exp, mask)) or len(got) < len(exp):
+            if got is None or len(got) < len(exp) or any((g ^ e) & m for g, e, m in zip(got, exp, mask)):
                 out.append((name, exp.hex(), '' if got is None else bytes(got).hex()))
         return out
 
     def accepts(self, snap):
-        """A detector's alternative to the single signature: every expected byte of every site matches."""
-        return not self.check(snap) and any(self.expected(n) for n in self.sites)
+        """A detector's alternative to the single signature: machine type right and every expected byte of every
+        site matches. A table with too few compared bytes accepts nothing."""
+        return not self.check(snap)
 
     # ---- names for the assembler
     def equates(self):
@@ -113,11 +140,12 @@ class Table:
         return ''.join('%s EQU 0x%X\n' % (k, v) for k, v in sorted(self.equates().items()))
 
     # ---- table problems
-    def problems(self, vocab=None):
+    def problems(self, vocab=None, kinds_of=None):
         vocab = vocabulary(self.directory) if vocab is None else vocab
+        kinds_of = vocabulary_kinds(self.directory) if kinds_of is None else kinds_of
         bad, seen = [], set()
-        if self.machine not in (None, '48K', '128K'):
-            bad.append('machine %r is not 48K or 128K' % self.machine)
+        if self.machine not in ('48K', '128K'):
+            bad.append('machine %r is not 48K or 128K (required)' % self.machine)
         for s in self.data.get('sites', []):
             n = s.get('name', '')
             if n in seen:
@@ -131,13 +159,28 @@ class Table:
             if kind not in KINDS:
                 bad.append('%s: kind %r' % (n, kind))
                 continue
+            if n in vocab and kind not in kinds_of.get(n, ['code', 'data']):
+                bad.append('%s: kind %s, the vocabulary allows %s' % (n, kind, '/'.join(kinds_of.get(n, ['code', 'data']))))
             key = {'field': 'offset', 'value': 'value'}.get(kind, 'addr')
+            v = None
             try:
                 v = _int(s[key])
                 if kind in ('code', 'data') and not 0 <= v <= 0xFFFF:
                     bad.append('%s: addr out of range' % n)
             except (KeyError, ValueError, TypeError):
                 bad.append('%s: %s missing or not a number' % (n, key))
+            bank = None
+            if s.get('bank') is not None:
+                try:
+                    bank = int(s['bank'])
+                    if not 0 <= bank <= 7:
+                        bad.append('%s: bank %r is not 0-7' % (n, s['bank']))
+                except (ValueError, TypeError):
+                    bad.append('%s: bank %r is not a number' % (n, s['bank']))
+            if self.machine == '48K' and s.get('bank') is not None:
+                bad.append('%s: a 48K table has no banks' % n)
+            if self.machine == '128K' and kind in ('code', 'data') and bank is None and isinstance(v, int) and v >= 0xC000:
+                bad.append('%s: a 128K site at 0xC000+ needs its bank' % n)
             if kind in ('code', 'data'):
                 try:
                     b = bytes.fromhex(s.get('bytes', ''))
@@ -145,14 +188,19 @@ class Table:
                     b = b''
                 if not b:
                     bad.append('%s: bytes missing (hex of what the unpatched game holds there)' % n)
-                if s.get('mask') is not None:
-                    try:
-                        if len(bytes.fromhex(s['mask'])) != len(b):
-                            bad.append('%s: mask and bytes differ in length' % n)
-                    except ValueError:
-                        bad.append('%s: mask is not hex' % n)
-            if s.get('bank') is not None and not 0 <= int(s['bank']) <= 7:
-                bad.append('%s: bank %r' % (n, s['bank']))
+                try:
+                    mask = bytes.fromhex(s['mask']) if s.get('mask') is not None else b'\xff' * len(b)
+                except ValueError:
+                    mask = None
+                    bad.append('%s: mask is not hex' % n)
+                if mask is not None and b:
+                    if len(mask) != len(b):
+                        bad.append('%s: mask and bytes differ in length' % n)
+                    elif sum(1 for m in mask if m) < MIN_SITE_BYTES:
+                        bad.append('%s: only %d compared bytes (mask), at least %d needed to identify a site' % (
+                            n, sum(1 for m in mask if m), MIN_SITE_BYTES))
+        if self.effective_total() < MIN_TABLE_BYTES:
+            bad.append('the table compares %d bytes in all, at least %d needed' % (self.effective_total(), MIN_TABLE_BYTES))
         return bad
 
 
