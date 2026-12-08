@@ -187,6 +187,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Dan Dare: Pilot of the Future (dan_dare): `dan_dare.nex` b37c4eb023570560cf85e4fbf3d9e55e, `dan_dare_sprites.nex` 36a63ad24db313e34ba1b65833ae609a, `dan_dare_sprites_loading.nex` 16bb82fb8d095e9006323b63f6fabfce; verified 2026-12-03
 - Uridium (uridium): `uridium.nex` 1727abb8be312d04f73b874f4a01630d, `uridium_sprites.nex` 30d1a0428a5b5a60cbe6f19054ce95e7; verified 2026-12-03
 - Fred (fred): `fred.nex` 0e313f674f8081b901f0d5c1b08895b6, `fred_sprites.nex` 3c811c56039ee09fefe74d10fa4d9f04; verified 2026-12-06 (player unconfirmed)
+- Light Force (lightforce): `lightforce.nex` 4d8a1afa11efdc4e7a03aa8475f7e7cd, `lightforce_sprites.nex` 353b79a714f4b9d50651451dd2d629c4, `lightforce_stock.nex` 859d5631ed1dc2d22a4752a0ff06cbdc, `lightforce_sprites_es.nex` 60f517d1751dd8160ce951963a3c8bcd, `lightforce_stock_es.nex` a86d5c555fc2b8e010344dd73db34539; verified 2026-12-09
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

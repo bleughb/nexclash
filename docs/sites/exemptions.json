@@ -1,5 +1,7 @@
 {
  "about": "Written exemptions (docs/SITES.md). literals: file + literal or pattern + why. engines: an engine allowed without a table + why. A missing reason or a stale entry fails the check.",
  "literals": [],
- "engines": []
+ "engines": [
+  {"engine": "lightforce", "files": ["nexclash/lightforce.py", "asm/lightforce_hooks.asm"], "why": "written on 2026-12-07 under the address-literal convention, one day before the sites rule and its grandfather list were made; treated as the engines of that list are"}
+ ]
 }
