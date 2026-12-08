@@ -28,6 +28,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import jetpac_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -58,17 +59,6 @@ SPAL[(8, 1)], SPAL[(8, 2)] = SPECCY[11], SPECCY[15]
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
-
-
-def load_profile():
-    return enginekit.load_profile('jetpac')
-
-
-def is_jetpac(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

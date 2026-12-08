@@ -22,6 +22,7 @@ import os
 from pathlib import Path
 
 from . import enginekit, hooklib
+from .detectors import elite_std_load_profile as load_profile, elite_std_version_of as version_of
 
 PUBLISHER = 'Firebird, 1985'
 CMP = [i for i in hooklib.CMP_R if i != 14]     # not I: 0x39 in the build where the fix applies (elite_std_verify)
@@ -85,49 +86,6 @@ VERSIONS['jcv_hack'] = dict(VERSIONS['jcv'], title='Elite (Joystick tape) + Russ
                             ttl=None, sd=None)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_CACHE = {}
-
-
-def load_profile():
-    return enginekit.load_profile('elite_std')
-
-
-def _sigs():
-    if 'sig' not in _CACHE:
-        _CACHE['sig'] = {v: {int(a, 16): bytes.fromhex(b) for a, b in s.items()}
-                         for v, s in load_profile()['versions'].items()}
-    return _CACHE['sig']
-
-
-def _peek_of(snap):
-    if hasattr(snap, 'is128'):
-        if snap.is128:
-            return None
-        ram = snap.banks[5] + snap.banks[2] + snap.banks[0]
-        return lambda a: ram[a - 0x4000]
-    if getattr(snap, 'machine', '48K') != '48K':
-        return None
-    return lambda a: snap.memory[a]
-
-
-def version_of(snap):
-    """'a' / 'jcv' / 'e128' for a start state of that version (48K, the profile's per-version signature), else None.
-    Signatures hold at the start state only (a's 0xD09E init is later overwritten by commander data)."""
-    try:
-        peek = _peek_of(snap)
-        if peek is None:
-            return None
-        for v, sig in _sigs().items():
-            if all(bytes(peek(a + i) for i in range(len(b))) == b for a, b in sig.items()):
-                return v
-    except (KeyError, TypeError, IndexError, AttributeError):
-        pass
-    return None
-
-
-def is_elite_std(snap):
-    """A start state of one of the three standard 48K versions (version_of)."""
-    return version_of(snap) is not None
 
 
 class EliteStdPatch:

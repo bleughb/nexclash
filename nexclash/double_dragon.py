@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import enginekit, nxc, tapeset, z80tonex
 from .hooklib import CMP_R as CMP
+from .detectors import double_dragon_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 TAPE = '11bdbca5dedd65688699b1a646ccd36c'
@@ -27,16 +28,6 @@ OPERANDS = (
     'row_return',
 )
 CONFIG = OPERANDS + ('lives_site', 'credit_site', 'timer_site')
-
-
-def load_profile():
-    return enginekit.load_profile('double_dragon')
-
-
-def is_double_dragon(snap):
-    sig = load_profile()['signature']
-    addr, code = int(sig['addr']), bytes.fromhex(sig['bytes'])
-    return snap.machine.startswith('128K') and bytes(snap.memory[addr : addr + len(code)]) == code
 
 
 def _unique(data, pattern):

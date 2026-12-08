@@ -6,6 +6,7 @@ each pass's plots; figures' ink goes on a double-buffered Layer 2 in plot order.
 from collections import Counter, defaultdict
 from pathlib import Path
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_comando_quatro as is_comando_quatro
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/comando_quatro.json'
@@ -19,7 +20,6 @@ SITES = {0xB602: (0xCD, 0xB663, 'h_plot', 'plot'), 0xB657: (0xCD, 0xEB0A, 'h_cop
 CLS = 0xB153
 # The game reads Kempston at port 0xDF (a real interface decodes A5 only); the Next answers at 0x1F. One operand.
 KEMPSTON_SITE = (0xB253, b'\xdf', b'\x1f')
-SIGNATURE = {0xB602: 'CD63B6', 0xB657: 'CD0AEB', 0xB65E: 'C430B8', 0xC554: 'CD49B5', 0xB153: '210058'}
 ATTRS, N_ATTRS, PIXELS = 0xFCF0, 392, 0xF0B0
 ROW0, COL0 = 40, 2
 # The cells the copy writes: (row in the window, first column, columns).
@@ -37,15 +37,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('comando_quatro')
-
-
-def is_comando_quatro(snap):
-    banks = getattr(snap, 'banks', None)
-    mem = bytes(16384) + banks[5] + banks[2] + banks[0] if banks is not None else bytes(snap.memory)
-    try:
-        return all(mem[a:a + len(v) // 2] == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (TypeError, IndexError):
-        return False
 
 
 def _bank(a):

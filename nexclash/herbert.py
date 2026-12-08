@@ -4,6 +4,7 @@ from pathlib import Path
 from . import enginekit
 from .build import rom48,altrom_image
 from .z80tonex import Z80Snapshot
+from .detectors import herbert_load_profile as load_profile
 ROOT=Path(__file__).resolve().parents[1]
 SITES={0x8ca3:'or',0x93ba:'m16',0x9336:'hero',0x931c:'a32',0x9330:'b32',0x96bc:'reset',0xa298:'room',0x943c:'clear',0x97c0:'copy',0x97d7:'copytest',0x9261:'paint',0x92dd:'unpaint'}
 SITES.update({0xc136:'effect',0x9c7e:'attrs',0x9c88:'bgclean',0x9c23:'bgdisplay',0xa324:'bgobject',0x9cb7:'bgfinish',0x9c5e:'bgdisplayfinish'})
@@ -84,7 +85,6 @@ class HerbertPatch:
    d[off:off+len(new)]=new;snap.banks[b]=bytes(d)
 
 
-
 # --- the engine contract (docs/ENGINE_CONTRACT.md): nexclash.py auto builds the published nxc 1.5 ------------------
 # The differential proof (replay, negatives, clock/R matrix) is the pilot's and not ported (games/herbert.md): verify
 # reports that as a failure, so a run with recordings never passes. The unit tests and negative controls below cover
@@ -93,15 +93,6 @@ LOAD_SCREEN = 'herbert_loading.scr'     # the tape's 6,912-byte screen, beside t
 LOAD_MD5 = '9cf7ce8c786899f9aff11745d6c4a3fe'
 ENHANCED_FLAG = (13, 56)                # bank, offset: the one byte that selects the Enhanced painting at start-up
 CMP = list(range(0, 24)) + [26, 27]     # every register, R included (the pilot's replay compares R), not T / MEMPTR
-
-
-def load_profile():
-    return enginekit.load_profile('herbert')
-
-
-def is_herbert(snap):
-    """The Mikro-Gen 48K release: the OR plotter at 8CA3 (the profile's signature)."""
-    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 def build(snapshot, out, work, screen=None, enhanced=False):

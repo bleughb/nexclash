@@ -8,6 +8,7 @@ from . import coloursheet as cs, enginekit, recolour as rc
 from . import hooklib, nextboot, rzx, simpool, z80n, z80tonex as zt
 from . import auf_wiedersehen_monty as monty
 from .build import rom48
+from .detectors import moley_christmas_load_profile as load_profile
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/moley_christmas.json'
 CMP = hooklib.CMP_R
@@ -24,14 +25,6 @@ ROM_ORG = 0x386e
 
 def _profile_path():
     return PROFILE
-
-
-def load_profile():
-    return enginekit.load_profile('moley_christmas')
-
-
-def is_moley_christmas(snap):
-    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 class Patch:

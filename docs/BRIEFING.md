@@ -343,7 +343,7 @@ Toolkit structure
 17. Generic builder = TID engine only. Next: an XOR template (generalise dizzy1.py: 1-bit shadow screen
    + Layer 2), then non-Codemasters engines; virtual read is in dedicated builders only (the generic
    tool refuses and hands over).
-18. Engine registry: auto dispatches through nexclash/engines.py; identify / patch do not yet, and
+18. Engine registry: auto dispatches via engines.py/detectors.py; identify / patch do not yet, and
    `identify` says unknown for every dedicated engine (add signatures.json / identify entries). Any
    edit to buildcore.py (records ALWAYS) makes every game due; nexclash.py, devcli.py do not.
 19. Dependency smell: nextboot.py imports dizzy6._rw_simulator, so every game depends on dizzy6.py and

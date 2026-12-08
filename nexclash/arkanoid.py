@@ -15,6 +15,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import arkanoid_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -74,17 +75,6 @@ WIPE = 0x96AF               # first write of the play area clear: figures not er
 NSPR = 18
 SPR_BAT, SPR_BTL, SPR_CAP, SPR_ALN, SPR_LAS, SPR_BAL = 0, 3, 6, 7, 13, 15   # as asm/arkanoid_hooks.asm
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all but R, T, MEMPTR
-
-
-def load_profile():
-    return enginekit.load_profile('arkanoid')
-
-
-def is_arkanoid(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 class ArkanoidPatch:

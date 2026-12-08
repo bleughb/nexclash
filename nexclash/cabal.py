@@ -5,6 +5,7 @@ from pathlib import Path
 from . import enginekit, hooklib, z80tonex
 from .enginekit import loading_nex
 from .pixel_ownership import EMPTY_ROW, OwnerPlane
+from .detectors import cabal_load_profile as load_profile
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/cabal.json"
 ENHANCED_PROFILE = PROFILE.with_name("cabal_enhanced.json")
@@ -221,17 +222,6 @@ def rom_page(hooks):
     page = bytearray(z80tonex.rom48()[0x2000:])
     page[org - 0x2000:end - 0x2000] = bytes.fromhex(hooks["rom"])
     return bytes(page)
-
-
-def load_profile():
-    return enginekit.load_profile('cabal')
-
-
-def is_cabal(snap):
-    signature = load_profile()["signature"]
-    addr = signature["addr"]
-    expected = bytes.fromhex(signature["bytes"])
-    return snap.machine == "128K" and bytes(snap.ram(0)[addr-0x4000:addr-0x4000+len(expected)]) == expected
 
 
 def player_rows(bank, pose):

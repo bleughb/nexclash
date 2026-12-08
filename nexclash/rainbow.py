@@ -16,6 +16,7 @@ once per 8-line band from inside the blit, so the piece counter is reset at rend
 import collections
 import json
 import os
+from .detectors import rainbow__profile_path as _profile_path, rainbow_load_profile as load_profile
 
 PAGE_S = 26                 # Next RAM page (bank 13 lower half): hook bodies, state, tables
 from .nextmodel import FILLC, FILLM, LINE_T, NextState, PAGE_F, PAGE_T, _BankMem, _machine, _run, _swapnib, mem64   # the shared pool
@@ -198,20 +199,6 @@ def plotter_stream_lengths(peek):
 
 COLOURS = {'white': 0xFF, 'black': 0x00, 'blue': 0x03, 'transparent': None}
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'rainbow_islands.json'),
-              os.path.join(_HERE, 'rainbow_islands.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('rainbow_islands.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
 
 def colour(v):
     """'white' | 'black' | 'blue' | 'transparent' | '#RRGGBB' -> RRRGGGBB byte (None = transparent)."""
@@ -374,13 +361,6 @@ def obj_fill(fpage, code):
         return None
     m = fpage[FILLM + 8 * (code - 15):FILLM + 8 * (code - 15) + 8]
     return (list(m), fpage[FILLC + code]) if any(m) else None
-
-
-def identify_rb(mem):
-    """mem: 64K view with bank 0 at C000. True if the Rainbow Islands list walker is present."""
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
 
 
 class RainbowPatch:
@@ -569,8 +549,6 @@ def boot_check(nex, z80, patch=None, tail=None):
 # ---------------------------------------------------------------------------------------------
 
 CMP = list(range(0, 13)) + [14] + list(range(18, 25)) + [26, 27, 28]   # all but R, T, MEMPTR, AF'
-
-
 
 
 def staged(ns, first):
@@ -862,8 +840,6 @@ def piece_plan(patch, ix, s_before, fmax=NSPR_MAX):
     return 'sprites', pi['nspr']
 
 
-
-
 def swapnib_selftest():
     """Run ED 23 for every A through the simulator hook: A swapped, F kept, PC += 2, T += 8."""
     from skoolkit.simulator import Simulator
@@ -896,10 +872,6 @@ def setup_zeroes_patterns(patch):
         return 'setup did not return'
     nz = sum(1 for b in ns.pat if b)
     return 'pattern RAM not zeroed (%d bytes)' % nz if nz else None
-
-
-
-
 
 
 class AYModel:
@@ -1659,7 +1631,6 @@ def verify(patch, rzx_path, progress=None, stop=None):
 # ---------------------------------------------------------------------------------------------
 # Unit tests for paths the recordings do not reach (edge columns, >= MAXP pieces, class colours)
 # ---------------------------------------------------------------------------------------------
-
 
 
 def _pair(patch, bm, regs, n_before, scratch=None, pat=None, pages=None, stops=(59513, 59547), oregs=None,
@@ -2687,11 +2658,6 @@ def obj_unit_tests(patch, rstates, cstates, rom, c, rzx_path):
 # ---------------------------------------------------------------------------------------------
 # nexclash auto entry point for this engine
 # ---------------------------------------------------------------------------------------------
-
-
-
-def is_rainbow(snap):
-    return snap.machine != '48K' and identify_rb(mem64(snap))
 
 
 def auto(a, z80, name, out, say):

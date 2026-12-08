@@ -17,6 +17,7 @@ import json
 import os
 
 from . import green_beret_art as art
+from .detectors import green_beret__HERE as _HERE, green_beret_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -58,27 +59,7 @@ CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all but R, 
 GAME_SP = 41276
 COLOUR_BANKS = tuple(range(14, 26))
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret_colours.json')
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_green_beret(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def class_table(a=1, b=2):

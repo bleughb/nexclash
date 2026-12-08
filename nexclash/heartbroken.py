@@ -1,6 +1,7 @@
 """Heartbroken's owner-plane adapter. Producers use the 48K bitmap's byte ordering."""
 from . import enginekit
 from .pixel_ownership import EMPTY_ROW, OwnerPlane
+from .detectors import is_heartbroken as is_heartbroken
 
 BITMAP = 0x4000
 BACKUP = 0x9500
@@ -225,15 +226,6 @@ def build(snapshot, output, patch):
     errors = nextboot.automap_check(str(path))
     if errors:
         raise ValueError(f"Heartbroken diagnostic automap check failed: {errors}")
-
-
-def is_heartbroken(snap):
-    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
-        return False
-    signature = bytes.fromhex('21005be5af47772310fcd1')
-    if hasattr(snap, 'memory'):
-        return bytes(snap.memory[0xe700:0xe700+len(signature)]) == signature
-    return snap.banks[0][0x2700:0x2700+len(signature)] == signature
 
 
 class Original:

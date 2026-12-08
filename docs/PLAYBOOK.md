@@ -107,9 +107,9 @@ game never touches (step 3 proves this: `scan`); override with `--tail ADDR`.
 ## 2. Identify the engine (fast path) or the patch plan
 `python nexclash.py identify GAME.z80` covers the TID and Dizzy 1 engines (docs/profiles/
 signatures.json); the dedicated engines are recognised by their own checks in `auto`
-(is_<engine>, profile `signature`; the table is nexclash/engines.py), so `identify` says unknown
-for them (BRIEFING C2 #18). Search the snapshot for their byte signatures. A new engine adds one
-line to nexclash/engines.py.
+(is_<engine> in detectors.py, profile `signature`; table: engines.py), so `identify` says unknown
+for them (BRIEFING C2 #18). Search the snapshot for their byte signatures. A new engine adds a
+table line + is_<engine>.
 A known engine matches: align and locate by pattern (games/tid_engine.md "Locating sites"); verify every site's original bytes.
 
 Unknown engine: survey.md Findings name the model, the copier's source, the pacing and

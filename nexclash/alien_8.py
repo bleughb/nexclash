@@ -19,6 +19,7 @@ from .build import rom48
 from .machine import Machine
 from . import z80tonex as Z
 from .hooklib import CMP_R as CMP     # the pilot's replay compared every register, R included
+from .detectors import alien_8_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 COLOURS = ROOT / 'docs/profiles/alien_8_colours.json'
@@ -41,20 +42,6 @@ SITES = {0xD02A: ('dd7e1a', 's_plot', 0xCD), 0xCE7B: ('010018', 's_clear', 0xCD)
          0xB761: ('cd05af', 's_gameover', 0xCD)}
 BACKUP = 0x3900     # self-erasing start-up tail: its backup and an exact register restore in unused ROM space
 ENTRY = 0x3940
-
-
-def load_profile():
-    return enginekit.load_profile('alien_8')
-
-
-def is_alien_8(snap):
-    """48K snapshot with Alien 8's actor-update entry at the profile's signature address."""
-    ram = bytes(snap.ram(-1))
-    if len(ram) != 49152:
-        return False
-    s = load_profile()['signature']
-    want = bytes.fromhex(s['hex'])
-    return ram[s['addr'] - 16384:s['addr'] - 16384 + len(want)] == want
 
 
 def original_graphics(mem):

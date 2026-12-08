@@ -7,6 +7,7 @@ kept by the graphic's own address; the set's value FF (use the attribute) is tra
 from collections import Counter, defaultdict
 from pathlib import Path
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_booty as is_booty
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/booty.json'
@@ -14,7 +15,6 @@ PAL_NAME = 'spec256-palette.pal'     # Spec256-Games' palette, beside the .256 (
 PAL_MD5 = 'b095dc99a047bab844b87b06657b0a7a'
 SOURCE_MD5 = '0b2cb0c5a033e853d62c3a5e492f8bc0'
 CMP = tuple(hooklib.CMP_R)
-SIGNATURE = {0xE9D9: '01D0070B78B120FBC9', 0xE6F9: '1B0608', 0xA834: '1B0608'}
 # (original, symbol, kind, where original and hook meet again)
 SITES = {0xA834: ('1B0608', 'h_a', 'cell', 0xA837), 0xE6F9: ('1B0608', 'h_e', 'cell', 0xE6FC), 0xCE41: ('CDBED4', 'h_hid', 'hidden', 0xD4BE),
          0xE522: ('2A845C', 'h_f1', 'fill', 0xE525), 0xE564: ('2A845C', 'h_f2', 'fill', 0xE567),
@@ -43,14 +43,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('booty')
-
-
-def is_booty(snap):
-    try:
-        mem = snap.memory if hasattr(snap, 'memory') else (bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[0])
-        return all(bytes(mem[a:a + len(bytes.fromhex(v))]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (AttributeError, KeyError, TypeError, IndexError):
-        return False
 
 
 class ColourSet:

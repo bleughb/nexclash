@@ -11,6 +11,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import three_weeks_load_profile as load_profile
 
 RECORD = 'three_weeks'
 ROM_ORG = 0x386E
@@ -128,22 +129,6 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'three_weeks_colours.json')
 NOTE = ('Three Weeks in Paradise figure colours: key = address of a graphics byte (8 pixels) -> [the byte (check), '
         'kind 1, 8 nibbles (0 = default colour) (, transparent mask)]')
-
-
-def load_profile():
-    return enginekit.load_profile('three_weeks')
-
-
-def is_three_weeks(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine == '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    a = int(sg['addr'], 16)
-    return bytes(snap.memory[a + k] for k in range(len(sig))) == sig
 
 
 def save_colours(ent, path=COLOURS):

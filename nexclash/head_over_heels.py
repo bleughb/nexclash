@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 from . import enginekit, z80tonex as Z, hooklib
+from .detectors import head_over_heels_ENTRIES as ENTRIES
 
 SOURCE_MD5 = '757bbabf443a643cbe376ebfb11baa79'
 CMP = hooklib.CMP_R
@@ -15,15 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load_profile():
     return enginekit.load_profile('head_over_heels')
-
-
-def is_head_over_heels(snap):
-    from .simrun import addr_view
-    if getattr(snap, 'machine', '') not in ('128K', '+2', '+2A', '+3'):
-        return False
-    mem = addr_view(snap)
-    return all(bytes(mem[pc:pc + len(bytes.fromhex(old))]) == bytes.fromhex(old)
-               for pc, old, _ in EnhancedPatch.entries)
 
 
 class OriginalPatch:
@@ -75,19 +67,7 @@ class EnhancedPatch(OriginalPatch):
     blocks = {'columns': 0x2800, 'masked': 0x2A00, 'expanded': 0x2C00,
               'shared': 0x2C80, 'plot': 0x2D00, 'loops': 0x2F00,
               'irq': 0x3000, 'normal': 0x3200, 'generic': 0x3400}
-    entries = (
-        (0xA19A, '3A57A0', 'h_plot'), (0x7376, 'F5C5E5', 'normal_irq'),
-        (0x9EF6, '3D87D9', 'h_shift'), (0x9F36, 'F13C08', 'h_shift_done'),
-        (0xAECD, 'E5D5EB', 'h_mirror_three'), (0xAF09, 'E5D5EB', 'h_mirror_four'),
-        (0x9ECE, 'D516B9', 'h_mirror_two'), (0xA339, '0E060602', 'h_xor'),
-        (0xA277, '1E0073', 'h_clear'), (0x81EE, 'EDB0E1', 'h_copy_forward'),
-        (0x76DB, 'EDB8C9', 'h_copy_backward'), (0x9D6D, '3E04EDA0', 'h_edge'),
-        (0x820D, '0EFC1813', 'h_crop'), (0x9DF8, 'D947EB', 'h_clear_column_one'),
-        (0x9E07, 'D947EB', 'h_clear_column_two'), (0x9EAE, '477E12', 'h_stored_column_one'),
-        (0x9EBC, '477E12', 'h_stored_column_two'), (0x9E57, '26006F', 'h_tiled_column_two'),
-        (0x9E91, '26006F', 'h_tiled_column_one'), (0x9562, '7C2100B8', 'h_ui'),
-        (0xA0B6, 'ED5354A0', 'h_render_begin'), (0x93E8, '2A52A0', 'h_display_copy'),
-        (0xA59A, 'E5FDE1', 'h_player'))
+    entries = ENTRIES
 
     def __init__(self, assets):
         super().__init__()

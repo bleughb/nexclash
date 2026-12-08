@@ -31,6 +31,7 @@ from . import winter_sports_speed_skating as speed_skating
 from . import winter_sports_biathlon as biathlon
 from . import winter_sports_common as common
 from . import z80tonex
+from .detectors import winter_sports_load_profile as load_profile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
@@ -51,17 +52,6 @@ MENU_KEYS = ['1', '4', '5', '6', '7', '8']     # the main menu's key for each ev
 PLUGINS = [dh, ice_hockey, speed_skating, bobsled, biathlon]                                 # event plugins (winter_sports_common.py): one module per converted event, by INDEX
 BANK_PLAN = {0: (28, 29, 30), 1: (31, 32, 33), 2: (34, 35, 36), 3: (37, 38, 39), 4: (40, 41, 42), 5: (43, 44, 45)}   # 16K banks an event's plugin may use
 DISABLE = 0x6D10                               # the loader hook's `CALL DISABLE` routine (every plugin's display-off code), up to 0x6EFF
-
-
-def load_profile():
-    return enginekit.load_profile('winter_sports')
-
-
-def is_winter_sports(snap):
-    if snap.machine != '48K':
-        return False
-    return all(bytes(snap.memory[s['addr']:s['addr'] + len(s['bytes']) // 2]).hex() == s['bytes']
-               for s in load_profile()['signature'])
 
 
 def tape_sets():

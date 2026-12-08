@@ -21,6 +21,7 @@ import os
 from .nextmodel import NextState, _machine, _run, mem64, _BankMem
 
 from .rainbow import boot_check as _rb_boot_check
+from .detectors import wally_load_profile as load_profile
 
 PAGE_S = 26
 ALT_PAGE = 24
@@ -40,20 +41,6 @@ SITE_SYM = {45286: 'e_a', 43168: 'e_b', 43069: 'e_c', 61329: 'e_p', 47637: 'e_cm
 INTERIORS = (45288, 45289, 43171, 43172, 43173, 61332, 61333, 47638, 47639)
 # Next default ULA colours (RRRGGGBB): ink 0-7 normal, then bright
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-
-_HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'everyones_a_wally.json'),
-              os.path.join(_HERE, 'everyones_a_wally.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('everyones_a_wally.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
 
 
 def pal_offset(attr):
@@ -85,19 +72,6 @@ class Config:
             pal[16 * k + 1] = SPECCY[k]
             pal[16 * k + 2] = self.outline
         return bytes(pal)
-
-
-def identify_wally(mem):
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def is_wally(snap):
-    try:
-        return snap.machine != '48K' and identify_wally(mem64(snap))
-    except FileNotFoundError:
-        return False
 
 
 class WallyPatch:

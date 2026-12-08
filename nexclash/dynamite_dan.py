@@ -17,6 +17,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import dynamite_dan_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -48,17 +49,6 @@ ENHANCED_COLOURS = COLOURS.replace('_colours', '_enhanced_colours')
 
 def _profile_path():
     return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    return enginekit.load_profile('dynamite_dan')
-
-
-def is_dynamite_dan(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def derive_start(z80, out):
@@ -1049,7 +1039,6 @@ def sheets(z80, out_dir, prefix=RECORD, colours=None, say=print, enhanced=None):
     n2 = cs.write(comps, pre + '_REFERENCE_ALL_SPRITES.png', pre + '_REFERENCE_ALL_SPRITES_layout.json',
                   rgb, colours=cmap, paint_clear=True, identity=ident, all_swatches=True, width=384 if enhanced else 160)
     say('Sheets    : painting %d figures, reference %d' % (n1, n2))
-
 
 
 # ---------------------------------------------------------------------------------------------

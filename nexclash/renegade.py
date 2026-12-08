@@ -22,10 +22,9 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import renegade_PLOT as PLOT, renegade_PLOT_M as PLOT_M
 
-ENTRY = 40576                    # USR target of the loader
 LOADER_PC = 7997                 # ROM PAUSE in the loader snapshot
-PLOT, PLOT_M = 55276, 55722
 PLOT_RET = {55721: PLOT, 56220: PLOT_M}
 COMMIT = 62565                   # buffer -> screen copy (game frame end)
 RESTORE = 56332                  # restore the buffer from the undo stack (right after the copy)
@@ -44,13 +43,6 @@ RGB16 = None
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'target_renegade_colours.json')
-SIG = (PLOT, bytes.fromhex('e5d52b2b7a962387577b96235fe5'))
-
-
-def is_renegade(snap):
-    a, sig = SIG
-    return snap.machine != '48K' and bytes(snap.memory[a:a + len(sig)]) == sig and \
-        bytes(snap.memory[ENTRY:ENTRY + 4]) == bytes.fromhex('f311085b')
 
 
 def cidx(c, bright):

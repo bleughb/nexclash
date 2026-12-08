@@ -3,7 +3,7 @@ default (ruff_and_reddy.Patch) is not touched by this module. See asm/ruff_and_r
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
-from . import ruff_and_reddy as A, hooklib, simpool, z80tonex as zt
+from . import ruff_and_reddy as A, detectors as DET, hooklib, simpool, z80tonex as zt
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/ruff_and_reddy_enh.json'
@@ -217,7 +217,7 @@ class Patch:
         self.top_page = max(self.pages)
 
     def apply(self, snap):
-        if not A.is_ruff_and_reddy(snap):
+        if not DET.is_ruff_and_reddy(snap):
             raise ValueError('Not the supported Ruff and Reddy 128K release (MD5 %s)' % A.SOURCE_MD5)
         banks = {i: bytearray(b) for i, b in snap.banks.items()}
         for a, old, new in self.sites:

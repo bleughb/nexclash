@@ -36,12 +36,8 @@ from . import dizzy_sheets as DSH
 from . import sprites as S
 from . import tid_layer2 as TL
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
+from .detectors import magicland128_PROFILE as PROFILE
 
-PROFILE = {'engine': 'tid', 'plotter': 39744, 'eraser': 40059, 'eraser_spsave': 40115, 'eraser_cont': 40064,
-           'plotter_writes': [39865, 39876, 39887, 40003, 40014, 40025, 40039], 'eraser_writes': [40087, 40091, 40096, 40100],
-           'plot_site': 40445, 'plot_site_kind': 'JP', 'frame_table': 24644, 'frame_base': 24722, 'wipe': 37091,
-           'box': 37690, 'isr_hide_call': 65380, 'pixel_test': 41268, 'wipe_ix': 23748, 'wipe_cont': 37095,
-           'box_var': 39741, 'box_cont': 37693, 'sound_tick': 37810, 'undo_buffer': 23552, 'ok': True}
 TAIL = 0xA2BD               # Dean's decision (record stack_low_water 41661): dead stack below SP 0xA2F9
 MUSIC_FLAG = 0x728E         # LD A,(0x728E) / AND A / CALL NZ,0x9CC9 at 0xFF4F: 1 in the 128K release
 DECISIONS = {'engine': 'magicland128', 'base': "Dean's generic TID build (build.py TidPatch altrom: template, sites, patterns)",
@@ -55,23 +51,6 @@ HEAD_LEN, TAILW_LEN = 27, 11
 def load_profile():
     """Dean's profile addresses (identify() on the 48K game; the 128K release's banks 5 / 2 / 0 are the same code)."""
     return dict(PROFILE)
-
-
-def _flat(banks):
-    return bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
-
-
-def is_magicland128(snap):
-    if snap.machine != '128K':
-        return False
-    b = snap.memory.banks
-    if any(x is None for x in (b[0], b[2], b[5])):
-        return False
-    ram = _flat(b)
-    syms = B.T['slot1']['syms']
-    if bytes(ram[0xFF4F - 0x4000:0xFF56 - 0x4000]) != bytes.fromhex('3a8e72a7c4c99c'):
-        return False
-    return all(ram[a - 0x4000:a - 0x4000 + len(old)] == old for a, old, new in B.tid_sites(PROFILE, syms))
 
 
 def head(t_plot):

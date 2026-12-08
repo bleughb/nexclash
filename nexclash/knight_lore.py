@@ -15,22 +15,10 @@ import json, sys
 from pathlib import Path
 from . import enginekit
 from .build import rom48
+from .detectors import knight_lore_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 from .hooklib import CMP_R as CMP     # the pilot's replay compared every register, R included
-
-def load_profile():
-    return enginekit.load_profile('knight_lore')
-
-
-def is_knight_lore(snap):
-    """48K snapshot with Knight Lore's actor-update entry at the profile's signature address."""
-    ram=bytes(snap.ram(-1))
-    if len(ram)!=49152:
-        return False
-    s=load_profile()['signature']
-    want=bytes.fromhex(s['hex'])
-    return ram[s['addr']-16384:s['addr']-16384+len(want)]==want
 
 
 class KnightLorePatch:

@@ -20,15 +20,12 @@ import hashlib
 import os
 from . import enginekit, z80tonex as zt
 from . import hooklib, simpool
+from .detectors import ice_palace_RESET as RESET, ice_palace_SITES as SITES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/ice_palace.json'
 SOURCE_MD5 = '1c1af4775bc0114f7b94edb7de2d4070'
 LOADING = 'beyond_the_ice_palace.scr'   # the tape's loading screen, beside the snapshot (record input)
-SITES = {0x7407: (0xBEE6, 'player'), 0x7457: (0xBEE6, 'player'), 0x7C9A: (0xBEE6, 'enemy'),
-         0x8ECE: (0xBD9F, 'projectile'), 0x6B36: (0x6C03, 'copy_play'),
-         0x79CF: (0x6C03, 'copy_death'), 0x94D9: (0x6C03, 'copy_other')}
-RESET = (0x91E4, bytes.fromhex('06181800'))         # LD B,24 / JR $+2 -> JP reset / NOP
 COPIES = (0x6B36, 0x79CF, 0x94D9)
 PLOTS = (0x7407, 0x7457, 0x7C9A, 0x8ECE)
 # Bytes inside a patched instruction: the original must never jump there. 0x91E6 (the JR) follows the
@@ -43,23 +40,6 @@ DECISIONS = {'figures': 'player, enemies, projectiles: sprites in their original
 
 def load_profile():
     return enginekit.load_profile('ice_palace')
-
-
-def _peek(snap):
-    banks = getattr(getattr(snap, 'memory', None), 'banks', None) or getattr(snap, 'banks', None)
-    return lambda a: banks[{1: 5, 2: 2, 3: 0}[a >> 14]][a & 0x3FFF]
-
-
-def is_ice_palace(snap):
-    """The Elite 128K release: 128K machine and every patch site holding its original bytes."""
-    if getattr(snap, 'machine', '48K') == '48K':
-        return False
-    try:
-        peek = _peek(snap)
-        sites = [(a, b'\xcd' + zt.w16(body)) for a, (body, _) in SITES.items()] + [RESET]
-        return all(bytes(peek(a + k) for k in range(len(o))) == o for a, o in sites)
-    except (TypeError, IndexError, KeyError):
-        return False
 
 
 @lru_cache(maxsize=2)

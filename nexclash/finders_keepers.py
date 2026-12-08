@@ -13,6 +13,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import finders_keepers_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -21,7 +22,6 @@ IDX, NFRAME, NEWX, NEWY, PLOC = 41340, 41328, 41329, 41330, 41331
 TABLE, GFX, NFIG = 43632, 43696, 5
 PLOT, PLOT_END, PAINTER = 0x9A05, 0x9CD9, 0x9CD9
 LOOP = 0x7058                   # main loop head: every figure's plot of the pass is done
-RECORD = 'finders_keepers'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 SITES = {   # addr: (original, opcode, hook symbol, resume, kind, length)
@@ -32,17 +32,6 @@ SITES = {   # addr: (original, opcode, hook symbol, resume, kind, length)
 INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[5]))
 SEQUELS = {0x7A27: 0x7A26, 0x88F8: 0x88F7}      # the original's next instruction after a short displaced one: not a jump in
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
-
-
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
-def is_finders_keepers(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def own_ink(colour, mask):

@@ -7,8 +7,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import json
 from . import hooklib, simpool, z80tonex as zt
+from .detectors import phantis_P1 as P1, phantis_ROOT as ROOT, phantis_part_of as part_of
 
-ROOT = Path(__file__).resolve().parents[1]
 CMP = tuple(hooklib.CMP_R)
 DECISIONS = {'figures': 'original bitmap on the ULA; figure ink in its own colour on Layer 2, in plot order',
              'scenery': 'keeps its own attributes', 'pace': 'original; hlib_pace K window on the plot', 'outline': 'none',
@@ -17,59 +17,12 @@ PUBLISHER = 'Dinamic, 1988'
 NEG_STOP = 3000
 
 
-class Part:
-    def __init__(self, n, md5, plot, plot_old, copy, copy_old, mid, mid_old, stop, live_table, table, table_rows, work_attr, clean_attr, cls, signature, gvars, bitmap, xoff=3, wide=26, stride=30, stars=0xD07B, shiftbuf=0xE9DE):
-        self.xoff, self.wide, self.stride, self.stars, self.shiftbuf = xoff, wide, stride, stars, shiftbuf
-        self.n, self.md5, self.plot, self.plot_old = n, md5, plot, plot_old
-        self.copy, self.copy_old, self.mid, self.mid_old, self.stop, self.live_table = copy, copy_old, mid, mid_old, stop, live_table
-        self.table, self.table_rows, self.work_attr, self.clean_attr = table, table_rows, work_attr, clean_attr
-        self.cls, self.signature, self.g, self.bitmap = cls, signature, gvars, bitmap
-        self.profile = ROOT / ('docs/profiles/phantis%d.json' % n)
-
-
-P1 = Part(1, 'c39caed696ba547f693546b707c9cee8', 0xC6DF, '1103C9', 0xC92D, '31B8B5', 0xC976, 'ED7B14C9', 0xC97A, 0x5B00, 0xE9FC, 15, 0xFE00, 0xEE2E,
-          (0xC602, 0xC612, 0xC6CE), {0xC6DF: '1103C9', 0xC976: 'ED7B14C9', 0xC6CE: '210040', 0xE9FC: 'F0EF'},
-          dict(ptr=0xC903, rows=0xC905, cols=0xC906, x=0xC907, y=0xC908, skip=0xC84B, ink=0xC910, mask=0xC911, count=0xC90F, cells=0xE563), 0xEFF0)
-P2 = Part(2, '55c89bb16ffde2f58a43ed3be7b95bcf', 0xC759, '1184C9', 0xC995, 'DD21A4B5', None, None, None, None, None, 0, 0xFE00, 0xEF3C,
-          (0xC74B, 0xFBF5, 0xBA6F), {0xC759: '1184C9', 0xC995: 'DD21A4B5', 0xC74B: '210040', 0xFBF5: '210040', 0xBA6F: '210040'},
-          dict(ptr=0xC984, rows=0xC986, cols=0xC987, x=0xC988, y=0xC989, skip=0xC8C5, ink=0xC991, mask=0xC992, count=0xC990, cells=None), 0xF0E0, xoff=2, wide=28, stride=28, stars=None)
-PARTS = {1: P1, 2: P2}
-
-
 def load_profile(part=P1):
     return json.loads(part.profile.read_text())
 
 
 def _profile_path():
     return P1.profile
-
-
-def part_of(snap):
-    banks = getattr(snap, 'banks', None)
-    for p in PARTS.values():
-        try:
-            if banks is None:
-                if getattr(snap, 'machine', '48K') != '48K':
-                    continue
-                ok = all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in p.signature.items())
-            else:
-                if getattr(snap, 'is128', False):
-                    continue
-                ok = all(_peek(banks, a, len(v) // 2) == bytes.fromhex(v) for a, v in p.signature.items())
-        except (KeyError, TypeError, IndexError):
-            continue
-        if ok:
-            return p
-    return None
-
-
-def is_phantis(snap):
-    return part_of(snap) is not None
-
-
-def _peek(banks, a, n):
-    b = {0x4000: 5, 0x8000: 2, 0xC000: 0}[a & 0xC000]
-    return bytes(banks[b][a & 0x3FFF:(a & 0x3FFF) + n])
 
 
 class Patch:

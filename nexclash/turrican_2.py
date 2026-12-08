@@ -7,6 +7,7 @@ import struct
 from pathlib import Path
 
 from . import enginekit, tapeset
+from .detectors import turrican_2_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 TZX = 'fa0fc0af32703563f3038e9698d89bae'
@@ -364,16 +365,6 @@ KINDS = {'m16': 0, 'm16_left': 0, 'm16_right': 0, 'n24': 1, 'n24_wide': 2, 'm24'
 PLAYER_SITE = '3A ?? ?? FE FF CA ?? ?? 3E 20 08 E1 01 ?? 00'   # the player plotter's mirror test (graphic in DE)
 HIDE_SITES = ('wipe_in', 'wipe_out')
 NEW_GAME = '3E 02 32 00 40'         # the main block's new game and continue: LD A,2 (the first level's flag); LD (4000),A
-
-
-def load_profile():
-    return enginekit.load_profile('turrican_2')
-
-
-def is_turrican_2(snap):
-    sig = load_profile()['signature']
-    addr, code = int(sig['addr'], 16), bytes.fromhex(sig['bytes'])
-    return snap.machine.startswith('128K') and bytes(snap.memory[addr:addr + len(code)]) == code
 
 
 def make_start(tzx, out):

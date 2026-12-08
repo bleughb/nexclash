@@ -17,6 +17,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import match_day_2_load_profile as load_profile
 
 RECORD = 'match_day_2'
 ROM_ORG = 0x3A08                # after the IM 2 vector bytes 0x39FF-0x3A00 (I = 0x39, kept FF FF)
@@ -49,22 +50,6 @@ P_KF0 = 0x0811
 ULA_RGB = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
 CMP = list(range(0, 24)) + [26, 27]             # hooklib.CMP_R: every register with R (15); not T, MEMPTR
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('match_day_2')
-
-
-def is_match_day_2(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K' or not sg.get('bytes'):
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    a = int(sg['addr'])
-    return bytes(snap.memory[a:a + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------

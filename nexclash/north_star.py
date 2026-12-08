@@ -7,22 +7,12 @@ from tempfile import TemporaryDirectory
 
 from . import enginekit, z80tonex
 from .hooklib import CMP_R
+from .detectors import north_star_SITES as SITES, north_star_load_profile as load_profile
 
 CMP = CMP_R
 
 PROFILE = Path(__file__).resolve().parent.parent / "docs/profiles/north_star.json"
 ROM = 0x386E
-# Address, whole displaced sequence, branch kind, destination.
-SITES = (
-    (0xFB23, "26006c545c", 0xC3, "g_pad"),
-    (0xFB2A, "16402680", 0xC3, "g_begin"),
-    (0xFC4D, "e1d1c1", 0xC3, "g_finish"),
-    (0xA642, "01ff20", 0xC3, "g_pose"),
-    (0xC589, "cd31c4", 0xCD, "g_name"),
-    (0xC06C, "218f40", 0xC3, "g_wipe"),
-    (0xC080, "c3c0bb", 0xC3, "g_wipe_end"),
-    (0xC32C, "cd2fc4", 0xCD, "g_final"),
-)
 
 
 # The fast paths fold whole native loops and the return from a ROM delay.
@@ -35,10 +25,6 @@ NATIVE_BLOCKS = (
     (0xC42F, 0xC43F, "095f53773b25bbd4ef78cfd6744b93193b366f64784d822be8ded05610e579c3"),
     (0xFC5B, 0xFCF1, "b2f4ccfc98bc450a41aa55b9af69b715c33252b5ea5bb6aa24dd1f5f6a5b529e"),
 )
-
-
-def load_profile():
-    return enginekit.load_profile('north_star')
 
 
 def word(value):
@@ -130,20 +116,6 @@ def build(source, output):
     path = Path(output)
     path.write_bytes(z80tonex.automap_off(path.read_bytes()))
     return result
-
-
-def is_north_star(snap):
-    if snap.machine != "48K":
-        return False
-    signature = load_profile()["signature"]
-    addr = signature["addr"]
-    code = bytes.fromhex(signature["bytes"])
-    if bytes(snap.memory[addr : addr + len(code)]) != code:
-        return False
-    # Two independent native paths distinguish this from other LDI copiers.
-    return all(
-        bytes(snap.memory[pc : pc + len(bytes.fromhex(old))]) == bytes.fromhex(old) for pc, old, _, _ in SITES
-    )
 
 
 TRAINERS = (

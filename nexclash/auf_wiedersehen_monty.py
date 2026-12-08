@@ -16,6 +16,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import auf_wiedersehen_monty_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -53,27 +54,6 @@ CALL_SITES = {FIG_CALL, 42878}                 # CALL hook: the original CALL's 
 HOOKS = {a: s for a, s in SITES.items() if s[2] is not None}
 INTERIORS = (41524, 41525, 34895, 34896, 42879, 42880)
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
-
-
-def load_profile():
-    return enginekit.load_profile('auf_wiedersehen_monty')
-
-
-def is_auf_wiedersehen_monty(snap):
-    """The 128K release at its figure loop: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory)."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    sig, a = bytes.fromhex(sg['bytes']), sg['addr']
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return bytes(snap.memory[a:a + len(sig)]) == sig
-    if not getattr(snap, 'is128', False):
-        return False
-    return bytes(banks[2][a - 0x8000:a - 0x8000 + len(sig)]) == sig
 
 
 class AufWiedersehenMontyPatch:

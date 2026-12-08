@@ -11,6 +11,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import nodes_of_yesod_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE, ALT_BANK = 24, 12
@@ -55,21 +56,6 @@ COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'nodes_of_yesod_colours.
 # 59d95f3a, Backdrops 6a2597ef, Enhanced + Backdrops b9928a6e).
 LOAD_SCREEN = 'nodes_of_yesod_loading.scr'
 LOAD_MD5 = '3afc516842c5c51bc082ac7eb1847221'
-
-
-def load_profile():
-    return enginekit.load_profile('nodes_of_yesod')
-
-
-def is_nodes_of_yesod(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '128K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):

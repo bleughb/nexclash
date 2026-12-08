@@ -6,58 +6,26 @@ from tempfile import TemporaryDirectory
 
 from . import enginekit, hysteria_atlas, hysteria_pace, hysteria_paint, nextboot, z80tonex
 from .hooklib import CMP_R as CMP  # noqa: F401 - exported engine contract
+from .detectors import (
+    hysteria_GAME_OVER_TESTS as GAME_OVER_TESTS,
+    hysteria_GATES as GATES,
+    hysteria_GATE_DIGESTS as GATE_DIGESTS,
+    hysteria_MESSAGE_HASH as MESSAGE_HASH,
+    hysteria_SCRATCH as SCRATCH,
+    hysteria_SITES as SITES,
+    hysteria_load_profile as load_profile)
 
 PROFILE = Path(__file__).resolve().parents[1] / "docs/profiles/hysteria.json"
-GATES = 0x6208
-SCRATCH = 0xB900
-# The native transition script supplies the text coordinates, width and terminator.
-MESSAGE_HASH = "630bc18809ecd3d79dbd5c5c83f9b5a351a09912e93bc4acb6858c7be50edbaf"
-GATE_DIGESTS = {
-    "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
-    "fed6bfd65ee5da66fc0e409ea35bb6aa8096684702c5f059a84c2775f1fb683f",
-}
-# The terminal handover relies on these two native tests and their call order.
-GAME_OVER_TESTS = {
-    0x8EC6: bytes.fromhex("cd31a6cd559d"),
-    0x9D5E: bytes.fromhex("3ac78ab7c2588f"),
-    0x8F58: bytes.fromhex("3a029e3d32029e2030cd2aab"),
-}
 SCREEN_SHA256 = "62519cbff834478d3a87c963b3d5156b7a4fd3f0cd51c7ce9bf8da921e1b4ded"
 TRAINERS = (("Infinite Energy", 44588, 201, 200), ("Move after contact", 38412, 0, 3))
 LATE_SITES = {
     "ground", "sky", "middle", "low_band", "print8", "print1", "reset",
     "regular", "raw", "giant", "bolt", "effect",
 }
-SITES = (
-    (0xA0F9, "ed73baaa", "regular"),
-    (0x9995, "ed73baaa", "giant"),
-    (0xA184, "ed73baaa", "effect"),
-    (0xA232, "ed73baaa", "raw"),
-    (0xA3E3, "21ba88", "ground"),
-    (0xA794, "ed7bbaaa", "sky"),
-    (0xA2AB, "ed7bbaaa", "middle"),
-    (0xA47E, "ed7bbaaa", "low_band"),
-    (0xA7DD, "fdcb0e56", "bolt"),
-    (0xAB66, "cd86ab", "print8"),
-    (0xAB7B, "cd3fad", "print1"),
-    (0x8EC3, "cd8aa3", "begin"),
-    (0x8EEA, "cd9f91", "normal"),
-    (0x8F1D, "c3bf8e", "finish"),
-    (0x8ECF, "cd67a7", "resume_turbo"),
-    (0xA0D1, "cdf1ac", "opening_xy"),
-    (0x8CF1, "cd8e91", "boot_gate"),
-    (0x8CF7, "cd8e91", "leave_gate"),
-    (0x8ECC, "cdb0a2", "scroll"),
-    (0xAC34, "01ff17", "reset"),
-)
 
 
 def bitmap(x_byte, y):
     return (y & 192) * 32 + (y & 7) * 256 + (y & 56) * 4 + x_byte
-
-
-def load_profile(retail=False):
-    return enginekit.load_profile('hysteria_retail' if retail else 'hysteria')
 
 
 class HysteriaPatch:
@@ -348,26 +316,6 @@ def recolour(nex, cmap):
             raise ValueError("patch site %04x does not hold this build's hook" % addr)
     out, changed = splice(nex, patch.atlas_banks(peek))
     return out, {"banks changed": changed}
-
-
-def is_hysteria(snap):
-    if snap.machine not in ("48K", "128K"):
-        return False
-    if sha256(bytes(snap.memory[GATES:0x6300])).hexdigest() not in GATE_DIGESTS:
-        return False
-    if snap.machine == "128K" and any(snap.memory.banks[7][0x1B00:0x2000]):
-        return False
-    scratch_size = len(load_profile(retail=snap.machine == "48K")["hooks"]["scratch"]) // 2
-    if any(snap.memory[SCRATCH : SCRATCH + scratch_size]):
-        return False
-    if sha256(bytes(snap.memory[0x8E79:0x8E99])).hexdigest() != MESSAGE_HASH:
-        return False
-    if any(bytes(snap.memory[addr:addr + len(old)]) != old for addr, old in GAME_OVER_TESTS.items()):
-        return False
-    return all(
-        bytes(snap.memory[addr : addr + len(old) // 2]).hex() == old
-        for addr, old, _ in SITES
-    )
 
 
 def verify(nex, source, region):

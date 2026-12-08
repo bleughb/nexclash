@@ -14,6 +14,7 @@ import json
 import os
 import tempfile
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import bubbler__peek as _peek, is_bubbler as is_bubbler
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT/'docs/profiles/bubbler.json'
@@ -28,17 +29,6 @@ DECISIONS = {'figures': 'original ordered mask/ink pixels', 'scenery': 'original
 def load_profile():
     return enginekit.load_profile('bubbler')
 
-_peek = enginekit.peek
-
-def is_bubbler(snap):
-    if getattr(snap, 'machine', '48K') != '48K' or getattr(snap, 'is128', False):
-        return False
-    try:
-        peek = _peek(snap)
-        expected = bytes.fromhex('21005e01b4917e2f77230b78b120f7c3005e')
-        return bytes(peek(0xF000+i) for i in range(len(expected))) == expected
-    except (AttributeError, KeyError, TypeError, IndexError):
-        return False
 
 @lru_cache(maxsize=2)
 def entry_snapshot(source):

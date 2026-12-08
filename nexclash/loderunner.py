@@ -24,6 +24,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import loderunner_load_profile as load_profile
 
 GFX = 0x7800                               # 8x8 graphics table
 PLOT = 0x9712                              # figure XOR plotter
@@ -338,17 +339,6 @@ ATTR_GET = 0x858B                               # LD A,(HL) in 0x856C / 0x856E w
 ATTR_HARMLESS = {0x9668: 'guard: CP 71 selects a figure paint the build removes; A, F overwritten at '
                          '0x9671-0x9674'}
 SPECCY = PALETTE
-
-
-def load_profile():
-    return enginekit.load_profile('lode_runner')
-
-
-def is_loderunner(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 def map_entry(cmap, key, g):

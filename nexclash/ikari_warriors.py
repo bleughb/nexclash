@@ -40,7 +40,6 @@ SITES_ORIG = {            # address: (original bytes, opcode, symbol)
     0xF214: ('2126f2', 'c3', 'e_h3'),
     0xAB7C: ('fd2166', 'c3', 'e_h4'),
 }
-SIG = (0x6D0E, bytes.fromhex('ed73b0e46f2600'))
 # H page
 V_N, V_PREV, V_COL, V_STOLEN, ENT, LOG = 0x000, 0x001, 0x006, 0x008, 0x100, 0x300
 V_PACE = 0x040                  # HLIB_V_PACE; +10 = a window is open
@@ -55,14 +54,6 @@ COLS = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 
 # colour store: graphics byte -> 4 nibble bytes, three regions, 3 pages (24,576 bytes)
 REGIONS = [(0xB700, 0xC000, 0), (0xAD00, 0xB700, 9216), (0x9500, 0x9900, 19456)]
 STORE_SIZE = 24576
-
-
-def is_ikari_warriors(snap):
-    ram = snap.ram(-1)
-    if len(ram) != 0xC000:
-        return False
-    a, b = SIG
-    return bytes(ram[a - 0x4000:a - 0x4000 + len(b)]) == b
 
 
 def load_profile():
@@ -1301,7 +1292,6 @@ def set_patch(mode, neg=None, cols=None):
     if neg == 'store-off':
         q.hpage[V_COL] = 0
     return q
-
 
 
 def set_check(P, rzx, D, mode, stop=None, profiler=None):

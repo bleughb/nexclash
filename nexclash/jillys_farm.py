@@ -6,6 +6,7 @@ NextZXOS. No hook, no site, not one game byte changes. See games/jillys_farm.md.
 """
 from pathlib import Path
 from . import enginekit, z80tonex as zt
+from .detectors import is_jillys_farm as is_jillys
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/jillys_farm.json'
@@ -13,7 +14,6 @@ SOURCE_MD5 = '86a5e1dc43e4cfe45582e91eb7cd1cf3'
 REGBLOCK = 0x3C00
 REGS_LEN = 20
 PAGE = 25
-SIGNATURE = {0x8200: '31C0FEF33E80ED47ED5EFB', 0x8181: 'F5E5218FA134', 0x83A8: 'C34C83'}
 DECISIONS = {'figures': 'unchanged: monochrome play area', 'scenery': 'unchanged', 'pace': 'original: no hook', 'outline': 'none',
              'enhanced': "the Spec256 set's values on Layer 2, off by default (jillys_farm_enh)"}
 CMP = ()
@@ -25,14 +25,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('jillys_farm')
-
-
-def is_jillys(snap):
-    try:
-        mem = snap.memory if hasattr(snap, 'memory') else (bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[0])
-        return all(bytes(mem[a:a + len(bytes.fromhex(v))]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (AttributeError, KeyError, TypeError, IndexError):
-        return False
 
 
 class Patch:

@@ -6,16 +6,16 @@ goes on a double-buffered Layer 2 in bright white, its colour in the open. See a
 from collections import Counter, defaultdict
 from pathlib import Path
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import (
+    father_christmas_CALLS as CALLS,
+    father_christmas_CLS as CLS,
+    father_christmas_CLS_OLD as CLS_OLD,
+    father_christmas_CLS_TO as CLS_TO)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/father_christmas.json'
 SOURCE_MD5 = '71dd57b2ece2787dfff915bf3ba50d3f'
 CMP = tuple(hooklib.CMP_R)
-SANTA, ELF, DRAW, ROOM = 0x7EE7, 0x8FEE, 0x90AB, 0x7FB4
-CALLS = {0x893D: (SANTA, 'h_santa', 'santa'), 0x8F41: (ELF, 'h_elf', 'elf'), 0x8FE7: (ELF, 'h_elf', 'elf'),
-         0x895A: (DRAW, 'h_draw', 'draw'), 0x88D4: (ROOM, 'h_room', 'room'),
-         0x893A: (0x8E2E, 'h_rest_e', 'body'), 0x8951: (0x8E2E, 'h_rest_e', 'body'), 0x8954: (0x8E00, 'h_rest_s', 'body'), 0x8940: (0x8DD2, 'h_save_s', 'body')}
-CLS, CLS_OLD, CLS_TO = 0x83A5, bytes.fromhex('210058'), 0x83A8
 INK, CLEAR = 15, 255
 DECISIONS = {'figures': 'the original bitmap and attributes on the ULA, every byte; figure ink on Layer 2 in bright white, in plot order',
              'scenery': 'the original', 'pace': 'original; the update is locked by HALTs', 'outline': 'none',
@@ -28,14 +28,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('father_christmas')
-
-
-def is_father_christmas(snap):
-    try:
-        ram = bytes(16384) + bytes(snap.ram(-1))
-    except (AttributeError, TypeError):
-        return False
-    return len(ram) == 65536 and all(ram[a:a + 3] == b'\xcd' + zt.w16(t) for a, (t, _, _) in CALLS.items()) and ram[CLS:CLS + 3] == CLS_OLD
 
 
 class Patch:

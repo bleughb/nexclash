@@ -10,13 +10,13 @@ from pathlib import Path
 from collections import Counter
 import hashlib,json
 from . import enginekit, hooklib,simpool,z80tonex as zt
+from .detectors import martianoids_SITES as SITES, is_martianoids as is_martianoids
 
 ROOT=Path(__file__).resolve().parents[1]
 PROFILE=ROOT/'docs/profiles/martianoids.json'
 SOURCE_MD5='5df07fbd5dabdcb9a909b86cf690a4e8'
 TAPE_SHA256='bb1b10f3281755e4fa3376009c23fa4b87fb058f241b76d30eaa9efd0d59b528'
 CMP=tuple(hooklib.CMP_R)
-SITES={0x99EF:(0xBF22,'h_open'),0x99FE:(0xA739,'h_close')}
 ENHANCED_SITES={0x98D6:(0xB1A3,'h_hide'),0xB217:(0xB1C2,'h_hide_view14'),0xB212:(0xB1D6,'h_hide_view20')}
 DECISIONS={'figures':'original mask/XOR pixels and monochrome colours',
            'scenery':'original checker floor, geometry and HUD',
@@ -28,16 +28,6 @@ def _profile_path():
 def load_profile():
     return enginekit.load_profile('martianoids')
 
-_peek=enginekit.peek
-
-def is_martianoids(snap):
-    if getattr(snap,'machine','48K')!='48K' or getattr(snap,'is128',False):return False
-    try:
-        peek=_peek(snap)
-        checks={0x9601:bytes.fromhex('f3310060ed56'),0xB2BC:bytes.fromhex('dd7e00876f260001a360'),
-                **{a:b'\xcd'+zt.w16(body) for a,(body,_) in SITES.items()}}
-        return all(bytes(peek(a+k) for k in range(len(v)))==v for a,v in checks.items())
-    except (AttributeError,KeyError,TypeError,IndexError):return False
 
 class Patch:
     name='Martianoids: original presentation and original pace'

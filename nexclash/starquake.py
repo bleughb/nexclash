@@ -18,6 +18,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import starquake_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -45,17 +46,6 @@ CANVAS, ORGX, ORGY = 32, 4, 8
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'starquake_colours.json')
-
-
-def load_profile():
-    return enginekit.load_profile('starquake')
-
-
-def is_starquake(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def load_colours(path=None):
@@ -414,8 +404,6 @@ class _Ports:
     def write_port(self, registers, port, value, offset=0):
         if self.ns is not None:
             self.ns.out(port, value)
-
-
 
 
 def _machine(snap, patch=None, ns=None):

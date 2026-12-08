@@ -5,6 +5,7 @@ from pathlib import Path
 from . import enginekit, z80tonex
 from .hooklib import CMP_R
 from .simrun import addr_view
+from .detectors import road_runner_load_profile as load_profile
 
 CMP = CMP_R
 TAIL_ADDR = 0x5C00
@@ -36,17 +37,6 @@ SITES = (
     (0xD6CE, "010a06", "e_end_present"),
     (0xE8EF, "210058", "e_fade"),
 )
-
-
-def load_profile():
-    return enginekit.load_profile('road_runner')
-
-
-def is_road_runner(snap):
-    signature = load_profile()["signature"]
-    start = signature["addr"]
-    match = bytes.fromhex(signature["bytes"])
-    return snap.machine == "128K" and bytes(addr_view(snap)[start : start + len(match)]) == match
 
 
 def column_patterns(data, width, height):

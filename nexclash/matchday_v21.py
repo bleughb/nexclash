@@ -49,6 +49,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import matchday_v21_load_profile as load_profile
 
 PLOT, BUILD, BALL, BALL_ROWS = 0x8B45, 0x8DEC, 0x9FCF, 0xA044
 FIG_XOR = (0x8EF0, 0x9168)          # player XOR loops (screen writes)
@@ -454,7 +455,6 @@ def _main(argv=None):
         print('-> %s' % a.output)
 
 
-
 # =============================================================================================
 # The build (phase B): screen writes -> NOP, hooks in alt ROM image 1 (asm/matchday_hooks.asm)
 # =============================================================================================
@@ -487,16 +487,10 @@ SCREEN_NOPS = [0x8EF9, 0x8F02, 0x8F0B, 0x8F3F, 0x8F44, 0x8F49, 0x8F61, 0x8F66, 0
 NOP_ORIG = {a: (0x77 if 0x934E <= a < 0x938A else 0x12) for a in SCREEN_NOPS}
 
 
-REWORK = 'matchday_v21'                  # NEXCLASH_REWORK value that opts in
 PACE_FILE = os.path.join(_HERE, '..', 'docs', 'profiles', 'match_day_v21_pace.json')
 BDTAB_OFF, TAB_PG, FIXU = 0x1A40, 27, 12  # asm/matchday_v21_hooks.asm
 LASTBD, LASTPL, DEBT_A, V_WAITS, LASTCR_A = 0xDA10, 0xDA12, 0xDA08, 0xDA1C, 0xDA2A
 W_ON_A, W_OBJ_A = 0xDA1E, 0xDA1F
-
-
-def is_matchday_v21(snap):
-    """Match Day and the opt-in asked for: NEXCLASH_REWORK=matchday_v21."""
-    return os.environ.get('NEXCLASH_REWORK') == REWORK and is_matchday(snap)
 
 
 def draw_keys(get, de, b, ix):
@@ -523,17 +517,6 @@ def pace_tables():
     for i, t in enumerate(d['draw_adj']):
         tab[0x800 + 2 * i:0x802 + 2 * i] = (u(t) & 0xFFFF).to_bytes(2, 'little')
     return bd, bytes(tab)
-
-
-def load_profile():
-    return enginekit.load_profile('match_day_v21')
-
-
-def is_matchday(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
 
 
 def load_colours(path=None):

@@ -13,8 +13,8 @@ import json
 import os
 
 from . import enginekit
+from .detectors import dan_dare_RECORD as RECORD, dan_dare_load_profile as load_profile
 
-RECORD = 'dan_dare'
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # the alt ROM image's page (bank 12)
 STATE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, at slot 4 (0x8000) inside the hooks
@@ -62,17 +62,6 @@ SEQUELS = {0xAF38: (E_ERASE,), 0xAF3C: (E_ERASE, E_DRAW), 0xB54E: (0xB54C,), 0x9
 HIT_SITES = {0xAB1D: ('cd52ac', 0xCD, 'e_hit')}
 HIT_NEGATIVE = 'a wall-gun hit sounds at 28 MHz'
 INTERIORS = tuple(a + k for a, s in list(SITES.items()) + list(HIT_SITES.items()) for k in (1, 2))
-
-
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
-def is_dan_dare(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

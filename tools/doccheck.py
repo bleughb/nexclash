@@ -93,10 +93,10 @@ def _facts(path):
 
 @functools.lru_cache(maxsize=None)
 def _engines():
-    """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...)."""
+    """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...); the detectors are in detectors.py."""
     t = ast.parse(open(os.path.join(ROOT, 'nexclash', 'engines.py'), encoding='utf-8').read())
     table = next(n.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'ENGINES')
-    return tuple((e.elts[0].value, e.elts[1].value) for e in table.elts)
+    return tuple((e.elts[0].value, e.elts[1].attr) for e in table.elts)     # D.is_<engine>: nexclash/detectors.py
 
 
 @functools.lru_cache(maxsize=None)
@@ -129,7 +129,7 @@ def engine_contract():
     defs = module_names()                                # once: it parses every module (was once per engine, 90 s)
     for mod, det in _engines():
         names = defs.get(mod, set())
-        miss = [x for x in (det,) + CONTRACT if x not in names]
+        miss = [x for x in (det,) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
             out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md)'].append('nexclash/%s.py  %s' % (mod, ', '.join(miss)))
         if ('RECOLOUR' in names) != ('recolour' in names):

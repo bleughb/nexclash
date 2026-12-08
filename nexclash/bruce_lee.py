@@ -6,25 +6,15 @@ import os,tempfile,hashlib,json
 from pathlib import Path
 from collections import Counter
 from . import enginekit, z80tonex as zt,hooklib
+from .detectors import bruce_lee_SITES as SITES, is_bruce_lee as is_bruce_lee
 CMP=hooklib.CMP_R
 SOURCE_MD5='6e088cc665d1cdbcd32effa061ad6e8e'
 COLOUR_MD5='eba01279d6c7bf307a28b25782aa2083'
 LOADING_MD5='fd3cce1f2481373716de0fed62335674'
 ENTRY=0xE200
 TAIL_ADDR=0x5B00
-SITES={0xC7D2:(bytes.fromhex('dd211ccb'),'h_commit',0xC7D6),
-       0xCAC0:(bytes.fromhex('21ddfc'),'h_gameover',0xCAC3),
-       0xC1F8:(bytes.fromhex('214060'),'h_roomdraw',0xC216),
-       0xC2EC:(bytes.fromhex('dd7e0a'),'h_copy',None),
-       0xC2AC:(bytes.fromhex('af320bfe'),'h_full',0xC2B0),
-       0xC3CB:(bytes.fromhex('dde5e1'),'h_plot',0xC3CE),
-       0xC2B8:(bytes.fromhex('2aa8fe'),'h_tile',0xC2BB),
-       0xD636:(bytes.fromhex('e511005d'),'h_lantern',0xD63A),
-       0xC16E:(bytes.fromhex('f33a03fe'),'h_room',0xC172),
-       0xC4BD:(bytes.fromhex('3e07320b60'),'h_title',0xC4C2)}
 INTERIORS={a+i for a,(old,_,_) in SITES.items()for i in range(1,len(old))}
 DRAW_WRITES={0xC45A:b'\x02',0xC47F:b'\x02',0xC49E:b'\x02',0xC4B6:b'\x77'}
-IRQ_ENTRY=bytes.fromhex('f5c5d5')
 COPY_SHA256='2bbf8d2e4e3e1d7a2aab48ef56c631e1c0d958d255a306fb3cbd5a252ef0151c'
 ROOM_SHA256='377fc674da5f2b383e2c46e7690a66aa317a0975dd1c9a038a795aec8e5a66d6'
 TRAINERS={
@@ -96,11 +86,6 @@ def import_painting(folder,memory,raw,scenery,palette,palette_source):
 def load_profile():
     return enginekit.load_profile('bruce_lee')
 
-def is_bruce_lee(snap):
-    if getattr(snap,'is128',False)or getattr(snap,'machine','48K')!='48K':return False
-    peek=snap.read if hasattr(snap,'read')else lambda a:snap.memory[a]
-    return (bytes(peek(0xC003+i)for i in range(3))==IRQ_ENTRY and
-            all(bytes(peek(a+i)for i in range(len(old)))==old for a,(old,_,_)in SITES.items()))
 
 def entry_snapshot(source):
     """Run the original BASIC/USR prefix, stopping before the first E200 instruction."""
@@ -489,7 +474,6 @@ def verify(patch,rzx_path,stop=None,collect=0,progress=None):
     count['frames'],err=rzx.trace(str(rzx_path),set(SITES)|INTERIORS,visit,stop)
     if err:count['replay!']+=1;errors.append(err)
     return (count,errors,states)if collect else(count,errors)
-
 
 
 def verify_composition(patch,recording,stop=None):

@@ -12,17 +12,20 @@ import json
 import os
 
 from . import enginekit, hooklib
+from .detectors import (
+    olli_and_lissa_FIG as FIG,
+    olli_and_lissa_SIGNATURE as SIGNATURE,
+    olli_and_lissa_WIPE as WIPE,
+    olli_and_lissa_play_view as play_view)
 
 ROM_ORG = 0x2800
 ALT_PAGE, WORK, CPAGE = 24, 26, 28
 A_, F_, SP_, R_, PC_, T_, IFF_ = 0, 1, 12, 15, 24, 25, 26
 CMP = list(hooklib.CMP_R)
 T_LINE, LINES = 228, 311                # the 128K's frame
-FIG, WIPE = 0x89DA, 0x82EB
 SITES = {0x8C18: 'e_obj', 0x88B7: 'e_olli', 0x8946: 'e_caul', 0x8F51: 'e_big', 0x86B2: 'e_olli'}   # CALL 0x89DA
 KIND = {0x8C18: 0, 0x88B7: 1, 0x8946: 2, 0x8F51: 3, 0x86B2: 1}       # (0x86B2: Olli in another pose, at his place)
 WIPES = {0x82E0: 'e_room', 0x8F7E: 'e_wipe', 0x90A1: 'e_wipe', 0x90FA: 'e_wipe', 0xFB4B: 'e_wipe'}      # CALL 0x82EB
-SIGNATURE = (FIG, bytes.fromhex('d55e2356ed53a08b235e2356ed53a28b7857c60747d6b0380a'))
 NENT, E_SIZE, PER = 10, 24, 12          # figures at a time, bytes an entry, sprites a figure
 SIZES = [(r, n) for r in range(8, 57, 8) for n in range(1, 6)]
 FAST = 8.0
@@ -38,22 +41,6 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 def load_profile():
     return enginekit.load_profile('olli_and_lissa')
-
-
-def play_view(snap):
-    """64K of a SkoolKit 128K snapshot as the game sees it (ROM zeros)."""
-    from .simrun import addr_view
-    return bytes(addr_view(snap))
-
-
-def is_olli_and_lissa(snap):
-    if getattr(snap, 'machine', '48K') == '48K':
-        return False
-    try:
-        m = play_view(snap)
-        return m[SIGNATURE[0]:SIGNATURE[0] + len(SIGNATURE[1])] == SIGNATURE[1]
-    except Exception:
-        return False
 
 
 def load_colours(z80=None, path=None):

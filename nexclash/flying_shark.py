@@ -8,20 +8,19 @@ stream, so the game unpacks with the hooks in place.
 from collections import Counter, defaultdict
 from pathlib import Path
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import (
+    flying_shark_CALLS as CALLS,
+    flying_shark_IDLE as IDLE,
+    flying_shark_stream_map as stream_map)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/flying_shark.json'
 SOURCE_MD5 = 'c545645a8688f24428492937125fbfcd'
 CMP = tuple(hooklib.CMP_R)
-STREAM = 0x9E86                 # the loader's packed stream (word zero run, word literal run, ...)
-DEST = 0x5B00
 TAIL_ADDR = 0x7000              # a 16,005-byte zero run in the snapshot; the unpack writes over it
 TABLE = 0xA000                  # the threaded plot steps' routine table
 STEPS = {0x00: 0xAFC3, 0x02: 0xB121, 0x04: 0xB005, 0x06: 0xB12B, 0x08: 0xB072, 0x0A: 0xB13F, 0x0C: 0xB0B4, 0x0E: 0xB14A,
          0x10: 0xB3FE, 0x12: 0xB1BE, 0x14: 0xB452, 0x16: 0xB24A, 0x18: 0xB4AA, 0x1A: 0xB2DA, 0x1C: 0xB502, 0x1E: 0xB36A}
-BLIT, PLOT, IDLE = 0xC772, 0xAC8D, 0xA0B0
-CALLS = {0xA112: (BLIT, 'h_blit', 'blit'), 0x6A9A: (BLIT, 'h_blit', 'blit'), 0x64C4: (BLIT, 'h_blank', 'blank'),
-         0xA124: (PLOT, 'h_plot', 'plot'), 0x6A97: (PLOT, 'h_plot', 'plot')}
 IDLE_OLD = bytes.fromhex('F5E521')
 IDLE_BODY = 0xA0B5
 PLAY_X0, PLAY_X1 = 56, 199
@@ -39,38 +38,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('flying_shark')
-
-
-def stream_map(ram):
-    """{live address: stream address} of the literal bytes of the loader's stream; ram is 64K."""
-    out = {}
-    src, dst = STREAM, DEST
-    while True:
-        n = ram[src] | ram[src + 1] << 8
-        src += 2
-        dst += n
-        n = ram[src] | ram[src + 1] << 8
-        src += 2
-        if not n:
-            return out, dst, src
-        for i in range(n):
-            out[(dst + i) & 0xFFFF] = src + i
-        src += n
-        dst += n
-
-
-def is_flying_shark(snap):
-    try:
-        ram = bytes(16384) + bytes(snap.ram(-1))
-    except (AttributeError, TypeError):
-        return False
-    if len(ram) != 65536 or ram[0x9E3A:0x9E3E] != bytes.fromhex('F3210058'):
-        return False
-    try:
-        where = stream_map(ram)[0]
-        return all(ram[where[a + i]] == b for a, (t, _, _) in CALLS.items() for i, b in enumerate(b'\xcd' + zt.w16(t)))
-    except (KeyError, IndexError):
-        return False
 
 
 class Patch:

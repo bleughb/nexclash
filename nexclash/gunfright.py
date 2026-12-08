@@ -20,6 +20,7 @@ import collections
 from pathlib import Path
 from . import enginekit
 from .hooklib import CMP_R
+from .detectors import gunfright_load_profile as load_profile
 
 CMP = CMP_R
 RECORD = 'gunfright'
@@ -150,18 +151,6 @@ def sheets(cap, prefix, colours=None):
             if Path(png).exists()or Path(layout).exists():raise ValueError('refusing to overwrite an editable sheet: '+png)
             n=CS.write(selection,png,layout,SHEET_RGB,colourmap,width=256,unique=False,identity=ident);outputs.append((png,n))
     return outputs
-
-
-def load_profile():
-    return enginekit.load_profile('gunfright')
-
-
-def is_gunfright(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = load_profile()['signature']
-    a = sig['addr']; b = bytes.fromhex(sig['bytes'])
-    return bytes(snap.memory[a:a+len(b)]) == b
 
 
 def derive_start(z80, out, stop=0x5E00):
@@ -417,7 +406,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     c['frames']=n
     if error:fail('recording desync',error)
     return (c,examples,states) if collect else (c,examples)
-
 
 
 def negative_patches(patch):

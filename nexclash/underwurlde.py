@@ -13,6 +13,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import underwurlde_load_profile as load_profile
 
 ROM_ORG = 0x2000
 ALT_PAGE = 24                   # alt ROM copy source (bank 12)
@@ -57,19 +58,6 @@ def game_view(peek):
     if before_ldir(peek):
         return lambda a: peek(a + 1) if LDIR_LO <= a < LDIR_HI else peek(a)
     return peek
-
-
-def load_profile():
-    return enginekit.load_profile('underwurlde')
-
-
-def is_underwurlde(snap):
-    if len(snap.ram(-1)) != 49152:
-        return False
-    s = load_profile()['signature']
-    want = bytes.fromhex(s['bytes'])
-    ram = bytes(snap.ram(-1))
-    return any(ram[s['addr'] + d - 16384:s['addr'] + d - 16384 + len(want)] == want for d in (0, 1))
 
 
 def row_sites(peek):

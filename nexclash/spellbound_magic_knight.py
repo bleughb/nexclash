@@ -16,8 +16,6 @@ import os
 from . import enginekit
 
 RECORD = 'spellbound_magic_knight'
-SIG = (0xA63B, bytes.fromhex('cd9fa5'))
-SIG2 = (0x90BD, bytes.fromhex('fdcb41ce0832b1ac'))
 ROM_ORG = 0x386E
 ALT_PAGE, HPG, GP4, GP5, STORE, NSTORE = 24, 26, 4, 5, 28, 16
 KSLOT = 122
@@ -75,12 +73,6 @@ EXCL_B5 = [(0x0000, 0x1800), (0x5D05 - 0x4000, 0x5DC5 - 0x4000), (0x5DE5 - 0x400
            (0x63FD - 0x4000, 0x643D - 0x4000), (0x64FA - 0x4000, 0x655A - 0x4000)]
 ATTR = (0x1800, 0x1B00)           # bank 5 offsets: compared against what the NOPs would have painted
 EXCL_B7 = [(0x2000, 0x3800)]      # 0xE000-0xF7FF: the room's clean copy
-
-
-def is_spellbound_magic_knight(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
 def load_profile():
@@ -1179,7 +1171,6 @@ def build(z80, out, name, say=print, outline=False):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300]))
     say('Colours   : %s' % ('%d colour-map entries' % len(patch.colours) if patch.colours else "no colour map: the game's own colours"))
     return (not bad and not bad2), (plain, spr), patch
-
 
 
 # Negatives that must fail for their own reason: a control that breaks something else proves nothing about it.

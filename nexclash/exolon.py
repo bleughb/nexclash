@@ -2,19 +2,14 @@
 import json,hashlib,os,copy
 from pathlib import Path
 from . import enginekit, z80tonex as zt,hooklib,simpool
+from .detectors import exolon_SITES as SITES
 SOURCE_MD5='87515df87645c4179a9ef90663774c7f'
 COLOUR_MD5='7c7348250d324c2a4211236414e1dbd4'
 LOADING_MD5='e57f1a46fed24dfb566ff09f95e64a38'
 TRAINERS={'Infinite lives':{0x9d1d:0},'Infinite ammo':{0x836e:0},'Infinite grenades':{0x9250:0},'Mines harmless':{0x9cae:201},'Immunity':{0x9cb8:201}}
-SITES={0x9e85:(bytes.fromhex("3A989E"),"padding_in",0x9e88),0x9e8a:(bytes.fromhex("D0473E1090"),"padding_branch",0x9e8f),0x9e95:(bytes.fromhex("10FBC9"),"padding_next",0x9e98),0x9e92:(bytes.fromhex("CDFB92"),"dummy_effect",0x9e95),0x7ce7:(bytes.fromhex("E1D1C1"),"paint_exit",0x7cea),0xb04b:(bytes.fromhex("0E0021FF5A"),"clear_all",0xb050),0xb061:(bytes.fromhex("0E00210058"),"clear_play",0xb066),0x76da:(b'\xf5\xc5\xd5','large_in',0x76dd),0x795c:(b'\xf5\xc5\xd5','small_in',0x795f),0x92fb:(b'\xf5\xc5\xd5','effect_in',0x92fe),0x7897:(b'\xe1\xdd\xe1','large_exit',0x789a),0x7ab0:(b'\xe1\xdd\xe1','small_exit',0x7ab3),0x935d:(b'\xe1\xd1\xc1','effect_exit',0x9360)}
 def profile():
     return enginekit.load_profile('exolon')
 def load_profile():return profile()
-def is_exolon(snap):
- from .simrun import addr_view
- m=addr_view(snap)
- return getattr(snap,'machine','')=='128K' and all(bytes(m[a:a+len(old)])==old for a,(old,_,_)in SITES.items())
-SITES.update({0x8333:(bytes.fromhex('D1E1C1'),'bullet_exit',0x8336),0x906c:(bytes.fromhex('E1D1C1'),'cannon_exit',0x906f)})
 class Patch:
  name="Exolon"
  uses_printer_buffer=False

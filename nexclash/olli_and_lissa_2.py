@@ -15,6 +15,11 @@ import json
 import os
 
 from . import enginekit, hooklib
+from .detectors import (
+    olli_and_lissa_2_ADDER as ADDER,
+    olli_and_lissa_2_PLAYER as PLAYER,
+    olli_and_lissa_2_SIGNATURE as SIGNATURE,
+    olli_and_lissa_2_play_view as play_view)
 
 ROM_ORG = 0x2800
 ALT_PAGE, WORK, CPAGE = 24, 26, 28
@@ -22,7 +27,6 @@ TC0, NTC = 40, 8                        # the tile cache's pages (asm TC0, NTC):
 A_, F_, SP_, R_, PC_, T_, IFF_ = 0, 1, 12, 15, 24, 25, 26
 CMP = list(hooklib.CMP_R)
 T_LINE, LINES = 224, 312                # the 48K's frame
-ADDER, PLAYER = 0x92E7, 0x9453
 FADE, SCENE = 0x9AC4, 0x82B9
 # every JP of the adder (a tail call: it returns to the caller's caller)
 SITES = {0x82B6: ('e_fig', True), 0x8887: ('e_fig', True), 0x8AFD: ('e_fig', True), 0x8D6D: ('e_fig', True), 0x9052: ('e_fig', True)}
@@ -31,7 +35,6 @@ PLAYS = {0x80F2: ('e_play', 0xCD, PLAYER, False), 0x8646: ('e_fade', 0xCD, FADE,
          0x8101: ('e_scene', 0xC4, SCENE, True), 0x81DD: ('e_scene', 0xCD, SCENE, True), 0x9950: ('e_fade', 0xCD, FADE, True)}     # (0x9950: the title's first instruction)
 LOOP_PLAY = 0x80F2
 CODE = (0x8000, 0x9DE9)                 # the game's code
-SIGNATURE = (ADDER, bytes.fromhex('ed53fe925e2356ed530a94b72808235e2356ed53ba93'))
 NSTG, PER_SET = 12, 64                  # figures staged at a time, patterns a set
 KINDS = ((16, 2, False), (24, 3, False), (24, 3, True))    # (rows, bytes a row, masked) the hooks hold: the asm's V_KIND
 YMAX = 176
@@ -47,21 +50,6 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 def load_profile():
     return enginekit.load_profile('olli_and_lissa_2')
-
-
-def play_view(snap):
-    """64K of a SkoolKit 48K snapshot (ROM zeros)."""
-    return bytes(16384) + bytes(snap.ram(-1))
-
-
-def is_olli_and_lissa_2(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    try:
-        m = play_view(snap)
-        return m[SIGNATURE[0]:SIGNATURE[0] + len(SIGNATURE[1])] == SIGNATURE[1]
-    except Exception:
-        return False
 
 
 def load_colours(z80=None, path=None):

@@ -13,8 +13,8 @@ import json
 import os
 
 from . import enginekit
+from .detectors import uridium_load_profile as load_profile
 
-RECORD = 'uridium'
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # the alt ROM image's source page (bank 12)
 STATE = 21                      # z80tonex.STUB_PAGE_HI: hook_page_data, at slot 3 inside the hooks
@@ -52,17 +52,6 @@ COLOURS = [0x00, 0xFF, 0xE3, 0xE4, 0xF4, 0xFC, 0x1F, 0x1F]
 # (6, 7) after the continuations (dead at 0xA041 and 0xA0B6: loaded before any read)
 CMP = [i for i in list(range(0, 24)) + [26, 27] if i != 15]
 CMP_FIG = [i for i in CMP if i not in (1, 6, 7, 16, 17)]
-
-
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
-def is_uridium(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def tables():

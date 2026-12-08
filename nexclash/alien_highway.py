@@ -7,6 +7,7 @@ from pathlib import Path
 from . import enginekit, hooklib, jnext, nextboot, runchecks, rzx
 from . import z80tonex as zt
 from .machine import Machine
+from .detectors import alien_highway_load_profile as load_profile
 
 CMP = tuple(hooklib.CMP_R)
 
@@ -27,10 +28,6 @@ SITES = {
     0x913D: ('210087', 'copy_open'),
     0x919A: ('3a0b88', 'publish'),
 }
-
-
-def load_profile():
-    return enginekit.load_profile('alien_highway')
 
 
 def mask_pages(memory):
@@ -152,17 +149,6 @@ def build_plain(source, destination):
     path = Path(destination)
     path.write_bytes(zt.automap_off(path.read_bytes()))
     return plain, conv
-
-
-def is_alien_highway(snap):
-    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
-        return False
-    signature = load_profile()['signature']
-    address = int(signature['address'], 16)
-    expected = bytes.fromhex(signature['hex'])
-    if hasattr(snap, 'memory'):
-        return bytes(snap.memory[address:address + len(expected)]) == expected
-    return snap.banks[2][address - 0x8000:address - 0x8000 + len(expected)] == expected
 
 
 def pixel_errors(frame):

@@ -11,6 +11,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import arc_of_yesod_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE, ALT_BANK = 24, 12
@@ -67,20 +68,6 @@ FULL = (1 << 256) - 1
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'arc_of_yesod_colours.json')
 PALETTE = os.path.join(_HERE, '..', 'docs', 'profiles', 'arc_of_yesod_palette.json')     # the Enhanced set's sprite palette: Nodes of Yesod's, as its painted colours are carried over
-
-def load_profile():
-    return enginekit.load_profile('arc_of_yesod')
-
-
-def is_arc_of_yesod(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '128K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):
@@ -341,8 +328,6 @@ def original_random_rom():
         from skoolkit import ROM128, read_bin_file
         _RANDOM_ROM = bytes(read_bin_file(ROM128[1], 16384))
     return _RANDOM_ROM
-
-
 
 
 class ArcPatch:
@@ -1220,7 +1205,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None, scal
 _RANDOM_ROM = None
 
 
-
 def original_random_value(M, a, shadow):
     if a < 0x4000:
         return original_random_rom()[a]
@@ -1455,8 +1439,6 @@ def unit_tests(patch, states, neg=None):
     for k, v in fails.items():
         c[k] = v
     return c, sorted(fails)[:8]
-
-
 
 
 # ---------------------------------------------------------------------------------------------

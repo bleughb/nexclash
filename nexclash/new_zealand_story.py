@@ -44,6 +44,7 @@ import tempfile
 
 from . import enginekit, tapeset
 from . import z80tonex
+from .detectors import new_zealand_story_load_profile as load_profile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
@@ -72,17 +73,6 @@ SITES = {0xA397: ('cd2ec2', 'h_paced_player'), 0xA388: ('cd14d8', 'h_fast_scroll
 BD_ORG = 0x34C0
 VARIANTS = (('sprites', 0, 0), ('smooth', 1, 0), ('backdrops', 0, 1), ('smooth_backdrops', 1, 1))
 TOGGLES = {'smooth': 'Smooth scrolling', 'backdrops': 'Backdrops'}
-
-
-def load_profile():
-    return enginekit.load_profile('new_zealand_story')
-
-
-def is_new_zealand_story(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[s['addr']:s['addr'] + len(s['bytes']) // 2]).hex() == s['bytes']
-               for s in load_profile()['signature'])
 
 
 def tape_sets():

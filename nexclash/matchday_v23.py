@@ -31,9 +31,8 @@ import hashlib
 import importlib.util
 import json
 import os
+from .detectors import matchday_v23__HERE as _HERE
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-REWORK = 'matchday_v23'
 CROWD = 'tiles'                         # build setting: 'tiles' (the painted crowd tiles, animated) or 'still'
 
 
@@ -77,11 +76,6 @@ def _profile_path():
 
 def load_profile():
     return json.load(open(_profile_path()))
-
-
-def is_matchday_v23(snap):
-    """Match Day and the opt-in asked for: NEXCLASH_REWORK=matchday_v23."""
-    return os.environ.get('NEXCLASH_REWORK') == REWORK and B.is_matchday(snap)
 
 
 def _syms():
@@ -463,7 +457,6 @@ class NS23(B.NextState):
             if p in s.art:
                 return s.art[p], a - 0xC000, p
         return B.NextState.page_of(s, a)
-
 
 
 # ---- recolour: the record's recolour engine (records.own_modules, last). The published build is 2.2 (rework v21's,

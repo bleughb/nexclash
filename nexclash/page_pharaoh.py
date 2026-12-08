@@ -6,6 +6,7 @@ own white. See asm/page_pharaoh_hooks.asm.
 from collections import Counter, defaultdict
 from pathlib import Path
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_page_pharaoh as is_page
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/page_pharaoh.json'
@@ -14,7 +15,6 @@ CMP = tuple(hooklib.CMP_R)
 SITES = {0x8BB7: (0x8C63, 'h_both', 'both'), 0x8BAA: (0x8C4E, 'h_old', 'old'), 0x7F8A: (0x8C4E, 'h_old', 'old'), 0x868A: (0x8C4E, 'h_old', 'old'),
          0x8BC4: (0x8C5D, 'h_new', 'new'), 0x8364: (0x881D, 'h_room', 'room'), 0x7F70: (0x881D, 'h_room', 'room'),
          0x7743: (0x0DAF, 'h_cls', 'cls'), 0x7815: (0x0DAF, 'h_cls', 'cls'), 0x78D4: (0x0DAF, 'h_cls', 'cls'), 0x7955: (0x0DAF, 'h_cls', 'cls')}
-SIGNATURE = {0x8BB7: 'CD638C', 0x8BAA: 'CD4E8C', 0x8364: 'CD1D88', 0x7815: 'CDAF0D'}
 L2_PAGES = list(range(32, 38))
 DECISIONS = {'figures': 'XOR plots unchanged on the ULA; their pixels repeated in white on Layer 2', 'scenery': 'keeps its own attributes',
              'pace': 'the game\'s own frame wait', 'outline': 'none',
@@ -29,15 +29,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('page_pharaoh')
-
-
-def is_page(snap):
-    banks = getattr(snap, 'banks', None)
-    mem = bytes(16384) + banks[5] + banks[2] + banks[0] if banks is not None else bytes(snap.memory)
-    try:
-        return all(mem[a:a + len(v) // 2] == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (TypeError, IndexError):
-        return False
 
 
 def _bank(a):

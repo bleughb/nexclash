@@ -21,6 +21,7 @@ import collections
 import os
 
 from . import enginekit, dizzy_series as DS
+from .detectors import crystal_kingdom_dizzy_sprites_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -46,27 +47,6 @@ CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]
 DIZZY_TABLES = (0x8524, 0x8534, 0x8544, 0x8554, 0x8558, 0x8560, 0x8570)   # (0xFF34): Dizzy's frame tables, 8 each
 DIZZY_BUF, COMPOSE, COMPOSE_SP = 0x8200, 0xF348, 0x8A4F   # his buffer; the composer after LD SP,HL; its return slot
 CTAB, COLPG, COLOFS = 0x1400, 28, 0xE0       # ENHANCED: signature table in the cache page, block pages, palette 14
-
-
-def load_profile():
-    return enginekit.load_profile('crystal_kingdom_dizzy_sprites')
-
-
-def is_crystal_kingdom_dizzy_sprites(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    sig, a = bytes.fromhex(sg['bytes']), sg['addr']
-    banks = getattr(snap, 'banks', None)
-    if banks is not None:                       # z80tonex.Z80Snapshot: banks, is128, port7ffd
-        if not getattr(snap, 'is128', False) or snap.port7ffd & 7:
-            return False
-        mem = bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
-        return mem[a - 0x4000:a - 0x4000 + len(sig)] == sig
-    if getattr(snap, 'machine', '48K') == '48K' or getattr(snap, 'out7ffd', 0) & 7:   # SkoolKit's Snapshot (engines.find)
-        return False
-    return bytes(snap.memory[a:a + len(sig)]) == sig
 
 
 class CrystalKingdomDizzyPatch:

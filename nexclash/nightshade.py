@@ -19,6 +19,12 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import (
+    nightshade_SITES_ORIG as SITES_ORIG,
+    nightshade_SITE_BL as SITE_BL,
+    nightshade_SITE_CLS as SITE_CLS,
+    nightshade_SITE_FIG as SITE_FIG,
+    nightshade_SITE_HB as SITE_HB)
 
 RECORD = 'nightshade'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,10 +44,8 @@ HERO_IX = (0xBC8E, 0xBC9E)
 GTAB = 28318
 HERO_CELLS = [0xF0C8 + 24 * i + k for i in range(4) for k in (0, 1)]
 HERO_SCREEN = [0x5800 + 32 * (10 - i) + 17 + k for i in range(4) for k in (0, 1)]   # where the blit puts them
-SITE_FIG, SITE_BL, SITE_CLS, SITE_HB = 0xE45E, 0xE200, 0xE59D, 0xBEC4
 BL_END = 0xE206                  # the blit hook runs both blits (0xE148, then the original's 0xE203 CALL 0xE1AD) and returns here
 SCR_ROOM = 0x3700 - 0x2B40       # scratch buffer and its spill, below the hook page's second code block
-SITES_ORIG = {SITE_FIG: 'ed73aebb', SITE_BL: 'cd48e1', SITE_CLS: 'cda8e5', SITE_HB: 'cd98c8'}
 SITE_SYM = {SITE_FIG: 's_fg', SITE_BL: 's_bl', SITE_CLS: 's_cls', SITE_HB: 's_hb'}
 INTERIORS = (0xE45F, 0xE460, 0xE201, 0xE202, 0xE59E, 0xE59F, 0xBEC5, 0xBEC6)
 # ULA bright colours in RRRGGGBB, sprite palette entry 16 * k + 1 = colour k (the figure's own)
@@ -120,16 +124,6 @@ CMP = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 def load_profile(enhanced=False):
     """the hooks: the default build's profile, or the Enhanced build's (code images, asm/nightshade_hooks_enh.asm)"""
     return enginekit.load_profile(RECORD + ('_enh' if enhanced else ''))
-
-
-def is_nightshade(snap):
-    if getattr(snap, 'machine', '48K') != '48K' and getattr(snap, 'is128', False):
-        return False
-    try:
-        mem = snap.memory
-        return all(mem[a + i] == b for a, h in SITES_ORIG.items() for i, b in enumerate(bytes.fromhex(h)))
-    except Exception:
-        return False
 
 
 def palette(colours=None):

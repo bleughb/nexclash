@@ -15,8 +15,8 @@ import os
 
 from . import enginekit
 from .hooklib import CMP_R
+from .detectors import robocop_RECORD as RECORD, robocop_load_profile as load_profile
 
-RECORD = 'robocop'
 CMP = CMP_R
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -124,17 +124,6 @@ def find_image(look, g, kind, level):
             if e:
                 return e
     return None
-
-
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
-def is_robocop(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '128K')
-    except FileNotFoundError:
-        return False
 
 
 def syms():
@@ -984,7 +973,6 @@ class Verifier(object):
             ys, xs = np.nonzero(diff)
             self.bad('sprite layer differs from the figures!', (frame, n, [(int(y), int(x), int(exp[y, x]), int(got[y, x])) for y, x in zip(ys[:4], xs[:4])]))
         self.c['sprites shown (max)'] = max(self.c['sprites shown (max)'], sum(1 for a in self.state['attrs'] if a[3] & 0x80))
-
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):

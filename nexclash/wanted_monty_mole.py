@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from . import enginekit, hooklib, nextboot, z80tonex as zt
+from .detectors import wanted_monty_mole_load_profile as load_profile
 
 RECORD = 'wanted_monty_mole'
 ROM = 0x386E
@@ -103,14 +104,6 @@ def hook_end(pc, mem, regs):
 
 def _profile_path():
     return Path(__file__).resolve().parents[1] / 'docs' / 'profiles' / (RECORD + '.json')
-
-
-def load_profile():
-    return enginekit.load_profile('wanted_monty_mole')
-
-
-def is_wanted_monty_mole(snap):
-    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 class Patch:

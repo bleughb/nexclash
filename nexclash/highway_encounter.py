@@ -11,6 +11,7 @@ import os
 import tempfile
 from collections import Counter
 from . import enginekit, hooklib, z80tonex as zt
+from .detectors import is_highway_encounter as is_highway_encounter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_MD5 = 'ecfe7da10ba9aa395ae54c44301be1af'
@@ -89,16 +90,6 @@ INTERIORS = tuple(a+k for a,(old,_,_) in SITES.items() for k in range(1,len(old)
 def load_profile():
     return enginekit.load_profile('highway_encounter')
 
-def is_highway_encounter(snap):
-    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
-        return False
-    memory = getattr(snap, 'memory', None)
-    if memory is not None:              # SkoolKit: by address. Its bank for 0xC000 is 0 for a version 1 .z80 and 1 for
-        entry = memory[0xF260:0xF276]   # versions 2 and 3, so banks[0] is None there (Atic Atac, Starquake)
-    else:                               # z80tonex.Z80Snapshot: the 48K's top 16K is its bank 0
-        bank = (getattr(snap, 'banks', None) or {}).get(0)
-        entry = bank[0x3260:0x3276] if bank else b''
-    return bytes(entry) == bytes.fromhex('f33100002160f111005b010001edb03ef9ed4fc3e0b0')
 
 @lru_cache(maxsize=2)
 def entry_snapshot(source):

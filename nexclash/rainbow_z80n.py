@@ -27,6 +27,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import rainbow_z80n_load_profile as load_profile
 
 PAGE_S = 26                 # Next RAM page (bank 13 lower half): hook bodies, state, tables
 PAGE_T = 27                 # plotter layout tables (bank 13 upper half), slot 1 while converting
@@ -221,10 +222,6 @@ def _profile_path():
         if os.path.exists(p):
             return p
     raise FileNotFoundError('rainbow_z80n.json profile not found')
-
-
-def load_profile():
-    return enginekit.load_profile('rainbow_z80n')
 
 
 def colour(v):
@@ -503,13 +500,6 @@ def obj_fill(fpage, code):
         return None
     m = fpage[FILLM + 8 * (code - 15):FILLM + 8 * (code - 15) + 8]
     return (list(m), fpage[FILLC + code]) if any(m) else None
-
-
-def identify_rb(mem):
-    """mem: 64K view with bank 0 at C000. True if the Rainbow Islands list walker is present."""
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
 
 
 class RainbowPatch:
@@ -3295,15 +3285,6 @@ def obj_unit_tests(patch, rstates, cstates, rom, c, rzx_path):
 # ---------------------------------------------------------------------------------------------
 # nexclash auto entry point for this engine
 # ---------------------------------------------------------------------------------------------
-
-def mem64(snap):
-    """64K view of a SkoolKit 128K snapshot with bank 0 at C000 (where the engine code lives)."""
-    b = snap.memory.banks
-    return bytes(16384) + bytes(b[5]) + bytes(b[2]) + bytes(b[0])
-
-
-def is_rainbow(snap):
-    return snap.machine != '48K' and identify_rb(mem64(snap))
 
 
 def auto(a, z80, name, out, say):

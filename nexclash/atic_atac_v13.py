@@ -27,6 +27,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import atic_atac_v13_load_profile as load_profile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -89,29 +90,9 @@ CMP = list(range(0, 15)) + list(range(16, 25)) + [26, 27, 28]    # all registers
 ZXCOL = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
 
 
-def load_profile():
-    return enginekit.load_profile('atic_atac_v13')
-
-
 def load_qprofile():
     """The "QAOP + Space" toggle build's hooks (the base + h_qaop / h_pause)."""
     return enginekit.load_profile('atic_atac_v13_qaop')
-
-
-REWORK = 'atic_atac_v13'            # NEXCLASH_REWORK value that opts in
-
-
-def is_atic_atac_v13(snap):
-    """Atic Atac (is_atic_atac) and the opt-in asked for: NEXCLASH_REWORK=atic_atac_v13."""
-    return os.environ.get('NEXCLASH_REWORK') == REWORK and is_atic_atac(snap)
-
-
-def is_atic_atac(snap):
-    """48K, the game's signature at its 0x9EDC blitter (the loader state has it too)."""
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------

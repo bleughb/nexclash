@@ -5,13 +5,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import json
 from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_that_sinking_feeling as is_tsf
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/that_sinking_feeling.json'
 PALETTE = ROOT / 'docs/profiles/that_sinking_feeling_palette.json'
 SOURCE_MD5 = '5123adf2c0e828a380b9e260942def4a'
 CMP = tuple(hooklib.CMP_R)
-SIGNATURE = {0x8BC0: 'CD6C8C', 0x8BCD: 'CD668C', 0x884D: '3A087D'}
 # site: (original, new opcode, symbol, kind, where original and hook meet: 'ret' to the routine's return, else a pc)
 COMMON = {0x8B13: ('CD238B', 0xCD, 'h_swap', 'swap', 'ret'), 0x8B1E: ('CD238B', 0xCD, 'h_swap', 'swap', 'ret'),
           0x7FA9: ('CD578C', 0xCD, 'h_old', 'old', 'ret'), 0x86B4: ('CD578C', 0xCD, 'h_old', 'old', 'ret'), 0x8BB3: ('CD578C', 0xCD, 'h_old', 'old', 'ret'),
@@ -43,15 +43,6 @@ def _profile_path():
 
 def load_profile():
     return enginekit.load_profile('that_sinking_feeling')
-
-
-def is_tsf(snap):
-    banks = getattr(snap, 'banks', None)
-    mem = bytes(16384) + banks[5] + banks[2] + banks[0] if banks is not None else bytes(snap.memory)
-    try:
-        return all(mem[a:a + len(v) // 2] == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (TypeError, IndexError):
-        return False
 
 
 class ColourSet:

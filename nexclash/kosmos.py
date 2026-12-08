@@ -385,17 +385,6 @@ def build(snapshot, out, reference=None, package=None, patch=None):
         return make_package(snapshot, out, reference, package)
 
 
-def is_kosmos(snapshot):
-    if snapshot.machine != '48K':
-        return False
-    # Heartbroken has the same blitter. Check Kosmos-specific dispatcher,
-    # update-loop and star-plot callers before selecting this engine.
-    sites = ((0xa7f7, '210f00'), (0xbb33, '2100e7cdddf8'),
-             (0xb04d, 'cd59fa'), (0xce6c, 'cddf22'))
-    return all(bytes(snapshot.memory[pc:pc + len(code) // 2]) == bytes.fromhex(code)
-               for pc, code in sites)
-
-
 # The replay compares IFF1 and IM at each recorded interrupt boundary, with
 # the screen, sprites and memory (kosmos_verify; games/kosmos.md).
 CMP = (26, 27)

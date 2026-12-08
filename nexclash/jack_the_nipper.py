@@ -20,6 +20,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import jack_the_nipper_load_profile as load_profile
 
 JTN_PAGE = 24               # Next page at MMU slot 1 for the whole game (bank 12's first half)
 CODE_ORG = 0x3600           # hook code in the page (asm ORG); state 0x3000-0x35FF below it
@@ -42,22 +43,6 @@ from .hooklib import CMP as _CMP
 CMP = _CMP                  # every register but R, T, MEMPTR: R is never read (no LD A,R in the code; games/jack_the_nipper.md)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('jack_the_nipper')
-
-
-def is_jack_the_nipper(snap):
-    """True only for Jack the Nipper: 48K and the address helper 0x87BB's bytes."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    a, sig = int(sg['addr']), bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[a:a + len(sig)]) == sig
 
 
 def restore_tail(p, s):

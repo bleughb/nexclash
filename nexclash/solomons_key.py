@@ -16,6 +16,7 @@ import hashlib
 import os
 
 from . import enginekit
+from .detectors import solomons_key_load_profile as load_profile
 
 ROM_ORG = 0x386E            # hooks in alt ROM image 1
 ALT_PAGE, ALT_BANK = 26, 13 # the image of 0x2000-0x3FFF the stub copies into alt ROM image 1
@@ -48,17 +49,6 @@ FLIP_FRAMES = range(48, 59)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'solomons_key_colours.json')
-
-
-def load_profile():
-    return enginekit.load_profile('solomons_key')
-
-
-def is_solomons_key(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def load_colours(path=None):

@@ -6,18 +6,10 @@ import json
 from . import enginekit
 from .build import rom48
 from .hooklib import CMP_R
+from .detectors import pentagram_SITES_ORIG as SITES_ORIG, pentagram_load_profile as load_profile
 RECORD='pentagram';CMP=CMP_R;TAIL_ADDR=0x5B00
 ROOT=Path(__file__).resolve().parents[1]
-SITES_ORIG={0xB03B:bytes.fromhex('cd9eb1'),0xB952:bytes.fromhex('d3fd'),0xB3EA:bytes.fromhex('dd7e1a'),0xB075:bytes.fromhex('cd78b1'),0xC344:bytes.fromhex('cd78b1')}
 INTERIORS=tuple(a+i for a,b in SITES_ORIG.items()for i in range(1,len(b)))
-def load_profile():
-    return enginekit.load_profile('pentagram')
-def is_pentagram(snap):
- if getattr(snap,'is128',False):return False
- try:
-  mem=snap.memory;sig=load_profile()['signature'];addr=sig['addr'];sigbytes=bytes.fromhex(sig['bytes'])
-  return bytes(mem[addr:addr+len(sigbytes)])==sigbytes and all(bytes(mem[a:a+len(b)])==b for a,b in SITES_ORIG.items())and bytes(mem[0xB3D3:0xB3D8])==bytes.fromhex('dd7e00fe01')
- except(TypeError,IndexError,AttributeError):return False
 class PentagramPatch:
  name='Pentagram original presentation, paced renderer'
  def __init__(self,enhanced=False,game=None,colours=None):
