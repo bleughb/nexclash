@@ -1,0 +1,54 @@
+{
+ "game": "Rick Dangerous 2",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/rick_dangerous_2.json signature, docs/kb/games/rick_dangerous_2.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_7443",
+   "addr": "0x7443",
+   "bytes": "ed73b374",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_76d4",
+   "addr": "0x76D4",
+   "bytes": "3eff32006a211f67",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_77b1",
+   "addr": "0x77B1",
+   "bytes": "d9112040d9dd2120583e070603c50806201aa7cad0773dc227787ed9c3f2777e",
+   "mask": "ffff0000ffffff0000ff00ff00ffffff00ffffff0000ffff0000ffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_783f",
+   "addr": "0x783F",
+   "bytes": "21206c16b10120583ee0085e231a0203083dc24978085e231a0203083dc25478",
+   "mask": "ff0000ff00ff0000ff00ffffffffffffffffff0000ffffffffffffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_796f",
+   "addr": "0x796F",
+   "bytes": "f3ed7391792120400608110000f9d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d524",
+   "mask": "ffffff0000ff0000ff00ff0000ffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_7a2c",
+   "addr": "0x7A2C",
+   "bytes": "eda01b14eda01b14eda01b14eda01b14eda01b14eda01b14eda01b14eda0c9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_85fa",
+   "addr": "0x85FA",
+   "bytes": "3e0232b077",
+   "note": "profile signature"
+  }
+ ]
+}

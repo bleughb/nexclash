@@ -1,0 +1,37 @@
+{
+ "game": "Silkworm",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/silkworm.json signature, docs/kb/games/silkworm.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.attribute_writer_9c56",
+   "addr": "0x9C56",
+   "bytes": "c5c5218058364711815801bf01edb0c121415a7011425a011b00edb0c121615a",
+   "mask": "ffffff0000ff00ff0000ff0000ffffffff0000ffff0000ff0000ffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9e03",
+   "addr": "0x9E03",
+   "bytes": "dde1dd4e00dd4601dd6e02dd66035d5413dd7e0477edb0010500dd09dde5c9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff0000ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_a25e",
+   "addr": "0xA25E",
+   "bytes": "f3ed738d9c313ea001800dd1e1eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffff0000ff0000ff0000ffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_fc55",
+   "addr": "0xFC55",
+   "bytes": "eda01b14eda01b14eda01b14eda01b14eda01b14eda01b14eda01b14eda0c9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot",
+   "bank": 0
+  }
+ ]
+}

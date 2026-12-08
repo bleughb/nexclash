@@ -1,0 +1,36 @@
+{
+ "game": "Hysteria (Software Projects, 1987)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/hysteria.json signature, docs/kb/games/hysteria.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_a07b",
+   "addr": "0xA07B",
+   "bytes": "2197887e2cb7c4c5a021a3887e2cb7c4c5a03ad58ab72812060321a888c5e5",
+   "mask": "ff0000ffffffff0000ff0000ffffffff0000ff0000ffff00ff00ff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a0c5",
+   "addr": "0xA0C5",
+   "bytes": "5e2c7efe30d8572c4e2c7b08cdf1ac798781c64bd96f26885e2c562c7ec6336f",
+   "mask": "ffffffff00ffffffffffffffff0000ffffffff00ffffff00ffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a25f",
+   "addr": "0xA25F",
+   "bytes": "ed73baaa21fd7f31648901e805d12c2c232c2ceda0eda0eda0eda0eda0eda0",
+   "mask": "ffff0000ff0000ff0000ff0000ffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a767",
+   "addr": "0xA767",
+   "bytes": "110000ed73baaa21de400e040608f9d5d5d5d5d5d5d5d5d5d5d5d5d5d52410ee",
+   "mask": "ff0000ffff0000ff0000ff00ff00ffffffffffffffffffffffffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

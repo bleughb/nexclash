@@ -1,0 +1,49 @@
+{
+ "game": "Finders Keepers (Mastertronic, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/finders_keepers.json signature, docs/kb/games/finders_keepers.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_91d6",
+   "addr": "0x91D6",
+   "bytes": "e5cdc9912a845c06083a915ce603200b1a77132410facd8692e1c9",
+   "mask": "ffff0000ff0000ff00ff0000ff00ff00ffffffffff00ff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_9a05",
+   "addr": "0x9A05",
+   "bytes": "327ca187878706004f2170aa09e57e326ea14f237e326fa147237e326da12323",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.attribute_writer_9cd9",
+   "addr": "0x9CD9",
+   "bytes": "dde53a71a10f0f0fe61f3273a13a71a1e6073275a13a72a10f0f0fe61f3274a1",
+   "mask": "ffffff0000ffffffff00ff0000ff0000ff00ff0000ff0000ffffffff00ff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9fe0",
+   "addr": "0x9FE0",
+   "bytes": "21e69fc3589f3a49a141772310fcc9",
+   "mask": "ff0000ff0000ff0000ffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a07a",
+   "addr": "0xA07A",
+   "bytes": "2180a0c3ef9f3a49a141772310fcc9",
+   "mask": "ff0000ff0000ff0000ffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a106",
+   "addr": "0xA106",
+   "bytes": "3a2ea15f7ea377c9",
+   "mask": "ff0000ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

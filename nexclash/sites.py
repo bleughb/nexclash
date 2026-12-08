@@ -338,7 +338,7 @@ def main(argv=None):
             print('%d not-address tag(s)' % len(marks))
             return 3 if bad else 0
         if a[:1] == ['list'] and len(a) == 2:
-            t = ST.load(a[1], where)
+            t = ST.load_any(a[1], where)
             for n, s in t.sites.items():
                 bank = s.get('bank')
                 print('%-22s %s%-8s %-6s %s%s%s' % (n, '' if bank is None else '%s:' % bank, '0x%04X' % t.site(n),
@@ -347,10 +347,10 @@ def main(argv=None):
                                                    '  # ' + s['note'] if s.get('note') else ''))
             return 0
         if a[:1] == ['equ'] and len(a) == 2:
-            sys.stdout.write(ST.load(a[1], where).equ_text())
+            sys.stdout.write(ST.load_any(a[1], where).equ_text())
             return 0
         if a[:1] == ['check'] and len(a) == 3:
-            t = ST.load(a[1], where)
+            t = ST.load_any(a[1], where)
             diff = t.check(_snapshot(a[2]))
             for n, exp, got in diff:
                 print('DIFFERS %-22s expected %s found %s' % (n, exp, got or '(unreadable)'))

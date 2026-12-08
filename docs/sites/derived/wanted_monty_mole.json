@@ -1,0 +1,119 @@
+{
+ "game": "Wanted! Monty Mole (Gremlin Graphics, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/wanted_monty_mole.json signature, docs/kb/games/wanted_monty_mole.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_80d1",
+   "addr": "0x80D1",
+   "bytes": "e5113b816f260029292919ebe1e506051a77132410fae1e50120fd0906031a77",
+   "mask": "ffff0000ffff00ffffffffffffffff00ffffffffff00ffffff0000ffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_80ff",
+   "addr": "0x80FF",
+   "bytes": "dd4602dd6e04260029292929291600dd5e001911005819112000771971ed5223",
+   "mask": "ffffffffffffff00ffffffffffff00ffffffffff0000ffff0000ffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8452",
+   "addr": "0x8452",
+   "bytes": "6f2600291160ea1922998406027e23666f16003a7b5ccb3fcb3fcb3f5f19eb",
+   "mask": "ffff00ffff0000ffff0000ff00ffffffffff00ff0000ffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_8866",
+   "addr": "0x8866",
+   "bytes": "dd4e09dd660ddd6e0c7dbda4e607caedfbdd7e0bc3c6fbfe01c26489cd9bfd",
+   "mask": "ffffffffffffffffffffffffff00ff0000ffffffff0000ff00ff0000ff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_886f",
+   "addr": "0x886F",
+   "bytes": "7dbda4e607caedfbdd7e0bc3c6fbfe01c26489cd9bfddd7e0ab9303c3a7b5c",
+   "mask": "ffffffff00ff0000ffffffff0000ff00ff0000ff0000ffffffffff00ff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_89d4",
+   "addr": "0x89D4",
+   "bytes": "dd21528d2a7b5c227d8dddcb0046c21f8b3a8f84b7c2638a3a2e83cb7f2810",
+   "mask": "ffff0000ff0000ff0000ffffffffff0000ff0000ffff0000ff0000ffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8e2c",
+   "addr": "0x8E2C",
+   "bytes": "fd2127c5fd6e012600291160ea19e5dde10609fdcb04462806fd217a8e1804",
+   "mask": "ffff0000ffffffff00ffff0000ffffffffff00ffffffffff00ffff0000ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_8e9b",
+   "addr": "0x8E9B",
+   "bytes": "fd2127c5fd7e01d608e6f80f0f0f061890ed443d6f2600292929292911005819",
+   "mask": "ffff0000ffffffff00ff00ffffffff00ffffffffffff00ffffffffffff0000ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_90a8",
+   "addr": "0x90A8",
+   "bytes": "0d0603c50600e57e0777545d13edb0e124c110efc9",
+   "mask": "ffff00ffff00ffffffffffffffffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_935c",
+   "addr": "0x935C",
+   "bytes": "2a7b5ccd5892205d2a7b5c3e07856fcd589220512a7b5c3e0f856fcd58922045",
+   "mask": "ff0000ff0000ff00ff0000ff00ffffff0000ff00ff0000ff00ffffff0000ff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_95e8",
+   "addr": "0x95E8",
+   "bytes": "dd6e0226002929292929dd5e01160019e5110058197ef6073ce67877e11154cf",
+   "mask": "ffffffff00ffffffffffffffffff00ffffff0000ffffff00ffff00ffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_960f",
+   "addr": "0x960F",
+   "bytes": "dd46023e18900707073d6f2600291160ea197e23666fdd5e01160019eb216092",
+   "mask": "ffffffff00ffffffffffffff00ffff0000ffffffffffffffffff00ffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_c62a",
+   "addr": "0xC62A",
+   "bytes": "2154cf110058010003edb02160d2110040010018edb0c9",
+   "mask": "ff0000ff0000ff0000ffffff0000ff0000ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_ebe0",
+   "addr": "0xEBE0",
+   "bytes": "3adeece607fe043805cda2ec1807fe0028f7cd6fec",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_ec59",
+   "addr": "0xEC59",
+   "bytes": "e5d5116092197ed1e1b677c9",
+   "mask": "ffffff0000ffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ef2e",
+   "addr": "0xEF2E",
+   "bytes": "1ea716002160ea1919227aef0618c57e23666f11190019eb2a77ef010500edb0",
+   "mask": "ff00ff00ff0000ffffff0000ff00ffffffffffff0000ffffff0000ff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

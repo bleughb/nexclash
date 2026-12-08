@@ -56,4 +56,11 @@ engine that cannot have a table + the `files` exempt + why). A reason needs 3 re
 **Grandfathered**: the 156 engines that existed on 2026-12-08 are listed in `grandfathered.json`. The list only
 shrinks: when an engine gets a table, remove it; adding a name fails against the merge base on origin/main (CI also fails
 when that base cannot be read; locally a loud warning).
+**Derived tables (existing engines)**: `tools/gen_sites.py --reference DIR` writes `docs/sites/derived/<engine>.json` from the
+profile signature, the kb entry and the game's snapshot: "proven" = the bytes reproduce the kb's instruction-shape fingerprint at
+that address (not a proof of identity); windows are at most 32 bytes, operands masked. A table needs 32 compared bytes, 16 of them
+found in no other game's table (twins: same snapshot or profile game id). Reference data for `sites list|check|equ` (`equ` can emit
+equates from one): not in `records.deps`, the engine stays grandfathered. Never edit by hand. Without `--reference` the generator
+writes nothing; `--check` needs the folder, `--selfcheck` (run by `selftest.py --tools`) works without it (masks, kb fingerprints,
+uniqueness) and also regenerates with it.
 **Sharing between games**: a routine hook is shared only on byte proof (byte-identical with addresses masked).

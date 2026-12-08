@@ -1,0 +1,42 @@
+{
+ "game": "Pyjamarama (Mikro-Gen, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/pyjamarama.json signature, docs/kb/games/pyjamarama.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_aaee",
+   "addr": "0xAAEE",
+   "bytes": "f3f5e5c5d5dde5d96f2600292929292911eb91193aebaa47e6073c3232ab78e6f80f0f0f3226abd9",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_afa9",
+   "addr": "0xAFA9",
+   "bytes": "2100403600110140010018edb0364601ff02edb0c9",
+   "mask": "ff0000ff00ff0000ff0000ffffff00ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_c0a9",
+   "addr": "0xC0A9",
+   "bytes": "f5e5c5d5ebe516585d6c260029292929291971d511200019d171e16c1600624b",
+   "mask": "ffffffffffffff00ffffff00ffffffffffffffffff0000ffffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_c10d",
+   "addr": "0xC10D",
+   "bytes": "f5e5c5d5ebe516585d6c260029292929291971e16c160062d529292929116b90",
+   "mask": "ffffffffffffff00ffffff00ffffffffffffffffffff00ffffffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__e228",
+   "addr": "0xE228",
+   "bytes": "e5c5d53a45e52102e25f1600195621a05801600272230b78b120f90e08064c",
+   "mask": "ffffffff0000ff0000ffff00ffffff0000ff0000ffffffffffff00ff00ff00",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

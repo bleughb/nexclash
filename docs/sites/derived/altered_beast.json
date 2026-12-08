@@ -1,0 +1,43 @@
+{
+ "game": "Altered Beast (Activision 1989, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/altered_beast.json signature, docs/kb/games/altered_beast.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_6044",
+   "addr": "0x6044",
+   "bytes": "1101582100587701ff02edb021004011014001ff173600edb0c9",
+   "mask": "ff0000ff0000ffff0000ffffff0000ff0000ff0000ff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_605e",
+   "addr": "0x605E",
+   "bytes": "dd5e00dd56011c1cdd23dd232323eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_60a7",
+   "addr": "0x60A7",
+   "bytes": "dd5e00dd56011c1c1c1c1c1c1cdd23dd2323232323232323eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_60eb",
+   "addr": "0x60EB",
+   "bytes": "dd21006b2a265b22005b21005822025b2a245b3e13f5cd5e60cd5e60cd5e60",
+   "mask": "ffff0000ff0000ff0000ff0000ff0000ff0000ff00ffff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_6d1a",
+   "addr": "0x6D1A",
+   "bytes": "dd22005bfd22025bfde1fd6e0326002911006b19e5dde1fd6e00fd6601fd4605",
+   "mask": "ffff0000ffff0000ffffffffffff00ffff0000ffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

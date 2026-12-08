@@ -1,0 +1,50 @@
+{
+ "game": "Martianoids (Ultimate Play The Game, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/martianoids.json signature, docs/kb/games/martianoids.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_9c88",
+   "addr": "0x9C88",
+   "bytes": "3a5796a720793a6b96a73a6c962022a7c83a4f96a72817af324f963e08325796",
+   "mask": "ff0000ffff00ff0000ffff0000ff00ffffff0000ffff00ffff0000ff00ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b1ad",
+   "addr": "0xB1AD",
+   "bytes": "cdb8b121004001001818eb1e4721005801000318e3214258110c00010e14c577",
+   "mask": "ff0000ff0000ff0000ff00ff00ff0000ff0000ff00ff0000ff0000ff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_b21c",
+   "addr": "0xB21C",
+   "bytes": "11f64fed73239621fdff015570ebf9eb56712d5e712dd556712d5e712dd55671",
+   "mask": "ff0000ffff0000ff0000ff0000ffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b50a",
+   "addr": "0xB50A",
+   "bytes": "d5e5ed5b1896876f2600292919ebe1e506081a774fcd58b571cd58b51310f3e1",
+   "mask": "ffffffff0000ffffff00ffffffffffffff00ffffffff0000ffff0000ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b5cb",
+   "addr": "0xB5CB",
+   "bytes": "c5d5e56f2600292929ed5b189619ebe106081a77132410fad1c17cd608672cc9",
+   "mask": "ffffffffff00ffffffffff0000ffffffff00ffffffffff00ffffffff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_bd82",
+   "addr": "0xBD82",
+   "bytes": "e52a365c221896e1e5cd4bbd3a289608d9e1cd6abd1814e52a365c221896e1e5",
+   "mask": "ffff0000ff0000ffffff0000ff0000ffffffff0000ff00ffff0000ff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

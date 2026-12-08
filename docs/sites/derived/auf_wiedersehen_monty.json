@@ -1,0 +1,42 @@
+{
+ "game": "Auf Wiedersehen Monty (Gremlin Graphics, 1987, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/auf_wiedersehen_monty.json signature, docs/kb/games/auf_wiedersehen_monty.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_8673",
+   "addr": "0x8673",
+   "bytes": "3a62863cfe082004cdbf86af3262862178500608e5cb262dcb162dcb162dcb16",
+   "mask": "ff0000ffff00ff00ff0000ffff0000ff0000ff00ffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_884e",
+   "addr": "0x884E",
+   "bytes": "21004011014075010018edb0364701ff02edb0c9",
+   "mask": "ff0000ff0000ffff0000ffffff00ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_a2ad",
+   "addr": "0xA2AD",
+   "bytes": "3e05dd212ea40e41d911058201fd7fd9f5d9ebcdbca3ebd9dd7e01e6f80f0f0f",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_b2fd",
+   "addr": "0xB2FD",
+   "bytes": "c5e5d56f260029292911003c19d11802c5e5d578e618f578e6070f0f0fb14ff1",
+   "mask": "ffffffffff00ffffffff0000ffffff00ffffffffff00ffffff00ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_b97d",
+   "addr": "0xB97D",
+   "bytes": "2aa6ba7cb5c83aa5ba3d280a32a5ba3aa4ba47c3f2b93aa8bacb3f111e004708",
+   "mask": "ff0000ffffffff0000ffff00ff0000ff0000ffff0000ff0000ffffff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

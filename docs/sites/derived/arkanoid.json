@@ -1,0 +1,49 @@
+{
+ "game": "Arkanoid (Imagine, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/arkanoid.json signature, docs/kb/games/arkanoid.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_8378",
+   "addr": "0x8378",
+   "bytes": "72230b78b120f9c9",
+   "mask": "ffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_848f",
+   "addr": "0x848F",
+   "bytes": "f301ff28ed783c28f72a9095237e57b728032290953a9495676a1e04321f40",
+   "mask": "ffff0000ffffffff00ff0000ffffffffff00ff0000ff0000ffffff00ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_9b4a",
+   "addr": "0x9B4A",
+   "bytes": "3abc946f265a3ac394b720270104043ac194b728030106063acc94f6075f1638",
+   "mask": "ff0000ffff00ff0000ffff00ff0000ff0000ffff00ff0000ff0000ff00ffff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_9b8d",
+   "addr": "0x9B8D",
+   "bytes": "1e003ac094573ac194b7ca329c11400221d0af471910fd114800473ab8948080",
+   "mask": "ff00ff0000ffff0000ffff0000ff0000ff0000ffffff00ff0000ffff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_9c6a",
+   "addr": "0x9C6A",
+   "bytes": "ed73c894f90608e11aad121c1aac121ce11aad121c1aac12141d1d1d10e97bc6",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_9d35",
+   "addr": "0x9D35",
+   "bytes": "d506087e12231410fad1c9",
+   "mask": "ffff00ffffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

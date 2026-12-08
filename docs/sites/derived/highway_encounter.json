@@ -1,0 +1,36 @@
+{
+ "game": "Highway Encounter",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/highway_encounter.json signature, docs/kb/games/highway_encounter.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_95ef",
+   "addr": "0x95EF",
+   "bytes": "2100fd1101fd3607013f02edb02105d9545ddd2100710608c5dd7e081213",
+   "mask": "ff0000ff0000ff00ff0000ffffff0000ffffffff0000ff00ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9a9b",
+   "addr": "0x9A9B",
+   "bytes": "21fc9b7e235e235623d55e2356234e234623e3dd670aa7caca9a3d02dd680608",
+   "mask": "ff0000ffffffffffffffffffffffffffffffffffffffffff0000ffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a3d3",
+   "addr": "0xA3D3",
+   "bytes": "21ff5a11fe5a360001001bedb82120601160503e220801200008d5edb0d13d",
+   "mask": "ff0000ff0000ff00ff0000ffffff0000ff0000ff00ffff0000ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b3a9",
+   "addr": "0xB3A9",
+   "bytes": "21c0db1100403e18083e08d5d5012000edb0d1143d20f5d1ebcb0ccb0ccb0c",
+   "mask": "ff0000ff0000ff00ffff00ffffff0000ffffffffffff00ffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

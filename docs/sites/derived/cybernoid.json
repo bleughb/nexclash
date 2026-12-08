@@ -1,0 +1,49 @@
+{
+ "game": "Cybernoid (Hewson, 1988, 48K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cybernoid.json signature, docs/kb/games/cybernoid.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_66c0",
+   "addr": "0x66C0",
+   "bytes": "0e0021805871118158017f02edb021804006a0c5e55d54133600011f00edb0e1",
+   "mask": "ff00ff0000ffff0000ff0000ffffff0000ff00ffffffffffff00ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_80bd",
+   "addr": "0x80BD",
+   "bytes": "f5c5d5e5878787876f260029294a7be67c0f0f32ef803202817be603878787875f1600191161ec19",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_84f5",
+   "addr": "0x84F5",
+   "bytes": "76f5c5d5e5a7210241160ee50604cb1e2ccb1e2ccb1e2ccb1e2ccb1e2ccb1e2c",
+   "mask": "ffffffffffffff0000ff00ffff00ffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a1fd",
+   "addr": "0xA1FD",
+   "bytes": "f5c5d5e5c56f7bfeaad267a379feaad267a37bfe79d29ca279fe79d29ca265",
+   "mask": "ffffffffffffffff00ff0000ffff00ff0000ffff00ff0000ffff00ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_a4ad",
+   "addr": "0xA4AD",
+   "bytes": "f5c5d5e506027bfe8038021e00cd9967e511000319ebe11ab72001712c1c1ab7",
+   "mask": "ffffffffff00ffff00ff00ff00ff0000ffff0000ffffffffffff00ffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a4db",
+   "addr": "0xA4DB",
+   "bytes": "f5c5d5e5c56f260029292929290179d409229aa27be67c0f0f320fa54ad9d17b",
+   "mask": "ffffffffffffff00ffffffffffff0000ffff0000ffff00ffffff0000ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

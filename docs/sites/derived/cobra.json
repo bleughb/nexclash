@@ -1,0 +1,49 @@
+{
+ "game": "Cobra (Ocean, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cobra.json signature, docs/kb/games/cobra.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9b8b",
+   "addr": "0x9B8B",
+   "bytes": "087ab7fa409bcd2ea5798781c62bd96f26885e2c562c7ec6236f7e2c08e606866f7e2c666f19ed73f9a2f9d90847d17ea3b2772cd17ea3b2772cd17e",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_a04d",
+   "addr": "0xA04D",
+   "bytes": "3addfcb7c00e003a4ca000324ca0300100060821478c2f087e81e61f5f7ee6e0",
+   "mask": "ff0000ffffff00ff0000ffff0000ff00ffff00ff0000ffffffffff00ffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a246",
+   "addr": "0xA246",
+   "bytes": "e5cd2ea5d178081a772c1310fa0847087d906fcd7ca50d20eec9",
+   "mask": "ffff0000ffffffffffffffff00ffffffffffffff0000ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a369",
+   "addr": "0xA369",
+   "bytes": "e3cd6fa3e3c9",
+   "mask": "ffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a36f",
+   "addr": "0xA36F",
+   "bytes": "7e23feffc8d9216fa3e5fe20300a87213fa3cd89a6c398a6d9e508ed5bb0fc",
+   "mask": "ffffff00ffffff0000ffff00ff00ffff0000ff0000ff0000ffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_a5ad",
+   "addr": "0xA5AD",
+   "bytes": "5d54cd60a50879934f789257080c14e541772310fc42112000e119501520f0c9",
+   "mask": "ffffff0000ffffffffffffffffffffffffffffff00ffff0000ffffffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "game": "Trantor - The Last Stormtrooper (Go!, 1987)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/trantor.json signature, docs/kb/games/trantor.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.screen_copier_ceb0",
+   "addr": "0xCEB0",
+   "bytes": "eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_cec6",
+   "addr": "0xCEC6",
+   "bytes": "eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_d526",
+   "addr": "0xD526",
+   "bytes": "c5e506081a4f1fb14f1fb177241c10f4e123c1c9",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_db0d",
+   "addr": "0xDB0D",
+   "bytes": "2a08dbed5b02db3a05dbcb3f47081910fde5e5d9e1d92a0adbe5e5d9d1d93e80",
+   "mask": "ff0000ffff0000ff0000ffffffffffff00ffffffffffff0000ffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e74b",
+   "addr": "0xE74B",
+   "bytes": "76760608e51a77132310fae1cdbfda0d20f0c9",
+   "mask": "ffffff00ffffffffffff00ffff0000ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "game": "Into the Eagle's Nest",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/into_the_eagles_nest.json signature, docs/kb/games/into_the_eagles_nest.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_8458",
+   "addr": "0x8458",
+   "bytes": "2100400118d8c536002c0d20fa7dc6086f7cce0067c110eec9",
+   "mask": "ff0000ff0000ffff00ffffff00ffff00ffffff00ffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8471",
+   "addr": "0x8471",
+   "bytes": "3a51bf6f260029292929295d5429193a50bf856f7cce006711005c19e5dde1",
+   "mask": "ff0000ffff00ffffffffffffffffffff0000ffffffff00ffff0000ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_8500",
+   "addr": "0x8500",
+   "bytes": "4f3a50bf477b90fe18d05f3a51bf477a90fe18d057e618f640677ae6070f0f0f",
+   "mask": "ffff0000ffffffff00ffffff0000ffffffff00ffffff00ff00ffffff00ffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8549",
+   "addr": "0x8549",
+   "bytes": "1139483a5ebfcdcd9d113b483a5fbfcdcd9d113d483a60bfcdcd9d117d48",
+   "mask": "ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9dcd",
+   "addr": "0x9DCD",
+   "bytes": "f507070707d5cdd99dd11cf1e60f21a39d856f7cce00677e1893dd5e01dd5602",
+   "mask": "ffffffffffffff0000ffffffff00ff0000ffffffff00ffffff00ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9dd9",
+   "addr": "0x9DD9",
+   "bytes": "e60f21a39d856f7cce00677e1893dd5e01dd5602dde5dd2100e4010400",
+   "mask": "ff00ff0000ffffffff00ffffff00ffffffffffffffffffff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}
