@@ -1,13 +1,12 @@
 # Engine contract
 
 Start with tools/templates/verify_contract.py (CMP_R, measured coverage, stable case reruns).
-Exact where cheap; PLAYBOOK 6 permits evidence-backed exceptions (record state, consumers, replay
-treatment and limits first). Supplied-R replay also needs natural-play
-validation. doccheck checks REQUIRED names only.
+Exact where cheap; PLAYBOOK 6 permits evidenced exceptions (record state, consumers, replay
+treatment and limits first). Supplied-R replay also needs natural-play validation. doccheck checks REQUIRED names only.
 
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
-`python tools/asm2profile.py <engine>`), games/<game>.md, docs/records/<record>.json, one line in
+`python tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines), games/<game>.md, docs/records/<record>.json, one line in
 engines.py: `('<engine>', 'is_<engine>', None)` + detectors.py.
 
 ## Module names
@@ -15,7 +14,7 @@ REQUIRED (doccheck):
 
 | Name | Contract |
 |---|---|
-| `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes at their address (skoolkit Snapshot) |
+| `is_<engine>(snap)` | True only for this game: machine + the profile's `signature` bytes at their address, or its sites table (SITES.md) |
 | `load_profile()` | the profile json (path from `_profile_path()`) |
 | `auto(a, z80, name, out, say)` | the whole run: plain + sprite build with boot checks, autosaves stripped, verify each `a.rzx` (`a.quick` = frames), unit tests + negative control, `say()` report lines `Plain`, `Sprites`, `Verify`, `Unit`, `Result : PASSED / FAILED`; returns True on PASS |
 | `verify(patch, rzx_path, stop=None, collect=0, progress=None)` | differential test (PLAYBOOK 6) -> `(Counter, examples[, states])`; failure keys end in `!`; `collect=N` keeps N machine states per site kind for the unit tests. Free-run engines (no RZX: jetpac, loderunner) take `(patch, z80, rzx=None, frames, keys, ...)` |
@@ -53,8 +52,7 @@ alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategie
 `keep_printer_buffer`, `max_tail`. New verifiers' alt ROM image: nextboot.alt_image.
 
 For replaced loader prefixes, `nextboot.rom_paths(..., start_pc=ENTRY)` requires exact
-boot register/R/RAM proof with and without NEXLOAD. It reports the first entry frame;
-missing entry is incomplete. Decoded recordings use the full audit. Never waive
+boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded recordings: full audit. Never waive
 loader addresses through `rom_paths_known`.
 
 ## Hook library (new engines; old ones keep theirs)
@@ -66,13 +64,13 @@ See ENGINE_TEMPLATES.
 ## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
 At each RZX hook site, copy state, run original and patched code to return (`simpool.machine`),
 compare CMP, memory and sprite pixels; keep 5 failures per key. Count site writes and jumps into
-INTERIORS (a site whose first instruction is 1 byte: the original itself runs the next bytes - count
-them against the site's own count, SEQUELS; Fireman, Cauldron). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
+INTERIORS (a site whose first instruction is 1 byte: the original runs the next bytes - count them
+against the site's own count, SEQUELS; Fireman, Cauldron). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
 A hook wrapping a routine meets the original at its CALLER return (Cauldron 0x6357);
 skip nested sites until then (`span`) or they apply twice.
-Return shortcut (Nemesis): push a trampoline, run the original routine; verify the full patched
-path for the first N calls, then the trampoline from the original RET state.
-`simpool.machine` keeps ONE simulator per slot: name concurrent instances apart.
+Return shortcut (Nemesis): push a trampoline, run the original; verify the full patched path
+for the first N calls, then the trampoline from the original RET state.
+`simpool.machine` keeps one simulator per slot: name concurrent ones apart.
 
 ## Record (docs/records/<record>.json)
 Fields: nexclash/records.py; new-engine feasibility: docs/LEARNING.md 6. `python -m nexclash.records

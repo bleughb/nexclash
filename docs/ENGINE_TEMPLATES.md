@@ -39,6 +39,13 @@
 8. Working loop: `--quick N`, then `python selftest.py --game <record> --verify --quick N` (add `--work DIR` to read
    the run folder and the failed commands' logs from the workspace; default: the system temp folder, named on the
    last line). The full replay runs once, for the stamp (PLAYBOOK 6a); edits after it make the stamp stale.
+9. Named sites (2026-12-08, docs/SITES.md): a new engine writes `docs/sites/<engine>.json` first (name, address, bank,
+   expected bytes + mask of the unpatched game) and names every site from docs/sites/vocabulary.json (or `local.<x>`).
+   The module reads `sitetable.load('<engine>').site(...)`, the hook asm reads `SITE_*` / `HW_*` (profile `hooks.sites`),
+   the verify module reads the same table; hardware values come from nexclash/hwaddr.py. `selftest.py --rules` fails
+   a game-address literal; an exemption needs a written reason in docs/sites/exemptions.json. Share a routine hook
+   with another game only on byte proof (identical with addresses masked); a shared name is a role, not an interface.
+   The new engine's detector accepts by `T.accepts(snap)` (old detectors keep their signature). Footprint of another dump: `python -m nexclash.sites check <engine> X.z80`.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 
 ## Colour map

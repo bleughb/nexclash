@@ -235,12 +235,12 @@ next session must resume the design question; do not start stage 2.
 Hooks: asm/<engine>_hooks.asm (+ asm/lib, ENGINE_CONTRACT) with `SAVEBIN "<prefix>_<key>.bin"` per block and
 `"hooks": {"source": "asm/<engine>_hooks.asm", ...}` in the profile; after every edit
 `python tools/asm2profile.py <engine>` (pinned sjasmplus -> profile hex + symbols).
-What the module must provide: docs/ENGINE_CONTRACT.md (doccheck-checked). The cards' example
-functions first; then copy the nearest engine (docs/ENGINE_TEMPLATES.md), one function at a time.
-Change the profile block + site list, rebuild the asm; every site keeps its original-byte check.
+Contract: docs/ENGINE_CONTRACT.md (doccheck-checked). Cards' example functions first; then the nearest engine
+(docs/ENGINE_TEMPLATES.md), one function at a time. Every site keeps its original-byte check.
+New engines: every address a named site (docs/SITES.md; exemptions there).
 Sessions build with `--nex`: tests, recolour and play checks use the .nex.
 Colour map (every game): build it and its verify as docs/ENGINE_TEMPLATES.md "Colour map".
-Also build the colour-sheet capture and `recolour` now (docs/COLOURS.md): stage 3 sends the sheets.
+Also build the sheet capture and `recolour` now (docs/COLOURS.md): stage 3 sends the sheets.
 
 ## 6. Verify (differential test)
 At every patched routine in the real recording: copy the machine state, run the

@@ -1,0 +1,5 @@
+{
+ "about": "Written exemptions (docs/SITES.md). literals: file + literal or pattern + why. engines: an engine allowed without a table + why. A missing reason or a stale entry fails the check.",
+ "literals": [],
+ "engines": []
+}
