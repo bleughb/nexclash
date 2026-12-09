@@ -185,7 +185,8 @@ def _audit_env(d, tag):
     log = os.path.join(d, 'input_audit_%s.log' % tag)
     if os.path.exists(log):
         os.remove(log)
-    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d), log
+    # the rom_paths cache is off here: an audited run replays for itself (a cache hit is a read of an undeclared file)
+    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off'), log
 
 
 def _audit_check(rec, log, lines, tag):
