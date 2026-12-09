@@ -42,6 +42,13 @@ MENU_PAGE, BACKUP_PAGE, HOME_ART, OPTIONS_ART = 39, 36, 0x9000, 0x9800     # the
 TRAINERS = (('Infinite energy', 0xF196, 0x00, 0xFF),     # LD (0xFF95),HL -> (0x0095): LIFE is never stored (48K 0xF1C5)
             ('No weight limit', 0xF51E, 0x18, 0x38),     # CP 8 / JR C -> JR: never too heavy (48K 0xF54D)
             ('No locked doors', 0xF7C7, 0x18, 0x28))     # CP (IX+19) / JR Z -> JR: every door opens (48K 0xF7F6)
+# The intro pages ("Welcome to the 128K version", improvements, credits, produced by) at every new game: sub-script 28 of
+# the bank-1 script language (the list at (0xEE50); interpreter 0xDFF2, run from 0x7C2A), which holds the pages and
+# nothing else; the main script chooses it by game state, and nothing calls it by number. Its first byte made 0xFF (the
+# script end): it returns at once. Owner, 2026-12-09: "can we disable the 128 has these features... everytime you
+# start a new game?". Measured in OverSpec: at the first update, banks 0 and 2 and the screen are the same with and
+# without the pages (only the interpreter's scratch, the music's place and dead stack differ). Sprite build only.
+SKIP_INTRO = (1, 0x3589, 0xDF, 0xFF)    # bank, offset (0xF589 with bank 1 paged), the game's byte, the new one
 MENU_TEXT = ('FAIRLIGHT', 'GAME PAUSED', 'ENTER   RESUME', '2       OPTIONS', 'OPTIONS',
              ('3 INFINITE ENERGY', '4 NO WEIGHT LIMIT', '5 NO LOCKED DOORS'), '1  BACK', 'ENTER  RESUME')
 RGB332 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
@@ -211,6 +218,14 @@ class FairlightPatch:
             b[a & 0x3FFF:(a & 0x3FFF) + len(new)] = new
         for k, b in banks.items():
             snap.banks[k] = bytes(b)
+        if not self.paging_only:                # the intro pages: their sub-script ends at its first byte
+            bank, at, old, new = SKIP_INTRO
+            b = bytearray(snap.banks[bank])
+            if b[at] != old:
+                raise ValueError('unexpected byte at bank %d 0x%04X (%02X, expected %02X): the intro sub-script'
+                                 % (bank, at, b[at], old))
+            b[at] = new
+            snap.banks[bank] = bytes(b)
 
 
 def build(z80, nex, quiet=False, plain=False):
@@ -912,9 +927,41 @@ def unit_tests(patch, states, neg=True):
         _pace_unit(patch, c, rng, *case)
     if not patch.paging_only:
         c.update(menu_tests(patch, states, neg))
+        c.update(intro_tests())
     if neg:
         negative_controls(patch, c)
     return c
+
+
+def intro_tests():
+    """The intro pages' sub-script: the sprite build ends it at its first byte (SKIP_INTRO), the plain build keeps the
+    game's; a snapshot whose byte there is not the game's is refused. -> Counter"""
+    c = Counter()
+    bank, at, old, new = SKIP_INTRO
+    for plain, want in ((False, new), (True, old)):
+        snap = _intro_snap(old)
+        FairlightPatch(paging_only=plain).apply(snap)
+        if snap.banks[bank][at] != want:
+            c['intro byte in the %s build!' % ('plain' if plain else 'sprite')] += 1
+        c['intro skip cases'] += 1
+    snap = _intro_snap(old ^ 0x55)
+    try:
+        FairlightPatch().apply(snap)
+        c['intro byte not checked!'] += 1
+    except ValueError:
+        c['intro byte checked'] += 1
+    return c
+
+
+def _intro_snap(intro_byte):
+    """A stand-in 128K snapshot carrying every site's original bytes and the intro sub-script's first byte."""
+    from types import SimpleNamespace
+    banks = {k: bytearray(16384) for k in range(8)}
+    for a, old, _ in sites(load_profile_syms()):
+        b = banks[0 if a >= 0xC000 else 2 if a >= 0x8000 else 5]
+        b[a & 0x3FFF:(a & 0x3FFF) + len(old)] = old
+    banks[SKIP_INTRO[0]][SKIP_INTRO[1]] = intro_byte
+    return SimpleNamespace(is128=True, port7ffd=0x10, banks={k: bytes(v) for k, v in banks.items()})
 
 
 MENU_SCRIPT = (('g', 'h'), (), ('2',), (), ('3',), (), ('4',), (), ('5',), (), ('enter',))
@@ -1146,7 +1193,7 @@ TAPE_RESIDUAL = 0x800                   # not-address: the start state's bytes n
 LOADING = '5915fe081946d698d30ac9a86a0ccb2aa6f15eb1f1266908df52e7da1d59111a'   # the loading picture as the tapes hold it
 TESTED = ('Verified against its recording (the whole replay identical: every hook, the owner plane and the sprite '
           'layer); started in OverSpec through the NXC menu; not yet played on a ZX Spectrum Next.')
-NOTES = ('G and H together in play: the in-game menu (resume; Options: Infinite energy, No weight limit and No locked '
+NOTES = ('A new game starts straight from the title (no intro pages). G and H together in play: the in-game menu (resume; Options: Infinite energy, No weight limit and No locked '
          'doors on and off). The moving characters are hardware sprites in the room\'s own colours, in front of the '
          'unchanged screen: the look as released, without the slowdown.')
 
@@ -1405,7 +1452,7 @@ def auto(a, z80, name, out, say):
             setattr(a, key, value)
     say('Game      : %s' % name)
     say('Engine    : fairlight (the moving characters as hardware sprites in front of the unchanged screen; G+H: the '
-        'in-game menu with three trainers)')
+        'in-game menu with three trainers; no intro pages at a new game)')
     a.tape_packager = package
     a.nxcr_features = features(zt.Z80Snapshot(str(z80)))
     ok = True

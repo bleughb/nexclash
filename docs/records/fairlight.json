@@ -64,14 +64,14 @@
   },
   "sprites": {
    "file": "fairlight_sprites.nex",
-   "md5": "8ae483e7f31b14a267f2bc89d7451fc0"
+   "md5": "93ac7785efbc3a6c629aeadabc95f48a"
   }
  },
  "repro": [],
  "status": {
   "title": "Fairlight",
   "engine_col": "fairlight (fairlight.md)",
-  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off), slowdown removed; fairlight_sprites.nex: the same, the moving characters (objects with a behaviour) as 4-bit hardware sprites in front of the unchanged screen in the room's ink and paper, the G+H in-game menu with three trainers.",
+  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off), slowdown removed; fairlight_sprites.nex: the same, the moving characters (objects with a behaviour) as 4-bit hardware sprites in front of the unchanged screen in the room's ink and paper, the G+H in-game menu with three trainers, a new game straight from the title (the intro pages' bank-1 sub-script ends at once).",
   "software": "auto: whole-recording differential verify (exact R/RAM/I/O after every hook, owner plane and sprite layer models), unit tests with negative controls, boot checks both builds.",
   "hardware": "The sprite build is new (2026-12-08): not yet run on a Next. The Layer 2 build before it (07b0a4ad) ran on a KS3 (user, 2026-12-01).",
   "next": "Run the sprite build on a Next: play, rooms, G+H menu and each trainer; then the colour pass."

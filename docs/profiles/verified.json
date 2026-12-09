@@ -1279,7 +1279,7 @@
    "doc": "fairlight.md",
    "nex": {
     "plain": "82b3c95022ceb7a48aa8275efc86f399",
-    "sprites": "8ae483e7f31b14a267f2bc89d7451fc0"
+    "sprites": "93ac7785efbc3a6c629aeadabc95f48a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1292,7 +1292,7 @@
      "proof": "differential",
      "nex": {
       "plain": "82b3c95022ceb7a48aa8275efc86f399",
-      "sprites": "8ae483e7f31b14a267f2bc89d7451fc0"
+      "sprites": "93ac7785efbc3a6c629aeadabc95f48a"
      },
      "grade": "human-played"
     }
