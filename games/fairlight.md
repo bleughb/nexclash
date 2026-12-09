@@ -272,8 +272,11 @@ and media/fairlight128.rzx (the reference pair, MD5s as the record), media/late7
 branch fairlight-sprites (Dean's main 9b2cfe67 + branch intake-kit: nexclash/chunkverify.py, the NXC checklist in
 docs/NXC_PATCHES.md section 7). The earlier builds' plan is in git history (main's games/fairlight.md).
 Build plan, each step checked before the next:
-1. Memory: hook bodies in a Next code page at slot 1 (0x2000) while they run, the owner plane in a data page at slot 0
-   (the IM 2 handler B701 only pages bank 3 and CALLs 0xC000: it touches neither slot); veneers stay in the alt ROM.
+1. Memory: the IM 2 handler B701 pages with OUT (FD) (a 7FFD write), which on a Next maps the ROM back over slots 0 and 1
+   (lesson.7ffd-write-maps-rom-over-slot-1): a Next page there vanishes when an interrupt lands in a hook. So the hook
+   code stays in the alt ROM image (it survives a 7FFD write; card patch.whole-altrom-image: find the ROM ranges the game
+   never runs or reads, beyond 0x386E-0x3CFF) and the owner plane is reached only in short DI windows (under 256 T at
+   28 MHz, the /INT length) or kept where 7FFD writes do not reach (slots 2-5 have no free RAM: check).
 2. h_obj (ED44): the flag = (IX+16) != 0; the HUD hooks clear it. h_row (E4DA): the owner plane and the row's cells
    (fairlight.model_write's owned rule), in place of the Layer 2 mirror.
 3. At the update's end in h_pace (after E038 returns): commit the marked cells as 4-bit sprites (palette 1 paper, 2 ink
