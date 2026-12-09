@@ -226,7 +226,7 @@
    "docs/profiles/abadia_del_crimen.json": "eeda4904fc9d7f36",
    "docs/sites/abadia_del_crimen.json": "4ada00ac13f54747",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/abadia_del_crimen.py": "e217f9b8452463da",
+   "nexclash/abadia_del_crimen.py": "19e1bdf61018803f",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
@@ -276,7 +276,7 @@
    "pillow": "13.0.0",
    "recipe": "6bbdbf3bda740456",
    "proof": "8f82545c20d8e3f4",
-   "rom": "sinclair"
+   "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-12-08"
  }

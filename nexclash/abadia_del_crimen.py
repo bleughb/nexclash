@@ -1260,6 +1260,8 @@ TAPES = (('Abadia del Crimen, La (1988)(Opera Soft)(128K)(ES)[a].tzx', '1ceff29b
 TAPE_RESIDUAL = BANK + 0x1400          # not-address: the start state's bytes no tape block holds, at most (20,802 measured:
                                         # the game's state after its loader and set-up; Light Force's is 17,408)
 LOADING = 'd8bf32d58f76fdc926bff5b2911d1dc45f293cecf2b5900b6bf77dabce329128'   # the loading picture as the tapes hold it
+TESTED = ('Verified against its recording (the whole replay identical); started in OverSpec through the NXC menu, '
+          '2026-12-08; not yet played on a ZX Spectrum Next.')     # INF1 tested: every published patch says how
 NOTES = ('G and H together in play: the in-game menu (resume; Options: Infinite obedience and Infinite days on and off). '
          'Language: English, or Spanish (the release\'s own words). The figures are hardware sprites in the play '
          'window\'s colours. The English is a new translation from the Spanish.')
@@ -1296,6 +1298,7 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
         raise ValueError('the .nxc\'s trainers are %s, not this engine\'s' % sorted(got))
     f = nxc.set_field(f, game, 'cheats_source', 'the archive POKEs for the release, each checked against the game\'s code')
     f = nxc.set_field(f, game, 'hardware', 'Untested on a physical Next.')
+    f = nxc.set_field(f, game, 'tested', TESTED)
     f = nxc.set_field(f, game, 'notes', NOTES)
     profile = getattr(a, 'nxc_language_profile', None)
     choices = [(dict(), want)]
