@@ -159,7 +159,8 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Inputs first: the start snapshot, one recording that reaches the late game, every release tape. A work folder with
   its env.sh; a worktree from the latest main (fetch first).
 - In every build offered: the G+H in-game menu (asm/pause, docs/PAUSE-MENU.md); the notes say G+H opens it in play.
-- Trainers: the archive POKEs, each original byte checked in the game's code; a `.pok` beside the snapshot.
+- Trainers: the archive POKEs, each original byte checked in the game's code and seen running in the recording (a POKE
+  for another release can match a byte by chance: Fairlight); a `.pok` beside the snapshot.
 - Languages: English is the default build, every other language (the original's too) a language set
   (`a.nxc_language_profile`, docs/formats/NXCR-EXPORT.md). Text assets carry `-en` / `-es` / `-ru` IDs.
 - A monochrome game (no colour to clash): the hardware-sprite build alone, no Original graphics choice: leave
@@ -167,7 +168,8 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Release tapes: each accepted through `nxc.add_target`, every build and trainer checked with each.
 - INF1 `tested` set by the engine's packaging step (how it was tested; "not yet played on a ZX Spectrum Next" when
   so): the nxc repo's tests refuse a published patch without it.
-- Recipe: every mapped asset decoded the way the game draws it and looked at (a sheet of all of them), not only
+- Recipe: every mapped asset where the build's start image holds it (a start-up may copy it: Fairlight), decoded the
+  way the game draws it from the recipe's own spans and looked at (a sheet of all of them), not only
   compared byte for byte; a figure drawn in parts mapped as its parts; the loading picture; the trainer table.
 - Quick runs on the recording's start and on a late cut (PLAYBOOK 6, "Iterate fast"); profile the verifier on
   1,500 frames before the full run (simulators from simpool; the replay in chunks with nexclash/chunkverify.py);
