@@ -55,16 +55,16 @@
   ],
   "auto_record": false,
   "minutes": 20,
-  "note": "Plain and Sprites boot checks with and without NEXLOAD; the whole recording in chunks side by side (nexclash/chunkverify.py), every hook exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD); at every hook instruction run with interrupts on, slot 4 is the data page exactly when V_MAPPED is 1; after every update (0xFF29) the hooks' owner plane equal to a model from the composer's own screen writes and the animate flag (the region owner's byte 16, read at 0xECBD), and the sprite layer (patterns and attributes) equal to the pixels the plane and the screen give, the sprite palette to the room's attribute; every composer entry from a hooked caller; pace: each h_pace HALT modelled as the frame interrupt, the wait and the tick checked; unit tests: random rows, commits up to a full pool and past NPEND, room clears, ABI at IFF 0/1 and every refresh phase, paging and pace cases, the G+H menu (three trainers on and off, everything put back), 14 negative controls."
+  "note": "Plain and Sprites boot checks with and without NEXLOAD; the whole recording in chunks side by side (nexclash/chunkverify.py), every hook exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD); at every hook instruction run with interrupts on, slot 4 is the data page exactly when V_MAPPED is 1; after every update (0xFF29) the hooks' owner plane equal to a model from the composer's own screen writes and the animate flag (the region owner's byte 16, read at 0xECBD), and the sprite layer (patterns and attributes) equal to the pixels the plane and the screen give, the sprite palette to the room's attribute; every composer entry from a hooked caller; pace: each h_pace HALT modelled as the frame interrupt, the wait and the tick checked; unit tests: random rows (a third running past column 31), commits up to a full pool and past NPEND, room clears, ABI at IFF 0/1 and every refresh phase, paging and pace cases, the G+H menu (three trainers on and off, everything put back), 15 negative controls."
  },
  "outputs": {
   "plain": {
    "file": "fairlight.nex",
-   "md5": "1c5452f5a87ebeee69c7832a0177351b"
+   "md5": "ae4d6d5f76887ff20a6bcbe46e2b949e"
   },
   "sprites": {
    "file": "fairlight_sprites.nex",
-   "md5": "bc76d303c06fe86297640676be098c5c"
+   "md5": "e7a635ed0c529702e08d7e7ccf9c97ae"
   }
  },
  "repro": [],

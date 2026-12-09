@@ -178,40 +178,75 @@ obyte:  cpl
         ret
 
 ; mark: the cells a row touched. IX = the row's first screen byte, E = the low byte after its last owner byte (the
-; same as the screen's: OWN + offset keeps the low byte). A, B, H, L lost.
+; composer steps with INC L, and so does the owner byte: the low byte wraps within its page). A row that runs past
+; column 31 goes on at column 0 of the next character row (or of the page's first one): its first cells to the end of
+; their cell row, then the last byte's cell row from column 0. A, B, C, D, E, H, L lost.
 mark:   ld a,ixh
         and 0x18
-        rrca                            ; the screen third x 4
-        ld b,a
+        rrca
+        ld c,a                          ; C = the third x 4
         ld a,ixl
         rlca
         rlca
         and 3
-        or b                            ; the cell row: line / 16
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld b,a                          ; row x 16
+        or c
+        rlca
+        rlca
+        rlca
+        rlca
+        ld d,a                          ; D = the first byte's cell row x 16
         ld a,ixl
         and 31
         srl a
-        or b
-        ld l,a                          ; the first cell
-        ld h,HIGH DIRTY
+        or d
+        ld l,a                          ; L = the first cell
         ld a,e
         dec a
+        ld e,a                          ; E = the last byte's low byte
+        rlca
+        rlca
+        and 3
+        or c
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a                          ; C = the last byte's cell row x 16
+        ld a,e
         and 31
         srl a
-        or b                            ; the last cell
+        or c
+        ld e,a                          ; E = the last cell
+        ld h,HIGH DIRTY
+        ld a,c
+        cp d
+        jr nz,.two                      ; another cell row
+        ld a,e
         sub l
-        jr nc,.n
-        xor a                           ; a row that ended before it began (none seen): its first cell only
-.n:     inc a
+        jr c,.two                       ; the same cell row, wrapped to its left
+        inc a
         ld b,a
 .m:     ld (hl),1
         inc l
         djnz .m
+        ret
+.two:   ld a,d
+        or 15
+        sub l
+        inc a
+        ld b,a
+.m1:    ld (hl),1
+        inc l
+        djnz .m1
+        ld l,c                          ; the last byte's cell row, column 0
+        ld a,e
+        sub c
+        inc a
+        ld b,a
+.neg_wrap:
+.m2:    ld (hl),1
+        inc l
+        djnz .m2
         ret
 
 ; scan: every marked cell looked at (cell), its flag cleared; then commit. Every register lost but IX, IY.

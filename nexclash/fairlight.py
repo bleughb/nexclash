@@ -631,7 +631,9 @@ def _row_state(rng):
     mem[0xE487] = mem[0xE4BD] = rng.choice((0, 0x0D))
     mem[0xE4AD] = rng.choice((0, 0x2C))
     y = rng.randrange(192)
-    x = rng.randrange(0, 32 - n)
+    x = rng.choice((rng.randrange(0, 32 - n), rng.randrange(32 - n, 32)))      # a third of rows run past column 31
+    if rng.random() < 0.15:
+        y = (y & 0xC7) | 0x38                       # the page's last character row: the low byte wraps to 0x00
     start = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x
     sp = 0x6300                                     # the row start, pushed at 0xE45C, on top
     mem[sp:sp + 2] = start.to_bytes(2, 'little')
@@ -639,7 +641,7 @@ def _row_state(rng):
     regs[12], regs[13] = sp, 0                      # 13: SkoolKit's SP2 scratch
     regs[24] = 0xE4DA
     regs[25] = 0
-    hl = start + n
+    hl = (start & 0xFF00) | ((start + n) & 0xFF)    # the composer steps with INC L
     regs[6], regs[7] = hl >> 8, hl & 255
     for a, old, new in sites(load_profile_syms()):
         mem[a:a + len(old)] = old
@@ -659,17 +661,17 @@ def _row_model(regs, mem, animate, plane):
     n = mem[0xFFF3] or 256
     cc = regs[3]
     cells = set()
+    from .spritecells import line_of
+    cell = lambda a: (line_of(a - 0x4000) >> 4) * 16 + ((a & 31) >> 1)
     for k in range(n):
         idx = (cc - n + k) & 255
-        own_write(plane, peek, start + k, mem[0xD800 | idx], idx, mem[0xE487] == 0, animate)
-    last = start + n - 1
+        a = (start & 0xFF00) | ((start + k) & 0xFF)  # INC L: the low byte wraps within its page
+        own_write(plane, peek, a, mem[0xD800 | idx], idx, mem[0xE487] == 0, animate)
+        cells.add(cell(a))
     if mem[0xE4AD] == 0:
-        own_write(plane, peek, regs[6] << 8 | regs[7], regs[4], cc, mem[0xE4BD] == 0, animate)
-        last = regs[6] << 8 | regs[7]
-    from .spritecells import line_of
-    row = line_of(start - 0x4000) >> 4
-    for col in range((start & 31) >> 1, ((last & 31) >> 1) + 1):
-        cells.add(row * 16 + col)
+        a = regs[6] << 8 | regs[7]
+        own_write(plane, peek, a, regs[4], cc, mem[0xE4BD] == 0, animate)
+        cells.add(cell(a))
     return cells
 
 
@@ -778,6 +780,8 @@ def negative_controls(patch, c):
             ('animate flag ignored', 'obyte', bytes([0xD9, 0xA1, 0xD9]), bytes([0xD9, 0xA7, 0xD9]),
              lambda b: row_caught(b, 0)),                                  # EXX / AND C / EXX -> AND A
             ('pass switch ignored', 'obyte', bytes([0xD9, 0xA3, 0xD9]), bytes([0xD9, 0xA7, 0xD9]), row_caught),
+            ('a wrapped row\'s last cells never marked', 'mark.neg_wrap', bytes([0x36, 0x01]), bytes([0x00, 0x00]),
+             row_caught),                                                  # LD (HL),1 -> NOPs
             ('row R off by one', 'h_row', bytes([0xC6, 0xF8, 0xA8]), bytes([0xC6, 0xF9, 0xA8]),
              lambda b: any(15 in _row_case(b, r, m, an)[0] for r, m, an in rows[:4])),
             ('ink not masked by the owners', 'pattern.neg_ink', bytes([0xA2]), bytes([0x00]), commit_caught),
