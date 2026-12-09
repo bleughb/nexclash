@@ -175,6 +175,7 @@ ENGINES = [
     ('stormlord', 'is_stormlord', None),                                  # Stormlord (48K): the redraw's objects as sprites
     ('uridium', 'is_uridium', None),                                      # Uridium (48K): composed figures and shots as sprites
     ('fred', 'is_fred', None),                                            # Fred (48K, Spanish tape): cell-map figures as sprites
+    ('abadia_del_crimen', 'is_abadia_del_crimen', None),                  # La Abadia del Crimen (128K): owner-plane figures as sprites
 ]
 
 

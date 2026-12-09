@@ -1,0 +1,286 @@
+{
+ "game": "abadia_del_crimen",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.update.open",
+   "addr": "0x879B",
+   "bytes": "ed7b406b",
+   "note": "LD SP,(6B40): the sprite update has a record to draw. Patched: JP to the hook that opens the pace window"
+  },
+  {
+   "name": "local.update.exit",
+   "addr": "0x8796",
+   "bytes": "cddf8dfb",
+   "note": "CALL to the bank-4 helper, then EI: the sprite update's one exit. Patched: JP to the hook (the window's wait, the in-game menu)"
+  },
+  {
+   "name": "local.bank4",
+   "addr": "0x8DDF",
+   "bytes": "f53e0418",
+   "note": "the game's helper that pages bank 4 at 0xC000"
+  },
+  {
+   "name": "local.bank7",
+   "addr": "0x8DDA",
+   "bytes": "f53e0718",
+   "note": "the game's helper that pages bank 7 at 0xC000"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x8AA8",
+   "bytes": "af32378b",
+   "note": "copies one sprite record's buffer to the screen (bank 7)"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0x8A80",
+   "bytes": "cda88add",
+   "note": "CALL to the copier for one record. Patched: CALL to the hook (owner rows, then the cells touched)"
+  },
+  {
+   "name": "local.copy.row",
+   "addr": "0x8B2E",
+   "bytes": "e5d9d101",
+   "note": "PUSH HL / EXX / POP DE: one row of the copy. Patched: CALL to the hook that carries the row's owner bits"
+  },
+  {
+   "name": "local.copy.count",
+   "addr": "0x8B31",
+   "bytes": "010000edb03e",
+   "mask": "ff0000ffffff",
+   "note": "LD BC,bytes a row / LDIR / LD A: the game writes the operand (site + 1) per record"
+  },
+  {
+   "name": "local.tile.draw",
+   "addr": "0x8DAA",
+   "bytes": "d96f2600",
+   "note": "EXX / LD L,A / LD H,0: a tile into the buffer. Patched: CALL to the hook that clears its owner bits"
+  },
+  {
+   "name": "local.tile.step",
+   "addr": "0x8DC6",
+   "bytes": "3e01835f8a",
+   "mask": "ff00ffffff",
+   "note": "LD A,step / ADD A,E: the tile drawer's row step, its operand (site + 1) written by the game"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x898C",
+   "bytes": "1ad9a1b5",
+   "note": "LD A,(DE) / EXX / AND C: a figure byte composed into the buffer. Patched: CALL to the hook that sets its owner bits"
+  },
+  {
+   "name": "local.buffer.clear",
+   "addr": "0x886A",
+   "bytes": "6b62130b",
+   "note": "LD L,E / LD H,D / INC DE: a record's buffer is cleared. Patched: CALL to the hook that clears its owner bits"
+  },
+  {
+   "name": "local.dark.fill1",
+   "addr": "0x89DE",
+   "bytes": "360013ed",
+   "note": "LD (HL),0 / INC DE: the lamp's darkness above its light. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.dark.fill2",
+   "addr": "0x8A2B",
+   "bytes": "5d541336",
+   "note": "LD E,L / LD D,H / INC DE: the darkness below it. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.dark.and",
+   "addr": "0x8A4D",
+   "bytes": "dd7e00a1",
+   "note": "LD A,(IX+0): a 4 x 4 block of the darkness. Patched: CALL to the hook"
+  },
+  {
+   "name": "local.window.clear",
+   "addr": "0x5551",
+   "bytes": "06a0326255",
+   "note": "LD B,160 / LD (fill),A: the window clear (or fill), reached from 0x553A and by a JR from 0x5533. Patched: CALL to the hide hook"
+  },
+  {
+   "name": "local.window.fill",
+   "addr": "0x5561",
+   "bytes": "3600011f",
+   "mask": "ff00ffff",
+   "note": "LD (HL),fill: the clear's fill byte, its operand (site + 1) written by the caller"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0x8CE7",
+   "bytes": "cdda8d11",
+   "note": "CALL to the bank-7 helper as a room is drawn on the screen. Patched: CALL to the hide hook"
+  },
+  {
+   "name": "local.spiral",
+   "addr": "0x7D84",
+   "bytes": "210000dd",
+   "note": "LD HL,0: the spiral wipe starts. Patched: CALL to the hide hook"
+  },
+  {
+   "name": "local.update.saved_sp",
+   "kind": "value",
+   "value": "0x6B40",
+   "note": "the variable the sprite update keeps the sorted list's SP in"
+  },
+  {
+   "name": "local.bank.current",
+   "kind": "value",
+   "value": "0x8DFD",
+   "note": "the variable holding the bank the game last paged at 0xC000"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xB600",
+   "note": "the first byte of the sprite buffers (each record's rectangle gets one)"
+  },
+  {
+   "name": "buffer.size",
+   "kind": "value",
+   "value": "0x0800",
+   "note": "the sprite buffers' extent: to 0xBDFF"
+  },
+  {
+   "name": "local.trainer.obedience",
+   "addr": "0x961C",
+   "bytes": "322f684f",
+   "note": "LD (682F),A: Infinite obedience makes it LD A,(682F) (the archive POKE)"
+  },
+  {
+   "name": "local.trainer.days",
+   "addr": "0x956C",
+   "bytes": "3c323068",
+   "note": "INC A: Infinite days makes it NOP (the archive POKE)"
+  },
+  {
+   "name": "local.text.phrases",
+   "addr": "0xC000",
+   "bytes": "00f90102",
+   "bank": 3,
+   "note": "the 56 dialogue phrases: word numbers, 0xFF ends one"
+  },
+  {
+   "name": "local.text.words",
+   "addr": "0xC3E8",
+   "bytes": "53454352",
+   "bank": 3,
+   "note": "the dialogue's words, each ending in a letter with bit 7 set"
+  },
+  {
+   "name": "local.text.words_ld",
+   "addr": "0x7896",
+   "bytes": "21e8c347",
+   "note": "LD HL,words / LD B,A: the decoder's pointer to the words (operand at site + 1)"
+  },
+  {
+   "name": "local.text.end",
+   "kind": "value",
+   "value": "0xC8E4",
+   "note": "the end of the Spanish words in bank 3: a translation's phrases and words must end before it"
+  },
+  {
+   "name": "local.text.marks",
+   "addr": "0x73BB",
+   "bytes": "c0bfbbbd",
+   "note": "the five punctuation marks phrase codes 0xFA-0xFE print"
+  },
+  {
+   "name": "local.text.load",
+   "addr": "0x5FCC",
+   "bytes": "43415247",
+   "note": "CARGA DE SITUACIONES, printed by 0x8FC5"
+  },
+  {
+   "name": "local.text.tape",
+   "addr": "0x5FEA",
+   "bytes": "504f4e20",
+   "note": "PON EL CASSETTE EN MARCHA"
+  },
+  {
+   "name": "local.text.press_l",
+   "addr": "0x6018",
+   "bytes": "50554c53",
+   "note": "PULSA L"
+  },
+  {
+   "name": "local.text.solved",
+   "addr": "0x811C",
+   "bytes": "48415320",
+   "note": "HAS RESUELTO EL"
+  },
+  {
+   "name": "local.text.percent",
+   "addr": "0x8135",
+   "bytes": "20203020",
+   "note": "  0  POR CIENTO"
+  },
+  {
+   "name": "local.text.inquiry",
+   "addr": "0x814E",
+   "bytes": "4445204c",
+   "note": "DE LA INVESTIGACION"
+  },
+  {
+   "name": "local.text.start",
+   "addr": "0x8172",
+   "bytes": "50554c53",
+   "note": "PULSA ESPACIO PARA EMPEZAR"
+  },
+  {
+   "name": "local.text.space",
+   "addr": "0x81A4",
+   "bytes": "20202020202020202050554c",
+   "note": "         PULSA ESPACIO"
+  },
+  {
+   "name": "local.text.read_error",
+   "addr": "0x8EDB",
+   "bytes": "4552524f",
+   "note": "ERROR DE LECTURA"
+  },
+  {
+   "name": "local.text.hours",
+   "addr": "0x8F93",
+   "bytes": "204e4f43",
+   "note": "the hours of the day, seven fields of 7"
+  },
+  {
+   "name": "local.font",
+   "addr": "0x78DE",
+   "bytes": "0076dbdbf3c3c381",
+   "note": "the font, 8 bytes a glyph from code 0x2D"
+  },
+  {
+   "name": "local.hud",
+   "addr": "0xC000",
+   "bytes": "00000000ffffff00",
+   "bank": 4,
+   "note": "the panel, 32 lines of 32 bytes"
+  },
+  {
+   "name": "local.hud.attr",
+   "addr": "0xC400",
+   "bytes": "0505454520202005",
+   "bank": 4,
+   "note": "the panel's 4 rows of attributes"
+  },
+  {
+   "name": "local.tiles.buffer",
+   "addr": "0xE020",
+   "bytes": "000f00fc000300f0",
+   "bank": 4,
+   "note": "the 256 scenery tiles drawn into the buffers (from 0xE000; tile 1 compared)"
+  },
+  {
+   "name": "local.tiles.screen",
+   "addr": "0xDB20",
+   "bytes": "000f00fc000300f0",
+   "bank": 7,
+   "note": "the same 256 tiles drawn straight onto the screen (from 0xDB00; tile 1 compared)"
+  }
+ ]
+}

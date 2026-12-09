@@ -44,6 +44,7 @@ class PlotTracker:
     """Shadow call stack; screen writes per innermost routine; calls, callers, T per call."""
 
     def __init__(self):
+        self.normal_shown = False                          # the normal screen (bank 5) has been the displayed one
         self.sim = None
         self.stack = []                       # [target, ret, sp, caller_pc, t0]
         self.pending = None                   # (pc, target, sp) of a CALL about to run
@@ -114,9 +115,13 @@ class PlotTracker:
             self.src[r][a >> 6] += 1
 
     def on_write(self, a, v, pc, mem):
+        o = getattr(mem, 'o7ffd', 0)
+        if not o & 8:
+            self.normal_shown = True
         if 0x4000 <= a < 0x5B00:
-            pass
-        elif a >= 0xC000 and getattr(mem, 'o7ffd', 0) & 7 == 7 and a < 0xDB00:
+            if not self.normal_shown:                      # 7FFD bit 3 set from the start: the game shows bank 7 and has
+                return                                     # never shown bank 5, so this is its own RAM (La Abadia del Crimen)
+        elif a >= 0xC000 and o & 7 == 7 and a < 0xDB00:
             a -= 0x8000                                    # shadow screen (bank 7) seen at 0xC000
         else:
             return

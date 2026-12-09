@@ -144,6 +144,31 @@ class RecipeChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'does not match the build report'):
             userflow.contribution_pair(report)
 
+    def test_translations_without_original_graphics(self):
+        """A game with no colour to clash (a monochrome one): English and its language sets, no Original graphics."""
+        from types import SimpleNamespace
+        def variant(name, edits):
+            data = bytearray(self.build.read_bytes())
+            for pos, value in edits:
+                data[512 + pos] = value
+            path = self.folder / (name + '.nex')
+            path.write_bytes(data)
+            return str(path)
+        variant('original_sprites', [])
+        builds = {None: variant('ru', [(64, 22)])}
+        args = SimpleNamespace(z80=str(self.game), out=str(self.folder), nex=True, title='Example',
+                               nxc_language_profile={'translations': {'Russian': {'code': 'ru', 'builds': builds}}})
+        dest = Path(nxcout.package(args))
+        data = dest.read_bytes()
+        self.assertFalse(nxc.stock_graphics(data))
+        self.assertEqual({e['name'].decode('ascii') for e in nxc.offered(data, nxc.KIND_LANGUAGE)}, {'Russian'})
+        self.assertEqual(nxc.inf1_value(data, 'game_language_name'), b'English')
+        doc = json.loads(dest.with_suffix('.nxcr').read_bytes())
+        self.assertEqual(set(doc['views']), {'plain', 'base', 'set-0'})   # with the fix off, the player's own game
+        builds['Original graphics'] = builds[None]       # a route the patch does not offer
+        with self.assertRaisesRegex(ValueError, 'reference build for every graphics choice'):
+            nxcout.language_options(args.nxc_language_profile, {})
+
     def test_translations_through_normal_paired_export(self):
         from types import SimpleNamespace
         from nexclash.machine import Refused

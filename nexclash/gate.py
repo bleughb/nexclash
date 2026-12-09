@@ -28,6 +28,7 @@ class Gate:
 
     def __init__(self):
         self.write_filter = set(range(0x4000, 0x5800)) | set(range(0xC000, 0xD800))   # bitmap; 128K shadow screen seen at 0xC000
+        self.normal_shown = False                  # the normal screen (bank 5) has been the displayed one
         self.frame = 0
         self.pixframe = collections.Counter()      # frame -> pixel bytes written
         self.ram = collections.Counter()           # writing instruction (RAM) -> pixel bytes
@@ -37,7 +38,13 @@ class Gate:
         self.frame = n
 
     def on_write(self, a, v, pc, mem):
-        if a >= 0xC000 and getattr(mem, 'o7ffd', 0) & 7 != 7:
+        o = getattr(mem, 'o7ffd', 0)
+        if not o & 8:
+            self.normal_shown = True
+        if a >= 0xC000:
+            if o & 7 != 7:
+                return
+        elif not self.normal_shown:                # the game shows bank 7 and has never shown bank 5: its own RAM, as in the survey
             return
         self.pixframe[self.frame] += 1
         if pc >= 0x4000:
