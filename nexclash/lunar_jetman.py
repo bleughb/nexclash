@@ -626,6 +626,12 @@ def auto(a, z80, name, out, say):
         for enh, negs in ((False, NEGATIVES), (True, NEGATIVES_ENH if enh_ok else ())):
             for neg in negs:
                 tot += 1
+                from .nextboot import system_rom3
+                if neg == 'rom3left' and 'NOT modelled' in system_rom3()[1]:   # undetectable on Sinclair's ROM (rom3())
+                    say('Negative  : %-10s%s NOT RUN: it needs the system ROM of the Next (set NEXCLASH_NEXT_ROM or --next-rom to '
+                        'enNextZX.rom, e.g. <reference>/_common/enNextZX.rom); counted as not detected' % (
+                            neg, ' Enhanced' if enh else ''))
+                    continue
                 c, ex, fr, err, f, dt = one(r, 700, neg, enh)
                 det += bool(f)
                 say('Negative  : %-10s%s %s' % (neg, ' Enhanced' if enh else '', 'DETECTED on %s (700 frames) %s' % (
@@ -1103,9 +1109,8 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
                 continue
             for t in range(0, 8192, 128):
                 e, d = bytes(data[t:t + 128]), bytes(_pd[pg][t:t + 128])
-                if TILEMAP.get(e, d) != d:
-                    raise ValueError('two default tiles share one Enhanced tile')
-                TILEMAP[e] = d
+                if d not in TILEMAP.setdefault(e, []):      # without the outline two default tiles can make one
+                    TILEMAP[e].append(d)                    # Enhanced tile: all are kept, and must read alike when drawn
     SITEB = {a + i for a, (old, new) in SITE.items() for i in range(len(new))}
     store = {}            # page -> bytes (hook pages, persistent model)
     for pg, data in patch.pages.items():
@@ -1262,10 +1267,14 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
             if ENH:
                 if tile not in TILEMAP:
                     fail('unknown Enhanced tile!', pn); continue
-                d_ = TILEMAP[tile]
-                if any(bool((tile[i] >> q) & 15) != bool((d_[i] >> q) & 15) for i in range(128) for q in (4, 0)):
-                    fail('Enhanced tile silhouette!', pn)
-                tile = d_
+                ds_ = TILEMAP[tile]
+                for d_ in ds_:
+                    if any(bool((tile[i] >> q) & 15) != bool((d_[i] >> q) & 15) for i in range(128) for q in (4, 0)):
+                        fail('Enhanced tile silhouette!', pn)
+                _isink = lambda v: (pal == 0 and v in (13, 15)) or (pal and v == 1)
+                if len({tuple(bool(_isink((d_[i] >> q) & 15)) for i in range(128) for q in (4, 0)) for d_ in ds_}) > 1:
+                    fail('Enhanced tile with two default readings in this palette!', pn)
+                tile = ds_[0]
             for r in range(16):
                 for c in range(16):
                     byte = tile[r * 8 + c // 2]
