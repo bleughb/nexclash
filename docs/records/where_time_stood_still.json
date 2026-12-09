@@ -1,0 +1,292 @@
+{
+ "name": "where_time_stood_still",
+ "order": 305,
+ "game": "Where Time Stood Still",
+ "doc": "where_time_stood_still.md",
+ "engine": "where_time_stood_still",
+ "reference": "where_time_stood_still",
+ "inputs": {
+  "snapshot": {
+   "name": "where_time_stood_still.z80",
+   "md5": "4afb5d737841e1f9c3eaf396b6af8c87",
+   "path": "where_time_stood_still/where_time_stood_still.z80",
+   "note": "the archive recording's embedded start state (128K, PC 0xBEC1, IM 2, 7FFD 0x00, the control selection on screen); the TOSEC dump Where Time Stood Still (1988)(Ocean)(128K)[aka Land That Time Forgot, The][aka Tibet].z80 differs in 69 bytes (banks 2 and 5); the .nxc's start, rebuilt from the Ocean and Erbe tapes"
+  },
+  "recordings": [
+   {
+    "name": "where_time_stood_still.rzx",
+    "md5": "63368fefaa4411bdddfea1e07cbaf63a",
+    "path": "where_time_stood_still/where_time_stood_still.rzx",
+    "role": "archive recording WTSS.RZX from its own start: 100,039 frames (33 min), keyboard controls, play through the first regions with the inventory, pause and message panels; the four party members and up to four other figures an update"
+   }
+  ]
+ },
+ "modules": [
+  "where_time_stood_still"
+ ],
+ "own_modules": [
+  "where_time_stood_still"
+ ],
+ "data": [
+  "docs/profiles/where_time_stood_still.json",
+  "asm/where_time_stood_still_hooks.asm",
+  "docs/sites/where_time_stood_still.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/pause/runtime.inc",
+  "asm/pause/shortcut.inc",
+  "asm/pause/art/menu-font.bin"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "where_time_stood_still.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 45,
+  "note": "auto replays the recording with an event at both plotters' second entries (0xA27D, 0xA07F), the flip's CALL (0x99A9), the panel routine's CALL (0xAC17) and the single-pixel plots' tail jump (0x8720): registers with R, 7FFD, the MMU, all RAM outside the two screens and the dead stack against the original, the figure's sprite pixels against the game's own plot inside its box, the whole play window at every flip (the patched screen plus the sprites on show against the original's screen), the screen after every burn, unexpected port and ROM writes, the time each hook adds, and before every hook instruction run with interrupts on the interrupt-safety check (IX, IY and I unchanged, the handler's slots 3-5 the game's, room for the handler under SP); runs the unit cases (every kept state at four CPU speeds, a full sprite set, a figure too tall, the interrupt check's two controls), the in-game menu's cases (the original-graphics hook with no key against the game's own CALL at five R phases and four speeds, with its R control; one key alone; G + H, Options, the three trainers and ENTER on a scripted keyboard in both builds: the two pictures, a quiet AY, the POKEs' bytes and the hook ending as with no key) and 10 negative controls, and rom_paths"
+ },
+ "outputs": {
+  "plain": {
+   "file": "where_time_stood_still.nex",
+   "md5": "e8c5e50a32e8868c9740d742104da786"
+  },
+  "sprites": {
+   "file": "where_time_stood_still_sprites.nex",
+   "md5": "12c88f57c0798655fde5821f03f26ac1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Where Time Stood Still",
+  "engine_col": "where_time_stood_still (where_time_stood_still.md)",
+  "build": "where_time_stood_still_sprites.nex (every figure both plotters draw as 4-bit sprites made from the game's own plot, two sets for the two screens; scenery, panels, HUD and text on the ULA; G+H in-game menu with three live trainers)",
+  "software": "replay IDENTICAL on the whole recording (100,038 frames: 86,450 hooks, 43,144 plots as sprites, 15,749 flips, 1,058,466,053 hook instructions checked for interrupt safety); unit, in-game menu and original-graphics cases at four CPU speeds; 10 of 10 negative controls caught; rom_paths pass",
+  "hardware": "none",
+  "next": "the owner's play on a Next (hardware checklist in where_time_stood_still.md); a colour sheet if he wants colour"
+ },
+ "checks": [
+  "asm2profile:where_time_stood_still"
+ ],
+ "techniques": [
+  {
+   "application": "where_time_stood_still.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "one HALT an update at 0x999B, reached from 0x86CD; median 36,976 T idle before the interrupt",
+   "phases": []
+  },
+  {
+   "application": "where_time_stood_still.removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "the plots are display-only: undo-at-return form, 20,001 frames, no desync",
+   "phases": []
+  },
+  {
+   "application": "where_time_stood_still.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "two sprite sets, one for each screen; a set is shown at the flip that shows its screen",
+   "phases": []
+  },
+  {
+   "application": "where_time_stood_still.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "pass A at 28 MHz inside a K window that lasts the plot's original time; the hook's other work as debt",
+   "phases": []
+  },
+  {
+   "application": "where_time_stood_still.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the game's code does (the plot from pass A's R)",
+   "phases": []
+  },
+  {
+   "application": "where_time_stood_still.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "latch form in the alt ROM hooks",
+   "phases": []
+  },
+  {
+   "application": "where_time_stood_still.capture",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the game's own plotter twice on the figure's box (as it is, complemented), the box put back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/where_time_stood_still.md#feasibility"
+   ],
+   "coverage": "8,001 frames, 1,078 updates (pacing_census); plot time against rows over 9,001 frames; the hook's own time traced in the Next model at 8x and 6.5x",
+   "result": "One HALT an update; added work slips a frame in 4.6% of updates at +1 ms, so the plot hook runs the game's plot at 28 MHz in a K window and waits out the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/where_time_stood_still.md#feasibility"
+   ],
+   "coverage": "removal experiment over 20,001 frames (12,232 plots, 1,055,229 screen bytes undone); register D at the plotters' return (12,001 frames); screen writers after the figures (30,000 frames)",
+   "result": "The plots are display-only; D is a dead screen byte at the return; the panels and single-pixel plots draw after the figures, so the figures go back to the screen before them"
+  },
+  "decision": "Every figure from both plotters as 4-bit sprites made from the game's own plot; scenery, panels, HUD and text on the ULA; while a panel is on screen the figures are the game's own",
+  "next_experiment": "The full replay of the 100,039 frames: IDENTICAL with every counter non-zero (plots as sprites, sprites on show, flips, burns)"
+ },
+ "results": [
+  {
+   "application": "where_time_stood_still.switch",
+   "check": "selftest --verify --stamp (replay, unit, menu, negatives, rom_paths)",
+   "scope": "the whole recording, 100,038 frames",
+   "evidence": "games/where_time_stood_still.md#results",
+   "status": "pass",
+   "build": "12c88f57"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "asm/where_time_stood_still_hooks.asm": "008a65995551b141",
+   "docs/profiles/where_time_stood_still.json": "1a15cfa1df912a20",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/where_time_stood_still.json": "45df1345ef8b1a45",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "6ae2396f57a83209",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "cae5bb0d0261f731",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "920a2fb7c5cc018a",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/where_time_stood_still.py": "519faf99de92e8d3",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "73bf62c36148742a",
+   "proof": "fa04f12af7d7af5b",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-08"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "asm/where_time_stood_still_hooks.asm": "008a65995551b141",
+   "docs/profiles/where_time_stood_still.json": "1a15cfa1df912a20",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/where_time_stood_still.json": "45df1345ef8b1a45",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "6ae2396f57a83209",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "cae5bb0d0261f731",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "a0f043a5879c8cb9",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/where_time_stood_still.py": "519faf99de92e8d3",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "73bf62c36148742a",
+   "proof": "fa04f12af7d7af5b",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-08"
+ }
+}

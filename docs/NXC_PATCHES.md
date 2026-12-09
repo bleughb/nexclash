@@ -77,6 +77,10 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   with the TZX and the recordings; the build keeps the original's bytes, which the patch carries (SIT1).
 - Name the folder and patch as the other patches (TOSEC-style title); `--file` is only the default name:
   the loader also finds the game under any name by length and MD5. `--zxdb ENTRY`.
+- Another dump of the same release: a tape can be a further target of a snapshot-built patch (its table carries what the
+  start has and the tape does not, up to the residual limit), a .z80 or .sna cannot: a snapshot target carries no
+  residual, so one that differs from the start outside the build's own sites is refused (Where Time Stood Still:
+  the TOSEC .z80 dumps differ by 54 to 2,416 bytes; its Ocean and Erbe tapes carry 2,037 and 3,240).
 - Targets (owner's rule, 2026-11-30): every target a file a player can get and put beside the patch exactly as
   downloaded: by name and MD5 in the newest TOSEC DAT pack (tosecdev.org; the Spectrum [Z80], [TAP], [TZX] DATs),
   named as that set names it, or in the game's Spectrum Computing (ZXDB) download. A snapshot extracted from a
@@ -107,7 +111,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   byte of its own as a logic toggle and let the installer write it over its checked original after unpacking
   (Seymour Goes to Hollywood 1.0). More than four (the toggle limit): trainers that POKE flag bytes the installer
   reads, the same with the fix off (Bubble Bobble 1.0: seven, in its feeder page in bank 4).
-- `nxc.py import-pok PATCH GAME.pok GAME -o OUT --only "Name"`; a POKE in bank 8 at 0xC000+ on a 128K
+- `nxc.py import-pok PATCH GAME.pok GAME -o OUT --only "Name"`; a .pok's bank 8 is the bank paged when the POKE was
+  made, not the start's: read the address in every bank first (Where Time Stood Still: bank 0 paged, zeros there, the
+  code in bank 3; its engine writes its own .pok with bank 3 named). A POKE in bank 8 at 0xC000+ on a 128K
   game needs `--top-bank`, or the bank named in the .pok (Hard Drivin': code at 0xC000 up runs from bank 0,
   the snapshot is saved with bank 3 there). An engine that writes the .pok (exolon, hard_drivin
   `trainer_pok`) checks each original byte first; compare `nxc.apply(..., chosen=[T])` with the engine's
@@ -141,6 +147,11 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 - Script the whole chain: each step writes a new file, and a later change means remaking from `make`.
 
 ## 6. Checks before committing
+- A rebuild's .nxc (`auto --no-record`) carries the record's verified proof only if the report has no line starting
+  "Verify": nxcout.proof takes `Verify    : not requested` as this run's replay (Where Time Stood Still prints
+  `Replay    : none in this run` instead). Read the PRF1 replay line of the pair you send.
+- In NexClash, nxc.apply_enter and nxc.original_with_pokes on a stock-graphics patch need firmware/pakstub.bin, which is
+  in the nxc repo only: check the Original graphics set with nxc.apply there (Where Time Stood Still).
 - `nxc.py PATCH GAME --bare [--toggle T]...` must equal each variant's MD5; try toggles together, a
   trainer, the menu .nex and `--original`.
 - The game's own set-up menus, every choice (controls, define keys, one and two players), to play on the builds,

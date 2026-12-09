@@ -4043,6 +4043,30 @@
     }
    ]
   },
+  "4afb5d737841e1f9c3eaf396b6af8c87": {
+   "game": "Where Time Stood Still",
+   "doc": "where_time_stood_still.md",
+   "nex": {
+    "plain": "e8c5e50a32e8868c9740d742104da786",
+    "sprites": "12c88f57c0798655fde5821f03f26ac1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "where_time_stood_still",
+     "game": "Where Time Stood Still",
+     "doc": "where_time_stood_still.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e8c5e50a32e8868c9740d742104da786",
+      "sprites": "12c88f57c0798655fde5821f03f26ac1"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "1a961b20f59e1bac9d88973f4e600ea9": {
    "game": "Winter Sports",
    "doc": "winter_sports.md",

@@ -155,6 +155,7 @@ ENGINES = [
     ('elite_std', 'is_elite_std', None),                                  # Elite (48K, standard Firebird release): the original from its real start (M2)
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
     ('great_escape', 'is_great_escape', None),                           # The Great Escape (48K), optional Enhanced
+    ('where_time_stood_still', 'is_where_time_stood_still', None),       # Where Time Stood Still (128K): figures as sprites, original pace
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
