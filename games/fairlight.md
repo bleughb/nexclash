@@ -279,6 +279,11 @@ Build plan, each step checked before the next:
    probes/rom_use.py over the whole recording: it runs or reads 133 ROM bytes, 000C, 0013, 028E-02B2, 22B0-22CA and
    font rows in 3D00-3F15; free: 0014-028D, 02B3-22AF (8,189 bytes) and 22CB-3CFF (6,709)), and the data (owner plane, sprite tables, variables) in a Next page at slot 4 (0x8000) while a hook
    runs, interrupts left on (MMU4 is not touched by a 7FFD write, nor 0x8000-0x9FFF by the handler).
+   One catch: the handler runs a hook of ours, h_pg6 (the frame tick), which maps slot 4 itself and restores page 4.
+   So TICK moves into the data page beside a flag V_MAPPED: a main-line hook maps the page then sets the flag, and
+   clears it then maps page 4 back, each pair with interrupts off (a few instructions); h_pg6 maps the data page,
+   counts, and puts page 4 back only when V_MAPPED is 0. The verifier checks at every hook instruction run with
+   interrupts on that MMU4 is the data page exactly when V_MAPPED is 1.
 2. h_obj (ED44): the flag = (IX+16) != 0; the HUD hooks clear it. h_row (E4DA): the owner plane and the row's cells
    (fairlight.model_write's owned rule), in place of the Layer 2 mirror.
 3. At the update's end in h_pace (after E038 returns): commit the marked cells as 4-bit sprites (palette 1 paper, 2 ink
