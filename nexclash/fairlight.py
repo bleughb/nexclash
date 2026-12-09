@@ -9,7 +9,8 @@ Game facts (probes in C:\\1NEXT\\fairlight_survey\\probes, games/fairlight.md ##
   composer 0xE3E4 / 0xE3F3 (bank 0): per screen byte screen = (screen AND d8) OR (image / background under d9, da,
   db), tables 0xD800-0xDBFF indexed by C; the row ends at 0xE4DA (POP HL / INC C / INC H);
   room clear 0xE5BA (LD HL,0x5B00: attributes, then pixels, by PUSH);
-  callers of the composer: 0xED44 (object pass), 0xECA0, 0xEC3F, 0xEC72 (HUD).
+  callers of the composer: 0xED44 (a region pass, begun at 0xECBD with HL = the record that owns the region),
+  0xECA0, 0xEC3F, 0xEC72 (HUD).
   Snapshot (the RZX's own): 128K, 7FFD 0x10 (ROM 1, bank 0 at 0xC000), IM 1, DI.
 """
 import copy
@@ -19,7 +20,7 @@ import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import enginekit, hooklib
+from . import hooklib
 from .detectors import fairlight__read as _read, fairlight_load_profile as load_profile
 
 PUBLISHER = 'The Edge, 1985'
@@ -78,7 +79,7 @@ def palette_for(attr):
 SITES = (
     (0xE4DA, 'e10c24', 'h_row', 0xCD),      # POP HL / INC C / INC H: the row's end
     (0xE5BA, '21005b', 'h_clear', 0xC3),    # LD HL,0x5B00: the room clear
-    (0xED44, 'c3e4e3', 'h_obj', 0xC3),      # JP 0xE3E4: the object pass
+    (0xECBD, '11e4ff', 'h_pass', 0xC3),     # LD DE,0xFFE4: a region pass, HL = the record that owns it
     (0xECA0, 'cde4e3', 'h_hud', 0xCD),      # CALL 0xE3E4: the HUD item box
     (0xEC3F, 'cdf3e3', 'h_hud3', 0xCD),     # CALL 0xE3F3: HUD text
     (0xEC72, 'c3f3e3', 'h_hud3', 0xC3),     # JP 0xE3F3: HUD icons
@@ -96,7 +97,7 @@ SITES = (
     (0xFF29, '2190bc', 'h_commit', 0xC3),   # LD HL,0xBC90: just after the update returns: the cells as sprites
     (0xC049, '211dc0', 'h_snd', 0xC3),      # LD HL,0xC01D: the beeper sound engine's entry
 )
-TARGET = {0xE4DA: 0xE4DD, 0xE5BA: 0xE5BD, 0x7C3B: 0x7C3E, 0xED44: 0xE3E4, 0xECA0: 0xE3E4, 0xEC3F: 0xE3F3, 0xEC72: 0xE3F3,
+TARGET = {0xE4DA: 0xE4DD, 0xE5BA: 0xE5BD, 0x7C3B: 0x7C3E, 0xECBD: 0xECC0, 0xECA0: 0xE3E4, 0xEC3F: 0xE3F3, 0xEC72: 0xE3F3,
           0x7C18: 0x7C1D, 0x7C21: 0x7C26, 0x7C2F: 0x7C34, 0x7C46: 0x7C4A, 0x7C4D: 0x7C51, 0xB709: 0xB70D, 0xB710: 0xB715,
           0xFF26: 0xE038, 0xC049: 0xC04C, 0xFF29: 0xFF2C}
 PAGING = (0x7C18, 0x7C21, 0x7C2F, 0x7C46, 0x7C4D, 0xB709, 0xB710)
@@ -108,7 +109,7 @@ TICK_ISR = 0xB709                       # h_pg6 counts the interrupts (saturatin
 COMMIT = 0xFF29
 INNER = {0x7C1B: 0x7C18, 0x7C24: 0x7C21, 0x7C32: 0x7C2F, 0x7C48: 0x7C46, 0x7C4F: 0x7C4D, 0xB70B: 0xB709, 0xB713: 0xB710}
 ISR = {0xB709, 0xB710, 0xB70B, 0xB713}      # the IM 2 handler's sites: they can land inside any other site's run
-MODE = {0xED44: 1, 0xECA0: 0, 0xEC3F: 0, 0xEC72: 0}
+MODE = {0xECBD: 1, 0xECA0: 0, 0xEC3F: 0, 0xEC72: 0}   # 1: the flag from the region owner's byte 16 (HL + 16)
 COMPOSER = (0xE3E4, 0xE3F3)
 WRITES = (0xE4A0, 0xE4D9)               # the composer's two screen writes (LD (HL),A)
 DECISIONS = {'figures': 'the animate objects (record byte 16 != 0) as 4-bit hardware sprites in front of the '
@@ -465,7 +466,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
       instruction run with interrupts on, slot 4 is the data page exactly when V_MAPPED is 1;
     - the owner plane: the hooks' (persisting in the data page) against an independent model built from the
       composer's own screen writes (0xE4A0 / 0xE4D9: D, C, the row's pass switch) and the animate flag of the
-      object that entered the composer (its record's byte 16, read at 0xED44); compared whole after the update
+      region's owner (the record HL names at 0xECBD, its byte 16); compared whole after the update
       (0xFF29), and cleared with the room clear and the title copy;
     - after the update: the sprite layer (patterns and attributes the hooks wrote) against the pixels the model
       plane and the screen give; sprite palette entries 1 and 2 against the room's attribute;
@@ -482,7 +483,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
     seen = Counter()
     base = {}
     pcs = set(TARGET) | {a + k for a, old, _, _ in SITES for k in range(1, len(old) // 2)} | set(COMPOSER) | set(WRITES)
-    pcs |= {0xED44}
 
     def fail(key, detail):
         if st['frame'] < warm:
@@ -534,8 +534,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
             return
         st[key] = pc
         if pc in MODE:
-            ix = regs[8] << 8 | regs[9]
-            st['anim'] = bool(MODE[pc]) and peek((ix + 16) & 0xFFFF) != 0
+            hl = regs[6] << 8 | regs[7]
+            st['anim'] = bool(MODE[pc]) and peek((hl + 16) & 0xFFFF) != 0
             st['armed'] = True
         if pc in (0xE5BA, 0x7C3B):
             plane[:] = bytes(6144)

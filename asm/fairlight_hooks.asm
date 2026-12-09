@@ -6,8 +6,8 @@
 ; IM 2 handler never touches 0x8000-0x9FFF (probes/isr_mem.py) and a 7FFD write leaves MMU4 alone. The handler runs
 ; one hook of ours, h_pg6 (the frame tick), which maps the data page itself: it puts page 4 back only when V_MAPPED is 0
 ; (a main-line hook sets V_MAPPED just after mapping the page and clears it just before unmapping, each with
-; interrupts off). State: the animate flag in NextReg $7F (1 = the object being drawn moves by itself: its record's
-; byte 16 is not 0), set at the object pass and cleared by the HUD's calls into the composer.
+; interrupts off). State: the animate flag in NextReg $7F (1 = the object that owns the region being drawn has a
+; behaviour: its record's byte 16 is not 0), set where its region pass starts and cleared by the HUD's calls.
 ;
 ; The game draws every object with one masked composer (bank 0, 0xE3E4 / 0xE3F3): per screen row, per byte,
 ;   screen = (screen AND d8) OR (image combined with the background buffer 0xC000 under d9 / da / db)
@@ -24,7 +24,7 @@
 ; Sites (original bytes checked by nexclash/fairlight.py):
 ;   0xE4DA POP HL / INC C / INC H    -> CALL h_row    (the owner plane; returns with those three done)
 ;   0xE5BA LD HL,0x5B00              -> JP h_clear    (every sprite hidden, then the original clear)
-;   0xED44 JP 0xE3E4 (object pass)   -> JP h_obj      (animate flag from the record's byte 16)
+;   0xECBD LD DE,0xFFE4 (a region pass, HL = the record that owns it) -> JP h_pass (animate flag: its byte 16)
 ;   0xECA0 CALL 0xE3E4 (HUD item)    -> CALL h_hud    (flag 0)
 ;   0xEC3F CALL 0xE3F3 (HUD text)    -> CALL h_hud3   (flag 0)
 ;   0xEC72 JP 0xE3F3 (HUD icons)     -> JP h_hud3     (flag 0)
@@ -739,15 +739,22 @@ h_title:
         jp 0x7C3E
 
 ; ------------------------------------------------------------------------------------------- composer modes
-; 0xED44 JP 0xE3E4: one object (IX = its record) to the composer. Animate: its byte 16 (the behaviour) is not 0.
-h_obj:  RENTRY
-        ld a,(ix+16)
+; 0xECBD LD DE,0xFFE4: a region pass starts (callers 0xF556, 0xF77E, 0xF9E4, 0xFE0E with HL = the record whose region
+; is redrawn: its first 12 bytes become the region; every object overlapping it is merged in, then 0xED44 sends the
+; region to the composer). Animate: the owner's byte 16 (the behaviour) is not 0.
+h_pass: RENTRY
+        push hl
+        ld de,16
+        add hl,de
+        ld a,(hl)
+        pop hl
         or a
         jr z,.z
         ld a,1
 .z:     nextreg 0x7F,a
-        RLEAVE -6                       ; o = 1 (JP), m = 1
-        jp 0xE3E4
+        RLEAVE -7                       ; o = 1 (LD DE,nn), m = 2
+        ld de,0xFFE4
+        jp 0xECC0
 
 h_hud:  RENTRY
         nextreg 0x7F,0

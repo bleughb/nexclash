@@ -33,7 +33,11 @@
   "docs/profiles/fairlight.json"
  ],
  "shared_data": [
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/pause/runtime.inc",
+  "asm/pause/shortcut.inc",
+  "asm/pause/art/menu-font.bin"
  ],
  "rebuild": {
   "args": [
@@ -50,27 +54,27 @@
    "fairlight128.rzx"
   ],
   "auto_record": false,
-  "minutes": 60,
-  "note": "Plain and Colour boot checks with and without NEXLOAD; the whole recording, every hook (the seven paging hooks and the pace hooks included) exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, 0x123B, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD), Colour's whole 48K Layer 2 equal to a model from the original's own writes after every non-paging hook, Layer 2 unchanged by every paging hook; pace: each h_pace HALT modelled as the frame interrupt (h_pg6 counts a tick), the wait checked against the tick, the tick checked after every hook; unit tests (ABI at IFF 0/1, paging cases, 20 pace cases) with eight negative controls."
+  "minutes": 20,
+  "note": "Plain and Sprites boot checks with and without NEXLOAD; the whole recording in chunks side by side (nexclash/chunkverify.py), every hook exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD); at every hook instruction run with interrupts on, slot 4 is the data page exactly when V_MAPPED is 1; after every update (0xFF29) the hooks' owner plane equal to a model from the composer's own screen writes and the animate flag, and the sprite layer (patterns and attributes) equal to the pixels the plane and the screen give, the sprite palette to the room's attribute; every composer entry from a hooked caller; pace: each h_pace HALT modelled as the frame interrupt, the wait and the tick checked; unit tests: random rows, commits up to a full pool and past NPEND, room clears, ABI at IFF 0/1 and every refresh phase, paging and pace cases, the G+H menu (three trainers on and off, everything put back), 15 negative controls."
  },
  "outputs": {
   "plain": {
    "file": "fairlight.nex",
-   "md5": "53c1d2e831f9901cc057941cce989909"
+   "md5": "1647d085417010c568555ac1de55bb87"
   },
-  "colour": {
-   "file": "fairlight_colour.nex",
-   "md5": "07b0a4ad792807e4cbec606e7de2d41b"
+  "sprites": {
+   "file": "fairlight_sprites.nex",
+   "md5": "5b46c63bd4df1190db2471cc9a205a3a"
   }
  },
  "repro": [],
  "status": {
   "title": "Fairlight",
   "engine_col": "fairlight (fairlight.md)",
-  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off); fairlight_colour.nex: the same, room as the original, figures and objects in a body colour per room on a Layer 2 overlay above the ULA, no clash.",
-  "software": "auto: whole-recording differential verify (exact R/RAM/I/O after every hook, Layer 2 model), unit tests with negative controls, boot checks both builds. CSpect and JNext (2026-11-30): both builds play past ENTER through the intro into the first room (CSpect with its IM 2 bus byte 00 worked around in emulator memory).",
-  "hardware": "fairlight_colour.nex 07b0a4ad ran on a KS3 (user, 2026-12-01); fairlight.nex 53c1d2e8 not tried; the earlier NR 0x82 builds crashed on ENTER on the owner's Next",
-  "next": "Run the plain build on a Next; then per-object colours (hook at 0xEE8D) if wanted."
+  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off), slowdown removed; fairlight_sprites.nex: the same, the moving characters (objects with a behaviour) as 4-bit hardware sprites in front of the unchanged screen in the room's ink and paper, the G+H in-game menu with three trainers.",
+  "software": "auto: whole-recording differential verify (exact R/RAM/I/O after every hook, owner plane and sprite layer models), unit tests with negative controls, boot checks both builds.",
+  "hardware": "The sprite build is new (2026-12-08): not yet run on a Next. The Layer 2 build before it (07b0a4ad) ran on a KS3 (user, 2026-12-01).",
+  "next": "Run the sprite build on a Next: play, rooms, G+H menu and each trainer; then the colour pass."
  },
  "checks": [
   "asm2profile:fairlight"
@@ -94,7 +98,28 @@
    "application": "fairlight.altrom",
    "id": "patch.whole-altrom-image",
    "revision": 2,
-   "target": "Alt ROM image 1 = Sinclair's 48K ROM + hooks at 0x386E..0x3D00 (nothing in the recording executes there).",
+   "target": "Alt ROM image 1 = Sinclair's 48K ROM + the sprite code at 0x0300 + the hook entries at 0x386E..0x3D00 (the game runs or reads ROM only at 000C, 0013, 028E-02B2, 22B0-22CA and the font rows).",
+   "phases": []
+  },
+  {
+   "application": "fairlight.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "An owner bit for every screen pixel in a Next page (slot 4 while a hook runs): set where the composer writes an object with a behaviour's own pixels, cleared where it writes anything else.",
+   "phases": []
+  },
+  {
+   "application": "fairlight.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "The screen keeps every write; 16 x 16 sprites in front show the owned pixels in the room's ink and paper.",
+   "phases": []
+  },
+  {
+   "application": "fairlight.iff",
+   "id": "patch.iff-safe-read",
+   "revision": 1,
+   "target": "dmap / dunmap, h_pace and the G+H menu read IFF twice (LD A,I) before DI.",
    "phases": []
   }
  ],
@@ -107,10 +132,11 @@
     "games/fairlight.md#dependency-investigation"
    ],
    "coverage": "The whole recording traced for screen writers, ROM reads, ISR writes and PCs in 0x3800..0x3FFF.",
-   "result": "One composer writes the figures; the ULA stays the original's; nothing reads Layer 2, NR 0x7F or the hook area."
+   "result": "One composer writes every object; the ULA stays the original's; the IM 2 handler never touches 0x8000-0x9FFF or the ROM area; nothing reads NR 0x7F, the sprite registers or the hook area."
   },
-  "decision": "Colour on a Layer 2 overlay over an untouched ULA (the original has no clash); one body colour per room; clears by zxnDMA; DDMA not needed.",
-  "next_experiment": "On a Next: 5 minutes of play over 10 rooms show no stray Layer 2 pixels after figures move and a clean Layer 2 after every room change and on the title."
+  "decision": "Hardware sprites (owner, 2026-12-08): objects with a behaviour (record byte 16 not 0) as 4-bit sprites from an owner plane over 16 x 16 cells, a pool of 64 (peak 37 cells in the recording); the ULA stays the original's; DDMA not needed (one commit an update, patterns by the sprite port).",
+  "next_experiment": "On a Next: 5 minutes of play over 10 rooms: the characters and doors as sprites in step with the screen, nothing left behind after a room change or on the title, the G+H menu and each trainer.",
+  "result": null
  },
  "results": [
   {
