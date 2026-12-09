@@ -1612,6 +1612,29 @@ def tools_check(src, ci=False):
            tracker.calls[0x8200][0x8100] == 1 and tracker.parents[0x8200][0x8100] == 1 and
            tracker.pix[0x8200] == 1 and tracker.pix[0x8100] == 1,
            (dict(tracker.calls[0x8200]), dict(tracker.pix)))
+        # a 128K game that shows the shadow screen from the start keeps its own code and data in bank 5 from 0x4000
+        # (La Abadia del Crimen): writes there are not screen writes until the normal screen has been shown
+        class _Paged(list):
+            o7ffd = 0x1F                                            # bank 7 paged at 0xC000 and shown
+        pm = _Paged([0] * 65536)
+        st = survey.PlotTracker()
+        st.on_sim(SimpleNamespace(memory=pm, registers=[0] * 29))
+        st.on_write(0x4000, 1, 0x8000, pm)                          # the game's own data: not a pixel
+        st.on_write(0xC000, 1, 0x8000, pm)                          # the shown screen, bank 7
+        pix_shadow = sum(st.pix.values())
+        pm.o7ffd = 0x17                                             # the normal screen shown
+        st.on_write(0x4001, 1, 0x8000, pm)
+        gt = _gate.Gate()
+        pm.o7ffd = 0x1F
+        gt.on_write(0x4000, 1, 0x8000, pm)
+        gt.on_write(0xC000, 1, 0x8000, pm)
+        g_shadow = sum(gt.pixframe.values())
+        pm.o7ffd = 0x17
+        gt.on_write(0x4001, 1, 0x8000, pm)
+        ok('survey and gate: with the shadow screen shown from the start, 0x4000 writes are the game\'s data, bank 7\'s '
+           'are the screen; once the normal screen is shown 0x4000 counts again',
+           pix_shadow == 1 and sum(st.pix.values()) == 2 and g_shadow == 1 and sum(gt.pixframe.values()) == 2,
+           (pix_shadow, dict(st.pix), g_shadow, dict(gt.pixframe)))
         smd, r = survey.survey(ez, [er], os.path.join(work, 'survey'), stop=600, log=lambda m: None, full=True)
         rt = {x['routine']: x for x in r['routines']}
         ok('survey.md lists the shared lessons that fit the measured facts (docs/kb/lessons)',

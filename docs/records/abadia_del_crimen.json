@@ -1,0 +1,283 @@
+{
+ "name": "abadia_del_crimen",
+ "order": 306,
+ "game": "La Abadia del Crimen",
+ "doc": "abadia_del_crimen.md",
+ "engine": "abadia_del_crimen",
+ "reference": "abadia_del_crimen",
+ "inputs": {
+  "snapshot": {
+   "name": "abadia_del_crimen.z80",
+   "md5": "c91bdbab66124f000879f1146f9c57ac",
+   "path": "abadia_del_crimen/abadia_del_crimen.z80",
+   "note": "the start snapshot of RZX Archive's abadiadelcrimen.rzx (Opera Soft 128K, day I, Nona)"
+  },
+  "recordings": [
+   {
+    "name": "abadia_del_crimen.rzx",
+    "md5": "f0e234bf9eec1a76e1dcf525d933d78e",
+    "path": "abadia_del_crimen/abadia_del_crimen.rzx",
+    "role": "the whole game, 277,028 frames, one segment (RZX Archive)"
+   },
+   {
+    "name": "abadia_del_crimen.pok",
+    "md5": "058499ada719b3159bb429c34bd9f61d",
+    "path": "abadia_del_crimen/abadia_del_crimen.pok",
+    "note": "Infinite obedience (0x961C) and Infinite days (0x956C), each checked against the game's code and the patch sites"
+   }
+  ]
+ },
+ "modules": [
+  "abadia_del_crimen"
+ ],
+ "own_modules": [
+  "abadia_del_crimen"
+ ],
+ "data": [
+  "docs/profiles/abadia_del_crimen.json",
+  "asm/abadia_del_crimen_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/pause/runtime.inc",
+  "asm/pause/shortcut.inc",
+  "asm/pause/art/menu-font.bin"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "abadia_del_crimen.rzx"
+  ],
+  "auto_record": false,
+  "minutes": null,
+  "note": "auto: the replay with registers, R, all RAM, both owner planes and the sprite layer at every hook run and copy, the pace over timed updates; unit cases (every site at every speed, the pool empty, window redraws with every sprite shown, the update window at each speed); the in-game menu in all four builds; ten broken builds and the menu's control, counted"
+ },
+ "outputs": {
+  "plain": {
+   "file": "abadia_del_crimen.nex",
+   "md5": "7b6635c9f0ea6724d032ecbcbfd3cf50"
+  },
+  "sprites": {
+   "file": "abadia_del_crimen_sprites.nex",
+   "md5": "cd5b5fd3cde06bd8c5a1a30441fc3475"
+  },
+  "sprites_es": {
+   "file": "abadia_del_crimen_sprites_es.nex",
+   "md5": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "La Abadia del Crimen (128K)",
+  "engine_col": "abadia_del_crimen (abadia_del_crimen.md)",
+  "build": "abadia_del_crimen_sprites.nex (the figures as 4-bit sprites in front of the unchanged screen, cut out by an owner bit kept beside every bit of the game's sprite buffer; original pace; G+H in-game menu; English and Spanish builds)",
+  "software": "replay, unit cases, menu cases, negatives",
+  "hardware": "not run",
+  "next": "hardware play; colour sheets"
+ },
+ "checks": [
+  "asm2profile:abadia_del_crimen"
+ ],
+ "techniques": [
+  {
+   "application": "abadia_del_crimen.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "an owner bit beside every bit of the sprite buffer 0xB600-0xBDFF: set by a figure's opaque bits, cleared by a tile's, the darkness and the clear; carried to a screen-shaped plane at each copied row",
+   "phases": []
+  },
+  {
+   "application": "abadia_del_crimen.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the screen keeps every write; 16 x 16 sprites in front show the owned pixels",
+   "phases": []
+  },
+  {
+   "application": "abadia_del_crimen.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the sprite update (0x879B to 0x8796) at 28 MHz in a K window; the small hooks' time credited by count",
+   "phases": []
+  },
+  {
+   "application": "abadia_del_crimen.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "no frame wait: one update is 4.5 frames (median 320,973 T), the next starts 0.2 frames later",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/abadia_del_crimen.md#feasibility"
+   ],
+   "coverage": "The first 6,000 frames: 529 updates; no HALT, no ROM use; one update 320,973 T median, 523,097 T at most.",
+   "result": "Processor-bound: hook time is slowdown; the update runs at 28 MHz in a K window and waits out the original's time."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/abadia_del_crimen.md#feasibility"
+   ],
+   "coverage": "The sprite buffer's writers over the whole recording (evidence/full_probe.txt); the interrupt handler over 60,000 frames (no paging, no ROM).",
+   "result": "Nothing is removed: the buffer, the screen and every game byte stay the original's."
+  },
+  "decision": "Owner plane beside the game's buffer; sprites in front of the unchanged screen, one colour pair for every figure.",
+  "next_experiment": "Hardware: the figures in every room at the original pace, the in-game menu and both languages."
+ },
+ "results": [
+  {
+   "application": "abadia_del_crimen.owners",
+   "check": "the replay's sprite layer against the owner model at every copy",
+   "scope": "the recording",
+   "evidence": "games/abadia_del_crimen.md#results",
+   "status": "pass",
+   "build": "b5b94cbd"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/abadia_del_crimen_hooks.asm": "cd20a4bf1a00257a",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "docs/profiles/abadia_del_crimen.json": "eeda4904fc9d7f36",
+   "docs/sites/abadia_del_crimen.json": "13fbbbe93710ffca",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/abadia_del_crimen.py": "53502b440613ad81",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "f2181430d8264564",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy6.py": "ed1f00c87c3d5db7",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "fa22c370768b66bc",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/pausemenu.py": "f79ca840874dc299",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "6bbdbf3bda740456",
+   "proof": "8f82545c20d8e3f4",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-08"
+ },
+ "checked": {
+  "deps": {
+   "asm/abadia_del_crimen_hooks.asm": "f19ffb836978d16c",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "docs/profiles/abadia_del_crimen.json": "eeda4904fc9d7f36",
+   "docs/sites/abadia_del_crimen.json": "4ada00ac13f54747",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/abadia_del_crimen.py": "19e1bdf61018803f",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "0e8d8149d7febfc1",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "7d44e67c04f09739",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/pausemenu.py": "f79ca840874dc299",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "6bbdbf3bda740456",
+   "proof": "8f82545c20d8e3f4",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-08"
+ }
+}

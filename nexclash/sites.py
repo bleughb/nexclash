@@ -604,8 +604,9 @@ def selfcheck():
         open(p, 'a').write(' ')
         if R.changed(before, R.hashes(want, tmp)) != ['docs/sites/syn_game.json']:
             bad.append('sites: editing the table did not change the dependency hashes of its game')
-    if any(R.sites_data(r) for r in R.all_records()):       # no game has a table yet: every existing record unchanged
-        bad.append('sites: an existing record has site dependencies')
+    gf = set(_load_json(os.path.join(ST.DIR, 'grandfathered.json'), {}).get('engines', []))
+    if any(R.sites_data(r) for r in R.all_records() if set(r['modules']) & gf):   # the engines older than the rule:
+        bad.append('sites: a grandfathered engine\'s record has site dependencies')    # their records unchanged
     # the table API and the footprint test
     t = ST.Table(SYN_TABLE)
     expect('the synthetic table is valid', t.problems(ST.vocabulary()), None)

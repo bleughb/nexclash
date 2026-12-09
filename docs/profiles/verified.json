@@ -25,6 +25,32 @@
     }
    ]
   },
+  "c91bdbab66124f000879f1146f9c57ac": {
+   "game": "La Abadia del Crimen",
+   "doc": "abadia_del_crimen.md",
+   "nex": {
+    "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
+    "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
+    "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "abadia_del_crimen",
+     "game": "La Abadia del Crimen",
+     "doc": "abadia_del_crimen.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
+      "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
+      "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2909c2f0f18eca08479a74ad6dc8d193": {
    "game": "Abu Simbel Profanation",
    "doc": "abu_simbel.md",
