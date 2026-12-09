@@ -286,7 +286,8 @@ Grouped by question; add a new lesson to its group.
 - Menus and windows the game draws in the ULA over the play area are covered by Layer 2 and the
   sprites: find them all (PLAYBOOK 0) and wrap each one (PLAYBOOK 4).
 - A hook on the plotter's entry does not see code that enters it further in: list every CALL/JP
-  to the plotter's addresses (Trueno: 0x82DF hooked, the dragon's bar called 0x82E4).
+  to the plotter's addresses (Trueno: 0x82DF hooked, the dragon's bar called 0x82E4), and JRs too
+  (La Abadia 0x5533).
 - The game may rewrite instructions INSIDE or NEXT TO a hook site to switch modes (Dizzy 1: 58079
   XOR C / OR C / LD A,C and 58709 XOR (HL) / NOP for the room tiles - the old site at 58707 would
   have had its JP target overwritten). Before choosing a site, list every writer into the routine's
@@ -979,7 +980,8 @@ Grouped by question; add a new lesson to its group.
   --quick 300`). 2026-10-20: two thirds of Lode Runner's and Jetpac's verify time was BUILDING
   SkoolKit simulators (~3 ms each), and Target Renegade compiled the patched simulator module twice
   per call (`_rw_simulator()`). Fixes: the class built once per process, per-event simulators from
-  nexclash/simpool.py (3-4x faster), deterministic helper runs memoised (Jetpac: 4,008 runs -> a few
+  nexclash/simpool.py (3-4x faster; a flat 64K buffer needs copy=True or each call builds one: La
+  Abadia 10x), deterministic helper runs memoised (Jetpac: 4,008 runs -> a few
   dozen). Check a speed-up with one quick run before and after: reports equal bar elapsed times.
 - Keep per-instruction work in an analysis hook O(1) (a dict SCAN per opcode turned a 2-minute pass
   into a 10-minute timeout); simple per-instruction hooks are fine (simrun: 1,500 frames ~15 s).

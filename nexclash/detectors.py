@@ -3486,6 +3486,30 @@ def is_fred(snap):
 
 
 # ----------------------------------------------------------------------------
+# abadia_del_crimen  (is_abadia_del_crimen)
+# ----------------------------------------------------------------------------
+
+abadia_del_crimen_RECORD = 'abadia_del_crimen'
+
+
+def abadia_del_crimen_load_profile():
+    return enginekit.load_profile(abadia_del_crimen_RECORD)
+
+
+def is_abadia_del_crimen(snap):
+    """La Abadia del Crimen (Opera Soft, 128K): every site of its sites table holds the release's bytes (docs/SITES.md:
+    a new engine accepts by its table's footprint), in a SkoolKit snapshot or a z80tonex one (given its machine)."""
+    from types import SimpleNamespace
+    from . import sitetable
+    if getattr(snap, 'machine', None) is None and getattr(snap, 'is128', False):
+        snap = SimpleNamespace(machine='128K', banks=snap.banks)
+    try:
+        return sitetable.load(abadia_del_crimen_RECORD).accepts(snap)
+    except FileNotFoundError:
+        return False
+
+
+# ----------------------------------------------------------------------------
 # where_time_stood_still  (is_where_time_stood_still)
 # ----------------------------------------------------------------------------
 

@@ -164,3 +164,27 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   fix-off there does nothing (RoboCop 1.0); test fix off on the harness or with `nxc.py --original`.
 - The repo: patches/<folder>/<name>.nxc + .nfo and one patches/manifest.tsv line (patch, title, game
   file, patch MD5; the repo stores LF). Commit `feat: <Game> 1.0` with what was verified and what was not.
+
+## 7. Delivery checklist (an `auto` pair for the catalogue)
+Each line is a check on what the player gets, not only on the toolkit's runs; a game is delivered when every line holds.
+- Inputs first: the start snapshot, one recording that reaches the late game, every release tape. A work folder with
+  its env.sh; a worktree from the latest main (fetch first).
+- In every build offered: the G+H in-game menu (asm/pause, docs/PAUSE-MENU.md); the notes say G+H opens it in play.
+- Trainers: the archive POKEs, each original byte checked in the game's code; a `.pok` beside the snapshot.
+- Languages: English is the default build, every other language (the original's too) a language set
+  (`a.nxc_language_profile`, docs/formats/NXCR-EXPORT.md). Text assets carry `-en` / `-es` / `-ru` IDs.
+- A monochrome game (no colour to clash): the hardware-sprite build alone, no Original graphics choice: leave
+  `stock` out of the language profile and declare no colour set (owner, 2026-12-08).
+- Release tapes: each accepted through `nxc.add_target`, every build and trainer checked with each.
+- INF1 `tested` set by the engine's packaging step (how it was tested; "not yet played on a ZX Spectrum Next" when
+  so): the nxc repo's tests refuse a published patch without it.
+- Recipe: every mapped asset decoded the way the game draws it and looked at (a sheet of all of them), not only
+  compared byte for byte; a figure drawn in parts mapped as its parts; the loading picture; the trainer table.
+- Quick runs on the recording's start and on a late cut (PLAYBOOK 6, "Iterate fast"); profile the verifier on
+  1,500 frames before the full run (simulators from simpool; the replay in chunks with nexclash/chunkverify.py);
+  then the one full verification and stamp, the ROM-path cache off.
+- The pair from a full `auto` with `--tape` (or `--no-record` after the stamp: its PRF1 replay line must be the
+  record's verified one); started in OverSpec through the NXC menu: its lines, a language, a trainer, G+H in play.
+- Publishing: a NexClash PR (main merged in, `selftest --rules`, `--tools-ci`, ruff, poolcheck, doccheck, the
+  rebuild checks the merge asks for); then the nxc repo's `tools/catalogue_add.py add` and, after merging main,
+  `recount`. A release is the owner's call.
