@@ -308,7 +308,7 @@
    "nexclash/darkman_tape_road.py": "90645d94f1a8cdd7",
    "nexclash/darkman_tape_rope.py": "5e40969a864f6c5f",
    "nexclash/darkman_verify.py": "db943e1ffb6bdc7c",
-   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -317,7 +317,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "b72d0e8c3d25e74f",
+   "nexclash/engines.py": "ccc32836730bb552",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
@@ -350,7 +350,7 @@
    "proof": "c69a9c248048257c",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "shared_data": [
   "asm/lib/hlib_commit.asm",
