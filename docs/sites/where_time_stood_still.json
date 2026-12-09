@@ -1,0 +1,195 @@
+{
+ "game": "where_time_stood_still",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.plot16.entry2",
+   "addr": "0xA27D",
+   "bytes": "e607fe04d279a3",
+   "mask": "ffffffffffffff",
+   "note": "16-pixel plotter, second entry: AND 7 / CP 4 / JP NC to the left-shift loop. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot16.body",
+   "addr": "0xA281",
+   "bytes": "d279a32f",
+   "mask": "ffffffff",
+   "note": "where the hook goes on after doing AND 7 / CP 4 itself"
+  },
+  {
+   "name": "local.plot16.rows",
+   "addr": "0xA2AA",
+   "bytes": "061ac53e0101",
+   "mask": "ff00ffffffff",
+   "note": "LD B,rows of the right-shift loop: the operand is the plot's row count for both loops"
+  },
+  {
+   "name": "local.plot24.entry2",
+   "addr": "0xA07F",
+   "bytes": "e607fe04d278a1",
+   "mask": "ffffffffffffff",
+   "note": "24-pixel plotter, second entry: AND 7 / CP 4 / JP NC. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot24.body",
+   "addr": "0xA083",
+   "bytes": "d278a12f",
+   "mask": "ffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.plot24.rows",
+   "addr": "0xA0B2",
+   "bytes": "0610c53e0101",
+   "mask": "ff00ffffffff",
+   "note": "LD B,rows of the right-shift loop"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x963B",
+   "bytes": "f32110ae3a309685",
+   "mask": "ffffffffffffffff",
+   "note": "copies the scenery buffer to the hidden screen (DI, SP over the row table)"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0x999B",
+   "bytes": "763a1e8dee08",
+   "mask": "ffffffffffff",
+   "note": "HALT, then the flip: LD A,(paging) / XOR 8"
+  },
+  {
+   "name": "local.flip.page_call",
+   "addr": "0x99A9",
+   "bytes": "cda58ccd3b96",
+   "mask": "ffffffffffff",
+   "note": "CALL page_hidden / CALL copier, just after the flip's OUT. Patched: CALL to the commit hook"
+  },
+  {
+   "name": "local.page_hidden",
+   "addr": "0x8CA5",
+   "bytes": "f53a1e8de6083e05",
+   "mask": "ffffffffffffffff",
+   "note": "pages the hidden screen's bank at 0xC000; the commit hook ends by jumping here"
+  },
+  {
+   "name": "local.panel.page_call",
+   "addr": "0xAC17",
+   "bytes": "cda58cdd2a6caa",
+   "mask": "ffffffffffffff",
+   "note": "inside the panel routine, past its 'nothing to draw' returns: CALL page_hidden just before a panel is drawn over the figures. Patched: CALL to the burn hook"
+  },
+  {
+   "name": "local.dots.page_jump",
+   "addr": "0x8720",
+   "bytes": "c3a58c1aa1b677",
+   "mask": "ffffffffffffff",
+   "note": "end of the helper every single-pixel plot calls first (mask buffer, then JP page_hidden); those plots draw after the figures. Patched: JP to the burn hook"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0xBEBE",
+   "bytes": "f3e5d5c5f508d9e5",
+   "mask": "ffffffffffffffff",
+   "note": "IM 2 handler (vector 0x84FF)"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xAE10",
+   "note": "scenery buffer, 28 bytes x 152 rows"
+  },
+  {
+   "name": "local.plot.vars",
+   "kind": "value",
+   "value": "0xA050",
+   "note": "the plotters' 16 bytes of variables"
+  },
+  {
+   "name": "local.plot.screen",
+   "kind": "value",
+   "value": "0xA054",
+   "note": "word: the plot's screen address (0xC000 window), top left of its box"
+  },
+  {
+   "name": "local.paging",
+   "kind": "value",
+   "value": "0x8D1E",
+   "note": "byte: the game's 7FFD base; bit 3 = the shadow screen is shown"
+  },
+  {
+   "name": "local.window.attr",
+   "kind": "value",
+   "value": "0xAA7D",
+   "note": "byte: the play window's attribute"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5F00",
+   "note": "start-up tail (53 bytes): 0x4000-0x60E7 is written before it is read over the whole recording (survey, 100,038 frames); the printer buffer below it is put back as the snapshot has it"
+  },
+  {
+   "name": "local.trainer.strength",
+   "addr": "0xD6A1",
+   "bank": 3,
+   "bytes": "35eb79fe",
+   "note": "Infinite strength: DEC (HL) in 0xD69A, which lowers bytes 1-3 and 6 of a member's record (D5C3 + 8 x member) when not 0; the POKE makes it NOP"
+  },
+  {
+   "name": "local.trainer.food",
+   "addr": "0xC7DF",
+   "bank": 3,
+   "bytes": "0c30053e",
+   "note": "Infinite food: the operand of SUB 12 on byte 0 of a member's record; the POKE makes it 0"
+  },
+  {
+   "name": "local.trainer.ammo",
+   "addr": "0xC76D",
+   "bank": 3,
+   "bytes": "02773009",
+   "note": "Infinite ammo: the operand of SUB 2 on byte 4 of a member's record; the POKE makes it 0"
+  },
+  {
+   "name": "local.blocks.table",
+   "addr": "0xC8F0",
+   "bank": 0,
+   "note": "scenery blocks: 16 tile numbers a block, 512 blocks (the recipe's sheets)",
+   "bytes": "0000000000000000",
+   "kind": "data"
+  },
+  {
+   "name": "local.blocks.base_low",
+   "addr": "0xE840",
+   "bank": 0,
+   "note": "scenery blocks 0-255: (last block, tile base word) triples",
+   "bytes": "13000040000253ba",
+   "kind": "data"
+  },
+  {
+   "name": "local.blocks.base_high",
+   "addr": "0xE864",
+   "bank": 0,
+   "note": "scenery blocks 256-511: the same",
+   "bytes": "0300020c2c021390",
+   "kind": "data"
+  },
+  {
+   "name": "local.tiles",
+   "addr": "0xCD40",
+   "bank": 4,
+   "note": "scenery tiles, 8 bytes each: tile n at + 8 x n",
+   "bytes": "0000000000000000",
+   "kind": "data"
+  },
+  {
+   "name": "local.stamps.pointers",
+   "addr": "0xD482",
+   "bank": 6,
+   "note": "placement stamps: 128 pointers (0xC000 window) to records of two length-prefixed fields, then source, width, height, rows",
+   "bytes": "67dd9ed5add5bcd5",
+   "kind": "data"
+  }
+ ]
+}

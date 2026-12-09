@@ -3510,6 +3510,23 @@ def is_abadia_del_crimen(snap):
 
 
 # ----------------------------------------------------------------------------
+# where_time_stood_still  (is_where_time_stood_still)
+# ----------------------------------------------------------------------------
+
+def is_where_time_stood_still(snap):
+    """128K, and every site of docs/sites/where_time_stood_still.json holds the unpatched game's bytes. A SkoolKit
+    snapshot says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('where_time_stood_still')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# ----------------------------------------------------------------------------
 # lightforce  (is_lightforce)
 # ----------------------------------------------------------------------------
 
