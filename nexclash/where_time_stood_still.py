@@ -1213,6 +1213,8 @@ TRAINERS_TRIED = ('Each read in the game\'s code. In the recording\'s replay (pr
                   'replayed: the members\' bytes stay 255 where the original\'s fall. Chosen on the patch menu: the '
                   'POKE\'s byte in bank 3, checked in both builds with every accepted file. Switched in the in-game menu '
                   '(G and H, Options): the same bytes, put back when switched off. All start off.')
+TESTED = ('Verified against its recording (the whole replay identical, NextZXOS ROM modelled); played headless in '
+          'OverSpec through the NXC menu (G+H menu, trainers), 2026-12-08; not yet played on a ZX Spectrum Next.')
 NOTES = ('In play G and H together open the in-game menu: ENTER resumes, 2 Options (the three trainers, live). The '
          'figures are hardware sprites.')
 # Release tapes (the name TOSEC gives each, SHA-256), the recipe's first: the only one with a loading picture. A tape gives
@@ -1305,6 +1307,7 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
         f = nxc.set_field(f, game, 'cheats_source', 'the archive POKEs for the release, each checked against the game\'s code')
         f = nxc.set_field(f, game, 'trainers_played', TRAINERS_TRIED)
     f = nxc.set_field(f, game, 'hardware', 'Untested on a physical Next.')
+    f = nxc.set_field(f, game, 'tested', TESTED)
     f = nxc.set_field(f, game, 'notes', NOTES)
     ours = [n for _flags, n, _p in nxc.trainers(f) if n in TRAINERS]
 
