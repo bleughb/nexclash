@@ -1278,8 +1278,8 @@
    "game": "Fairlight",
    "doc": "fairlight.md",
    "nex": {
-    "plain": "53c1d2e831f9901cc057941cce989909",
-    "colour": "07b0a4ad792807e4cbec606e7de2d41b"
+    "plain": "82b3c95022ceb7a48aa8275efc86f399",
+    "sprites": "93ac7785efbc3a6c629aeadabc95f48a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1291,8 +1291,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "53c1d2e831f9901cc057941cce989909",
-      "colour": "07b0a4ad792807e4cbec606e7de2d41b"
+      "plain": "82b3c95022ceb7a48aa8275efc86f399",
+      "sprites": "93ac7785efbc3a6c629aeadabc95f48a"
      },
      "grade": "human-played"
     }

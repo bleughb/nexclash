@@ -33,7 +33,11 @@
   "docs/profiles/fairlight.json"
  ],
  "shared_data": [
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/pause/runtime.inc",
+  "asm/pause/shortcut.inc",
+  "asm/pause/art/menu-font.bin"
  ],
  "rebuild": {
   "args": [
@@ -50,27 +54,27 @@
    "fairlight128.rzx"
   ],
   "auto_record": false,
-  "minutes": 60,
-  "note": "Plain and Colour boot checks with and without NEXLOAD; the whole recording, every hook (the seven paging hooks and the pace hooks included) exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, 0x123B, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD), Colour's whole 48K Layer 2 equal to a model from the original's own writes after every non-paging hook, Layer 2 unchanged by every paging hook; pace: each h_pace HALT modelled as the frame interrupt (h_pg6 counts a tick), the wait checked against the tick, the tick checked after every hook; unit tests (ABI at IFF 0/1, paging cases, 20 pace cases) with eight negative controls."
+  "minutes": 20,
+  "note": "Plain and Sprites boot checks with and without NEXLOAD; the whole recording in chunks side by side (nexclash/chunkverify.py), every hook exact against the original in all registers incl. R, RAM writes (scratch below SP counted), slot 4, speed and I/O (each paging hook: the original's one OUT (FD),A value written once to 0x7FFD); at every hook instruction run with interrupts on, slot 4 is the data page exactly when V_MAPPED is 1; after every update (0xFF29) the hooks' owner plane equal to a model from the composer's own screen writes and the animate flag (the region owner's byte 16, read at 0xECBD), and the sprite layer (patterns and attributes) equal to the pixels the plane and the screen give, the sprite palette to the room's attribute; every composer entry from a hooked caller; pace: each h_pace HALT modelled as the frame interrupt, the wait and the tick checked; unit tests: random rows (a third running past column 31), commits up to a full pool and past NPEND, room clears, ABI at IFF 0/1 and every refresh phase, paging and pace cases, the G+H menu (three trainers on and off, everything put back), 15 negative controls."
  },
  "outputs": {
   "plain": {
    "file": "fairlight.nex",
-   "md5": "53c1d2e831f9901cc057941cce989909"
+   "md5": "82b3c95022ceb7a48aa8275efc86f399"
   },
-  "colour": {
-   "file": "fairlight_colour.nex",
-   "md5": "07b0a4ad792807e4cbec606e7de2d41b"
+  "sprites": {
+   "file": "fairlight_sprites.nex",
+   "md5": "93ac7785efbc3a6c629aeadabc95f48a"
   }
  },
  "repro": [],
  "status": {
   "title": "Fairlight",
   "engine_col": "fairlight (fairlight.md)",
-  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off); fairlight_colour.nex: the same, room as the original, figures and objects in a body colour per room on a Layer 2 overlay above the ULA, no clash.",
-  "software": "auto: whole-recording differential verify (exact R/RAM/I/O after every hook, Layer 2 model), unit tests with negative controls, boot checks both builds. CSpect and JNext (2026-11-30): both builds play past ENTER through the intro into the first room (CSpect with its IM 2 bus byte 00 worked around in emulator memory).",
-  "hardware": "fairlight_colour.nex 07b0a4ad ran on a KS3 (user, 2026-12-01); fairlight.nex 53c1d2e8 not tried; the earlier NR 0x82 builds crashed on ENTER on the owner's Next",
-  "next": "Run the plain build on a Next; then per-object colours (hook at 0xEE8D) if wanted."
+  "build": "fairlight.nex: the original game, its seven paging OUT (FD),A sent to port 0x7FFD by alt ROM hooks (on a Next the game's ports 0x10FD..0x14FD are 7FFD only at 128K timing with 1FFD decoding off), slowdown removed; fairlight_sprites.nex: the same, the moving characters (objects with a behaviour) as 4-bit hardware sprites in front of the unchanged screen in the room's ink and paper, the G+H in-game menu with three trainers, a new game straight from the title (the intro pages' bank-1 sub-script ends at once).",
+  "software": "auto: whole-recording differential verify (exact R/RAM/I/O after every hook, owner plane and sprite layer models), unit tests with negative controls, boot checks both builds.",
+  "hardware": "The sprite build is new (2026-12-08): not yet run on a Next. The Layer 2 build before it (07b0a4ad) ran on a KS3 (user, 2026-12-01).",
+  "next": "Run the sprite build on a Next: play, rooms, G+H menu and each trainer; then the colour pass."
  },
  "checks": [
   "asm2profile:fairlight"
@@ -94,7 +98,28 @@
    "application": "fairlight.altrom",
    "id": "patch.whole-altrom-image",
    "revision": 2,
-   "target": "Alt ROM image 1 = Sinclair's 48K ROM + hooks at 0x386E..0x3D00 (nothing in the recording executes there).",
+   "target": "Alt ROM image 1 = Sinclair's 48K ROM + the sprite code at 0x0300 + the hook entries at 0x386E..0x3D00 (the game runs or reads ROM only at 000C, 0013, 028E-02B2, 22B0-22CA and the font rows).",
+   "phases": []
+  },
+  {
+   "application": "fairlight.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "An owner bit for every screen pixel in a Next page (slot 4 while a hook runs): set where the composer writes an object with a behaviour's own pixels, cleared where it writes anything else.",
+   "phases": []
+  },
+  {
+   "application": "fairlight.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "The screen keeps every write; 16 x 16 sprites in front show the owned pixels in the room's ink and paper.",
+   "phases": []
+  },
+  {
+   "application": "fairlight.iff",
+   "id": "patch.iff-safe-read",
+   "revision": 1,
+   "target": "dmap / dunmap, h_pace and the G+H menu read IFF twice (LD A,I) before DI.",
    "phases": []
   }
  ],
@@ -107,10 +132,11 @@
     "games/fairlight.md#dependency-investigation"
    ],
    "coverage": "The whole recording traced for screen writers, ROM reads, ISR writes and PCs in 0x3800..0x3FFF.",
-   "result": "One composer writes the figures; the ULA stays the original's; nothing reads Layer 2, NR 0x7F or the hook area."
+   "result": "One composer writes every object; the ULA stays the original's; the IM 2 handler never touches 0x8000-0x9FFF or the ROM area; nothing reads NR 0x7F, the sprite registers or the hook area."
   },
-  "decision": "Colour on a Layer 2 overlay over an untouched ULA (the original has no clash); one body colour per room; clears by zxnDMA; DDMA not needed.",
-  "next_experiment": "On a Next: 5 minutes of play over 10 rooms show no stray Layer 2 pixels after figures move and a clean Layer 2 after every room change and on the title."
+  "decision": "Hardware sprites (owner, 2026-12-08): objects with a behaviour (record byte 16 not 0) as 4-bit sprites from an owner plane over 16 x 16 cells, a pool of 64 (peak 37 cells in the recording); the ULA stays the original's; DDMA not needed (one commit an update, patterns by the sprite port).",
+  "next_experiment": "On a Next: 5 minutes of play over 10 rooms: the characters and doors as sprites in step with the screen, nothing left behind after a room change or on the title, the G+H menu and each trainer.",
+  "result": null
  },
  "results": [
   {
@@ -124,12 +150,17 @@
  ],
  "checked": {
   "deps": {
-   "asm/fairlight_hooks.asm": "a20403fab7b5d63a",
+   "asm/fairlight_hooks.asm": "b4f2503d41d8f197",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/fairlight.json": "dde12eb4b9737397",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "docs/profiles/fairlight.json": "94b785fb307cfbc9",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/chunkverify.py": "344cf05bdaeca02b",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
@@ -143,7 +174,7 @@
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "ccc32836730bb552",
-   "nexclash/fairlight.py": "2afdcec391cbd708",
+   "nexclash/fairlight.py": "8042943eac6dbef3",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
@@ -151,7 +182,10 @@
    "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/nextboot.py": "a89a4b99333347c4",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "29d6b4f0c131bb4a",
+   "nexclash/nxcout.py": "ee6968c5e04efbfb",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/pausemenu.py": "f79ca840874dc299",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -161,6 +195,7 @@
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/spritecells.py": "ad3ea3c4958bd968",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
@@ -171,72 +206,74 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "a4073f76ea76165d",
-   "proof": "cf36b12fdbb7b4a5",
-   "rom": "sinclair"
+   "recipe": "e244c8579571f049",
+   "proof": "987814fc52287934",
+   "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-12-09"
  },
  "verified": {
   "deps": {
-   "asm/fairlight_hooks.asm": "a20403fab7b5d63a",
+   "asm/fairlight_hooks.asm": "b4f2503d41d8f197",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/fairlight.json": "dde12eb4b9737397",
-   "nexclash.py": "b5ed11853a17cab6",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "docs/profiles/fairlight.json": "94b785fb307cfbc9",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/chunkverify.py": "344cf05bdaeca02b",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "ffd8aea2fcbdec8a",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
-   "nexclash/dizzy1_art.py": "620e8a784cafa441",
-   "nexclash/dizzy5.py": "06dc505821605451",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "933ce54809650306",
-   "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
-   "nexclash/fairlight.py": "c09ef99ea70343e2",
-   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "ccc32836730bb552",
+   "nexclash/fairlight.py": "dcf3fabb380c672b",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
-   "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "d35ab59540903baf",
-   "nexclash/jnext.py": "16f9716515d02ec5",
    "nexclash/l2pal.py": "69b5300cc237cda8",
-   "nexclash/looksheet.py": "3336e2e27e444ee9",
-   "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/martianoids.py": "c24394ff6313e665",
-   "nexclash/martianoids_art.py": "8babf1ed194264c7",
-   "nexclash/nextboot.py": "374781246571a84f",
-   "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
-   "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/recolour.py": "3c55bef376f16c90",
-   "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "aaff21775ee0c274",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "a0f043a5879c8cb9",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/pausemenu.py": "f79ca840874dc299",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/replaytrace.py": "40380303cdc97ce5",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/spritecells.py": "ad3ea3c4958bd968",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "ce66058671a99ff5",
-   "nexclash/tid128_v11.py": "51639ccea704b091",
-   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
-   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "a4073f76ea76165d",
-   "rom": "sinclair"
+   "recipe": "e244c8579571f049",
+   "proof": "987814fc52287934",
+   "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-09"
  }
 }
