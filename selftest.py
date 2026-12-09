@@ -1290,6 +1290,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
         'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
     bad = list(bad) + rb
+    from nexclash import chunkverify as _cv
+    cvb = _cv.selfcheck()
+    print('%-4s tools: chunkverify plans every frame once (lead-ins at most WARM) and merges chunks: sums, high-water '
+          'marks, capped examples and states, the engine\'s own sums%s' % ('OK' if not cvb else 'FAIL', '' if not cvb else ' (%s)' % cvb[:3]))
+    bad = list(bad) + cvb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '

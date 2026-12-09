@@ -170,7 +170,8 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Recipe: every mapped asset decoded the way the game draws it and looked at (a sheet of all of them), not only
   compared byte for byte; a figure drawn in parts mapped as its parts; the loading picture; the trainer table.
 - Quick runs on the recording's start and on a late cut (PLAYBOOK 6, "Iterate fast"); profile the verifier on
-  1,500 frames before the full run; then the one full verification and stamp, the ROM-path cache off.
+  1,500 frames before the full run (simulators from simpool; the replay in chunks with nexclash/chunkverify.py);
+  then the one full verification and stamp, the ROM-path cache off.
 - The pair from a full `auto` with `--tape` (or `--no-record` after the stamp: its PRF1 replay line must be the
   record's verified one); started in OverSpec through the NXC menu: its lines, a language, a trainer, G+H in play.
 - Publishing: a NexClash PR (main merged in, `selftest --rules`, `--tools-ci`, ruff, poolcheck, doccheck, the
