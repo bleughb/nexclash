@@ -1188,6 +1188,16 @@ NXC_COLOURS = 'Enhanced'                    # the colour set (1.2): the menu's E
 NXC_MUSIC = 'Atari ST music'                # the toggle (1.4): the Atari ST score (turrican_2_music)
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the clash fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II.nxc', start_flag=2, notape=True,
             steady=True, enhanced=None, music=None):
     """The .nxc: banks from the player's TZX (the blocks' banks too), the clash fix build as the base, the trainer as
@@ -1250,7 +1260,7 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
     want = nxc.snapshot_of(first, nxc.KIND_Z80)
     bank1 = patch.plain_bank1()
     for chosen in ([], [1]):
-        z80 = nxc.original_with_pokes(f, raw, chosen)
+        z80 = _fix_off_z80(nxc.original_with_pokes(f, raw, chosen))
         got = nxc.snapshot_of(z80, nxc.KIND_Z80)
         expect = {b: bytearray(want.banks[b]) for b in range(8)}
         expect[1] = bytearray(bank1)

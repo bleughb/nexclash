@@ -35,6 +35,8 @@ jobs:
         run: python tools/poolcheck.py
       - name: Dependency rule (no record depends on the launcher or a development-only module; no game data)
         run: python selftest.py --rules
+      - name: Tool checks that need no game data (the reference-dependent ones are listed as SKIPPED; audits in docs/audit_open.json are known open)
+        run: python selftest.py --tools-ci
       - name: doccheck (references, budgets, technique cards, learncheck)
         run: python tools/doccheck.py
       - name: DMA functional checks (no game data; includes no-blitter and CPU fallback)

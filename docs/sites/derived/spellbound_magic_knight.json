@@ -1,0 +1,53 @@
+{
+ "game": "Spellbound (Mastertronic Added Dimension 1986, 128K edition)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/spellbound_magic_knight.json signature, docs/kb/games/spellbound_magic_knight.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_9337",
+   "addr": "0x9337",
+   "bytes": "21c0402225ab2140003e20324caccd48ac010800c35593210000010c00f3",
+   "mask": "ff0000ff0000ff0000ff00ff0000ff0000ff0000ff0000ff0000ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a59f",
+   "addr": "0xA59F",
+   "bytes": "11055ddd2a76643a78644f0620c5dd6e00dd23dd6600dd230600091a7723131a",
+   "mask": "ff0000ffff0000ff0000ffff00ffffffffffffffffffffffff00ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a5a2",
+   "addr": "0xA5A2",
+   "bytes": "dd2a76643a78644f0620c5dd6e00dd23dd6600dd230600091a7723131a772313",
+   "mask": "ffff0000ff0000ffff00ffffffffffffffffffffffff00ffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_a654",
+   "addr": "0xA654",
+   "bytes": "11e55d3a0b63e6f86f260029293a0a630f0f0fe61f4f060009e501005809e3",
+   "mask": "ff0000ff0000ff00ffff00ffffff0000ffffffff00ffff00ffffff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ab18",
+   "addr": "0xAB18",
+   "bytes": "e51100b78726006f292919eb21000006081a77132410facd38ac3a8f5c77",
+   "mask": "ffff0000ffff00ffffffffffff0000ff00ffffffffff00ff0000ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_abbc",
+   "addr": "0xABBC",
+   "bytes": "e51100bb8726006f292919eb2a25ab06081a77132410fa2a25ab7ce61f0f0f0f",
+   "mask": "ffff0000ffff00ffffffffffff0000ff00ffffffffff00ff0000ffff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ],
+ "siblings": [
+  "stormbringer"
+ ]
+}

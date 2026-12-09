@@ -160,7 +160,7 @@
  ],
  "checked": {
   "deps": {
-   "asm/altered_beast_build.asm": "150f74d1113fecbe",
+   "asm/altered_beast_build.asm": "cffabd7f6eb4f7b9",
    "asm/altered_beast_hooks.asm": "32bded2f359f72bb",
    "asm/altered_beast_smooth.asm": "bb7b0da87a8f32b4",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
@@ -171,14 +171,14 @@
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "b72d0e8c3d25e74f",
+   "nexclash/engines.py": "ccc32836730bb552",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/nextboot.py": "a89a4b99333347c4",
    "nexclash/nextmodel.py": "96328f36fca9df99",
@@ -198,7 +198,7 @@
    "proof": "ddc875e106b21c21",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

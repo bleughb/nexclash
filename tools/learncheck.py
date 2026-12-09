@@ -56,7 +56,7 @@ def cards():
     for p in sorted(glob.glob(os.path.join(TDIR, '*.md'))):
         if os.path.basename(p) in NOT_CARDS:
             continue
-        t = open(p).read()
+        t = open(p, encoding='utf-8').read()
         m = re.search(r'```json\s*(\{.*?\})\s*```', t, re.S)
         meta = json.loads(m.group(1)) if m else {}
         heads = [h.strip('# ').strip() for h in re.findall(r'^#{1,4} .+$', t, re.M)]
@@ -66,11 +66,11 @@ def cards():
 
 def probes():
     """-> {file name: (docstring fields present, listed in README)}"""
-    readme = open(os.path.join(PDIR, 'README.md')).read() if os.path.exists(os.path.join(PDIR, 'README.md')) else ''
+    readme = open(os.path.join(PDIR, 'README.md'), encoding='utf-8').read() if os.path.exists(os.path.join(PDIR, 'README.md')) else ''
     out = {}
     for p in sorted(glob.glob(os.path.join(PDIR, '*.py'))):
         n = os.path.basename(p)
-        t = open(p).read()
+        t = open(p, encoding='utf-8').read()
         out[n] = ([f for f in PROBE_FIELDS if f not in t], ('| %s |' % n) in readme)
     return out
 
@@ -144,7 +144,7 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         p, sec = m.groups()
         if not os.path.exists(os.path.join(ROOT, p)):
             return 'no file %s' % p
-        hs = [h.strip('# ').strip().lower() for h in open(os.path.join(ROOT, p)) if h.startswith('#')]
+        hs = [h.strip('# ').strip().lower() for h in open(os.path.join(ROOT, p), encoding='utf-8') if h.startswith('#')]
         if not any(h.startswith(sec.strip().lower()) for h in hs):
             return '%s has no section "%s"' % (p, sec)
     elif kind == 'tool':
@@ -277,13 +277,13 @@ def _at_base(base, rel):
 
 def record_docs():
     """games/<doc> of every evidence record."""
-    return {'games/' + json.load(open(p)).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
+    return {'games/' + json.load(open(p, encoding='utf-8')).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
 
 
 def probe_registry():
     """selftest.py's PROBE_SMOKE (read, not imported) -> ({probe file: smoke function}, module-level
     function names, True when tools_check runs the registry)."""
-    tree = ast.parse(open(os.path.join(ROOT, 'selftest.py')).read())
+    tree = ast.parse(open(os.path.join(ROOT, 'selftest.py'), encoding='utf-8').read())
     reg, funcs, runs = {}, set(), False
     for node in tree.body:
         if isinstance(node, ast.FunctionDef):
@@ -377,7 +377,7 @@ def check(ctx=None):
     lesson_ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
     for g in sorted(glob.glob(os.path.join(ROOT, 'games', '*.md'))):
         rel = os.path.relpath(g, ROOT).replace(os.sep, '/')    # git's and the records' paths use '/' (Windows)
-        t = open(g).read()
+        t = open(g, encoding='utf-8').read()
         stray = []
         lessons = _section(t, 'Lessons', stray)
         revisited = changed is not None and rel in changed and rel in rdocs
@@ -422,7 +422,7 @@ def check(ctx=None):
 
 def _active_evidence(cid):
     for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json')):
-        r = json.load(open(p))
+        r = json.load(open(p, encoding='utf-8'))
         apps = {t.get('application') for t in r.get('techniques', []) if t.get('id') == cid}
         if any(x.get('application') in apps and x.get('status') == 'pass' for x in r.get('results', [])):
             return True
@@ -435,7 +435,7 @@ def usage_counts(texts=None):
     "## Technique use" and "## Lesson use". texts: {game file name: text} instead of games/*.md."""
     cnt, games = collections.defaultdict(collections.Counter), collections.defaultdict(set)
     if texts is None:
-        texts = {os.path.basename(g): open(g).read() for g in glob.glob(os.path.join(ROOT, 'games', '*.md'))}
+        texts = {os.path.basename(g): open(g, encoding='utf-8').read() for g in glob.glob(os.path.join(ROOT, 'games', '*.md'))}
     for g, text in texts.items():
         for item in (_section(text, 'Technique use') or []) + (_section(text, 'Lesson use') or []):
             m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)

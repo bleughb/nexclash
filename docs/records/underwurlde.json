@@ -6,6 +6,20 @@
  "engine": "underwurlde",
  "representative": true,
  "reference": "underwurlde",
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0038",
+   "to": "0x003A",
+   "why": "Intentional three-byte jump to the IM 1 entry hook (irq_in) in the alt ROM image 1; the replay follows it through the recorded interrupt boundaries."
+  },
+  {
+   "image": 1,
+   "from": "0x004F",
+   "to": "0x0051",
+   "why": "Intentional three-byte jump to the IM 1 exit hook (irq_out) in the alt ROM image 1."
+  }
+ ],
  "inputs": {
   "snapshot": {
    "name": "underwurlde.z80",
@@ -290,6 +304,63 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "ccc32836730bb552",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/underwurlde.py": "5b1768fe11214ace",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "4f1d84e5918224e9",
+   "proof": "a293af858f5e152c",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-09"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/underwurlde_hooks.asm": "66e0ba3e7d91c977",
+   "docs/profiles/underwurlde.json": "839bae9962e1772b",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/detectors.py": "9bb92ee9eb21096b",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
@@ -327,10 +398,10 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "8161d1142b1ed497",
-   "proof": "8a005ea93c4c464b",
+   "recipe": "4f1d84e5918224e9",
+   "proof": "a293af858f5e152c",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  }
 }

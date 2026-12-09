@@ -3500,3 +3500,37 @@ def is_where_time_stood_still(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# ----------------------------------------------------------------------------
+# lightforce  (is_lightforce)
+# ----------------------------------------------------------------------------
+
+lightforce_SIGNATURE = {
+    0x9A73: 'F3CD4BD2CDB5DDCDC2A7CD619F',
+    0xA7C2: 'C325DC',
+    0xD24B: '3A04B6FE063A03B630063CFE183801AF',
+    0xD2A8: 'DDE5E5D5C5F52A785C2322785CCD',
+    0xD80C: 'DDE53203D8ED4306D82204D82100002201D8CB47',
+    0xD86B: '21B1B5CBBE23CBBE7E87573A04D892E603C43EDB',
+    0xD951: '3A03D8CB47C207DA2A08D83AB2B54F3A04D8E60328010CDDE5DD21A0AF',
+    0xDA07: '2A08D83A04D8E603200F3A03D8CB47280BFE01CAACDADDE1C9DDE1C9',
+    0xDBBE: 'E5DDE15E2356237E32DEDB3207DCED44C62032E6DB320EDC',
+    0xDC25: '21A0AF0E007E23B62819E52346235E16002323237BCB3BCB3BCB3B835F1910FD0C18E279A7280AE12BF5CDBEDBF13D18F321000022A0AFC9',
+    0xDE99: '2600292911BC621911AFB5EDA0EDA0EDA07E12C9',
+}
+
+
+def lightforce_mem48(snap):
+    banks = getattr(snap, 'banks', None)
+    return bytes(16384) + banks[5] + banks[2] + banks[0] if banks is not None else bytes(snap.memory)
+
+
+def is_lightforce(snap):
+    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
+        return False
+    try:
+        mem = lightforce_mem48(snap)
+        return all(mem[a:a + len(v) // 2] == bytes.fromhex(v) for a, v in lightforce_SIGNATURE.items())
+    except (TypeError, IndexError, KeyError):
+        return False

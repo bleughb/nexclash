@@ -51,7 +51,7 @@ SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
 
 def cli_flags():
     out = {}
-    src = open(os.path.join(ROOT, 'nexclash.py')).read()
+    src = open(os.path.join(ROOT, 'nexclash.py'), encoding='utf-8').read()
     help_run = subprocess.run([sys.executable, 'nexclash.py', '--help'], cwd=ROOT, capture_output=True, text=True)
     if help_run.returncode:
         sys.exit('doccheck: cannot inspect nexclash CLI; install requirements.txt with this Python.\n' + help_run.stderr)
@@ -64,7 +64,7 @@ def cli_flags():
 
 
 def selftest_flags():
-    s = open(os.path.join(ROOT, 'selftest.py')).read()
+    s = open(os.path.join(ROOT, 'selftest.py'), encoding='utf-8').read()
     m = re.search(r'known = \{([^}]*)\}', s)
     return set(re.findall(r"'(--[a-z-]+)'", m.group(1))) | {'--help'}
 
@@ -113,8 +113,8 @@ def module_names():
 def headings():
     h = {}
     for d in ('PLAYBOOK', 'LEARNINGS', 'BRIEFING', 'TECHNIQUES'):
-        h[d] = [l.strip() for l in open(os.path.join(ROOT, 'docs', d + '.md')) if l.startswith('#')]
-    b = open(os.path.join(ROOT, 'docs', 'BRIEFING.md')).read()
+        h[d] = [l.strip() for l in open(os.path.join(ROOT, 'docs', d + '.md'), encoding='utf-8') if l.startswith('#')]
+    b = open(os.path.join(ROOT, 'docs', 'BRIEFING.md'), encoding='utf-8').read()
     c2 = b[b.index('### C2.'):]
     c2 = c2[:c2.index('\n### ', 5)]
     return h, {int(x) for x in re.findall(r'^(\d+)\. ', c2, re.M)}
@@ -295,7 +295,7 @@ def stale_stamps(records=None, base=None, manifest=None):
     if manifest is None and base is None:
         if os.path.exists(man):
             import json
-            manifest = set(json.load(open(man)).get('files', {}))
+            manifest = set(json.load(open(man, encoding='utf-8')).get('files', {}))
         else:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import learncheck
@@ -357,7 +357,7 @@ def main():
     fail, warn = collections.defaultdict(list), collections.defaultdict(list)
     for d in docs:
         sink = warn if d.startswith('games/') else fail
-        for i, line in enumerate(open(d), 1):
+        for i, line in enumerate(open(d, encoding='utf-8'), 1):
             loc = '%s:%d' % (d, i)
             for m in re.finditer(r'python3? nexclash\.py\s+([a-z]+)((?:\s+[^`|;)]*)?)', line):
                 cmd, rest = m.group(1), m.group(2) or ''

@@ -333,7 +333,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -342,7 +342,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "b72d0e8c3d25e74f",
+   "nexclash/engines.py": "ccc32836730bb552",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
@@ -351,7 +351,7 @@
    "nexclash/matchday.py": "05f9af708a9cb4ad",
    "nexclash/matchday_v2.py": "a34d7336ce5e3448",
    "nexclash/matchday_v21.py": "cf606069860b7f36",
-   "nexclash/matchday_v23.py": "8233c62c5d78e0d2",
+   "nexclash/matchday_v23.py": "fee3cfbdd27ed73c",
    "nexclash/nextboot.py": "a89a4b99333347c4",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
@@ -380,7 +380,7 @@
    "proof": "b3f8c4f8060a6869",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

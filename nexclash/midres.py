@@ -17,7 +17,7 @@ import os
 
 from . import enginekit
 from .nextmodel import NextState, _machine, _run, _BankMem
-from .rainbow import boot_check as _rb_boot_check
+from .bootcheck import boot_check as _rb_boot_check
 from .detectors import midres_load_profile as load_profile, midres_mem64 as mem64
 
 PAGE_S = 26

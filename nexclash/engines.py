@@ -176,6 +176,7 @@ ENGINES = [
     ('stormlord', 'is_stormlord', None),                                  # Stormlord (48K): the redraw's objects as sprites
     ('uridium', 'is_uridium', None),                                      # Uridium (48K): composed figures and shots as sprites
     ('fred', 'is_fred', None),                                            # Fred (48K, Spanish tape): cell-map figures as sprites
+    ('lightforce', 'is_lightforce', None),                                # Light Force (48K): every masked figure as sprites
 ]
 
 

@@ -118,6 +118,62 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy6.py": "ed1f00c87c3d5db7",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "ccc32836730bb552",
+   "nexclash/evidence.json": "a6c823114223e2c3",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/templates.json": "f7fbc6a2fc623f9e",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/yolk128.py": "5f56397ee26ea91e",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0a3102b04bfe4407",
+   "proof": "8b13a1ecfdf74eaf",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-09"
+ },
+ "verified": {
+  "deps": {
+   "asm/tid_layer2.asm": "a59706ef0ce59bc5",
+   "docs/profiles/tid_layer2.json": "dfeca7a25fe64e84",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/detectors.py": "9bb92ee9eb21096b",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
@@ -153,40 +209,16 @@
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/yolk128.py": "857f0b145ad2ba9d",
+   "nexclash/yolk128.py": "5f56397ee26ea91e",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "6687a42cb00a8531",
+   "recipe": "0a3102b04bfe4407",
+   "proof": "8b13a1ecfdf74eaf",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
- },
- "verified": {
-  "deps": {
-   "nexclash.py": "b7f49876a97b1f48",
-   "nexclash/analyse.py": "5bdd8b073cc95624",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "e606eb11f42382f6",
-   "nexclash/engines.py": "28f3c5d8b1333ba6",
-   "nexclash/evidence.json": "a6c823114223e2c3",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/machine.py": "659903f13de0fcee",
-   "nexclash/nextboot.py": "e57136059969ba67",
-   "nexclash/recorder.py": "8b959db3b8dc838b",
-   "nexclash/rzx.py": "fda23afec57aec5e",
-   "nexclash/simrun.py": "9c4802548f78f40b",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/templates.json": "e93f585833e72628",
-   "nexclash/verify.py": "3dcc48bdab8bd67b",
-   "nexclash/z80tonex.py": "621a37b897680c01",
-   "skoolkit": "10.1",
-   "recipe": "d167a2fcb3cb06eb",
-   "rom": "8c34d957fb2cbbd0"
-  },
-  "date": "2026-11-05"
+  "date": "2026-12-09"
  },
  "rework": [
   {
@@ -339,7 +371,37 @@
    "status": "partial",
    "env": {
     "NEXCLASH_DIZZY_WHITE": "1"
-   }
+   },
+   "accepted_pixel_tests": [
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B7D",
+     "count": 2,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x4DA5",
+     "pc": "0x9B7D",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x4DC6",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    }
+   ]
   },
   {
    "name": "v13_enhanced",
@@ -425,7 +487,37 @@
    "env": {
     "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
-   }
+   },
+   "accepted_pixel_tests": [
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B7D",
+     "count": 2,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x4DA5",
+     "pc": "0x9B7D",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x4DC6",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    }
+   ]
   },
   {
    "name": "v14_enhanced",
@@ -512,7 +604,37 @@
     "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
     "NEXCLASH_DIZZY_OBJECTS": "1"
-   }
+   },
+   "accepted_pixel_tests": [
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B7D",
+     "count": 2,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x4DA5",
+     "pc": "0x9B7D",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x4DC6",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    }
+   ]
   }
  ]
 }

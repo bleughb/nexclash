@@ -1,0 +1,320 @@
+{
+ "name": "lightforce",
+ "order": 305,
+ "game": "Light Force",
+ "doc": "lightforce.md",
+ "engine": "lightforce",
+ "representative": true,
+ "reference": "lightforce",
+ "inputs": {
+  "snapshot": {
+   "name": "lightforce.z80",
+   "md5": "9319573580e2aa892ac17e9878ecc63d",
+   "path": "lightforce/lightforce.z80",
+   "note": "the archive recording's embedded start state (48K, PC 0x003A inside the ROM's IM 1 handler, the title on screen; the original tape's BASIC line; nearest TOSEC dump Lightforce (1986)(Faster Than Light).z80 differs in 844 bytes above the screen); the .nxc's start"
+  },
+  "recordings": [
+   {
+    "name": "lightforce.rzx",
+    "md5": "93de85df4590d0abe188adc736a05e38",
+    "path": "lightforce/lightforce.rzx",
+    "role": "archive recording from its own start: 45,275 frames (15 min), redefine keys, then one game from frame 697 to the recording's end: 12,949 updates, 40,479 masked plots of 22 figure kinds; no game over, no high-score entry, no pause, no joystick menu"
+   }
+  ]
+ },
+ "modules": [
+  "lightforce"
+ ],
+ "own_modules": [
+  "lightforce"
+ ],
+ "data": [
+  "docs/profiles/lightforce.json",
+  "asm/lightforce_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/pause/runtime.inc",
+  "asm/pause/shortcut.inc",
+  "asm/pause/art/menu-font.bin"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "lightforce.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto replays the recording with an event at every masked plot (0xD959), every update copy (0x9A74) and every other copier call (0xD24B): registers with R, all 48K RAM against the original (the buffer against the original after its own restore, the display file against the game's copier applied to that buffer), the sprite layer against the figures read from the game's graphic, mask and colour bytes, the clock, MMU, port and ROM writes at every hook, RAM again at the game's own restore, and the time the hooks add per update; runs the unit cases (ABI at four CPU speeds and five R phases; every masked pair, the unseen ones included, at edge, cut, half-cell, mirrored and second-colour positions against the ORIGINAL's own screen; the sprite layer off at a copy outside the update; the note list and pattern cache guards) and 12 negative controls, and rom_paths; the in-game menu's cases (the original-graphics hook with no key against the game's own CALL at five R phases, with its R control; one key alone; G + H, Options, both trainers and ENTER on a scripted keyboard in both builds and both languages: the two pictures, the POKEs' bytes, and the hook ending as with no key; a language build differing from the English one only in its text and the title as the game's own code draws it)"
+ },
+ "outputs": {
+  "plain": {
+   "file": "lightforce.nex",
+   "md5": "4d8a1afa11efdc4e7a03aa8475f7e7cd"
+  },
+  "sprites": {
+   "file": "lightforce_sprites.nex",
+   "md5": "353b79a714f4b9d50651451dd2d629c4"
+  },
+  "stock": {
+   "file": "lightforce_stock.nex",
+   "md5": "859d5631ed1dc2d22a4752a0ff06cbdc"
+  },
+  "sprites_es": {
+   "file": "lightforce_sprites_es.nex",
+   "md5": "60f517d1751dd8160ce951963a3c8bcd"
+  },
+  "stock_es": {
+   "file": "lightforce_stock_es.nex",
+   "md5": "a86d5c555fc2b8e010344dd73db34539"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Light Force",
+  "engine_col": "lightforce (lightforce.md)",
+  "build": "lightforce_sprites.nex (every masked figure as 4-bit sprites built at run time from the game's graphic, mask and colour bytes; the game's own restore removes them from the buffer before its copier runs, at 28 MHz, with a wait for the copier's original time; scenery, ground installations, score line and text on the ULA; tail 0x5F00); lightforce_stock.nex (the original graphics); a Spanish build of each; G + H in play opens the shared in-game menu in all four",
+  "software": "replay IDENTICAL on 1 recording (45,275 frames: 12,949 updates, 40,479 figures, 14,837,545 sprite pixels, 83,093,733 display bytes; registers with R at 53,435 hooks; game RAM the original's at every update's restore); unit cases: 120 ABI (four CPU speeds), 361 positions of every masked pair against the original's own screen, hide and guard cases; the in-game menu's cases in both builds and both languages; 12 negatives detected; pace -2 parts per million in the replay; OverSpec 0.8.20261207: sprites on show in play, the clash gone, the menu opened, both trainers switched and resumed in each of the four builds (21 checks each), the four trainer choices played, the Spanish text read on screen (no emulator pace or flicker run); the .nxc gives each build from the start snapshot and from 8 TOSEC tapes",
+  "hardware": "none",
+  "next": "owner play of the build; the design lines taken at their defaults confirmed or changed; the Spanish wording reviewed by a speaker; a second recording (game over, high-score entry, pause, joystick menu); colour sheets and recolour"
+ },
+ "checks": [
+  "asm2profile:lightforce"
+ ],
+ "techniques": [
+  {
+   "application": "lightforce.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "no frame wait: the update is the IM 2 handler's body, 3.44 frames an update; the copier (135,305 T on a 48K) starts 147 T after the interrupt",
+   "phases": []
+  },
+  {
+   "application": "lightforce.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no reader of figure pixels or attributes outside the renderer over the whole recording; the plotter's record at 0xB5AF-0xB5B2 has readers, so the plotter's own entry-to-clip code stays",
+   "phases": []
+  },
+  {
+   "application": "lightforce.unit",
+   "id": "detect.tracked-unit",
+   "revision": 3,
+   "target": "one call of 0xD80C draws one whole figure (types 0 and 2: masked); type 1 block plots are scenery",
+   "phases": []
+  },
+  {
+   "application": "lightforce.removal",
+   "id": "detect.routine-removal",
+   "revision": 2,
+   "target": "the removal probe does not fit an update inside the interrupt handler; the replay compares game RAM with the original's at every update's restore instead",
+   "phases": []
+  },
+  {
+   "application": "lightforce.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the copy hook waits for the copier's original time less the measured time of the update's hooks (hlib debt); the unseen time in D_PLOT and D_COPY",
+   "phases": []
+  },
+  {
+   "application": "lightforce.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook gives back the caller's NR 7",
+   "phases": []
+  },
+  {
+   "application": "lightforce.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R at every hook exit as the original leaves it (the handler reads R)",
+   "phases": []
+  },
+  {
+   "application": "lightforce.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, veneers at 0x386E; hook page 24 at slot 1 only inside a hook",
+   "phases": []
+  },
+  {
+   "application": "lightforce.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "every sprite attribute written in one run at the update's copy, 147 T after the interrupt; the copier then runs at 28 MHz",
+   "phases": []
+  },
+  {
+   "application": "lightforce.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "patterns built once per graphic, mask, colour bytes, way round and rows shown; two generations of 64, changed only when nothing on show uses the other",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/lightforce.md#feasibility",
+    "games/lightforce.md#results"
+   ],
+   "coverage": "Every update of the recording (12,949): interrupt, copier start and length, plots per update; the copier's time measured with 48K memory contention; no emulator or hardware timing.",
+   "result": "No frame wait; 3.44 frames an update on average; the copier is half of all time. The hooks' time is repaid from the copier's (run at 28 MHz, then a wait): the mean update is within parts per million of the original's in the replay."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/lightforce.md#feasibility"
+   ],
+   "coverage": "Read traces of the buffer, the save list and the plotter's variables over the whole recording; the replay with game RAM compared at every hook and at every update's restore.",
+   "result": "Only the renderer reads figure bytes; game logic reads the plotter's record at 0xB5AF-0xB5B2, which the unchanged plotter still writes; game RAM identical at every update."
+  },
+  "decision": "Leave the plotter and its buffer alone; note each masked figure at 0xD959, and at the update's copy run the game's own restore first so the copier shows scenery only, with the figures as 4-bit sprites built from the game's data.",
+  "next_experiment": "Owner play on hardware or OverSpec: no clash over land, every figure where the original has it, speed as the original in busy waves."
+ },
+ "results": [
+  {
+   "application": "lightforce.alt-rom",
+   "check": "state.rzx-differential",
+   "scope": "one recording (45,275 frames, one game without a game over); unit cases at four CPU speeds; 12 negatives; no hardware, no second recording",
+   "evidence": "games/lightforce.md \"Results\"",
+   "status": "pass",
+   "build": "6a3f4786"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lightforce_hooks.asm": "7cc07e00b1038557",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "docs/profiles/lightforce.json": "489f8e9c3b9df537",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "bfb9c0b069de5682",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "d808ebf8c55948d8",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/lightforce.py": "6adea5d7b263c440",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "a0f043a5879c8cb9",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d5e92983e341ccf9",
+   "proof": "8f04bacea532a144",
+   "rom": "8c34d957fb2cbbd0"
+  },
+  "date": "2026-12-08"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lightforce_hooks.asm": "7cc07e00b1038557",
+   "asm/pause/art/menu-font.bin": "182bec0b494cb532",
+   "asm/pause/runtime.inc": "bbcd740a9ea1c842",
+   "asm/pause/shortcut.inc": "d9595b96c3f5f06a",
+   "docs/profiles/lightforce.json": "489f8e9c3b9df537",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "ccc32836730bb552",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/lightforce.py": "6adea5d7b263c440",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "a0f043a5879c8cb9",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d5e92983e341ccf9",
+   "proof": "8f04bacea532a144",
+   "rom": "sinclair"
+  },
+  "date": "2026-12-09"
+ }
+}

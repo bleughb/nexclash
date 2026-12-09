@@ -375,6 +375,16 @@ def delivery_tests(start, tapes, neg=True, build=None):
 PATCH_VERSION = '1.1'           # 1.1: the level loader in the start (the fix off plays with no tape); 1.0: h_load in SIT1
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the clash fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def package(start, tape, nex, out, proof=None, patch_by=None):
     """The .nxc: the player's TZX, the tape start (tape_start: the tape entry with our level loader) as the start, the
     five levels from the tape into banks 16-25, the loading picture while patching, three trainers off by default.
@@ -398,7 +408,7 @@ def package(start, tape, nex, out, proof=None, patch_by=None):
                         trainer_blocks=trainers, tape_summary=summary,
                         proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
         game = Path(tape).read_bytes()
-        off = nxc.original_with_pokes(f, game, [])          # the clash fix off: TAP1 alone
+        off = _fix_off_z80(nxc.original_with_pokes(f, game, []))          # the clash fix off: TAP1 alone
         have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
         if off != ts.read_bytes() or any(bytes(have[b]) != v for b, v in level_banks(tape_levels(game)).items()):
             raise ValueError('the .nxc with the fix off is not the tape start and the five levels')

@@ -26,7 +26,7 @@ ab_start:
         ld d,0                      ; game pages -> private pages 68..84
         ld e,68
         call ab_copy
-        nextreg 7,0
+        nextreg 7,0                  ; speed: start-up (once, before the game)
         call 0xD000                 ; plain build substitutes RET at D000
         jp 0xD400                   ; optional smooth setup, RET when off
 

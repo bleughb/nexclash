@@ -308,6 +308,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
     st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False, 'sp0': None, 'drawn': False,
           'p24': list(patch.page), 'minsp': 0x10000}
     stats = collections.Counter()
+    dep = collections.Counter()          # (address, pc) of each pixel test that depends on the player
     log = []
     states = []
     pt = prof['pixel_test']
@@ -477,6 +478,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
                                 stats['pixel tests'] += 1
                                 if bool(MG(s, a) & m) != bool(st['P'][a - 0x4000] & m):
                                     stats['PIXEL TESTS THAT DEPEND ON THE PLAYER'] += 1
+                                    dep[(a, pc)] += 1
                                     if len(log) < 6:
                                         log.append(('pixel test', hex(a), 'pc', hex(pc), 'screen %02X model %02X' % (
                                             MG(s, a), st['P'][a - 0x4000]), 'last writers %s' % (LASTW.get(a),)))
@@ -543,7 +545,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
         stats['TAIL BYTES READ BEFORE WRITTEN'] += 1
         log.append(('tail read first', [hex(x) for x in rd[:6]]))
     failed = any(_bad(k) for k in stats)
-    return {'passed': not failed and stats['plot ok'] > 0, 'stats': dict(stats), 'examples': log, 'states': states}
+    return {'passed': not failed and stats['plot ok'] > 0, 'stats': dict(stats), 'examples': log, 'states': states, 'pixel_dep': dict(dep)}
 
 
 def _b_dead(O, b, ret_pc, ret_sp, n=20000):
@@ -560,6 +562,41 @@ def _b_dead(O, b, ret_pc, ret_sp, n=20000):
             ops[m.mem[m.R[24]]]()
         out.append((list(m.R[0:2]) + list(m.R[3:13]) + [m.R[24]], list(m.mem[0x4000:0x10000])))
     return out[0] == out[1]
+
+
+def accepted_pixel_tests(z80):
+    """The record's accepted pixel tests for this snapshot's rework: [{rzx, address, pc, count, why}] (hex strings), or [].
+    Declared in the record, never here: the player-dependent tests the original's own eraser causes (a hole or a ghost
+    pixel under an object drawn over Dizzy) and the proof says so."""
+    from . import recstore
+    h = hashlib.md5(open(z80, 'rb').read()).hexdigest()
+    for r in recstore.all_records():
+        for x in r.get('rework', []):
+            if x.get('accepted_pixel_tests') and any(i.get('md5') == h for i in x.get('inputs', [])):
+                return x['accepted_pixel_tests']
+    return []
+
+
+def apply_accepted(v, rzx_path, accepted, quick=False):
+    """v (verify's dict) with the record's accepted player-dependent pixel tests for this recording applied, exactly:
+    the observed (address, pc) cells and counts must equal the listed ones (a full run), any extra cell, another count
+    or a listed cell that no longer fails stays a failure; nothing else is excused. -> (v, n accepted, problem or '')."""
+    name = os.path.basename(rzx_path)
+    want = {(int(e['address'], 16), int(e['pc'], 16)): int(e['count']) for e in accepted if e['rzx'] == name}
+    got = v.get('pixel_dep', {})
+    if not want or v['passed']:
+        return v, 0, ('listed but did not fail: %s' % name) if want and v['passed'] and not quick else ''
+    if quick:
+        ok = all(k in want and n <= want[k] for k, n in got.items())
+    else:
+        ok = got == want
+    other = [k for k in v['stats'] if _bad(k) and 'DEPEND' not in k]
+    if not ok or other or not v['stats']['plot ok']:
+        return v, 0, 'pixel tests differ from the accepted list in %s: found %s, accepted %s' % (
+            name, sorted((hex(a), hex(p), n) for (a, p), n in got.items()), sorted((hex(a), hex(p), n) for (a, p), n in want.items()))
+    w = dict(v)
+    w['passed'] = True
+    return w, sum(got.values()), ''
 
 
 def _bad(k):
@@ -717,14 +754,18 @@ def auto(a, z80, name, out, say):
         return ok
     states = []
     total = collections.Counter()
+    accepted, n_accepted = (accepted_pixel_tests(z80) if a.rzx else []), 0
     for r in a.rzx or []:
         v = verify(patch, r, stop=getattr(a, 'quick', None), collect=2)
         states += v['states']
         s_ = {k: x for k, x in v['stats'].items() if not k.startswith('collected')}
         total.update(s_)
-        ok = ok and v['passed']
+        v, nacc, why = apply_accepted(v, r, accepted, bool(getattr(a, 'quick', None)))
+        n_accepted += nacc
+        ok = ok and v['passed'] and not why
         say('Verify    : %s  %s -> %s %s' % (os.path.basename(r), ', '.join('%s %d' % kv for kv in sorted(s_.items())),
-                                            'IDENTICAL' if v['passed'] else 'FAILED', str(v['examples'])[:300]))
+                                            ('IDENTICAL, %d accepted by the record' % nacc if nacc else 'IDENTICAL') if v['passed'] else 'FAILED',
+                                            why or str(v['examples'])[:300]))
     if a.rzx:
         miss = [k for k in ('plot ok', 'erase ok', 'wipe ok', 'isr ok', 'box ok', 'mplot ok', 'merase ok', 'pixel tests')
                 if not total[k]]
@@ -759,7 +800,7 @@ def auto(a, z80, name, out, say):
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
     if patch.l2 and a.rzx:                                         # the Layer 2 colour surface (tid_layer2)
         ok = TL.check(say, patch, a.rzx, getattr(a, 'quick', None)) and ok
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    say('Result    : %s' % (('PASSED with %d accepted pixel tests (the record lists them: a partial proof)' % n_accepted if n_accepted else 'PASSED') if ok else 'FAILED'))
     return ok
 
 
