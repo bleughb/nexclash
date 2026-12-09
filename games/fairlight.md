@@ -150,15 +150,25 @@ Result: one composer writes every object; the ULA picture is left to the origina
 
 ## Evidence and limitations
 
-- Quick runs (2,000 frames): 0 failures, 388 commits, 298,889 sprite pixels compared, at most 27 sprites on show.
-  Full verification: see Next session (pending at the time of writing).
+- Full verification (2026-12-08, `selftest.py --game fairlight --verify --stamp`: `stamped: fairlight (verified)`;
+  outputs fairlight.nex ae4d6d5f, fairlight_sprites.nex e7a635ed): the whole recording, 102,512 frames, 1,865,465 hooks
+  (184,863 paging writes), 1.25 billion hook instructions checked for interrupt safety, 0 failures; 24,785 commits with
+  39,821,074 sprite pixels compared against the owner-plane model (5,484,375 composer writes), at most 45 sprites on
+  show (pool 64); every register incl. R at every hook. Pace: 23,358 updates had their 2 frames already, 1,427 waited
+  one. ROM paths: 133 ROM bytes used, each as recorded. The run before it failed at 32 commits (a row past column 31:
+  Lessons) and was fixed.
 - Unit tests: 300 random rows (plane, marks, R at every refresh phase), 21 commits (1 to 90 cells: a full pool and past
   NPEND), 21 room clears, ABI on replay states, 70 paging and 20 pace cases, 4 menu cases (three trainers on and off,
   registers, RAM, MMU, display registers and sprites put back); 14 negative controls caught.
-- OverSpec 0.8.20261207, headless (probes/fl_os_check.py, 2026-12-08): played into the first room; at four commits the
+- OverSpec 0.8.20261207, headless (probes/fl_os_check.py, 2026-12-08), on the delivered pair as a player starts it
+  (`OverSpec fairlight.nxc --patch-options`, the 128K .Tap beside it), and on the sprite .nex: into the first room; at four commits the
   sprites OverSpec shows equal the pixels its own owner plane and screen ask for (1,250-1,415 pixels, 20-26 sprites,
   0 differ), palette the room's; the G+H menu: Home byte for byte, Options, the three trainers on, off, on, every
-  NextREG, 0xBEF0 and the sprite palette back after ENTER, play on with the trainers.
+  NextREG, 0xBEF0 and the sprite palette back after ENTER, play on with the trainers. Chosen in OverSpec's patch menu,
+  Infinite energy starts the game with 0xF1C5 = 0x00 and the other two bytes the game's.
+- Pair (exports/final, from a full `auto --tape`): fairlight.nxc 21,017 bytes, SHA-256 3987fa46...; applied to the
+  snapshot or either tape it gives fairlight_sprites.nex e7a635ed (the stamped MD5) and each trainer's build; the
+  PRF1 line is the stamped run's; fairlight.nxcr: 8 features, 92 mapped assets.
 - Boot check: both builds, with and without NEXLOAD, reach the game's state.
 - Limits: R can be off by one on hardware if an interrupt lands between `ld a,r` and `ld r,a`. The sprites follow the
   screen at each update's end: a moving figure's sprite trails the drawing by under one update. Not run on a Next.
@@ -200,6 +210,10 @@ Result: one composer writes every object; the ULA picture is left to the origina
   0xF2F7 holds the expected byte but never runs as code in this release. Check each POKE runs in the recording.
 - [doc docs/NXC_PATCHES.md §7. Delivery checklist] Map a graphic where the start image holds it: 19 of Fairlight's
   are copied to 0x5B00 at start-up and are noise there in the snapshot. Look at the sheet from the recipe's spans.
+- [local: a composer row can run past column 31] It steps with INC L, so the bytes go on at column 0 of the next
+  character row; `mark` first assumed none did and marked only the first cell: 32 of 24,785 commits in the whole
+  recording kept a stale sprite at the right edge (the quick runs never met one). Both runs are marked now; the unit
+  rows wrap a third of the time, with a negative control. Demonstrated by the full verification.
 - [local: alt ROM code cannot modify itself] The first pattern loop patched its own ADD operand; in the alt ROM the
   write is lost. Caught reading the source; the verifier's View fails any write below 0x4000.
 
@@ -235,38 +249,19 @@ Result: one composer writes every object; the ULA picture is left to the origina
 2026-11-30: slowdown removed (pace hooks); paging hooks writing 0x7FFD after the Next crashed; re-verify, re-stamp.
 2026-12-08: hardware-sprite rework (stage 1 design, stage 2 build): owner plane, sprite commit, region-owner flag,
 G+H menu with three trainers, .nxc packaging (trainers, two tapes, INF1 tested), recipe (91 graphics, fills, rooms),
-OverSpec check.
+OverSpec check. Stage 3: the full verification found a row past column 31 (32 commits); fixed, re-run, stamped;
+the pair from a full auto with the tape; OverSpec through the .nxc.
+- 2026-12-08 stage 3 (hardware-sprite rework: owner plane + sprites, region-owner flag, G+H menu with three trainers, NXC/NXCR, full verify + stamp, OverSpec through the .nxc): 2 retries (wrong-hook-site), usage not found (no Claude Code transcript for this folder: --usage TEXT).
 
 ## Next session
-Stage: 1 done 2026-12-08 for the hardware-sprite rework (section "Hardware-sprite rework": the owner's decision, the
-measurements, the design); stage 2 (build) next. Work folder ~/nxc-intake/fairlight (source env.sh): media/fairlight.z80
-and media/fairlight128.rzx (the reference pair, MD5s as the record), media/late70k.rzx (frames 70,000 on), media/tapes/
-(every release dump), probes/cells.py, objects.py, movers.py, anim_cells.py (the measurements). Worktree wt-fairlight,
-branch fairlight-sprites (Dean's main 9b2cfe67 + branch intake-kit: nexclash/chunkverify.py, the NXC checklist in
-docs/NXC_PATCHES.md section 7). The earlier builds' plan is in git history (main's games/fairlight.md).
-Build plan, each step checked before the next:
-1. Memory (measured, probes/isr_mem.py over the whole recording: 92,069 interrupts): the IM 2 handler and the music it
-   CALLs (bank 3 at 0xC000) touch 0x6000-0x7FFF, 0xA000-0xBFFF and 0xC000-0xDFFF, 0x4000-0x5FFF 90 times, and never
-   0x0000-0x3FFF, 0x8000-0x9FFF or 0xE000-0xFFFF. Its OUT (FD) (a 7FFD write) maps the ROM back over slots 0-1 and the
-   bank over 6-7 (lesson.7ffd-write-maps-rom-over-slot-1), so: hook code in the alt ROM image 1 (the game keeps ROM 1;
-   probes/rom_use.py over the whole recording: it runs or reads 133 ROM bytes, 000C, 0013, 028E-02B2, 22B0-22CA and
-   font rows in 3D00-3F15; free: 0014-028D, 02B3-22AF (8,189 bytes) and 22CB-3CFF (6,709)), and the data (owner plane, sprite tables, variables) in a Next page at slot 4 (0x8000) while a hook
-   runs, interrupts left on (MMU4 is not touched by a 7FFD write, nor 0x8000-0x9FFF by the handler).
-   One catch: the handler runs a hook of ours, h_pg6 (the frame tick), which maps slot 4 itself and restores page 4.
-   So TICK moves into the data page beside a flag V_MAPPED: a main-line hook maps the page then sets the flag, and
-   clears it then maps page 4 back, each pair with interrupts off (a few instructions); h_pg6 maps the data page,
-   counts, and puts page 4 back only when V_MAPPED is 0. The verifier checks at every hook instruction run with
-   interrupts on that MMU4 is the data page exactly when V_MAPPED is 1.
-2. h_obj (ED44): the flag = (IX+16) != 0; the HUD hooks clear it. h_row (E4DA): the owner plane and the row's cells
-   (fairlight.model_write's owned rule), in place of the Layer 2 mirror.
-3. At the update's end in h_pace (after E038 returns): commit the marked cells as 4-bit sprites (palette 1 paper, 2 ink
-   from FF8E), a pool of 64; the room clear (E5BA) and the title copy (7C3B) hide all and clear the plane. La Abadia del
-   Crimen's cell / pattern / commit / show / hide (bleughb/nexclash #496) is the model: put the shared part in an
-   asm/lib include rather than copying it.
-4. Verifier: the Runner's Layer 2 model becomes the owner plane and the sprite layer (compared at every commit with the
-   pixels the plane and the screen give), chunked with nexclash/chunkverify.py; unit cases (pool full, cells at the
-   edges), negatives.
-5. The checklist: G+H in-game menu (asm/pause) at the update's end, archive POKEs as trainers (find a .pok), the release
-   tapes (nxc.add_target), INF1 tested, a recipe mapping the figures, the scenery and object graphics with their masks,
-   the room layouts and each room's colour (owner: the scenery gets colours later from the .nxcr), all decoded and
-   looked at. Outputs: the plain build and the sprite build (no Layer 2 build, no Original graphics choice).
+Stage: 3 closed 2026-12-08 for the hardware-sprite rework: `stamped: fairlight (verified)`; the pair delivered (work
+folder exports/final, play/ = the .nxc beside the 128K .Tap); OverSpec checks PASS. Not run on a Next; not pushed.
+Work folder ~/nxc-intake/fairlight (source env.sh; NEXCLASH_REFERENCE=$WORK/reference); probes/ (graphics, regions,
+rooms, typetab, poke_reach, tapes, fl_os_check with fl_steps). Worktree wt-fairlight, branch fairlight-sprites.
+Next, on the owner's word: merge main (fetch, read, merge; rerun `--rules`, `--tools-ci`, poolcheck, doccheck and
+the rebuild checks the merge asks for), push and open the PR; the nxc catalogue entry (tools/catalogue_add.py add,
+then recount after main). A hardware round: the checklist below; problems come back as stage 4 (fixes as 2-3).
+Hardware checklist (fairlight_sprites.nex, or the .nxc on the 128K tape): boots; ENTER through the intro pages; in the
+first rooms the characters move with no trail and nothing is left after a room change or on the title; G+H opens the
+menu, 2 Options, 3 4 5 each switch a trainer, ENTER resumes with the game as it was; sound at its pitch; 10 minutes
+over several rooms.
