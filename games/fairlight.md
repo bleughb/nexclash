@@ -276,8 +276,8 @@ Build plan, each step checked before the next:
    CALLs (bank 3 at 0xC000) touch 0x6000-0x7FFF, 0xA000-0xBFFF and 0xC000-0xDFFF, 0x4000-0x5FFF 90 times, and never
    0x0000-0x3FFF, 0x8000-0x9FFF or 0xE000-0xFFFF. Its OUT (FD) (a 7FFD write) maps the ROM back over slots 0-1 and the
    bank over 6-7 (lesson.7ffd-write-maps-rom-over-slot-1), so: hook code in the alt ROM image 1 (the game keeps ROM 1;
-   it runs ROM only at 47 PCs up to 0x22CA and reads 0x3D00-0x3FFF: 0x2300-0x37FF and 0x386E-0x3CFF are free, to prove
-   with rom_paths), and the data (owner plane, sprite tables, variables) in a Next page at slot 4 (0x8000) while a hook
+   probes/rom_use.py over the whole recording: it runs or reads 133 ROM bytes, 000C, 0013, 028E-02B2, 22B0-22CA and
+   font rows in 3D00-3F15; free: 0014-028D, 02B3-22AF (8,189 bytes) and 22CB-3CFF (6,709)), and the data (owner plane, sprite tables, variables) in a Next page at slot 4 (0x8000) while a hook
    runs, interrupts left on (MMU4 is not touched by a 7FFD write, nor 0x8000-0x9FFF by the handler).
 2. h_obj (ED44): the flag = (IX+16) != 0; the HUD hooks clear it. h_row (E4DA): the owner plane and the row's cells
    (fairlight.model_write's owned rule), in place of the Layer 2 mirror.
