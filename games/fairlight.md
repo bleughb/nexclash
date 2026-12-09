@@ -97,6 +97,11 @@ start-up), and 0xE6 + k flood-fills with pattern k (26 of 8 x 32 at 0xE0A4).
   (jattree/nxc branch format/no-main-line: spec, tools/nxc.py, the launcher's mirror, tests; NexClash's copy pinned to
   it); OverSpec leaves the line out (its branch nxc/no-main-line). The Next's NXC loader (the dot command) does not read
   the field yet and still shows the line: its first part is full to the byte (patch kept in the work folder).
+- No intro pages (owner, 2026-12-09: "can we disable the 128 has these features...... etc everytime you start a new
+  game?"): the pages are sub-script 28 of the bank-1 script language (list at (0xEE50), interpreter 0xDFF2 from 0x7C2A,
+  chosen by game state), holding the pages and their helpers only; the sprite build ends it at its first byte (bank 1
+  0xF589 0xDF->0xFF). OverSpec: at the first update banks 0 and 2 and the screen are the same with and without the
+  pages (only the interpreter's scratch, the music's place and dead stack differ); play and room changes as before.
 - DMA / DDMA: one commit an update through the sprite ports (patterns 128 bytes a cell); no bulk copy to offload.
 - Pace: fixed 2 frames an update (the quiet rooms' pace); the one game-visible timing read is LD A,R at F3DE (random).
 
@@ -263,7 +268,8 @@ G+H menu with three trainers, .nxc packaging (trainers, two tapes, INF1 tested),
 OverSpec check. Stage 3: the full verification found a row past column 31 (32 commits); fixed, re-run, stamped;
 the pair from a full auto with the tape; OverSpec through the .nxc.
 2026-12-09: the owner found no trainer worked: moved to this release's routines, stamped again; no main line (NXC
-format field main_line, OverSpec); the pair rebuilt and checked through the .nxc.
+format field main_line, OverSpec); the pair rebuilt and checked through the .nxc. The sprite sheet (all 91 graphics
+and the fills) for the owner; no intro pages at a new game (bank-1 sub-script 28), verified and stamped again.
 - 2026-12-08 stage 3 (hardware-sprite rework: owner plane + sprites, region-owner flag, G+H menu with three trainers, NXC/NXCR, full verify + stamp, OverSpec through the .nxc): 2 retries (wrong-hook-site), usage not found (no Claude Code transcript for this folder: --usage TEXT).
 
 ## Next session
