@@ -159,8 +159,9 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Inputs first: the start snapshot, one recording that reaches the late game, every release tape. A work folder with
   its env.sh; a worktree from the latest main (fetch first).
 - In every build offered: the G+H in-game menu (asm/pause, docs/PAUSE-MENU.md); the notes say G+H opens it in play.
-- Trainers: the archive POKEs, each original byte checked in the game's code and seen running in the recording (a POKE
-  for another release can match a byte by chance: Fairlight); a `.pok` beside the snapshot.
+- Trainers: the archive POKEs, each at its routine in this release (a .pok named for one release can hold another's
+  addresses: Fairlight), its original byte from the POKE's own release, and shown working in the recording (replay
+  with it in: a value that must not change stays); a `.pok` beside the snapshot.
 - Languages: English is the default build, every other language (the original's too) a language set
   (`a.nxc_language_profile`, docs/formats/NXCR-EXPORT.md). Text assets carry `-en` / `-es` / `-ru` IDs.
 - A monochrome game (no colour to clash): the hardware-sprite build alone, no Original graphics choice: leave

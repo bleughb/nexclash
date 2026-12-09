@@ -86,10 +86,17 @@ start-up), and 0xE6 + k flood-fills with pattern k (26 of 8 x 32 at 0xE0A4).
   all of it as sprites would take 90-124 cells. The flag is the region owner's: an object overlapping a moving one's
   region (a table it passes) has its pixels there owned until a region without a behaviour redraws them; in this
   one-colour build that looks the same, and the colour pass decides per object (0xEE8D knows each).
-- Trainers: the archive POKEs of the 128K release (Super Collection, `Fairlight - A Prelude - 128K.pok`), each byte
-  checked and seen running in the recording (probes/poke_reach.py): Infinite energy 0xF1C5 0x10->0x00 (the hit test
-  reads IX+0 for IX+16), No weight limit 0xF54D 0xFF->0x18, No locked doors 0xF7F6 0x78->0x18. Dropped: Blindfold
-  baddies (0xF2F7 never runs as code in this release) and See rooms draw (a display change).
+- Trainers: the archive POKEs are the 48K release's; the "128K" .pok (Super Collection) repeats its addresses, which
+  hold other code here (the owner found none worked, 2026-12-08). Each is at its routine's place in this release,
+  found by the 48K routine's own instructions: Infinite energy 0xF196 0xFF->0x00 (`LD (0xFF95),HL` stores LIFE, two
+  digits; every drop in 30,000 frames is that store, and the recording replayed with the POKE keeps LIFE at 99 through
+  five hits: probes/life.py, life_poke.py), No weight limit 0xF51E 0x38->0x18 (`CP 8 / JR C`), No locked doors 0xF7C7
+  0x28->0x18 (`CP (IX+19) / JR Z`). Not offered: Blindfold baddies and See rooms draw.
+- Menu (owner, 2026-12-08: "off isnt even an option, convince me why id even want no hardward sprites?", "then stop
+  puting it in there!"): no main line. The .nxc carries INF1 `main_line=none`, a field added to the NXC format for this
+  (jattree/nxc branch format/no-main-line: spec, tools/nxc.py, the launcher's mirror, tests; NexClash's copy pinned to
+  it); OverSpec leaves the line out (its branch nxc/no-main-line). The Next's NXC loader (the dot command) does not read
+  the field yet and still shows the line: its first part is full to the byte (patch kept in the work folder).
 - DMA / DDMA: one commit an update through the sprite ports (patterns 128 bytes a cell); no bulk copy to offload.
 - Pace: fixed 2 frames an update (the quiet rooms' pace); the one game-visible timing read is LD A,R at F3DE (random).
 
@@ -152,7 +159,8 @@ Result: one composer writes every object; the ULA picture is left to the origina
 
 - Full verification (2026-12-08, `selftest.py --game fairlight --verify --stamp`: `stamped: fairlight (verified)`;
   outputs fairlight.nex ae4d6d5f, fairlight_sprites.nex e7a635ed): the whole recording, 102,512 frames, 1,865,465 hooks
-  (184,863 paging writes), 1.25 billion hook instructions checked for interrupt safety, 0 failures; 24,785 commits with
+  (184,863 paging writes), 1.25 billion hook instructions checked for interrupt safety, 0 failures (re-run and
+  stamped again with the corrected trainers: outputs fairlight.nex 82b3c950, fairlight_sprites.nex 8ae483e7); 24,785 commits with
   39,821,074 sprite pixels compared against the owner-plane model (5,484,375 composer writes), at most 45 sprites on
   show (pool 64); every register incl. R at every hook. Pace: 23,358 updates had their 2 frames already, 1,427 waited
   one. ROM paths: 133 ROM bytes used, each as recorded. The run before it failed at 32 commits (a row past column 31:
@@ -166,9 +174,10 @@ Result: one composer writes every object; the ULA picture is left to the origina
   0 differ), palette the room's; the G+H menu: Home byte for byte, Options, the three trainers on, off, on, every
   NextREG, 0xBEF0 and the sprite palette back after ENTER, play on with the trainers. Chosen in OverSpec's patch menu,
   Infinite energy starts the game with 0xF1C5 = 0x00 and the other two bytes the game's.
-- Pair (exports/final, from a full `auto --tape`): fairlight.nxc 21,017 bytes, SHA-256 3987fa46...; applied to the
-  snapshot or either tape it gives fairlight_sprites.nex e7a635ed (the stamped MD5) and each trainer's build; the
-  PRF1 line is the stamped run's; fairlight.nxcr: 8 features, 92 mapped assets.
+- Pair (exports/final, from a full `auto --tape`, 2026-12-09): fairlight.nxc 21,032 bytes, SHA-256 9921e6e7...;
+  applied to the snapshot or either tape it gives fairlight_sprites.nex 8ae483e7 (the stamped MD5) and each trainer's
+  build; menu: the three trainers, no main line; fairlight.nxcr: 8 features, 92 mapped assets. OverSpec (its
+  no-main-line build) through the .nxc: the checks above PASS, and each trainer chosen in its menu sets only its byte.
 - Boot check: both builds, with and without NEXLOAD, reach the game's state.
 - Limits: R can be off by one on hardware if an interrupt lands between `ld a,r` and `ld r,a`. The sprites follow the
   screen at each update's end: a moving figure's sprite trails the drawing by under one update. Not run on a Next.
@@ -206,8 +215,10 @@ Result: one composer writes every object; the ULA picture is left to the origina
 - [kb lesson.model-shares-the-hooks-source] The animate flag from IX at 0xED44 passed the replay: hook and model both
   read the overlap loop's last record, not the region's owner. In OverSpec the sprites stayed empty in play. The flag now
   comes from 0xECBD's HL (the owner), checked over 20,000 frames (probes/regions.py). Demonstrated in OverSpec.
-- [doc docs/NXC_PATCHES.md §7. Delivery checklist] An archive POKE can match a byte by chance: Blindfold baddies'
-  0xF2F7 holds the expected byte but never runs as code in this release. Check each POKE runs in the recording.
+- [doc docs/NXC_PATCHES.md §7. Delivery checklist] A .pok named for one release can hold another's addresses:
+  Fairlight's "128K" file is the 48K one, and the first build's check read each "original" byte from the same
+  snapshot, so it could not fail; none of the three worked. Find each POKE's routine (the release it was made for,
+  its instructions) and show it act in the recording.
 - [doc docs/NXC_PATCHES.md §7. Delivery checklist] Map a graphic where the start image holds it: 19 of Fairlight's
   are copied to 0x5B00 at start-up and are noise there in the snapshot. Look at the sheet from the recipe's spans.
 - [local: a composer row can run past column 31] It steps with INC L, so the bytes go on at column 0 of the next
@@ -251,6 +262,8 @@ Result: one composer writes every object; the ULA picture is left to the origina
 G+H menu with three trainers, .nxc packaging (trainers, two tapes, INF1 tested), recipe (91 graphics, fills, rooms),
 OverSpec check. Stage 3: the full verification found a row past column 31 (32 commits); fixed, re-run, stamped;
 the pair from a full auto with the tape; OverSpec through the .nxc.
+2026-12-09: the owner found no trainer worked: moved to this release's routines, stamped again; no main line (NXC
+format field main_line, OverSpec); the pair rebuilt and checked through the .nxc.
 - 2026-12-08 stage 3 (hardware-sprite rework: owner plane + sprites, region-owner flag, G+H menu with three trainers, NXC/NXCR, full verify + stamp, OverSpec through the .nxc): 2 retries (wrong-hook-site), usage not found (no Claude Code transcript for this folder: --usage TEXT).
 
 ## Next session

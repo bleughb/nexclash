@@ -1188,6 +1188,7 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
     f = nxc.set_field(f, game, 'hardware', 'Untested on a physical Next.')
     f = nxc.set_field(f, game, 'tested', TESTED)
     f = nxc.set_field(f, game, 'notes', NOTES)
+    f = nxc.set_field(f, game, 'main_line', 'none')   # one colour a room: the sprite build is the game; no on/off line
 
     def check(src, label):
         if nxc.apply(f, game=src) != want:
