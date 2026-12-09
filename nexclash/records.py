@@ -41,6 +41,8 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
                   tapes (a game built from its tape files, nexclash/tapeset.py): [{set, files: [{name, md5, path}]}]
                   alternative releases, each its files in order; the rebuild and verify pass set 0 (`--tape`), every
                   other set must rebuild the same outputs; a file two sets share has one name (staged once)
+                  assets (other reference files the build reads, e.g. painted art): [{name, md5, path}], staged
+                  under assets/ of the input folder ($NEXCLASH_INPUT_ROOT)
   modules         nexclash modules the build imports (closure computed); own_modules = the engine's
   data            own data files (profile, .asm, ...); shared_data = data shared with other games
   rebuild         auto args (no recording), rzx used by the build, decisions (stored analysis facts)
