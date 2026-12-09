@@ -23,6 +23,38 @@ Two builds from the same snapshot:
 The overlay is on only for the object pass (the composer entered from ED44); the HUD's calls into
 the same composer turn it off, so the HUD stays the original's. Layer 2 is cleared with zxnDMA on every room clear and on the title copy.
 
+## Hardware-sprite rework (owner, 2026-12-08)
+
+The owner: "hardware sprite as we'll do a enhanced colour run on all these games later". The build becomes hardware
+sprites only (no Layer 2 overlay, no Original graphics choice: a one-colour game), with the NXC checklist
+(docs/NXC_PATCHES.md section 7): G+H in-game menu, trainers, release tapes, INF1 tested, a recipe.
+- Measured (probes/cells.py in the work folder, the composer's owned rule): the composer draws everything, furniture,
+  doors and items as well as the characters. 16 x 16 cells holding owned pixels: 90-124 at the start (frames 0-20,000;
+  peak 124), 60-88 later (frames 70,000-90,000). All of it as sprites would take nearly all 128, so only the moving
+  characters become sprites; furniture, doors and items stay on the ULA as the original draws them.
+- Where the object is known: the object pass (ED44 -> the composer E3E4) runs with IX = the object's record; EE8D
+  reads IX+2..IX+5 (size, graphic pointer), EE78 compares IX+6..IX+8 (position); ED47 tests IX+12's low nibble.
+- Object records: 20-byte slots from BC90 (BC90 the player's), refilled for each room. Over the whole recording (186
+  rooms; probes/movers.py) every object that moved in a room has byte 16 != 0 (its behaviour), and no object with
+  byte 16 = 0 ever moved: 135 room-slots moved (all b16), 179 stayed with b16 (creatures standing), 556 stayed with b16 = 0.
+- Sprite budget with only b16 objects' owned pixels (probes/anim_cells.py, the whole recording): peak 37 cells of
+  16 x 16, usually under 15 (0-4: 653 samples, 5-9: 342, 10-14: 89, 15-19: 58, 20-34: 111, 35-37: 2).
+- Design: at the object pass (ED44, IX = the record) a flag = (IX+16) != 0; the HUD's calls (ECA0, EC3F, EC72) clear it.
+  The row hook (E4DA) keeps an owner plane (a bit a screen pixel, in a Next page): owned pixels of a flagged object set
+  their bits, every other written pixel clears it, and the row's 16 x 16 cells are marked. At the update's end (FF26's
+  CALL E038 returns) the marked cells are committed: a cell with owner bits gets a sprite whose 4-bit pattern is ink
+  where the screen bit is set and paper where clear (owned pixels only, the rest transparent), new patterns into
+  sprites not on show, then one run of attribute writes; a cell with none gives its sprite back. Sprite palette
+  entries 1 and 2 follow the room's attribute (FF8E). The room clear (E5BA) and the title copy (7C3B) hide every
+  sprite and clear the plane. The screen stays the original's; the sprites show the same pixels in front (the look as
+  released until the colour pass).
+- Owner, 2026-12-08: "scenery will get colours so that needs to be an option in the nxcr": the recipe maps every scenery and
+  object graphic with its mask, the room layouts and where each room's colour (FF8E) comes from, so a colour option can be
+  built from the .nxcr alone. Defaults kept (not contradicted): characters as sprites; furniture, doors, items and HUD as drawn.
+- Inputs: ~/nxc-intake/fairlight (media/fairlight128.rzx = the reference recording, 102,512 frames; media/tapes: every
+  release dump from the Super Collection and the TOSEC database); worktree wt-fairlight, branch fairlight-sprites (Dean's
+  main 9b2cfe67 + the intake-kit branch, for nexclash/chunkverify.py).
+
 ## Facts
 
 - Snapshot: 128K, 7FFD = 0x10, PC = 0xC085, IM 1, DI; the game keeps data in the printer buffer
@@ -195,11 +227,18 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
   Observed over the whole recording.
 - [kb lesson.rzx-own-start-snapshot: the RZX's embedded snapshot is the input] The user chose it; it starts in play, so the recording's first frame is the first verified frame.
 
+- [local: Fairlight's composer] The composer draws everything in a room (furniture, doors, items and characters): all its
+  owned pixels as sprites would take 90-124 cells of 16 x 16 at the start, so only objects with record byte 16 != 0 (the
+  animate ones: peak 37 cells over the recording) become sprites. Measured with probes/cells.py and anim_cells.py.
+
 ## Technique use
 
 - patch.preserve-r: used (RENTRY / RLEAVE with per-hook k, checked by the ABI tests and a negative control).
 - patch.restore-speed: used (hlib_speed stack forms in h_row, h_clear, h_title).
 - patch.whole-altrom-image: used (the default fill; nothing executes in the hook area in the recording).
+
+## Lesson use
+- [none: the rework's stage 1 measured the game directly; no shared lesson read yet]
 
 ## Friction
 
@@ -226,8 +265,25 @@ the verifier taught paging I/O and interrupt-time sites, the DMA clear made inte
 session, CSpect and JNext play checks of both builds, re-verify and re-stamp.
 
 ## Next session
-
-Stage: software complete, CSpect and JNext play checked, pace measured in JNext. Next: run both builds on a Next
-past ENTER (figures in colour, no stray pixels when figures move, room changes clear, title clean, walking at the
-same speed in every room, sound pitch). Then per-object colours (hook at 0xEE8D) if the
-owner wants more than one colour per room.
+Stage: 1 done 2026-12-08 for the hardware-sprite rework (section "Hardware-sprite rework": the owner's decision, the
+measurements, the design); stage 2 (build) next. Work folder ~/nxc-intake/fairlight (source env.sh): media/fairlight.z80
+and media/fairlight128.rzx (the reference pair, MD5s as the record), media/late70k.rzx (frames 70,000 on), media/tapes/
+(every release dump), probes/cells.py, objects.py, movers.py, anim_cells.py (the measurements). Worktree wt-fairlight,
+branch fairlight-sprites (Dean's main 9b2cfe67 + branch intake-kit: nexclash/chunkverify.py, the NXC checklist in
+docs/NXC_PATCHES.md section 7). The earlier builds' plan is in git history (main's games/fairlight.md).
+Build plan, each step checked before the next:
+1. Memory: hook bodies in a Next code page at slot 1 (0x2000) while they run, the owner plane in a data page at slot 0
+   (the IM 2 handler B701 only pages bank 3 and CALLs 0xC000: it touches neither slot); veneers stay in the alt ROM.
+2. h_obj (ED44): the flag = (IX+16) != 0; the HUD hooks clear it. h_row (E4DA): the owner plane and the row's cells
+   (fairlight.model_write's owned rule), in place of the Layer 2 mirror.
+3. At the update's end in h_pace (after E038 returns): commit the marked cells as 4-bit sprites (palette 1 paper, 2 ink
+   from FF8E), a pool of 64; the room clear (E5BA) and the title copy (7C3B) hide all and clear the plane. La Abadia del
+   Crimen's cell / pattern / commit / show / hide (bleughb/nexclash #496) is the model: put the shared part in an
+   asm/lib include rather than copying it.
+4. Verifier: the Runner's Layer 2 model becomes the owner plane and the sprite layer (compared at every commit with the
+   pixels the plane and the screen give), chunked with nexclash/chunkverify.py; unit cases (pool full, cells at the
+   edges), negatives.
+5. The checklist: G+H in-game menu (asm/pause) at the update's end, archive POKEs as trainers (find a .pok), the release
+   tapes (nxc.add_target), INF1 tested, a recipe mapping the figures, the scenery and object graphics with their masks,
+   the room layouts and each room's colour (owner: the scenery gets colours later from the .nxcr), all decoded and
+   looked at. Outputs: the plain build and the sprite build (no Layer 2 build, no Original graphics choice).
