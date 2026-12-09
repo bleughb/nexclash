@@ -36,10 +36,12 @@ OWN, DIRTY, CELLSPR, FREE = 0x8000, 0x9800, 0x98C0, 0x9980
 TICK, V_MAPPED, V_NFREE, V_NPEND, V_ATTR = 0x99C0, 0x99C1, 0x99C2, 0x99C3, 0x99C4
 NSPR, NCELLS, NPEND = 64, 192, 80
 MENU_PAGE, BACKUP_PAGE, HOME_ART, OPTIONS_ART = 39, 36, 0x9000, 0x9800     # the in-game menu (asm: the same names)
-# the trainers: the archive POKEs of the 128K release (bank 0), each (name, address, the POKE's value, the game's)
-TRAINERS = (('Infinite energy', 0xF1C5, 0x00, 0x10),     # LD A,(IX+16) -> (IX+0): the hit test reads a zero
-            ('No weight limit', 0xF54D, 0x18, 0xFF),     # LD A,(0xFF83) -> (0x1883): a ROM byte as the limit
-            ('No locked doors', 0xF7F6, 0x18, 0x78))     # LD A,B -> JR: past the locked-door test
+# the trainers (bank 0), each (name, address, the POKE's value, the game's): the archive POKEs are the 48K release's
+# (the "128K" .pok repeats its addresses, which hold other code here); each is at its routine's place in this release,
+# found by the 48K routine's own instructions (games/fairlight.md "Decisions")
+TRAINERS = (('Infinite energy', 0xF196, 0x00, 0xFF),     # LD (0xFF95),HL -> (0x0095): LIFE is never stored (48K 0xF1C5)
+            ('No weight limit', 0xF51E, 0x18, 0x38),     # CP 8 / JR C -> JR: never too heavy (48K 0xF54D)
+            ('No locked doors', 0xF7C7, 0x18, 0x28))     # CP (IX+19) / JR Z -> JR: every door opens (48K 0xF7F6)
 MENU_TEXT = ('FAIRLIGHT', 'GAME PAUSED', 'ENTER   RESUME', '2       OPTIONS', 'OPTIONS',
              ('3 INFINITE ENERGY', '4 NO WEIGHT LIMIT', '5 NO LOCKED DOORS'), '1  BACK', 'ENTER  RESUME')
 RGB332 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)

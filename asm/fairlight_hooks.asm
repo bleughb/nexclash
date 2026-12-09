@@ -45,9 +45,9 @@
 ; The in-game menu (asm/pause, docs/PAUSE-MENU.md): G and H held together, read at the update's end (h_commit). On a
 ; hit, interrupts off (the handler, whose 7FFD write would map the ROM back, cannot run), the menu page goes into
 ; slot 4 with its own stack, the shared runtime runs (it keeps slots 2 and 6 for itself and hides the sprites while
-; it is up), and everything goes back before interrupts are on again. Options: three trainers (the archive POKEs of
-; the 128K release, bank 0, at 0xE000-0xFFFF: slot 7 while the menu is up), each byte flipped between the game's and
-; the POKE's. The engine writes the menu's two pictures into the menu page at HOME_ART and OPTIONS_ART.
+; it is up), and everything goes back before interrupts are on again. Options: three trainers (the 48K archive POKEs at
+; their routines' places in this release, bank 0, at 0xE000-0xFFFF: slot 7 while the menu is up), each byte flipped
+; between the game's and the POKE's. The engine writes the menu's two pictures into the menu page at HOME_ART and OPTIONS_ART.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
@@ -86,9 +86,9 @@ HOME_ART  EQU 0x9000        ; the menu's two pictures, packed as runtime.inc's d
 OPTIONS_ART EQU 0x9800
 M_STACK   EQU 0x9FF0
 MENU_KEY_MASK EQU 0x1F      ; 1 back, 2 options, 3 4 5 the trainers
-T_LIVES   EQU 0xF1C5        ; LD A,(IX+16) -> (IX+0): no energy lost      (archive POKE 61893,0)
-T_WEIGHT  EQU 0xF54D        ; LD A,(0xFF83) -> (0x1883): no weight limit  (archive POKE 62797,24)
-T_DOORS   EQU 0xF7F6        ; LD A,B -> JR: no locked doors               (archive POKE 63478,24)
+T_LIVES   EQU 0xF196        ; LD (0xFF95),HL -> (0x0095): LIFE never stored (48K POKE 61893,0)
+T_WEIGHT  EQU 0xF51E        ; CP 8 / JR C -> JR: never too heavy             (48K POKE 62797,24)
+T_DOORS   EQU 0xF7C7        ; CP (IX+19) / JR Z -> JR: every door opens      (48K POKE 63478,24)
 
 ; RENTRY: the first thing a hook does (after the site's CALL / JP): A, F and R saved, two words.
         MACRO RENTRY
@@ -1046,11 +1046,11 @@ pz_keys:
 ; address, the POKE's value, the game's value; 0 ends
 trainers:
         dw T_LIVES
-        db 0x00,0x10
+        db 0x00,0xFF
         dw T_WEIGHT
-        db 0x18,0xFF
+        db 0x18,0x38
         dw T_DOORS
-        db 0x18,0x78
+        db 0x18,0x28
         dw 0
 
 home_art EQU HOME_ART
