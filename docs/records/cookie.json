@@ -183,14 +183,14 @@
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/cookie.py": "f91e69495eb18655",
-   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "b72d0e8c3d25e74f",
+   "nexclash/engines.py": "ccc32836730bb552",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/nextboot.py": "a89a4b99333347c4",
@@ -209,7 +209,7 @@
    "proof": "989c6e797a18698c",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

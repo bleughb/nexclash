@@ -245,7 +245,7 @@
    "docs/profiles/bubble_bobble.json": "17505fb4c40b427d",
    "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/bubble_bobble.py": "d3759a44bec637c2",
+   "nexclash/bubble_bobble.py": "e8d784e0c9af81d0",
    "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
    "nexclash/bubble_bobble_tape.py": "9c68c057fc24f00e",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -253,7 +253,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -262,7 +262,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "b72d0e8c3d25e74f",
+   "nexclash/engines.py": "ccc32836730bb552",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
@@ -296,7 +296,7 @@
    "proof": "ef16646cebd23e61",
    "rom": "sinclair"
   },
-  "date": "2026-12-08"
+  "date": "2026-12-09"
  },
  "verified": {
   "deps": {

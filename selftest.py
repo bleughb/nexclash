@@ -18,6 +18,9 @@
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
                                            hook library's unit tests + negative controls (nexclash/hooklib.py)
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
+    python selftest.py --tools-ci          every --tools check that needs no game data (CI runs it); the rest is listed
+                                           as SKIPPED with a count, never as passed; the audits docs/audit_open.json pins
+                                           are reported as known open. Plain --tools (with the folder) stays strict.
     python selftest.py --canary            two-stage tool-chain check (Dean, 2026-10-13): stage 1 = the
                                            record marked "canary": 1 (Chuckie Egg) rebuilt, MD5s, seconds;
                                            if it fails, stage 2 = "canary": 2 (Midnight Resistance) rebuilt
@@ -182,7 +185,8 @@ def _audit_env(d, tag):
     log = os.path.join(d, 'input_audit_%s.log' % tag)
     if os.path.exists(log):
         os.remove(log)
-    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d), log
+    # the rom_paths cache is off here: an audited run replays for itself (a cache hit is a read of an undeclared file)
+    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off'), log
 
 
 def _audit_check(rec, log, lines, tag):
@@ -1122,7 +1126,59 @@ def record_dispatch_check():
     return bad
 
 
-def tools_check(src):
+ci_skipped = []                                 # --tools-ci: what was not run
+
+
+def ci_known_open(bad):
+    """--tools-ci: the audit offenders that docs/audit_open.json pins (shrink-only, checked by --rules) are known open, not
+    failures; only while the found offenders equal the list. Anything else in `bad` (a broken audit rule) still fails."""
+    from nexclash import sites
+    if sites.audit_open_check()[1]:
+        return bad
+    offenders = [b for b in bad if b.startswith(('IFF read once:', 'fixed speed written in a hook:'))]
+    if offenders:
+        print('KNOWN OPEN %d audit offender(s), tracked by docs/audit_open.json' % len(offenders))
+    return [b for b in bad if b not in offenders]
+
+
+def tools_ci(check=None):
+    """--tools-ci: run the checks that need no game data. A crash fails; skipped checks are counted, never passed.
+    -> exit status. `check` replaces tools_check (planted tests)."""
+    try:
+        bad = (check or (lambda: tools_check('', ci=True)))()
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print('TOOLS-CI CRASHED: %r' % e)
+        return 1
+    for x in ci_skipped:
+        print('SKIPPED tools: %s' % x)
+    print('TOOLS-CI %s (%d part(s) SKIPPED: not verified here)' % ('PASSED' if not bad else 'FAILED', len(ci_skipped)))
+    return 1 if bad else 0
+
+
+def tools_ci_planted():
+    """A crashing check fails the run; a skipped part is counted as skipped. -> failures"""
+    def boom():
+        raise RuntimeError('planted')
+    def skips():
+        ci_skipped[:] = ['planted skip']
+        return 0
+    out, saved = io.StringIO(), sys.stdout
+    sys.stdout = out
+    try:
+        crash, skip, red = tools_ci(boom), tools_ci(skips), tools_ci(lambda: 1)
+    finally:
+        sys.stdout = saved
+    text = out.getvalue()
+    ci_skipped.clear()
+    return [m for m, bad in (('crash did not fail', crash != 1 or 'CRASHED' not in text),
+                             ('skip failed the run', skip != 0), ('failure passed', red != 1),
+                             ('skip not counted', 'SKIPPED tools: planted skip' not in text
+                              or '1 part(s) SKIPPED' not in text)) if bad]
+
+
+def tools_check(src, ci=False):
     """The shared analysis commands (inspect / scan / isr / cost / preview / survey) against known Chuckie Egg facts
     (~1 min). Returns the number of failures. A session that improves a command keeps these passing
     and adds a check for what it added (one easy game is enough: the commands are game-independent)."""
@@ -1130,6 +1186,7 @@ def tools_check(src):
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk
+    ci_skipped.clear()
     bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
@@ -1352,7 +1409,11 @@ def tools_check(src):
           'launcher holds only its command table, a planted development import is reported%s' % (
               'OK' if not depbad else 'FAIL', '' if not depbad else ' (%s)' % str(depbad)[:300]))
     cbad += len(depbad)
-    trbad, trn = dispatch_trace_check(src)
+    if ci:
+        trbad, trn = dispatch_planted_check(), 0
+        ci_skipped.append('engine dispatch trace over the records snapshots (planted faults ran)')
+    else:
+        trbad, trn = dispatch_trace_check(src)
     print('%-4s tools: engine dispatch - engines.find traced for %d game(s) with a snapshot here: every module it runs or '
           'imports is a dependency of the record (detectors.py, records.DISPATCH_MODULES), no engine module is imported '
           'before one accepted; planted faults (an untracked module called / imported / imported by name, an engine module '
@@ -1375,6 +1436,8 @@ def tools_check(src):
     cbad += len(nbad)
     from nexclash import hooklib                # shared hook library for new engines (asm/lib; refactor plan 26)
     for name, hbad in hooklib.selfcheck():
+        if ci:
+            hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
     from nexclash import dma_check
@@ -1413,6 +1476,9 @@ def tools_check(src):
     cbad += len(mbad)
     rec = R.load('chuckie_egg')
     work = tempfile.mkdtemp(prefix='nexclash_tools_')
+    if ci:                                      # the rest of this function replays Chuckie Egg from the reference folder
+        ci_skipped.append('the reference block (Chuckie Egg replays, survey, rom paths ...), run plain --tools with the reference folder')
+        return cbad + len(bad)
     d, why = stage(rec, src, work)
     if d is None:
         print('tools: Chuckie Egg reference not found (%s), nothing checked' % why)
@@ -2325,7 +2391,7 @@ def main():
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules'}
+             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -2334,6 +2400,10 @@ def main():
         bad = dependency_rule_check()
         print(chr(10).join(bad) or 'dependency rule: OK')
         return 1 if bad else 0
+    if '--tools-ci' in flags:                   # no game data, whatever folder is given
+        pl = tools_ci_planted()
+        print(chr(10).join(pl) or 'tools-ci planted tests: OK')
+        return 1 if pl else tools_ci()
     if '--plan' in flags:
         items, now_all = R.plan(full='--full' in flags)
         for r, act, why in items:

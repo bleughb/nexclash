@@ -220,7 +220,7 @@ credits:                        ; the count, its time a run (sixteenths), the pr
 
 ; wait_long: the wait for v_tgt (sixteenths) in waits of at most WCHUNK (hlib_pace_wait's target is 16 bits): the first
 ; in the update's window, each further one in a window opened for it. AF, BC, DE, HL lost.
-WCHUNK  EQU 0xF000
+WCHUNK  EQU 0xF000                ; not-address: a wait's most sixteenths (hlib_pace_wait's target is 16 bits)
 wait_long:
         ld hl,(v_tgt)
         ld a,(v_tgt+2)

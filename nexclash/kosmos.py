@@ -211,12 +211,13 @@ def packed_table(tape, kind, start, runs_from=None):
         k, o, length = longest[value]
         source[a] = (k, o + (a - run_at) % length)
     copies, sites = [], []
-    index = nxc.tape_index(tape, blocks)
+    views = nxc.tape_views(tape, kind)
+    index = nxc.tape_index(views)
     for b in nxc.ORDER:
         if b not in origin:
             continue
         base, want, built = origin[b], snap.banks[b], bytearray(nxc.BANK)
-        for k, o, length, _, i in nxc.tape_copies(want, b, tape, blocks, index, bytearray(nxc.BANK)):
+        for k, o, length, _, i, _ in nxc.tape_copies(want, b, views, index, bytearray(nxc.BANK)):
             for d in range(length):
                 if source[base + i + d] is None:
                     source[base + i + d] = (k, o + d)

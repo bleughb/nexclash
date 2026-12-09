@@ -446,6 +446,9 @@ def main(argv=None):
                 print('DIFFERS %-22s expected %s found %s' % (n, exp, got or '(unreadable)'))
             print('%s: %d of %d sites differ' % (a[1], len(diff), len(t.sites)) if diff else
                   '%s: footprint matches (%d sites)' % (a[1], len(t.sites)))
+            sib = t.data.get('siblings')
+            if sib and not diff:
+                print('note: this table shares derived bytes with a sibling group (%s): a match means this game or one of them' % ', '.join(sib))
             return 3 if diff else 0
     except FileNotFoundError as e:
         print('sites: %s' % e)
@@ -601,8 +604,9 @@ def selfcheck():
         open(p, 'a').write(' ')
         if R.changed(before, R.hashes(want, tmp)) != ['docs/sites/syn_game.json']:
             bad.append('sites: editing the table did not change the dependency hashes of its game')
-    if any(R.sites_data(r) for r in R.all_records()):       # no game has a table yet: every existing record unchanged
-        bad.append('sites: an existing record has site dependencies')
+    gf = set(_load_json(os.path.join(ST.DIR, 'grandfathered.json'), {}).get('engines', []))
+    if any(R.sites_data(r) for r in R.all_records() if set(r['modules']) & gf):   # the engines older than the rule:
+        bad.append('sites: a grandfathered engine\'s record has site dependencies')    # their records unchanged
     # the table API and the footprint test
     t = ST.Table(SYN_TABLE)
     expect('the synthetic table is valid', t.problems(ST.vocabulary()), None)

@@ -677,7 +677,7 @@ def verify_units_and_negatives(jobs, negs):
     """Every look on every recording (with the unit tests and their negative controls on the both-on look) and
     Painted scenery's negatives, all in parallel. -> (verify results, negative results)"""
     import multiprocessing
-    with multiprocessing.get_context('fork').Pool(len(jobs) + len(negs) or 1) as pool:
+    with multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn').Pool(len(jobs) + len(negs) or 1) as pool:
         nres = pool.map_async(_negative_job, negs)
         vres = pool.map(_verify_job, jobs)
         return vres, nres.get()

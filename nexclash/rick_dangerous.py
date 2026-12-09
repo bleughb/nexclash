@@ -1355,7 +1355,7 @@ def auto(a, z80, name, out, say):
     rzxs = list(getattr(a, 'rzx', None) or [])
     jobs = [(m, p, r) for r in rzxs for m, p in modes]
     t = time.time()
-    with multiprocessing.get_context('fork').Pool(min(len(jobs), int(os.environ.get('NEXCLASH_WORKERS', '2'))) or 1) as pool:
+    with multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn').Pool(min(len(jobs), int(os.environ.get('NEXCLASH_WORKERS', '2'))) or 1) as pool:
         done = pool.map(_verify_job, [(p, r, stop, 3) for m, p, r in jobs]) if jobs else []
     for (m, p, r), (c, ex, st) in zip(jobs, done):
         first = first or r

@@ -104,9 +104,9 @@
   {
    "name": "local.window.fill",
    "addr": "0x5561",
-   "bytes": "3600011f",
-   "mask": "ff00ffff",
-   "note": "LD (HL),fill: the clear's fill byte, its operand (site + 1) written by the caller"
+   "bytes": "3600011f00",
+   "mask": "ff00ffffff",
+   "note": "LD (HL),fill / LD BC,31: the clear's fill byte (its operand, site + 1, written by the caller) and its row length"
   },
   {
    "name": "local.room.draw",

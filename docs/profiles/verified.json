@@ -2219,6 +2219,36 @@
     }
    ]
   },
+  "9319573580e2aa892ac17e9878ecc63d": {
+   "game": "Light Force",
+   "doc": "lightforce.md",
+   "nex": {
+    "plain": "4d8a1afa11efdc4e7a03aa8475f7e7cd",
+    "sprites": "353b79a714f4b9d50651451dd2d629c4",
+    "stock": "859d5631ed1dc2d22a4752a0ff06cbdc",
+    "sprites_es": "60f517d1751dd8160ce951963a3c8bcd",
+    "stock_es": "a86d5c555fc2b8e010344dd73db34539"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "lightforce",
+     "game": "Light Force",
+     "doc": "lightforce.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4d8a1afa11efdc4e7a03aa8475f7e7cd",
+      "sprites": "353b79a714f4b9d50651451dd2d629c4",
+      "stock": "859d5631ed1dc2d22a4752a0ff06cbdc",
+      "sprites_es": "60f517d1751dd8160ce951963a3c8bcd",
+      "stock_es": "a86d5c555fc2b8e010344dd73db34539"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "47c265e30f51a9b7eb5c98db6cd994c5": {
    "game": "Lode Runner",
    "doc": "lode_runner.md",
@@ -4098,10 +4128,10 @@
    "doc": "yie_ar_kung_fu.md",
    "nex": {
     "plain": "fa391314578494bfd3ec58e784cc8489",
-    "sprites": "8e1c14c4ba53051e47157d93d235a753",
-    "enhanced": "08202f53b44b02d0ea78fc34c67191d2",
-    "loading": "eb58ab251db00cd1ea508b41dc08a2b2",
-    "enhanced_loading": "82ff5e89b13f10a27864405403765741"
+    "sprites": "83c9e01092307ed7343308eb6739f77e",
+    "enhanced": "212af048fafff2f22a2fd7e575e60b0a",
+    "loading": "caf9dbe04f6d33f956f0e2746bd00d71",
+    "enhanced_loading": "de25e935b3c41fa284847996a6773563"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -4114,10 +4144,10 @@
      "proof": "differential",
      "nex": {
       "plain": "fa391314578494bfd3ec58e784cc8489",
-      "sprites": "8e1c14c4ba53051e47157d93d235a753",
-      "enhanced": "08202f53b44b02d0ea78fc34c67191d2",
-      "loading": "eb58ab251db00cd1ea508b41dc08a2b2",
-      "enhanced_loading": "82ff5e89b13f10a27864405403765741"
+      "sprites": "83c9e01092307ed7343308eb6739f77e",
+      "enhanced": "212af048fafff2f22a2fd7e575e60b0a",
+      "loading": "caf9dbe04f6d33f956f0e2746bd00d71",
+      "enhanced_loading": "de25e935b3c41fa284847996a6773563"
      },
      "grade": "machine-played"
     }
