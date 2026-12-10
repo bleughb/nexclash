@@ -178,6 +178,7 @@ ENGINES = [
     ('fred', 'is_fred', None),                                            # Fred (48K, Spanish tape): cell-map figures as sprites
     ('abadia_del_crimen', 'is_abadia_del_crimen', None),                  # La Abadia del Crimen (128K): owner-plane figures as sprites
     ('lightforce', 'is_lightforce', None),                                # Light Force (48K): every masked figure as sprites
+    ('navy_seals', 'is_navy_seals', None),                                # Navy SEALs (128K): every figure of the list drawer as sprites
 ]
 
 
