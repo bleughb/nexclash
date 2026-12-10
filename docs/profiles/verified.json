@@ -455,7 +455,39 @@
      },
      "grade": "player unconfirmed"
     }
+   ],
+   "editions": [
+    "booty_ed15bcfe"
    ]
+  },
+  "15bcfe4381c986e8be36c0bc232bc810": {
+   "game": "Booty",
+   "doc": "booty.md",
+   "nex": {
+    "plain": "eb5245aa4d0cd34c35fa342b1f39eef7",
+    "loading": "462aada858bf114a080acde29fe966b5",
+    "enhanced": "ab7e2bd54d850e3dd3d39e59b314bc3a",
+    "enhanced_loading": "bdd9f8bf18277443b138e4a45f41fb67"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "booty_ed15bcfe",
+     "game": "Booty",
+     "doc": "booty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "eb5245aa4d0cd34c35fa342b1f39eef7",
+      "loading": "462aada858bf114a080acde29fe966b5",
+      "enhanced": "ab7e2bd54d850e3dd3d39e59b314bc3a",
+      "enhanced_loading": "bdd9f8bf18277443b138e4a45f41fb67"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "booty"
   },
   "54806bd3eb71452ae2342a5d034ac015": {
    "game": "BraveStarr",
@@ -1766,7 +1798,39 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "gunrunner_edfce9a8"
    ]
+  },
+  "fce9a80a6820abf1b974e3513d0c25ba": {
+   "game": "Gunrunner",
+   "doc": "gunrunner.md",
+   "nex": {
+    "plain": "b550ccfd3d57c16d4bcab35e428865c1",
+    "loading": "c9735d496967a5db7d1c6499a57149d7",
+    "enhanced": "86348bd66e401784e74b82d90695d892",
+    "enhanced_loading": "dbaccca1cd849ec0ed200e6ac1a351ea"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "gunrunner_edfce9a8",
+     "game": "Gunrunner",
+     "doc": "gunrunner.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "b550ccfd3d57c16d4bcab35e428865c1",
+      "loading": "c9735d496967a5db7d1c6499a57149d7",
+      "enhanced": "86348bd66e401784e74b82d90695d892",
+      "enhanced_loading": "dbaccca1cd849ec0ed200e6ac1a351ea"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "gunrunner"
   },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
@@ -2429,7 +2493,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "martianoids_ed670bd0"
    ]
+  },
+  "670bd0705338ccc122498495a2b56ece": {
+   "game": "Martianoids",
+   "doc": "martianoids.md",
+   "nex": {
+    "plain": "8960482e1c8f2efe69a50ac5139744de",
+    "sprites": "51053ff05aa9839f5e6941e0e6f360df",
+    "enhanced": "36d9f3468059afbae9f9c4b9250bc49a"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "martianoids_ed670bd0",
+     "game": "Martianoids",
+     "doc": "martianoids.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "8960482e1c8f2efe69a50ac5139744de",
+      "sprites": "51053ff05aa9839f5e6941e0e6f360df",
+      "enhanced": "36d9f3468059afbae9f9c4b9250bc49a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "martianoids"
   },
   "d5ea19e487141ce922d0e96c02fd9054": {
    "game": "Match Day",

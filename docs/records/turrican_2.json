@@ -270,7 +270,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -297,9 +298,9 @@
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
-   "nexclash/turrican_2.py": "bc46b8c29ee6d775",
+   "nexclash/turrican_2.py": "907f970a838b894a",
    "nexclash/turrican_2_music.py": "edc4edaf7f97f4b8",
-   "nexclash/turrican_2_verify.py": "ae775524d9d26e87",
+   "nexclash/turrican_2_verify.py": "d222542562213acf",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
@@ -308,9 +309,9 @@
    "recipe": "8ad73455b8a0875e",
    "proof": "cc900686af1dfdc4",
    "rom": "sinclair",
-   "dispatch": "85d33464ae605e5d"
+   "dispatch": "0a3f40bb9fe08b59"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "turrican_2"
  },
  "verified": {

@@ -162,7 +162,8 @@
    "nexclash/double_dragon.py": "a49996f2e64a6fcc",
    "nexclash/double_dragon_verify.py": "cd72ecb35148a915",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -196,9 +197,9 @@
    "recipe": "b3d3119ed0d419b4",
    "proof": "c1c317e146c83bdc",
    "rom": "sinclair",
-   "dispatch": "b11d1b357ec85eb9"
+   "dispatch": "3e66c423dc66be09"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "double_dragon"
  },
  "verified": {

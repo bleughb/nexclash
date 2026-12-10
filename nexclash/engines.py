@@ -9,6 +9,8 @@ was a shared-code change, and `selftest.py --affected --verify` then replayed ga
 table entry. This file and detectors.py run no verification code - they only pick the module - so records.plan()
 treats both as rebuild-only (REBUILD_ONLY: no canary replays): a wrong or missing entry or a detector that accepts
 the wrong snapshot changes which engine builds a game, and the rebuild's MD5s catch that.
+When no detector accepts a snapshot, nexclash/footprint.py may take it for the engine whose sites table it matches
+byte for byte (another dump of a converted game); it never overrides a detector.
 The detectors are in detectors.py, not in the engine modules, so a game's build runs the detectors of the engines
 ahead of its own and imports ONLY the accepted engine's module (selftest --tools: dispatch_trace_check).
 Keep it that way: a table and a loop, nothing else.
@@ -192,4 +194,6 @@ def find(snapshot, args=None):
                                "move the engine's is_%s there (its block, in table order)" % (name, detector, name))
         if fn(snapshot) and (cond is None or cond(args)):
             return importlib.import_module('nexclash.' + name)
-    return None
+    from . import footprint                     # no detector accepted: another dump of a converted game? (docs/EDITIONS.md)
+    name = footprint.accepted(snapshot, ENGINES)
+    return importlib.import_module('nexclash.' + name) if name else None

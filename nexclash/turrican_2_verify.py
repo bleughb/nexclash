@@ -2159,7 +2159,7 @@ def plain_main(argv):
         path, sel, _ = T.package(start, tzx, d, info)
         f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
         patch = T.TurricanPatch(tzx, ())
-        off, plain = nxc.original_with_pokes(f, raw, [1]), nxc.original_with_pokes(f, raw, [])
+        off, plain = (T._fix_off_z80(nxc.original_with_pokes(f, raw, c)) for c in ([1], []))
     if kind == 'new':
         res = plain_new_game(patch, off, plain, int(argv[4]), int(argv[5]), argv[6])
     else:
