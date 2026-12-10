@@ -10,6 +10,8 @@
 ;   3 SAVE header 2 + data 2 (0x5B00,   7 VERIFY data 2 (headerless): equal
 ;     256 bytes: the swapped area)      8 VERIFY data 2 with one byte changed: must fail
 ;   9 IM 2 on: SAVE 0x8C00 (768 bytes), clear it, LOAD it back
+;  10 PRINT through stream 3 (CHAN-OPEN 3, RST 16: keywords, pound, block graphics) -> SDTEST.TXT
+;  11 COPY (this screen) -> SDTEST.PBM. Steps 10 / 11 pass by returning: the files are compared on the PC.
 ; RES (0x8B00): 1 / 0 per step; RES + 15 = 0xA5 when the test has finished.
 
         DEVICE ZXSPECTRUMNEXT
@@ -182,6 +184,40 @@ test:   di
         pop af
         call result
 
+        ld a,10                 ; 10 PRINT to stream 3 (LPRINT's way): text to SDTEST.TXT
+        ld hl,s10
+        call begin
+        exx
+        push de                 ; RST 16 (PRINT-A-2) leaves DE' at the channel record: kept for BASIC
+        exx
+        ld a,3
+        call 0x1601             ; CHAN-OPEN: channel P, FLAGS bit 1
+        ld hl,ptext
+.pr:    ld a,(hl)
+        cp 0xFF
+        jr z,.prd
+        push hl
+        rst 16
+        pop hl
+        inc hl
+        jr .pr
+.prd:   ld a,2
+        call 0x1601             ; back to the screen channel
+        exx
+        pop de
+        exx
+        di
+        scf
+        call result
+
+        ld a,11                 ; 11 COPY: this screen to SDTEST.PBM
+        ld hl,s11
+        call begin
+        call 0x0EAC
+        di
+        scf
+        call result
+
         ld a,(fails)
         or a
         ld hl,s_pass
@@ -193,10 +229,10 @@ test:   di
         ld e,2
 .sum:   push de
         push hl
-        ld b,13
+        ld b,15
         call attr
         pop hl
-        ld bc,0x0D00
+        ld bc,0x0F00
         call print
         pop de
         ld a,e
@@ -415,10 +451,16 @@ s6:     db "6 LOAD DATA 1 BACK",0
 s7:     db "7 VERIFY DATA 2",0
 s8:     db "8 VERIFY CHANGED: FAILS",0
 s9:     db "9 IM 2 SAVE + LOAD",0
+s10:    db "10 PRINT TEXT (STREAM 3)",0
+s11:    db "11 COPY THE SCREEN",0
+ptext:  db "10", 0xF5, 34, "Hi", 0x60, 0x7F, 34, ";", 13      ; 10 PRINT "Hi(pound)(c)";
+        db "SD PRINT TEST", 6, "A", 0x80, 0x83, 0x8F, 0x8A, 0x85, 13
+        db "x=", 0xA5, 0xC5, 0xBE, "1", 0xCB, 0xFA, 13          ; x=RND OR PEEK 1 THEN IF
+        db 0xFF
 s_run:  db "RUN ",0
 s_pass4: db "PASS",0
 s_fail4: db "FAIL",0
-s_pass: db "ALL 9 PASSED: SDTEST.TAP SAVED",0
+s_pass: db "ALL 11 PASSED: TAP, TXT, PBM",0
 s_fail: db "A STEP FAILED: SEE ABOVE",0
 code_end:
         ASSERT code_end <= RES

@@ -76,6 +76,13 @@ V_NAMED EQU 0xF223              ; 1: a named header went into V_NAME's file, its
 V_NAME  EQU 0xF224              ; 13 bytes: NAME.TAP and a 0, from the header the program saved
 V_RAW   EQU 0xF231              ; 10 bytes: that header's name as the program wrote it
 V_NEND  EQU 0xF23B              ; 2 bytes: that file's length after its header
+V_PCOL  EQU 0xF23D              ; printing: the column of the text line
+V_PST   EQU 0xF23E              ; 0, or the bytes a control code still takes (1 skip, 2 AT line, 3 AT column, 4 TAB)
+V_TLEN  EQU 0xF23F              ; bytes in TBUF
+V_PREV  EQU 0xF240              ; the last byte put in TBUF
+V_Y     EQU 0xF241              ; COPY: the screen line
+V_LINES EQU 0xF242              ; 2 bytes: the PBM's height after this COPY
+TBUF    EQU 0xF600              ; 256: text on its way to NAME.TXT (INDEX ends here)
 MSTACK  EQU 0xF400              ; down to 0xF300
 INDEX   EQU 0xF400              ; 64 x 8: offset (4), block length (2), flag, 0 - the newest 64 blocks
 NINDEX  EQU 64
@@ -141,15 +148,484 @@ rom_end:
 rom_ld: jp ld_stub              ; was IN A,(0xFE) / RRA
         SAVEBIN "sdsave_romld.bin", rom_ld, 3
 
+        ORG 0x09F4
+rom_po: jp po_stub              ; PRINT-OUT, was CALL PO-FETCH
+        SAVEBIN "sdsave_rompo.bin", rom_po, 3
+
+        ORG 0x0EAC
+rom_cp: jp cp_stub              ; COPY, was DI / LD B,0xB0
+        SAVEBIN "sdsave_romcp.bin", rom_cp, 3
+
+        ORG 0x3880              ; the 48K ROM's spare 0xFF bytes (0x386E-0x3CFF), below the register block at 0x3CE0
+po_stub:                        ; PRINT-OUT, A = the character: to the printer (FLAGS bit 1) it goes to the card
+        bit 1,(iy+1)
+        jr nz,.prn
+        call 0x0B03             ; the two instructions under the JP at 0x09F4
+        jp 0x09F7
+.prn:   push hl
+        push de
+        push bc
+        ld h,a                  ; H = the character
+        ld a,i                  ; IFF2 into P/V, read twice (an interrupt during the first can read as off)
+        jp pe,.on
+        ld a,i
+.on:    di
+        push af                 ; P/V: interrupts were on
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld l,a                  ; L = the program's slot 7 page
+        nextreg 0x57,MP
+        jp mod_pr
+po_back:                        ; from the module, SP back: L = slot 7 page
+        ld a,l
+        nextreg 0x57,a
+        pop af
+        pop bc
+        pop de
+        pop hl
+        ret po                  ; interrupts were off
+        ei
+        ret
+cp_stub:                        ; COPY: the top 22 lines of the screen to the card
+        di
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld l,a
+        nextreg 0x57,MP
+        jp mod_cp
+cp_back:
+        ld a,l
+        nextreg 0x57,a
+        ei                      ; as COPY-END
+        ret
+romhi_end:
+        ASSERT romhi_end <= 0x3CE0
+        SAVEBIN "sdsave_romhi.bin", po_stub, romhi_end - po_stub
+
 ; ------------------------------------------------------------------------------------------- the module (slot 7)
         ORG 0xE000
 mod_start:
-        jp 0                    ; E000: not used
+mod_pr: jp sd_pr                ; E000
 mod_sa: jp sd_sa                ; E003
 mod_ld: jp sd_ld                ; E006
 cfg_name:                       ; E009: the file, 8.3 and a 0 (nexclash/sdsave.py writes it)
         db "SAVES.TAP",0
         ds cfg_name + 13 - $
+mod_cp: jp sd_cp                ; E016
+
+; ---------------------------------------------------------------- PRINT: text to NAME.TXT, COPY to NAME.PBM
+sd_pr:                          ; H = the character, L = slot 7 page; most characters only go into TBUF
+        ld (V_SP),sp
+        ld sp,MSTACK
+        ld (V_HL),hl
+        ld a,h
+        cp 13
+        push af
+        call pr_char
+        pop af
+        call z,pr_flush         ; each line is on the card when it ends
+        ld hl,(V_HL)
+        ld sp,(V_SP)
+        jp po_back
+
+sd_cp:  ld (V_SP),sp
+        ld sp,MSTACK
+        ld (V_HL),hl
+        call ctx_in
+        call pbm_copy
+        call ctx_out
+        ld hl,(V_HL)
+        ld sp,(V_SP)
+        jp cp_back
+
+ctx_in:                         ; as sd_go: I, IY, slot 6 kept; the system's area and the cell in
+        ld (V_IY),iy
+        ld a,i                  ; I as a value (the program's I, put back by ctx_out)
+        ld (V_I),a
+        ld a,0x56
+        call nr_get
+        ld (V_M6),a
+        jp swap_in
+ctx_out:
+        call swap_out
+        ld a,(V_I)
+        ld i,a
+        ld a,(V_M6)
+        nextreg 0x56,a
+        ld iy,(V_IY)
+        ret
+
+pr_flush:                       ; TBUF onto the end of NAME.TXT (dropped if the card refuses it)
+        ld a,(V_TLEN)
+        or a
+        ret z
+        call ctx_in
+        ld hl,ext_txt
+        call set_ext
+        ld b,0x0A
+        call f_open
+        jr c,.done
+        call f_end
+        jr c,.shut
+        ld hl,TBUF
+.wr:    ld a,(V_TLEN)
+        or a
+        jr z,.shut
+        ld c,a
+        cp BUFLEN + 1
+        jr c,.n
+        ld c,BUFLEN
+.n:     sub c
+        ld (V_TLEN),a
+        ld b,0
+        push bc
+        ld de,BOUNCE
+        ldir
+        pop bc
+        push hl
+        call f_wr
+        pop hl
+        jr nc,.wr
+.shut:  call f_close
+.done:  xor a
+        ld (V_TLEN),a
+        jp ctx_out
+
+set_ext:                        ; HL = 3 letters: FNAME = the program's name with that extension
+        ex de,hl
+        ld hl,FNAME
+.f:     ld a,(hl)
+        inc hl
+        or a
+        jr z,.add               ; no dot: add one
+        cp '.'
+        jr nz,.f
+        jr .x
+.add:   dec hl
+        ld (hl),'.'
+        inc hl
+.x:     ex de,hl
+        ld bc,3
+        ldir
+        xor a
+        ld (de),a
+        ret
+ext_txt: db "TXT"
+ext_pbm: db "PBM"
+
+f_end:                          ; the open file's length -> V_SEEK, then a seek there -> carry: failed
+        ld ix,BOUNCE
+        ld a,(V_HDL)
+        ld e,0xA1               ; F_FSTAT: 11 bytes, the length at +7
+        call esx
+        ret c
+        ld hl,(BOUNCE + 7)
+        ld (V_SEEK),hl
+        ld hl,(BOUNCE + 9)
+        ld (V_SEEK + 2),hl
+        jp f_seek
+
+; one character as text: printable ones, 0x60 as a pound sign, 0x7F as (c), the block graphics, keywords spelt
+; out with the ROM's spaces (PO-TOKENS), ENTER as CR LF, comma / AT / TAB as spaces; colour codes dropped
+pr_char:                        ; A = the character
+        ld c,a
+        ld a,(V_PST)
+        or a
+        jr nz,.param
+        ld a,c
+        cp 13
+        jr z,.cr
+        cp 6
+        jr z,.comma
+        cp 16
+        ret c
+        cp 22
+        jr c,.one               ; INK ... OVER: one byte follows
+        jr z,.at
+        cp 23
+        jr z,.tab
+        cp 32
+        ret c
+        cp 0x60
+        jr z,.pound
+        cp 0x7F
+        jr z,.copy
+        jp c,put_ch
+        cp 0x90
+        jr c,.block
+        cp 0xA5
+        jr c,.udg
+        jp pr_token
+.one:   ld a,1
+        jr .st
+.at:    ld a,2
+        jr .st
+.tab:   ld a,4
+.st:    ld (V_PST),a
+        ret
+.param: dec a
+        jr z,.st                ; 1: the byte skipped (A = 0)
+        dec a
+        jr nz,.p3
+        ld a,3                  ; 2: AT's line, its column next
+        jr .st
+.p3:    dec a
+        ld a,0
+        jr z,.col               ; 3: AT's column
+        inc a                   ; 4: TAB's column, one more byte to skip
+.col:   ld (V_PST),a
+        ld a,c
+        jr pad_to
+.cr:    call put_raw
+        ld a,10
+        call put_raw
+        xor a
+        ld (V_PCOL),a
+        ret
+.comma: ld a,(V_PCOL)
+        add a,16
+        and 0xF0
+        jr pad_to
+.pound: ld de,0xA3C2
+        jr .two
+.copy:  ld de,0xA9C2
+.two:   ld a,e
+        call put_raw
+        ld a,d
+        jr put_ch
+.udg:   ld a,'?'
+        jr put_ch
+.block: sub 0x80                ; U+2580 ... : E2 96 xx (0x80, no quadrant: a space)
+        ld a,' '
+        jr z,put_ch
+        ld a,c
+        sub 0x80
+        ld e,a
+        ld d,0
+        ld hl,blocks
+        add hl,de
+        ld a,0xE2
+        call put_raw
+        ld a,0x96
+        call put_raw
+        ld a,(hl)
+        jr put_ch
+
+pad_to:                         ; A = a column: spaces to it, on a new line when it is to the left
+        ld hl,V_PCOL
+        cp (hl)
+        jr nc,.sp
+        push af
+        ld a,13
+        call put_raw
+        ld a,10
+        call put_raw
+        xor a
+        ld (V_PCOL),a
+        pop af
+.sp:    ld hl,V_PCOL
+        cp (hl)
+        ret z
+        push af
+        ld a,' '
+        call put_ch
+        pop af
+        jr .sp
+
+put_ch: call put_raw            ; one character that takes a column
+        ld hl,V_PCOL
+        inc (hl)
+        ret
+put_raw:                        ; A into TBUF (the line so far goes to the card when TBUF is full); BC, DE, HL kept
+        ld (V_PREV),a
+        push hl
+        push de
+        push bc
+        ld hl,V_TLEN
+        ld e,(hl)
+        inc (hl)
+        ld d,high TBUF
+        ld (de),a
+        ld a,(hl)
+        inc a
+        call z,pr_flush         ; 255 bytes waiting
+        pop bc
+        pop de
+        pop hl
+        ret
+
+pr_token:                       ; A = 0xA5 ... 0xFF: the keyword from the ROM's table, spaced as PO-TOKENS does
+        sub 0xA5
+        ld b,a                  ; B = its number
+        ld hl,0x0095            ; TKN-TABLE: the first entry is "?"
+        inc a
+        ld c,a
+.f:     bit 7,(hl)
+        inc hl
+        jr z,.f
+        dec c
+        jr nz,.f
+        ld a,b
+        cp 32
+        jr c,.word              ; functions: no space before
+        ld a,(hl)
+        cp 'A'
+        jr c,.word
+        ld a,(V_PCOL)
+        or a
+        jr z,.word
+        ld a,(V_PREV)
+        cp ' '
+        jr z,.word
+        ld a,' '
+        push hl
+        push bc
+        call put_ch
+        pop bc
+        pop hl
+.word:  ld a,(hl)
+        and 0x7F
+        push hl
+        push bc
+        call put_ch
+        pop bc
+        pop hl
+        ld a,(hl)
+        inc hl
+        add a,a
+        jr nc,.word
+        cp 0x48                 ; the last letter '$'
+        jr z,.trail
+        cp 0x82                 ; below 'A': no space after
+        ret c
+.trail: ld a,b
+        cp 3                    ; RND, INKEY$, PI: none
+        ret c
+        ld a,' '
+        jr put_ch
+
+blocks:                         ; 0x80-0x8F as the Unicode quadrants (third byte after E2 96)
+        db 0x20, 0x9D, 0x98, 0x80, 0x97, 0x90, 0x9A, 0x9C
+        db 0x96, 0x9E, 0x8C, 0x9B, 0x84, 0x9F, 0x99, 0x88
+
+pbm_copy:                       ; the screen's top 176 lines onto the end of NAME.PBM ("P4", 256 wide, the height kept)
+        ld hl,ext_pbm
+        call set_ext
+        ld b,0x0A
+        call f_open
+        ret c
+        call f_end
+        jp c,.shut
+        ld hl,(V_SEEK)          ; the lines so far: (length - 13) / 32 (a new file: 0, and the header first)
+        ld a,(V_SEEK + 2)
+        ld e,a
+        ld a,h
+        or l
+        or e
+        jr nz,.old
+        call pbm_head
+        jr c,.shut
+        ld hl,13
+        ld e,0
+.old:   ld bc,-13
+        add hl,bc
+        ld a,e
+        adc a,0xFF
+        ld b,5
+.div:   srl a
+        rr h
+        rr l
+        djnz .div
+        ld bc,176
+        add hl,bc
+        ld (V_LINES),hl
+        xor a                   ; the 176 lines, 4 to a write
+        ld (V_Y),a
+.line:  ld a,(V_Y)
+        ld c,a                  ; the line's address: 010 y7 y6 y2 y1 y0 / y5 y4 y3 x4 ... x0
+        and 7
+        or 0x40
+        ld h,a
+        ld a,c
+        rra
+        rra
+        rra
+        and 0x18
+        or h
+        ld h,a
+        ld a,c
+        rla
+        rla
+        and 0xE0
+        ld l,a
+        ld a,c
+        and 3                   ; its place in BOUNCE: 32 x (y and 3)
+        rrca
+        rrca
+        rrca
+        ld e,a
+        ld d,0
+        ex de,hl
+        ld bc,BOUNCE
+        add hl,bc
+        ex de,hl
+        ld bc,32
+        ldir
+        ld a,(V_Y)
+        inc a
+        ld (V_Y),a
+        and 3
+        jr nz,.more
+        ld bc,BUFLEN
+        call f_wr
+        jr c,.shut
+.more:  ld a,(V_Y)
+        cp 176
+        jr nz,.line
+        ld hl,0                 ; the height
+        ld (V_SEEK),hl
+        ld (V_SEEK + 2),hl
+        call f_seek
+        call nc,pbm_head
+.shut:  jp f_close
+
+pbm_head:                       ; at the file's start: "P4", LF, "256 ", V_LINES as 5 digits, LF
+        ld hl,pbm_txt
+        ld de,BOUNCE
+        ld bc,7
+        ldir
+        ld hl,(V_LINES)
+        ld bc,-10000
+        call .dig
+        ld bc,-1000
+        call .dig
+        ld bc,-100
+        call .dig
+        ld bc,-10
+        call .dig
+        ld a,l
+        add a,'0'
+        ld (de),a
+        inc de
+        ld a,10
+        ld (de),a
+        ld bc,13
+        jp f_wr
+.dig:   ld a,'0' - 1
+.d:     inc a
+        add hl,bc
+        jr c,.d
+        sbc hl,bc
+        ld (de),a
+        inc de
+        ret
+pbm_txt: db "P4", 10, "256 "
 
 sd_sa:  ld (V_SP),sp
         ld sp,MSTACK

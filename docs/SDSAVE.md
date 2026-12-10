@@ -76,13 +76,39 @@ layout works on a real Next and not only in the model. (CSpect accepts calls tha
 loader crashed on hardware three times while working in CSpect.) No real game has been run with it on hardware
 yet.
 
+## Printing (stage 2)
+
+- **Text.** Anything printed to the printer channel (LPRINT, LLIST, `PRINT #3`, a program's RST 16 after opening
+  stream 3, as Tasword does) is caught at PRINT-OUT (0x09F4) when FLAGS bit 1 says the printer is in use. It goes to
+  `<program>.TXT` as UTF-8 text:
+  - keywords spelt out with the ROM's own spaces (checked on the model against PO-TOKENS for all 91);
+  - 0x60 as `£`, 0x7F as `©`, the block graphics 0x80-0x8F as the Unicode quadrants, UDGs as `?`;
+  - ENTER as CR LF; comma, AT and TAB as spaces (a column to the left starts a new line); colour codes dropped.
+  Characters wait in the module page and go to the card at each ENTER (or every 255 bytes), so a printout costs
+  one file write per line, not per character.
+- **COPY** (0x0EAC) adds the top 176 screen lines to `<program>.PBM`, a black-and-white "P4" image 256 wide
+  that grows like the printer's paper: each COPY adds its lines and the height in the header is rewritten.
+- A card that refuses the write drops the text or picture; the program carries on.
+- **Which machine.** Printing differs on each Spectrum, and each needs its own catch:
+  - 48K (built here): channel P is the 48K ROM's PRINT-OUT and the ZX Printer; this build runs 48K programs on
+    the build's copy of that ROM, so the catch above covers them.
+  - 128K / +2: channel P points at 0x5B34, a stub that pages in ROM 0, whose LPRINT goes out of the RS232 port
+    (AY register 14), not to the ZX Printer.
+  - +2A / +3: ROM 0's channel P goes to the Centronics port (0x0FFD with the strobe on 0x1FFD) by default.
+  - Next (NextZXOS): its own printing, not looked at yet.
+  A 128K program's printing is caught with the 128K stage, at those routines.
+- Not caught yet: programs that drive a printer port themselves (the ZX Printer's 0xFB, Centronics or RS232
+  interfaces), and the ZX Printer buffer copied by COPY-BUFF from a program's own code.
+
 ## Hardware test
 
 ```
 python -m nexclash.sdsave hwtest DIR
 ```
 
-This writes `SDTEST.nex` (with its `SDTEST.z80`) and `SDTEST_expected.tap` into DIR. The program is made up in
+This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST_expected.tap`, `SDTEST_expected.txt` and
+`SDTEST_expected.pbm` into DIR. Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
+compared with the expected ones on the PC. The program is made up in
 `asm/sdsave_hwtest.asm`, so it holds no game data. Before writing the files, the command runs the whole test on
 the Next model:
 - an empty folder, then a second run that adds to the file;
@@ -136,10 +162,10 @@ proven until a recording or a scripted run reaches it.
 
 ## Stages still to come
 
-Only stage 1 above is built. The later stages are planned in this order:
-1. A real game on hardware: Castle Master, whose save and load calls the scan finds and the module takes over.
-2. Print to a file on the card (`PRINT.TXT`), then Wi-Fi printing (raw TCP to port 9100, through the ESP UART
-   in the way jattree/nxc's NET part fetches files).
+Stage 1 and print to the card (below) are built. Castle Master saved and loaded on hardware (2026-12-10). The
+later stages are planned in this order:
+1. A real application on hardware for printing: Tasword (48K), then Wi-Fi printing (raw TCP to port 9100,
+   through the ESP UART in the way jattree/nxc's NET part fetches files).
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
    Next's automap.
