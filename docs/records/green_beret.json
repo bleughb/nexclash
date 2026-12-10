@@ -146,7 +146,9 @@
   "docs/profiles/green_beret_arcade_colours.json",
   "asm/green_beret_painted.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -191,11 +193,11 @@
   },
   "painted_loading": {
    "file": "green_beret_painted_loading.nex",
-   "md5": "741cdbe36b483adca67a0ac5e90cd9ad"
+   "md5": "8511454eed82a36bb73809a4a3c4dea3"
   },
   "enhanced_painted_loading": {
    "file": "green_beret_enhanced_painted_loading.nex",
-   "md5": "7a6653d4e2faab4fd8c62a4828117093"
+   "md5": "5e619cbac96414636451ab19c2fb1087"
   }
  },
  "repro": [],
@@ -248,7 +250,8 @@
  "checked": {
   "deps": {
    "asm/green_beret_hooks.asm": "bcfe7194ccd5b9e5",
-   "asm/green_beret_painted.asm": "444dfd0891e4574b",
+   "asm/green_beret_painted.asm": "949ea777a14165d1",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "docs/profiles/green_beret.json": "b60c368bded6f07c",
    "docs/profiles/green_beret_arcade_colours.json": "84d2cbea18bbfa9c",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -302,10 +305,10 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "0084478629bdd25a",
-   "proof": "7accf1d89e553210",
+   "recipe": "b8d6ef14193d3cf0",
+   "proof": "cfb7ce7f33fcdbcc",
    "rom": "sinclair",
-   "dispatch": "f96bbf1236df19d8"
+   "dispatch": "ff422c608d6ff00b"
   },
   "date": "2026-12-10",
   "accepted": "green_beret"
@@ -313,64 +316,66 @@
  "verified": {
   "deps": {
    "asm/green_beret_hooks.asm": "bcfe7194ccd5b9e5",
-   "asm/green_beret_painted.asm": "444dfd0891e4574b",
+   "asm/green_beret_painted.asm": "949ea777a14165d1",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "docs/profiles/green_beret.json": "b60c368bded6f07c",
    "docs/profiles/green_beret_arcade_colours.json": "84d2cbea18bbfa9c",
-   "nexclash.py": "b5ed11853a17cab6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "c30f031b7af47f41",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "401660f8bf363b3e",
-   "nexclash/dizzy1.py": "d5e0824b7aafc66a",
-   "nexclash/dizzy1_art.py": "620e8a784cafa441",
-   "nexclash/dizzy5.py": "06dc505821605451",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "06f4d9b2db300100",
-   "nexclash/dma.py": "933ce54809650306",
-   "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "db97a20193c10773",
-   "nexclash/flicker.py": "acbeab18d2daf133",
-   "nexclash/green_beret.py": "b2a42919c322d1c3",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/green_beret.py": "8d4751aed56a2f9b",
    "nexclash/green_beret_art.py": "6a7774b9599110e3",
    "nexclash/green_beret_intro.py": "4a5d02b1aa610b85",
-   "nexclash/green_beret_painted.py": "66187b710cfea999",
+   "nexclash/green_beret_painted.py": "db9fb6e4fe8ad3a3",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
-   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/jnext.py": "16f9716515d02ec5",
    "nexclash/l2pal.py": "69b5300cc237cda8",
-   "nexclash/looksheet.py": "3336e2e27e444ee9",
-   "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "374781246571a84f",
-   "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "6a7e2b38b47bedf0",
-   "nexclash/pace.py": "fc8b7e607f998821",
-   "nexclash/recolour.py": "3c55bef376f16c90",
-   "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "aaff21775ee0c274",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tid128.py": "79aec5d9a4ae36d5",
-   "nexclash/tid128_colour.py": "ce66058671a99ff5",
-   "nexclash/tid128_v11.py": "51639ccea704b091",
-   "nexclash/tid_layer2.py": "ebf85b6b4464a656",
-   "nexclash/userflow.py": "540531aa6a56ef80",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "0084478629bdd25a",
-   "rom": "sinclair"
+   "recipe": "b8d6ef14193d3cf0",
+   "proof": "cfb7ce7f33fcdbcc",
+   "rom": "sinclair",
+   "dispatch": "cc39aca7c21f23f2"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-10",
+  "accepted": "green_beret"
  }
 }
