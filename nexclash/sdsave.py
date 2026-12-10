@@ -431,7 +431,9 @@ class Machine:
             if mode == 0x01 and name in self.files:
                 h = 3 + len(self.open)
                 self.open[h], a = [name, 0, 'r'], h
-            elif mode == 0x0A and not self.fail_write:
+            elif mode in (0x0A, 0x0E) and not self.fail_write:
+                if mode == 0x0E:
+                    self.files[name] = b''
                 self.files.setdefault(name, b'')
                 h = 3 + len(self.open)
                 self.open[h], a = [name, 0, 'w'], h
@@ -594,6 +596,7 @@ def selfcheck(neg=True, quiet=False):
         blocks = [(0x5A80, 0x0700), (0xDF80, 0x0100), (0xFF00, 0x0100), (0x8000, 0x1234)]
         skip = ((0xB000, 0xB011), (SP0 - 16, SP0))
         expect = b''
+        pairs = {}
         for k, (start, n) in enumerate(blocks):
             hd = header('BLOCK%d' % k, n, start)
             for a, v in enumerate(hd):
@@ -602,9 +605,48 @@ def selfcheck(neg=True, quiet=False):
             run(m, 0x04C2, A=0x00, IX=0xB000, DE=17)
             data = bytes(m.peek(start + a) for a in range(n))
             expect += tap_block(0xFF, data)
+            pairs['BLOCK%d.TAP' % k] = tap_block(0, hd) + tap_block(0xFF, data)
             run(m, 0x04C6 if k & 1 else 0x04C2, A=0xFF, IX=start, DE=n)
         ck(m.files.get('SDTEST.TAP') == expect, 'the file is not the tape image of the saves',
            len(m.files.get('SDTEST.TAP', b'')), len(expect))
+        for fn, want in pairs.items():
+            ck(m.files.get(fn) == want, 'named file is not its header + data', fn, len(m.files.get(fn, b'')))
+        # names: made into 8.3, replaced on a second save, never the program's file, blank = none, one data block
+        m5 = Machine(nex)
+
+        def save5(name, data, at=0x8000):
+            for a, v in enumerate(header(name, len(data), at)):
+                m5.poke(0xB000 + a, v)
+            run(m5, 0x04C2, A=0x00, IX=0xB000, DE=17)
+            for a, v in enumerate(data):
+                m5.poke(at + a, v)
+            run(m5, 0x04C2, A=0xFF, IX=at, DE=len(data))
+            return tap_block(0, header(name, len(data), at)) + tap_block(0xFF, data)
+
+        save5('my game!', b'first')
+        pair = save5('my game!', b'second')
+        ck(m5.files.get('MY_GAME_.TAP') == pair, 'a second save under a name does not replace the first')
+        long_ = save5('LONGNAME12', b'xy')
+        ck(m5.files.get('LONGNAME.TAP') == long_, 'a 10-letter name is not cut to 8')
+        save5('SDTEST', b'own')
+        save5(' ' * 10, b'blank')
+        run(m5, 0x04C2, A=0xFF, IX=0x8000, DE=3)            # headerless, after a whole named SAVE
+        ck(m5.files.get('LONGNAME.TAP') == long_, 'a later headerless block went into a named file')
+        ck(len(m5.files.get('SDTEST.TAP', b'')) == 5 * (2 + 19) + sum(n + 4 for n in (5, 6, 2, 3, 5, 3)),
+           'the program\'s file lost blocks (a save named as it is?)', len(m5.files.get('SDTEST.TAP', b'')))
+        # a program's own 19-byte header (Castle Master's type 30), then a flag-0 block that is not a header
+        own = bytes([30]) + b'INSIDE    ' + bytes(range(1, 9))
+        for a, v in enumerate(own):
+            m5.poke(0xB000 + a, v)
+        run(m5, 0x04C2, A=0x00, IX=0xB000, DE=19)
+        run(m5, 0x04C2, A=0xFF, IX=0x8000, DE=4)
+        ck(m5.files.get('INSIDE.TAP') == tap_block(0, own) + tap_block(0xFF, bytes(m5.peek(0x8000 + a)
+                                                                               for a in range(4))),
+           'a 19-byte header and its data', len(m5.files.get('INSIDE.TAP', b'')))
+        m5.poke(0xB003, 0x01)
+        run(m5, 0x04C2, A=0x00, IX=0xB000, DE=19)
+        ck(sorted(m5.files) == ['INSIDE.TAP', 'LONGNAME.TAP', 'MY_GAME_.TAP', 'SDTEST.TAP'],
+           'files made (a name with a control code makes none)', sorted(m5.files))
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))
         # LOAD: the newest header first, then the next older one, then its data block into a cleared place

@@ -72,6 +72,10 @@ V_LEFT  EQU 0xF217
 V_REQ   EQU 0xF219
 V_OFF   EQU 0xF21B              ; 4 bytes: the file offset (scan) / the file length after it
 V_SEEK  EQU 0xF21F              ; 4 bytes
+V_NAMED EQU 0xF223              ; 1: a named header went into V_NAME's file, its data block goes there next
+V_NAME  EQU 0xF224              ; 13 bytes: NAME.TAP and a 0, from the header the program saved
+V_RAW   EQU 0xF231              ; 10 bytes: that header's name as the program wrote it
+V_NEND  EQU 0xF23B              ; 2 bytes: that file's length after its header
 MSTACK  EQU 0xF400              ; down to 0xF300
 INDEX   EQU 0xF400              ; 64 x 8: offset (4), block length (2), flag, 0 - the newest 64 blocks
 NINDEX  EQU 64
@@ -545,6 +549,151 @@ advance:                        ; V_POS += BC, V_LEFT -= BC
 do_save:                        ; one tape block: V_FLAG, V_IX, V_DE -> appended to the file; A = 1 saved, 0 not
         call scan
         ld b,0x0A               ; FA_WRITE + FA_OPEN_AL: opened, or made
+        call put_block
+        or a
+        ret z                   ; the program's file refused it: not saved
+        call named              ; and a copy under the name the program gave (loads use the program's file)
+        ld a,1
+        ret
+
+named:                          ; a header with a usable name starts NAME.TAP (made new); the next block finishes it
+        ld a,(V_FLAG)
+        or a
+        jr nz,.data
+        ld (V_NAMED),a
+        ld hl,(V_DE)            ; a header: 17 bytes from the ROM, up to 32 from a program's own (19 in Castle Master)
+        ld de,17
+        sbc hl,de               ; carry is clear (OR A)
+        ret c
+        ld de,32 - 17 + 1
+        sbc hl,de
+        ret nc
+        call get_name
+        ret z
+        ld hl,(V_DE)
+        ld de,4                 ; length (2), flag, data, checksum
+        add hl,de
+        ld (V_NEND),hl
+        ld hl,0
+        ld (V_OFF),hl
+        ld (V_OFF + 2),hl
+        ld b,0x0E               ; FA_WRITE + FA_CREATE_AL: made new, an older one replaced
+        call put_named
+        ld (V_NAMED),a          ; 1 when the header went in
+        ret
+.data:  ld a,(V_NAMED)
+        or a
+        ret z
+        xor a
+        ld (V_NAMED),a          ; one data block only: header + data, a whole SAVE
+        ld hl,(V_NEND)          ; after the header
+        ld (V_OFF),hl
+        ld hl,0
+        ld (V_OFF + 2),hl
+        ld b,0x0A
+put_named:                      ; B = mode, V_OFF: the block into V_NAME's file -> A = 1 / 0
+        push bc
+        ld hl,V_NAME
+        ld de,FNAME
+        ld bc,13
+        ldir
+        pop bc
+        call put_block
+        push af
+        ld hl,cfg_name          ; the program's file again
+        ld de,FNAME
+        ld bc,13
+        ldir
+        pop af
+        ret
+
+get_name:                       ; the header at V_IX -> V_NAME = NAME.TAP; Z: no usable name
+        ld hl,(V_IX)
+        inc hl
+        ld (V_POS),hl
+        ld de,V_RAW
+        ld b,10
+.g:     push bc
+        push de
+        call mem_at
+        ld a,(hl)
+        push af
+        call mem_end
+        pop af
+        pop de
+        cp 0x20
+        jr c,.no                ; not a name: a block of data with flag 0
+        cp 0x7F
+        jr nc,.no
+        ld (de),a
+        inc de
+        ld hl,(V_POS)
+        inc hl
+        ld (V_POS),hl
+        pop bc
+        djnz .g
+        jr .trim
+.no:    pop bc
+        xor a
+        ret
+.trim:  ld hl,V_RAW + 9         ; trailing spaces off
+        ld b,10
+.t:     ld a,(hl)
+        cp ' '
+        jr nz,.len
+        dec hl
+        djnz .t
+        xor a                   ; all spaces
+        ret
+.len:   ld a,b
+        cp 9
+        jr c,.k
+        ld b,8                  ; 8.3: the first 8
+.k:     ld hl,V_RAW
+        ld de,V_NAME
+.c:     ld a,(hl)
+        cp 'a'
+        jr c,.u
+        cp 'z' + 1
+        jr nc,.bad
+        sub 0x20                ; upper case
+.u:     cp '0'
+        jr c,.bad
+        cp '9' + 1
+        jr c,.put
+        cp 'A'
+        jr c,.bad
+        cp 'Z' + 1
+        jr c,.put
+.bad:   ld a,'_'                ; spaces, symbols, tokens
+.put:   ld (de),a
+        inc hl
+        inc de
+        djnz .c
+        ex de,hl
+        ld (hl),'.'
+        inc hl
+        ld (hl),'T'
+        inc hl
+        ld (hl),'A'
+        inc hl
+        ld (hl),'P'
+        inc hl
+        ld (hl),0
+        ld hl,V_NAME            ; never the program's own file
+        ld de,cfg_name
+.s:     ld a,(de)
+        cp (hl)
+        jr nz,.diff
+        inc hl
+        inc de
+        or a
+        jr nz,.s
+        ret                     ; the same: Z
+.diff:  or 1
+        ret
+
+put_block:                      ; B = mode, FNAME, V_OFF: the block V_FLAG, V_IX, V_DE written there -> A = 1 / 0
         call f_open
         ld a,0
         ret c

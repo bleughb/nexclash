@@ -14,6 +14,15 @@ python -m nexclash.sdsave check                      the module test
 
 - **SAVE** through the ROM (SA-BYTES, entered at 0x04C2 or 0x04C6) adds the block to `<snapshot name>.TAP`
   in the program's folder, in the normal tape-image layout, so any emulator can open the file.
+- **The name the player types** is kept as well. When a header block is saved (flag 0, 17 to 32 bytes, all ten
+  name bytes printable), the module also writes `<NAME>.TAP`, holding that header and the one data block after
+  it: one whole SAVE as its own tape file. A second save under the same name replaces the file.
+  - The name is made 8.3: the first 8 characters, upper case, with anything other than a letter or digit
+    becoming `_` (`my game!` becomes `MY_GAME_.TAP`).
+  - A blank name, or one that comes out as the program's own file name, makes no named file.
+  - Loads still read the program's own file, which holds every save, so a named file can be copied or
+    deleted freely. Castle Master (a 19-byte header of type 30) was checked on the model against a file saved on
+    hardware.
 - **LOAD** through the ROM (LD-BYTES, entered at 0x0556 or 0x0562) reads blocks from that file, newest first:
   - A header search gets the newest header of the length asked for. Each repeated search gets the next older one,
     and the program's own name test decides, as with a real tape.
