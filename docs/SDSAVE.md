@@ -156,8 +156,21 @@ Limits:
 - Some 128K snapshots cannot be built at all, with or without SD saving: their stack is in the paged top 16K, or
   there is no room for the start-up code. Of the 245 128K snapshots on D: that save or load through the ROM, 206
   build and 39 fail this way.
-- CSpect: Buggy Boy (bank 1 paged) called SAVE by hand with 7FFD 0x1B returned with bank 3 and the shadow screen
-  as they were. CSpect writes no file, so the files are checked on the model and on hardware.
+- CSpect: Buggy Boy called SAVE by hand with 7FFD 0x1B returned with bank 3 and the shadow screen as they were.
+  CSpect writes no file.
+
+**Checked under real NextZXOS and on hardware.**
+- The owner's N-Go ran `SDTEST128.nex` and `SDTEST.nex` on 2026-12-11: all steps passed for both.
+- OverSpec, booting NextZXOS from a card image (so NextZXOS's own code writes the files), 2026-12-11:
+  - `SDTEST.nex` and `SDTEST128.nex`: 11 of 11, and `SDTEST.TAP`, `.TXT` and `.PBM` equal the expected files.
+  - Buggy Boy, Treasure Island Dizzy, Kenny Dalglish Soccer Manager, Advanced Pinball Simulator and A View to a
+    Chip, each stopped while running: SA-BYTES saved 256 bytes from 0xC000 and LD-BYTES loaded them back into the
+    cleared range. The file held the same bytes, the paging (MMU 6/7, NextReg 0x69) was the same after each call,
+    and the game ran on. Buggy Boy and Kenny Dalglish were run again with bank 3 and screen 7 paged (7FFD 0x1B).
+  - Tasword Two (48K): `LOAD "LETTER"` read `LETTER.TAP`; LOAD "" showed the one-line picker, stepped both ways
+    and loaded the file picked; printing wrote `TASWORD2.TXT`; a save named NOTE wrote `TASWORD2.TAP` and
+    `NOTE.TAP`. A name typed in another case than the header's (`letter` for `LETTER`) finds `LETTER.TAP`, but
+    the ROM's own name test then refuses the header, as a tape would, and the load goes on to the real tape.
 
 ## Hardware test
 
