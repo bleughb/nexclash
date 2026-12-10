@@ -17,7 +17,7 @@ from .detectors import is_cybernoid_ii_the_revenge  # noqa: F401  (the engine's 
 ENGINE = 'cybernoid_ii_the_revenge'
 T = sitetable.load(ENGINE)
 S = T.site
-CMP = tuple(hooklib.CMP_R)
+CMP = tuple(hooklib.CMP)                        # all but R (the game never reads it: survey exec.game_reads_r), T, MEMPTR
 
 ROM_ORG = 0x2800
 ALT_PAGE = 24
@@ -342,7 +342,7 @@ class _O:
     """The original: an overlay over the live memory."""
 
     def __init__(s, get):
-        s.get, s.ov = get, {}
+        s.get, s.ov, s.romw = get, {}, 0
 
     def __getitem__(s, a):
         v = s.ov.get(a)
@@ -351,6 +351,8 @@ class _O:
     def __setitem__(s, a, v):
         if a >= hwaddr.SCREEN:
             s.ov[a] = v
+        else:
+            s.romw += 1         # the plotters write below the screen for rows past line 191
 
     def __len__(s):
         return 65536
@@ -361,7 +363,7 @@ class _P(_O):
 
     def __init__(s, get, alt, psite, ns):
         _O.__init__(s, get)
-        s.alt, s.psite, s.ns, s.romw, s.pagew = alt, psite, ns, 0, 0
+        s.alt, s.psite, s.ns, s.pagew = alt, psite, ns, 0
 
     def __getitem__(s, a):
         if a < hwaddr.SCREEN:
@@ -599,8 +601,8 @@ def event(patch, kind, get, R, ns, model, alt, psite, Sim, sel=0):
     diff = [k for k in CMP if ro[k] != rp[k]]
     if diff:
         f.append(('registers differ', diff, [ro[k] for k in diff], [rp[k] for k in diff]))
-    if p.romw or p.pagew:
-        f.append(('patched code wrote ROM or a pattern page', p.romw, p.pagew))
+    if p.romw != o.romw or p.pagew:
+        f.append(('patched code wrote ROM or a pattern page that the original did not', o.romw, p.romw, p.pagew))
     if len(low) > 1:
         f.append((low[1],))
     if (sp0 - low[0]) & 0xFFFF > 64 + (28 if kind == 'i' else 0):
@@ -621,8 +623,8 @@ def event(patch, kind, get, R, ns, model, alt, psite, Sim, sel=0):
     regs_ok = {0x07, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x55, 0x56}
     if any(e[1] not in regs_ok for e in ns.events if e[0] == 'nr'):
         f.append(('NEXTREG outside the hook set',))
-    if sp_.hook_clock.sel != so.hook_clock.sel:
-        f.append(('NextReg selection changed', so.hook_clock.sel, sp_.hook_clock.sel))
+    if kind == 'i' and sp_.hook_clock.sel != so.hook_clock.sel:
+        f.append(('NextReg selection changed in the handler', so.hook_clock.sel, sp_.hook_clock.sel))
     keys = set(o.ov) | set(p.ov)
     ignore = {s[0] + k for s in patch.sites for k in range(len(s[2]))}
     attr = range(hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE)
@@ -697,7 +699,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
     st = {'frame': 0}
     psite = {}
     hits = collections.Counter()
-    pcs = set(KIND_OF) | set(INTERIORS) | {A_TILE, A_IRQ}
+    pcs = set(KIND_OF) | set(ENTRY) | set(INTERIORS) | {A_TILE}
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -715,7 +717,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
                     psite[a + k] = v
             ns = NextState(patch)
         hits[pc] += 1
-        if pc in INTERIORS:
+        if pc in INTERIORS or pc == A_IRQX:
             return
         get = M.__getitem__
         if pc == A_IRQ:

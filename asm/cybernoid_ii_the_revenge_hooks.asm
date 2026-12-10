@@ -473,7 +473,9 @@ toggle: ld hl,EX
 .fb:    dec hl
         ld a,l
         push af
+        push de
         call upload
+        pop de
         pop af
         jr .set
 .small: ld hl,ES+24
@@ -641,8 +643,10 @@ show:   ld (VE),a
         call spr
         pop bc
         pop hl
+        push de
         ld de,16
         add hl,de
+        pop de
         ld a,(VE)
         ld e,a
         set 6,c
