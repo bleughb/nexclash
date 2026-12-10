@@ -1,0 +1,18 @@
+{
+ "game": "zombie_calavera_prologue",
+ "stages": [
+  {
+   "calls": 20,
+   "causes": [],
+   "date": "2026-12-10",
+   "hours": 0.3,
+   "retries": 0,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
