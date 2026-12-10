@@ -1,7 +1,7 @@
 """SD save: a program's tape SAVE / LOAD goes to a .TAP file on the SD card (docs/SDSAVE.md; asm/sdsave.asm).
 
     python -m nexclash.sdsave scan GAME.z80                 what in the snapshot saves, loads or prints, and how
-    python -m nexclash.sdsave build GAME.z80 OUT.nex        plain conversion with SD save (48K)
+    python -m nexclash.sdsave build GAME.z80 OUT.nex [--tail ADDR]   plain conversion with SD save (48K)
     python -m nexclash.sdsave check                         the module test (a Next model with a fake esxDOS)
     python -m nexclash.sdsave hwtest DIR                    SDTEST.nex for the hardware test, run on the model first
 
@@ -100,9 +100,9 @@ class SdPatch:
             raise ValueError('SD save: 48K snapshots only (128K paging is not handled yet)')
 
 
-def build(z80, out, name=None, quiet=True):
+def build(z80, out, name=None, quiet=True, tail=None):
     """z80tonex.convert with SdPatch, then the automap-off preamble every build gets (z80tonex.main)."""
-    r = zt.convert(str(z80), str(out), patch=SdPatch(name or tape_name(z80)), quiet=quiet)
+    r = zt.convert(str(z80), str(out), tail, patch=SdPatch(name or tape_name(z80)), quiet=quiet)
     with open(out, 'rb') as f:
         done = zt.automap_off(f.read())
     with open(out, 'wb') as f:
@@ -757,8 +757,8 @@ def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
     if a[:1] == ['scan'] and len(a) == 2:
         print(report(a[1])[0])
-    elif a[:1] == ['build'] and len(a) == 3:
-        build(a[1], a[2], quiet=False)
+    elif a[:1] == ['build'] and len(a) in (3, 5) and (len(a) == 3 or a[3] == '--tail'):
+        build(a[1], a[2], quiet=False, tail=int(a[4], 0) if len(a) == 5 else None)
         print(report(a[1])[0])
     elif a[:1] == ['hwtest'] and len(a) == 2:
         return 1 if hwtest(a[1]) else 0
