@@ -185,6 +185,6 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
   then the one full verification and stamp, the ROM-path cache off.
 - The pair from a full `auto` with `--tape` (or `--no-record` after the stamp: its PRF1 replay line must be the
   record's verified one); started in OverSpec through the NXC menu: its lines, a language, a trainer, G+H in play.
-- Publishing: a NexClash PR (main merged in, `selftest --rules`, `--tools-ci`, ruff, poolcheck, doccheck, the
+- Publishing: a NexClash PR (main merged in, `selftest --rules`, `--tools-ci`, ruff, poolcheck, rulecheck, doccheck, the
   rebuild checks the merge asks for); then the nxc repo's `tools/catalogue_add.py add` and, after merging main,
   `recount`. A release is the owner's call.
