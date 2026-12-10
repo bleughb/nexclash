@@ -1,0 +1,786 @@
+; SD save: the shared module that sends a program's tape SAVE / LOAD to a .TAP file on the SD card (docs/SDSAVE.md).
+; Assembled by tools/asm2profile.py sdsave into docs/profiles/sdsave.json; built into a .nex by nexclash/sdsave.py.
+;
+; The card is a tape. SA-BYTES appends the block to <name>.TAP (in the program's folder) exactly as a tape image
+; holds it (length, flag, data, checksum), so the file opens in any emulator. LD-BYTES offers the program the
+; file's blocks newest first: a header search gets the newest header of the asked length, then the next older one
+; each time the program asks again (its own name test decides, as with a real tape), and the data load after a
+; header gets the block after it. A load the file cannot answer goes on to the real tape routine (the Next's EAR
+; input), as if the card were not there.
+;
+; Where it runs (48K builds; 128K is not supported yet):
+; - alt ROM image 1 (the build's copy of the 48K ROM): 0x04C6 (SA-BYTES after its push of SA/LD-RET) and 0x0562
+;   (LD-BYTES after its push) jump to small stubs in SA-BYTES's own body, which the card makes unused. Callers of
+;   0x04C2 / 0x0556 / 0x04C6 / 0x0562 all arrive there; a call into the middle of either routine does not (the
+;   detection reports one: nexclash/sdsave.py scan).
+; - the module: page MP, mapped at slot 7 (0xE000) by the stubs while it runs, with its own stack and variables.
+; - the call cell: for each disk call the module puts the system's own 0x5B00-0x5CFF back (copied at boot, before
+;   the game, and kept as the system leaves it after each call), and its cell, IM 2 table, stack and buffer at
+;   0x5D00-0x5FFF, after keeping the game's 0x5B00-0x5FFF in its page. The cell makes the call in the layout that
+;   NextZXOS needs, proven on hardware by R-Type's loader (games/r_type.md "CSpect fakes RST 08"): 48K BASIC ROM
+;   (1FFD = 04, 7FFD = 10, also in BANK678 0x5B67 / BANKM 0x5B5C), MMU 2-7 = 10, 11, 4, 5, 0, 1, alt ROM off, ROM in
+;   slots 0 / 1, stack and buffers in 0x4000-0xBFDF, IY = 0x5C3A, DivMMC automap on for the call only.
+;   Interrupts during the call: IM 1 / IM 0 go to 0x0038 as under NextZXOS; IM 2 meets an EI / RETI through the
+;   cell's table (I = 0x5E). The game's interrupt mode is never changed.
+; Not proven on hardware yet: the module test (nexclash/sdsave.py selfcheck) runs it on a model that checks every
+; disk call against those conditions.
+
+        DEVICE ZXSPECTRUMNEXT
+MP      EQU 90                  ; the module's page (bank 45, first 8K)
+SWAP    EQU 0x5B00              ; 0x5B00-0x5FFF: the game's, kept in GCOPY during a call
+OSLEN   EQU 0x0200              ; 0x5B00-0x5CFF: the system's (NEXLOAD's paging routines, BANKM, ...; system variables)
+SWAPLEN EQU 0x0500
+CELL    EQU 0x5D00
+IMTAB   EQU 0x5E00              ; 257 x 0x5F
+CSTACK  EQU 0x5F5F              ; down to 0x5F01
+ISR     EQU 0x5F5F              ; EI / RETI
+BOUNCE  EQU 0x5F62              ; 0x5F62-0x5FE1: every byte to or from the card passes here
+BUFLEN  EQU 128
+FNAME   EQU 0x5FE2              ; 13 bytes
+C_A     EQU 0x5FF0              ; the cell's variables
+C_BC    EQU 0x5FF1
+C_DE    EQU 0x5FF3
+C_IX    EQU 0x5FF5
+C_FN    EQU 0x5FF7
+C_CF    EQU 0x5FF8              ; 0xFF: the call failed
+C_SP    EQU 0x5FF9
+C_0A    EQU 0x5FFB              ; NextReg 0x0A, 0x8C, MMU 0 / 1 as the game had them
+C_8C    EQU 0x5FFC
+C_M0    EQU 0x5FFD
+C_M1    EQU 0x5FFE
+
+; the module page as seen at 0xE000
+V_SP    EQU 0xF200              ; the game's SP
+V_IX    EQU 0xF202
+V_DE    EQU 0xF204
+V_HL    EQU 0xF206              ; L = the game's slot 7 page, H = flag (in) / result (out)
+V_FLAG  EQU 0xF207
+V_C     EQU 0xF208              ; 0xFF LOAD, 0x00 VERIFY
+V_IY    EQU 0xF209
+V_M6    EQU 0xF20B
+V_I     EQU 0xF20C
+V_OP    EQU 0xF20D              ; 0 save, 1 load
+V_LAST  EQU 0xF20E              ; 0: nothing shown yet, 1: a header shown, 2: a data block
+V_HEAD  EQU 0xF20F              ; the entry of the header shown
+V_N     EQU 0xF210              ; entries in INDEX
+V_K     EQU 0xF211              ; the entry in use
+V_HDL   EQU 0xF212
+V_SUM   EQU 0xF213
+V_OK    EQU 0xF214
+V_POS   EQU 0xF215              ; the game address of the next byte
+V_LEFT  EQU 0xF217
+V_REQ   EQU 0xF219
+V_OFF   EQU 0xF21B              ; 4 bytes: the file offset (scan) / the file length after it
+V_SEEK  EQU 0xF21F              ; 4 bytes
+MSTACK  EQU 0xF400              ; down to 0xF300
+INDEX   EQU 0xF400              ; 64 x 8: offset (4), block length (2), flag, 0 - the newest 64 blocks
+NINDEX  EQU 64
+OSCOPY  EQU 0xF800              ; the system's 0x5B00-0x5CFF (the boot copy, then as each call leaves it)
+GCOPY   EQU 0xFA00              ; the game's 0x5B00-0x5FFF during a call
+
+; ------------------------------------------------------------------------------------------- alt ROM image 1
+        ORG 0x04C6
+rom_sa: jp sa_stub              ; was LD HL,0x1F80
+sa_stub:                        ; A = flag, IX = start, DE = length (interrupts may still be on: SA-BYTES's DI is later)
+        di
+        ld h,a
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld l,a                  ; L = the game's slot 7 page
+        nextreg 0x57,MP
+        jp mod_sa
+sa_back:                        ; from the module, the game's SP back: L = slot 7 page
+        ld a,l
+        nextreg 0x57,a
+        scf
+        ret
+ld_stub:                        ; from 0x0562: A' = flag, F' carry = LOAD (NC: VERIFY), IX = start, DE = length
+        di
+        ex af,af'
+        push af                 ; on the game's stack, while slot 7 is still the game's
+        ex af,af'
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld l,a
+        pop af
+        push af
+        ld h,a                  ; H = flag
+        sbc a,a
+        ld c,a                  ; C = 0xFF LOAD, 0x00 VERIFY
+        nextreg 0x57,MP
+        jp mod_ld
+ld_back:                        ; L = slot 7 page, H = 0 failed, 1 loaded, 2 not on the card
+        ld a,l
+        nextreg 0x57,a
+        pop af
+        ex af,af'               ; A' / F' as the program set them (the tape needs them)
+        ld a,h
+        cp 2
+        jr z,.tape
+        rra                     ; carry = loaded
+        ret
+.tape:  in a,(0xFE)             ; the two instructions under the JP at 0x0562
+        rra
+        jp 0x0565
+rom_end:
+        ASSERT rom_end <= 0x053F        ; SA/LD-RET stays
+        SAVEBIN "sdsave_romsa.bin", rom_sa, rom_end - rom_sa
+
+        ORG 0x0562
+rom_ld: jp ld_stub              ; was IN A,(0xFE) / RRA
+        SAVEBIN "sdsave_romld.bin", rom_ld, 3
+
+; ------------------------------------------------------------------------------------------- the module (slot 7)
+        ORG 0xE000
+mod_start:
+        jp 0                    ; E000: not used
+mod_sa: jp sd_sa                ; E003
+mod_ld: jp sd_ld                ; E006
+cfg_name:                       ; E009: the file, 8.3 and a 0 (nexclash/sdsave.py writes it)
+        db "SAVES.TAP",0
+        ds cfg_name + 13 - $
+
+sd_sa:  ld (V_SP),sp
+        ld sp,MSTACK
+        xor a
+        jr sd_go
+sd_ld:  ld (V_SP),sp
+        ld sp,MSTACK
+        ld a,1
+sd_go:  ld (V_OP),a
+        ld (V_IX),ix
+        ld (V_DE),de
+        ld (V_HL),hl
+        ld a,c
+        ld (V_C),a
+        ld (V_IY),iy
+        ld a,i                  ; I as a value (the game's I, put back on the way out)
+        ld (V_I),a
+        ld a,0x56
+        call nr_get
+        ld (V_M6),a
+        call swap_in
+        ld a,(V_OP)
+        or a
+        jr nz,.ld
+        call do_save
+        jr .out
+.ld:    call do_load
+        ld (V_FLAG),a           ; H = the result
+        ld hl,(V_IX)            ; loaded: IX past the block, DE = 0 (as LD-BYTES leaves them)
+        dec a
+        jr nz,.out
+        ld de,(V_DE)
+        add hl,de
+        ld (V_IX),hl
+        ld hl,0
+        ld (V_DE),hl
+.out:   call swap_out
+        ld a,(V_I)
+        ld i,a
+        ld a,(V_M6)
+        nextreg 0x56,a
+        ld iy,(V_IY)
+        ld ix,(V_IX)
+        ld de,(V_DE)
+        ld hl,(V_HL)
+        ld sp,(V_SP)
+        ld a,(V_OP)
+        or a
+        jp z,sa_back
+        jp ld_back
+
+nr_get:                         ; A = NextReg -> A = its value (BC kept)
+        push bc
+        ld bc,0x243B
+        out (c),a
+        inc b
+        in a,(c)
+        pop bc
+        ret
+
+swap_in:                        ; the game's 0x5B00-0x5FFF kept, the system's + the cell put there
+        ld hl,SWAP
+        ld de,GCOPY
+        ld bc,SWAPLEN
+        ldir
+        ld hl,OSCOPY
+        ld de,SWAP
+        ld bc,OSLEN
+        ldir
+        ld hl,cell_img
+        ld de,CELL
+        ld bc,cell_len
+        ldir
+        ld hl,IMTAB
+        ld (hl),0x5F
+        ld de,IMTAB + 1
+        ld bc,256
+        ldir
+        ld hl,ISR
+        ld (hl),0xFB            ; EI
+        inc hl
+        ld (hl),0xED            ; RETI
+        inc hl
+        ld (hl),0x4D
+        ld hl,cfg_name
+        ld de,FNAME
+        ld bc,13
+        ldir
+        ld a,0x0A
+        call nr_get
+        ld (C_0A),a
+        ld a,0x8C
+        call nr_get
+        ld (C_8C),a
+        ld a,0x50
+        call nr_get
+        ld (C_M0),a
+        ld a,0x51
+        call nr_get
+        ld (C_M1),a
+        ret
+
+swap_out:                       ; the system's area kept as it is now, the game's put back
+        ld hl,SWAP
+        ld de,OSCOPY
+        ld bc,OSLEN
+        ldir
+        ld hl,GCOPY
+        ld de,SWAP
+        ld bc,SWAPLEN
+        ldir
+        ret
+
+; ---------------------------------------------------------------- disk calls
+esx:                            ; E = function, A, BC, DE, IX -> A, BC, carry = failed
+        ld (C_A),a
+        ld (C_BC),bc
+        ld (C_DE),de
+        ld (C_IX),ix
+        ld a,e
+        ld (C_FN),a
+        call c_esx
+        ld a,(C_CF)
+        rra
+        ld bc,(C_BC)
+        ld a,(C_A)
+        ret
+
+f_open:                         ; B = mode -> carry: failed; V_HDL
+        ld ix,FNAME
+        ld a,'*'                ; the current drive (the program's)
+        ld e,0x9A               ; F_OPEN
+        call esx
+        ret c
+        ld (V_HDL),a
+        ret
+
+f_close:
+        ld a,(V_HDL)
+        ld e,0x9B               ; F_CLOSE
+        jp esx
+
+f_seek:                         ; to V_SEEK (BCDE) from the start -> carry: failed
+        ld a,0x9F               ; F_SEEK
+        ld (C_FN),a
+        ld a,(V_HDL)
+        ld (C_A),a
+        ld hl,(V_SEEK)
+        ld (C_DE),hl
+        ld hl,(V_SEEK + 2)
+        ld (C_BC),hl
+        ld hl,BOUNCE & 0xFF00   ; L = IXL = 0: from the start (the cell sets HL = IX)
+        ld (C_IX),hl
+        call c_esx
+        ld a,(C_CF)
+        rra
+        ret
+
+f_wr:   ld e,0x9E               ; F_WRITE BC bytes from BOUNCE -> carry: failed or short
+        jr f_io
+f_rd:   ld e,0x9D               ; F_READ BC bytes into BOUNCE -> BC read, carry: failed or short
+f_io:   ld (V_REQ),bc
+        ld ix,BOUNCE
+        ld a,(V_HDL)
+        call esx
+        ret c
+        ld hl,(V_REQ)
+        or a
+        sbc hl,bc
+        ret z
+        scf
+        ret
+
+; ---------------------------------------------------------------- the file's blocks
+scan:                           ; INDEX = the newest 64 blocks, V_N; V_OFF = the file's length (0: no file)
+        xor a
+        ld (V_N),a
+        ld hl,0
+        ld (V_OFF),hl
+        ld (V_OFF + 2),hl
+        ld b,0x01               ; FA_READ
+        call f_open
+        ret c
+.next:  ld bc,3
+        call f_rd
+        jr c,.end
+        ld hl,(BOUNCE)
+        ld a,h
+        or l
+        jr z,.end               ; a block of length 0: the file ends here
+        push hl
+        ld a,(V_N)
+        cp NINDEX
+        jr c,.room
+        ld hl,INDEX + 8         ; full: the oldest goes
+        ld de,INDEX
+        ld bc,(NINDEX - 1) * 8
+        ldir
+        ld a,NINDEX - 1
+.room:  ld l,a
+        inc a
+        ld (V_N),a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,INDEX
+        add hl,de
+        ex de,hl                ; DE = the entry
+        ld hl,V_OFF
+        ld bc,4
+        ldir
+        pop hl                  ; the block's length
+        ex de,hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld a,(BOUNCE + 2)
+        ld (hl),a               ; flag
+        inc hl
+        ld (hl),0
+        ld hl,(V_OFF)           ; the next block: + 2 + length
+        inc de
+        inc de
+        add hl,de
+        ld (V_OFF),hl
+        ld (V_SEEK),hl
+        ld hl,(V_OFF + 2)
+        ld de,0
+        adc hl,de
+        ld (V_OFF + 2),hl
+        ld (V_SEEK + 2),hl
+        call f_seek
+        jr nc,.next
+.end:   jp f_close
+
+entry:                          ; V_K -> HL = its INDEX entry, Z: its flag is V_FLAG and its length V_DE + 2
+        ld a,(V_K)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,INDEX
+        add hl,de
+        push hl
+        ld de,6
+        add hl,de
+        ld a,(V_FLAG)
+        cp (hl)
+        jr nz,.no
+        dec hl
+        ld d,(hl)
+        dec hl
+        ld e,(hl)               ; DE = the block's length
+        ld hl,(V_DE)
+        inc hl
+        inc hl
+        or a
+        sbc hl,de
+.no:    pop hl
+        ret
+
+; ---------------------------------------------------------------- memory, a piece at a time
+chunk:                          ; -> BC = the next piece at V_POS: at most BUFLEN, V_LEFT, and inside one area
+        ld hl,(V_POS)
+        ld de,0x4000
+        call .lt
+        jr c,.e
+        ld de,0x5B00
+        call .lt
+        jr c,.e
+        ld de,0x6000
+        call .lt
+        jr c,.e
+        ld de,0xE000
+        call .lt
+        jr c,.e
+        ld de,0                 ; 0x10000
+.e:     ex de,hl
+        or a
+        sbc hl,de               ; HL = to the area's end
+        ld a,h
+        or a
+        jr nz,.big
+        ld a,l
+        cp BUFLEN + 1
+        jr c,.s
+.big:   ld hl,BUFLEN
+.s:     ld de,(V_LEFT)
+        push hl
+        or a
+        sbc hl,de
+        pop hl
+        jr c,.ok
+        ex de,hl
+.ok:    ld b,h
+        ld c,l
+        ret
+.lt:    push hl                 ; carry: HL < DE
+        or a
+        sbc hl,de
+        pop hl
+        ret
+
+mem_at:                         ; -> HL = where the game's V_POS is now (call mem_end after)
+        ld hl,(V_POS)
+        ld a,h
+        cp 0xE0
+        jr nc,.top
+        cp 0x5B
+        ret c
+        cp 0x60
+        ret nc
+        ld de,GCOPY - SWAP      ; the game's 0x5B00-0x5FFF, kept in this page
+        add hl,de
+        ret
+.top:   ld a,(V_HL)             ; the game's slot 7 page, through slot 6
+        nextreg 0x56,a
+        ld de,0xC000 - 0xE000
+        add hl,de
+        ret
+mem_end:
+        ld a,(V_M6)
+        nextreg 0x56,a
+        ret
+
+mem_get:                        ; BC bytes from V_POS -> BOUNCE, into V_SUM
+        push bc
+        call mem_at
+        pop bc
+        push bc
+        ld de,BOUNCE
+        ldir
+        call mem_end
+        pop bc
+sum:                            ; V_SUM ^= BOUNCE[0..BC-1] (BC kept)
+        push bc
+        ld hl,BOUNCE
+        ld a,(V_SUM)
+        ld d,a
+.x:     ld a,d
+        xor (hl)
+        ld d,a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.x
+        ld a,d
+        ld (V_SUM),a
+        pop bc
+        ret
+
+mem_put:                        ; BOUNCE -> BC bytes at V_POS (LOAD), or compared (VERIFY: V_OK = 0 on a difference)
+        ld hl,(V_POS)
+        ld a,h
+        cp 0x40
+        ret c                   ; the ROM
+        push bc
+        call mem_at
+        pop bc
+        ld a,(V_C)
+        or a
+        jr z,.cmp
+        ex de,hl
+        ld hl,BOUNCE
+        ldir
+        jp mem_end
+.cmp:   ld de,BOUNCE
+.c:     ld a,(de)
+        cp (hl)
+        jr z,.same
+        xor a
+        ld (V_OK),a
+.same:  inc hl
+        inc de
+        dec bc
+        ld a,b
+        or c
+        jr nz,.c
+        jp mem_end
+
+advance:                        ; V_POS += BC, V_LEFT -= BC
+        ld hl,(V_POS)
+        add hl,bc
+        ld (V_POS),hl
+        ld hl,(V_LEFT)
+        or a
+        sbc hl,bc
+        ld (V_LEFT),hl
+        ret
+
+; ---------------------------------------------------------------- SAVE
+do_save:                        ; one tape block: V_FLAG, V_IX, V_DE -> appended to the file
+        call scan
+        ld b,0x0A               ; FA_WRITE + FA_OPEN_AL: opened, or made
+        call f_open
+        ret c
+        ld hl,(V_OFF)
+        ld (V_SEEK),hl
+        ld hl,(V_OFF + 2)
+        ld (V_SEEK + 2),hl
+        call f_seek
+        jr c,.err
+        ld hl,(V_DE)
+        inc hl
+        inc hl
+        ld (BOUNCE),hl          ; the block's length
+        ld a,(V_FLAG)
+        ld (BOUNCE + 2),a
+        ld (V_SUM),a
+        ld bc,3
+        call f_wr
+        jr c,.err
+        ld hl,(V_IX)
+        ld (V_POS),hl
+        ld hl,(V_DE)
+        ld (V_LEFT),hl
+.loop:  ld hl,(V_LEFT)
+        ld a,h
+        or l
+        jr z,.sum
+        call chunk
+        push bc
+        call mem_get
+        pop bc
+        push bc
+        call f_wr
+        pop bc
+        jr c,.err
+        call advance
+        jr .loop
+.sum:   ld a,(V_SUM)
+        ld (BOUNCE),a
+        ld bc,1
+        call f_wr
+.err:   xor a
+        ld (V_LAST),a           ; the next header search starts from the newest
+        jp f_close
+
+; ---------------------------------------------------------------- LOAD / VERIFY
+do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not on the card
+        call scan
+        ld a,(V_N)
+        or a
+        jr z,.miss
+        ld a,(V_FLAG)
+        or a
+        jr nz,.data
+        ld a,(V_LAST)           ; a header: the newest, or the next older than the one shown
+        cp 1
+        ld a,(V_N)
+        jr nz,.h
+        ld a,(V_HEAD)
+.h:     or a
+        jr z,.miss
+        dec a
+        ld (V_K),a
+        call entry
+        jr z,.hdr
+        ld a,(V_K)
+        jr .h
+.hdr:   ld a,(V_K)
+        ld (V_HEAD),a
+        ld a,1
+        ld (V_LAST),a
+        jr present
+.data:  ld a,(V_LAST)
+        cp 1
+        jr nz,.any
+        ld a,2
+        ld (V_LAST),a
+        ld a,(V_HEAD)           ; the block after the header shown
+        inc a
+        ld b,a
+        ld a,(V_N)
+        cp b
+        jr z,.fail
+        jr c,.fail
+        ld a,b
+        ld (V_K),a
+        call entry
+        jr z,present
+.fail:  xor a
+        ret
+.any:   ld a,2                  ; no header: the newest block of this flag and length
+        ld (V_LAST),a
+        ld a,(V_N)
+.d:     or a
+        jr z,.miss
+        dec a
+        ld (V_K),a
+        call entry
+        jr z,present
+        ld a,(V_K)
+        jr .d
+.miss:  xor a
+        ld (V_LAST),a
+        ld a,2
+        ret
+
+present:                        ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
+        ld de,V_SEEK            ; its offset + 3 (length, flag)
+        ld bc,4
+        ldir
+        ld hl,(V_SEEK)
+        ld de,3
+        add hl,de
+        ld (V_SEEK),hl
+        ld hl,(V_SEEK + 2)
+        ld de,0
+        adc hl,de
+        ld (V_SEEK + 2),hl
+        ld b,0x01
+        call f_open
+        jr c,.no
+        call f_seek
+        jr c,.err
+        ld a,(V_FLAG)
+        ld (V_SUM),a
+        ld a,1
+        ld (V_OK),a
+        ld hl,(V_IX)
+        ld (V_POS),hl
+        ld hl,(V_DE)
+        ld (V_LEFT),hl
+.loop:  ld hl,(V_LEFT)
+        ld a,h
+        or l
+        jr z,.sum
+        call chunk
+        push bc
+        call f_rd
+        pop bc
+        jr c,.err
+        call sum
+        push bc
+        call mem_put            ; (its LDIR leaves BC = 0)
+        pop bc
+        call advance
+        jr .loop
+.sum:   ld bc,1
+        call f_rd
+        jr c,.err
+        ld a,(V_SUM)
+        ld hl,BOUNCE
+        cp (hl)
+        jr nz,.err
+        call f_close
+        ld a,(V_OK)
+        ret
+.err:   call f_close
+.no:    xor a
+        ret
+
+; ---------------------------------------------------------------- the cell (0x5D00, copied there for each call)
+cell_img:
+        DISP CELL
+c_esx:                          ; C_FN with C_A, C_BC, C_DE, C_IX (HL = IX) -> C_A, C_BC, C_CF; alternate set kept
+        ld (C_SP),sp
+        ld sp,CSTACK
+        exx
+        push bc
+        push de
+        push hl
+        exx
+        ex af,af'
+        push af
+        ex af,af'
+        nextreg 0x8C,0          ; the system's ROM 3, not the build's copy
+        nextreg 0x50,0xFF
+        nextreg 0x51,0xFF
+        ld bc,0x243B
+        ld a,0x08
+        out (c),a
+        inc b
+        in a,(c)
+        or 0x80                 ; 7FFD paging unlocked
+        out (c),a
+        ld bc,0x1FFD
+        ld a,0x04
+        out (c),a
+        ld bc,0x7FFD
+        ld a,0x10               ; 48K BASIC ROM, bank 0 at the top (slots 6 / 7 = pages 0 / 1: the module is out)
+        out (c),a
+        ld (0x5B5C),a           ; BANKM
+        ld a,0x04
+        ld (0x5B67),a           ; BANK678
+        ld a,(C_0A)
+        or 0x10
+        nextreg 0x0A,a          ; DivMMC automap on
+        ld a,high IMTAB
+        ld i,a
+        ld iy,0x5C3A
+        ld a,(C_FN)
+        ld (.fn),a
+        ld bc,(C_BC)
+        ld de,(C_DE)
+        ld ix,(C_IX)
+        ld hl,(C_IX)
+        ld a,(C_A)
+        rst 8
+.fn:    db 0
+        di
+        ld (C_A),a
+        ld (C_BC),bc
+        sbc a,a
+        ld (C_CF),a
+        ld a,(C_0A)
+        nextreg 0x0A,a          ; automap as the game had it
+        ld bc,0x7FFD
+        ld a,0x30               ; bank 0, ROM 3, locked again (48K)
+        out (c),a
+        nextreg 0x57,MP
+        ld a,(C_8C)
+        nextreg 0x8C,a
+        ld a,(C_M0)
+        nextreg 0x50,a
+        ld a,(C_M1)
+        nextreg 0x51,a
+        ex af,af'
+        pop af
+        ex af,af'
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
+        ld sp,(C_SP)
+        ret
+cell_end:
+        ENT
+cell_len EQU cell_end - CELL
+        ASSERT CELL + cell_len <= IMTAB
+mod_end:
+        ASSERT mod_end <= V_SP
+        SAVEBIN "sdsave_module.bin", mod_start, mod_end - mod_start

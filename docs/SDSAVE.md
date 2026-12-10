@@ -1,0 +1,95 @@
+# SD save
+
+Decision (2026-12-10): a build saves to the SD card by default, with no option to turn it on. The hard part is
+working out what in a program saves, and how. The module takes over whatever the scan proves it can handle;
+everything else is reported.
+
+```
+python -m nexclash.sdsave scan GAME.z80              what saves, loads or prints, and whether the module takes it over
+python -m nexclash.sdsave build GAME.z80 OUT.nex     plain conversion with SD save (48K)
+python -m nexclash.sdsave check                      the module test
+```
+
+## What it does now (stage 1: ROM tape)
+
+- **SAVE** through the ROM (SA-BYTES, entered at 0x04C2 or 0x04C6) adds the block to `<snapshot name>.TAP`
+  in the program's folder, in the normal tape-image layout, so any emulator can open the file.
+- **LOAD** through the ROM (LD-BYTES, entered at 0x0556 or 0x0562) reads blocks from that file, newest first:
+  - A header search gets the newest header of the length asked for. Each repeated search gets the next older one,
+    and the program's own name test decides, as with a real tape.
+  - A data load after a header gets the block that follows that header.
+  - A headerless load gets the newest block with that flag and length.
+  - VERIFY compares the block instead of loading it.
+- A load the file cannot answer carries on with the real tape routine (the Next's EAR input), as if the card
+  were not there.
+
+Parts:
+- `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
+  `python tools/asm2profile.py sdsave`.
+- `nexclash/sdsave.py`: the build patch (SdPatch), the scan and the test.
+
+How it is placed:
+- **Alt ROM image 1** is the build's copy of Sinclair's 48K ROM. In it, 0x04C6 and 0x0562 become `JP`s to small
+  stubs written into SA-BYTES's own body, which is no longer used. A program that calls into the middle of either
+  routine does not reach the stubs; the scan reports it as `rom tape inside`.
+- **The module** sits in page 90 (bank 45). The stubs map it at slot 7 while it runs. It never uses the program's
+  stack.
+- **The call cell.** For each disk call the module:
+  1. keeps the program's 0x5B00-0x5FFF in its own page;
+  2. puts back the system's 0x5B00-0x5CFF (copied at boot, after NEXLOAD and before the game);
+  3. makes the call from a cell at 0x5D00 in the layout NextZXOS needs.
+- **That layout** is the one R-Type's loader proved on hardware (`games/r_type.md`):
+  - 48K BASIC ROM: 1FFD = 04 and 7FFD = 10, with BANK678 and BANKM set to match;
+  - MMU 2-7 = 10, 11, 4, 5, 0, 1; ROM in slots 0 and 1; alt ROM off;
+  - stack and buffers below 0xBFE0; IY = 0x5C3A;
+  - DivMMC automap on only for the call.
+- **Interrupts.** The program's interrupt mode is never changed. IM 2 reaches an `EI / RETI` through the cell's
+  own table.
+
+The test (`check`) builds a synthetic 48K snapshot (no game data) and runs the module on a Next model with a
+fake esxDOS. Every disk call is checked against that layout:
+- slots, alt ROM, automap, paging and its shadow variables, IY, stack, buffers, `HL = IX`;
+- whether the system's 0x5B00-0x5CFF is the system's;
+- whether an IM 2 interrupt would land safely.
+
+It covers:
+- the saves, compared byte for byte with a tape image built in Python;
+- the loads described above;
+- blocks crossing 0x5B00, 0x6000 and 0xE000 and running up to 0xFFFF;
+- a card that refuses writes;
+- state put back afterwards (slots, 7FFD lock, IY, I, the alternate registers);
+- the build booted to the game (nextboot.check with NEXLOAD's printer buffer, automap_check);
+- three broken builds, which must fail: 7FFD not relocked, alt ROM left on during the call, the system's area not
+  kept.
+
+**Not proven on hardware yet.** CSpect accepts calls that hardware does not (R-Type's loader crashed on hardware
+three times while working in CSpect), so the first hardware run decides.
+
+## The scan
+
+`scan` lists every way the snapshot reaches tape, microdrive, disk or printer:
+- calls to the ROM tape routines (taken over);
+- calls into the middle of them;
+- copies of the ROM tape code in RAM;
+- the program's own tape saver or loader (MIC toggling, EAR reads);
+- Interface 1 hook codes (RST 8 + code), its variables and channels;
+- the ports of Interface 1, +D / DISCiPLE, Beta and the +3 disk and printer;
+- a changed channel P.
+
+A find is **sure** when the code around it looks like a real call: the registers are set just before it, or
+Interface 1 is present. The other finds are listed as leads, because code bytes can also be data. Neither kind is
+proven until a recording or a scripted run reaches it.
+
+## Stages still to come
+
+Only stage 1 above is built. The later stages are planned in this order:
+1. Hardware proof of stage 1.
+2. Print to a file on the card (`PRINT.TXT`), then Wi-Fi printing (raw TCP to port 9100, through the ESP UART
+   in the way jattree/nxc's NET part fetches files).
+3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
+4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
+   Next's automap.
+5. 128K programs.
+
+Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
+verified again.
