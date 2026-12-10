@@ -111,17 +111,17 @@ Not covered by the supplied recording (for the PR): everything after the first l
 ## Colours (one per figure type, palette set at start)
 Type 0x24 (the hero) bright cyan; 0x2B bright magenta; 0x47 bright white; 0x01, 0x02, 0x1E, 0x81, 0x82 bright green. Title logo types 0x0B-0x17 stay on the ULA (title, not play).
 
-## Results (switchblade.rzx, 4,602 frames)
-Every hook event run original against patched from the same state: registers but R and memory outside the hook pages identical, owner plane equal to an independent model after every column, sprite layer equal to the model after every blit, fog and clear: 2,739 blits, 8,944 entity columns, 19,253 tile columns, 1,540 fogs, 5 clears, 4,284 layer checks, 328,929 sprite pixels compared, most sprites at once 15. Negative controls 6 of 6 caught.
+## Results (switchblade.rzx, the whole recording: 142,988 frames)
+Every hook event run original against patched from the same state: registers but R and memory outside the hook pages identical, owner plane equal to an independent model after every column, sprite layer equal to the model after every blit, fog and clear: 118,655 blits, 402,773 entity columns, 1,378,972 tile columns, 44,180 fogs, 9 clears, 162,844 layer checks, 8,545,172 sprite pixels compared, most sprites at once 15. 32 unit cases; negative controls 6 of 6 caught.
 
 ## Pacing measurement
-The game has no HALT in play (only on the title, 0x8327): it is CPU-bound, so hook time slows play. Model (real T added by the hooks, 28 MHz counted as 6.5 x 3.5 MHz) over the recording: whole recording +3.2 %, worst 500-frame window +10.0 %, best -15.5 % (title and blits faster at 28 MHz). No limiter added; owed: measure on a real machine, then decide.
+The game has no HALT in play (only on the title, 0x8327): it is CPU-bound, so hook time slows play. Model (real T added by the hooks, 28 MHz counted as 6.5 x 3.5 MHz) over the whole recording: whole recording -3.6 % (faster), worst 500-frame window +10.3 %, best -19.2 % (title and blits faster at 28 MHz). No limiter added; owed: measure on a real machine, then decide.
 
 ## Dependency investigation
 Figure stores sent to a scratch left the game's memory identical (probe above): no logic reads figure pixels. The game executes no ROM, reads ROM bytes only from 0x00FD up and never 0x2000-0x3FFF, never reads R. The hook code page sits at slot 1 and the state pages at slot 0 only inside hooks; the interrupt handler (0x8456, IM 2) touches neither.
 
 ## Not covered
-Everything after the first level section and the lift: other rooms, bosses, pause, game over, high-score entry. The 8-byte cell printer 0x83F9 prints during play without a hook: a figure over printed text is not handled specially. Message windows over play (owner default 5) are not seen in the recording.
+The verify runs the whole recording, but which rooms, bosses and screens it reaches past the surveyed first 5,001 frames (intro, title, first level section, a lift) is not catalogued: anything the recording does not show (pause, game over, high-score entry not seen in the survey) is not covered. The 8-byte cell printer 0x83F9 prints during play without a hook: a figure over printed text is not handled specially. Message windows over play (owner default 5) are not seen in the recording.
 
 ## Owed
 Hardware run (look and pace), canary replays, a pace limiter if the real machine shows the slowdown.
