@@ -28,11 +28,11 @@ IDT     EQU 136
 IDP     EQU 390
 NTILE   EQU 254                 ; tile images the graphics table holds before the small graphics
 
-ST      EQU HW_SCREEN+0x8000    ; slot 6: the state page while a hook runs
+ST      EQU HW_SCREEN+0x8000  ; not-address: size, mask or offset
 EX      EQU ST+0x000
 EY      EQU ST+0x100
 GL      EQU ST+0x200
-GH      EQU ST+0x300
+GH      EQU ST+0x300; not-address: size, mask or offset
 ES      EQU ST+0x400            ; 0 free, 1 taken off but still showing, 2 on
 VG      EQU ST+0x700            ; word: the image id being toggled
 VK      EQU ST+0x702            ; its kind: 1 small, 2 big, 3 tile, 4 shot
@@ -690,19 +690,19 @@ hide:   cp 24
 rom_end:
 
 ; ---- setup: patterns of the small images and the shot, the sprite palette, the clip window ----
-        ORG HW_SCREEN+0x9000
+        ORG HW_SCREEN+0x9000; not-address: size, mask or offset
 setup:  ld bc,HW_PORT_SPRITE_SLOT
         ld a,24
         out (c),a
         nextreg 0x55,PAT_S
-        ld hl,HW_SCREEN+0x6000
+        ld hl,HW_SCREEN+0x6000; not-address: size, mask or offset
         ld d,32
         call .patterns
         ld bc,HW_PORT_SPRITE_SLOT
         ld a,56
         out (c),a
         nextreg 0x55,PAT_P
-        ld hl,HW_SCREEN+0x6000
+        ld hl,HW_SCREEN+0x6000; not-address: size, mask or offset
         ld d,1
         call .patterns
         nextreg 0x55,5
@@ -752,4 +752,4 @@ colours: DB 0xFC,0xFF,0xE3,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xF
 setup_end:
 
         SAVEBIN "cn2_rom.bin",0x2800,rom_end-0x2800
-        SAVEBIN "cn2_setup.bin",HW_SCREEN+0x9000,setup_end-(HW_SCREEN+0x9000)
+        SAVEBIN "cn2_setup.bin",HW_SCREEN+0x9000,setup_end-(HW_SCREEN+0x9000); not-address: size, mask or offset

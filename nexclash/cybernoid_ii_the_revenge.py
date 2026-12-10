@@ -26,7 +26,7 @@ PAT_S, PAT_P, PAT_B, PAT_T = 26, 27, 28, 31
 IDB, IDT, IDP = 64, 136, 390
 N, N_BIG, N_SHOWN = 128, 24, 104
 NB, NT = 18, 254
-EX, EY, GL, GH, ES = 0x000, 0x100, 0x200, 0x300, 0x400
+EX, EY, GL, GH, ES = 0x000, 0x100, 0x200, 0x300, 0x400  # not-address: size, mask or offset
 V_OVF, V_ACTIVE, V_SPEED, IRQ_MAP, IRQ_SEL, IRQ_SPEED = 0x704, 0x710, 0x711, 0x712, 0x713, 0x714
 BL, T48 = 0x800, 0xA00
 SLOT = 0x2000                                   # the size of an MMU slot
@@ -154,10 +154,10 @@ class Patch:
         if self.regblock + 20 > 0x3D00:
             raise ValueError('ROM hooks too long')
         self.slot1 = (ALT_PAGE, self.regblock)
-        self.altrom = (0x2000, 0x4000)
+        self.altrom = (0x2000, 0x4000)  # not-address: size, mask or offset
         from skoolkit import ROM128
         rom = open(ROM128[1], 'rb').read()
-        page = bytearray(rom[0x2000:0x4000])
+        page = bytearray(rom[0x2000:0x4000])  # not-address: size, mask or offset
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         self.altrom_low = (ALT_PAGE + 1, rom[:8192])
@@ -196,15 +196,15 @@ class Patch:
             self.tables(peek)
             for a, old, new in self.sites:
                 ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + len(new)] = new
-            snap.banks[5] = bytes(ram[0:16384])
-            snap.banks[2] = bytes(ram[16384:32768])
-            snap.banks[0] = bytes(ram[32768:49152])
+            snap.banks[5] = bytes(ram[0:16384])  # not-address: size, mask or offset
+            snap.banks[2] = bytes(ram[16384:32768])  # not-address: size, mask or offset
+            snap.banks[0] = bytes(ram[32768:49152])  # not-address: size, mask or offset
         self.extra_banks = {ALT_BANK: self.page + self.altrom_low[1]}
         if self.hooks:
             self.extra_banks[STATE_BANK] = self.state + bytes(8192)
             for pg, data in self.pages.items():
                 bank, o = pg // 2, (pg & 1) * 8192
-                cur = self.extra_banks.get(bank, bytes(16384))
+                cur = self.extra_banks.get(bank, bytes(16384))  # not-address: size, mask or offset
                 self.extra_banks[bank] = cur[:o] + data + cur[o + 8192:]
         _restore_tail(self, snap)
         self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
@@ -241,7 +241,7 @@ class NextState:
         self.patch = patch
         self.nr = {0x55: 5, 0x56: 0, 0x07: 0}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
-        self.pat = bytearray(16384)
+        self.pat = bytearray(16384)  # not-address: size, mask or offset
         self.pat[24 * 256:56 * 256] = patch.pages[PAT_S]
         self.pat[56 * 256:58 * 256] = patch.pages[PAT_P][:256]
         self.patptr = 0
@@ -297,7 +297,7 @@ class NextState:
                 for k in range(16):
                     b = self.pat[base + j * 8 + k // 2]
                     if (b >> 4) if k % 2 == 0 else (b & 15):
-                        v |= 0x8000 >> k
+                        v |= 0x8000 >> k  # not-address: size, mask or offset
                 rows.append(v)
             self.cache[base] = rows
         x = a[0] + (a[2] & 1) * 256
@@ -314,7 +314,7 @@ class NextState:
                 for j, v in enumerate(rows):
                     if v and CLIP[2] <= y + j <= CLIP[3]:
                         for k in range(16):
-                            if v & (0x8000 >> k) and CLIP[0] <= x + k <= CLIP[1]:
+                            if v & (0x8000 >> k) and CLIP[0] <= x + k <= CLIP[1]:  # not-address: size, mask or offset
                                 out.add((x + k, y + j))
                                 pal.add(po)
         return out, pal
@@ -332,9 +332,9 @@ def _rw():
 
 
 def _alt(patch):
-    alt = bytearray(0x4000)
+    alt = bytearray(0x4000)  # not-address: size, mask or offset
     alt[:0x2000] = patch.altrom_low[1]
-    alt[0x2000:0x4000] = patch.page
+    alt[0x2000:0x4000] = patch.page  # not-address: size, mask or offset
     return alt
 
 
@@ -573,7 +573,7 @@ def event(patch, kind, get, R, ns, model, alt, psite, Sim, sel=0):
     ivals = (R[8], R[9], R[10], R[11], R[14])
 
     def watch(r):
-        if (sp0 - r[12]) & 0xFFFF < 0x8000 and (sp0 - r[12]) & 0xFFFF > (sp0 - low[0]) & 0xFFFF:
+        if (sp0 - r[12]) & 0xFFFF < 0x8000 and (sp0 - r[12]) & 0xFFFF > (sp0 - low[0]) & 0xFFFF:  # not-address: size, mask or offset
             low[0] = r[12]
         if kind != 'i' and (r[8], r[9], r[10], r[11], r[14]) != ivals:
             low.append('IX, IY or I changed in a hook')
@@ -590,7 +590,7 @@ def event(patch, kind, get, R, ns, model, alt, psite, Sim, sel=0):
         def stop(r):
             return r[24] == ret and r[12] == (sp0 + 2) & 0xFFFF
 
-    if not _run(so, stop, limit=40000):
+    if not _run(so, stop, limit=40000):  # not-address: size, mask or offset
         return ['original did not return'], 0
     try:
         if not _run(sp_, stop, watch):
