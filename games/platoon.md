@@ -102,6 +102,7 @@ Dropped: the short 128K file's three entries, "Harmless Tunnel Enemies" (skips t
 - [local: palette halves by tiles, not pixels] Homes chosen by pixel share split the bunker's attackers over both halves (23.5 patterns a copy, picture at 121K T); weighting by the tiles each kind fills and shares (archive counts) keeps them one sprite a tile (86.5K T).
 - [local: section start] Clearing the whole buffer area and copying every section's graphics into six planes cost 165K T a section start; clear only where PO has a figure byte, copy only when another section's graphics are there.
 - [local: the water ambush loses interrupts] Its tile build runs past two frames (16 colours on the sheet, more than one half): 28 (default) and 47 (Enhanced) handler runs lost in 384 frames, 1.0 20. Next: run the handler at the copy's end for each interrupt lost past the original's window.
+- [none: no new finding; the IFF fix followed the card]
 
 ## Technique use
 
@@ -110,6 +111,10 @@ Dropped: the short 128K file's three entries, "Harmless Tunnel Enemies" (skips t
 - verify.update-locked-pace: helped: whole run and thirds in the jungle; scene interrupt counts measured separately (cut 21900).
 - verify.frame-layer-capture: helped: flicker in both looks and the `.jns` sprite decoding of the picture check.
 - detect.pacing-structure: used: the wait at 0x69CB, the copy with interrupts off and its handler call at 0x8186.
+- patch.iff-safe-read: helped: second LD A,I in drawrest after an off reading (hlib_iff.asm included; rom_end 0x3305 -> 0x330A).
+
+## Lesson use
+- [none: no shared lesson read for this fix; the card was enough]
 
 ## Friction
 
@@ -125,3 +130,4 @@ Dropped: the short 128K file's three entries, "Harmless Tunnel Enemies" (skips t
 2026-11-29, stages 1-3. Engine, NXC, JNext picture, pace, flicker and soak checks, test copy. `selftest.py --game platoon --verify --stamp` passed and stamped (sprite NEX d31b5731).
 2026-11-29, stage 4 (colours). One colour per kind on three colour planes; the plane-against-buffer check found five faults 1.0 shares (fixed); host replay, 23 JNext runs, a 24,000-frame route, pace, flicker, soak, cheats, OverSpec; verified and stamped (sprite NEX 56a5bda3). Whole-module reads: `nexclash/platoon.py` and `asm/platoon_hooks.asm` (both rewritten in part).
 2026-11-30, stage 4 (colours round 2, 1.1). Per-pixel colours from two paintings on six planes, shaded default and Enhanced colours, recolour; host replay in both looks, 22 JNext runs, negative controls, pace, flicker, soak, 384 menu combinations, OverSpec from the menu; the opacity check found a section-start slot fault (fixed); verified and stamped (sprite NEX 55c94a6a). Whole-module reads: `nexclash/platoon.py` and `asm/platoon_hooks.asm` (rewritten).
+- 2026-12-10: drawrest reads the interrupt state twice (card patch.iff-safe-read); five outputs have new MD5s, replay re-run; audit entry removed.
