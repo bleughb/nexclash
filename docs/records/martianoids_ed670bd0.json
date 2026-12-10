@@ -1,0 +1,146 @@
+{
+ "name": "martianoids_ed670bd0",
+ "order": 308,
+ "game": "Martianoids",
+ "doc": "martianoids.md",
+ "engine": "martianoids",
+ "edition": "martianoids",
+ "reference": "martianoids",
+ "inputs": {
+  "snapshot": {
+   "name": "martianoids_ed670bd0.z80",
+   "md5": "670bd0705338ccc122498495a2b56ece",
+   "path": "martianoids/Martianoids (1987)(Ultimate Play The Game)[a].z80",
+   "note": "another dump of Martianoids: Martianoids (1987)(Ultimate Play The Game)[a]"
+  },
+  "recordings": [
+   {
+    "name": "martianoids.tap",
+    "md5": "136c04825eab6559ea001dadfcf6b832",
+    "path": "martianoids/martianoids.tap",
+    "role": "Original loading-screen tape, staged beside the snapshot; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "martianoids"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/martianoids_hooks.asm",
+  "asm/martianoids_colour.inc",
+  "docs/profiles/martianoids.json",
+  "docs/profiles/martianoids_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_pcache.asm",
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_dma.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "martianoids_ed670bd0.nex",
+   "md5": "8960482e1c8f2efe69a50ac5139744de"
+  },
+  "sprites": {
+   "file": "martianoids_ed670bd0_sprites.nex",
+   "md5": "51053ff05aa9839f5e6941e0e6f360df"
+  },
+  "enhanced": {
+   "file": "martianoids_ed670bd0_enhanced.nex",
+   "md5": "36d9f3468059afbae9f9c4b9250bc49a"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:martianoids"
+ ],
+ "status": {
+  "title": "Martianoids - [a] cracked (edition)",
+  "engine_col": "built with the engine of Martianoids (martianoids.md)",
+  "build": "Built with the engine of Martianoids from another dump ([a] cracked), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/martianoids_colour.inc": "14dd808ac318fd6e",
+   "asm/martianoids_hooks.asm": "d8af2f5455efc2b2",
+   "docs/profiles/martianoids.json": "2f9cf6fbf0da6bae",
+   "docs/profiles/martianoids_colours.json": "dffe132b055cba15",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/martianoids.py": "fd08a2e31737005c",
+   "nexclash/martianoids_art.py": "8babf1ed194264c7",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/replaytrace.py": "40380303cdc97ce5",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1aa5cc7e70ca0a3b",
+   "proof": "0453a40eca875869",
+   "rom": "sinclair",
+   "dispatch": "a310e8c4adf7c505"
+  },
+  "date": "2026-12-10",
+  "accepted": "martianoids"
+ }
+}

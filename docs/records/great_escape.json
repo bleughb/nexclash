@@ -239,7 +239,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/great_escape.py": "0ad4d19f14f66d5e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -272,9 +273,9 @@
    "recipe": "7aed8eb90db68974",
    "proof": "1d5f8434839bd22a",
    "rom": "sinclair",
-   "dispatch": "240f902fcd1ef304"
+   "dispatch": "d5ad5627bc6b67ba"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "great_escape"
  },
  "verified": {
