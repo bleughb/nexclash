@@ -22,8 +22,8 @@
 ;   slots 0 / 1, stack and buffers in 0x4000-0xBFDF, IY = 0x5C3A, DivMMC automap on for the call only.
 ;   Interrupts during the call: IM 1 / IM 0 go to 0x0038 as under NextZXOS; IM 2 meets an EI / RETI through the
 ;   cell's table (I = 0x5E). The game's interrupt mode is never changed.
-; Not proven on hardware yet: the module test (nexclash/sdsave.py selfcheck) runs it on a model that checks every
-; disk call against those conditions.
+; Hardware: the hardware test (asm/sdsave_hwtest.asm, all 9 steps) passed on the owner's N-Go, 2026-12-10. The module
+; test (nexclash/sdsave.py selfcheck) runs it on a model that checks every disk call against those conditions.
 
         DEVICE ZXSPECTRUMNEXT
 MP      EQU 90                  ; the module's page (bank 45, first 8K)

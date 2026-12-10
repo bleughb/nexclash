@@ -62,8 +62,10 @@ It covers:
 - three broken builds, which must fail: 7FFD not relocked, alt ROM left on during the call, the system's area not
   kept.
 
-**Not proven on hardware yet.** CSpect accepts calls that hardware does not (R-Type's loader crashed on hardware
-three times while working in CSpect), so the first hardware run decides.
+**Hardware: passed.** The hardware test below passed all 9 steps on the owner's N-Go on 2026-12-10, so the call
+layout works on a real Next and not only in the model. (CSpect accepts calls that hardware rejects: R-Type's
+loader crashed on hardware three times while working in CSpect.) No real game has been run with it on hardware
+yet.
 
 ## Hardware test
 
@@ -126,7 +128,7 @@ proven until a recording or a scripted run reaches it.
 ## Stages still to come
 
 Only stage 1 above is built. The later stages are planned in this order:
-1. Hardware proof of stage 1.
+1. A real game on hardware: Castle Master, whose save and load calls the scan finds and the module takes over.
 2. Print to a file on the card (`PRINT.TXT`), then Wi-Fi printing (raw TCP to port 9100, through the ESP UART
    in the way jattree/nxc's NET part fetches files).
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
