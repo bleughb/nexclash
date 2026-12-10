@@ -140,7 +140,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/gunrunner.py": "28c2b7fa432b1395",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -173,9 +174,9 @@
    "recipe": "8bebc3d70d5bf256",
    "proof": "93a188826c7cd3da",
    "rom": "sinclair",
-   "dispatch": "167ae3ed32b700f5"
+   "dispatch": "e367bd5052903a49"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "gunrunner"
  },
  "verified": {
