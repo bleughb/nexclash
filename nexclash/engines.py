@@ -182,6 +182,7 @@ ENGINES = [
     ('lightforce', 'is_lightforce', None),                                # Light Force (48K): every masked figure as sprites
     ('dragontorc', 'is_dragontorc', None),                                # Dragontorc (48K): figures on Layer 2 from the shared plotter
     ('cybernoid_ii_the_revenge', 'is_cybernoid_ii_the_revenge', None),    # Cybernoid II: The Revenge (128K): every figure as sprites
+    ('switchblade', 'is_switchblade', None),                              # Switchblade (48K): figures as sprites over the ULA (owner plane)
 ]
 
 
