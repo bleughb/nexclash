@@ -846,6 +846,24 @@ def print_check(nex):
     return probs
 
 
+def case_load(nex, files, wanted, rom=True, patch=None):
+    """The ROM's LOAD "wanted" header search (CALL LD-BYTES from 0x076E, or a program's own loader with rom=False)
+    with these card files -> (how, the 17 header bytes loaded, problems). patch = (old, new) bytes in the module."""
+    m = Machine(nex)
+    m.files = dict(files)
+    if patch:
+        pg = m.page(MP)
+        at = bytes(pg).find(patch[0])
+        pg[at:at + len(patch[0])] = patch[1]
+    for a, v in enumerate(header(wanted, 0)):
+        m.poke(0xC000 + a, v)
+    how, R, bad = m.call(0x0556, dict(A=0x00, F=0x01, IX=0xC011, DE=17), caller=0x0771 if rom else None)
+    return how, bytes(m.peek(0xC011 + a) for a in range(17)), bad
+
+
+FOLD = bytes.fromhex('fe61d8fe7bd0d620c9')                 # the module's a-z -> A-Z
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -969,6 +987,18 @@ def selfcheck(neg=True, quiet=False):
             m6, how, got = load_by_name(wanted, rom)
             ck(how == 'ret' and got == newest_own, 'load by name: %s reads the program\'s file' % what, got[:11])
             ck(sorted(m6.files) == sorted(m5.files) and m6.files == m5.files, 'a load changed the card', what)
+        # names on the card ignore case: a header whose name is the wanted one but for case takes the wanted name, so
+        # the ROM's own name test passes (LOAD "MY GAME!" finds 'my game!'); only the ROM's LOAD, only letters
+        hdr = header('my game!', 6)
+        for wanted, rom, want, what in (
+                ('MY GAME!', True, header('MY GAME!', 6), 'LOAD "MY GAME!" gets \'my game!\' named as asked'),
+                ('My Game!', True, header('My Game!', 6), 'LOAD "My Game!" likewise'),
+                ('my game!', True, hdr, 'the same case: unchanged'),
+                ('MY GAME?', True, hdr, 'not only case: unchanged, the ROM refuses it'),
+                ('MY GAME!', False, newest_own, 'a program\'s own loader: the program\'s file, unchanged')):
+            how, got, bad = case_load(nex, m5.files, wanted, rom)
+            probs.extend(('load ignoring case', wanted) + tuple(b) for b in bad)
+            ck(how == 'ret' and got == want, 'load ignoring case: ' + what, how, got[:11])
         m6, how, got = load_by_name('nothere', files={'NOTHERE.TAP': b''})
         ck(how == 'tape', 'load by name: no file at all goes on to the tape', how)
         # LOAD "": line 23 shows the program's file, then the other .TAP files (the folder's own order: SDTEST,
@@ -1098,6 +1128,11 @@ def selfcheck(neg=True, quiet=False):
                         break
                 if not bad:
                     probs.append(('negative control passed', what))
+            if bytes.fromhex(profile()['module']).count(FOLD) != 1:
+                probs.append(('negative control site', 'case not ignored'))
+            elif case_load(nex, {'MY_GAME_.TAP': tap_block(0, header('my game!', 6))}, 'MY GAME!',
+                           patch=(FOLD, bytes.fromhex('fe7bd8fe7bd0d620c9')))[1] == header('MY GAME!', 6):
+                probs.append(('negative control passed', 'case not ignored'))
             g = globals()                            # 128K: the bank, the screen, the lock each lost in turn
             real_profile, real_page = profile, module_page
             try:

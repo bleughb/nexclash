@@ -26,6 +26,14 @@ python -m nexclash.sdsave check                      the module test
   module first reads `<NAME>.TAP` (the name made 8.3 as above), so a named file copied onto the card loads even
   if the program's own file does not have it. It is the ROM's own search: the module sees the call come from
   0x0771 (after `CALL LD-BYTES` at 0x076E) and reads the wanted name 17 bytes below IX.
+  - **Case is ignored (decided 2026-12-11).** When the header found has the wanted name in other upper / lower
+    case (`LOAD "letter"` finding a header saved as `LETTER`), the module writes the wanted name over the header's
+    name as it is loaded, so the ROM's own name test passes. Only letters fold; any other difference still fails.
+    It applies to the ROM's LOAD only (from 0x0771), and to headers from the program's own file as well as from
+    `<NAME>.TAP`; a program's own loader and VERIFY see the header as saved.
+    - Why: the Spectrum's tape and microdrive ROMs compare the 10 name bytes exactly, so `LOAD "GAME"` skips a
+      header saved as `game` on a real tape. The card's systems do not: NextZXOS and esxDOS (FAT) and +3DOS all
+      match file names whatever their case. A save on the card is a file, so it follows the card's rule.
   - The data block after that header comes from the same file.
   - When the named file is missing, or its header is not the one wanted (another type, say), the search goes on
     in the program's file from its newest block, as before.
@@ -169,8 +177,8 @@ Limits:
     and the game ran on. Buggy Boy and Kenny Dalglish were run again with bank 3 and screen 7 paged (7FFD 0x1B).
   - Tasword Two (48K): `LOAD "LETTER"` read `LETTER.TAP`; LOAD "" showed the one-line picker, stepped both ways
     and loaded the file picked; printing wrote `TASWORD2.TXT`; a save named NOTE wrote `TASWORD2.TAP` and
-    `NOTE.TAP`. A name typed in another case than the header's (`letter` for `LETTER`) finds `LETTER.TAP`, but
-    the ROM's own name test then refuses the header, as a tape would, and the load goes on to the real tape.
+    `NOTE.TAP`. `LOAD "letter"` loads the header saved as `LETTER` (case is ignored, above); before that change
+    the ROM's own name test refused it, as a tape would.
 
 ## Hardware test
 

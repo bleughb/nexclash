@@ -1314,7 +1314,13 @@ do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not
         ld (V_HEAD),a
         ld a,1
         ld (V_LAST),a
-        jp present
+        call present
+        or a
+        ret z
+        push af
+        call ncase
+        pop af
+        ret
 .data:  ld a,(V_LAST)
         cp 1
         jr nz,.any
@@ -1404,6 +1410,78 @@ lfile:                          ; which file this load reads: FNAME = NAME.TAP w
         ld de,FNAME
         ld bc,13
         ldir
+        ret
+
+ncase:                          ; the ROM's LOAD "name" (CALL LD-BYTES at 0x076E) got a header whose name is the one
+        ld a,(V_C)              ; wanted but for upper / lower case: the wanted name is written over it, so the ROM's
+        or a                    ; own name test passes (names are file names on the card, where case does not count)
+        ret z                   ; VERIFY: as it is
+        ld hl,(V_SP)
+        ld de,4
+        add hl,de
+        call peek
+        cp 0x71
+        ret nz
+        inc hl
+        call peek
+        cp 0x07
+        ret nz
+        ld hl,(V_IX)
+        ld de,-16
+        add hl,de               ; HL = the wanted name; the loaded one is 17 bytes on
+        call peek
+        inc a
+        ret z                   ; LOAD "": any name
+        push hl
+        ld b,10
+.cmp:   call peek
+        call fold
+        ld c,a
+        ld de,17
+        add hl,de
+        call peek
+        call fold
+        ld de,17                ; (peek and poke may change DE)
+        and a
+        sbc hl,de
+        cp c
+        jr nz,.no
+        inc hl
+        djnz .cmp
+        pop hl
+        ld b,10
+.cpy:   call peek
+        ld de,17
+        add hl,de
+        call poke
+        ld de,17
+        and a
+        sbc hl,de
+        inc hl
+        djnz .cpy
+        ret
+.no:    pop hl
+        ret
+
+fold:                           ; A: a-z -> A-Z
+        cp 'a'
+        ret c
+        cp 'z' + 1
+        ret nc
+        sub 0x20
+        ret
+
+poke:                           ; HL = a game address, A = its new byte (HL, BC kept)
+        ld (V_POS),hl
+        push bc
+        push hl
+        push af
+        call mem_at
+        pop af
+        ld (hl),a
+        call mem_end
+        pop hl
+        pop bc
         ret
 
 peek:                           ; HL = a game address -> A = its byte (HL kept)
