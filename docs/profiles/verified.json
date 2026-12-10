@@ -1133,6 +1133,30 @@
     }
    ]
   },
+  "f0f66518b12716265212f51a899ff8ba": {
+   "game": "Dragontorc",
+   "doc": "dragontorc.md",
+   "nex": {
+    "plain": "c2bd4e51e4671a7fec43dd6061c6f950",
+    "sprites": "cd6df4b07d20003a1325a6983ab7a71d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "dragontorc",
+     "game": "Dragontorc",
+     "doc": "dragontorc.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c2bd4e51e4671a7fec43dd6061c6f950",
+      "sprites": "cd6df4b07d20003a1325a6983ab7a71d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
