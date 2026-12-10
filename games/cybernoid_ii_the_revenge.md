@@ -61,6 +61,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 9 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 10 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 11 tool calls.
+- 2026-12-10 stage 2 (routine map, sites table, caller trace so far): about 2 h, about 90 tool calls.
 
 ## Stage 2 (WIP, stopped before the engine)
 

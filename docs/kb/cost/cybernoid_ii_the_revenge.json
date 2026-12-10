@@ -1,0 +1,18 @@
+{
+ "game": "cybernoid_ii_the_revenge",
+ "stages": [
+  {
+   "calls": 90,
+   "causes": [],
+   "date": "2026-12-10",
+   "hours": 2.0,
+   "retries": 0,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
