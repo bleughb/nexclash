@@ -295,6 +295,10 @@ class Machine:
         self.p7ffd, self.p1ffd, self.locked, self.sel = 0x30, 0x04, True, 0
         self.files = {} if files is None else files
         self.fail_write, self.im, self.bad, self.calls, self.open = fail_write, im, [], [], {}
+        # LOAD "": the keys down at each frame (the last stays down), the frames seen, what line 23 showed at each;
+        # the folder's other entries (a folder named like a tape file, a text file) come before the files
+        self.keys, self.frame, self.line, self.shown = ['', 'ENTER', ''], 0, 0, []
+        self.dir_extra = [(0x10, 'GAMES.TAP'), (0x20, 'README.TXT')]
         # NEXLOAD's 0x5B00-0x5BFF and the system variables, then the boot copy (the stub's setup), then the game's own
         self.os = bytearray(range(256)) * 2
         self.os[0x5C] = 0x10
@@ -361,7 +365,9 @@ class Machine:
         class Tr:
             def read_port(s, regs_, port):
                 if port == 0x253B:
-                    return m.nr.get(m.sel, 0)
+                    return m.raster() if m.sel == 0x1F else m.nr.get(m.sel, 0)
+                if port & 0xFF == 0xFE:
+                    return m.keyport(port >> 8)
                 return 0xFF
 
             def write_port(s, regs_, port, value, *x):
@@ -380,6 +386,30 @@ class Machine:
                         m.p1ffd = value
         sim.set_tracer(Tr())
         return sim
+
+    KEYS = {'6': (4, 4), '7': (4, 3), 'Q': (2, 0), 'A': (1, 0), 'ENTER': (6, 0), 'SPACE': (7, 0)}
+
+    def raster(self):
+        """NextReg 0x1F: each read a line later (312 a frame); at line 192 a frame has passed."""
+        self.line = (self.line + 1) % 312
+        if self.line == 192:
+            self.frame += 1
+            self.shown.append(self.line23())
+        return self.line & 255
+
+    def keyport(self, rows):
+        k = self.keys[min(self.frame, len(self.keys) - 1)] if self.keys else ''
+        v = 0xFF
+        for name in filter(None, k.split('+')):
+            r, b = self.KEYS[name]
+            if not rows >> r & 1:
+                v &= ~(1 << b)
+        return v
+
+    def line23(self):
+        """Screen line 23 read back as the ROM's characters ('?' for anything else)."""
+        font = {bytes(self.peek(0x3D00 + 8 * c + j) for j in range(8)): chr(0x20 + c) for c in range(96)}
+        return ''.join(font.get(bytes(self.peek(0x50E0 + col + 256 * j) for j in range(8)), '?') for col in range(32))
 
     def _run_setup(self):
         save = list(self.mmu)
@@ -495,6 +525,32 @@ class Machine:
                 st = bytes(7) + len(self.files[f[0]]).to_bytes(4, 'little')
                 for k, x in enumerate(st):
                     mem[ix + k] = x
+        elif fn == 0xA3:
+            name, p = '', ix
+            while mem[p] and len(name) < 64:
+                name, p = name + chr(mem[p]), p + 1
+            self.calls.append(('opendir', name, R[2]))
+            if a != ord('*') or name != '.' or R[2] != 0 or not 0x4000 <= ix < 0xBFE0:
+                bad('opendir', a, name, R[2])
+                err = True
+            else:
+                h = 3 + len(self.open)
+                self.open[h], a = ['.', 0, 'd', self.dir_extra + [(0x20, n) for n in self.files]], h
+        elif fn == 0xA4:
+            f = self.open.get(a)
+            self.calls.append(('readdir',))
+            if f is None or f[2] != 'd' or not (0x4000 <= ix and ix + 32 <= 0xBFE0):
+                bad('readdir', a, hex(ix))
+                err = True
+            elif f[1] < len(f[3]):
+                attr, n = f[3][f[1]]
+                st = bytes([attr]) + n.encode() + bytes(5) + len(self.files.get(n, b'')).to_bytes(4, 'little')
+                for k, x in enumerate(st):
+                    mem[ix + k] = x
+                f[1] += 1
+                a = 1
+            else:
+                a = 0
         elif fn == 0x9B:
             self.calls.append(('close',))
             err = self.open.pop(a, None) is None
@@ -777,9 +833,11 @@ def selfcheck(neg=True, quiet=False):
         # data block follows from it; when it has no (more) headers, the program's file from its newest
         newest_own = header(' ' * 10, 5)
 
-        def load_by_name(wanted, rom=True, files=None):
+        def load_by_name(wanted, rom=True, files=None, keys=None):
             m6 = Machine(nex)
             m6.files = dict(files or m5.files)
+            if keys is not None:
+                m6.keys = keys + ['']
             hd = header(wanted, 0) if wanted is not None else bytes([3, 0xFF]) + bytes(15)
             for a, v in enumerate(hd):
                 m6.poke(0xC000 + a, v)
@@ -808,6 +866,63 @@ def selfcheck(neg=True, quiet=False):
             ck(sorted(m6.files) == sorted(m5.files) and m6.files == m5.files, 'a load changed the card', what)
         m6, how, got = load_by_name('nothere', files={'NOTHERE.TAP': b''})
         ck(how == 'tape', 'load by name: no file at all goes on to the tape', how)
+        # LOAD "": line 23 shows the program's file, then the other .TAP files (the folder's own order: SDTEST,
+        # MY_GAME_, LONGNAME, INSIDE; no folder, no text file); 6 / 7 step round, ENTER loads, SPACE: the program's
+        line0 = None
+        for keys, want, shows, what in (
+                (['', 'ENTER'], newest_own, ['SDTEST.TAP'], 'ENTER at once'),
+                (['', '6', '', 'ENTER'], header('my game!', 6), ['SDTEST.TAP', 'MY_GAME_.TAP'], '6 once'),
+                (['', '7', '', '7', '', 'ENTER'], header('LONGNAME12', 2),
+                 ['SDTEST.TAP', 'INSIDE.TAP', 'LONGNAME.TAP'], '7 twice (round from the first)'),
+                (['', 'A', '', 'A', 'Q', '', 'ENTER'], header('my game!', 6), None, 'A, A, Q'),
+                (['', '6', '', '6', '', '6', '', '6', '', 'ENTER'], newest_own, None, '6 four times (round)'),
+                (['ENTER', 'ENTER', '', '6', '', 'ENTER'], header('my game!', 6), None, 'ENTER held at the start'),
+                (['', '6', '', 'SPACE'], newest_own, None, 'SPACE'),
+                (['', '7', '', 'ENTER'], newest_own, None, 'INSIDE.TAP (no 17-byte header): the program\'s')):
+            m6 = Machine(nex)
+            m6.files = dict(m5.files)
+            m6.keys = keys + ['']
+            for a in range(8):
+                for c in range(32):
+                    m6.poke(0x50E0 + 256 * a + c, (a * 37 + c * 11) & 255)
+            for c in range(32):
+                m6.poke(0x5AE0 + c, (c * 5 + 1) & 255)
+            line_before = bytes(m6.peek(0x50E0 + 256 * a + c) for a in range(8) for c in range(32)) + \
+                bytes(m6.peek(0x5AE0 + c) for c in range(32))
+            hd = bytes([3, 0xFF]) + bytes(15)
+            for a, v in enumerate(hd):
+                m6.poke(0xC000 + a, v)
+            how, R, bad = m6.call(0x0556, dict(A=0x00, F=F_CARRY, IX=0xC011, DE=17), caller=0x0771, limit=20000000)
+            for b in bad:
+                probs.append(('LOAD "" line', what) + tuple(b))
+            got = bytes(m6.peek(0xC011 + a) for a in range(17))
+            ck(how == 'ret' and got == want, 'LOAD "" line: %s' % what, how, got[:11])
+            names = []
+            for s in m6.shown:
+                if not s.startswith(' LOAD '):             # line 23 put back, keys being let go
+                    continue
+                n = s[6:18].strip()
+                if not names or names[-1] != n:
+                    names.append(n)
+            if shows is not None:
+                ck(names == shows, 'LOAD "" line: %s shows' % what, names)
+            if line0 is None and m6.shown:
+                line0 = m6.shown[0]
+            line_after = bytes(m6.peek(0x50E0 + 256 * a + c) for a in range(8) for c in range(32)) + \
+                bytes(m6.peek(0x5AE0 + c) for c in range(32))
+            ck(line_after == line_before, 'LOAD "" line: line 23 not put back', what)
+            ck(m6.files == m5.files, 'LOAD "" line changed the card', what)
+        ck(line0 == ' LOAD SDTEST.TAP'.ljust(20) + '^7 v6 ENTER ', 'LOAD "" line: its text', line0)
+        m6, how, got = load_by_name('my game!', keys=['', '6', '', 'ENTER'])
+        ck(m6.frame == 0, 'LOAD "name" showed the line', m6.frame)
+        for files, what in (({'SDTEST.TAP': m5.files['SDTEST.TAP']}, 'only the program\'s file'),
+                            ({}, 'no files')):
+            m6, how, got = load_by_name(None, files=files or {'X': b''}, keys=['', 'SPACE'])
+            ck(m6.frame == 0, 'LOAD "" with %s showed the line' % what, m6.frame)
+        m6, how, got = load_by_name(None, files={'OTHER.TAP': tap_block(0, header('other', 3)) +
+                                                 tap_block(0xFF, b'abc')}, keys=['', 'ENTER'])
+        ck(how == 'ret' and got == header('other', 3) and m6.shown and 'OTHER.TAP' in m6.shown[0],
+           'LOAD "": no program\'s file, the other one first', how, got[:11])
         probs.extend(('print',) + p for p in print_check(nex))
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))

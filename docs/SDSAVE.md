@@ -29,7 +29,21 @@ python -m nexclash.sdsave check                      the module test
   - The data block after that header comes from the same file.
   - When the named file is missing, or its header is not the one wanted (another type, say), the search goes on
     in the program's file from its newest block, as before.
-  - `LOAD ""`, the program's own name, and a program's own loader (any other caller) read the program's file only.
+  - The program's own name, and a program's own loader (any other caller), read the program's file only.
+- **LOAD "" picks the file on one line.** When the ROM's LOAD asks for any name (a name byte of 0xFF, as `LOAD ""`
+  or a program's "press ENTER for the first file") and the folder holds other `.TAP` files, screen line 23 shows
+  ` LOAD SDTEST.TAP     ↑7 v6 ENTER` in the ROM's characters, bright white on blue. No list is drawn.
+  - The first file shown is the program's own; the others follow in the folder's order (8.3 names, no folders,
+    up to 37). 7, Q or cursor up and 6, A or cursor down step through them, round from the ends.
+  - ENTER loads the one shown, as `LOAD "NAME"` would (its header, then its data, then the program's file if it
+    has no header that fits). SPACE loads from the program's file.
+  - Keys are read from port 0xFE once a frame (NextReg 0x1F, raster line 192); a key down when the line appears
+    (the ENTER that started the load) counts only once let go. The line goes back as it was, and the module waits
+    until every key is let go, so SPACE is not read as BREAK by SA/LD-RET and ENTER does not reach the program.
+  - No other `.TAP` file in the folder: no line, as before.
+  - Directory calls: F_OPENDIR (0xA3) on "." with B = 0, F_READDIR (0xA4) into BOUNCE, F_CLOSE, as NXC's
+    firmware reads folders. CSpect lists the folder (the line works there) but refuses F_CLOSE on the folder's
+    handle and then every F_OPEN, so the load itself is checked on hardware.
 - **LOAD** through the ROM (LD-BYTES, entered at 0x0556 or 0x0562) reads blocks from that file, newest first:
   - A header search gets the newest header of the length asked for. Each repeated search gets the next older one,
     and the program's own name test decides, as with a real tape.

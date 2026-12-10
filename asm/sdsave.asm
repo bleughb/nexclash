@@ -83,7 +83,21 @@ V_PREV  EQU 0xF240              ; the last byte put in TBUF
 V_Y     EQU 0xF241              ; COPY: the screen line
 V_LINES EQU 0xF242              ; 2 bytes: the PBM's height after this COPY
 V_LFILE EQU 0xF244              ; 1: loads read V_NAME's file (the ROM's LOAD "name" found NAME.TAP), 0: the program's
-TBUF    EQU 0xF600              ; 256: text on its way to NAME.TXT (INDEX ends here)
+V_DH    EQU 0xF245              ; LOAD "": the folder's handle
+V_PN    EQU 0xF246              ; entries in PLIST (slot 0: the program's file)
+V_PK    EQU 0xF247              ; the entry shown
+V_P0    EQU 0xF248              ; the first entry shown (1: the program's file is not on the card)
+V_OWN   EQU 0xF249              ; 1: the program's file is on the card
+V_PKEY  EQU 0xF24A              ; the key down at the last look
+V_PATR  EQU 0xF250              ; 32: line 23's attributes, kept
+V_LINE  EQU 0xF270              ; 32: the line's text
+PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
+PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
+NPICK   EQU 38
+PROW    EQU 0x50E0              ; screen line 23
+PATTR   EQU 0x5AE0
+PCOLOUR EQU 0x4F                ; bright white on blue
+TBUF    EQU 0xF600             ; 256: text on its way to NAME.TXT (INDEX ends here)
 MSTACK  EQU 0xF400              ; down to 0xF300
 INDEX   EQU 0xF400              ; 64 x 8: offset (4), block length (2), flag, 0 - the newest 64 blocks
 NINDEX  EQU 64
@@ -1348,14 +1362,22 @@ lfile:                          ; which file this load reads: FNAME = NAME.TAP w
         cp 0x07
         ret nz
         ld hl,(V_IX)            ; the wanted header is 17 bytes below the one being loaded
+        ld de,-16
+        add hl,de
+        call peek
+        inc a
+        jr nz,.name
+        call pick               ; LOAD "" (a name of 0xFF): the files on one line
+        jr .got
+.name:  ld hl,(V_IX)
         push hl
         ld de,-17
         add hl,de
         ld (V_IX),hl
-        call get_name           ; Z: no usable name (LOAD "", 0xFF), or the program's own
+        call get_name           ; Z: no usable name, or the program's own
         pop hl
         ld (V_IX),hl
-        ret z
+.got:   ret z
         ld a,1
         ld (V_LFILE),a
 .keep:  ld a,(V_LFILE)
@@ -1378,7 +1400,299 @@ peek:                           ; HL = a game address -> A = its byte (HL kept)
         pop hl
         ret
 
-present:                       ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
+; ---------------------------------------------------------------- LOAD "": the files, one at a time on line 23
+pick:                           ; the program's file first, then the other .TAP files in the folder; 7 / Q / cursor up
+        call plist              ; and 6 / A / cursor down step (round), ENTER loads the one shown, SPACE the program's
+        ld a,(V_PN)             ; -> Z: the program's file; NZ: V_NAME = the one picked. No other file: no line
+        dec a
+        ret z
+        ld a,(V_OWN)
+        xor 1
+        ld (V_P0),a
+        ld (V_PK),a
+        call lsave
+        call keys               ; a key still down (the ENTER that started the LOAD) does nothing until let go
+        ld (V_PKEY),a
+.show:  call pdraw
+.wait:  call frame
+        call keys
+        ld hl,V_PKEY
+        cp (hl)
+        jr z,.wait
+        ld (hl),a
+        dec a
+        jr z,.up
+        dec a
+        jr z,.down
+        dec a
+        jr z,.go
+        dec a
+        jr nz,.wait
+        ld (V_PK),a             ; SPACE: the program's file (entry 0)
+.go:    call lrest
+.let:   call frame              ; every key let go first: a SPACE still down would be BREAK in SA/LD-RET, an ENTER
+        call keys               ; would reach the program
+        or a
+        jr nz,.let
+        ld a,(V_PK)
+        or a
+        ret z
+        call slot_a
+        ld de,V_NAME
+        ld bc,13
+        ldir
+        ld a,1
+        or a
+        ret
+.up:    ld a,(V_P0)
+        ld hl,V_PK
+        cp (hl)
+        jr nz,.u
+        ld a,(V_PN)
+        ld (hl),a
+.u:     dec (hl)
+        jr .show
+.down:  ld hl,V_PK
+        inc (hl)
+        ld a,(V_PN)
+        cp (hl)
+        jr nz,.show
+        ld a,(V_P0)
+        ld (hl),a
+        jr .show
+
+plist:                          ; PLIST = the program's file (slot 0), then up to NPICK - 1 other 8.3 .TAP files; V_PN
+        ld a,1
+        ld (V_PN),a
+        xor a
+        ld (V_OWN),a
+        ld hl,cfg_name
+        ld de,PLIST
+        ld bc,13
+        ldir
+        ld hl,BOUNCE
+        ld (hl),'.'
+        inc hl
+        ld (hl),0
+        ld ix,BOUNCE
+        ld a,'*'
+        ld bc,0                 ; 8.3 names
+        ld e,0xA3               ; F_OPENDIR
+        call esx
+        ret c
+        ld (V_DH),a
+.next:  ld a,(V_DH)
+        ld ix,BOUNCE
+        ld e,0xA4               ; F_READDIR: attributes, the name and a 0, time and date, length
+        call esx
+        jr c,.shut
+        or a
+        jr z,.shut
+        ld a,(BOUNCE)
+        and 0x18                ; a folder, or the volume's label
+        jr nz,.next
+        call slot
+        ex de,hl
+        ld hl,BOUNCE + 1
+        ld b,13
+.c:     ld a,(hl)
+        cp 'a'
+        jr c,.u
+        cp 'z' + 1
+        jr nc,.u
+        sub 0x20
+.u:     ld (de),a
+        or a
+        jr z,.end
+        inc hl
+        inc de
+        djnz .c
+        jr .next                ; not 8.3
+.end:   ld a,b
+        cp 9
+        jr nc,.next             ; under 5 characters: no "X.TAP"
+        ex de,hl
+        ld de,tap_dot + 3
+        ld b,4
+.x:     dec hl
+        ld a,(de)
+        cp (hl)
+        jr nz,.next
+        dec de
+        djnz .x
+        call slot
+        ld de,cfg_name
+.s:     ld a,(de)
+        cp (hl)
+        jr nz,.other
+        inc hl
+        inc de
+        or a
+        jr nz,.s
+        ld a,1
+        ld (V_OWN),a
+        jr .next
+.other: ld a,(V_PN)
+        cp NPICK
+        jr nc,.next             ; full: the rest are not shown
+        inc a
+        ld (V_PN),a
+        jr .next
+.shut:  ld a,(V_DH)
+        ld e,0x9B               ; F_CLOSE
+        jp esx
+tap_dot: db ".TAP"
+
+slot:   ld a,(V_PN)             ; HL = PLIST entry V_PN (slot_a: entry A)
+slot_a: ld hl,PLIST
+        ld de,13
+        or a
+        ret z
+.m:     add hl,de
+        dec a
+        jr nz,.m
+        ret
+
+keys:                           ; -> A = 0 none, 1 up (7, Q), 2 down (6, A), 3 ENTER, 4 SPACE
+        ld a,0xEF
+        in a,(0xFE)
+        bit 3,a
+        jr z,.up
+        bit 4,a
+        jr z,.dn
+        ld a,0xFB
+        in a,(0xFE)
+        rra
+        jr nc,.up
+        ld a,0xFD
+        in a,(0xFE)
+        rra
+        jr nc,.dn
+        ld a,0xBF
+        in a,(0xFE)
+        rra
+        ld a,3
+        ret nc
+        ld a,0x7F
+        in a,(0xFE)
+        rra
+        ld a,4
+        ret nc
+        xor a
+        ret
+.up:    ld a,1
+        ret
+.dn:    ld a,2
+        ret
+
+frame:                          ; to the next frame's raster line 192 (NextReg 0x1F: the line, low 8 bits)
+        ld bc,0x243B
+        ld a,0x1F
+        out (c),a
+        inc b
+.a:     in a,(c)
+        cp 192
+        jr z,.a
+.b:     in a,(c)
+        cp 192
+        jr nz,.b
+        ret
+
+lsave:                          ; line 23 (pixels, attributes) kept
+        ld hl,PROW
+        ld de,PSAVE
+        ld b,8
+.l:     push bc
+        push hl
+        ld bc,32
+        ldir
+        pop hl
+        inc h
+        pop bc
+        djnz .l
+        ld hl,PATTR
+        ld de,V_PATR
+        ld bc,32
+        ldir
+        ret
+
+lrest:                          ; line 23 put back
+        ld hl,PSAVE
+        ld de,PROW
+        ld b,8
+.l:     push bc
+        push de
+        ld bc,32
+        ldir
+        pop de
+        inc d
+        pop bc
+        djnz .l
+        ld hl,V_PATR
+        ld de,PATTR
+        ld bc,32
+        ldir
+        ret
+
+pdraw:                          ; line 23: " LOAD NAME.TAP" and the keys, in the ROM's characters
+        ld hl,V_LINE
+        ld de,V_LINE + 1
+        ld (hl),' '
+        ld bc,31
+        ldir
+        ld hl,ptxt_l
+        ld de,V_LINE + 1
+        ld bc,4
+        ldir
+        ld a,(V_PK)
+        call slot_a
+        ld de,V_LINE + 6
+.n:     ld a,(hl)
+        or a
+        jr z,.k
+        ld (de),a
+        inc hl
+        inc de
+        jr .n
+.k:     ld hl,ptxt_k
+        ld de,V_LINE + 20
+        ld bc,11
+        ldir
+        ld hl,V_LINE
+        ld de,PROW
+        ld b,32
+.c:     push bc
+        push hl
+        ld l,(hl)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,0x3C00            ; the ROM's characters: 0x3D00 for the space
+        add hl,bc
+        push de
+        ld b,8
+.p:     ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        djnz .p
+        pop de
+        inc e
+        pop hl
+        inc hl
+        pop bc
+        djnz .c
+        ld hl,PATTR
+        ld de,PATTR + 1
+        ld (hl),PCOLOUR
+        ld bc,31
+        ldir
+        ret
+ptxt_l: db "LOAD"
+ptxt_k: db 0x5E, "7 v6 ENTER"     ; 0x5E: the up arrow
+
+present:                      ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
         ld de,V_SEEK            ; its offset + 3 (length, flag)
         ld bc,4
         ldir
