@@ -1435,7 +1435,7 @@ def auto(a, z80, name, out, say):
         if sel['fix on, trainer off'] != hashlib.md5(default.read_bytes()).hexdigest():
             errors.append('nxc base')
         f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
-        off, orig = nxc.original_with_pokes(f, raw, [1]), nxc.original_with_pokes(f, raw, [])
+        off, orig = (_fix_off_z80(nxc.original_with_pokes(f, raw, c)) for c in ([1], []))
     say('NXC       : %d selections rebuilt (clash fix on x trainer off/on x Steady speed off/on x Enhanced colours '
         'off/on x ST music off/on; clash fix off x trainer off/on), %d trainer POKEs, %d bytes carried' % (len(sel),
                                                                                          len(patch.trainer_pokes()),

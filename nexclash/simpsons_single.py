@@ -563,6 +563,16 @@ NXC_CHANGE = ('1.3: with the painted graphics off the game still plays every lev
               'same level reader the painted builds use, in memory the game never touches')
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     """GAME.nxc 1.3 from the player's tape: the start is tape_start (the reader in bank 0; TAP1, applied with the fix on
     and off), the 30 payloads in banks 25-45 as before, the published patch's own builds (its base and Enhanced, rebuilt
@@ -613,7 +623,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     checks.append('rebuilds the base and Enhanced exactly')
     if nxc.chosen_pokes(f, [1]) != nxc.chosen_pokes(pub, [1]):
         raise ValueError('the trainer POKEs differ')
-    off = nxc.original_with_pokes(f, game, [])                    # the painted graphics off: TAP1 alone
+    off = _fix_off_z80(nxc.original_with_pokes(f, game, []))                    # the painted graphics off: TAP1 alone
     have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
     if off != ts.read_bytes():
         raise ValueError('the .nxc with the fix off is not the tape start')
