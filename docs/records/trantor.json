@@ -244,9 +244,11 @@
    "pillow": "13.0.0",
    "recipe": "954d940f12bc28e7",
    "proof": "5e7f6930ab26201e",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "4611a9da4219745b"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "trantor"
  },
  "shared_data": [
   "asm/lib/hlib_speed.asm",

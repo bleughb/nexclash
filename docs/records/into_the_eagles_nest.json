@@ -227,9 +227,11 @@
    "pillow": "13.0.0",
    "recipe": "445e74d7e1e6e9b3",
    "proof": "4fc03405390a2d76",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "4b0aea4b19bcd54a"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "into_the_eagles_nest"
  },
  "verified": {
   "deps": {

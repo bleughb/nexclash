@@ -380,9 +380,11 @@
    "pillow": "13.0.0",
    "recipe": "541f78e71a8b71bb",
    "proof": "b3f8c4f8060a6869",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "c1eb6e9a1672fe4a"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "matchday"
  },
  "verified": {
   "deps": {

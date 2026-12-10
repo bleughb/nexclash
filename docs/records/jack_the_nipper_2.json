@@ -212,9 +212,11 @@
    "pillow": "13.0.0",
    "recipe": "cb361d2a94e480a3",
    "proof": "1f190a18ebfce5c6",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "004585ea58455720"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "jack_the_nipper_2"
  },
  "verified": {
   "deps": {

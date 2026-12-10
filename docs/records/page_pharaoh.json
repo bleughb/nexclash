@@ -190,9 +190,11 @@
    "pillow": "13.0.0",
    "recipe": "8bf4a44d95943849",
    "proof": "609b3c50f0c41fc4",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "601bd57125655a73"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "page_pharaoh"
  },
  "verified": {
   "deps": {

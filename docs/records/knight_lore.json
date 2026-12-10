@@ -135,8 +135,10 @@
    "pillow": "13.0.0",
    "recipe": "f14486f5cb415c2e",
    "proof": "b1fe3e8eeaa4c2bf",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "b4c2dc5584fab168"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "knight_lore"
  }
 }

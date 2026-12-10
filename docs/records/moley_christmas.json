@@ -240,9 +240,11 @@
    "pillow": "13.0.0",
    "recipe": "c1a333d8878cd865",
    "proof": "38a22be6b971c7eb",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "d34f4b61f9741308"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "moley_christmas"
  },
  "verified": {
   "deps": {

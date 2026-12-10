@@ -522,8 +522,10 @@
    "pillow": "13.0.0",
    "recipe": "911d0a80f31a613f",
    "proof": "c7502ff5a2646ed7",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "f5f913a14ed325d8"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "nodes_of_yesod"
  }
 }

@@ -201,9 +201,11 @@
    "pillow": "13.0.0",
    "recipe": "096894714c14d8a7",
    "proof": "0b954ae390130cb1",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "7c2a0e79df42ef26"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "jetpac"
  },
  "verified": {
   "deps": {

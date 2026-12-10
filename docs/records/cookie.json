@@ -209,9 +209,11 @@
    "skoolkit": "10.2",
    "recipe": "cffa7b0fc2106498",
    "proof": "989c6e797a18698c",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "d7984fa07ffd2f14"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "cookie"
  },
  "verified": {
   "deps": {

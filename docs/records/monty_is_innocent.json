@@ -167,9 +167,11 @@
    "pillow": "13.0.0",
    "recipe": "1f09b20096bef064",
    "proof": "4a0c0d5245148d71",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "525a44c8a98e6a09"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "monty_is_innocent"
  },
  "verified": {
   "deps": {

@@ -229,8 +229,10 @@
    "pillow": "13.0.0",
    "recipe": "8995696e8be2dd1c",
    "proof": "83acb950e5ae6f22",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "1e12307810edacf7"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "metabolis"
  }
 }

@@ -9,6 +9,8 @@ A verification is evidence about exact inputs. Each record keeps two stamps of t
 A verified stamp follows the game's OUTPUT BYTES, not its source files (owner, 2026-12-03). plan():
   1 any dependency changed since `checked`, own or shared -> REBUILD. The same MD5s = the same build: `checked` is
     refreshed, `verified` stays as it is (its date and hashes are the history of when it was earned).
+    engines.py / detectors.py (REBUILD_ONLY) count only when what THIS game reads in them changed: the table rows
+    up to the one that accepts its snapshot, and the definitions those and its modules use (dispatch_digest()).
   2 RE-VERIFY only when (verify_due(); each rule is one `if` there):
     a the rebuilt outputs differ from the verified MD5s (the run finds it and FAILS the game: selftest run_one);
     b the recordings / inputs or the verify recipe changed (VERIFY_FIELDS), or another system ROM is supplied;
@@ -363,7 +365,7 @@ def hashes(paths, root=ROOT):
 # now (NEXCLASH_NEXT_ROM): a plan without one cannot judge a stamp made with one; a stamp made without one
 # ('sinclair') is due when one is supplied.
 # 'proof' (2026-12-03) = proof_digest(rec), the part of the recipe a verification is evidence about (VERIFY_FIELDS).
-PSEUDO = ('recipe', 'rom', 'proof')
+PSEUDO = ('recipe', 'rom', 'proof', 'dispatch')
 # Installed packages a stamp names by version, shared like any shared file (rebuild; the canaries replay).
 # 'pillow' (2026-11-12) is absent from the stamps before it: taken as it is until the next stamp, like PSEUDO.
 VERSIONS = ('skoolkit', 'pillow')
@@ -412,12 +414,208 @@ def _digest(rec, fields):
 
 
 def state(rec):
-    """What a stamp records now: the dependency hashes + the recipe digest + the ROM identity."""
+    """What a stamp records now: the dependency hashes + the recipe digest + the ROM identity, and for a record whose
+    last check noted the engine dispatch accepted ('accepted'), the digest of what dispatch reads for it."""
     now = hashes(deps(rec))
     now['recipe'] = recipe_digest(rec)
     now['proof'] = proof_digest(rec)
     now['rom'] = rom_identity() or SINCLAIR
+    accepted = (rec.get('checked') or {}).get('accepted')
+    if accepted is not None:
+        now['dispatch'] = dispatch_digest(rec, accepted)
     return now
+
+
+# Rule 1, narrowed for the REBUILD_ONLY files (2026-12-10). A new engine adds a row to engines.py and a detector to
+# detectors.py; until now that made every game due for a rebuild (hours), though almost no game can be affected.
+# What CAN change a game's build through those two files is exactly:
+#   a  which row accepts its snapshot: engines.find walks the table in order and stops at the first row that
+#      accepts, so only the rows up to that one, their detectors and the loop itself decide it. A game no row
+#      accepts (the generic path) depends on every row;
+#   b  the definitions the game's own modules import from detectors.py (many engines share helpers kept there).
+# dispatch_digest() covers a and b by content: the loop, those rows, and the source of every definition they or the
+# game's modules reach in detectors.py. The stamp holds it beside the row that accepted (`accepted`, found by running
+# engines.find on the staged snapshot when the stamp is written: selftest). While the digest is unchanged, a
+# difference in the two files' hashes is no reason to rebuild (changed()). A stamp without it is judged by the file
+# hashes as before; anything the digest cannot read plainly (a table that is not a literal, a module handed around
+# whole, globals()) falls back to the whole file.
+_DISPATCH = {}
+
+
+def _detectors_parts():
+    """-> (definitions {name: (dumps of the top-level statements that bind it, names they mention)}, dump of every other top-level statement, whole)
+    of detectors.py; whole = its names cannot be followed statically, take the file as one piece."""
+    if 'det' not in _DISPATCH:
+        src = _DISPATCH.get('det_src') or open(os.path.join(PKG, 'detectors.py'), encoding='utf-8').read()
+        tree = ast.parse(src)
+        defs, other = {}, []
+        for n in tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                defs.setdefault(n.name, []).append(n)
+            elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                for y in ast.walk(n):
+                    if isinstance(y, ast.Name) and isinstance(y.ctx, ast.Store):
+                        defs.setdefault(y.id, []).append(n)
+            else:                                   # imports, docstring, conditional blocks: part of every digest
+                other.append(ast.dump(n))
+        defs = {k: ([ast.dump(n) for n in v], {y.id for n in v for y in ast.walk(n) if isinstance(y, ast.Name)})
+                for k, v in defs.items()}           # name -> (its statements, the names they mention)
+        whole = any(w in src for w in ('globals()', 'locals()', 'eval(', 'exec(', '__getattr__'))
+        _DISPATCH['det'] = (defs, other, hashlib.sha256(src.encode()).hexdigest() if whole else None)
+    return _DISPATCH['det']
+
+
+def _detectors_reach(names):
+    """The definitions of detectors.py that `names` reach through the names they load -> sorted [(name, dump)]"""
+    defs = _detectors_parts()[0]
+    seen, todo = set(), [n for n in names]
+    while todo:
+        n = todo.pop()
+        if n in seen or n not in defs:
+            continue
+        seen.add(n)
+        todo += defs[n][1]
+    return sorted((n, defs[n][0]) for n in seen)
+
+
+def _detectors_used(module):
+    """The names a nexclash module takes from detectors.py (anywhere in it) -> a set, or None = the module itself is
+    used in a way that cannot be listed (`import *`, the module object passed on)."""
+    key = ('use', module)
+    if key not in _DISPATCH:
+        tree = ast.parse(open(os.path.join(PKG, module + '.py'), encoding='utf-8').read())
+        names, aliases, opaque = set(), set(), False
+        for x in ast.walk(tree):
+            if isinstance(x, ast.ImportFrom):
+                whole = ('nexclash.' + x.module if x.module else 'nexclash') if x.level == 1 else x.module or ''
+                for a in x.names:
+                    if whole == 'nexclash.detectors':
+                        opaque = opaque or a.name == '*'
+                        names.add(a.name)
+                    elif whole == 'nexclash' and a.name == 'detectors':
+                        aliases.add(a.asname or a.name)
+            elif isinstance(x, ast.Import):
+                for a in x.names:
+                    if a.name == 'nexclash.detectors':
+                        opaque = opaque or not a.asname
+                        aliases.add(a.asname)
+        if aliases:
+            attr = {id(x.value) for x in ast.walk(tree) if isinstance(x, ast.Attribute)}
+            for x in ast.walk(tree):
+                if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in aliases:
+                    names.add(x.attr)
+                elif isinstance(x, ast.Name) and x.id in aliases and id(x) not in attr and isinstance(x.ctx, ast.Load):
+                    opaque = True
+        _DISPATCH[key] = None if opaque else names
+    return _DISPATCH[key]
+
+
+def _engine_table():
+    """engines.py -> (dump of the module without the table's rows, [(module, detector, dump of the row)]) or None
+    when ENGINES is not a literal list of (module, detector, condition) rows."""
+    if 'eng' not in _DISPATCH:
+        tree = ast.parse(_DISPATCH.get('eng_src') or open(os.path.join(PKG, 'engines.py'), encoding='utf-8').read())
+        got = None
+        tables = [n for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
+                  and isinstance(n.targets[0], ast.Name) and n.targets[0].id == 'ENGINES']
+        if len(tables) == 1 and isinstance(tables[0].value, ast.List):
+            rows = []
+            for e in tables[0].value.elts:
+                if not (isinstance(e, ast.Tuple) and len(e.elts) == 3 and all(
+                        isinstance(c, ast.Constant) and isinstance(c.value, str) for c in e.elts[:2])):
+                    rows = None
+                    break
+                rows.append((e.elts[0].value, e.elts[1].value, ast.dump(e)))
+            if rows is not None:
+                tables[0].value = ast.List(elts=[], ctx=ast.Load())
+                got = (ast.dump(tree), rows)
+        _DISPATCH['eng'] = got
+    return _DISPATCH['eng']
+
+
+def _dep_modules(rec):
+    return sorted(f[len('nexclash/'):-3] for f in deps(rec)
+                  if f.startswith('nexclash/') and f.endswith('.py') and f.count('/') == 1)
+
+
+def dispatch_digest(rec, accepted, mods=None):
+    """Digest of everything in engines.py and detectors.py that can change this game's build (the rule above).
+    accepted: the table module engines.find returned for its snapshot, '' = none (generic path: every row counts)."""
+    table = _engine_table()
+    defs, other, whole = _detectors_parts()
+    mods = mods or _dep_modules(rec)
+    used = [_detectors_used(m) for m in mods if m not in ('detectors', 'engines')]
+    if table is None or whole or None in used:
+        return _sha16(hashes(['nexclash/engines.py', 'nexclash/detectors.py']))
+    code, rows = table
+    at = [i for i, r in enumerate(rows) if r[0] == accepted]
+    rows = rows[:at[0] + 1] if accepted and at else rows
+    reach = _detectors_reach({r[1] for r in rows} | set().union(*used))
+    return _sha16([code, [r[2] for r in rows], other, reach])
+
+
+def dispatch_selfcheck():
+    """Planted changes to engines.py and detectors.py (in memory): which records' dispatch digest moves."""
+    eng = open(os.path.join(PKG, 'engines.py'), encoding='utf-8').read()
+    det = open(os.path.join(PKG, 'detectors.py'), encoding='utf-8').read()
+    recs = [r for r in all_records() if (r.get('checked') or {}).get('accepted') is not None]
+    table = _engine_table()
+    if not recs or table is None:
+        return ['dispatch digest: no stamp carries it, or the ENGINES table is not a plain list']
+    order = [r[0] for r in table[1]]
+    first, last = order[0], order[-1]
+    det_of = dict((r[0], r[1]) for r in table[1])
+
+    def digests(e=None, d=None):
+        keep = dict(_DISPATCH)
+        for k in ('eng', 'det'):                    # the modules' own imports (the 'use' entries) stay cached
+            _DISPATCH.pop(k, None)
+        _DISPATCH.update(eng_src=e or eng, det_src=d or det)
+        try:
+            return {r['name']: dispatch_digest(r, r['checked']['accepted'], mods[r['name']]) for r in recs}
+        finally:
+            for k in ('eng', 'det', 'eng_src', 'det_src'):
+                _DISPATCH.pop(k, None)
+            _DISPATCH.update({k: keep[k] for k in ('eng', 'det') if k in keep})
+
+    def edit(src, a, b):
+        if src.count(a) != 1:
+            raise ValueError('dispatch selfcheck: %r is not once in the source' % a)
+        return src.replace(a, b)
+    mods = {r['name']: _dep_modules(r) for r in recs}
+    base = digests()
+    acc = {r['name']: r['checked']['accepted'] for r in recs}
+    generic = {n for n, a in acc.items() if not a or a not in order}
+    row = "    ('planted', 'is_planted', None),\n"
+    new_det = det + '\n\ndef is_planted(snap):\n    return False\n'
+    head = 'ENGINES = [\n'
+    last_row = [ln for ln in eng.splitlines(True) if ln.lstrip().startswith("('%s'," % last)]
+    bad = []
+
+    def want(what, got, names):
+        moved = {n for n in base if got[n] != base[n]}
+        if moved != set(names):
+            bad.append('dispatch digest, %s: moved for %s, want %s' % (
+                what, sorted(moved ^ set(names))[:6] if len(moved ^ set(names)) < len(base) else 'all/none', len(set(names))))
+    if len(last_row) != 1:
+        return ['dispatch selfcheck: the last table row is not on one line']
+    want('comments and blank lines', digests(eng + '\n# c\n', det + '\n# c\n'), set())
+    want('an engine appended', digests(edit(eng, last_row[0], last_row[0] + row), new_det), generic)
+    want('an engine put first', digests(edit(eng, head, head + row), new_det), set(base))
+    want('the find loop', digests(edit(eng, 'def find(snapshot, args=None):', 'def find(snapshot, args=None, _x=0):')), set(base))
+    want('the first detector', digests(None, edit(det, 'def %s(snap' % det_of[first], 'def %s(snap, _x=0' % det_of[first])), set(base))
+    want('the last detector', digests(None, edit(det, 'def %s(snap' % det_of[last], 'def %s(snap, _x=0' % det_of[last])),
+         generic | {n for n, a in acc.items() if a == last})
+    want('an import in detectors.py', digests(None, edit(det, 'import json\n', 'import json\nimport glob\n')), set(base))
+    stamp_, now = {'nexclash/engines.py': 'a', 'dispatch': 'd'}, {'nexclash/engines.py': 'b', 'dispatch': 'd'}
+    if changed(stamp_, now) or not changed(stamp_, dict(now, dispatch='e')) or not changed({'nexclash/engines.py': 'a'}, now) \
+            or not changed(dict(stamp_, x='1'), dict(now, x='2')) or changed({'dispatch': 'd'}, {}):
+        bad.append('dispatch digest: changed() does not apply it as documented')
+    return bad
+
+
+def _sha16(v):
+    return hashlib.sha256(json.dumps(v, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:16]
 
 
 def changed(stamp, now, build=False):
@@ -427,7 +625,11 @@ def changed(stamp, now, build=False):
     stamp = stamp or {}
     keys = set(stamp) | set(now)
 
+    same_dispatch = 'dispatch' in stamp and stamp['dispatch'] == now.get('dispatch')
+
     def skip(k):
+        if k == 'dispatch' or (k in REBUILD_ONLY and same_dispatch):    # the registry files changed, nothing this
+            return True                                                 # game reads in them did (dispatch_digest)
         return k in MIGRATING and (k not in stamp or (k == 'rom' and (build or now.get(k) in (None, SINCLAIR))))
     return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k))
 
@@ -874,6 +1076,10 @@ def grade_selfcheck():
 
 
 def selfcheck():
+    return _selfcheck() + dispatch_selfcheck()
+
+
+def _selfcheck():
     """plan() on synthetic stamps (no reference files needed), the module docstring's rule case by case: an unchanged
     tree skips everything; a changed file, own or shared, rebuilds its dependants and replays nothing but the
     canaries (shared files only); a replay left due survives a rebuild stamp; a declared verifier fault, a changed

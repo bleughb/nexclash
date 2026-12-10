@@ -160,9 +160,11 @@
    "pillow": "13.0.0",
    "recipe": "560c1af43a7126d5",
    "proof": "5e0345e29f41c417",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "cac8428aa739d2d0"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "monty_on_the_run"
  },
  "verified": {
   "deps": {
