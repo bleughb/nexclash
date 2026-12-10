@@ -1,13 +1,13 @@
 ; Cobra Enhanced colours: the game-side trampolines in bank 2 (0xAE36) and the clipped-plane fit check in
 ; the hook page (0x5F40). Built by nexclash/cobra_enhanced.py.
     device zxspectrumnext
+    INCLUDE "lib/hlib_iff.asm"       ; macros only
     org $ae36
     ; DrawPic and the life-loss sequence may have interrupts enabled. The IM2
     ; vector and handler must see the game pages for the whole interrupt.
 hud_safe:
     push af
-    ld a,i
-    di
+    HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
     push af
     nextreg $56,42
     call $c009
