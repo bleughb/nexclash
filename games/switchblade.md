@@ -56,7 +56,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - patch.pixel-ownership: helped: owner plane beside the work area, two-fill truth runs of the game's own column routines
 - patch.xor-overlay-keep-ula: helped: every game store kept, sprites laid over the figure ink only
 - detect.gameplay-screen-readers: helped: no game code reads the work area or the screen back for logic (probe above)
-- patch.pace-limiter: not used: no real-machine pace numbers to set a limit from (owed)
+- patch.pace-limiter: no help: not built, no real-machine pace numbers to set a limit from (owed)
 
 ## Lesson use
 - [none: read the survey list only]
@@ -66,6 +66,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 8 tool calls.
 - 2026-12-10 stage 2 (WIP: architecture read, figure-redirect probed, no engine): about 1.5 h, about 60 tool calls, 2 retries (toolkit-gap, verifier-mistake).
 - 2026-12-10 stage 2 (build design: blit mapping, ownership, overlay method (includes the Sonnet agent's last 12 uncounted analysis calls)): about 2 h, about 62 tool calls, 1 retry (verifier-mistake).
+- 2026-12-11 stage 2 (build: hooks, engine module, verify passes on the recording (Opus build agent)): about 6 h, about 175 tool calls, 3 retries (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
 
 ## Stage 2 findings (2026-12-10; basis in brackets: observed = trace of the recording, read = disassembly)
 Architecture, corrected from the stage-1 reading (0x8C68 is a blit, not a figure plotter):

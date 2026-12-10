@@ -13,7 +13,7 @@ import collections
 import copy
 import os
 
-from . import enginekit, hooklib, hwaddr, sitetable
+from . import enginekit, hooklib, hwaddr, runchecks, sitetable
 from .detectors import is_switchblade      # noqa: F401  (the registry's detector)
 
 T = sitetable.load('switchblade')
@@ -651,10 +651,11 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!') or k.endswith('!')})
         negs = negative_patches(patch)
         missed = []
-        for nm, q in negs:
+        for nm, q in negs:                      # every control runs the replay, then the unit cases on its own code
             nc = verify(q, r, stop=min(quick or 1600, 1600))[0]
             if not any(k.endswith('!') for k in nc) and not any(k.endswith('!') for k in unit_tests(q, states[:4])):
                 missed.append(nm)
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Units     : %d cases%s; negative controls: %d of %d caught' % (
