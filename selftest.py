@@ -1470,6 +1470,13 @@ def tools_check(src, ci=False):
           'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
               'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
     cbad += len(tsb)
+    from nexclash import tapeclass              # `python -m nexclash.tapeclass`: made-up tapes, no game data
+    tcb = tapeclass.selfcheck()
+    print('%-4s tools: tapeclass - made-up tapes: one load = single-load, a screen reloaded or a short stub overlapped is not an overlay, '
+          'CODE loads sharing one address range (3+) or data over RAM = level-overlay, 3+ BASIC programs over RAM = independent-parts, '
+          'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
+              'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
+    cbad += len(tcb)
     depbad = dependency_rule_check()
     print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
           '(records.DEV_ONLY), the build core buildcore.py and the engine table are dependencies of every record, the '
