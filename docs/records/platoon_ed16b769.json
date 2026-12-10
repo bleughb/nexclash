@@ -1,6 +1,6 @@
 {
  "name": "platoon_ed16b769",
- "order": 381,
+ "order": 405,
  "game": "Platoon",
  "doc": "platoon.md",
  "engine": "platoon",
@@ -61,6 +61,7 @@
   "docs/profiles/platoon_enhanced_colours.json"
  ],
  "shared_data": [
+  "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_pace.asm"
  ],
@@ -71,23 +72,23 @@
  "outputs": {
   "plain": {
    "file": "platoon_ed16b769.nex",
-   "md5": "df4a29d15b477af89cb6b5248364277c"
+   "md5": "53e4d8607564e00e57514334b5c3f37d"
   },
   "sprites": {
    "file": "platoon_ed16b769_sprites.nex",
-   "md5": "1cab81714655849edc1ccfb2339759bc"
+   "md5": "32859710516e085f00992600dd77eb73"
   },
   "sprites_loading": {
    "file": "platoon_ed16b769_sprites_loading.nex",
-   "md5": "d190f47ea94d16d55cc14f63f7a1d51d"
+   "md5": "a580af739d3e04594412baec96c55dfe"
   },
   "enhanced": {
    "file": "platoon_ed16b769_enhanced.nex",
-   "md5": "da851f2a3b799e2ad245f8ee6914f859"
+   "md5": "a3f357d9a1d6deec8677fd4c77029980"
   },
   "enhanced_loading": {
    "file": "platoon_ed16b769_enhanced_loading.nex",
-   "md5": "d52055dc1a841fd9b003eafea75ff4b9"
+   "md5": "d2ba6ab1763abb9c4eec2ce3520b22b5"
   }
  },
  "repro": [],
@@ -105,10 +106,11 @@
  "_gone": [],
  "checked": {
   "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/platoon_hooks.asm": "18f3af6d2a3099b0",
-   "docs/profiles/platoon.json": "72512118889da051",
+   "asm/platoon_hooks.asm": "01ffe6df6603dcfb",
+   "docs/profiles/platoon.json": "64ff623492e4c7b0",
    "docs/profiles/platoon_colours.json": "50f00f44338300fc",
    "docs/profiles/platoon_enhanced_colours.json": "ed9e3f9148024f57",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
@@ -117,7 +119,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -126,7 +128,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/engines.py": "0008ccec34167657",
    "nexclash/flicker.py": "acbeab18d2daf133",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
@@ -162,10 +164,10 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "22f52fa8f2f629a1",
-   "proof": "1302200023844b82",
+   "recipe": "d7752840530eae68",
+   "proof": "3d72493eba7800e6",
    "rom": "sinclair",
-   "dispatch": "a310e8c4adf7c505"
+   "dispatch": "9d5ee1a18dbe4d46"
   },
   "date": "2026-12-11",
   "accepted": "platoon"

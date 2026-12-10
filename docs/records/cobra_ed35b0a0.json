@@ -1,6 +1,6 @@
 {
  "name": "cobra_ed35b0a0",
- "order": 340,
+ "order": 401,
  "game": "Cobra",
  "doc": "cobra.md",
  "engine": "cobra",
@@ -631,6 +631,7 @@
   "asm/cobra_enhanced_clipped.asm"
  ],
  "shared_data": [
+  "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_pace.asm"
  ],
@@ -651,7 +652,7 @@
   },
   "enhanced": {
    "file": "cobra_ed35b0a0_enhanced.nex",
-   "md5": "7db2521eab7565017856011621ce3f3e"
+   "md5": "10ea29ee23e0c751de41ab738eedcfc5"
   }
  },
  "repro": [],
@@ -669,11 +670,12 @@
  "_gone": [],
  "checked": {
   "deps": {
-   "asm/cobra_enhanced_bridge.asm": "36d592a8dc07c6e9",
+   "asm/cobra_enhanced_bridge.asm": "80bb145115d0e5f2",
    "asm/cobra_enhanced_clipped.asm": "b1f057796481d68b",
-   "asm/cobra_enhanced_display.asm": "08f113961f827eff",
+   "asm/cobra_enhanced_display.asm": "7d307c72b8c8c782",
    "asm/cobra_enhanced_hud.asm": "c984d023cd710424",
    "asm/cobra_hooks.asm": "dbc4d364802135f4",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/cobra.json": "505cdb9c7869f565",
@@ -686,7 +688,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -695,7 +697,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/engines.py": "0008ccec34167657",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -725,10 +727,10 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "912c8e1afab89bf8",
-   "proof": "656ae2e2aa85e606",
+   "recipe": "5c78191ee5e90ccb",
+   "proof": "e6334513155318a5",
    "rom": "sinclair",
-   "dispatch": "a310e8c4adf7c505"
+   "dispatch": "9d5ee1a18dbe4d46"
   },
   "date": "2026-12-11",
   "accepted": "cobra"

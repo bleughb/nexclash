@@ -1594,7 +1594,7 @@
    "nex": {
     "plain": "2fd2dd5c99cc70a18519c864d9615924",
     "sprites": "be262d9067ab8ad316fd5f73ee992514",
-    "enhanced": "7db2521eab7565017856011621ce3f3e"
+    "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1608,7 +1608,7 @@
      "nex": {
       "plain": "2fd2dd5c99cc70a18519c864d9615924",
       "sprites": "be262d9067ab8ad316fd5f73ee992514",
-      "enhanced": "7db2521eab7565017856011621ce3f3e"
+      "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
      },
      "grade": "none"
     }
@@ -1621,7 +1621,7 @@
    "nex": {
     "plain": "6cdefea89c689bee4456ed75b3609d10",
     "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-    "enhanced": "7e65ec6e2275ad90844da70a5f33bb50"
+    "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1635,7 +1635,7 @@
      "nex": {
       "plain": "6cdefea89c689bee4456ed75b3609d10",
       "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-      "enhanced": "7e65ec6e2275ad90844da70a5f33bb50"
+      "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
      },
      "grade": "none"
     }
@@ -1648,7 +1648,7 @@
    "nex": {
     "plain": "c9deee45a979e930272a0a95ea43770e",
     "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-    "enhanced": "6f1f97d5fd7dfb276c717d8f945d4bd1"
+    "enhanced": "ede3dc105c64522def548f7c2a35518b"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1662,7 +1662,7 @@
      "nex": {
       "plain": "c9deee45a979e930272a0a95ea43770e",
       "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-      "enhanced": "6f1f97d5fd7dfb276c717d8f945d4bd1"
+      "enhanced": "ede3dc105c64522def548f7c2a35518b"
      },
      "grade": "none"
     }
@@ -3018,8 +3018,8 @@
     "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
     "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
     "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
-    "painted_loading": "ce4cbee01033812898fb35afc4ec5881",
-    "enhanced_painted_loading": "b884d67ca29d53d1b511bb409b4091c9"
+    "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
+    "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -3036,8 +3036,8 @@
       "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
       "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
       "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
-      "painted_loading": "ce4cbee01033812898fb35afc4ec5881",
-      "enhanced_painted_loading": "b884d67ca29d53d1b511bb409b4091c9"
+      "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
+      "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
      },
      "grade": "none"
     }
@@ -5124,11 +5124,11 @@
    "game": "Platoon",
    "doc": "platoon.md",
    "nex": {
-    "plain": "4bffb91dd5c24a83f202d20f62ce5eca",
-    "sprites": "e31cf48d305faa57a962b33a17cef7e2",
-    "sprites_loading": "2960777df855977dadb2c7bf3f8eda86",
-    "enhanced": "ae27e175a7a8d6f47e33a799de2d1ab2",
-    "enhanced_loading": "b795502256a14fd6d16b0a76bc71f26c"
+    "plain": "d648fa40ea62895ea46c1f34ff5ee05c",
+    "sprites": "ae2cdddc9725232cbdbeac84355ee555",
+    "sprites_loading": "5dfb0bee41b42591dfde624f70bc97ec",
+    "enhanced": "c45dc935935beb8eefbc0e8a881a96d1",
+    "enhanced_loading": "25712aea871e25351599142c2ffd6f26"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5140,11 +5140,11 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "4bffb91dd5c24a83f202d20f62ce5eca",
-      "sprites": "e31cf48d305faa57a962b33a17cef7e2",
-      "sprites_loading": "2960777df855977dadb2c7bf3f8eda86",
-      "enhanced": "ae27e175a7a8d6f47e33a799de2d1ab2",
-      "enhanced_loading": "b795502256a14fd6d16b0a76bc71f26c"
+      "plain": "d648fa40ea62895ea46c1f34ff5ee05c",
+      "sprites": "ae2cdddc9725232cbdbeac84355ee555",
+      "sprites_loading": "5dfb0bee41b42591dfde624f70bc97ec",
+      "enhanced": "c45dc935935beb8eefbc0e8a881a96d1",
+      "enhanced_loading": "25712aea871e25351599142c2ffd6f26"
      },
      "grade": "none"
     }
@@ -5155,11 +5155,11 @@
    "game": "Platoon",
    "doc": "platoon.md",
    "nex": {
-    "plain": "df4a29d15b477af89cb6b5248364277c",
-    "sprites": "1cab81714655849edc1ccfb2339759bc",
-    "sprites_loading": "d190f47ea94d16d55cc14f63f7a1d51d",
-    "enhanced": "da851f2a3b799e2ad245f8ee6914f859",
-    "enhanced_loading": "d52055dc1a841fd9b003eafea75ff4b9"
+    "plain": "53e4d8607564e00e57514334b5c3f37d",
+    "sprites": "32859710516e085f00992600dd77eb73",
+    "sprites_loading": "a580af739d3e04594412baec96c55dfe",
+    "enhanced": "a3f357d9a1d6deec8677fd4c77029980",
+    "enhanced_loading": "d2ba6ab1763abb9c4eec2ce3520b22b5"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5171,11 +5171,11 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "df4a29d15b477af89cb6b5248364277c",
-      "sprites": "1cab81714655849edc1ccfb2339759bc",
-      "sprites_loading": "d190f47ea94d16d55cc14f63f7a1d51d",
-      "enhanced": "da851f2a3b799e2ad245f8ee6914f859",
-      "enhanced_loading": "d52055dc1a841fd9b003eafea75ff4b9"
+      "plain": "53e4d8607564e00e57514334b5c3f37d",
+      "sprites": "32859710516e085f00992600dd77eb73",
+      "sprites_loading": "a580af739d3e04594412baec96c55dfe",
+      "enhanced": "a3f357d9a1d6deec8677fd4c77029980",
+      "enhanced_loading": "d2ba6ab1763abb9c4eec2ce3520b22b5"
      },
      "grade": "none"
     }
@@ -5634,7 +5634,7 @@
    "doc": "robocop.md",
    "nex": {
     "plain": "176834ae2bcb87a1e2a6c3f19bef889f",
-    "sprites": "a8f9c557d05f7a091e7ec03069c46e8a"
+    "sprites": "743dbabbde312917dbfc01d9ce1ca914"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -5647,7 +5647,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "176834ae2bcb87a1e2a6c3f19bef889f",
-      "sprites": "a8f9c557d05f7a091e7ec03069c46e8a"
+      "sprites": "743dbabbde312917dbfc01d9ce1ca914"
      },
      "grade": "none"
     }
