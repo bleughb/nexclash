@@ -1,0 +1,91 @@
+{
+ "game": "cybernoid_ii_the_revenge",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x7C6C",
+   "bytes": "f5c5d5e5878787876f260029",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "small figure plotter (8 rows x 2 bytes, XOR); patched: JP to the hook"
+  },
+  {
+   "name": "local.plot_big.entry",
+   "addr": "0xA070",
+   "bytes": "f5c5d5e5c56f7bfeaad2daa1",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "big figure plotter (16 rows x 3 bytes)"
+  },
+  {
+   "name": "local.plot_tile.entry",
+   "addr": "0xA38A",
+   "bytes": "f5c5d5e5c56f260029292929",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "tile figure plotter (16 rows x 2 bytes)"
+  },
+  {
+   "name": "local.plot_shot.entry",
+   "addr": "0x74DB",
+   "bytes": "f5c5e5cdfd643ebdae777c0f",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "shot plotter"
+  },
+  {
+   "name": "local.paint_a1",
+   "addr": "0xA35C",
+   "bytes": "f5c5d5e506027bfe8038021e00cd5b65e511000319ebe11ab72001712c1c1ab7",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "attribute painter, 2x2 cells"
+  },
+  {
+   "name": "local.paint_a2x",
+   "addr": "0xA2B9",
+   "bytes": "f5c5d5e506037bfe8038021e00cd5b65e511000319ebe11ab720017123131ab7",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "attribute painter, 3x3 cells"
+  },
+  {
+   "name": "local.paint_a2y",
+   "addr": "0xA2EE",
+   "bytes": "f5c5d5e506037bfe8038021e00cd5b65e511000319ebe11ab720017123131ab7",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "attribute painter, 3x4 cells"
+  },
+  {
+   "name": "local.paint_a3",
+   "addr": "0xA32A",
+   "bytes": "f5c5d5e57bfe8038021e003e03cd5b6508e511000319ebe11ab720017123131a",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "attribute painter, left/right cell pair"
+  },
+  {
+   "name": "local.clear1",
+   "addr": "0x6479",
+   "bytes": "0e0021ff5a11fe5a71010003",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "room clear routine 1"
+  },
+  {
+   "name": "local.clear2",
+   "addr": "0x648F",
+   "bytes": "0e0021805871118158017f02",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "room clear routine 2"
+  },
+  {
+   "name": "local.tick",
+   "addr": "0x6353",
+   "bytes": "af32766e21cf6334",
+   "mask": "ffffffffffffffff",
+   "note": "game tick: XOR A / LD (28278),A"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x6E50",
+   "bytes": "f5c5d5e5dde5fde5d908",
+   "mask": "ffffffffffffffffffff",
+   "note": "interrupt handler (pushes AF BC DE HL IX IY)"
+  }
+ ]
+}
