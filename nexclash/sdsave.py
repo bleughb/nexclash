@@ -119,6 +119,7 @@ class SdPatch:
                 raise ValueError('SD save: a +3 all-RAM snapshot (1FFD bit 0) is not handled')
             self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
             self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
+        self.copies = patch_copies(snap)
 
 
 def build(z80, out, name=None, quiet=True, tail=None):
@@ -146,6 +147,58 @@ PORTS = {0xE7: 'Interface 1 microdrive data / +D', 0xEF: 'Interface 1 control / 
          0x7F: 'Beta disk / Kempston...', 0xE3: '+D / DISCiPLE'}
 BC_PORTS = {0x0FFD: '+2A/+3 printer port', 0x2FFD: '+3 disk controller (status)', 0x3FFD: '+3 disk controller (data)',
             0x1FFD: '+3 paging (disk motor, ROM 2: +3DOS)'}
+
+
+# The program's own copies of the ROM tape routines (moved, often retimed). Taken over by a jump in the program's code
+# (in the .nex; never the .z80) to the ROM entry the alt ROM already hooks, at the copy's own point of that entry:
+# - SA-BYTES: 'LD HL,1F80 / BIT 7,A / JR Z,+3 / LD HL,0C98 / EX AF,AF' / INC DE / DEC IX' = ROM 04C6 on (the DI
+#   after it or not: Level 9's copies leave it out); JP 04C6 there. A copy that pushes its own SA/LD-RET first keeps
+#   that push (it runs before the jump).
+# - LD-BYTES: 'IN A,(FE) / RRA / AND 20 / OR n / LD C,A / CP A / RET NZ / CALL' = ROM 0562 on, with 'INC D /
+#   EX AF,AF' / DEC D' (ROM 0556; Mosaic's copies have no DI) within 48 bytes before it; JP 0562 there. A load the
+#   card cannot answer goes on to the ROM's tape loader at the ROM's speed, not the copy's.
+# Copies are taken over only when the program saves (a SA-BYTES copy, or a ROM save call), so a program that only
+# loads with its own copy keeps it as it is.
+SA_COPY = re.compile(rb'\x21[\x00-\xff]{2}\xCB\x7F\x28\x03\x21[\x00-\xff]{2}\x08\x13\xDD\x2B')
+LD_COPY = re.compile(rb'\xDB\xFE\x1F\xE6\x20\xF6[\x00-\x07]\x4F\xBF\xC0\xCD')
+SAVER_SHAPE = re.compile(rb'\xD3\xFE[\x00-\xff]{0,6}\xEE[\x08\x0F]|\xEE[\x08\x0F][\x00-\xff]{0,6}\xD3\xFE')
+SHIFT = re.compile(rb'\xCB[\x00-\x3F]|[\x07\x0F\x17\x1F]')   # a saver's own: SA-BYTES' shape, not its copy (2026-12-11
+#   survey: the older 'MIC bit then OUT' rule matched 1,299 loaders' border writes and 26 beeper sounds, no saver)
+ROM_SAVE_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\xC2\x04', b'\xC6\x04')]
+
+
+def copy_sites(ram):
+    """The tape-routine copies in ram (the 64K view; 0x0000-0x3FFF ignored) -> ([SA entries], [LD entries], saves):
+    saves = the program saves, by a copy or a ROM call (the condition for taking copies over)."""
+    sa = [m.start() for m in SA_COPY.finditer(ram, 0x4000)]
+    ld = [m.start() for m in LD_COPY.finditer(ram, 0x4000) if ram.find(b'\x14\x08\x15', m.start() - 48,
+                                                                        m.start()) >= 0]
+    saves = bool(sa) or any(ram.find(c, 0x4000) >= 0 for c in ROM_SAVE_CALLS)
+    return sa, ld, saves
+
+
+def patch_copies(snap):
+    """Jumps to the hooked ROM entries at each copy in the snapshot's 64K view, when it saves -> [(addr, 'SA'|'LD')].
+    128K: only with ROM 1 (the 48K ROM, alt ROM image 1) paged in the snapshot: a jump to 04C6 / 0562 with ROM 0
+    paged would land in the 128K editor ROM."""
+    if _skip or (snap.is128 and not snap.port7ffd & 0x10):
+        return []
+    ram = _ram(snap)
+    sa, ld, saves = copy_sites(ram)
+    if not saves:
+        return []
+    top = snap.port7ffd & 7 if snap.is128 else 0
+    done = []
+    for at, kind in sorted([(a, 'SA') for a in sa] + [(a, 'LD') for a in ld]):
+        jp = b'\xC3\xC6\x04' if kind == 'SA' else b'\xC3\x62\x05'
+        bank, off = {0x4000: 5, 0x8000: 2, 0xC000: top}[at & 0xC000], at & 0x3FFF
+        if off > 0x3FFD:
+            continue                                  # a jump across two banks: left as it is
+        b = bytearray(snap.banks[bank])
+        b[off:off + 3] = jp
+        snap.banks[bank] = bytes(b)
+        done.append((at, kind))
+    return done
 
 
 def _ram(snap):
@@ -218,12 +271,29 @@ def scan(z80):
             if bc in BC_PORTS:
                 add('port', a, 'LD BC,%04X %s' % (bc, BC_PORTS[bc]), False, ram[a + 3:a + 5] in (b'\xED\x79',
                                                                                                 b'\xED\x78'))
+    sa, ld, saves = copy_sites(ram)
+    rom1 = not snap.is128 or bool(snap.port7ffd & 0x10)
+    taken = [a for a in sa + (ld if saves else []) if rom1]
     for lo, hi, what in ((0x04C2, 0x053F, 'SA-BYTES'), (0x0556, 0x0605, 'LD-BYTES')):
         for s_, r, n in _runs(ram, rom, lo, hi):
             if n >= 24:
-                add('rom tape copy', s_, '%d bytes = ROM %04X-%04X (%s)' % (n, r, r + n - 1, what), False, n >= 48)
-    for m in re.finditer(rb'(\xEE\x08|\xF6\x08|\xE6\xF7)[\x00-\xff]{0,6}\xD3\xFE', ram[0x4000:]):
-        add('own tape saver', 0x4000 + m.start(), 'MIC bit change then OUT (FE)', False, False)
+                inside = any(s_ - 16 <= a < s_ + n for a in taken)
+                add('rom tape copy', s_, '%d bytes = ROM %04X-%04X (%s)%s' % (n, r, r + n - 1, what, ', taken over at '
+                    'its entry' if inside else ''), inside, n >= 48)
+    for at in sa:
+        add('tape routine copy', at, 'SA-BYTES copy (JP 04C6 here: to the card)' if rom1 else
+            'SA-BYTES copy: not taken over (ROM 0 paged in the snapshot)', rom1, True)
+    for at in ld:
+        add('tape routine copy', at, 'LD-BYTES copy (JP 0562 here: from the card, else the ROM tape loader)'
+            if saves and rom1 else 'LD-BYTES copy: left as it is (%s)' % ('the program does not save' if rom1 else
+                                                                         'ROM 0 paged in the snapshot'),
+            saves and rom1, saves)
+    copied = set(sa) | set(ld)
+    for m in SAVER_SHAPE.finditer(ram, 0x4000):
+        a = m.start()
+        w = ram[max(0x4000, a - 48):a + 48]
+        if b'\x10\xFE' in w and SHIFT.search(w) and not any(a - 0x80 <= c <= a + 0x10 for c in copied):
+            add('own tape saver', a, 'OUT (FE) next to a MIC flip, a bit shift and a DJNZ $ timing loop', False, False)
     for m in re.finditer(rb'\xDB\xFE[\x00-\xff]{0,4}(\xE6\x40|\xCB\x77|\x1F[\x00-\xff]{0,2}\xA9)', ram[0x4000:]):
         add('own tape loader', 0x4000 + m.start(), 'IN (FE) then the EAR bit', False, False)
     if if1:
@@ -1066,6 +1136,86 @@ def case_load(nex, files, wanted, rom=True, patch=None):
 FOLD = bytes.fromhex('fe61d8fe7bd0d620c9')                 # the module's a-z -> A-Z
 
 
+COPY_SA_PUSH, COPY_SA, COPY_LD = 0x9000, 0x9040, 0x9200
+
+
+def _copies_snapshot(path):
+    """The 48K test snapshot with tape-routine copies of the kinds programs carry (made here, no game data):
+    0x9000 a SA-BYTES copy that pushes its own return (0x9100: marks 0xA000 = 0x99, then RET), 0x9040 one that does
+    not, 0x9200 a loader in Level 9's form (its own prefix, CALL to the LD-BYTES copy at 0x9220, then marks
+    0xA001 = 0x55). The copies' bodies end in RET at once, so unpatched they return having saved / loaded nothing."""
+    _test_snapshot(path)
+    d = bytearray(open(path, 'rb').read())
+
+    def put(a, hx):
+        b = bytes.fromhex(hx.replace(' ', ''))
+        d[30 + a - 0x4000:30 + a - 0x4000 + len(b)] = b
+
+    sa = '21801f cb7f 2803 21980c 08 13 dd2b f3 c9'
+    put(COPY_SA_PUSH, '210091 e5' + sa)
+    put(0x9100, 'f5 3e99 3200a0 f1 c9')
+    put(COPY_SA, sa)
+    put(COPY_LD, '14 08 15 f3 3e0f d3fe cd2092 f5 3e55 3201a0 f1 c9')
+    put(0x9220, 'dbfe 1f e620 f602 4f bf c0 cd0094 c9')
+    put(0x9400, 'c9')
+    open(path, 'wb').write(bytes(d))
+
+
+class _NoCopies(SdPatch):
+    """SdPatch without the copies taken over: the negative control of copies_check."""
+    def apply(self, snap):
+        global _skip
+        _skip = True
+        try:
+            super().apply(snap)
+        finally:
+            _skip = False
+
+
+_skip = False                   # True only while _NoCopies builds
+
+
+def copies_check(neg=False):
+    """The program's own SA-BYTES / LD-BYTES copies on the model -> [problems]: a save through each SA copy reaches the
+    card (and the copy's own return runs), a load through the LD copy reads it back (and its own ending runs); the
+    scan lists them as handled. neg: built without the jumps -> must give problems."""
+    import tempfile
+    probs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        z80, nex = os.path.join(tmp, 'sdtest.z80'), os.path.join(tmp, 'sdtest.nex')
+        _copies_snapshot(z80)
+        if neg:
+            r = zt.convert(z80, nex, None, patch=_NoCopies('SDTEST.TAP'), quiet=True)
+            done = zt.automap_off(open(nex, 'rb').read())
+            open(nex, 'wb').write(done)
+        else:
+            build(z80, nex, 'SDTEST.TAP')
+            got = sorted((f['at'], f['handled']) for f in scan(z80)[1] if f['kind'] == 'tape routine copy')
+            if got != [(COPY_SA_PUSH + 4, True), (COPY_SA, True), (COPY_LD + 0x20, True)]:
+                probs.append(('scan of the copies', got))
+        m = Machine(nex)
+        small = bytes(m.peek(0x8100 + a) for a in range(0x20))
+        how, R, bad = m.call(COPY_SA, dict(A=0xFF, IX=0x8100, DE=0x20))
+        probs += [('SA copy',) + tuple(b) for b in bad]
+        data = bytes(m.peek(0x8000 + a) for a in range(0x100))
+        how2, R, bad = m.call(COPY_SA_PUSH, dict(A=0xFF, IX=0x8000, DE=0x100))
+        probs += [('SA copy (own return)',) + tuple(b) for b in bad]
+        want = tap_block(0xFF, small) + tap_block(0xFF, data)
+        if (how, how2) != ('ret', 'ret') or m.files.get('SDTEST.TAP') != want:
+            probs.append(('saves through the copies', how, how2, len(m.files.get('SDTEST.TAP', b''))))
+        if m.peek(0xA000) != 0x99:
+            probs.append(('the copy\'s own return did not run',))
+        for a in range(0x100):
+            m.poke(0x8000 + a, 0)
+        how, R, bad = m.call(COPY_LD, dict(A=0xFF, F=0x01, IX=0x8000, DE=0x100))
+        probs += [('LD copy',) + tuple(b) for b in bad]
+        if how != 'ret' or bytes(m.peek(0x8000 + a) for a in range(0x100)) != data or not R[1] & 1:
+            probs.append(('load through the copy', how, bool(R[1] & 1)))
+        if m.peek(0xA001) != 0x55:
+            probs.append(('the loader\'s own ending did not run',))
+    return probs
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -1263,6 +1413,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(('print',) + p for p in print_check(nex))
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
+        probs.extend(copies_check())
         check128(tmp, probs)
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))
@@ -1342,6 +1493,8 @@ def selfcheck(neg=True, quiet=False):
             elif not net_check(nex, patch=(NDEC, bytes.fromhex('1e010664'))):
                 probs.append(('negative control passed', 'network lengths with leading zeros'))
             slot6 = bytes.fromhex('cd005df1ed9256')              # c_call: slot 6 put back after a card call
+            if not copies_check(neg=True):
+                probs.append(('negative control passed', 'own tape-routine copies not taken over'))
             if module_bytes().count(slot6) != 1:
                 probs.append(('negative control site', 'slot 6 not put back after a card call'))
             elif not bmp_check(nex, patch=(slot6, bytes.fromhex('cd005df1000000'))):

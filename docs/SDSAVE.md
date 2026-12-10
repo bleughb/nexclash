@@ -61,6 +61,37 @@ python -m nexclash.sdsave check                      the module test
 - A load the file cannot answer carries on with the real tape routine (the Next's EAR input), as if the card
   were not there.
 
+### The program's own copies of the tape routines
+
+Many programs carry their own copy of SA-BYTES and LD-BYTES, moved elsewhere in RAM and often retimed. Level 9
+and Mosaic adventures, Rainbird, Mandarin and many others save positions this way. The user agreed (2026-12-11)
+that the build may write a jump into the program's code for these. The jump goes in the `.nex`; the `.z80` is
+never changed.
+
+- **A SA-BYTES copy** is found by the ROM's own opening (`LD HL,1F80 / BIT 7,A / JR Z,+3 / LD HL,0C98 /
+  EX AF,AF' / INC DE / DEC IX`, with or without the DI after it). Its `LD HL,1F80` becomes `JP 04C6`, the hooked
+  ROM entry, so the save goes to the card as any ROM save does. A copy that pushes its own SA/LD-RET first keeps
+  that push, so its own ending still runs.
+- **A LD-BYTES copy** is found by the ROM's first edge test (`IN A,(FE) / RRA / AND 20 / OR n / LD C,A / CP A /
+  RET NZ / CALL`) with `INC D / EX AF,AF' / DEC D` within 48 bytes before it. The `IN` becomes `JP 0562`. A load
+  the card cannot answer goes on to the ROM's tape loader at the ROM's speed, not the copy's, so a retimed copy
+  cannot read its own tapes after that.
+- **Only programs that save** have their copies taken over (a SA-BYTES copy, or a call to the ROM's SA-BYTES). A
+  program that only loads with its own copy is left as it is.
+- **128K:** only when the snapshot has ROM 1 paged. A jump to 04C6 with ROM 0 paged would land in the 128K editor
+  ROM.
+- **The 2026-12-11 survey** of 13,521 snapshots found copies taken over in 534 snapshots (270 titles).
+- **Proof:**
+  - `copies_check` in the model test covers a copy with its own return, one without, and a loader in Level 9's
+    form. A build without the jumps must fail it.
+  - Under real NextZXOS in OverSpec (`C:\1NEXT\ovs_next\copies1.py`), five programs were each stopped mid-game,
+    saved 256 bytes through their own SA copy and loaded them back through their own LD copy. All five returned
+    with carry and gave the bytes back, and each card file was the block saved. The five were Monty on the Run
+    (48K) and Tetris, Gnome Ranger, Knight Orc and Light Corridor (128K).
+  - Gnome Ranger's own SAVE, typed in the game (`gnome1.py`), wrote `GNOME.TAP` with Level 9's 3-byte header and
+    the 2,048-byte position. Its RESTORE first asks for a word from the printed manual, so the in-game load was
+    not run.
+
 Parts:
 - `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
   `python tools/asm2profile.py sdsave`.
@@ -275,8 +306,12 @@ The command also checks two things about saving:
 `scan` lists every way the snapshot reaches tape, microdrive, disk or printer:
 - calls to the ROM tape routines (taken over);
 - calls into the middle of them;
-- copies of the ROM tape code in RAM;
-- the program's own tape saver or loader (MIC toggling, EAR reads);
+- copies of the ROM tape code in RAM, and the program's own moved copies of SA-BYTES / LD-BYTES (taken over,
+  above);
+- the program's own tape saver (an OUT (FE) next to a MIC flip, a bit shift and a `DJNZ $` timing loop, the shape
+  of SA-BYTES) or loader (EAR reads). The older saver rule ("a MIC bit change, then OUT (FE)") matched 1,357
+  snapshots in the 2026-12-11 survey. 1,299 of those were loaders' border writes and 26 were beeper sounds; none
+  of the matches checked was a saver;
 - Interface 1 hook codes (RST 8 + code), its variables and channels;
 - the ports of Interface 1, +D / DISCiPLE, Beta and the +3 disk and printer;
 - a changed channel P.
