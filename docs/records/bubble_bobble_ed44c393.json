@@ -1,0 +1,184 @@
+{
+ "name": "bubble_bobble_ed44c393",
+ "order": 334,
+ "game": "Bubble Bobble",
+ "doc": "bubble_bobble.md",
+ "engine": "bubble_bobble",
+ "edition": "bubble_bobble",
+ "reference": "bubble_bobble",
+ "inputs": {
+  "snapshot": {
+   "name": "bubble_bobble_ed44c393.z80",
+   "md5": "44c393d6bdc2be3e5769de10bf43308f",
+   "path": "bubble_bobble/Bubble Bobble (1987)(Firebird)(128K).z80",
+   "note": "another dump of Bubble Bobble: Bubble Bobble (1987)(Firebird)(128K)"
+  },
+  "recordings": [
+   {
+    "name": "bubble_bobble_loading.scr",
+    "md5": "1c0871df3bdcbd2bb013b29c3803b73e",
+    "path": "bubble_bobble/bubble_bobble_loading.scr",
+    "role": "the tape's loading picture, unpacked by the tape's own loader to bank 0 at 0xCF00 (stage 0 intake); auto builds the _loading variant from it"
+   },
+   {
+    "name": "Bubble_Bobble_PAINTING_SPRITES_layout.json",
+    "md5": "47df884822b57bf8cc3d1a7fc00e6e61",
+    "path": "bubble_bobble/Bubble_Bobble_PAINTING_SPRITES_layout.json",
+    "role": "the owner's approved painting's layout (268 boxes, every drawn image): the box table both looks build from"
+   },
+   {
+    "name": "Bubble_Bobble_PAINTING_SPRITES_painted.png",
+    "md5": "07c9faa2a26e5b25c0adfcac0afd012e",
+    "path": "bubble_bobble/Bubble_Bobble_PAINTING_SPRITES_painted.png",
+    "role": "the owner's painting (approved 2026-11-30); read back into docs/profiles/bubble_bobble_colours.json"
+   },
+   {
+    "name": "Bubble Bobble (1987)(Firebird Software)[48-128K].tzx",
+    "md5": "05d19da37f3af12f91b1aa8f7a069809",
+    "path": "bubble_bobble/Bubble Bobble (1987)(Firebird Software)[48-128K].tzx",
+    "role": "the TOSEC tape, the .nxc's target: its loader's 191 blocks go to the tape banks (nexclash/bubble_bobble_tape.py)"
+   },
+   {
+    "name": "bubble_bobble_tape_start.z80",
+    "md5": "1c2185ffb54f5fa936e3082859c3d1d7",
+    "path": "bubble_bobble/bubble_bobble_tape_start.z80",
+    "role": "tap2sna -c machine=128 --start 52480 of the TZX (SkoolKit 10.1): the loader's entry, the .nxc's start"
+   },
+   {
+    "name": "bubble_bobble_loaded.z80",
+    "md5": "03310ad57fb9cddbc9c6b61191a5fb5e",
+    "path": "bubble_bobble/bubble_bobble_loaded.z80",
+    "role": "tap2sna -c machine=128 of the TZX: the end of the real tape, run on to the controls menu by the loader check"
+   },
+   {
+    "name": "Bubble Bobble (1987)(Firebird Software).pok",
+    "md5": "f8385027c602d190ed25086eb1c28d69",
+    "path": "bubble_bobble/Bubble Bobble (1987)(Firebird Software).pok",
+    "role": "the archive cheats (Spectrum Computing): the .nxc's trainers"
+   }
+  ]
+ },
+ "modules": [
+  "bubble_bobble",
+  "bubble_bobble_art"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/bubble_bobble.json",
+  "asm/bubble_bobble_hooks.asm",
+  "docs/profiles/bubble_bobble_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "nexclash/coloursheet.py",
+  "nexclash/recolour.py"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "bubble_bobble_ed44c393.nex",
+   "md5": "74829b26b4517245792df74d4c8205e5"
+  },
+  "sprites": {
+   "file": "bubble_bobble_ed44c393_sprites.nex",
+   "md5": "454395cbaad80c69ff21ce929ec761a0"
+  },
+  "loading": {
+   "file": "bubble_bobble_ed44c393_sprites_loading.nex",
+   "md5": "07fc8451dd91e2cc66959f3db4b8e1a7"
+  },
+  "enhanced": {
+   "file": "bubble_bobble_ed44c393_enhanced.nex",
+   "md5": "63b8e69442474362ccdb45e76e897fb6"
+  },
+  "enhanced_loading": {
+   "file": "bubble_bobble_ed44c393_enhanced_loading.nex",
+   "md5": "087e8c155fc56db7bd14e6b7ff43f906"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:bubble_bobble"
+ ],
+ "status": {
+  "title": "Bubble Bobble (128K) - (1987)(Firebird)(128K) (edition)",
+  "engine_col": "built with the engine of Bubble Bobble (128K) (bubble_bobble.md)",
+  "build": "Built with the engine of Bubble Bobble (128K) from another dump ((1987)(Firebird)(128K)), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/bubble_bobble_hooks.asm": "ff7207526a3c0804",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/bubble_bobble.json": "17505fb4c40b427d",
+   "docs/profiles/bubble_bobble_colours.json": "3c5d8319444ccfef",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/bubble_bobble.py": "e8d784e0c9af81d0",
+   "nexclash/bubble_bobble_art.py": "a429f85a3bd7e060",
+   "nexclash/bubble_bobble_tape.py": "9c68c057fc24f00e",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "0008ccec34167657",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "15d99ee8bbeaf5d5",
+   "proof": "717ba82fa88d6749",
+   "rom": "sinclair",
+   "dispatch": "9d5ee1a18dbe4d46"
+  },
+  "date": "2026-12-11",
+  "accepted": "bubble_bobble"
+ }
+}

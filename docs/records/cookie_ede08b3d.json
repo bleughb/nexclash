@@ -1,0 +1,125 @@
+{
+ "name": "cookie_ede08b3d",
+ "order": 346,
+ "game": "Cookie",
+ "doc": "cookie.md",
+ "engine": "cookie",
+ "edition": "cookie",
+ "reference": "cookie",
+ "inputs": {
+  "snapshot": {
+   "name": "cookie_ede08b3d.z80",
+   "md5": "e08b3dbc49d17d44492ae877c72adda8",
+   "path": "cookie/Cookie (1983)(Ultimate Play The Game)(16K)[a3].z80",
+   "note": "another dump of Cookie: Cookie (1983)(Ultimate Play The Game)(16K)[a3]"
+  },
+  "recordings": [
+   {
+    "name": "cookie_colours.json",
+    "md5": "cbf33af1f5040ba17617c7272f604a19",
+    "path": "cookie/cookie_colours.json",
+    "role": "The painted map (34 pictures, 12 fixed colours), staged beside the snapshot; not a recording. It holds the figures, so it is not in the repository."
+   },
+   {
+    "name": "cookie_loading.scr",
+    "md5": "c155a924e406c59e90cf9f75ba87ccb1",
+    "path": "cookie/cookie_loading.scr",
+    "role": "The tape's loading screen (6,912 bytes), staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "enNextZX.rom",
+    "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
+    "path": "_common/enNextZX.rom",
+    "role": "The Next's ROM file, for the verifier's ROM model; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "cookie"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/cookie_hooks.asm",
+  "asm/cookie_tables.asm",
+  "docs/profiles/cookie.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "cookie_ede08b3d.nex",
+   "md5": "b51588cf5cec2b1d296e57e143a21a8d"
+  },
+  "sprites": {
+   "file": "cookie_ede08b3d_sprites.nex",
+   "md5": "d090d95a78ab20b1807f7edf2d903d53"
+  },
+  "enhanced": {
+   "file": "cookie_ede08b3d_enhanced.nex",
+   "md5": "b1ed5ed8dfdf0ac1a26a29d8e817b7e1"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:cookie"
+ ],
+ "status": {
+  "title": "Cookie - (1983)(Ultimate Play The Game)(16K)[a3] (edition)",
+  "engine_col": "built with the engine of Cookie (cookie.md)",
+  "build": "Built with the engine of Cookie from another dump ((1983)(Ultimate Play The Game)(16K)[a3]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/cookie_hooks.asm": "7d2284a558736778",
+   "asm/cookie_tables.asm": "747f295879360399",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/cookie.json": "44131567a41546a3",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/cookie.py": "f91e69495eb18655",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "0008ccec34167657",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "recipe": "22dd0fd5232f8e4c",
+   "proof": "f7e41d1c984a5a31",
+   "rom": "sinclair",
+   "dispatch": "9d5ee1a18dbe4d46"
+  },
+  "date": "2026-12-11",
+  "accepted": "cookie"
+ }
+}

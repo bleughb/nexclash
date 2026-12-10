@@ -1,0 +1,197 @@
+{
+ "game": "dragontorc",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xD896",
+   "bytes": "5e2356ebaf32aeea",
+   "mask": "ffffffffffffffff",
+   "note": "the one plotter (scenery and figures): HL = a slot holding the graphic's address; parts of 8-pixel columns ORed (mode 1) or cleared (mode 0) into the screen. Not patched: the figure hook calls it with the figure plane at 0x4000"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0xD97A",
+   "bytes": "3aa9ea3dc2a0d8c9",
+   "mask": "ffffffffffffffff",
+   "note": "the plotter's part loop end and its RET: A = 0, Z set at the return whatever the screen held"
+  },
+  {
+   "name": "local.call.objects.erase",
+   "addr": "0xCE22",
+   "bytes": "cd96d83a7dea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: object list: erase at the old place (mode 0). Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.objects.draw",
+   "addr": "0xCE6D",
+   "bytes": "cd96d83aaeea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: object list: draw at the new place (mode 1). Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.maroc.erase",
+   "addr": "0xD023",
+   "bytes": "cd96d83a96ea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: Maroc (the wizard, centre of the play area): erase. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.maroc.draw",
+   "addr": "0xD042",
+   "bytes": "cd96d83ac2eb",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: Maroc: draw. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.disc.plot",
+   "addr": "0xD068",
+   "bytes": "cd96d83ac2ea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: the disc under Maroc (draw or erase). Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.bolt.draw",
+   "addr": "0xD09C",
+   "bytes": "cd96d83e0032",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: Maroc's bolt: draw. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.bolt.erase",
+   "addr": "0xD0A7",
+   "bytes": "cd96d83a96ea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: Maroc's bolt: erase. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.rise.erase",
+   "addr": "0xE4A3",
+   "bytes": "cd96d83adeea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: an object rising (with a sound): erase; not reached by the recording. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.rise.draw",
+   "addr": "0xE4CE",
+   "bytes": "cd96d83aaeea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: the same: draw, 4 rows higher; not reached by the recording. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.soul.erase",
+   "addr": "0xE94F",
+   "bytes": "cd96d83adbea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: the projected soul: erase. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.soul.draw",
+   "addr": "0xE969",
+   "bytes": "cd96d83aaeea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: the projected soul: draw. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "local.call.soul.end",
+   "addr": "0xE9A5",
+   "bytes": "cd96d818533e",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry: the projected soul: last erase; not reached by the recording. Patched: CALL h_plot (a slot below local.slots.figures: the plot as before)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xE17A",
+   "bytes": "3e0e329cea114240",
+   "mask": "ffffffffffffffff",
+   "note": "clears the play area (28 columns x 112 rows, room change). Patched: JP h_clear (figure plane and Layer 2 cleared too), which does LD A,14 / LD (nn),A itself and goes on at local.clear.body"
+  },
+  {
+   "name": "local.clear.body",
+   "addr": "0xE17F",
+   "bytes": "1142400e08",
+   "mask": "ffffffffff",
+   "note": "LD DE,0x4042 / LD C,8: where h_clear goes on"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xE3F6",
+   "bytes": "3aabea4f876f",
+   "mask": "ffffffffffff",
+   "note": "the figure cell painter (8x8 attributes around an object). Not patched: its two stores are"
+  },
+  {
+   "name": "local.attr.ink_store",
+   "addr": "0xE459",
+   "bytes": "7718043a7eea77",
+   "mask": "ffffffffffffff",
+   "note": "LD (HL),A / JR: the painter's ink store. Patched: JP local.attr.next (the store skipped)"
+  },
+  {
+   "name": "local.attr.paper_load",
+   "addr": "0xE45C",
+   "bytes": "3a7eea77",
+   "mask": "ffffffff",
+   "note": "LD A,(nn) / LD (HL),A: the painter's restore store. Patched: JP local.attr.next (A is reloaded there)"
+  },
+  {
+   "name": "local.attr.next",
+   "addr": "0xE460",
+   "bytes": "3a9cea3d329cea",
+   "mask": "ffffffffffffff",
+   "note": "LD A,(nn) / DEC A: the painter's cell loop, after the store"
+  },
+  {
+   "name": "local.call.drips",
+   "addr": "0xD7A0",
+   "bytes": "cd96d83a7eea",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter.entry for the drips along the play area's top edge (scenery): left alone"
+  },
+  {
+   "name": "start.entry",
+   "addr": "0xE58B",
+   "bytes": "d3fecb3f322e",
+   "mask": "ffffffffffff",
+   "note": "the snapshot PC (the title tune, before play)"
+  },
+  {
+   "name": "local.var.mode",
+   "kind": "value",
+   "value": "0xEAA8",
+   "note": "byte: the plotter's mode, 1 = draw (OR), 0 = erase (AND NOT)"
+  },
+  {
+   "name": "local.var.y",
+   "kind": "value",
+   "value": "0xEAAB",
+   "note": "byte: the plot's y in the play area (0 = row 16)"
+  },
+  {
+   "name": "local.var.x",
+   "kind": "value",
+   "value": "0xEAAC",
+   "note": "word: the plot's x (screen x - 8); a high byte other than 0 = off the area"
+  },
+  {
+   "name": "local.var.count",
+   "kind": "value",
+   "value": "0xEA9C",
+   "note": "byte: the clear routine's (and the painter's) loop count; h_clear sets it as the displaced LD A,14 / LD (nn),A did"
+  },
+  {
+   "name": "local.slots.figures",
+   "kind": "value",
+   "value": "0x97D0",
+   "note": "the slot tables of the figures start here: every slot the recording plots from 0x97D9 up is a figure (Maroc, his disc, bolt and soul, the creatures, servants and items); the scenery's (trees, bushes) are below 0x8990"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the printer buffer, zero in the snapshot: the start-up tail"
+  }
+ ]
+}
