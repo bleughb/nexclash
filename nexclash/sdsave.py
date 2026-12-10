@@ -3,6 +3,7 @@
     python -m nexclash.sdsave scan GAME.z80                 what in the snapshot saves, loads or prints, and how
     python -m nexclash.sdsave build GAME.z80 OUT.nex        plain conversion with SD save (48K)
     python -m nexclash.sdsave check                         the module test (a Next model with a fake esxDOS)
+    python -m nexclash.sdsave hwtest DIR                    SDTEST.nex for the hardware test, run on the model first
 
 The module (asm/sdsave.asm, assembled into docs/profiles/sdsave.json) runs from its own page; the build's copy of the
 48K ROM jumps to it from SA-BYTES (0x04C6) and LD-BYTES (0x0562). scan() is the detection: it lists every way the
@@ -266,7 +267,7 @@ class Machine:
     hardware: games/r_type.md), and the system's 0x5B00-0x5CFF must be the system's own."""
     SYS_OK = [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]
 
-    def __init__(self, nex, files=None, fail_write=False, im=1):
+    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True):
         from . import nextboot
         banks, _, _ = nextboot.load_nex(str(nex))
         self.pages = {}
@@ -287,8 +288,9 @@ class Machine:
         for k in range(0x200):
             self.poke(0x5B00 + k, self.os[k])
         self._run_setup()
-        for k in range(0x500):
-            self.poke(0x5B00 + k, (k * 7 + 3) & 255)
+        if game_area:                                            # else the snapshot's own bytes stay
+            for k in range(0x500):
+                self.poke(0x5B00 + k, (k * 7 + 3) & 255)
 
     def page(self, m):
         return self.pages.setdefault(m, bytearray(8192))
@@ -646,7 +648,8 @@ def selfcheck(neg=True, quiet=False):
         ck(how == 'tape', 'no file: not the tape', how)
         b3 = m3.ram()
         how, R = run(m3, 0x04C2, A=0xFF, IX=0x8000, DE=0x200)
-        ck(how == 'ret' and not _same(m3.ram(), b3, skip) and not m3.files, 'a refused write', how)
+        ck(how == 'ret' and not R[1] & 1 and not _same(m3.ram(), b3, skip) and not m3.files,
+           'a refused write: NC (as BREAK), memory unchanged', how)
         # IM 2 (the cell's table)
         m4 = Machine(nex, im=2)
         how, R = run(m4, 0x04C2, A=0xFF, IX=0x8000, DE=0x80)
@@ -677,6 +680,79 @@ def selfcheck(neg=True, quiet=False):
     return probs
 
 
+# ---------------------------------------------------------------------------------------------------- hardware test
+HW_PROFILE = os.path.join(ROOT, 'docs', 'profiles', 'sdsave_hwtest.json')
+
+
+def hwtest_snapshot(path):
+    """The hardware test program (asm/sdsave_hwtest.asm) as a 48K v1 .z80: code at 0x8000, PC 0x8000, SP 0x7FF0,
+    IM 1, interrupts off, IY = 0x5C3A, a blank screen and the system variables the ROM's interrupt and tape code read."""
+    h = json.load(open(HW_PROFILE))['hooks']
+    code = bytes.fromhex(h['hwtest_code'])
+    ram = bytearray(49152)
+    ram[0x1800:0x1B00] = bytes([0x38]) * 0x300
+    sv = {0x5C00: 0xFF, 0x5C04: 0xFF, 0x5C09: 35, 0x5C0A: 5, 0x5C48: 0x38, 0x5C8D: 0x38, 0x5C8F: 0x38}
+    for a, v in sv.items():
+        ram[a - 0x4000] = v
+    ram[0x5C4F - 0x4000:0x5C51 - 0x4000] = (0x5CB6).to_bytes(2, 'little')
+    ram[0x5CB6 - 0x4000:0x5CB6 - 0x4000 + 21] = bytes.fromhex('f409a8104b' 'f409c41553' '810fc41552' 'f409c41550' '80')
+    ram[0x8000 - 0x4000:0x8000 - 0x4000 + len(code)] = code
+    hd = bytearray(30)
+    hd[6:8] = (0x8000).to_bytes(2, 'little')
+    hd[8:10] = (0x7FF0).to_bytes(2, 'little')
+    hd[10] = 0x3F
+    hd[12] = 7 << 1
+    hd[23:25] = (0x5C3A).to_bytes(2, 'little')
+    hd[29] = 1
+    open(path, 'wb').write(bytes(hd) + bytes(ram))
+    return int(h['syms']['test'], 16), int(h['syms']['RES'], 16)
+
+
+def hwtest(outdir, quiet=False):
+    """Build SDTEST.nex (the hardware test) into outdir and run it on the Next model first: every step must pass
+    there, every disk call in the hardware layout. Writes SDTEST.nex and SDTEST_expected.tap (the file a first run on
+    an empty folder leaves). Control: a card that refuses writes shows step 1 FAIL. -> [problems]"""
+    os.makedirs(outdir, exist_ok=True)
+    z80 = os.path.join(outdir, 'SDTEST.z80')
+    nex = os.path.join(outdir, 'SDTEST.nex')
+    test, res = hwtest_snapshot(z80)
+    build(z80, nex, 'SDTEST.TAP')
+    probs = []
+    from . import nextboot as nb
+    _, t0, tn = nb.tail_of(nex)
+    probs += [('boot', p) for p in nb.check(nex, z80, patch=SdPatch('SDTEST.TAP'), nexload=True, tail=(t0, t0 + tn))]
+    probs += [('automap', p) for p in nb.automap_check(nex)]
+    for run in (1, 2):                                   # an empty folder, then a second run adding to the file
+        if run == 1:
+            m = Machine(nex, game_area=False)
+        else:
+            m = Machine(nex, files=dict(m.files), game_area=False)
+        how, R, bad = m.call(test, {}, limit=60000000)
+        steps = [m.peek(res + k) for k in range(9)]
+        probs += [('run %d' % run,) + tuple(b) for b in bad]
+        if how != 'ret' or steps != [1] * 9 or m.peek(res + 15) != 0xA5:
+            probs.append(('run %d' % run, how, 'steps', steps))
+        if run == 1:
+            first = m.files.get('SDTEST.TAP', b'')
+    hdr = lambda n, ln, st: bytes([3]) + n.encode().ljust(10) + bytes([ln & 255, ln >> 8, st & 255, st >> 8, 0, 0x80])
+    pat = lambda a0, n, d: bytes(((a & 255) ^ (a >> 8) ^ d) for a in range(a0, a0 + n))
+    want = (tap_block(0, hdr('SDTEST1', 0x2000, 0xD000)) + tap_block(0xFF, pat(0xD000, 0x2000, 0x5A)) +
+            tap_block(0, hdr('SDTEST2', 0x100, 0x5B00)) + tap_block(0xFF, pat(0x5B00, 0x100, 0xA5)) +
+            tap_block(0xFF, pat(0x8C00, 0x300, 0x3C)))
+    mc = Machine(nex, game_area=False, fail_write=True)  # control: a card that refuses writes fails step 1 on screen
+    how, _, _ = mc.call(test, {}, limit=60000000)      # ... and step 4 then waits on the real tape (row left on RUN)
+    if mc.peek(res) != 0 or how != 'tape':
+        probs.append(('control: refused writes did not show step 1 FAIL', how, [mc.peek(res + k) for k in range(9)]))
+    if first != want:
+        probs.append(('the first run\'s SDTEST.TAP is not the expected tape image', len(first), len(want)))
+    open(os.path.join(outdir, 'SDTEST_expected.tap'), 'wb').write(want)
+    if not quiet:
+        print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))
+        for p in probs[:20]:
+            print('  ', p)
+    return probs
+
+
 def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
     if a[:1] == ['scan'] and len(a) == 2:
@@ -684,6 +760,8 @@ def main(argv=None):
     elif a[:1] == ['build'] and len(a) == 3:
         build(a[1], a[2], quiet=False)
         print(report(a[1])[0])
+    elif a[:1] == ['hwtest'] and len(a) == 2:
+        return 1 if hwtest(a[1]) else 0
     elif a[:1] == ['check']:
         return 1 if selfcheck() else 0
     else:

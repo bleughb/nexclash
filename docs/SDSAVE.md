@@ -56,7 +56,7 @@ It covers:
 - the saves, compared byte for byte with a tape image built in Python;
 - the loads described above;
 - blocks crossing 0x5B00, 0x6000 and 0xE000 and running up to 0xFFFF;
-- a card that refuses writes;
+- a card that refuses writes (SAVE returns NC, as BREAK does on a tape);
 - state put back afterwards (slots, 7FFD lock, IY, I, the alternate registers);
 - the build booted to the game (nextboot.check with NEXLOAD's printer buffer, automap_check);
 - three broken builds, which must fail: 7FFD not relocked, alt ROM left on during the call, the system's area not
@@ -64,6 +64,49 @@ It covers:
 
 **Not proven on hardware yet.** CSpect accepts calls that hardware does not (R-Type's loader crashed on hardware
 three times while working in CSpect), so the first hardware run decides.
+
+## Hardware test
+
+```
+python -m nexclash.sdsave hwtest DIR
+```
+
+This writes `SDTEST.nex` (with its `SDTEST.z80`) and `SDTEST_expected.tap` into DIR. The program is made up in
+`asm/sdsave_hwtest.asm`, so it holds no game data. Before writing the files, the command runs the whole test on
+the Next model:
+- an empty folder, then a second run that adds to the file;
+- a control with a card that refuses writes, which must show step 1 FAIL.
+
+To run it on the Next:
+1. Copy `SDTEST.nex` to a folder on the card and start it from the browser.
+2. Don't press any keys while it runs: the ROM checks BREAK (SPACE) after each tape call.
+
+It runs nine steps and shows one row for each:
+
+| step | what it does |
+| --- | --- |
+| 1 | SAVE header 1 |
+| 2 | SAVE data 1: 0xD000-0xEFFF, 8K, crossing into slot 7 |
+| 3 | SAVE header 2 and data 2: 0x5B00, 256 bytes, the area the module swaps |
+| 4 | LOAD header search: gets header 2, the newest |
+| 5 | LOAD header search again: gets header 1, the older one |
+| 6 | LOAD data 1 back into cleared memory |
+| 7 | VERIFY data 2, which matches |
+| 8 | VERIFY data 2 with one byte changed, which must fail |
+| 9 | IM 2 on: SAVE, clear, LOAD back |
+
+How to read the screen:
+- A row shows RUN while its step runs, then PASS or FAIL.
+- A row left on RUN is where the program stopped. If that row is a load, the load has fallen through to the real
+  tape and is waiting for it.
+- At the end the border is green if every step passed, red if any failed.
+- `SDTEST.TAP` is left in the folder. On a first run it should equal `SDTEST_expected.tap` byte for byte. A
+  second run adds five more blocks and still passes.
+
+The command also checks two things about saving:
+- A save the card refuses returns NC to the program, the same result as BREAK on a tape save, so the program
+  never reports a lost save as saved.
+- A load that finds nothing goes on to the real tape.
 
 ## The scan
 

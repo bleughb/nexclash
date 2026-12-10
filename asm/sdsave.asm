@@ -92,10 +92,11 @@ sa_stub:                        ; A = flag, IX = start, DE = length (interrupts 
         ld l,a                  ; L = the game's slot 7 page
         nextreg 0x57,MP
         jp mod_sa
-sa_back:                        ; from the module, the game's SP back: L = slot 7 page
+sa_back:                        ; from the module, the game's SP back: L = slot 7 page, H = 1 saved, 0 not
         ld a,l
         nextreg 0x57,a
-        scf
+        ld a,h
+        rra                     ; carry = saved; NC (as BREAK on a tape) when the card refused the block
         ret
 ld_stub:                        ; from 0x0562: A' = flag, F' carry = LOAD (NC: VERIFY), IX = start, DE = length
         di
@@ -170,6 +171,7 @@ sd_go:  ld (V_OP),a
         or a
         jr nz,.ld
         call do_save
+        ld (V_FLAG),a           ; H = the result
         jr .out
 .ld:    call do_load
         ld (V_FLAG),a           ; H = the result
@@ -540,10 +542,11 @@ advance:                        ; V_POS += BC, V_LEFT -= BC
         ret
 
 ; ---------------------------------------------------------------- SAVE
-do_save:                        ; one tape block: V_FLAG, V_IX, V_DE -> appended to the file
+do_save:                        ; one tape block: V_FLAG, V_IX, V_DE -> appended to the file; A = 1 saved, 0 not
         call scan
         ld b,0x0A               ; FA_WRITE + FA_OPEN_AL: opened, or made
         call f_open
+        ld a,0
         ret c
         ld hl,(V_OFF)
         ld (V_SEEK),hl
@@ -583,9 +586,15 @@ do_save:                        ; one tape block: V_FLAG, V_IX, V_DE -> appended
         ld (BOUNCE),a
         ld bc,1
         call f_wr
+        ld a,1
+        jr nc,.end
 .err:   xor a
+.end:   push af
+        xor a
         ld (V_LAST),a           ; the next header search starts from the newest
-        jp f_close
+        call f_close
+        pop af
+        ret
 
 ; ---------------------------------------------------------------- LOAD / VERIFY
 do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not on the card
