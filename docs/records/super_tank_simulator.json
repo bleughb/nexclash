@@ -339,9 +339,11 @@
    "pillow": "13.0.0",
    "recipe": "98aa0a0224301689",
    "proof": "9e56fdca217770b4",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "ad189c349247c3b6"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "super_tank_simulator"
  },
  "verified": {
   "deps": {

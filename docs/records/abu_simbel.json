@@ -294,9 +294,11 @@
    "pillow": "13.0.0",
    "recipe": "26918b8cea468184",
    "proof": "d34e12ae64c6d31b",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "be51b290e426931b"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "abu_simbel"
  },
  "results": [
   {

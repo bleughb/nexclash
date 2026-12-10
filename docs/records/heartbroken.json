@@ -230,9 +230,11 @@
    "pillow": "13.0.0",
    "recipe": "40263421d557bae6",
    "proof": "71dadb93bb234911",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "5d46356d6ddb5460"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "heartbroken"
  },
  "border_diagnostic": {
   "command": "python -m nexclash.heartbroken --present heartbroken.z80 heartbroken-border-test.nex",

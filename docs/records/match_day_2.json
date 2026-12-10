@@ -277,9 +277,11 @@
    "pillow": "13.0.0",
    "recipe": "a9b34ce1852c9e12",
    "proof": "ceb2425ff0970d59",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "d51bfba903cb3a12"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "match_day_2"
  },
  "verified": {
   "deps": {

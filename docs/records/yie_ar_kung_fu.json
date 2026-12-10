@@ -229,9 +229,11 @@
    "pillow": "13.0.0",
    "recipe": "88aeb8aab90bd21a",
    "proof": "848e2d54481d67c7",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "b15f2ef18bae416d"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "yie_ar_kung_fu"
  },
  "verified": {
   "deps": {

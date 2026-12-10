@@ -188,9 +188,11 @@
    "pillow": "13.0.0",
    "recipe": "e7f1821c684ac0d3",
    "proof": "a72607f0f845fa6a",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "cbcc469179f46946"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "manic_miner"
  },
  "verified": {
   "deps": {

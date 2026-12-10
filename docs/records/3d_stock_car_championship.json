@@ -415,9 +415,11 @@
    "pillow": "13.0.0",
    "recipe": "afc9556f618a4afb",
    "proof": "ca5cc90ac06f7ed5",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "2c81c0a24463b5ad"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "stock_car_3d"
  },
  "verified": {
   "deps": {

@@ -172,9 +172,11 @@
    "pillow": "13.0.0",
    "recipe": "8bebc3d70d5bf256",
    "proof": "93a188826c7cd3da",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "167ae3ed32b700f5"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "gunrunner"
  },
  "verified": {
   "deps": {

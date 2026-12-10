@@ -179,9 +179,11 @@
    "pillow": "13.0.0",
    "recipe": "7197d1e678e772c1",
    "proof": "6f5648858c9a8e1e",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "ccb1b03751fc1847"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "spellbound_magic_knight"
  },
  "verified": {
   "deps": {

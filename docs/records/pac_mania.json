@@ -240,9 +240,11 @@
    "pillow": "13.0.0",
    "recipe": "ba59348b9a5d24da",
    "proof": "9cfd3d16444bc1c0",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "a6eee006712b8d19"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "pacmania"
  },
  "verified": {
   "deps": {

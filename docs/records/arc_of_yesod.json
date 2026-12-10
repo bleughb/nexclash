@@ -629,9 +629,11 @@
    "pillow": "13.0.0",
    "recipe": "ad30dc1cc1ec455f",
    "proof": "b533dd622e61e573",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "eb57f7917b3c0708"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "arc_of_yesod"
  },
  "verified": {
   "deps": {
