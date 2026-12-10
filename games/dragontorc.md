@@ -65,9 +65,19 @@ depth by the game's own rule; one colour per figure type, listed in the PR; laye
 - DDMA: the conversion writes scattered pixels (no run to copy) and the clear is one LDIR per page: not used.
 
 ## Not covered (not in the recording)
-- the special screen plots D614/D624/D62F (left on the ULA, unchecked); the rising object (E4A3/E4CE) and the soul's
-  end (E9A5): unit cases only; the play-area clear's caller D5E2; panel caller D675 and HUD caller C280 (ULA, untouched);
-  later rooms, game over, pause, message windows over the play area.
+- the special screen plots D614/D624/D62F (left on the ULA, unchecked); the play-area clear's caller D5E2; panel
+  caller D675 and HUD caller C280 (ULA, untouched); game over, pause, message windows over the play area.
+- reached only in the full recording's later part: the rising object (E4A3/E4CE, 144 each) and the soul's end
+  (E9A5, 398); verified there and by unit cases.
+
+## Results
+- Replay IDENTICAL, one human recording, 505,602 frames: 3,721,598 hook events (578,301 figure plots, 1,317,176
+  scenery plots, 1,160 clears, 1,824,961 skipped cell-colour stores), 40,949,935 pixels to Layer 2.
+- Unit cases: 2,304 plot cases (every CALL site, slot boundary, clipping edges, both modes, four speeds) and 4
+  clear cases ok. Negatives: 8 of 8 broken builds caught.
+- Pace: hooks add 2,389,563,917 T at 3.5 MHz over the recording (34,191 frames on 505,602: about 6.8% slower,
+  no frame sync to absorb it). Not limited; owed: a pace check on hardware.
+- Full verify takes about 3 hours (one core).
 
 ## Lessons
 - [local: shared plotter draws scenery and figures with a mode byte, game specific] One list-driven plotter draws trees and figures alike, with an erase/draw mode byte; the slot address (HL) tells them apart.
@@ -94,3 +104,5 @@ depth by the game's own rule; one colour per figure type, listed in the PR; laye
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 14 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 18 tool calls.
 - 2026-12-10 stage 2 (sites, detector, hooks, engine, quick verify + negatives): 1 retry (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-11 stage 3 (record, affected rebuild stamps, static checks): about 0.5 h, about 30 tool calls.
+- 2026-12-11 stage 4 (full verify 505,602 frames PASSED, stamped): about 3 h, about 15 tool calls.

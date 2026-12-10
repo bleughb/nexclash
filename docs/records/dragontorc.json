@@ -51,7 +51,7 @@
    "dragontorc.rzx"
   ],
   "auto_record": false,
-  "minutes": 6,
+  "minutes": 180,
   "note": "auto replays the recording with an event at every patched site (the twelve plotter CALLs that may plot a figure, the play-area clear, the cell painter's two stores): registers (all but R; the game never reads R), memory against the original, no screen write by a figure plot, no figure cell colour written, the figure plane, its shown copy and Layer 2 against an oracle (the game's own plotter run on the plane model), MMU, speed, port and ROM writes; runs the unit cases (every CALL site including the three not reached, both sides of the figure-slot boundary and past the colour table, x and y at the plotter's clipping edges, both modes, four CPU speeds, a plane already holding figures; the clear at four speeds) and 8 negative controls"
  },
  "outputs": {
@@ -69,7 +69,7 @@
   "title": "Dragontorc",
   "engine_col": "dragontorc (dragontorc.md)",
   "build": "dragontorc_sprites.nex (the figures on Layer 2: the game's own plotter draws them into a figure plane, the changed pixels go to Layer 2 in one colour per kind; trees, panel, HUD and text on the ULA; figure cell colours skipped)",
-  "software": "replay IDENTICAL on 1 recording; unit cases; negatives detected (see games/dragontorc.md Results)",
+  "software": "replay IDENTICAL on 1 recording (505,602 frames: 578,301 figure plots, 1,317,176 scenery plots, 1,160 clears; 40,949,935 pixels to Layer 2); 2,308 unit cases; 8 negatives detected; hooks add about 6.8% time (no frame sync)",
   "hardware": "none",
   "next": "hardware test; owner play; a recording reaching the special screen, the rising object, the soul's end and a game over; colour sheets and recolour"
  },
@@ -168,7 +168,51 @@
    "rom": "sinclair",
    "dispatch": "ab3ed434d9388116"
   },
-  "date": "2026-12-10",
+  "date": "2026-12-11",
+  "accepted": "dragontorc"
+ },
+ "verified": {
+  "deps": {
+   "asm/dragontorc_hooks.asm": "b48c7888bc85351a",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/dragontorc.json": "53c4ff382597625c",
+   "docs/sites/dragontorc.json": "5b999252877bbd2e",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/dragontorc.py": "bf37bfd43700984b",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aabc76e93e851bc9",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "recipe": "a0eb2d28d1fec8ab",
+   "proof": "a6fe8b51742a2a81",
+   "rom": "sinclair",
+   "dispatch": "ab3ed434d9388116"
+  },
+  "date": "2026-12-11",
   "accepted": "dragontorc"
  }
 }

@@ -15,6 +15,32 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 30,
+   "causes": [],
+   "date": "2026-12-11",
+   "hours": 0.5,
+   "retries": 0,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 15,
+   "causes": [],
+   "date": "2026-12-11",
+   "hours": 3.0,
+   "retries": 0,
+   "rounds": null,
+   "stage": "4",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }
