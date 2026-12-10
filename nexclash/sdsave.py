@@ -283,15 +283,85 @@ def _same(a, b, skip=()):
             and not any(lo <= 0x4000 + k < hi for lo, hi in skip)][:6]
 
 
+class FakeEsp:
+    """The Next's Wi-Fi chip (ESP, AT firmware, one connection) with a raw TCP printer behind it, at the UART's ports.
+    jobs: what each connection brought the printer; log: the commands. echo: on until ATE0 (as the chip starts);
+    refuse: no connection is made; hang_up: the printer closes the connection after so many sends (its job ended);
+    absent: no chip at all. CIPSEND takes only a plain number (no leading 0)."""
+
+    def __init__(self, echo=True, refuse=False, hang_up=None, absent=False):
+        self.echo, self.refuse, self.hang_up, self.absent = echo, refuse, hang_up, absent
+        self.rx, self.cmd, self.need, self.sends = bytearray(), bytearray(), 0, 0
+        self.conn, self.jobs, self.log, self.ctl = None, [], [], []
+
+    def say(self, text):
+        self.rx += text.encode()
+
+    def write(self, b):
+        if self.absent:
+            return
+        if self.need:
+            self.jobs[-1].append(b)
+            self.need -= 1
+            if not self.need:
+                self.sends += 1
+                self.say('\r\nRecv bytes\r\n\r\nSEND OK\r\n')
+                if self.hang_up and self.sends % self.hang_up == 0:
+                    self.conn = None
+                    self.say('CLOSED\r\n')
+            return
+        if self.echo:
+            self.rx.append(b)
+        self.cmd.append(b)
+        if self.cmd.endswith(b'\r\n'):
+            c = self.cmd[:-2].decode('latin-1')
+            self.cmd = bytearray()
+            self.command(c)
+
+    def command(self, c):
+        self.log.append(c)
+        if c in ('AT', 'AT+CIPMUX=0'):
+            self.say('\r\nOK\r\n' if not (c.endswith('=0') and self.conn) else '\r\nlink is builded\r\n\r\nERROR\r\n')
+        elif c == 'ATE0':
+            self.echo = False
+            self.say('\r\nOK\r\n')
+        elif c == 'AT+CIPCLOSE':
+            self.say('CLOSED\r\n\r\nOK\r\n' if self.conn else '\r\nERROR\r\n')
+            self.conn = None
+        elif c.startswith('AT+CIPSTART="TCP","'):
+            host, _, port = c[19:].partition('",')
+            if self.conn:
+                self.say('ALREADY CONNECTED\r\n\r\nERROR\r\n')
+            elif self.refuse or not port.isdigit():
+                self.say('ERROR\r\nCLOSED\r\n')
+            else:
+                self.conn = (host, int(port))
+                self.jobs.append(bytearray())
+                self.say('CONNECT\r\n\r\nOK\r\n')
+        elif c.startswith('AT+CIPSEND='):
+            n = c[11:]
+            if not self.conn:
+                self.say('\r\nlink is not valid\r\n\r\nERROR\r\n')
+            elif not (n.isdigit() and n[0] != '0' and 0 < int(n) <= 2048):
+                self.say('\r\nERROR\r\n')
+            else:
+                self.need = int(n)
+                self.say('\r\nOK\r\n> ')
+        else:
+            self.say('\r\nERROR\r\n')
+
+
 class Machine:
     """A Next as a plain SD build leaves it in the game: 48K, alt ROM image 1 on, automap off, 7FFD locked. RST 8 at
     0x0008 with automap on is the fake esxDOS: each call is checked against what NextZXOS needs (R-Type's loader,
     hardware: games/r_type.md), and the system's 0x5B00-0x5CFF must be the system's own."""
     SYS_OK = [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]
 
-    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True, p7ffd=None):
-        """p7ffd: a 128K build, the program's 7FFD (its bank at the top, the screen it shows, ROM 1, the lock)."""
+    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True, p7ffd=None, esp=None):
+        """p7ffd: a 128K build, the program's 7FFD (its bank at the top, the screen it shows, ROM 1, the lock).
+        esp: a FakeEsp at the UART (none: the UART holds nothing and takes all)."""
         from . import nextboot
+        self.esp = esp
         banks, _, _ = nextboot.load_nex(str(nex))
         self.pages = {}
         for b, data in banks.items():
@@ -382,10 +452,20 @@ class Machine:
                     return m.raster() if m.sel == 0x1F else m.nr.get(m.sel, 0)
                 if port & 0xFF == 0xFE:
                     return m.keyport(port >> 8)
+                if port == 0x133B:                                 # the UART: bit 0 a byte waits
+                    return 1 if m.esp and m.esp.rx else 0
+                if port == 0x143B:
+                    return m.esp.rx.pop(0) if m.esp and m.esp.rx else 0
                 return 0xFF
 
             def write_port(s, regs_, port, value, *x):
-                if port == 0x243B:
+                if port == 0x133B:
+                    if m.esp:
+                        m.esp.write(value)
+                elif port in (0x143B, 0x153B):
+                    if m.esp:
+                        m.esp.ctl.append((port, value))
+                elif port == 0x243B:
                     m.sel = value
                 elif port == 0x253B:
                     m.setnr(m.sel, value)
@@ -846,6 +926,65 @@ def print_check(nex):
     return probs
 
 
+def net_check(nex, patch=None):
+    """Printing to a network printer (PRINTER.CFG) through the fake ESP -> [problems]: each line to the printer as to
+    NAME.TXT, the folder's file before the root's, a port given, the printer hanging up, no chip, no connection, no
+    file (the chip left alone). patch = (old, new) bytes in the module."""
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(what)
+
+    def run(files, text, **kw):
+        esp = FakeEsp(**kw)
+        m = Machine(nex, files=dict(files), esp=esp)
+        if patch:
+            pg = m.page(MP)
+            at = bytes(pg).find(patch[0])
+            pg[at:at + len(patch[0])] = patch[1]
+        m.poke(0x5C3B, (m.peek(0x5C3B) | 0x02) & 0xFE)
+        for c in text:
+            how, R, bad = m.call(0x09F4, dict(A=c), limit=6000000)
+            if how != 'ret' or bad:
+                probs.append(('network print, character %02X' % c, how, bad[:2]))
+                break
+        return m, esp
+
+    text = b'Hello\rWorld!\r' + b'x' * 600 + b'\rHi\r'
+    want = b'Hello\r\nWorld!\r\n' + b'x' * 600 + b'\r\nHi\r\n'
+    m, esp = run({'PRINTER.CFG': b'192.168.1.50\r\n'}, text)
+    ck(m.files.get('SDTEST.TXT') == want, 'network print: NAME.TXT', m.files.get('SDTEST.TXT', b'')[:20])
+    ck([bytes(j) for j in esp.jobs] == [want] and esp.conn == ('192.168.1.50', 9100),
+       'network print: the printer got the text (one job, port 9100)', [len(j) for j in esp.jobs], esp.conn)
+    ck(esp.log[:4] == ['AT', 'ATE0', 'AT+CIPCLOSE', 'AT+CIPMUX=0'] and esp.log.count('AT') == 1,
+       'network print: the chip set up once', esp.log[:6])
+    ck((0x153B, 0x10) in esp.ctl, 'network print: the ESP\'s UART not chosen', esp.ctl[:3])
+    sends = [c for c in esp.log if c.startswith('AT+CIPSEND=')]
+    ck(sends == ['AT+CIPSEND=7', 'AT+CIPSEND=8', 'AT+CIPSEND=255', 'AT+CIPSEND=255', 'AT+CIPSEND=92',
+                 'AT+CIPSEND=4'], 'network print: the sends', sends)
+    m, esp = run({'PRINTER.CFG': b'  printer.lan 9101\r\n', '/PRINTER.CFG': b'1.2.3.4\n'}, b'A\r')
+    ck(esp.conn == ('printer.lan', 9101), 'network print: the folder\'s PRINTER.CFG, its port', esp.conn)
+    m, esp = run({'/PRINTER.CFG': b'1.2.3.4:631'}, b'A\r')
+    ck(esp.conn == ('1.2.3.4', 631), 'network print: the root\'s PRINTER.CFG, HOST:PORT', esp.conn)
+    m, esp = run({'PRINTER.CFG': b'10.0.0.9\n'}, b'one\rtwo\rthree\r', hang_up=1)
+    ck([bytes(j) for j in esp.jobs] == [b'one\r\n', b'two\r\n', b'three\r\n'], 'network print: the printer hung up',
+       [bytes(j) for j in esp.jobs])
+    for kw, what in ((dict(refuse=True), 'no connection'), (dict(absent=True), 'no chip')):
+        m, esp = run({'PRINTER.CFG': b'10.0.0.9\n'}, b'one\rtwo\r', **kw)
+        ck(m.files.get('SDTEST.TXT') == b'one\r\ntwo\r\n', 'network print, %s: NAME.TXT' % what)
+        ck(len([c for c in esp.log if c.startswith('AT+CIPSTART')]) <= 1, 'network print, %s: tried again' % what,
+           esp.log)
+    for files, what in (({}, 'no PRINTER.CFG'), ({'PRINTER.CFG': b'\r\n'}, 'an empty PRINTER.CFG')):
+        m, esp = run(files, b'one\r')
+        ck(not esp.log and not esp.ctl and m.files.get('SDTEST.TXT') == b'one\r\n', 'network print, %s: the chip '
+           'was used' % what, esp.log[:3])
+    return probs
+
+
+NDEC = bytes.fromhex('1e000664')                     # the module's n_dec: ld e,0 (no digit yet) / ld b,100
+
+
 def case_load(nex, files, wanted, rom=True, patch=None):
     """The ROM's LOAD "wanted" header search (CALL LD-BYTES from 0x076E, or a program's own loader with rom=False)
     with these card files -> (how, the 17 header bytes loaded, problems). patch = (old, new) bytes in the module."""
@@ -1059,6 +1198,7 @@ def selfcheck(neg=True, quiet=False):
         ck(how == 'ret' and got == header('other', 3) and m6.shown and 'OTHER.TAP' in m6.shown[0],
            'LOAD "": no program\'s file, the other one first', how, got[:11])
         probs.extend(('print',) + p for p in print_check(nex))
+        probs.extend(net_check(nex))
         check128(tmp, probs)
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))
@@ -1133,7 +1273,11 @@ def selfcheck(neg=True, quiet=False):
             elif case_load(nex, {'MY_GAME_.TAP': tap_block(0, header('my game!', 6))}, 'MY GAME!',
                            patch=(FOLD, bytes.fromhex('fe7bd8fe7bd0d620c9')))[1] == header('MY GAME!', 6):
                 probs.append(('negative control passed', 'case not ignored'))
-            g = globals()                            # 128K: the bank, the screen, the lock each lost in turn
+            if bytes.fromhex(profile()['module']).count(NDEC) != 1:   # CIPSEND=007: the chip refuses, nothing printed
+                probs.append(('negative control site', 'network lengths with leading zeros'))
+            elif not net_check(nex, patch=(NDEC, bytes.fromhex('1e010664'))):
+                probs.append(('negative control passed', 'network lengths with leading zeros'))
+            g = globals()                           # 128K: the bank, the screen, the lock each lost in turn
             real_profile, real_page = profile, module_page
             try:
                 for what, old, new in (('128K bank lost', '3a06f21fe607', '3a06f21fe600'),

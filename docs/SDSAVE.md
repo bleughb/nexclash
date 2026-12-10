@@ -124,6 +124,29 @@ yet.
 - **COPY** (0x0EAC) adds the top 176 screen lines to `<program>.PBM`, a black-and-white "P4" image 256 wide
   that grows like the printer's paper: each COPY adds its lines and the height in the header is rewritten.
 - A card that refuses the write drops the text or picture; the program carries on.
+- **A network printer (Wi-Fi).** If the card has a `PRINTER.CFG` (in the program's folder first, then at the card's
+  root), each text line that goes to `<program>.TXT` also goes to that printer as raw TCP. The usual printer port is
+  9100, the JetDirect/AppSocket kind. The file's first line is `HOST` or `HOST PORT` (or `HOST:PORT`): a name or an
+  address, and the port, which is 9100 if none is given. For example: `192.168.1.40`.
+  - It goes through the Next's Wi-Fi chip (the ESP, AT firmware), which NextZXOS must already have joined to the
+    network. The UART is set to 115200 for the video timing in use, as jattree/nxc's NET part does it. The commands
+    are AT, ATE0, AT+CIPCLOSE, AT+CIPMUX=0, then AT+CIPSTART="TCP","HOST",PORT and AT+CIPSEND for each line.
+  - The connection stays open from line to line, so a printout is one job; the printer ends the job when it has
+    been idle. If the printer has closed it, the line is sent once more on a new connection.
+  - No `PRINTER.CFG`: the chip is never touched. No chip, or no connection: nothing more is tried until the program
+    is started again (a wait of up to 2 s for the chip, 6 s for a connection), and `<program>.TXT` is still
+    written.
+  - Waits are timed by the raster (NextReg 0x1F), as interrupts are off while printing.
+  - The text sent is the same UTF-8 as the file. A printer that takes plain text prints it. One that only takes
+    PostScript or PCL does not.
+  - COPY is not sent to the printer yet; it still goes to the `.PBM` file.
+  - Checked on the model with a fake ESP and printer (`net_check`):
+    - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
+    - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
+    - a negative control (lengths sent with a leading 0, which the chip refuses).
+  - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
+    `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
+    one connection, byte-identical to its `SDTEST.TXT`.
 - **Which machine.** Printing differs on each Spectrum, and each needs its own catch:
   - 48K (built here): channel P is the 48K ROM's PRINT-OUT and the ZX Printer; this build runs 48K programs on
     the build's copy of that ROM, so the catch above covers them.
@@ -246,8 +269,7 @@ proven until a recording or a scripted run reaches it.
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
 later stages are planned in this order:
-1. A real application on hardware for printing: Tasword (48K), then Wi-Fi printing (raw TCP to port 9100,
-   through the ESP UART in the way jattree/nxc's NET part fetches files).
+1. A real application on hardware for printing: Tasword (48K); Wi-Fi printing (built, above) on a real printer.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
    Next's automap.

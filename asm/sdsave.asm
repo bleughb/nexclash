@@ -93,6 +93,14 @@ V_OWN   EQU 0xF249              ; 1: the program's file is on the card
 V_PKEY  EQU 0xF24A              ; the key down at the last look
 V_PATR  EQU 0xF250              ; 32: line 23's attributes, kept
 V_LINE  EQU 0xF270              ; 32: the line's text
+V_NET   EQU 0xF290              ; the network printer: 0 not looked for, 1 none, 2 named, 3 the chip ready, 4 connected
+V_NL    EQU 0xF291              ; the raster line at the last look
+V_NTN   EQU 0xF292              ; bytes in V_NTAIL
+V_NF    EQU 0xF293              ; 2 bytes: frames still to wait
+V_NWL   EQU 0xF295              ; 2 bytes: the texts waited for
+V_NTAIL EQU 0xF297              ; 18: the last bytes from the ESP
+V_PORT  EQU 0xF2A9              ; 6: the printer's port, as text
+V_HOST  EQU 0xF2AF              ; 48: its name or address (to 0xF2DF)
 PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
 PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
 NPICK   EQU 38
@@ -318,6 +326,7 @@ pr_flush:                       ; TBUF onto the end of NAME.TXT (dropped if the 
         or a
         ret z
         call ctx_in
+        call net_pr             ; the line to the network printer too (PRINTER.CFG), if there is one
         ld hl,ext_txt
         call set_ext
         ld b,0x0A
@@ -1693,7 +1702,403 @@ frame:                          ; to the next frame's raster line 192 (NextReg 0
         jr nz,.b
         ret
 
-lsave:                          ; line 23 (pixels, attributes) kept
+; ---------------------------------------------------------------- PRINT: the network printer (Wi-Fi)
+; PRINTER.CFG (the program's folder, else the card's root), its first line "HOST [PORT]" (or HOST:PORT; 9100 if no
+; port): each text line that goes to NAME.TXT goes as well to that raw TCP printer, through the Next's ESP (AT
+; firmware, UART at 115200, joined to the network by NextZXOS). The connection stays open from line to line (the
+; printer ends the job when it has been idle); one the printer closed is made again once. No file, no chip, or no
+; connection: nothing more is tried in this run, and NAME.TXT is still written. Timing by the raster (NextReg 0x1F
+; at line 192), as interrupts are off here.
+T_AT    EQU 50                  ; frames to wait: an AT command,
+T_CONN  EQU 300                 ; a connection,
+T_PROMPT EQU 100                ; CIPSEND's >,
+T_SENT  EQU 250                 ; SEND OK
+net_pr:                         ; TBUF (V_TLEN bytes) to the network printer, if there is one (ctx_in done)
+        di
+        ld a,(V_NET)
+        or a
+        call z,n_cfg
+        di                      ; (as the card left it)
+        ld a,(V_NET)
+        cp 2
+        ret c                   ; 1: no printer, or given up
+        jr nz,.up
+        call n_hello
+        jr c,n_off
+        ld a,3
+        ld (V_NET),a
+.up:    ld a,(V_NET)
+        cp 4
+        call nz,n_conn
+        jr c,n_off
+        call n_send
+        ret nc
+        call n_conn             ; the printer hung up (it ended its job): once more
+        jr c,n_off
+        call n_send
+        ret nc
+n_off:  ld a,1
+        ld (V_NET),a
+        ret
+
+n_cfg:                          ; PRINTER.CFG -> V_HOST, V_PORT, V_NET = 2 (1: none)
+        ld a,1
+        ld (V_NET),a
+        ld hl,s_pcfg + 1        ; PRINTER.CFG in the program's folder
+        call .open
+        jr nc,.got
+        ld hl,s_pcfg            ; /PRINTER.CFG
+        call .open
+        jr c,.name
+.got:   ld hl,BOUNCE
+        ld (hl),0
+        ld de,BOUNCE + 1
+        ld bc,BUFLEN - 1
+        ldir
+        ld bc,BUFLEN - 1        ; the last byte stays 0
+        call f_rd
+        call f_close
+        call .parse
+.name:  ld hl,cfg_name          ; FNAME the program's again
+        ld de,FNAME
+        ld bc,13
+        ldir
+        ret
+.open:  ld de,FNAME
+        ld bc,13
+        ldir
+        ld b,0x01
+        jp f_open
+.parse: ld hl,BOUNCE
+.sp:    ld a,(hl)
+        cp ' '
+        jr nz,.h
+        inc hl
+        jr .sp
+.h:     ld de,V_HOST
+        ld b,47
+.hc:    ld a,(hl)
+        cp ' ' + 1              ; a space, CR, LF, tab or the end ends the name, as does a colon
+        jr c,.he
+        cp ':'
+        jr z,.he
+        ld (de),a
+        inc de
+        inc hl
+        djnz .hc
+        ret                     ; too long: no printer
+.he:    xor a
+        ld (de),a
+        ld a,e
+        cp low V_HOST
+        ret z                   ; no name: no printer
+        ld de,V_PORT
+        ld b,5
+.ps:    ld a,(hl)
+        cp ' '
+        jr z,.pn
+        cp ':'
+        jr nz,.pd
+.pn:    inc hl
+        jr .ps
+.pd:    ld a,(hl)
+        sub '0'
+        cp 10
+        jr nc,.pe
+        ld a,(hl)
+        ld (de),a
+        inc de
+        inc hl
+        djnz .pd
+.pe:    xor a
+        ld (de),a
+        ld a,e
+        cp low V_PORT
+        jr nz,.ok
+        ld hl,s_9100
+        ld bc,5
+        ldir
+.ok:    ld a,2
+        ld (V_NET),a
+        ret
+
+n_hello:                        ; the chip: AT (twice if need be), echo off, no connection left open, one at a time
+        call u_init             ; -> carry: no chip
+        ld hl,s_at
+        call n_cmd
+        jr nc,.ok
+        ld hl,s_at
+        call n_cmd
+        ret c
+.ok:    ld hl,s_ate0
+        call n_cmd
+        ld hl,s_close
+        call n_cmd
+        ld hl,s_mux
+        call n_cmd
+        or a
+        ret
+
+n_conn:                         ; AT+CIPSTART="TCP","HOST",PORT -> carry: no connection; V_NET = 4
+        call u_drain
+        ld hl,s_start
+        call u_text
+        ld hl,V_HOST
+        call u_text
+        ld hl,s_start2
+        call u_text
+        ld hl,V_PORT
+        call u_text
+        ld hl,s_crlf
+        call u_text
+        ld hl,w_conn
+        ld bc,T_CONN
+        call n_wait
+        cp 1
+        jr z,.ok
+        cp 4                    ; ALREADY CONNECTED: as good
+        scf
+        ret nz
+.ok:    ld a,4
+        ld (V_NET),a
+        or a
+        ret
+
+n_send:                         ; AT+CIPSEND=n, then TBUF's n bytes -> carry: not sent
+        call u_drain
+        ld hl,s_send
+        call u_text
+        ld a,(V_TLEN)
+        call n_dec
+        ld hl,s_crlf
+        call u_text
+        ld hl,w_prompt
+        ld bc,T_PROMPT
+        call n_want
+        ret c
+        ld hl,TBUF
+        ld a,(V_TLEN)
+        ld b,a
+.b:     ld a,(hl)
+        call u_out
+        inc hl
+        djnz .b
+        ld hl,w_sent
+        ld bc,T_SENT
+        jr n_want
+
+n_cmd:                          ; HL = an AT command with its CR LF -> carry unless OK
+        push hl
+        call u_drain
+        pop hl
+        call u_text
+        ld hl,w_ok
+        ld bc,T_AT
+n_want: call n_wait             ; -> carry unless the first text came
+        cp 1
+        ret z
+        scf
+        ret
+
+n_wait:                         ; HL = texts to wait for (each ended by 0, a 0 after the last), BC = frames at most
+        ld (V_NWL),hl           ; -> A = which came (1 the first), 0: none in time
+        ld (V_NF),bc
+        xor a
+        ld (V_NTN),a
+.poll:  call u_get
+        jr c,.byte
+        ld a,0x1F
+        call nr_get
+        ld hl,V_NL
+        cp (hl)
+        ld (hl),a
+        jr z,.poll              ; the same line as at the last look
+        cp 192
+        jr nz,.poll
+        ld hl,(V_NF)            ; a frame
+        dec hl
+        ld (V_NF),hl
+        ld a,h
+        or l
+        jr nz,.poll
+        ret
+.byte:  call n_tadd
+        cp 10                   ; (every text ends in LF, '>' or 'D')
+        jr z,.check
+        cp '>'
+        jr z,.check
+        cp 'D'
+        jr nz,.poll
+.check: ld hl,(V_NWL)
+        ld c,1
+.tok:   ld a,(hl)
+        or a
+        jr z,.poll
+        push hl
+        push bc
+        call n_tends
+        pop bc
+        pop hl
+        ld a,c
+        ret z
+        push bc
+        xor a
+        ld b,a
+        ld c,a
+        cpir                    ; on to the next text
+        pop bc
+        inc c
+        jr .tok
+
+n_tadd:                         ; A onto the last 18 bytes received (A kept)
+        push af
+        ld a,(V_NTN)
+        cp 18
+        jr c,.room
+        ld hl,V_NTAIL + 1
+        ld de,V_NTAIL
+        ld bc,17
+        ldir
+        ld a,17
+.room:  ld e,a
+        inc a
+        ld (V_NTN),a
+        ld d,0
+        ld hl,V_NTAIL
+        add hl,de
+        pop af
+        ld (hl),a
+        ret
+
+n_tends:                        ; HL = a text -> Z: the bytes received end with it
+        push hl
+        ld c,0
+.len:   ld a,(hl)
+        or a
+        jr z,.n
+        inc hl
+        inc c
+        jr .len
+.n:     pop de
+        ld a,(V_NTN)
+        sub c
+        jr c,.no
+        ld l,a
+        ld h,0
+        push de
+        ld de,V_NTAIL
+        add hl,de
+        pop de
+        ld b,c
+.c:     ld a,(de)
+        cp (hl)
+        ret nz
+        inc hl
+        inc de
+        djnz .c
+        ret
+.no:    or 1
+        ret
+
+n_dec:                          ; A = 1 ... 255: its digits to the ESP
+        ld e,0
+        ld b,100
+        call .d
+        ld b,10
+        call .d
+        add a,'0'
+        jr u_out
+.d:     ld c,0
+.l:     sub b
+        jr c,.x
+        inc c
+        jr .l
+.x:     add a,b
+        push af
+        ld a,c
+        or e
+        jr z,.z                 ; a leading 0: none
+        ld a,c
+        add a,'0'
+        call u_out
+        ld e,1
+.z:     pop af
+        ret
+
+u_init:                         ; the ESP's UART at 115200 for this video timing (NextReg 0x11), as nxc's NET does
+        ld a,0x11
+        call nr_get
+        and 7
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,u_pre
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld bc,0x153B            ; the ESP's UART, its prescaler's top bits 0
+        ld a,0x10
+        out (c),a
+        ld b,0x14               ; 0x143B
+        ld a,e
+        and 0x7F
+        out (c),a
+        ld a,e                  ; bits 13 to 7
+        rla
+        ld a,d
+        rla
+        or 0x80
+        out (c),a
+u_drain:
+        call u_get
+        jr c,u_drain
+        ret
+u_pre:  dw 243, 248, 256, 260, 269, 278, 286, 234
+
+u_get:                          ; -> carry and A: a byte, if one waits
+        ld bc,0x133B
+        in a,(c)
+        rra
+        ret nc
+        ld b,0x14
+        in a,(c)
+        scf
+        ret
+
+u_text: ld a,(hl)               ; HL = a text to the ESP, to its 0
+        or a
+        ret z
+        call u_out
+        inc hl
+        jr u_text
+u_out:  push bc                 ; A to the ESP (BC, A kept)
+        push af
+        ld bc,0x133B
+.w:     in a,(c)
+        and 2
+        jr nz,.w
+        pop af
+        out (c),a
+        pop bc
+        ret
+
+s_pcfg: db "/PRINTER.CFG", 0
+s_9100: db "9100", 0
+s_at:   db "AT", 13, 10, 0
+s_ate0: db "ATE0", 13, 10, 0
+s_close: db "AT+CIPCLOSE", 13, 10, 0
+s_mux:  db "AT+CIPMUX=0", 13, 10, 0
+s_start: db "AT+CIPSTART=", 34, "TCP", 34, ",", 34, 0
+s_start2: db 34, ",", 0
+s_send: db "AT+CIPSEND=", 0
+s_crlf: db 13, 10, 0
+w_ok:   db "OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
+w_conn: db "OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, "ALREADY CONNECTED", 0, 0
+w_prompt: db ">", 0, "ERROR", 13, 10, 0, 0
+w_sent: db "SEND OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
+
+lsave:                         ; line 23 (pixels, attributes) kept
         ld hl,PROW
         ld de,PSAVE
         ld b,8
