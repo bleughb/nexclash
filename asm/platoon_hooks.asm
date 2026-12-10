@@ -50,6 +50,7 @@
 HLIB_V_PACE  EQU 0xFE40         ; 26 bytes, game bank 0 (IM 2 table bytes 0xFE0A-0xFEFE: never read, the bus byte is 0xFF)
 HLIB_PACE_NL EQU 311            ; 128K timing, 50 Hz
         INCLUDE "lib/hlib_speed.asm"
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
 
 P0PG    EQU 32                  ; planes: colour P0-P4 (pages 32-36), opacity PO (37: 0 where a figure is)
 NPL     EQU 6
@@ -257,7 +258,9 @@ drawrest:
         add hl,sp
         ld (V_ISP),hl
         ld a,i                  ; P/V = IFF2
-        ld a,0
+        jp pe,2F                ; on: no second read (card patch.iff-safe-read)
+        ld a,i                  ; off, or an interrupt was accepted at the end of the first read
+2:      ld a,0
         jp po,1F
         inc a
 1:      ld (V_IFF),a

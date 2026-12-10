@@ -1,0 +1,145 @@
+{
+ "name": "yie_ar_kung_fu_ed241926",
+ "order": 399,
+ "game": "Yie Ar Kung-Fu (128K)",
+ "doc": "yie_ar_kung_fu.md",
+ "engine": "yie_ar_kung_fu",
+ "edition": "yie_ar_kung_fu",
+ "reference": "yie_ar_kung_fu",
+ "inputs": {
+  "snapshot": {
+   "name": "yie_ar_kung_fu_ed241926.z80",
+   "md5": "241926b4526de5b6bfdab747a001b71e",
+   "path": "yie_ar_kung_fu/Yie Ar Kung-Fu (1985)(Imagine)(128K)[a].z80",
+   "note": "another dump of Yie Ar Kung-Fu (128K): Yie Ar Kung-Fu (1985)(Imagine)(128K)[a]"
+  },
+  "recordings": [
+   {
+    "name": "yie_ar_kung_fu.pok",
+    "md5": "e27d85c207ecd80e900aa29ab0562c55",
+    "path": "yie_ar_kung_fu/yie_ar_kung_fu.pok",
+    "note": "two archive cheats checked against this release (games/yie_ar_kung_fu.md Cheats)"
+   }
+  ]
+ },
+ "modules": [
+  "yie_ar_kung_fu"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/yie_ar_kung_fu_hooks.asm",
+  "docs/profiles/yie_ar_kung_fu.json",
+  "docs/profiles/yie_ar_kung_fu_enhanced_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "yie_ar_kung_fu_ed241926.nex",
+   "md5": "6d5586a16b8b34c2450114a0de075ee8"
+  },
+  "sprites": {
+   "file": "yie_ar_kung_fu_ed241926_sprites.nex",
+   "md5": "ea477b03024c6bc688e5182883ade37e"
+  },
+  "enhanced": {
+   "file": "yie_ar_kung_fu_ed241926_enhanced.nex",
+   "md5": "a8675624298f925ffe1b4f32a78c294d"
+  },
+  "loading": {
+   "file": "yie_ar_kung_fu_ed241926_sprites_loading.nex",
+   "md5": "56cb2164f2fdccb010bea86290a4d6c1"
+  },
+  "enhanced_loading": {
+   "file": "yie_ar_kung_fu_ed241926_enhanced_loading.nex",
+   "md5": "242ed72067898ba3d1a4c6b2fba2b988"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:yie_ar_kung_fu"
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "389F",
+   "to": "389F",
+   "why": "RNG data read at B9AE. The B9B3 stub supplies the original FF before use. This installed byte happens to equal the Next system ROM at this address."
+  },
+  {
+   "image": 1,
+   "from": "3AB6",
+   "to": "3AB6",
+   "why": "RNG data read at B9AE. The B9B3 stub supplies the original FF before use. This installed byte happens to equal the Next system ROM at this address."
+  },
+  {
+   "image": 1,
+   "from": "3B2C",
+   "to": "3B2C",
+   "why": "RNG data read at B9AE. The B9B3 stub supplies the original FF before use. This installed byte happens to equal the Next system ROM at this address."
+  }
+ ],
+ "status": {
+  "title": "Yie Ar Kung-Fu (128K) - (1985)(Imagine)(128K)[a] (edition)",
+  "engine_col": "built with the engine of Yie Ar Kung-Fu (128K) (yie_ar_kung_fu.md)",
+  "build": "Built with the engine of Yie Ar Kung-Fu (128K) from another dump ((1985)(Imagine)(128K)[a]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/yie_ar_kung_fu_hooks.asm": "96db600763bf30cc",
+   "docs/profiles/yie_ar_kung_fu.json": "f77ff6a7503b66a0",
+   "docs/profiles/yie_ar_kung_fu_enhanced_colours.json": "52b9c14456202e4b",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "0008ccec34167657",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/yie_ar_kung_fu.py": "35d8af44a91913da",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "cdb9d30b69b39b6a",
+   "proof": "dd5507f3e2afddda",
+   "rom": "sinclair",
+   "dispatch": "9d5ee1a18dbe4d46"
+  },
+  "date": "2026-12-11",
+  "accepted": "yie_ar_kung_fu"
+ }
+}

@@ -29,8 +29,8 @@ by material. Menu: 5 Enhanced colours, off by default; the clash fix stays the d
   build writes); the panel is drawn by nexclash/cobra_enhanced_hud.py from the game's font, weapon pictures and duck.
   Factory's code-0 cells come from the game's map (0x63DE). Banks 21-31 are added (pages 42-63): a 1 MB Next.
 - The .nxc: nxcout packages it as the "Enhanced colours" set (NAME_enhanced.nex); `auto`'s .nxc applies to d5096a93
-  (default) and f3c447f2 (Enhanced).
-- Proof, byte for byte (2026-12-02): cobra_enhanced.nex f3c447f21036a3d01195bc48f4b55d3e = the Enhanced of the
+  (default) and 28e74b63 (Enhanced).
+- Proof, byte for byte (2026-12-02): cobra_enhanced.nex 28e74b63f917f94cfbb5f949690397b2 = the Enhanced of the
   playtest .nxc (b539a672) = published 1.4's Enhanced (cdae3ff2e59e6123f634629d9caf634a) less its loading screen;
   cobra_sprites.nex d5096a93 = published 1.4's default (507914afde21a27b2fc5b573cb08827f) less the same screen. "Less
   the screen": the published NEX has header byte 10 = 2 and the 6,912-byte picture after the 512-byte header; with
@@ -215,6 +215,7 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
   (header byte 10 and 6,912 bytes); the proof strips it rather than adding the tape to the references (Inputs corrected).
 - [local: these four sources] observed 2026-12-02: the 1.4 sources were first assembled with sjasmplus 1.23.1 outside
   the toolkit; the pinned 1.24.0 gives the same bytes for all four outputs (display, bridge, clipped, plane).
+- [none: no new finding; the one-site IFF fix followed the card]
 
 ## Friction
 - reuse: [local: the floating-bus Machine of the pilot's recorder is repeated in work2/cheats.py, outside the repo] 2026-12-02: the Enhanced build is the 1.4 side script ported whole, its packaging left to nxcout.
@@ -233,6 +234,10 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
 - detect.gameplay-screen-readers: helped: `scan --writers` over the ULA gave the proof (2026-11-02).
 - detect.tracked-unit: helped: named the question; the disassembly answered it (2026-11-02).
 - optimise.pattern-cache: used (Enhanced, 2026-12-02): the painted store and the top-clipped lookup follow cobra.store_layout.
+- patch.iff-safe-read: helped: HLIB_IFF_DI in hud_safe, the bridge stays inside its 0xAE36-0xAE60 slot.
+
+## Lesson use
+- [none: no shared lesson read for this one-site fix; the card was enough]
 
 ## Stage log
 - 2026-11-02 stages 0-3 in one session (pilot, unattended); start-up fix after JNext; colour route.
@@ -242,6 +247,7 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
   .asm, the painted set to specnext, record output and inputs, byte-for-byte proof against published 1.4. Read cobra.py's
   colour and store helpers and auto, green_beret.auto and green_beret_painted (precedent), selftest staging and the input
   audit.
+- 2026-12-10: hud_safe in the bridge reads the interrupt state twice (HLIB_IFF_DI, card patch.iff-safe-read); the clock exit in the display code is marked as the caller's speed. Enhanced MD5 changed, replay re-run; audit entries removed.
 
 ## Enhanced-colour check (2026-11-05): HARD, not built then (built 2026-12-02: "Enhanced colours" above)
 No .256 for Cobra in Spec256-256-all38. The figures are silhouettes: body = the cell's paper, dark pixels only for

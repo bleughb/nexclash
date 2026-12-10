@@ -374,7 +374,7 @@ ground_entry:
     ldir
     nextreg $52,10
     nextreg $57,1
-.clock: nextreg 7,0
+.clock: nextreg 7,0              ; speed: inside the hook: operand patched with the caller's speed at line 357, so the exit gives it back
     pop hl
     pop de
 .done:

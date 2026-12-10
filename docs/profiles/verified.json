@@ -81,6 +81,156 @@
     }
    ]
   },
+  "105c167f95c7e0cc2d66c86092844814": {
+   "game": "Alien 8",
+   "doc": "alien_8.md",
+   "nex": {
+    "plain": "6b403586d74d01bd517d33b4af19bd98",
+    "enhanced": "35c186c445ac04955d4621a75edbc668"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "alien_8_ed105c16",
+     "game": "Alien 8",
+     "doc": "alien_8.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "6b403586d74d01bd517d33b4af19bd98",
+      "enhanced": "35c186c445ac04955d4621a75edbc668"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "alien_8"
+  },
+  "1668bd331c78713ba1808ac1e3742e01": {
+   "game": "Alien 8",
+   "doc": "alien_8.md",
+   "nex": {
+    "plain": "3c5ae98ca4b68f4a2a337ac21bdc90f8",
+    "enhanced": "e543a06b5f6eb5a7fd71ba18b2bdcac2"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "alien_8_ed1668bd",
+     "game": "Alien 8",
+     "doc": "alien_8.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "3c5ae98ca4b68f4a2a337ac21bdc90f8",
+      "enhanced": "e543a06b5f6eb5a7fd71ba18b2bdcac2"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "alien_8"
+  },
+  "2aae69e0ba3666c94431bb82324be190": {
+   "game": "Alien 8",
+   "doc": "alien_8.md",
+   "nex": {
+    "plain": "1c3d8dbdaaa4ed3d5bd8fc982b824fbb",
+    "enhanced": "b6bd6bbf8aa0d4cd8c32eba11fbe48f6"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "alien_8_ed2aae69",
+     "game": "Alien 8",
+     "doc": "alien_8.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "1c3d8dbdaaa4ed3d5bd8fc982b824fbb",
+      "enhanced": "b6bd6bbf8aa0d4cd8c32eba11fbe48f6"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "alien_8"
+  },
+  "4c9ce48773feff7c26ed5ae00a2285cb": {
+   "game": "Alien 8",
+   "doc": "alien_8.md",
+   "nex": {
+    "plain": "15fa5fa323a5c25fb08e8636f99f035a",
+    "enhanced": "53a48fbb98f9490ded1759167bea3435"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "alien_8_ed4c9ce4",
+     "game": "Alien 8",
+     "doc": "alien_8.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "15fa5fa323a5c25fb08e8636f99f035a",
+      "enhanced": "53a48fbb98f9490ded1759167bea3435"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "alien_8"
+  },
+  "73048ab155c23713d2f8b806ea17e3e6": {
+   "game": "Alien 8",
+   "doc": "alien_8.md",
+   "nex": {
+    "plain": "2c2d9e7e24fe22c3745d858dc04e01e7",
+    "enhanced": "b08f337df94df123d490b49f515ef9d2"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "alien_8_ed73048a",
+     "game": "Alien 8",
+     "doc": "alien_8.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "2c2d9e7e24fe22c3745d858dc04e01e7",
+      "enhanced": "b08f337df94df123d490b49f515ef9d2"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "alien_8"
+  },
+  "ec9e7517a4ad7c34183a51cf7881f49a": {
+   "game": "Alien 8",
+   "doc": "alien_8.md",
+   "nex": {
+    "plain": "c2de67e4a43b042c6700d9c55ce15a5e",
+    "enhanced": "fa1d651e04193644e779225622421fe4"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "alien_8_edec9e75",
+     "game": "Alien 8",
+     "doc": "alien_8.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "c2de67e4a43b042c6700d9c55ce15a5e",
+      "enhanced": "fa1d651e04193644e779225622421fe4"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "alien_8"
+  },
   "cd9b4a722898c9f31f959b5b2767635f": {
    "game": "Alien Highway",
    "doc": "alien_highway.md",
@@ -195,7 +345,87 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "arkanoid_ed093fe8",
+    "arkanoid_ed86f0e3",
+    "arkanoid_edc47b79"
    ]
+  },
+  "093fe824549635ef5326860fb6240d08": {
+   "game": "Arkanoid",
+   "doc": "arkanoid.md",
+   "nex": {
+    "plain": "dbd7f661044ed26a1f659515459095b6",
+    "sprites": "a8121b481d6ef1dc234d5a62e8d4bbcc"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "arkanoid_ed093fe8",
+     "game": "Arkanoid",
+     "doc": "arkanoid.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "dbd7f661044ed26a1f659515459095b6",
+      "sprites": "a8121b481d6ef1dc234d5a62e8d4bbcc"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "arkanoid"
+  },
+  "86f0e32d616efdff5bcac3901e99afac": {
+   "game": "Arkanoid",
+   "doc": "arkanoid.md",
+   "nex": {
+    "plain": "14dd8355ac6b4f749543ae0ec52fefde",
+    "sprites": "310b9c1593138efc78f01dd0e2617d6e"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "arkanoid_ed86f0e3",
+     "game": "Arkanoid",
+     "doc": "arkanoid.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "14dd8355ac6b4f749543ae0ec52fefde",
+      "sprites": "310b9c1593138efc78f01dd0e2617d6e"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "arkanoid"
+  },
+  "c47b79a715596ea65047811938c55fff": {
+   "game": "Arkanoid",
+   "doc": "arkanoid.md",
+   "nex": {
+    "plain": "83d101c072ab8be486e3df5eabd83d8b",
+    "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "arkanoid_edc47b79",
+     "game": "Arkanoid",
+     "doc": "arkanoid.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "83d101c072ab8be486e3df5eabd83d8b",
+      "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "arkanoid"
   },
   "9c14e2564e3f9956ff6ff973dac77537": {
    "game": "Army Moves",
@@ -239,7 +469,35 @@
       "NEXCLASH_ARMY_MOVES_ENHANCED": "1"
      }
     }
+   ],
+   "editions": [
+    "army_moves_edcf1548"
    ]
+  },
+  "cf15487ab78f6a54006a4b45d2cfc872": {
+   "game": "Army Moves",
+   "doc": "army_moves.md",
+   "nex": {
+    "sprites": "9cae1a74081d383abf61eb5a632ab598",
+    "loading": "dbc50e3871a40e9f063e48b6c278c64d"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "army_moves_edcf1548",
+     "game": "Army Moves",
+     "doc": "army_moves.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "9cae1a74081d383abf61eb5a632ab598",
+      "loading": "dbc50e3871a40e9f063e48b6c278c64d"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "army_moves"
   },
   "06b11e63d60401666332a61626a5789c": {
    "game": "Atic Atac",
@@ -351,7 +609,35 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "auf_wiedersehen_monty_edfe2564"
    ]
+  },
+  "fe2564a9bf18456d0857806c6219125f": {
+   "game": "Auf Wiedersehen Monty",
+   "doc": "auf_wiedersehen_monty.md",
+   "nex": {
+    "plain": "7abfb57634420c5867bc8b3b724c8f88",
+    "sprites": "aa49cd308865d3439cd19e497f4ee877"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "auf_wiedersehen_monty_edfe2564",
+     "game": "Auf Wiedersehen Monty",
+     "doc": "auf_wiedersehen_monty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "7abfb57634420c5867bc8b3b724c8f88",
+      "sprites": "aa49cd308865d3439cd19e497f4ee877"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "auf_wiedersehen_monty"
   },
   "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
    "game": "Batman",
@@ -427,7 +713,243 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "bomb_jack_ed02f8a6",
+    "bomb_jack_ed16f1f5",
+    "bomb_jack_ed237abc",
+    "bomb_jack_ed2f4b35",
+    "bomb_jack_ed85c3f2",
+    "bomb_jack_eda65208",
+    "bomb_jack_edaefb79",
+    "bomb_jack_eddfeabe",
+    "bomb_jack_edf69499"
    ]
+  },
+  "02f8a6ccfb87ce4f604027062311d0c6": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "acb7a9b29484d2905f7d75e11cec5a66",
+    "sprites": "2d73a7c46224ea1358e340b47070155c"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_ed02f8a6",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "acb7a9b29484d2905f7d75e11cec5a66",
+      "sprites": "2d73a7c46224ea1358e340b47070155c"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "16f1f5ed7545623131cb8ac9a6a83872": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "db48cd100eb107731dd6fcf806ab628e",
+    "sprites": "cf06f1ad991ed8417a3799fc5e4c9334"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_ed16f1f5",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "db48cd100eb107731dd6fcf806ab628e",
+      "sprites": "cf06f1ad991ed8417a3799fc5e4c9334"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "237abca783178f3a3d20439bc2ff934c": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "9b37eb90043939c487264fb5e2e031e3",
+    "sprites": "a499833cdf6948090cc846d3d5f41fb5"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_ed237abc",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "9b37eb90043939c487264fb5e2e031e3",
+      "sprites": "a499833cdf6948090cc846d3d5f41fb5"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "2f4b3573a7a99817af7340aaaaa6e16b": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "4123fc71d0078e5e1653d35f68891a79",
+    "sprites": "2bc53dc9899e52d6fba65c0f5e98db66"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_ed2f4b35",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "4123fc71d0078e5e1653d35f68891a79",
+      "sprites": "2bc53dc9899e52d6fba65c0f5e98db66"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "85c3f2c0f77cbf52054cb15c5ef51c0c": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "696880d78bdb9e33302f02ce5f15d014",
+    "sprites": "4aa6ec59649c8941782bc742925cb288"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_ed85c3f2",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "696880d78bdb9e33302f02ce5f15d014",
+      "sprites": "4aa6ec59649c8941782bc742925cb288"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "a6520882fa5326759adb45decc82ca4f": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "16d81f34a6ed1246a0798a9b0e98223c",
+    "sprites": "5748a04a5274164732e4687c0acf1c6e"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_eda65208",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "16d81f34a6ed1246a0798a9b0e98223c",
+      "sprites": "5748a04a5274164732e4687c0acf1c6e"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "aefb79ba2049584a92e18fad64e07501": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "c57c25ae2cc47b33ffc05d2a5188c0bf",
+    "sprites": "71d845a355b542a7615c82464d6ef390"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_edaefb79",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "c57c25ae2cc47b33ffc05d2a5188c0bf",
+      "sprites": "71d845a355b542a7615c82464d6ef390"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "dfeabe1b0b2d2ac98089e8e03c745b8c": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "298ecadc9d060330fcedc514515467f5",
+    "sprites": "9f6d893a8aa56008cf10ab06be8cd7a6"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_eddfeabe",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "298ecadc9d060330fcedc514515467f5",
+      "sprites": "9f6d893a8aa56008cf10ab06be8cd7a6"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
+  },
+  "f694995c16cde9991e87d1c460f556f1": {
+   "game": "Bomb Jack",
+   "doc": "bomb_jack.md",
+   "nex": {
+    "plain": "363d72e70c4680e25b5cfdd586333727",
+    "sprites": "b11f965fb95cf4c4d90a52034c513902"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bomb_jack_edf69499",
+     "game": "Bomb Jack",
+     "doc": "bomb_jack.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "363d72e70c4680e25b5cfdd586333727",
+      "sprites": "b11f965fb95cf4c4d90a52034c513902"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bomb_jack"
   },
   "0b2cb0c5a033e853d62c3a5e492f8bc0": {
    "game": "Booty",
@@ -457,7 +979,11 @@
     }
    ],
    "editions": [
-    "booty_ed15bcfe"
+    "booty_ed15bcfe",
+    "booty_ed4843c1",
+    "booty_ed5f2b22",
+    "booty_ed7d3eba",
+    "booty_ed89b5a7"
    ]
   },
   "15bcfe4381c986e8be36c0bc232bc810": {
@@ -483,6 +1009,122 @@
       "loading": "462aada858bf114a080acde29fe966b5",
       "enhanced": "ab7e2bd54d850e3dd3d39e59b314bc3a",
       "enhanced_loading": "bdd9f8bf18277443b138e4a45f41fb67"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "booty"
+  },
+  "4843c17cf5d551238c6a80942897cae5": {
+   "game": "Booty",
+   "doc": "booty.md",
+   "nex": {
+    "plain": "fa6547857502fc5179daf869db655ed0",
+    "loading": "78a63bf3f6aec79ed96af8e461472b42",
+    "enhanced": "86e933316af6b4db8d3c797d374dff66",
+    "enhanced_loading": "5184174c196cea936f9cc10eb9398092"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "booty_ed4843c1",
+     "game": "Booty",
+     "doc": "booty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "fa6547857502fc5179daf869db655ed0",
+      "loading": "78a63bf3f6aec79ed96af8e461472b42",
+      "enhanced": "86e933316af6b4db8d3c797d374dff66",
+      "enhanced_loading": "5184174c196cea936f9cc10eb9398092"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "booty"
+  },
+  "5f2b225440160da5bfb9878d901a8406": {
+   "game": "Booty",
+   "doc": "booty.md",
+   "nex": {
+    "plain": "d5d3721bd52d250a6a210cf009dccca0",
+    "loading": "cbf76e167094eb1188eed8e4fb711924",
+    "enhanced": "41c7f909b485b774ebeb92a4d736a569",
+    "enhanced_loading": "328776bdec489e02103eee34277ccf36"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "booty_ed5f2b22",
+     "game": "Booty",
+     "doc": "booty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "d5d3721bd52d250a6a210cf009dccca0",
+      "loading": "cbf76e167094eb1188eed8e4fb711924",
+      "enhanced": "41c7f909b485b774ebeb92a4d736a569",
+      "enhanced_loading": "328776bdec489e02103eee34277ccf36"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "booty"
+  },
+  "7d3eba51dd6ea0dbd7266fca58fa3f55": {
+   "game": "Booty",
+   "doc": "booty.md",
+   "nex": {
+    "plain": "9ade1b5e80ab1698200cd3439afcd890",
+    "loading": "ae9d69b1828837039eb4dc1b6fd258fd",
+    "enhanced": "34d63cfb03fe45f09e387cc34bb44cfa",
+    "enhanced_loading": "8096ed845c59d5fa9e9f6e646ca69bff"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "booty_ed7d3eba",
+     "game": "Booty",
+     "doc": "booty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "9ade1b5e80ab1698200cd3439afcd890",
+      "loading": "ae9d69b1828837039eb4dc1b6fd258fd",
+      "enhanced": "34d63cfb03fe45f09e387cc34bb44cfa",
+      "enhanced_loading": "8096ed845c59d5fa9e9f6e646ca69bff"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "booty"
+  },
+  "89b5a7ff9477f9a90ab712414b0827e5": {
+   "game": "Booty",
+   "doc": "booty.md",
+   "nex": {
+    "plain": "97753aaeff9d401ebd74707a9b8eb61d",
+    "loading": "e0eb69313b8a790b9e32c6fecd0a5f0f",
+    "enhanced": "79a39c91e6c6c5a2beddb54f7ab9c8a3",
+    "enhanced_loading": "01b7bcf1c9cde559b1dd9160bf8a5d39"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "booty_ed89b5a7",
+     "game": "Booty",
+     "doc": "booty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "97753aaeff9d401ebd74707a9b8eb61d",
+      "loading": "e0eb69313b8a790b9e32c6fecd0a5f0f",
+      "enhanced": "79a39c91e6c6c5a2beddb54f7ab9c8a3",
+      "enhanced_loading": "01b7bcf1c9cde559b1dd9160bf8a5d39"
      },
      "grade": "none"
     }
@@ -573,7 +1215,105 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "bubble_bobble_ed44c393",
+    "bubble_bobble_eda5b862",
+    "bubble_bobble_edf7fe67"
    ]
+  },
+  "44c393d6bdc2be3e5769de10bf43308f": {
+   "game": "Bubble Bobble",
+   "doc": "bubble_bobble.md",
+   "nex": {
+    "plain": "74829b26b4517245792df74d4c8205e5",
+    "sprites": "454395cbaad80c69ff21ce929ec761a0",
+    "loading": "07fc8451dd91e2cc66959f3db4b8e1a7",
+    "enhanced": "63b8e69442474362ccdb45e76e897fb6",
+    "enhanced_loading": "087e8c155fc56db7bd14e6b7ff43f906"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bubble_bobble_ed44c393",
+     "game": "Bubble Bobble",
+     "doc": "bubble_bobble.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "74829b26b4517245792df74d4c8205e5",
+      "sprites": "454395cbaad80c69ff21ce929ec761a0",
+      "loading": "07fc8451dd91e2cc66959f3db4b8e1a7",
+      "enhanced": "63b8e69442474362ccdb45e76e897fb6",
+      "enhanced_loading": "087e8c155fc56db7bd14e6b7ff43f906"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bubble_bobble"
+  },
+  "a5b862f47634b577c7d1973cc6fefbc2": {
+   "game": "Bubble Bobble",
+   "doc": "bubble_bobble.md",
+   "nex": {
+    "plain": "5cfb5cb0343b37d84c4c921a83feeacc",
+    "sprites": "054134ca25246b712c3ded59f4ddbff0",
+    "loading": "577f2b3227fa9053b22524f287e596f7",
+    "enhanced": "3d8937c61c86a7d055148a852b5d1ae1",
+    "enhanced_loading": "46787e41bda1215c3d49040d3d9333e2"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bubble_bobble_eda5b862",
+     "game": "Bubble Bobble",
+     "doc": "bubble_bobble.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "5cfb5cb0343b37d84c4c921a83feeacc",
+      "sprites": "054134ca25246b712c3ded59f4ddbff0",
+      "loading": "577f2b3227fa9053b22524f287e596f7",
+      "enhanced": "3d8937c61c86a7d055148a852b5d1ae1",
+      "enhanced_loading": "46787e41bda1215c3d49040d3d9333e2"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bubble_bobble"
+  },
+  "f7fe679f36ad78e871a10d5e142100ac": {
+   "game": "Bubble Bobble",
+   "doc": "bubble_bobble.md",
+   "nex": {
+    "plain": "5680becf4678e04f98699e319269b7fc",
+    "sprites": "b34b6dc0cf0a146a8e3508819211066a",
+    "loading": "578457a27dc4e8572f35c1f65c10f85d",
+    "enhanced": "5a4449410d0acbed9890bb5a9b280ed3",
+    "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "bubble_bobble_edf7fe67",
+     "game": "Bubble Bobble",
+     "doc": "bubble_bobble.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "5680becf4678e04f98699e319269b7fc",
+      "sprites": "b34b6dc0cf0a146a8e3508819211066a",
+      "loading": "578457a27dc4e8572f35c1f65c10f85d",
+      "enhanced": "5a4449410d0acbed9890bb5a9b280ed3",
+      "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "bubble_bobble"
   },
   "85d7841306333321838d372ea8797ff2": {
    "game": "Bubbler",
@@ -705,7 +1445,69 @@
      },
      "grade": "none"
     }
+   ],
+   "editions": [
+    "chase_hq_ed37e443",
+    "chase_hq_edf5e98b"
    ]
+  },
+  "37e44358efe627bebb65b42595b930a0": {
+   "game": "Chase H.Q.",
+   "doc": "chase_hq.md",
+   "nex": {
+    "plain": "7af20de37826be1001efb091ac874f19",
+    "speed": "fa1ea2bfe8a6ef95835050fa2b4217ee",
+    "orig_pace": "db05b9f9cf03c691603f2faa20dbe7e1"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "chase_hq_ed37e443",
+     "game": "Chase H.Q.",
+     "doc": "chase_hq.md",
+     "args": [
+      "--no-nxc"
+     ],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "7af20de37826be1001efb091ac874f19",
+      "speed": "fa1ea2bfe8a6ef95835050fa2b4217ee",
+      "orig_pace": "db05b9f9cf03c691603f2faa20dbe7e1"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "chase_hq"
+  },
+  "f5e98b09d700b2b438bb318df4d5e6e6": {
+   "game": "Chase H.Q.",
+   "doc": "chase_hq.md",
+   "nex": {
+    "plain": "e2317e83223a33c69fc862ab057bce02",
+    "speed": "fa825f574fccdd9f66a34ff7d3ed55a4",
+    "orig_pace": "90d97a0e6227c1b3e156d5ef2e715e1f"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "chase_hq_edf5e98b",
+     "game": "Chase H.Q.",
+     "doc": "chase_hq.md",
+     "args": [
+      "--no-nxc"
+     ],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "e2317e83223a33c69fc862ab057bce02",
+      "speed": "fa825f574fccdd9f66a34ff7d3ed55a4",
+      "orig_pace": "90d97a0e6227c1b3e156d5ef2e715e1f"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "chase_hq"
   },
   "cddc0cfea8259d0c497b50fae0acd27e": {
    "game": "Chuckie Egg",
@@ -761,7 +1563,7 @@
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
     "sprites": "d5096a93c4052f2737bcc535af48209d",
-    "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
+    "enhanced": "28e74b63f917f94cfbb5f949690397b2"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -775,11 +1577,97 @@
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
       "sprites": "d5096a93c4052f2737bcc535af48209d",
-      "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
+      "enhanced": "28e74b63f917f94cfbb5f949690397b2"
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "cobra_ed35b0a0",
+    "cobra_ed800e5a",
+    "cobra_edb02fd2"
    ]
+  },
+  "35b0a0208220702cad998c4d0e45ba16": {
+   "game": "Cobra",
+   "doc": "cobra.md",
+   "nex": {
+    "plain": "2fd2dd5c99cc70a18519c864d9615924",
+    "sprites": "be262d9067ab8ad316fd5f73ee992514",
+    "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cobra_ed35b0a0",
+     "game": "Cobra",
+     "doc": "cobra.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "2fd2dd5c99cc70a18519c864d9615924",
+      "sprites": "be262d9067ab8ad316fd5f73ee992514",
+      "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cobra"
+  },
+  "800e5a617931016803ef1b512dd20d24": {
+   "game": "Cobra",
+   "doc": "cobra.md",
+   "nex": {
+    "plain": "6cdefea89c689bee4456ed75b3609d10",
+    "sprites": "ce4790fbfe67db348f92bac3b25afa35",
+    "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cobra_ed800e5a",
+     "game": "Cobra",
+     "doc": "cobra.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "6cdefea89c689bee4456ed75b3609d10",
+      "sprites": "ce4790fbfe67db348f92bac3b25afa35",
+      "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cobra"
+  },
+  "b02fd23b79b61116b975452e09563230": {
+   "game": "Cobra",
+   "doc": "cobra.md",
+   "nex": {
+    "plain": "c9deee45a979e930272a0a95ea43770e",
+    "sprites": "104b5a0365c7e6173859db94f99ad9fe",
+    "enhanced": "ede3dc105c64522def548f7c2a35518b"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cobra_edb02fd2",
+     "game": "Cobra",
+     "doc": "cobra.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "c9deee45a979e930272a0a95ea43770e",
+      "sprites": "104b5a0365c7e6173859db94f99ad9fe",
+      "enhanced": "ede3dc105c64522def548f7c2a35518b"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cobra"
   },
   "47ff99afedc9f0af0030b63d1fa4d098": {
    "game": "Comando Quatro",
@@ -803,7 +1691,61 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "comando_quatro_ed5708b4",
+    "comando_quatro_ed92a8f7"
    ]
+  },
+  "5708b46344cded5ec5d41a04a2a722e1": {
+   "game": "Comando Quatro",
+   "doc": "comando_quatro.md",
+   "nex": {
+    "sprites": "6905bd6c2d706adb439859ff7d60f59c",
+    "loading": "312616de2cbc95d8d06f5b00b7e91658"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "comando_quatro_ed5708b4",
+     "game": "Comando Quatro",
+     "doc": "comando_quatro.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "6905bd6c2d706adb439859ff7d60f59c",
+      "loading": "312616de2cbc95d8d06f5b00b7e91658"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "comando_quatro"
+  },
+  "92a8f725b5c7e595340c572b3cd0c578": {
+   "game": "Comando Quatro",
+   "doc": "comando_quatro.md",
+   "nex": {
+    "sprites": "3001b048e2325cd42a2afd0dc6597c8a",
+    "loading": "1ce01da722d0757594bac649661ca242"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "comando_quatro_ed92a8f7",
+     "game": "Comando Quatro",
+     "doc": "comando_quatro.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "3001b048e2325cd42a2afd0dc6597c8a",
+      "loading": "1ce01da722d0757594bac649661ca242"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "comando_quatro"
   },
   "61c124653c2c389fe483992517441933": {
    "game": "Comando Tracer",
@@ -879,7 +1821,121 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "cookie_ed427bc0",
+    "cookie_ed5cb948",
+    "cookie_edaacb4d",
+    "cookie_ede08b3d"
    ]
+  },
+  "427bc019f998899b3e0be89094b2faf6": {
+   "game": "Cookie",
+   "doc": "cookie.md",
+   "nex": {
+    "plain": "4b07aacb923cf0bcdc79359018c0bb24",
+    "sprites": "f6fb74ef86e2c9835cb97d4f43faec7f",
+    "enhanced": "5f54b84ab114d19a2cffe56abc95e0a4"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cookie_ed427bc0",
+     "game": "Cookie",
+     "doc": "cookie.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "4b07aacb923cf0bcdc79359018c0bb24",
+      "sprites": "f6fb74ef86e2c9835cb97d4f43faec7f",
+      "enhanced": "5f54b84ab114d19a2cffe56abc95e0a4"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cookie"
+  },
+  "5cb948a734a1740b726fa54f03730f12": {
+   "game": "Cookie",
+   "doc": "cookie.md",
+   "nex": {
+    "plain": "7c5cdaa9f849d4017dc515eb42d77c29",
+    "sprites": "cf931955dce57d5b4c1313a7827de048",
+    "enhanced": "6e9fe4570dea7b075f792e67022930bd"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cookie_ed5cb948",
+     "game": "Cookie",
+     "doc": "cookie.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "7c5cdaa9f849d4017dc515eb42d77c29",
+      "sprites": "cf931955dce57d5b4c1313a7827de048",
+      "enhanced": "6e9fe4570dea7b075f792e67022930bd"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cookie"
+  },
+  "aacb4de0c1345fffa573868d82b80262": {
+   "game": "Cookie",
+   "doc": "cookie.md",
+   "nex": {
+    "plain": "03b8e56dc86429efb89576156cd38866",
+    "sprites": "bf10d7b3aebfb62606fd860502ca19da",
+    "enhanced": "1b0d7709e196cd237a262b1120e365d9"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cookie_edaacb4d",
+     "game": "Cookie",
+     "doc": "cookie.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "03b8e56dc86429efb89576156cd38866",
+      "sprites": "bf10d7b3aebfb62606fd860502ca19da",
+      "enhanced": "1b0d7709e196cd237a262b1120e365d9"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cookie"
+  },
+  "e08b3dbc49d17d44492ae877c72adda8": {
+   "game": "Cookie",
+   "doc": "cookie.md",
+   "nex": {
+    "plain": "b51588cf5cec2b1d296e57e143a21a8d",
+    "sprites": "d090d95a78ab20b1807f7edf2d903d53",
+    "enhanced": "b1ed5ed8dfdf0ac1a26a29d8e817b7e1"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cookie_ede08b3d",
+     "game": "Cookie",
+     "doc": "cookie.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "b51588cf5cec2b1d296e57e143a21a8d",
+      "sprites": "d090d95a78ab20b1807f7edf2d903d53",
+      "enhanced": "b1ed5ed8dfdf0ac1a26a29d8e817b7e1"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cookie"
   },
   "92ad5a23acfe06f0756ae2d503ab31cc": {
    "game": "Cybernoid - The Fighting Machine",
@@ -903,7 +1959,87 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "cybernoid_ed3381e0",
+    "cybernoid_ed816369",
+    "cybernoid_edb19e9f"
    ]
+  },
+  "3381e00ad08dbb3f1227b88044f0bd9e": {
+   "game": "Cybernoid - The Fighting Machine",
+   "doc": "cybernoid.md",
+   "nex": {
+    "plain": "2db53397dfc2210bfed6fdbbfe17a807",
+    "sprites": "61379e343f3c7c4ace084baff337905e"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cybernoid_ed3381e0",
+     "game": "Cybernoid - The Fighting Machine",
+     "doc": "cybernoid.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "2db53397dfc2210bfed6fdbbfe17a807",
+      "sprites": "61379e343f3c7c4ace084baff337905e"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cybernoid"
+  },
+  "816369c2a167ea77575f8af0617423fa": {
+   "game": "Cybernoid - The Fighting Machine",
+   "doc": "cybernoid.md",
+   "nex": {
+    "plain": "4e7e2016f173e1ac682b851589f7f37a",
+    "sprites": "42e8f515fa04fb84eb49b341ae2b24d2"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cybernoid_ed816369",
+     "game": "Cybernoid - The Fighting Machine",
+     "doc": "cybernoid.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "4e7e2016f173e1ac682b851589f7f37a",
+      "sprites": "42e8f515fa04fb84eb49b341ae2b24d2"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cybernoid"
+  },
+  "b19e9f13adee1cd3eb6cdc76239bea51": {
+   "game": "Cybernoid - The Fighting Machine",
+   "doc": "cybernoid.md",
+   "nex": {
+    "plain": "89486f70472b739935b6d1d5912ba660",
+    "sprites": "f11a50aa3e5fc3061acd5e1d2862975a"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "cybernoid_edb19e9f",
+     "game": "Cybernoid - The Fighting Machine",
+     "doc": "cybernoid.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "89486f70472b739935b6d1d5912ba660",
+      "sprites": "f11a50aa3e5fc3061acd5e1d2862975a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "cybernoid"
   },
   "745cb8f59f865db5118e6dc98d09e385": {
    "game": "Cyclone",
@@ -1133,6 +2269,30 @@
     }
    ]
   },
+  "f0f66518b12716265212f51a899ff8ba": {
+   "game": "Dragontorc",
+   "doc": "dragontorc.md",
+   "nex": {
+    "plain": "c2bd4e51e4671a7fec43dd6061c6f950",
+    "sprites": "cd6df4b07d20003a1325a6983ab7a71d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "dragontorc",
+     "game": "Dragontorc",
+     "doc": "dragontorc.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c2bd4e51e4671a7fec43dd6061c6f950",
+      "sprites": "cd6df4b07d20003a1325a6983ab7a71d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
@@ -1213,7 +2373,93 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "dynamite_dan_2_ed015197",
+    "dynamite_dan_2_edd61800",
+    "dynamite_dan_2_edecfbbe"
    ]
+  },
+  "01519723cdc8e71c0dbae5dbecc0bc04": {
+   "game": "Dynamite Dan II",
+   "doc": "dynamite_dan_2.md",
+   "nex": {
+    "plain": "8721f507ca9d020e2d2addc56f1b53ad",
+    "sprites": "94d873904e805b9e46a3ff2327266791",
+    "enhanced": "f08b789f31273e9ea3267e7b2c8c0c92"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "dynamite_dan_2_ed015197",
+     "game": "Dynamite Dan II",
+     "doc": "dynamite_dan_2.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "8721f507ca9d020e2d2addc56f1b53ad",
+      "sprites": "94d873904e805b9e46a3ff2327266791",
+      "enhanced": "f08b789f31273e9ea3267e7b2c8c0c92"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "dynamite_dan_2"
+  },
+  "d61800ff11e28bb1298ee0370f0846c1": {
+   "game": "Dynamite Dan II",
+   "doc": "dynamite_dan_2.md",
+   "nex": {
+    "plain": "fbc40d5a324eaeac9c52086b9664f284",
+    "sprites": "097036915bd7d7fe3f348692838a3c86",
+    "enhanced": "6288605819c2a22e1793c1e4f48ac747"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "dynamite_dan_2_edd61800",
+     "game": "Dynamite Dan II",
+     "doc": "dynamite_dan_2.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "fbc40d5a324eaeac9c52086b9664f284",
+      "sprites": "097036915bd7d7fe3f348692838a3c86",
+      "enhanced": "6288605819c2a22e1793c1e4f48ac747"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "dynamite_dan_2"
+  },
+  "ecfbbe342bb79abefbdeb0e2c3ddfdbc": {
+   "game": "Dynamite Dan II",
+   "doc": "dynamite_dan_2.md",
+   "nex": {
+    "plain": "9a316fdf4595a5dd96cf8bbaadcb2063",
+    "sprites": "21e67e84f0d5fa360848a2e77bae3aa3",
+    "enhanced": "811c46b4765b47da50a0e91a431d1ab5"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "dynamite_dan_2_edecfbbe",
+     "game": "Dynamite Dan II",
+     "doc": "dynamite_dan_2.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "9a316fdf4595a5dd96cf8bbaadcb2063",
+      "sprites": "21e67e84f0d5fa360848a2e77bae3aa3",
+      "enhanced": "811c46b4765b47da50a0e91a431d1ab5"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "dynamite_dan_2"
   },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
@@ -1424,7 +2670,61 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "finders_keepers_ed312117",
+    "finders_keepers_ed461b09"
    ]
+  },
+  "312117792bb0b7e7e279af4a00df7bd2": {
+   "game": "Finders Keepers",
+   "doc": "finders_keepers.md",
+   "nex": {
+    "plain": "fe006e6033625f8a63e13a11a526f305",
+    "sprites": "6eca7769a61e5807df5dd998d280d8f8"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "finders_keepers_ed312117",
+     "game": "Finders Keepers",
+     "doc": "finders_keepers.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "fe006e6033625f8a63e13a11a526f305",
+      "sprites": "6eca7769a61e5807df5dd998d280d8f8"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "finders_keepers"
+  },
+  "461b09410c4830be9ab8cee4c7a3e560": {
+   "game": "Finders Keepers",
+   "doc": "finders_keepers.md",
+   "nex": {
+    "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
+    "sprites": "8bfd2466ee13eb55c8623f1f570d2c63"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "finders_keepers_ed461b09",
+     "game": "Finders Keepers",
+     "doc": "finders_keepers.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
+      "sprites": "8bfd2466ee13eb55c8623f1f570d2c63"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "finders_keepers"
   },
   "c545645a8688f24428492937125fbfcd": {
    "game": "Flying Shark",
@@ -1514,7 +2814,35 @@
       "NEXCLASH_GAME_OVER_ENHANCED": "1"
      }
     }
+   ],
+   "editions": [
+    "game_over_ed0b9f53"
    ]
+  },
+  "0b9f530ce1b60de78c712d6e05182138": {
+   "game": "Game Over",
+   "doc": "game_over.md",
+   "nex": {
+    "sprites": "23e490d5bf2c5b6f7985357ac6186af9",
+    "loading": "875824e4e85f2cdea6ea22002a112185"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "game_over_ed0b9f53",
+     "game": "Game Over",
+     "doc": "game_over.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "23e490d5bf2c5b6f7985357ac6186af9",
+      "loading": "875824e4e85f2cdea6ea22002a112185"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "game_over"
   },
   "b665f16dee469ee766a4ebccdccc03f6": {
    "game": "Gauntlet",
@@ -1653,8 +2981,8 @@
     "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
     "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
     "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-    "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
-    "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
+    "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
+    "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -1671,12 +2999,50 @@
       "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
       "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
       "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-      "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
-      "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
+      "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
+      "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "green_beret_ed131169"
    ]
+  },
+  "131169d79a26dcd1163ca1421b2df398": {
+   "game": "Green Beret",
+   "doc": "green_beret.md",
+   "nex": {
+    "plain": "b0a44e4d04b45b6bd1ef02806d159a40",
+    "sprites": "10421a9188b695b78b6782041279f5fd",
+    "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
+    "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
+    "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
+    "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
+    "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "green_beret_ed131169",
+     "game": "Green Beret",
+     "doc": "green_beret.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "b0a44e4d04b45b6bd1ef02806d159a40",
+      "sprites": "10421a9188b695b78b6782041279f5fd",
+      "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
+      "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
+      "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
+      "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
+      "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "green_beret"
   },
   "fdab5fb61b2cb01ce38edcfa85ea9e80": {
    "game": "Gryzor",
@@ -1776,8 +3142,38 @@
     }
    ],
    "editions": [
+    "gunrunner_edd47a6a",
     "gunrunner_edfce9a8"
    ]
+  },
+  "d47a6ad977bde5729ab7f38d2e4844df": {
+   "game": "Gunrunner",
+   "doc": "gunrunner.md",
+   "nex": {
+    "plain": "c960c90a0c5178dcff7ac3e01876af5e",
+    "loading": "eb6adc1d9bb5e176a6733ec35085f957",
+    "enhanced": "6d734068d8560a61c75400209b8d4083",
+    "enhanced_loading": "fddfe460db266fd10a935e015e75531a"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "gunrunner_edd47a6a",
+     "game": "Gunrunner",
+     "doc": "gunrunner.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "c960c90a0c5178dcff7ac3e01876af5e",
+      "loading": "eb6adc1d9bb5e176a6733ec35085f957",
+      "enhanced": "6d734068d8560a61c75400209b8d4083",
+      "enhanced_loading": "fddfe460db266fd10a935e015e75531a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "gunrunner"
   },
   "fce9a80a6820abf1b974e3513d0c25ba": {
    "game": "Gunrunner",
@@ -1836,7 +3232,73 @@
      },
      "grade": "player unconfirmed"
     }
+   ],
+   "editions": [
+    "hard_drivin_ed7e98f7",
+    "hard_drivin_edb67660"
    ]
+  },
+  "7e98f70e4913980007a2556ff66f3d8f": {
+   "game": "Hard Drivin'",
+   "doc": "hard_drivin.md",
+   "nex": {
+    "plain": "16808458de05026f618eb6041fd5a3e6",
+    "smooth": "5efd6d3dc23501d3fb31c158835f708a",
+    "steps": "e7efb31cdd3740190de17d5f2c24b00f",
+    "loading": "f537974727ff512678f0b5b11a8729f7",
+    "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "hard_drivin_ed7e98f7",
+     "game": "Hard Drivin'",
+     "doc": "hard_drivin.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "16808458de05026f618eb6041fd5a3e6",
+      "smooth": "5efd6d3dc23501d3fb31c158835f708a",
+      "steps": "e7efb31cdd3740190de17d5f2c24b00f",
+      "loading": "f537974727ff512678f0b5b11a8729f7",
+      "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "hard_drivin"
+  },
+  "b67660575665b3924dc390939e9f2e6e": {
+   "game": "Hard Drivin'",
+   "doc": "hard_drivin.md",
+   "nex": {
+    "plain": "19993cc673abc6f5ea6116c088a9b2a9",
+    "smooth": "f26f476a466f7928b8c0377f6f6b98f9",
+    "steps": "f57bd94b2d0252872f9fe65a555773c6",
+    "loading": "4d542f53d4d56bae0242b9b61d7d78b4",
+    "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "hard_drivin_edb67660",
+     "game": "Hard Drivin'",
+     "doc": "hard_drivin.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "19993cc673abc6f5ea6116c088a9b2a9",
+      "smooth": "f26f476a466f7928b8c0377f6f6b98f9",
+      "steps": "f57bd94b2d0252872f9fe65a555773c6",
+      "loading": "4d542f53d4d56bae0242b9b61d7d78b4",
+      "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "hard_drivin"
   },
   "eabd89a2fd007bccfd3dddb7aecf558b": {
    "game": "Heartbroken",
@@ -1860,7 +3322,113 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "heartbroken_ed4e9c61",
+    "heartbroken_eddffdc9",
+    "heartbroken_edf343f7",
+    "heartbroken_edf40c53"
    ]
+  },
+  "4e9c61f02248b3abe77c96c44991022a": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "083c5a56299554f0951e9cada19fa8ce",
+    "sprites": "245d02e5f7be4247daf9a6ef6c9eeaf6"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "heartbroken_ed4e9c61",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "083c5a56299554f0951e9cada19fa8ce",
+      "sprites": "245d02e5f7be4247daf9a6ef6c9eeaf6"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "heartbroken"
+  },
+  "dffdc966d377332fa98e79156da9443a": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "130fa09c7b9419d7867386b543775efe",
+    "sprites": "ff14ed6d21ce677a383f014e0b7bf3c0"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "heartbroken_eddffdc9",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "130fa09c7b9419d7867386b543775efe",
+      "sprites": "ff14ed6d21ce677a383f014e0b7bf3c0"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "heartbroken"
+  },
+  "f343f7a018610894bc51ade467631c36": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "76bf8c5cc5bb8978afdef82e98ca44ad",
+    "sprites": "e3a188c3ee8af3fc4460c5e9c6862b8c"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "heartbroken_edf343f7",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "76bf8c5cc5bb8978afdef82e98ca44ad",
+      "sprites": "e3a188c3ee8af3fc4460c5e9c6862b8c"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "heartbroken"
+  },
+  "f40c537329169fb9f01bc32087580e2a": {
+   "game": "Heartbroken",
+   "doc": "heartbroken.md",
+   "nex": {
+    "plain": "951c6b38fdbff2351e8f9444be37b780",
+    "sprites": "0b5a888b99ecc8ef22cc2ecccf7cd6ae"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "heartbroken_edf40c53",
+     "game": "Heartbroken",
+     "doc": "heartbroken.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "951c6b38fdbff2351e8f9444be37b780",
+      "sprites": "0b5a888b99ecc8ef22cc2ecccf7cd6ae"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "heartbroken"
   },
   "07bfa8f74d60a53ab64e5b092ffd6cca": {
    "game": "Heartland",
@@ -1886,7 +3454,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "heartland_ed7758a2"
    ]
+  },
+  "7758a2921419fc893184ae47ed6d5d8c": {
+   "game": "Heartland",
+   "doc": "heartland.md",
+   "nex": {
+    "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
+    "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
+    "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "heartland_ed7758a2",
+     "game": "Heartland",
+     "doc": "heartland.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
+      "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
+      "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "heartland"
   },
   "b5570016396fc2ec823da33a2a095ba3": {
    "game": "Herbert's Dummy Run",
@@ -2090,7 +3688,39 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "into_the_eagles_nest_ed4e98fb"
    ]
+  },
+  "4e98fbc006edd2f1f867fcb18dbb2e7b": {
+   "game": "Into the Eagle's Nest",
+   "doc": "into_the_eagles_nest.md",
+   "nex": {
+    "plain": "6db709c6286bbdb0fb4f0964b5b93b39",
+    "loading": "6281d264d2fd6a6e7fb3b0f441c60832",
+    "enhanced": "7b4c88f86e19b19ad7e37c0de2035600",
+    "enhanced_loading": "7a1925403630cf6f1e9e980f39d29d79"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "into_the_eagles_nest_ed4e98fb",
+     "game": "Into the Eagle's Nest",
+     "doc": "into_the_eagles_nest.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "6db709c6286bbdb0fb4f0964b5b93b39",
+      "loading": "6281d264d2fd6a6e7fb3b0f441c60832",
+      "enhanced": "7b4c88f86e19b19ad7e37c0de2035600",
+      "enhanced_loading": "7a1925403630cf6f1e9e980f39d29d79"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "into_the_eagles_nest"
   },
   "4c5398b8bcfd88ebd83656f01c3aca21": {
    "game": "Jack the Nipper",
@@ -2142,7 +3772,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "jack_the_nipper_2_ed812f36"
    ]
+  },
+  "812f365c792c8af30edafcf227843a96": {
+   "game": "Jack the Nipper II - In Coconut Capers",
+   "doc": "jack_the_nipper_2.md",
+   "nex": {
+    "plain": "520e023404b4ba54209aea0f87d2084c",
+    "sprites": "633a4b72eef9bdeb65837f60627c9054",
+    "enhanced": "786cd37c83bea3a161974a71210f0761"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "jack_the_nipper_2_ed812f36",
+     "game": "Jack the Nipper II - In Coconut Capers",
+     "doc": "jack_the_nipper_2.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "520e023404b4ba54209aea0f87d2084c",
+      "sprites": "633a4b72eef9bdeb65837f60627c9054",
+      "enhanced": "786cd37c83bea3a161974a71210f0761"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "jack_the_nipper_2"
   },
   "a4963e747af1145fe0f2710da592abc6": {
    "game": "Jet Set Willy",
@@ -2471,7 +4131,8 @@
     }
    ],
    "editions": [
-    "martianoids_ed670bd0"
+    "martianoids_ed670bd0",
+    "martianoids_ed77c816"
    ]
   },
   "670bd0705338ccc122498495a2b56ece": {
@@ -2495,6 +4156,33 @@
       "plain": "8960482e1c8f2efe69a50ac5139744de",
       "sprites": "51053ff05aa9839f5e6941e0e6f360df",
       "enhanced": "36d9f3468059afbae9f9c4b9250bc49a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "martianoids"
+  },
+  "77c81639384039e8a3b3703abab60400": {
+   "game": "Martianoids",
+   "doc": "martianoids.md",
+   "nex": {
+    "plain": "130fcc1a1be2c08bce567d88a80785bf",
+    "sprites": "6e2a29ff404c70b6340234741a4a9f1e",
+    "enhanced": "36f45131105be286334bdc49d569edba"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "martianoids_ed77c816",
+     "game": "Martianoids",
+     "doc": "martianoids.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "130fcc1a1be2c08bce567d88a80785bf",
+      "sprites": "6e2a29ff404c70b6340234741a4a9f1e",
+      "enhanced": "36f45131105be286334bdc49d569edba"
      },
      "grade": "none"
     }
@@ -2612,7 +4300,35 @@
      },
      "grade": "player unconfirmed"
     }
+   ],
+   "editions": [
+    "match_day_2_ed5d92f9"
    ]
+  },
+  "5d92f9a6e16d5eba3aebd1422e80f234": {
+   "game": "Match Day II",
+   "doc": "match_day_2.md",
+   "nex": {
+    "plain": "5c4dca214246b1e4b57f90b00e4a5d6e",
+    "sprites": "d69085db78392e7a74a03dd7072ed27e"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "match_day_2_ed5d92f9",
+     "game": "Match Day II",
+     "doc": "match_day_2.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "5c4dca214246b1e4b57f90b00e4a5d6e",
+      "sprites": "d69085db78392e7a74a03dd7072ed27e"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "match_day_2"
   },
   "3ed7616a0f06647a0a97e0027291d897": {
    "game": "Metabolis",
@@ -2710,7 +4426,35 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "monty_is_innocent_edadfc6e"
    ]
+  },
+  "adfc6ead27ffcc0128c055359e0171e1": {
+   "game": "Monty is Innocent",
+   "doc": "monty_is_innocent.md",
+   "nex": {
+    "plain": "01d9e232070a4ba9d9d6fed0859bd2db",
+    "sprites": "c5282d423b8116772b2687f7338d97a7"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "monty_is_innocent_edadfc6e",
+     "game": "Monty is Innocent",
+     "doc": "monty_is_innocent.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "01d9e232070a4ba9d9d6fed0859bd2db",
+      "sprites": "c5282d423b8116772b2687f7338d97a7"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "monty_is_innocent"
   },
   "0acdc707ef4cf3b4aaf94316bd0f285c": {
    "game": "Monty on the Run",
@@ -2734,7 +4478,61 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "monty_on_the_run_ed4261a8",
+    "monty_on_the_run_eddd8b01"
    ]
+  },
+  "4261a8868b349e374bcf0a8e3c5250e9": {
+   "game": "Monty on the Run",
+   "doc": "monty_on_the_run.md",
+   "nex": {
+    "plain": "fec2ad717a667d19bc1104f714787a0a",
+    "sprites": "bd5f3c6492c9d275d9fcc9b5e1a818bd"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "monty_on_the_run_ed4261a8",
+     "game": "Monty on the Run",
+     "doc": "monty_on_the_run.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "fec2ad717a667d19bc1104f714787a0a",
+      "sprites": "bd5f3c6492c9d275d9fcc9b5e1a818bd"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "monty_on_the_run"
+  },
+  "dd8b019ed6bcee0067ac3c853a165bf7": {
+   "game": "Monty on the Run",
+   "doc": "monty_on_the_run.md",
+   "nex": {
+    "plain": "81421777d06043426b6f58fb3f740181",
+    "sprites": "0a504f5a2b8065fff513ea1f609338b6"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "monty_on_the_run_eddd8b01",
+     "game": "Monty on the Run",
+     "doc": "monty_on_the_run.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "81421777d06043426b6f58fb3f740181",
+      "sprites": "0a504f5a2b8065fff513ea1f609338b6"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "monty_on_the_run"
   },
   "facf9b90032759b7012abd91602b4b45": {
    "game": "Movie",
@@ -2814,7 +4612,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "nightshade_edb5a94b"
    ]
+  },
+  "b5a94b59f4739112c4a33095ff53d436": {
+   "game": "Nightshade",
+   "doc": "nightshade.md",
+   "nex": {
+    "plain": "203bede2e33533a3fb36d9fae3331e61",
+    "sprites": "8c58f55b524e4be7b2aa561522e29614",
+    "enhanced": "4401c28626da7aed4f93aaf881cc26dd"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "nightshade_edb5a94b",
+     "game": "Nightshade",
+     "doc": "nightshade.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "203bede2e33533a3fb36d9fae3331e61",
+      "sprites": "8c58f55b524e4be7b2aa561522e29614",
+      "enhanced": "4401c28626da7aed4f93aaf881cc26dd"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "nightshade"
   },
   "4dd5e967592f0eabd20f113cb64f740e": {
    "game": "Nodes of Yesod",
@@ -2878,7 +4706,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "north_star_ed1f8f89"
    ]
+  },
+  "1f8f8920e9d67e2d42d35f32fd0780ba": {
+   "game": "North Star",
+   "doc": "north_star.md",
+   "nex": {
+    "plain": "383107c1a5fde0d38522bc9877622d84",
+    "sprites": "b4db66c6098bbc85ccd897fb2be96892",
+    "loading": "3e01020bb2ac59d5257e01fd49d03df3"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "north_star_ed1f8f89",
+     "game": "North Star",
+     "doc": "north_star.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "383107c1a5fde0d38522bc9877622d84",
+      "sprites": "b4db66c6098bbc85ccd897fb2be96892",
+      "loading": "3e01020bb2ac59d5257e01fd49d03df3"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "north_star"
   },
   "5967a2ea00bd0ff5cea81778fb72eb0e": {
    "game": "Olli and Lissa: The Ghost of Shilmoore Castle",
@@ -2930,7 +4788,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "olli_and_lissa_2_edeee72f"
    ]
+  },
+  "eee72f5edf87023463f681fa5f27fadd": {
+   "game": "Olli and Lissa II: Halloween",
+   "doc": "olli_and_lissa_2.md",
+   "nex": {
+    "plain": "408700e5abc78122e1509a5a600e89e4",
+    "sprites": "03e4c606a99e642265bd79d1079db533",
+    "enhanced": "1a38b00f19a91705aabfd5eb2aa3f960"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "olli_and_lissa_2_edeee72f",
+     "game": "Olli and Lissa II: Halloween",
+     "doc": "olli_and_lissa_2.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "408700e5abc78122e1509a5a600e89e4",
+      "sprites": "03e4c606a99e642265bd79d1079db533",
+      "enhanced": "1a38b00f19a91705aabfd5eb2aa3f960"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "olli_and_lissa_2"
   },
   "ae77b4f151932e0228b99f6a257ea4de": {
    "game": "Olli and Lissa III: The Candlelight Adventure",
@@ -2956,7 +4844,37 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "olli_and_lissa_3_edae51d9"
    ]
+  },
+  "ae51d9b474bb9360273a43d2c4e31166": {
+   "game": "Olli and Lissa III: The Candlelight Adventure",
+   "doc": "olli_and_lissa_3.md",
+   "nex": {
+    "plain": "0874e6f7b99169636ff45712446e22f9",
+    "sprites": "218557c90c8d85916a0f2ba9a8c00634",
+    "enhanced": "71891515a0c57a4affd75afdcbbba799"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "olli_and_lissa_3_edae51d9",
+     "game": "Olli and Lissa III: The Candlelight Adventure",
+     "doc": "olli_and_lissa_3.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "0874e6f7b99169636ff45712446e22f9",
+      "sprites": "218557c90c8d85916a0f2ba9a8c00634",
+      "enhanced": "71891515a0c57a4affd75afdcbbba799"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "olli_and_lissa_3"
   },
   "e9cb908bc86661ff81732665741393cc": {
    "game": "Pac-Mania (128K)",
@@ -3040,7 +4958,77 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "pentagram_ed0d1560",
+    "pentagram_ed3932d5"
    ]
+  },
+  "0d15604f65e8e767b8e82a69d2b6f75c": {
+   "game": "Pentagram",
+   "doc": "pentagram.md",
+   "nex": {
+    "plain": "a1a7017b6ca25d876456f2da297e21ed",
+    "sprites": "d06967d71926c1640b5e23757f5ff701",
+    "enhanced": "0251f9b282c319bf180648ff35732b2c",
+    "plain_loading": "3a044ab581a5fe31c8095ba0fcbf585d",
+    "sprites_loading": "d5eabdfdf5d30548d1fd4e2976953839",
+    "enhanced_loading": "cd753fb08c6471b03370bf3b3b0fa4e5"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "pentagram_ed0d1560",
+     "game": "Pentagram",
+     "doc": "pentagram.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "a1a7017b6ca25d876456f2da297e21ed",
+      "sprites": "d06967d71926c1640b5e23757f5ff701",
+      "enhanced": "0251f9b282c319bf180648ff35732b2c",
+      "plain_loading": "3a044ab581a5fe31c8095ba0fcbf585d",
+      "sprites_loading": "d5eabdfdf5d30548d1fd4e2976953839",
+      "enhanced_loading": "cd753fb08c6471b03370bf3b3b0fa4e5"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "pentagram"
+  },
+  "3932d537273f3e69affd0a244f7fbfd1": {
+   "game": "Pentagram",
+   "doc": "pentagram.md",
+   "nex": {
+    "plain": "7624fc2449c58110818159ba123875cd",
+    "sprites": "346b827b13eaee20a49c82208b63b26e",
+    "enhanced": "94a6f7894ff3ee1ee2c041407dc149cd",
+    "plain_loading": "f98b6ec5ea5f43c8066ce80e9f6ed0d3",
+    "sprites_loading": "1597c521021029721df2d6941d0f78bf",
+    "enhanced_loading": "6b4e5a2c31dea03b050d432d6cefdd4f"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "pentagram_ed3932d5",
+     "game": "Pentagram",
+     "doc": "pentagram.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "7624fc2449c58110818159ba123875cd",
+      "sprites": "346b827b13eaee20a49c82208b63b26e",
+      "enhanced": "94a6f7894ff3ee1ee2c041407dc149cd",
+      "plain_loading": "f98b6ec5ea5f43c8066ce80e9f6ed0d3",
+      "sprites_loading": "1597c521021029721df2d6941d0f78bf",
+      "enhanced_loading": "6b4e5a2c31dea03b050d432d6cefdd4f"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "pentagram"
   },
   "c39caed696ba547f693546b707c9cee8": {
    "game": "Phantis / Game Over 2, part 1",
@@ -3070,6 +5058,9 @@
      },
      "grade": "player unconfirmed"
     }
+   ],
+   "editions": [
+    "phantis_ed159e88"
    ]
   },
   "55c89bb16ffde2f58a43ed3be7b95bcf": {
@@ -3098,6 +5089,99 @@
     }
    ]
   },
+  "159e88dde74bee48f761b48e96882e27": {
+   "game": "Phantis / Game Over 2, part 1",
+   "doc": "phantis.md",
+   "nex": {
+    "sprites": "5142672fe3409214346b12c3064a65dd",
+    "loading": "57ad2437f00da846a5b366344b28aca0",
+    "enhanced": "55368c45116920cd3076de44e5e1d752",
+    "enhanced_loading": "cfd45230d89038f9f2c4856938366a12"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "phantis_ed159e88",
+     "game": "Phantis / Game Over 2, part 1",
+     "doc": "phantis.md",
+     "args": [
+      "--no-nxc"
+     ],
+     "proof": "rebuild only",
+     "nex": {
+      "sprites": "5142672fe3409214346b12c3064a65dd",
+      "loading": "57ad2437f00da846a5b366344b28aca0",
+      "enhanced": "55368c45116920cd3076de44e5e1d752",
+      "enhanced_loading": "cfd45230d89038f9f2c4856938366a12"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "phantis"
+  },
+  "12b2b90720c396c1aa5dbe768a880ed5": {
+   "game": "Platoon",
+   "doc": "platoon.md",
+   "nex": {
+    "plain": "d648fa40ea62895ea46c1f34ff5ee05c",
+    "sprites": "ae2cdddc9725232cbdbeac84355ee555",
+    "sprites_loading": "5dfb0bee41b42591dfde624f70bc97ec",
+    "enhanced": "c45dc935935beb8eefbc0e8a881a96d1",
+    "enhanced_loading": "25712aea871e25351599142c2ffd6f26"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "platoon_ed12b2b9",
+     "game": "Platoon",
+     "doc": "platoon.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "d648fa40ea62895ea46c1f34ff5ee05c",
+      "sprites": "ae2cdddc9725232cbdbeac84355ee555",
+      "sprites_loading": "5dfb0bee41b42591dfde624f70bc97ec",
+      "enhanced": "c45dc935935beb8eefbc0e8a881a96d1",
+      "enhanced_loading": "25712aea871e25351599142c2ffd6f26"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "platoon"
+  },
+  "16b769560640277c75cd1111aa4720cc": {
+   "game": "Platoon",
+   "doc": "platoon.md",
+   "nex": {
+    "plain": "53e4d8607564e00e57514334b5c3f37d",
+    "sprites": "32859710516e085f00992600dd77eb73",
+    "sprites_loading": "a580af739d3e04594412baec96c55dfe",
+    "enhanced": "a3f357d9a1d6deec8677fd4c77029980",
+    "enhanced_loading": "d2ba6ab1763abb9c4eec2ce3520b22b5"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "platoon_ed16b769",
+     "game": "Platoon",
+     "doc": "platoon.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "53e4d8607564e00e57514334b5c3f37d",
+      "sprites": "32859710516e085f00992600dd77eb73",
+      "sprites_loading": "a580af739d3e04594412baec96c55dfe",
+      "enhanced": "a3f357d9a1d6deec8677fd4c77029980",
+      "enhanced_loading": "d2ba6ab1763abb9c4eec2ce3520b22b5"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "platoon"
+  },
   "6515eb52c5216370de6f1ef2bbcaad4c": {
    "game": "Pssst",
    "doc": "pssst.md",
@@ -3122,7 +5206,37 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "pssst_ed9fe5c9"
    ]
+  },
+  "9fe5c9d81e6a35a0e4149965be1a6d03": {
+   "game": "Pssst",
+   "doc": "pssst.md",
+   "nex": {
+    "plain": "5e4f78ca592145ae24a86a471bb12940",
+    "sprites": "454bc842798c0f7d0f238c8ed843e8be",
+    "enhanced": "02ab99b26e822a8da94815ab0b9a2a3a"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "pssst_ed9fe5c9",
+     "game": "Pssst",
+     "doc": "pssst.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "5e4f78ca592145ae24a86a471bb12940",
+      "sprites": "454bc842798c0f7d0f238c8ed843e8be",
+      "enhanced": "02ab99b26e822a8da94815ab0b9a2a3a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "pssst"
   },
   "1ff279754d0730e503816199ac6976f3": {
    "game": "Pyjamarama",
@@ -3150,14 +5264,69 @@
     }
    ]
   },
+  "268b4702aa2254d61e8af027c66a3ed2": {
+   "game": "Quazatron",
+   "doc": "quazatron.md",
+   "nex": {
+    "plain": "f7909ed2bf77f400c7c52dac675fd061",
+    "mono": "ce927cdb3d7a38279981d8aabb7b5aa8",
+    "mono_space": "2dc244f047b8b1900dc68a154740e5b2",
+    "mono_centred": "d9b41390c4a0a99558506f3ff25433f7",
+    "mono_centred_space": "2d232b7d85af184611e8be328403377b",
+    "mono_fastscroll": "36a87736653ba27765c0df096f229ff1",
+    "mono_fastscroll_space": "3c875e38e54ba07bae87b8204f090945",
+    "mono_fastscroll_centred": "e93ee506e7487d98b382c84ed57f1ecf",
+    "mono_fastscroll_centred_space": "c94d3f3303e787cc1ad732ca64791706",
+    "colour": "f4389db5b881aa6fc37d7865fa181a4d",
+    "colour_space": "4f6d0225b5b157c3ec2b1abca8483c7d",
+    "colour_centred": "1a90497103ffaec041b81a50502a60d4",
+    "colour_centred_space": "13fde42633c2c56d33088536fb922b50",
+    "colour_fastscroll": "991c9e25a003eaa3877d72f26d948157",
+    "colour_fastscroll_space": "3606055cb38e09bcb64dc7150c6a7e68",
+    "colour_fastscroll_centred": "02cc27e1557f88396fc19b97e9740eae",
+    "colour_fastscroll_centred_space": "d0b4b6628774fbad6f26734d2e909958"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "quazatron_ed268b47",
+     "game": "Quazatron",
+     "doc": "quazatron.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "f7909ed2bf77f400c7c52dac675fd061",
+      "mono": "ce927cdb3d7a38279981d8aabb7b5aa8",
+      "mono_space": "2dc244f047b8b1900dc68a154740e5b2",
+      "mono_centred": "d9b41390c4a0a99558506f3ff25433f7",
+      "mono_centred_space": "2d232b7d85af184611e8be328403377b",
+      "mono_fastscroll": "36a87736653ba27765c0df096f229ff1",
+      "mono_fastscroll_space": "3c875e38e54ba07bae87b8204f090945",
+      "mono_fastscroll_centred": "e93ee506e7487d98b382c84ed57f1ecf",
+      "mono_fastscroll_centred_space": "c94d3f3303e787cc1ad732ca64791706",
+      "colour": "f4389db5b881aa6fc37d7865fa181a4d",
+      "colour_space": "4f6d0225b5b157c3ec2b1abca8483c7d",
+      "colour_centred": "1a90497103ffaec041b81a50502a60d4",
+      "colour_centred_space": "13fde42633c2c56d33088536fb922b50",
+      "colour_fastscroll": "991c9e25a003eaa3877d72f26d948157",
+      "colour_fastscroll_space": "3606055cb38e09bcb64dc7150c6a7e68",
+      "colour_fastscroll_centred": "02cc27e1557f88396fc19b97e9740eae",
+      "colour_fastscroll_centred_space": "d0b4b6628774fbad6f26734d2e909958"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "quazatron"
+  },
   "5a2179b4006d7888a1f7f821a4316bf5": {
    "game": "R-Type",
    "doc": "r_type.md",
    "nex": {
-    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-    "loading": "0d89f7d7f57f068dd627187a39574f3a",
-    "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
-    "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+    "sprites": "39d465e4b07f6fabfb0883f85113134c",
+    "loading": "c27d07021cd44d4db8e99120fb10ce0f",
+    "tape_sprites": "40dc062372212dabac037ed290e22d45",
+    "tape_loading": "299c60937714682b66302e47ba855f09",
     "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
    },
    "proof": "not differential",
@@ -3170,10 +5339,10 @@
      "args": [],
      "proof": "not differential",
      "nex": {
-      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-      "loading": "0d89f7d7f57f068dd627187a39574f3a",
-      "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
-      "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+      "sprites": "39d465e4b07f6fabfb0883f85113134c",
+      "loading": "c27d07021cd44d4db8e99120fb10ce0f",
+      "tape_sprites": "40dc062372212dabac037ed290e22d45",
+      "tape_loading": "299c60937714682b66302e47ba855f09",
       "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
      },
      "grade": "none"
@@ -3438,7 +5607,7 @@
    "doc": "robocop.md",
    "nex": {
     "plain": "a7e85f6c3177e29c47ea365921253c72",
-    "sprites": "4e7d622ef6a68f51803ac258e8142534"
+    "sprites": "638ad966921402e30038cccbc6f5ad78"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3451,11 +5620,39 @@
      "proof": "differential",
      "nex": {
       "plain": "a7e85f6c3177e29c47ea365921253c72",
-      "sprites": "4e7d622ef6a68f51803ac258e8142534"
+      "sprites": "638ad966921402e30038cccbc6f5ad78"
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "robocop_edca7328"
    ]
+  },
+  "ca7328a9629792941b496d38d246209c": {
+   "game": "RoboCop (Ocean, 1988, 128K)",
+   "doc": "robocop.md",
+   "nex": {
+    "plain": "176834ae2bcb87a1e2a6c3f19bef889f",
+    "sprites": "743dbabbde312917dbfc01d9ce1ca914"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "robocop_edca7328",
+     "game": "RoboCop (Ocean, 1988, 128K)",
+     "doc": "robocop.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "176834ae2bcb87a1e2a6c3f19bef889f",
+      "sprites": "743dbabbde312917dbfc01d9ce1ca914"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "robocop"
   },
   "4b6c490438881cb23d0993d4b32788a2": {
    "game": "Ruff and Reddy in the Space Adventure",
@@ -3507,7 +5704,35 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "sabre_wulf_edfcacee"
    ]
+  },
+  "fcacee5adc4ead0cdb3d6beb0a7ea295": {
+   "game": "Sabre Wulf",
+   "doc": "sabre_wulf.md",
+   "nex": {
+    "plain": "e0dfa0f6629657131a1e820dca6927eb",
+    "sprites": "b850454a15f3d0ae08082bc1b77d31d9"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "sabre_wulf_edfcacee",
+     "game": "Sabre Wulf",
+     "doc": "sabre_wulf.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "e0dfa0f6629657131a1e820dca6927eb",
+      "sprites": "b850454a15f3d0ae08082bc1b77d31d9"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "sabre_wulf"
   },
   "8a82e06f6829a2a1c30781491cfbc42e": {
    "game": "Scooby Doo in the Castle Mystery",
@@ -3787,7 +6012,87 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "solomons_key_ed30c09e",
+    "solomons_key_ede0faa3",
+    "solomons_key_ede48110"
    ]
+  },
+  "30c09e174a89ab98e46ca7ba4d3f576c": {
+   "game": "Solomon's Key",
+   "doc": "solomons_key.md",
+   "nex": {
+    "plain": "81feb32f177c1c3e971bd4c33bb104e7",
+    "sprites": "736896965165fae19139f02131d3088d"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "solomons_key_ed30c09e",
+     "game": "Solomon's Key",
+     "doc": "solomons_key.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "81feb32f177c1c3e971bd4c33bb104e7",
+      "sprites": "736896965165fae19139f02131d3088d"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "solomons_key"
+  },
+  "e0faa3bc422e37ed5e2f6b877bb40ef1": {
+   "game": "Solomon's Key",
+   "doc": "solomons_key.md",
+   "nex": {
+    "plain": "2910c355428e72b190570b763c1e5890",
+    "sprites": "92ea6fa2dc3cfdbcc04b39879ee75c28"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "solomons_key_ede0faa3",
+     "game": "Solomon's Key",
+     "doc": "solomons_key.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "2910c355428e72b190570b763c1e5890",
+      "sprites": "92ea6fa2dc3cfdbcc04b39879ee75c28"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "solomons_key"
+  },
+  "e48110aba3375918dd2f04be867e4573": {
+   "game": "Solomon's Key",
+   "doc": "solomons_key.md",
+   "nex": {
+    "plain": "6e8debc556b3b2bf65ee28dd8cf89f34",
+    "sprites": "8457ce349b1e815546cf0e4106cf2b4f"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "solomons_key_ede48110",
+     "game": "Solomon's Key",
+     "doc": "solomons_key.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "6e8debc556b3b2bf65ee28dd8cf89f34",
+      "sprites": "8457ce349b1e815546cf0e4106cf2b4f"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "solomons_key"
   },
   "3bca7e72f3c9c3abd104b8c92f35d5d4": {
    "game": "Spellbound (128K, Magic Knight 2)",
@@ -3863,7 +6168,35 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "stormbringer_ed8b8b53"
    ]
+  },
+  "8b8b533bb9dce4597c8a9932487e19f5": {
+   "game": "Stormbringer (128K)",
+   "doc": "stormbringer.md",
+   "nex": {
+    "plain": "92cd45eb09f65e88973c42313028c228",
+    "sprites": "ba6d7e766928a59c7d1cdcbac55fdad8"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "stormbringer_ed8b8b53",
+     "game": "Stormbringer (128K)",
+     "doc": "stormbringer.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "92cd45eb09f65e88973c42313028c228",
+      "sprites": "ba6d7e766928a59c7d1cdcbac55fdad8"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "stormbringer"
   },
   "5f5282b69eb0631f72ba884b63333c97": {
    "game": "Stormlord",
@@ -4071,7 +6404,37 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "tranz_am_ed762ef9"
    ]
+  },
+  "762ef97612a1eb4b774dceee86810270": {
+   "game": "Tranz Am",
+   "doc": "tranz_am.md",
+   "nex": {
+    "plain": "4cbbc2578b244e34af6d81983b92b9a2",
+    "sprites": "5f34d52c0c38547c2849c6b9b4e85ad1",
+    "enhanced": "61f2c45245a8c0c0752197ae706ad4be"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "tranz_am_ed762ef9",
+     "game": "Tranz Am",
+     "doc": "tranz_am.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "4cbbc2578b244e34af6d81983b92b9a2",
+      "sprites": "5f34d52c0c38547c2849c6b9b4e85ad1",
+      "enhanced": "61f2c45245a8c0c0752197ae706ad4be"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "tranz_am"
   },
   "7578947fcc8dbc4ba822e2c565499d54": {
    "game": "Treasure Island Dizzy (in game)",
@@ -4119,7 +6482,165 @@
      },
      "grade": "none"
     }
+   ],
+   "editions": [
+    "treasure_island_title_ed217c3a",
+    "treasure_island_title_ed270e7f",
+    "treasure_island_title_ed314d0e",
+    "treasure_island_title_ed54ded4",
+    "treasure_island_title_ed8a6944",
+    "treasure_island_title_edbe18ee"
    ]
+  },
+  "217c3a498a67818cd1fa05d3ada18ba8": {
+   "game": "Treasure Island Dizzy (title screen)",
+   "doc": "treasure_island_dizzy.md",
+   "nex": {
+    "plain": "d74d48386dbbbd649c6f24b6e09e731f",
+    "sprites": "cfe5180c77e67cb6ac2dc1e9e0df8b91"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "treasure_island_title_ed217c3a",
+     "game": "Treasure Island Dizzy (title screen)",
+     "doc": "treasure_island_dizzy.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "d74d48386dbbbd649c6f24b6e09e731f",
+      "sprites": "cfe5180c77e67cb6ac2dc1e9e0df8b91"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "treasure_island_title"
+  },
+  "270e7fa251666b7ca33bf1697a5bf4d0": {
+   "game": "Treasure Island Dizzy (title screen)",
+   "doc": "treasure_island_dizzy.md",
+   "nex": {
+    "plain": "1ead15206bba57dc46e7d9627672411f",
+    "sprites": "77905d1f02916684047a1aa04f71e757"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "treasure_island_title_ed270e7f",
+     "game": "Treasure Island Dizzy (title screen)",
+     "doc": "treasure_island_dizzy.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "1ead15206bba57dc46e7d9627672411f",
+      "sprites": "77905d1f02916684047a1aa04f71e757"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "treasure_island_title"
+  },
+  "314d0e905cdb3579530786cd26071805": {
+   "game": "Treasure Island Dizzy (title screen)",
+   "doc": "treasure_island_dizzy.md",
+   "nex": {
+    "plain": "de03c06059b721e68bb9557ba15af41f",
+    "sprites": "22371c84d66e8e88c534f421cc8c7375"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "treasure_island_title_ed314d0e",
+     "game": "Treasure Island Dizzy (title screen)",
+     "doc": "treasure_island_dizzy.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "de03c06059b721e68bb9557ba15af41f",
+      "sprites": "22371c84d66e8e88c534f421cc8c7375"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "treasure_island_title"
+  },
+  "54ded478832d8aa21f967481180835ce": {
+   "game": "Treasure Island Dizzy (title screen)",
+   "doc": "treasure_island_dizzy.md",
+   "nex": {
+    "plain": "3d203952d6051035abb97da575cc87f5",
+    "sprites": "2277519d3ae6234b7a01ef76bf467ef0"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "treasure_island_title_ed54ded4",
+     "game": "Treasure Island Dizzy (title screen)",
+     "doc": "treasure_island_dizzy.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "3d203952d6051035abb97da575cc87f5",
+      "sprites": "2277519d3ae6234b7a01ef76bf467ef0"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "treasure_island_title"
+  },
+  "8a6944812194ccb62a4d39238ce87140": {
+   "game": "Treasure Island Dizzy (title screen)",
+   "doc": "treasure_island_dizzy.md",
+   "nex": {
+    "plain": "d74d48386dbbbd649c6f24b6e09e731f",
+    "sprites": "cfe5180c77e67cb6ac2dc1e9e0df8b91"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "treasure_island_title_ed8a6944",
+     "game": "Treasure Island Dizzy (title screen)",
+     "doc": "treasure_island_dizzy.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "d74d48386dbbbd649c6f24b6e09e731f",
+      "sprites": "cfe5180c77e67cb6ac2dc1e9e0df8b91"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "treasure_island_title"
+  },
+  "be18ee7415e74507bd635fd3884f2fda": {
+   "game": "Treasure Island Dizzy (title screen)",
+   "doc": "treasure_island_dizzy.md",
+   "nex": {
+    "plain": "4b2324c01226cc3dccbcffd5c1e921b0",
+    "sprites": "4b209bb80aed223d4dacadcc3461305a"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "treasure_island_title_edbe18ee",
+     "game": "Treasure Island Dizzy (title screen)",
+     "doc": "treasure_island_dizzy.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "4b2324c01226cc3dccbcffd5c1e921b0",
+      "sprites": "4b209bb80aed223d4dacadcc3461305a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "treasure_island_title"
   },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",
@@ -4191,7 +6712,61 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "wanted_monty_mole_ed6ab6aa",
+    "wanted_monty_mole_edc5a70b"
    ]
+  },
+  "6ab6aa248f87daf168e91afcfc00bade": {
+   "game": "Wanted! Monty Mole",
+   "doc": "wanted_monty_mole.md",
+   "nex": {
+    "plain": "1809948e9e2f99159f4cf6f248f33599",
+    "sprites": "6d2727f2a9471fcbc352f51def938197"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "wanted_monty_mole_ed6ab6aa",
+     "game": "Wanted! Monty Mole",
+     "doc": "wanted_monty_mole.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "1809948e9e2f99159f4cf6f248f33599",
+      "sprites": "6d2727f2a9471fcbc352f51def938197"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "wanted_monty_mole"
+  },
+  "c5a70bab3456054e82c8482767829ae6": {
+   "game": "Wanted! Monty Mole",
+   "doc": "wanted_monty_mole.md",
+   "nex": {
+    "plain": "1658a91e8b3ef248fd405076c46adc16",
+    "sprites": "e13ee7bc53b97e8dc959a33b4b4b6672"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "wanted_monty_mole_edc5a70b",
+     "game": "Wanted! Monty Mole",
+     "doc": "wanted_monty_mole.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "1658a91e8b3ef248fd405076c46adc16",
+      "sprites": "e13ee7bc53b97e8dc959a33b4b4b6672"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "wanted_monty_mole"
   },
   "4afb5d737841e1f9c3eaf396b6af8c87": {
    "game": "Where Time Stood Still",
@@ -4269,7 +6844,41 @@
      },
      "grade": "machine-played"
     }
+   ],
+   "editions": [
+    "yie_ar_kung_fu_ed241926"
    ]
+  },
+  "241926b4526de5b6bfdab747a001b71e": {
+   "game": "Yie Ar Kung-Fu (128K)",
+   "doc": "yie_ar_kung_fu.md",
+   "nex": {
+    "plain": "6d5586a16b8b34c2450114a0de075ee8",
+    "sprites": "ea477b03024c6bc688e5182883ade37e",
+    "enhanced": "a8675624298f925ffe1b4f32a78c294d",
+    "loading": "56cb2164f2fdccb010bea86290a4d6c1",
+    "enhanced_loading": "242ed72067898ba3d1a4c6b2fba2b988"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "yie_ar_kung_fu_ed241926",
+     "game": "Yie Ar Kung-Fu (128K)",
+     "doc": "yie_ar_kung_fu.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "6d5586a16b8b34c2450114a0de075ee8",
+      "sprites": "ea477b03024c6bc688e5182883ade37e",
+      "enhanced": "a8675624298f925ffe1b4f32a78c294d",
+      "loading": "56cb2164f2fdccb010bea86290a4d6c1",
+      "enhanced_loading": "242ed72067898ba3d1a4c6b2fba2b988"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "yie_ar_kung_fu"
   }
  }
 }

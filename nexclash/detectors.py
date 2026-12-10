@@ -3559,6 +3559,24 @@ def is_lightforce(snap):
     except (TypeError, IndexError, KeyError):
         return False
 
+
+# ----------------------------------------------------------------------------
+# dragontorc  (is_dragontorc)
+# ----------------------------------------------------------------------------
+
+def is_dragontorc(snap):
+    """48K, and every site of docs/sites/dragontorc.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('dragontorc')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
 # ----------------------------------------------------------------------------
 # switchblade  (is_switchblade)
 # ----------------------------------------------------------------------------
