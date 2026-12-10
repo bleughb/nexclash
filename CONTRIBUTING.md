@@ -58,3 +58,26 @@ For your new game, place the snapshot and recordings in a local reference direct
 checkout, using the paths in the record's `inputs.snapshot.path` and `inputs.recordings[].path`.
 Run `python selftest.py /path/to/reference --game <record> --verify --stamp` (or set
 `NEXCLASH_REFERENCE` to that directory). Missing files are not verification passes.
+
+## Migrating an older branch
+For an engine branch started before early December 2026. Merge or rebase onto current main, then:
+1. **Detectors.** `is_<engine>` no longer lives in the engine module: move it to `nexclash/detectors.py` (one block per
+   engine, same order as the table) and keep one row `(module, 'is_<engine>', None)` in `nexclash/engines.py`. The engine module imports
+   its helpers from `detectors` and holds build code only. Nothing goes into `buildcore.py`.
+2. **Vendored `nexclash/nxc.py`** changed its public API on 6 Dec 2026 (e3396162): `tape_index`, `tape_copies` and `tape_table`
+   (and their maps) take new arguments, `tape_views` is new, and `original_with_pokes` returns a plain .nex, not a .z80, for a
+   128K start with banks above 7. Pinned signatures: `docs/nxc_api.json`. Do not edit nxc.py. Pattern (PR #491: Kosmos, Double Dragon,
+   Impossamole, Turrican 2): call the tape functions the new way; where you compare against the start .z80, rebuild it from
+   the plain .nex (`nxc.nex_banks`, `nxc.start_snapshot`; see `_fix_off_z80` in `double_dragon.py`). The .nex bytes must still equal the record's hash.
+3. **Rules.** `python tools/rulecheck.py` fails on: a forked process pool (use spawn where there is no fork), `sjasm.bundled()` (use
+   `sjasm.find()`), `NamedTemporaryFile` without `delete=False`, an import or call that does not match the nexclash module it
+   names, and a call that differs from the pinned nxc signature. Its KNOWN list only shrinks. `python selftest.py --rules` audits
+   hook assembly (`docs/audit_open.json`, shrink-only, never add a line): read IFF twice through `asm/lib/hlib_iff.asm`, and
+   never write a fixed speed to NEXTREG 7 in a hook.
+4. **Records.** Every file a build reads must be declared in the record (an audited rebuild fails on an undeclared read; art files
+   go under `inputs.assets`). Re-stamp each changed game: `python selftest.py --game NAME --stamp`, and with `--verify` when
+   its bytes changed. Then `python -m nexclash.records views` rewrites the generated lists; commit them (CI runs `views --check`
+   and fails on stale lists).
+5. **Before you push**, in this order (this is the CI list; `ruff` line as in `.github/workflows/checks.yml`):
+   `python tools/poolcheck.py`, `python tools/rulecheck.py --selfcheck`, `python tools/rulecheck.py`, `python selftest.py --rules`,
+   `python selftest.py --tools-ci`, `python tools/doccheck.py`, `python -m nexclash.records views --check`.
