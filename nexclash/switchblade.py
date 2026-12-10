@@ -76,7 +76,7 @@ class Patch:
         if set(rom[lo:hi]) != {0xFF}:
             raise ValueError('the veneers would overwrite ROM code')
         self.slot1 = (ROM_PAGE, self.syms['regblock'])
-        self.altrom = self.altrom0 = (lo, hi)
+        self.altrom = (lo, hi)
         self.ram = bytearray(8192)
         code = bytes.fromhex(h['page'])
         self.ram[:len(code)] = code
@@ -560,6 +560,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 def _site_run(patch, pc, R, mem, code, speed, shown=False):
     st = State(patch)
     st.code[:] = code
+    for a, b in ((0, 0xE00), (patch.syms['ven'] - 0x2000, patch.syms['ven_end'] - 0x2000)):
+        st.code[a:b] = patch.ram[a:b]           # the hook code is the patch's own (a negative control's), data the state's
     st.nr[7] = speed
     if shown:
         for k in range(128):
@@ -617,7 +619,7 @@ def negative_patches(patch):
             ('tile column takes nothing back', _broken(patch, 'neg_tile', b'\0\0\0')),
             ('figures one pixel right', _broken(patch, 'neg_x', b'\xC6\x09')),
             ('blit hook leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', bytes(8))),
-            ('clear leaves the sprites', _broken(patch, 'neg_clr', b'\0\0\0')),
+            ('clear leaves the sprites', _broken(patch, 'neg_clr', b'\xc9')),
             ('entity column site not applied', no_site)]
 
 

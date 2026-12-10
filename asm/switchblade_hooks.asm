@@ -899,6 +899,7 @@ cell_addr:
 
 ; ---------------------------------------------------------------- the whole-screen clear: every sprite off
 hide_all:
+neg_clr EQU $
         HLIB_SPEED_IN v_speed
         call save
         xor a
@@ -913,12 +914,18 @@ hide_all_c:     ld (v_cell),a
 hide_all_z:     ld (hl),0
         inc hl
         djnz hide_all_z
-neg_clr EQU $
         call cell_off
 hide_all_n:     ld a,(v_cell)
         inc a
         cp NCELL
         jr nz,hide_all_c
+        xor a                   ; and every sprite of the Next hidden, whoever showed it
+hide_all_h:
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp NSPR
+        jr nz,hide_all_h
         call rest
         HLIB_SPEED_OUT v_speed
         ret

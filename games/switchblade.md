@@ -1,11 +1,11 @@
 # switchblade (48K, scrolling platform shooter, Gremlin Graphics 1991)
 
-Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `patch.pace-limiter`
+Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 2 (build). Two agents: a Sonnet agent did the stage-2 analysis, an Opus agent took over for the build (2026-12-10). Geometry and the build design are settled ("Build design" below).
+Stage: 2 (built and verified on the recording). Two agents: a Sonnet agent did the stage-2 analysis, an Opus agent took over for the build (2026-12-10). As built: "As built" below.
 Inputs: staged in the reference folder as switchblade/switchblade.z80 (sha256 aa8a414a1d12...) and switchblade.rzx (5001 frames, none autosaves). Branch: add-switchblade.
-Start with: the build steps under "Build design"; RESUME.md in the work folder says which step is next.
+Start with: "Owed" under "As built" (pace on a real machine, hardware look).
 
 ## Snapshot and start (0b)
 48K, PC 0x6A95 in RAM (in game or title, not a loader snapshot; BASIC program at 42814 is leftover with no USR target). IM 2, DI, I 0xFE, vector 0xFEFF to 0xFDFD to 0x8456. SP 0x5BFE, inside the printer buffer; border 0. Plain game.nex boots in simulation but has no proven-safe tail location and the game reads 0x5BFE before writing: needs keep_printer_buffer and a tail elsewhere.
@@ -53,8 +53,10 @@ Attach: preview.png, game.nex (plain, hardware test).
 - scratch: [local: probe scripts (replay with a side simulator at the entity draw, call trace, work-area writer census) kept outside the repo; the side-simulator probe is the candidate for tools/probes/ once the engine exists]
 
 ## Technique use
-- patch.pixel-ownership: no help: chosen from the survey, not exercised before stage 2
-- patch.pace-limiter: no help: chosen from the survey, not exercised before stage 2
+- patch.pixel-ownership: helped: owner plane beside the work area, two-fill truth runs of the game's own column routines
+- patch.xor-overlay-keep-ula: helped: every game store kept, sprites laid over the figure ink only
+- detect.gameplay-screen-readers: helped: no game code reads the work area or the screen back for logic (probe above)
+- patch.pace-limiter: not used: no real-machine pace numbers to set a limit from (owed)
 
 ## Lesson use
 - [none: read the survey list only]
@@ -96,3 +98,29 @@ Method (overlay, game untouched):
 At every entity draw 0x8A90 a side simulator ran a copy with the CALLs 0x8B43 / 0x8B5B sent to a scratch: 9,802 draws in 1,934 frames from frame 1059 returned with the game's memory identical outside the work area, scratch and stack: the game logic never reads figure pixels back. A patched replay itself desyncs (frame 1104: the RZX counts fetches), so hooks are tested on side copies. The entity draw costs median 150 T, p90 17,986 T, max 71,816 T, 12 % of the time. `cost` on three routines at once did not finish in 15 minutes. Writers 0x8FB7 / 0x8FD8 / 0x9E4F / 0x9675 store variables, not pixels.
 
 Not covered by the supplied recording (for the PR): everything after the first level section and the lift, bosses, other rooms, pause, game over, high-score entry.
+
+## As built (2026-12-11, Opus build agent)
+- Hooks (asm/switchblade_hooks.asm, sites in docs/sites/switchblade.json): the entity column CALLs 0x8B43 / 0x8B5B, the tile column 0x89EC, the blits (0x8E71, 0xA7BC, the JP at 0x88D8), the whole-screen copy 0x8339 and the fog routine. Each runs the game's own routine inside the hook at 28 MHz and restores the caller's speed.
+- Entity column: the row routine runs on two scratch columns (filled 0 and 7), owned |= ink OR NOT keep with the type's colour, then the real store. The row routine saves the caller's SP in its own LD SP,nn operand (value local.row.saved_sp): the hook runs it 4 bytes deeper, so it adds 4 after.
+- Tile column: skipped when no figure pixel is owned in that page (count per page); else the copy handler clears ownership, other handlers run twice on scratch and owned &= NOT opaque. The tile handler runs from the veneer at the original stack depth.
+- Blit: after the game's blit, cells touched by the region are cleared in the figure layer, owned ink is plotted in its colour, changed cells get a fresh pattern from the free pool (never an upload into a shown one) and a sprite; emptied cells free both. At most 128 sprites, 16 x 16 cells.
+- Fog: after the game's AND, figure-layer pixels whose screen bits went clear are dropped.
+- Whole-screen copy (title, story, picture screens): every sprite hidden and the layer cleared.
+
+## Colours (one per figure type, palette set at start)
+Type 0x24 (the hero) bright cyan; 0x2B bright magenta; 0x47 bright white; 0x01, 0x02, 0x1E, 0x81, 0x82 bright green. Title logo types 0x0B-0x17 stay on the ULA (title, not play).
+
+## Results (switchblade.rzx, 4,602 frames)
+Every hook event run original against patched from the same state: registers but R and memory outside the hook pages identical, owner plane equal to an independent model after every column, sprite layer equal to the model after every blit, fog and clear: 2,739 blits, 8,944 entity columns, 19,253 tile columns, 1,540 fogs, 5 clears, 4,284 layer checks, 328,929 sprite pixels compared, most sprites at once 15. Negative controls 6 of 6 caught.
+
+## Pacing measurement
+The game has no HALT in play (only on the title, 0x8327): it is CPU-bound, so hook time slows play. Model (real T added by the hooks, 28 MHz counted as 6.5 x 3.5 MHz) over the recording: whole recording +3.2 %, worst 500-frame window +10.0 %, best -15.5 % (title and blits faster at 28 MHz). No limiter added; owed: measure on a real machine, then decide.
+
+## Dependency investigation
+Figure stores sent to a scratch left the game's memory identical (probe above): no logic reads figure pixels. The game executes no ROM, reads ROM bytes only from 0x00FD up and never 0x2000-0x3FFF, never reads R. The hook code page sits at slot 1 and the state pages at slot 0 only inside hooks; the interrupt handler (0x8456, IM 2) touches neither.
+
+## Not covered
+Everything after the first level section and the lift: other rooms, bosses, pause, game over, high-score entry. The 8-byte cell printer 0x83F9 prints during play without a hook: a figure over printed text is not handled specially. Message windows over play (owner default 5) are not seen in the recording.
+
+## Owed
+Hardware run (look and pace), canary replays, a pace limiter if the real machine shows the slowdown.
