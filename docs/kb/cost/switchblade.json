@@ -1,0 +1,21 @@
+{
+ "game": "switchblade",
+ "stages": [
+  {
+   "calls": 60,
+   "causes": [
+    "toolkit-gap",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-10",
+   "hours": 1.5,
+   "retries": 2,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
