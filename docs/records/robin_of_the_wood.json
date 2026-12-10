@@ -137,9 +137,11 @@
    "skoolkit": "10.2",
    "recipe": "e095a0a8c37b5e92",
    "proof": "d99c905da076e764",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "b8eb792f919fd9fd"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "robin_of_the_wood"
  },
  "verified": {
   "deps": {

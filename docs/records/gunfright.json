@@ -169,9 +169,11 @@
    "pillow": "13.0.0",
    "recipe": "2dfc9f374e78556a",
    "proof": "0a19a49f2e4017a3",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "e495495394649741"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "gunfright"
  },
  "verified": {
   "deps": {

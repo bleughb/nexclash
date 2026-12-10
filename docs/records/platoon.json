@@ -253,9 +253,11 @@
    "pillow": "13.0.0",
    "recipe": "122509356685be4b",
    "proof": "628cd874f8358fa6",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "2692bcf6e4707aaa"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "platoon"
  },
  "verified": {
   "deps": {

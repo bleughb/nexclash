@@ -195,9 +195,11 @@
    "pillow": "13.0.0",
    "recipe": "b3d3119ed0d419b4",
    "proof": "c1c317e146c83bdc",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "b11d1b357ec85eb9"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "double_dragon"
  },
  "verified": {
   "deps": {

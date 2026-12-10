@@ -177,9 +177,11 @@
    "pillow": "13.0.0",
    "recipe": "59be12a833069759",
    "proof": "b18a700b3ae8aae6",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "20a320e7d8ab799d"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "new_zealand_story"
  },
  "verify": {
   "args": [

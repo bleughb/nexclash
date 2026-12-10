@@ -212,9 +212,11 @@
    "pillow": "13.0.0",
    "recipe": "a035ba06e0943b06",
    "proof": "0badcca6dcbd9d31",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "c1711afe9d9b2185"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "lunar_jetman"
  },
  "verified": {
   "deps": {

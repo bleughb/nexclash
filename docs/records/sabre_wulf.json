@@ -232,9 +232,11 @@
    "pillow": "13.0.0",
    "recipe": "a52ad3f96b411c10",
    "proof": "83a91f10653c53f5",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "3c718e71ce807815"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "sabre_wulf"
  },
  "verified": {
   "deps": {

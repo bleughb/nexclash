@@ -152,8 +152,10 @@
    "pillow": "13.0.0",
    "recipe": "d26b70ebeebc4587",
    "proof": "2be5d4169ba64bdf",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "d26c1f3e57311be1"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "alien_8"
  }
 }

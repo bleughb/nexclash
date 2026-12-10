@@ -156,9 +156,11 @@
    "pillow": "13.0.0",
    "recipe": "9cd39c0fe74c5c3b",
    "proof": "84cb3ab858477f50",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "d4e79b79fa54f1e2"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "flying_shark"
  },
  "verified": {
   "deps": {

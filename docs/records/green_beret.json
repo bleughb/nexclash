@@ -303,9 +303,11 @@
    "pillow": "13.0.0",
    "recipe": "0084478629bdd25a",
    "proof": "7accf1d89e553210",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "cc39aca7c21f23f2"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "green_beret"
  },
  "verified": {
   "deps": {

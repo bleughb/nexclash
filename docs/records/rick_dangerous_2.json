@@ -321,9 +321,11 @@
    "pillow": "13.0.0",
    "recipe": "8f27f0b55eaf03c0",
    "proof": "3976f39dae23af5d",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "24921a9430f1600b"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "rick_dangerous_2"
  },
  "verified": {
   "deps": {

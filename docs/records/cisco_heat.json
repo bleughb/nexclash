@@ -214,9 +214,11 @@
    "pillow": "13.0.0",
    "recipe": "af6900c1e9f50b6e",
    "proof": "834d1eb7248f8b1d",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "da4d54302f538f10"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "cisco_heat"
  },
  "verified": {
   "deps": {

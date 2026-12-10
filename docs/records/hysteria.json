@@ -203,9 +203,11 @@
    "pillow": "13.0.0",
    "recipe": "ee6945f74adb961e",
    "proof": "651d7d8b245a8d0a",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "b369290b24852056"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "hysteria"
  },
  "techniques": [
   {

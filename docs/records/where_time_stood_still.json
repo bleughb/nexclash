@@ -285,8 +285,10 @@
    "pillow": "13.0.0",
    "recipe": "73bf62c36148742a",
    "proof": "fa04f12af7d7af5b",
-   "rom": "8c34d957fb2cbbd0"
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "729e6366f17944c4"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "where_time_stood_still"
  }
 }

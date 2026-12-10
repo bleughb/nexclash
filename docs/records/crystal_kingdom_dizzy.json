@@ -170,9 +170,11 @@
    "pillow": "13.0.0",
    "recipe": "2502880aaceddb30",
    "proof": "009a5ffcf3575cb0",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "ea3e928a25a6a645"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-09",
+  "accepted": "crystal_kingdom_dizzy_sprites"
  },
  "verified": {
   "deps": {
