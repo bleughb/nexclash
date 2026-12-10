@@ -1,12 +1,11 @@
 # switchblade (48K, scrolling platform shooter, Gremlin Graphics 1991)
 
-Techniques: `patch.pixel-ownership`, `patch.pace-limiter`
+Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `patch.pace-limiter`
 
 ## Next session
-Stage: 2 (build) STARTED, stopped as WIP: design settled by the owner's "Defaults" answer (2026-12-10); architecture read and the figure-redirect probed in the recording; no engine file, record or hooks exist yet.
+Stage: 2 (build). Two agents: a Sonnet agent did the stage-2 analysis, an Opus agent took over for the build (2026-12-10). Geometry and the build design are settled ("Build design" below).
 Inputs: staged in the reference folder as switchblade/switchblade.z80 (sha256 aa8a414a1d12...) and switchblade.rzx (5001 frames, none autosaves). Branch: add-switchblade.
-Start with: write the game's sites table first (named sites, SITES_PLAYBOOK 1), then the hook plan under "Stage 2 findings".
-Open: see "Stage 2 findings: open".
+Start with: the build steps under "Build design"; RESUME.md in the work folder says which step is next.
 
 ## Snapshot and start (0b)
 48K, PC 0x6A95 in RAM (in game or title, not a loader snapshot; BASIC program at 42814 is leftover with no USR target). IM 2, DI, I 0xFE, vector 0xFEFF to 0xFDFD to 0x8456. SP 0x5BFE, inside the printer buffer; border 0. Plain game.nex boots in simulation but has no proven-safe tail location and the game reads 0x5BFE before writing: needs keep_printer_buffer and a tail elsewhere.
@@ -64,7 +63,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 12 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 8 tool calls.
 - 2026-12-10 stage 2 (WIP: architecture read, figure-redirect probed, no engine): about 1.5 h, about 60 tool calls, 2 retries (toolkit-gap, verifier-mistake).
-- 2026-12-10 stage 2 (WIP: architecture read, figure-redirect probed, no engine): about 1.5 h, about 60 tool calls, 2 retries (toolkit-gap, verifier-mistake).
+- 2026-12-10 stage 2 (build design: blit mapping, ownership, overlay method (includes the Sonnet agent's last 12 uncounted analysis calls)): about 2 h, about 62 tool calls, 1 retry (verifier-mistake).
 
 ## Stage 2 findings (2026-12-10; basis in brackets: observed = trace of the recording, read = disassembly)
 Architecture, corrected from the stage-1 reading (0x8C68 is a blit, not a figure plotter):
@@ -75,39 +74,25 @@ Architecture, corrected from the stage-1 reading (0x8C68 is a blit, not a figure
 - [read, static search of the snapshot] Callers: 0x8C68 is called from 0x8E71 (after an entity's redraw: tiles 0x8907, entities 0x8A76, 0x8A73, then the blit) and 0xA7BC (the room redraw: clear the area rows, tiles 0x8A79, blit); 0x8CE5 only from 0x8C77 inside 0x8C68; 0x88D8 jumps into 0x8C72 (a single dirty cell blit after 0x8867). Not a CALL in the snapshot: other entries are JPs or computed; to prove with a trace of the whole recording.
 - [observed] Per frame the game does about 70 hook-level events at 1500-1503 and the interrupt fires every frame; 8,014 blit row pieces in 5,001 frames. The scrolling is redrawn in 8 pre-shift phases, so a sprite must follow (0x732A, 0x732B) the same way as the scenery.
 
-## Plan for the build (not started)
-- Sites: 0x8A90 (entity draw entry, sprite note), the store pairs 0x8C29 / 0x8C3B / 0x8C49 (made harmless so the work area keeps scenery only, same length and timing: lesson.nop-stores-keep-timing), 0x8C68 callers 0x8E71 and 0xA7BC (the point where sprites are published and the sprite layer is turned off for the room draws), pace through patch.pace-limiter.
-- Cards: patch.pixel-ownership (the cheap form "rerun the masked routine on scratch planes", games/platoon.md: the entity stores go to a scratch copy, the work area stays scenery) and patch.pace-limiter. Hook memory: only 0xAA8F-0xBFFF was untouched in the recording (not proven for other levels); NEXLOAD wipes 0x5B00-0x5BFF, which the game uses as scratch and stack, so keep_printer_buffer and a tail elsewhere (patch.tail-restore).
-- Colour (owner's default 4): the figures have no colour of their own in the cell attributes; one colour per figure type is chosen at build time and listed in the PR.
+## Build design (2026-12-10, Opus build agent; basis in brackets)
+Settled facts the build depends on:
+- [read] A work-area byte holds 3 pixels (bits 0-2, bit 2 leftmost); a page is a 3-pixel column; the low byte is the row from 0x4A. The row routine 0x8C0A (0x8C51 mirrored, via 0x7A00 bit-reverse) stores rows E .. E + (0x8C13) + 1 of page D: out = work AND T[prev] AND T[cur] AND T[next] OR cur, T = the mask table 0x6F00-0x6F07, codes popped from the expanded buffer at 0x5B50 (the stack as pointer, DI/EI round each POP).
+- [observed, side copies, 8 blit states, exact] Blit mapping: screen x = 8 + 3 * ((0x732A) + page - 0x5D) + (2 - bit), y = 8 * (0x732C) + row - 0x4A; region width (0x8C76) pages, height (0x8D27) rows. The "bit rotation" in the writers section came from probing bits 3-7, which the blit never shows.
+- [observed, 5,001 frames] Region at most 16 pages x 56 rows, play window x 8-247, y 8-183. The game executes no ROM; it reads ROM bytes from 0x00FD up (PC 0xA0AE, frame 1477), never 0x2000-0x3FFF. No LD A,R anywhere in RAM: the game never reads R.
+- [observed, 5,001 frames] Foreground tiles cover figures: after entity stores and before the blit, tile stores overwrite entity-written bytes 0x8C29 1,373 / 0x8C3B 19,041 / 0x8C49 1,338 times, the overwrite expander about 450 each (first at frame 1522, the hero behind a foreground tile). Figures are drawn behind and in front; ownership must follow every tile store.
+- [observed] 0xAA8F-0xBFFF holds data in the snapshot (5,392 non-zero bytes): untouched in this recording, NOT free memory. Hook state goes to Next pages instead.
+- [observed] Entity types (record byte 0x1C) drawn in play: 0x24 the hero (page 0x5D), 0x2B, 0x47, 0x01, 0x02, 0x1E, 0x81, 0x82; types 0x0B-0x17 only in frames 1059-1338 (the title logo assembling).
 
-## Stage 2 findings: open
-- Which entity types exist in the recording and how many graphics (the graphic pointer at record field 0x17-0x19, table at 0xD104 + 9 bytes a graphic via 0x8EA3).
-- Classify the other work-area writers (0x8FB7, 0x8FD8, 0x9E4F, 0x9675): scenery or figures (bullets? explosions?).
-- Does the scenery redraw (tile loops) erase figures from the work area before the entities are drawn again every time, or can a figure's pixels persist between updates (then the scratch redirect must also cover the persistence)?
-- Pace: the blit and the entity draw costs (measured below), and whether added hook time fits the interrupt-per-frame structure.
-- The whole path is not covered by one recording: later levels, bosses, other rooms are NOT COVERED by the supplied recording (intro and the first level only).
+Method (overlay, game untouched):
+- Every game store stays: the work area, the screen and the game's memory are the original's. Sprites are laid over the visible figure ink only (patch.xor-overlay-keep-ula: picture = original ULA + sprites on figure ink).
+- Owner plane (patch.pixel-ownership, cheap form): one byte per work-area byte in a Next page, bits 0-2 = pixels a figure owns, bits 3-6 = the figure's colour. At each entity column (CALLs 0x8B43 / 0x8B5B) the hook first runs the game's own row routine on two scratch columns (filled 0 and 7: the midres "truth" method), giving ink z and keep k; owned |= z OR NOT k. At each tile column (0x89EC) whose owner rows are not all zero, the same two runs of the tile handler give the tile's own pixels; owned &= k AND NOT z (overwrite: owned = 0). Then the original runs last, at the caller's speed.
+- Publish at every blit (0x8E71, 0xA7BC CALL 0x8C68; 0x88D8 JP 0x8C72): after the original blit, the region's pixels (owned AND work-area ink) go into a 4-bit figure layer of the screen (16 x 16 cells, sprite pattern format, Next pages), and each changed cell gets a fresh pattern (never an upload into a shown one) and a sprite; an emptied cell frees both.
+- Colour per entity type (owner default 4), taken from the record above the entity draw on the stack: hero 0x24 bright cyan, 0x2B bright magenta, 0x47 bright white, the others bright green; the title logo types stay on the ULA (owner default 5: title, not play).
+- Off: the whole-screen copies 0x8339 (title, story and picture screens) hide every sprite and clear the layer.
+- Hooks: code in the alt ROM image over 0x2000-0x3CFF (patch.whole-altrom-image: the game never reads there), state pages mapped at slot 0 only inside hooks (the ISR touches neither slot 0 nor 1), interrupts left on, caller speed kept (HLIB_SPEED_*_SP).
+- Verify: replay the recording; at every hook site run original and patched from the same state; registers but R, and memory outside the hook pages, identical; an independent Python owner model from the row routine's operands at each store; after each blit the decoded sprite layer equals the model's figure ink.
 
+## Probe: figure stores redirected (Sonnet agent, 2026-12-10, 5,000 frames, observed)
+At every entity draw 0x8A90 a side simulator ran a copy with the CALLs 0x8B43 / 0x8B5B sent to a scratch: 9,802 draws in 1,934 frames from frame 1059 returned with the game's memory identical outside the work area, scratch and stack: the game logic never reads figure pixels back. A patched replay itself desyncs (frame 1104: the RZX counts fetches), so hooks are tested on side copies. The entity draw costs median 150 T, p90 17,986 T, max 71,816 T, 12 % of the time. `cost` on three routines at once did not finish in 15 minutes. Writers 0x8FB7 / 0x8FD8 / 0x9E4F / 0x9675 store variables, not pixels.
 
-## Probe: figure stores redirected to a scratch (2026-12-10, recording, 5,000 frames; basis observed)
-Method: replay the ORIGINAL recording; at every entry of the entity draw 0x8A90 run a side simulator on a copy of the state with the two CALLs 0x8B43 (row routine 0x8C0A) and 0x8B5B (mirrored 0x8C51) pointed at a 7-byte stub (`LD A,D / ADD A,0x4E / LD D,A / JP row`), so the entity's columns land in pages 0xAB-0xBA (zeroed first) instead of the work area pages 0x5D-0x6C; stop at the return. (A patched replay itself desyncs at frame 1104: the RZX counts fetches, so every added instruction must be tested on side copies, as the other engines do.)
-- 9,802 entity draws in 1,934 of the 5,000 frames, from frame 1059. Every one returns with the game's memory identical to the original outside the work area, the scratch and the stack/ISR variables (0x8473, 0x8454, 0x8557 and the stack below 0x5BFF come from the interrupt that the original takes inside the draw): the game's logic does not read the entity pixels back in this recording.
-- 2,474 draws put pixels in the scratch (the hero at record page 0x5D, graphic 0x7C30 / 0xC418 / 0x6054, 32 x 24 bits about 4 columns; others), 7,328 put none (an entity off screen, or drawn through another path: to classify). Entities are 15 records, pages 0x5D-0x6B (record fields as under "Stage 2 findings"). The scratch holds the data bits (base 0): the keep mask (silhouette) needs a second pass with base 0xFF or a read of the mask bits the row routine uses.
-- Time: the original 0x8A90 costs median 150 T (nothing drawn), 90th percentile 17,986 T, max 71,816 T; 42.9 M T in 5,000 frames (349 M T) = 12 % of the time.
-- The `cost` command on 0x8C68 / 0x8A90 / 0x8E71 over the whole recording did not finish in 15 minutes (3 at once): use the side-simulator probe above instead.
-
-## Why this is not finished (WIP; nothing built)
-Remaining design problems, in the order to solve them:
-1. Erase: the original erases a figure by recomposing scenery over its cells (the tile expander 0x8BC8 and clear 0x888D write the work area, and the other writers 0x8FB7, 0x8FD8, 0x9E4F, 0x9675). With the figure stores sent to a scratch, a sprite shown for an entity must disappear when the original would have overdrawn its cells; a persistent per-entity sprite table plus the tile writes' footprint (or a second plane the scenery writers also clear) is needed. Not yet decided or probed.
-2. Pattern building: the graphic is the packed 3-byte-per-row-pair format expanded by 0x8BC8 into 0x5B50, shifted by the row routine's phase; sprite x, y from the entity record and the scroll bytes 0x732A / 0x732B. A model of "scenery screen + sprite layer == the original's screen at every blit (0x8C68 return)" is the verifier's core; it does not exist yet.
-3. Hook memory and tail: only 0xAA8F-0xBFFF was untouched in the recording, and the scratch pages 0xAB00-0xBAFF are the natural place, leaving 0xBB00-0xBFFF for the hooks and the tail; to be proven against the free-memory scan, and NEXLOAD wipes the printer buffer the game uses as scratch and stack (keep_printer_buffer).
-4. Pace: entity draw 12 % of the time; the hook's added time must be waited out (patch.pace-limiter) and measured with `python -m nexclash.pace`.
-5. The sites table (first commit of the engine), detector, hooks asm, verify module, unit cases, negative controls, the record, rebuild stamps, the 8 repo checks: none started.
-6. Menus: sprites and Layer 2 off while the story window / pause / game over are up (owner default 5): the story text window (0x83F9 / 0x8339 full-screen copies in the intro) and the pause screen need a site each.
-Not covered by the supplied recording (to be listed in the PR when it comes): everything after the first level section and lift, bosses, other rooms, pause, game over, high-score entry.
-
-### Stage 2 findings: writers and blit geometry (2026-12-10)
-- The four writers flagged as unclassified are not pixel writers. 0x8FB7 and 0x8FD8 store the variables at 0x69DD and 0x69DE (inside the routine at 0x8F75 that derives clip parameters), 0x9E4F stores the variable at 0x69E2, and 0x9675 is a three-byte LDDR table shuffle near 0x6586. None of them touches the pixel bytes the blit reads, so they need no erase handling.
-- Pixel writers into the work area remain: the expander (0x8BD0 to 0x8C03), the clear at 0x888D, the overlay at 0x8A2F and the row routines 0x8C0A and 0x8C51 (shared by tiles and entities).
-- Blit geometry, measured by feeding single set bits into the work area on side copies at all eight scroll phases: the blit output is a bit-rotated, phase-dependent mapping, not a plain page-to-column copy. At one phase page 0x5D bit 0 lands at x=92 and bit 7 at x=91, while the next page lands in the same eight-pixel group rotated by a different amount. Pages beyond the visible width produce nothing (about 3 to 10 pages are live per call). Positions of sprites therefore have to be derived from the entity record and scroll bytes, not from the work-area page index.
-- Decision (provisional): erase method is the scratch-plane form (second plane for figures only, cleared with the scenery clear), because the tile and entity routines are shared and the entity draw has no erase of its own. Evidence so far: the scratch redirect reproduced the original game state over all 9,802 entity draws.
-- Still to do: pattern extraction, sprite position formula from the geometry above, sites table, detector, hooks, verify module, record, stamps, checks, PR.
+Not covered by the supplied recording (for the PR): everything after the first level section and the lift, bosses, other rooms, pause, game over, high-score entry.
