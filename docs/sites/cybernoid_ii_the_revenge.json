@@ -55,8 +55,8 @@
   {
    "name": "irq.handler",
    "addr": "0x6E51",
-   "bytes": "c5d5e5",
-   "mask": "ffffff",
+   "bytes": "c5d5e5dde5",
+   "mask": "ffffffffff",
    "note": "interrupt handler after its PUSH AF: pushes BC DE HL. Patched: JP to the hook (the three pushes replayed; the game snapshot starts here)"
   },
   {

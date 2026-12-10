@@ -31,7 +31,6 @@ V_OVF, V_ACTIVE, V_SPEED, IRQ_MAP, IRQ_SEL, IRQ_SPEED = 0x704, 0x710, 0x711, 0x7
 BL, T48 = 0x800, 0xA00
 SLOT = 0x2000                                   # the size of an MMU slot
 CLIP = (0, 255, 32, 191)                        # not-address: the play area's clip window, in screen coordinates
-IRQ_ENTRY = 0x6E50                                # the interrupt handler's first byte
 TAIL_ADDR = hwaddr.PRINTER_BUFFER               # the tail's bytes are put back before the game starts
 PALETTE = {'small': 0xFC, 'big': 0xFF, 'tile': 0xE3, 'shot': 0xFF}     # RRRGGGBB; see the notes
 
