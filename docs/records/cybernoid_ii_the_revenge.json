@@ -197,7 +197,7 @@
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/cybernoid_ii_the_revenge.py": "02cf9e7fc9cb0b56",
-   "nexclash/detectors.py": "22fda1e2ad5eba83",
+   "nexclash/detectors.py": "5bb8768263761cee",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -206,7 +206,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "5d633c2784e85f9e",
+   "nexclash/engines.py": "5cef560c33d9a9ec",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -239,7 +239,7 @@
    "recipe": "555338397df12ae0",
    "proof": "ee005ebd5ae8648e",
    "rom": "sinclair",
-   "dispatch": "990318adfc691f4c"
+   "dispatch": "c54055b6743e4711"
   },
   "date": "2026-12-11",
   "accepted": "cybernoid_ii_the_revenge"
