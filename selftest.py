@@ -1096,7 +1096,8 @@ def dependency_rule_check():
     is caught. -> failures"""
     import ast
     from nexclash import records as R, buildcore, devcli
-    bad = list(R.dependency_problems())
+    from nexclash import editions
+    bad = list(R.dependency_problems()) + editions.problems()      # an edition record keeps its primary's engine, data, pin
     src = open(os.path.join(HERE, 'nexclash.py'), encoding='utf-8').read()
     tree = ast.parse(src)
     top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
@@ -1262,6 +1263,12 @@ def tools_check(src, ci=False):
           'outside the digests, defer flag and views%s' % (
               'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
     bad = list(bad) + gb
+    from nexclash import editions as _ed
+    eb = _ed.selfcheck() + _ed.problems()          # made-up records and snapshots, no game data
+    print('%-4s tools: editions - views group an edition under its primary, the edition rules, the record attach makes (machine '
+          'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
+              'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
+    bad = list(bad) + eb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck

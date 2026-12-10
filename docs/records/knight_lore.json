@@ -103,7 +103,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -136,9 +137,9 @@
    "recipe": "f14486f5cb415c2e",
    "proof": "b1fe3e8eeaa4c2bf",
    "rom": "sinclair",
-   "dispatch": "b4c2dc5584fab168"
+   "dispatch": "0959708241c2e89c"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "knight_lore"
  }
 }

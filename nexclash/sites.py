@@ -747,6 +747,17 @@ def selfcheck():
     expect('a tag without a reason fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address:\n'}), 'without a reason')
     expect('a one-word tag fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address: size\n'}), 'without a reason')
     expect('an untagged size fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555\n'}), 'literal 0x5555')
+    # ---- 7: the template for new engines (tools/templates/named_sites) stays valid and literal-free
+    tdir = os.path.join(ROOT, 'tools', 'templates', 'named_sites')
+    if os.path.isdir(tdir):
+        tt = ST.Table(_load_json(os.path.join(tdir, 'sites.json'), {}))
+        bad += ['sites: template table: ' + p for p in tt.problems()]
+        for f, scan, asm in (('engine.py', scan_python, False), ('hooks.asm', scan_asm, True)):
+            with open(os.path.join(tdir, f), encoding='utf-8') as fh:
+                text = fh.read()
+            for ln, v, src in scan(text):
+                if not _marker(src, asm):
+                    bad.append('sites: template %s:%d holds the literal 0x%X' % (f, ln, v))
     return bad
 
 

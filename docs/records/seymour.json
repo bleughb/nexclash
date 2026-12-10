@@ -242,7 +242,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -259,7 +260,7 @@
    "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/runchecks.py": "2f09f0e926d842ab",
    "nexclash/rzx.py": "162b17ecb58407dd",
-   "nexclash/seymour.py": "da4d5bf50518b207",
+   "nexclash/seymour.py": "9b83ce2aae5dd50f",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sitetable.py": "74dd83f297536a21",
@@ -278,9 +279,9 @@
    "recipe": "93ea61957243ae0e",
    "proof": "3c1b050d64ce5e29",
    "rom": "sinclair",
-   "dispatch": "5225d7377bc84982"
+   "dispatch": "9d0e61b941a5c861"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "seymour"
  },
  "verified": {

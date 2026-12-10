@@ -186,7 +186,8 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/ikari_warriors.py": "85326ad701ec3f4c",
@@ -207,9 +208,9 @@
    "recipe": "247eafd8e6b1c1ec",
    "proof": "b279392349ef2006",
    "rom": "sinclair",
-   "dispatch": "0764e6885ec1cad0"
+   "dispatch": "729b29904106aab5"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "ikari_warriors"
  },
  "verified": {

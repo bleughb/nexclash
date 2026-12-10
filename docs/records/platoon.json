@@ -218,8 +218,9 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
    "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -256,7 +257,7 @@
    "recipe": "4fba631828b2bca4",
    "proof": "8c703de061b6c10a",
    "rom": "sinclair",
-   "dispatch": "2692bcf6e4707aaa"
+   "dispatch": "01403f1882e25950"
   },
   "date": "2026-12-10",
   "accepted": "platoon"

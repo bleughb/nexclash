@@ -202,7 +202,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/ice_palace.py": "bd10f4fdabed67c7",
@@ -235,9 +236,9 @@
    "recipe": "7f5b01809db9761a",
    "proof": "4f8d629651b73e2b",
    "rom": "sinclair",
-   "dispatch": "ffc8b54ec1529de3"
+   "dispatch": "f652eaa8ffe032a3"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "ice_palace"
  },
  "verified": {
