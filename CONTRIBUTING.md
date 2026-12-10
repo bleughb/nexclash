@@ -58,3 +58,6 @@ For your new game, place the snapshot and recordings in a local reference direct
 checkout, using the paths in the record's `inputs.snapshot.path` and `inputs.recordings[].path`.
 Run `python selftest.py /path/to/reference --game <record> --verify --stamp` (or set
 `NEXCLASH_REFERENCE` to that directory). Missing files are not verification passes.
+
+## New engines
+A new engine names every game place in a sites table, not in address literals: docs/SITES_PLAYBOOK.md (skeleton: tools/templates/named_sites/).
