@@ -13,7 +13,8 @@
 ;   (LD-BYTES after its push) jump to small stubs in SA-BYTES's own body, which the card makes unused. Callers of
 ;   0x04C2 / 0x0556 / 0x04C6 / 0x0562 all arrive there; a call into the middle of either routine does not (the
 ;   detection reports one: nexclash/sdsave.py scan).
-; - the module: page MP, mapped at slot 7 (0xE000) by the stubs while it runs, with its own stack and variables.
+; - the module: page MP, mapped at slot 7 (0xE000) by the stubs while it runs, with its own stack and variables;
+;   its second page MP2 (the network printer, the colour BMP) is mapped at slot 6 (0xC000) by far for a call.
 ; - the call cell: for each disk call the module puts the system's own 0x5B00-0x5CFF back (copied at boot, before
 ;   the game, and kept as the system leaves it after each call), and its cell, IM 2 table, stack and buffer at
 ;   0x5D00-0x5FFF, after keeping the game's 0x5B00-0x5FFF in its page. The cell makes the call in the layout that
@@ -28,6 +29,7 @@
 
         DEVICE ZXSPECTRUMNEXT
 MP      EQU 90                  ; the module's page (bank 45, first 8K)
+MP2     EQU 91                  ; its second page (bank 45, second 8K): at slot 6 while one of its routines runs (far)
 SWAP    EQU 0x5B00              ; 0x5B00-0x5FFF: the game's, kept in GCOPY during a call
 OSLEN   EQU 0x0200              ; 0x5B00-0x5CFF: the system's (NEXLOAD's paging routines, BANKM, ...; system variables)
 SWAPLEN EQU 0x0500
@@ -300,7 +302,8 @@ sd_cp:  ld (V_SP),sp
         ld (V_HL),hl
         call ctx_in
         call pbm_copy
-        call bmp_copy
+        ld hl,bmp_copy          ; and the whole screen in colour to a new NAMEnnn.BMP
+        call far
         call ctx_out
         ld hl,(V_HL)
         ld sp,(V_SP)
@@ -328,7 +331,8 @@ pr_flush:                       ; TBUF onto the end of NAME.TXT (dropped if the 
         or a
         ret z
         call ctx_in
-        call net_pr             ; the line to the network printer too (PRINTER.CFG), if there is one
+        ld hl,net_pr            ; the line to the network printer too (PRINTER.CFG), if there is one
+        call far
         ld hl,ext_txt
         call set_ext
         ld b,0x0A
@@ -662,170 +666,6 @@ scr_at:                         ; A = a screen line -> HL = its address (010 y7 
         ld l,a
         ret
 
-; COPY also writes the whole screen in colour to a new NAMEnnn.BMP (the program's name cut to 5, nnn from 001; a
-; file already there is left alone and the next number taken): 4 bits a pixel, 256 x 192, ink / paper / BRIGHT from
-; the attributes (FLASH as not swapped), the Spectrum's 16 colours at 0xD7 and 0xFF. 24,694 bytes.
-bmp_copy:
-.try:   call fn_reset
-        ld hl,bmp_n + 2         ; the next number
-.inc:   inc (hl)
-        ld a,(hl)
-        cp '9' + 1
-        jr c,.name
-        ld (hl),'0'
-        dec hl
-        jr .inc
-.name:  ld a,(bmp_n - 1)        ; past 999: none
-        or a
-        ret nz
-        ld hl,FNAME
-        ld b,5
-.f:     ld a,(hl)
-        cp '.'
-        jr z,.d
-        or a
-        jr z,.d
-        inc hl
-        djnz .f
-.d:     ex de,hl
-        ld hl,bmp_n
-        ld bc,8
-        ldir
-        ld b,0x06               ; write, a new file only
-        call f_open
-        jr c,.try
-        ld hl,bmp_head
-        ld de,BOUNCE
-        ld bc,54
-        ldir
-        xor a                   ; the palette: B, G, R, 0 for each of the 16
-.pal:   ld c,a
-        ld b,0xD7
-        bit 3,c
-        jr z,.lv
-        ld b,0xFF
-.lv:    rra                     ; blue: bit 0
-        sbc a,a
-        and b
-        ld (de),a
-        inc de
-        ld a,c                  ; green: bit 2
-        rra
-        rra
-        rra
-        sbc a,a
-        and b
-        ld (de),a
-        inc de
-        ld a,c                  ; red: bit 1
-        rra
-        rra
-        sbc a,a
-        and b
-        ld (de),a
-        inc de
-        xor a
-        ld (de),a
-        inc de
-        ld a,c
-        inc a
-        cp 16
-        jr c,.pal
-        ld bc,118
-        call f_wr
-        jr c,.shut
-        ld a,191                ; the lines from the bottom, 128 bytes each
-.row:   ld (V_Y),a
-        call scr_at
-        ld a,c
-        and 0xF8
-        ld e,a
-        ld d,0x16
-        ex de,hl
-        add hl,hl
-        add hl,hl
-        ex de,hl                ; DE = the line's attributes: 0x5800 + 32 x (y / 8)
-        ld ix,BOUNCE
-        ld b,32
-.byte:  push bc
-        ld a,(de)
-        inc de
-        push de
-        push hl
-        ld c,a
-        and 0x40                ; BRIGHT: colours 8 ... 15
-        rra
-        rra
-        rra
-        ld b,a
-        ld a,c
-        and 7
-        or b
-        ld d,a                  ; D = ink
-        ld a,c
-        rra
-        rra
-        rra
-        and 7
-        or b
-        ld e,a                  ; E = paper
-        ld hl,V_BT              ; two pixels to a byte: paper paper, paper ink, ink paper, ink ink
-        ld a,e
-        call .two
-        ld a,e
-        call .two
-        ld a,d
-        call .two
-        ld a,d
-        call .two
-        pop hl
-        ld c,(hl)
-        inc hl
-        ld b,4
-.pr:    ld a,c
-        rlca
-        rlca
-        ld c,a
-        and 3
-        add a,low V_BT
-        push hl
-        ld l,a
-        ld h,high V_BT
-        ld a,(hl)
-        pop hl
-        ld (ix+0),a
-        inc ix
-        djnz .pr
-        pop de
-        pop bc
-        djnz .byte
-        ld bc,BUFLEN
-        call f_wr
-        jr c,.shut
-        ld a,(V_Y)
-        sub 1
-        jr nc,.row
-.shut:  jp f_close
-.two:   rlca                    ; (HL) = A high, then E or D low (in the order paper, ink, paper, ink)
-        rlca
-        rlca
-        rlca
-        bit 0,l
-        jr nz,.ink
-        or e
-        jr .put
-.ink:   or d
-.put:   ld (hl),a
-        inc hl
-        ret
-bmp_head:
-        db "BM"
-        dd 118 + 24576, 0, 118, 40, 256, 192
-        dw 1, 4
-        dd 0, 24576, 2835, 2835, 16, 0
-        db 0                    ; past 999
-bmp_n:  db "000.BMP", 0
-
 pbm_head:                       ; at the file's start: "P4", LF, "256 ", V_LINES as 5 digits, LF
         ld hl,pbm_txt
         ld de,BOUNCE
@@ -986,6 +826,26 @@ swap_out:                       ; the system's area kept as it is now, the game'
         ret
 
 ; ---------------------------------------------------------------- disk calls
+far:                            ; HL = a routine in page 2 (0xC000-0xDFFF): called with page 2 at slot 6, slot 6 put back
+        ld a,0x56
+        call nr_get
+        push af
+        nextreg 0x56,MP2
+        call .hl
+        pop af
+        nextreg 0x56,a
+        ret
+.hl:    jp (hl)
+
+c_call:                         ; the cell's call; slot 6 put back after it (the cell's 7FFD write pages a bank there)
+        ld a,0x56
+        call nr_get
+        push af
+        call c_esx
+        pop af
+        nextreg 0x56,a
+        ret
+
 esx:                            ; E = function, A, BC, DE, IX -> A, BC, carry = failed
         ld (C_A),a
         ld (C_BC),bc
@@ -993,7 +853,7 @@ esx:                            ; E = function, A, BC, DE, IX -> A, BC, carry = 
         ld (C_IX),ix
         ld a,e
         ld (C_FN),a
-        call c_esx
+        call c_call
         ld a,(C_CF)
         rra
         ld bc,(C_BC)
@@ -1025,7 +885,7 @@ f_seek:                         ; to V_SEEK (BCDE) from the start -> carry: fail
         ld (C_BC),hl
         ld hl,BOUNCE & 0xFF00   ; L = IXL = 0: from the start (the cell sets HL = IX)
         ld (C_IX),hl
-        call c_esx
+        call c_call
         ld a,(C_CF)
         rra
         ret
@@ -1872,6 +1732,244 @@ frame:                          ; to the next frame's raster line 192 (NextReg 0
         jr nz,.b
         ret
 
+lsave:                         ; line 23 (pixels, attributes) kept
+        ld hl,PROW
+        ld de,PSAVE
+        ld b,8
+.l:     push bc
+        push hl
+        ld bc,32
+        ldir
+        pop hl
+        inc h
+        pop bc
+        djnz .l
+        ld hl,PATTR
+        ld de,V_PATR
+        ld bc,32
+        ldir
+        ret
+
+lrest:                          ; line 23 put back
+        ld hl,PSAVE
+        ld de,PROW
+        ld b,8
+.l:     push bc
+        push de
+        ld bc,32
+        ldir
+        pop de
+        inc d
+        pop bc
+        djnz .l
+        ld hl,V_PATR
+        ld de,PATTR
+        ld bc,32
+        ldir
+        ret
+
+pdraw:                          ; line 23: " LOAD NAME.TAP" and the keys, in the ROM's characters
+        ld hl,V_LINE
+        ld de,V_LINE + 1
+        ld (hl),' '
+        ld bc,31
+        ldir
+        ld hl,ptxt_l
+        ld de,V_LINE + 1
+        ld bc,4
+        ldir
+        ld a,(V_PK)
+        call slot_a
+        ld de,V_LINE + 6
+.n:     ld a,(hl)
+        or a
+        jr z,.k
+        ld (de),a
+        inc hl
+        inc de
+        jr .n
+.k:     ld hl,ptxt_k
+        ld de,V_LINE + 20
+        ld bc,11
+        ldir
+        ld hl,V_LINE
+        ld de,PROW
+        ld b,32
+.c:     push bc
+        push hl
+        ld l,(hl)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,0x3C00            ; the ROM's characters: 0x3D00 for the space
+        add hl,bc
+        push de
+        ld b,8
+.p:     ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        djnz .p
+        pop de
+        inc e
+        pop hl
+        inc hl
+        pop bc
+        djnz .c
+        ld hl,PATTR
+        ld de,PATTR + 1
+        ld (hl),PCOLOUR
+        ld bc,31
+        ldir
+        ret
+ptxt_l: db "LOAD"
+ptxt_k: db 0x5E, "7 v6 ENTER"     ; 0x5E: the up arrow
+
+present:                      ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
+        ld de,V_SEEK            ; its offset + 3 (length, flag)
+        ld bc,4
+        ldir
+        ld hl,(V_SEEK)
+        ld de,3
+        add hl,de
+        ld (V_SEEK),hl
+        ld hl,(V_SEEK + 2)
+        ld de,0
+        adc hl,de
+        ld (V_SEEK + 2),hl
+        ld b,0x01
+        call f_open
+        jr c,.no
+        call f_seek
+        jr c,.err
+        ld a,(V_FLAG)
+        ld (V_SUM),a
+        ld a,1
+        ld (V_OK),a
+        ld hl,(V_IX)
+        ld (V_POS),hl
+        ld hl,(V_DE)
+        ld (V_LEFT),hl
+.loop:  ld hl,(V_LEFT)
+        ld a,h
+        or l
+        jr z,.sum
+        call chunk
+        push bc
+        call f_rd
+        pop bc
+        jr c,.err
+        call sum
+        push bc
+        call mem_put            ; (its LDIR leaves BC = 0)
+        pop bc
+        call advance
+        jr .loop
+.sum:   ld bc,1
+        call f_rd
+        jr c,.err
+        ld a,(V_SUM)
+        ld hl,BOUNCE
+        cp (hl)
+        jr nz,.err
+        call f_close
+        ld a,(V_OK)
+        ret
+.err:   call f_close
+.no:    xor a
+        ret
+
+; ---------------------------------------------------------------- the cell (0x5D00, copied there for each call)
+cell_img:
+        DISP CELL
+c_esx:                          ; C_FN with C_A, C_BC, C_DE, C_IX (HL = IX) -> C_A, C_BC, C_CF; alternate set kept
+        ld (C_SP),sp
+        ld sp,CSTACK
+        exx
+        push bc
+        push de
+        push hl
+        exx
+        ex af,af'
+        push af
+        ex af,af'
+        nextreg 0x8C,0          ; the system's ROM 3, not the build's copy
+        nextreg 0x50,0xFF
+        nextreg 0x51,0xFF
+        ld bc,0x243B
+        ld a,0x08
+        out (c),a
+        inc b
+        in a,(c)
+        or 0x80                 ; 7FFD paging unlocked
+        out (c),a
+        ld bc,0x1FFD
+        ld a,0x04
+        out (c),a
+        ld bc,0x7FFD
+        ld a,(C_7F)
+        and 0x08                ; the screen shown stays
+        or 0x10                 ; 48K BASIC ROM, bank 0 at the top (slots 6 / 7 = pages 0 / 1: the module is out)
+        out (c),a
+        ld (0x5B5C),a           ; BANKM
+        ld a,0x04
+        ld (0x5B67),a           ; BANK678
+        ld a,(C_0A)
+        or 0x10
+        nextreg 0x0A,a          ; DivMMC automap on
+        ld a,high IMTAB
+        ld i,a
+        ld iy,0x5C3A
+        ld a,(C_FN)
+        ld (.fn),a
+        ld bc,(C_BC)
+        ld de,(C_DE)
+        ld ix,(C_IX)
+        ld hl,(C_IX)
+        ld a,(C_A)
+        rst 8
+.fn:    db 0
+        di
+        ld (C_A),a
+        ld (C_BC),bc
+        sbc a,a
+        ld (C_CF),a
+        ld a,(C_0A)
+        nextreg 0x0A,a          ; automap as the game had it
+        ld bc,0x7FFD
+        ld a,(C_7F)             ; the game's bank, screen, ROM 3 and lock (48K: 0x30, locked again)
+        out (c),a
+        nextreg 0x57,MP
+        ld a,(C_8C)
+        nextreg 0x8C,a
+        ld a,(C_M0)
+        nextreg 0x50,a
+        ld a,(C_M1)
+        nextreg 0x51,a
+        ex af,af'
+        pop af
+        ex af,af'
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
+        ld sp,(C_SP)
+        ret
+cell_end:
+        ENT
+cell_len EQU cell_end - CELL
+        ASSERT CELL + cell_len <= IMTAB
+mod_end:
+        ASSERT mod_end <= V_SP
+        SAVEBIN "sdsave_module.bin", mod_start, mod_end - mod_start
+
+; ------------------------------------------------------------------------------------------- page 2 (MP2, slot 6)
+; Routines reached only through far (page 2 mapped at 0xC000 for the call); they call the module's own routines and
+; use its variables at 0xE000-0xFFFF, which stay mapped. A card call puts slot 6 back after it (c_call).
+        ORG 0xC000
+mod2_start:
 ; ---------------------------------------------------------------- PRINT: the network printer (Wi-Fi)
 ; PRINTER.CFG (the program's folder, else the card's root), its first line "HOST [PORT]" (or HOST:PORT; 9100 if no
 ; port): each text line that goes to NAME.TXT goes as well to that raw TCP printer, through the Next's ESP (AT
@@ -2270,235 +2368,170 @@ w_conn: db "OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, "ALREADY CONN
 w_prompt: db ">", 0, "ERROR", 13, 10, 0, 0
 w_sent: db "SEND OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
 
-lsave:                         ; line 23 (pixels, attributes) kept
-        ld hl,PROW
-        ld de,PSAVE
-        ld b,8
-.l:     push bc
-        push hl
-        ld bc,32
-        ldir
-        pop hl
-        inc h
-        pop bc
-        djnz .l
-        ld hl,PATTR
-        ld de,V_PATR
-        ld bc,32
-        ldir
-        ret
-
-lrest:                          ; line 23 put back
-        ld hl,PSAVE
-        ld de,PROW
-        ld b,8
-.l:     push bc
-        push de
-        ld bc,32
-        ldir
-        pop de
-        inc d
-        pop bc
-        djnz .l
-        ld hl,V_PATR
-        ld de,PATTR
-        ld bc,32
-        ldir
-        ret
-
-pdraw:                          ; line 23: " LOAD NAME.TAP" and the keys, in the ROM's characters
-        ld hl,V_LINE
-        ld de,V_LINE + 1
-        ld (hl),' '
-        ld bc,31
-        ldir
-        ld hl,ptxt_l
-        ld de,V_LINE + 1
-        ld bc,4
-        ldir
-        ld a,(V_PK)
-        call slot_a
-        ld de,V_LINE + 6
-.n:     ld a,(hl)
+; COPY also writes the whole screen in colour to a new NAMEnnn.BMP (the program's name cut to 5, nnn from 001; a
+; file already there is left alone and the next number taken): 4 bits a pixel, 256 x 192, ink / paper / BRIGHT from
+; the attributes (FLASH as not swapped), the Spectrum's 16 colours at 0xD7 and 0xFF. 24,694 bytes.
+bmp_copy:
+.try:   call fn_reset
+        ld hl,bmp_n + 2         ; the next number
+.inc:   inc (hl)
+        ld a,(hl)
+        cp '9' + 1
+        jr c,.name
+        ld (hl),'0'
+        dec hl
+        jr .inc
+.name:  ld a,(bmp_n - 1)        ; past 999: none
         or a
-        jr z,.k
-        ld (de),a
+        ret nz
+        ld hl,FNAME
+        ld b,5
+.f:     ld a,(hl)
+        cp '.'
+        jr z,.d
+        or a
+        jr z,.d
         inc hl
-        inc de
-        jr .n
-.k:     ld hl,ptxt_k
-        ld de,V_LINE + 20
-        ld bc,11
+        djnz .f
+.d:     ex de,hl
+        ld hl,bmp_n
+        ld bc,8
         ldir
-        ld hl,V_LINE
-        ld de,PROW
-        ld b,32
-.c:     push bc
-        push hl
-        ld l,(hl)
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld bc,0x3C00            ; the ROM's characters: 0x3D00 for the space
-        add hl,bc
-        push de
-        ld b,8
-.p:     ld a,(hl)
-        ld (de),a
-        inc hl
-        inc d
-        djnz .p
-        pop de
-        inc e
-        pop hl
-        inc hl
-        pop bc
-        djnz .c
-        ld hl,PATTR
-        ld de,PATTR + 1
-        ld (hl),PCOLOUR
-        ld bc,31
-        ldir
-        ret
-ptxt_l: db "LOAD"
-ptxt_k: db 0x5E, "7 v6 ENTER"     ; 0x5E: the up arrow
-
-present:                      ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
-        ld de,V_SEEK            ; its offset + 3 (length, flag)
-        ld bc,4
-        ldir
-        ld hl,(V_SEEK)
-        ld de,3
-        add hl,de
-        ld (V_SEEK),hl
-        ld hl,(V_SEEK + 2)
-        ld de,0
-        adc hl,de
-        ld (V_SEEK + 2),hl
-        ld b,0x01
+        ld b,0x06               ; write, a new file only
         call f_open
-        jr c,.no
-        call f_seek
-        jr c,.err
-        ld a,(V_FLAG)
-        ld (V_SUM),a
-        ld a,1
-        ld (V_OK),a
-        ld hl,(V_IX)
-        ld (V_POS),hl
-        ld hl,(V_DE)
-        ld (V_LEFT),hl
-.loop:  ld hl,(V_LEFT)
-        ld a,h
-        or l
-        jr z,.sum
-        call chunk
-        push bc
-        call f_rd
-        pop bc
-        jr c,.err
-        call sum
-        push bc
-        call mem_put            ; (its LDIR leaves BC = 0)
-        pop bc
-        call advance
-        jr .loop
-.sum:   ld bc,1
-        call f_rd
-        jr c,.err
-        ld a,(V_SUM)
-        ld hl,BOUNCE
-        cp (hl)
-        jr nz,.err
-        call f_close
-        ld a,(V_OK)
-        ret
-.err:   call f_close
-.no:    xor a
-        ret
-
-; ---------------------------------------------------------------- the cell (0x5D00, copied there for each call)
-cell_img:
-        DISP CELL
-c_esx:                          ; C_FN with C_A, C_BC, C_DE, C_IX (HL = IX) -> C_A, C_BC, C_CF; alternate set kept
-        ld (C_SP),sp
-        ld sp,CSTACK
-        exx
-        push bc
+        jr c,.try
+        ld hl,bmp_head
+        ld de,BOUNCE
+        ld bc,54
+        ldir
+        xor a                   ; the palette: B, G, R, 0 for each of the 16
+.pal:   ld c,a
+        ld b,0xD7
+        bit 3,c
+        jr z,.lv
+        ld b,0xFF
+.lv:    rra                     ; blue: bit 0
+        sbc a,a
+        and b
+        ld (de),a
+        inc de
+        ld a,c                  ; green: bit 2
+        rra
+        rra
+        rra
+        sbc a,a
+        and b
+        ld (de),a
+        inc de
+        ld a,c                  ; red: bit 1
+        rra
+        rra
+        sbc a,a
+        and b
+        ld (de),a
+        inc de
+        xor a
+        ld (de),a
+        inc de
+        ld a,c
+        inc a
+        cp 16
+        jr c,.pal
+        ld bc,118
+        call f_wr
+        jr c,.shut
+        ld a,191                ; the lines from the bottom, 128 bytes each
+.row:   ld (V_Y),a
+        call scr_at
+        ld a,c
+        and 0xF8
+        ld e,a
+        ld d,0x16
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl                ; DE = the line's attributes: 0x5800 + 32 x (y / 8)
+        ld ix,BOUNCE
+        ld b,32
+.byte:  push bc
+        ld a,(de)
+        inc de
         push de
         push hl
-        exx
-        ex af,af'
-        push af
-        ex af,af'
-        nextreg 0x8C,0          ; the system's ROM 3, not the build's copy
-        nextreg 0x50,0xFF
-        nextreg 0x51,0xFF
-        ld bc,0x243B
-        ld a,0x08
-        out (c),a
-        inc b
-        in a,(c)
-        or 0x80                 ; 7FFD paging unlocked
-        out (c),a
-        ld bc,0x1FFD
-        ld a,0x04
-        out (c),a
-        ld bc,0x7FFD
-        ld a,(C_7F)
-        and 0x08                ; the screen shown stays
-        or 0x10                 ; 48K BASIC ROM, bank 0 at the top (slots 6 / 7 = pages 0 / 1: the module is out)
-        out (c),a
-        ld (0x5B5C),a           ; BANKM
-        ld a,0x04
-        ld (0x5B67),a           ; BANK678
-        ld a,(C_0A)
-        or 0x10
-        nextreg 0x0A,a          ; DivMMC automap on
-        ld a,high IMTAB
-        ld i,a
-        ld iy,0x5C3A
-        ld a,(C_FN)
-        ld (.fn),a
-        ld bc,(C_BC)
-        ld de,(C_DE)
-        ld ix,(C_IX)
-        ld hl,(C_IX)
-        ld a,(C_A)
-        rst 8
-.fn:    db 0
-        di
-        ld (C_A),a
-        ld (C_BC),bc
-        sbc a,a
-        ld (C_CF),a
-        ld a,(C_0A)
-        nextreg 0x0A,a          ; automap as the game had it
-        ld bc,0x7FFD
-        ld a,(C_7F)             ; the game's bank, screen, ROM 3 and lock (48K: 0x30, locked again)
-        out (c),a
-        nextreg 0x57,MP
-        ld a,(C_8C)
-        nextreg 0x8C,a
-        ld a,(C_M0)
-        nextreg 0x50,a
-        ld a,(C_M1)
-        nextreg 0x51,a
-        ex af,af'
-        pop af
-        ex af,af'
-        exx
+        ld c,a
+        and 0x40                ; BRIGHT: colours 8 ... 15
+        rra
+        rra
+        rra
+        ld b,a
+        ld a,c
+        and 7
+        or b
+        ld d,a                  ; D = ink
+        ld a,c
+        rra
+        rra
+        rra
+        and 7
+        or b
+        ld e,a                  ; E = paper
+        ld hl,V_BT              ; two pixels to a byte: paper paper, paper ink, ink paper, ink ink
+        ld a,e
+        call .two
+        ld a,e
+        call .two
+        ld a,d
+        call .two
+        ld a,d
+        call .two
         pop hl
+        ld c,(hl)
+        inc hl
+        ld b,4
+.pr:    ld a,c
+        rlca
+        rlca
+        ld c,a
+        and 3
+        add a,low V_BT
+        push hl
+        ld l,a
+        ld h,high V_BT
+        ld a,(hl)
+        pop hl
+        ld (ix+0),a
+        inc ix
+        djnz .pr
         pop de
         pop bc
-        exx
-        ld sp,(C_SP)
+        djnz .byte
+        ld bc,BUFLEN
+        call f_wr
+        jr c,.shut
+        ld a,(V_Y)
+        sub 1
+        jr nc,.row
+.shut:  jp f_close
+.two:   rlca                    ; (HL) = A high, then E or D low (in the order paper, ink, paper, ink)
+        rlca
+        rlca
+        rlca
+        bit 0,l
+        jr nz,.ink
+        or e
+        jr .put
+.ink:   or d
+.put:   ld (hl),a
+        inc hl
         ret
-cell_end:
-        ENT
-cell_len EQU cell_end - CELL
-        ASSERT CELL + cell_len <= IMTAB
-mod_end:
-        ASSERT mod_end <= V_SP
-        SAVEBIN "sdsave_module.bin", mod_start, mod_end - mod_start
+bmp_head:
+        db "BM"
+        dd 118 + 24576, 0, 118, 40, 256, 192
+        dw 1, 4
+        dd 0, 24576, 2835, 2835, 16, 0
+        db 0                    ; past 999
+bmp_n:  db "000.BMP", 0
+
+mod2_end:
+        ASSERT mod2_end <= 0xE000
+        SAVEBIN "sdsave_module2.bin", mod2_start, mod2_end - mod2_start

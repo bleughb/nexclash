@@ -70,8 +70,14 @@ How it is placed:
 - **Alt ROM image 1** is the build's copy of Sinclair's 48K ROM. In it, 0x04C6 and 0x0562 become `JP`s to small
   stubs written into SA-BYTES's own body, which is no longer used. A program that calls into the middle of either
   routine does not reach the stubs; the scan reports it as `rom tape inside`.
-- **The module** sits in page 90 (bank 45). The stubs map it at slot 7 while it runs. It never uses the program's
-  stack.
+- **The module** sits in bank 45. The stubs map its first page (90) at slot 7 while it runs. It never uses the
+  program's stack.
+  - Its second page (91) holds the routines that need room, at present the network printer and the colour BMP. It
+    is reached through `far`, which maps page 91 at slot 6 (0xC000) for the call and puts the program's page back.
+    The game's slot-6 page is already kept in the module while it runs.
+  - Each card call puts slot 6 back as it was before the call (`c_call`), because the cell's 7FFD write pages a
+    bank there. A negative control drops that and must fail.
+  - Room left in 2026-12: about 1.3K in page 90 below its variables, and about 7K in page 91.
 - **The call cell.** For each disk call the module:
   1. keeps the program's 0x5B00-0x5FFF in its own page;
   2. puts back the system's 0x5B00-0x5CFF (copied at boot, after NEXLOAD and before the game);

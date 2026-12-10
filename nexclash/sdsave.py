@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILE = os.path.join(ROOT, 'docs', 'profiles', 'sdsave.json')
 
 MP = 90                         # the module's page (asm MP)
+MP2 = 91                        # its second page (asm MP2): the rest of bank 45
 MP_BANK = MP // 2
 ALT_HI_PAGE, ALT_LO_PAGE = 24, 26   # alt ROM image sources: banks 12 / 13 (as Inferno's BootstrapPatch)
 REGBLOCK = 0x3CE0               # the start-up register block in the alt ROM: 0xFF in the 48K ROM, below 0x3D00
@@ -40,7 +41,7 @@ def tape_name(z80):
 
 
 def module_page(name, p7ffd=0x30):
-    """The module page: the file name, and cfg_7f = the program's 7FFD bits 4-5 (48K: 0x30, ROM 1 and locked; 128K:
+    """The module's bank (page MP, then page MP2): the file name, and cfg_7f = the program's 7FFD bits 4-5 (48K: 0x30, ROM 1 and locked; 128K:
     ROM 1 and the snapshot's lock bit)."""
     h = profile()
     mod = bytearray(bytes.fromhex(h['module']))
@@ -50,7 +51,8 @@ def module_page(name, p7ffd=0x30):
         raise ValueError('SD file name %r is longer than 8.3' % name)
     mod[at:at + 13] = nm + bytes(13 - len(nm))
     mod[int(h['syms']['cfg_7f'], 16) - 0xE000] = 0x10 | (p7ffd & 0x20)
-    return bytes(mod) + bytes(8192 - len(mod))
+    mod2 = bytes.fromhex(h['module2'])
+    return bytes(mod) + bytes(8192 - len(mod)) + mod2 + bytes(8192 - len(mod2))
 
 
 def setup_code():
@@ -928,6 +930,22 @@ def print_check(nex):
     return probs
 
 
+def patch_module(m, old, new):
+    """The bytes old, once in the module's two pages, made new in Machine m (a negative control)."""
+    for pg in (m.page(MP), m.page(MP2)):
+        at = bytes(pg).find(old)
+        if at >= 0:
+            pg[at:at + len(old)] = new
+            return
+    raise ValueError('not in the module: %s' % old.hex())
+
+
+def module_bytes():
+    """Both pages' code, for counting a negative control's site."""
+    h = profile()
+    return bytes.fromhex(h['module']) + bytes.fromhex(h['module2'])
+
+
 def screen_bmp(peek):
     """The Spectrum screen (peek: address -> byte) as the module's COPY BMP: 4 bits a pixel, 256 x 192 from the
     bottom line up, ink / paper / BRIGHT from the attributes, FLASH not swapped, 16 colours at 0xD7 / 0xFF."""
@@ -956,9 +974,7 @@ def bmp_check(nex, patch=None):
     probs = []
     m = Machine(nex, files={'SDTES002.BMP': b'keep'})
     if patch:
-        pg = m.page(MP)
-        at = bytes(pg).find(patch[0])
-        pg[at:at + len(patch[0])] = patch[1]
+        patch_module(m, *patch)
     for k in range(0x1B00):
         m.poke(0x4000 + k, (k * 13 + (k >> 8)) & 255 if k < 0x1800 else (k * 37 + 5) & 255)
     want = []
@@ -991,9 +1007,7 @@ def net_check(nex, patch=None):
         esp = FakeEsp(**kw)
         m = Machine(nex, files=dict(files), esp=esp)
         if patch:
-            pg = m.page(MP)
-            at = bytes(pg).find(patch[0])
-            pg[at:at + len(patch[0])] = patch[1]
+            patch_module(m, *patch)
         m.poke(0x5C3B, (m.peek(0x5C3B) | 0x02) & 0xFE)
         for c in text:
             how, R, bad = m.call(0x09F4, dict(A=c), limit=6000000)
@@ -1042,9 +1056,7 @@ def case_load(nex, files, wanted, rom=True, patch=None):
     m = Machine(nex)
     m.files = dict(files)
     if patch:
-        pg = m.page(MP)
-        at = bytes(pg).find(patch[0])
-        pg[at:at + len(patch[0])] = patch[1]
+        patch_module(m, *patch)
     for a, v in enumerate(header(wanted, 0)):
         m.poke(0xC000 + a, v)
     how, R, bad = m.call(0x0556, dict(A=0x00, F=0x01, IX=0xC011, DE=17), caller=0x0771 if rom else None)
@@ -1320,16 +1332,21 @@ def selfcheck(neg=True, quiet=False):
                         break
                 if not bad:
                     probs.append(('negative control passed', what))
-            if bytes.fromhex(profile()['module']).count(FOLD) != 1:
+            if module_bytes().count(FOLD) != 1:
                 probs.append(('negative control site', 'case not ignored'))
             elif case_load(nex, {'MY_GAME_.TAP': tap_block(0, header('my game!', 6))}, 'MY GAME!',
                            patch=(FOLD, bytes.fromhex('fe7bd8fe7bd0d620c9')))[1] == header('MY GAME!', 6):
                 probs.append(('negative control passed', 'case not ignored'))
-            if bytes.fromhex(profile()['module']).count(NDEC) != 1:   # CIPSEND=007: the chip refuses, nothing printed
+            if module_bytes().count(NDEC) != 1:   # CIPSEND=007: the chip refuses, nothing printed
                 probs.append(('negative control site', 'network lengths with leading zeros'))
             elif not net_check(nex, patch=(NDEC, bytes.fromhex('1e010664'))):
                 probs.append(('negative control passed', 'network lengths with leading zeros'))
-            if bytes.fromhex(profile()['module']).count(BRIGHT) != 1:
+            slot6 = bytes.fromhex('cd005df1ed9256')              # c_call: slot 6 put back after a card call
+            if module_bytes().count(slot6) != 1:
+                probs.append(('negative control site', 'slot 6 not put back after a card call'))
+            elif not bmp_check(nex, patch=(slot6, bytes.fromhex('cd005df1000000'))):
+                probs.append(('negative control passed', 'slot 6 not put back after a card call'))
+            if module_bytes().count(BRIGHT) != 1:
                 probs.append(('negative control site', 'BMP without BRIGHT'))
             elif not bmp_check(nex, patch=(BRIGHT, bytes.fromhex('e6001f1f1f'))):
                 probs.append(('negative control passed', 'BMP without BRIGHT'))
