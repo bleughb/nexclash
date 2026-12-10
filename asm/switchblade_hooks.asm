@@ -97,13 +97,20 @@ tfill_f:     ld h,T0P
         djnz tfill_f
         ret
 
-; owner update over B rows from row E of work page D, scratch runs done. v_col = colour << 3, 0 = clear only
+; owner update over B rows from row E of work page D, scratch runs done. v_col = colour << 3, 0 = clear only.
+; E lost.
 own_upd:
-        ld a,e
-        ld (v_row),a
-own_upd_r:     push bc
-        ld a,(v_row)
-        ld l,a
+        push bc
+        push de
+        ld l,G_FIRSTR
+        call own_at             ; HL = the page's first tracked row
+        pop de
+        pop bc
+        ret c
+        ld (v_base),hl
+own_upd_r:
+        push bc
+        ld l,e
         ld h,T0P
         ld c,(hl)               ; ink
         inc h
@@ -111,35 +118,82 @@ own_upd_r:     push bc
         cpl
         or c
         and 7
-        ld b,a                  ; opaque
-        call own_at
-        jr c,own_upd_n
+        jr z,own_upd_n          ; nothing opaque in this row
+        ld b,a
+        ld a,e
+        sub G_FIRSTR
+        cp 64
+        jr nc,own_upd_n
+        ld hl,(v_base)
+        or l
+        ld l,a
         ld a,(v_col)
         or a
         jr z,own_upd_clr
-        ld a,b
-        or a
-        jr z,own_upd_n
         ld a,(hl)
         or b
         and 7
         ld b,a
         ld a,(v_col)
         or b
-        ld (hl),a
+        call own_set
         jr own_upd_n
-own_upd_clr:   ld a,b
+own_upd_clr:
+        ld a,(hl)
+        or a
+        jr z,own_upd_n
+        ld a,b
         cpl
         and (hl)
         ld c,a
         and 7
         jr nz,own_upd_k
         ld c,a
-own_upd_k:     ld (hl),c
-own_upd_n:     ld hl,v_row
-        inc (hl)
+own_upd_k:
+        ld a,c
+        call own_set
+own_upd_n:
+        inc e
         pop bc
         djnz own_upd_r
+        ret
+
+; (HL) := A, an owner byte; the count of owned bytes in its page kept (pcount)
+own_set:
+        push bc
+        push hl
+        ld b,(hl)
+        ld (hl),a
+        ld c,a
+        ld a,h
+        sub OWNP
+        add a,a
+        add a,a
+        ld h,a
+        ld a,l
+        rlca
+        rlca
+        and 3
+        or h
+        add a,LOW pcount
+        ld l,a
+        ld h,HIGH pcount
+        ld a,b
+        or a
+        jr nz,own_set_o
+        ld a,c
+        or a
+        jr z,own_set_e
+        inc (hl)
+        jr own_set_e
+own_set_o:
+        ld a,c
+        or a
+        jr nz,own_set_e
+        dec (hl)
+own_set_e:
+        pop hl
+        pop bc
         ret
 
 ; ---------------------------------------------------------------- entity column (CALL row routine / mirrored)
@@ -182,7 +236,25 @@ col:    ld (v_rout),de
 neg_col EQU $
         call own_upd
         call rest
+        call jp_rout            ; the game's own column, at 28 MHz
+        push hl                 ; it kept an SP 4 bytes lower than the original's (two calls and a push deeper)
+        ld hl,(SITE_LOCAL_ROW_SAVED_SP)
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld (SITE_LOCAL_ROW_SAVED_SP),hl
+        pop hl
         HLIB_SPEED_OUT v_speed
+        ret
+jp_rout:
+        push hl
+        ld hl,(v_rout)
+        ex (sp),hl
+        ret
+jp_hnd: push hl
+        ld hl,(G_HANDLER)
+        ex (sp),hl
         ret
 ; the routine at v_rout on scratch page A, every register as the game gave them
 run:    ld (v_pg),a
@@ -196,24 +268,52 @@ run:    ld (v_pg),a
         ret                     ; into the routine; it returns to run's caller
 ; ---------------------------------------------------------------- tile column (JP over LD B,2 / PUSH DE)
 tile:   HLIB_SPEED_IN v_speed
-        call save
-        ld l,e                  ; any owned byte in the column's rows (and two either side)?
-        dec l
-        dec l
-        ld b,ROWS_T+4
-        ld c,0
-tile_z:     push hl
-        call own_at
-        jr c,tile_o
+        push af                 ; nothing owned in the page: nothing to do
+        push hl
+        ld a,d
+        sub G_FIRSTP
+        cp 16
+        jr c,tile_in
+        xor a
+        jr tile_none
+tile_in:
+        add a,LOW pcount
+        ld l,a
+        ld h,HIGH pcount
         ld a,(hl)
-        or c
-        ld c,a
-tile_o:     pop hl
-        inc l
-        djnz tile_z
-        ld a,c
         or a
-        jr z,tile_done
+tile_none:
+        pop hl
+        jr z,tile_skip
+        pop af
+        jr tile_go
+tile_skip:
+        pop af
+        ret
+tile_go:
+        call save
+        push de                 ; any owned byte in the column's rows (and two either side)?
+        ld l,G_FIRSTR
+        call own_at
+        ld (v_base),hl
+        pop de
+        dec e
+        dec e
+        ld b,ROWS_T+4
+tile_z: ld a,e
+        sub G_FIRSTR
+        cp 64
+        jr nc,tile_o
+        ld hl,(v_base)
+        or l
+        ld l,a
+        ld a,(hl)
+        or a
+        jr nz,tile_hit
+tile_o: inc e
+        djnz tile_z
+        jp tile_done
+tile_hit:
         xor a
         ld (v_col),a
         ld hl,(G_HANDLER)
@@ -228,7 +328,8 @@ tile_o:     pop hl
 tile_c:     push hl
         call own_at
         jr c,tile_c2
-        ld (hl),0
+        xor a
+        call own_set
 tile_c2:    pop hl
         inc l
         djnz tile_c
@@ -251,7 +352,6 @@ tile_runs:  ld de,(v_de)
 neg_tile EQU $
         call own_upd
 tile_done:  call rest
-        HLIB_SPEED_OUT v_speed
         ret
 
 ; ---------------------------------------------------------------- blit: region first, publish after the game's blit
@@ -278,126 +378,264 @@ blit_pre:
         pop af
         ret
 
-blit_post:
+blit_all:
         HLIB_SPEED_IN v_speed
+        call blit_pre
+        call b_orig             ; the game's blit, at 28 MHz
+blit_post:
         call save
-        ld a,(SITE_LOCAL_SCROLL_X)
-        ld (v_x),a
         ld a,(G_WIDTH)
-        ld (v_w),a
-        ld a,(G_BROWS)
-        ld (v_h),a
-        ld a,(v_w)
         or a
         jp z,blit_post_end
-        ld a,(v_h)
+        ld (v_w),a
+        ld a,(G_BROWS)
         or a
-        jr z,blit_post_end
-        ld a,(v_x)              ; x of page 0, bit 2: 8 + 3 x
+        jp z,blit_post_end
+        ld (v_h),a
+        ld a,(v_y)
+        cp 192
+        jp nc,blit_post_end
+        ld (v_y0),a
+        ld b,a
+        ld a,(v_h)
+        dec a
+        add a,b
+        jr c,blit_post_y9
+        cp 192
+        jr c,blit_post_y1
+blit_post_y9:
+        ld a,191
+blit_post_y1:
+        ld (v_ye),a
+        ld a,(SITE_LOCAL_SCROLL_X)      ; x of page 0, bit 2: 8 + 3 x
         ld l,a
         add a,a
         add a,l
 neg_x EQU $
         add a,8
-        ld (v_px),a
-        ld d,G_FIRSTP
+        ld (v_x0),a
+        ld b,a
         ld a,(v_w)
-        ld b,a
-blit_post_p:     push bc
-        ld e,G_FIRSTR
-        ld a,(v_y)
-        ld (v_py),a
-        ld a,(v_h)
-        ld b,a
-blit_post_r:     push bc
-        push de
-        ld a,(de)               ; work byte
         ld c,a
-        ld l,e
-        call own_at
-        ld a,0
-        jr c,blit_post_u
-        ld a,(hl)
-        and c
-        and 7
-        ld c,a                  ; figure ink
-        ld a,(hl)
-        rrca
-        rrca
-        rrca
-        and 15
-        ld b,a                  ; colour
-        ld a,c
-blit_post_u:     ld c,a
-        or a                    ; no figure ink here: nothing to do unless a cell under it has a sprite
-        jr nz,blit_post_draw
-        ld a,(v_py)
-        cp 192
-        jr nc,blit_post_skip
+        add a,a
+        add a,c
+        dec a
+        add a,b
+        jr nc,blit_post_x1
+        ld a,255
+blit_post_x1:
+        ld (v_xe),a
+; A: every cell under the region that has a sprite loses its pixels inside the region
+        ld a,(v_y0)
         and 0xF0
-        ld d,a
-        ld a,(v_px)
-        call has_spr
-        jr nz,blit_post_draw
-        ld a,(v_px)
-        add a,2
-        call has_spr
-        jr z,blit_post_skip
-blit_post_draw:
-        ld a,(v_px)
-        ld e,a
-        ld a,(v_py)
-        ld d,a
-        ld a,c
-        call px3
-blit_post_skip:
-        ld hl,v_py
-        inc (hl)
-        pop de
-        pop bc
-        inc e
-        djnz blit_post_r
-        ld a,(v_px)
-        add a,3
-        ld (v_px),a
-        pop bc
-        inc d
-        djnz blit_post_p
-        call sync
-blit_post_end:   call rest
-neg_spd EQU $
-        HLIB_SPEED_OUT v_speed
-        ret
-
-; NZ when the cell at x A, row of cells D (y & 0xF0) has a sprite
-has_spr:
+        ld (v_cy),a
+blit_post_cy:
+        ld a,(v_x0)
+        and 0xF0
+        ld (v_cx),a
+blit_post_cx:
+        ld a,(v_cx)
         rrca
         rrca
         rrca
         rrca
         and 15
-        or d
+        ld b,a
+        ld a,(v_cy)
+        or b
+        ld (v_cell),a
         ld l,a
         ld h,HIGH cell_spr
         ld a,(hl)
         inc a
+        jr z,blit_post_cn
+        call mark
+        ld a,(v_cy)             ; rows max(y0, cy) .. min(ye, cy + 15)
+        ld b,a
+        ld a,(v_y0)
+        cp b
+        jr nc,blit_post_a1
+        ld a,b
+blit_post_a1:
+        ld d,a
+        ld a,b
+        add a,15
+        ld b,a
+        ld a,(v_ye)
+        cp b
+        jr c,blit_post_a2
+        ld a,b
+blit_post_a2:
+        ld (v_yb),a
+        ld a,(v_cx)             ; x from max(x0, cx) to min(xe, cx + 15)
+        ld b,a
+        ld a,(v_x0)
+        cp b
+        jr nc,blit_post_a3
+        ld a,b
+blit_post_a3:
+        ld (v_xa),a
+        ld a,b
+        add a,15
+        ld b,a
+        ld a,(v_xe)
+        cp b
+        jr c,blit_post_a4
+        ld a,b
+blit_post_a4:
+        ld (v_xb),a
+blit_post_ar:
+        ld a,(v_xa)
+        ld e,a
+        call clr_span
+        ld a,(v_yb)
+        cp d
+        jr z,blit_post_cn
+        inc d
+        jr blit_post_ar
+blit_post_cn:
+        ld a,(v_cx)
+        add a,16
+        jr c,blit_post_cxd
+        ld (v_cx),a
+        ld b,a
+        ld a,(v_xe)
+        cp b
+        jr nc,blit_post_cx
+blit_post_cxd:
+        ld a,(v_cy)
+        add a,16
+        cp 192
+        jr nc,blit_post_b
+        ld (v_cy),a
+        ld b,a
+        ld a,(v_ye)
+        cp b
+        jp nc,blit_post_cy
+; B: the owned ink of each page's rows, pixel by pixel
+blit_post_b:
+        ld a,(v_x0)
+        ld (v_px),a
+        ld d,G_FIRSTP
+        ld a,(v_w)
+        ld b,a
+blit_post_p:
+        push bc
+        push de
+        ld l,G_FIRSTR
+        call own_at
+        jr c,blit_post_pn
+        ld a,(v_y0)
+        ld (v_py),a
+        ld a,(v_h)
+        ld b,a
+blit_post_r:
+        ld a,(hl)
+        and 7
+        jr nz,blit_post_hit
+blit_post_rn:
+        inc l
+        ld a,(v_py)
+        inc a
+        ld (v_py),a
+        djnz blit_post_r
+blit_post_pn:
+        pop de
+        pop bc
+        ld a,(v_px)
+        add a,3
+        ld (v_px),a
+        inc d
+        djnz blit_post_p
+        call sync
+blit_post_end:
+        call rest
+neg_spd EQU $
+        HLIB_SPEED_OUT v_speed
+        ret
+blit_post_hit:                  ; owner byte at HL (row L & 63 of page D): ink = owned & work byte
+        push bc
+        push hl
+        push de
+        ld a,l
+        and 63
+        add a,G_FIRSTR
+        ld e,a
+        ld a,(de)
+        and (hl)
+        and 7
+        ld c,a
+        ld a,(hl)
+        rrca
+        rrca
+        rrca
+        and 15
+        ld (v_v),a
+        ld a,(v_py)
+        ld d,a
+        ld a,(v_px)
+        ld e,a
+        ld b,3
+blit_post_q:
+        bit 2,c
+        jr z,blit_post_q1
+        push bc
+        ld a,(v_v)
+        call pix
+        pop bc
+blit_post_q1:
+        inc e
+        sla c
+        djnz blit_post_q
+        pop de
+        pop hl
+        pop bc
+        jp blit_post_rn
+
+; the cell v_cell on the dirty list
+mark:   ld a,(v_cell)
+        ld l,a
+        ld h,HIGH dirty
+        ld a,(hl)
+        or a
+        ret nz
+        inc (hl)
+        ld hl,(v_ndirty)
+        ld a,(v_cell)
+        ld (hl),a
+        inc hl
+        ld (v_ndirty),hl
         ret
 
-; three pixels at x E, y D: A bits 2, 1, 0 = owned ink (left first), B = colour
-px3:    ld c,a
+; clear the figure layer at row D from x E to x v_xb (one cell's span); keeps D
+clr_span:
+        call fb_at
+        ld a,(v_xb)
+        sub e
+        inc a
+        ld b,a                  ; pixels
+        bit 7,c
+        jr z,clr_span_e
+        ld a,(hl)               ; an odd first pixel: the low nibble
+        and 0xF0
+        ld (hl),a
+        inc l
+        dec b
+        ret z
+clr_span_e:
         ld a,b
-        ld (v_c),a
-        ld b,3
-px3_q:     push bc
-        xor a
-        bit 2,c
-        jr z,px3_v
-        ld a,(v_c)
-px3_v:     call pix
-        inc e
-        pop bc
-        sla c
-        djnz px3_q
+        cp 2
+        jr c,clr_span_1
+        ld (hl),0
+        inc l
+        dec b
+        dec b
+        ret z
+        jr clr_span_e
+clr_span_1:
+        ld a,(hl)               ; an even last pixel: the high nibble
+        and 0x0F
+        ld (hl),a
         ret
 
 ; pixel x E, y D (y < 192) := A (0-15); a cell that changes goes on the dirty list. Keeps D, E.
@@ -424,7 +662,42 @@ pix:    ld (v_v),a
         ld a,(hl)
         inc a
         ret z
-pix_go:    ld a,d                  ; page = FB_PAGE + y / 64
+pix_go:    call fb_at
+        ld a,(v_v)
+        bit 7,c
+        jr nz,pix_lo
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a
+        ld a,(hl)
+        and 0x0F
+        jr pix_w
+pix_lo:    ld c,a
+        ld a,(hl)
+        and 0xF0
+pix_w:     or c
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld a,(v_cell)
+        ld l,a
+        ld h,HIGH dirty
+        ld a,(hl)
+        or a
+        ret nz
+        inc (hl)
+        ld hl,(v_ndirty)
+        ld a,(v_cell)
+        ld (hl),a
+        inc hl
+        ld (v_ndirty),hl
+        ret
+
+
+; HL = the figure layer byte of pixel x E, y D (< 192), its page mapped at slot 0; C bit 7 = x odd (the low nibble)
+fb_at:    ld a,d                  ; page = FB_PAGE + y / 64
         rlca
         rlca
         and 3
@@ -461,36 +734,6 @@ pix_go:    ld a,d                  ; page = FB_PAGE + y / 64
         and 7
         or l
         ld l,a
-        ld a,(v_v)
-        bit 7,c
-        jr nz,pix_lo
-        rlca
-        rlca
-        rlca
-        rlca
-        ld c,a
-        ld a,(hl)
-        and 0x0F
-        jr pix_w
-pix_lo:    ld c,a
-        ld a,(hl)
-        and 0xF0
-pix_w:     or c
-        cp (hl)
-        ret z
-        ld (hl),a
-        ld a,(v_cell)
-        ld l,a
-        ld h,HIGH dirty
-        ld a,(hl)
-        or a
-        ret nz
-        inc (hl)
-        ld hl,(v_ndirty)
-        ld a,(v_cell)
-        ld (hl),a
-        inc hl
-        ld (v_ndirty),hl
         ret
 
 ; every dirty cell: empty -> sprite and pattern back; else a fresh pattern, the sprite moved onto it
@@ -730,6 +973,23 @@ scr_drop:
         add a,a
         add a,a
         ld e,a                  ; x of bit 7
+        ld a,d
+        and 0xF0
+        ld l,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        or l
+        ld l,a
+        ld h,HIGH cell_spr
+        ld a,(hl)
+        inc a
+        jr z,scr_drop_x
+        pop hl
+        push hl
         ld c,(hl)
         ld b,8
 scr_drop_b:     push bc
@@ -741,6 +1001,7 @@ scr_drop_k:     inc e
         pop bc
         sla c
         djnz scr_drop_b
+scr_drop_x:
         pop hl
         ret
 code_end:
@@ -777,12 +1038,23 @@ v_pat:  db 0
 v_npat: db NSPR
 v_nspr: db NSPR
 v_lost: db 0
+v_base: dw 0
+v_y0:   db 0
+v_ye:   db 0
+v_x0:   db 0
+v_xe:   db 0
+v_cx:   db 0
+v_cy:   db 0
+v_xa:   db 0
+v_xb:   db 0
+v_yb:   db 0
 vars_end:
         ASSERT vars_end <= dlist
         ORG 0x3640
 dlist:  ds NCELL
         ORG 0x3700
 dirty:  ds NCELL,0
+pcount: ds 16,0                 ; owned bytes in each work page
         ORG 0x3A00              ; (above the veneers at 0x386E)
 pfree:
 N = 0
@@ -818,29 +1090,28 @@ page_end:
 ; ---- veneers: the same bytes in the ROM the game sees and in the code page
         ORG 0x386E
 ven:
-; 0x8B43 CALL row routine -> CALL h_coln: the body, then the game's routine (returns to the game)
+; 0x8B43 CALL row routine -> CALL h_coln: the body, then the game's routine at 28 MHz
 h_coln: nextreg 0x51,CODE_PAGE
         call col_n
         nextreg 0x51,255
-        jp SITE_LOCAL_ROW_ENTRY
+        ret
 h_colm: nextreg 0x51,CODE_PAGE
         call col_m
         nextreg 0x51,255
-        jp SITE_LOCAL_ROW_MIRRORED
-; 0x89EC LD B,2 / PUSH DE
+        ret
+; 0x89EC LD B,2 / PUSH DE: the body, then the handler's CALL at 28 MHz; on at its POP BC
 h_tile: nextreg 0x51,CODE_PAGE
-        call tile
-        nextreg 0x51,255
-        ld b,2
+        call tile               ; owner work; returns at 28 MHz
+        ld b,2                  ; the game's own LD B,2 / PUSH DE / PUSH BC / CALL handler, at 28 MHz
         push de
-        jp SITE_LOCAL_TILE_COLUMN+3
-; 0x8C72 LD H,first page / LD BC,width:row: the game's blit, then the publish
-h_blit: nextreg 0x51,CODE_PAGE
-        call blit_pre
+        push bc
+        call jp_hnd
+        HLIB_SPEED_OUT v_speed
         nextreg 0x51,255
-        call b_orig
-        nextreg 0x51,CODE_PAGE
-        call blit_post
+        jp SITE_LOCAL_TILE_COLUMN+7
+; 0x8C72 LD H,first page / LD BC,width:row: the game's blit at 28 MHz, then the publish
+h_blit: nextreg 0x51,CODE_PAGE
+        call blit_all
         nextreg 0x50,255
         nextreg 0x51,255
         ret

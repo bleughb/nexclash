@@ -109,6 +109,12 @@
    "note": "the game's IM 2 handler (not patched; the hooks leave slots 2-7 and IX, IY, I alone)"
   },
   {
+   "name": "local.row.saved_sp",
+   "kind": "value",
+   "value": "0x8C4D",
+   "note": "the row routine keeps its caller's SP here (the operand of its own LD SP,nn); the entity column hook runs the routine 4 bytes deeper and puts the original's value back"
+  },
+  {
    "name": "local.scroll.x",
    "kind": "value",
    "value": "0x732A",

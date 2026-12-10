@@ -13,7 +13,7 @@ import collections
 import copy
 import os
 
-from . import enginekit, hooklib, sitetable
+from . import enginekit, hooklib, hwaddr, sitetable
 from .detectors import is_switchblade      # noqa: F401  (the registry's detector)
 
 T = sitetable.load('switchblade')
@@ -42,8 +42,14 @@ CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]
 # design line 4: one colour a figure type (the entity record's type byte); index into the setup's palette
 COLOURS = {0x24: 1, 0x2B: 2, 0x47: 3, 0x01: 4, 0x02: 4, 0x1E: 4, 0x81: 4, 0x82: 4}
 COLOUR_NAMES = {1: 'bright cyan (the hero)', 2: 'bright magenta', 3: 'bright white', 4: 'bright green'}
-FIRST, EVERY = 3000, 20          # columns run through the hook: every one of the first FIRST of a kind, then one in EVERY
 PLANE = (OWNP - 0x20) * 256
+PCOUNT = 0x17C0                  # not-address: the hook's owned-byte count by page, in the code page (asm pcount)
+PAT_SIZE = 16384                 # not-address: the Next's sprite pattern memory
+RAM = hwaddr.BANK_SIZE           # the game's RAM starts after the ROM
+SCR = hwaddr.SCREEN
+FAST = 6.5                       # 28 MHz's real factor with the read wait states (hooklib.NextModel)
+FRAME_T = 69888                  # not-address: T a 48K frame
+WINDOW = 500                     # frames a pace window
 DEAD = 64                       # stack bytes below SP a hook may leave different (its own calls and pushes)
 
 
@@ -75,10 +81,10 @@ class Patch:
         code = bytes.fromhex(h['page'])
         self.ram[:len(code)] = code
         self.ram[lo - 0x2000:hi - 0x2000] = self.ven
-        self.page = bytearray(rom[0x2000:0x4000])
+        self.page = bytearray(rom[0x2000:RAM])
         self.page[lo - 0x2000:hi - 0x2000] = self.ven
-        self.extra_banks = {CODE_PAGE // 2: bytes(self.ram) + bytes(self.page), FB_PAGE // 2: bytes(16384),
-                            FB_PAGE // 2 + 1: bytes(16384)}
+        self.extra_banks = {CODE_PAGE // 2: bytes(self.ram) + bytes(self.page), FB_PAGE // 2: bytes(RAM),
+                            FB_PAGE // 2 + 1: bytes(RAM)}
         self.sites = [(a, bytes.fromhex(s[0]), bytes((s[1],)) + self.syms[s[2]].to_bytes(2, 'little'))
                       for a, s in SITES.items()]
 
@@ -86,11 +92,12 @@ class Patch:
         if not is_switchblade(snap):
             raise ValueError('Not the supported Switchblade snapshot')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        n = RAM
         for a, old, new in self.sites:
-            if bytes(ram[a - 0x4000:a - 0x4000 + len(old)]) != old:
+            if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('Original bytes differ at %04X' % a)
-            ram[a - 0x4000:a - 0x4000 + len(new)] = new
-        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:16384]), bytes(ram[16384:32768]), bytes(ram[32768:])
+            ram[a - RAM:a - RAM + len(new)] = new
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
 
 
 def build(source, destination):
@@ -109,7 +116,7 @@ class State:
         self.fb = bytearray(3 * 8192)
         self.nr = {7: 0, 0x50: 255, 0x51: 255, 0x15: 1}
         self.attr = [[0] * 5 for _ in range(128)]
-        self.pat = bytearray(16384)
+        self.pat = bytearray(PAT_SIZE)
         self.patp = 0
         self.sel = 0
         self.ports = []
@@ -131,13 +138,13 @@ class State:
                 self.uploaded.add(p)
                 if p in self.shown():
                     self.flags['upload into a pattern on show'] += 1
-            self.pat[self.patp % 16384] = val
-            self.patp = (self.patp + 1) % 16384
-        elif port == 0x303B:
+            self.pat[self.patp % PAT_SIZE] = val
+            self.patp = (self.patp + 1) % PAT_SIZE
+        elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
-        elif port == 0x243B:
+        elif port == hwaddr.PORT_NEXT_REG_SELECT:
             self.sel = val
-        elif port != 0x253B:
+        elif port != hwaddr.PORT_NEXT_REG_DATA:
             self.ports.append((port & 0xFF, val))
 
     def layer(self, problems=None):
@@ -175,7 +182,7 @@ class _Ov:
         return self.get(a) if v is None else v
 
     def __setitem__(self, a, v):
-        if a >= 0x4000:
+        if a >= RAM:
             self.ov[a] = v
 
     def __len__(self):
@@ -191,7 +198,7 @@ class _OvP(_Ov):
         self.rom = patch.rom0
 
     def __getitem__(self, a):
-        if a < 0x4000:
+        if a < RAM:
             nr = self.st.nr
             if a >= 0x2000:
                 return self.st.code[a - 0x2000] if nr.get(0x51, 255) == CODE_PAGE else self.patch.page[a - 0x2000]
@@ -203,7 +210,7 @@ class _OvP(_Ov):
         return _Ov.__getitem__(self, a) if v is None else v
 
     def __setitem__(self, a, v):
-        if a >= 0x4000:
+        if a >= RAM:
             self.ov[a] = v
             return
         nr = self.st.nr
@@ -221,7 +228,7 @@ class _Ports:
         self.st, self.ports = st, []
 
     def read_port(self, regs, port):
-        if self.st is not None and port == 0x253B:
+        if self.st is not None and port == hwaddr.PORT_NEXT_REG_DATA:
             return self.st.nr.get(self.st.sel, 0) & (3 if self.st.sel == 7 else 0xFF)
         return 0xFF
 
@@ -237,14 +244,22 @@ def _rw():
     return _rw_simulator()
 
 
-def _run(sim, stop, stop_sp=None, limit=3000000):
+def _run(sim, stop, stop_sp=None, limit=3000000, st=None):
+    """Run to stop (and stop_sp). st: the Next's state, whose NR 7 the real time follows (st.real, 3.5 MHz T;
+    28 MHz instructions at FAST times their T)."""
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
     n = 0
+    real = 0.0
     while n == 0 or R[24] != stop or (stop_sp is not None and R[12] != stop_sp):
+        t = R[25]
+        fast = st is not None and st.nr.get(7, 0) == 3
         ops[mem[R[24]]]()
+        real += (R[25] - t) / FAST if fast else R[25] - t
         n += 1
         if n > limit:
             return False
+    if st is not None:
+        st.real = real
     return True
 
 
@@ -281,7 +296,7 @@ def event(patch, pc, get, R, st):
     speed = st.nr.get(7, 0)
     st.flags.clear()
     try:
-        reached = _run(sp, stop, stop_sp)
+        reached = _run(sp, stop, stop_sp, st=st)
     except Exception as x:                     # a broken hook running away (a negative control)
         return ['hook crashed: %s' % str(x)[:80]], o, p, 0
     if not reached:
@@ -307,7 +322,8 @@ def event(patch, pc, get, R, st):
         if vo != vp:
             fl.append('memory %04X: original %02X, patched %02X' % (a, vo, vp))
             break
-    return fl, o, p, (sp.registers[25] - so.registers[25]) / 8.0
+    st.t_orig = so.registers[25] - R[25]
+    return fl, o, p, st.real - st.t_orig
 
 
 # ---- the truth, read from the original's own code ------------------------------------------------------------------
@@ -319,7 +335,7 @@ def opaque(pc, get, R):
     runs = []
     for fill in (0, 7):
         o = _Ov(get)
-        for a in range(0x4000, 0x4100):
+        for a in range(SCR, SCR + 256):
             o[a] = fill
         r = list(R)
         r[4] = 0x40                             # D: the scratch page (the screen's first page, in the copy only)
@@ -328,7 +344,7 @@ def opaque(pc, get, R):
         stop, sp = (TILE + 7, R[12] - 4) if pc == TILE else (pc + 3, R[12])
         if not _run(s, stop, sp):
             raise AssertionError('the column at %04X did not return' % pc)
-        runs.append([o[0x4000 + i] for i in range(256)])
+        runs.append([o[SCR + i] for i in range(256)])
     return {i: (z | ~k) & 7 for i, (z, k) in enumerate(zip(*runs)) if (z | ~k) & 7}
 
 
@@ -403,7 +419,7 @@ class Truth:
 
 
 def _ink(get, x, y):
-    a = 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
+    a = SCR | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
     return get(a) >> (7 - (x & 7)) & 1
 
 
@@ -425,6 +441,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     ex = collections.defaultdict(list)
     states = []
     cnt = collections.Counter()
+    win = collections.Counter()
     SITE = {a for a, old, new in patch.sites}
 
     class H:
@@ -475,12 +492,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.truth.column(pc, h.get, R)
             if pc not in SITE:
                 return
-            if pc in (COL_N, COL_M, TILE) and not (c[kind] <= FIRST or c[kind] % EVERY == 0):
-                h.st.code[PLANE:PLANE + 1024] = h.truth.plane()   # not sampled: the plane as the truth has it
-                c['columns not run (sampled out)'] += 1
-                return
             fl, o, p, t = event(patch, pc, h.get, R, h.st)
-            c['hook T at 3.5 MHz over the original, ' + kind] += t
+            c['real T the hooks add (3.5 MHz), ' + kind] += t
+            win[h.frame // WINDOW] += t
+            c['original T, ' + kind] += getattr(h.st, 't_orig', 0)
             for k in fl:
                 h.fail('%s: %s' % (kind, k.split(':')[0] if k.startswith(('memory', 'register')) else k), (k,))
             if pc in (COL_N, COL_M, TILE):
@@ -520,11 +535,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             st = State(patch)
             st.nr = h.st.nr
             st.code[PLANE:PLANE + 1024] = h.truth.plane()
+            plane = h.truth.plane()
+            st.code[PCOUNT:PCOUNT + 16] = bytes(sum(1 for b in plane[p * 64:p * 64 + 64] if b) for p in range(16))
             h.st = st
             h.truth.layer = {}
 
     h = H()
     c['frames'] = play_rzx(rzx_path, h, stop=stop, keep_snapshots=True)
+    if win:
+        ex['pace: real time the hooks add, % of a 500-frame window (model at 6.5 x for 28 MHz)'] = [
+            {'whole recording': round(100.0 * sum(win.values()) / (FRAME_T * max(1, c['frames'])), 2),
+             'worst window': round(100.0 * max(win.values()) / (FRAME_T * WINDOW), 2),
+             'best window': round(100.0 * min(win.values()) / (FRAME_T * WINDOW), 2)}]
     for a, site in INTERIORS.items():
         if cnt[a]:
             c['jump into a patched instruction (%04X)!' % a] += 1
