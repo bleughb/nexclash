@@ -82,6 +82,7 @@ V_TLEN  EQU 0xF23F              ; bytes in TBUF
 V_PREV  EQU 0xF240              ; the last byte put in TBUF
 V_Y     EQU 0xF241              ; COPY: the screen line
 V_LINES EQU 0xF242              ; 2 bytes: the PBM's height after this COPY
+V_LFILE EQU 0xF244              ; 1: loads read V_NAME's file (the ROM's LOAD "name" found NAME.TAP), 0: the program's
 TBUF    EQU 0xF600              ; 256: text on its way to NAME.TXT (INDEX ends here)
 MSTACK  EQU 0xF400              ; down to 0xF300
 INDEX   EQU 0xF400              ; 64 x 8: offset (4), block length (2), flag, 0 - the newest 64 blocks
@@ -1257,7 +1258,8 @@ put_block:                      ; B = mode, FNAME, V_OFF: the block V_FLAG, V_IX
 
 ; ---------------------------------------------------------------- LOAD / VERIFY
 do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not on the card
-        call scan
+        call lfile
+.own:   call scan
         ld a,(V_N)
         or a
         jr z,.miss
@@ -1281,7 +1283,7 @@ do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not
         ld (V_HEAD),a
         ld a,1
         ld (V_LAST),a
-        jr present
+        jp present
 .data:  ld a,(V_LAST)
         cp 1
         jr nz,.any
@@ -1297,7 +1299,7 @@ do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not
         ld a,b
         ld (V_K),a
         call entry
-        jr z,present
+        jp z,present
 .fail:  xor a
         ret
 .any:   ld a,2                  ; no header: the newest block of this flag and length
@@ -1308,15 +1310,75 @@ do_load:                        ; -> A = 0 failed, 1 loaded (or verified), 2 not
         dec a
         ld (V_K),a
         call entry
-        jr z,present
+        jp z,present
         ld a,(V_K)
         jr .d
 .miss:  xor a
         ld (V_LAST),a
-        ld a,2
+        ld a,(V_LFILE)
+        or a
+        jr z,.tape
+        xor a                   ; NAME.TAP has none (or no more): the program's file, from its newest
+        ld (V_LFILE),a
+        ld hl,cfg_name
+        ld de,FNAME
+        ld bc,13
+        ldir
+        jp .own
+.tape:  ld a,2
         ret
 
-present:                        ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
+lfile:                          ; which file this load reads: FNAME = NAME.TAP when the ROM's LOAD "name" (its header
+        ld a,(V_LAST)           ; search, CALL LD-BYTES at 0x076E) asks for a name with a NAME.TAP; the search and
+        cp 1                    ; the data block after a header stay in the file they started in
+        jr z,.keep
+        xor a
+        ld (V_LFILE),a
+        ld a,(V_FLAG)
+        or a
+        ret nz                  ; a data block on its own: the program's file
+        ld hl,(V_SP)            ; the game's stack: ld_stub's AF, SA/LD-RET, then the caller
+        ld de,4
+        add hl,de
+        call peek
+        cp 0x71
+        ret nz
+        inc hl
+        call peek
+        cp 0x07
+        ret nz
+        ld hl,(V_IX)            ; the wanted header is 17 bytes below the one being loaded
+        push hl
+        ld de,-17
+        add hl,de
+        ld (V_IX),hl
+        call get_name           ; Z: no usable name (LOAD "", 0xFF), or the program's own
+        pop hl
+        ld (V_IX),hl
+        ret z
+        ld a,1
+        ld (V_LFILE),a
+.keep:  ld a,(V_LFILE)
+        or a
+        ret z
+        ld hl,V_NAME
+        ld de,FNAME
+        ld bc,13
+        ldir
+        ret
+
+peek:                           ; HL = a game address -> A = its byte (HL kept)
+        ld (V_POS),hl
+        push hl
+        call mem_at
+        ld a,(hl)
+        push af
+        call mem_end
+        pop af
+        pop hl
+        ret
+
+present:                       ; HL = the entry: its data into (or compared with) V_IX..+V_DE -> A = 0 / 1
         ld de,V_SEEK            ; its offset + 3 (length, flag)
         ld bc,4
         ldir

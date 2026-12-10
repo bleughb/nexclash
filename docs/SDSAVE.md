@@ -20,9 +20,16 @@ python -m nexclash.sdsave check                      the module test
   - The name is made 8.3: the first 8 characters, upper case, with anything other than a letter or digit
     becoming `_` (`my game!` becomes `MY_GAME_.TAP`).
   - A blank name, or one that comes out as the program's own file name, makes no named file.
-  - Loads still read the program's own file, which holds every save, so a named file can be copied or
-    deleted freely. Castle Master (a 19-byte header of type 30) was checked on the model against a file saved on
-    hardware.
+  - The program's own file still holds every save, so a named file can be copied or deleted freely. Castle
+    Master (a 19-byte header of type 30) was checked on the model against a file saved on hardware.
+- **LOAD by name.** When BASIC's `LOAD "name"` (also `LOAD "name"CODE`, `VERIFY`, ...) looks for its header, the
+  module first reads `<NAME>.TAP` (the name made 8.3 as above), so a named file copied onto the card loads even
+  if the program's own file does not have it. It is the ROM's own search: the module sees the call come from
+  0x0771 (after `CALL LD-BYTES` at 0x076E) and reads the wanted name 17 bytes below IX.
+  - The data block after that header comes from the same file.
+  - When the named file is missing, or its header is not the one wanted (another type, say), the search goes on
+    in the program's file from its newest block, as before.
+  - `LOAD ""`, the program's own name, and a program's own loader (any other caller) read the program's file only.
 - **LOAD** through the ROM (LD-BYTES, entered at 0x0556 or 0x0562) reads blocks from that file, newest first:
   - A header search gets the newest header of the length asked for. Each repeated search gets the next older one,
     and the program's own name test decides, as with a real tape.

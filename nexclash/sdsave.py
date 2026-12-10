@@ -511,11 +511,14 @@ class Machine:
         R[12], R[24] = sp + 2, (ret + 1) & 0xFFFF
 
     # ------------------------------------------------------------------ one call of the program
-    def call(self, entry, regs, limit=3000000):
+    def call(self, entry, regs, limit=3000000, caller=None):
         """Run the program's CALL entry with regs (A, F, IX, DE, alternates...) from a stack at 0xFF40 (slot 7, as
-        BASIC's) -> ('ret' | 'tape', registers, problems)."""
+        BASIC's) -> ('ret' | 'tape', registers, problems). caller: the return address the call seems to come from
+        (0x0771: the ROM's LOAD header search); the run ends when it returns there."""
         self.bad = []
         sp0, ret = SP0, 0xFFF0
+        if caller is not None:
+            ret, sp0 = caller, sp0 - 2
         self.poke(sp0 - 2, ret & 255)
         self.poke(sp0 - 1, ret >> 8)
         base = dict(IY=0x5C3A, **{'^BC': 0x1357, '^DE': 0x2468, '^HL': 0x9ABC})
@@ -770,6 +773,41 @@ def selfcheck(neg=True, quiet=False):
         run(m5, 0x04C2, A=0x00, IX=0xB000, DE=19)
         ck(sorted(m5.files) == ['INSIDE.TAP', 'LONGNAME.TAP', 'MY_GAME_.TAP', 'SDTEST.TAP'],
            'files made (a name with a control code makes none)', sorted(m5.files))
+        # LOAD by name: the ROM's header search (from 0x076E) for a name with a NAME.TAP reads that file first; its
+        # data block follows from it; when it has no (more) headers, the program's file from its newest
+        newest_own = header(' ' * 10, 5)
+
+        def load_by_name(wanted, rom=True, files=None):
+            m6 = Machine(nex)
+            m6.files = dict(files or m5.files)
+            hd = header(wanted, 0) if wanted is not None else bytes([3, 0xFF]) + bytes(15)
+            for a, v in enumerate(hd):
+                m6.poke(0xC000 + a, v)
+            how, R, bad = m6.call(0x0556, dict(A=0x00, F=F_CARRY, IX=0xC011, DE=17), caller=0x0771 if rom else None)
+            for b in bad:
+                probs.append(('load by name', wanted) + tuple(b))
+            return m6, how, bytes(m6.peek(0xC011 + a) for a in range(17))
+
+        m6, how, got = load_by_name('my game!')
+        ck(how == 'ret' and got == header('my game!', 6), 'LOAD "name": its NAME.TAP header', how, got[:11])
+        how, R, bad = m6.call(0x0556, dict(A=0xFF, F=F_CARRY, IX=0x9000, DE=6))
+        ck(how == 'ret' and R[1] & 1 and not bad and bytes(m6.peek(0x9000 + a) for a in range(6)) == b'second',
+           'LOAD "name": its data block from NAME.TAP', how, bad[:2])
+        how, R, bad = m6.call(0x0556, dict(A=0x00, F=F_CARRY, IX=0xC011, DE=17), caller=0x0771)
+        got = bytes(m6.peek(0xC011 + a) for a in range(17))
+        ck(how == 'ret' and got == header('my game!', 6), 'a second LOAD "name" finds NAME.TAP again', got[:11])
+        m6, how, got = load_by_name('my game!')
+        how, R, bad = m6.call(0x0556, dict(A=0x00, F=F_CARRY, IX=0xC011, DE=17), caller=0x0771)
+        got = bytes(m6.peek(0xC011 + a) for a in range(17))
+        ck(how == 'ret' and got == newest_own, 'LOAD "name" not matched: on to the program\'s file', got[:11])
+        for wanted, rom, what in (('nothere', True, 'no NOTHERE.TAP'), (None, True, 'LOAD ""'),
+                                  ('SDTEST', True, 'the program\'s own name'),
+                                  ('my game!', False, 'a program\'s own loader (not the ROM\'s LOAD)')):
+            m6, how, got = load_by_name(wanted, rom)
+            ck(how == 'ret' and got == newest_own, 'load by name: %s reads the program\'s file' % what, got[:11])
+            ck(sorted(m6.files) == sorted(m5.files) and m6.files == m5.files, 'a load changed the card', what)
+        m6, how, got = load_by_name('nothere', files={'NOTHERE.TAP': b''})
+        ck(how == 'tape', 'load by name: no file at all goes on to the tape', how)
         probs.extend(('print',) + p for p in print_check(nex))
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))
