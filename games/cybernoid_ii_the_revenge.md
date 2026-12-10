@@ -62,6 +62,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 10 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 11 tool calls.
 - 2026-12-10 stage 2 (routine map, sites table, caller trace so far): about 2 h, about 90 tool calls.
+- 2026-12-11 stage 3 (takeover: pace, JNext start fix (handler site after PUSH AF), record, notes, kb, verify 51325 frames PASS, affected rebuilds; two Sonnet agents worked on this game): about 3 h, about 190 tool calls, 2 retries (environment, wrong-hook-site).
 
 ## Design
 Routines (leads proved by bytes): small plotter 0x7C6C, big plotter 0xA070 (18 frames), tile plotter 0xA38A, shot 0x74DB, attribute painters 0xA35C 0xA2B9 0xA2EE 0xA32A, clears 0x6479 and 0x648F, tick 0x6353, interrupt handler 0x6E50. 0x7490 is the HUD bar eraser and stays on the ULA. 35 named sites (docs/sites/cybernoid_ii_the_revenge.json).

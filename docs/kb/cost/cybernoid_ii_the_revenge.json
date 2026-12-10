@@ -13,6 +13,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 190,
+   "causes": [
+    "environment",
+    "wrong-hook-site"
+   ],
+   "date": "2026-12-11",
+   "hours": 3.0,
+   "retries": 2,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }
