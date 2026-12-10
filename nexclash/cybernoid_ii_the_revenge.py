@@ -31,6 +31,7 @@ V_OVF, V_ACTIVE, V_SPEED, IRQ_MAP, IRQ_SEL, IRQ_SPEED = 0x704, 0x710, 0x711, 0x7
 BL, T48 = 0x800, 0xA00
 SLOT = 0x2000                                   # the size of an MMU slot
 CLIP = (0, 255, 32, 191)                        # not-address: the play area's clip window, in screen coordinates
+IRQ_ENTRY = 0x6E50                                # the interrupt handler's first byte
 TAIL_ADDR = hwaddr.PRINTER_BUFFER               # the tail's bytes are put back before the game starts
 PALETTE = {'small': 0xFC, 'big': 0xFF, 'tile': 0xE3, 'shot': 0xFF}     # RRRGGGBB; see the notes
 
@@ -206,6 +207,10 @@ class Patch:
                 bank, o = pg // 2, (pg & 1) * 8192
                 cur = self.extra_banks.get(bank, bytes(16384))  # not-address: size, mask or offset
                 self.extra_banks[bank] = cur[:o] + data + cur[o + 8192:]
+        if self.hooks and snap.pc == IRQ_ENTRY + 1:
+            # the snapshot was taken one instruction into the interrupt handler (after its PUSH AF); the first handler
+            # bytes are now a JP, so start where the handler begins: PUSH AF undone (the hook replays it)
+            snap.pc, snap.sp = IRQ_ENTRY, snap.sp + 2
         _restore_tail(self, snap)
         self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
 
