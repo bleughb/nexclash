@@ -212,7 +212,7 @@
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simpsons.py": "d83d954e53ea2238",
-   "nexclash/simpsons_single.py": "d28077bb3ca786bc",
+   "nexclash/simpsons_single.py": "7a5a8ca7bc63fb66",
    "nexclash/simpsons_single_verify.py": "5c03db21598738cc",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sitetable.py": "74dd83f297536a21",
@@ -232,7 +232,7 @@
    "rom": "sinclair",
    "dispatch": "343d6dc7706f8bb0"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "simpsons"
  },
  "verified": {
