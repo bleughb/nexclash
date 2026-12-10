@@ -190,6 +190,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Light Force (lightforce): `lightforce.nex` 4d8a1afa11efdc4e7a03aa8475f7e7cd, `lightforce_sprites.nex` 353b79a714f4b9d50651451dd2d629c4, `lightforce_stock.nex` 859d5631ed1dc2d22a4752a0ff06cbdc, `lightforce_sprites_es.nex` 60f517d1751dd8160ce951963a3c8bcd, `lightforce_stock_es.nex` a86d5c555fc2b8e010344dd73db34539; verified 2026-12-09
 - Where Time Stood Still (where_time_stood_still): `where_time_stood_still.nex` e8c5e50a32e8868c9740d742104da786, `where_time_stood_still_sprites.nex` 12c88f57c0798655fde5821f03f26ac1; verified 2026-12-08
 - La Abadia del Crimen (abadia_del_crimen): `abadia_del_crimen.nex` 7b6635c9f0ea6724d032ecbcbfd3cf50, `abadia_del_crimen_sprites.nex` cd5b5fd3cde06bd8c5a1a30441fc3475, `abadia_del_crimen_sprites_es.nex` dcb4fc14b9c7fbe8e5299ca9ff97cf37; verified 2026-12-08
+- Dragontorc (dragontorc): `dragontorc.nex` c2bd4e51e4671a7fec43dd6061c6f950, `dragontorc_sprites.nex` cd6df4b07d20003a1325a6983ab7a71d; verified never
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

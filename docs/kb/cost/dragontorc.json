@@ -1,0 +1,20 @@
+{
+ "game": "dragontorc",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-10",
+   "hours": null,
+   "retries": 1,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
