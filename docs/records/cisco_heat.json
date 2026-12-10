@@ -167,7 +167,7 @@
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
-   "nexclash/cisco_heat.py": "436d0b3b610a3e66",
+   "nexclash/cisco_heat.py": "a53fa6e3062b144c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
@@ -217,7 +217,7 @@
    "rom": "sinclair",
    "dispatch": "da4d54302f538f10"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "cisco_heat"
  },
  "verified": {
