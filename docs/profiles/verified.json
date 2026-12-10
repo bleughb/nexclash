@@ -3060,10 +3060,10 @@
    "game": "R-Type",
    "doc": "r_type.md",
    "nex": {
-    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-    "loading": "0d89f7d7f57f068dd627187a39574f3a",
-    "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
-    "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+    "sprites": "39d465e4b07f6fabfb0883f85113134c",
+    "loading": "c27d07021cd44d4db8e99120fb10ce0f",
+    "tape_sprites": "40dc062372212dabac037ed290e22d45",
+    "tape_loading": "299c60937714682b66302e47ba855f09",
     "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
    },
    "proof": "not differential",
@@ -3076,10 +3076,10 @@
      "args": [],
      "proof": "not differential",
      "nex": {
-      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-      "loading": "0d89f7d7f57f068dd627187a39574f3a",
-      "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
-      "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+      "sprites": "39d465e4b07f6fabfb0883f85113134c",
+      "loading": "c27d07021cd44d4db8e99120fb10ce0f",
+      "tape_sprites": "40dc062372212dabac037ed290e22d45",
+      "tape_loading": "299c60937714682b66302e47ba855f09",
       "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
      },
      "grade": "none"
