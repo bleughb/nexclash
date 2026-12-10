@@ -181,6 +181,7 @@ ENGINES = [
     ('abadia_del_crimen', 'is_abadia_del_crimen', None),                  # La Abadia del Crimen (128K): owner-plane figures as sprites
     ('lightforce', 'is_lightforce', None),                                # Light Force (48K): every masked figure as sprites
     ('dragontorc', 'is_dragontorc', None),                                # Dragontorc (48K): figures on Layer 2 from the shared plotter
+    ('cybernoid_ii_the_revenge', 'is_cybernoid_ii_the_revenge', None),    # Cybernoid II: The Revenge (128K): every figure as sprites
 ]
 
 
