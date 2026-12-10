@@ -266,7 +266,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/green_beret.py": "8d4751aed56a2f9b",
    "nexclash/green_beret_art.py": "6a7774b9599110e3",
    "nexclash/green_beret_intro.py": "4a5d02b1aa610b85",
@@ -304,9 +305,9 @@
    "recipe": "0084478629bdd25a",
    "proof": "7accf1d89e553210",
    "rom": "sinclair",
-   "dispatch": "cc39aca7c21f23f2"
+   "dispatch": "f96bbf1236df19d8"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "green_beret"
  },
  "verified": {

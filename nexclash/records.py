@@ -27,6 +27,8 @@ views`), so a game session edits only its own record.
     python -m nexclash.records deps GAME       the files GAME's build depends on
     python -m nexclash.records selfcheck       plan() on synthetic stamps (selftest --tools runs it)
     python -m nexclash.records defer GAME --reason TEXT | --clear   raise / clear the defer-to-a-person flag
+    python -m nexclash.records attach PRIMARY SNAPSHOT [--name NAME] [...]   another dump of a converted game: its own
+                                               record, built with PRIMARY's engine (nexclash/editions.py, docs/EDITIONS.md)
 
 Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   name            file stem; selftest's work folder
@@ -71,6 +73,9 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   grade           optional, only to state a LOWER grade than the recordings give (GRADES; grade()); a rework too
   defer           {reason, date}: a conversion built on machine recordings hit complications - a person plays it
                   next (`defer` above); shown in the views until cleared
+  edition         the name of the PRIMARY record whose engine builds this dump of the game: an edition is its own record
+                  (inputs, outputs, build, verification) with the primary's engine, modules, data, pin and rebuild args
+                  (editions.problems). The views list it under its primary. Without a verify recipe it is built, NOT verified
   checked / verified   stamps written by selftest --stamp (dependency hashes, date); never by hand
 """
 import ast
@@ -102,18 +107,19 @@ CORE_MODULES = ('z80tonex', 'nextboot', 'runchecks', 'recstore')
 # them import at module level, transitively. detectors.py is REBUILD_ONLY (a detector can only change WHICH engine
 # builds a game; an unchanged build MD5 proves it did not). selftest --tools: dispatch_trace_check fails on any module
 # engines.find runs or imports that is not a dependency of a game, and on an engine module imported before one accepted.
-DISPATCH_MODULES = ('detectors', 'identify')      # their function-level imports run in dispatch too
+DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-level imports run in dispatch too
 # Development-only modules: they analyse or record, and never make or judge a .nex. No record's closure may hold one
 # (selftest --tools: dependency_rule_check); a build or verify module that needs a piece of one moves it to a shared
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
-            'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites')
+            'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites', 'editions')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
 REBUILD_ONLY = {
     'nexclash/engines.py': 'engine registry: a table + a loop that picks the module (engines.py docstring)',
     'nexclash/detectors.py': 'engine detectors: which engine accepts a snapshot, nothing built or verified (detectors.py docstring)',
+    'nexclash/footprint.py': 'engine dispatch fallback: names the engine whose sites table a snapshot matches when no detector does (footprint.py docstring)',
 }
 # Rule 3. The records replayed when a shared file in their closure changed since THEIR verification (name -> why it
 # is in the set). Chosen 2026-12-03 by what each closure and recipe exercises, cheapest first (verify minutes); about
@@ -549,7 +555,8 @@ def dispatch_digest(rec, accepted, mods=None):
         return _sha16(hashes(['nexclash/engines.py', 'nexclash/detectors.py']))
     code, rows = table
     at = [i for i, r in enumerate(rows) if r[0] == accepted]
-    rows = rows[:at[0] + 1] if accepted and at else rows
+    rows = rows[:at[0] + 1] if accepted and at and not rec.get('edition') else rows     # an edition may be taken by
+    # footprint (engines.find), which runs only after EVERY row said no: all rows count for it
     reach = _detectors_reach({r[1] for r in rows} | set().union(*used))
     return _sha16([code, [r[2] for r in rows], other, reach])
 
@@ -585,7 +592,7 @@ def dispatch_selfcheck():
     mods = {r['name']: _dep_modules(r) for r in recs}
     base = digests()
     acc = {r['name']: r['checked']['accepted'] for r in recs}
-    generic = {n for n, a in acc.items() if not a or a not in order}
+    generic = {n for n, a in acc.items() if not a or a not in order} | {r['name'] for r in recs if r.get('edition')}   # an edition: every row counts
     row = "    ('planted', 'is_planted', None),\n"
     new_det = det + '\n\ndef is_planted(snap):\n    return False\n'
     head = 'ENGINES = [\n'
@@ -1361,9 +1368,19 @@ def _replace_block(text, block, where):
     return text.replace(where, block, 1) if where in text else text + '\n' + block + '\n'
 
 
+def grouped(recs):
+    """The records in view order: by `order`, each edition (record field `edition`: its primary's name) right after its
+    primary, editions of one primary by their own order. Without editions this is plain `order`."""
+    by = {r['name']: r for r in recs}
+    def key(r):
+        p = by.get(r.get('edition'))
+        return (p.get('order', 999), 1, r.get('order', 999), r['name']) if p else (r.get('order', 999), 0, 0, r['name'])
+    return sorted(recs, key=key)
+
+
 def view_status(recs):
     rows = ['| Game | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|']
-    for r in sorted(recs, key=lambda r: r.get('order', 999)):
+    for r in grouped(recs):
         if not r.get('in_status', True):
             continue
         st, note = r.get('status', {}), grade_note(r)
@@ -1376,7 +1393,7 @@ def view_status(recs):
 
 def view_checksums(recs):
     lines = ['Every game\'s verified outputs (`selftest.py` rebuilds them; the record says how):', '']
-    for r in sorted(recs, key=lambda r: r.get('order', 999)):
+    for r in grouped(recs):
         o = r.get('outputs', {})
         parts = ['`%s` %s' % (v['file'], v['md5']) for k, v in o.items()]
         parts += ['`%s --strategy %s` %s%s' % (x['file'], x['strategy'], x['md5'], ' (%s)' % x['note'] if x.get('note') else '')
@@ -1384,7 +1401,8 @@ def view_checksums(recs):
         v, note = r.get('verified', {}), grade_note(r)
         lines.append('- %s (%s): %s; verified %s%s%s' % (
             r['game'], r['name'], ', '.join(parts), v.get('date', 'never'),
-            '' if r.get('rebuild') else ' (no automated rebuild yet)', ' (%s)' % note if note else ''))
+            '' if r.get('rebuild') else ' (no automated rebuild yet)', ' (%s)' % note if note else '')
+            + (' [edition of %s]' % r['edition'] if r.get('edition') else ''))
     return GEN_BEGIN + '\n' + '\n'.join(lines) + '\n' + GEN_END
 
 
@@ -1439,6 +1457,14 @@ def view_verified(recs):
         d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), '--engine' in v['args'],
                                          len(v['game']), v['record']))
         snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'deferred') if k in d}, variants=variants)
+    names = {r['name']: r for r in recs}
+    for r in recs:                                  # editions: grouped under their primary (nothing for a game without)
+        p = names.get(r.get('edition'))
+        e = snaps.get(r['inputs']['snapshot']['md5'])
+        if p and e and r.get('verified_json', True):
+            e['edition_of'] = p['name']
+            if p['inputs']['snapshot']['md5'] in snaps:
+                snaps[p['inputs']['snapshot']['md5']].setdefault('editions', []).append(r['name'])
     return {'_note': 'GENERATED from docs/records by `python -m nexclash.records views` - do not edit. '
                      'Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default '
                      'release; variants = every release of that snapshot (args: how it is selected; proof: '
@@ -1554,6 +1580,9 @@ def main(argv):
         print('%s: %s; now run `python -m nexclash.records views`' % (
             r['name'], 'deferred to a person: %s' % r['defer']['reason'] if r.get('defer') else 'defer cleared'))
         return 0
+    if argv[:1] == ['attach']:
+        from . import editions
+        return editions.main(argv[1:])
     if argv[:1] == ['selfcheck']:
         bad = selfcheck()
         print('\n'.join(bad) or 'plan selfcheck OK')
