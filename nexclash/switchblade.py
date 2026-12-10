@@ -631,7 +631,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : switchblade (owner plane beside the work area, figures as sprites over the ULA)')
     plain = os.path.join(str(out), name + '.nex')
-    conv = zt.convert(str(z80), plain, None, True, quiet=True)
+    conv = zt.convert(str(z80), plain, None, True, quiet=True, keep_printer_buffer=True)   # the stack at 0x5BFE
     bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch(z80)

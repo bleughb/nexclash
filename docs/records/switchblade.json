@@ -1,0 +1,119 @@
+{
+ "name": "switchblade",
+ "order": 407,
+ "game": "Switchblade",
+ "doc": "switchblade.md",
+ "engine": "switchblade",
+ "reference": "switchblade",
+ "inputs": {
+  "snapshot": {
+   "name": "switchblade.z80",
+   "md5": "5d4d9ae7e5d6e3dde81c01ff84dcf02d",
+   "path": "switchblade/switchblade.z80",
+   "note": "the 48K game (Gremlin Graphics, 1991), a snapshot taken in the game, not a loader snapshot"
+  },
+  "recordings": [
+   {
+    "name": "switchblade.rzx",
+    "md5": "7676bd40cfe607c5b3254f0dca02393b",
+    "path": "switchblade/switchblade.rzx",
+    "role": "human-played: the intro, the title and the first level section with a lift"
+   }
+  ]
+ },
+ "modules": [
+  "switchblade"
+ ],
+ "own_modules": [
+  "switchblade"
+ ],
+ "data": [
+  "docs/profiles/switchblade.json",
+  "asm/switchblade_hooks.asm",
+  "docs/sites/switchblade.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "switchblade.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto replays the recording with an event at every entity column (0x8B43, 0x8B5B), tile column (0x89EC), blit (0x8C72), fog AND (0x888D) and screen clear (0x8339): the patched code against the original's from the same state (registers but R, all RAM but dead stack, clock, MMU, ports, ROM writes); at every column the hook's owner plane against the truth read by running the original's own CALL on scratch pages of a copy; after every blit, fog and clear the sprite layer against the truth's figure pixels, and each figure pixel ink on the original's screen; a pace estimate (real time the hooks add per 500 frames); unit cases (every site at four CPU speeds, the clear with every sprite shown) and 6 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "switchblade.nex",
+   "md5": "3a60bfab18a4adb4ba8f70ee805af8da"
+  },
+  "sprites": {
+   "file": "switchblade_sprites.nex",
+   "md5": "d4d1acfaaa35a08c1eeb0411a2ac0fb8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Switchblade",
+  "engine_col": "switchblade (switchblade.md)",
+  "build": "switchblade_sprites.nex (the moving figures as 4-bit sprites over the game's own screen: an owner plane beside the work area, a figure layer of 16 x 16 cells; scenery, HUD and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording past the first level section"
+ },
+ "checks": [
+  "asm2profile:switchblade"
+ ],
+ "techniques": [
+  {
+   "application": "switchblade.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every game byte and screen write the original's; sprites over the figures' own ink",
+   "phases": []
+  },
+  {
+   "application": "switchblade.ownership",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "the owner of each work-area byte from the game's own column routine run on scratch columns filled 0 and 7",
+   "phases": []
+  },
+  {
+   "application": "switchblade.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no reader of figure pixels: the figure stores redirected to a scratch left the game's memory identical over 9,802 draws",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/switchblade.md#pacing-measurement"
+   ],
+   "coverage": "the one recording: intro, title, first level section and a lift",
+   "result": "no frame wait in play (HALT only at the title); the hooks run the game's column, tile handler and blit at 28 MHz and add their own work: the verify's model gives the real time added per 500-frame window"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/switchblade.md#dependency-investigation"
+   ],
+   "coverage": "every entity draw of the recording redirected on a side copy; the screen writers of the whole recording listed",
+   "result": "the game never reads figure pixels back; screen writers in the window: the blit, the screen clear, the fog AND, the cell printer"
+  },
+  "decision": "overlay: the game untouched, sprites from an owner plane kept beside the work area",
+  "next_experiment": "JNext pace meter on the build: penalty within 2 % in play"
+ }
+}

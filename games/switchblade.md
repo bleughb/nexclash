@@ -47,7 +47,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [local: 2 attempts lost: a patched-memory replay desynced (verifier-mistake), and `cost` on three routines at once did not finish in 15 minutes (toolkit-gap); both replaced by a side-simulator probe]
+- retries: [local: 2 attempts lost: a patched-memory replay desynced (verifier-mistake), and `cost` on three routines at once did not finish in 15 minutes (toolkit-gap); both replaced by a side-simulator probe; build: 3 verifier mistakes (an event stop at the wrong stack depth, unit cases running the captured hook code instead of a negative control's, a clear unit case left with sprites the cell map did not know) (verifier-mistake)]
 - environment: [none: no environment lesson]
 - hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
 - scratch: [local: probe scripts (replay with a side simulator at the entity draw, call trace, work-area writer census) kept outside the repo; the side-simulator probe is the candidate for tools/probes/ once the engine exists]

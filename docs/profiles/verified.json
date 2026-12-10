@@ -6260,6 +6260,30 @@
     }
    ]
   },
+  "5d4d9ae7e5d6e3dde81c01ff84dcf02d": {
+   "game": "Switchblade",
+   "doc": "switchblade.md",
+   "nex": {
+    "plain": "3a60bfab18a4adb4ba8f70ee805af8da",
+    "sprites": "d4d1acfaaa35a08c1eeb0411a2ac0fb8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "switchblade",
+     "game": "Switchblade",
+     "doc": "switchblade.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3a60bfab18a4adb4ba8f70ee805af8da",
+      "sprites": "d4d1acfaaa35a08c1eeb0411a2ac0fb8"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "1895877d638a4a5f37a9402bed18f59a": {
    "game": "Target Renegade (128K)",
    "doc": "target_renegade.md",
