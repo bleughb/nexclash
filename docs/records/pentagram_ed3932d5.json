@@ -1,0 +1,174 @@
+{
+ "name": "pentagram_ed3932d5",
+ "order": 378,
+ "game": "Pentagram",
+ "doc": "pentagram.md",
+ "engine": "pentagram",
+ "edition": "pentagram",
+ "reference": "pentagram",
+ "inputs": {
+  "snapshot": {
+   "name": "pentagram_ed3932d5.z80",
+   "md5": "3932d537273f3e69affd0a244f7fbfd1",
+   "path": "pentagram/Pentagram (1986)(Ultimate Play The Game)[a].z80",
+   "note": "another dump of Pentagram: Pentagram (1986)(Ultimate Play The Game)[a]"
+  },
+  "recordings": [
+   {
+    "name": "pentagram.tap",
+    "md5": "25a607235780039bd2133f2801a1501a",
+    "path": "pentagram/pentagram.tap",
+    "role": "Original loading-screen tape, staged beside snapshot; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "pentagram"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/pentagram_hooks.asm",
+  "docs/profiles/pentagram.json",
+  "docs/profiles/pentagram_art.json",
+  "docs/profiles/pentagram_colours.json",
+  "asm/pentagram_enhanced.asm",
+  "asm/pentagram_colour.asm",
+  "asm/pentagram_capture.asm",
+  "asm/pentagram_grid.asm",
+  "asm/pentagram_cache.asm",
+  "asm/pentagram_palette.inc",
+  "docs/profiles/pentagram_enhanced.json",
+  "asm/pentagram_actor.asm",
+  "asm/pentagram_aux.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_dma.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "pentagram_ed3932d5.nex",
+   "md5": "7624fc2449c58110818159ba123875cd"
+  },
+  "sprites": {
+   "file": "pentagram_ed3932d5_sprites.nex",
+   "md5": "346b827b13eaee20a49c82208b63b26e"
+  },
+  "enhanced": {
+   "file": "pentagram_ed3932d5_enhanced.nex",
+   "md5": "94a6f7894ff3ee1ee2c041407dc149cd"
+  },
+  "plain_loading": {
+   "file": "pentagram_ed3932d5_loading.nex",
+   "md5": "f98b6ec5ea5f43c8066ce80e9f6ed0d3"
+  },
+  "sprites_loading": {
+   "file": "pentagram_ed3932d5_sprites_loading.nex",
+   "md5": "1597c521021029721df2d6941d0f78bf"
+  },
+  "enhanced_loading": {
+   "file": "pentagram_ed3932d5_enhanced_loading.nex",
+   "md5": "6b4e5a2c31dea03b050d432d6cefdd4f"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:pentagram",
+  "asm2profile:pentagram_enhanced"
+ ],
+ "status": {
+  "title": "Pentagram - (1986)(Ultimate Play The Game)[a] (edition)",
+  "engine_col": "built with the engine of Pentagram (pentagram.md)",
+  "build": "Built with the engine of Pentagram from another dump ((1986)(Ultimate Play The Game)[a]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pentagram_actor.asm": "9465d21d62cad7bc",
+   "asm/pentagram_aux.asm": "d9079bf030db9d92",
+   "asm/pentagram_cache.asm": "9e4a6481afab9e5c",
+   "asm/pentagram_capture.asm": "d5abc418d9297c20",
+   "asm/pentagram_colour.asm": "1d64f7bb128ef56c",
+   "asm/pentagram_enhanced.asm": "8fb610f242cbc7e1",
+   "asm/pentagram_grid.asm": "e096eaf437e73e25",
+   "asm/pentagram_hooks.asm": "ffdb9a049556e5bb",
+   "asm/pentagram_palette.inc": "7b66a370337adb75",
+   "docs/profiles/pentagram.json": "eda0c80ff798eb14",
+   "docs/profiles/pentagram_art.json": "9f2e2c3ebe43a61d",
+   "docs/profiles/pentagram_colours.json": "3e39647eade5ebdd",
+   "docs/profiles/pentagram_enhanced.json": "7201c8680ffcd2a1",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "0008ccec34167657",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/pentagram.py": "42223024926dac2b",
+   "nexclash/pentagram_colour.py": "c6b3193be022c7ee",
+   "nexclash/pentagram_enhanced_verify.py": "4388677a48de7191",
+   "nexclash/pentagram_verify.py": "c3d328e96ea7db84",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1e6644a419c137ca",
+   "proof": "d4d07fbd75285b5c",
+   "rom": "sinclair",
+   "dispatch": "9d5ee1a18dbe4d46"
+  },
+  "date": "2026-12-11",
+  "accepted": "pentagram"
+ }
+}

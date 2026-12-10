@@ -1,0 +1,216 @@
+{
+ "name": "green_beret_ed131169",
+ "order": 403,
+ "game": "Green Beret",
+ "doc": "green_beret.md",
+ "engine": "green_beret",
+ "edition": "green_beret",
+ "reference": "green_beret",
+ "inputs": {
+  "snapshot": {
+   "name": "green_beret_ed131169.z80",
+   "md5": "131169d79a26dcd1163ca1421b2df398",
+   "path": "green_beret/Green Beret (1986)(Imagine)[a2].z80",
+   "note": "another dump of Green Beret: Green Beret (1986)(Imagine)[a2]"
+  },
+  "recordings": [
+   {
+    "name": "green_beret-loading.scr",
+    "md5": "3338d3e48b286e44d151d0bbee1b9391",
+    "path": "green_beret/green_beret-loading.scr",
+    "role": "The tape's loading screen (Green Beret (1986)(Imagine Software).tzx, as its loader leaves it): the start screen and the _loading build; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base_painted.png",
+    "md5": "95450e8894f71bf9b2bf762c08418f6c",
+    "path": "green_beret/green_beret_stage1_missile_base_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage2_harbour_painted.png",
+    "md5": "e9a8585aefb06c88c7f78dab19d3416e",
+    "path": "green_beret/green_beret_stage2_harbour_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage3_bridge_painted.png",
+    "md5": "08137c3ecd058d06f1a5fa3014d17ca9",
+    "path": "green_beret/green_beret_stage3_bridge_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage4_prison_camp_painted.png",
+    "md5": "914be6044420cb626270916918b9ff86",
+    "path": "green_beret/green_beret_stage4_prison_camp_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_1_missile_base_painted.png",
+    "md5": "6dac95a111d38efc135f0f4ee3e094c0",
+    "path": "green_beret/green_beret_stage_intro_1_missile_base_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_2_harbour_painted.png",
+    "md5": "1b3018e4b79586883f5e1d4b3327658b",
+    "path": "green_beret/green_beret_stage_intro_2_harbour_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_3_bridge_painted.png",
+    "md5": "ac4359758067cbb871b30f4c0035d2dc",
+    "path": "green_beret/green_beret_stage_intro_3_bridge_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_4_prison_camp_painted.png",
+    "md5": "2160a1f66fe241c1b6a393ab2247a683",
+    "path": "green_beret/green_beret_stage_intro_4_prison_camp_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base.png",
+    "md5": "873677580c35f59ec47e10b230caf19a",
+    "path": "green_beret/green_beret_stage1_missile_base.png",
+    "role": "Stage 1 as the game draws it, with its layout (Gamefield painting/Green Beret): the rocket noses' shape and the stage-end ground under the parked truck; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base_layout.json",
+    "md5": "3f7d84923d5618969da0e07042d70e99",
+    "path": "green_beret/green_beret_stage1_missile_base_layout.json",
+    "role": "Stage 1 as the game draws it, with its layout (Gamefield painting/Green Beret): the rocket noses' shape and the stage-end ground under the parked truck; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "green_beret",
+  "green_beret_intro",
+  "green_beret_art",
+  "green_beret_painted"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/green_beret.json",
+  "asm/green_beret_hooks.asm",
+  "docs/profiles/green_beret_arcade_colours.json",
+  "asm/green_beret_painted.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "green_beret_ed131169.nex",
+   "md5": "b0a44e4d04b45b6bd1ef02806d159a40"
+  },
+  "sprites": {
+   "file": "green_beret_ed131169_sprites.nex",
+   "md5": "10421a9188b695b78b6782041279f5fd"
+  },
+  "sprites_loading": {
+   "file": "green_beret_ed131169_sprites_loading.nex",
+   "md5": "2899d17af74fd7b08430c4e6459a179b"
+  },
+  "enhanced": {
+   "file": "green_beret_ed131169_enhanced.nex",
+   "md5": "a8ba6b9846903f8180d2477c6b6b3022"
+  },
+  "enhanced_loading": {
+   "file": "green_beret_ed131169_enhanced_loading.nex",
+   "md5": "b256967ba6ca8704e152d372b2b74ecf"
+  },
+  "painted_loading": {
+   "file": "green_beret_ed131169_painted_loading.nex",
+   "md5": "6c65d2fad1cb9f4fdac964bba33cdf7c"
+  },
+  "enhanced_painted_loading": {
+   "file": "green_beret_ed131169_enhanced_painted_loading.nex",
+   "md5": "0d7886de3d85f0f94184722fad536f2c"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:green_beret"
+ ],
+ "status": {
+  "title": "Green Beret - (1986)(Imagine)[a2] (edition)",
+  "engine_col": "built with the engine of Green Beret (green_beret.md)",
+  "build": "Built with the engine of Green Beret from another dump ((1986)(Imagine)[a2]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/green_beret_hooks.asm": "bcfe7194ccd5b9e5",
+   "asm/green_beret_painted.asm": "949ea777a14165d1",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "docs/profiles/green_beret.json": "b60c368bded6f07c",
+   "docs/profiles/green_beret_arcade_colours.json": "84d2cbea18bbfa9c",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "1dc6cb3506c06319",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "0008ccec34167657",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/green_beret.py": "8d4751aed56a2f9b",
+   "nexclash/green_beret_art.py": "6a7774b9599110e3",
+   "nexclash/green_beret_intro.py": "4a5d02b1aa610b85",
+   "nexclash/green_beret_painted.py": "db9fb6e4fe8ad3a3",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "6955d2486dbd6e24",
+   "proof": "0d3abc9232f37fcb",
+   "rom": "sinclair",
+   "dispatch": "9d5ee1a18dbe4d46"
+  },
+  "date": "2026-12-11",
+  "accepted": "green_beret"
+ }
+}
