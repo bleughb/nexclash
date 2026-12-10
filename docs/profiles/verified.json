@@ -909,7 +909,7 @@
    "game": "Cybernoid II: The Revenge (Hewson, 1988, 128K)",
    "doc": "cybernoid_ii_the_revenge.md",
    "nex": {
-    "plain": "9d536db04b373fa967810f4dc2766b73",
+    "plain": "0568fc862faf8d3e2de309a808833e68",
     "sprites": "e65b634a945ea1abb71defc7175dca99"
    },
    "proof": "differential",
@@ -922,7 +922,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "9d536db04b373fa967810f4dc2766b73",
+      "plain": "0568fc862faf8d3e2de309a808833e68",
       "sprites": "e65b634a945ea1abb71defc7175dca99"
      },
      "grade": "human-played"
