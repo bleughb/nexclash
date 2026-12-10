@@ -4,6 +4,9 @@
    AI assistant session with the prompt there).
    Only a tape (.tap / .tzx)? `python -m nexclash.tape2snap TAPE -o MyGame.z80` first: it writes a labelled snapshot and
    its sidecar (first-round input only: exit 0 means RUNNING with no tape left, 3 a WARNING; read the sidecar).
+   `python -m nexclash.tapeclass TAPE [--machine 48|128]` reads the tape's blocks only (no emulation) and prints JSON plus one line:
+   class single-load, level-overlay, independent-parts or unknown, with the reasons (data against RAM, CODE loads reusing one address
+   range, BASIC programs). A lead for whether one snapshot can stand for the whole tape; never proof.
 2. When the sprite build works (`patch` / `auto` wrote `MyGame.nxc`; `--nex` for the .nex files to
    test): `python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt`
    (the report `new`/`auto` wrote; same path as README.md).
