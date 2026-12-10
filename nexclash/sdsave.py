@@ -577,7 +577,9 @@ class Machine:
             if mode == 0x01 and name in self.files:
                 h = 3 + len(self.open)
                 self.open[h], a = [name, 0, 'r'], h
-            elif mode in (0x0A, 0x0E) and not self.fail_write:
+            elif mode == 0x06 and name in self.files:                # a new file only: one is there
+                a, err = 0x12, True
+            elif mode in (0x0A, 0x0E, 0x06) and not self.fail_write:
                 if mode == 0x0E:
                     self.files[name] = b''
                 self.files.setdefault(name, b'')
@@ -926,6 +928,55 @@ def print_check(nex):
     return probs
 
 
+def screen_bmp(peek):
+    """The Spectrum screen (peek: address -> byte) as the module's COPY BMP: 4 bits a pixel, 256 x 192 from the
+    bottom line up, ink / paper / BRIGHT from the attributes, FLASH not swapped, 16 colours at 0xD7 / 0xFF."""
+    import struct
+    pal = b''.join(bytes([lv if i & 1 else 0, lv if i & 4 else 0, lv if i & 2 else 0, 0])
+                   for i in range(16) for lv in [0xFF if i & 8 else 0xD7])
+    out = bytearray(b'BM' + struct.pack('<IIIIiiHHIIiiII', 118 + 24576, 0, 118, 40, 256, 192, 1, 4, 0, 24576, 2835,
+                                        2835, 16, 0) + pal)
+    for y in range(191, -1, -1):
+        for x in range(32):
+            p = peek(0x4000 | (y & 7) << 8 | (y & 0x38) << 2 | (y & 0xC0) << 5 | x)
+            at = peek(0x5800 + (y >> 3) * 32 + x)
+            br = 8 if at & 0x40 else 0
+            ink, paper = (at & 7) | br, (at >> 3 & 7) | br
+            for k in range(4):
+                out.append((ink if p >> (7 - 2 * k) & 1 else paper) << 4 | (ink if p >> (6 - 2 * k) & 1 else paper))
+    return bytes(out)
+
+
+BRIGHT = bytes.fromhex('e6401f1f1f')                  # the module's BMP: BRIGHT (attribute bit 6) -> colours 8-15
+
+
+def bmp_check(nex, patch=None):
+    """COPY's colour BMP on the model -> [problems]: one new numbered file each COPY (SDTEST: SDTES001.BMP ...), equal
+    to screen_bmp; a number already on the card left alone and skipped; the PBM roll as before. patch = (old, new)."""
+    probs = []
+    m = Machine(nex, files={'SDTES002.BMP': b'keep'})
+    if patch:
+        pg = m.page(MP)
+        at = bytes(pg).find(patch[0])
+        pg[at:at + len(patch[0])] = patch[1]
+    for k in range(0x1B00):
+        m.poke(0x4000 + k, (k * 13 + (k >> 8)) & 255 if k < 0x1800 else (k * 37 + 5) & 255)
+    want = []
+    for n in range(2):
+        how, R, bad = m.call(0x0EAC, {})
+        if how != 'ret' or bad:
+            probs.append(('BMP: COPY', how, bad[:2]))
+        want.append(screen_bmp(m.peek))
+        for k in range(0x300):                                   # the second COPY sees other colours
+            m.poke(0x5800 + k, (k * 11 + 0x47) & 255)
+    got = {n: v for n, v in m.files.items() if n.endswith('.BMP')}
+    if got != {'SDTES001.BMP': want[0], 'SDTES002.BMP': b'keep', 'SDTES003.BMP': want[1]}:
+        probs.append(('BMP: the files', {n: (len(v), v == want[0], v == want[1]) for n, v in got.items()}))
+    if len(m.files.get('SDTEST.PBM', b'')) != 13 + 2 * 176 * 32:
+        probs.append(('BMP: the PBM roll', len(m.files.get('SDTEST.PBM', b''))))
+    return probs
+
+
 def net_check(nex, patch=None):
     """Printing to a network printer (PRINTER.CFG) through the fake ESP -> [problems]: each line to the printer as to
     NAME.TXT, the folder's file before the root's, a port given, the printer hanging up, no chip, no connection, no
@@ -1199,6 +1250,7 @@ def selfcheck(neg=True, quiet=False):
            'LOAD "": no program\'s file, the other one first', how, got[:11])
         probs.extend(('print',) + p for p in print_check(nex))
         probs.extend(net_check(nex))
+        probs.extend(bmp_check(nex))
         check128(tmp, probs)
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))
@@ -1277,6 +1329,10 @@ def selfcheck(neg=True, quiet=False):
                 probs.append(('negative control site', 'network lengths with leading zeros'))
             elif not net_check(nex, patch=(NDEC, bytes.fromhex('1e010664'))):
                 probs.append(('negative control passed', 'network lengths with leading zeros'))
+            if bytes.fromhex(profile()['module']).count(BRIGHT) != 1:
+                probs.append(('negative control site', 'BMP without BRIGHT'))
+            elif not bmp_check(nex, patch=(BRIGHT, bytes.fromhex('e6001f1f1f'))):
+                probs.append(('negative control passed', 'BMP without BRIGHT'))
             g = globals()                           # 128K: the bank, the screen, the lock each lost in turn
             real_profile, real_page = profile, module_page
             try:
@@ -1381,9 +1437,14 @@ def hwtest(outdir, quiet=False):
         if run == 1:
             first = m.files.get('SDTEST.TAP', b'')
             txt, pbm = m.files.get('SDTEST.TXT', b''), m.files.get('SDTEST.PBM', b'')
+            bmp = m.files.get('SDTES001.BMP', b'')
+            if len(bmp) != 24694 or bmp[:2] != b'BM':
+                probs.append(('SDTES001.BMP', bmp[:2], len(bmp)))
         elif m.files.get('SDTEST.TXT') != txt * 2 or m.files.get('SDTEST.PBM', b'')[13:] != pbm[13:] * 2 or \
                 m.files.get('SDTEST.PBM', b'')[:13] != b'P4\n256 00352\n':
             probs.append(('run 2: the text and the picture were not added to', len(m.files.get('SDTEST.TXT', b''))))
+        elif m.files.get('SDTES002.BMP') != bmp or m.files.get('SDTES001.BMP') != bmp:
+            probs.append(('run 2: no second BMP beside the first',))
     want_txt = ('10 PRINT "Hi\u00a3\u00a9";\r\nSD PRINT TEST   A \u2580\u2588\u258c\u2590\r\n'
                 'x=RND OR PEEK 1 THEN IF \r\n').encode()
     if txt != want_txt:
@@ -1392,6 +1453,7 @@ def hwtest(outdir, quiet=False):
         probs.append(('SDTEST.PBM', pbm[:13], len(pbm)))
     open(os.path.join(outdir, 'SDTEST_expected.txt'), 'wb').write(txt)
     open(os.path.join(outdir, 'SDTEST_expected.pbm'), 'wb').write(pbm)
+    open(os.path.join(outdir, 'SDTEST_expected.bmp'), 'wb').write(bmp)
     hdr = lambda n, ln, st: bytes([3]) + n.encode().ljust(10) + bytes([ln & 255, ln >> 8, st & 255, st >> 8, 0, 0x80])
     pat = lambda a0, n, d: bytes(((a & 255) ^ (a >> 8) ^ d) for a in range(a0, a0 + n))
     want = (tap_block(0, hdr('SDTEST1', 0x2000, 0xD000)) + tap_block(0xFF, pat(0xD000, 0x2000, 0x5A)) +
@@ -1413,7 +1475,7 @@ def hwtest(outdir, quiet=False):
     probs += [('128K',) + tuple(b) for b in bad]
     if how != 'ret' or [m.peek(res + k) for k in range(11)] != [1] * 11:
         probs.append(('128K', how, 'steps', [m.peek(res + k) for k in range(11)]))
-    if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt:
+    if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt or m.files.get('SDTES001.BMP') != bmp:
         probs.append(('128K: the files differ from the 48K run\'s',))
     if not quiet:
         print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))

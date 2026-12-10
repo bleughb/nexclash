@@ -101,6 +101,7 @@ V_NWL   EQU 0xF295              ; 2 bytes: the texts waited for
 V_NTAIL EQU 0xF297              ; 18: the last bytes from the ESP
 V_PORT  EQU 0xF2A9              ; 6: the printer's port, as text
 V_HOST  EQU 0xF2AF              ; 48: its name or address (to 0xF2DF)
+V_BT    EQU 0xF2E0              ; 4: COPY's BMP, the byte for each two pixels of one attribute
 PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
 PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
 NPICK   EQU 38
@@ -299,6 +300,7 @@ sd_cp:  ld (V_SP),sp
         ld (V_HL),hl
         call ctx_in
         call pbm_copy
+        call bmp_copy
         call ctx_out
         ld hl,(V_HL)
         ld sp,(V_SP)
@@ -609,22 +611,7 @@ pbm_copy:                       ; the screen's top 176 lines onto the end of NAM
         xor a                   ; the 176 lines, 4 to a write
         ld (V_Y),a
 .line:  ld a,(V_Y)
-        ld c,a                  ; the line's address: 010 y7 y6 y2 y1 y0 / y5 y4 y3 x4 ... x0
-        and 7
-        or 0x40
-        ld h,a
-        ld a,c
-        rra
-        rra
-        rra
-        and 0x18
-        or h
-        ld h,a
-        ld a,c
-        rla
-        rla
-        and 0xE0
-        ld l,a
+        call scr_at
         ld a,c
         and 3                   ; its place in BOUNCE: 32 x (y and 3)
         rrca
@@ -655,6 +642,189 @@ pbm_copy:                       ; the screen's top 176 lines onto the end of NAM
         call f_seek
         call nc,pbm_head
 .shut:  jp f_close
+
+scr_at:                         ; A = a screen line -> HL = its address (010 y7 y6 y2 y1 y0 / y5 y4 y3 x4 ... x0), C = A
+        ld c,a
+        and 7
+        or 0x40
+        ld h,a
+        ld a,c
+        rra
+        rra
+        rra
+        and 0x18
+        or h
+        ld h,a
+        ld a,c
+        rla
+        rla
+        and 0xE0
+        ld l,a
+        ret
+
+; COPY also writes the whole screen in colour to a new NAMEnnn.BMP (the program's name cut to 5, nnn from 001; a
+; file already there is left alone and the next number taken): 4 bits a pixel, 256 x 192, ink / paper / BRIGHT from
+; the attributes (FLASH as not swapped), the Spectrum's 16 colours at 0xD7 and 0xFF. 24,694 bytes.
+bmp_copy:
+.try:   call fn_reset
+        ld hl,bmp_n + 2         ; the next number
+.inc:   inc (hl)
+        ld a,(hl)
+        cp '9' + 1
+        jr c,.name
+        ld (hl),'0'
+        dec hl
+        jr .inc
+.name:  ld a,(bmp_n - 1)        ; past 999: none
+        or a
+        ret nz
+        ld hl,FNAME
+        ld b,5
+.f:     ld a,(hl)
+        cp '.'
+        jr z,.d
+        or a
+        jr z,.d
+        inc hl
+        djnz .f
+.d:     ex de,hl
+        ld hl,bmp_n
+        ld bc,8
+        ldir
+        ld b,0x06               ; write, a new file only
+        call f_open
+        jr c,.try
+        ld hl,bmp_head
+        ld de,BOUNCE
+        ld bc,54
+        ldir
+        xor a                   ; the palette: B, G, R, 0 for each of the 16
+.pal:   ld c,a
+        ld b,0xD7
+        bit 3,c
+        jr z,.lv
+        ld b,0xFF
+.lv:    rra                     ; blue: bit 0
+        sbc a,a
+        and b
+        ld (de),a
+        inc de
+        ld a,c                  ; green: bit 2
+        rra
+        rra
+        rra
+        sbc a,a
+        and b
+        ld (de),a
+        inc de
+        ld a,c                  ; red: bit 1
+        rra
+        rra
+        sbc a,a
+        and b
+        ld (de),a
+        inc de
+        xor a
+        ld (de),a
+        inc de
+        ld a,c
+        inc a
+        cp 16
+        jr c,.pal
+        ld bc,118
+        call f_wr
+        jr c,.shut
+        ld a,191                ; the lines from the bottom, 128 bytes each
+.row:   ld (V_Y),a
+        call scr_at
+        ld a,c
+        and 0xF8
+        ld e,a
+        ld d,0x16
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl                ; DE = the line's attributes: 0x5800 + 32 x (y / 8)
+        ld ix,BOUNCE
+        ld b,32
+.byte:  push bc
+        ld a,(de)
+        inc de
+        push de
+        push hl
+        ld c,a
+        and 0x40                ; BRIGHT: colours 8 ... 15
+        rra
+        rra
+        rra
+        ld b,a
+        ld a,c
+        and 7
+        or b
+        ld d,a                  ; D = ink
+        ld a,c
+        rra
+        rra
+        rra
+        and 7
+        or b
+        ld e,a                  ; E = paper
+        ld hl,V_BT              ; two pixels to a byte: paper paper, paper ink, ink paper, ink ink
+        ld a,e
+        call .two
+        ld a,e
+        call .two
+        ld a,d
+        call .two
+        ld a,d
+        call .two
+        pop hl
+        ld c,(hl)
+        inc hl
+        ld b,4
+.pr:    ld a,c
+        rlca
+        rlca
+        ld c,a
+        and 3
+        add a,low V_BT
+        push hl
+        ld l,a
+        ld h,high V_BT
+        ld a,(hl)
+        pop hl
+        ld (ix+0),a
+        inc ix
+        djnz .pr
+        pop de
+        pop bc
+        djnz .byte
+        ld bc,BUFLEN
+        call f_wr
+        jr c,.shut
+        ld a,(V_Y)
+        sub 1
+        jr nc,.row
+.shut:  jp f_close
+.two:   rlca                    ; (HL) = A high, then E or D low (in the order paper, ink, paper, ink)
+        rlca
+        rlca
+        rlca
+        bit 0,l
+        jr nz,.ink
+        or e
+        jr .put
+.ink:   or d
+.put:   ld (hl),a
+        inc hl
+        ret
+bmp_head:
+        db "BM"
+        dd 118 + 24576, 0, 118, 40, 256, 192
+        dw 1, 4
+        dd 0, 24576, 2835, 2835, 16, 0
+        db 0                    ; past 999
+bmp_n:  db "000.BMP", 0
 
 pbm_head:                       ; at the file's start: "P4", LF, "256 ", V_LINES as 5 digits, LF
         ld hl,pbm_txt
@@ -1745,11 +1915,11 @@ n_cfg:                          ; PRINTER.CFG -> V_HOST, V_PORT, V_NET = 2 (1: n
         ld a,1
         ld (V_NET),a
         ld hl,s_pcfg + 1        ; PRINTER.CFG in the program's folder
-        call .open
+        call n_open
         jr nc,.got
         ld hl,s_pcfg            ; /PRINTER.CFG
-        call .open
-        jr c,.name
+        call n_open
+        jr c,fn_reset
 .got:   ld hl,BOUNCE
         ld (hl),0
         ld de,BOUNCE + 1
@@ -1758,18 +1928,20 @@ n_cfg:                          ; PRINTER.CFG -> V_HOST, V_PORT, V_NET = 2 (1: n
         ld bc,BUFLEN - 1        ; the last byte stays 0
         call f_rd
         call f_close
-        call .parse
-.name:  ld hl,cfg_name          ; FNAME the program's again
+        call n_parse
+fn_reset:                       ; FNAME the program's again
+        ld hl,cfg_name
         ld de,FNAME
         ld bc,13
         ldir
         ret
-.open:  ld de,FNAME
+n_open: ld de,FNAME
         ld bc,13
         ldir
         ld b,0x01
         jp f_open
-.parse: ld hl,BOUNCE
+n_parse:
+        ld hl,BOUNCE
 .sp:    ld a,(hl)
         cp ' '
         jr nz,.h

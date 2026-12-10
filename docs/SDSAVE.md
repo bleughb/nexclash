@@ -123,6 +123,19 @@ yet.
   line. A driver called directly, not through RST 16, is not caught.
 - **COPY** (0x0EAC) adds the top 176 screen lines to `<program>.PBM`, a black-and-white "P4" image 256 wide
   that grows like the printer's paper: each COPY adds its lines and the height in the header is rewritten.
+- **COPY in colour (a screen dump).** Each COPY also writes the whole screen to a new BMP file. The name is the
+  program's name cut to 5 letters plus a number from 001 (`SDTEST` gives `SDTES001.BMP`, `SDTES002.BMP`, ...).
+  - The file is opened "new file only", so a BMP already on the card is never overwritten; its number is skipped.
+    After 999, no more are written in that run.
+  - The image is 256 x 192 at 4 bits a pixel, 24,694 bytes, lossless, and opens in any viewer; convert it to PNG
+    on the PC if you want.
+  - Ink, paper and BRIGHT come from the attributes. FLASH is shown not swapped.
+  - The palette is the Spectrum's 16 colours: 0xD7 for normal, 0xFF for BRIGHT, and black for both blacks.
+  - Like the PBM, it reads the screen at 0x4000: a 128K program showing its shadow screen (bank 7) is not dumped
+    from there yet.
+  - Checked on the model (`bmp_check`): the files are compared with `screen_bmp`, which builds the image
+    independently in Python, and a number already on the card is skipped. A negative control drops BRIGHT.
+  - `hwtest` writes `SDTEST_expected.bmp`; the first run on hardware should leave `SDTES001.BMP` equal to it.
 - A card that refuses the write drops the text or picture; the program carries on.
 - **A network printer (Wi-Fi).** If the card has a `PRINTER.CFG` (in the program's folder first, then at the card's
   root), each text line that goes to `<program>.TXT` also goes to that printer as raw TCP. The usual printer port is
@@ -210,9 +223,10 @@ python -m nexclash.sdsave hwtest DIR
 ```
 
 This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
-`SDTEST_expected.tap`, `SDTEST_expected.txt` and `SDTEST_expected.pbm` into DIR. `SDTEST128.nex` is the same test
-as a 128K program with bank 3 paged at 0xC000; it must give the same files, so delete `SDTEST.TAP`, `SDTEST.TXT`
-and `SDTEST.PBM` between the two runs. Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
+`SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm` and `SDTEST_expected.bmp` into DIR.
+`SDTEST128.nex` is the same test as a 128K program with bank 3 paged at 0xC000; it must give the same files, so
+delete `SDTEST.TAP`, `SDTEST.TXT`, `SDTEST.PBM` and `SDTES001.BMP` between the two runs (a second run writes
+`SDTES002.BMP`, equal to the first). Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
 compared with the expected ones on the PC. The program is made up in
 `asm/sdsave_hwtest.asm`, so it holds no game data. Before writing the files, the command runs the whole test on
 the Next model:
