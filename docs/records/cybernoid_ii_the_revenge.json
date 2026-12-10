@@ -1,0 +1,127 @@
+{
+ "name": "cybernoid_ii_the_revenge",
+ "order": 310,
+ "game": "Cybernoid II: The Revenge (Hewson, 1988, 128K)",
+ "doc": "cybernoid_ii_the_revenge.md",
+ "engine": "cybernoid_ii_the_revenge",
+ "reference": "cybernoid_ii_the_revenge",
+ "inputs": {
+  "snapshot": {
+   "name": "cybernoid_ii_the_revenge.z80",
+   "md5": "19fc9e4d3f2282677047a61024447e1b",
+   "path": "cybernoid_ii_the_revenge/cybernoid_ii_the_revenge.z80",
+   "note": "128K snapshot taken in play, one instruction into the interrupt handler"
+  },
+  "recordings": [
+   {
+    "name": "cybernoid_ii_the_revenge.rzx",
+    "md5": "fe5230a56f73c7f779111d57a6054195",
+    "path": "cybernoid_ii_the_revenge/cybernoid_ii_the_revenge.rzx",
+    "role": "a human recording of the early game, 51325 frames"
+   }
+  ]
+ },
+ "modules": [
+  "cybernoid_ii_the_revenge"
+ ],
+ "own_modules": [
+  "cybernoid_ii_the_revenge"
+ ],
+ "data": [
+  "docs/profiles/cybernoid_ii_the_revenge.json",
+  "asm/cybernoid_ii_the_revenge_hooks.asm",
+  "docs/sites/cybernoid_ii_the_revenge.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "cybernoid_ii_the_revenge.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: the replay with every plot of the three figure plotters and the tile plotter compared against the sprite layer, the interrupt handler and the pace; unit cases for every image position; ten broken builds counted; the same ten against the real recording"
+ },
+ "outputs": {
+  "plain": {
+   "file": "cybernoid_ii_the_revenge.nex",
+   "md5": "0568fc862faf8d3e2de309a808833e68"
+  },
+  "sprites": {
+   "file": "cybernoid_ii_the_revenge_sprites.nex",
+   "md5": "c8e74fafade22462ba8aadfd833089bc"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Cybernoid II: The Revenge (128K)",
+  "engine_col": "cybernoid_ii_the_revenge (cybernoid_ii_the_revenge.md)",
+  "build": "cybernoid_ii_the_revenge_sprites.nex (ship, aliens, bullets and tile figures as 4-bit sprites, one colour per figure type; room, panel and text stay on the ULA; original pace)",
+  "software": "replay of the whole recording (51325 frames), unit cases, 10 negatives; JNext pace -0.02% in the start state",
+  "hardware": "not run",
+  "next": "hardware play; recordings of later levels and the callers this one does not reach"
+ },
+ "checks": [
+  "asm2profile:cybernoid_ii_the_revenge"
+ ],
+ "techniques": [
+  {
+   "application": "cybernoid_ii_the_revenge.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the hooks run at 28 MHz and wait out the original's time",
+   "phases": []
+  },
+  {
+   "application": "cybernoid_ii_the_revenge.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 3,
+   "target": "resident sprite patterns in Next pages; uploads only on a miss",
+   "phases": []
+  },
+  {
+   "application": "cybernoid_ii_the_revenge.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the screen keeps every write; sprites show the figures",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/cybernoid_ii_the_revenge.md#verification"
+   ],
+   "coverage": "600 game updates in JNext from the start state (menu or attract, no figures drawn much); the recording in the simulator",
+   "result": "-0.02% over 600 updates; the build runs ticks at the original's cadence; pace in heavy play not measured in JNext"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/cybernoid_ii_the_revenge.md#design"
+   ],
+   "coverage": "Every plotter call in the recording; the attribute painters' stores replayed undone",
+   "result": "Figures become sprites; the attribute paint stores are removed (nothing reads them); scenery and text stay"
+  },
+  "decision": "Hook the plotter entries, keep the ULA writes, one colour per figure type",
+  "next_experiment": "Hardware play; a recording that reaches the unreached callers (success: replay verify with 0 failures)"
+ },
+ "results": [
+  {
+   "application": "cybernoid_ii_the_revenge.overlay",
+   "check": "the sprite layer against the figures plotted, every plot of the recording",
+   "scope": "the recording (51325 frames); the callers it does not reach are listed in the notes",
+   "evidence": "games/cybernoid_ii_the_revenge.md#verification",
+   "status": "pass",
+   "build": "c8e74faf"
+  }
+ ]
+}

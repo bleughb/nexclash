@@ -54,10 +54,10 @@
   },
   {
    "name": "irq.handler",
-   "addr": "0x6E50",
-   "bytes": "f5c5d5e5dde5fde5d908",
-   "mask": "ffffffffffffffffffff",
-   "note": "interrupt handler: pushes AF BC DE HL IX IY. Patched: JP to the hook (three pushes replayed)"
+   "addr": "0x6E51",
+   "bytes": "c5d5e5",
+   "mask": "ffffff",
+   "note": "interrupt handler after its PUSH AF: pushes BC DE HL. Patched: JP to the hook (the three pushes replayed; the game snapshot starts here)"
   },
   {
    "name": "local.irq_exit",

@@ -263,8 +263,7 @@ leave:  push af
         ret
 
 ; ---- the interrupt handler runs at the clock of the game it interrupted, with its own register selection ----
-irq_in: push af
-        push bc
+irq_in: push bc
         push de
         push hl
         ld bc,HW_PORT_NEXT_REG_SELECT
@@ -293,14 +292,7 @@ irq_in: push af
         jr z,.go
         ld a,(V_SPEED)
 .go:    nextreg 7,a
-        pop hl
-        pop de
-        pop bc
-        pop af
-        push af
-        push bc
-        push de
-        jp SITE_IRQ_HANDLER+3
+        jp SITE_IRQ_HANDLER+3   ; the handler's own PUSH AF stands; the three pushes the site replaced are done above
 irq_out: push af
         push bc
         push hl
