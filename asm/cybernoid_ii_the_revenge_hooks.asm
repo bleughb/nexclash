@@ -306,10 +306,12 @@ irq_out: push af
         push hl
         ld a,(IRQ_SPEED)
         nextreg 7,a
-        ld a,(IRQ_MAP)
-        nextreg 0x56,a
-        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,(IRQ_SEL)
+        ld l,a
+        ld a,(IRQ_MAP)
+        nextreg 0x56,a          ; the state page goes out here: everything it holds is read above
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,l
         out (c),a
         pop hl
         pop bc

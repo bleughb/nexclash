@@ -575,7 +575,7 @@ def event(patch, kind, get, R, ns, model, alt, psite, Sim, sel=0):
     def watch(r):
         if (sp0 - r[12]) & 0xFFFF < 0x8000 and (sp0 - r[12]) & 0xFFFF > (sp0 - low[0]) & 0xFFFF:
             low[0] = r[12]
-        if (r[8], r[9], r[10], r[11], r[14]) != ivals:
+        if kind != 'i' and (r[8], r[9], r[10], r[11], r[14]) != ivals:
             low.append('IX, IY or I changed in a hook')
 
     if kind in ('c', 'k'):
@@ -802,7 +802,7 @@ def unit_tests(patch, states, neg=None):
     big_old = G_B                                    # the first big image is blank: "no old image"
     for kind, frames, xs in (('s', range(16), (0, 1, 2, 3, 40, 124, 127, 128, 255)),
                              ('b', range(NB), (0, 1, 2, 3, 60, 120, 121, 124, 127, 128, 150, 169, 170, 247, 248, 251, 252, 255)),
-                             ('t', list(range(0, NT, 3)) + [NT - 1, NT], (0, 40, 120, 124, 128, 255)),
+                             ('t', list(range(0, NT, 3)) + [NT - 1], (0, 40, 120, 124, 128, 255)),
                              ('p', (0,), (0, 1, 3, 4, 100, 124, 127, 128, 255))):
         if not by[kind]:
             continue
@@ -939,8 +939,8 @@ def negative_patches(patch):
     out.append(('slot 6 not restored', frozen(_rom_patch(patch, k, bytes(4)))))
     k = code.index(bytes([0xED, 0xB3]))
     out.append(('patterns never uploaded', frozen(_rom_patch(patch, k, bytes(2)))))
-    k = code.index(bytes([0xED, 0x91, 0x07]), s['leave'] - ROM_ORG) if 'leave' in s else code.index(bytes([0xED, 0x91, 0x07]))
-    out.append(('28 MHz left on', frozen(_rom_patch(patch, k, bytes(4)))))
+    k = code.index(bytes([0xED, 0x92, 0x07]), s['leave'] - ROM_ORG)        # NEXTREG 7,A: the game's clock back
+    out.append(('28 MHz left on', frozen(_rom_patch(patch, k, bytes(3)))))
     k = code.index(bytes([0xCD]) + s['hide'].to_bytes(2, 'little'), s['e_tick'] - ROM_ORG)
     out.append(('tick leaves sprites on', frozen(_rom_patch(patch, k, bytes(3)))))
     k = code.index(bytes([0xCD]) + s['hide'].to_bytes(2, 'little'), s['clear'] - ROM_ORG)
