@@ -28,8 +28,7 @@ the build passed. Then put the snapshot at the record's `inputs.snapshot.path` i
 byte of every site. It never overrides a detector, never takes an opt-in row (one with a condition), and accepts nothing
 when two tables match (sibling games) or the table is too weak (`sitetable.MIN_TABLE_BYTES`). It reads the table of the
 engine's own sites, so there is no game-specific code. A 48K snapshot of a 128K game is not accepted (machine type must match).
-An edition's stamp covers every row of the engine table (footprint runs after all of them) and the real sites table
-(a dependency like any record's). Derived tables (`docs/sites/derived`, no dependency by rule: tools/gen_sites.py) are read
-too, but a regenerated one does not make a game due; a change in what a derived table accepts shows at the next rebuild
-of an edition it took. A snapshot no detector accepts (generic path) can in principle be taken by a table: the engine's own build checks
+The stamp of an edition, and of any game no row accepts, covers every row of the engine table, `footprint.py` and
+every sites table, real and derived (the dispatch digest, `records.py`): a new or changed table makes those games due
+for a rebuild check, and no others. A snapshot no detector accepts (generic path) can in principle be taken by a table: the engine's own build checks
 then refuse it, as they did for a second Hysteria mix.

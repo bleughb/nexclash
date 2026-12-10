@@ -555,10 +555,25 @@ def dispatch_digest(rec, accepted, mods=None):
         return _sha16(hashes(['nexclash/engines.py', 'nexclash/detectors.py']))
     code, rows = table
     at = [i for i, r in enumerate(rows) if r[0] == accepted]
-    rows = rows[:at[0] + 1] if accepted and at and not rec.get('edition') else rows     # an edition may be taken by
+    fallback = not (accepted and at) or bool(rec.get('edition'))     # no row takes it: footprint.py is asked too
+    rows = rows if fallback else rows[:at[0] + 1]        # an edition may be taken by
     # footprint (engines.find), which runs only after EVERY row said no: all rows count for it
     reach = _detectors_reach({r[1] for r in rows} | set().union(*used))
-    return _sha16([code, [r[2] for r in rows], other, reach])
+    return _sha16([code, [r[2] for r in rows], other, reach] + ([_footprint_state()] if fallback else []))
+
+
+def _footprint_state():
+    """What the fallback after the last row reads (footprint.py: its own code and every sites table), for the games no
+    row accepts and for editions: a new or changed table can hand such a snapshot to another engine."""
+    if 'fp' not in _DISPATCH:
+        d = os.path.join(ROOT, 'docs', 'sites')
+        files = sorted(glob.glob(os.path.join(d, '*.json')) + glob.glob(os.path.join(d, 'derived', '*.json')))
+        h = hashlib.sha256()
+        for f in [os.path.join(PKG, 'footprint.py')] + files:
+            with open(f, 'rb') as fh:
+                h.update(os.path.basename(f).encode() + b'\0' + fh.read().replace(b'\r\n', b'\n') + b'\0')
+        _DISPATCH['fp'] = _DISPATCH.get('fp_plant') or h.hexdigest()
+    return _DISPATCH['fp']
 
 
 def dispatch_selfcheck():
@@ -573,17 +588,17 @@ def dispatch_selfcheck():
     first, last = order[0], order[-1]
     det_of = dict((r[0], r[1]) for r in table[1])
 
-    def digests(e=None, d=None):
+    def digests(e=None, d=None, fp=None):
         keep = dict(_DISPATCH)
-        for k in ('eng', 'det'):                    # the modules' own imports (the 'use' entries) stay cached
+        for k in ('eng', 'det', 'fp'):              # the modules' own imports (the 'use' entries) stay cached
             _DISPATCH.pop(k, None)
-        _DISPATCH.update(eng_src=e or eng, det_src=d or det)
+        _DISPATCH.update(eng_src=e or eng, det_src=d or det, fp_plant=fp)
         try:
             return {r['name']: dispatch_digest(r, r['checked']['accepted'], mods[r['name']]) for r in recs}
         finally:
-            for k in ('eng', 'det', 'eng_src', 'det_src'):
+            for k in ('eng', 'det', 'fp', 'eng_src', 'det_src', 'fp_plant'):
                 _DISPATCH.pop(k, None)
-            _DISPATCH.update({k: keep[k] for k in ('eng', 'det') if k in keep})
+            _DISPATCH.update({k: keep[k] for k in ('eng', 'det', 'fp') if k in keep})
 
     def edit(src, a, b):
         if src.count(a) != 1:
@@ -613,6 +628,7 @@ def dispatch_selfcheck():
     want('the first detector', digests(None, edit(det, 'def %s(snap' % det_of[first], 'def %s(snap, _x=0' % det_of[first])), set(base))
     want('the last detector', digests(None, edit(det, 'def %s(snap' % det_of[last], 'def %s(snap, _x=0' % det_of[last])),
          generic | {n for n, a in acc.items() if a == last})
+    want('a sites table or footprint.py', digests(fp='planted'), generic)
     want('an import in detectors.py', digests(None, edit(det, 'import json\n', 'import json\nimport glob\n')), set(base))
     stamp_, now = {'nexclash/engines.py': 'a', 'dispatch': 'd'}, {'nexclash/engines.py': 'b', 'dispatch': 'd'}
     if changed(stamp_, now) or not changed(stamp_, dict(now, dispatch='e')) or not changed({'nexclash/engines.py': 'a'}, now) \
@@ -635,8 +651,10 @@ def changed(stamp, now, build=False):
     same_dispatch = 'dispatch' in stamp and stamp['dispatch'] == now.get('dispatch')
 
     def skip(k):
-        if k == 'dispatch' or (k in REBUILD_ONLY and same_dispatch):    # the registry files changed, nothing this
-            return True                                                 # game reads in them did (dispatch_digest)
+        if k == 'dispatch':                 # compared when both sides have it: it also covers what no file entry does
+            return not (k in stamp and k in now)    # (the sites tables the fallback reads, _footprint_state)
+        if k in REBUILD_ONLY and same_dispatch:     # the registry files changed, nothing this game reads in them did
+            return True                             # (dispatch_digest)
         return k in MIGRATING and (k not in stamp or (k == 'rom' and (build or now.get(k) in (None, SINCLAIR))))
     return sorted(k for k in keys if not skip(k) and stamp.get(k) != now.get(k))
 
