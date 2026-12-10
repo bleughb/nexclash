@@ -1,0 +1,100 @@
+{
+ "name": "stormbringer_ed8b8b53",
+ "order": 389,
+ "game": "Stormbringer (128K)",
+ "doc": "stormbringer.md",
+ "engine": "stormbringer",
+ "edition": "stormbringer",
+ "reference": "stormbringer",
+ "inputs": {
+  "snapshot": {
+   "name": "stormbringer_ed8b8b53.z80",
+   "md5": "8b8b533bb9dce4597c8a9932487e19f5",
+   "path": "stormbringer/Stormbringer (1987)(Mastertronic Added Dimension)(128K)[a][Magic Knight 4].z80",
+   "note": "another dump of Stormbringer (128K): Stormbringer (1987)(Mastertronic Added Dimension)(128K)[a][Magic Knight 4]"
+  },
+  "recordings": []
+ },
+ "modules": [
+  "stormbringer"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/stormbringer.json",
+  "asm/stormbringer_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "stormbringer_ed8b8b53.nex",
+   "md5": "92cd45eb09f65e88973c42313028c228"
+  },
+  "sprites": {
+   "file": "stormbringer_ed8b8b53_sprites.nex",
+   "md5": "ba6d7e766928a59c7d1cdcbac55fdad8"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:stormbringer"
+ ],
+ "status": {
+  "title": "Stormbringer (128K) - (1987)(Mastertronic Added Dimension)(128K)[a][Magic Knight 4] (edition)",
+  "engine_col": "built with the engine of Stormbringer (128K) (stormbringer.md)",
+  "build": "Built with the engine of Stormbringer (128K) from another dump ((1987)(Mastertronic Added Dimension)(128K)[a][Magic Knight 4]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/stormbringer_hooks.asm": "028790ce85f62d11",
+   "docs/profiles/stormbringer.json": "ce8f74ad82ba7f65",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/stormbringer.py": "ef9a4d8c20135bbc",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "e1e2ff4f0100edb6",
+   "proof": "ba4ba49a3471ffb6",
+   "rom": "sinclair",
+   "dispatch": "a310e8c4adf7c505"
+  },
+  "date": "2026-12-11",
+  "accepted": "stormbringer"
+ }
+}

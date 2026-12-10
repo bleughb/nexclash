@@ -1,0 +1,134 @@
+{
+ "name": "nightshade_edb5a94b",
+ "order": 373,
+ "game": "Nightshade",
+ "doc": "nightshade.md",
+ "engine": "nightshade",
+ "edition": "nightshade",
+ "reference": "nightshade",
+ "inputs": {
+  "snapshot": {
+   "name": "nightshade_edb5a94b.z80",
+   "md5": "b5a94b59f4739112c4a33095ff53d436",
+   "path": "nightshade/Nightshade (1985)(Ultimate Play The Game)[a].z80",
+   "note": "another dump of Nightshade: Nightshade (1985)(Ultimate Play The Game)[a]"
+  },
+  "recordings": [
+   {
+    "name": "nightshade.tap",
+    "md5": "f2ce6ca797c754e8cb776fc9f73c6b9b",
+    "path": "nightshade/nightshade.tap",
+    "role": "tape, not a recording: the archive's [a][a].tap, staged beside the snapshot for its loading screen (nightshade.find_screen); selftest.stage copies only the snapshot and the recordings list"
+   }
+  ]
+ },
+ "modules": [
+  "nightshade"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/nightshade.json",
+  "asm/nightshade_hooks.asm",
+  "asm/nightshade_hooks_enh.asm",
+  "docs/profiles/nightshade_enh.json",
+  "nexclash/nightshade_paint_source.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "nightshade_edb5a94b.nex",
+   "md5": "203bede2e33533a3fb36d9fae3331e61"
+  },
+  "sprites": {
+   "file": "nightshade_edb5a94b_sprites.nex",
+   "md5": "8c58f55b524e4be7b2aa561522e29614"
+  },
+  "enhanced": {
+   "file": "nightshade_edb5a94b_enhanced.nex",
+   "md5": "4401c28626da7aed4f93aaf881cc26dd"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:nightshade",
+  "asm2profile:nightshade_enh"
+ ],
+ "status": {
+  "title": "Nightshade - (1985)(Ultimate Play The Game)[a] (edition)",
+  "engine_col": "built with the engine of Nightshade (nightshade.md)",
+  "build": "Built with the engine of Nightshade from another dump ((1985)(Ultimate Play The Game)[a]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/nightshade_hooks.asm": "15b7190d82e1420b",
+   "asm/nightshade_hooks_enh.asm": "6fe802cce70caa41",
+   "docs/profiles/nightshade.json": "6eb9643136e17e60",
+   "docs/profiles/nightshade_enh.json": "3a034d88ddc0024b",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nightshade.py": "bb21a478d2efbff8",
+   "nexclash/nightshade_paint.py": "3dcc1065ee9f0495",
+   "nexclash/nightshade_paint_source.json": "b8cfd025301a71d9",
+   "nexclash/nightshade_paint_v2.py": "d8c0e927ea2aa6f0",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7ce0a6efe535e290",
+   "proof": "9092a3e9562c9b12",
+   "rom": "sinclair",
+   "dispatch": "a310e8c4adf7c505"
+  },
+  "date": "2026-12-11",
+  "accepted": "nightshade"
+ }
+}

@@ -1,0 +1,154 @@
+{
+ "name": "chase_hq_edf5e98b",
+ "order": 338,
+ "game": "Chase H.Q.",
+ "doc": "chase_hq.md",
+ "engine": "chase_hq",
+ "edition": "chase_hq",
+ "reference": "chase_hq",
+ "inputs": {
+  "snapshot": {
+   "name": "chase_hq_edf5e98b.z80",
+   "md5": "f5e98b09d700b2b438bb318df4d5e6e6",
+   "path": "chase_hq/chasehqnew.z80",
+   "note": "another dump of Chase H.Q.: chasehqnew"
+  },
+  "recordings": [
+   {
+    "name": "chase_hq_loading.scr",
+    "md5": "aed0ca7e0dc3b00f1a0a55c12f5359f6",
+    "path": "chase_hq/chase_hq_loading.scr",
+    "role": "The 6,912-byte screen block of the archive tape (MD5 051b42a3), staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "chase_hq_art.bin",
+    "md5": "83797b5c34542c17b23d610722d54283",
+    "path": "chase_hq/chase_hq_art.bin",
+    "role": "The Enhanced art pages of the published builds (banks 9, 11, 15, 29-43, 46-109): Jon Attree's painting compiled over the game's own graphics in the pilot run; game-derived, local only, staged beside the snapshot; not a recording (games/chase_hq.md \"Inputs\")."
+   }
+  ]
+ },
+ "modules": [
+  "chase_hq"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/chase_hq_hooks.asm",
+  "asm/chase_hq_speed.asm",
+  "asm/chase_hq_orig.asm",
+  "asm/chase_hq_banks.asm",
+  "docs/profiles/chase_hq.json",
+  "docs/profiles/chase_hq_speed.json",
+  "docs/profiles/chase_hq_orig.json",
+  "docs/profiles/chase_hq_banks.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record",
+   "--no-nxc"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "chase_hq.nex",
+   "md5": "e2317e83223a33c69fc862ab057bce02"
+  },
+  "speed": {
+   "file": "chase_hq_speed.nex",
+   "md5": "fa825f574fccdd9f66a34ff7d3ed55a4"
+  },
+  "orig_pace": {
+   "file": "chase_hq_orig_pace.nex",
+   "md5": "90d97a0e6227c1b3e156d5ef2e715e1f"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:chase_hq",
+  "asm2profile:chase_hq_speed",
+  "asm2profile:chase_hq_orig",
+  "asm2profile:chase_hq_banks"
+ ],
+ "status": {
+  "title": "Chase H.Q. - chasehqnew (edition)",
+  "engine_col": "built with the engine of Chase H.Q. (chase_hq.md)",
+  "build": "Built with the engine of Chase H.Q. from another dump (chasehqnew), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/chase_hq_banks.asm": "b5c985ff5489956d",
+   "asm/chase_hq_hooks.asm": "bc7ae685acc5b396",
+   "asm/chase_hq_orig.asm": "73cefcd2bea955f8",
+   "asm/chase_hq_speed.asm": "8ee940e582c18c96",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/chase_hq.json": "496c7ab8573d88de",
+   "docs/profiles/chase_hq_banks.json": "2e9cd54de0833125",
+   "docs/profiles/chase_hq_orig.json": "a6dd2629181d368a",
+   "docs/profiles/chase_hq_speed.json": "46a0f7892c03a266",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/chase_hq.py": "208987f038027e5e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "731c9c8a7c3847c8",
+   "proof": "e0fe54de0a955e25",
+   "rom": "sinclair",
+   "dispatch": "a310e8c4adf7c505"
+  },
+  "date": "2026-12-11",
+  "accepted": "chase_hq"
+ }
+}

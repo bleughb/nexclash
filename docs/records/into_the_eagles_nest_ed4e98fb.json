@@ -1,0 +1,144 @@
+{
+ "name": "into_the_eagles_nest_ed4e98fb",
+ "order": 366,
+ "game": "Into the Eagle's Nest",
+ "doc": "into_the_eagles_nest.md",
+ "engine": "into_the_eagles_nest",
+ "edition": "into_the_eagles_nest",
+ "reference": "into_the_eagles_nest",
+ "inputs": {
+  "snapshot": {
+   "name": "into_the_eagles_nest_ed4e98fb.z80",
+   "md5": "4e98fbc006edd2f1f867fcb18dbb2e7b",
+   "path": "into_the_eagles_nest/Into the Eagle's Nest (1987)(Pandora)(128K).z80",
+   "note": "another dump of Into the Eagle's Nest: Into the Eagle's Nest (1987)(Pandora)(128K)"
+  },
+  "recordings": [
+   {
+    "name": "into_the_eagles_nest_loading.scr",
+    "md5": "e06b6a4d45527eeddf7d53a10ce825d6",
+    "path": "into_the_eagles_nest/into_the_eagles_nest_loading.scr",
+    "role": "The 6,912-byte loading screen from the game's (128K) tape, staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "into_the_eagles_nest_colours.bin",
+    "md5": "ebb3a64e09f87a700584b7981a8c2f3d",
+    "path": "into_the_eagles_nest/into_the_eagles_nest_colours.bin",
+    "role": "Enhanced: the colour blob built from the Spec256 set (credited Ynicky), staged beside the snapshot; local only, never in this repo; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "into_the_eagles_nest"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/into_the_eagles_nest_hooks.asm",
+  "docs/profiles/into_the_eagles_nest.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "into_the_eagles_nest_ed4e98fb.nex",
+   "md5": "6db709c6286bbdb0fb4f0964b5b93b39"
+  },
+  "loading": {
+   "file": "into_the_eagles_nest_ed4e98fb_loading.nex",
+   "md5": "6281d264d2fd6a6e7fb3b0f441c60832"
+  },
+  "enhanced": {
+   "file": "into_the_eagles_nest_ed4e98fb_enhanced.nex",
+   "md5": "7b4c88f86e19b19ad7e37c0de2035600"
+  },
+  "enhanced_loading": {
+   "file": "into_the_eagles_nest_ed4e98fb_enhanced_loading.nex",
+   "md5": "7a1925403630cf6f1e9e980f39d29d79"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:into_the_eagles_nest"
+ ],
+ "status": {
+  "title": "Into the Eagle's Nest - (1987)(Pandora)(128K) (edition)",
+  "engine_col": "built with the engine of Into the Eagle's Nest (into_the_eagles_nest.md)",
+  "build": "Built with the engine of Into the Eagle's Nest from another dump ((1987)(Pandora)(128K)), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/into_the_eagles_nest_hooks.asm": "40198916b66397bc",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/into_the_eagles_nest.json": "5bd214e2db5783b6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/into_the_eagles_nest.py": "e0561c21e6f5eaad",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "640f540ea4b9074b",
+   "proof": "ccf54f0391c79f13",
+   "rom": "sinclair",
+   "dispatch": "a310e8c4adf7c505"
+  },
+  "date": "2026-12-11",
+  "accepted": "into_the_eagles_nest"
+ }
+}

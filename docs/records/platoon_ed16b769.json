@@ -1,0 +1,173 @@
+{
+ "name": "platoon_ed16b769",
+ "order": 381,
+ "game": "Platoon",
+ "doc": "platoon.md",
+ "engine": "platoon",
+ "edition": "platoon",
+ "reference": "platoon",
+ "inputs": {
+  "snapshot": {
+   "name": "platoon_ed16b769.z80",
+   "md5": "16b769560640277c75cd1111aa4720cc",
+   "path": "platoon/Platoon (1988)(Ocean)(128K)[a].z80",
+   "note": "another dump of Platoon: Platoon (1988)(Ocean)(128K)[a]"
+  },
+  "recordings": [
+   {
+    "name": "platoon_start.z80",
+    "path": "platoon/platoon_start.z80",
+    "md5": "6c5cf69d1872d27b62e00b6e5d778eaf",
+    "role": "RZX start. All eight RAM banks match the player target."
+   },
+   {
+    "name": "Platoon (1988)(Ocean)[48-128K].tzx",
+    "path": "platoon/Platoon (1988)(Ocean)[48-128K].tzx",
+    "md5": "83c7fc43dc36c8df4d9fd1c9fe11b716",
+    "role": "Original TOSEC Ocean tape supplying the loading screen."
+   },
+   {
+    "name": "loading.scr",
+    "path": "platoon/loading.scr",
+    "md5": "fbd7815d275e476af3afa86d275f8060",
+    "role": "Screen captured from the original tape loader."
+   },
+   {
+    "name": "Platoon (1988)(Ocean Software).pok",
+    "path": "platoon/Platoon (1988)(Ocean Software).pok",
+    "md5": "4b8c1edad70dc362d0b4cf981ab38f2a",
+    "role": "128K trainer source."
+   },
+   {
+    "name": "Platoon - 128k.pok",
+    "path": "platoon/Platoon - 128k.pok",
+    "md5": "ef35ff3af726eb6121c3796adb66f900",
+    "role": "128K trainer source."
+   }
+  ]
+ },
+ "modules": [
+  "z80tonex",
+  "nextboot",
+  "platoon",
+  "rzx",
+  "jnext"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/platoon.json",
+  "asm/platoon_hooks.asm",
+  "docs/profiles/platoon_colours.json",
+  "docs/profiles/platoon_enhanced_colours.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "platoon_ed16b769.nex",
+   "md5": "df4a29d15b477af89cb6b5248364277c"
+  },
+  "sprites": {
+   "file": "platoon_ed16b769_sprites.nex",
+   "md5": "1cab81714655849edc1ccfb2339759bc"
+  },
+  "sprites_loading": {
+   "file": "platoon_ed16b769_sprites_loading.nex",
+   "md5": "d190f47ea94d16d55cc14f63f7a1d51d"
+  },
+  "enhanced": {
+   "file": "platoon_ed16b769_enhanced.nex",
+   "md5": "da851f2a3b799e2ad245f8ee6914f859"
+  },
+  "enhanced_loading": {
+   "file": "platoon_ed16b769_enhanced_loading.nex",
+   "md5": "d52055dc1a841fd9b003eafea75ff4b9"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:platoon"
+ ],
+ "status": {
+  "title": "Platoon - (1988)(Ocean)(128K)[a] (edition)",
+  "engine_col": "built with the engine of Platoon (platoon.md)",
+  "build": "Built with the engine of Platoon from another dump ((1988)(Ocean)(128K)[a]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/platoon_hooks.asm": "18f3af6d2a3099b0",
+   "docs/profiles/platoon.json": "72512118889da051",
+   "docs/profiles/platoon_colours.json": "50f00f44338300fc",
+   "docs/profiles/platoon_enhanced_colours.json": "ed9e3f9148024f57",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/jnext.py": "77fe79084d381ce8",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/pace.py": "bd20021c4efc7894",
+   "nexclash/platoon.py": "e23ea3d20e4d217a",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "22f52fa8f2f629a1",
+   "proof": "1302200023844b82",
+   "rom": "sinclair",
+   "dispatch": "a310e8c4adf7c505"
+  },
+  "date": "2026-12-11",
+  "accepted": "platoon"
+ }
+}
