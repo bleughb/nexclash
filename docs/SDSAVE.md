@@ -6,7 +6,7 @@ everything else is reported.
 
 ```
 python -m nexclash.sdsave scan GAME.z80              what saves, loads or prints, and whether the module takes it over
-python -m nexclash.sdsave build GAME.z80 OUT.nex     plain conversion with SD save (48K)
+python -m nexclash.sdsave build GAME.z80 OUT.nex     plain conversion with SD save (48K or 128K)
 python -m nexclash.sdsave check                      the module test
 ```
 
@@ -123,9 +123,41 @@ yet.
     (AY register 14), not to the ZX Printer.
   - +2A / +3: ROM 0's channel P goes to the Centronics port (0x0FFD with the strobe on 0x1FFD) by default.
   - Next (NextZXOS): its own printing, not looked at yet.
-  A 128K program's printing is caught with the 128K stage, at those routines.
+  A 128K program's LPRINT through channel P is caught (see 128K programs below); ROM 0's own printing is not.
 - Not caught yet: programs that drive a printer port themselves without channel P (the ZX Printer's 0xFB,
   Centronics or RS232 interfaces), and the ZX Printer buffer copied by COPY-BUFF from a program's own code.
+
+## 128K programs
+
+A 128K snapshot gets the same saving, loading and printing, with these differences:
+- **Where the hooks are.** The alt ROM stays on. Image 1 (seen while ROM 1, the 48K BASIC ROM, is paged) is the
+  hooked 48K ROM, as in a 48K build. Image 0 (seen while ROM 0 is paged) is Sinclair's 128K editor ROM, unchanged,
+  the same way z80tonex fills it for other 128K builds. So the module is only ever entered with ROM 1 paged, which
+  is how 128K programs call the tape routines: 157 of the 159 128K snapshots on D: that call SAVE have ROM 1 paged.
+- **The program's 7FFD.** On entry the module works out the program's paging from the Next itself: the bank from
+  the page in slot 7 (the stubs pass it), the shadow screen from NextReg 0x69 bit 6, ROM 1 because it was entered
+  from image 1. The paging lock comes from the snapshot, written into the module page by the build (`cfg_7f`).
+  During the disk call 7FFD is 0x10 with the program's screen bit, so the picture stays put; afterwards the
+  program's whole 7FFD value goes back.
+- **Printing.** A 128K program's channel P points at 0x5B34, ROM 0's RS232 LPRINT. RST 16 lands in image 1's
+  PRINT-A-2, where any channel P output other than 0x09F4 goes to the card, so 128K LPRINT and LLIST reach
+  `<program>.TXT` without ever reaching the RS232 code. LPRINT typed in the 128K editor, which prints from ROM 0
+  directly, is not caught.
+
+The test (`check`) runs a synthetic 128K snapshot three times, with 7FFD 0x18 (bank 0, screen 7), 0x13 (bank 3)
+and 0x36 (bank 6, locked). Each run saves a block placed in the paged bank, loads it back into a cleared copy,
+prints through channel P 0x5B34, and checks the paging, NextReg 0x69 and the lock after each call. Three broken
+modules must fail: the bank lost, the screen bit lost, the lock taken from a 48K build.
+
+Limits:
+- A program that locks the paging only after the snapshot was taken is left unlocked after a call.
+- A program that calls the tape routines with ROM 0 paged (Mithos is the one found) is not caught.
+- The +2A/+3 all-RAM mode cannot be built.
+- Some 128K snapshots cannot be built at all, with or without SD saving: their stack is in the paged top 16K, or
+  there is no room for the start-up code. Of the 245 128K snapshots on D: that save or load through the ROM, 206
+  build and 39 fail this way.
+- CSpect: Buggy Boy (bank 1 paged) called SAVE by hand with 7FFD 0x1B returned with bank 3 and the shadow screen
+  as they were. CSpect writes no file, so the files are checked on the model and on hardware.
 
 ## Hardware test
 
@@ -133,8 +165,10 @@ yet.
 python -m nexclash.sdsave hwtest DIR
 ```
 
-This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST_expected.tap`, `SDTEST_expected.txt` and
-`SDTEST_expected.pbm` into DIR. Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
+This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
+`SDTEST_expected.tap`, `SDTEST_expected.txt` and `SDTEST_expected.pbm` into DIR. `SDTEST128.nex` is the same test
+as a 128K program with bank 3 paged at 0xC000; it must give the same files, so delete `SDTEST.TAP`, `SDTEST.TXT`
+and `SDTEST.PBM` between the two runs. Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
 compared with the expected ones on the PC. The program is made up in
 `asm/sdsave_hwtest.asm`, so it holds no game data. Before writing the files, the command runs the whole test on
 the Next model:
@@ -189,14 +223,13 @@ proven until a recording or a scripted run reaches it.
 
 ## Stages still to come
 
-Stage 1 and print to the card (below) are built. Castle Master saved and loaded on hardware (2026-12-10). The
+Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
 later stages are planned in this order:
 1. A real application on hardware for printing: Tasword (48K), then Wi-Fi printing (raw TCP to port 9100,
    through the ESP UART in the way jattree/nxc's NET part fetches files).
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
    Next's automap.
-5. 128K programs.
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
 verified again.

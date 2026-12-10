@@ -1,9 +1,9 @@
 """SD save: a program's tape SAVE / LOAD goes to a .TAP file on the SD card (docs/SDSAVE.md; asm/sdsave.asm).
 
     python -m nexclash.sdsave scan GAME.z80                 what in the snapshot saves, loads or prints, and how
-    python -m nexclash.sdsave build GAME.z80 OUT.nex [--tail ADDR]   plain conversion with SD save (48K)
+    python -m nexclash.sdsave build GAME.z80 OUT.nex [--tail ADDR]   plain conversion with SD save (48K / 128K)
     python -m nexclash.sdsave check                         the module test (a Next model with a fake esxDOS)
-    python -m nexclash.sdsave hwtest DIR                    SDTEST.nex for the hardware test, run on the model first
+    python -m nexclash.sdsave hwtest DIR                    SDTEST.nex + SDTEST128.nex for the hardware test (model first)
 
 The module (asm/sdsave.asm, assembled into docs/profiles/sdsave.json) runs from its own page; the build's copy of the
 48K ROM jumps to it from SA-BYTES (0x04C6) and LD-BYTES (0x0562). scan() is the detection: it lists every way the
@@ -39,7 +39,9 @@ def tape_name(z80):
     return (base[:8] or 'SAVES') + '.TAP'
 
 
-def module_page(name):
+def module_page(name, p7ffd=0x30):
+    """The module page: the file name, and cfg_7f = the program's 7FFD bits 4-5 (48K: 0x30, ROM 1 and locked; 128K:
+    ROM 1 and the snapshot's lock bit)."""
     h = profile()
     mod = bytearray(bytes.fromhex(h['module']))
     at = int(h['syms']['cfg_name'], 16) - 0xE000
@@ -47,6 +49,7 @@ def module_page(name):
     if len(nm) > 12:
         raise ValueError('SD file name %r is longer than 8.3' % name)
     mod[at:at + 13] = nm + bytes(13 - len(nm))
+    mod[int(h['syms']['cfg_7f'], 16) - 0xE000] = 0x10 | (p7ffd & 0x20)
     return bytes(mod) + bytes(8192 - len(mod))
 
 
@@ -88,7 +91,9 @@ def alt_images():
 
 
 class SdPatch:
-    """Plain conversion + SD save, for z80tonex.convert (48K)."""
+    """Plain conversion + SD save, for z80tonex.convert. 128K: alt ROM image 0 (what the program sees with ROM 0
+    paged) is the 128K editor ROM, as Target Renegade's build, since the alt ROM stays on; the module is told the
+    snapshot's 7FFD lock."""
     name = 'SD save (plain conversion)'
     uses_printer_buffer = False
     keep_printer_buffer = True      # NEXLOAD's 0x5B00-0x5BFF is copied by setup (before this) and the game's put back
@@ -108,7 +113,10 @@ class SdPatch:
 
     def apply(self, snap):
         if snap.is128:
-            raise ValueError('SD save: 48K snapshots only (128K paging is not handled yet)')
+            if snap.port1ffd & 1:
+                raise ValueError('SD save: a +3 all-RAM snapshot (1FFD bit 0) is not handled')
+            self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
+            self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
 
 
 def build(z80, out, name=None, quiet=True, tail=None):
@@ -191,11 +199,11 @@ def scan(z80):
             t = ram[a + 1] | ram[a + 2] << 8
             how = 'CALL' if op == 0xCD or op & 0xC7 == 0xC4 else 'JP'
             if t in ROM_TAPE:
-                add('rom tape', a, '%s %04X %s' % (how, t, ROM_TAPE[t]), not snap.is128, _set_up(ram, a))
+                add('rom tape', a, '%s %04X %s' % (how, t, ROM_TAPE[t]), True, _set_up(ram, a))
             elif 0x04C9 <= t < 0x053F or 0x0565 <= t < 0x05E3:
                 add('rom tape inside', a, '%s %04X: inside SA-BYTES / LD-BYTES' % (how, t), False, _set_up(ram, a))
             elif t == 0x0EAC:
-                add('printer', a, '%s 0EAC COPY (to NAME.PBM)' % how, not snap.is128, op in (0xCD, 0xC3))
+                add('printer', a, '%s 0EAC COPY (to NAME.PBM)' % how, True, op in (0xCD, 0xC3))
             elif t == 0x0EDF:
                 add('printer', a, '%s 0EDF CLEAR-PRB (the ZX Printer buffer)' % how, False, op in (0xCD, 0xC3))
         if op == 0xCF and ram[a + 1] in IF1_HOOKS:
@@ -227,7 +235,7 @@ def scan(z80):
             normal = (0x09F4, 0x5B34) if snap.is128 else (0x09F4,)          # 128K: ROM 0's channel P
             if name == 'P' and out_a not in normal:
                 add('printer', ch, 'channel P output at %04X (a printer interface or driver; its RST 16 output goes '
-                    'to NAME.TXT)' % out_a, not snap.is128, True)
+                    'to NAME.TXT)' % out_a, True, True)
             if name in 'MNTB':
                 add('interface 1', ch, 'channel %s open' % name, False, True)
             ch += 5 if name in 'KSRP' else 11
@@ -281,7 +289,8 @@ class Machine:
     hardware: games/r_type.md), and the system's 0x5B00-0x5CFF must be the system's own."""
     SYS_OK = [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]
 
-    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True):
+    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True, p7ffd=None):
+        """p7ffd: a 128K build, the program's 7FFD (its bank at the top, the screen it shows, ROM 1, the lock)."""
         from . import nextboot
         banks, _, _ = nextboot.load_nex(str(nex))
         self.pages = {}
@@ -293,6 +302,11 @@ class Machine:
         self.nr = {0x8C: 0x80, 0x0A: 0x01, 0x08: 0x00}
         self.nr.update({0x50 + k: v for k, v in enumerate(self.mmu)})
         self.p7ffd, self.p1ffd, self.locked, self.sel = 0x30, 0x04, True, 0
+        if p7ffd is not None:
+            self.p7ffd, self.locked = p7ffd, bool(p7ffd & 0x20)
+            self.mmu[6], self.mmu[7] = 2 * (p7ffd & 7), 2 * (p7ffd & 7) + 1
+        self.nr.update({0x56: self.mmu[6], 0x57: self.mmu[7], 0x69: 0x40 if self.p7ffd & 8 else 0})
+        self.game = (list(self.mmu), self.p7ffd, self.locked)
         self.files = {} if files is None else files
         self.fail_write, self.im, self.bad, self.calls, self.open = fail_write, im, [], [], {}
         # LOAD "": the keys down at each frame (the last stays down), the frames seen, what line 23 showed at each;
@@ -380,6 +394,7 @@ class Machine:
                         m.p7ffd = value
                         m.setnr(0x56, 2 * (value & 7))
                         m.setnr(0x57, 2 * (value & 7) + 1)
+                        m.nr[0x69] = (m.nr.get(0x69, 0) & 0xBF) | (0x40 if value & 8 else 0)
                         m.locked = bool(value & 0x20)
                 elif port == 0x1FFD:
                     if not m.locked:
@@ -447,7 +462,8 @@ class Machine:
             bad('alt ROM on')
         if not self.nr[0x0A] & 0x10:
             bad('automap off')
-        if (self.p7ffd, self.p1ffd) != (0x10, 0x04) or mem[0x5B5C] != 0x10 or mem[0x5B67] != 0x04:
+        if (self.p7ffd, self.p1ffd) != (0x10 | self.game[1] & 8, 0x04) or mem[0x5B5C] != self.p7ffd or \
+                mem[0x5B67] != 0x04:
             bad('paging', hex(self.p7ffd), hex(self.p1ffd), hex(mem[0x5B5C]), hex(mem[0x5B67]))
         if (R[10] << 8 | R[11]) != 0x5C3A:
             bad('IY')
@@ -456,9 +472,11 @@ class Machine:
         if hl != ix:
             bad('HL != IX')
         sysarea = bytes(mem[0x5B00 + k] for k in range(0x200))
-        if sysarea != bytes(self.os):
+        osnow = bytearray(self.os)
+        osnow[0x5C] = self.p7ffd                                 # BANKM: as the cell writes 7FFD for the call
+        if sysarea != bytes(osnow):
             bad('0x5B00-0x5CFF is not the system\'s', [hex(0x5B00 + k) for k in range(0x200)
-                                                       if sysarea[k] != self.os[k]][:4])
+                                                       if sysarea[k] != osnow[k]][:4])
         if self.im == 2:
             i = R[14] << 8
             vec = mem[i] * 257
@@ -604,10 +622,10 @@ class Machine:
                 self.bad.append(('no return', hex(pc)))
                 break
         if how == 'ret':
-            if self.mmu != self.SYS_OK or self.nr[0x8C] != 0x80 or self.nr[0x0A] != 0x01:
+            if self.mmu != self.game[0] or self.nr[0x8C] != 0x80 or self.nr[0x0A] != 0x01:
                 self.bad.append(('state after', self.mmu, self.nr))
-            if not self.locked or self.p7ffd != 0x30:
-                self.bad.append(('7FFD after', hex(self.p7ffd), self.locked))
+            if (self.p7ffd, self.locked, self.p1ffd) != (self.game[1], self.game[2], 0x04):
+                self.bad.append(('7FFD after', hex(self.p7ffd), self.locked, hex(self.p1ffd)))
             if [R[k] for k in (10, 11, 14, 18, 19, 20, 21, 22, 23)] != kept:
                 self.bad.append(('IY / I / alternate set not kept',))
             if self.open:
@@ -644,6 +662,93 @@ def _test_snapshot(path):
     h[27] = h[28] = 1
     h[29] = 1
     open(path, 'wb').write(bytes(h) + bytes(ram))
+
+
+def _test_snapshot128(path, p7ffd):
+    """A 128K v3 .z80 made here (no game data): each bank a pattern of its own, PC at a JR $ at 0x8000, the same save
+    call as the 48K test, IM 1; p7ffd as given (ROM 1 paged)."""
+    banks = {b: bytearray((a * 31 + (a >> 8) * 7 + b * 59) & 255 for a in range(16384)) for b in range(8)}
+    banks[2][0:2] = b'\x18\xFE'
+    banks[2][0x10:0x1B] = bytes.fromhex('dd2100801100 01afcdc604'.replace(' ', ''))
+    h = bytearray(30)
+    h[8:10] = (0xBF00).to_bytes(2, 'little')
+    h[10] = 0x3F
+    h[23:25] = (0x5C3A).to_bytes(2, 'little')
+    h[27] = h[28] = 1
+    h[29] = 1
+    ext = bytearray(54)
+    ext[0:2] = (0x8000).to_bytes(2, 'little')
+    ext[2] = 4
+    ext[3] = p7ffd
+    body = b''.join(b'\xFF\xFF' + bytes([b + 3]) + bytes(banks[b]) for b in range(8))
+    open(path, 'wb').write(bytes(h) + (54).to_bytes(2, 'little') + bytes(ext) + body)
+    return banks
+
+
+def check128(tmp, probs):
+    """128K builds on the model: the program's bank at the top, the screen it shows and its lock are its own again
+    after every call (Machine checks each), a save from that bank holds its bytes, a load puts them back there."""
+    from . import nextboot as nb
+    for p7 in (0x18, 0x13, 0x36):                 # bank 0 + bank 7's screen, bank 3, bank 6 locked (48K mode)
+        z80 = os.path.join(tmp, 'sd128_%02x.z80' % p7)
+        nex = os.path.join(tmp, 'sd128_%02x.nex' % p7)
+        banks = _test_snapshot128(z80, p7)
+        build(z80, nex, 'SDTEST.TAP')
+        what = '128K 7FFD=%02X' % p7
+        sure = [(f['at'], f['handled']) for f in scan(z80)[1] if f['sure']]
+        if sure != [(0x8018, True)]:
+            probs.append((what, 'scan', sure))
+        _, t0, tn = nb.tail_of(nex)
+        boot = nb.automap_check(nex)
+        if not p7 & 7:                            # nextboot.check compares bank 0 at the top
+            boot += nb.check(nex, z80, patch=SdPatch('SDTEST.TAP'), nexload=True, tail=(t0, t0 + tn))
+        for p in boot:
+            probs.append((what, 'boot') + (tuple(p) if isinstance(p, tuple) else (p,)))
+        m = Machine(nex, p7ffd=p7)
+        top = bytes(banks[p7 & 7])
+        if bytes(m.peek(0xC000 + a) for a in range(0x4000)) != top:
+            probs.append((what, 'the model does not show the program\'s bank at the top'))
+            continue
+        hd = header('BANK', 0x3000, 0xC800)
+        for a, v in enumerate(hd):
+            m.poke(0xB000 + a, v)
+        for entry, regs in ((0x04C2, dict(A=0x00, IX=0xB000, DE=17)), (0x04C2, dict(A=0xFF, IX=0xC800, DE=0x3000))):
+            how, R, bad = m.call(entry, regs)
+            probs.extend((what, 'save') + tuple(b) for b in bad)
+            if how != 'ret' or not R[1] & 1:
+                probs.append((what, 'save', how))
+        want = tap_block(0, hd) + tap_block(0xFF, top[0x800:0x3800])
+        if m.files.get('SDTEST.TAP') != want or m.files.get('BANK.TAP') != want:
+            probs.append((what, 'the file is not the bank\'s bytes', len(m.files.get('SDTEST.TAP', b''))))
+        for a in range(0xC800, 0xF800):
+            m.poke(a, 0)
+        m2 = Machine(nex, files=dict(m.files), p7ffd=p7)
+        for a in range(0xC800, 0xF800):
+            m2.poke(a, 0)
+        for regs in (dict(A=0x00, F=1, IX=0xA000, DE=17), dict(A=0xFF, F=1, IX=0xC800, DE=0x3000)):
+            how, R, bad = m2.call(0x0556, regs)
+            probs.extend((what, 'load') + tuple(b) for b in bad)
+            if how != 'ret' or not R[1] & 1:
+                probs.append((what, 'load', how))
+        # 128K printing: channel P is 0x5B34 (ROM 0's RS232 LPRINT); RST 16 with it current goes to the card (the
+        # ROM's print path uses the alternate set, as in print_check)
+        m.poke(0xA100, 0x34)
+        m.poke(0xA101, 0x5B)
+        m.poke(0xA104, ord('P'))
+        m.poke(0x5C51, 0x00)
+        m.poke(0x5C52, 0xA1)
+        for c in b'Hi\r':
+            how, R, bad = m.call(0x0010, dict(A=c))
+            probs.extend((what, 'print') + tuple(b) for b in bad if b != ('IY / I / alternate set not kept',))
+            if how != 'ret':
+                probs.append((what, 'print', how))
+        if m.files.get('SDTEST.TXT') != b'Hi\r\n':
+            probs.append((what, 'channel P 0x5B34 text', m.files.get('SDTEST.TXT')))
+        if bytes(m2.peek(a) for a in range(0xC800, 0xF800)) != top[0x800:0x3800]:
+            probs.append((what, 'the load did not put the bank back'))
+        page = bytes(m2.pages[2 * (p7 & 7)]) + bytes(m2.pages[2 * (p7 & 7) + 1])
+        if page[0x800:0x3800] != top[0x800:0x3800]:
+            probs.append((what, 'the load went to another bank'))
 
 
 def print_check(nex):
@@ -924,6 +1029,7 @@ def selfcheck(neg=True, quiet=False):
         ck(how == 'ret' and got == header('other', 3) and m6.shown and 'OTHER.TAP' in m6.shown[0],
            'LOAD "": no program\'s file, the other one first', how, got[:11])
         probs.extend(('print',) + p for p in print_check(nex))
+        check128(tmp, probs)
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))
         # LOAD: the newest header first, then the next older one, then its data block into a cleared place
@@ -976,7 +1082,7 @@ def selfcheck(neg=True, quiet=False):
 
         if neg:
             mod = bytes.fromhex(profile()['module'])
-            for what, old, new in (('no relock', bytes.fromhex('01fd7f3e30ed79'), bytes(7)),
+            for what, old, new in (('no relock', bytes.fromhex('01fd7f3aef5fed79'), bytes(8)),
                                    ('alt ROM left on', bytes.fromhex('ed918c00'), bytes(4)),
                                    ('system area not kept', bytes.fromhex('21005b1100f8010002edb0'),
                                     bytes.fromhex('21005b1100f8010002') + bytes(2))):
@@ -992,6 +1098,27 @@ def selfcheck(neg=True, quiet=False):
                         break
                 if not bad:
                     probs.append(('negative control passed', what))
+            g = globals()                            # 128K: the bank, the screen, the lock each lost in turn
+            real_profile, real_page = profile, module_page
+            try:
+                for what, old, new in (('128K bank lost', '3a06f21fe607', '3a06f21fe600'),
+                                       ('128K screen lost', 'e6400f0f0f', 'e6000f0f0f'), ('128K lock from 48K', '', '')):
+                    h = dict(real_profile())
+                    h['module'] = h['module'].lower()
+                    if old:
+                        if h['module'].count(old) != 1:
+                            probs.append(('negative control site', what))
+                            continue
+                        h['module'] = h['module'].replace(old, new)
+                    else:
+                        g['module_page'] = lambda name, p7ffd=0x30: real_page(name, 0x30)
+                    g['profile'] = lambda h=h: h
+                    p128 = []
+                    check128(tmp, p128)
+                    if not p128:
+                        probs.append(('negative control passed', what))
+            finally:
+                g['profile'], g['module_page'] = real_profile, real_page
     if not quiet:
         print('sdsave check: %s' % ('PASSED' if not probs else 'FAILED'))
         for p in probs[:20]:
@@ -1027,6 +1154,25 @@ def hwtest_snapshot(path):
     hd[29] = 1
     open(path, 'wb').write(bytes(hd) + bytes(ram))
     return int(h['syms']['test'], 16), int(h['syms']['RES'], 16)
+
+
+def hwtest_snapshot128(path, p7ffd=0x13):
+    """The same test as a 128K v3 .z80: bank 5 and 2 as the 48K one, its 0xC000-0xFFFF in the bank p7ffd pages in
+    (bank 3: not the 48K layout's bank 0), the other banks zero, ROM 1 paged."""
+    v1 = path + '.48k'
+    test, res = hwtest_snapshot(v1)
+    d = open(v1, 'rb').read()
+    os.remove(v1)
+    hd, ram = bytearray(d[:30]), d[30:]
+    banks = {b: bytes(16384) for b in range(8)}
+    banks[5], banks[2], banks[p7ffd & 7] = ram[:16384], ram[16384:32768], ram[32768:]
+    ext = bytearray(54)
+    ext[0:2] = hd[6:8]
+    ext[2], ext[3] = 4, p7ffd
+    hd[6:8] = b'\x00\x00'
+    body = b''.join(b'\xFF\xFF' + bytes([b + 3]) + banks[b] for b in range(8))
+    open(path, 'wb').write(bytes(hd) + (54).to_bytes(2, 'little') + bytes(ext) + body)
+    return test, res
 
 
 def hwtest(outdir, quiet=False):
@@ -1079,6 +1225,17 @@ def hwtest(outdir, quiet=False):
     if first != want:
         probs.append(('the first run\'s SDTEST.TAP is not the expected tape image', len(first), len(want)))
     open(os.path.join(outdir, 'SDTEST_expected.tap'), 'wb').write(want)
+    z128, n128 = os.path.join(outdir, 'SDTEST128.z80'), os.path.join(outdir, 'SDTEST128.nex')
+    hwtest_snapshot128(z128)                             # 128K: bank 3 at the top; the same file must come out
+    build(z128, n128, 'SDTEST.TAP')
+    probs += [('128K automap', p) for p in nb.automap_check(n128)]
+    m = Machine(n128, game_area=False, p7ffd=0x13)
+    how, R, bad = m.call(test, {}, limit=60000000)
+    probs += [('128K',) + tuple(b) for b in bad]
+    if how != 'ret' or [m.peek(res + k) for k in range(11)] != [1] * 11:
+        probs.append(('128K', how, 'steps', [m.peek(res + k) for k in range(11)]))
+    if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt:
+        probs.append(('128K: the files differ from the 48K run\'s',))
     if not quiet:
         print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))
         for p in probs[:20]:

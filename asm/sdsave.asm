@@ -8,7 +8,7 @@
 ; header gets the block after it. A load the file cannot answer goes on to the real tape routine (the Next's EAR
 ; input), as if the card were not there.
 ;
-; Where it runs (48K builds; 128K is not supported yet):
+; Where it runs (48K and 128K builds; a 128K program reaches it with its 48K ROM paged in, as nearly all do to save):
 ; - alt ROM image 1 (the build's copy of the 48K ROM): 0x04C6 (SA-BYTES after its push of SA/LD-RET) and 0x0562
 ;   (LD-BYTES after its push) jump to small stubs in SA-BYTES's own body, which the card makes unused. Callers of
 ;   0x04C2 / 0x0556 / 0x04C6 / 0x0562 all arrive there; a call into the middle of either routine does not (the
@@ -17,7 +17,8 @@
 ; - the call cell: for each disk call the module puts the system's own 0x5B00-0x5CFF back (copied at boot, before
 ;   the game, and kept as the system leaves it after each call), and its cell, IM 2 table, stack and buffer at
 ;   0x5D00-0x5FFF, after keeping the game's 0x5B00-0x5FFF in its page. The cell makes the call in the layout that
-;   NextZXOS needs, proven on hardware by R-Type's loader (games/r_type.md "CSpect fakes RST 08"): 48K BASIC ROM
+;   NextZXOS needs, proven on hardware by R-Type's loader (games/r_type.md "CSpect fakes RST 08"), and puts the
+;   game's 7FFD back after it (its bank, the screen it shows, the lock; C_7F, made by swap_in): 48K BASIC ROM
 ;   (1FFD = 04, 7FFD = 10, also in BANK678 0x5B67 / BANKM 0x5B5C), MMU 2-7 = 10, 11, 4, 5, 0, 1, alt ROM off, ROM in
 ;   slots 0 / 1, stack and buffers in 0x4000-0xBFDF, IY = 0x5C3A, DivMMC automap on for the call only.
 ;   Interrupts during the call: IM 1 / IM 0 go to 0x0038 as under NextZXOS; IM 2 meets an EI / RETI through the
@@ -37,6 +38,7 @@ ISR     EQU 0x5F5F              ; EI / RETI
 BOUNCE  EQU 0x5F62              ; 0x5F62-0x5FE1: every byte to or from the card passes here
 BUFLEN  EQU 128
 FNAME   EQU 0x5FE2              ; 13 bytes
+C_7F    EQU 0x5FEF              ; the game's 7FFD: put back after each call
 C_A     EQU 0x5FF0              ; the cell's variables
 C_BC    EQU 0x5FF1
 C_DE    EQU 0x5FF3
@@ -267,6 +269,7 @@ cfg_name:                       ; E009: the file, 8.3 and a 0 (nexclash/sdsave.p
         db "SAVES.TAP",0
         ds cfg_name + 13 - $
 mod_cp: jp sd_cp                ; E016
+cfg_7f: db 0x30                 ; E019: the game's 7FFD bits 4-5 (ROM 1, lock); nexclash/sdsave.py writes it (128K)
 
 ; ---------------------------------------------------------------- PRINT: text to NAME.TXT, COPY to NAME.PBM
 sd_pr:                          ; H = the character, L = slot 7 page; most characters only go into TBUF
@@ -776,6 +779,20 @@ swap_in:                        ; the game's 0x5B00-0x5FFF kept, the system's + 
         ld a,0x51
         call nr_get
         ld (C_M1),a
+        ld a,0x69               ; the game's 7FFD, to put back: the screen (NextReg 0x69 bit 6 = 7FFD bit 3),
+        call nr_get
+        and 0x40
+        rrca
+        rrca
+        rrca
+        ld b,a
+        ld a,(V_HL)             ; the bank (slot 7 holds page 2 x bank + 1),
+        rra
+        and 7
+        or b
+        ld hl,cfg_7f            ; ROM 1 (the module runs only from it) and the lock as the snapshot had it
+        or (hl)
+        ld (C_7F),a
         ret
 
 swap_out:                       ; the system's area kept as it is now, the game's put back
@@ -1774,7 +1791,9 @@ c_esx:                          ; C_FN with C_A, C_BC, C_DE, C_IX (HL = IX) -> C
         ld a,0x04
         out (c),a
         ld bc,0x7FFD
-        ld a,0x10               ; 48K BASIC ROM, bank 0 at the top (slots 6 / 7 = pages 0 / 1: the module is out)
+        ld a,(C_7F)
+        and 0x08                ; the screen shown stays
+        or 0x10                 ; 48K BASIC ROM, bank 0 at the top (slots 6 / 7 = pages 0 / 1: the module is out)
         out (c),a
         ld (0x5B5C),a           ; BANKM
         ld a,0x04
@@ -1802,7 +1821,7 @@ c_esx:                          ; C_FN with C_A, C_BC, C_DE, C_IX (HL = IX) -> C
         ld a,(C_0A)
         nextreg 0x0A,a          ; automap as the game had it
         ld bc,0x7FFD
-        ld a,0x30               ; bank 0, ROM 3, locked again (48K)
+        ld a,(C_7F)             ; the game's bank, screen, ROM 3 and lock (48K: 0x30, locked again)
         out (c),a
         nextreg 0x57,MP
         ld a,(C_8C)
