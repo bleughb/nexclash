@@ -2041,6 +2041,30 @@
    ],
    "edition_of": "cybernoid"
   },
+  "19fc9e4d3f2282677047a61024447e1b": {
+   "game": "Cybernoid II: The Revenge (Hewson, 1988, 128K)",
+   "doc": "cybernoid_ii_the_revenge.md",
+   "nex": {
+    "plain": "0568fc862faf8d3e2de309a808833e68",
+    "sprites": "e65b634a945ea1abb71defc7175dca99"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "cybernoid_ii_the_revenge",
+     "game": "Cybernoid II: The Revenge (Hewson, 1988, 128K)",
+     "doc": "cybernoid_ii_the_revenge.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0568fc862faf8d3e2de309a808833e68",
+      "sprites": "e65b634a945ea1abb71defc7175dca99"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "745cb8f59f865db5118e6dc98d09e385": {
    "game": "Cyclone",
    "doc": "cyclone.md",

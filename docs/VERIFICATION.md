@@ -284,6 +284,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Where Time Stood Still (where_time_stood_still): `where_time_stood_still.nex` e8c5e50a32e8868c9740d742104da786, `where_time_stood_still_sprites.nex` 12c88f57c0798655fde5821f03f26ac1; verified 2026-12-08
 - La Abadia del Crimen (abadia_del_crimen): `abadia_del_crimen.nex` 7b6635c9f0ea6724d032ecbcbfd3cf50, `abadia_del_crimen_sprites.nex` cd5b5fd3cde06bd8c5a1a30441fc3475, `abadia_del_crimen_sprites_es.nex` dcb4fc14b9c7fbe8e5299ca9ff97cf37; verified 2026-12-08
 - Dragontorc (dragontorc): `dragontorc.nex` c2bd4e51e4671a7fec43dd6061c6f950, `dragontorc_sprites.nex` cd6df4b07d20003a1325a6983ab7a71d; verified 2026-12-11
+- Cybernoid II: The Revenge (Hewson, 1988, 128K) (cybernoid_ii_the_revenge): `cybernoid_ii_the_revenge.nex` 0568fc862faf8d3e2de309a808833e68, `cybernoid_ii_the_revenge_sprites.nex` e65b634a945ea1abb71defc7175dca99; verified 2026-12-11
 - Switchblade (switchblade): `switchblade.nex` 3a60bfab18a4adb4ba8f70ee805af8da, `switchblade_sprites.nex` d4d1acfaaa35a08c1eeb0411a2ac0fb8; verified 2026-12-11
 <!-- end generated -->
 
