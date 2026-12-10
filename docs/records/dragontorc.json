@@ -146,7 +146,8 @@
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/dragontorc.py": "bf37bfd43700984b",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "aabc76e93e851bc9",
+   "nexclash/engines.py": "0008ccec34167657",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -166,7 +167,7 @@
    "recipe": "a0eb2d28d1fec8ab",
    "proof": "a6fe8b51742a2a81",
    "rom": "sinclair",
-   "dispatch": "ab3ed434d9388116"
+   "dispatch": "3d1b68b533f2ddbb"
   },
   "date": "2026-12-11",
   "accepted": "dragontorc"
