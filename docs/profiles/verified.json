@@ -455,7 +455,39 @@
      },
      "grade": "player unconfirmed"
     }
+   ],
+   "editions": [
+    "booty_ed15bcfe"
    ]
+  },
+  "15bcfe4381c986e8be36c0bc232bc810": {
+   "game": "Booty",
+   "doc": "booty.md",
+   "nex": {
+    "plain": "eb5245aa4d0cd34c35fa342b1f39eef7",
+    "loading": "462aada858bf114a080acde29fe966b5",
+    "enhanced": "ab7e2bd54d850e3dd3d39e59b314bc3a",
+    "enhanced_loading": "bdd9f8bf18277443b138e4a45f41fb67"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "booty_ed15bcfe",
+     "game": "Booty",
+     "doc": "booty.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "eb5245aa4d0cd34c35fa342b1f39eef7",
+      "loading": "462aada858bf114a080acde29fe966b5",
+      "enhanced": "ab7e2bd54d850e3dd3d39e59b314bc3a",
+      "enhanced_loading": "bdd9f8bf18277443b138e4a45f41fb67"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "booty"
   },
   "54806bd3eb71452ae2342a5d034ac015": {
    "game": "BraveStarr",
@@ -729,7 +761,7 @@
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
     "sprites": "d5096a93c4052f2737bcc535af48209d",
-    "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
+    "enhanced": "28e74b63f917f94cfbb5f949690397b2"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -743,7 +775,7 @@
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
       "sprites": "d5096a93c4052f2737bcc535af48209d",
-      "enhanced": "f3c447f21036a3d01195bc48f4b55d3e"
+      "enhanced": "28e74b63f917f94cfbb5f949690397b2"
      },
      "grade": "machine-played"
     }
@@ -1621,8 +1653,8 @@
     "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
     "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
     "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-    "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
-    "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
+    "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
+    "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -1639,8 +1671,8 @@
       "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
       "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
       "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-      "painted_loading": "741cdbe36b483adca67a0ac5e90cd9ad",
-      "enhanced_painted_loading": "7a6653d4e2faab4fd8c62a4828117093"
+      "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
+      "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
      },
      "grade": "machine-played"
     }
@@ -1742,7 +1774,39 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "gunrunner_edfce9a8"
    ]
+  },
+  "fce9a80a6820abf1b974e3513d0c25ba": {
+   "game": "Gunrunner",
+   "doc": "gunrunner.md",
+   "nex": {
+    "plain": "b550ccfd3d57c16d4bcab35e428865c1",
+    "loading": "c9735d496967a5db7d1c6499a57149d7",
+    "enhanced": "86348bd66e401784e74b82d90695d892",
+    "enhanced_loading": "dbaccca1cd849ec0ed200e6ac1a351ea"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "gunrunner_edfce9a8",
+     "game": "Gunrunner",
+     "doc": "gunrunner.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "b550ccfd3d57c16d4bcab35e428865c1",
+      "loading": "c9735d496967a5db7d1c6499a57149d7",
+      "enhanced": "86348bd66e401784e74b82d90695d892",
+      "enhanced_loading": "dbaccca1cd849ec0ed200e6ac1a351ea"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "gunrunner"
   },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
@@ -2405,7 +2469,37 @@
      },
      "grade": "human-played"
     }
+   ],
+   "editions": [
+    "martianoids_ed670bd0"
    ]
+  },
+  "670bd0705338ccc122498495a2b56ece": {
+   "game": "Martianoids",
+   "doc": "martianoids.md",
+   "nex": {
+    "plain": "8960482e1c8f2efe69a50ac5139744de",
+    "sprites": "51053ff05aa9839f5e6941e0e6f360df",
+    "enhanced": "36d9f3468059afbae9f9c4b9250bc49a"
+   },
+   "proof": "rebuild only",
+   "grade": "none",
+   "variants": [
+    {
+     "record": "martianoids_ed670bd0",
+     "game": "Martianoids",
+     "doc": "martianoids.md",
+     "args": [],
+     "proof": "rebuild only",
+     "nex": {
+      "plain": "8960482e1c8f2efe69a50ac5139744de",
+      "sprites": "51053ff05aa9839f5e6941e0e6f360df",
+      "enhanced": "36d9f3468059afbae9f9c4b9250bc49a"
+     },
+     "grade": "none"
+    }
+   ],
+   "edition_of": "martianoids"
   },
   "d5ea19e487141ce922d0e96c02fd9054": {
    "game": "Match Day",
@@ -3060,10 +3154,10 @@
    "game": "R-Type",
    "doc": "r_type.md",
    "nex": {
-    "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-    "loading": "0d89f7d7f57f068dd627187a39574f3a",
-    "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
-    "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+    "sprites": "39d465e4b07f6fabfb0883f85113134c",
+    "loading": "c27d07021cd44d4db8e99120fb10ce0f",
+    "tape_sprites": "40dc062372212dabac037ed290e22d45",
+    "tape_loading": "299c60937714682b66302e47ba855f09",
     "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
    },
    "proof": "not differential",
@@ -3076,10 +3170,10 @@
      "args": [],
      "proof": "not differential",
      "nex": {
-      "sprites": "aa2444ed66209dec6b4af69b7ea86a68",
-      "loading": "0d89f7d7f57f068dd627187a39574f3a",
-      "tape_sprites": "e93916e042b91d57a4292bd874ede9de",
-      "tape_loading": "16e4645ef701f4678d4de7d4fb915cac",
+      "sprites": "39d465e4b07f6fabfb0883f85113134c",
+      "loading": "c27d07021cd44d4db8e99120fb10ce0f",
+      "tape_sprites": "40dc062372212dabac037ed290e22d45",
+      "tape_loading": "299c60937714682b66302e47ba855f09",
       "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
      },
      "grade": "none"
@@ -3344,7 +3438,7 @@
    "doc": "robocop.md",
    "nex": {
     "plain": "a7e85f6c3177e29c47ea365921253c72",
-    "sprites": "4e7d622ef6a68f51803ac258e8142534"
+    "sprites": "638ad966921402e30038cccbc6f5ad78"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3357,7 +3451,7 @@
      "proof": "differential",
      "nex": {
       "plain": "a7e85f6c3177e29c47ea365921253c72",
-      "sprites": "4e7d622ef6a68f51803ac258e8142534"
+      "sprites": "638ad966921402e30038cccbc6f5ad78"
      },
      "grade": "human-played"
     }

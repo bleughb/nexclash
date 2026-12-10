@@ -183,7 +183,8 @@
    "nexclash/elite_colours.py": "a580f3897ea5b8d6",
    "nexclash/elite_verify.py": "9335c42bbc5dc060",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -215,9 +216,9 @@
    "recipe": "c3453c396f679c79",
    "proof": "ad706ae517a13000",
    "rom": "sinclair",
-   "dispatch": "5f733aee51bf7b8a"
+   "dispatch": "5bcca2145fa90346"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "elite"
  },
  "verified": {

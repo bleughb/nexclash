@@ -244,7 +244,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/heartland.py": "76d7f7ccd2fc98ad",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -277,9 +278,9 @@
    "recipe": "8f2cbdbdfc28d326",
    "proof": "318ac2a503d7bf51",
    "rom": "sinclair",
-   "dispatch": "d666c5dd79ad685b"
+   "dispatch": "62a129b3bbb2243a"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "heartland"
  },
  "verified": {
