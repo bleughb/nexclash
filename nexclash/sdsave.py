@@ -67,7 +67,8 @@ def alt_images():
     for site, orig in ((SA_SITE, SA_ORIG), (LD_SITE, LD_ORIG)):
         if bytes(low[site:site + 3]) != orig:
             raise ValueError('48K ROM differs at 0x%04X' % site)
-    for site, orig in ((0x09F4, b'\xCD\x03\x0B'), (0x0EAC, b'\xF3\x06\xB0')):       # PRINT-OUT, COPY
+    for site, orig in ((0x09F4, b'\xCD\x03\x0B'), (0x0EAC, b'\xF3\x06\xB0'),        # PRINT-OUT, COPY,
+                       (0x15F2, b'\xD9\xE5\x2A')):                                    # PRINT-A-2 (RST 16)
         if bytes(low[site:site + 3]) != orig:
             raise ValueError('48K ROM differs at 0x%04X' % site)
     sa = bytes.fromhex(h['romsa'])
@@ -75,7 +76,8 @@ def alt_images():
     low[LD_SITE:LD_SITE + 3] = bytes.fromhex(h['romld'])
     low[0x09F4:0x09F7] = bytes.fromhex(h['rompo'])
     low[0x0EAC:0x0EAF] = bytes.fromhex(h['romcp'])
-    hi = bytearray(rom[0x2000:])
+    low[0x15F2:0x15F5] = bytes.fromhex(h['rompa'])
+    hi =bytearray(rom[0x2000:])
     if set(hi[REGBLOCK - 0x2000:REGBLOCK - 0x2000 + 20]) != {0xFF}:
         raise ValueError('register block site is not free in the 48K ROM')
     st, stubs = int(h['syms']['po_stub'], 16) - 0x2000, bytes.fromhex(h['romhi'])
@@ -224,7 +226,8 @@ def scan(z80):
             out_a, name = ram[ch] | ram[ch + 1] << 8, chr(ram[ch + 4]) if 32 < ram[ch + 4] < 127 else '?'
             normal = (0x09F4, 0x5B34) if snap.is128 else (0x09F4,)          # 128K: ROM 0's channel P
             if name == 'P' and out_a not in normal:
-                add('printer', ch, 'channel P output at %04X (a printer interface or driver)' % out_a, False, True)
+                add('printer', ch, 'channel P output at %04X (a printer interface or driver; its RST 16 output goes '
+                    'to NAME.TXT)' % out_a, not snap.is128, True)
             if name in 'MNTB':
                 add('interface 1', ch, 'channel %s open' % name, False, True)
             ch += 5 if name in 'KSRP' else 11
@@ -652,6 +655,25 @@ def print_check(nex):
                     for y in range(176))
     ck(m.files.get('SDTEST.PBM') == b'P4\n256 00352\n' + rows * 2, 'PBM roll', m.files.get('SDTEST.PBM', b'')[:13],
        len(m.files.get('SDTEST.PBM', b'')))
+    # RST 16 to a channel P with the program's own driver (Tasword's Centronics one waits on a port for ever): the
+    # card takes it, the driver is never run; through 0x09F4 as before; another channel's driver still runs
+    for drv, name, to_card in ((0xA200, 'P', True), (0x09F4, 'P', True), (0xA200, 'X', False)):
+        m = machine()
+        m.poke(0xA200, 0x18)
+        m.poke(0xA201, 0xFE)                                      # the driver: JR $
+        m.poke(0xA100, drv & 255)
+        m.poke(0xA101, drv >> 8)
+        m.poke(0xA104, ord(name))
+        m.poke(0xA300, 0xC9)
+        ran = []
+        for c in b'Hi\x60\r':
+            how, R, bad = m.call(0x0010, dict(A=c), limit=200000)
+            ran.append(how)
+        if to_card:
+            ck(ran == ['ret'] * 4 and m.files.get('SDTEST.TXT') == 'Hi£\r\n'.encode(), 'RST 16 channel %s at %04X'
+               % (name, drv), ran, m.files.get('SDTEST.TXT'))
+        else:
+            ck('ret' not in ran and not m.files, 'RST 16 channel %s: its own driver' % name, ran, m.files)
     # a card that refuses: printing and COPY still return
     m = machine(fail_write=True)
     out(m, b'no card\r')

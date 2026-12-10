@@ -86,6 +86,12 @@ yet.
   - ENTER as CR LF; comma, AT and TAB as spaces (a column to the left starts a new line); colour codes dropped.
   Characters wait in the module page and go to the card at each ENTER (or every 255 bytes), so a printout costs
   one file write per line, not per character.
+- **A program's own printer driver.** Many programs point channel P at their own driver for a Centronics or RS232
+  interface (Tasword Two installs one at 0xFD87 when printing starts; it waits on port 0xBF, which on the Next
+  would be for ever). PRINT-A-2 (0x15F2, the ROM's RST 16) is patched: when the current channel is P and its output
+  is not 0x09F4, the character goes to the card as above and the driver is never run. The text is what the program
+  meant to print, before the driver turns it into printer codes; line feeds (10) are dropped, as CR already ends the
+  line. A driver called directly, not through RST 16, is not caught.
 - **COPY** (0x0EAC) adds the top 176 screen lines to `<program>.PBM`, a black-and-white "P4" image 256 wide
   that grows like the printer's paper: each COPY adds its lines and the height in the header is rewritten.
 - A card that refuses the write drops the text or picture; the program carries on.
@@ -97,8 +103,8 @@ yet.
   - +2A / +3: ROM 0's channel P goes to the Centronics port (0x0FFD with the strobe on 0x1FFD) by default.
   - Next (NextZXOS): its own printing, not looked at yet.
   A 128K program's printing is caught with the 128K stage, at those routines.
-- Not caught yet: programs that drive a printer port themselves (the ZX Printer's 0xFB, Centronics or RS232
-  interfaces), and the ZX Printer buffer copied by COPY-BUFF from a program's own code.
+- Not caught yet: programs that drive a printer port themselves without channel P (the ZX Printer's 0xFB,
+  Centronics or RS232 interfaces), and the ZX Printer buffer copied by COPY-BUFF from a program's own code.
 
 ## Hardware test
 

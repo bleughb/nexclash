@@ -156,13 +156,17 @@ rom_po: jp po_stub              ; PRINT-OUT, was CALL PO-FETCH
 rom_cp: jp cp_stub              ; COPY, was DI / LD B,0xB0
         SAVEBIN "sdsave_romcp.bin", rom_cp, 3
 
+        ORG 0x15F2
+rom_pa: jp pa_stub              ; PRINT-A-2 (RST 16), was EXX / PUSH HL / LD HL,(CURCHL)
+        SAVEBIN "sdsave_rompa.bin", rom_pa, 3
+
         ORG 0x3880              ; the 48K ROM's spare 0xFF bytes (0x386E-0x3CFF), below the register block at 0x3CE0
 po_stub:                        ; PRINT-OUT, A = the character: to the printer (FLAGS bit 1) it goes to the card
         bit 1,(iy+1)
-        jr nz,.prn
+        jr nz,po_prn
         call 0x0B03             ; the two instructions under the JP at 0x09F4
         jp 0x09F7
-.prn:   push hl
+po_prn: push hl
         push de
         push bc
         ld h,a                  ; H = the character
@@ -204,6 +208,36 @@ cp_back:
         nextreg 0x57,a
         ei                      ; as COPY-END
         ret
+pa_stub:                        ; RST 16, A = the character: a channel P with its own driver (a Centronics or RS232
+        exx                     ; interface's, installed by the program) goes to the card as well; all else as ROM
+        push hl
+        ld hl,(0x5C51)          ; CURCHL
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = the channel's output routine
+        push hl
+        push af
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        cp 'P'
+        jr nz,.rom
+        ld a,d
+        cp 0x09
+        jr nz,.card
+        ld a,e
+        cp 0xF4
+        jr nz,.card             ; 0x09F4: PRINT-OUT, which po_stub catches
+.rom:   pop af
+        pop hl
+        ex de,hl                ; as the ROM: HL = the routine, DE = CURCHL + 1
+        jp 0x15FB
+.card:  pop af
+        pop hl
+        pop hl
+        exx
+        jr po_prn
 romhi_end:
         ASSERT romhi_end <= 0x3CE0
         SAVEBIN "sdsave_romhi.bin", po_stub, romhi_end - po_stub
