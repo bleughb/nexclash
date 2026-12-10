@@ -1,0 +1,142 @@
+{
+ "game": "switchblade",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.entity.column",
+   "addr": "0x8B43",
+   "bytes": "cd0a8cc1d1140d",
+   "mask": "ffffffffffffff",
+   "note": "entity draw 0x8A90, one column: CALL the row routine / POP BC / POP DE / INC D / DEC C. Patched: CALL the column hook (owner plane, then the original call)"
+  },
+  {
+   "name": "local.entity.column_mirrored",
+   "addr": "0x8B5B",
+   "bytes": "cd518cc1e1",
+   "mask": "ffffffffff",
+   "note": "the same for a mirrored entity: CALL the mirrored row routine / POP BC / POP HL. Patched: CALL the column hook"
+  },
+  {
+   "name": "local.row.entry",
+   "addr": "0x8C0A",
+   "bytes": "d5c5cdc58b",
+   "mask": "ffffffffff",
+   "note": "row routine: PUSH DE / PUSH BC / CALL expander; masked store of one 3-pixel column into the work area (out = work AND mask OR ink). Called by the hooks"
+  },
+  {
+   "name": "local.row.mirrored",
+   "addr": "0x8C51",
+   "bytes": "d5c5cdc58b1d",
+   "mask": "ffffffffffff",
+   "note": "mirrored row routine: expand, mirror through the bit-reverse table, then the same stores. Called by the hooks"
+  },
+  {
+   "name": "local.row.count",
+   "addr": "0x8C12",
+   "bytes": "3e08083eff266f",
+   "mask": "ff00ffffffffff",
+   "note": "LD A,n in the row routine: n + 2 rows are stored (n set by the entity draw and the tile loop); read by the hooks"
+  },
+  {
+   "name": "local.tile.column",
+   "addr": "0x89EC",
+   "bytes": "0602d5c5cdc88bc1d1",
+   "mask": "ffffffffff0000ffff",
+   "note": "tile loop, one column: LD B,2 / PUSH DE / PUSH BC / CALL handler (operand self-modified: masked, copy or AND) / POP BC / POP DE. Patched: JP to the tile hook"
+  },
+  {
+   "name": "local.tile.copy",
+   "addr": "0x8BC8",
+   "bytes": "c506077e070707a0",
+   "mask": "ffffffffffffffff",
+   "note": "the copy handler (expander): tile bytes overwrite the work area"
+  },
+  {
+   "name": "local.tile.and",
+   "addr": "0x8A2F",
+   "bytes": "eb1a070707a677",
+   "mask": "ffffffffffffff",
+   "note": "the AND handler: tile bytes AND into the work area"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x8C68",
+   "bytes": "3a2c735f3a2a73",
+   "mask": "ffffffffffffff",
+   "note": "the blit of the composed region: LD A,(row) / LD E,A / LD A,(scroll x) / CALL screen address"
+  },
+  {
+   "name": "local.blit.body",
+   "addr": "0x8C72",
+   "bytes": "265d014a00cde58c",
+   "mask": "ffffffff00ffffff",
+   "note": "blit after the screen address: LD H,first page / LD BC,width:first row (B self-modified) / CALL pre-shift. Patched: JP to the blit hook (it publishes the sprites after the blit)"
+  },
+  {
+   "name": "local.blit.rows",
+   "addr": "0x8D26",
+   "bytes": "3e00f5e5af",
+   "mask": "ff00ffffff",
+   "note": "LD A,n: n = rows of the blit region; read by the hooks"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x8339",
+   "bytes": "f5cd5783210040110140",
+   "mask": "ffffffffffffffffffff",
+   "note": "whole-screen clear: PUSH AF / CALL attribute clear / LD HL,screen / LD DE ... (title, story and picture screens). Patched: JP to the hide-all hook"
+  },
+  {
+   "name": "local.clear.attr0",
+   "addr": "0x8357",
+   "bytes": "af18f021",
+   "mask": "ffffffff",
+   "note": "attributes to 0 (XOR A / JR): the call the clear hook makes for the displaced CALL"
+  },
+  {
+   "name": "local.fog.and",
+   "addr": "0x888D",
+   "bytes": "4c06087aa6772c7ba6772d2410f5c9",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "blanks a map cell straight on the screen: LD C,H / LD B,8 / 8 rows of two AND masks. Patched: JP to the hook that drops sprite pixels the AND clears"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x8456",
+   "bytes": "e5d5c5f5dde5fde5",
+   "mask": "ffffffffffffffff",
+   "note": "the game's IM 2 handler (not patched; the hooks leave slots 2-7 and IX, IY, I alone)"
+  },
+  {
+   "name": "local.scroll.x",
+   "kind": "value",
+   "value": "0x732A",
+   "note": "region x in 3-pixel steps (screen x = 8 + 3 * value); read by the hooks at each blit"
+  },
+  {
+   "name": "local.work.first_page",
+   "kind": "value",
+   "value": "0x5D",
+   "note": "high byte of the work area's first column page; rows start at local.work.first_row"
+  },
+  {
+   "name": "local.work.first_row",
+   "kind": "value",
+   "value": "0x4A",
+   "note": "low byte of the work area's first row (the records use the bytes below)"
+  },
+  {
+   "name": "local.figure.type",
+   "kind": "field",
+   "offset": "0x1C",
+   "note": "entity record byte: the type (0x24 the hero); records at 0x5D00 + 0x100 * n"
+  },
+  {
+   "name": "mask.table",
+   "kind": "value",
+   "value": "0x6F00",
+   "note": "the row routine's 8-byte mask table (code -> mask); the verify model reads it"
+  }
+ ]
+}
