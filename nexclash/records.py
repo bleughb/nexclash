@@ -463,8 +463,8 @@ def _detectors_parts():
                     if isinstance(y, ast.Name) and isinstance(y.ctx, ast.Store):
                         defs.setdefault(y.id, []).append(n)
             else:                                   # imports, docstring, conditional blocks: part of every digest
-                other.append(ast.dump(n))
-        defs = {k: ([ast.dump(n) for n in v], {y.id for n in v for y in ast.walk(n) if isinstance(y, ast.Name)})
+                other.append(_dump(n))
+        defs = {k: ([_dump(n) for n in v], {y.id for n in v for y in ast.walk(n) if isinstance(y, ast.Name)})
                 for k, v in defs.items()}           # name -> (its statements, the names they mention)
         whole = any(w in src for w in ('globals()', 'locals()', 'eval(', 'exec(', '__getattr__'))
         _DISPATCH['det'] = (defs, other, hashlib.sha256(src.encode()).hexdigest() if whole else None)
@@ -531,10 +531,10 @@ def _engine_table():
                         isinstance(c, ast.Constant) and isinstance(c.value, str) for c in e.elts[:2])):
                     rows = None
                     break
-                rows.append((e.elts[0].value, e.elts[1].value, ast.dump(e)))
+                rows.append((e.elts[0].value, e.elts[1].value, _dump(e)))
             if rows is not None:
                 tables[0].value = ast.List(elts=[], ctx=ast.Load())
-                got = (ast.dump(tree), rows)
+                got = (_dump(tree), rows)
         _DISPATCH['eng'] = got
     return _DISPATCH['eng']
 
@@ -635,6 +635,22 @@ def dispatch_selfcheck():
             or not changed(dict(stamp_, x='1'), dict(now, x='2')) or changed({'dispatch': 'd'}, {}):
         bad.append('dispatch digest: changed() does not apply it as documented')
     return bad
+
+
+def _dump(node):
+    """A syntax tree as text that is the same under every Python version (ast.dump is not: its layout and the fields
+    a node has both change): node names, the fields that hold something, no positions, no empty, None or zero field (a constant keeps its value)."""
+    if isinstance(node, ast.AST):
+        parts = []
+        for f in node._fields:
+            v = getattr(node, f, None)
+            if not isinstance(node, ast.Constant) and (v is None or v == [] or (isinstance(v, int) and v == 0)):
+                continue                # unset; a newer Python's added flag at its default (an import's is_lazy=0)
+            parts.append('%s=%s' % (f, _dump(v)))
+        return '%s(%s)' % (type(node).__name__, ','.join(parts))
+    if isinstance(node, list):
+        return '[%s]' % ','.join(_dump(x) for x in node)
+    return repr(node)
 
 
 def _sha16(v):
