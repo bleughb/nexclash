@@ -1,0 +1,35 @@
+{
+ "game": "switchblade",
+ "stages": [
+  {
+   "calls": 62,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-10",
+   "hours": 2.0,
+   "retries": 1,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 175,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-11",
+   "hours": 6.0,
+   "retries": 3,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

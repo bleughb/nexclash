@@ -14,6 +14,12 @@
    "text": "Quick runs: 2000 frames missed two rare cases that 20000 found (XOR effect under a figure, column-31 wrap): run 20000 before stage 3 when the verifier is fast.",
    "quote": "Quick runs: 2000 frames missed two rare cases that 20000 found (XOR effect under a figure, column-31 wrap)",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/where_time_stood_still.md",
+   "text": "Quick runs of 2,000 frames passed; the full recording's kept states held a 24-pixel plot made with figures kept, and 4 of 16 set-full and too-tall cases failed (a width left over by the burn sent the plot to the 16-pixel plotter).",
+   "quote": "the 2,000-frame quick runs kept no 24-pixel plot made while figures were kept",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

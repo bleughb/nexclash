@@ -9,6 +9,12 @@
    "text": "Object draws' pixel writes and screen colour fills undone: 94 of 94 episodes identical, 72,525 writes undone; the same writes undone on room scenery: 2 of 2 episodes leave the recording (the floor test reads scenery).",
    "quote": "identical, 72,525 writes undone. Negative control (the same writes undone on room-scenery draws",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/where_time_stood_still.md",
+   "text": "Both plotters' screen writes undone at each plot's return: 20,001 frames, 12,232 plots, no desync; RAM and registers identical at 38 of 40 checkpoints, the other two only dead stack.",
+   "quote": "20,001 frames, 12,232 plots, 1,055,229 screen bytes undone, no desync",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

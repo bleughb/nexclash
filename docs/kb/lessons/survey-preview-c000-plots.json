@@ -1,0 +1,31 @@
+{
+ "id": "lesson.survey-preview-c000-plots",
+ "kind": "pitfall",
+ "claim": "On a 128K game whose plotters write the hidden screen through 0xC000 (bank 5 or 7 paged there), the survey preview and plot table show 0 bytes drawn for every plot group: read the plotters' screen address variable, not the preview.",
+ "limit": "Seen on one page-flipped game; the survey's screenshots themselves are right.",
+ "evidence": [
+  {
+   "game": "games/where_time_stood_still.md",
+   "text": "Every plot group showed 0 bytes drawn: the plotters page the screen bank at 0xC000 on every row and write it there, which the preview does not count.",
+   "quote": "every plot group shows \"0 bytes drawn\"",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K",
+  "draw": "direct"
+ },
+ "next_check": "The survey could count a write to 0xC000-0xDAFF while 7FFD pages bank 5 or 7 as a screen write.",
+ "words": [
+  "survey",
+  "preview",
+  "0 bytes drawn",
+  "128K",
+  "hidden screen",
+  "page flip"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

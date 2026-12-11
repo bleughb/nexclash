@@ -3510,6 +3510,23 @@ def is_abadia_del_crimen(snap):
 
 
 # ----------------------------------------------------------------------------
+# where_time_stood_still  (is_where_time_stood_still)
+# ----------------------------------------------------------------------------
+
+def is_where_time_stood_still(snap):
+    """128K, and every site of docs/sites/where_time_stood_still.json holds the unpatched game's bytes. A SkoolKit
+    snapshot says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('where_time_stood_still')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# ----------------------------------------------------------------------------
 # lightforce  (is_lightforce)
 # ----------------------------------------------------------------------------
 
@@ -3540,4 +3557,54 @@ def is_lightforce(snap):
         mem = lightforce_mem48(snap)
         return all(mem[a:a + len(v) // 2] == bytes.fromhex(v) for a, v in lightforce_SIGNATURE.items())
     except (TypeError, IndexError, KeyError):
+        return False
+
+
+# ----------------------------------------------------------------------------
+# dragontorc  (is_dragontorc)
+# ----------------------------------------------------------------------------
+
+def is_dragontorc(snap):
+    """48K, and every site of docs/sites/dragontorc.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('dragontorc')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# ----------------------------------------------------------------------------
+# cybernoid_ii_the_revenge  (is_cybernoid_ii_the_revenge)
+# ----------------------------------------------------------------------------
+
+def is_cybernoid_ii_the_revenge(snap):
+    """128K, and every site of docs/sites/cybernoid_ii_the_revenge.json holds the unpatched game's bytes. A SkoolKit
+    snapshot says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('cybernoid_ii_the_revenge')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# switchblade  (is_switchblade)
+# ----------------------------------------------------------------------------
+
+def is_switchblade(snap):
+    """48K, and every site of docs/sites/switchblade.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('switchblade')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False

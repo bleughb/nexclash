@@ -2277,7 +2277,7 @@ def verify_parallel(patch, rzx_path, stop=None, collect=0, workers=None):
     jobs = [(patch, rzx_path, s, min(size, total - s), collect) for s in range(0, total, size)]
     c, ex, states = Counter(), defaultdict(list), []
     tsum, pace, rdelta = defaultdict(float), {'orig': 0.0, 'patched': 0.0, 'n': 0}, defaultdict(Counter)
-    with mp.get_context('fork').Pool(min(workers, len(jobs))) as pool:
+    with mp.get_context('fork' if 'fork' in mp.get_all_start_methods() else 'spawn').Pool(min(workers, len(jobs))) as pool:
         for cc, ee, ss in pool.imap(_chunk, jobs):
             for k, v in cc.items():
                 c[k] = max(c[k], v) if k == 'most sprites on show' else c[k] + v

@@ -19,6 +19,278 @@
     "path": "3d_stock_car_championship/3d_stock_car_championship.rzx",
     "played_by": "machine"
    }
+  ],
+  "assets": [
+   {
+    "name": "cars.png",
+    "md5": "1411bb44a0705a503e42f0bcac2b29e2",
+    "path": "3d_stock_car_championship/assets/cars.png"
+   },
+   {
+    "name": "cars_layout.json",
+    "md5": "116834fc1dd974ad7a2a97d37286d7c4",
+    "path": "3d_stock_car_championship/assets/cars_layout.json"
+   },
+   {
+    "name": "circuit_01.png",
+    "md5": "1e3cac0f2c69a6f3fbc14355db2355e0",
+    "path": "3d_stock_car_championship/assets/circuit_01.png"
+   },
+   {
+    "name": "circuit_01_cover.png",
+    "md5": "c4545baafde10f17fab1c20265dea8e0",
+    "path": "3d_stock_car_championship/assets/circuit_01_cover.png"
+   },
+   {
+    "name": "circuit_02.png",
+    "md5": "8bfb15d795b49c53828dbe1277a29e2a",
+    "path": "3d_stock_car_championship/assets/circuit_02.png"
+   },
+   {
+    "name": "circuit_02_cover.png",
+    "md5": "f2cffca837037229d7d773f51a295b7f",
+    "path": "3d_stock_car_championship/assets/circuit_02_cover.png"
+   },
+   {
+    "name": "circuit_03.png",
+    "md5": "e781f8eb70a8c7bebc1423e5f1dc82ed",
+    "path": "3d_stock_car_championship/assets/circuit_03.png"
+   },
+   {
+    "name": "circuit_03_cover.png",
+    "md5": "7a3b497be79d7cd82315dd85819496e6",
+    "path": "3d_stock_car_championship/assets/circuit_03_cover.png"
+   },
+   {
+    "name": "circuit_04.png",
+    "md5": "0bb9c7950b2a733c8d1519cb0b88625b",
+    "path": "3d_stock_car_championship/assets/circuit_04.png"
+   },
+   {
+    "name": "circuit_04_cover.png",
+    "md5": "8141d6f2bfbb142d105017e5cbc2c3df",
+    "path": "3d_stock_car_championship/assets/circuit_04_cover.png"
+   },
+   {
+    "name": "circuit_05.png",
+    "md5": "eb03eb36ff9b9c8b2fa6546266b0ace8",
+    "path": "3d_stock_car_championship/assets/circuit_05.png"
+   },
+   {
+    "name": "circuit_05_cover.png",
+    "md5": "fbcc35b100f0e00974d96e2d7c4e167e",
+    "path": "3d_stock_car_championship/assets/circuit_05_cover.png"
+   },
+   {
+    "name": "circuit_06.png",
+    "md5": "9a0d5eb6c67b36a3cb58c81aa8253631",
+    "path": "3d_stock_car_championship/assets/circuit_06.png"
+   },
+   {
+    "name": "circuit_06_cover.png",
+    "md5": "a11ec0429206762f07935094cbaab869",
+    "path": "3d_stock_car_championship/assets/circuit_06_cover.png"
+   },
+   {
+    "name": "circuit_07.png",
+    "md5": "159669ae16343a322d188c38db3204f2",
+    "path": "3d_stock_car_championship/assets/circuit_07.png"
+   },
+   {
+    "name": "circuit_07_cover.png",
+    "md5": "265655a99d66001496616ac9e674c870",
+    "path": "3d_stock_car_championship/assets/circuit_07_cover.png"
+   },
+   {
+    "name": "circuit_08.png",
+    "md5": "a4a21b68149e20d96599dbb61a6e0287",
+    "path": "3d_stock_car_championship/assets/circuit_08.png"
+   },
+   {
+    "name": "circuit_08_cover.png",
+    "md5": "ec7ef09318c85c99b8fcfb213f9840c3",
+    "path": "3d_stock_car_championship/assets/circuit_08_cover.png"
+   },
+   {
+    "name": "circuit_09.png",
+    "md5": "b2fcf3eebd8572f561ab20b3692cbae0",
+    "path": "3d_stock_car_championship/assets/circuit_09.png"
+   },
+   {
+    "name": "circuit_09_cover.png",
+    "md5": "72834e69aeaee2091e72bcb456e99fe6",
+    "path": "3d_stock_car_championship/assets/circuit_09_cover.png"
+   },
+   {
+    "name": "circuit_10.png",
+    "md5": "8f0ec3d721cde8e931a6d7c2ab9ca9c1",
+    "path": "3d_stock_car_championship/assets/circuit_10.png"
+   },
+   {
+    "name": "circuit_10_cover.png",
+    "md5": "a4959ea846a2e4ebeb312b78bcc87e0b",
+    "path": "3d_stock_car_championship/assets/circuit_10_cover.png"
+   },
+   {
+    "name": "circuit_11.png",
+    "md5": "692ddc9a30845ea759329078fd2f2068",
+    "path": "3d_stock_car_championship/assets/circuit_11.png"
+   },
+   {
+    "name": "circuit_11_cover.png",
+    "md5": "b1ebe5311bc55609a183b75b1f2ee2ca",
+    "path": "3d_stock_car_championship/assets/circuit_11_cover.png"
+   },
+   {
+    "name": "circuit_12.png",
+    "md5": "0cc6cf1db2eb297a0459d8fdf702a265",
+    "path": "3d_stock_car_championship/assets/circuit_12.png"
+   },
+   {
+    "name": "circuit_12_cover.png",
+    "md5": "8898cd214eb9b08daffdb1092aabb5b4",
+    "path": "3d_stock_car_championship/assets/circuit_12_cover.png"
+   },
+   {
+    "name": "circuit_13.png",
+    "md5": "2d451a363a9a7208c5bd39dd525a93cc",
+    "path": "3d_stock_car_championship/assets/circuit_13.png"
+   },
+   {
+    "name": "circuit_13_cover.png",
+    "md5": "472da9ded8041fc38fcc63c7571fca09",
+    "path": "3d_stock_car_championship/assets/circuit_13_cover.png"
+   },
+   {
+    "name": "circuit_14.png",
+    "md5": "b103fb9aa24032656106706ceba1952b",
+    "path": "3d_stock_car_championship/assets/circuit_14.png"
+   },
+   {
+    "name": "circuit_14_cover.png",
+    "md5": "46de855d903ef72eb9edffd4ab621aee",
+    "path": "3d_stock_car_championship/assets/circuit_14_cover.png"
+   },
+   {
+    "name": "circuit_15.png",
+    "md5": "de4eae79c47adac4e71d2c943dc3a97f",
+    "path": "3d_stock_car_championship/assets/circuit_15.png"
+   },
+   {
+    "name": "circuit_15_cover.png",
+    "md5": "d193b899e959cdda8e220c2b8e7b587b",
+    "path": "3d_stock_car_championship/assets/circuit_15_cover.png"
+   },
+   {
+    "name": "circuit_16.png",
+    "md5": "18bbcdcf963cc0f4cc9083292df7b475",
+    "path": "3d_stock_car_championship/assets/circuit_16.png"
+   },
+   {
+    "name": "circuit_16_cover.png",
+    "md5": "8a4bde15c38e53cec0ac63e4d2c10bc5",
+    "path": "3d_stock_car_championship/assets/circuit_16_cover.png"
+   },
+   {
+    "name": "circuit_17.png",
+    "md5": "db27192bc0fe0ddc6c44393343e3bf12",
+    "path": "3d_stock_car_championship/assets/circuit_17.png"
+   },
+   {
+    "name": "circuit_17_cover.png",
+    "md5": "2a4eee9f263c1051bef02f08b40749a4",
+    "path": "3d_stock_car_championship/assets/circuit_17_cover.png"
+   },
+   {
+    "name": "circuit_18.png",
+    "md5": "cc20a404d8adcdadc1f5cd51258af8de",
+    "path": "3d_stock_car_championship/assets/circuit_18.png"
+   },
+   {
+    "name": "circuit_18_cover.png",
+    "md5": "00964aa9c4e40c3070a7be48dd504e0b",
+    "path": "3d_stock_car_championship/assets/circuit_18_cover.png"
+   },
+   {
+    "name": "circuit_19.png",
+    "md5": "08c00bbd8a15d7e1a7396444ed0a605e",
+    "path": "3d_stock_car_championship/assets/circuit_19.png"
+   },
+   {
+    "name": "circuit_19_cover.png",
+    "md5": "2777c3b6e74d9f488b37bcf90d883918",
+    "path": "3d_stock_car_championship/assets/circuit_19_cover.png"
+   },
+   {
+    "name": "circuit_20.png",
+    "md5": "0fd6ecbd83048ef3f9c1db45ac9a0232",
+    "path": "3d_stock_car_championship/assets/circuit_20.png"
+   },
+   {
+    "name": "circuit_20_cover.png",
+    "md5": "86d6ae080a9b7505753cfc326c05eab3",
+    "path": "3d_stock_car_championship/assets/circuit_20_cover.png"
+   },
+   {
+    "name": "circuit_21.png",
+    "md5": "00d975a3e325aa350e91d17bf62bf751",
+    "path": "3d_stock_car_championship/assets/circuit_21.png"
+   },
+   {
+    "name": "circuit_21_cover.png",
+    "md5": "509027489f4e980b5d183723163f833b",
+    "path": "3d_stock_car_championship/assets/circuit_21_cover.png"
+   },
+   {
+    "name": "circuit_22.png",
+    "md5": "3dde153b7be127484278efe29bfd4f0c",
+    "path": "3d_stock_car_championship/assets/circuit_22.png"
+   },
+   {
+    "name": "circuit_22_cover.png",
+    "md5": "509027489f4e980b5d183723163f833b",
+    "path": "3d_stock_car_championship/assets/circuit_22_cover.png"
+   },
+   {
+    "name": "circuit_23.png",
+    "md5": "7e8d7461053f42092871d9c334d533a6",
+    "path": "3d_stock_car_championship/assets/circuit_23.png"
+   },
+   {
+    "name": "circuit_23_cover.png",
+    "md5": "f46370221c81376b6b45ef29836d10a8",
+    "path": "3d_stock_car_championship/assets/circuit_23_cover.png"
+   },
+   {
+    "name": "circuit_24.png",
+    "md5": "94d279ccad69cfdcaf94ff09645ed57a",
+    "path": "3d_stock_car_championship/assets/circuit_24.png"
+   },
+   {
+    "name": "circuit_24_cover.png",
+    "md5": "91f28238975a5f8af57614936c18a316",
+    "path": "3d_stock_car_championship/assets/circuit_24_cover.png"
+   },
+   {
+    "name": "circuit_25.png",
+    "md5": "6b2a485fc8aba025c565fc717213b52f",
+    "path": "3d_stock_car_championship/assets/circuit_25.png"
+   },
+   {
+    "name": "circuit_25_cover.png",
+    "md5": "33d5a7c43a136a4e8a70502ae323e051",
+    "path": "3d_stock_car_championship/assets/circuit_25_cover.png"
+   },
+   {
+    "name": "circuits.json",
+    "md5": "ba3c7c668a3f0ab937eee253e009e8df",
+    "path": "3d_stock_car_championship/assets/circuits.json"
+   },
+   {
+    "name": "menu.png",
+    "md5": "8c1b024ccd64fd2cfe7ca91e4fd384fb",
+    "path": "3d_stock_car_championship/assets/menu.png"
+   }
   ]
  },
  "modules": [
@@ -94,76 +366,115 @@
   "deps": {
    "asm/stock_car_3d_hooks.asm": "5fc1df603515dcae",
    "docs/profiles/3d_stock_car_championship.json": "b83286831dc429a9",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
-   "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
-   "nexclash/hooklib.py": "24241497925658d6",
-   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/nxc.py": "d4c135babd8cd53e",
-   "nexclash/nxcout.py": "f1bf468312cb5367",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stock_car_3d.py": "dfc15221ec72dbd8",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/stock_car_3d.py": "ce6854b5c8bf1e37",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
-   "skoolkit": "10.1",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "d3c853f01a810482",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "afc9556f618a4afb",
+   "proof": "ca5cc90ac06f7ed5",
+   "rom": "sinclair",
+   "dispatch": "44d96dcdbc5d2cc0"
   },
-  "date": "2026-11-20"
+  "date": "2026-12-10",
+  "accepted": "stock_car_3d"
  },
  "verified": {
   "deps": {
    "asm/stock_car_3d_hooks.asm": "5fc1df603515dcae",
    "docs/profiles/3d_stock_car_championship.json": "b83286831dc429a9",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/analyse.py": "4c7e2c2391fb64a1",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "b22123bdf2572c9b",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
-   "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "2abd23b537c0b5d4",
-   "nexclash/hooklib.py": "24241497925658d6",
-   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "ada68d4ab1d49cc3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "ccc32836730bb552",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/nxc.py": "d4c135babd8cd53e",
-   "nexclash/nxcout.py": "f1bf468312cb5367",
-   "nexclash/recolour.py": "6f27e87ef0c47a17",
-   "nexclash/records.py": "a8919d2869b77132",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "a0f043a5879c8cb9",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/stock_car_3d.py": "dfc15221ec72dbd8",
-   "nexclash/verify.py": "2d4c0e3b68e6354a",
+   "nexclash/stock_car_3d.py": "ce6854b5c8bf1e37",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
-   "skoolkit": "10.1",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "d3c853f01a810482",
+   "recipe": "afc9556f618a4afb",
+   "proof": "ca5cc90ac06f7ed5",
    "rom": "8c34d957fb2cbbd0"
   },
-  "date": "2026-11-20"
+  "date": "2026-12-09"
  }
 }

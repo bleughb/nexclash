@@ -92,6 +92,9 @@ def _asset(name):
     """The painted art lives in the maintainers' reference repo (reference/3d_stock_car_championship/assets), not here:
     common.reference_dir(): $NEXCLASH_REFERENCE, else ../specnext/reference."""
     from .common import reference_dir
+    staged = os.environ.get('NEXCLASH_INPUT_ROOT')           # selftest: the record's inputs.assets, staged and MD5-checked
+    if staged and os.path.exists(os.path.join(staged, 'assets', name)):
+        return os.path.join(staged, 'assets', name)
     p = os.path.join(reference_dir(), '3d_stock_car_championship', 'assets', name)
     if os.path.exists(p):
         return p

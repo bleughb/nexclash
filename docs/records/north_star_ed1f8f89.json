@@ -1,0 +1,152 @@
+{
+ "name": "north_star_ed1f8f89",
+ "order": 374,
+ "game": "North Star",
+ "doc": "north_star.md",
+ "engine": "north_star",
+ "edition": "north_star",
+ "reference": "north_star",
+ "inputs": {
+  "snapshot": {
+   "name": "north_star_ed1f8f89.z80",
+   "md5": "1f8f8920e9d67e2d42d35f32fd0780ba",
+   "path": "north_star/North Star (1988)(Gremlin Graphics)[a].z80",
+   "note": "another dump of North Star: North Star (1988)(Gremlin Graphics)[a]"
+  },
+  "recordings": [
+   {
+    "name": "northstar-idle-start.z80",
+    "md5": "ef68ab378bdbbb7ff454ac006355f60e",
+    "path": "north_star/northstar-idle-start.z80",
+    "role": "Idle snapshot for the unforced run and trainer cases."
+   },
+   {
+    "name": "north_star.scr",
+    "md5": "c65a36e6de854e30e0f454e1723cacda",
+    "path": "north_star/north_star.scr",
+    "role": "Original tape loading screen, 6912 bytes."
+   },
+   {
+    "name": "overspec-classic.zip",
+    "md5": "5adea428b827b5caaea31e498a64571b",
+    "path": "north_star/overspec-classic.zip",
+    "role": "Pinned OverSpec C emulator compiler inputs for the differential verifier, including private ROM headers."
+   }
+  ]
+ },
+ "modules": [
+  "north_star",
+  "rzx",
+  "machine",
+  "simrun",
+  "nxc"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/north_star_hooks.asm",
+  "docs/profiles/north_star.json",
+  "tools/north_star/verify.py",
+  "tools/north_star/check.inc"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_commit.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "north_star_ed1f8f89.nex",
+   "md5": "383107c1a5fde0d38522bc9877622d84"
+  },
+  "sprites": {
+   "file": "north_star_ed1f8f89_sprites.nex",
+   "md5": "b4db66c6098bbc85ccd897fb2be96892"
+  },
+  "loading": {
+   "file": "north_star_ed1f8f89_sprites_loading.nex",
+   "md5": "3e01020bb2ac59d5257e01fd49d03df3"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:north_star"
+ ],
+ "status": {
+  "title": "North Star - (1988)(Gremlin Graphics)[a] (edition)",
+  "engine_col": "built with the engine of North Star (north_star.md)",
+  "build": "Built with the engine of North Star from another dump ((1988)(Gremlin Graphics)[a]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/north_star_hooks.asm": "a578fc4c592df11c",
+   "docs/profiles/north_star.json": "63a0e494eb78b7a7",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/north_star.py": "50684dc1ff4ba4c3",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "tools/north_star/check.inc": "0e10144e71123a36",
+   "tools/north_star/verify.py": "1b647e53942fc4e3",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "3cdab49eed65f6b3",
+   "proof": "95b5293bc982efd8",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "north_star"
+ }
+}

@@ -183,15 +183,17 @@
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/cookie.py": "f91e69495eb18655",
-   "nexclash/detectors.py": "ada68d4ab1d49cc3",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "ccc32836730bb552",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/nextboot.py": "a89a4b99333347c4",
    "nexclash/nextmodel.py": "96328f36fca9df99",
@@ -200,6 +202,7 @@
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
@@ -207,9 +210,11 @@
    "skoolkit": "10.2",
    "recipe": "cffa7b0fc2106498",
    "proof": "989c6e797a18698c",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "07ad05c1f18c0f8d"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-10",
+  "accepted": "cookie"
  },
  "verified": {
   "deps": {

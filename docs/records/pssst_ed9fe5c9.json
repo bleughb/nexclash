@@ -1,0 +1,125 @@
+{
+ "name": "pssst_ed9fe5c9",
+ "order": 382,
+ "game": "Pssst",
+ "doc": "pssst.md",
+ "engine": "pssst",
+ "edition": "pssst",
+ "reference": "pssst",
+ "inputs": {
+  "snapshot": {
+   "name": "pssst_ed9fe5c9.z80",
+   "md5": "9fe5c9d81e6a35a0e4149965be1a6d03",
+   "path": "pssst/Pssst (1983)(Ultimate Play The Game)(16K)[a2].z80",
+   "note": "another dump of Pssst: Pssst (1983)(Ultimate Play The Game)(16K)[a2]"
+  },
+  "recordings": [
+   {
+    "name": "pssst_colours.json",
+    "md5": "1c06a618d582446ad15cadb05471f652",
+    "path": "pssst/pssst_colours.json",
+    "role": "The painted map (44 pictures, 13 fixed colours), staged beside the snapshot; not a recording. It holds the figures, so it is not in the repository."
+   },
+   {
+    "name": "pssst_loading.scr",
+    "md5": "6a50e4972029d63cea0ebbaf0b287ea0",
+    "path": "pssst/pssst_loading.scr",
+    "role": "The tape's loading screen (6,912 bytes), staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "enNextZX.rom",
+    "md5": "8c34d957fb2cbbd0be423cea3b370fd5",
+    "path": "_common/enNextZX.rom",
+    "role": "The Next's ROM file, for the verifier's ROM model; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "pssst"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/pssst_hooks.asm",
+  "asm/pssst_tables.asm",
+  "docs/profiles/pssst.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "pssst_ed9fe5c9.nex",
+   "md5": "5e4f78ca592145ae24a86a471bb12940"
+  },
+  "sprites": {
+   "file": "pssst_ed9fe5c9_sprites.nex",
+   "md5": "454bc842798c0f7d0f238c8ed843e8be"
+  },
+  "enhanced": {
+   "file": "pssst_ed9fe5c9_enhanced.nex",
+   "md5": "02ab99b26e822a8da94815ab0b9a2a3a"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:pssst"
+ ],
+ "status": {
+  "title": "Pssst - (1983)(Ultimate Play The Game)(16K)[a2] (edition)",
+  "engine_col": "built with the engine of Pssst (pssst.md)",
+  "build": "Built with the engine of Pssst from another dump ((1983)(Ultimate Play The Game)(16K)[a2]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pssst_hooks.asm": "16605d1f1f5b6fa9",
+   "asm/pssst_tables.asm": "9001a848bb1f9a84",
+   "docs/profiles/pssst.json": "103dbbea428b9b93",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/pssst.py": "c49e33c3e723dee7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "recipe": "60242349f86b9346",
+   "proof": "d12bee68a77b132d",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "pssst"
+ }
+}
