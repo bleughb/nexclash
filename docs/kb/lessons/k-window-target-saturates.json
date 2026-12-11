@@ -1,0 +1,27 @@
+{
+ "id": "lesson.k-window-target-saturates",
+ "kind": "pitfall",
+ "claim": "hlib_pace_waitk's target (window lines x K) saturates at 0xFFFF sixteenths, 4,096 original lines (about 630 window lines at K = 104): a longer K window waits short, so give long windows a 24-bit target and wait in parts.",
+ "limit": "Only K windows whose original time can pass 4,096 lines; hook time inside the window counts x K toward it.",
+ "evidence": [
+  {
+   "game": "games/abadia_del_crimen.md",
+   "text": "Late updates, with the small hooks' time inside the window, came near the limit and waited short; a 24-bit target with the credits taken off it, waited in parts of at most 0xF000, put both ends of the recording at -0.26%.",
+   "quote": "saturates at 0xFFFF sixteenths",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "K window",
+  "waitk",
+  "saturates",
+  "24-bit",
+  "pace",
+  "long update"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

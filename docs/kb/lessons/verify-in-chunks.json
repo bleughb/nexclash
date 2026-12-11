@@ -1,0 +1,26 @@
+{
+ "id": "lesson.verify-in-chunks",
+ "kind": "method",
+ "claim": "Replay a long recording's verify in chunks side by side: each cut with rzx.cut, a 1,500-frame lead-in run uncounted, counts and pace sums merged; check once against a serial run.",
+ "limit": "Sampled counters restart in each chunk; a fault that needs state older than the lead-in is checked only by the chunk holding that state.",
+ "evidence": [
+  {
+   "game": "games/abadia_del_crimen.md",
+   "text": "24 chunks of the 277,028-frame recording: the replay took 204 seconds instead of 61 minutes, with the same frames, updates, copies, rows and sprite pixels as the serial run.",
+   "quote": "the whole recording's replay 204 seconds instead of 61 minutes",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "chunks",
+  "parallel",
+  "verify",
+  "rzx.cut",
+  "lead-in",
+  "speed"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

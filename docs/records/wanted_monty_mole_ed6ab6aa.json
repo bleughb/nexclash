@@ -1,0 +1,153 @@
+{
+ "name": "wanted_monty_mole_ed6ab6aa",
+ "order": 397,
+ "game": "Wanted! Monty Mole",
+ "doc": "wanted_monty_mole.md",
+ "engine": "wanted_monty_mole",
+ "edition": "wanted_monty_mole",
+ "reference": "wanted_monty_mole",
+ "inputs": {
+  "snapshot": {
+   "name": "wanted_monty_mole_ed6ab6aa.z80",
+   "md5": "6ab6aa248f87daf168e91afcfc00bade",
+   "path": "wanted_monty_mole/Wanted - Monty Mole (1984)(Gremlin Graphics)[a2].z80",
+   "note": "another dump of Wanted! Monty Mole: Wanted - Monty Mole (1984)(Gremlin Graphics)[a2]"
+  },
+  "recordings": [
+   {
+    "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).pok",
+    "md5": "d73cc82a028d65513861b279976bbde6",
+    "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).pok",
+    "role": "Archive trainer list used in the original-game tests."
+   },
+   {
+    "name": "Wanted! Monty Mole.pok",
+    "md5": "1a9186a6112976691403565463c4e6eb",
+    "path": "wanted_monty_mole/Wanted! Monty Mole.pok",
+    "role": "Archive trainer list used in the original-game tests."
+   },
+   {
+    "name": "Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap",
+    "md5": "b0e0ce98a04c2372e679698f25fd56e1",
+    "path": "wanted_monty_mole/Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap",
+    "role": "Original Gremlin player tape. CRC32 a50a88cc. Loading screen at offset 258."
+   },
+   {
+    "name": "Wanted! Monty Mole.SCR",
+    "md5": "cd97095afb65334ee71ab150bb235981",
+    "path": "wanted_monty_mole/Wanted! Monty Mole.SCR",
+    "role": "Independent 6912-byte loading screen for comparison with the tape."
+   }
+  ]
+ },
+ "modules": [
+  "wanted_monty_mole"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/wanted_monty_mole.json",
+  "asm/wanted_monty_mole_hooks.asm",
+  "games/wanted_monty_mole.jnext.json",
+  "games/wanted_monty_mole_kempston.jnext.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "wanted_monty_mole_ed6ab6aa.nex",
+   "md5": "1809948e9e2f99159f4cf6f248f33599"
+  },
+  "sprites": {
+   "file": "wanted_monty_mole_ed6ab6aa_sprites.nex",
+   "md5": "6d2727f2a9471fcbc352f51def938197"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:wanted_monty_mole"
+ ],
+ "status": {
+  "title": "Wanted! Monty Mole - (1984)(Gremlin Graphics)[a2] (edition)",
+  "engine_col": "built with the engine of Wanted! Monty Mole (wanted_monty_mole.md)",
+  "build": "Built with the engine of Wanted! Monty Mole from another dump ((1984)(Gremlin Graphics)[a2]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/wanted_monty_mole_hooks.asm": "b0f263cb90b50aa5",
+   "docs/profiles/wanted_monty_mole.json": "201230eef63cd182",
+   "games/wanted_monty_mole.jnext.json": "b7d4c1623edf2f29",
+   "games/wanted_monty_mole_kempston.jnext.json": "ca0a316f629b24ac",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/flicker.py": "acbeab18d2daf133",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/jnext.py": "77fe79084d381ce8",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/looksheet.py": "3336e2e27e444ee9",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/pace.py": "bd20021c4efc7894",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/soak.py": "88d45b5832823b43",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wanted_monty_mole.py": "56395858d811a84c",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "ebadf03d75e3cbb5",
+   "proof": "f76a7d96ef050761",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "wanted_monty_mole"
+ }
+}

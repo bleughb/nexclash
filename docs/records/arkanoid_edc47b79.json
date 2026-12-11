@@ -1,0 +1,114 @@
+{
+ "name": "arkanoid_edc47b79",
+ "order": 316,
+ "game": "Arkanoid",
+ "doc": "arkanoid.md",
+ "engine": "arkanoid",
+ "edition": "arkanoid",
+ "reference": "arkanoid",
+ "inputs": {
+  "snapshot": {
+   "name": "arkanoid_edc47b79.z80",
+   "md5": "c47b79a715596ea65047811938c55fff",
+   "path": "arkanoid/Arkanoid (1987)(Imagine)[a3].z80",
+   "note": "another dump of Arkanoid: Arkanoid (1987)(Imagine)[a3]"
+  },
+  "recordings": []
+ },
+ "modules": [
+  "arkanoid"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/arkanoid.json",
+  "asm/arkanoid_hooks.asm"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "arkanoid_edc47b79.nex",
+   "md5": "83d101c072ab8be486e3df5eabd83d8b"
+  },
+  "sprites": {
+   "file": "arkanoid_edc47b79_sprites.nex",
+   "md5": "2a063b9cd061eb41ab05ad462f7c7747"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:arkanoid"
+ ],
+ "status": {
+  "title": "Arkanoid - (1987)(Imagine)[a3] (edition)",
+  "engine_col": "built with the engine of Arkanoid (arkanoid.md)",
+  "build": "Built with the engine of Arkanoid from another dump ((1987)(Imagine)[a3]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
+   "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/arkanoid.py": "3a9c11222701f35d",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a170ecc897cf1fe4",
+   "proof": "9a024efe73b32260",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "arkanoid"
+ }
+}

@@ -1,0 +1,164 @@
+{
+ "name": "booty_ed89b5a7",
+ "order": 331,
+ "game": "Booty",
+ "doc": "booty.md",
+ "engine": "booty",
+ "edition": "booty",
+ "reference": "booty",
+ "inputs": {
+  "snapshot": {
+   "name": "booty_ed89b5a7.z80",
+   "md5": "89b5a7ff9477f9a90ab712414b0827e5",
+   "path": "booty/Booty (1984)(Firebird)[a3].z80",
+   "note": "another dump of Booty: Booty (1984)(Firebird)[a3]"
+  },
+  "recordings": [
+   {
+    "name": "booty_loading.scr",
+    "md5": "d09b4390902bd3d61a35554eb4f06e6e",
+    "path": "booty/booty_loading.scr",
+    "role": "The 6,912-byte loading screen from Booty (1984)(Firebird).tap, staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "booty.256",
+    "md5": "62ccf9b7af0e5d58e3186388107fd70b",
+    "path": "booty/booty.256",
+    "role": "Enhanced: the Spec256 set as a .256 (the .256's own CRD1 line reads EmuZWin: Ynicky), staged beside the snapshot; game data, never in this repo; not a recording."
+   },
+   {
+    "name": "spec256-palette.pal",
+    "md5": "b095dc99a047bab844b87b06657b0a7a",
+    "path": "booty/spec256-palette.pal",
+    "role": "Enhanced: Spec256-Games' palette (licence not established), beside booty.256; never in this repo; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "booty"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/booty_hooks.asm",
+  "docs/profiles/booty.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "booty_ed89b5a7.nex",
+   "md5": "97753aaeff9d401ebd74707a9b8eb61d"
+  },
+  "loading": {
+   "file": "booty_ed89b5a7_loading.nex",
+   "md5": "e0eb69313b8a790b9e32c6fecd0a5f0f"
+  },
+  "enhanced": {
+   "file": "booty_ed89b5a7_enhanced.nex",
+   "md5": "79a39c91e6c6c5a2beddb54f7ab9c8a3"
+  },
+  "enhanced_loading": {
+   "file": "booty_ed89b5a7_enhanced_loading.nex",
+   "md5": "01b7bcf1c9cde559b1dd9160bf8a5d39"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:booty"
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0B9B",
+   "to": "0x0B9D",
+   "why": "Enhanced: the print hook in the alt ROM"
+  },
+  {
+   "image": 1,
+   "from": "0x0E44",
+   "to": "0x0E46",
+   "why": "Enhanced: the clear hook in the alt ROM"
+  }
+ ],
+ "status": {
+  "title": "Booty - (1984)(Firebird)[a3] (edition)",
+  "engine_col": "built with the engine of Booty (booty.md)",
+  "build": "Built with the engine of Booty from another dump ((1984)(Firebird)[a3]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/booty_hooks.asm": "f0e35afa3db68b49",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/booty.json": "b125a37a819cc7bc",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/booty.py": "8a81be45b582921b",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "c048ba1e265e726d",
+   "proof": "d971f2072e4759d3",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "booty"
+ }
+}

@@ -44,6 +44,7 @@
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"    ; macros only
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
 
 HPG     EQU 26                  ; hook page, MMU slot 2 while a hook runs
 SCRPG   EQU 27                  ; scratch page, MMU slot 7 while a plot runs
@@ -550,9 +551,8 @@ e_h4:   nextreg 0x52,HPG
         ex af,af'
         push af
         ex af,af'
-        ld a,i                  ; P/V = IFF2
-        push af
-        di
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
+        push af                 ; P/V = IFF2
         call hlib_debt_open             ; the build's time: debt the commit after the reveal repays (same update)
         HLIB_SPEED_IN V_SPR
         call build

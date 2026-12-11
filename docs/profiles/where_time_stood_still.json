@@ -1,0 +1,1395 @@
+{
+ "game": "Where Time Stood Still (Ocean, 1988, 128K)",
+ "engine": "where_time_stood_still",
+ "hooks": {
+  "source": "asm/where_time_stood_still_hooks.asm",
+  "sites": "where_time_stood_still",
+  "syms": {
+   "BACKUP_PAGE": "0x0019",
+   "HOME_ART": "0x7000",
+   "MENU_ORG": "0x6000",
+   "MENU_PAGE": "0x001B",
+   "OPTIONS_ART": "0x7600",
+   "T_AMMO": "0xC76D",
+   "T_FOOD": "0xC7DF",
+   "T_STRENGTH": "0xD6A1",
+   "h_flip": "0x28AC",
+   "h_over": "0x298C",
+   "h_p16": "0x2222",
+   "h_p24": "0x224F",
+   "h_stock": "0x2AB1",
+   "hlib_nest_close": "0x220D",
+   "hlib_nest_open": "0x2203",
+   "hlib_pace_open": "0x2085",
+   "hlib_pace_wait": "0x20CD",
+   "hlib_pace_waitk": "0x20A7",
+   "home": "0x6111",
+   "menu": "0x60BF",
+   "menu_page": "0x6000",
+   "menu_page_end": "0x6598",
+   "neg_burn": "0x299E",
+   "neg_ink": "0x280A",
+   "neg_ix": "0x2985",
+   "neg_pz": "0x28EA",
+   "neg_rf": "0x2971",
+   "neg_rs": "0x2AD0",
+   "neg_rx": "0x240C",
+   "neg_show": "0x2920",
+   "neg_stock": "0x2AC9",
+   "pass_back": "0x2508",
+   "pz_enter": "0x2A8C",
+   "pz_keys": "0x607F",
+   "pz_show": "0x605C",
+   "resume": "0x6152",
+   "rom_end": "0x3300",
+   "rom_start": "0x2000",
+   "setup": "0xD000",
+   "sprites": "0x2705",
+   "stack_top": "0x4200",
+   "v_pace": "0x4100",
+   "w_flip": "0x254B",
+   "w_solve": "0x25D9"
+  },
+  "rom": "013B243E1EED7904ED60053E1FED7904ED68053E1EED7904ED7805ACE60120E37CE60167C9ED5B0E41CD0020E52A0E41B7ED52E120EFC9ED4B064178B1C0013701C9C5D5CD2520221641ED531841D1B7ED523004CD372009EB2A1841C1B7ED42EBB7ED52D0210000C9ED5B0041ED4B1241CD4220ED5B1641ED530041ED5B1841ED531241C9CD2520220041ED5312412100002202413E01320A41C9CD6920ED5B024119220241C9C5F5CD9B20F12A0241CDB720C1791816EB210000060829380917300319380310F5C921FFFFC9473A0A41B7C8AF320A41041804CB3CCB1D10FAE5CD9B20E1ED5B0441B7ED523868E50604CB3CCB1D10FAEB210000220C412A0241E5B7ED52E1303DED4B0C410BED430C4178B12830E5D5CD2520ED4B1241ED531241EBB7ED42E52A0041EB220041B7ED523004CD372009C1B7ED423003210000D1C10918BC220241CD6C21D1B7ED5230292100001824EB210000B7ED52EB2A0241CD6C2119301321FFFF180E7CE6F0200529292929C921FFFFC9114006E5B7ED52E13801EB220441C9CD2520220841ED531441C9ED5B0841ED4B1441CD4220ED5B1641ED530841ED5B1841ED531441CD6C211808F5CD9421F16F2600ED5B04411930B721FFFF18B2EB2A0441B7ED523805220441EBC92A0441110000ED530441C9CD0020221041C9D5CD0020ED5B1041B7ED523004CD372009ED5B0E4119220E41D1C93A0A41B7C49B20C38921CDB4213A0A41B7C82A16412200412A1841221241C9ED91521AED730040310042F53A0F40B72048F5C5013B243E07ED7904ED78E603320840ED910703C1F13E031867ED91521AED730040310042F53A0F40B72038F5C5013B243E07ED7904ED78E603320840ED910703C1F13E04183AC5ED5F4FC66CA9E67FA9ED4FC1F1ED7B0040ED91520AE607FE04C381A2C5ED5F4FC66CA9E67FA9ED4FC1F1ED7B0040ED91520AE607FE04C383A0320940ED5F320640ED431C40ED531E40222040E1221A40CD89212A00405E2356ED5304402150A0113240011000EDB02A54A0220C403A0940FE033AABA228033AB3A0320A40CD9E243A0A40B7CA2D24FE31D22D243A1040FE10D22D242111403A0E40ED317EFE3BD22D242A144011840119110160B7ED52D22D24CD1D253E00CDB421CD85203E01CDC224ED432440F53A6340320740F1ED532640222840F5E1222240D908ED432C40ED532E40223040F5E1222A40CD9B202A02413E80CDB720225D40CD03222150A0114240011000EDB0CD4B25CDB624CDD9252142401150A0011000EDB02A1440225240ED5B0C40732372233A0A407723573A094077235FED30ED535440EB218045ED4B5440EDB0218044ED4B5440EDB0ED53144021104034CD05272A0040ED5B04407323723E76CD0D222A5D403A0840CDCD20ED4B2C40ED5B2E402A2A40E5F12A3040D9082A2240E53A0840ED92073A07404FC672A9E67FA9ED4FED4B2440ED5B26402A2840F1ED7B0040ED91520AC93A0940F5CD102AF13209403E00CDB421F53A0840ED9207F12A1A40E53A0940FE0320273A06404FC657A9E67FA9ED4FED4B1C40ED5B1E402A2040F1ED7B0040ED91520AE607FE04C381A23A06404FC657A9E67FA9ED4FED4B1C40ED5B1E402A2040F1ED7B0040ED91520AE607FE04C383A03A1E8DE6F8F6050E00CB5F2003F6070C320B4079320E40C92132401150A0011000EDB0AFED7302402A0040110825732372B7280C3A06404FC656A9E67FA9ED4FED4B1C40ED5B1E402A2040ED7B00403A0940FE03200A3A1B40E607FE04C381A23A1B40E607FE04C383A0F5ED5F326340F1ED7B0240C93A0B4001FD7FED79C9CD1425ED5B0C402180443A0A404FD53A0940471A77231C10FAD1147AE607200A7BC6205F38047AD608570D20E1C9CD1425ED5B0C402180443A0A403266403A0940FE032037D51A2477257E2F12231C1A2477257E2F12231C1A2477257E2F12231CD1147AE607200A7BC6205F38047AD608573A66403D32664020CAC9D51A2477257E2F12231C1A2477257E2F12231C1A2477257E2F12231C1A2477257E2F12231CD1147AE607200A7BC6205F38047AD608573A66403D32664020C1C9CD1425ED5B0C402180443A0A403266403A0940FE032055D51A4724AE25A64F7E1278A977247EA97725231C1A4724AE25A64F7E1278A977247EA97725231C1A4724AE25A64F7E1278A977247EA97725231CD1147AE607200A7BC6205F38047AD608573A66403D32664020ACC9D51A4724AE25A64F7E1278A977247EA97725231C1A4724AE25A64F7E1278A977247EA97725231C1A4724AE25A64F7E1278A977247EA97725231C1A4724AE25A64F7E1278A977247EA97725231CD1147AE607200A7BC6205F38047AD608573A66403D3266402099C9CD1425ED5B0C403A0A404FD53A0940471AA612231C10F9D1147AE607200A7BC6205F38047AD608570D20E0C9CD1425ED5B0C403A0A404FD53A0940471AB612231C10F9D1147AE607200A7BC6205F38047AD608570D20E0C92A0C407C0F0F0FE603F6D8575D1A4FE607CB712802F6083216407DE61F5F1608ED303E20ED32ED5317407CE6188787874F7DE6E00F0FB14F7CE607B1C620321940218044225640AF3259403A0A40325A40AF325840CD8A27C433283A58403C325840FE0238EF3A5A40D610C8D8325A402A56403A094087878787ED312256402159403418CC2A56403A584087ED311180403A5A40FE1038023E10326640473E1090325B403A5840B73E0228053A0940D602326540AF325C40E5CDFA273A65403D2805CDFA27180A3E331213121312131213E13A0940ED313A66403D32664020D83A5B40B7280A878787473E33121310FC3A5C40B7C94E247E2523E56F793CB52821062B262F0A96121304240A96121304240A96121304240A9612133E01325C40E1C93E331213121312131213E1C92111403A0E40ED314E343A0E400F0FE640B1325F40CB3F3002F680C5013B30ED7921804006800E5BEDB3C12100423A0E40B7280411400119511E05ED30193A584087878787ED5B1740ED3273233A5940878787874F3A19408177233A164087878787B277233A5F40CB3FF6C077233A5F400F0FE640F68077C9ED91521AED730040310042F5ED5F320640C5D5E5F5C5013B243E07ED7904ED78E603320840ED910703C1F1CD89213EBFDBFECB67200B3EFDDBFECB672003CD862A3A1E8DE60828023E01326140211140ED317E3260402100423A6140B7280411400119AF013B30ED793A6040B7280A5706050E57EDB31520F73A1340216040963811280F570E57AFED79ED79ED79ED791520F53A60403213403A6140EE01211140ED313600AF3210402167407E3600320F402140462214403E00CDB421F53A0840ED9207F13A06404FC66FA9E67FA9ED4FE1D1C1F1ED7B0040ED91520AC3A58CED91521AED730040310042F53A0F40B7200FCDC929F1ED7B0040ED91520AC3A58CC5326740ED5F4FC66CA9E67FA9ED4FC1F1ED7B0040ED91520AC3A58CED5F3206403E01326740C5D5E5F5C5013B243E07ED7904ED78E603320840ED910703C1F1CD8921CD102A3E00CDB421F53A0840ED9207F13A06404FC66AA9E67FA9ED4FE1D1C1C93A0F40B7C03C320F40CD9E243A1040B72855326240013B243E56ED7904ED78CB3F326440053E07ED792140465E235623ED530C4056235E237A320A407B320940ED30ED535440E519CDAD26E3CDD926E13A62403D32624020D33A1E8DE6F8216440B601FD7FED792111403A0E40ED313600AF321040C9CD8C2AC38921ED57EA932AED57F3F5ED91531BED73BA6031F07FCD0060ED7BBA60ED91530BF1E2B02AFBC9F5ED5FC5473EBFDBFECB6720113EFDDBFECB672009C5D5E5CD8C2AE1D1C1784FC67AA9E67FA9ED4FC1F1C3A58C000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333300000000000000000000000000000000030303030303030303030303030303033030303030303030303030303030303033333333333333333333333333333333000000000000000000000000000000000303030303030303030303030303030330303030303030303030303030303030333333333333333333333333333333330000000000000000000000000000000003030303030303030303030303030303303030303030303030303030303030303333333333333333333333333333333300000000000000000000000000000000030303030303030303030303030303033030303030303030303030303030303033333333333333333333333333333333000000000303030330303030333333330000000003030303303030303333333300000000030303033030303033333333000000000303030330303030333333330000000003030303303030303333333300000000030303033030303033333333000000000303030330303030333333330000000003030303303030303333333300000000030303033030303033333333000000000303030330303030333333330000000003030303303030303333333300000000030303033030303033333333000000000303030330303030333333330000000003030303303030303333333300000000030303033030303033333333000000000303030330303030333333330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300033033000330330003303300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202022020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202022222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222000000000000000000000000000000000202020202020202020202020202020220202020202020202020202020202020222222222222222222222222222222220000000000000000000000000000000002020202020202020202020202020202202020202020202020202020202020202222222222222222222222222222222200000000000000000000000000000000020202020202020202020202020202022020202020202020202020202020202022222222222222222222222222222222000000000000000000000000000000000202020202020202020202020202020220202020202020202020202020202020222222222222222222222222222222220000000002020202202020202222222200000000020202022020202022222222000000000202020220202020222222220000000002020202202020202222222200000000020202022020202022222222000000000202020220202020222222220000000002020202202020202222222200000000020202022020202022222222000000000202020220202020222222220000000002020202202020202222222200000000020202022020202022222222000000000202020220202020222222220000000002020202202020202222222200000000020202022020202022222222000000000202020220202020222222220000000002020202202020202222222200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022000220220002202200022022",
+  "setup": "AFED9234ED9138003CFE8020F4ED911501ED914BE3ED914320ED9140002137D00610ED9141007E23ED92410E0EED9141E30D20F910ECC90002A0A21416B4B60003E0E31C1FFCFF",
+  "assembled_with": "sjasmplus 1.24.0",
+  "menu": "013B24ED78F53E57ED7904ED78F5ED91570621F0BE7EF53600CDBF60F132F0BEF1ED9257F1013B24ED79C921BC60160801FDFFED51ED78772306BFAFED79147AFE0B20ECC921BC60160801FDFFED517E2306BFED79147AFE0B20EFC921A1F611F958CD746021DFE7115959CD7460216DE711B9597EB73E01CABC62AFC3BC623EF7DBFE21A1F60E35CB57281121DFE70E0CCB5F2808216DE70E02CB67C07EB73600200171CD5C60C39F6200000001240145016900FA002F01FF010000000000AF32E761218665118E650608C5013B247EED7904ED7812C1231310F0ED915619ED91520A2100401100C001001BEDB0CD2B60ED916880CDF262CD4562ED916900ED916B00ED911500CD9461ED916800CD9F623AF0BEB7C4AA613AE761B720343EBFDBFE1F302D3EF7DBFECB4F20E4210076CDCC62CD5C60CD9F62CD7F603EBFDBFE1F300F3EF7DBFE1F38EFCD9461CD9F6218BFCD9F62ED9168802100C011004001001BEDB0CD8062CD1363218665118E650608C5013B247EED79041AED79C1231310F0CD45603AE761B7C8473AF0BEED9253C30360210070CDCC623AF0BEB7C821E86111615A0E06C376633EF7DBFECB5F06012107622807CB67C004212662C5CDA2613EF7DBFEE618FE1820F63EBFDBFE1F300E3EF7DBFE1F38F2C1CD9461C39F62C17832E761C9003420524553544152542020202035204E5843204D454E552020202020202000454E54455220524553544152542047414D4520202020312043414E43454C00454E544552204E5843204D454E552020202020202020312043414E43454C00013B243E1CED7904ED78ED23E603329E62ED911C0406243E1AED7904219A621604ED787723ED791520F7ED911A00ED911AFFED911A00ED911ABFC9219A621604CD91623A9E62B7C857219A627EED921A231520F8C900000000003EBFDBFEE611FE1120F63EFDDBFECB6728EE3EF7DBFEE61FFE1F20E4C9B721A9630E17280521A4630E30C376631100407E234FCBB90C0600CB7F2004EDB0180D7E23E5626B12130D2802EDB0E17AFE5B20DEC9ED9143C22156631600CD20631610CD206321AA601600CD416321AA601610C341632156631600CD41631610C341631E087AED9240013B243E41ED7904ED787723053E44ED7904ED787723141D20E2C91E087AED92407E23ED92447E23ED9244141D20EEC900000000000000000000000000000000000000000000000000000000000000007E23B7C8F57912F1E5D5D6206F2600292929C501AE63097AD658070707F6405706087E12231410FAC1D1E11318D2204F4E2000204F46460000000000000000000008080808080008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008083E08080000000000000000000000000000000000000000000000000000000000000000000000000000000000000818080808081C001C22020408103E003C02021C02023C00040C14243E0404003E20203C02023C00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001C22223E222222003C22223C22223C001E20202020201E003C22222222223C003E20203C20203E003E20203C202020001E20202622221E002222223E222222001C08080808081C000E0404040424180022242830282422002020202020203E0022362A2A222222002232322A262622001C22222222221C003C22223C202020001C2222222A241A003C22223C282422001E20201C02023C003E080808080808002222222222221C0022222222221408002222222A2A362200222214081422220022221408080808003E02040810203E5652156B6943406800000000000000000000"
+ },
+ "recipe": {
+  "source": "NXC repository, contributors/wtss/WTSS.nxcr (recipe nxc.wtss.ocean revision 1, the NXC project's mapping)",
+  "assets": {
+   "jarret": {
+    "label": "Jarret \u00b7 inventory portrait",
+    "kind": "inventory",
+    "file": "jarret.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "3:5160:8 3:5096:8:8:8"
+   },
+   "portrait-2": {
+    "label": "Gloria \u00b7 inventory portrait",
+    "kind": "inventory",
+    "file": "portrait-2.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "3:4952:8:9:8"
+   },
+   "portrait-3": {
+    "label": "Dirk \u00b7 inventory portrait",
+    "kind": "inventory",
+    "file": "portrait-3.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "3:5024:8 3:5032:8 3:5080:8 3:5040:8 3:5048:8 3:5088:8 3:5056:8:3:8"
+   },
+   "portrait-4": {
+    "label": "Clive \u00b7 inventory portrait",
+    "kind": "inventory",
+    "file": "portrait-4.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "3:4864:8:9:8"
+   },
+   "confirm": {
+    "label": "Control confirmation",
+    "kind": "text",
+    "file": "confirm.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ ."
+    },
+    "language": "en",
+    "spans": "2:12032:15"
+   },
+   "hud-jarret": {
+    "label": "Jarret \u00b7 HUD portrait",
+    "kind": "hud",
+    "file": "hud-jarret.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "0:12466:8:9:9"
+   },
+   "hud-gloria": {
+    "label": "Gloria \u00b7 HUD portrait",
+    "kind": "hud",
+    "file": "hud-gloria.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "0:12547:8:9:9"
+   },
+   "hud-dirk": {
+    "label": "Dirk \u00b7 HUD portrait",
+    "kind": "hud",
+    "file": "hud-dirk.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "0:12628:8:9:9"
+   },
+   "hud-clive": {
+    "label": "Clive \u00b7 HUD portrait",
+    "kind": "hud",
+    "file": "hud-clive.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 3
+    },
+    "spans": "0:12709:8:9:9"
+   },
+   "hud-tiles": {
+    "label": "HUD \u00b7 frame, indicators, calendar and digits",
+    "kind": "hud",
+    "file": "hud-tiles.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 12
+    },
+    "spans": "0:11557:8:101:9 0:12790:8:19:9"
+   },
+   "font": {
+    "label": "Font \u00b7 lettering and punctuation",
+    "kind": "fonts",
+    "file": "font.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 10
+    },
+    "spans": "2:12593:8:38:8"
+   },
+   "text-choose-keys": {
+    "label": "Controls \u00b7 CHOOSE KEYS",
+    "kind": "text",
+    "file": "text-choose-keys.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'"
+    },
+    "language": "en",
+    "spans": "2:12132:11"
+   },
+   "text-west": {
+    "label": "Controls \u00b7 WEST.",
+    "kind": "text",
+    "file": "text-west.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'"
+    },
+    "language": "en",
+    "spans": "2:12146:5"
+   },
+   "text-east": {
+    "label": "Controls \u00b7 EAST.",
+    "kind": "text",
+    "file": "text-east.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'"
+    },
+    "language": "en",
+    "spans": "2:12154:5"
+   },
+   "text-north": {
+    "label": "Controls \u00b7 NORTH.",
+    "kind": "text",
+    "file": "text-north.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'"
+    },
+    "language": "en",
+    "spans": "2:12162:6"
+   },
+   "text-south": {
+    "label": "Controls \u00b7 SOUTH.",
+    "kind": "text",
+    "file": "text-south.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'"
+    },
+    "language": "en",
+    "spans": "2:12171:6"
+   },
+   "text-fire": {
+    "label": "Controls \u00b7 FIRE.",
+    "kind": "text",
+    "file": "text-fire.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'"
+    },
+    "language": "en",
+    "spans": "2:12180:5"
+   },
+   "text-control-selection": {
+    "label": "Controls \u00b7 CONTROL SELECTION",
+    "kind": "text",
+    "file": "text-control-selection.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "screen_offset": 231
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "2:12515:17"
+   },
+   "text-0-select": {
+    "label": "Controls \u00b7 0 SELECT",
+    "kind": "text",
+    "file": "text-0-select.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "leading_zero": true,
+     "screen_offset": 2091
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "2:12535:8"
+   },
+   "text-1-keyboard": {
+    "label": "Controls \u00b7 1 KEYBOARD",
+    "kind": "text",
+    "file": "text-1-keyboard.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "screen_offset": 2155
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "2:12546:10"
+   },
+   "text-2-kempston": {
+    "label": "Controls \u00b7 2 KEMPSTON",
+    "kind": "text",
+    "file": "text-2-kempston.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "screen_offset": 2219
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "2:12559:10"
+   },
+   "text-3-sinclair": {
+    "label": "Controls \u00b7 3 SINCLAIR",
+    "kind": "text",
+    "file": "text-3-sinclair.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "screen_offset": 2283
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "2:12572:10"
+   },
+   "text-4-cursor": {
+    "label": "Controls \u00b7 4 CURSOR",
+    "kind": "text",
+    "file": "text-4-cursor.txt",
+    "codec": "nxc.wtss.text@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "screen_offset": 4139
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "2:12585:8"
+   },
+   "dialogue": {
+    "label": "Dialogue \u00b7 speech, names and interjections",
+    "kind": "text",
+    "file": "dialogue.txt",
+    "codec": "nxc.wtss.dialogue@1",
+    "params": {
+     "alphabet": "O123456789ABCDEFGHIJKLMNPQRSTUVWXYZ .'",
+     "messages": {
+      "message-01": "{interjection} 9 {break} 3",
+      "message-02": "6 {break} 9 {break} 8 {FD} 14",
+      "message-03": "9 {break} 12",
+      "message-04": "8 {break} 9 {break} 9 {break} 8",
+      "message-05": "{FA} {break} 11 {break} 9 {break} 7 {FD} 16",
+      "message-06": "{interjection} 7 {break} 5 {break} 8 {break} 4",
+      "message-07": "8 {break} {name} {break} 11 {FD} 15",
+      "message-08": "{FA} {break} 9 {break} 8 {break} 12",
+      "message-09": "{FA} {break} 10 {break} 11 {break} 3",
+      "message-10": "{FA} {break} 9 {break} {FB} 2 {break} 11 {FD} 17",
+      "message-11": "9 {break} {FB} 4",
+      "message-12": "{FA} {break} 8 {break} 9 {FD} 17",
+      "message-13": "{FA} {break} 11 {break} 12 {FD} 4 {FB} 8 {FD} 6",
+      "message-14": "{break} 9 {break} 10",
+      "message-15": "4",
+      "message-16": "8 {break} 8",
+      "message-17": "7 {break} 10 {break} 4",
+      "message-18": "{break} {FA} {break} 7 {FD} 19 {FD} 7",
+      "message-19": "8 {break} 8",
+      "message-20": "{break} {FA} {break} 7 {FD} 14 {FD} 19",
+      "message-21": "4 {name} {break} 9",
+      "message-22": "{interjection} {name} {break} 8 {break} 5",
+      "message-23": "4 {name} {break} 11",
+      "message-24": "{interjection} {name} {break} 11",
+      "message-25": "4 {name} {break} 10",
+      "message-26": "{interjection} {name} {break} 3 {break} 8",
+      "message-27": "{interjection} 11 {break} 5 {name}",
+      "message-28": "{interjection} {name} {break} 12 {break} 8",
+      "message-29": "5 {break} 9",
+      "message-30": "9",
+      "message-31": "11 {break} 4 {break} 10",
+      "message-32": "{name} 2 {break} 5 {break} 11 {FD} 15",
+      "message-33": "7 {break} 7",
+      "message-34": "7 {break} 5 {break} 8 {break} 4",
+      "message-35": "12 {break} 10",
+      "message-36": "11 {break} 6 {break} 6",
+      "jarret": "7",
+      "gloria": "7",
+      "dirk": "5",
+      "clive": "6",
+      "he-said": "7",
+      "interjection-1": "7 {break}",
+      "interjection-2": "4 {break}",
+      "interjection-3": "4 {break}",
+      "interjection-4": "6 {break}"
+     }
+    },
+    "depends_on": [
+     "font"
+    ],
+    "language": "en",
+    "spans": "5:15305:9 5:15315:3 5:15320:6 5:15327:9 5:15337:8 5:15346:14 5:15362:9 5:15372:12 5:15386:8 5:15395:9 5:15405:9 5:15415:8 5:15427:11 5:15439:9 5:15449:7 5:15457:16 5:15476:7 5:15484:5 5:15490:8 5:15499:4 5:15505:8 5:15516:11 5:15528:15 5:15547:9 5:15557:8 5:15566:12 5:15582:10 5:15593:11 5:15605:3 5:15612:9 5:15623:2 5:15626:11 5:15638:17 5:15657:9 5:15668:4 5:15676:8 5:15685:9 5:15695:17 5:15716:11 5:15728:12 5:15741:4 5:15746:8 5:15755:6 5:15764:9 5:15774:10 5:15786:4 5:15792:8 5:15801:8 5:15811:7 5:15819:10 5:15830:4 5:15839:7 5:15847:19 5:15867:7 5:15876:8 5:15885:8 5:15898:7 5:15906:14 5:15921:19 5:15942:4 5:15948:9 5:15962:8 5:15971:5 5:15978:4 5:15984:11 5:16000:11 5:16013:4 5:16019:10 5:16034:3 5:16038:8 5:16049:11 5:16061:5 5:16072:12 5:16085:8 5:16095:5 5:16101:9 5:16112:9 5:16123:11 5:16135:4 5:16140:10 5:16153:2 5:16156:5 5:16162:11 5:16174:15 5:16191:7 5:16199:7 5:16208:7 5:16216:5 5:16222:8 5:16231:4 5:16237:12 5:16250:10 5:16262:11 5:16274:6 5:16281:6 5:16289:7 5:16297:7 5:16305:5 5:16311:6 5:16318:7 5:16326:7 5:16335:4 5:16341:4 5:16347:6"
+   },
+   "party-a": {
+    "label": "Sprites \u00b7 party-a",
+    "kind": "sprites",
+    "file": "party-a.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      32
+     ],
+     "sizes": "16x28 16x28 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 24x32 16x28 24x23 24x15 16x31 24x24 24x32 16x28 16x32 24x23"
+    },
+    "spans": "0:14438:56 0:14382:56 0:14643:64:3:60 0:14825:64 0:14885:64 0:14949:64:3:60 0:14643:64:3:60 0:14825:64 0:14885:64 0:14949:64:3:60 0:14494:96 0:14587:56 0:15407:69 0:15362:45 0:15479:62 0:15541:72 0:14494:96 0:14587:56 0:15229:64 0:15293:69"
+   },
+   "party-a-masks": {
+    "label": "Masks \u00b7 party-a",
+    "kind": "masks",
+    "file": "party-a-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      32
+     ],
+     "sizes": "24x32 24x23 24x15 24x24 24x32 24x23"
+    },
+    "spans": "0:15133:96 0:15733:69 0:15685:45 0:15613:72 0:15133:96 0:15805:69"
+   },
+   "party-b": {
+    "label": "Sprites \u00b7 party-b",
+    "kind": "sprites",
+    "file": "party-b.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      32
+     ],
+     "sizes": "16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 24x31 24x31 24x20 24x23 16x32 24x22 24x31 24x31 16x32 16x24 16x23 16x23"
+    },
+    "spans": "1:10772:62 1:10836:62 1:11340:62 1:11402:62 1:11462:62 1:11526:62 1:11092:62 1:11156:62:3:62 1:11833:62 1:11895:62 1:11955:62 1:12019:62 1:11589:62 1:11653:62:3:60 1:10900:93 1:10996:93 1:12144:60 1:12205:69 1:12371:64 1:12436:66 1:10900:93 1:10996:93 1:12079:64 1:12275:48 1:12324:46 1:12324:46"
+   },
+   "party-b-masks": {
+    "label": "Masks \u00b7 party-b",
+    "kind": "masks",
+    "file": "party-b-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      31
+     ],
+     "sizes": "24x31 24x31 24x20 24x23 24x22 24x31 24x31"
+    },
+    "spans": "1:12503:93 1:12599:93 1:12768:60 1:12834:69 1:12696:66 1:12503:93 1:12599:93"
+   },
+   "flying-reptile": {
+    "label": "Sprites \u00b7 flying-reptile",
+    "kind": "sprites",
+    "file": "flying-reptile.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      37
+     ],
+     "sizes": "16x31 24x29 24x36 24x37"
+    },
+    "spans": "1:12946:62 1:13008:87 1:13095:108 1:13203:111"
+   },
+   "flying-reptile-masks": {
+    "label": "Masks \u00b7 flying-reptile",
+    "kind": "masks",
+    "file": "flying-reptile-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      37
+     ],
+     "sizes": "24x29 24x36 24x37"
+    },
+    "spans": "1:13533:87 1:13314:108 1:13422:111"
+   },
+   "party-c": {
+    "label": "Sprites \u00b7 party-c",
+    "kind": "sprites",
+    "file": "party-c.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      32
+     ],
+     "sizes": "16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 16x32 24x32 16x32 16x29 24x21 16x32 24x22 24x32 16x32 16x32 24x24"
+    },
+    "spans": "1:13791:64 1:13855:64 1:14422:64:3:62 1:14610:64 1:14296:64 1:14234:64 1:14172:64 1:14360:64 1:14670:64 1:14732:64 1:14792:64 1:14856:64 1:14916:64 1:14980:64:3:60 1:13919:96 1:14012:64 1:15566:58 1:15624:63 1:15300:64 1:15364:66 1:13919:96 1:14012:64 1:15164:64 1:15228:72"
+   },
+   "party-c-masks": {
+    "label": "Masks \u00b7 party-c",
+    "kind": "masks",
+    "file": "party-c-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      32
+     ],
+     "sizes": "24x32 24x21 24x22 24x32 24x24"
+    },
+    "spans": "1:14076:96 1:15687:63 1:15750:66 1:14076:96 1:15823:72"
+   },
+   "party-d": {
+    "label": "Sprites \u00b7 party-d",
+    "kind": "sprites",
+    "file": "party-d.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      31
+     ],
+     "sizes": "16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 16x31 24x21 24x15 16x30 16x22 16x31 16x31 16x31 16x23 24x23 24x23"
+    },
+    "spans": "6:180:62 6:242:62 6:976:62 6:1036:62 6:1094:62 6:1156:62 6:486:62 6:548:62 6:608:62 6:670:62 6:1216:62 6:1276:62 6:1332:62 6:1394:62 6:732:62 6:794:62:3:60 6:304:62 6:424:62 6:1668:63 6:1732:45 6:1562:60 6:1623:44 6:304:62 6:424:62 6:1452:62 6:1515:46 6:1668:69 6:1668:69"
+   },
+   "party-d-masks": {
+    "label": "Masks \u00b7 party-d",
+    "kind": "masks",
+    "file": "party-d-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      23
+     ],
+     "sizes": "24x21 24x15 24x23 24x23"
+    },
+    "spans": "6:1826:63 6:1778:45 6:1778:69 6:1778:69"
+   },
+   "tyrannosaur": {
+    "label": "Sprites \u00b7 tyrannosaur",
+    "kind": "sprites",
+    "file": "tyrannosaur.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      45
+     ],
+     "sizes": "24x43 24x27 24x42 24x28 24x44 24x27 24x45 24x25 24x27 24x41 24x25 24x42 24x30 24x42 24x28 24x40 24x24 24x12"
+    },
+    "spans": "6:9153:129 6:9407:81 6:9281:126 6:9487:84 6:9570:132 6:9702:81 6:9782:135 6:9916:75 6:9990:81 6:10070:123 6:10193:75 6:10267:126 6:10392:90 6:10481:126 6:10606:84 6:10689:120 6:12479:72 6:12551:36"
+   },
+   "tyrannosaur-masks": {
+    "label": "Masks \u00b7 tyrannosaur",
+    "kind": "masks",
+    "file": "tyrannosaur-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      45
+     ],
+     "sizes": "24x43 24x27 24x42 24x28 24x44 24x27 24x45 24x25 24x27 24x41 24x25 24x42 24x30 24x42 24x28 24x40 24x24 24x12"
+    },
+    "spans": "6:11015:129 6:11144:81 6:11225:126 6:11351:84 6:11435:132 6:11567:81 6:11648:135 6:11783:75 6:11858:81 6:11939:123 6:12062:75 6:12137:126 6:12263:90 6:12353:126 6:10811:84 6:10895:120 6:12623:72 6:12587:36"
+   },
+   "items": {
+    "label": "Sprites \u00b7 items",
+    "kind": "sprites",
+    "file": "items.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      16
+     ],
+     "sizes": "16x14 24x16 24x16 16x15 24x16 16x12 16x9 16x10 16x15 16x11 16x16 16x14 16x12 24x13 24x14 16x16 24x15 16x16 16x16 16x13"
+    },
+    "spans": "6:12863:28 6:13045:48 6:13093:48 6:13141:30 6:13171:48 6:13219:24 6:13243:18 6:13261:20 6:13329:30 6:12841:22 6:12891:32 6:13503:28 6:13531:24 6:13555:39 6:13594:42 6:13636:32 6:13726:45 6:13013:32 6:12981:32 6:13359:26"
+   },
+   "items-masks": {
+    "label": "Masks \u00b7 items",
+    "kind": "masks",
+    "file": "items-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      16
+     ],
+     "sizes": "24x16 24x16 24x16 24x13 24x14 24x15"
+    },
+    "spans": "6:13385:48 6:13433:48 6:13281:48 6:13636:39 6:13678:42 6:13771:45"
+   },
+   "quadruped": {
+    "label": "Sprites \u00b7 quadruped",
+    "kind": "sprites",
+    "file": "quadruped.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      18
+     ],
+     "sizes": "24x18 24x18 24x16 24x17 24x16 24x17 24x18 24x17 24x18 24x17 24x16 24x17 24x16 24x17 24x18 24x17 24x18 24x17 24x18 24x18 24x16 24x16 24x10 24x10"
+    },
+    "spans": "6:13963:54 6:14168:54 6:14067:48 6:14116:51 6:14067:48 6:14116:51 6:14222:54 6:14276:51 6:14222:54 6:14276:51 6:14067:48 6:14116:51 6:14067:48 6:14116:51 6:14222:54 6:14276:51 6:14222:54 6:14276:51 6:13963:54 6:14168:54 6:14018:48 6:14018:48 6:15421:30 6:15421:30"
+   },
+   "quadruped-masks": {
+    "label": "Masks \u00b7 quadruped",
+    "kind": "masks",
+    "file": "quadruped-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      18
+     ],
+     "sizes": "24x18 24x18 24x16 24x17 24x16 24x17 24x18 24x17 24x18 24x17 24x16 24x17 24x16 24x17 24x18 24x17 24x18 24x17 24x18 24x18 24x16 24x16 24x10 24x10"
+    },
+    "spans": "6:14384:54 6:14327:54 6:14384:48 6:14384:51 6:14384:48 6:14384:51 6:14327:54 6:14327:51 6:14327:54 6:14327:51 6:14384:48 6:14384:51 6:14384:48 6:14384:51 6:14327:54 6:14327:51 6:14327:54 6:14327:51 6:14384:54 6:14327:54 6:14384:48 6:14384:48 6:14384:30 6:14384:30"
+   },
+   "tribesman": {
+    "label": "Sprites \u00b7 tribesman",
+    "kind": "sprites",
+    "file": "tribesman.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      24
+     ],
+     "sizes": "16x24 16x24 16x23 16x22 16x24 16x23 16x24 16x23 16x23 16x23 16x23 16x22 16x24 16x23 16x24 16x23 16x23 16x23 16x24 16x24 16x20 24x15 24x12 24x10 16x24 16x24"
+    },
+    "spans": "6:14594:48 6:14642:48 6:14690:46 6:14736:44 6:14780:48 6:14828:46 6:15066:48 6:15114:46:3:46 6:14690:46 6:14736:44 6:14780:48 6:14828:46 6:15066:48 6:15114:46:3:46 6:14874:48 6:14970:48 6:15252:40 6:15292:45 6:15385:36 6:15421:30 6:14922:48 6:15018:48"
+   },
+   "tribesman-masks": {
+    "label": "Masks \u00b7 tribesman",
+    "kind": "masks",
+    "file": "tribesman-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      15
+     ],
+     "sizes": "24x15 24x12 24x10"
+    },
+    "spans": "6:15337:45 6:15337:36 6:15337:30"
+   },
+   "armoured-reptile": {
+    "label": "Sprites \u00b7 armoured-reptile",
+    "kind": "sprites",
+    "file": "armoured-reptile.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      19
+     ],
+     "sizes": "24x17 24x16 24x19 24x17 24x17 24x19 24x18 24x17 24x16 24x17 24x19 24x17 24x17 24x19 24x18 24x17 24x16 24x17 24x17 24x16 24x17 24x16 24x12 24x5"
+    },
+    "spans": "6:15960:51 6:15754:48 6:15903:57 6:15960:51 6:15852:51 6:15595:57 6:15651:54 6:15704:51 6:15754:48 6:15801:51 6:15903:57 6:15960:51 6:15852:51 6:15595:57 6:15651:54 6:15704:51 6:15754:48 6:15801:51 6:15960:51 6:15754:48 6:15960:51 6:15754:48 6:15385:36 6:15421:15"
+   },
+   "armoured-reptile-masks": {
+    "label": "Masks \u00b7 armoured-reptile",
+    "kind": "masks",
+    "file": "armoured-reptile-masks.png",
+    "codec": "nxc.wtss.frames@1",
+    "params": {
+     "columns": 8,
+     "cell": [
+      24,
+      19
+     ],
+     "sizes": "24x17 24x16 24x19 24x17 24x17 24x19 24x18 24x17 24x16 24x17 24x19 24x17 24x17 24x19 24x18 24x17 24x16 24x17 24x17 24x16 24x17 24x16 24x12 24x5"
+    },
+    "spans": "6:16065:51 6:16011:48 6:16065:57 6:16065:51 6:16065:51 6:16065:57 6:16011:54 6:16011:51 6:16011:48 6:16011:51 6:16065:57 6:16065:51 6:16065:51 6:16065:57 6:16011:54 6:16011:51 6:16011:48 6:16011:51 6:16065:51 6:16011:48 6:16065:51 6:16011:48 6:15337:36 6:15337:15"
+   },
+   "scenery-000-015": {
+    "label": "Scenery \u00b7 blocks 0\u201315",
+    "kind": "tiles",
+    "file": "scenery-000-015.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 0 15"
+   },
+   "scenery-016-031": {
+    "label": "Scenery \u00b7 blocks 16\u201331",
+    "kind": "tiles",
+    "file": "scenery-016-031.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 16 31"
+   },
+   "scenery-032-047": {
+    "label": "Scenery \u00b7 blocks 32\u201347",
+    "kind": "tiles",
+    "file": "scenery-032-047.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 32 47"
+   },
+   "scenery-048-063": {
+    "label": "Scenery \u00b7 blocks 48\u201363",
+    "kind": "tiles",
+    "file": "scenery-048-063.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 48 63"
+   },
+   "scenery-064-079": {
+    "label": "Scenery \u00b7 blocks 64\u201379",
+    "kind": "tiles",
+    "file": "scenery-064-079.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 64 79"
+   },
+   "scenery-080-095": {
+    "label": "Scenery \u00b7 blocks 80\u201395",
+    "kind": "tiles",
+    "file": "scenery-080-095.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 80 95"
+   },
+   "scenery-096-111": {
+    "label": "Scenery \u00b7 blocks 96\u2013111",
+    "kind": "tiles",
+    "file": "scenery-096-111.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 96 111"
+   },
+   "scenery-112-127": {
+    "label": "Scenery \u00b7 blocks 112\u2013127",
+    "kind": "tiles",
+    "file": "scenery-112-127.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 112 127"
+   },
+   "scenery-128-143": {
+    "label": "Scenery \u00b7 blocks 128\u2013143",
+    "kind": "tiles",
+    "file": "scenery-128-143.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 128 143"
+   },
+   "scenery-144-159": {
+    "label": "Scenery \u00b7 blocks 144\u2013159",
+    "kind": "tiles",
+    "file": "scenery-144-159.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 144 159"
+   },
+   "scenery-160-175": {
+    "label": "Scenery \u00b7 blocks 160\u2013175",
+    "kind": "tiles",
+    "file": "scenery-160-175.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 160 175"
+   },
+   "scenery-176-191": {
+    "label": "Scenery \u00b7 blocks 176\u2013191",
+    "kind": "tiles",
+    "file": "scenery-176-191.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 176 191"
+   },
+   "scenery-192-207": {
+    "label": "Scenery \u00b7 blocks 192\u2013207",
+    "kind": "tiles",
+    "file": "scenery-192-207.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 192 207"
+   },
+   "scenery-208-223": {
+    "label": "Scenery \u00b7 blocks 208\u2013223",
+    "kind": "tiles",
+    "file": "scenery-208-223.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 208 223"
+   },
+   "scenery-224-239": {
+    "label": "Scenery \u00b7 blocks 224\u2013239",
+    "kind": "tiles",
+    "file": "scenery-224-239.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 224 239"
+   },
+   "scenery-240-255": {
+    "label": "Scenery \u00b7 blocks 240\u2013255",
+    "kind": "tiles",
+    "file": "scenery-240-255.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 240 255"
+   },
+   "scenery-256-271": {
+    "label": "Scenery \u00b7 blocks 256\u2013271",
+    "kind": "tiles",
+    "file": "scenery-256-271.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 256 271"
+   },
+   "scenery-272-287": {
+    "label": "Scenery \u00b7 blocks 272\u2013287",
+    "kind": "tiles",
+    "file": "scenery-272-287.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 272 287"
+   },
+   "scenery-288-303": {
+    "label": "Scenery \u00b7 blocks 288\u2013303",
+    "kind": "tiles",
+    "file": "scenery-288-303.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 288 303"
+   },
+   "scenery-304-319": {
+    "label": "Scenery \u00b7 blocks 304\u2013319",
+    "kind": "tiles",
+    "file": "scenery-304-319.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 304 319"
+   },
+   "scenery-320-335": {
+    "label": "Scenery \u00b7 blocks 320\u2013335",
+    "kind": "tiles",
+    "file": "scenery-320-335.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 320 335"
+   },
+   "scenery-336-351": {
+    "label": "Scenery \u00b7 blocks 336\u2013351",
+    "kind": "tiles",
+    "file": "scenery-336-351.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 336 351"
+   },
+   "scenery-352-367": {
+    "label": "Scenery \u00b7 blocks 352\u2013367",
+    "kind": "tiles",
+    "file": "scenery-352-367.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 352 367"
+   },
+   "scenery-368-383": {
+    "label": "Scenery \u00b7 blocks 368\u2013383",
+    "kind": "tiles",
+    "file": "scenery-368-383.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 368 383"
+   },
+   "scenery-384-399": {
+    "label": "Scenery \u00b7 blocks 384\u2013399",
+    "kind": "tiles",
+    "file": "scenery-384-399.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 384 399"
+   },
+   "scenery-400-415": {
+    "label": "Scenery \u00b7 blocks 400\u2013415",
+    "kind": "tiles",
+    "file": "scenery-400-415.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 400 415"
+   },
+   "scenery-416-431": {
+    "label": "Scenery \u00b7 blocks 416\u2013431",
+    "kind": "tiles",
+    "file": "scenery-416-431.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 416 431"
+   },
+   "scenery-432-447": {
+    "label": "Scenery \u00b7 blocks 432\u2013447",
+    "kind": "tiles",
+    "file": "scenery-432-447.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 432 447"
+   },
+   "scenery-448-463": {
+    "label": "Scenery \u00b7 blocks 448\u2013463",
+    "kind": "tiles",
+    "file": "scenery-448-463.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 448 463"
+   },
+   "scenery-464-479": {
+    "label": "Scenery \u00b7 blocks 464\u2013479",
+    "kind": "tiles",
+    "file": "scenery-464-479.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 464 479"
+   },
+   "scenery-480-495": {
+    "label": "Scenery \u00b7 blocks 480\u2013495",
+    "kind": "tiles",
+    "file": "scenery-480-495.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 480 495"
+   },
+   "scenery-500": {
+    "label": "Scenery \u00b7 block 500",
+    "kind": "tiles",
+    "file": "scenery-500.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 4
+    },
+    "derived": "blocks 500 500"
+   },
+   "scenery-496-499": {
+    "label": "Scenery \u00b7 blocks 496\u2013499",
+    "kind": "tiles",
+    "file": "scenery-496-499.png",
+    "codec": "nxc.wtss.tiles1@1",
+    "params": {
+     "columns": 16
+    },
+    "derived": "blocks 496 499"
+   },
+   "scenery-layouts": {
+    "label": "Scenery \u00b7 128 placement stamps",
+    "kind": "maps",
+    "file": "scenery-layouts.csv",
+    "codec": "nxc.wtss.table@1",
+    "params": {
+     "headings": [
+      "cell-1",
+      "cell-2",
+      "cell-3",
+      "cell-4",
+      "cell-5",
+      "cell-6",
+      "cell-7",
+      "cell-8",
+      "cell-9",
+      "cell-10",
+      "cell-11",
+      "cell-12",
+      "cell-13"
+     ]
+    },
+    "derived": "stamps"
+   },
+   "music-completion": {
+    "label": "Music \u00b7 completion, three channels",
+    "kind": "music",
+    "file": "music-completion.csv",
+    "codec": "nxc.wtss.table@1",
+    "params": {
+     "headings": [
+      "step+0",
+      "step+1",
+      "step+2",
+      "step+3",
+      "step+4",
+      "step+5",
+      "step+6",
+      "step+7",
+      "step+8",
+      "step+9",
+      "step+10",
+      "step+11",
+      "step+12",
+      "step+13",
+      "step+14",
+      "step+15"
+     ],
+     "rows": "A.000 A.016 A.032 A.048 A.064 A.080 A.096 A.112 A.128 A.144 A.160 A.176 A.192 B.000 B.016 B.032 B.048 B.064 B.080 B.096 B.112 B.128 B.144 B.160 B.176 B.192 C.000 C.016 C.032 C.048 C.064 C.080 C.096 C.112 C.128 C.144 C.160 C.176 C.192"
+    },
+    "spans": "5:13119:16:12:16 5:13311:6 5:13317:16:12:16 5:13509:6 5:13515:16:12:16 5:13707:6"
+   },
+   "music-title-game": {
+    "label": "Music \u00b7 title and in-game phrases",
+    "kind": "music",
+    "file": "music-title-game.csv",
+    "codec": "nxc.wtss.table@1",
+    "params": {
+     "headings": [
+      "step+0",
+      "step+1",
+      "step+2",
+      "step+3",
+      "step+4",
+      "step+5",
+      "step+6",
+      "step+7",
+      "step+8",
+      "step+9",
+      "step+10",
+      "step+11",
+      "step+12",
+      "step+13",
+      "step+14",
+      "step+15"
+     ],
+     "rows": "phrase-1.000 phrase-1.016 phrase-2.000 phrase-2.016 phrase-3.000 phrase-3.016 phrase-4.000 phrase-4.016 phrase-5.000 phrase-5.016 phrase-6.000 phrase-6.016 phrase-7.000"
+    },
+    "spans": "5:12722:16:6:16 5:12860:16:7:16"
+   },
+   "sfx": {
+    "label": "Sound \u00b7 23 effect parameter records",
+    "kind": "sfx",
+    "file": "sfx.csv",
+    "codec": "nxc.wtss.table@1",
+    "params": {
+     "headings": [
+      "byte-00",
+      "byte-01",
+      "byte-02",
+      "byte-03",
+      "byte-04",
+      "byte-05",
+      "byte-06",
+      "byte-07",
+      "byte-08",
+      "byte-09",
+      "byte-10",
+      "byte-11",
+      "byte-12",
+      "byte-13",
+      "byte-14",
+      "byte-15"
+     ],
+     "rows": "effect-01 effect-02 effect-03 effect-04 effect-05 effect-06 effect-07 effect-08 effect-09 effect-10 effect-11 effect-12 effect-13 effect-14 effect-15 effect-16 effect-17 effect-18 effect-19 effect-20 effect-21 effect-22 effect-23"
+    },
+    "spans": "5:14245:16:23:16"
+   },
+   "region-01": {
+    "label": "Map \u00b7 region 01 base layout",
+    "kind": "maps",
+    "file": "region-01.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 105
+    },
+    "spans": "7:6956:157"
+   },
+   "playfield-01": {
+    "label": "Playfield \u00b7 region 01",
+    "kind": "playfields",
+    "file": "playfield-01.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 1,
+     "map": "region-01"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-02": {
+    "label": "Map \u00b7 region 02 base layout",
+    "kind": "maps",
+    "file": "region-02.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 187
+    },
+    "spans": "7:7319:624"
+   },
+   "playfield-02": {
+    "label": "Playfield \u00b7 region 02",
+    "kind": "playfields",
+    "file": "playfield-02.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 2,
+     "map": "region-02"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-03": {
+    "label": "Map \u00b7 region 03 base layout",
+    "kind": "maps",
+    "file": "region-03.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 157
+    },
+    "spans": "7:8081:503"
+   },
+   "playfield-03": {
+    "label": "Playfield \u00b7 region 03",
+    "kind": "playfields",
+    "file": "playfield-03.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 3,
+     "map": "region-03"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-04": {
+    "label": "Map \u00b7 region 04 base layout",
+    "kind": "maps",
+    "file": "region-04.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 98
+    },
+    "spans": "7:8586:38"
+   },
+   "playfield-04": {
+    "label": "Playfield \u00b7 region 04",
+    "kind": "playfields",
+    "file": "playfield-04.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 4,
+     "map": "region-04"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-05": {
+    "label": "Map \u00b7 region 05 base layout",
+    "kind": "maps",
+    "file": "region-05.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 214
+    },
+    "spans": "7:8694:540"
+   },
+   "playfield-05": {
+    "label": "Playfield \u00b7 region 05",
+    "kind": "playfields",
+    "file": "playfield-05.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 5,
+     "map": "region-05"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-06": {
+    "label": "Map \u00b7 region 06 base layout",
+    "kind": "maps",
+    "file": "region-06.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 182
+    },
+    "spans": "7:9489:1071"
+   },
+   "playfield-06": {
+    "label": "Playfield \u00b7 region 06",
+    "kind": "playfields",
+    "file": "playfield-06.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 6,
+     "map": "region-06"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-07": {
+    "label": "Map \u00b7 region 07 base layout",
+    "kind": "maps",
+    "file": "region-07.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 205
+    },
+    "spans": "7:10778:975"
+   },
+   "playfield-07": {
+    "label": "Playfield \u00b7 region 07",
+    "kind": "playfields",
+    "file": "playfield-07.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 7,
+     "map": "region-07"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-08": {
+    "label": "Map \u00b7 region 08 base layout",
+    "kind": "maps",
+    "file": "region-08.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 144
+    },
+    "spans": "5:10359:140"
+   },
+   "playfield-08": {
+    "label": "Playfield \u00b7 region 08",
+    "kind": "playfields",
+    "file": "playfield-08.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 8,
+     "map": "region-08"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-09": {
+    "label": "Map \u00b7 region 09 base layout",
+    "kind": "maps",
+    "file": "region-09.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 241
+    },
+    "spans": "7:11921:1083"
+   },
+   "playfield-09": {
+    "label": "Playfield \u00b7 region 09",
+    "kind": "playfields",
+    "file": "playfield-09.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 9,
+     "map": "region-09"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-10": {
+    "label": "Map \u00b7 region 10 base layout",
+    "kind": "maps",
+    "file": "region-10.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 253
+    },
+    "spans": "7:13334:1366"
+   },
+   "playfield-10": {
+    "label": "Playfield \u00b7 region 10",
+    "kind": "playfields",
+    "file": "playfield-10.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 10,
+     "map": "region-10"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-11": {
+    "label": "Map \u00b7 region 11 base layout",
+    "kind": "maps",
+    "file": "region-11.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 187
+    },
+    "spans": "7:14822:565"
+   },
+   "playfield-11": {
+    "label": "Playfield \u00b7 region 11",
+    "kind": "playfields",
+    "file": "playfield-11.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 11,
+     "map": "region-11"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   },
+   "region-13": {
+    "label": "Map \u00b7 region 13 base layout",
+    "kind": "maps",
+    "file": "region-13.csv",
+    "codec": "nxc.wtss.map@1",
+    "params": {
+     "max_tile": 189
+    },
+    "spans": "7:15500:265"
+   },
+   "playfield-13": {
+    "label": "Playfield \u00b7 region 13 (crash site)",
+    "kind": "playfields",
+    "file": "playfield-13.png",
+    "codec": "nxc.wtss.field@1",
+    "params": {
+     "region": 13,
+     "map": "region-13"
+    },
+    "notes": "Painting changes shared 8 \u00d7 8 tiles wherever the game reuses them.",
+    "derived": "field"
+   }
+  },
+  "bytes_sha256": "1bf4c1b93391c0a9cd950e35392a9c06f9d7a242680e7a806dfbf7cbfbe29d93"
+ }
+}

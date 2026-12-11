@@ -1,0 +1,154 @@
+{
+ "name": "phantis_ed159e88",
+ "order": 379,
+ "game": "Phantis / Game Over 2, part 1",
+ "doc": "phantis.md",
+ "engine": "phantis",
+ "edition": "phantis",
+ "reference": "phantis",
+ "inputs": {
+  "snapshot": {
+   "name": "phantis_ed159e88.z80",
+   "md5": "159e88dde74bee48f761b48e96882e27",
+   "path": "phantis/Game Over 2 (1988)(Dinamic)(ES)(en)(Part 1 of 2)[a][aka Phantis][re-release].z80",
+   "note": "another dump of Phantis / Game Over 2, part 1: Game Over 2 (1988)(Dinamic)(ES)(en)(Part 1 of 2)[a][aka Phantis][re-release]"
+  },
+  "recordings": [
+   {
+    "name": "phantis_loading.scr",
+    "md5": "a5ce3ee058956e3cfcdd885cb3f485af",
+    "path": "phantis/phantis_loading.scr",
+    "role": "The tape's loading screen, 6,912 bytes (the same on both parts' tapes), staged beside the snapshot; not a recording."
+   },
+   {
+    "name": "phantis1_enhanced.bin",
+    "md5": "c52e55b765ce0187bd38523f3863b633",
+    "path": "phantis/phantis1_enhanced.bin",
+    "role": "Part 1 Enhanced's colour table, made by nexclash/phantis_art.py from the Spec256 set (David Goti); derived from the set, private, never in this repo; staged beside the snapshot; not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "phantis",
+  "phantis_art"
+ ],
+ "own_modules": [],
+ "data": [
+  "asm/phantis1_hooks.asm",
+  "asm/phantis1e_hooks.asm",
+  "asm/phantis_core.inc",
+  "docs/profiles/phantis1.json",
+  "docs/profiles/phantis1e.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record",
+   "--no-nxc"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "sprites": {
+   "file": "phantis_ed159e88_sprites.nex",
+   "md5": "5142672fe3409214346b12c3064a65dd"
+  },
+  "loading": {
+   "file": "phantis_ed159e88_sprites_loading.nex",
+   "md5": "57ad2437f00da846a5b366344b28aca0"
+  },
+  "enhanced": {
+   "file": "phantis_ed159e88_enhanced.nex",
+   "md5": "55368c45116920cd3076de44e5e1d752"
+  },
+  "enhanced_loading": {
+   "file": "phantis_ed159e88_enhanced_loading.nex",
+   "md5": "cfd45230d89038f9f2c4856938366a12"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:phantis1",
+  "asm2profile:phantis1e"
+ ],
+ "status": {
+  "title": "Phantis / Game Over 2, part 1 - (1988)(Dinamic)(ES)(en)(Part 1 of 2)[a][aka Phantis][re-release] (edition)",
+  "engine_col": "built with the engine of Phantis / Game Over 2, part 1 (phantis.md)",
+  "build": "Built with the engine of Phantis / Game Over 2, part 1 from another dump ((1988)(Dinamic)(ES)(en)(Part 1 of 2)[a][aka Phantis][re-release]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/phantis1_hooks.asm": "243fdc346d7b0ceb",
+   "asm/phantis1e_hooks.asm": "ca6323ed705789fe",
+   "asm/phantis_core.inc": "0f0336b3c8451258",
+   "docs/profiles/phantis1.json": "b070067fed673316",
+   "docs/profiles/phantis1e.json": "d55654f7ed545fba",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/phantis.py": "fd299a192d7521a8",
+   "nexclash/phantis_art.py": "c903ffba20ccf4d0",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d4a9b5d98428fd98",
+   "proof": "e253a11e46ba38ae",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "phantis"
+ }
+}

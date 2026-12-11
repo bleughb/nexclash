@@ -1,0 +1,738 @@
+{
+ "name": "cobra_edb02fd2",
+ "order": 402,
+ "game": "Cobra",
+ "doc": "cobra.md",
+ "engine": "cobra",
+ "edition": "cobra",
+ "reference": "cobra",
+ "inputs": {
+  "snapshot": {
+   "name": "cobra_edb02fd2.z80",
+   "md5": "b02fd23b79b61116b975452e09563230",
+   "path": "cobra/Cobra (1986)(Ocean)[a].z80",
+   "note": "another dump of Cobra: Cobra (1986)(Ocean)[a]"
+  },
+  "recordings": [
+   {
+    "name": "cobra_city_painted.png",
+    "md5": "3f11f9c0c1b6e6db8c688cdf9d16261a",
+    "path": "cobra/cobra_city_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): City scenery over its ground, 2048 x 144; not a recording."
+   },
+   {
+    "name": "cobra_city_ground_painted.png",
+    "md5": "7024f8704e28cf80b1107b3da5995a57",
+    "path": "cobra/cobra_city_ground_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): City scrolling ground, 48 x 16; not a recording."
+   },
+   {
+    "name": "cobra_country_painted.png",
+    "md5": "7c6f27708eca5466264dc68997444163",
+    "path": "cobra/cobra_country_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): Country scenery over its ground, 2048 x 144; not a recording."
+   },
+   {
+    "name": "cobra_country_ground_painted.png",
+    "md5": "67497fe47ed60e71f2ed09e42228798c",
+    "path": "cobra/cobra_country_ground_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): Country scrolling ground, 48 x 16; not a recording."
+   },
+   {
+    "name": "cobra_factory_painted.png",
+    "md5": "9512b02e920ede917fb355f3bf21a1c6",
+    "path": "cobra/cobra_factory_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): Factory scenery over its ground, 2048 x 144; not a recording."
+   },
+   {
+    "name": "cobra_factory_ground_painted.png",
+    "md5": "5e52a1d5559722be6420e59fb77800ad",
+    "path": "cobra/cobra_factory_ground_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): Factory scrolling ground, 48 x 16; not a recording."
+   },
+   {
+    "name": "cobra_sprites_painted_layout.json",
+    "md5": "fedd9eb60f082b2dd3e001ac2c508ed8",
+    "path": "cobra/cobra_sprites_painted_layout.json",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): which frame paints which image (graphics address, row pairs or bullet); not a recording."
+   },
+   {
+    "name": "cobra_sprites_palette.json",
+    "md5": "aafb83bb5914a9fe3ae48c184a083d61",
+    "path": "cobra/cobra_sprites_palette.json",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): the sprite palette, 16 RGB333 colours, index 0 the default; not a recording."
+   },
+   {
+    "name": "cobra_sprite_b5d0_burger_0_painted.png",
+    "md5": "6fc6ca5e970919889ef0dba223d4dfb2",
+    "path": "cobra/cobra_sprite_b5d0_burger_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb5d0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_b630_burger_1_painted.png",
+    "md5": "8fdd06ab0c5428ca19d27cbacb0df1ef",
+    "path": "cobra/cobra_sprite_b630_burger_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb630); not a recording."
+   },
+   {
+    "name": "cobra_sprite_b690_burger_2_painted.png",
+    "md5": "58edf1dc8c4327e8e0e5a2473b20f1d8",
+    "path": "cobra/cobra_sprite_b690_burger_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb690); not a recording."
+   },
+   {
+    "name": "cobra_sprite_b6f0_burger_3_painted.png",
+    "md5": "cea3a0747521e3a7e0c925c578754a46",
+    "path": "cobra/cobra_sprite_b6f0_burger_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb6f0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_b8d0_night_slasher_left_0_painted.png",
+    "md5": "6d78ec0f52034a557aaa817e40254cb8",
+    "path": "cobra/cobra_sprite_b8d0_night_slasher_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb8d0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_b960_night_slasher_left_1_painted.png",
+    "md5": "efd017e0e50c6b84c5cff24087f5a4b7",
+    "path": "cobra/cobra_sprite_b960_night_slasher_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb960); not a recording."
+   },
+   {
+    "name": "cobra_sprite_b9f0_night_slasher_left_2_painted.png",
+    "md5": "023d4211b1285a4dc0fa71d689207bcc",
+    "path": "cobra/cobra_sprite_b9f0_night_slasher_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xb9f0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ba80_night_slasher_left_3_painted.png",
+    "md5": "895a348747528bb6fad97debc95b7452",
+    "path": "cobra/cobra_sprite_ba80_night_slasher_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xba80); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bb10_night_slasher_right_0_painted.png",
+    "md5": "b8b2ca828ccb26d034d4b14514612cc9",
+    "path": "cobra/cobra_sprite_bb10_night_slasher_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbb10); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bba0_night_slasher_right_1_painted.png",
+    "md5": "b6bc011c592ffee8e162099b6fda9830",
+    "path": "cobra/cobra_sprite_bba0_night_slasher_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbba0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bc30_night_slasher_right_2_painted.png",
+    "md5": "d40547958270915c02ded68e70eccd04",
+    "path": "cobra/cobra_sprite_bc30_night_slasher_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbc30); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bcc0_night_slasher_right_3_painted.png",
+    "md5": "d23d42f187c0c384167fd2c65a4c2332",
+    "path": "cobra/cobra_sprite_bcc0_night_slasher_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbcc0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bd50_bazooka_lady_left_0_painted.png",
+    "md5": "b3da41227eab5b68c179b456129af1e9",
+    "path": "cobra/cobra_sprite_bd50_bazooka_lady_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbd50); not a recording."
+   },
+   {
+    "name": "cobra_sprite_be10_bazooka_lady_left_1_painted.png",
+    "md5": "bf0ace3ad375ff82c5aee60b2729b367",
+    "path": "cobra/cobra_sprite_be10_bazooka_lady_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbe10); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bed0_bazooka_lady_left_2_painted.png",
+    "md5": "2f7583ed2c3f9a1446ab452d53d793f2",
+    "path": "cobra/cobra_sprite_bed0_bazooka_lady_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbed0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_bf90_bazooka_lady_left_3_painted.png",
+    "md5": "94984a5d4cbf7a2fa0cbbab950250cf5",
+    "path": "cobra/cobra_sprite_bf90_bazooka_lady_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xbf90); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c050_bazooka_lady_right_0_painted.png",
+    "md5": "ca34c04fbb33de9aa8cbf9c6b4b8b00f",
+    "path": "cobra/cobra_sprite_c050_bazooka_lady_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc050); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c110_bazooka_lady_right_1_painted.png",
+    "md5": "8c08c363397c29bdd087f609ec045d19",
+    "path": "cobra/cobra_sprite_c110_bazooka_lady_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc110); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c1d0_bazooka_lady_right_2_painted.png",
+    "md5": "0f5b9dda83cefb66c019a0c5af5aa7a1",
+    "path": "cobra/cobra_sprite_c1d0_bazooka_lady_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc1d0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c290_bazooka_lady_right_3_painted.png",
+    "md5": "3cfa4376e8737ae8b7a1db1b5b72ebf9",
+    "path": "cobra/cobra_sprite_c290_bazooka_lady_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc290); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c350_cobra_walk_left_0_painted.png",
+    "md5": "a7438887e0c978e6938d999fd4f6cf6e",
+    "path": "cobra/cobra_sprite_c350_cobra_walk_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc350); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c410_cobra_walk_left_1_painted.png",
+    "md5": "2d79a2c2e37e225e04c43088c8d096ee",
+    "path": "cobra/cobra_sprite_c410_cobra_walk_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc410); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c4d0_cobra_walk_left_2_painted.png",
+    "md5": "7394e35aaff0b90d056651c105a6a64b",
+    "path": "cobra/cobra_sprite_c4d0_cobra_walk_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc4d0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c590_cobra_walk_left_3_painted.png",
+    "md5": "0435570749000cfa437b68a39a0532c9",
+    "path": "cobra/cobra_sprite_c590_cobra_walk_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc590); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c650_cobra_walk_right_0_painted.png",
+    "md5": "93357f106b17ccfcf991404084c299b2",
+    "path": "cobra/cobra_sprite_c650_cobra_walk_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc650); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c710_cobra_walk_right_1_painted.png",
+    "md5": "d474527765c9d6baaa6947090964d825",
+    "path": "cobra/cobra_sprite_c710_cobra_walk_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc710); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c7d0_cobra_walk_right_2_painted.png",
+    "md5": "f4de1f304323d1da3e9c90ad16c571f0",
+    "path": "cobra/cobra_sprite_c7d0_cobra_walk_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc7d0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c890_cobra_walk_right_3_painted.png",
+    "md5": "c614c51554ed647d62969faae42f1cdd",
+    "path": "cobra/cobra_sprite_c890_cobra_walk_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc890); not a recording."
+   },
+   {
+    "name": "cobra_sprite_c950_cobra_headbutt_left_0_painted.png",
+    "md5": "0075314c38ce4f099ffbf40dfa23bd23",
+    "path": "cobra/cobra_sprite_c950_cobra_headbutt_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xc950); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ca10_cobra_headbutt_right_0_painted.png",
+    "md5": "ff99b18f275686d4dedb5432a9a7bf58",
+    "path": "cobra/cobra_sprite_ca10_cobra_headbutt_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xca10); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cad0_cobra_jump_left_0_painted.png",
+    "md5": "fc3df33695e99679ddb950e5385c7c2d",
+    "path": "cobra/cobra_sprite_cad0_cobra_jump_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcad0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cb90_cobra_jump_right_0_painted.png",
+    "md5": "6b38797af9050f6c5629d379f4451f7a",
+    "path": "cobra/cobra_sprite_cb90_cobra_jump_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcb90); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cc50_cobra_duck_left_0_painted.png",
+    "md5": "e33ada762d5cce43c783106840757b01",
+    "path": "cobra/cobra_sprite_cc50_cobra_duck_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcc50); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cce0_cobra_duck_right_0_painted.png",
+    "md5": "65a45c64db54b3f938e72f78af119ff7",
+    "path": "cobra/cobra_sprite_cce0_cobra_duck_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcce0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cd70_girlfriend_left_0_painted.png",
+    "md5": "467d77d2ca6930023870f141127db4ca",
+    "path": "cobra/cobra_sprite_cd70_girlfriend_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcd70); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ce30_girlfriend_left_1_painted.png",
+    "md5": "a375e4bf2646632c3f4d9f64f9d6e36c",
+    "path": "cobra/cobra_sprite_ce30_girlfriend_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xce30); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cef0_girlfriend_left_2_painted.png",
+    "md5": "7bd162a2ee650e34facca157cbffb719",
+    "path": "cobra/cobra_sprite_cef0_girlfriend_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcef0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_cfb0_girlfriend_left_3_painted.png",
+    "md5": "10125d2587195ea7a7ab5792f83fe235",
+    "path": "cobra/cobra_sprite_cfb0_girlfriend_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xcfb0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d070_girlfriend_right_0_painted.png",
+    "md5": "6dc1dc14253f4494372485d5c4926ff7",
+    "path": "cobra/cobra_sprite_d070_girlfriend_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd070); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d130_girlfriend_right_1_painted.png",
+    "md5": "ee296f546ab218f0d206cf1c4f03ceb0",
+    "path": "cobra/cobra_sprite_d130_girlfriend_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd130); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d1f0_girlfriend_right_2_painted.png",
+    "md5": "52ca4779c88eaf140389bbb4a79bb636",
+    "path": "cobra/cobra_sprite_d1f0_girlfriend_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd1f0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d2b0_girlfriend_right_3_painted.png",
+    "md5": "eb7a94f8d1c13ff6a5367a5143426f1b",
+    "path": "cobra/cobra_sprite_d2b0_girlfriend_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd2b0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d370_knife_right_0_painted.png",
+    "md5": "5b9dfc02079cbfd16c698c5b6fc64d0b",
+    "path": "cobra/cobra_sprite_d370_knife_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd370); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d3a0_knife_right_1_painted.png",
+    "md5": "eafbd661f1b1a000cb64e6e2c061e8fe",
+    "path": "cobra/cobra_sprite_d3a0_knife_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd3a0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d3d0_knife_right_2_painted.png",
+    "md5": "ca69de55ff1268e40cfaca163be66e9f",
+    "path": "cobra/cobra_sprite_d3d0_knife_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd3d0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d400_knife_right_3_painted.png",
+    "md5": "bccd60050682609171f1adb6b8383e28",
+    "path": "cobra/cobra_sprite_d400_knife_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd400); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d430_knife_left_0_painted.png",
+    "md5": "2a657525776e2f3c84824afb476f17fa",
+    "path": "cobra/cobra_sprite_d430_knife_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd430); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d460_knife_left_1_painted.png",
+    "md5": "70944117b82364c403faf9daf12a0bcb",
+    "path": "cobra/cobra_sprite_d460_knife_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd460); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d490_knife_left_2_painted.png",
+    "md5": "198e3853834f90cc2025545532983ace",
+    "path": "cobra/cobra_sprite_d490_knife_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd490); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d4c0_knife_left_3_painted.png",
+    "md5": "14e72b6227214b3e788b4237f6d47f7d",
+    "path": "cobra/cobra_sprite_d4c0_knife_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd4c0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d4f0_pistol_left_0_painted.png",
+    "md5": "b0e5b721936b3cb60240c07c7c2535da",
+    "path": "cobra/cobra_sprite_d4f0_pistol_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd4f0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d520_pistol_right_0_painted.png",
+    "md5": "bc10ee3755faef188df4eee6d0579e9e",
+    "path": "cobra/cobra_sprite_d520_pistol_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd520); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d550_machine_gun_left_0_painted.png",
+    "md5": "32575cc805511669bcef0e1da94ed49e",
+    "path": "cobra/cobra_sprite_d550_machine_gun_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd550); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d5b0_machine_gun_right_0_painted.png",
+    "md5": "626ae03a5146519d2c65ea5db6cccddd",
+    "path": "cobra/cobra_sprite_d5b0_machine_gun_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd5b0); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d6d8_explosion_0_painted.png",
+    "md5": "8ce16ca6b89ae481db2f753be3757570",
+    "path": "cobra/cobra_sprite_d6d8_explosion_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd6d8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d768_explosion_1_painted.png",
+    "md5": "8e253991142922574f865ebc8012762d",
+    "path": "cobra/cobra_sprite_d768_explosion_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd768); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d7f8_explosion_2_painted.png",
+    "md5": "2b8352c1b5050e80c953e23522fbf547",
+    "path": "cobra/cobra_sprite_d7f8_explosion_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd7f8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d888_explosion_3_painted.png",
+    "md5": "e170ac8ac5d810659598497f80a32ec4",
+    "path": "cobra/cobra_sprite_d888_explosion_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd888); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d918_pirate_guy_left_0_painted.png",
+    "md5": "6f9f3b25114f12cf99b1b160b923aeb7",
+    "path": "cobra/cobra_sprite_d918_pirate_guy_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd918); not a recording."
+   },
+   {
+    "name": "cobra_sprite_d9d8_pirate_guy_left_1_painted.png",
+    "md5": "3d16ca1b1731d61f5ad49fa0d54f8a98",
+    "path": "cobra/cobra_sprite_d9d8_pirate_guy_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xd9d8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_da98_pirate_guy_left_2_painted.png",
+    "md5": "23ba8fdea7db7ad9b758b22432881c1f",
+    "path": "cobra/cobra_sprite_da98_pirate_guy_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xda98); not a recording."
+   },
+   {
+    "name": "cobra_sprite_db58_pirate_guy_left_3_painted.png",
+    "md5": "25885b23066d3e9021ec3d3bf90fd19b",
+    "path": "cobra/cobra_sprite_db58_pirate_guy_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xdb58); not a recording."
+   },
+   {
+    "name": "cobra_sprite_dc18_pirate_guy_right_0_painted.png",
+    "md5": "87088d92f804deab633267d031dc8c0e",
+    "path": "cobra/cobra_sprite_dc18_pirate_guy_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xdc18); not a recording."
+   },
+   {
+    "name": "cobra_sprite_dcd8_pirate_guy_right_1_painted.png",
+    "md5": "a2aef2d3e97d9fa154400ed7ff7d4dd2",
+    "path": "cobra/cobra_sprite_dcd8_pirate_guy_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xdcd8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_dd98_pirate_guy_right_2_painted.png",
+    "md5": "391a720e611bbdebd2e47db5efa1f8c6",
+    "path": "cobra/cobra_sprite_dd98_pirate_guy_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xdd98); not a recording."
+   },
+   {
+    "name": "cobra_sprite_de58_pirate_guy_right_3_painted.png",
+    "md5": "193a6c88646563008f0c2438d93ecedc",
+    "path": "cobra/cobra_sprite_de58_pirate_guy_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xde58); not a recording."
+   },
+   {
+    "name": "cobra_sprite_df18_knife_guy_left_0_painted.png",
+    "md5": "621425aef32cb39cac4f19645cc33a64",
+    "path": "cobra/cobra_sprite_df18_knife_guy_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xdf18); not a recording."
+   },
+   {
+    "name": "cobra_sprite_dfd8_knife_guy_left_1_painted.png",
+    "md5": "d9d9efe1888137d6e4bb3b03b9aaa132",
+    "path": "cobra/cobra_sprite_dfd8_knife_guy_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xdfd8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e098_knife_guy_left_2_painted.png",
+    "md5": "84845cbe1131f611d7033c52ec0ca012",
+    "path": "cobra/cobra_sprite_e098_knife_guy_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe098); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e158_knife_guy_left_3_painted.png",
+    "md5": "d17d067eb8bc1becb3363ada40acc2f8",
+    "path": "cobra/cobra_sprite_e158_knife_guy_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe158); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e218_knife_guy_right_0_painted.png",
+    "md5": "ce0b991287f931536bca217d347b5e84",
+    "path": "cobra/cobra_sprite_e218_knife_guy_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe218); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e2d8_knife_guy_right_1_painted.png",
+    "md5": "f68ebdae367709e6847b5d933fbe10b2",
+    "path": "cobra/cobra_sprite_e2d8_knife_guy_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe2d8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e398_knife_guy_right_2_painted.png",
+    "md5": "84d5b7987aaa305cccf06baf53012dfa",
+    "path": "cobra/cobra_sprite_e398_knife_guy_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe398); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e458_knife_guy_right_3_painted.png",
+    "md5": "c52570c6565724487da63385b48f98af",
+    "path": "cobra/cobra_sprite_e458_knife_guy_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe458); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e928_pram_left_0_painted.png",
+    "md5": "6de0d7c1247bbac13ca4139d26a1a773",
+    "path": "cobra/cobra_sprite_e928_pram_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe928); not a recording."
+   },
+   {
+    "name": "cobra_sprite_e9b8_pram_left_1_painted.png",
+    "md5": "c19e4c09a622bf910d7bb8cb7b6af39a",
+    "path": "cobra/cobra_sprite_e9b8_pram_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xe9b8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ea48_pram_left_2_painted.png",
+    "md5": "bf4e3519526cea6f471e6dcbe58e16bb",
+    "path": "cobra/cobra_sprite_ea48_pram_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xea48); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ead8_pram_left_3_painted.png",
+    "md5": "de0e18ac8135351e3b674877f0ea0042",
+    "path": "cobra/cobra_sprite_ead8_pram_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xead8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_eb68_burger2_0_painted.png",
+    "md5": "247ddd61edf6f5d0caae93bce234c7bb",
+    "path": "cobra/cobra_sprite_eb68_burger2_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xeb68); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ebc8_burger2_1_painted.png",
+    "md5": "8623f780cb6de4caa0259a3effd3c192",
+    "path": "cobra/cobra_sprite_ebc8_burger2_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xebc8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ec28_burger2_2_painted.png",
+    "md5": "45cc72073d2e07bb2836a5182aa7719f",
+    "path": "cobra/cobra_sprite_ec28_burger2_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xec28); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ec88_burger2_3_painted.png",
+    "md5": "0df8ed53b6ed3adc608a60b776593939",
+    "path": "cobra/cobra_sprite_ec88_burger2_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xec88); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ece8_missile_left_0_painted.png",
+    "md5": "9e706ca491e68131d239417b7c189077",
+    "path": "cobra/cobra_sprite_ece8_missile_left_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xece8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ed18_missile_left_1_painted.png",
+    "md5": "8cd3555d7ed08f06e141ac60f22747a6",
+    "path": "cobra/cobra_sprite_ed18_missile_left_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xed18); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ed48_missile_left_2_painted.png",
+    "md5": "e2412334a4e29f13bda59e96790c7f0c",
+    "path": "cobra/cobra_sprite_ed48_missile_left_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xed48); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ed78_missile_left_3_painted.png",
+    "md5": "c5e1708c4d66c5a4e9114ceb7834bded",
+    "path": "cobra/cobra_sprite_ed78_missile_left_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xed78); not a recording."
+   },
+   {
+    "name": "cobra_sprite_eda8_missile_right_0_painted.png",
+    "md5": "1659c5dd2691cd892146c2c68b9f75f1",
+    "path": "cobra/cobra_sprite_eda8_missile_right_0_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xeda8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_edd8_missile_right_1_painted.png",
+    "md5": "7f6e6d3692399dac4e78b322db3d4b34",
+    "path": "cobra/cobra_sprite_edd8_missile_right_1_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xedd8); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ee08_missile_right_2_painted.png",
+    "md5": "2285fbd994c738023756805c2f46a8b5",
+    "path": "cobra/cobra_sprite_ee08_missile_right_2_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xee08); not a recording."
+   },
+   {
+    "name": "cobra_sprite_ee38_missile_right_3_painted.png",
+    "md5": "3ef7925ae408c04f8d734e127cdbcef3",
+    "path": "cobra/cobra_sprite_ee38_missile_right_3_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0xee38); not a recording."
+   },
+   {
+    "name": "cobra_sprite_8c20_bullet_painted.png",
+    "md5": "f965e9077971f2aec8fdaf7e5a5c923f",
+    "path": "cobra/cobra_sprite_8c20_bullet_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0x8c20); not a recording."
+   },
+   {
+    "name": "cobra_sprite_8c22_bullet_painted.png",
+    "md5": "928d217027710e8da86213c95b363fd7",
+    "path": "cobra/cobra_sprite_8c22_bullet_painted.png",
+    "role": "The painted set (Enhanced colours 1.4, 2026-12-02): a painted sprite frame (0x8c22); not a recording."
+   }
+  ]
+ },
+ "modules": [
+  "cobra",
+  "cobra_enhanced",
+  "cobra_enhanced_hud"
+ ],
+ "own_modules": [],
+ "data": [
+  "docs/profiles/cobra.json",
+  "asm/cobra_hooks.asm",
+  "asm/cobra_enhanced_display.asm",
+  "asm/cobra_enhanced_hud.asm",
+  "asm/cobra_enhanced_bridge.asm",
+  "asm/cobra_enhanced_clipped.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": []
+ },
+ "outputs": {
+  "plain": {
+   "file": "cobra_edb02fd2.nex",
+   "md5": "c9deee45a979e930272a0a95ea43770e"
+  },
+  "sprites": {
+   "file": "cobra_edb02fd2_sprites.nex",
+   "md5": "104b5a0365c7e6173859db94f99ad9fe"
+  },
+  "enhanced": {
+   "file": "cobra_edb02fd2_enhanced.nex",
+   "md5": "ede3dc105c64522def548f7c2a35518b"
+  }
+ },
+ "repro": [],
+ "checks": [
+  "asm2profile:cobra"
+ ],
+ "status": {
+  "title": "Cobra - (1986)(Ocean)[a] (edition)",
+  "engine_col": "built with the engine of Cobra (cobra.md)",
+  "build": "Built with the engine of Cobra from another dump ((1986)(Ocean)[a]), built the same way.",
+  "software": "Built, NOT verified: no recording of this dump yet.",
+  "hardware": "Not tested.",
+  "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
+ },
+ "_gone": [],
+ "checked": {
+  "deps": {
+   "asm/cobra_enhanced_bridge.asm": "80bb145115d0e5f2",
+   "asm/cobra_enhanced_clipped.asm": "b1f057796481d68b",
+   "asm/cobra_enhanced_display.asm": "7d307c72b8c8c782",
+   "asm/cobra_enhanced_hud.asm": "c984d023cd710424",
+   "asm/cobra_hooks.asm": "dbc4d364802135f4",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/cobra.json": "505cdb9c7869f565",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/cobra.py": "c958982ad9ea5dad",
+   "nexclash/cobra_enhanced.py": "5723705fe02d527d",
+   "nexclash/cobra_enhanced_hud.py": "d513b378070ffb05",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "8dd2b93d0d4368a7",
+   "proof": "d4c1f1bcc0ae419e",
+   "rom": "sinclair",
+   "dispatch": "c83e8564c143c533"
+  },
+  "date": "2026-12-11",
+  "accepted": "cobra"
+ }
+}

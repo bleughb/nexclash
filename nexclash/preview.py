@@ -65,21 +65,27 @@ class Preview:
             self.stack.append((pc, key, sp))
 
     def on_write(self, a, v, pc, mem):
+        s = a                                       # the address in the shown screen, as 0x4000 + offset
+        o = getattr(mem, 'o7ffd', 0)
+        if o & 8:                                   # 7FFD bit 3: bank 7 is shown, written at 0xC000 when paged in
+            s = a - 0x8000 if a >= 0xC000 and o & 7 == 7 else 0
         if not self.stack:
             self.drawn.pop(a, None)                 # overwritten by something else (scenery, a clear)
+            self.drawn.pop(s, None)
             return
         key = self.stack[-1][1]
         g = self.groups[key]
         if self.buffer and self.buffer[0] <= a < self.buffer[0] + self.buffer[1] * self.buffer[2]:
             y, x = divmod(a - self.buffer[0], self.buffer[1])
-        elif 0x4000 <= a < 0x5800:
-            x, y = screen_xy(a)
+            s = a
+        elif 0x4000 <= s < 0x5800:
+            x, y = screen_xy(s)
         else:
             return
         g['bytes'] += 1
         g['x'] = [min(g['x'][0], x * 8), max(g['x'][1], x * 8 + 7)]
         g['y'] = [min(g['y'][0], y), max(g['y'][1], y)]
-        self.drawn[a] = list(self.groups).index(key)
+        self.drawn[s] = list(self.groups).index(key)
 
     def on_frame(self, n):
         self.frame = n
@@ -89,7 +95,11 @@ class Preview:
             if self.buffer:
                 a, st, ln = self.buffer
                 buf = bytes(m[a + i] for i in range(st * ln))
-            self.shots.append((n, bytes(m[0x4000 + i] for i in range(6912)), buf, dict(self.drawn)))
+            if getattr(m, 'o7ffd', 0) & 8:          # the shadow screen is the one shown
+                scr = bytes(m.banks[7][:6912])
+            else:
+                scr = bytes(m[0x4000 + i] for i in range(6912))
+            self.shots.append((n, scr, buf, dict(self.drawn)))
 
 
 def _buffer_img(buf, buffer, drawn):

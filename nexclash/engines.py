@@ -9,6 +9,8 @@ was a shared-code change, and `selftest.py --affected --verify` then replayed ga
 table entry. This file and detectors.py run no verification code - they only pick the module - so records.plan()
 treats both as rebuild-only (REBUILD_ONLY: no canary replays): a wrong or missing entry or a detector that accepts
 the wrong snapshot changes which engine builds a game, and the rebuild's MD5s catch that.
+When no detector accepts a snapshot, nexclash/footprint.py may take it for the engine whose sites table it matches
+byte for byte (another dump of a converted game); it never overrides a detector.
 The detectors are in detectors.py, not in the engine modules, so a game's build runs the detectors of the engines
 ahead of its own and imports ONLY the accepted engine's module (selftest --tools: dispatch_trace_check).
 Keep it that way: a table and a loop, nothing else.
@@ -155,6 +157,7 @@ ENGINES = [
     ('elite_std', 'is_elite_std', None),                                  # Elite (48K, standard Firebird release): the original from its real start (M2)
     ('elite', 'is_elite', None),                                          # Elite (128K, the Russian hack): viewport on Layer 2 in colour, 50 fps
     ('great_escape', 'is_great_escape', None),                           # The Great Escape (48K), optional Enhanced
+    ('where_time_stood_still', 'is_where_time_stood_still', None),       # Where Time Stood Still (128K): figures as sprites, original pace
     ('jack_the_nipper', 'is_jack_the_nipper', None),                      # Jack the Nipper (48K)
     ('hysteria', 'is_hysteria', None),                                    # Hysteria: plain conversion; sprite timing diagnostic
     ('jack_the_nipper_2', 'is_jack_the_nipper_2', None),                  # Jack the Nipper II: Coconut Capers (128K)
@@ -176,7 +179,11 @@ ENGINES = [
     ('stormlord', 'is_stormlord', None),                                  # Stormlord (48K): the redraw's objects as sprites
     ('uridium', 'is_uridium', None),                                      # Uridium (48K): composed figures and shots as sprites
     ('fred', 'is_fred', None),                                            # Fred (48K, Spanish tape): cell-map figures as sprites
+    ('abadia_del_crimen', 'is_abadia_del_crimen', None),                  # La Abadia del Crimen (128K): owner-plane figures as sprites
     ('lightforce', 'is_lightforce', None),                                # Light Force (48K): every masked figure as sprites
+    ('dragontorc', 'is_dragontorc', None),                                # Dragontorc (48K): figures on Layer 2 from the shared plotter
+    ('cybernoid_ii_the_revenge', 'is_cybernoid_ii_the_revenge', None),    # Cybernoid II: The Revenge (128K): every figure as sprites
+    ('switchblade', 'is_switchblade', None),                              # Switchblade (48K): figures as sprites over the ULA (owner plane)
 ]
 
 
@@ -190,4 +197,6 @@ def find(snapshot, args=None):
                                "move the engine's is_%s there (its block, in table order)" % (name, detector, name))
         if fn(snapshot) and (cond is None or cond(args)):
             return importlib.import_module('nexclash.' + name)
-    return None
+    from . import footprint                     # no detector accepted: another dump of a converted game? (docs/EDITIONS.md)
+    name = footprint.accepted(snapshot, ENGINES)
+    return importlib.import_module('nexclash.' + name) if name else None
