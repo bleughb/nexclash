@@ -45,7 +45,8 @@ a.nxc_language_profile = {
 
 List the actual colour inputs in the engine output manifest when reference filenames could be mistaken for colour sets.
 Use a build path for each value. The keys must match the colour sets selected for this run.
-Omit Painted when the game offers only enhanced and original graphics. Add another entry
+Omit Painted when the game offers only enhanced and original graphics. Omit `stock` (and the Original graphics
+entries) for a game with no colour to clash, such as a monochrome one: English and its language sets alone. Add another entry
 for each translated language. Supply its working font, printer and pointers in each relevant
 reference. The exporter checks every translated combination before publishing the pair.
 The original-graphics route uses an ordinary final SET2 stream and the NXC stock-graphics

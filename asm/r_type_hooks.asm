@@ -9,6 +9,7 @@
         ENDIF
         DEFINE L2_NOLAZY
         DEFINE L2_NOTAPE
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
         INCLUDE "r_type_l2scroll.asm"
         SAVEBIN "rtype_code.bin",hook_setup,$-hook_setup
         IFDEF L2_GLIDE

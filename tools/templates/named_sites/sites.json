@@ -1,0 +1,12 @@
+{
+ "game": "TEMPLATE - not a game (made-up bytes)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {"name": "start.entry", "addr": "0x8000", "bytes": "f3310000c5d5e5", "mask": "ffff0000ffffff", "note": "the game's start: DI / LD SP,nn (the stack operand may vary) / PUSH BC DE HL"},
+  {"name": "plotter.entry", "addr": "0x8100", "bytes": "e5d5c57ea6", "mask": "ffffffffff", "note": "first instruction of the routine that draws one figure; patched: JP to the hook"},
+  {"name": "plotter.write", "addr": "0x8120", "bytes": "77231310fb", "mask": "ffffffffff", "note": "the pixel store of that routine: LD (HL),A / INC HL / INC BC / DJNZ"},
+  {"name": "screen.clear", "addr": "0x8200", "bytes": "2100400100180e00", "mask": "ffffffffffffff00", "note": "clears the screen: LD HL,SCREEN / LD BC,6144 ..."},
+  {"name": "local.score.table", "addr": "0x9000", "kind": "data", "bytes": "000102030405", "mask": "ffffffffffff", "note": "a data table: local names carry what the vocabulary has no word for"}
+ ]
+}

@@ -427,6 +427,9 @@ def main():
         fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)
     if sw:
         warn['stamp missing or stale (stale_stamps)'].extend(sw)
+    views = _records.views(check=True)    # CI runs this as its own step; a local run must say so too (#500 merged red)
+    if views:
+        fail['generated views out of date: run `python -m nexclash.records views`'].extend(v.replace(os.sep, '/') for v in views)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import techindex                      # technique cards, predicates, recipes (docs/techniques/STANDARD.md)
     fail['technique cards / recipes (python tools/techindex.py)'].extend(techindex.check())

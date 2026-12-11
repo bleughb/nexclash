@@ -257,12 +257,13 @@ evidence, replay treatment and limits. Recorded R may replace costly restoration
 (patch.preserve-r). This proves supplied-R behaviour; validate natural gameplay too.
 Also simulate the start-up tail: registers restored, no game memory touched.
 
-Iterate fast (the two levels: BRIEFING C3b): the working loop is `auto --quick N` and the unit tests on 1-2
+Iterate fast (BRIEFING C3b, two levels): the working loop is `auto --quick N` and the unit tests on 1-2
 captured states (minutes) - the full replay is for 6a only. N must reach the first call of every hook the unit
 tests capture states from, or the run FAILS for lack of a state (Lode Runner at 300 frames; Commando): start at 2000. A
-verifier at ~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases). One quick run per
-change; read its counters before changing anything else. Record written: `selftest.py --game <record> --verify
---quick N` rehearses the stamping run in minutes (staging, MD5s, decisions, check status; no stamp); `--work DIR`
+verifier at ~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases), and a late cut
+(`rzxplay.py --stop N IN OUT`: La Abadia). One quick run per
+change; read its counters before any other change. Record written: `selftest.py --game <record> --verify
+--quick N` rehearses the stamping run in minutes (all but the stamp); `--work DIR`
 keeps its run folder and logs.
 Unreached paths: unit cases run the game's own routine (fields poked); index values from its
 writers, not its name (Jetpac rocket, fuel).

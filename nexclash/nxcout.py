@@ -413,16 +413,19 @@ def _run(nxc, argv):
 
 
 def language_options(profile, colours):
-    """The native build is English. Require a reference for each translated graphics route."""
+    """The native build is English. Require a reference for each translated graphics route. `stock` (the English
+    original-graphics build) is optional: a game with no colour to clash (a monochrome one) offers no Original graphics."""
     if not profile:
         return [], colours
     stock = 'Original graphics'
     if stock in colours:
         raise ValueError('Declare Original graphics through the language profile only')
-    if not profile.get('stock') or not profile.get('translations'):
-        raise ValueError('The language profile needs stock graphics and translated reference builds')
-    colours = {**colours, stock: profile['stock']}
-    argv = ['--game-language', 'en', '--game-language-name', 'English', '--stock-graphics']
+    if not profile.get('translations'):
+        raise ValueError('The language profile needs translated reference builds')
+    argv = ['--game-language', 'en', '--game-language-name', 'English']
+    if profile.get('stock'):
+        colours = {**colours, stock: profile['stock']}
+        argv.append('--stock-graphics')
     for language, item in profile['translations'].items():
         if language.casefold() == 'english' or not item.get('code'):
             raise ValueError('Each alternate language needs a distinct name and a language code')
@@ -437,13 +440,15 @@ def verify_languages(profile, data, game, colours):
     from pathlib import Path
     from . import nxc
     stock = 'Original graphics'
-    if nxc.stock_graphics(data) != stock:
+    if profile.get('stock') and nxc.stock_graphics(data) != stock:
         raise ValueError('Missing original-graphics profile on the packaged patch')
+    if not profile.get('stock') and nxc.stock_graphics(data):
+        raise ValueError('An original-graphics profile the language profile does not declare')
     if (nxc.inf1_value(data, 'game_language_name') != b'English'
             or nxc.inf1_value(data, 'game_language') != b'en'
             or {e['name'].decode('ascii') for e in nxc.offered(data, nxc.KIND_LANGUAGE)} != set(profile['translations'])):
         raise ValueError('Packaged language choices differ from the language profile')
-    if nxc.apply(data, game=game, colours=stock) != Path(profile['stock']).read_bytes():
+    if profile.get('stock') and nxc.apply(data, game=game, colours=stock) != Path(profile['stock']).read_bytes():
         raise ValueError('Original graphics differs from its English reference')
     for language, item in profile['translations'].items():
         for colour in (None, *colours):
@@ -661,7 +666,7 @@ def package(a):
         profile = getattr(a, 'nxc_language_profile', None)
         if profile:
             from pathlib import Path
-            references = {Path(profile['stock']).resolve()}
+            references = {Path(profile['stock']).resolve()} if profile.get('stock') else set()
             for translation in profile['translations'].values():
                 references.update(Path(p).resolve() for p in translation['builds'].values())
             checked_refs = [f for f in kept if (Path(out) / f).resolve() in references]

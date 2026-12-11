@@ -33,6 +33,8 @@ jobs:
         run: python tools/stage_close.py --selfcheck
       - name: poolcheck (no game imports another game's module; shared code lives in the pool)
         run: python tools/poolcheck.py
+      - name: rulecheck (no forced fork, direct assembler binary or by-name temp file; imports and calls fit; nxc.py signatures pinned)
+        run: python tools/rulecheck.py --selfcheck && python tools/rulecheck.py
       - name: Dependency rule (no record depends on the launcher or a development-only module; no game data)
         run: python selftest.py --rules
       - name: Tool checks that need no game data (the reference-dependent ones are listed as SKIPPED; audits in docs/audit_open.json are known open)

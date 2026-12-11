@@ -18,6 +18,7 @@
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
                                            hook library's unit tests + negative controls (nexclash/hooklib.py)
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
+    python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest (records.py), no rebuild.
     python selftest.py --tools-ci          every --tools check that needs no game data (CI runs it); the rest is listed
                                            as SKIPPED with a count, never as passed; the audits docs/audit_open.json pins
                                            are reported as known open. Plain --tools (with the folder) stays strict.
@@ -959,6 +960,55 @@ def dispatch_trace_check(src):
     return bad + dispatch_planted_check(), n
 
 
+def accepted_engine(rec, src):
+    """The table module engines.find returns for the record's snapshot ('' = none: the generic path), with the
+    record's own auto arguments and each rework's; they must agree, else '' (every row counts: records.py,
+    dispatch_digest). None = cannot tell here (the snapshot is not in the reference folder, or a build that is not
+    `auto`): the stamp then carries no dispatch digest and is judged by the file hashes."""
+    import argparse
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, buildcore
+    it = rec['inputs']['snapshot']
+    z80 = os.path.join(src, it.get('path', ''))
+    rb = rec.get('rebuild') or {}
+    if rb.get('cmd') or not it.get('path') or not os.path.isfile(z80) or (it.get('md5') and md5(z80) != it['md5']):
+        return None
+    ap = argparse.ArgumentParser()
+    buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
+    snap, got = Snapshot.get(z80), set()
+    for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
+        m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
+        got.add(m.__name__.split('.')[-1] if m else '')
+    return got.pop() if len(got) == 1 else ''
+
+
+def stamp_dispatch(rec, now, src):
+    """-> (now with the dispatch digest, the stamp's extra fields) for a stamp written with the reference folder."""
+    acc = accepted_engine(rec, src)
+    if acc is None:
+        return {k: v for k, v in now.items() if k != 'dispatch'}, None
+    return dict(now, dispatch=R.dispatch_digest(rec, acc)), {'accepted': acc}
+
+
+def adopt_dispatch(src):
+    """One-off, and after it for any stamp made before 2026-12-10: give a CURRENT checked stamp its dispatch digest
+    without a rebuild. Sound only because the stamp is current: its hashes of engines.py and detectors.py are the
+    tree's, so what the rebuild proved, it proved with exactly the dispatch read now. -> number adopted"""
+    n = 0
+    for r, act, _ in R.plan()[0]:
+        c = r.get('checked') or {}
+        if act not in ('skip', 'reverify') or 'accepted' in c or R.changed(c.get('deps'), R.state(r), build=True):
+            continue
+        now, extra = stamp_dispatch(r, {}, src)
+        if extra:
+            rec = R.load(r['name'])
+            rec['checked']['deps']['dispatch'] = now['dispatch']
+            rec['checked'].update(extra)
+            R.save(rec)
+            n += 1
+    return n
+
+
 def yolk128_copy_problems(dizzy6_src, detectors_src):
     """detectors.py's yolk128 copy of dizzy6.layout, _ABS_OPS and _w (it may not import an engine module) must equal
     the original: bodies and values compared as ASTs (the names aside)."""
@@ -1046,7 +1096,8 @@ def dependency_rule_check():
     is caught. -> failures"""
     import ast
     from nexclash import records as R, buildcore, devcli
-    bad = list(R.dependency_problems())
+    from nexclash import editions
+    bad = list(R.dependency_problems()) + editions.problems()      # an edition record keeps its primary's engine, data, pin
     src = open(os.path.join(HERE, 'nexclash.py'), encoding='utf-8').read()
     tree = ast.parse(src)
     top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
@@ -1212,6 +1263,12 @@ def tools_check(src, ci=False):
           'outside the digests, defer flag and views%s' % (
               'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
     bad = list(bad) + gb
+    from nexclash import editions as _ed
+    eb = _ed.selfcheck() + _ed.problems()          # made-up records and snapshots, no game data
+    print('%-4s tools: editions - views group an edition under its primary, the edition rules, the record attach makes (machine '
+          'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
+              'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
+    bad = list(bad) + eb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
@@ -1413,6 +1470,13 @@ def tools_check(src, ci=False):
           'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
               'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
     cbad += len(tsb)
+    from nexclash import tapeclass              # `python -m nexclash.tapeclass`: made-up tapes, no game data
+    tcb = tapeclass.selfcheck()
+    print('%-4s tools: tapeclass - made-up tapes: one load = single-load, a screen reloaded or a short stub overlapped is not an overlay, '
+          'CODE loads sharing one address range (3+) or data over RAM = level-overlay, 3+ BASIC programs over RAM = independent-parts, '
+          'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
+              'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
+    cbad += len(tcb)
     depbad = dependency_rule_check()
     print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
           '(records.DEV_ONLY), the build core buildcore.py and the engine table are dependencies of every record, the '
@@ -1612,6 +1676,29 @@ def tools_check(src, ci=False):
            tracker.calls[0x8200][0x8100] == 1 and tracker.parents[0x8200][0x8100] == 1 and
            tracker.pix[0x8200] == 1 and tracker.pix[0x8100] == 1,
            (dict(tracker.calls[0x8200]), dict(tracker.pix)))
+        # a 128K game that shows the shadow screen from the start keeps its own code and data in bank 5 from 0x4000
+        # (La Abadia del Crimen): writes there are not screen writes until the normal screen has been shown
+        class _Paged(list):
+            o7ffd = 0x1F                                            # bank 7 paged at 0xC000 and shown
+        pm = _Paged([0] * 65536)
+        st = survey.PlotTracker()
+        st.on_sim(SimpleNamespace(memory=pm, registers=[0] * 29))
+        st.on_write(0x4000, 1, 0x8000, pm)                          # the game's own data: not a pixel
+        st.on_write(0xC000, 1, 0x8000, pm)                          # the shown screen, bank 7
+        pix_shadow = sum(st.pix.values())
+        pm.o7ffd = 0x17                                             # the normal screen shown
+        st.on_write(0x4001, 1, 0x8000, pm)
+        gt = _gate.Gate()
+        pm.o7ffd = 0x1F
+        gt.on_write(0x4000, 1, 0x8000, pm)
+        gt.on_write(0xC000, 1, 0x8000, pm)
+        g_shadow = sum(gt.pixframe.values())
+        pm.o7ffd = 0x17
+        gt.on_write(0x4001, 1, 0x8000, pm)
+        ok('survey and gate: with the shadow screen shown from the start, 0x4000 writes are the game\'s data, bank 7\'s '
+           'are the screen; once the normal screen is shown 0x4000 counts again',
+           pix_shadow == 1 and sum(st.pix.values()) == 2 and g_shadow == 1 and sum(gt.pixframe.values()) == 2,
+           (pix_shadow, dict(st.pix), g_shadow, dict(gt.pixframe)))
         smd, r = survey.survey(ez, [er], os.path.join(work, 'survey'), stop=600, log=lambda m: None, full=True)
         rt = {x['routine']: x for x in r['routines']}
         ok('survey.md lists the shared lessons that fit the measured facts (docs/kb/lessons)',
@@ -2378,7 +2465,7 @@ def main():
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci'}
+             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -2425,6 +2512,9 @@ def main():
         bad = tools_check(src)
         print('TOOLS %s' % ('PASSED' if not bad else 'FAILED'))
         return 1 if bad else 0
+    if '--adopt-dispatch' in flags:
+        print('adopted: %d current checked stamp(s) now carry their dispatch digest' % adopt_dispatch(src))
+        return 0
     items, now_all = R.plan(full='--full' in flags)
     game = _arg('--game')
     if game:
@@ -2475,7 +2565,8 @@ def main():
         today = datetime.date.today().isoformat()
         for rec, act in passed:
             r = R.load(rec['name'])
-            R.stamp(r, 'verified' if act == 'reverify' else 'checked', now_all[rec['name']], today)
+            now, extra = stamp_dispatch(r, now_all[rec['name']], src)
+            R.stamp(r, 'verified' if act == 'reverify' else 'checked', now, today, extra)
             R.save(r)
         print('stamped: %s' % ', '.join('%s (%s)' % (r['name'], 'verified' if a == 'reverify' else 'checked')
                                         for r, a in passed) or 'nothing')
