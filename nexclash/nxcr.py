@@ -200,11 +200,12 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
             if selected
             else "base"
         )
+        built = nxc.apply(patch, game=game, **options)
         record(
             vid,
             "enhanced",
             selected,
-            nxc.nex_banks(nxc.apply(patch, game=game, **options)),
+            nxc.nex_banks(built[:nxc.banks_end(built)]),   # a SET4's tail (rooms the game reads from its file) is not a bank
         )
     for key, f in features.items():
         if "views" not in f:
