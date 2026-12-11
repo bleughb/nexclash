@@ -1298,6 +1298,30 @@
     }
    ]
   },
+  "edb0a56185509b25fd3b51970a339e3a": {
+   "game": "Fairlight II",
+   "doc": "fairlight_2.md",
+   "nex": {
+    "plain": "0b60fb33b5d9a47d00cd764cf5559b1f",
+    "sprites": "3a812f6a5aca292f4a65df80809413c8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "fairlight_2",
+     "game": "Fairlight II",
+     "doc": "fairlight_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0b60fb33b5d9a47d00cd764cf5559b1f",
+      "sprites": "3a812f6a5aca292f4a65df80809413c8"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "876f474b3441c08ed8ff25bd43d616a3": {
    "game": "Fantasy World Dizzy",
    "doc": "fantasy_world_dizzy.md",

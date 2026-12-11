@@ -3113,6 +3113,45 @@ def is_turrican_2(snap):
 
 
 # ----------------------------------------------------------------------------
+# fairlight_2  (is_fairlight_2)
+# ----------------------------------------------------------------------------
+
+fairlight_2__CACHE = {}
+
+
+def fairlight_2_load_profile():
+    return enginekit.load_profile('fairlight_2')
+
+
+def fairlight_2__sig():
+    if 'sig' not in fairlight_2__CACHE:
+        fairlight_2__CACHE['sig'] = {int(a, 16): bytes.fromhex(v) for a, v in fairlight_2_load_profile()['signature'].items()}
+    return fairlight_2__CACHE['sig']
+
+
+def fairlight_2__read(banks, port7ffd, a):
+    bank = 5 if 0x4000 <= a < 0x8000 else 2 if 0x8000 <= a < 0xC000 else port7ffd & 7
+    return banks[bank][a & 0x3FFF]
+
+
+def is_fairlight_2(snap):
+    """Fairlight II's 128K release: the profile's signature bytes (composer row end, region pass, object loop, the
+    window block copy), all in banks 5 and 2. snap: zt.Z80Snapshot or skoolkit's Snapshot (engines.find)."""
+    banks = getattr(snap, 'banks', None)
+    try:
+        if banks is not None and hasattr(snap, 'is128'):
+            if not snap.is128:
+                return False
+            return all(bytes(fairlight_2__read(banks, snap.port7ffd, a + i) for i in range(len(v))) == v
+                       for a, v in fairlight_2__sig().items())
+        if getattr(snap, 'machine', '48K') == '48K':
+            return False
+        return all(bytes(snap.memory[a:a + len(v)]) == v for a, v in fairlight_2__sig().items())
+    except (KeyError, TypeError, IndexError, AttributeError):
+        return False
+
+
+# ----------------------------------------------------------------------------
 # fairlight  (is_fairlight)
 # ----------------------------------------------------------------------------
 

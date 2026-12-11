@@ -162,6 +162,7 @@ ENGINES = [
     ('bubble_bobble', 'is_bubble_bobble', None),                          # Bubble Bobble (128K), figures as sprites over the ULA
     ('turrican_2', 'is_turrican_2', None),                                # Turrican II (128K, original TZX): all 11 levels
     ('fairlight', 'is_fairlight', None),                                  # Fairlight (128K): figures in colour on Layer 2
+    ('fairlight_2', 'is_fairlight_2', None),                              # Fairlight II (128K): moving characters as hardware sprites
     ('rick_dangerous_2', 'is_rick_dangerous_2', None),                    # Rick Dangerous 2 (128K): figures as sprites, levels from memory
     ('match_day_2', 'is_match_day_2', None),                              # Match Day II (48K): every figure as sprites
     ('renegade_3', 'is_renegade_3', None),                                # Renegade III - The Final Chapter (128K)

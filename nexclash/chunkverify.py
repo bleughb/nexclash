@@ -40,6 +40,8 @@ def _chunk(args):
     verify = _JOB['verify']
     if start == 0:
         got = verify(patch, rzx_path, stop=frames, collect=collect)
+    elif start == lead:                 # its lead-in is the recording's start: no cut (rzx.cut starts at frame 1)
+        got = verify(patch, rzx_path, stop=lead + frames, collect=collect, start=0, warm=lead)
     else:
         d = tempfile.mkdtemp(prefix='chunkverify-')
         try:
