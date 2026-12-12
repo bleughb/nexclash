@@ -3661,3 +3661,38 @@ def is_match_point(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# h_e_r_o  (is_h_e_r_o)
+# ----------------------------------------------------------------------------
+
+def is_h_e_r_o(snap):
+    """48K, and every site of docs/sites/h_e_r_o.json holds the unpatched game's bytes. A SkoolKit snapshot says '48K' in
+    .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('h_e_r_o')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# el_misterio_del_nilo  (is_el_misterio_del_nilo)
+# ----------------------------------------------------------------------------
+
+def el_misterio_del_nilo_load_profile():
+    return enginekit.load_profile('el_misterio_del_nilo')
+
+
+def is_el_misterio_del_nilo(snap):
+    """48K, and every site of docs/sites/el_misterio_del_nilo.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('el_misterio_del_nilo')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

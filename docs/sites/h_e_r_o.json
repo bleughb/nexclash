@@ -1,0 +1,247 @@
+{
+ "game": "H.E.R.O. (Activision, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xD330",
+   "bytes": "08af4fb8e5eb7e23",
+   "note": "the one-image XOR plotter: A rows, B pixel shift, HL screen address, DE image (2 bytes a row, 16 pixels wide); loops on itself, so only its CALL sites are patched"
+  },
+  {
+   "name": "local.plot.hero",
+   "addr": "0xCFCA",
+   "bytes": "ed5b9fbf2a97bf3a",
+   "note": "the hero plotter: XORs the old image (BF93 at BF8B, shift BF8D) and the new one (BF9F at BF97, shift BF99), 24 rows; its CALL is patched"
+  },
+  {
+   "name": "local.plot.gated",
+   "addr": "0xB298",
+   "bytes": "f5af4fb8e5eb7e23",
+   "note": "the wall-gated XOR plotter (a byte is written only if its attribute cell has bit 7 clear): the hero walking in and out; its CALLs are patched to hide the hero sprite and leave the hero on the screen"
+  },
+  {
+   "name": "local.call.hero_erase_cut",
+   "addr": "0xB05A",
+   "bytes": "cd30d33adfbf",
+   "note": "hero erase, rows cut at the ground (A = C): patched CALL, hides the hero"
+  },
+  {
+   "name": "local.call.hero_draw_start",
+   "addr": "0xB0B8",
+   "bytes": "cd30d3f1e106",
+   "note": "hero draw (24 rows) at the start of the walk-in: patched CALL, shows the hero"
+  },
+  {
+   "name": "local.call.hero_erase_exit",
+   "addr": "0xB1E6",
+   "bytes": "cd30d3c93a7e",
+   "note": "hero erase, rows cut at the ground: patched CALL, hides the hero"
+  },
+  {
+   "name": "local.call.hero_draw_exit",
+   "addr": "0xB23C",
+   "bytes": "cd30d3f1fe00",
+   "note": "hero draw, rows cut at the ground: patched CALL, shows the hero"
+  },
+  {
+   "name": "local.call.hero_erase_leave",
+   "addr": "0xB274",
+   "bytes": "cd30d3ed5b9f",
+   "note": "hero erase (24 rows) before the gated redraw: patched CALL, hides the hero"
+  },
+  {
+   "name": "local.call.ent_draw_first",
+   "addr": "0xC35C",
+   "bytes": "cd30d3c1e178",
+   "note": "creature first draw at set-up (IX = its record, 16 rows): patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.ent_erase",
+   "addr": "0xC3D6",
+   "bytes": "cd30d3dd7e0c",
+   "note": "creature erase of its old image (IX = its record): patched CALL, hides its sprite"
+  },
+  {
+   "name": "local.call.ent_draw",
+   "addr": "0xC440",
+   "bytes": "cd30d3c1e178",
+   "note": "creature draw of its new image (IX = its record): patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.miner_draw_first",
+   "addr": "0xC666",
+   "bytes": "cd30d3e17ce6",
+   "note": "the rescued miner first draw (16 rows): patched CALL, shows the miner sprite"
+  },
+  {
+   "name": "local.call.miner_erase",
+   "addr": "0xC705",
+   "bytes": "cd30d3d12120",
+   "note": "the miner erase: patched CALL, hides the miner sprite"
+  },
+  {
+   "name": "local.call.miner_draw",
+   "addr": "0xC712",
+   "bytes": "cd30d3cd1ec7",
+   "note": "the miner draw of its second image: patched CALL, shows the miner sprite"
+  },
+  {
+   "name": "local.call.ent_erase_dead",
+   "addr": "0xC74D",
+   "bytes": "cd30d3d93600",
+   "note": "creature erase when it dies (IX = its record): patched CALL, hides its sprite"
+  },
+  {
+   "name": "local.call.ent_erase_burst",
+   "addr": "0xCB30",
+   "bytes": "cd30d3110aba",
+   "note": "creature erase before its burst (IX = its record): patched CALL, hides its sprite"
+  },
+  {
+   "name": "local.call.ent_draw_burst",
+   "addr": "0xCB40",
+   "bytes": "cd30d3c1e178",
+   "note": "creature burst image, 10 rows (IX = its record): patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.chaser_draw_first",
+   "addr": "0xCE09",
+   "bytes": "cd30d33e07cd",
+   "note": "the 12-row chaser first draw: patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.chaser_erase",
+   "addr": "0xCE35",
+   "bytes": "cd30d3c93adf",
+   "note": "the chaser erase of its old image: patched CALL, hides its sprite"
+  },
+  {
+   "name": "local.call.chaser_draw",
+   "addr": "0xCEA3",
+   "bytes": "cd30d33e07cd",
+   "note": "the chaser draw of its new image: patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.hero_draw_land",
+   "addr": "0xD4E0",
+   "bytes": "cd30d306020e",
+   "note": "hero draw (24 rows) at a landing: patched CALL, shows the hero"
+  },
+  {
+   "name": "local.call.blast_draw_first",
+   "addr": "0xD6D7",
+   "bytes": "cd30d3c92aba",
+   "note": "the TNT blast first draw (16 rows): patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.blast_erase",
+   "addr": "0xD706",
+   "bytes": "cd30d3e17e23",
+   "note": "the blast erase: patched CALL, hides its sprite"
+  },
+  {
+   "name": "local.call.blast_draw",
+   "addr": "0xD739",
+   "bytes": "cd30d3e17e23",
+   "note": "the blast draw of its next image: patched CALL, shows its sprite"
+  },
+  {
+   "name": "local.call.hero_draw_place",
+   "addr": "0xD886",
+   "bytes": "cd30d3f1e106",
+   "note": "hero draw (24 rows) when it is placed: patched CALL, shows the hero"
+  },
+  {
+   "name": "local.call.hero_plot",
+   "addr": "0xD545",
+   "bytes": "cdcacf2195bf",
+   "note": "the hero's per-frame plot: CALL the hero plotter. Patched CALL: shows the hero sprite from the new image"
+  },
+  {
+   "name": "local.call.gated_old",
+   "addr": "0xB040",
+   "bytes": "cd98b2c90e18",
+   "note": "hero old image, gated: patched CALL, hides the hero sprite"
+  },
+  {
+   "name": "local.call.gated_new",
+   "addr": "0xB284",
+   "bytes": "cd98b22195bf",
+   "note": "hero new image, gated: patched CALL, hides the hero sprite"
+  },
+  {
+   "name": "local.call.gated_row_a",
+   "addr": "0xB328",
+   "bytes": "cd98b2d93ccd",
+   "note": "hero one row, gated: patched CALL, hides the hero sprite"
+  },
+  {
+   "name": "local.call.gated_row_b",
+   "addr": "0xB32D",
+   "bytes": "cd98b2d9083d",
+   "note": "hero one row, gated: patched CALL, hides the hero sprite"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xAA7B",
+   "bytes": "210040011800",
+   "note": "clears the whole bitmap: LD HL,16384 / LD BC,24. Patched: JP to a hook that hides every sprite, then the original clear"
+  },
+  {
+   "name": "local.clear.play",
+   "addr": "0xD849",
+   "bytes": "210040011000",
+   "note": "clears the play area bitmap: LD HL,16384 / LD BC,16. Patched: JP to a hook that hides every sprite, then the original clear"
+  },
+  {
+   "name": "local.paint.hero",
+   "addr": "0xD538",
+   "bytes": "300236052310f6",
+   "note": "the hero cell painter inside the 0xD516 plot: CP 8 / JR NC / LD (HL),5. Patched: the store LD (HL),5 becomes NOPs (nothing reads the colour)"
+  },
+  {
+   "name": "local.paint.creature",
+   "addr": "0xC395",
+   "bytes": "e6f883772310",
+   "note": "the creature cell painter (0xC38B): AND 248 / ADD A,E / LD (HL),A. Patched: the store becomes a NOP"
+  },
+  {
+   "name": "local.paint.blast_a",
+   "addr": "0xD6EA",
+   "bytes": "e5732310fc",
+   "note": "the blast cell painter, first row of cells: LD (HL),E. Patched: the store becomes a NOP"
+  },
+  {
+   "name": "local.paint.blast_b",
+   "addr": "0xD6F3",
+   "bytes": "0947722310",
+   "note": "the blast cell painter, second row of cells: LD (HL),D. Patched: the store becomes a NOP"
+  },
+  {
+   "name": "local.paint.miner",
+   "addr": "0xC67D",
+   "bytes": "3e06772377111f00",
+   "note": "the miner cell painter: LD A,6 / LD (HL),A / INC HL / LD (HL),A / LD DE,31. Patched: RET"
+  },
+  {
+   "name": "local.entity.table",
+   "kind": "value",
+   "value": "0xC071",
+   "note": "the four creature records (16 bytes each; +9 the colour byte the painter adds to the cell)"
+  },
+  {
+   "name": "local.hero.new_screen",
+   "kind": "value",
+   "value": "0xBF97",
+   "note": "the hero's new screen address; its shift is at +2 and its image pointer at +8"
+  },
+  {
+   "name": "local.hero.ghost",
+   "kind": "value",
+   "value": "0xBF88",
+   "note": "set to 1 after the gated draw of the hero at B284, cleared by the gated erase at B040: while set the hero on the screen is the game's own partly gated figure"
+  }
+ ]
+}

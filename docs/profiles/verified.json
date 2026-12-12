@@ -2485,6 +2485,30 @@
    ],
    "edition_of": "dynamite_dan_2"
   },
+  "bcb84cd5e5dccd65f394ae41c62d904e": {
+   "game": "El Misterio del Nilo (Zigurat, 48K)",
+   "doc": "el_misterio_del_nilo.md",
+   "nex": {
+    "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+    "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "el_misterio_del_nilo",
+     "game": "El Misterio del Nilo (Zigurat, 48K)",
+     "doc": "el_misterio_del_nilo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+      "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
    "doc": "elite.md",
@@ -3251,6 +3275,30 @@
     }
    ],
    "edition_of": "gunrunner"
+  },
+  "2a562432b458a7fd413a1341c2d4f5ef": {
+   "game": "H.E.R.O.",
+   "doc": "h_e_r_o.md",
+   "nex": {
+    "plain": "a3029899c390fc2d329e0ca748db5522",
+    "sprites": "cc220287f475ee911ca9506f6eaf1851"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "h_e_r_o",
+     "game": "H.E.R.O.",
+     "doc": "h_e_r_o.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a3029899c390fc2d329e0ca748db5522",
+      "sprites": "cc220287f475ee911ca9506f6eaf1851"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
