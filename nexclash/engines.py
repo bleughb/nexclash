@@ -190,6 +190,7 @@ ENGINES = [
     ('el_misterio_del_nilo', 'is_el_misterio_del_nilo', None),            # El Misterio del Nilo (48K): composed figures as sprites
     ('ik', 'is_ik', None),                                                # IK+ (48K): the two fighters as sprites over the game's own scenery
     ('barbarian_the_ultimate_warrior', 'is_barbarian_the_ultimate_warrior', None),                  # Barbarian: The Ultimate Warrior (48K): every figure as sprites (two-plane scratch redirect)
+    ('krakout', 'is_krakout', None),                                      # Krakout (48K): the figure records as sprites over the ULA
 ]
 
 
