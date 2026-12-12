@@ -71,6 +71,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 12 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 14 tool calls.
+- 2026-12-13 stage 3 (engine, record, full 32,418-frame verify PASSED and stamped): about 6 h, 3 retries (verifier-mistake).
 
 ## Design as built (stage 2, owner defaults 2026-12-10)
 - Recording: 32,418 frames (the whole recording; the stage-0 survey stopped at 5,001).
