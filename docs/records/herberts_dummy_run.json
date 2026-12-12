@@ -118,7 +118,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/herbert.py": "f0309d8e3e388f7f",
    "nexclash/herbert_colours.py": "f406174805d4d8ae",
    "nexclash/herbert_scenery.py": "425c9af95c671b44",
@@ -155,9 +156,9 @@
    "recipe": "2c44d3db1a6d3dd1",
    "proof": "a1bd260cd48a8abb",
    "rom": "sinclair",
-   "dispatch": "2cf79655c85d4c80"
+   "dispatch": "e31e8d3631f8886b"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "herbert"
  }
 }

@@ -1374,6 +1374,16 @@ def nxc_builds(ref_dir, build_dir):
     return out
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     """GAME.nxc 1.3 from the player's tape: the start is tape_start (our stage loader; TAP1, applied with the fix on and
     off), the stage pages from the tape into banks 8, 9, 11, the three display toggles, the published patch's trainer,
@@ -1427,7 +1437,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     checks.append('rebuilds base and %d toggles exactly' % len(NXC_TOGGLES))
     if nxc.chosen_pokes(f, [1]) != nxc.chosen_pokes(pub, [1]):
         raise ValueError('the trainer POKEs differ')
-    off = nxc.original_with_pokes(f, game, [])                    # the colour fix off: TAP1 alone
+    off = _fix_off_z80(nxc.original_with_pokes(f, game, []))                    # the colour fix off: TAP1 alone
     have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
     stages = find_stages(ref_dir)
     if off != ts.read_bytes() or any(bytes(have[b]) != v for b, v in tape_banks(game, stages).items()):

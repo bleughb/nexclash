@@ -1096,7 +1096,8 @@ def dependency_rule_check():
     is caught. -> failures"""
     import ast
     from nexclash import records as R, buildcore, devcli
-    bad = list(R.dependency_problems())
+    from nexclash import editions
+    bad = list(R.dependency_problems()) + editions.problems()      # an edition record keeps its primary's engine, data, pin
     src = open(os.path.join(HERE, 'nexclash.py'), encoding='utf-8').read()
     tree = ast.parse(src)
     top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
@@ -1262,6 +1263,12 @@ def tools_check(src, ci=False):
           'outside the digests, defer flag and views%s' % (
               'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
     bad = list(bad) + gb
+    from nexclash import editions as _ed
+    eb = _ed.selfcheck() + _ed.problems()          # made-up records and snapshots, no game data
+    print('%-4s tools: editions - views group an edition under its primary, the edition rules, the record attach makes (machine '
+          'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
+              'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
+    bad = list(bad) + eb
     sys.path.insert(0, os.path.join(HERE, 'tools'))
     import copy
     import doccheck
@@ -1463,6 +1470,13 @@ def tools_check(src, ci=False):
           'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
               'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
     cbad += len(tsb)
+    from nexclash import tapeclass              # `python -m nexclash.tapeclass`: made-up tapes, no game data
+    tcb = tapeclass.selfcheck()
+    print('%-4s tools: tapeclass - made-up tapes: one load = single-load, a screen reloaded or a short stub overlapped is not an overlay, '
+          'CODE loads sharing one address range (3+) or data over RAM = level-overlay, 3+ BASIC programs over RAM = independent-parts, '
+          'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
+              'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
+    cbad += len(tcb)
     depbad = dependency_rule_check()
     print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
           '(records.DEV_ONLY), the build core buildcore.py and the engine table are dependencies of every record, the '
