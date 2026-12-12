@@ -147,6 +147,11 @@ How it is placed:
     - OverSpec, under real NextZXOS (`C:\1NEXT\ovs_next\copies1.py`): Secret Diary of Adrian Mole Part 1, Erik the
       Viking and Growing Pains Part 1 each started, then saved and loaded 256 bytes through their own tape-routine
       copies, and each card file was the block saved.
+    - On the N-Go (2026-12-12): Adrian Mole Part 1, Erik the Viking, Growing Pains Part 1 and Knight Orc (Part 2,
+      which asks for Part 1's position at its start, as on tape) all start and run.
+    - Open: The Light Corridor (128K, FR/en dump). Joystick 1 does nothing with KEMPSTON chosen; the same happens
+      in a plain conversion with no SD module (OverSpec: no read of port 0x1F or 0x37 in either). Parked
+      (2026-12-12), not an SD module fault.
 
 The test (`check`) builds a synthetic 48K snapshot (no game data) and runs the module on a Next model with a
 fake esxDOS. Every disk call is checked against that layout:
