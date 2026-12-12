@@ -386,6 +386,22 @@ Kinds known (2026-12-12):
   routine's own success tail, so the restore goes on without the question.
   - Checked in OverSpec: in Parts 1 and 2 the plain build asks and the option build goes straight to the restore.
   - The Part 3 snapshot starts by asking for a Part 2 save, so its site is proven by its bytes only.
+  - The same routine is in Ingrid's Back and Knight Orc (found by its shape, not run).
+- **Jet Set Willy colour-code card** (`jsw_grid`). The game asks for the colours at a grid location twice, then
+  starts. The option turns the first code CALL into a JP to the start. For a snapshot taken at the question, the
+  key routine also returns "right" at once.
+  - Checked in OverSpec on the original release and on "As Manufacturer Intended": the plain build asks, and the
+    option build goes to the title, then the game.
+  - Many JSW hacks still hold the routine, but their loaders start past it. The option then changes code that never
+    runs.
+- **Digital Integration SECURITY CODE** (`di_security`: ATF, Bobsleigh). The loader asks for a three-digit code
+  from the sheet. The option turns the key loop's CALL into a JP to the routine's own success tail, which starts
+  the game exactly as a right answer does.
+  - Checked in OverSpec on both games: the plain build stays on "SECURITY CODE", and the option build reaches the
+    game's menu.
+
+`python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
+routine, another kind's routine and plain filler find nothing.
 
 ## Stages still to come
 
