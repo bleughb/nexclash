@@ -187,6 +187,7 @@ ENGINES = [
     ('galaxians', 'is_galaxians', None),                                  # Galaxians clone (48K): every XOR figure a sprite over the ULA
     ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
     ('h_e_r_o', 'is_h_e_r_o', None),                                      # H.E.R.O. (48K): figures as sprites over the XOR plots
+    ('el_misterio_del_nilo', 'is_el_misterio_del_nilo', None),            # El Misterio del Nilo (48K): composed figures as sprites
 ]
 
 
