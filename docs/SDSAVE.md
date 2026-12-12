@@ -574,6 +574,14 @@ Kinds known (2026-12-12):
   NEW jump, the path a right answer takes.
   - Checked in OverSpec on both tapes (48K snapshots made at the prompt, 2026-12-13): the plain build stays on
     "SECURITY CODE", and the option build reaches "PRESS ANY KEY TO START", then the game selection screen.
+- **Page / paragraph / word from the manual** (`padlock_ppw`: Carrier Command, also on the Challengers and Air-Sea
+  Supremacy compilations). A 128K-bank routine asks for the word at "PAGE n, PARA n, WORD n", two tries, then wipes
+  memory. The option turns the key loop's CALL into XOR A / RET, so the routine returns as after a right answer;
+  for a snapshot taken while the key routine waits, that routine's wait loop is also turned into NOPs.
+  - Checked in OverSpec (128K snapshot made from the tape at the question, 2026-12-13): the plain build keeps
+    asking, and the option build reaches the title, then the game.
+  - The two Carrier Command .z80 files on the database do not run the question (one is taken after it, the other
+    no longer calls it), so the option changes code that never runs there.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.

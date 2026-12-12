@@ -33,6 +33,13 @@ di_softlock - Digital Integration's older SECURITY CODE routine (Night Gunner, a
   after three tries, LD DE,FFFF / JP 11CB (the ROM's NEW). The skip turns the key loop's CALL into JR to the
   instruction after JP 11CB (the success path a right answer takes) plus a NOP: relative, so no load address is
   needed. As for di_security, the loop is patched so a snapshot waiting for keys goes on too.
+
+padlock_ppw - "type in a word selected from the MANUAL" at PAGE n, PARA n, WORD n (Carrier Command, alone and in
+  two compilations; a 128K bank): a subroutine that reads the word in a key loop (CALL key / CP 2 / JR C,-7 / ...),
+  compares it (CALL compare / JR NC / XOR A / CP (HL) / RET Z), two tries, then wipes memory (LD HL,4000 / LDIR with
+  BC = 0). The skip turns the key loop's CALL into XOR A / RET (+ NOP): the routine returns as a right answer does
+  (A = 0, Z). For a snapshot taken while the key routine waits, its wait JR Z,-7 becomes two NOPs, so it returns at
+  once and comes back to the key loop.
 """
 import re
 
@@ -74,6 +81,18 @@ SL_KEYS = re.compile(rb'\x0E\x03\x21\x00\x00\xCD..\x30\xFB\xCD..\xFE\x80\x28(.)\
                      rb'\xFE\x3A\x30\xE8', re.S)
 SL_CHECK = re.compile(rb'\xDD\x21..\xCD..\xA7\xED\x52\x28\x08\x10[\x80-\xFF]\x11\xFF\xFF\xC3\xCB\x11', re.S)
 SL_LOOP = 5                     # the key loop's CALL, from the match
+
+# Page / paragraph / word question with two tries, then the whole of memory wiped: the key loop
+# CALL key / CP 2 / JR C,-7 / JR Z,space / CP 4 / JR C,check / JR NZ,char, and at the check: LD HL,(word) /
+# LD A,(len) / AND A / JR Z,+12 / LD B,A / LD DE,typed / CALL compare / JR NC,+3 / XOR A / CP (HL) / RET Z /
+# LD HL,tries / DEC (HL) / JP NZ,ask / LD HL,4000 / LD DE,4001 / LD BC,0 / LDIR.
+PW_KEYS = re.compile(rb'\xCD..\xFE\x02\x38\xF9\x28.\xFE\x04\x38(.)\x20.', re.S)
+PW_CHECK = re.compile(rb'\x2A..\x3A..\xA7\x28\x0C\x47\x11..\xCD..\x30\x03\xAF\xBE\xC8\x21..\x35\xC2..'
+                      rb'\x21\x00\x40\x11\x01\x40\x01\x00\x00\xED\xB0', re.S)
+# ... and, at most PW_REACH bytes on, the key routine the loop calls: LD HL,flags / BIT 0,(HL) / JR Z,-7 (wait) /
+# LD A,(key) / RES 0,(HL) / RET
+PW_WAIT = re.compile(rb'\x21..\xCB\x46\x28\xF9\x3A..\xCB\x86\xC9', re.S)
+PW_REACH = 0x100
 
 MENU = 'Skip manual check'      # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
@@ -160,8 +179,30 @@ def di_softlock(banks):
     return out
 
 
+def padlock_ppw(banks):
+    """Sites of the page / paragraph / word question, two for each: the key loop's CALL -> XOR A / RET / NOP, and
+    the key routine's wait JR Z,-7 -> NOP / NOP. The routine is a subroutine whose right answer leaves by RET Z
+    (A = 0, Z set, carry clear), with nothing of its own on the stack at the key loop; XOR A / RET there leaves the
+    same way. A snapshot taken while the key routine waits returns from it at once, and every path from there
+    comes back to the key loop. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in PW_KEYS.finditer(b):
+            if m.group(1)[0] > 0x7F or not PW_CHECK.match(b, m.start() + 13 + m.group(1)[0]):
+                continue                                    # not its own check: left alone
+            w = PW_WAIT.search(b, m.end(), m.start() + PW_REACH)
+            key = b[m.start() + 1] | b[m.start() + 2] << 8
+            if not w or (key - w.start()) & 0x3FFF:
+                continue                                    # CALL key is not this routine
+            at = m.start()
+            out.append((bank, at, bytes(b[at:at + 3]), b'\xAF\xC9\x00'))
+            out.append((bank, w.start() + 5, bytes(b[w.start() + 5:w.start() + 7]), b'\x00\x00'))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
-         ('di_softlock', di_softlock))
+         ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw))
 
 
 def find(snap):
@@ -211,12 +252,17 @@ def samples():
           0x292C: _h('2804 DA4EE8 E9 CD56E9')}
     sl = {0x1E79: _h('0E03 210000 CD3BF3 30FB CD91F1 FE80 2824 0C 0D 28F0 FE30 38EC FE3A 30E8'),
           0x1EAE: _h('DD218A61 CD3DF4 A7 ED52 2808 10A8 11FFFF C3CB11 CD9761')}
+    pw = {0xA8: _h('CD55C1 FE02 38F9 281B FE04 3832 2017'),
+          0xE7: _h('2A76C1 3A62C1 A7 280C 47 1165C1 CD0FC1 3003 AF BE C8 210EC1 35 C232C0 210040 110140 010000 EDB0'),
+          0x155: _h('2150B9 CB46 28F9 3A55B9 CB86 C9')}
     return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
             'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
                                             (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
                                             (2, 0x7B2, _h('C24787'), _h('C23C87'))]),
             'di_security': ({0: _bank(di)}, [(0, 0x2863, _h('CD10EA'), _h('C332E9'))]),
-            'di_softlock': ({5: _bank(sl)}, [(5, 0x1E7E, _h('CD3BF3'), _h('184200'))])}
+            'di_softlock': ({5: _bank(sl)}, [(5, 0x1E7E, _h('CD3BF3'), _h('184200'))]),
+            'padlock_ppw': ({7: _bank(pw)}, [(7, 0xA8, _h('CD55C1'), _h('AFC900')),
+                                              (7, 0x15A, _h('28F9'), _h('0000'))])}
 
 
 def selfcheck():
