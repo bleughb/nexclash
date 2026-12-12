@@ -3645,3 +3645,19 @@ def is_galaxians(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# match_point  (is_match_point)
+# ----------------------------------------------------------------------------
+
+def is_match_point(snap):
+    """48K, and every site of docs/sites/match_point.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('match_point')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
