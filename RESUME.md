@@ -19,3 +19,8 @@ Census done (scratch census2.json): gated B328/B32D 27576 calls each (frames 660
 Written, uncommitted until checked: docs/sites/h_e_r_o.json (39 sites), asm/h_e_r_o_hooks.asm (assembles, profile docs/profiles/h_e_r_o.json), nexclash/h_e_r_o.py (engine+verify draft, never run).
 Design: CALL operands patched to h_plot/h_hero/h_gate (return address -> table), clears hide all, painter stores removed. Gated hero left on ULA.
 TODO: detectors.is_h_e_r_o + engines.py row; fix draft bugs by running --quick; record; stage_close; full verify in background; PR draft.
+
+## 2026-12-12 later
+Quick verify 4000 frames PASSED (before the blast_a window fix D6EA). Record docs/records/h_e_r_o.json written (mkrecord; order 408; inputs staged in ref2/reference/h_e_r_o). Layer model: laser strips overwrite figure bytes on ULA, sprite covers them (counted, not a failure).
+Attribute readers (20 PCs): class tests (CP 8, CP 7, BIT 7) at B0E6 B2B7 B2C7 B2D6 D5D1 D535 C1D3 C25B C288 C268 D817 C12C C390 C977 C92C C139; ink-only readers C55F (AND B8 +5), D2EC / D817 / D841 (AND 7 write-back), D83A (AND F8 = 70 test on cells; painted cells are <8 so never match): they differ only in the low 3 bits of a figure's cell.
+Running: quick 10000 via scratch q.py (bg task bma5uk6tv). Next: full verify in background (tools/run_logged.py), stage_close, notes, checks, draft PR.

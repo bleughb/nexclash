@@ -209,8 +209,8 @@
   },
   {
    "name": "local.paint.blast_a",
-   "addr": "0xD6E9",
-   "bytes": "c0e5732310",
+   "addr": "0xD6EA",
+   "bytes": "e5732310fc",
    "note": "the blast cell painter, first row of cells: LD (HL),E. Patched: the store becomes a NOP"
   },
   {
