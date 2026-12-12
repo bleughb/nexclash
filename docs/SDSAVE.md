@@ -109,12 +109,14 @@ How it is placed:
   routine does not reach the stubs; the scan reports it as `rom tape inside`.
 - **The module** sits in bank 45. The stubs map its first page (90) at slot 7 while it runs. It never uses the
   program's stack.
-  - Its second page (91) holds the routines that need room, at present the network printer and the colour BMP. It
+  - Its second page (91) holds the routines that need room, at present the network printer (text and COPY) and the
+    colour BMP. It
     is reached through `far`, which maps page 91 at slot 6 (0xC000) for the call and puts the program's page back.
     The game's slot-6 page is already kept in the module while it runs.
   - Each card call puts slot 6 back as it was before the call (`c_call`), because the cell's 7FFD write pages a
     bank there. A negative control drops that and must fail.
-  - Room left in 2026-12: about 1.3K in page 90 below its variables, and about 7K in page 91.
+  - Room left in 2026-12: about 1.3K in page 90 below its variables, and about 4.9K in page 91 below the 1K buffer
+    at 0xDC00 that COPY's picture goes through on its way to the network printer.
 - **The call cell.** For each disk call the module:
   1. keeps the program's 0x5B00-0x5FFF in its own page;
   2. puts back the system's 0x5B00-0x5CFF (copied at boot, after NEXLOAD and before the game);
@@ -213,12 +215,13 @@ yet.
 - A card that refuses the write drops the text or picture; the program carries on.
 - **A network printer (Wi-Fi).** If the card has a `PRINTER.CFG` (in the program's folder first, then at the card's
   root), each text line that goes to `<program>.TXT` also goes to that printer as raw TCP. The usual printer port is
-  9100, the JetDirect/AppSocket kind. The setting is the file's first line that is not blank or a comment (`#`, `;`
-  or `/` first), within its first 127 bytes: `HOST` or `HOST PORT` (or `HOST:PORT`), a name or an address, and the
-  port, which is 9100 if none is given. For example: `192.168.1.40`.
+  9100, the JetDirect/AppSocket kind. Each COPY goes there too, as a picture (below). The setting is the file's
+  first line that is not blank or a comment (`#`, `;` or `/` first), and it must start within the file's first 127
+  bytes: `ADDRESS [PORT] [CHARACTERS] [COPY=TYPE]`. ADDRESS is a name or an address, PORT is 9100 if none is given
+  (`ADDRESS:PORT` works too), and CHARACTERS and `COPY=` are described below. For example: `192.168.1.40`.
   - **The template.** `sdsave build` leaves a `PRINTER.CFG` beside the `.nex`, unless one is there already (it is
-    never overwritten). Its first line is `192.168.1.xxx 9100 PC8`, then comment lines saying what each part means
-    and the character choices. An address with `xxx` in it means no printer, so the template as written sends
+    never overwritten). Its first line is `192.168.1.xxx 9100 PC8 COPY=PCL`, then comment lines saying what each
+    part means, the character choices and the COPY choices. An address with `xxx` in it means no printer, so the template as written sends
     nothing; the user replaces `xxx` and copies the file to the card with the `.nex`.
   - It goes through the Next's Wi-Fi chip (the ESP, AT firmware), which NextZXOS must already have joined to the
     network. The UART is set to 115200 for the video timing in use, as jattree/nxc's NET part does it. The commands
@@ -236,11 +239,40 @@ yet.
     - `UTF8`: the file's bytes as they are, for a printer that takes UTF-8.
     - `ASCII`: as PC-8, then any byte above 0x7F is `#`, for a printer with any other character set.
     - Only the first letter counts, in either case. A printer that only takes PostScript prints none of these.
+    - The characters are the first word after the port that is not a `COPY=` word, so a line written before COPY
+      was sent reads as it did.
   - On hardware (2026-12-12), before the PC-8 change: an HP Color LaserJet MFP M278-M281 printed SDTEST's lines,
     with `£`, `©` and the block graphics as PC-8 read UTF-8 (`┬ú`, `Γû…`). That printout is why PC-8 is the default.
     With PC-8 (6abeaca7) the same printer printed the line as expected: `£`, `c` for `©`, and `▀█▌▐` as PC-8's
     half and full blocks.
-  - COPY is not sent to the printer yet; it still goes to the `.PBM` file.
+  - **COPY on the network printer (2026-12-12).** Each COPY also goes to the printer, after the `.PBM` and the BMP
+    are written. The owner's rule is that a printer feature must work on every printer or have a switch, so the
+    picture's language is chosen by a `COPY=` word on the setting line, in either case and anywhere after the port:
+    - `COPY=PCL`, the default (no `COPY=` word): PCL 5 raster. HP's printers and most other laser printers
+      (Brother, Kyocera, Lexmark, Ricoh, Xerox, ...) take it. It starts with PJL's universal exit and `ESC E` and
+      ends with `ESC E` (the page comes out) and the universal exit again. 75 dpi, each Spectrum pixel 2 x 2 dots:
+      512 x 384 dots, 6.8 x 5.1 inches, half an inch in from the top left corner of the printable area.
+    - `COPY=PS`: PostScript, for a printer that takes PostScript but not PCL. One `imagemask` of 256 x 192 in
+      hex, 2 points a pixel (7.1 x 5.3 inches), near the top left of the page (A4 or Letter).
+    - `COPY=OFF`: COPY is not sent. Any other word after `COPY=` is taken as off, so a mistyped type never prints
+      pages of odd characters. Printers that take neither PCL nor PostScript (many inkjets, host-based lasers) need
+      `COPY=OFF`; their text still prints.
+    - **The picture.** Black and white: the screen's pixels as they are, ink black and paper white, whatever the
+      attributes say, as the ZX Printer's own COPY prints them. All 192 lines (the `.PBM`, like the ZX Printer,
+      has the top 176). The colour picture is the BMP on the card.
+    - **Its own job.** A text job still open is ended first (AT+CIPCLOSE), the picture goes on a new connection,
+      and the connection is closed after it, which ends the job. So text before and after prints on pages of its
+      own, and a PostScript picture is never read as part of a text job.
+    - It goes in chunks of up to 1,024 bytes (one AT+CIPSEND each): PCL about 26.9K, PostScript about 12.7K, a few
+      seconds at 115200 baud, with the program held meanwhile. A chunk that is not sent (the printer hung up)
+      drops the rest of the picture; the next text line makes a new connection as usual.
+    - No `PRINTER.CFG`, the template's `xxx`, or `COPY=OFF`: the chip is not touched by COPY.
+    - Checked in OverSpec under real NextZXOS (2026-12-12), with `--esp-wifi-local` and a listener on this
+      computer: `SDTEST.nex` sent its text as one job (68 bytes in PC-8), then step 11's COPY as a second job,
+      byte-identical to `SDTEST_expected_copy.pcl` (26,928 bytes). With `COPY=PS` the second job was
+      `SDTEST_expected_copy.ps` (12,687 bytes); with `COPY=OFF` there was no second job.
+    - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest` holds the hardware test built with it, the
+      expected bytes, a picture of the expected page and a README of what the HP should print.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
     - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
@@ -248,6 +280,14 @@ yet.
       name with an `x` in it (still a printer);
     - negative controls: lengths sent with a leading 0 (the chip refuses them), the pound as UTF-8, `xxx` taken as
       an address, `#` lines read as the setting.
+  - COPY checked on the model (`copy_net_check`): for a known screen, the bytes the printer gets equal `copy_print`,
+    a Python encoder written apart from the module, for `COPY=PCL`, the default and `COPY=PS` (with the words in
+    either order and case, and a tab, and the characters word still read); the chunks; the job closed after; text,
+    picture, text as three jobs; `COPY=OFF` and an unknown type send nothing (the text still prints); no
+    `PRINTER.CFG`, the template and no chip leave the chip alone; a printer that hangs up mid-picture. The BMP and
+    PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent in the open text job,
+    pixels not doubled, chunk lengths with a leading 0.
+
   - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
     `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
     one connection, byte-identical to its `SDTEST.TXT`.
@@ -316,7 +356,11 @@ python -m nexclash.sdsave hwtest DIR
 ```
 
 This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
-`SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm` and `SDTEST_expected.bmp` into DIR.
+`SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm`, `SDTEST_expected.bmp`,
+`SDTEST_expected_copy.pcl`, `SDTEST_expected_copy.ps` and the `PRINTER.CFG` template into DIR. With an address in
+`PRINTER.CFG`, a run prints the text lines of step 10 as one job and step 11's COPY as a picture of the test screen
+(PCL, or PostScript with `COPY=PS`); the model run with a fake printer must send exactly the text and the
+`SDTEST_expected_copy` bytes.
 `SDTEST128.nex` is the same test as a 128K program with bank 3 paged at 0xC000; it must give the same files, so
 delete `SDTEST.TAP`, `SDTEST.TXT`, `SDTEST.PBM` and `SDTES001.BMP` between the two runs (a second run writes
 `SDTES002.BMP`, equal to the first). Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
@@ -324,6 +368,7 @@ compared with the expected ones on the PC. The program is made up in
 `asm/sdsave_hwtest.asm`, so it holds no game data. Before writing the files, the command runs the whole test on
 the Next model:
 - an empty folder, then a second run that adds to the file;
+- a run with a fake network printer, once with PCL and once with PostScript;
 - a control with a card that refuses writes, which must show step 1 FAIL.
 
 To run it on the Next:
@@ -459,7 +504,8 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
 later stages are planned in this order:
 1. A real application on hardware for printing: Tasword (48K) runs on the N-Go; Wi-Fi printing reached an HP
-   network printer and printed the PC-8 characters correctly (2026-12-12).
+   network printer and printed the PC-8 characters correctly (2026-12-12). COPY to that printer (PCL) is built and
+   waits for its hardware run.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
    Next's automap.
