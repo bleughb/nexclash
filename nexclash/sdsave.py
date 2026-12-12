@@ -25,6 +25,7 @@ MP_BANK = MP // 2
 ALT_HI_PAGE, ALT_LO_PAGE = 24, 26   # alt ROM image sources: banks 12 / 13 (as Inferno's BootstrapPatch)
 REGBLOCK = 0x3CE0               # the start-up register block in the alt ROM: 0xFF in the 48K ROM, below 0x3D00
 TAIL_ROM = 0x3C80               # the start-up tail in the alt ROM when RAM has no place for it (SP in the top 16K)
+TAIL_ROM0_RET = 0x3C62          # 128K with ROM 0 paged: a RET in ROM 0; the tail ends just before it, in image 1
 OSCOPY_OFF = 0xF800 - 0xE000    # asm OSCOPY in the module page
 SETUP_ORG = zt.STUB_ORG + 0x1000
 SA_SITE, LD_SITE = 0x04C6, 0x0562
@@ -108,6 +109,7 @@ class SdPatch:
         self.tape = name
         self.slot1 = (ALT_HI_PAGE, REGBLOCK)
         self.tail_in_rom = TAIL_ROM
+        self.tail_in_rom0 = TAIL_ROM0_RET
         self.altrom = (0x2000, 0x4000)
         self.altrom_low = (ALT_LO_PAGE, low)
         self.page = hi
@@ -1446,8 +1448,10 @@ _skip = False                   # True only while _NoCopies builds
 def tail_rom_check():
     """Snapshots with SP in the top 16K (made here, no game data): the start-up tail goes to TAIL_ROM in alt ROM image 1
     and the build boots to the snapshot exactly (nextboot.check: registers, all RAM, the ROM view with the tail, paging,
-    MMU, $8C), for 48K and for 128K with ROM 1 and bank 1 at 0xC000. A 128K snapshot with ROM 0 paged still has no
-    place (image 0 has no free run). Without tail_in_rom the 48K build must fail as before. -> problems."""
+    MMU, $8C), for 48K and for 128K with ROM 1 and bank 1 at 0xC000. 128K with ROM 0 paged (unlocked and locked):
+    the tail ends at TAIL_ROM0_RET, ROM 0's RET takes the PC from below SP, and the boot is exact but for those two
+    bytes; with interrupts off it is refused. Without tail_in_rom the 48K build must fail as before, and without
+    tail_in_rom0 the ROM 0 one. -> problems."""
     import tempfile
     from . import nextboot
     probs = []
@@ -1456,8 +1460,14 @@ def tail_rom_check():
         def __init__(self, name):
             super().__init__(name)
             self.tail_in_rom = None
+
+    class _NoTailRom0(SdPatch):
+        def __init__(self, name):
+            super().__init__(name)
+            self.tail_in_rom0 = None
     with tempfile.TemporaryDirectory() as tmp:
-        for kind, p7 in (('48K', None), ('128K ROM 1', 0x11), ('128K ROM 0', 0x01)):
+        for kind, p7, iff in (('48K', None, 1), ('128K ROM 1', 0x11, 1), ('128K ROM 0', 0x01, 1),
+                              ('128K ROM 0 locked', 0x21, 1), ('128K ROM 0, DI', 0x01, 0)):
             z = os.path.join(tmp, 't.z80')
             if p7 is None:
                 _test_snapshot(z)
@@ -1465,28 +1475,31 @@ def tail_rom_check():
                 _test_snapshot128(z, p7)
             d = bytearray(open(z, 'rb').read())
             d[8:10] = (0xFFF0).to_bytes(2, 'little')
+            d[27] = d[28] = iff
             open(z, 'wb').write(bytes(d))
             nex = os.path.join(tmp, 't.nex')
             try:
                 r = build(z, nex, 'T.TAP')
             except ValueError as e:
-                if p7 != 0x01:
+                if iff:
                     probs.append(('tail in ROM', kind, 'build refused: %s' % e))
                 continue
-            if p7 == 0x01:
-                probs.append(('tail in ROM', kind, 'built with ROM 0 paged at 0x%04X' % r[1]))
+            if not iff:
+                probs.append(('tail in ROM', kind, 'built with interrupts off at 0x%04X' % r[1]))
                 continue
-            if r[1] != TAIL_ROM:
+            n = nextboot.tail_of(nex)[2]
+            if r[1] != (TAIL_ROM if not p7 or p7 & 0x10 else TAIL_ROM0_RET - n):
                 probs.append(('tail in ROM', kind, 'tail at 0x%04X' % r[1]))
             bad = nextboot.check(nex, z, SdPatch('T.TAP'), None, nexload=True)
             if bad:
                 probs.append(('tail in ROM', kind, bad[:2]))
-            if p7 is None:
-                try:
-                    zt.convert(z, nex, None, patch=_NoTailRom('T.TAP'), quiet=True)
-                    probs.append(('tail in ROM', 'negative control passed', 'built without tail_in_rom'))
-                except ValueError:
-                    pass
+            for no, when in ((_NoTailRom, p7 is None), (_NoTailRom0, p7 == 0x01)):
+                if when:
+                    try:
+                        zt.convert(z, nex, None, patch=no('T.TAP'), quiet=True)
+                        probs.append(('tail in ROM', 'negative control passed', kind, no.__name__))
+                    except ValueError:
+                        pass
     return probs
 
 

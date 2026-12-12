@@ -204,7 +204,7 @@ def out_port(port, val):            # LD BC,port / LD A,val / OUT (C),A
 # Tail routine (runs from game memory, restores the CPU state)
 # --------------------------------------------------------------------------
 
-def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False, rom=False):
+def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False, rom=False, rom0=False):
     """Return (tail bytes, offset of the NextReg $08 value byte, offset of restore label,
     register block or None).
 
@@ -217,7 +217,11 @@ def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False, r
     stub) and the tail enables it with NEXTREG $8C,$80 instead of mapping a RAM page.
     rom=True (tail_in_rom): the tail itself runs from alt ROM image 1 (the stub writes it there and enables the alt
     ROM before jumping to it), so it takes the $08 value in E (LD A,E / NEXTREG $08,A) and has no byte to patch:
-    the offset returned is None."""
+    the offset returned is None.
+    rom0=True (with rom, tail_in_rom0): a 128K snapshot with ROM 0 paged. The paging writes keep ROM3 (image 1 stays
+    under the PC); the tail ends 'LD SP,SP-2 / EI / NEXTREG $8E,0' (ROM 0 again, with the game's bank, screen and lock
+    as they are: $8E writes always change the ROM) and the next fetch is ROM 0's own RET just after it, which
+    takes the game's PC from the two bytes below its SP (convert puts it there)."""
     code = bytearray()
 
     # Paging: select ROM and bank at C000. On the Next this also remaps MMU6/7,
@@ -232,6 +236,8 @@ def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False, r
     else:
         v1ffd = 0x04            # ROM 3 (48K BASIC) = 1FFD bit 2 + 7FFD bit 4
         v7ffd = 0x30            # bit 4: ROM select, bit 5: lock paging, bank 0 at C000
+    if rom0:
+        v7ffd, v1ffd = v7ffd | 0x10, v1ffd | 0x04
     code += out_port(0x1FFD, v1ffd)
     code += out_port(0x7FFD, v7ffd)
 
@@ -276,13 +282,20 @@ def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False, r
     # R register: set it so it reads correctly when the game's first
     # instruction is fetched. Fetches after LD R,A: POP AF, LD SP, [EI], JP = 3 or 4
     fetches = 4 if snap.iff1 else 3
+    if rom0:
+        fetches = 6                              # POP AF, LD SP, EI, NEXTREG (2), RET
     r_set = ((snap.r - fetches) & 0x7F) | (snap.r & 0x80)
     code += bytes([0x3E, r_set, 0xED, 0x4F])     # LD A,r / LD R,A
     code += b'\xF1'                              # POP AF
-    code += b'\x31' + w16(snap.sp)               # LD SP,game SP
-    if snap.iff1:
-        code += b'\xFB'                          # EI (takes effect after the JP)
-    code += b'\xC3' + w16(snap.pc)               # JP game PC
+    if rom0:
+        code += b'\x31' + w16(snap.sp - 2)       # LD SP,game SP - 2 (the game's PC there)
+        code += b'\xFB'                          # EI (takes effect after the NEXTREG: ROM 0 by then)
+        code += b'\xED\x91\x8E\x00'              # NEXTREG $8E,0: ROM 0; ROM 0's RET follows
+    else:
+        code += b'\x31' + w16(snap.sp)           # LD SP,game SP
+        if snap.iff1:
+            code += b'\xFB'                      # EI (takes effect after the JP)
+        code += b'\xC3' + w16(snap.pc)           # JP game PC
 
     regblock_addr = org + len(code) if slot1 is None else slot1[1]
     code[sp_fix:sp_fix + 2] = w16(regblock_addr)
@@ -592,6 +605,14 @@ def rom3_at_start(snap):
     return bool(snap.port7ffd & 0x10) and (not snap.port1ffd or bool(snap.port1ffd & 0x04))
 
 
+def rom0_tail_ok(snap, ret):
+    """True when a 128K snapshot with ROM 0 paged (no 1FFD ROM bit) can start through tail_in_rom0: interrupts on
+    (an interrupt may come at any instruction and would write the same two bytes below SP, so the program cannot
+    rely on them), those two bytes in RAM, and ROM 0 holding RET (0xC9) at ret."""
+    return bool(snap.is128 and not snap.port7ffd & 0x10 and not snap.port1ffd & 0x04 and snap.iff1
+                and snap.sp >= 0x4002 and rom128_0()[ret] == 0xC9)
+
+
 def choose_tail_addr(snap, length, requested, avoid_printer_buffer=False):
     """48K and 128K: the tail must end below 0xC000. The stub copies it while its own bank 10 is at
     C000, and the tail's first 7FFD write remaps slots 6/7, so a tail at 0xC000-0xFFFF vanishes from
@@ -755,16 +776,32 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
         tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
     except ValueError:
         trom = getattr(patch, 'tail_in_rom', None) if patch is not None else None
-        if tail_req is not None or trom is None or altrom is None or slot1 is None or not rom3_at_start(snap) \
+        rom0_ret = getattr(patch, 'tail_in_rom0', None)
+        if tail_req is not None or trom is None or altrom is None or slot1 is None \
+                or not (rom3_at_start(snap) or (rom0_ret is not None and rom0_tail_ok(snap, rom0_ret))) \
                 or getattr(patch, 'ram_slot1_after_alt', False):
             raise
         tail_addr, tail_rom = trom, True
         why = 'alt ROM image 1 (no place in RAM: SP=0x%04X); nothing written to the game\'s memory' % snap.sp
+    rom0 = tail_rom and not rom3_at_start(snap)
+    if rom0:
+        ret = patch.tail_in_rom0
+        n = len(build_tail(snap, 0x3000, slot1, True, False, True, True)[0])
+        tail_addr = ret - n
+        a = snap.sp - 2                                  # the game's PC below its SP, for ROM 0's RET
+        for k, v in ((a, snap.pc & 255), (a + 1, snap.pc >> 8)):
+            bank = {0x4000: 5, 0x8000: 2, 0xC000: snap.port7ffd & 7}[k & 0xC000]
+            b = bytearray(snap.banks[bank])
+            b[k & 0x3FFF] = v
+            snap.banks[bank] = bytes(b)
+        why = 'alt ROM image 1 ending at ROM 0\'s RET 0x%04X (no place in RAM: SP=0x%04X); the PC at SP-2' % (
+            ret, snap.sp)
     max_tail = getattr(patch, 'max_tail', None) if patch is not None else None
     if max_tail is not None and len(probe) > max_tail:
         raise ValueError('start-up tail is %d bytes but only %d are free' % (len(probe), max_tail))
     tail, p3_off, restore_off, regs = build_tail(snap, tail_addr, slot1, altrom is not None,
-                                                 getattr(patch, 'ram_slot1_after_alt', False), tail_rom)
+                                                 getattr(patch, 'ram_slot1_after_alt', False), tail_rom,
+                                                 *((True,) if rom0 else ()))
     if tail_rom and not (altrom[0] <= tail_addr and tail_addr + len(tail) <= min(altrom[1], 0x3D00, slot1[1])):
         raise ValueError('tail_in_rom 0x%04X: %d bytes do not fit below the register block' % (tail_addr, len(tail)))
     printer = None
