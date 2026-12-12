@@ -1,0 +1,129 @@
+{
+ "game": "Galaxians clone (Artic-style, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.figure.plot",
+   "addr": "0x5F53",
+   "note": "CALL of the plotter from the figure routine (HL = object, image at (HL), DE = screen, BC = size): the game's one draw/erase call for every figure. Patched: CALL to the figure hook, which shows or hides the object's sprite and then continues at the plotter",
+   "bytes": "cdb85fc1cddf5eed5bd2",
+   "mask": "ffffffffffffffffffff"
+  },
+  {
+   "name": "local.object.erase",
+   "addr": "0x6210",
+   "note": "CALL of the checking plotter from the object loop (the figure's old image is XORed out, a missing pixel means a hit). Patched: CALL to the erase hook, same sprite rule, then the checking plotter",
+   "bytes": "cde15f2ad05c010700",
+   "mask": "ffffffffffffffffff"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x5FB8",
+   "note": "the XOR plotter (rows of B bytes, C rows, image at HL, screen at DE): reached by the hook, never changed",
+   "bytes": "c54b1aae121c2310f959147ae6072805",
+   "mask": "ffffffffffffffffffffffffffffffff"
+  },
+  {
+   "name": "local.collision.plotter",
+   "addr": "0x5FE1",
+   "note": "the checking XOR plotter: a pixel of the image missing on the screen leaves for the hit path; reached by the hook, never changed",
+   "bytes": "c54b1aa6be202a1aae12",
+   "mask": "ffffffffffffffffffff"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x5CE2",
+   "note": "clears the pixels (A = attribute for the screen): LD HL,0x4000 / ... / LDIR. Patched: CALL to the clear hook, which hides every sprite, forgets the shown figures and runs the displaced LD HL,0x4000",
+   "bytes": "210040545d133600010018edb077010003edb0c9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "name": "local.message.game_over",
+   "addr": "0x69FE",
+   "note": "CALL of the text printer with the inline Game over message over the play area (windows: sprites off). Patched: CALL to the message hook, which hides every sprite and goes on to the printer",
+   "bytes": "cd7a5d0a884847616d65",
+   "mask": "ffffffffffffffffffff"
+  },
+  {
+   "name": "local.text.printer",
+   "addr": "0x5D7A",
+   "note": "the inline-string text printer (the string follows the CALL, the return address is its text pointer): reached by the message hook with the same stack, never changed",
+   "bytes": "e14eafb123e5c8e15e235623",
+   "mask": "ffffffffffffffffffffffff"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x5EDF",
+   "note": "the figure attribute painter (HL=(figure pointer), colour byte of the object into the non-zero cells): left as the game has it, the sprites cover the figure's ink",
+   "bytes": "2ad25c7ee6f85f7e813de6f8",
+   "mask": "ffffffffffffffffffffffff"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x7D60",
+   "note": "the object table: 62 records of 6 bytes (y, x, shape, colour attribute, ...), the ship first, then the shots and divers, the 46 formation aliens last; y = 0xFF is a free record"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "6",
+   "note": "bytes in an object record"
+  },
+  {
+   "name": "figure.count",
+   "kind": "value",
+   "value": "62",
+   "note": "object records the plotters draw (ship, shots, bombs, explosions, 4 divers, 46 aliens)"
+  },
+  {
+   "name": "local.figure.pointer",
+   "kind": "value",
+   "value": "0x5CD2",
+   "note": "the word the figure routines keep the object being plotted in"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "hook state (shown keys, pattern cache, nibble table): RAM the game never reads or writes (scan 0x8000-0xBFFF, 5001 frames)"
+  },
+  {
+   "name": "local.hud.plot",
+   "addr": "0x5F26",
+   "note": "CALL of the plotter that draws a lives icon in the status panel (stays on the ULA: not a figure)",
+   "bytes": "cdb85fd11313c110",
+   "mask": "ffffffffffffffff"
+  },
+  {
+   "name": "local.lives.plot",
+   "addr": "0x69CD",
+   "note": "CALL of the plotter that draws a lives icon at the end of a life (stays on the ULA)",
+   "bytes": "cdb85f1936440132",
+   "mask": "ffffffffffffffff"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x6045",
+   "note": "head of the main loop: every figure plot of the pass is done (the verify's compare point)",
+   "bytes": "0606214f6a3effbe38052803",
+   "mask": "ffffffffffffffffffffffff"
+  },
+  {
+   "name": "local.plotter.end",
+   "addr": "0x6024",
+   "note": "after the plotters' last row: the hit path leaves here through the object record's vector; the plotters' stores lie before it",
+   "bytes": "2ad05c010500097e23666fe9",
+   "mask": "ffffffffffffffffffffffff"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x6C28",
+   "note": "image pointer table: 160 entries of 2 bytes, each the address of (width in bytes, rows, rows of bytes)",
+   "bytes": "686d786d886d986da86db86dc86ddf6df66d0c6e226e386e4e6e646e846ea46e",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "kind": "data"
+  }
+ ]
+}

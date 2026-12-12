@@ -286,6 +286,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Dragontorc (dragontorc): `dragontorc.nex` c2bd4e51e4671a7fec43dd6061c6f950, `dragontorc_sprites.nex` cd6df4b07d20003a1325a6983ab7a71d; verified 2026-12-11
 - Cybernoid II: The Revenge (Hewson, 1988, 128K) (cybernoid_ii_the_revenge): `cybernoid_ii_the_revenge.nex` 0568fc862faf8d3e2de309a808833e68, `cybernoid_ii_the_revenge_sprites.nex` e65b634a945ea1abb71defc7175dca99; verified 2026-12-11
 - Switchblade (switchblade): `switchblade.nex` 3a60bfab18a4adb4ba8f70ee805af8da, `switchblade_sprites.nex` d4d1acfaaa35a08c1eeb0411a2ac0fb8; verified 2026-12-11
+- Galaxians clone (48K) (galaxians): `galaxians.nex` 8b1ba94f202af8ef8536f29347d9d27f, `galaxians_sprites.nex` 9e3f2383f62a2d3e29df4417f38c3d47; verified 2026-12-12
 - Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
 <!-- end generated -->
 
