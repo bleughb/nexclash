@@ -91,6 +91,8 @@ never changed.
   - Gnome Ranger's own SAVE, typed in the game (`gnome1.py`), wrote `GNOME.TAP` with Level 9's 3-byte header and
     the 2,048-byte position. Its RESTORE first asks for a word from the printed manual, so the in-game load was
     not run.
+  - On hardware (the owner's N-Go, 2026-12-12), the same `GNOME.nex` saved from the game and `GNOME.TAP` appeared
+    on the card.
 
 Parts:
 - `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
