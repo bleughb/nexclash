@@ -1,7 +1,9 @@
 """SD save: a program's tape SAVE / LOAD goes to a .TAP file on the SD card (docs/SDSAVE.md; asm/sdsave.asm).
 
     python -m nexclash.sdsave scan GAME.z80                 what in the snapshot saves, loads or prints, and how
-    python -m nexclash.sdsave build GAME.z80 OUT.nex [--tail ADDR]   plain conversion with SD save (48K / 128K)
+    python -m nexclash.sdsave build GAME.z80 OUT.nex [--tail ADDR] [--skip-manual-check]   plain conversion with SD
+                                                            save (48K / 128K); the option: the manual check always
+                                                            passes (nexclash/manualskip.py)
     python -m nexclash.sdsave check                         the module test (a Next model with a fake esxDOS)
     python -m nexclash.sdsave hwtest DIR                    SDTEST.nex + SDTEST128.nex for the hardware test (model first)
 
@@ -103,9 +105,11 @@ class SdPatch:
     hook_page_data = b''
     setup_call = SETUP_ORG
 
-    def __init__(self, name='SAVES.TAP'):
+    def __init__(self, name='SAVES.TAP', skip_manual=False):
         low, hi = alt_images()
         self.tape = name
+        self.skip_manual = skip_manual          # manualskip: the game's manual check always passes (off by default)
+        self.manual = []
         self.slot1 = (ALT_HI_PAGE, REGBLOCK)
         self.tail_in_rom = TAIL_ROM
         self.altrom = (0x2000, 0x4000)
@@ -122,11 +126,17 @@ class SdPatch:
             self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
             self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
         self.copies = patch_copies(snap)
+        if self.skip_manual:
+            from . import manualskip
+            self.manual = manualskip.apply(snap)
+            if not self.manual:
+                raise ValueError('--skip-manual-check: no manual check this build knows how to skip in the snapshot')
 
 
-def build(z80, out, name=None, quiet=True, tail=None):
-    """z80tonex.convert with SdPatch, then the automap-off preamble every build gets (z80tonex.main)."""
-    r = zt.convert(str(z80), str(out), tail, patch=SdPatch(name or tape_name(z80)), quiet=quiet)
+def build(z80, out, name=None, quiet=True, tail=None, skip_manual=False):
+    """z80tonex.convert with SdPatch, then the automap-off preamble every build gets (z80tonex.main). skip_manual:
+    the game's manual check always passes (nexclash/manualskip.py)."""
+    r = zt.convert(str(z80), str(out), tail, patch=SdPatch(name or tape_name(z80), skip_manual), quiet=quiet)
     with open(out, 'rb') as f:
         done = zt.automap_off(f.read())
     with open(out, 'wb') as f:
@@ -1708,8 +1718,16 @@ def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
     if a[:1] == ['scan'] and len(a) == 2:
         print(report(a[1])[0])
-    elif a[:1] == ['build'] and len(a) in (3, 5) and (len(a) == 3 or a[3] == '--tail'):
-        build(a[1], a[2], quiet=False, tail=int(a[4], 0) if len(a) == 5 else None)
+    elif a[:1] == ['build'] and len(a) >= 3:
+        rest, tail, skip = a[3:], None, False
+        if '--skip-manual-check' in rest:
+            rest.remove('--skip-manual-check'); skip = True
+        if rest[:1] == ['--tail'] and len(rest) == 2:
+            tail = int(rest[1], 0); rest = []
+        if rest:
+            print(__doc__)
+            return 2
+        build(a[1], a[2], quiet=False, tail=tail, skip_manual=skip)
         print(report(a[1])[0])
     elif a[:1] == ['hwtest'] and len(a) == 2:
         return 1 if hwtest(a[1]) else 0

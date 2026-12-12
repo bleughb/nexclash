@@ -348,6 +348,21 @@ A find is **sure** when the code around it looks like a real call: the registers
 Interface 1 is present. The other finds are listed as leads, because code bytes can also be data. Neither kind is
 proven until a recording or a scripted run reaches it.
 
+## Skipping a manual check (option)
+
+`build ... --skip-manual-check` writes a change that makes the game's manual check always pass, for a player
+without the printed material. It is off by default, so the default build is unchanged, and it changes the .nex
+only. nexclash/manualskip.py finds each kind of check by its code, never by the game's name, and checks the bytes
+on both sides of the change before writing. A snapshot with no known check fails the option rather than building
+without it.
+
+Kinds known (2026-12-12):
+- **Level 9 RESTORE question** (Gnome Ranger, all three 128K parts). RESTORE asks for "page P, line L, word W" of
+  The Gnettlefield Journal. The option writes one 2-byte A-code GOTO at the start of that routine, to the
+  routine's own success tail, so the restore goes on without the question.
+  - Checked in OverSpec: in Parts 1 and 2 the plain build asks and the option build goes straight to the restore.
+  - The Part 3 snapshot starts by asking for a Part 2 save, so its site is proven by its bytes only.
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
