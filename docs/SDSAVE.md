@@ -630,6 +630,38 @@ Kinds known (2026-12-12):
   the game exactly as a right answer does.
   - Checked in OverSpec on both games: the plain build stays on "SECURITY CODE", and the option build reaches the
     game's menu.
+- **Digital Integration's older SECURITY CODE routine** (`di_softlock`: Night Gunner, also inside the 4 Crash
+  Smashes compilation). It asks "SECURITY CODE = nnn =" for a code from the sheet, three tries, then clears the
+  machine with the ROM's NEW. The option turns the key loop's CALL into a relative JR to the instruction after that
+  NEW jump, the path a right answer takes.
+  - Checked in OverSpec on both tapes (48K snapshots made at the prompt, 2026-12-13): the plain build stays on
+    "SECURITY CODE", and the option build reaches "PRESS ANY KEY TO START", then the game selection screen.
+- **Page / paragraph / word from the manual** (`padlock_ppw`: Carrier Command, also on the Challengers and Air-Sea
+  Supremacy compilations). A 128K-bank routine asks for the word at "PAGE n, PARA n, WORD n", two tries, then wipes
+  memory. The option turns the key loop's CALL into XOR A / RET, so the routine returns as after a right answer;
+  for a snapshot taken while the key routine waits, that routine's wait loop is also turned into NOPs.
+  - Checked in OverSpec (128K snapshot made from the tape at the question, 2026-12-13): the plain build keeps
+    asking, and the option build reaches the title, then the game.
+  - The two Carrier Command .z80 files on the database do not run the question (one is taken after it, the other
+    no longer calls it), so the option changes code that never runs there.
+- **Lenslok** (`lenslok_input`: ACE). The game calls the Lenslok routine and starts only when it returns the
+  right-code result (C = 3), else resets. The option turns that CALL into LD C,3, so the game starts with no Lenslok.
+  For a snapshot taken inside the Lenslok, the code entry's key loop also returns "right" at once (the lens size and
+  "OK" screens before it still want ENTER and SPACE).
+  - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build
+    goes to the Lenslok and the option build to the game's menu; from the lens size screen, the plain build asks
+    "ENTER CODE:" and the option build reaches the menu.
+  - The other Lenslok titles on the list use other code (not found by this shape). Of the database's ACE .z80
+    files, three call something else (cracked) and are left alone, two have no Lenslok, and one holds it but is
+    taken after it (its builds look the same with and without the option).
+- **Lenslok, Digital Integration** (`lenslok_di`: Tomahawk). Here the Lenslok writes the game's start address into
+  its caller's jump while it runs, so the option turns the CALL into a jump to that address (read from the Lenslok's
+  own code) and the game starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right".
+  - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build goes
+    to the Lenslok and the option build to TOMAHAWK OPTIONS and then flight; from the lens size screen, the plain
+    build asks "ENTER CODE" and the option build reaches the options.
+  - The Tomahawk Lenslok tapes hold this code only once loaded (it is coded on the tape), so the find works on
+    snapshots, not the tape files; the .z80 files on the database are cracked and do not have it.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
