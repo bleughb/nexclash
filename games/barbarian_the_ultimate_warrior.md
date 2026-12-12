@@ -1,9 +1,9 @@
 # barbarian_the_ultimate_warrior (48K, two-fighter sword-fighting game with back-buffer scenery)
 
-Techniques: `patch.scratch-redirect`, `patch.pixel-ownership`, `patch.ink-rectangle-sprites`
+Techniques: `patch.scratch-redirect`, `patch.restore-speed`, `patch.tail-restore`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 2 started (analysis done, sites table written, nothing built). Owner's design answer 2026-12-10 = defaults (below). Inputs: game.z80 (sha256 ab0a54f1be5f), rec.rzx (28,340 frames, whole recording surveyed, no autosaves).
+Stage: 2 built (hooks, engine, record; full verify result in the PR and the record). Owner's design answer 2026-12-10 = defaults (below). Inputs: game.z80 (sha256 ab0a54f1be5f), rec.rzx (28,340 frames, whole recording surveyed, no autosaves).
 Start with: write asm/barbarian_the_ultimate_warrior_hooks.asm + nexclash/barbarian_the_ultimate_warrior.py to the "Stage 2 design" below (plotter wrapper with two scratch planes in a Next page at slot 1, commit at the copier entry), registry row + detector at the end of the tables, then the quick verify, the record, the one full verify.
 Open: everything of the build; not covered list is in "Not covered".
 
@@ -66,6 +66,7 @@ Attach: preview.png, game.nex (plain, hardware test; the plain build failed, so 
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 14 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 18 tool calls.
 - 2026-12-12 stage 2 (analysis from whole-recording survey, sites table, design; build not started (context budget)): usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 2 (build, record, full verify stamped): about 3 h, about 150 tool calls, 4 retries (verifier-mistake).
 
 ## Stage 2 analysis (whole-recording survey, 28,340 frames, plus targeted disassembly)
 - observed: frame loop 0x8A00: EI/HALT, copier 0x9581 (shows the PREVIOUS frame's buffer), logic, then at 0x89F1: restore 0x9608 (clean scenery -> buffer 0x5E02, 94 rows x 28 bytes, rows 32 apart), 0x9A36 (draws fighters through 0x91F5 for the records at 0xB559 and 0xB562, then the third actor at 0xB56B), 0x93E2 (object table at 0xB70F), 0x98CF and 0x9C6B (HUD and effects), back to the HALT.
@@ -85,3 +86,21 @@ Attach: preview.png, game.nex (plain, hardware test; the plain build failed, so 
 
 ## Not covered (this recording)
 Later arenas and bosses, the sorcerer, menus, pause and bonus screens, and any object type the recording does not draw: the plotter hook is generic, but only what the 28,340 frames show is verified.
+
+## Stage 2 build (2026-12-12)
+- built: asm/barbarian_the_ultimate_warrior_hooks.asm + nexclash/barbarian_the_ultimate_warrior.py, record docs/records/barbarian_the_ultimate_warrior.json. Design as decided, with one refinement: the scratch planes live in a permanent slot-1 page (as Jack the Nipper's), not a page mapped in the hook, so the hook CALLs the game's own plotter body twice (H - 0x3E for plane 0, H - 0x32 for plane 1) with the full register frame restored between runs, and no trampoline is needed. Start-up tail at the printer buffer, bytes put back from the page.
+- built: owner map (84 tiles): the plot hook writes the figure type (from the return address 0x91E5 and the record IY: player, opponent, third actor, else objects) into the tiles the piece reaches; the copier hook gives each sprite the palette bank of its tile's owner. Colours (RGB332, one a figure type): player bright yellow 0xFC, opponent magenta 0xE3, third actor bright cyan 0x1F, objects white 0xFF. Chosen from the arena palette to stay apart from it; not yet checked on the real hardware.
+- decision: R. The game reads R once (0x8BD9, AND 0x1F, a random source). The hooks do not preserve R: the plotter's M1 count depends on the data and the value is only a random number. The verify compares registers without R (hooklib.CMP) and replays with the recorded values; natural gameplay is the evidence, as for the other games with a random-only R.
+- decision: registers at the plotter's return. A, F and one more register can differ from the original (they depend on the memory the plotter reads last). The verify runs the original on from the return point in lockstep with and without the differing registers and requires every register and memory to agree again with the same path (proved dead at the caller), on a sample of every call site.
+- observed: copier row table words for buffer rows 84-92 are not real screen rows in the snapshot (the table holds other data there); the figures in the recording never reach below row 83, the unit cases keep to rows 4-83.
+- measured (verify): hook time per frame about 103k T at 28 MHz (about 12.9k T at 3.5 MHz) a frame over the whole recording, worst frame about 469k T at 28 MHz (about 59k T at 3.5 MHz) against a 69,888 T frame; the frame is HALT-locked so the loss is the slack of the frame.
+- known: effects and the HUD drawn after the figures (0x98CF, 0x9C6B) land on the ULA under the sprites (depth differs from the original where they overlap a figure); the sprite patterns are not double-buffered.
+
+## Dependency investigation
+No gameplay reads figure pixels: the buffer's readers are the plotter's edge/AND modes, the copier and one row copier. R is read once as a random number. Recording: 28,340 frames, one human-played fight sequence.
+
+## Pacing measurement
+Frame-locked (EI/HALT before the copier); the verify measures the hooks' extra time per frame (whole recording: about 103k T at 28 MHz mean a frame, worst frame about 469k T).
+
+## Verify result
+Full recording, 28,340 frames: 67,377 plots (14,335 checked in full), 6,568 copier calls, 5,998,399 sprite pixels compared, IDENTICAL; 24 copier and 96 plot unit cases; 15 of 15 negative controls caught; the ULA plus the ink equals the original buffer in all 16.4 M compared bytes.

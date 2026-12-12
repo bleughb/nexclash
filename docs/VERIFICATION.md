@@ -289,6 +289,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Galaxians clone (48K) (galaxians): `galaxians.nex` 8b1ba94f202af8ef8536f29347d9d27f, `galaxians_sprites.nex` 9e3f2383f62a2d3e29df4417f38c3d47; verified 2026-12-12
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
 - Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
+- Barbarian: The Ultimate Warrior (barbarian_the_ultimate_warrior): `barbarian_the_ultimate_warrior.nex` e69a04003e65ea7aca5be9baee6a7eb2, `barbarian_the_ultimate_warrior_sprites.nex` bec789df7542c322307f9f374da434d5; verified 2026-12-13
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

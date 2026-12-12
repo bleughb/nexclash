@@ -639,6 +639,30 @@
    ],
    "edition_of": "auf_wiedersehen_monty"
   },
+  "7958abbaea66f9e9622803929099d7f6": {
+   "game": "Barbarian: The Ultimate Warrior",
+   "doc": "barbarian_the_ultimate_warrior.md",
+   "nex": {
+    "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+    "sprites": "bec789df7542c322307f9f374da434d5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "barbarian_the_ultimate_warrior",
+     "game": "Barbarian: The Ultimate Warrior",
+     "doc": "barbarian_the_ultimate_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+      "sprites": "bec789df7542c322307f9f374da434d5"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
    "game": "Batman",
    "doc": "batman.md",
