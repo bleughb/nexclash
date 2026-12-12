@@ -195,7 +195,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/heartbroken.py": "87443bdf6b48546f",
    "nexclash/heartbroken_verify.py": "c2d09563cd8c0746",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
@@ -231,9 +232,9 @@
    "recipe": "40263421d557bae6",
    "proof": "71dadb93bb234911",
    "rom": "sinclair",
-   "dispatch": "5d46356d6ddb5460"
+   "dispatch": "077f1e330a0005d1"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "heartbroken"
  },
  "border_diagnostic": {

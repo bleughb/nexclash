@@ -23,6 +23,7 @@
 ; 6416/6425 CALL t_txt; 64EF JP t_wipe; 6644 CALL t_col.
 
         DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_iff.asm"      ; macros only
 
 PG      EQU 39                  ; this code's page (at slot 0 in a hook)
 L2BANK  EQU 26                  ; Layer 2: pages 52-57
@@ -124,8 +125,8 @@ page_start:
         ld (v_sp),sp
         ld sp,STACK
         push af
-        ld a,i                  ; P/V = IFF2: EI again at exit if it was on
-        di
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
+                                ; P/V = IFF2: EI again at exit if it was on
         ld a,0xFB
         jp pe,1F
         xor a

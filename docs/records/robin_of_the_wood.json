@@ -118,7 +118,8 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/nextboot.py": "a89a4b99333347c4",
@@ -138,9 +139,9 @@
    "recipe": "e095a0a8c37b5e92",
    "proof": "d99c905da076e764",
    "rom": "sinclair",
-   "dispatch": "b8eb792f919fd9fd"
+   "dispatch": "46ed686392102268"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "robin_of_the_wood"
  },
  "verified": {

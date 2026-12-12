@@ -185,8 +185,9 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
-   "nexclash/gauntlet.py": "6d1b7c2b6335e104",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/gauntlet.py": "cc9f523454aa1c68",
    "nexclash/gauntlet_art.py": "7d8fb583d8ca1d4e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -222,9 +223,9 @@
    "recipe": "8e5bcadeae28e51b",
    "proof": "0be300385538e419",
    "rom": "sinclair",
-   "dispatch": "7448170224c10a5a"
+   "dispatch": "2ef1e53a8c51f4a3"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "gauntlet"
  },
  "verified": {

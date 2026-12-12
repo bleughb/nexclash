@@ -5,6 +5,8 @@ module, and a detector accepts a dump by ONE byte signature. A **sites table** n
 bytes the unpatched game holds there, and every file reads that one table. New engines use it; existing engines are
 not retrofitted (grandfathered, see below).
 
+How to start a new engine: docs/SITES_PLAYBOOK.md (skeleton in tools/templates/named_sites/).
+
 ## Files
 - `docs/sites/<engine>.json` - the game's table (data; a dependency of the game: put it in the record's `data`).
 - `docs/sites/vocabulary.json` - the common vocabulary: standard names with a one-line meaning (shared data). A name

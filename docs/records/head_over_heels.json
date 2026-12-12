@@ -183,7 +183,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/head_over_heels.py": "a3118e9cfff3d5a6",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -216,9 +217,9 @@
    "recipe": "45d9e48ff56eb1e6",
    "proof": "835c369dd5504bd0",
    "rom": "sinclair",
-   "dispatch": "ad0279b504403b1a"
+   "dispatch": "9a8e0646ddb63fed"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "head_over_heels"
  },
  "verified": {

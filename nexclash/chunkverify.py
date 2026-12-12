@@ -23,7 +23,8 @@ import os
 from collections import Counter, defaultdict
 
 WARM = 1500                             # not-address: frames of lead-in before a chunk counts (30 s of play)
-_JOB = {}                               # the verify a forked worker runs (fork: the parent's function, no pickling)
+_JOB = {}                               # the verify a forked worker runs (fork: the parent's function, no pickling);
+#                                         where there is no fork it travels in the job (a module-level function)
 
 
 def plan(total, workers, warm=WARM):
@@ -36,8 +37,8 @@ def _chunk(args):
     import shutil
     import tempfile
     from . import rzx as RZ
-    patch, rzx_path, start, frames, lead, collect = args
-    verify = _JOB['verify']
+    patch, rzx_path, start, frames, lead, collect = args[:6]
+    verify = args[6] if len(args) > 6 else _JOB['verify']
     if start == 0:
         got = verify(patch, rzx_path, stop=frames, collect=collect)
     else:
@@ -84,7 +85,12 @@ def run(verify, patch, rzx_path, stop=None, collect=0, workers=None, warm=WARM, 
     workers = workers or int(os.environ.get('NEXCLASH_WORKERS', 0)) or max(1, min(24, (os.cpu_count() or 2) - 2))
     jobs = [(patch, rzx_path, s, n, lead, collect) for s, n, lead in plan(total, workers, warm)]
     _JOB['verify'] = verify
-    with mp.get_context('fork').Pool(min(workers, len(jobs))) as pool:
+    if 'fork' in mp.get_all_start_methods():
+        method = 'fork'
+    else:                               # no fork (Windows): spawned workers get the verify function pickled by name
+        method = 'spawn'
+        jobs = [j + (verify,) for j in jobs]
+    with mp.get_context(method).Pool(min(workers, len(jobs))) as pool:
         got = list(pool.imap(_chunk, jobs))
     c, ex, states = merge(got, collect, maxkeys, combine)
     c['chunks'] = len(jobs)

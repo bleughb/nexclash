@@ -159,6 +159,10 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
 - detect.pacing-structure: used: preliminary census locates the three-interrupt wait and beeper writers.
 - detect.routine-removal: helped: names the dependency experiment; the probe is 48K only.
 - detect.buffer-layout-producer: helped: separated final copier, nonlinear source cells and non-pixel holes.
+- patch.iff-safe-read: helped: HLIB_IFF_DI at the four ship sites.
+
+## Lesson use
+- [none: card only]
 
 ## Open
 - .nxc loading screen: nexclash auto / nxcout to set INF1 build_screen=nex on a build with a loading
@@ -259,14 +263,15 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   build's joining step now sets that flag in the header.
 - [kb lesson.main-loop-28mhz-isr-3mhz: R-Type turbo timing] Observed: the same run took 10.516 s original,
   11.665 s with cached IDs (+10.93%) and 9.679 s turbo (-7.96%), faster than the original.
+- [none: no new finding]
 
 ## Friction
-- reuse: [none: existing survey, scan, preview and census tools provided the investigation paths]
+- reuse: [none: existing survey, scan and preview tools]
 - retries: [local: measurement boundaries] JNext can report an execute address again after IRQ; one-shot phase flags and nested-ledger negatives prevent double accounting. All101 clocks/380 bytes agree with uninstrumented controls. Earlier guard/stack and source-hole fixes retained in reference.
 - environment: [local: remote continuation] SkoolKit10.1/Pillow13.0.0, official JNext1.2.0 and new owner SD restored read-only outside Git. Old peak/profile absent; new9cfed755 recipe is explicit, not an old-result reproduction. Main f92662e.
-- hand-rolled: [none: disassembly used sna2skool; screen images used the existing preview renderer]
+- hand-rolled: [none: sna2skool and the preview renderer]
 - scratch: [local: per-game feasibility evidence] Game-specific experiments kept beside the inputs
-  in specnext/reference/r_type/intake; none added as an untested shared toolkit probe.
+  in specnext/reference/r_type/intake.
 
 ## Stage log
 - 2026-12-01 Delivery into the start (jump, fetch; then NOTAPE): start e9642d1a; fix-on MD5s unchanged.

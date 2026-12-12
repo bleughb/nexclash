@@ -170,7 +170,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/game_over.py": "3aeca2657166252f",
    "nexclash/game_over_art.py": "6691d9e887e2481a",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
@@ -204,9 +205,9 @@
    "recipe": "847b509c17851812",
    "proof": "4cb0525121134806",
    "rom": "sinclair",
-   "dispatch": "3013c1da8a0a271a"
+   "dispatch": "0de17dc4eeca5409"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "game_over"
  },
  "verified": {

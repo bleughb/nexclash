@@ -125,7 +125,8 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/knight_tyme.py": "6db850e052637693",
@@ -146,9 +147,9 @@
    "recipe": "f236c24c7361be8c",
    "proof": "0d6fff7e9d4e7d0a",
    "rom": "sinclair",
-   "dispatch": "f5956a27f4316614"
+   "dispatch": "ffc2e228eb8ae8c9"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "knight_tyme"
  },
  "verified": {

@@ -244,6 +244,7 @@ Intake: ../model-test/robocop/sonnet/INTAKE.md.
 
 - [local: RoboCop's pace profile] Without state addresses seeds 2 / 3 diverged (-13.7% / +19.4%);
   pace_profile_lock.json (lives, level, energy, clock) checks lockstep. The reveal's length shifts later phases.
+- [none: no new finding]
 
 ## Technique use
 - detect.pacing-structure: helped: the 3-frame update and its slack decided where new work may run.
@@ -256,6 +257,10 @@ Intake: ../model-test/robocop/sonnet/INTAKE.md.
 - patch.runtime-colour-map: used: (graphic, kind) images as colour fields ANDed with the game's own pixels, a
   directory and memo, in pages the game never maps, one slot during the commit (the first route merged
   per pixel at the upload).
+- patch.iff-safe-read: helped: HLIB_IFF_DI at build entry.
+
+## Lesson use
+- [none: card only]
 
 ## Friction
 - reuse: [local: the notes folder's scripts hold RoboCop's addresses]
@@ -271,9 +276,9 @@ Intake: ../model-test/robocop/sonnet/INTAKE.md.
 - scratch: [local: kept in the notes folder's scripts]
 
 ## Stage log
-- 2026-12-01 stage 1 (feasibility 3d): about 3.5 h, 70 tool calls. Stages 2-3 (engine, verification, pace, test
-  copy, proposal): about 6 h, 170 tool calls, one coordinator round. Stage 3 (first painting route, cheats both
-  ways, flicker, soak): about 3 h, 120 tool calls, three coordinator rounds.
+- 2026-12-01 stage 1 (feasibility 3d): about 3.5 h, 70 calls. Stages 2-3 (engine, verification, pace, test
+  copy, proposal): about 6 h, 170 calls, one coordinator round. Stage 3 (first painting route, cheats both
+  ways, flicker, soak): about 3 h, 120 calls, three coordinator rounds.
 - 2026-12-01 stage 3 (the owner's approved painting: importer, per-kind palettes, masked copy, memo, test copy,
-  cheats both ways, flicker, soak, menu key, the reveal): about 3 h, about 260 tool calls, two coordinator notes
-  (OverSpec builds; no run of mine in the swap window, runs after 14:36 on cab590e).
+  cheats both ways, flicker, soak, menu key, the reveal): about 3 h, about 260 calls, two coordinator notes
+  (OverSpec builds).

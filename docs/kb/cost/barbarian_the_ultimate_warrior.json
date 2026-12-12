@@ -1,0 +1,33 @@
+{
+ "game": "barbarian_the_ultimate_warrior",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-12",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 150,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": 3.0,
+   "retries": 4,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

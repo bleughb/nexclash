@@ -139,18 +139,23 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
   read (FFDF and FFB1 read garbage after the first unpack; the stage-2 reveal scrolled wrong in the model).
 - [kb lesson.reach-states-by-poke] OverSpec: choose a stage by poking FFDF at the intro's first reveal column (0x6644),
   set after the start key's first frames; a breakpoint set before a `keys` step is met inside it and `continue` runs on.
+- [none: no new finding]
 
 ## Friction
-- reuse: [none: the engine came in whole from the pilot clone]
-- retries: [none: the rebuild gave the published d982d5ae first time]
-- environment: [none: the record's sprite MD5 still named the build before the edge trim; corrected on import]
+- reuse: [none: engine came whole from the pilot clone]
+- retries: [none: rebuild gave the published d982d5ae]
+- environment: [none: the record's sprite MD5 named the pre-trim build; corrected]
 - hand-rolled: [none: nothing written by hand in the import]
-- scratch: [local: dropped] 2026-11-23: gb_tailspace.py (bytes no recording reads before writing; the tool gap is BRIEFING C2 #46) and gb_tailglitch.py (frames from the tail's first read to its first write; result in Build design).
+- scratch: [local: dropped] 2026-11-23: gb_tailspace.py (bytes never read before written; tool gap BRIEFING C2 #46) and gb_tailglitch.py (result in Build design).
 
 ## Technique use
 - detect.gameplay-screen-readers: helped. detect.tracked-unit: helped. patch.runtime-colour-map: helped, simplified to a keep plane.
 - detect.gameplay-screen-readers: helped (Painted scenery: `scan --writers` found every writer of the play window and
   the buffer, the stage-end truck's AF12 among them).
+- patch.iff-safe-read: helped: HLIB_IFF_DI in HOOK_IN.
+
+## Lesson use
+- [none: card only]
 
 ## Stage log
 - 2026-12-01: Painted scenery (1.4 test): the scroll found and proven on all four recordings, Layer 2 chosen by

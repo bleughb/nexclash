@@ -150,9 +150,8 @@ ship_tick:
 
 ; Map column m: strip m or m+40 if the game plotted it this cycle, else empty. Clears seen.
 map_fill:
-        ld a,i
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
         push af
-        di
         nextreg 0x52,14
         ld hl,MAP
         ld c,0                  ; C = column
@@ -225,9 +224,9 @@ seen_clear:
         ret
 
 ; ---- first hull plot: save page 14, build tiles, map entries per strip and the palette ---------------
-build:  ld a,i
+build:
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
         push af
-        di
         push ix
         nextreg 0x52,14
         nextreg 0x53,SAVE_PG
@@ -379,9 +378,8 @@ ship_off:
         ld a,(built)
         dec a
         jr nz,.z                ; 0 nothing kept, 2 already put back
-        ld a,i
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
         push af
-        di
         call restore
         pop af
         jp po,.z
@@ -423,9 +421,8 @@ scn_find:
         add a,MASK_PAGE0
         ld (sf_pg),a
         ld e,a
-        ld a,i
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
         push af
-        di
         ld a,e
         nextreg 0x52,a
         ld hl,(0x4000)

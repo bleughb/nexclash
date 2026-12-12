@@ -9,6 +9,8 @@ was a shared-code change, and `selftest.py --affected --verify` then replayed ga
 table entry. This file and detectors.py run no verification code - they only pick the module - so records.plan()
 treats both as rebuild-only (REBUILD_ONLY: no canary replays): a wrong or missing entry or a detector that accepts
 the wrong snapshot changes which engine builds a game, and the rebuild's MD5s catch that.
+When no detector accepts a snapshot, nexclash/footprint.py may take it for the engine whose sites table it matches
+byte for byte (another dump of a converted game); it never overrides a detector.
 The detectors are in detectors.py, not in the engine modules, so a game's build runs the detectors of the engines
 ahead of its own and imports ONLY the accepted engine's module (selftest --tools: dispatch_trace_check).
 Keep it that way: a table and a loop, nothing else.
@@ -178,6 +180,16 @@ ENGINES = [
     ('fred', 'is_fred', None),                                            # Fred (48K, Spanish tape): cell-map figures as sprites
     ('abadia_del_crimen', 'is_abadia_del_crimen', None),                  # La Abadia del Crimen (128K): owner-plane figures as sprites
     ('lightforce', 'is_lightforce', None),                                # Light Force (48K): every masked figure as sprites
+    ('dragontorc', 'is_dragontorc', None),                                # Dragontorc (48K): figures on Layer 2 from the shared plotter
+    ('cybernoid_ii_the_revenge', 'is_cybernoid_ii_the_revenge', None),    # Cybernoid II: The Revenge (128K): every figure as sprites
+    ('switchblade', 'is_switchblade', None),                              # Switchblade (48K): figures as sprites over the ULA (owner plane)
+    ('uridium_plus', 'is_uridium_plus', None),                            # Uridium Plus (48K, Uridium with moved code): composed figures and shots as sprites
+    ('galaxians', 'is_galaxians', None),                                  # Galaxians clone (48K): every XOR figure a sprite over the ULA
+    ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
+    ('h_e_r_o', 'is_h_e_r_o', None),                                      # H.E.R.O. (48K): figures as sprites over the XOR plots
+    ('el_misterio_del_nilo', 'is_el_misterio_del_nilo', None),            # El Misterio del Nilo (48K): composed figures as sprites
+    ('international_karate', 'is_international_karate', None),                                                # International Karate (48K): the two fighters as sprites over the game's own scenery
+    ('barbarian_the_ultimate_warrior', 'is_barbarian_the_ultimate_warrior', None),                  # Barbarian: The Ultimate Warrior (48K): every figure as sprites (two-plane scratch redirect)
 ]
 
 
@@ -191,4 +203,6 @@ def find(snapshot, args=None):
                                "move the engine's is_%s there (its block, in table order)" % (name, detector, name))
         if fn(snapshot) and (cond is None or cond(args)):
             return importlib.import_module('nexclash.' + name)
-    return None
+    from . import footprint                     # no detector accepted: another dump of a converted game? (docs/EDITIONS.md)
+    name = footprint.accepted(snapshot, ENGINES)
+    return importlib.import_module('nexclash.' + name) if name else None

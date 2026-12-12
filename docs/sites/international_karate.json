@@ -1,0 +1,182 @@
+{
+ "game": "International Karate (System 3, 1985, 48K karate fighting)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xD705",
+   "bytes": "10f8c9e36b210040110140af",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the snapshot PC: the DJNZ ending the title screen's text loop (game code, not a loader). The start-up tail restores the registers and continues here; nothing patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x61E1",
+   "bytes": "110038d53ad661a7201eed4b",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the figure composer, entered once per frame from the frame routine (CALL at 0x635E): both fighter images are built in the work areas 0x5B01 / 0x5D43 (12 bytes x 48 rows, 1 bit per pixel, no mask) and ORed into the back buffer; only the two stores below are patched, the routine itself runs unchanged for its timing"
+  },
+  {
+   "name": "local.fig1.place",
+   "addr": "0x61FB",
+   "bytes": "c1c509cd27623ad661a72802",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "fighter 1 placement: HL = its top-left byte in the back buffer (screen address + 0x3800) when CALL 0x6227 is reached. Patched: CALL to the placement hook (records HL for fighter 1), which then performs the displaced CALL 0x6227"
+  },
+  {
+   "name": "local.fig2.place",
+   "addr": "0x6219",
+   "bytes": "c1c509cd32623ad661a720c6",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "fighter 2 placement: HL = its top-left byte in the back buffer when CALL 0x6232 is reached. Patched: CALL to the placement hook (records HL for fighter 2), which then performs the displaced CALL 0x6232"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x6241",
+   "bytes": "e51aa72805b677c35862",
+   "mask": "ffffffffffffffffffff",
+   "note": "the figure pixel store inside the composer loop: LD A,(DE) / AND A / JR Z / OR (HL) / LD (HL),A / JP. Patched: the LD (HL),A byte (0x6247) becomes CP (HL), same length and time, so the back buffer keeps the clean scenery"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x6269",
+   "bytes": "7ee6788077c1c34b62",
+   "mask": "ffffffffffffffffff",
+   "note": "the figure's cell recolour in the composer: LD A,(HL) / AND 0x78 / ADD A,B / LD (HL),A on the attribute BUFFER (0x9100): ink = [0x61D7] (always 0 here). Patched: the LD (HL),A byte (0x626D) becomes CP (HL), so the cells keep the scenery colours (no attribute shadow needed: nothing reads them)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x6361",
+   "bytes": "210080110048010010edb0210091110059010002edb0cd",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the frame's two block copies: back buffer 0x8000 -> screen 0x4800 (4096 bytes, lines 64-191) and attribute buffer 0x9100 -> 0x5900 (512 bytes); not patched"
+  },
+  {
+   "name": "local.frame.commit",
+   "addr": "0x6375",
+   "bytes": "edb0cdd565c9",
+   "mask": "ffffffffffff",
+   "note": "end of the second copy, then CALL 0x65D5 (end-of-frame work) and RET. Patched: the CALL 0x65D5 (0x6377) goes to the commit hook, which uploads the figure patterns and sets the sprite attributes from the work areas and the two recorded positions, then runs the displaced 0x65D5"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x6B92",
+   "bytes": "2100401101403600010018edb0363801",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "clear screen (LDIR from 0x4000, pixels then attributes): scene changes. Patched: hide hook (all figure sprites off) then the displaced first instruction"
+  },
+  {
+   "name": "local.clear.fill",
+   "addr": "0xD3ED",
+   "bytes": "21fe5a11ff5a01ff1aedb8c9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "fills the whole screen and attribute file with one byte by LDDR (called 66 times: between scenes). Patched: hide hook before it"
+  },
+  {
+   "name": "local.clear.banner",
+   "addr": "0xD41E",
+   "bytes": "210040110140af77010018edb0364601ff02edb0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "clear of the 0xD3F9 screen builder (pixels then attributes). Patched: hide hook"
+  },
+  {
+   "name": "local.clear.title",
+   "addr": "0xD70A",
+   "bytes": "210040110140af77010018edb0360601ff02edb0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "clear of the title / hi-score screen set-up (pixels then attributes). Patched: hide hook"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x7F00",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "zero bytes, never read, written or executed in all 21,172 recorded frames: the place for the start-up tail (it must end below 0xC000)"
+  },
+  {
+   "name": "scratch.area",
+   "addr": "0x7903",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "start of the unused block 0x7903-0x7FFF (1789 bytes, never touched in the recording, zero in the snapshot): hook code and hook state (two placement words, flags), candidate; the builder proves it against the replay"
+  },
+  {
+   "name": "local.fig1.draw",
+   "addr": "0x6227",
+   "bytes": "11015b3ae061e601",
+   "mask": "ffffffffffffffff",
+   "note": "the callee of the fighter 1 placement CALL: returns at once when flag bit 0 of the draw flags is clear, else draws the image at HL. The placement hook ends by jumping here (the displaced call)"
+  },
+  {
+   "name": "local.fig2.draw",
+   "addr": "0x6232",
+   "bytes": "11435d3ae061e602",
+   "mask": "ffffffffffffffff",
+   "note": "the callee of the fighter 2 placement CALL (flag bit 1); the placement hook ends by jumping here"
+  },
+  {
+   "name": "local.work.fighter1",
+   "kind": "value",
+   "value": "0x5b01",
+   "note": "fighter 1 work area: 12 bytes x 48 rows, 1 bit per pixel, valid from the composer to the next frame's clear"
+  },
+  {
+   "name": "local.work.fighter2",
+   "kind": "value",
+   "value": "0x5d43",
+   "note": "fighter 2 work area, the same layout"
+  },
+  {
+   "name": "local.var.draw_flags",
+   "kind": "value",
+   "value": "0x61e0",
+   "note": "composer flags: bit 0 fighter 1 drawn, bit 1 fighter 2 drawn"
+  },
+  {
+   "name": "local.var.image1",
+   "kind": "value",
+   "value": "0x61d0",
+   "note": "fighter 1 image pointer (word); with local.var.flip1 the identity of the pose"
+  },
+  {
+   "name": "local.var.image2",
+   "kind": "value",
+   "value": "0x61d2",
+   "note": "fighter 2 image pointer (word)"
+  },
+  {
+   "name": "local.var.flip1",
+   "kind": "value",
+   "value": "0x61d4",
+   "note": "fighter 1 mirror flag"
+  },
+  {
+   "name": "local.var.flip2",
+   "kind": "value",
+   "value": "0x61d5",
+   "note": "fighter 2 mirror flag"
+  },
+  {
+   "name": "local.end_of_frame",
+   "addr": "0x65d5",
+   "bytes": "21d4613ada61e5f5",
+   "mask": "ffffffffffffffff",
+   "note": "the end-of-frame work the frame routine calls after the visible copy; the commit hook ends by jumping here (the displaced call)"
+  },
+  {
+   "name": "local.buffer.pixels",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the back buffer the composer draws into: screen lines 64-191 (4096 bytes), copied to the screen 0x3800 lower"
+  },
+  {
+   "name": "local.buffer.attrs",
+   "kind": "value",
+   "value": "0x9100",
+   "note": "the attribute buffer (512 bytes) the composer recolours cells in"
+  }
+ ]
+}

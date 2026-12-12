@@ -280,7 +280,8 @@
    "nexclash/dynamite_dan_2.py": "5ab19bd2814fde2b",
    "nexclash/dynamite_dan_2_paint.py": "3f06501e96379c3e",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -314,9 +315,9 @@
    "recipe": "90f49cc75bae5b56",
    "proof": "2b271bbc5e3275bf",
    "rom": "sinclair",
-   "dispatch": "f0b9307d2714d196"
+   "dispatch": "6984cab496ed774b"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "dynamite_dan_2"
  },
  "verified": {

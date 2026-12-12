@@ -1316,6 +1316,16 @@ PATCH_VERSION = '1.1'           # 1.1: the feeder in the start (the fix off runs
 TOGGLES = (('Original graphics', 'orig', False), ('Infinite lives', 'lives', True), ('Infinite energy', 'energy', True))
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
     """GAME.nxc from the auto outputs (the loading build and its option variants) and the player's TZX: TAP1 from the
     tape start (tape_start: the loader entry with the feeder; the fix off runs from it alone, delivery_tests on what
@@ -1352,7 +1362,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
     if nxc.apply(f, game=game) != open(base, 'rb').read():
         raise ValueError('the .nxc does not rebuild the default build')
     checked = []
-    off = nxc.original_with_pokes(f, game, [])                    # the clash fix off: TAP1 alone
+    off = _fix_off_z80(nxc.original_with_pokes(f, game, []))                    # the clash fix off: TAP1 alone
     have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
     if off != open(tstart, 'rb').read() or any(bytes(have[b]) != v for b, v in tape_banks(tape_blocks(game)).items()):
         raise ValueError('the .nxc with the fix off is not the tape start and the five blocks')

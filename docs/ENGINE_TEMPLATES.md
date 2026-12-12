@@ -47,6 +47,7 @@
    the verify module reads the same table; hardware values come from nexclash/hwaddr.py. `selftest.py --rules` fails
    a game-address literal; an exemption needs a written reason in docs/sites/exemptions.json. Share a routine hook
    with another game only on byte proof (identical with addresses masked); a shared name is a role, not an interface.
+   Playbook and skeleton: docs/SITES_PLAYBOOK.md, tools/templates/named_sites/.
    The new engine's detector accepts by `T.accepts(snap)` (old detectors keep their signature). Footprint of another dump: `python -m nexclash.sites check <engine> X.z80`.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 

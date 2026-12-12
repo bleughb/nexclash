@@ -226,7 +226,7 @@
    "docs/profiles/abadia_del_crimen.json": "eeda4904fc9d7f36",
    "docs/sites/abadia_del_crimen.json": "4ada00ac13f54747",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/abadia_del_crimen.py": "19e1bdf61018803f",
+   "nexclash/abadia_del_crimen.py": "bbcd224e8ce19b61",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
@@ -242,7 +242,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -276,10 +277,10 @@
    "pillow": "13.0.0",
    "recipe": "6bbdbf3bda740456",
    "proof": "8f82545c20d8e3f4",
-   "rom": "8c34d957fb2cbbd0",
-   "dispatch": "3bb82c08580db529"
+   "rom": "sinclair",
+   "dispatch": "f349733bd6229c31"
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "accepted": "abadia_del_crimen"
  }
 }

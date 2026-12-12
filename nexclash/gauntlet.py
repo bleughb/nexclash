@@ -1649,6 +1649,16 @@ NXC_CHANGE = ('1.6: with the painted graphics off the game still plays with no t
               '"rewind" prompts, as the painted build does')
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     """GAME.nxc 1.6 from the two tape sides: the start is tape_start (our hand-over and level loader; TAP1, applied with
     the fix on and off), the level and main blocks in banks 20-28 as before, the published patch's own builds (its base
@@ -1709,7 +1719,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
             a = MAIN_AT + (2 * b + o // 8192 - MPAGE - 1) * 8192 + o % 8192
             if 2 * b + o // 8192 > MPAGE and any(s <= a < s + n for s, n in spans):
                 raise ValueError('a trainer POKE at 0x%04X is in a span the hand-over writes' % a)
-    off = nxc.original_with_pokes(f, game, [])                    # the painted graphics off: TAP1 alone
+    off = _fix_off_z80(nxc.original_with_pokes(f, game, []))                    # the painted graphics off: TAP1 alone
     have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
     if off != open(ts, 'rb').read():
         raise ValueError('the .nxc with the fix off is not the tape start')

@@ -34,12 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIN = os.path.join('docs', 'nxc_api.json')
 SJASM_OK = ('tools/setup_check.py', 'tools/sjasmplus/')     # the probe and the finder itself
 POOL_STARTERS = ('get_context', 'set_start_method')
-KNOWN = {
-    # both hand the engine's verify function to the workers by fork inheritance (a module global set before the pool
-    # starts): 'spawn' would start workers without it. Wanted: run the chunks in one process where there is no fork.
-    ('fork', 'nexclash/chunkverify.py'): 1,
-    ('fork', 'nexclash/abadia_del_crimen.py'): 1,
-}
+KNOWN = {}
 
 
 def _sources(root):
