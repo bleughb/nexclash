@@ -1,5 +1,5 @@
-; IK+ (48K karate fighting) - the two fighters as hardware sprites over the game's own scenery. Engine nexclash/ik.py,
-; facts games/ik.md, sites docs/sites/ik.json (every game address below is a SITE_* name).
+; International Karate (48K karate fighting) - the two fighters as hardware sprites over the game's own scenery. Engine nexclash/international_karate.py,
+; facts games/international_karate.md, sites docs/sites/international_karate.json (every game address below is a SITE_* name).
 ;
 ; One composer per frame builds each fighter alone in a private work area (12 bytes x 48 rows, 1 bit a pixel) and ORs it
 ; into the back buffer, which the frame routine then copies to the screen. Two stores of the composer are made harmless in

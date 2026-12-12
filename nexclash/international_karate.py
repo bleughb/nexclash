@@ -1,5 +1,5 @@
-"""IK+ (48K karate fighting) - engine 'ik': the two fighters as hardware sprites over the game's own scenery (overlay).
-Facts and decisions: games/ik.md; hooks: asm/ik_hooks.asm; sites: docs/sites/ik.json.
+"""International Karate (48K karate fighting) - engine 'international_karate': the two fighters as hardware sprites over the game's own scenery (overlay).
+Facts and decisions: games/international_karate.md; hooks: asm/international_karate_hooks.asm; sites: docs/sites/international_karate.json.
 
 One composer per frame builds each fighter alone in a private work area (12 bytes x 48 rows, 1 bit a pixel, no mask), ORs it
 into a back buffer and the frame routine copies the buffer to the screen. The two stores of the composer (pixels, cell
@@ -18,9 +18,9 @@ import os
 import random
 
 from . import enginekit, hooklib, hwaddr, runchecks, sitetable
-from .detectors import is_ik      # noqa: F401  (the registry's detector)
+from .detectors import is_international_karate      # noqa: F401  (the registry's detector)
 
-T = sitetable.load('ik')
+T = sitetable.load('international_karate')
 S = T.site
 PLOT, PLOT_W, ATTR_W = S('plotter.entry'), S('plotter.write') + 6, S('attr.writer') + 4
 FIG1, FIG2, COMMIT = S('local.fig1.place') + 3, S('local.fig2.place') + 3, S('local.frame.commit') + 2
@@ -56,11 +56,11 @@ COMMIT_AT = (1, 25, 60, 120, 250, 500, 900, 1400)       # not-address: commit co
 
 
 def load_profile():
-    return enginekit.load_profile('ik')
+    return enginekit.load_profile('international_karate')
 
 
 class Patch:
-    name = 'IK+ fighters -> hardware sprites over the game\'s own scenery (altrom, state in scratch RAM)'
+    name = 'International Karate fighters -> hardware sprites over the game\'s own scenery (altrom, state in scratch RAM)'
     hook_page_data = b''
     uses_printer_buffer = True           # a fighter's work area starts in the printer buffer
 
@@ -91,8 +91,8 @@ class Patch:
         self.extra_banks = {}
 
     def apply(self, snap):
-        if not is_ik(snap):
-            raise ValueError('Not the supported IK+ snapshot')
+        if not is_international_karate(snap):
+            raise ValueError('Not the supported International Karate snapshot')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
         if any(ram[SCRATCH - hwaddr.BANK_SIZE:SCRATCH - hwaddr.BANK_SIZE + SCRATCH_SIZE]):
             raise ValueError('scratch.area is not empty in this snapshot')
@@ -719,7 +719,7 @@ def auto(a, z80, name, out, say):
     from .nextboot import check
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     say('Game      : %s' % name)
-    say('Engine    : ik (one composer, two fighters from private work areas as 6 x 3 sprites each, over the scenery)')
+    say('Engine    : international_karate (one composer, two fighters from private work areas as 6 x 3 sprites each, over the scenery)')
     plain = os.path.join(str(out), name + '.nex')
     conv = zt.convert(str(z80), plain, TAIL, True, quiet=True)
     bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))

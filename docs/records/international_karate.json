@@ -1,36 +1,36 @@
 {
- "name": "ik",
+ "name": "international_karate",
  "order": 415,
- "game": "IK+ (48K karate fighting)",
- "doc": "ik.md",
- "engine": "ik",
- "reference": "ik",
+ "game": "International Karate (48K karate fighting)",
+ "doc": "international_karate.md",
+ "engine": "international_karate",
+ "reference": "international_karate",
  "inputs": {
   "snapshot": {
-   "name": "ik.z80",
+   "name": "international_karate.z80",
    "md5": "0cb0df334d620ece5a5315a26cf75d77",
-   "path": "ik/ik.z80",
+   "path": "international_karate/international_karate.z80",
    "note": "the 48K game snapshot supplied for the conversion (title screen text loop)"
   },
   "recordings": [
    {
-    "name": "ik.rzx",
+    "name": "international_karate.rzx",
     "md5": "1ca3218b00896f3c935f7ddd49b725d7",
-    "path": "ik/ik.rzx",
+    "path": "international_karate/international_karate.rzx",
     "role": "human play, 21,172 frames: bouts, banners, hi-score screen"
    }
   ]
  },
  "modules": [
-  "ik"
+  "international_karate"
  ],
  "own_modules": [
-  "ik"
+  "international_karate"
  ],
  "data": [
-  "docs/profiles/ik.json",
-  "asm/ik_hooks.asm",
-  "docs/sites/ik.json"
+  "docs/profiles/international_karate.json",
+  "asm/international_karate_hooks.asm",
+  "docs/sites/international_karate.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm"
@@ -47,7 +47,7 @@
    "--no-record"
   ],
   "rzx": [
-   "ik.rzx"
+   "international_karate.rzx"
   ],
   "auto_record": false,
   "minutes": 60,
@@ -55,64 +55,64 @@
  },
  "outputs": {
   "plain": {
-   "file": "ik.nex",
+   "file": "international_karate.nex",
    "md5": "e66fe3f837023b53a440e596e065b17f"
   },
   "sprites": {
-   "file": "ik_sprites.nex",
+   "file": "international_karate_sprites.nex",
    "md5": "fd3ae4b119434556bddee9489fe75745"
   }
  },
  "repro": [],
  "status": {
-  "title": "IK+",
-  "engine_col": "ik (ik.md)",
-  "build": "ik_sprites.nex (both fighters as 4-bit sprites, 18 each, black as the game paints them; scenery, HUD, text and banners on the ULA)",
+  "title": "International Karate",
+  "engine_col": "international_karate (international_karate.md)",
+  "build": "international_karate_sprites.nex (both fighters as 4-bit sprites, 18 each, black as the game paints them; scenery, HUD, text and banners on the ULA)",
   "software": "replay of 1 recording (see the verify)",
   "hardware": "none",
   "next": "owner play of the build; bonus rounds and other modes the recording does not reach"
  },
  "checks": [
-  "asm2profile:ik"
+  "asm2profile:international_karate"
  ],
  "techniques": [
   {
-   "application": "ik.overlay",
+   "application": "international_karate.overlay",
    "id": "patch.scratch-redirect",
    "revision": 2,
    "target": "the figure is already alone in a private work area: the composer's two stores made harmless (CP (HL)), sprites from the work areas at the frame commit",
    "phases": []
   },
   {
-   "application": "ik.alt-rom",
+   "application": "international_karate.alt-rom",
    "id": "patch.whole-altrom-image",
    "revision": 2,
    "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E",
    "phases": []
   },
   {
-   "application": "ik.restore-speed",
+   "application": "international_karate.restore-speed",
    "id": "patch.restore-speed",
    "revision": 1,
    "target": "28 MHz inside each hook, the caller's NR 7 kept on the stack and put back",
    "phases": []
   },
   {
-   "application": "ik.tail",
+   "application": "international_karate.tail",
    "id": "patch.tail-restore",
    "revision": 1,
    "target": "the converter finds no tail place (SP in the top 16K): tail at the printer buffer, restored before the game starts",
    "phases": []
   },
   {
-   "application": "ik.pattern-cache",
+   "application": "international_karate.pattern-cache",
    "id": "optimise.pattern-cache",
    "revision": 4,
    "target": "patterns rebuilt only when a fighter's image pointer or mirror flag changes",
    "phases": []
   },
   {
-   "application": "ik.readers",
+   "application": "international_karate.readers",
    "id": "detect.gameplay-screen-readers",
    "revision": 2,
    "target": "readers of the attribute file and the pixel area over the whole recording: none on figure cells; the composer's own buffer stores are the only writers",
@@ -122,14 +122,14 @@
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/ik.md#pacing-measurement"
+    "games/international_karate.md#pacing-measurement"
    ],
    "coverage": "the one recording: 21,172 frames, 1,747 frame-routine calls",
    "result": "CPU-paced game (DI, no interrupt), one frame routine every 7-9 video frames of about 464K T; the hooks' added time is measured by the verify"
   },
   "dependencies": {
    "evidence": [
-    "games/ik.md#dependency-investigation"
+    "games/international_karate.md#dependency-investigation"
    ],
    "coverage": "the whole recording: every read of the screen attribute file and pixel area by code address",
    "result": "no read of a figure-recoloured attribute; pixel reads of figure bytes only by a dead load; the buffers are read only by the composer and the visible copy"
@@ -139,20 +139,20 @@
  },
  "results": [
   {
-   "application": "ik.overlay",
+   "application": "international_karate.overlay",
    "check": "replay IDENTICAL",
    "scope": "the one recording",
-   "evidence": "games/ik.md",
+   "evidence": "games/international_karate.md",
    "status": "pass",
    "build": "fd3ae4b1"
   }
  ],
  "verified": {
   "deps": {
-   "asm/ik_hooks.asm": "d3aedb8dff94d1a4",
+   "asm/international_karate_hooks.asm": "808f006ec64140d9",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/ik.json": "2da8803929172baa",
-   "docs/sites/ik.json": "cd791801bab91df8",
+   "docs/profiles/international_karate.json": "37454e5263adc54d",
+   "docs/sites/international_karate.json": "f63726ceb8162e41",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -160,7 +160,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "422515984a10150e",
+   "nexclash/detectors.py": "ac51ae7d673f41b8",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -169,12 +169,12 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "9cce7425e5c9b3b6",
+   "nexclash/engines.py": "e757e1a3676b0407",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ik.py": "c800a2aaa5399ea5",
+   "nexclash/international_karate.py": "c5caf841763b4ceb",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
@@ -200,20 +200,20 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "e5aa09d227a7ade2",
-   "proof": "0caf3a223e3306bb",
+   "recipe": "56c3c4a401aa0ebf",
+   "proof": "23566f8c425f5fa3",
    "rom": "sinclair",
-   "dispatch": "145e1afb47142e3e"
+   "dispatch": "f034045773c3e828"
   },
-  "date": "2026-12-12",
-  "accepted": "ik"
+  "date": "2026-12-13",
+  "accepted": "international_karate"
  },
  "checked": {
   "deps": {
-   "asm/ik_hooks.asm": "d3aedb8dff94d1a4",
+   "asm/international_karate_hooks.asm": "808f006ec64140d9",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/ik.json": "2da8803929172baa",
-   "docs/sites/ik.json": "cd791801bab91df8",
+   "docs/profiles/international_karate.json": "37454e5263adc54d",
+   "docs/sites/international_karate.json": "f63726ceb8162e41",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
@@ -221,7 +221,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "bb372fb2c8d52127",
+   "nexclash/detectors.py": "ac51ae7d673f41b8",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -230,12 +230,12 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "5be901e0ceb670db",
+   "nexclash/engines.py": "e757e1a3676b0407",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ik.py": "c800a2aaa5399ea5",
+   "nexclash/international_karate.py": "c5caf841763b4ceb",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
@@ -261,12 +261,12 @@
    "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "e5aa09d227a7ade2",
-   "proof": "0caf3a223e3306bb",
+   "recipe": "56c3c4a401aa0ebf",
+   "proof": "23566f8c425f5fa3",
    "rom": "sinclair",
-   "dispatch": "435a382185ba9f7e"
+   "dispatch": "f034045773c3e828"
   },
   "date": "2026-12-13",
-  "accepted": "ik"
+  "accepted": "international_karate"
  }
 }

@@ -3696,30 +3696,6 @@
     }
    ]
   },
-  "0cb0df334d620ece5a5315a26cf75d77": {
-   "game": "IK+ (48K karate fighting)",
-   "doc": "ik.md",
-   "nex": {
-    "plain": "e66fe3f837023b53a440e596e065b17f",
-    "sprites": "fd3ae4b119434556bddee9489fe75745"
-   },
-   "proof": "differential",
-   "grade": "human-played",
-   "variants": [
-    {
-     "record": "ik",
-     "game": "IK+ (48K karate fighting)",
-     "doc": "ik.md",
-     "args": [],
-     "proof": "differential",
-     "nex": {
-      "plain": "e66fe3f837023b53a440e596e065b17f",
-      "sprites": "fd3ae4b119434556bddee9489fe75745"
-     },
-     "grade": "human-played"
-    }
-   ]
-  },
   "54ad66af6678df22a9d4443e3d04aadb": {
    "game": "Ikari Warriors (48K form)",
    "doc": "ikari_warriors.md",
@@ -3801,6 +3777,30 @@
      "nex": {
       "plain": "9acfda921f6bd72387f1bca61caec186",
       "sprites": "f0d136e446f1091be16b51b5de1a9cf9"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "0cb0df334d620ece5a5315a26cf75d77": {
+   "game": "International Karate (48K karate fighting)",
+   "doc": "international_karate.md",
+   "nex": {
+    "plain": "e66fe3f837023b53a440e596e065b17f",
+    "sprites": "fd3ae4b119434556bddee9489fe75745"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "international_karate",
+     "game": "International Karate (48K karate fighting)",
+     "doc": "international_karate.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e66fe3f837023b53a440e596e065b17f",
+      "sprites": "fd3ae4b119434556bddee9489fe75745"
      },
      "grade": "human-played"
     }
