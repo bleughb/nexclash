@@ -1368,6 +1368,13 @@ def tools_check(src, ci=False):
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
         'OK' if not sb2 else 'FAIL', '' if not sb2 else ' (%s)' % sb2[:3]))
     bad = list(bad) + sb2
+    from nexclash import sdsave as _sd
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as _d:
+        sdb = _sd.selfcheck(quiet=True) + _sd.hwtest(_d, quiet=True)
+    print('%-4s tools: SD save module - tape SAVE / LOAD to a .TAP on the card, printing to .TXT and COPY to .PBM, every disk call in the hardware-proven '
+          'layout, broken builds fail, the hardware test passes on the model (docs/SDSAVE.md)%s' % ('OK' if not sdb else 'FAIL', '' if not sdb else ' (%s)' % sdb[:3]))
+    bad = list(bad) + sdb
     fo = _survey.fanout_check()
     print('%-4s tools: survey fan-out calls every tracker hook with the same arguments in the same order%s' % (
         'OK' if not fo else 'FAIL', '' if not fo else ' (%s)' % fo[:3]))

@@ -169,6 +169,15 @@ def tail_of(nex):
             for k in (n - 3, n - 23):                       # compact tail / tail + its 20-byte register block
                 if k > 0 and t[k] == 0xC3:
                     return t[k + 1] | t[k + 2] << 8, st[i + 1] | st[i + 2] << 8, n
+    for i in range(len(st) - 8):                            # tail in alt ROM image 1 (z80tonex tail_in_rom):
+        if st[i:i + 6] == b'\x5F\xED\x91\x8C\x80\xC3':      # LD E,A / NEXTREG $8C,$80 / JP tail, tail bytes after
+            ta = st[i + 6] | st[i + 7] << 8
+            j = st.find(b'\x11' + (0xE000 + ta - 0x2000).to_bytes(2, 'little') + b'\x01')
+            if ta < 0x4000 and j >= 0:
+                n = st[j + 4] | st[j + 5] << 8
+                t = st[i + 8:i + 8 + n]
+                if n > 3 and t[n - 3] == 0xC3:
+                    return t[n - 2] | t[n - 1] << 8, ta, n
     raise ValueError('%s: no z80tonex start-up tail found' % nex)
 
 
@@ -929,7 +938,8 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
            "BC'": s.bc_, "DE'": s.de_, "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i,
            'IM': s.im, 'IFF': s.iff1}
     bad += [('register', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-    ram = s.banks[5] + s.banks[2] + s.banks[0]
+    top = s.port7ffd & 7 if s.is128 else 0             # the bank the snapshot has at 0xC000
+    ram = s.banks[5] + s.banks[2] + s.banks[top]
     t0, t1 = tail if tail else (0, 0)
     diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not t0 <= a < t1]
     if diffs:
@@ -946,6 +956,11 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
         if hit:
             bad.append(('hook bytes under the stub register block', len(hit), ['%04X' % a for a in hit[:6]]))
         img[rb:rb + len(regs)] = regs                    # register block written by the stub
+        ta = _tail_addr(nex)
+        if ta is not None and ta < 0x4000:              # the start-up tail in alt ROM image 1 (z80tonex tail_in_rom)
+            t = zt.build_tail(s, ta, patch.slot1, bool(getattr(patch, 'altrom', None)),
+                              getattr(patch, 'ram_slot1_after_alt', False), True)[0]
+            img[ta:ta + len(t)] = t
     if zt.altrom0(patch):                                # alt image 0 = the 128K ROM 0 + the build's bytes
         lo0, hi0 = zt.altrom0(patch)
         img0 = bytearray(zt.rom128_0())
@@ -966,7 +981,7 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     if not (locked or as_saved) or not st['p1ffd'] & 4:                 # (Three Weeks, 2026-11-04)
         bad.append(('paging', hex(st['p7ffd']), hex(st['p1ffd'])))
     s1 = patch.slot1[0] if getattr(patch, 'slot1', None) and (not getattr(patch, 'altrom', None) or getattr(patch, 'ram_slot1_after_alt', False)) else 0xFF
-    if st['mmu'] != [0xFF, s1, 10, 11, 4, 5, 0, 1]:
+    if st['mmu'] != [0xFF, s1, 10, 11, 4, 5, 2 * top, 2 * top + 1]:
         bad.append(('MMU', st['mmu']))
     return bad
 

@@ -1,0 +1,477 @@
+# SD save
+
+Decision (2026-12-10): a build saves to the SD card by default, with no option to turn it on. The hard part is
+working out what in a program saves, and how. The module takes over whatever the scan proves it can handle;
+everything else is reported.
+
+```
+python -m nexclash.sdsave scan GAME.z80              what saves, loads or prints, and whether the module takes it over
+python -m nexclash.sdsave build GAME.z80 OUT.nex     plain conversion with SD save (48K or 128K)
+python -m nexclash.sdsave check                      the module test
+```
+
+## What it does now (stage 1: ROM tape)
+
+- **SAVE** through the ROM (SA-BYTES, entered at 0x04C2 or 0x04C6) adds the block to `<snapshot name>.TAP`
+  in the program's folder, in the normal tape-image layout, so any emulator can open the file.
+- **The name the player types** is kept as well. When a header block is saved (flag 0, 17 to 32 bytes, all ten
+  name bytes printable), the module also writes `<NAME>.TAP`, holding that header and the one data block after
+  it: one whole SAVE as its own tape file. A second save under the same name replaces the file.
+  - The name is made 8.3: the first 8 characters, upper case, with anything other than a letter or digit
+    becoming `_` (`my game!` becomes `MY_GAME_.TAP`).
+  - A blank name, or one that comes out as the program's own file name, makes no named file.
+  - The program's own file still holds every save, so a named file can be copied or deleted freely. Castle
+    Master (a 19-byte header of type 30) was checked on the model against a file saved on hardware.
+- **LOAD by name.** When BASIC's `LOAD "name"` (also `LOAD "name"CODE`, `VERIFY`, ...) looks for its header, the
+  module first reads `<NAME>.TAP` (the name made 8.3 as above), so a named file copied onto the card loads even
+  if the program's own file does not have it. It is the ROM's own search: the module sees the call come from
+  0x0771 (after `CALL LD-BYTES` at 0x076E) and reads the wanted name 17 bytes below IX.
+  - **Case is ignored (decided 2026-12-11).** When the header found has the wanted name in other upper / lower
+    case (`LOAD "letter"` finding a header saved as `LETTER`), the module writes the wanted name over the header's
+    name as it is loaded, so the ROM's own name test passes. Only letters fold; any other difference still fails.
+    It applies to the ROM's LOAD only (from 0x0771), and to headers from the program's own file as well as from
+    `<NAME>.TAP`; a program's own loader and VERIFY see the header as saved.
+    - Why: the Spectrum's tape and microdrive ROMs compare the 10 name bytes exactly, so `LOAD "GAME"` skips a
+      header saved as `game` on a real tape. The card's systems do not: NextZXOS and esxDOS (FAT) and +3DOS all
+      match file names whatever their case. A save on the card is a file, so it follows the card's rule.
+  - The data block after that header comes from the same file.
+  - When the named file is missing, or its header is not the one wanted (another type, say), the search goes on
+    in the program's file from its newest block, as before.
+  - The program's own name, and a program's own loader (any other caller), read the program's file only.
+- **LOAD "" picks the file on one line.** When the ROM's LOAD asks for any name (a name byte of 0xFF, as `LOAD ""`
+  or a program's "press ENTER for the first file") and the folder holds other `.TAP` files, screen line 23 shows
+  ` LOAD SDTEST.TAP     ↑7 v6 ENTER` in the ROM's characters, bright white on blue. No list is drawn.
+  - The first file shown is the program's own; the others follow in the folder's order (8.3 names, no folders,
+    up to 37). 7, Q or cursor up and 6, A or cursor down step through them, round from the ends.
+  - ENTER loads the one shown, as `LOAD "NAME"` would (its header, then its data, then the program's file if it
+    has no header that fits). SPACE loads from the program's file.
+  - Keys are read from port 0xFE once a frame (NextReg 0x1F, raster line 192); a key down when the line appears
+    (the ENTER that started the load) counts only once let go. The line goes back as it was, and the module waits
+    until every key is let go, so SPACE is not read as BREAK by SA/LD-RET and ENTER does not reach the program.
+  - No other `.TAP` file in the folder: no line, as before.
+  - Directory calls: F_OPENDIR (0xA3) on "." with B = 0, F_READDIR (0xA4) into BOUNCE, F_CLOSE, as NXC's
+    firmware reads folders. CSpect lists the folder (the line works there) but refuses F_CLOSE on the folder's
+    handle and then every F_OPEN, so the load itself is checked on hardware.
+- **LOAD** through the ROM (LD-BYTES, entered at 0x0556 or 0x0562) reads blocks from that file, newest first:
+  - A header search gets the newest header of the length asked for. Each repeated search gets the next older one,
+    and the program's own name test decides, as with a real tape.
+  - A data load after a header gets the block that follows that header.
+  - A headerless load gets the newest block with that flag and length.
+  - VERIFY compares the block instead of loading it.
+- A load the file cannot answer carries on with the real tape routine (the Next's EAR input), as if the card
+  were not there.
+
+### The program's own copies of the tape routines
+
+Many programs carry their own copy of SA-BYTES and LD-BYTES, moved elsewhere in RAM and often retimed. Level 9
+and Mosaic adventures, Rainbird, Mandarin and many others save positions this way. The user agreed (2026-12-11)
+that the build may write a jump into the program's code for these. The jump goes in the `.nex`; the `.z80` is
+never changed.
+
+- **A SA-BYTES copy** is found by the ROM's own opening (`LD HL,1F80 / BIT 7,A / JR Z,+3 / LD HL,0C98 /
+  EX AF,AF' / INC DE / DEC IX`, with or without the DI after it). Its `LD HL,1F80` becomes `JP 04C6`, the hooked
+  ROM entry, so the save goes to the card as any ROM save does. A copy that pushes its own SA/LD-RET first keeps
+  that push, so its own ending still runs.
+- **A LD-BYTES copy** is found by the ROM's first edge test (`IN A,(FE) / RRA / AND 20 / OR n / LD C,A / CP A /
+  RET NZ / CALL`) with `INC D / EX AF,AF' / DEC D` within 48 bytes before it. The `IN` becomes `JP 0562`. A load
+  the card cannot answer goes on to the ROM's tape loader at the ROM's speed, not the copy's, so a retimed copy
+  cannot read its own tapes after that.
+- **Only programs that save** have their copies taken over (a SA-BYTES copy, or a call to the ROM's SA-BYTES). A
+  program that only loads with its own copy is left as it is.
+- **128K:** only when the snapshot has ROM 1 paged. A jump to 04C6 with ROM 0 paged would land in the 128K editor
+  ROM.
+- **The 2026-12-11 survey** of 13,521 snapshots found copies taken over in 534 snapshots (270 titles).
+- **Proof:**
+  - `copies_check` in the model test covers a copy with its own return, one without, and a loader in Level 9's
+    form. A build without the jumps must fail it.
+  - Under real NextZXOS in OverSpec (`C:\1NEXT\ovs_next\copies1.py`), five programs were each stopped mid-game,
+    saved 256 bytes through their own SA copy and loaded them back through their own LD copy. All five returned
+    with carry and gave the bytes back, and each card file was the block saved. The five were Monty on the Run
+    (48K) and Tetris, Gnome Ranger, Knight Orc and Light Corridor (128K).
+  - Gnome Ranger's own SAVE, typed in the game (`gnome1.py`), wrote `GNOME.TAP` with Level 9's 3-byte header and
+    the 2,048-byte position. Its RESTORE first asks for a word from the printed manual, so the in-game load was
+    not run.
+  - On hardware (the owner's N-Go, 2026-12-12), the same `GNOME.nex` saved from the game and `GNOME.TAP` appeared
+    on the card.
+
+Parts:
+- `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
+  `python tools/asm2profile.py sdsave`.
+- `nexclash/sdsave.py`: the build patch (SdPatch), the scan and the test.
+
+How it is placed:
+- **Alt ROM image 1** is the build's copy of Sinclair's 48K ROM. In it, 0x04C6 and 0x0562 become `JP`s to small
+  stubs written into SA-BYTES's own body, which is no longer used. A program that calls into the middle of either
+  routine does not reach the stubs; the scan reports it as `rom tape inside`.
+- **The module** sits in bank 45. The stubs map its first page (90) at slot 7 while it runs. It never uses the
+  program's stack.
+  - Its second page (91) holds the routines that need room, at present the network printer (text and COPY) and the
+    colour BMP. It
+    is reached through `far`, which maps page 91 at slot 6 (0xC000) for the call and puts the program's page back.
+    The game's slot-6 page is already kept in the module while it runs.
+  - Each card call puts slot 6 back as it was before the call (`c_call`), because the cell's 7FFD write pages a
+    bank there. A negative control drops that and must fail.
+  - Room left in 2026-12: about 1.3K in page 90 below its variables, and about 4.9K in page 91 below the 1K buffer
+    at 0xDC00 that COPY's picture goes through on its way to the network printer.
+- **The call cell.** For each disk call the module:
+  1. keeps the program's 0x5B00-0x5FFF in its own page;
+  2. puts back the system's 0x5B00-0x5CFF (copied at boot, after NEXLOAD and before the game);
+  3. makes the call from a cell at 0x5D00 in the layout NextZXOS needs.
+- **That layout** is the one R-Type's loader proved on hardware (`games/r_type.md`):
+  - 48K BASIC ROM: 1FFD = 04 and 7FFD = 10, with BANK678 and BANKM set to match;
+  - MMU 2-7 = 10, 11, 4, 5, 0, 1; ROM in slots 0 and 1; alt ROM off;
+  - stack and buffers below 0xBFE0; IY = 0x5C3A;
+  - DivMMC automap on only for the call.
+- **Interrupts.** The program's interrupt mode is never changed. IM 2 reaches an `EI / RETI` through the cell's
+  own table.
+- **The start-up tail in the alt ROM (2026-12-12).** z80tonex normally copies its start-up tail (about 50 bytes
+  that set the paging and the registers, then jump to the game) into the game's RAM: the printer buffer, or just
+  below SP. An SD build keeps the printer buffer for NextZXOS. So a snapshot with SP in the top 16K (Mosaic's
+  Adrian Mole and Erik the Viking, Virgin's Growing Pains, Level 9's Price of Magik, Rainbird's Silicon Dreams)
+  had no place for it.
+  - Such a build now puts the tail at 0x3C80 in alt ROM image 1, just below the register block. Those bytes are
+    0xFF in the 48K ROM, and nothing is written to the game's memory.
+  - The stub ends `LD E,A / NEXTREG $8C,$80 / JP 3C80`. The tail's paging writes select ROM3 again, so image 1
+    stays under the PC. The tail takes the $08 value from E, in the same order as before.
+  - For 128K builds, image 0 is filled first, so ROM3 is the one selected when the stub jumps.
+  - **Only when RAM has no place, and only when the tail ends with ROM3 paged** (`z80tonex.rom3_at_start`: every
+    48K snapshot, and 128K ones with 7FFD bit 4). The 128K editor ROM has no run of free bytes, so a 128K snapshot
+    with ROM 0 paged still needs `--tail`. Builds that already had a place in RAM are unchanged, byte for byte.
+  - **Proof:**
+    - `tail_rom_check` in the model test: synthetic snapshots with SP at 0xFFF0 build with the tail at 0x3C80 and
+      boot exactly (48K, and 128K with ROM 1 and bank 1 at 0xC000); 128K with ROM 0 is still refused; a build
+      without the option must fail.
+    - Selftest `--affected` against the references: every rebuilt game build byte-identical (Target Renegade's
+      v12 engine puts in its own 7-argument altrom_fill, so the new argument is passed only when used).
+    - Model: 143 snapshots from the copies survey that could not be built before now build, and
+      `nextboot.check` passes on every one (registers, all of RAM, the ROM view, paging, MMU, $8C). The boot check
+      now also compares 0xC000 with the snapshot's own paged bank on 128K, not always bank 0.
+    - OverSpec, under real NextZXOS (`C:\1NEXT\ovs_next\copies1.py`): Secret Diary of Adrian Mole Part 1, Erik the
+      Viking and Growing Pains Part 1 each started, then saved and loaded 256 bytes through their own tape-routine
+      copies, and each card file was the block saved.
+    - On the N-Go (2026-12-12): Adrian Mole Part 1, Erik the Viking, Growing Pains Part 1 and Knight Orc (Part 2,
+      which asks for Part 1's position at its start, as on tape) all start and run.
+    - Open: The Light Corridor (128K, FR/en dump). Joystick 1 does nothing with KEMPSTON chosen; the same happens
+      in a plain conversion with no SD module (OverSpec: no read of port 0x1F or 0x37 in either). Parked
+      (2026-12-12), not an SD module fault.
+
+The test (`check`) builds a synthetic 48K snapshot (no game data) and runs the module on a Next model with a
+fake esxDOS. Every disk call is checked against that layout:
+- slots, alt ROM, automap, paging and its shadow variables, IY, stack, buffers, `HL = IX`;
+- whether the system's 0x5B00-0x5CFF is the system's;
+- whether an IM 2 interrupt would land safely.
+
+It covers:
+- the saves, compared byte for byte with a tape image built in Python;
+- the loads described above;
+- blocks crossing 0x5B00, 0x6000 and 0xE000 and running up to 0xFFFF;
+- a card that refuses writes (SAVE returns NC, as BREAK does on a tape);
+- state put back afterwards (slots, 7FFD lock, IY, I, the alternate registers);
+- the build booted to the game (nextboot.check with NEXLOAD's printer buffer, automap_check);
+- three broken builds, which must fail: 7FFD not relocked, alt ROM left on during the call, the system's area not
+  kept.
+
+**Hardware: passed.** The hardware test below passed all 9 steps on the owner's N-Go on 2026-12-10, so the call
+layout works on a real Next and not only in the model. (CSpect accepts calls that hardware rejects: R-Type's
+loader crashed on hardware three times while working in CSpect.) No real game has been run with it on hardware
+yet.
+
+## Printing (stage 2)
+
+- **Text.** Anything printed to the printer channel (LPRINT, LLIST, `PRINT #3`, a program's RST 16 after opening
+  stream 3, as Tasword does) is caught at PRINT-OUT (0x09F4) when FLAGS bit 1 says the printer is in use. It goes to
+  `<program>.TXT` as UTF-8 text:
+  - keywords spelt out with the ROM's own spaces (checked on the model against PO-TOKENS for all 91);
+  - 0x60 as `£`, 0x7F as `©`, the block graphics 0x80-0x8F as the Unicode quadrants, UDGs as `?`;
+  - ENTER as CR LF; comma, AT and TAB as spaces (a column to the left starts a new line); colour codes dropped.
+  Characters wait in the module page and go to the card at each ENTER (or every 255 bytes), so a printout costs
+  one file write per line, not per character.
+- **A program's own printer driver.** Many programs point channel P at their own driver for a Centronics or RS232
+  interface (Tasword Two installs one at 0xFD87 when printing starts; it waits on port 0xBF, which on the Next
+  would be for ever). PRINT-A-2 (0x15F2, the ROM's RST 16) is patched: when the current channel is P and its output
+  is not 0x09F4, the character goes to the card as above and the driver is never run. The text is what the program
+  meant to print, before the driver turns it into printer codes; line feeds (10) are dropped, as CR already ends the
+  line. A driver called directly, not through RST 16, is not caught.
+- **COPY** (0x0EAC) adds the top 176 screen lines to `<program>.PBM`, a black-and-white "P4" image 256 wide
+  that grows like the printer's paper: each COPY adds its lines and the height in the header is rewritten.
+- **COPY in colour (a screen dump).** Each COPY also writes the whole screen to a new BMP file. The name is the
+  program's name cut to 5 letters plus a number from 001 (`SDTEST` gives `SDTES001.BMP`, `SDTES002.BMP`, ...).
+  - The file is opened "new file only", so a BMP already on the card is never overwritten; its number is skipped.
+    After 999, no more are written in that run.
+  - The image is 256 x 192 at 4 bits a pixel, 24,694 bytes, lossless, and opens in any viewer; convert it to PNG
+    on the PC if you want.
+  - Ink, paper and BRIGHT come from the attributes. FLASH is shown not swapped.
+  - The palette is the Spectrum's 16 colours: 0xD7 for normal, 0xFF for BRIGHT, and black for both blacks.
+  - Like the PBM, it reads the screen at 0x4000: a 128K program showing its shadow screen (bank 7) is not dumped
+    from there yet.
+  - Checked on the model (`bmp_check`): the files are compared with `screen_bmp`, which builds the image
+    independently in Python, and a number already on the card is skipped. A negative control drops BRIGHT.
+  - `hwtest` writes `SDTEST_expected.bmp`; the first run on hardware should leave `SDTES001.BMP` equal to it.
+  - On hardware (2026-12-12): the N-Go wrote the BMP and it showed the test screen.
+- A card that refuses the write drops the text or picture; the program carries on.
+- **A network printer (Wi-Fi).** If the card has a `PRINTER.CFG` (in the program's folder first, then at the card's
+  root), each text line that goes to `<program>.TXT` also goes to that printer as raw TCP. The usual printer port is
+  9100, the JetDirect/AppSocket kind. Each COPY goes there too, as a picture (below). The setting is the file's
+  first line that is not blank or a comment (`#`, `;` or `/` first), and it must start within the file's first 127
+  bytes: `ADDRESS [PORT] [CHARACTERS] [COPY=TYPE]`. ADDRESS is a name or an address, PORT is 9100 if none is given
+  (`ADDRESS:PORT` works too), and CHARACTERS and `COPY=` are described below. For example: `192.168.1.40`.
+  - **The template.** `sdsave build` leaves a `PRINTER.CFG` beside the `.nex`, unless one is there already (it is
+    never overwritten). Its first line is `192.168.1.xxx 9100 PC8 COPY=PCL`, then comment lines saying what each
+    part means, the character choices and the COPY choices. An address with `xxx` in it means no printer, so the template as written sends
+    nothing; the user replaces `xxx` and copies the file to the card with the `.nex`.
+  - It goes through the Next's Wi-Fi chip (the ESP, AT firmware), which NextZXOS must already have joined to the
+    network. The UART is set to 115200 for the video timing in use, as jattree/nxc's NET part does it. The commands
+    are AT, ATE0, AT+CIPCLOSE, AT+CIPMUX=0, then AT+CIPSTART="TCP","HOST",PORT and AT+CIPSEND for each line.
+  - The connection stays open from line to line, so a printout is one job; the printer ends the job when it has
+    been idle. If the printer has closed it, the line is sent once more on a new connection.
+  - No `PRINTER.CFG`: the chip is never touched. No chip, or no connection: nothing more is tried until the program
+    is started again (a wait of up to 2 s for the chip, 6 s for a connection), and `<program>.TXT` is still
+    written.
+  - Waits are timed by the raster (NextReg 0x1F), as interrupts are off while printing.
+  - **Characters.** `NAME.TXT` is UTF-8. What the printer gets is chosen by an optional word after the address and
+    port in `PRINTER.CFG` (`192.168.1.40 PC8`, `192.168.1.40 9100 UTF8`, `printer.lan:9101 ascii`):
+    - `PC8`, the default: code page 437, which most printers read raw text as (HP's PCL default). `£` is 0x9C, `©`
+      (not in PC-8) is `c`, and the block graphics are PC-8's halves, full block and shades.
+    - `UTF8`: the file's bytes as they are, for a printer that takes UTF-8.
+    - `ASCII`: as PC-8, then any byte above 0x7F is `#`, for a printer with any other character set.
+    - Only the first letter counts, in either case. A printer that only takes PostScript prints none of these.
+    - The characters are the first word after the port that is not a `COPY=` word, so a line written before COPY
+      was sent reads as it did.
+  - On hardware (2026-12-12), before the PC-8 change: an HP Color LaserJet MFP M278-M281 printed SDTEST's lines,
+    with `£`, `©` and the block graphics as PC-8 read UTF-8 (`┬ú`, `Γû…`). That printout is why PC-8 is the default.
+    With PC-8 (6abeaca7) the same printer printed the line as expected: `£`, `c` for `©`, and `▀█▌▐` as PC-8's
+    half and full blocks.
+  - **COPY on the network printer (2026-12-12).** Each COPY also goes to the printer, after the `.PBM` and the BMP
+    are written. The owner's rule is that a printer feature must work on every printer or have a switch, so the
+    picture's language and colour are chosen by a `COPY=` word on the setting line, in either case and anywhere
+    after the port:
+    - `COPY=PCL`, the default (no `COPY=` word): PCL 5c raster in colour. HP's colour printers and most other colour
+      lasers take it.
+    - `COPY=PCLMONO`: PCL 5 raster in black and white, for a printer without colour. HP's printers and most other
+      laser printers (Brother, Kyocera, Lexmark, Ricoh, Xerox, ...) take it. A mono printer given `COPY=PCL` may
+      print greys or nothing, which is why this stays.
+    - `COPY=PS`: PostScript in colour, for a printer that takes PostScript but not PCL (PostScript level 1 is
+      enough).
+    - `COPY=PSMONO`: PostScript in black and white.
+    - `COPY=OFF`: COPY is not sent. Any other word after `COPY=` is taken as off, so a mistyped type never prints
+      pages of odd characters. The word must be one of the five whole (`COPY=PCLX` is off). Printers that take
+      neither PCL nor PostScript (many inkjets, host-based lasers) need `COPY=OFF`; their text still prints.
+    - A `PRINTER.CFG` written before colour (`COPY=PCL`, `COPY=PS` or none) now gets colour; for a mono printer
+      change the word to `COPY=PCLMONO` or `COPY=PSMONO`.
+    - **The size.** One printer dot a pixel at 75 dpi: 256 x 192 dots, 3.4 x 2.6 inches (8.7 x 6.5 cm), half an inch
+      in from the top left corner of the printable area. PostScript prints the same size (0.96 point a pixel), its
+      top left corner 40 points in and 48 below the top of a Letter page (A4: 98 below). Until 2026-12-12 the
+      picture was twice this size and in black and white only.
+    - **The colours.** As the BMP on the card: ink, paper and BRIGHT from the attributes, FLASH not swapped, the
+      Spectrum's 16 colours at 0xD7 a primary and 0xFF for BRIGHT, black for both blacks. So paper that is plain
+      white (not BRIGHT) prints as a light grey (215 of 255), as it looks on a Spectrum; BRIGHT white is the page's
+      own white.
+    - **PCL.** Both kinds start with PJL's universal exit and `ESC E` and end with `ESC E` (the page comes out) and
+      the universal exit again; 75 dpi, 256 dots a row, the raster at the cursor, each row packed (TIFF PackBits,
+      compression mode 2: a run of 3 or more equal bytes as two bytes, anything else as it is). Colour: Configure
+      Image Data (`ESC*v6W`: RGB, indexed by pixel, 4 bits a pixel), the 16 colours as palette entries
+      (`ESC*v<r>a<g>b<b>c<n>I`), then the same 128 bytes a line as the BMP's (two pixels to a byte, the colour's
+      number: BRIGHT 8, green 4, red 2, blue 1). Black and white: 32 bytes a line, a 1 for ink (black).
+    - **PostScript.** Colour: the 192 pixel lines in hex, then the 768 attributes in hex, then a short program that
+      paints each 8 x 8 cell's paper and then its pixels in its ink (`imagemask`). Black and white: one `imagemask`
+      of the pixels in black.
+    - **The bytes sent.** They go through the ESP's AT+CIPSEND, so they are kept down. Packed PCL depends on the
+      screen: the hardware test's screen is 10,812 bytes in colour and 4,182 in black and white (the old picture
+      was 26,928); a screen of busy detail in every cell, as `copy_net_check`'s top third, comes to about 21K in
+      colour (at most 26,410: 192 rows of 129 bytes, the palette and the commands). PostScript is not packed:
+      14,714 bytes in colour and 12,696 in black and white for any screen.
+    - **Its own job.** A text job still open is ended first (AT+CIPCLOSE), the picture goes on a new connection,
+      and the connection is closed after it, which ends the job. So text before and after prints on pages of its
+      own, and a PostScript picture is never read as part of a text job.
+    - It goes in chunks of up to 1,024 bytes (one AT+CIPSEND each), a few seconds at 115200 baud, with the program
+      held meanwhile. A chunk that is not sent (the printer hung up) drops the rest of the picture; the next text
+      line makes a new connection as usual.
+    - No `PRINTER.CFG`, the template's `xxx`, or `COPY=OFF`: the chip is not touched by COPY.
+    - Checked in OverSpec under real NextZXOS (2026-12-12, black and white at twice the size, before colour), with
+      `--esp-wifi-local` and a listener on this computer: `SDTEST.nex` sent its text as one job (68 bytes in PC-8),
+      then step 11's COPY as a second job, byte-identical to the expected PCL (26,928 bytes). With `COPY=PS` the
+      second job was the expected PostScript (12,687 bytes); with `COPY=OFF` there was no second job.
+    - Colour and the half size checked in OverSpec under real NextZXOS (2026-12-12), the same way: `SDTEST.nex`
+      with no `COPY=` word and with `COPY=PCL` sent the text (68 bytes), then a second job byte-identical to
+      `SDTEST_expected_copy.pcl` (10,812 bytes); `COPY=PS` gave `SDTEST_expected_copy.ps` (14,714), `COPY=PCLMONO`
+      `SDTEST_expected_copy_mono.pcl` (4,182), `COPY=PSMONO` `SDTEST_expected_copy_mono.ps` (12,696), `COPY=OFF` no
+      second job; `SDTEST128.nex` with `COPY=PCL` the same as `SDTEST.nex`. The card's PBM and BMP equal the
+      expected ones in every run.
+    - No PCL or PostScript interpreter is installed here, so the pages have not been rendered by one; the PCL is
+      read back by `pcl_decode`, and the PostScript was run through a small interpreter written for the check,
+      which drew the same picture.
+    - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest2` holds the hardware test built with it, the
+      expected bytes for each word, pictures of the expected pages and a README of what the HP should print.
+  - Checked on the model with a fake ESP and printer (`net_check`):
+    - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
+    - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
+    - comment and blank lines before the setting, the template (`xxx`: no printer), a file of comments only, and a
+      name with an `x` in it (still a printer);
+    - negative controls: lengths sent with a leading 0 (the chip refuses them), the pound as UTF-8, `xxx` taken as
+      an address, `#` lines read as the setting.
+  - COPY checked on the model (`copy_net_check`): for a known screen in all colours (mixed bytes, runs of every
+    length, runs of two), the bytes the printer gets equal `copy_print`, a Python encoder written apart from the
+    module, for `COPY=PCL`, the default, `COPY=PS`, `COPY=PCLMONO` and `COPY=PSMONO` (with the words in either
+    order and case, and a tab, and the characters word still read). Each PCL picture is also read back by
+    `pcl_decode`, a small PCL reader of its own: the colour one must give the 16 colours and every pixel's colour
+    from the screen and its attributes, the black and white one the pixels. Also: the chunks; the job closed after;
+    text, picture, text as three jobs; `COPY=OFF` and other words (`XYZ`, `PCLX`, `PC`, `MONO`, none) send nothing
+    (the text still prints); no `PRINTER.CFG`, the template and no chip leave the chip alone; a printer that hangs
+    up mid-picture. The BMP and PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent
+    in the open text job, chunk lengths with a leading 0, colour PCL without the attributes (all ink black on white
+    paper), colour PostScript without the attributes, `COPY=PCLMONO` sent in colour, rows not packed, row lengths
+    with a leading 0.
+
+  - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
+    `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
+    one connection, byte-identical to its `SDTEST.TXT`.
+- **Which machine.** Printing differs on each Spectrum, and each needs its own catch:
+  - 48K (built here): channel P is the 48K ROM's PRINT-OUT and the ZX Printer; this build runs 48K programs on
+    the build's copy of that ROM, so the catch above covers them.
+  - 128K / +2: channel P points at 0x5B34, a stub that pages in ROM 0, whose LPRINT goes out of the RS232 port
+    (AY register 14), not to the ZX Printer.
+  - +2A / +3: ROM 0's channel P goes to the Centronics port (0x0FFD with the strobe on 0x1FFD) by default.
+  - Next (NextZXOS): its own printing, not looked at yet.
+  A 128K program's LPRINT through channel P is caught (see 128K programs below); ROM 0's own printing is not.
+- Not caught yet: programs that drive a printer port themselves without channel P (the ZX Printer's 0xFB,
+  Centronics or RS232 interfaces), and the ZX Printer buffer copied by COPY-BUFF from a program's own code.
+
+## 128K programs
+
+A 128K snapshot gets the same saving, loading and printing, with these differences:
+- **Where the hooks are.** The alt ROM stays on. Image 1 (seen while ROM 1, the 48K BASIC ROM, is paged) is the
+  hooked 48K ROM, as in a 48K build. Image 0 (seen while ROM 0 is paged) is Sinclair's 128K editor ROM, unchanged,
+  the same way z80tonex fills it for other 128K builds. So the module is only ever entered with ROM 1 paged, which
+  is how 128K programs call the tape routines: 157 of the 159 128K snapshots on D: that call SAVE have ROM 1 paged.
+- **The program's 7FFD.** On entry the module works out the program's paging from the Next itself: the bank from
+  the page in slot 7 (the stubs pass it), the shadow screen from NextReg 0x69 bit 6, ROM 1 because it was entered
+  from image 1. The paging lock comes from the snapshot, written into the module page by the build (`cfg_7f`).
+  During the disk call 7FFD is 0x10 with the program's screen bit, so the picture stays put; afterwards the
+  program's whole 7FFD value goes back.
+- **Printing.** A 128K program's channel P points at 0x5B34, ROM 0's RS232 LPRINT. RST 16 lands in image 1's
+  PRINT-A-2, where any channel P output other than 0x09F4 goes to the card, so 128K LPRINT and LLIST reach
+  `<program>.TXT` without ever reaching the RS232 code. LPRINT typed in the 128K editor, which prints from ROM 0
+  directly, is not caught.
+
+The test (`check`) runs a synthetic 128K snapshot three times, with 7FFD 0x18 (bank 0, screen 7), 0x13 (bank 3)
+and 0x36 (bank 6, locked). Each run saves a block placed in the paged bank, loads it back into a cleared copy,
+prints through channel P 0x5B34, and checks the paging, NextReg 0x69 and the lock after each call. Three broken
+modules must fail: the bank lost, the screen bit lost, the lock taken from a 48K build.
+
+Limits:
+- A program that locks the paging only after the snapshot was taken is left unlocked after a call.
+- A program that calls the tape routines with ROM 0 paged (Mithos is the one found) is not caught.
+- The +2A/+3 all-RAM mode cannot be built.
+- Some 128K snapshots cannot be built at all, with or without SD saving: their stack is in the paged top 16K, or
+  there is no room for the start-up code. Of the 245 128K snapshots on D: that save or load through the ROM, 206
+  build and 39 fail this way. (Counted before the start-up tail could go in the alt ROM, above. SD builds with
+  ROM 1 paged no longer fail this way; those with ROM 0 paged still do.)
+- CSpect: Buggy Boy called SAVE by hand with 7FFD 0x1B returned with bank 3 and the shadow screen as they were.
+  CSpect writes no file.
+
+**Checked under real NextZXOS and on hardware.**
+- The owner's N-Go ran `SDTEST128.nex` and `SDTEST.nex` on 2026-12-11: all steps passed for both.
+- OverSpec, booting NextZXOS from a card image (so NextZXOS's own code writes the files), 2026-12-11:
+  - `SDTEST.nex` and `SDTEST128.nex`: 11 of 11, and `SDTEST.TAP`, `.TXT` and `.PBM` equal the expected files.
+  - Buggy Boy, Treasure Island Dizzy, Kenny Dalglish Soccer Manager, Advanced Pinball Simulator and A View to a
+    Chip, each stopped while running: SA-BYTES saved 256 bytes from 0xC000 and LD-BYTES loaded them back into the
+    cleared range. The file held the same bytes, the paging (MMU 6/7, NextReg 0x69) was the same after each call,
+    and the game ran on. Buggy Boy and Kenny Dalglish were run again with bank 3 and screen 7 paged (7FFD 0x1B).
+  - Tasword Two (48K): `LOAD "LETTER"` read `LETTER.TAP`; LOAD "" showed the one-line picker, stepped both ways
+    and loaded the file picked; printing wrote `TASWORD2.TXT`; a save named NOTE wrote `TASWORD2.TAP` and
+    `NOTE.TAP`. `LOAD "letter"` loads the header saved as `LETTER` (case is ignored, above); before that change
+    the ROM's own name test refused it, as a tape would.
+    On the N-Go (2026-12-12) it typed normally: the sluggish keys reported on 2026-12-10 did not come back.
+
+## Hardware test
+
+```
+python -m nexclash.sdsave hwtest DIR
+```
+
+This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
+`SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm`, `SDTEST_expected.bmp`,
+`SDTEST_expected_copy.pcl` / `.ps` (colour), `SDTEST_expected_copy_mono.pcl` / `.ps`, a picture of each PCL page
+(`SDTEST_expected_copy.png`, `SDTEST_expected_copy_mono.png`, read back from the PCL by `pcl_decode`) and the
+`PRINTER.CFG` template into DIR. With an address in `PRINTER.CFG`, a run prints the text lines of step 10 as one job
+and step 11's COPY as a picture of the test screen (as its `COPY=` word says); the model run with a fake printer must
+send exactly the text and the `SDTEST_expected_copy` bytes for each of the four kinds.
+Since 2026-12-12 step 11 first draws three rows of colour (row 18 a title; row 19 the eight papers, normal then
+BRIGHT; row 20 the eight inks on white paper, then on black, BRIGHT in every other group of eight) so that COPY
+shows colours and BRIGHT. That changes the screen COPY sees, so `SDTEST_expected.pbm` and `SDTEST_expected.bmp`
+changed with it; the steps and `SDTEST.TAP` / `SDTEST.TXT` did not. The earlier hardware passes (2026-12-10 the
+steps, 2026-12-12 the BMP and the printed text) stay valid for those steps; only the new PBM, BMP and picture are
+still to be seen on hardware.
+`SDTEST128.nex` is the same test as a 128K program with bank 3 paged at 0xC000; it must give the same files, so
+delete `SDTEST.TAP`, `SDTEST.TXT`, `SDTEST.PBM` and `SDTES001.BMP` between the two runs (a second run writes
+`SDTES002.BMP`, equal to the first). Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
+compared with the expected ones on the PC. The program is made up in
+`asm/sdsave_hwtest.asm`, so it holds no game data. Before writing the files, the command runs the whole test on
+the Next model:
+- an empty folder, then a second run that adds to the file;
+- a run with a fake network printer, once with PCL and once with PostScript;
+- a control with a card that refuses writes, which must show step 1 FAIL.
+
+To run it on the Next:
+1. Copy `SDTEST.nex` to a folder on the card and start it from the browser.
+2. Don't press any keys while it runs: the ROM checks BREAK (SPACE) after each tape call.
+
+It runs nine steps and shows one row for each:
+
+| step | what it does |
+| --- | --- |
+| 1 | SAVE header 1 |
+| 2 | SAVE data 1: 0xD000-0xEFFF, 8K, crossing into slot 7 |
+| 3 | SAVE header 2 and data 2: 0x5B00, 256 bytes, the area the module swaps |
+| 4 | LOAD header search: gets header 2, the newest |
+| 5 | LOAD header search again: gets header 1, the older one |
+| 6 | LOAD data 1 back into cleared memory |
+| 7 | VERIFY data 2, which matches |
+| 8 | VERIFY data 2 with one byte changed, which must fail |
+| 9 | IM 2 on: SAVE, clear, LOAD back |
+
+How to read the screen:
+- A row shows RUN while its step runs, then PASS or FAIL.
+- A row left on RUN is where the program stopped. If that row is a load, the load has fallen through to the real
+  tape and is waiting for it.
+- At the end the border is green if every step passed, red if any failed.
+- `SDTEST.TAP` is left in the folder. On a first run it should equal `SDTEST_expected.tap` byte for byte. A
+  second run adds five more blocks and still passes.
+
+The command also checks two things about saving:
+- A save the card refuses returns NC to the program, the same result as BREAK on a tape save, so the program
+  never reports a lost save as saved.
+- A load that finds nothing goes on to the real tape.
+
+## The scan
+
+`scan` lists every way the snapshot reaches tape, microdrive, disk or printer:
+- calls to the ROM tape routines (taken over);
+- calls into the middle of them;
+- copies of the ROM tape code in RAM, and the program's own moved copies of SA-BYTES / LD-BYTES (taken over,
+  above);
+- the program's own tape saver (an OUT (FE) next to a MIC flip, a bit shift and a `DJNZ $` timing loop, the shape
+  of SA-BYTES) or loader (EAR reads). The older saver rule ("a MIC bit change, then OUT (FE)") matched 1,357
+  snapshots in the 2026-12-11 survey. 1,299 of those were loaders' border writes and 26 were beeper sounds; none
+  of the matches checked was a saver;
+- Interface 1 hook codes (RST 8 + code), its variables and channels;
+- the ports of Interface 1, +D / DISCiPLE, Beta and the +3 disk and printer;
+- a changed channel P.
+
+A find is **sure** when the code around it looks like a real call: the registers are set just before it, or
+Interface 1 is present. The other finds are listed as leads, because code bytes can also be data. Neither kind is
+proven until a recording or a scripted run reaches it.
+
+## Stages still to come
+
+Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
+later stages are planned in this order:
+1. A real application on hardware for printing: Tasword (48K) runs on the N-Go; Wi-Fi printing reached an HP
+   network printer and printed the PC-8 characters correctly (2026-12-12). COPY to that printer (PCL) is built and
+   waits for its hardware run.
+3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
+4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
+   Next's automap.
+
+Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
+verified again.
