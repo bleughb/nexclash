@@ -147,6 +147,11 @@ How it is placed:
     - OverSpec, under real NextZXOS (`C:\1NEXT\ovs_next\copies1.py`): Secret Diary of Adrian Mole Part 1, Erik the
       Viking and Growing Pains Part 1 each started, then saved and loaded 256 bytes through their own tape-routine
       copies, and each card file was the block saved.
+    - On the N-Go (2026-12-12): Adrian Mole Part 1, Erik the Viking, Growing Pains Part 1 and Knight Orc (Part 2,
+      which asks for Part 1's position at its start, as on tape) all start and run.
+    - Open: The Light Corridor (128K, FR/en dump). Joystick 1 does nothing with KEMPSTON chosen; the same happens
+      in a plain conversion with no SD module (OverSpec: no read of port 0x1F or 0x37 in either). Parked
+      (2026-12-12), not an SD module fault.
 
 The test (`check`) builds a synthetic 48K snapshot (no game data) and runs the module on a Next model with a
 fake esxDOS. Every disk call is checked against that layout:
@@ -200,11 +205,17 @@ yet.
   - Checked on the model (`bmp_check`): the files are compared with `screen_bmp`, which builds the image
     independently in Python, and a number already on the card is skipped. A negative control drops BRIGHT.
   - `hwtest` writes `SDTEST_expected.bmp`; the first run on hardware should leave `SDTES001.BMP` equal to it.
+  - On hardware (2026-12-12): the N-Go wrote the BMP and it showed the test screen.
 - A card that refuses the write drops the text or picture; the program carries on.
 - **A network printer (Wi-Fi).** If the card has a `PRINTER.CFG` (in the program's folder first, then at the card's
   root), each text line that goes to `<program>.TXT` also goes to that printer as raw TCP. The usual printer port is
-  9100, the JetDirect/AppSocket kind. The file's first line is `HOST` or `HOST PORT` (or `HOST:PORT`): a name or an
-  address, and the port, which is 9100 if none is given. For example: `192.168.1.40`.
+  9100, the JetDirect/AppSocket kind. The setting is the file's first line that is not blank or a comment (`#`, `;`
+  or `/` first), within its first 127 bytes: `HOST` or `HOST PORT` (or `HOST:PORT`), a name or an address, and the
+  port, which is 9100 if none is given. For example: `192.168.1.40`.
+  - **The template.** `sdsave build` leaves a `PRINTER.CFG` beside the `.nex`, unless one is there already (it is
+    never overwritten). Its first line is `192.168.1.xxx 9100 PC8`, then comment lines saying what each part means
+    and the character choices. An address with `xxx` in it means no printer, so the template as written sends
+    nothing; the user replaces `xxx` and copies the file to the card with the `.nex`.
   - It goes through the Next's Wi-Fi chip (the ESP, AT firmware), which NextZXOS must already have joined to the
     network. The UART is set to 115200 for the video timing in use, as jattree/nxc's NET part does it. The commands
     are AT, ATE0, AT+CIPCLOSE, AT+CIPMUX=0, then AT+CIPSTART="TCP","HOST",PORT and AT+CIPSEND for each line.
@@ -214,13 +225,25 @@ yet.
     is started again (a wait of up to 2 s for the chip, 6 s for a connection), and `<program>.TXT` is still
     written.
   - Waits are timed by the raster (NextReg 0x1F), as interrupts are off while printing.
-  - The text sent is the same UTF-8 as the file. A printer that takes plain text prints it. One that only takes
-    PostScript or PCL does not.
+  - **Characters.** `NAME.TXT` is UTF-8. What the printer gets is chosen by an optional word after the address and
+    port in `PRINTER.CFG` (`192.168.1.40 PC8`, `192.168.1.40 9100 UTF8`, `printer.lan:9101 ascii`):
+    - `PC8`, the default: code page 437, which most printers read raw text as (HP's PCL default). `£` is 0x9C, `©`
+      (not in PC-8) is `c`, and the block graphics are PC-8's halves, full block and shades.
+    - `UTF8`: the file's bytes as they are, for a printer that takes UTF-8.
+    - `ASCII`: as PC-8, then any byte above 0x7F is `#`, for a printer with any other character set.
+    - Only the first letter counts, in either case. A printer that only takes PostScript prints none of these.
+  - On hardware (2026-12-12), before the PC-8 change: an HP Color LaserJet MFP M278-M281 printed SDTEST's lines,
+    with `£`, `©` and the block graphics as PC-8 read UTF-8 (`┬ú`, `Γû…`). That printout is why PC-8 is the default.
+    With PC-8 (6abeaca7) the same printer printed the line as expected: `£`, `c` for `©`, and `▀█▌▐` as PC-8's
+    half and full blocks.
   - COPY is not sent to the printer yet; it still goes to the `.PBM` file.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
     - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
-    - a negative control (lengths sent with a leading 0, which the chip refuses).
+    - comment and blank lines before the setting, the template (`xxx`: no printer), a file of comments only, and a
+      name with an `x` in it (still a printer);
+    - negative controls: lengths sent with a leading 0 (the chip refuses them), the pound as UTF-8, `xxx` taken as
+      an address, `#` lines read as the setting.
   - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
     `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
     one connection, byte-identical to its `SDTEST.TXT`.
@@ -280,6 +303,7 @@ Limits:
     and loaded the file picked; printing wrote `TASWORD2.TXT`; a save named NOTE wrote `TASWORD2.TAP` and
     `NOTE.TAP`. `LOAD "letter"` loads the header saved as `LETTER` (case is ignored, above); before that change
     the ROM's own name test refused it, as a tape would.
+    On the N-Go (2026-12-12) it typed normally: the sluggish keys reported on 2026-12-10 did not come back.
 
 ## Hardware test
 
@@ -367,7 +391,8 @@ Kinds known (2026-12-12):
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
 later stages are planned in this order:
-1. A real application on hardware for printing: Tasword (48K); Wi-Fi printing (built, above) on a real printer.
+1. A real application on hardware for printing: Tasword (48K) runs on the N-Go; Wi-Fi printing reached an HP
+   network printer and printed the PC-8 characters correctly (2026-12-12).
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
    Next's automap.
