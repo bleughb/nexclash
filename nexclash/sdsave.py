@@ -146,10 +146,13 @@ PRINTER_TEMPLATE = b'\r\n'.join([
     b'#   CHARACTERS  PC8    pound sign and block graphics in the PC-8 set (HP and most laser printers); the default',
     b'#               UTF8   UTF-8 as it is, for printers that take UTF-8',
     b'#               ASCII  plain ASCII only; anything else prints as #',
-    b'#   COPY=TYPE   how COPY (a picture of the screen, black and white) is sent; COPY=PCL if left out',
-    b'#               COPY=PCL  PCL raster (HP and most laser printers); the default',
-    b'#               COPY=PS   PostScript, for a printer that takes PostScript but not PCL',
-    b'#               COPY=OFF  not sent to the printer (it still goes to the card as a .BMP)',
+    b'#   COPY=TYPE   how COPY (a picture of the screen, 8.7 x 6.5 cm) is sent; COPY=PCL if left out',
+    b'#               COPY=PCL      PCL in colour (HP colour printers and most other colour lasers); the default',
+    b'#               COPY=PCLMONO  PCL in black and white, for a printer without colour (most mono lasers)',
+    b'#               COPY=PS       PostScript in colour, for a printer that takes PostScript but not PCL',
+    b'#               COPY=PSMONO   PostScript in black and white',
+    b'#               COPY=OFF      not sent to the printer (it still goes to the card as a .BMP)',
+    b'#   A mono printer may print COPY=PCL as greys or not at all: use COPY=PCLMONO.',
     b'#   If a COPY prints as pages of odd characters, the printer takes neither: use COPY=OFF.',
     b'# Lines starting with #, ; or / are comments, as are blank lines. The setting must start within the',
     b'# file\'s first 127 bytes, so keep any comment lines above it short.',
@@ -1210,15 +1213,31 @@ def net_check(nex, patch=None):
     return probs
 
 
-# COPY to the network printer (asm/sdsave.asm net_copy): the screen's pixels in black and white (ink black, paper
-# white, attributes not looked at), all 192 lines, as a job of its own. Built here independently of the module.
-PCL_HEAD = b'\x1b%-12345X\x1bE\x1b*t75R\x1b*p150x150Y\x1b*r1A'
+# COPY to the network printer (asm/sdsave.asm net_copy), as a job of its own, all 192 lines, one dot a pixel at 75 dpi
+# (8.7 x 6.5 cm). Kinds (PRINTER.CFG COPY=): pcl (the default) and ps in colour from the attributes (ink / paper /
+# BRIGHT, FLASH not swapped, the BMP's 16 colours); pclmono and psmono in black and white (the pixels as they are).
+# Built here independently of the module.
+PCL_HEAD = b'\x1b%-12345X\x1bE\x1b*t75R\x1b*p150x150Y'
+PCL_CID = b'\x1b*v6W\x00\x01\x04\x08\x08\x08'          # RGB, indexed by pixel, 4 bits an index, 8 bits a primary
+PCL_GO = b'\x1b*r256s1A\x1b*b2M'                        # 256 pixels a row, at the cursor, rows packed (mode 2)
 PCL_END = b'\x1b*rB\x1bE\x1b%-12345X'
-PS_HEAD = (b'%!PS\n% ZX Spectrum screen, COPY from a NexClash SD build\n'
-           b'/r 32 string def gsave 40 360 translate 512 384 scale\n'
+PS_HEAD = b'%!PS\n% ZX Spectrum screen, COPY from a NexClash SD build\n'
+PS_MONO = (b'/r 32 string def gsave 40 559.68 translate 245.76 184.32 scale\n'
            b'256 192 true [256 0 0 -192 0 192] {currentfile r readhexstring pop} imagemask\n')
+PS_COL = b'/p 6144 string def /a 768 string def currentfile p readhexstring\n'
+PS_ATTR = b'pop pop currentfile a readhexstring\n'
+PS_DRAW = (b'pop pop\n'
+           b'/k 215 255 div def /c 8 string def /v {and 0 ne {L} {0} ifelse} def\n'
+           b'/col {dup 2 v exch dup 4 v exch 1 v setrgbcolor} def\n'
+           b'gsave 40 744 translate 0.96 -0.96 scale\n'
+           b'0 1 23 {/y exch def 0 1 31 {/x exch def /t a y 32 mul x add get def\n'
+           b'/L t 64 and 0 ne {1} {k} ifelse def\n'
+           b't -3 bitshift col x 8 mul y 8 mul moveto 8 0 rlineto 0 8 rlineto -8 0 rlineto closepath fill\n'
+           b't col 0 1 7 {/r exch def c r p y 8 mul r add 32 mul x add get put} for\n'
+           b'8 8 true [1 0 0 1 x -8 mul y -8 mul] {c} imagemask} for} for\n')
 PS_END = b'grestore showpage\n'
 COPY_CHUNK = 1024                                     # the module's NBLEN: bytes in one AT+CIPSEND at most
+COPY_KINDS = ('pcl', 'ps', 'pclmono', 'psmono')
 
 
 def screen_rows(peek):
@@ -1227,24 +1246,185 @@ def screen_rows(peek):
             for y in range(192)]
 
 
+def spectrum_rgb(n):
+    """Colour n (BRIGHT 8, green 4, red 2, blue 1) -> (r, g, b): 0xD7 a primary, 0xFF if BRIGHT."""
+    lv = 0xFF if n & 8 else 0xD7
+    return (lv if n & 2 else 0, lv if n & 4 else 0, lv if n & 1 else 0)
+
+
+def screen_colours(peek):
+    """The screen as 192 lists of 256 colour numbers (0-15), from the pixels and the attributes."""
+    out = []
+    for y, row in enumerate(screen_rows(peek)):
+        line = []
+        for x in range(256):
+            at = peek(0x5800 + (y >> 3) * 32 + (x >> 3))
+            on = row[x >> 3] >> (7 - (x & 7)) & 1
+            line.append((at if on else at >> 3) & 7 | (8 if at & 0x40 else 0))
+        out.append(line)
+    return out
+
+
+def packbits(data):
+    """TIFF PackBits as the module packs a row: a run of 3 or more equal bytes (128 at most) as 1 - n and the byte;
+    anything else as n - 1 and the bytes (128 at most), until a run of 3 or more starts."""
+    out, i, n = bytearray(), 0, len(data)
+
+    def run(i):
+        j = i
+        while j < n and j - i < 128 and data[j] == data[i]:
+            j += 1
+        return j - i
+
+    while i < n:
+        r = run(i)
+        if r >= 3:
+            out += bytes([(1 - r) & 255, data[i]])
+            i += r
+            continue
+        s = i
+        i += 1
+        while i < n and i - s < 128 and run(i) < 3:
+            i += 1
+        out += bytes([i - s - 1]) + data[s:i]
+    return bytes(out)
+
+
+def unpackbits(data):
+    """PackBits back to bytes (for the decoder)."""
+    out, i = bytearray(), 0
+    while i < len(data):
+        c = data[i]
+        if c < 128:
+            out += data[i + 1:i + 2 + c]
+            i += 2 + c
+        elif c > 128:
+            out += bytes([data[i + 1]]) * (257 - c)
+            i += 2
+        else:
+            i += 1
+    return bytes(out)
+
+
 def copy_print(peek, kind='pcl'):
-    """What COPY sends the network printer: kind pcl (PCL 5 raster, 75 dpi, each pixel 2 x 2 dots) or ps
-    (PostScript imagemask, 2 points a pixel)."""
+    """What COPY sends the network printer for kind (COPY_KINDS)."""
     rows = screen_rows(peek)
+    if kind == 'psmono':
+        return PS_HEAD + PS_MONO + b''.join(r.hex().upper().encode() + b'\n' for r in rows) + PS_END
     if kind == 'ps':
-        return PS_HEAD + b''.join(r.hex().upper().encode() + b'\n' for r in rows) + PS_END
-    def wide(b):
-        return int(''.join(c + c for c in format(b, '08b')), 2).to_bytes(2, 'big')
-    return PCL_HEAD + b''.join((b'\x1b*b64W' + b''.join(wide(b) for b in r)) * 2 for r in rows) + PCL_END
+        at = bytes(peek(0x5800 + k) for k in range(768))
+        return (PS_HEAD + PS_COL + b''.join(r.hex().upper().encode() + b'\n' for r in rows) + PS_ATTR +
+                b''.join(at[k:k + 32].hex().upper().encode() + b'\n' for k in range(0, 768, 32)) + PS_DRAW + PS_END)
+    if kind == 'pclmono':
+        lines, head = rows, PCL_HEAD
+    else:
+        lines = [bytes(l[x] << 4 | l[x + 1] for x in range(0, 256, 2)) for l in screen_colours(peek)]
+        head = PCL_HEAD + PCL_CID + b''.join(b'\x1b*v%da%db%dc%dI' % (spectrum_rgb(n) + (n,)) for n in range(16))
+    body = b''.join(b'\x1b*b%dW' % len(p) + p for p in map(packbits, lines))
+    return head + PCL_GO + body + PCL_END
 
 
-def copy_net_check(nex, patch=None, quick=False):
-    """COPY to the network printer through the fake ESP -> [problems]: the picture as copy_print makes it for COPY=PCL
-    (also the default) and COPY=PS, a job of its own between text jobs, in chunks of at most COPY_CHUNK; the words in
-    either order and case, the characters still read; COPY=OFF or an unknown type sends nothing; no printer, the
-    template or no chip leave COPY to the card; a printer that hangs up mid-picture loses only the picture.
-    patch = (old, new) bytes in the module. quick: only the default (PCL) picture, text then picture, and COPY=OFF
-    (for the negative controls)."""
+def pcl_decode(data):
+    """The PCL COPY sends, read back by a small reader of its own (not the encoder): -> (palette or None, rows of
+    pixel values: colour indexes, or 1 for a black dot), or a string saying what it could not read."""
+    pal, cid, rows, mode, i, comp = {}, None, [], 0, 0, [0, 0, 0]
+    while i < len(data):
+        if data[i] != 27:
+            return 'a byte outside a command at %d' % i
+        if data[i + 1:i + 9] == b'%-12345X':
+            i += 9
+            continue
+        if data[i + 1] in b'E':
+            i += 2
+            continue
+        grp, i = data[i + 1:i + 3], i + 3                   # ESC * x, then parameters: value + letter, upper ends
+        while True:
+            j = i
+            while data[j] in b'-0123456789.':
+                j += 1
+            val, ch, i = int(data[i:j] or b'0'), chr(data[j]), j + 1
+            key = (grp, ch.upper())
+            if key == (b'*v', 'W'):
+                cid, i = data[i:i + val], i + val
+            elif key == (b'*v', 'A'):
+                comp[0] = val
+            elif key == (b'*v', 'B'):
+                comp[1] = val
+            elif key == (b'*v', 'C'):
+                comp[2] = val
+            elif key == (b'*v', 'I'):
+                pal[val], comp = tuple(comp), [0, 0, 0]
+            elif key == (b'*b', 'M'):
+                mode = val
+            elif key == (b'*b', 'W'):
+                raw = data[i:i + val]
+                i += val
+                row = unpackbits(raw) if mode == 2 else raw
+                if cid:
+                    rows.append([row[x >> 1] >> (4 if x % 2 == 0 else 0) & 15 for x in range(len(row) * 2)])
+                else:
+                    rows.append([row[x >> 3] >> (7 - (x & 7)) & 1 for x in range(len(row) * 8)])
+            elif key in ((b'*t', 'R'), (b'*p', 'X'), (b'*p', 'Y'), (b'*r', 'S'), (b'*r', 'A'), (b'*r', 'B')):
+                pass
+            else:
+                return 'an unknown command %r%s at %d' % (grp, ch, i)
+            if ch.isupper():
+                break
+    if cid is not None and cid != PCL_CID[5:]:
+        return 'Configure Image Data %s' % cid.hex()
+    return (pal if cid is not None else None), rows
+
+
+def png_bytes(w, h, rgb_rows):
+    """A plain RGB PNG (rows of (r, g, b))."""
+    import struct
+    import zlib
+
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xFFFFFFFF)
+    raw = b''.join(b'\0' + bytes(c for px in r for c in px) for r in rgb_rows)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) +
+            chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+
+
+def copy_page_png(pcl):
+    """A picture of the page the PCL COPY prints (pcl_decode), an A4 page at 75 dpi with a grey frame: the screen at
+    0.5 inch from the top left, one pixel a dot, as the printer puts it (exactly the size on paper at 75 dpi)."""
+    got = pcl_decode(pcl)
+    if isinstance(got, str):
+        raise ValueError(got)
+    pal, rows = got
+    w, h = 620, 877
+    page = [[(255, 255, 255)] * w for _ in range(h)]
+    for x in range(w):
+        page[0][x] = page[h - 1][x] = (160, 160, 160)
+    for y in range(h):
+        page[y][0] = page[y][w - 1] = (160, 160, 160)
+    for y, r in enumerate(rows):
+        for x, v in enumerate(r):
+            page[37 + y][37 + x] = pal[v] if pal else ((0, 0, 0) if v else (255, 255, 255))
+    return png_bytes(w, h, page)
+
+
+def copy_screen(k):
+    """COPY's test screen (k: 0 ... 0x1AFF from 0x4000): the top third mixed bytes, the middle runs of 0 and 255 of
+    many lengths, the bottom pairs (runs of 2, which stay as they are when packed); attributes of every kind."""
+    if k >= 0x1800:
+        return (k * 37 + 5) & 255
+    if k < 0x800:
+        return (k * 13 + (k >> 8)) & 255
+    if k < 0x1000:
+        return 255 if (k * k >> 7) & 1 else 0
+    return (k >> 1) * 29 & 255
+
+
+def copy_net_check(nex, patch=None, quick=None):
+    """COPY to the network printer through the fake ESP -> [problems]: the picture as copy_print makes it for each
+    COPY= kind (PCL also as the default), read back by pcl_decode as the screen's colours (or pixels); a job of its
+    own between text jobs, in chunks of at most COPY_CHUNK; the words in either order and case, the characters still
+    read; COPY=OFF or any other word sends nothing; no printer, the template or no chip leave COPY to the card; a
+    printer that hangs up mid-picture loses only the picture. patch = (old, new) bytes in the module. quick: only
+    these kinds' first setting, text then the PCL picture, and COPY=OFF (for the negative controls)."""
     probs = []
 
     def ck(cond, *what):
@@ -1257,11 +1437,11 @@ def copy_net_check(nex, patch=None, quick=False):
         if patch:
             patch_module(m, *patch)
         for k in range(0x1B00):
-            m.poke(0x4000 + k, (k * 13 + (k >> 8)) & 255 if k < 0x1800 else (k * 37 + 5) & 255)
+            m.poke(0x4000 + k, copy_screen(k))
         m.poke(0x5C3B, (m.peek(0x5C3B) | 0x02) & 0xFE)
         for st in steps:
             if st == 'COPY':
-                how, R, bad = m.call(0x0EAC, {}, limit=200000000)
+                how, R, bad = m.call(0x0EAC, {}, limit=400000000)
                 if how != 'ret' or bad:
                     probs.append(('network COPY: COPY', how, bad[:2]))
                     break
@@ -1274,16 +1454,16 @@ def copy_net_check(nex, patch=None, quick=False):
         return m, esp
 
     sym = bytes([0x60, 0x7F]) + bytes(range(0x80, 0x90)) + b'\r'
-    pcl = ps = None
-    for cfg, kind in ((b'10.0.0.5\r\n', 'pcl'), (b'10.0.0.5 9100 PC8 COPY=PCL\r\n', 'pcl'),
-                      (b'10.0.0.5 copy=ps\n', 'ps'), (b'# a comment\r\n10.0.0.5:9101\tCopy=Ps ascii\r\n', 'ps'))[
-                      :1 if quick else 4]:
+    pics, seen = {}, set()
+    for cfg, kind in ((b'10.0.0.5\r\n', 'pcl'), (b'10.0.0.5 copy=ps\n', 'ps'), (b'10.0.0.5 COPY=PCLMONO\r\n', 'pclmono'),
+                      (b'10.0.0.5 COPY=PSMONO\r\n', 'psmono'), (b'10.0.0.5 9100 PC8 COPY=PCL\r\n', 'pcl'),
+                      (b'# a comment\r\n10.0.0.5:9101\tCopy=Ps ascii\r\n', 'ps'),
+                      (b'10.0.0.5 utf8 copy=PclMono\r\n', 'pclmono'), (b'10.0.0.5:9100 COPY=psmono PC8\r\n', 'psmono')):
+        if quick is not None and (kind not in quick or kind in seen):
+            continue
+        seen.add(kind)
         m, esp = run({'PRINTER.CFG': cfg}, ['COPY'])
-        want = copy_print(m.peek, kind)
-        if kind == 'pcl':
-            pcl = want
-        else:
-            ps = want
+        want = pics[kind] = copy_print(m.peek, kind)
         jobs = [bytes(j) for j in esp.jobs]
         ck(jobs == [want], 'network COPY: %r sent the %s picture' % (cfg, kind), [len(j) for j in jobs], len(want),
            next((k for k in range(min(len(want), len(jobs[0]) if jobs else 0)) if jobs[0][k] != want[k]), None))
@@ -1292,17 +1472,30 @@ def copy_net_check(nex, patch=None, quick=False):
         ck(esp.log[-1:] == ['AT+CIPCLOSE'] and esp.conn is None, 'network COPY: the job not ended', esp.log[-2:])
         ck(m.files.get('SDTES001.BMP') == screen_bmp(m.peek) and len(m.files.get('SDTEST.PBM', b'')) == 13 + 176 * 32,
            'network COPY: the card files', sorted(m.files))
-    if not quick:
+        if kind.startswith('pcl') and jobs:                     # read back: the screen's colours, or its pixels
+            got = pcl_decode(jobs[0])
+            if kind == 'pcl':
+                pal = {n: spectrum_rgb(n) for n in range(16)}
+                ok = not isinstance(got, str) and got[0] == pal and got[1] == screen_colours(m.peek)
+            else:
+                ok = not isinstance(got, str) and got[0] is None and got[1] == [
+                    [r[x >> 3] >> (7 - (x & 7)) & 1 for x in range(256)] for r in screen_rows(m.peek)]
+            ck(ok, 'network COPY: the %s picture read back is not the screen' % kind,
+               got if isinstance(got, str) else len(got[1]))
+    if 'ps' in pics and quick is None:
         m, esp = run({'PRINTER.CFG': b'10.0.0.5:9101 COPY=PS UTF8\r\n'}, [sym, 'COPY', b'after\r'])
         jobs = [bytes(j) for j in esp.jobs]
-        ck(jobs == [pc8(m.files.get('SDTEST.TXT', b'')[:-7], 'utf8'), ps, b'after\r\n'] and esp.conn == ('10.0.0.5', 9101),
+        ck(jobs == [pc8(m.files.get('SDTEST.TXT', b'')[:-7], 'utf8'), pics['ps'], b'after\r\n'] and
+           esp.conn == ('10.0.0.5', 9101),
            'network COPY: text, picture, text as three jobs (COPY=PS before UTF8)', [len(j) for j in jobs], esp.conn)
-    m, esp = run({'PRINTER.CFG': b'10.0.0.5 ascii\r\n'}, [sym, 'COPY'])
-    jobs = [bytes(j) for j in esp.jobs]
-    ck(jobs == [pc8(m.files.get('SDTEST.TXT', b''), 'ascii'), pcl], 'network COPY: text then the PCL picture',
-       [len(j) for j in jobs])
-    for cfg in (b'10.0.0.5 9100 ASCII COPY=OFF\r\n', b'10.0.0.5 copy=off\r\n', b'10.0.0.5 COPY=XYZ PC8\r\n')[
-            :1 if quick else 3]:
+    if 'pcl' in pics:
+        m, esp = run({'PRINTER.CFG': b'10.0.0.5 ascii\r\n'}, [sym, 'COPY'])
+        jobs = [bytes(j) for j in esp.jobs]
+        ck(jobs == [pc8(m.files.get('SDTEST.TXT', b''), 'ascii'), pics['pcl']],
+           'network COPY: text then the PCL picture', [len(j) for j in jobs])
+    offs = (b'10.0.0.5 9100 ASCII COPY=OFF\r\n', b'10.0.0.5 copy=off\r\n', b'10.0.0.5 COPY=XYZ PC8\r\n',
+            b'10.0.0.5 COPY=PCLX\r\n', b'10.0.0.5 COPY=PC\r\n', b'10.0.0.5 COPY=MONO\r\n', b'10.0.0.5 COPY=\r\n')
+    for cfg in offs[:1] if quick is not None else offs:
         m, esp = run({'PRINTER.CFG': cfg}, [sym, 'COPY', b'after\r'])
         cs = 'ascii' if b'ASCII' in cfg else 'pc8'
         ck([bytes(j) for j in esp.jobs] == [pc8(m.files.get('SDTEST.TXT', b''), cs)] and
@@ -1311,7 +1504,7 @@ def copy_net_check(nex, patch=None, quick=False):
         m, esp = run({'PRINTER.CFG': cfg}, ['COPY'])
         ck(not esp.log and not esp.ctl and 'SDTES001.BMP' in m.files, 'network COPY: %r used the chip' % cfg,
            esp.log[:3])
-    if quick:
+    if quick is not None:
         return probs
     for files, what in (({}, 'no PRINTER.CFG'), ({'PRINTER.CFG': PRINTER_TEMPLATE}, 'the template (xxx)')):
         m, esp = run(files, ['COPY'])
@@ -1319,11 +1512,15 @@ def copy_net_check(nex, patch=None, quick=False):
            esp.log[:3])
     m, esp = run({'PRINTER.CFG': b'10.0.0.5\r\n'}, ['COPY'], absent=True)
     ck(not esp.jobs and 'SDTES001.BMP' in m.files, 'network COPY, no chip', esp.log[:3])
-    m, esp = run({'PRINTER.CFG': b'10.0.0.5\r\n'}, ['COPY', b'after\r'], hang_up=3)
+    m, esp = run({'PRINTER.CFG': b'10.0.0.5\r\n'}, ['COPY', b'after\r'], hang_up=HANG_UP)
     jobs = [bytes(j) for j in esp.jobs]
-    ck(len(jobs) == 2 and jobs[0] == pcl[:3 * COPY_CHUNK] and jobs[1] == b'after\r\n',
+    ck(len(pics['pcl']) > (HANG_UP + 1) * COPY_CHUNK and len(jobs) == 2 and
+       jobs[0] == pics['pcl'][:HANG_UP * COPY_CHUNK] and jobs[1] == b'after\r\n',
        'network COPY: the printer hung up mid-picture', [len(j) for j in jobs])
     return probs
+
+
+HANG_UP = 3                                          # copy_net_check: the fake printer hangs up after so many sends
 
 
 NDEC = bytes.fromhex('1e000664')                     # the module's n_dec: ld e,0 (no digit yet) / ld b,100
@@ -1778,14 +1975,18 @@ def selfcheck(neg=True, quiet=False):
                 probs.append(('negative control site', 'BMP without BRIGHT'))
             elif not bmp_check(nex, patch=(BRIGHT, bytes.fromhex('e6001f1f1f'))):
                 probs.append(('negative control passed', 'BMP without BRIGHT'))
-            for what, old, new in (                     # COPY to the network printer
-                    ('COPY=OFF not honoured', '3ae5f2fe02d0', '3ae5f2fe0200'),     # net_copy: V_PCOPY 2, ret nc
-                    ('COPY in the open text job', 'fe042006', 'fe041806'),         # net_copy: the text job not ended
-                    ('COPY pixels not doubled', '00030c0f30333c3f', '0001020304050607'),   # dbl_tab
-                    ('COPY lengths with leading zeros', 'cb43c8', 'cb4300')):      # n_dec16: a leading 0 sent
+            for what, kinds, old, new in (              # COPY to the network printer
+                    ('COPY=OFF not honoured', 'pcl', '3ae5f2fe04d0', '3ae5f2fe0400'),   # net_copy: V_PCOPY 4, ret nc
+                    ('COPY in the open text job', 'pcl', 'fe042006', 'fe041806'),       # net_copy: the text job not ended
+                    ('COPY lengths with leading zeros', 'pcl', 'cb43c8', 'cb4300'),     # n_dec16: a leading 0 sent
+                    ('COPY in colour without the attributes', 'pcl', 'c51a13d5', 'c53e38d5'),  # bmp_row: all 0x38
+                    ('COPY=PS without the attributes', 'ps', '210058', '210050'),       # cp_ps: the pixels sent again
+                    ('COPY=PCLMONO in colour', 'pclmono', '70636c6d6f6e6f0002', '70636c6d6f6e6f0000'),  # t_copy
+                    ('COPY rows not packed', 'pcl', '78fe033815', '78fe813815'),        # cp_pack: no runs
+                    ('COPY row lengths with leading zeros', 'pcl', 'cb432805', 'cb430000')):    # cp_dec
                 if module_bytes().count(bytes.fromhex(old)) != 1:
-                    probs.append(('negative control site', what))
-                elif not copy_net_check(nex, patch=(bytes.fromhex(old), bytes.fromhex(new)), quick=True):
+                    probs.append(('negative control site', what, module_bytes().count(bytes.fromhex(old))))
+                elif not copy_net_check(nex, patch=(bytes.fromhex(old), bytes.fromhex(new)), quick=(kinds,)):
                     probs.append(('negative control passed', what))
             g = globals()                           # 128K: the bank, the screen, the lock each lost in turn
             real_profile, real_page = profile, module_page
@@ -1871,7 +2072,8 @@ def hwtest(outdir, quiet=False):
     """Build SDTEST.nex (the hardware test) into outdir and run it on the Next model first: every step must pass
     there, every disk call in the hardware layout. Writes SDTEST.nex and SDTEST_expected.tap (the file a first run on
     an empty folder leaves). Control: a card that refuses writes shows step 1 FAIL. With a network printer (fake ESP):
-    the text job, then the COPY as PCL (and as PostScript), written as SDTEST_expected_copy.pcl / .ps. -> [problems]"""
+    the text job, then the COPY for each COPY= kind, written as SDTEST_expected_copy.pcl / .ps (colour) and
+    SDTEST_expected_copy_mono.pcl / .ps, with a picture of each PCL page (.png). -> [problems]"""
     os.makedirs(outdir, exist_ok=True)
     z80 = os.path.join(outdir, 'SDTEST.z80')
     nex = os.path.join(outdir, 'SDTEST.nex')
@@ -1935,10 +2137,11 @@ def hwtest(outdir, quiet=False):
         probs.append(('128K', how, 'steps', [m.peek(res + k) for k in range(11)]))
     if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt or m.files.get('SDTES001.BMP') != bmp:
         probs.append(('128K: the files differ from the 48K run\'s',))
-    for kind, cfg in (('pcl', b'10.0.0.5\r\n'), ('ps', b'10.0.0.5 COPY=PS\r\n')):   # with a network printer
+    for kind, cfg in (('pcl', b'10.0.0.5\r\n'), ('ps', b'10.0.0.5 COPY=PS\r\n'), ('pclmono', b'10.0.0.5 COPY=PCLMONO\r\n'),
+                      ('psmono', b'10.0.0.5 COPY=PSMONO\r\n')):               # with a network printer
         esp, shots = FakeEsp(), []
         mp = Machine(nex, files={'PRINTER.CFG': cfg}, game_area=False, esp=esp)
-        esp.on_connect = lambda: shots.append({a: mp.peek(a) for a in range(0x4000, 0x5800)})
+        esp.on_connect = lambda: shots.append({a: mp.peek(a) for a in range(0x4000, 0x5B00)})
         how, R, bad = mp.call(test, {}, limit=400000000)
         probs += [('printer run',) + tuple(b) for b in bad]
         if how != 'ret' or [mp.peek(res + k) for k in range(11)] != [1] * 11:
@@ -1947,7 +2150,13 @@ def hwtest(outdir, quiet=False):
         pic = copy_print(shots[1].__getitem__, kind) if len(shots) == 2 else None
         if jobs != [pc8(txt), pic] or mp.files.get('SDTES001.BMP') != bmp:
             probs.append(('printer run: the printer did not get the text, then the COPY', kind, [len(j) for j in jobs]))
-        open(os.path.join(outdir, 'SDTEST_expected_copy.' + kind), 'wb').write(pic or b'')
+        name = 'SDTEST_expected_copy' + ('_mono' if kind.endswith('mono') else '')
+        open(os.path.join(outdir, name + ('.pcl' if kind.startswith('pcl') else '.ps')), 'wb').write(pic or b'')
+        if pic and kind.startswith('pcl'):                     # the page as the PCL reads back
+            got = pcl_decode(pic)
+            if kind == 'pcl' and (isinstance(got, str) or got[1] != screen_colours(shots[1].__getitem__)):
+                probs.append(('the expected colour PCL does not read back as the screen',))
+            open(os.path.join(outdir, name + '.png'), 'wb').write(copy_page_png(pic))
     if not quiet:
         print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))
         for p in probs[:20]:

@@ -105,9 +105,11 @@ V_PORT  EQU 0xF2A9              ; 6: the printer's port, as text
 V_HOST  EQU 0xF2AF              ; 48: its name or address (to 0xF2DF)
 V_BT    EQU 0xF2E0              ; 4: COPY's BMP, the byte for each two pixels of one attribute
 V_PCS   EQU 0xF2E4              ; the network printer's characters (PRINTER.CFG): 0 PC-8, 1 UTF-8, 2 ASCII
-V_PCOPY EQU 0xF2E5              ; COPY to the network printer (PRINTER.CFG COPY=): 0 PCL, 1 PostScript, 2 off
+V_PCOPY EQU 0xF2E5              ; COPY to the network printer (PRINTER.CFG COPY=): bit 0 PostScript, bit 1 mono; 4 off
 V_NB    EQU 0xF2E6              ; 2: bytes in NBUF (COPY's picture on its way to the printer)
 V_NERR  EQU 0xF2E8              ; 1: a part of the picture was not sent (the rest is dropped)
+V_RN    EQU 0xF2E9              ; COPY's PCL row: its bytes in BOUNCE
+V_PKN   EQU 0xF2EA              ; and their count once packed
 PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
 PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
 NPICK   EQU 38
@@ -1978,7 +1980,7 @@ mod_end:
 mod2_start:
 ; ---------------------------------------------------------------- PRINT: the network printer (Wi-Fi)
 ; PRINTER.CFG (the program's folder, else the card's root), its first line that is not blank or a comment (#, ;
-; or /), within the first 127 bytes: "HOST [PORT] [PC8|UTF8|ASCII] [COPY=PCL|PS|OFF]" (or HOST:PORT; 9100 if no port;
+; or /), within the first 127 bytes: "HOST [PORT] [PC8|UTF8|ASCII] [COPY=PCL|PS|PCLMONO|PSMONO|OFF]" (or HOST:PORT; 9100 if no port;
 ; xxx in HOST, as in the template the build writes, means no printer): each text line that goes to NAME.TXT goes as
 ; well to that raw TCP printer, and each COPY as a picture (net_copy, below), through the Next's ESP (AT
 ; firmware, UART at 115200, joined to the network by NextZXOS). The connection stays open from line to line (the
@@ -2129,7 +2131,7 @@ n_parse:                        ; blank lines and lines starting #, ; or / are s
 .ok:    pop hl
         xor a                   ; then words: the characters the printer takes (the first word that is not COPY=;
         ld (V_PCS),a            ; UTF8, ASCII or PC8, the default, by its first letter in either case) and COPY=PCL
-        ld (V_PCOPY),a          ; (the default), COPY=PS or COPY=OFF (anything else after COPY= is off)
+        ld (V_PCOPY),a          ; (the default), PS, PCLMONO, PSMONO or OFF (anything else after COPY= is off)
         ld c,a                  ; C = 1: the characters word seen
 .w:     ld a,(hl)
         cp ' '
@@ -2162,21 +2164,35 @@ n_parse:                        ; blank lines and lines starting #, ; or / are s
         jr c,.w
         inc hl
         jr .skipw
-.copy:  ld a,(hl)               ; HL after COPY=: PCL, PS, anything else off
-        or 0x20
-        ld b,2
-        cp 'p'
-        jr nz,.cpset
-        inc hl
+.copy:  ld de,t_copy            ; HL after COPY=: a word of t_copy (either case) gives its type; any other word off
+.ce:    ld a,(de)
+        or a
+        ld b,4
+        jr z,.cpset             ; the table's end: off
+        push hl
+.cc:    ld a,(de)
+        inc de
+        or a
+        jr z,.cend
+        ld b,a
         ld a,(hl)
+        inc hl
         or 0x20
-        ld b,0
-        cp 'c'
-        jr z,.cpset
-        inc b
-        cp 's'
-        jr z,.cpset
-        inc b
+        cp b
+        jr z,.cc
+.cn:    ld a,(de)               ; not this one: to the next entry
+        inc de
+        or a
+        jr nz,.cn
+.cv:    inc de                  ; past the type
+        pop hl
+        jr .ce
+.cend:  ld a,(hl)               ; the entry is done: so must the word be
+        cp ' ' + 1
+        jr nc,.cv
+        ld a,(de)
+        ld b,a
+        pop hl
 .cpset: ld a,b
         ld (V_PCOPY),a
         jr .skipw
@@ -2549,6 +2565,7 @@ u_out:  push bc                 ; A to the ESP (BC, A kept)
 
 s_pcfg: db "/PRINTER.CFG", 0
 s_copyw: db "copy="
+t_copy: db "pcl", 0, 0, "ps", 0, 1, "pclmono", 0, 2, "psmono", 0, 3, 0     ; COPY=: V_PCOPY (4: off)
 s_9100: db "9100", 0
 s_at:   db "AT", 13, 10, 0
 s_ate0: db "ATE0", 13, 10, 0
@@ -2565,12 +2582,16 @@ w_sent: db "SEND OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
 
 ; ---------------------------------------------------------------- COPY: the network printer
 ; COPY also goes to the network printer of PRINTER.CFG, as a job of its own (a text job still open is ended first,
-; and the connection is closed after the picture, which ends the picture's job), in black and white: the screen's
-; pixels as they are (ink black, paper white, the attributes not looked at, as the ZX Printer's COPY), all 192
-; lines. COPY=PCL (the default): PCL 5 raster at 75 dpi, each pixel 2 x 2, so 512 x 384 dots, 6.8 x 5.1 inches,
-; half an inch in from the page's top left corner. COPY=PS: PostScript imagemask, 512 x 384 points (7.1 x 5.3
-; inches), 40 points in and 48 below the top of a Letter page. COPY=OFF: nothing. The picture goes in chunks of
-; up to NBLEN bytes (one AT+CIPSEND each). A chunk that fails drops the rest of the picture; the text goes on.
+; and the connection is closed after the picture, which ends the picture's job), all 192 lines, one printer dot (or
+; 0.96 point) a pixel: 256 x 192 at 75 dpi, 3.4 x 2.6 inches (8.7 x 6.5 cm), half an inch in from the top left.
+; COPY=PCL (the default): PCL 5c raster in colour, 4 bits a pixel indexed by pixel (Configure Image Data), the
+; palette the BMP's (the Spectrum's 16 colours at 0xD7 and 0xFF, ink / paper / BRIGHT from the attributes, FLASH
+; not swapped), the same 128 bytes a line as the BMP's. COPY=PCLMONO: PCL 5 raster in black and white (the pixels
+; as they are, ink black, paper white, as the ZX Printer's COPY). Both pack each row (TIFF PackBits, mode 2).
+; COPY=PS: PostScript in colour: the pixels and the attributes in hex, then a short program that paints each cell's
+; paper and its pixels in ink (PostScript level 1). COPY=PSMONO: one imagemask in black. COPY=OFF: nothing. The
+; picture goes in chunks of up to NBLEN bytes (one AT+CIPSEND each). A chunk that fails drops the rest; the text
+; goes on.
 NBUF    EQU 0xDC00              ; NBLEN: the picture's chunk (page 2, so only while it is mapped)
 NBLEN   EQU 0x0400
 net_copy:
@@ -2583,7 +2604,7 @@ net_copy:
         cp 2
         ret c                   ; no printer, or given up
         ld a,(V_PCOPY)
-        cp 2
+        cp 4
         ret nc                  ; COPY=OFF
         ld a,(V_NET)
         cp 2
@@ -2604,8 +2625,8 @@ net_copy:
         ld l,a
         ld (V_NB),hl
         ld a,(V_PCOPY)
-        or a
-        jr nz,.ps
+        rra
+        jr c,.ps
         call cp_pcl
         jr .end
 .ps:    call cp_ps
@@ -2616,58 +2637,230 @@ net_copy:
         ld (V_NET),a
         ret
 
-cp_pcl:                         ; the screen as PCL raster: each line twice, each pixel two dots wide
+cp_pcl:                         ; PCL raster, 75 dpi, a dot a pixel, rows packed; colour from the attributes unless mono
         ld hl,s_pcl_head
         call cp_text
-        xor a
-.line:  ld (V_Y),a
-        ld d,2
-.twice: push de
-        ld hl,s_pcl_row
+        ld a,(V_PCOPY)
+        or a
+        jr nz,.go
+        ld hl,s_pcl_cid         ; colour: 4 bits a pixel, indexed by pixel, and the BMP's 16 colours
+        ld b,11
+        call cp_bytes
+        ld c,0                  ; C = the index: BRIGHT, green, red, blue
+.pal:   ld hl,s_pcl_v
         call cp_text
-        ld a,(V_Y)
-        call scr_at
+        ld b,0xD7
+        bit 3,c
+        jr z,.lv
+        ld b,0xFF
+.lv:    ld a,c                  ; red: bit 1
+        rra
+        rra
+        ld e,'a'
+        call .comp
+        ld a,c                  ; green: bit 2
+        rra
+        rra
+        rra
+        ld e,'b'
+        call .comp
+        ld a,c                  ; blue: bit 0
+        rra
+        ld e,'c'
+        call .comp
+        ld a,c
+        call cp_dec
+        ld a,'I'
+        call cp_out
+        inc c
+        bit 4,c
+        jr z,.pal
+.go:    ld hl,s_pcl_go
+        call cp_text
+        xor a
+.line:  push af
+        ld b,a
+        ld a,(V_PCOPY)
+        or a
+        ld a,b
+        jr nz,.mono
+        call bmp_row            ; colour: the BMP's line, 128 bytes in BOUNCE
+        ld b,128
+        jr .row
+.mono:  call scr_at             ; black and white: the screen's 32 bytes
+        ld de,BOUNCE
+        ld bc,32
+        ldir
         ld b,32
-.byte:  ld a,(hl)
-        rrca
-        rrca
-        rrca
-        rrca
-        call cp_dbl
-        ld a,(hl)
-        call cp_dbl
-        inc hl
-        djnz .byte
-        pop de
-        dec d
-        jr nz,.twice
-        ld a,(V_Y)
+.row:   call cp_row
+        pop af
         inc a
         cp 192
         jr c,.line
         ld hl,s_pcl_end
-        jr cp_text
-cp_dbl:                         ; A's low 4 bits, each doubled, as one byte to the printer (HL, BC kept)
-        push hl
-        and 15
-        ld hl,dbl_tab
-        add a,l
-        ld l,a
-        adc a,h
-        sub l
-        ld h,a
-        ld a,(hl)
-        pop hl
-        jr cp_out
+        jp cp_text
+.comp:  sbc a,a                 ; carry: the level B, else 0; then the letter E
+        and b
+        call cp_dec
+        ld a,e
+        jp cp_out
 
-cp_ps:                          ; the screen as PostScript: a hex line of 32 bytes for each screen line
+cp_row:                         ; BOUNCE (B bytes) as one PCL row: ESC*b<n>W and the n bytes, packed
+        ld a,b
+        ld (V_RN),a
+        xor a
+        ld (V_PKN),a
+        ld e,a
+        call cp_pack
+        ld hl,s_pcl_row
+        call cp_text
+        ld a,(V_PKN)
+        call cp_dec
+        ld a,'W'
+        call cp_out
+        ld e,1
+cp_pack:                        ; BOUNCE (V_RN bytes, 128 at most) as TIFF PackBits: E = 0 counted in V_PKN, 1 sent.
+        ld hl,BOUNCE            ; A run of 3 or more equal bytes: 1 - n, the byte; else up to 128 bytes as they are
+        ld a,(V_RN)             ; (n - 1, the bytes), ended by a run of 3 or more
+        ld c,a                  ; C = bytes left
+.next:  ld a,c
+        or a
+        ret z
+        call pk_run
+        ld a,b
+        cp 3
+        jr c,.lit
+        neg                     ; a run of B (3 ... 128): 1 - B, then the byte
+        inc a
+        call pk_out
+        ld a,(hl)
+        call pk_out
+        ld a,c
+        sub b
+        ld c,a
+        ld a,l
+        add a,b
+        ld l,a
+        jr nc,.next
+        inc h
+        jr .next
+.lit:   push hl                 ; bytes as they are, D of them
+        ld d,0
+.l2:    inc d
+        inc hl
+        dec c
+        jr z,.lend
+        ld a,d
+        cp 128
+        jr z,.lend
+        call pk_run
+        ld a,b
+        cp 3
+        jr c,.l2
+.lend:  ex (sp),hl
+        ld a,d
+        dec a
+        call pk_out
+.l3:    ld a,(hl)
+        call pk_out
+        inc hl
+        dec d
+        jr nz,.l3
+        pop hl
+        jr .next
+pk_run:                         ; HL, C bytes left -> B = how many from HL equal (HL), C at most (A changed)
+        push hl
+        push de
+        ld e,(hl)
+        ld b,1
+.r:     ld a,b
+        cp c
+        jr z,.e
+        inc hl
+        ld a,(hl)
+        cp e
+        jr nz,.e
+        inc b
+        jr .r
+.e:     pop de
+        pop hl
+        ret
+pk_out: bit 0,e                 ; A packed: sent (E = 1) or counted
+        jp nz,cp_out
+        push hl
+        ld hl,V_PKN
+        inc (hl)
+        pop hl
+        ret
+cp_dec:                         ; A = 0 ... 255: its digits to the printer, no leading 0 (BC, DE, HL kept)
+        push bc
+        push de
+        ld b,100
+        ld e,0                  ; E = 1: a digit sent
+        call .d
+        ld b,10
+        call .d
+        add a,'0'
+        call cp_out
+        pop de
+        pop bc
+        ret
+.d:     ld c,'0'
+.l:     cp b
+        jr c,.o
+        sub b
+        inc c
+        jr .l
+.o:     ld d,a
+        ld a,c
+        cp '0'
+        jr nz,.s
+        bit 0,e
+        jr z,.n
+.s:     ld e,1
+        call cp_out
+.n:     ld a,d
+        ret
+cp_bytes:                       ; HL = B bytes, to the printer
+        ld a,(hl)
+        call cp_out
+        inc hl
+        djnz cp_bytes
+        ret
+
+cp_ps:                          ; PostScript: a hex line of 32 bytes for each screen line; colour: then the attributes
         ld hl,s_ps_head
         call cp_text
+        ld a,(V_PCOPY)
+        cp 1
+        ld hl,s_ps_col
+        jr z,.h
+        ld hl,s_ps_mono
+.h:     call cp_text
         xor a
 .line:  ld (V_Y),a
         call scr_at
+        call cp_hex32
+        ld a,(V_Y)
+        inc a
+        cp 192
+        jr c,.line
+        ld a,(V_PCOPY)
+        cp 1
+        ld hl,s_ps_end
+        jr nz,cp_text
+        ld hl,s_ps_attr
+        call cp_text
+        ld hl,0x5800
+.at:    call cp_hex32
+        ld a,h
+        cp 0x5B
+        jr c,.at
+        ld hl,s_ps_draw         ; (s_ps_end follows it)
+        jr cp_text
+cp_hex32:                       ; HL = 32 bytes, in hex and a line feed, to the printer; HL past them
         ld b,32
-.byte:  ld a,(hl)
+.b:     ld a,(hl)
         rrca
         rrca
         rrca
@@ -2676,14 +2869,9 @@ cp_ps:                          ; the screen as PostScript: a hex line of 32 byt
         ld a,(hl)
         call cp_hex
         inc hl
-        djnz .byte
+        djnz .b
         ld a,10
-        call cp_out
-        ld a,(V_Y)
-        inc a
-        cp 192
-        jr c,.line
-        ld hl,s_ps_end
+        jr cp_out
 cp_text:                        ; HL = a text, to its 0, to the printer
         ld a,(hl)
         or a
@@ -2776,19 +2964,38 @@ n_dec16:                        ; HL = 1 ... 65535: its digits to the ESP, no le
 .out:   ld e,1
         jp u_out
 
-dbl_tab:                        ; 4 pixels -> 8 dots
-        db 0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F, 0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
-s_pcl_head:                     ; PJL's universal exit, reset, 75 dpi, the cursor 150 x 150 (300ths of an inch), raster
-        db 27, "%-12345X", 27, "E", 27, "*t75R", 27, "*p150x150Y", 27, "*r1A", 0
+s_pcl_head:                     ; PJL's universal exit, reset, 75 dpi, the cursor 150 x 150 (300ths of an inch)
+        db 27, "%-12345X", 27, "E", 27, "*t75R", 27, "*p150x150Y", 0
+s_pcl_cid:                      ; Configure Image Data: RGB, indexed by pixel, 4 bits an index, 8 bits a primary
+        db 27, "*v6W", 0, 1, 4, 8, 8, 8
+s_pcl_v:                        ; a palette entry: ESC*v<red>a<green>b<blue>c<index>I
+        db 27, "*v", 0
+s_pcl_go:                       ; 256 pixels a row, raster at the cursor, rows packed (mode 2)
+        db 27, "*r256s1A", 27, "*b2M", 0
 s_pcl_row:
-        db 27, "*b64W", 0
+        db 27, "*b", 0
 s_pcl_end:                      ; raster done, reset (the page comes out), universal exit
         db 27, "*rB", 27, "E", 27, "%-12345X", 0
 s_ps_head:
         db "%!PS", 10
-        db "% ZX Spectrum screen, COPY from a NexClash SD build", 10
-        db "/r 32 string def gsave 40 360 translate 512 384 scale", 10
+        db "% ZX Spectrum screen, COPY from a NexClash SD build", 10, 0
+s_ps_mono:                      ; one imagemask, 0.96 point a pixel, its top left corner at 40, 744
+        db "/r 32 string def gsave 40 559.68 translate 245.76 184.32 scale", 10
         db "256 192 true [256 0 0 -192 0 192] {currentfile r readhexstring pop} imagemask", 10, 0
+s_ps_col:                       ; the pixels into p, the attributes into a, then each cell drawn
+        db "/p 6144 string def /a 768 string def currentfile p readhexstring", 10, 0
+s_ps_attr:
+        db "pop pop currentfile a readhexstring", 10, 0
+s_ps_draw:
+        db "pop pop", 10
+        db "/k 215 255 div def /c 8 string def /v {and 0 ne {L} {0} ifelse} def", 10
+        db "/col {dup 2 v exch dup 4 v exch 1 v setrgbcolor} def", 10
+        db "gsave 40 744 translate 0.96 -0.96 scale", 10
+        db "0 1 23 {/y exch def 0 1 31 {/x exch def /t a y 32 mul x add get def", 10
+        db "/L t 64 and 0 ne {1} {k} ifelse def", 10
+        db "t -3 bitshift col x 8 mul y 8 mul moveto 8 0 rlineto 0 8 rlineto -8 0 rlineto closepath fill", 10
+        db "t col 0 1 7 {/r exch def c r p y 8 mul r add 32 mul x add get put} for", 10
+        db "8 8 true [1 0 0 1 x -8 mul y -8 mul] {c} imagemask} for} for", 10
 s_ps_end:
         db "grestore showpage", 10, 0
 
@@ -2865,7 +3072,16 @@ bmp_copy:
         call f_wr
         jr c,.shut
         ld a,191                ; the lines from the bottom, 128 bytes each
-.row:   ld (V_Y),a
+.row:   call bmp_row
+        ld bc,BUFLEN
+        call f_wr
+        jr c,.shut
+        ld a,(V_Y)
+        sub 1
+        jr nc,.row
+.shut:  jp f_close
+bmp_row:                        ; A = a screen line -> V_Y = A, its 256 pixels at 4 bits (BRIGHT, green, red, blue:
+        ld (V_Y),a              ; the colour's index) in BOUNCE, two to a byte, the left one high (COPY's PCL too)
         call scr_at
         ld a,c
         and 0xF8
@@ -2929,13 +3145,7 @@ bmp_copy:
         pop de
         pop bc
         djnz .byte
-        ld bc,BUFLEN
-        call f_wr
-        jr c,.shut
-        ld a,(V_Y)
-        sub 1
-        jr nc,.row
-.shut:  jp f_close
+        ret
 .two:   rlca                    ; (HL) = A high, then E or D low (in the order paper, ink, paper, ink)
         rlca
         rlca
