@@ -3608,3 +3608,20 @@ def is_switchblade(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# ----------------------------------------------------------------------------
+# navy_seals  (is_navy_seals)
+# ----------------------------------------------------------------------------
+
+def is_navy_seals(snap):
+    """128K, and every site of docs/sites/navy_seals.json holds the loader snapshot's bytes. A SkoolKit snapshot says
+    '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('navy_seals')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

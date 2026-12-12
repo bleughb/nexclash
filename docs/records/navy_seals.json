@@ -1,0 +1,292 @@
+{
+ "name": "navy_seals",
+ "order": 408,
+ "game": "Navy SEALs (128K)",
+ "doc": "navy_seals.md",
+ "engine": "navy_seals",
+ "reference": "navy_seals",
+ "inputs": {
+  "snapshot": {
+   "name": "navy_seals.z80",
+   "md5": "e2dc6d0ab472ea80442991a6d7165db4",
+   "path": "navy_seals/navy_seals.z80",
+   "note": "128K loader snapshot with the game resident (7FFD 0x10)"
+  },
+  "recordings": [
+   {
+    "name": "navy_seals.rzx",
+    "md5": "90c16d54475b8bd4054c092545907c1e",
+    "path": "navy_seals/navy_seals.rzx",
+    "role": "human, 41,190 frames: map, briefing and street scenes of the first level"
+   }
+  ]
+ },
+ "modules": [
+  "navy_seals"
+ ],
+ "own_modules": [
+  "navy_seals"
+ ],
+ "data": [
+  "asm/navy_seals_hooks.asm",
+  "docs/profiles/navy_seals.json",
+  "docs/sites/navy_seals.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_commit.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "navy_seals.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "Differential replay at every drawer call: registers with R, all memory, slots and speed, scratch pages put back, every sprite pixel against the game's own drawing over 0x00 and 0xFF, shown patterns never overwritten, the pace window against the original's time; unit cases and broken builds."
+ },
+ "outputs": {
+  "plain": {
+   "file": "navy_seals.nex",
+   "md5": "12a19c61cc52822454a82fb2c168f144"
+  },
+  "sprites": {
+   "file": "navy_seals_sprites.nex",
+   "md5": "f8b7cd95c21480195cebaaae6d1c8c49"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Navy SEALs (128K)",
+  "engine_col": "navy_seals (navy_seals.md)",
+  "build": "Every figure of the game's drawer as 4-bit hardware sprites drawn by the game's own code on scratch pages, with a pattern cache and the pace limiter. Scenery, HUD and text stay on the ULA.",
+  "software": "41,190 replay frames identical (11,688 drawer calls), unit cases at every CPU speed, 17 of 17 negative controls caught. JNext pace not yet in lockstep.",
+  "hardware": "not tested",
+  "next": "Pace: the first gameplay updates slip a frame (JNext lockstep breaks at update 2)"
+ },
+ "checks": [
+  "asm2profile:navy_seals"
+ ],
+ "techniques": [
+  {
+   "application": "every figure",
+   "id": "detect.tracked-unit",
+   "revision": 3,
+   "target": "plotter.entry 0xB42A, list 0xB196",
+   "phases": []
+  },
+  {
+   "application": "the update loop",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "HALT 0x954B, update with interrupts off",
+   "phases": []
+  },
+  {
+   "application": "figure-pixel readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "drawer masks 0xB44A/0xB49A/0xB5E9, bike bar 0x97C6",
+   "phases": []
+  },
+  {
+   "application": "the drawer passes",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "drawer passes on pages 28/29 at slot 2",
+   "phases": []
+  },
+  {
+   "application": "the patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "128 pattern slots keyed by graphic, flags, rows, bank",
+   "phases": []
+  },
+  {
+   "application": "the drawer call",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "one window per drawer call, per-variant target",
+   "phases": []
+  },
+  {
+   "application": "R at every hook exit",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "all sites",
+   "phases": []
+  },
+  {
+   "application": "speed at every hook exit",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "all sites",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/navy_seals.md#pace"
+   ],
+   "coverage": "Modelled over frames 0-7,000 of the recording; JNext pace against the plain .nex over 600 updates of play.",
+   "result": "Hooked drawer modelled at 132% of the original's call time (median 146%); JNext lockstep breaks at update 2 (the first gameplay update one frame late)."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/navy_seals.md#verify"
+   ],
+   "coverage": "Every drawer call of the recording compared with the original: registers with R, all memory, slots, speed.",
+   "result": "Only the drawer and the bike's energy bar read figure pixels; D' and E' after a mirrored last entry are dead (the drawer's next EXX overwrites them)."
+  },
+  "decision": "Sprites from the game's own drawer run over 0x00 and 0xFF scratch pages; pattern cache; pace limiter at ORIGINAL.",
+  "next_experiment": "Cut the player's conversion (its buffer keyed by frame) until JNext pace holds lockstep over 600 updates within 2%."
+ },
+ "results": [
+  {
+   "application": "every figure",
+   "check": "replay",
+   "scope": "1 recording, 41,190 frames",
+   "evidence": "games/navy_seals.md#verify",
+   "status": "pass",
+   "build": "f22337d2"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/navy_seals_hooks.asm": "32d016c117de33ac",
+   "docs/profiles/navy_seals.json": "dbb9c26710dd03eb",
+   "docs/sites/navy_seals.json": "c2efb1a7f56d9896",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "d033a1791e1c08be",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "a87f368deeec31b6",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/navy_seals.py": "1b6cb4e380f3703d",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7f09acd5bc297a8b",
+   "proof": "9b18f78f26e27915",
+   "rom": "sinclair",
+   "dispatch": "ae4e2d3d112e4e27"
+  },
+  "date": "2026-12-12",
+  "accepted": "navy_seals"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/navy_seals_hooks.asm": "32d016c117de33ac",
+   "docs/profiles/navy_seals.json": "dbb9c26710dd03eb",
+   "docs/sites/navy_seals.json": "c2efb1a7f56d9896",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "d033a1791e1c08be",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "a87f368deeec31b6",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/navy_seals.py": "1b6cb4e380f3703d",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7f09acd5bc297a8b",
+   "proof": "9b18f78f26e27915",
+   "rom": "sinclair",
+   "dispatch": "ae4e2d3d112e4e27"
+  },
+  "date": "2026-12-12",
+  "accepted": "navy_seals"
+ }
+}
