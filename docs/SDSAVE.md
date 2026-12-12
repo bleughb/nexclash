@@ -426,8 +426,10 @@ yet.
     - Rendered by real interpreters since 2026-12-13 (the render check below): Ghostscript 10.08.1 for PostScript
       and GhostPCL 10.08.1 for PCL. Before that the PCL was only read back by `pcl_decode`, and the PostScript run
       through a small interpreter written for the check.
-    - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest2` holds the hardware test built with it, the
-      expected bytes for each word, pictures of the expected pages and a README of what the HP should print.
+    - On hardware (2026-12-13): the owner's N-Go ran `C:\1NEXT\sdsave_hwtest\copytest2` and the HP Color LaserJet
+      printed the colour COPY correctly (plain white paper white, every colour and BRIGHT as expected), at the top
+      left of an A4 sheet in portrait. The owner was happy with that placement. The folder also holds the expected
+      bytes for each word, pictures of the expected pages and a README.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
     - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
