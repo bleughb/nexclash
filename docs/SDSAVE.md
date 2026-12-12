@@ -144,7 +144,10 @@ so the ROM's opening is not there. These are now found by the body that follows 
     the ROM's). All 13 returned, gave the bytes back, left IX = C100 and DE = FFFF, and each card file was the
     block saved. The 13: Hunchback the Adventure 1, NeverEnding Story (48K part 1 and 128K), Bored of the
     Rings 2, Tai-Pan, Scrabble DeLuxe, Witch's Cauldron, Wriggler, Hollywood Poker, 3D Game Maker, A Day in the
-    Life of Arnold, Empire Strikes Back and Stir Crazy. The in-game runs are in the same folder's `TESTS.txt`.
+    Life of Arnold, Empire Strikes Back and Stir Crazy.
+  - In-game (`ingame.py`), Hunchback the Adventure part 1 saved with its own `SAVE` (one 185-byte block, flag 09,
+    and the game's own verify said OK). The player then walked west, and `LOAD` brought them back to where they
+    saved. The keys for every build are in that folder's `TESTS.txt`.
 
 Parts:
 - `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
