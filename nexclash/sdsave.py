@@ -224,9 +224,15 @@ ROM_SAVE_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\xC2\x04', 
 #   IX = start, DE = length at the EX AF,AF', as at 04C6. JP 04C6 over the EX AF,AF'. A body that goes on to code of
 #   its own after the block instead of the ROM's RET (Ocean's paging back, say) gets 'CALL 04C6', its own BREAK
 #   ending (RET NC / JP NC,n: carry is 'saved' from the module) and a JP to that code instead; the module leaves
-#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF).
+#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF). An ending 'JP NC,0' (BREAK resets the machine) becomes
+#   RET NC: a failed card save must not reset the game (owner, 2026-12-13); it returns to the caller with carry
+#   clear, as the ROM's SA-BYTES does on BREAK.
 # - LD-BYTES: the body (0562 IN A,(FE) ... RET) reached from 'INC D / EX AF,AF' / DEC D' (_ld_opened). JP 0562 over
 #   the IN.
+# - Two speeds (Ficheiro Astor, owner 2026-12-13): 'DEC B / JP Z' into the ROM's own body, at the same instruction,
+#   before the copy's (SA: 'EX AF,AF' / DEC B / JP Z,04D1 / INC DE / DEC IX (/ DI)'; LD: 'LD C,A / DEC B /
+#   JP Z,056B / CP A'): either way it is the ROM's block from the same registers, so the same jump goes over the
+#   EX AF,AF' or the IN, and both speeds go to the card. JP Z anywhere else is not this.
 # Not taken over: a body the rules above do not prove (one that saves backwards, sends no flag or another checksum,
 # encodes the bits otherwise: none of these is the ROM's block), or one with a jump or call from outside it into the
 # bytes the jump covers.
@@ -247,7 +253,7 @@ SA_RX = _rx('3E.', '47', '(?P<L1>)10FE', 'D3FE', 'EE.', '06.', '2D', '20(?P<jr_L
             '(?:3E.DBFE(?:\x00*1F)+\x00*(?P<brk_ret>D0)|3E.DBFE(?:\x00*1F)+\x00*D2(?P<brk_jp>..)'
             '|3E.DBFE(?:\x00*1F)+\x00*F8|3E.DBFE|E5E1|)',
             '7A', '3C', 'C2(?P<jp_L2>..)', '(?:06.\x00*10FE)?(?P<end>)')
-LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', 'BF', '(?P<LB>)C0', '(?P<LS>)CD(?P<c_Pa>..)', '30(?P<jr_LBa>.)',
+LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', '(?:05\x00*CA(?P<rom_LB>..)\x00*)?BF', '(?P<LB>)C0', '(?P<LS>)CD(?P<c_Pa>..)', '30(?P<jr_LBa>.)',
             '21..', '(?P<LW>)10FE', '2B', '7C', 'B5', '20(?P<jr_LW>.)', 'CD(?P<c_Qa>..)', '30(?P<jr_LBb>.)',
             '(?P<LL>)06.', 'CD(?P<c_Qb>..)', '30(?P<jr_LBc>.)', '3E.', 'B8', '30(?P<jr_LS>.)', '24',
             '20(?P<jr_LL>.)', '(?P<LY>)06.', 'CD(?P<c_Pb>..)', '30(?P<jr_LBd>.)', '78', 'FE.', '30(?P<jr_LY>.)',
@@ -256,26 +262,70 @@ LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', 'BF', '(?P<LB>)C0', '(?P<LS>)CD(?
             '4F', '13', '18(?P<jr_LD>.)', '(?P<LV>)DD7E00', 'AD', 'C0', '(?P<LN>)DD23', '(?P<LD>)1B', '08', '06.',
             '(?P<LM>)2E01', '(?P<LE>)CD(?P<c_Qc>..)', 'D0', '3E.', 'B8', 'CB15', '06.', 'D2(?P<jp_LE>..)', '7C',
             'AD', '67', '7A', 'B3', '20(?P<jr_LP>.)', '7C', 'FE01', 'C9(?P<end>)')
+# The same block read by a loader that starts on the leader at once (Compact Editor's flag-0x56 loader, owner
+# 2026-12-13): no wait for the first edges and no BREAK test before the leader; a leader edge too soon or too few
+# start the leader again (jr_LH); the border colour may be set in its own way. The data part is LD-BYTES' own.
+# Its edge routines are always proven (_edge): LD-EDGE-1 and -2 but for the delay and the border.
+LD_RX2 = _rx('DBFE', '1F', 'E620', '4F', '(?P<LH>)2600', '(?P<LL>)06.', 'CD(?P<c_Qa>..)', '30(?P<jr_LHa>.)', '3E.',
+             'B8', '30(?P<jr_LHb>.)', '24', '20(?P<jr_LL>.)', '(?P<LY>)06.', 'CD(?P<c_Pb>..)', '30(?P<jr_LHc>.)', '78',
+             'FE.', '30(?P<jr_LY>.)', 'CD(?P<c_Pc>..)', 'D0', '(?:3E.\x00*32..|79\x00*EE.\x00*4F)?', '2600', '06.',
+             '18(?P<jr_LM>.)', '(?P<LP>)08',
+            '20(?P<jr_LF>.)', '30(?P<jr_LV>.)', 'DD7500', '18(?P<jr_LN>.)', '(?P<LF>)CB11', 'AD', 'C0', '79', '1F',
+            '4F', '13', '18(?P<jr_LD>.)', '(?P<LV>)DD7E00', 'AD', 'C0', '(?P<LN>)DD23', '(?P<LD>)1B', '08', '06.',
+            '(?P<LM>)2E01', '(?P<LE>)CD(?P<c_Qc>..)', 'D0', '3E.', 'B8', 'CB15', '06.', 'D2(?P<jp_LE>..)', '7C',
+            'AD', '67', '7A', 'B3', '20(?P<jr_LP>.)', '7C', 'FE01', 'C9(?P<end>)')
 SA_OPEN = re.compile(rb'\x08\x13\xDD\x2B\xF3?')
+SA_OPEN_B = re.compile(rb'\x08\x05\xCA\xD1\x04\x13\xDD\x2B\xF3?')     # B=1: on in the ROM's own body (04D1)
 
 
-def _proved(m):
-    """A body match whose jumps all land as the ROM's -> (where it runs, its end), or None."""
+def _proved(m, edges=False):
+    """A body match whose jumps all land as the ROM's -> (where it runs, its end), or None. edges: every edge
+    routine it calls must be proven (_edge), not only when it calls two."""
     g, runs, calls = m.groupdict(), set(), {}
     for k, v in g.items():
-        if v is None or not k.startswith(('jr_', 'jp_', 'c_')):
+        if v is None or not k.startswith(('jr_', 'jp_', 'c_', 'rom_')):
             continue
         at = m.start(k)
+        if k.startswith('rom_'):                    # a jump into the ROM's own copy of the same instruction
+            if (v[0] | v[1] << 8) != {'rom_LB': 0x056B}[k]:
+                return None
+            continue
         if k.startswith('jr_'):
             if at + 1 + (v[0] - 256 if v[0] > 127 else v[0]) != m.start(k[3:].rstrip('abcd')):
                 return None
         elif k.startswith('jp_'):
             runs.add((v[0] | v[1] << 8) - m.start(k[3:]))
-        elif calls.setdefault(k[2], v) != v:
-            return None
+        else:
+            calls.setdefault(k[2], set()).add(v[0] | v[1] << 8)
     if len(runs) != 1:
         return None
-    return m.start() + runs.pop(), m.end('end')
+    off = runs.pop()
+    for kind, ts in calls.items():                 # one routine each, or (two speeds) each one proven an edge
+        if (edges or len(ts) > 1) and not all(_edge(m.string, t, kind, off) for t in ts):
+            return None
+    return m.start() + off, m.end('end')
+
+
+# LD-BYTES' LD-EDGE-1 (05E7) and LD-EDGE-2 (05E3, CALL LD-EDGE-1 / RET NC first): a copy may differ in its delay
+# (timing) and the border colour only. Used when a body calls two routines for one of them (Ficheiro Astor's
+# turbo data, ROM's for the leader): each must be the ROM's or such a copy.
+EDGE1_RX = _rx('(?:3E.\x00*3D\x00*20FD\x00*)?A7', '04', 'C8', '3E7F', 'DBFE', '1F', 'D0', 'A9', 'E620', '28F3', '79', '2F',
+               '4F', '(?:E6.\x00*F6.|3E.)', 'D3FE', '37', 'C9')
+
+
+def _edge(ram, t, kind, off):
+    """True when t (where the body runs; off = run - here) is LD-EDGE-1 (kind 'P', as LD_RX names it) or LD-EDGE-2
+    ('Q'): the ROM's, or a copy by EDGE1_RX (LD-EDGE-2: CALL to such a copy / RET NC first)."""
+    if t < 0x4000:
+        return t == {'P': 0x05E7, 'Q': 0x05E3}[kind]
+    a = t - off
+    if not 0x4000 <= a < len(ram) - 4:
+        return False
+    if kind == 'Q':
+        if ram[a] != 0xCD or ram[a + 3] != 0xD0:
+            return False
+        return _edge(ram, ram[a + 1] | ram[a + 2] << 8, 'P', off)
+    return bool(EDGE1_RX.match(ram, a))
 
 
 def _entered(ram, targets):
@@ -296,13 +346,17 @@ def _entered(ram, targets):
     return out
 
 
+LD_OPEN_B = re.compile(rb'\x3E[^\x00]\xB7\x37\x08')     # LD A,flag (not 0) / OR A / SCF / EX AF,AF': NZ, LOAD
+
+
 def _ld_opened(ram, p, run):
     """True when the LD-BYTES body at p (running at run) is reached from the ROM's opening 'INC D / EX AF,AF' /
     DEC D', so F' holds NZ (the first byte is the flag) and the caller's carry (LOAD or VERIFY), as at 0562: that
     opening within 48 bytes before the body, or before every jump or call to it, one jump-table JP followed (the
     3D Game Maker library's loaders are reached so)."""
     def opened(a):
-        return ram.find(b'\x14\x08\x15', max(a - 48, 0x4000), a) >= 0
+        return ram.find(b'\x14\x08\x15', max(a - 48, 0x4000), a) >= 0 or \
+            LD_OPEN_B.search(ram, max(a - 48, 0x4000), a) is not None
     if opened(p):
         return True
     refs = _entered(ram, {p, run})
@@ -320,6 +374,15 @@ def _outside(ram, span, lo, hi):
     return [r for r in _entered(ram, span) if not lo <= r < hi]
 
 
+def _paired(ram, p, sa):
+    """An LD_RX2 loader at p is taken only as one half of a pair (Compact Editor's own save and load, flag 0x56):
+    'LD A,flag / OR A / SCF / EX AF,AF'' within 48 bytes before it, and an SA copy taken (sa) with 'LD A,flag' within
+    12 bytes before its site. A loader alone (a game's own level loader, say) stays on the tape."""
+    o = LD_OPEN_B.search(ram, max(p - 48, 0x4000), p)
+    return o is not None and any(ram[x] == 0x3E and ram[x + 1] == ram[o.start() + 1]
+                                 for site, _ in sa for x in range(site - 12, site))
+
+
 def body_sites(ram):
     """Copies with their own opening (above) -> ([(SA site, bytes)], [(LD site, bytes)], [(at, why) not taken])."""
     sa, ld, left = [], [], []
@@ -328,7 +391,8 @@ def body_sites(ram):
         if not proof:
             continue
         run, end = proof
-        op = SA_OPEN.fullmatch(ram, p - 5, p) or SA_OPEN.fullmatch(ram, p - 4, p)
+        op = SA_OPEN.fullmatch(ram, p - 5, p) or SA_OPEN.fullmatch(ram, p - 4, p) or \
+            SA_OPEN_B.fullmatch(ram, p - 9, p) or SA_OPEN_B.fullmatch(ram, p - 8, p)
         if not op:
             left.append((p, 'SA-BYTES body without EX AF,AF\' / INC DE / DEC IX before it'))
             continue
@@ -337,19 +401,23 @@ def body_sites(ram):
             jp = b'\xC3\xC6\x04'
         else:                                   # its own code after the block: CALL, its BREAK ending, JP there
             brk = b'\xD0' if m.group('brk_ret') else b'\xD2' + m.group('brk_jp') if m.group('brk_jp') else b''
+            if brk == b'\xD2\x00\x00':          # BREAK = reset: a failed card save returns NC instead (owner)
+                brk = b'\xD0'
             jp = b'\xCD\xC6\x04' + brk + b'\xC3' + zt.w16(end + d)
         span = set(range(site + 1, site + len(jp))) | set(range(site + d + 1, site + d + len(jp)))
         if _outside(ram, span, site, end):
             left.append((site, 'a jump into the bytes the JP would cover'))
         else:
             sa.append((site, jp))
-    for m in LD_RX.finditer(ram, 0x4000):
-        p, proof = m.start(), _proved(m)
+    for m in [*LD_RX.finditer(ram, 0x4000), *LD_RX2.finditer(ram, 0x4000)]:
+        p, proof = m.start(), _proved(m, m.re is LD_RX2)
         if not proof:
             continue
         run, end = proof
         if not _ld_opened(ram, p, run):
             left.append((p, 'LD-BYTES body not reached from INC D / EX AF,AF\' / DEC D'))
+        elif m.re is LD_RX2 and not _paired(ram, p, sa):
+            left.append((p, 'loader on the leader at once with no SA copy saving its flag'))
         elif _outside(ram, {p + 1, p + 2, run + 1, run + 2}, p, end):
             left.append((p, 'a jump into the bytes the JP would cover'))
         else:
@@ -1980,7 +2048,10 @@ def body_rule_check():
     """Copies the body rule must not take over (made here from the ROM's bytes) -> [problems]: the checksum started
     from 0 instead of the flag (the JP into the body one byte early), BIT 7,A for BIT 7,B, an LD-BYTES body with no
     'INC D / EX AF,AF' / DEC D' before it or before its callers, a jump from outside into the bytes the JP covers.
-    And the unaltered copy must be taken, or the check proves nothing."""
+    Two speeds (DEC B / JP Z into the ROM's body): only into the same instruction (04D1, 056B), and a data edge
+    routine of its own only when it is LD-EDGE-1 but for timing and border.
+    And the unaltered copy must be taken, or the check proves nothing. A copy with its own ending keeps its BREAK exit
+    'JP NC,n', but 'JP NC,0' (a reset) becomes RET NC."""
     rom, probs = bytes(zt.rom48()), []
 
     def copy(rx, lo, at, opening=b''):
@@ -2010,7 +2081,65 @@ def body_rule_check():
     ram[0x9000:0x9003] = b'\xC3\x01\x80'
     if body_sites(ram)[0]:
         probs.append(('body rule', 'a jump into the covered bytes taken over',))
+    ram[0x9000:0x9003] = b'\x00\x00\x00'
+    for jnc, want in ((b'\xD2\x34\x12', b'\xD2\x34\x12'), (b'\xD2\x00\x00', b'\xD0')):
+        r2 = bytearray(ram)                        # its own BREAK ending JP NC,n and its own code after the block
+        k = r2.index(b'\x3E\x7F\xDB\xFE\x1F\xD0', 0x8005) + 5
+        r2[k:] = jnc + r2[k + 1:-2]
+        e = 0x8005 + m.end('end') - 0x04D5 + 2       # where the ROM's RET would be (the copy stops before it)
+        r2[e:e + 3] = b'\xC3\x00\x90'
+        got = body_sites(r2)[0]
+        if got != [(0x8000, b'\xCD\xC6\x04' + want + b'\xC3' + zt.w16(e))]:
+            probs.append(('body rule', 'own ending %s: shim' % jnc.hex(), got))
+    for z, want in ((0x04D1, [0x8000]), (0x04D2, [])):     # two speeds: B=1 on in the ROM's body at 04D1 only
+        r2, _ = copy(SA_RX, 0x04D5, 0x8009, bytes.fromhex('08 05 ca') + zt.w16(z) + bytes.fromhex('13 dd2b f3'))
+        if [a for a, _ in body_sites(r2)[0]] != want:
+            probs.append(('body rule', 'two speeds SA, JP Z,%04X' % z, body_sites(r2)[0]))
     ram, m = copy(LD_RX, 0x0562, 0x8030, bytes.fromhex('14 08 15'))
+    k = m.start('jp_LE') - 0x0562 + 0x8030
+    two = bytearray(ram)                              # LD C,A / DEC B / JP Z,056B / CP A ...
+    two[k:k + 2] = zt.w16((ram[k] | ram[k + 1] << 8) + 4)
+    two[0x8038:] = b'\x05\xCA\x6B\x05' + two[0x8038:-4]
+    edge = rom.index(bytes.fromhex('3e163d20fd'), 0x05E7)
+    for z, e, want in ((0x056B, None, [0x8030]), (0x056C, None, []), (0x056B, b'\xE6\x20', [0x8030]),
+                       (0x056B, b'\xE6\x40', [])):
+        r2 = bytearray(two)
+        r2[0x803A:0x803C] = zt.w16(z)
+        if e:                                          # the data's LD-EDGE-1 is a copy (another speed) at 0x8200
+            r2[0x8200:0x821E] = rom[edge:edge + 30].replace(b'\xE6\x20', e)
+            c = m.start('c_Pc') - 0x0562 + 0x8030 + 4
+            r2[c:c + 2] = b'\x00\x82'
+        if [a for a, _ in body_sites(r2)[1]] != want:
+            probs.append(('body rule', 'two speeds LD, JP Z,%04X edge %s' % (z, e and e.hex()), body_sites(r2)[1]))
+    lm = LD_RX.match(rom, 0x0562)                     # a loader starting on the leader at once (LD_RX2), at 0x8100
+
+    def quick(open_=True, edge=b'\xE6\x20', lh=0, flag=0x56):
+        r = bytearray(0x10000)
+        if open_:
+            r[0x80F0:0x80F9] = bytes.fromhex('3e56b73708 21 0081 e5')
+        b = bytearray(bytes.fromhex('dbfe1fe6204f 2600 0690cd2082 30f7 3ebfb8 30f2 24 20f1'
+                                    '06c3cd0082 30e8 78fed4 30f4 cd0082 d0 2600 06c0 18'))
+        b[14] = (b[14] + lh) & 255                       # leader JR NC (to LH)
+        tail = bytearray(rom[lm.start('LP'):lm.end('end')])
+        at = 0x8100 + len(b) + 1
+        b.append(lm.start('LM') - lm.start('LP'))
+        k = lm.start('jp_LE') - lm.start('LP')
+        tail[k:k + 2] = zt.w16((rom[lm.start('jp_LE')] | rom[lm.start('jp_LE') + 1] << 8) - lm.start('LP') + at)
+        k = lm.start('c_Qc') - lm.start('LP')
+        tail[k:k + 2] = b'\x20\x82'
+        r[0x8100:0x8100 + len(b) + len(tail)] = b + tail
+        r[0x8200:0x821E] = rom[edge_at:edge_at + 30].replace(b'\xE6\x20', edge)
+        r[0x8220:0x8224] = bytes.fromhex('cd0082d0')
+        if flag is not None:                             # its save half: LD A,flag ... the ROM's SA-BYTES body
+            sr, _ = copy(SA_RX, 0x04D5, 0x9009, bytes.fromhex('3e') + bytes([flag]) + bytes.fromhex('2180c0e5 21980c'
+                                                                                               ' 08 13 dd2b f3'))
+            r[0x8FF0:0xA000] = sr[0x8FF0:0xA000]
+        return [a for a, _ in body_sites(r)[1]]
+    edge_at = rom.index(bytes.fromhex('3e163d20fd'), 0x05E7)
+    for kw, want in ((dict(), [0x8100]), (dict(open_=False), []), (dict(edge=b'\xE6\x40'), []), (dict(lh=-1), []),
+                     (dict(flag=None), []), (dict(flag=0x57), [])):
+        if quick(**kw) != want:
+            probs.append(('body rule', 'loader on the leader at once %s' % kw, quick(**kw)))
     if [a for a, _ in body_sites(ram)[1]] != [0x8030]:
         probs.append(('body rule', 'the ROM LD-BYTES body not taken', body_sites(ram)))
     ram[0x802D:0x8030] = b'\x00\x00\x00'

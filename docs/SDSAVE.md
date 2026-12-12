@@ -116,6 +116,15 @@ so the ROM's opening is not there. These are now found by the body that follows 
   start and DE the length, as at 04C6, so it is `JP 04C6`. A body that goes on to code of its own after the block
   (Ocean's Tai-Pan, Scrabble DeLuxe, Mikro-Gen's Laserwarp, Domark's Empire Strikes Back, and others) gets
   `CALL 04C6`, then its own BREAK ending (`RET NC` or `JP NC,n`, on the module's carry), then `JP` to that code.
+  - **An ending `JP NC,0` (BREAK resets the machine) becomes `RET NC` (owner, 2026-12-13).** A failed card save
+    must not reset the game. It returns to the caller with carry clear, as the ROM's SA-BYTES does on BREAK.
+    The one case in the survey is Witch's Cauldron at 89A3 (both dumps). That copy belongs to a whole-memory saver
+    at 8965 (screen, then 0x604A-0xFFFF, then `JP 0`), and nothing in the game calls it. The game's own save is the
+    copy at FE86, which ends in the ROM's way.
+  - Proof in OverSpec (`C:\1NEXT\sdsave_copies\own\failsave.py`): a folder with the save file's name was made on
+    the card first, so the module could not write the file. Witch's Cauldron was then called at 89A3 and at FE86
+    mid-game. Both returned to the caller with carry clear, and the game ran on. `body_rule_check` builds such an
+    ending: `JP NC,1234` must be kept and `JP NC,0` must become `RET NC`.
 - **The module after a save** now leaves IX past the block and DE = FFFF, as SA-BYTES does, so that code sees
   what the copy would have left. This changes every SD build's module; plain conversions are not touched.
 - **LD-BYTES.** `JP 0562` over the `IN`, when `INC D / EX AF,AF' / DEC D` comes within 48 bytes before the body,
@@ -126,13 +135,33 @@ so the ROM's opening is not there. These are now found by the body that follows 
   - an LD body not reached from that opening (Evaristo el Punky, one Carlos Michelis 3 part, Priest & Vampire);
   - **a body-only SA copy in a program with nothing that can read the card back** (no LD-BYTES copy taken over,
     no call to the ROM's LD-BYTES). A save to the card that the program's own tape loader then looks for on the
-    tape would be worse than the tape. Compact Editor (its loader is its own design, flag 0x56) is the real case.
-    The rest are leftover whole-memory savers that nothing calls: Addams Family, Altered Beast, Dominator,
-    Laserwarp, Out of This World, The Untouchables, Future Knight [a].
-- **Survey** (the snapshots in `C:\1NEXT\sdsave_survey\saver2.csv`): 52 more are taken over by this rule. 26 have
-  an SA copy (and their LD copy where they have one), and 26 have an LD copy only (the 3D Game Maker family).
-  18 are left for the reasons above. One of those is Ficheiro Astor, whose SA body has no
-  `EX AF,AF' / INC DE / DEC IX` before it: it jumps into the ROM's body.
+    tape would be worse than the tape. The ones left are leftover whole-memory savers that nothing calls:
+    Laserwarp, The Untouchables, Future Knight [a].
+- **Two speeds (owner, 2026-12-13: Ficheiro Astor).** Before its own copy, a copy may test `DEC B / JP Z` and go
+  on in the ROM's own body at the same instruction:
+  - SA: `EX AF,AF' / DEC B / JP Z,04D1 / INC DE / DEC IX (/ DI)`;
+  - LD: `LD C,A / DEC B / JP Z,056B / CP A`.
+  Either way the block is the ROM's, from the same registers, so the usual jump goes over the `EX AF,AF'` or the
+  `IN`, and both speeds go to the card. A `JP Z` anywhere else is not this. The copy's own speed may also read
+  its data with an edge routine of its own, next to the ROM's for the leader. Each such routine must then be
+  LD-EDGE-1 (or LD-EDGE-2 calling it) apart from the delay and the border colour (`_edge`).
+  - Ficheiro Astor: F9FC (save) and FA77 (load).
+- **A loader that starts on the leader at once (owner, 2026-12-13: Compact Editor).** It has no wait for the
+  first edges and no BREAK test before the leader. A leader edge that comes too soon, or too few of them, start
+  the leader again. Its border colour may be set its own way, and its edge routines may have no delay. The data
+  part is LD-BYTES' own (`LD_RX2`), and its edge routines are always proven. It opens with
+  `LD A,flag / OR A / SCF / EX AF,AF'` (flag not 0: NZ, LOAD).
+  - **Taken only as half of a pair:** an SA copy that is taken over must have `LD A,` the same flag within 12
+    bytes before its site. A loader alone could be a game's level loader, and it stays on the tape.
+  - Compact Editor: save B3FC and load B482, flag 0x56.
+  - The same save/load library, with the same pairing, is in four more snapshots, which are now taken over too:
+    Addams Family x3 (flag 0x88; the two with ROM 0 paged are not patched), Altered Beast, Dominator (flag
+    0x56) and Out of This World (0x88). Soundtracker Song Compiler has the loader alone, so it is left.
+- **Survey** (the snapshots in `C:\1NEXT\sdsave_survey\saver2.csv`): 60 more are taken over by these rules.
+  - 34 have an SA copy taken (8 of them with an LD copy as well).
+  - 26 have an LD copy only (the 3D Game Maker family).
+  - Two of the 60 are the Addams Family dumps with ROM 0 paged, which are not patched.
+  - 11 are left for the reasons above.
 - **Proof:**
   - `copies_check` in the model now also has a body-only SA copy with an opening and an ending of its own (the
     save reaches the card, its ending runs, IX and DE are as SA-BYTES leaves them), and a loader that reaches the
@@ -148,6 +177,15 @@ so the ROM's opening is not there. These are now found by the body that follows 
   - In-game (`ingame.py`), Hunchback the Adventure part 1 saved with its own `SAVE` (one 185-byte block, flag 09,
     and the game's own verify said OK). The player then walked west, and `LOAD` brought them back to where they
     saved. The keys for every build are in that folder's `TESTS.txt`.
+  - Ficheiro Astor (at F9FC and FA77) and Compact Editor (through its own entries B3EC and B470, flag 0x56) saved
+    256 bytes and loaded them back, the same way, in OverSpec. Each card file holds blocks of the right flag
+    with good checksums.
+  - `body_rule_check` covers the two-speed and leader-at-once copies, with controls that must not be taken:
+    - `JP Z,04D2` or `JP Z,056C` instead of 04D1 or 056B;
+    - an own edge routine with `AND 40`;
+    - a leader jump that misses its label;
+    - no opening;
+    - no SA copy with the same flag, or one with another flag.
 
 Parts:
 - `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
@@ -200,6 +238,9 @@ How it is placed:
       only the ROM, whatever the lock ("Writes always change the ROM / allRAM mapping", Next manual). So the next
       fetch is ROM 0's `RET` at 0x3C62.
     - That `RET` takes the game's PC from the two bytes below its SP, which the build writes in the `.nex`.
+    - **Owner decision, accepted 2026-12-13:** the build writes the game's PC into those two bytes below SP. It
+      has not yet been tested on hardware. The hardware test builds are BATMAN0, STRIDER0, OBLITER0, DUNDEE0
+      and LOCK0 in `C:\1NEXT\sdsave_copies\own`.
     - **This is done only with interrupts on** (`z80tonex.rom0_tail_ok`). An interrupt may come at any
       instruction and would write those same two bytes, so a program running with interrupts on cannot rely on
       them. With interrupts off the build still needs `--tail`. The `EI` comes just before the `NEXTREG`, so the
