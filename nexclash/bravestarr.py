@@ -102,7 +102,8 @@ def build(target, figures=True):
 def package(target, nex, destination):
     data = target.read_bytes()
     trainers = [nxc.trn1(name, sites) for name,sites in TRAINERS.items()]
-    patch, _ = nxc.make(str(target), nex, {'file':target.name,'title':'BraveStarr'},
+    from . import nxcout
+    patch, _ = nxcout.nxc_make(str(target), nex, {'file':target.name,'title':'BraveStarr'},
                         {'version':'1.0','build_screen':'nex','fix_label':'Colour clash fix','publisher':'Go!, 1987'},
                         trainer_blocks=trainers, rules=[])
     if nxc.apply(patch,game=data) != nex.read_bytes():

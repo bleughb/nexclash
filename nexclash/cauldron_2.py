@@ -346,7 +346,7 @@ def package(start, tape, nex, out, proof=None, patch_by=None):
     if patch_by:
         info['patch_by'] = patch_by
     summary = {}
-    f, _ = nxc.make(str(tape), str(nex), fields, info, start=str(start), trainer_blocks=trainers, tape_summary=summary,
+    f, _ = nxcout.nxc_make(str(tape), str(nex), fields, info, start=str(start), trainer_blocks=trainers, tape_summary=summary,
                     proof=proof or {'emulator': 'JNext 1.1.104 headless', 'hardware': 'Awaiting a Spectrum Next test'})
     Path(out).write_bytes(f)
     return f, summary
