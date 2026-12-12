@@ -270,7 +270,7 @@ Notes in brackets say who played the recordings a game was checked against. "mac
 Platform on hardware: alt ROM ($8C) PASS 2026-09-27; plain 48K and 128K conversion run.
 
 ## Open work
-Toolkit backlog: BRIEFING C2 (the one list). Release and maintainer state:
+Toolkit backlog: BRIEFING C2 (the one list). Target games: docs/TARGETS.md (docs/targets.csv). Release and maintainer state:
 0. Release: v0.1.7 includes the workflow and contribution fixes; release notes: docs/releases/v0.1.7.md.
    Release procedure: docs/MAINTAIN.md; the notes state the validation scope for this maintenance release.
 1. Stamps are stale on main (2026-10-20): `python -m nexclash.records plan` wants a re-verification
