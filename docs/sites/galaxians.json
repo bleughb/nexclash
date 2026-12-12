@@ -88,6 +88,42 @@
    "kind": "value",
    "value": "0xA000",
    "note": "hook state (shown keys, pattern cache, nibble table): RAM the game never reads or writes (scan 0x8000-0xBFFF, 5001 frames)"
+  },
+  {
+   "name": "local.hud.plot",
+   "addr": "0x5F26",
+   "note": "CALL of the plotter that draws a lives icon in the status panel (stays on the ULA: not a figure)",
+   "bytes": "cdb85fd11313c110",
+   "mask": "ffffffffffffffff"
+  },
+  {
+   "name": "local.lives.plot",
+   "addr": "0x69CD",
+   "note": "CALL of the plotter that draws a lives icon at the end of a life (stays on the ULA)",
+   "bytes": "cdb85f1936440132",
+   "mask": "ffffffffffffffff"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x6045",
+   "note": "head of the main loop: every figure plot of the pass is done (the verify's compare point)",
+   "bytes": "0606214f6a3effbe38052803",
+   "mask": "ffffffffffffffffffffffff"
+  },
+  {
+   "name": "local.plotter.end",
+   "addr": "0x6024",
+   "note": "after the plotters' last row: the hit path leaves here through the object record's vector; the plotters' stores lie before it",
+   "bytes": "2ad05c010500097e23666fe9",
+   "mask": "ffffffffffffffffffffffff"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x6C28",
+   "note": "image pointer table: 160 entries of 2 bytes, each the address of (width in bytes, rows, rows of bytes)",
+   "bytes": "686d786d886d986da86db86dc86ddf6df66d0c6e226e386e4e6e646e846ea46e",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "kind": "data"
   }
  ]
 }

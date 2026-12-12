@@ -1,12 +1,10 @@
 # galaxians (48K, Artic Galaxians clone, XOR-drawn aliens, ship and shots)
 
-Techniques: `patch.xor-overlay-keep-ula`, `patch.xor-shadow`
+Techniques: `patch.xor-overlay-keep-ula`, `patch.xor-shadow`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: 1 done except the owner's answer (design question drafted, not sent).
-Inputs: game.z80 (sha256 ed888db6aa88), rec.rzx (5001 frames, no autosaves); survey in top500s01/inputs/T041/out (not re-run).
-Start with: send the stage-1 question (below) with preview.png + game.nex; stage 2 only after the answer.
-Open: one CALL to a plotter not reached (see stage 0); the collision plotter 0x5FE1 and its path at 0x6012 not disassembled; R reads (0x5F9C, 0x5FAE) to preserve; free hook memory 0x8000-0xBFFF and 0xC000-0xFFFF untouched; no frame sync (hook time = slowdown); human recording, one session only (level and wave variety unknown).
+Stage: 2 built and quick-verified (hooks, engine, record); full verify, pre-PR checks and the PR follow. Inputs: game.z80 (sha256 ed888db6aa88), one human recording of 5001 frames, no autosaves. Start with: the full verify (`python selftest.py --game galaxians --verify --stamp`), then `python -m nexclash.records plan`.
+Open: not covered by the recording (listed below); hardware play of the build.
 
 ## Snapshot and start (0b)
 48K, PC 0x631E in RAM (game code, not a loader), IM 1, DI, I 0x3F, SP 0x5C00 (stack in the printer buffer area), border 6. BASIC has one REM line with USR targets 12, 31, 25313; not a loader snapshot. Plain game.nex: simulated boot OK, no proven-safe tail location (converter default used), so the printer buffer 0x5B00-0x5BFF needs keep_printer_buffer and the tail elsewhere.
@@ -31,15 +29,30 @@ Moving figures yes: pixel memory redrawn through 96% of the analysed seconds; pr
 ## Feasibility (3d, summary)
 Pacing: no interrupt and no frame sync, so the game speed is set by its own loop: hook time is slowdown, hooks must be cheap or run at 28 MHz (cost --at 0x5FB8 and 0x5FE1 to measure in stage 2; measured here only the survey's T per call). Not measured: what sets the loop pace, removal experiment for the attribute painters 0x5EDF/0x5F07, readers of the figure pixels other than 0x5FE1. Stage 2 probes first: R reads, collision path at 0x6012, attribute painting per cell, IM 1 and stack in 0x5B00 area with a printer buffer tail. Difficulty 3: unknown engine, two XOR plotters plus attribute painters, collision read of screen, no frame sync, but direct screen with no composer and free memory.
 
-## Design question (stage 1; drafted, not sent)
-1. Every figure a sprite, from every caller of each plotter: aliens (formation and diving), the player ship, shots and bombs, via 0x5FB8 and the collision plotter 0x5FE1 (lives icons in the HUD also come from 0x5FB8).
-2. Scenery, HUD, score and text stay on the ULA: score, high score, lives and the player panels (0x5D64 digits, 0x5FB8 HUD rows at x 208-255) and the star-less background.
-3. Depth: the game's own rule (everything is XORed, so nothing is in front of anything): exception none known.
-4. Colours: the figure's own attribute colour (blue aliens, green flagships, cyan ship in the preview are tinted by the tool, not game colours); aliens drawn in cells with attribute 0 take no colour: ask (one colour, one per type, or a sheet).
-5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up: not seen in this recording (unknown; the title/screen builder 0x5CE2 is the only full redraw).
-Always ask: explosions and bullets (see-through or solid), whether the XOR overlaps of figures should stay see-through, outlines, whether the aliens' attribute painting should be kept as it is.
-Also: the recording is one session (human): later waves, bonus stages and the 0x62E7 screen build did not run; ask for a recording that reaches more waves and the second player.
-Attach: preview.png, game.nex (plain, hardware test).
+## Owner's design answer (2026-12-10, defaults) and what was built
+1. Every moving figure becomes a sprite, from every caller of each plotter: done for both figure plotters (the 12 callers of the figure routine and the object loop's erase call). The status panel's lives icons (two other callers) are not figures: they stay on the ULA.
+2. Scenery, panel, score and text stay on the ULA: nothing is changed there, every pixel write of the game stays.
+3. Depth follows the game's own rule: everything is XORed, so nothing is in front; a sprite per record, ordered by record index.
+4. Colour: the game gives each figure a colour byte in its record (byte 3, ink and BRIGHT) which the game's own attribute painter writes into the figure's cells. The sprite takes exactly that colour, so each type keeps the colour it has in the game: ship cyan; the formation rows red, magenta, cyan, yellow, white as the game paints them; shots and bombs yellow (record colours 0x46, 0x47). The ship's red nose (a second, game-painted attribute part) takes the ship's cyan. A diver keeps the colour of the alien it was.
+5. Sprites are off while the screen is cleared for a new screen and while the Game over message is on: both hooks hide all sprites and forget what was shown.
+
+## Design (what the build does)
+- Overlay (patch.xor-overlay-keep-ula): every ULA write stays because the collision plotter reads the screen. Sprite i (i = the record's index 0-61) shows the image at the record's place, 16 x 16, 4-bit. The ship (20 rows) has a second sprite 64 + i for rows 16-19 on the other half of the same pattern slot. Images 3 bytes wide are cut to the 16-pixel window that holds their ink (every image of the game's table of 160 spans at most 15 pixels).
+- A plot is an erase when the record's (y, x, shape) equals the key the hook stored for the record (XOR twice), else a draw; the model gave 0 mismatches over the whole recording before the hooks were written.
+- Hooks (alt ROM image, 28 MHz inside, caller's speed and R kept): the CALL of the figure routine's plotter and the CALL of the checking plotter (both then run the game's own plotter with the registers they were given), the screen clear entry (displaced LD HL), the Game over message CALL. State in scratch.area (RAM the game never touches): 62 keys, a 1 KB nibble table built at the first plot (setup writes no game RAM, so the boot check stays exact), variables.
+- Tail: the converter's own place below the stack pointer; the stack lives in the printer buffer, kept.
+- Colour palette: 16 sprite palette offsets (ink + 8 x BRIGHT), index 1 = the Spectrum colour.
+- DDMA (docs/DDMA.md): the pattern upload is 128 bytes a draw from a converted image, 4 bit per pixel; the blitter cannot convert 1 bit to 4 bit, so the hooks convert by table and the cost is accepted (see pacing).
+
+## Pacing measurement
+No interrupt is taken and the game has no frame sync (observed over 5001 frames), so the game's speed is set by its own loop: the hooks' time is slowdown. Measured in the simulator over the recording: the hooks cost on average about 5,500 T at 28 MHz per plot or erase (about 700 T at 3.5 MHz), about 10 events a frame, so roughly a tenth of the frame time; the figures move slightly slower than on the original. Hardware not measured.
+
+## Dependency investigation
+The game reads figure pixels back only in the checking plotter 0x5FE1 (an AND/CP against the screen before the XOR); every ULA write is kept, so the screen holds what the original's does. The attribute painters (0x5EDF, 0x5F07) are left as they are. Random numbers come from R (several reads): the hooks restore R exactly (deltas calibrated by the verify). The hooks' RAM is never read or written by the game in the recording (checked at every write).
+
+## Not covered by the recording (listed, not verified)
+- Later waves, bonus or flagship variants, a second player, the screen builder call at 0x62E7, any other caller of the figure routine that the recording does not reach, explosion variants not drawn, the Game over message hook (unit-tested from captured states only), the hit path of the checking plotter (0x6012 plain XOR then the vector jump) when the screen differs from the image, a key (record) outside the table.
+- Hardware: not played.
 
 ## Lessons
 - [local: XOR plotters whose attribute painting depends on non-zero cells] Galaxians paints attribute cells only where they are non-zero, so colour clash behaves differently from a plain overwrite.
@@ -53,8 +66,10 @@ Attach: preview.png, game.nex (plain, hardware test).
 - scratch: [none: no scratch scripts]
 
 ## Technique use
-- patch.xor-overlay-keep-ula: no help: chosen from the survey, not exercised before stage 2
-- patch.xor-shadow: no help: chosen from the survey, not exercised before stage 2
+- patch.xor-overlay-keep-ula: used: every ULA write kept, a sprite per record over the ink; the verify's per-record XOR layers are the truth
+- patch.xor-shadow: no help: rejected, the game reads figure pixels in the checking plotter
+- patch.preserve-r: used: R restored by deltas from the verifier's R check
+- patch.restore-speed: used: the caller's speed kept on the stack
 
 ## Lesson use
 - [none: read the survey list only]

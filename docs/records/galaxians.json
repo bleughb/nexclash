@@ -1,0 +1,137 @@
+{
+ "name": "galaxians",
+ "order": 408,
+ "game": "Galaxians clone (48K)",
+ "doc": "galaxians.md",
+ "engine": "galaxians",
+ "reference": "galaxians",
+ "inputs": {
+  "snapshot": {
+   "name": "galaxians.z80",
+   "md5": "e52f2171c0559eb1afc4dc71250a9003",
+   "path": "galaxians/galaxians.z80",
+   "note": "the 48K game snapshot supplied for the conversion (title screen)"
+  },
+  "recordings": [
+   {
+    "name": "galaxians.rzx",
+    "md5": "0d069c6aa66e178fbd9eaf5960a0d75d",
+    "path": "galaxians/galaxians.rzx",
+    "role": "human play from the title screen, 5001 frames"
+   }
+  ]
+ },
+ "modules": [
+  "galaxians"
+ ],
+ "own_modules": [
+  "galaxians"
+ ],
+ "data": [
+  "docs/profiles/galaxians.json",
+  "asm/galaxians_hooks.asm",
+  "docs/sites/galaxians.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "galaxians.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto replays the recording with an event at every figure plot (0x5F53), checking-plotter erase (0x6210), screen clear (0x5CE2) and Game over message (0x69FE): the patched code against the original's from the same state (every register incl. R, all RAM but the hooks' scratch and dead stack, clock, ports, ROM writes); at every main loop head each record's XOR pixels (from the plotter's own writes) against its sprites, with the colour; unit cases (every image of the game's table, three positions, three key states, four CPU speeds; the clear and message hooks with every sprite shown) and 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "galaxians.nex",
+   "md5": "8b1ba94f202af8ef8536f29347d9d27f"
+  },
+  "sprites": {
+   "file": "galaxians_sprites.nex",
+   "md5": "9e3f2383f62a2d3e29df4417f38c3d47"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Galaxians",
+  "engine_col": "galaxians (galaxians.md)",
+  "build": "galaxians_sprites.nex (every moving figure a 4-bit sprite over the game's own XOR pixels; panel, score and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; recordings that reach later waves"
+ },
+ "checks": [
+  "asm2profile:galaxians"
+ ],
+ "techniques": [
+  {
+   "application": "galaxians.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every game byte and screen write the original's; a sprite per record over the figure's own ink",
+   "phases": []
+  },
+  {
+   "application": "galaxians.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R restored after each hook (the game reads R for its random choices)",
+   "phases": []
+  },
+  {
+   "application": "galaxians.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the caller's speed kept on the stack, 28 MHz inside",
+   "phases": []
+  },
+  {
+   "application": "galaxians.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "the checking plotter reads figure pixels: all screen writes kept",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/galaxians.md#pacing-measurement"
+   ],
+   "coverage": "the one recording, 5001 frames; hardware timing not measured",
+   "result": "no frame sync and no interrupt in play: hook time is slowdown, about a tenth of the frame time in the simulator's count"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/galaxians.md#dependency-investigation"
+   ],
+   "coverage": "every figure plot and erase of the recording; every screen write checked",
+   "result": "only the checking plotter reads figure pixels; all ULA writes kept; R read for random numbers and restored"
+  },
+  "decision": "overlay: the game untouched, a sprite per figure record over the ink",
+  "next_experiment": "owner play on hardware: no visible slowdown or flicker in a full wave"
+ },
+ "results": [
+  {
+   "application": "galaxians.overlay",
+   "check": "replay of the recording: every figure record's XOR pixels equal its sprites at every main loop head, every hook event equal to the original's",
+   "scope": "the one human recording (5001 frames): the first wave and what follows; not later waves, second player or the Game over message",
+   "evidence": "games/galaxians.md",
+   "status": "pass",
+   "build": "9e3f2383"
+  }
+ ]
+}

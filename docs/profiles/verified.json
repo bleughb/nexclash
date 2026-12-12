@@ -2796,6 +2796,30 @@
     }
    ]
   },
+  "e52f2171c0559eb1afc4dc71250a9003": {
+   "game": "Galaxians clone (48K)",
+   "doc": "galaxians.md",
+   "nex": {
+    "plain": "8b1ba94f202af8ef8536f29347d9d27f",
+    "sprites": "9e3f2383f62a2d3e29df4417f38c3d47"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "galaxians",
+     "game": "Galaxians clone (48K)",
+     "doc": "galaxians.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8b1ba94f202af8ef8536f29347d9d27f",
+      "sprites": "9e3f2383f62a2d3e29df4417f38c3d47"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "e1c2ff3cfbd4f6f5a84034d57b666acf": {
    "game": "Game Over",
    "doc": "game_over.md",
