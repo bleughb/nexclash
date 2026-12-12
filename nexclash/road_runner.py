@@ -816,7 +816,7 @@ def tape_patch(tape_path, start, base, destination, enhanced):
         trainers_played="Four optional trainers. The capture branch preserves the lives counter.",
         cheats_source="Original archive POKEs with corrected capture flags. Full starting energy uses the game cap of 47.",
     )
-    patch, _ = nxc.make(
+    patch, _ = nxcout.nxc_make(
         str(tape_path),
         str(base),
         dict(file=TAPE_NAME, title=title),

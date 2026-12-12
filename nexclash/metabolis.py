@@ -374,7 +374,8 @@ def package(game, screen_path, output):
             if banks[0][pc - 0xC000] != old:
                 raise ValueError(f'unexpected trainer byte at {pc:04X}')
             blocks.append(nxc.trn1(name, [(0, pc - 0xC000, new)]))
-        patch, _ = nxc.make(str(game), str(nex), dict(file=game.name, title='Metabolis'),
+        from . import nxcout
+        patch, _ = nxcout.nxc_make(str(game), str(nex), dict(file=game.name, title='Metabolis'),
                             dict(title='Metabolis', fix_label='Colour clash', build_screen='nex',
                                  notes='Figures as hardware sprites over the original scenery.'),
                             trainer_blocks=blocks, nonce=bytes(range(16)), master=bytes(range(nxc.MASTER_SIZE)))

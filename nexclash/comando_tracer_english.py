@@ -154,7 +154,8 @@ def package(snapshot, spanish_tape, english_tape, base_nex, fields=None, version
     with tempfile.TemporaryDirectory() as d:
         eng = Path(d) / 'english.nex'
         eng.write_bytes(english)
-        f, stats = nxc.make(snapshot, base, {'file': snapshot.name, 'title': 'Comando Tracer'}, meta,
+        from . import nxcout
+        f, stats = nxcout.nxc_make(snapshot, base, {'file': snapshot.name, 'title': 'Comando Tracer'}, meta,
                             trainer_blocks=trainers, rom=2, languages={prof['language']: str(eng)})
     f = nxc.set_field(f, game, 'build_screen', 'nex')
     for key, value in (fields or {}).items():

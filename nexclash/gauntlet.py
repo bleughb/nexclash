@@ -1690,7 +1690,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
         info['patch_by'] = patch_by
     summary = {}
     rom = dict(nxc.blocks(pub)[1])[b'ROM1'][0]
-    f, _ = nxc.make(tapes, nb['base'], dict(file=list(TAPE_NAMES), title='Gauntlet'), info, rom=rom, proof=proof,
+    f, _ = nxcout.nxc_make(tapes, nb['base'], dict(file=list(TAPE_NAMES), title='Gauntlet'), info, rom=rom, proof=proof,
                     trainer_blocks=trainers, toggles={'Steady speed': (nb['steady'], False)}, rules=None,
                     start=ts, tape_banks=list(TAPE_BANKS), tape_summary=summary)
     for k, v in inf.items():                             # INF1 fields make does not take, in the published order
