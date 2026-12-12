@@ -536,7 +536,7 @@ def unit_tests(patch, states):
     alt = _alt(patch)
     psite = _psite(patch)
     shown = [[9, 9, 0, 0xC0 | (k >> 1), 0x80 | (k & 1) << 6] for k in range(128)]
-    ids = [i for i in range(128) if 0xD000 <= _img(states, i) < 0xF000] if states else []
+    ids = [i for i in range(128) if 0xD000 <= _img(states, i) < 0xF000] if states else []   # not-address: image data lies in 0xD000-0xEFFF; the ids with real images
 
     def one(pc, mem, R2, label):
         ns = NextState()
@@ -552,7 +552,7 @@ def unit_tests(patch, states):
 
     plots = [s for s in states if s[0] == PLOT]
     for pc, R, mem in plots[:3]:
-        for ix in (SLOT0, SLOT0 + 5, SLOT0 + NSLOT - 1, 0xC15C, 0xC160):
+        for ix in (SLOT0, SLOT0 + 5, SLOT0 + NSLOT - 1, 0xC15C, 0xC160):   # not-address: the player's direction-table records
             for n, i in enumerate(ids):
                 m = bytearray(mem)
                 R2 = list(R)
@@ -562,8 +562,8 @@ def unit_tests(patch, states):
                 R2[4], R2[5] = (0, 1, 2, 3, 60, 100, 109)[n % 7], (0, 8, 100, 150, 160, 24)[n % 6]
                 one(pc, m, R2, 'figure hook')
     for pc, R, mem in [s for s in states if s[0] == DOT][:2]:
-        for ret in (DRAW_RET, 0xC956, 0xC9A6):
-            for ix in (SLOT0, SLOT0 + 7, 0xC15C):
+        for ret in (DRAW_RET, 0xC956, 0xC9A6):   # not-address: the dot's two erase callers
+            for ix in (SLOT0, SLOT0 + 7, 0xC15C):   # not-address: a slot and a player record
                 for d, e in ((0, 0), (3, 7), (127, 183), (60, 101)):   # a dot has no spill: the edges are fine
                     m = bytearray(mem)
                     m[R[12]], m[R[12] + 1] = ret & 255, ret >> 8
@@ -575,7 +575,7 @@ def unit_tests(patch, states):
     for pc, (op, sym, res, kind, ln) in SITES.items():     # every other site, from a state the recording reached (the hooks read IX only)
         if kind in ('plot', 'dot'):
             continue
-        for ix in (SLOT0, SLOT0 + 9, SLOT0 + 17, 0xC15C):
+        for ix in (SLOT0, SLOT0 + 9, SLOT0 + 17, 0xC15C):   # not-address: slots and a player record
             R2 = list(base[1])
             R2[8], R2[9], R2[24] = ix >> 8, ix & 255, pc
             one(pc, bytearray(base[2]), R2, '%s hook (%04X)' % (kind, pc))

@@ -79,7 +79,7 @@
   {
    "application": "who_dares_wins_ii.replace",
    "id": "patch.ink-rectangle-sprites",
-   "revision": 3,
+   "revision": 2,
    "target": "the ink-rectangle card's figure as sprites, with the plotter and the ink painting replaced (the game never reads the screen)",
    "phases": []
   },

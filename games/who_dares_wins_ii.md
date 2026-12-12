@@ -1,6 +1,6 @@
 # who_dares_wins_ii (48K, isometric-looking shoot-em-up, tiled scenery redrawn every frame, OR-blitted figures)
 
-Techniques: `patch.ink-rectangle-sprites`, `patch.preserve-r`
+Techniques: `patch.ink-rectangle-sprites`
 
 ## Next session
 Stage: 3 (prove): engine built, quick runs pass; record + full verify + PR in progress (see the Stage log).
