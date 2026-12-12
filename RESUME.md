@@ -1,0 +1,7 @@
+# RESUME (the_sacred_armour_of_antiriad, T046, branch add-the_sacred_armour_of_antiriad)
+STATE: STOPPED EARLY (too big for one session) after stage-2 analysis. Only games/the_sacred_armour_of_antiriad.md changed (notes). No engine, sites table, hooks or record yet.
+Recording length: 28,453 frames. Full findings: games/the_sacred_armour_of_antiriad.md "## Stage 2 findings".
+Key blocker: gameplay READS figure-painted attribute cells (0xC31A, 0xC3A9, 0xC3B3, 0xC61A, 0xC624, 0xD06D, CPIR 0xD7FF): dropping the paint changes gameplay. Plan: suppress paint stores (CP (HL) at 0xBCCC/0xBCEB), hook the readers to return the painted colour from a painted-cell list; sprites from draw sites 0xB53E (masked), 0xB543 (OR), 0xB5E3 (XOR), hide at erase 0xBD85 / 0xBDCF, hide-all at room redraw.
+Scratch (not committed): C:\Users\micro\ws-learn\ag_conv_the_sacred_armour_of_antiriad_scratch: zdis.py (disassembler; never name a file dis.py), probe1.py (draw/erase/paint event log with IX record -> p1.jsonl, 153k events), probe2.py (reads on painted cells, C simulator, 80 s), scan_attr.log (attribute readers/writers).
+Env: NEXCLASH_REFERENCE=C:/Users/micro/ws-learn/ref2/reference. Reference stage still to do: copy game.z80/rec.rzx into ref2\reference\<record name>\ (add only).
+Next: write docs/sites/the_sacred_armour_of_antiriad.json (first commit), detector at end of detectors.py, engine module + asm/ hooks (study nexclash/match_point.py and galaxians.py as references, do not copy), record, quick runs, full verify in background, stage_close.py per stage.
