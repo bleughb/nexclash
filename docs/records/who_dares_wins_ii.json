@@ -1,0 +1,122 @@
+{
+ "name": "who_dares_wins_ii",
+ "order": 409,
+ "game": "Who Dares Wins II",
+ "doc": "who_dares_wins_ii.md",
+ "engine": "who_dares_wins_ii",
+ "reference": "who_dares_wins_ii",
+ "inputs": {
+  "snapshot": {
+   "name": "who_dares_wins_ii.z80",
+   "md5": "267d194b9d36f01b1e19ce05da21e4fe",
+   "path": "who_dares_wins_ii/who_dares_wins_ii.z80",
+   "note": "Who Dares Wins II (Alpha-Omega), the 48K game running"
+  },
+  "recordings": [
+   {
+    "name": "who_dares_wins_ii.rzx",
+    "md5": "30f603c207747e700b1bb583c9a581db",
+    "path": "who_dares_wins_ii/who_dares_wins_ii.rzx",
+    "role": "human play, 32,418 frames, several outposts, no title screen"
+   }
+  ]
+ },
+ "modules": [
+  "who_dares_wins_ii"
+ ],
+ "own_modules": [
+  "who_dares_wins_ii"
+ ],
+ "data": [
+  "docs/profiles/who_dares_wins_ii.json",
+  "asm/who_dares_wins_ii_hooks.asm",
+  "docs/sites/who_dares_wins_ii.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "who_dares_wins_ii.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto replays the recording with an event at every figure plot (0xD54B), dot (0xCA60), erase-only, dead-object and screen-clear site: the patched code against the original's from the same state (IX, SP, I, PC for the plotters which end their caller's routine; all registers but R for the others; all RAM but the screen, attributes, the plotter's scratch operand and dead stack; clock, ports, ROM writes); after every figure hook the group's sprite pixels against the pixels the game's own plotter stores on a zeroed screen; periodically every group against its truth; unit cases for every figure number, ink class, edge position and object; 6 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "who_dares_wins_ii.nex",
+   "md5": "757fe83fd05dc1c7320f2ce1bca8c9cf"
+  },
+  "sprites": {
+   "file": "who_dares_wins_ii_sprites.nex",
+   "md5": "cb18a977235ec59107e84ca70534d036"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Who Dares Wins II",
+  "engine_col": "who_dares_wins_ii (who_dares_wins_ii.md)",
+  "build": "who_dares_wins_ii_sprites.nex (soldiers, vehicles, objects and shots as 4-bit sprites; the pixel OR and the cell ink painting are replaced, so no colour clash; scenery, HUD and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; recordings that reach later outposts, bosses and the title and end screens"
+ },
+ "checks": [
+  "asm2profile:who_dares_wins_ii"
+ ],
+ "techniques": [
+  {
+   "application": "who_dares_wins_ii.replace",
+   "id": "patch.ink-rectangle-sprites",
+   "revision": 3,
+   "target": "the ink-rectangle card's figure as sprites, with the plotter and the ink painting replaced (the game never reads the screen)",
+   "phases": []
+  },
+  {
+   "application": "who_dares_wins_ii.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "screen readers are only the plotters' own read-modify-write: nothing reads figure pixels or cells",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/who_dares_wins_ii.md#pacing"
+   ],
+   "coverage": "the one recording, 32,418 frames",
+   "result": "frame-wait on FRAMES; the hooks replace slower code, the game waits for the frame as before (39 of about 5,590 main iterations in the first 6,000 frames took two frames in the original)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/who_dares_wins_ii.md#dependencies"
+   ],
+   "coverage": "the one recording and the disassembly of the figure paths",
+   "result": "no code reads the screen but the plotters' own read-modify-write (survey readers list); collisions use the map and object table; R is read once (random)"
+  },
+  "decision": "replace the OR plotter and the XOR dot by sprite hooks; hide on erase-only, dead object, map scroll, screen clear and message window",
+  "next_experiment": "owner play on hardware: sprites readable, no flicker, shots and vehicles right"
+ },
+ "results": [
+  {
+   "application": "who_dares_wins_ii.replace",
+   "check": "verify",
+   "scope": "the one recording",
+   "evidence": "every group's sprite pixels equal the pixels the game's plotter stores for the call, on a zeroed screen; see the verify",
+   "status": "pass",
+   "build": "cb18a977"
+  }
+ ]
+}

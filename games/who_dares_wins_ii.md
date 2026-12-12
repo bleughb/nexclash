@@ -3,10 +3,10 @@
 Techniques: `patch.ink-rectangle-sprites`, `patch.preserve-r`
 
 ## Next session
-Stage: 1 done except the owner's answer (design question drafted, not sent).
-Inputs: game.z80 (sha256 c7e1bd6756d2), rec.rzx (5001 frames, none autosaves); survey in top500s01/inputs/T057/out (not re-run).
-Start with: send the stage-1 question (below) with preview.png + game.nex; stage 2 only after the answer.
-Open: figure plotter callers not listed (entity drawer 0xC959 and its per-type branches); whether gameplay reads figure pixels or attributes; R reads (one seen, 0xCDA8); hook memory slot (slot 2 and 6 touched, 3/4/5 never by the ISR); frame-wait site not located.
+Stage: 3 (prove): engine built, quick runs pass; record + full verify + PR in progress (see the Stage log).
+Inputs: game.z80, rec.rzx (32,418 frames, a human recording, no autosaves); survey of the WHOLE recording in top500s01/inputs/T057/out_full.
+Branch: add-who_dares_wins_ii. Start with: `python selftest.py --game who_dares_wins_ii --verify --stamp` (background + log).
+Open: everything under "Not covered" below.
 
 ## Snapshot and start (0b)
 - 48K. PC 0x03D6 is in ROM (the beeper routine, game sound), not a loader: IM 2 with vector 0xDDFF to a RAM handler at 0xC1C1, HUD and play screen already running. The BASIC program (USR 0xDE12 = 56850) is still in memory but the game code is live, so loader_snapshot is false.
@@ -15,7 +15,7 @@ Open: figure plotter callers not listed (entity drawer 0xC959 and its per-type b
 ## Suitability and coverage (stage 0)
 - Moving figures: yes. Basis: the survey saw pixels redrawn through 95% of the 100 s analysed; preview.png shows a yellow player man, blue walkers and a red vehicle moving over scrolling terrain with a SCORE / MEN / HI line at the bottom.
 - GATE: CHECK. Two unreached CALL sites to the tile plotter 0xC5F7: 0xD213 (HUD strip area, y 184-191) and 0xD8C6 (next to the message printer at 0xD8D1). Both are text / HUD printers, not figure plotters: noted only. No desync WARNING. Exit met: yes.
-- Recording: human recording (games.csv), 5001 frames, a single run of play: later levels and weapons are probably not reached.
+- Recording: human recording (games.csv), 32,418 frames, a single run of play: later levels and weapons are probably not reached.
 
 ## Observations (basis; scope: this recording)
 - observed: tile plotter 0xC5F7 copies an 8x8 cell from the font page at 0xF800+ to the screen and its attribute byte via HL' (0xC60C); the scenery is rebuilt each frame (71217 calls from 0xD526 inside the cell-row loop 0xD4F0, whole play area x 0-255 y 0-183). Direct to the screen, 0% block copy: no back buffer seen.
@@ -71,3 +71,25 @@ Attach: preview.png, game.nex (plain, hardware test).
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 12 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 14 tool calls.
+
+## Design as built (stage 2, owner defaults 2026-12-10)
+- Recording: 32,418 frames (the whole recording; the stage-0 survey stopped at 5,001).
+- Clash: removed. The game never reads the screen for its own logic (survey readers: only the plotters' own read-modify-write; collisions use the map byte plus a flag table at 0xF7xx and the object table), so the two figure routines are REPLACED, not shadowed: plotter 0xD54B (OR pixels, then ink AND 0xF8 OR C over the cells) and the XOR dot 0xCA60 never run; the ULA keeps the scenery with its own colours. The tile-redraw erase (0xD4D6) stays the game's.
+- Figures: 18 object slots (IX 0xC0CD-0xC0DE, state byte +0, fields stride 20: +20 old x, +40 old y, +60 old figure, +80 x, +100 y, +120 figure) and the player's draw (IX = direction table 0xC15C+, C=1). Figure records at 0xF100 (4 bytes: image, rows, width in bytes 1/2/4), numbers 0-82; x = 2 D pixels, y = E. Each figure is cut into up to four 16 x 16 chunks, 4 sprites a group (group n = sprites 4n-4n+3, player 72-75); the pattern is made from the game's own image at every draw (no cache, no RAM; at 28 MHz).
+- Shots: the 2 x 2 XOR dot is drawn by the slot dispatcher (return 0xC5F1) and erased from two callers: the return address decides show or hide.
+- Hide: erase-only (0xCC58), dead object (0xCC3D), map scroll (0xC626), slot reload (0xC636), screen clear (0xC204), message window (0xD8D1: area captured, game over).
+- Colours (owner default 4: the figures have no colour of their own; the game paints black, blue or red ink classes C=0/1/2 and no ink for bit 7): class 0 and no-ink bright white, class 1 bright cyan, class 2 bright red; shots bright white. Black ink would vanish on the dark scenery.
+- Depth: figures in front of everything (the game ORs them over the tiles it has just drawn; nothing is drawn over a figure afterwards).
+- Pace: frame-wait on FRAMES (0xC28D); the hooks replace slower code. 39 of about 5,590 main iterations (first 6,000 frames) took two frames in the original and now fit the frame: the game runs at its frame rate there (not limited; noted, owner to judge on hardware).
+- R: the game reads R once (0xCDA8, a random value); the hooks do not preserve R: the recording's behaviour is proven by the differential events, natural play differs only in that random value (patch.preserve-r exception; the original's R cost is not reproduced).
+- Tail: the plain tail at 0x5B00 (printer buffer untouched in all 32,418 frames).
+
+## Dependencies
+- Readers of the screen and attributes in the whole recording: the plotters' own read-modify-write only (0xD5A9-0xD5B1, 0xD5DF-0xD5ED, 0xD5FB..., 0xD663.., 0xD69C.., 0xD6BF.., 0xCA6F/CA73 for the dot). So skipping their stores changes no game state except the screen, the attributes and the plotter's scratch operand at 0xD665.
+- Open (proved only on this recording): later outposts, bosses and weapons may call the plotters with other figure numbers (table numbers 0-82 are all handled by the hook).
+
+## Not covered (the recording does not reach / not verified)
+- Anything the recording does not show: later outposts, bosses, other weapons, title and end screens, a pause (none seen). The hide hooks at 0xCC3D (dead object), 0xC204, 0xC626 and 0xD8D1 are only unit-tested if the recording does not reach them (the verify line lists the sites the recording did not reach).
+- Hardware: not played. Pace limiter for the 0.7 % two-frame iterations: not built.
+- Figures that spill over the right edge (the original wraps the third byte onto the next row's first cell: x above 240): not reproduced and not seen.
+- Sprite order against the HUD strip (y 184-191): no clip window; no figure was seen there.

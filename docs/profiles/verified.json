@@ -6912,6 +6912,30 @@
     }
    ]
   },
+  "267d194b9d36f01b1e19ce05da21e4fe": {
+   "game": "Who Dares Wins II",
+   "doc": "who_dares_wins_ii.md",
+   "nex": {
+    "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+    "sprites": "cb18a977235ec59107e84ca70534d036"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "who_dares_wins_ii",
+     "game": "Who Dares Wins II",
+     "doc": "who_dares_wins_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+      "sprites": "cb18a977235ec59107e84ca70534d036"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "1a961b20f59e1bac9d88973f4e600ea9": {
    "game": "Winter Sports",
    "doc": "winter_sports.md",
