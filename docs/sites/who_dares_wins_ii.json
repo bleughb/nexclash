@@ -1,0 +1,90 @@
+{
+ "game": "who_dares_wins_ii",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xD54B",
+   "bytes": "26f1a7f253d50e80e67f1717",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the OR figure plotter, JPed by the player's move (C=1) and the slot objects' draw: A = figure number (bit 7 = no ink), D = x in 2-pixel units, E = y, C = ink class, IX = the object. Patched: JP to the hook, which shows the figure on sprites and returns; the game's pixel OR and its ink painting of the cells are never run, so no clash"
+  },
+  {
+   "name": "local.plot.dot",
+   "addr": "0xCA60",
+   "bytes": "cb83cda5d4eb2ec0260047292910fc1a",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the 2 x 2 pixel XOR dot (shots): drawn by the slot routine (return address in the dispatcher) and erased from two callers. Patched: JP to the hook, which shows or hides the object's sprite by the return address and returns"
+  },
+  {
+   "name": "local.erase.only",
+   "addr": "0xCC58",
+   "bytes": "c3d6d4d5e5c5e60f",
+   "mask": "ffffffffffffffff",
+   "note": "JP to the tile-redraw erase for an object that is removed (no redraw follows). Patched: JP to the hook that hides the object's sprites and jumps on to the erase"
+  },
+  {
+   "name": "local.erase.entry",
+   "addr": "0xD4D6",
+   "bytes": "26f1e67f17173001246fe5fde1fd4603",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the tile-redraw erase of a figure's old rectangle (A = figure number, DE = old position). Not patched; the hooks that hide a slot's sprites jump on to it"
+  },
+  {
+   "name": "local.slot.dead",
+   "addr": "0xCC3D",
+   "bytes": "dd3600ffc9dd77285fdd7e78dd773cc3",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "an object below the play area: state := 255 and return, no redraw. Patched: JP to the hook that hides the object's sprites and runs the displaced LD (IX+0),255"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xC204",
+   "bytes": "21004011014001ff173600edb0c9",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "clears the whole screen (start, area change). Patched: the hook hides every sprite and runs the displaced LD HL,nn"
+  },
+  {
+   "name": "local.map.scroll",
+   "addr": "0xC626",
+   "bytes": "2a8dc111e00219228dc13a7b",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the map moves on to the next screenful (the scenery is rebuilt after it). Patched: hide every sprite, displaced LD HL,(nn)"
+  },
+  {
+   "name": "local.slots.reset",
+   "addr": "0xC636",
+   "bytes": "dd21cdc02143c006127edd77",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "all 18 object slots are loaded again for a new screenful. Patched: hide every sprite, displaced LD IX,nn"
+  },
+  {
+   "name": "local.message.entry",
+   "addr": "0xD8D1",
+   "bytes": "210040d92100580e47d90e17",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the message window printer (area captured, game over): clears the play area to a text. Patched: hide every sprite, displaced LD HL,nn"
+  },
+  {
+   "name": "figure.table",
+   "addr": "0xF100",
+   "bytes": "00e0110228e0110250e0110278e01102",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "figure records of 4 bytes (image pointer, rows, width in bytes): the hook reads the image from them; never patched",
+   "kind": "data"
+  },
+  {
+   "name": "local.slot.first",
+   "note": "value: the object slot IX range, 18 slots 0xC0CD-0xC0DE, one sprite group each",
+   "kind": "value",
+   "value": "0xC0CD"
+  },
+  {
+   "name": "local.map.pos",
+   "kind": "value",
+   "value": "0xC18D",
+   "note": "the game's map-position word: the scroll routine's first instruction loads it"
+  }
+ ]
+}

@@ -186,6 +186,7 @@ ENGINES = [
     ('uridium_plus', 'is_uridium_plus', None),                            # Uridium Plus (48K, Uridium with moved code): composed figures and shots as sprites
     ('galaxians', 'is_galaxians', None),                                  # Galaxians clone (48K): every XOR figure a sprite over the ULA
     ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
+    ('who_dares_wins_ii', 'is_who_dares_wins_ii', None),                  # Who Dares Wins II (48K): OR plotter and XOR dot replaced by sprites, no clash
 ]
 
 
