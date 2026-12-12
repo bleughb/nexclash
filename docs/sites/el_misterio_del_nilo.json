@@ -1,0 +1,121 @@
+{
+ "game": "el_misterio_del_nilo",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.figure.call",
+   "addr": "0x6850",
+   "bytes": "cd846ad93a626add9602",
+   "mask": "ff0000ffffffffffffff",
+   "note": "in the figure loop: CALL the per-figure set-up (it fixes the record's size and graphic), then EXX and the buffer offset. Patched: CALL the figure hook, which makes that call itself, then turns the record (IX: x cells +1, y pixels +2, columns +5, lines +6, graphic +7) into sprites"
+  },
+  {
+   "name": "local.composer.store",
+   "addr": "0x6896",
+   "bytes": "7779856f3e008c67",
+   "mask": "ffffffffffffffff",
+   "note": "the figure composer's store of (scenery AND mask) OR graphic into the window buffer, then the next row's pointer. Patched: LD (HL),A -> CP (HL), same timing, so the buffer keeps the scenery only"
+  },
+  {
+   "name": "local.window.start",
+   "addr": "0x67C0",
+   "bytes": "2229683e20cdcb67",
+   "mask": "ff0000ffffffffff",
+   "note": "window set-up, after the first cell's pointer is known: LD (n),HL then the first tile pass. Patched: CALL the window hook, which does the store itself and marks every figure that overlaps the new window (it is redrawn or gone)"
+  },
+  {
+   "name": "local.copier.exit",
+   "addr": "0x68EE",
+   "bytes": "c3a4a77dc620",
+   "mask": "ffffffffffff",
+   "note": "end of the window copier (buffer to screen): JP to the caller (LD A,(n) at the target). Patched: JP to the commit hook, which shows the new sprites and hides the dead ones, then goes on to the game's JP"
+  },
+  {
+   "name": "local.room.call1",
+   "addr": "0x5D08",
+   "bytes": "cdb961cd5fbb",
+   "mask": "ff0000ffffff",
+   "note": "CALL the full-screen room copy (first caller). Patched: CALL the room hook, which clears every sprite, then the game's copy"
+  },
+  {
+   "name": "local.room.call2",
+   "addr": "0xBEAD",
+   "bytes": "cdb96121eed8",
+   "mask": "ff0000ffffff",
+   "note": "CALL the full-screen room copy (second caller). Patched as the first"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0x61B9",
+   "bytes": "d9110040d92100fb",
+   "mask": "ffffffffffffffff",
+   "note": "the full-screen room copy routine (entry, called by the room hooks)"
+  },
+  {
+   "name": "local.figure.setup",
+   "addr": "0x6A84",
+   "bytes": "cd1366fd7e00e60c280c",
+   "mask": "ffffffffffffffffffff",
+   "note": "the per-figure set-up routine the figure hook calls (CALL target)"
+  },
+  {
+   "name": "local.window.vars",
+   "kind": "value",
+   "value": "0x6A61",
+   "note": "window x0 (cells), y0 (pixels), width (cells), height (pixels)"
+  },
+  {
+   "name": "local.window.depth",
+   "kind": "value",
+   "value": "0x698F",
+   "note": "0 until the foreground tile pass has run for this window: a figure made while it is 0 sits behind foreground tiles"
+  },
+  {
+   "name": "local.window.cell",
+   "kind": "value",
+   "value": "0x6829",
+   "note": "the window's first-cell pointer (stored by the window set-up, read by the passes)"
+  },
+  {
+   "name": "local.copier.next",
+   "addr": "0xA7A4",
+   "bytes": "3a646aa7ca786647",
+   "mask": "ffffffffffffffff",
+   "note": "where the copier returns to: the next step of the update (the commit hook goes on here)"
+  },
+  {
+   "name": "local.objects.table",
+   "kind": "value",
+   "value": "0x6990",
+   "note": "the object table: 13-byte records; slots 0-7 small figures, 8-10 the large explorers, 11-15 other large figures (palette classes)"
+  },
+  {
+   "name": "local.composer.end",
+   "addr": "0x68AA",
+   "bytes": "c339753a8f69",
+   "mask": "ffffffffffff",
+   "note": "the figure composer's end: JP to the next figure of the list (the verifier runs the original composer to here)"
+  },
+  {
+   "name": "local.window.buffer",
+   "kind": "value",
+   "value": "0xF900",
+   "note": "the window buffer (w x h bytes, one row w bytes)"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x75B8",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the start-up tail's place: zero in the snapshot, never read or written in the recording",
+   "kind": "data"
+  },
+  {
+   "name": "local.tilemap.base",
+   "kind": "value",
+   "value": "0xFB00",
+   "note": "tile map, 32 columns of 2 bytes a row, 0x40 a row; bit 7 of the first byte = foreground tile"
+  }
+ ]
+}
