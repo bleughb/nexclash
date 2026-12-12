@@ -582,6 +582,24 @@ Kinds known (2026-12-12):
     asking, and the option build reaches the title, then the game.
   - The two Carrier Command .z80 files on the database do not run the question (one is taken after it, the other
     no longer calls it), so the option changes code that never runs there.
+- **Lenslok** (`lenslok_input`: ACE). The game calls the Lenslok routine and starts only when it returns the
+  right-code result (C = 3), else resets. The option turns that CALL into LD C,3, so the game starts with no Lenslok.
+  For a snapshot taken inside the Lenslok, the code entry's key loop also returns "right" at once (the lens size and
+  "OK" screens before it still want ENTER and SPACE).
+  - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build
+    goes to the Lenslok and the option build to the game's menu; from the lens size screen, the plain build asks
+    "ENTER CODE:" and the option build reaches the menu.
+  - The other Lenslok titles on the list use other code (not found by this shape). Of the database's ACE .z80
+    files, three call something else (cracked) and are left alone, two have no Lenslok, and one holds it but is
+    taken after it (its builds look the same with and without the option).
+- **Lenslok, Digital Integration** (`lenslok_di`: Tomahawk). Here the Lenslok writes the game's start address into
+  its caller's jump while it runs, so the option turns the CALL into a jump to that address (read from the Lenslok's
+  own code) and the game starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right".
+  - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build goes
+    to the Lenslok and the option build to TOMAHAWK OPTIONS and then flight; from the lens size screen, the plain
+    build asks "ENTER CODE" and the option build reaches the options.
+  - The Tomahawk Lenslok tapes hold this code only once loaded (it is coded on the tape), so the find works on
+    snapshots, not the tape files; the .z80 files on the database are cracked and do not have it.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.

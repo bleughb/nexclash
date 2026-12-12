@@ -40,6 +40,20 @@ padlock_ppw - "type in a word selected from the MANUAL" at PAGE n, PARA n, WORD 
   BC = 0). The skip turns the key loop's CALL into XOR A / RET (+ NOP): the routine returns as a right answer does
   (A = 0, Z). For a snapshot taken while the key routine waits, its wait JR Z,-7 becomes two NOPs, so it returns at
   once and comes back to the key loop.
+
+lenslok_input - a Lenslok routine (ACE's): its caller CALL lenslok / LD A,C / CP 3 / JP Z,game / RST 0, with the
+  routine right after it; inside, the code entry reads two letters in a timed key loop and returns NC for the right
+  code. The skip turns the caller's CALL into LD C,3 / NOP, so the game starts with no Lenslok; and the code entry
+  loop's CALL key into XOR A / RET / NOP, so a snapshot taken inside the Lenslok passes at the code (after the lens
+  size and "OK" screens, which still want ENTER / SPACE). A copy whose caller is already changed (a crack) is not
+  this shape and is left alone.
+
+lenslok_di - Digital Integration's Lenslok (Tomahawk): the caller LD IX / CALL lenslok / LD A,(tutor) / RRA /
+  JR NC / ... / CALL NZ,loader / JP game, where the game's address is not in the JP until the Lenslok writes it
+  there (LD HL,JP-3 / INC HL x3 / LD (nn),HL / LD HL,game / LD (nn),HL); the routine (three tries) calls a code
+  entry whose timed key loop returns Z for the right code. The skip turns the caller's CALL into JP game (the
+  address the Lenslok would have written), and the entry's CALL key into XOR A / RET / NOP for a snapshot taken
+  inside the Lenslok (after the lens size screen, which still wants ENTER).
 """
 import re
 
@@ -93,6 +107,32 @@ PW_CHECK = re.compile(rb'\x2A..\x3A..\xA7\x28\x0C\x47\x11..\xCD..\x30\x03\xAF\xB
 # LD A,(key) / RES 0,(HL) / RET
 PW_WAIT = re.compile(rb'\x21..\xCB\x46\x28\xF9\x3A..\xCB\x86\xC9', re.S)
 PW_REACH = 0x100
+
+# Lenslok code entry: the two-letter key loop (HALT / timer: LD BC,(t) / DEC BC / LD (t),BC / LD A,B / OR C /
+# JR NZ,+5 / CALL / JR out / CALL key / JR Z,loop / RES 5,(HL) / LD A,(LAST_K) / CP ' ' / JR Z,loop / PUSH AF /
+# LD A,8F / RST 10 / POP AF / store / count / CP 2 / JR Z,compare / JR loop / SCF / RET) and its compare
+# (LD B,n / CALL / LD HL,code / LD DE,typed / LD B,2 / either case / AND A / RET (right) / SCF / RET).
+LK_LOOP = re.compile(rb'\x76\xED\x4B..\x0B\xED\x43..\x78\xB1\x20\x05\xCD..\x18.\xCD..\x28\xE8\xCB\xAE\x3A\x08\x5C'
+                     rb'\xFE\x20\x28\xDF\xF5\x3E\x8F\xD7\xF1\x2A..\x77\x23\x22..\x3A..\x3C\x32..\xFE\x02\x28\x04'
+                     rb'\x18\xC5\x37\xC9\x06.\xCD..\x21..\x11..\x06\x02\x1A\x13\xBE\x28\x05\xC6\x20\xBE\x20\x05'
+                     rb'\x23\x10\xF3\xA7\xC9\x37\xC9', re.S)
+LK_KEY = 0x13                   # the loop's CALL key, from the HALT
+# ... and, at most LK_REACH bytes before it, the Lenslok's caller, the routine starting right after it:
+# CALL next / LD A,C / CP 3 (right code) / JP Z,game / RST 0
+LK_CALL = re.compile(rb'\xCD..\x79\xFE\x03\xCA..\xC7', re.S)
+LK_REACH = 0x800
+# Lenslok, Digital Integration's (Tomahawk): the caller LD IX,table / CALL lenslok / LD A,(tutor) / RRA /
+# JR NC,game; the routine CALL / CALL / LD B,3 (tries) / PUSH BC / four CALLs / CALL entry / POP BC, returning Z
+# for a right code; the entry's key loop LD C,2 / PUSH BC / LD BC,delay / DEC BC / LD A,B / OR C / JR NZ /
+# POP BC / CALL key / JR C,got / DJNZ, LD_KEY bytes after the entry's start
+LD_CALLER = re.compile(rb'\xDD\x21..\xCD(..)\x3A..\x1F\x30\x2C\xF5', re.S)
+LD_ROUTINE = re.compile(rb'\xCD..\xCD..\x06\x03\xC5\xCD..\xCD..\xCD..\xCD..\xCD(..)\xC1', re.S)
+LD_LOOP = re.compile(rb'\x0E\x02\xC5\x01..\x0B\x78\xB1\x20\xFB\xC1\xCD..\x38\x0B\x10\xEF', re.S)
+LD_KEY = 0x22 + 0x0C
+# ... the caller ends CALL NZ,loader / JP game, LD_JP bytes after its LD IX, and the game's address is not in that JP:
+# the Lenslok writes it there (LD HL,JP-3 / INC HL x3 / LD (nn),HL / LD HL,game / LD (nn),HL)
+LD_JP = 0x3C
+LD_SET = re.compile(rb'\x21(..)\x23\x23\x23\x22..\x21(..)\x22', re.S)
 
 MENU = 'Skip manual check'      # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
@@ -201,8 +241,57 @@ def padlock_ppw(banks):
     return out
 
 
+def lenslok_input(banks):
+    """Sites of the Lenslok, two for each: its caller's CALL -> LD C,3 / NOP (the right-code result, so the game
+    starts without the Lenslok), and the code entry's key loop CALL key -> XOR A / RET / NOP (the entry routine
+    returns NC for a right code, AND A / RET; nothing of its own is on the stack in the loop), for a snapshot taken
+    inside the Lenslok. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in LK_LOOP.finditer(b):
+            calls = [c for c in LK_CALL.finditer(b, max(0, m.start() - LK_REACH), m.start())
+                     if not ((b[c.start() + 1] | b[c.start() + 2] << 8) - (c.start() + 10)) & 0x3FFF]
+            if len(calls) != 1:
+                continue                                    # no caller of its own (or more than one): left alone
+            c = calls[0].start()
+            out.append((bank, c, bytes(b[c:c + 3]), b'\x0E\x03\x00'))
+            at = m.start() + LK_KEY
+            out.append((bank, at, bytes(b[at:at + 3]), b'\xAF\xC9\x00'))
+    return out
+
+
+def lenslok_di(banks):
+    """Sites of the Digital Integration Lenslok, two for each: the caller's CALL -> JP game (the address the
+    Lenslok would write into the caller's own JP, so the game starts without the Lenslok), and the code entry's key loop CALL key ->
+    XOR A / RET / NOP (Z, the entry's right-code result; its loop counter is popped there), for a snapshot taken
+    inside the Lenslok. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in LD_CALLER.finditer(b):
+            r = LD_ROUTINE.match(b, int.from_bytes(m.group(1), 'little') & 0x3FFF)
+            if not r:
+                continue
+            e = int.from_bytes(r.group(1), 'little') & 0x3FFF
+            if not LD_LOOP.match(b, e + 0x22):
+                continue
+            j = m.start() + LD_JP
+            if b[j - 3] != 0xC4 or b[j] != 0xC3:
+                continue
+            sets = [x for x in LD_SET.finditer(b) if not (int.from_bytes(x.group(1), 'little') + 3 - (j + 1)) & 0x3FFF]
+            if len(sets) != 1:
+                continue
+            at = m.start() + 4
+            out.append((bank, at, bytes(b[at:at + 3]), b'\xC3' + sets[0].group(2)))
+            k = e + LD_KEY
+            out.append((bank, k, bytes(b[k:k + 3]), b'\xAF\xC9\x00'))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
-         ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw))
+         ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw), ('lenslok_input', lenslok_input),
+         ('lenslok_di', lenslok_di))
 
 
 def find(snap):
@@ -255,6 +344,15 @@ def samples():
     pw = {0xA8: _h('CD55C1 FE02 38F9 281B FE04 3832 2017'),
           0xE7: _h('2A76C1 3A62C1 A7 280C 47 1165C1 CD0FC1 3003 AF BE C8 210EC1 35 C232C0 210040 110140 010000 EDB0'),
           0x155: _h('2150B9 CB46 28F9 3A55B9 CB86 C9')}
+    lk = {0x3093: _h('76 ED4BF372 0B ED43F372 78 B1 2005 CD586B 1828 CDEE70 28E8 CBAE 3A085C FE20 28DF F5 3E8F D7 F1'
+                     '2AEB72 77 23 22EB72 3AD672 3C 32D672 FE02 2804 18C5 37 C9 0614 CD1A6F 210173 110973 0602 1A 13'
+                     'BE 2805 C620 BE 2005 23 10F3 A7 C9 37 C9'),
+          0x29EE: _h('CDF869 79 FE03 CA3075 C7')}
+    ld = {0x2271: _h('CDE5E7 AF ED79 DD215BE9 CDB6E2 3A8BE9 1F 302C F5'),
+          0x22B6: _h('CD39E7 CDCAE3 0603 C5 CD53E7 CD29E7 CD5BE6 CDFCE2 CDCAE5 C1'),
+          0x22B0: _h('C40FE0 C30080'),
+          0x25EC: _h('0E02 C5 01BA41 0B 78 B1 20FB C1 CD00EE 380B 10EF'),
+          0x26A4: _h('21B1E2 23 23 23 22B1E6 21C05D 2296E6')}
     return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
             'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
                                             (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
@@ -262,7 +360,11 @@ def samples():
             'di_security': ({0: _bank(di)}, [(0, 0x2863, _h('CD10EA'), _h('C332E9'))]),
             'di_softlock': ({5: _bank(sl)}, [(5, 0x1E7E, _h('CD3BF3'), _h('184200'))]),
             'padlock_ppw': ({7: _bank(pw)}, [(7, 0xA8, _h('CD55C1'), _h('AFC900')),
-                                              (7, 0x15A, _h('28F9'), _h('0000'))])}
+                                              (7, 0x15A, _h('28F9'), _h('0000'))]),
+            'lenslok_input': ({5: _bank(lk)}, [(5, 0x29EE, _h('CDF869'), _h('0E0300')),
+                                                (5, 0x30A6, _h('CDEE70'), _h('AFC900'))]),
+            'lenslok_di': ({0: _bank(ld)}, [(0, 0x227B, _h('CDB6E2'), _h('C3C05D')),
+                                            (0, 0x25F8, _h('CD00EE'), _h('AFC900'))])}
 
 
 def selfcheck():
