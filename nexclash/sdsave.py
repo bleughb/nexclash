@@ -200,12 +200,184 @@ SHIFT = re.compile(rb'\xCB[\x00-\x3F]|[\x07\x0F\x17\x1F]')   # a saver's own: SA
 ROM_SAVE_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\xC2\x04', b'\xC6\x04')]
 
 
+# Copies with their own opening (2026-12-12). The ROM's body is proven instruction by instruction (SA_RX, LD_RX):
+# only what changes the tape's timing, the border and MIC colours, or BREAK may differ (any NOPs between
+# instructions, 'LD A,n / OR A' for 'XOR A / INC A', another BREAK key, no BREAK test or 'RET M' for 'RET NC' (S is
+# 0 there, from the RL L that ended the byte, so it never returns), no closing pause), every relative jump lands on
+# its own instruction, and every absolute jump agrees on one place for the whole routine (where it runs: here, where
+# it is moved to before use, or the ROM itself). Then what reaches the tape is the ROM's block from the registers at
+# the body's start, whatever the opening did, so the jump goes there:
+# - SA-BYTES: 'EX AF,AF' / INC DE / DEC IX (/ DI)' (ROM 04D0) right before the body (04D5 LD A,02 on): A = the flag,
+#   IX = start, DE = length at the EX AF,AF', as at 04C6. JP 04C6 over the EX AF,AF'. A body that goes on to code of
+#   its own after the block instead of the ROM's RET (Ocean's paging back, say) gets 'CALL 04C6', its own BREAK
+#   ending (RET NC / JP NC,n: carry is 'saved' from the module) and a JP to that code instead; the module leaves
+#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF).
+# - LD-BYTES: the body (0562 IN A,(FE) ... RET) reached from 'INC D / EX AF,AF' / DEC D' (_ld_opened). JP 0562 over
+#   the IN.
+# Not taken over: a body the rules above do not prove (one that saves backwards, sends no flag or another checksum,
+# encodes the bits otherwise: none of these is the ROM's block), or one with a jump or call from outside it into the
+# bytes the jump covers.
+def _rx(*ins):
+    """The instructions (hex with .. for any byte, (?P<name>) labels and groups kept) joined by optional NOPs."""
+    out = []
+    for i in ins:
+        out.append(re.sub(rb'([0-9A-F]{2})', lambda m: b'\\x' + m.group(1), i.encode()).replace(b' ', b''))
+    return re.compile(rb'\x00*'.join(out), re.S)
+
+
+SA_RX = _rx('3E.', '47', '(?P<L1>)10FE', 'D3FE', 'EE.', '06.', '2D', '20(?P<jr_L1>.)', '05', '25',
+            'F2(?P<jp_L1>..)', '06.', '10FE', 'D3FE', '3E.', '06.', '10FE', 'D3FE', '01..', '08', '6F',
+            'C3(?P<jp_L5>..)', '(?P<L2>)7A', 'B3', '28(?P<jr_L3>.)', 'DD6E00', '(?P<L4>)7C', 'AD', '(?P<L5>)67',
+            '3E.', '37', 'C3(?P<jp_L7>..)', '(?P<L3>)6C', '18(?P<jr_L4>.)', '(?P<L6>)79', 'CB78',
+            '(?P<L8>)10FE', '30(?P<jr_L9>.)', '06.', '10FE', '(?P<L9>)D3FE', '06.', '20(?P<jr_L6>.)', '05',
+            '(?:AF\x00*3C|3E[^\x00]\x00*B7)', '(?P<L7>)CB15', 'C2(?P<jp_L8>..)', '1B', 'DD23', '06.',
+            '(?:3E.DBFE(?:\x00*1F)+\x00*(?P<brk_ret>D0)|3E.DBFE(?:\x00*1F)+\x00*D2(?P<brk_jp>..)'
+            '|3E.DBFE(?:\x00*1F)+\x00*F8|3E.DBFE|E5E1|)',
+            '7A', '3C', 'C2(?P<jp_L2>..)', '(?:06.\x00*10FE)?(?P<end>)')
+LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', 'BF', '(?P<LB>)C0', '(?P<LS>)CD(?P<c_Pa>..)', '30(?P<jr_LBa>.)',
+            '21..', '(?P<LW>)10FE', '2B', '7C', 'B5', '20(?P<jr_LW>.)', 'CD(?P<c_Qa>..)', '30(?P<jr_LBb>.)',
+            '(?P<LL>)06.', 'CD(?P<c_Qb>..)', '30(?P<jr_LBc>.)', '3E.', 'B8', '30(?P<jr_LS>.)', '24',
+            '20(?P<jr_LL>.)', '(?P<LY>)06.', 'CD(?P<c_Pb>..)', '30(?P<jr_LBd>.)', '78', 'FE.', '30(?P<jr_LY>.)',
+            'CD(?P<c_Pc>..)', 'D0', '79', 'EE.', '4F', '2600', '06.', '18(?P<jr_LM>.)', '(?P<LP>)08',
+            '20(?P<jr_LF>.)', '30(?P<jr_LV>.)', 'DD7500', '18(?P<jr_LN>.)', '(?P<LF>)CB11', 'AD', 'C0', '79', '1F',
+            '4F', '13', '18(?P<jr_LD>.)', '(?P<LV>)DD7E00', 'AD', 'C0', '(?P<LN>)DD23', '(?P<LD>)1B', '08', '06.',
+            '(?P<LM>)2E01', '(?P<LE>)CD(?P<c_Qc>..)', 'D0', '3E.', 'B8', 'CB15', '06.', 'D2(?P<jp_LE>..)', '7C',
+            'AD', '67', '7A', 'B3', '20(?P<jr_LP>.)', '7C', 'FE01', 'C9(?P<end>)')
+SA_OPEN = re.compile(rb'\x08\x13\xDD\x2B\xF3?')
+
+
+def _proved(m):
+    """A body match whose jumps all land as the ROM's -> (where it runs, its end), or None."""
+    g, runs, calls = m.groupdict(), set(), {}
+    for k, v in g.items():
+        if v is None or not k.startswith(('jr_', 'jp_', 'c_')):
+            continue
+        at = m.start(k)
+        if k.startswith('jr_'):
+            if at + 1 + (v[0] - 256 if v[0] > 127 else v[0]) != m.start(k[3:].rstrip('abcd')):
+                return None
+        elif k.startswith('jp_'):
+            runs.add((v[0] | v[1] << 8) - m.start(k[3:]))
+        elif calls.setdefault(k[2], v) != v:
+            return None
+    if len(runs) != 1:
+        return None
+    return m.start() + runs.pop(), m.end('end')
+
+
+def _entered(ram, targets):
+    """Jumps and calls in ram (JR / DJNZ by their offset; JP / CALL, conditional too, by address) to any of targets."""
+    out = []
+    for t in targets:
+        for d in range(-126, 130):
+            a = t - d
+            if 0x4000 <= a < len(ram) - 1 and ram[a] in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38) and \
+                    (ram[a + 1] - 256 if ram[a + 1] > 127 else ram[a + 1]) == d - 2:
+                out.append(a)
+        pat = bytes([t & 255, t >> 8])
+        a = ram.find(pat, 0x4001)
+        while a >= 0:
+            if ram[a - 1] in (0xC3, 0xCD) or ram[a - 1] & 0xC7 in (0xC2, 0xC4):
+                out.append(a - 1)
+            a = ram.find(pat, a + 1)
+    return out
+
+
+def _ld_opened(ram, p, run):
+    """True when the LD-BYTES body at p (running at run) is reached from the ROM's opening 'INC D / EX AF,AF' /
+    DEC D', so F' holds NZ (the first byte is the flag) and the caller's carry (LOAD or VERIFY), as at 0562: that
+    opening within 48 bytes before the body, or before every jump or call to it, one jump-table JP followed (the
+    3D Game Maker library's loaders are reached so)."""
+    def opened(a):
+        return ram.find(b'\x14\x08\x15', max(a - 48, 0x4000), a) >= 0
+    if opened(p):
+        return True
+    refs = _entered(ram, {p, run})
+    if not refs:
+        return False
+    for r in refs:
+        via = _entered(ram, {r}) if ram[r] == 0xC3 else []
+        if not (opened(r) or (via and all(opened(v) for v in via))):
+            return False
+    return True
+
+
+def _outside(ram, span, lo, hi):
+    """Jumps and calls to any address in span from code outside lo-hi (the body's own jumps go dead with it)."""
+    return [r for r in _entered(ram, span) if not lo <= r < hi]
+
+
+def body_sites(ram):
+    """Copies with their own opening (above) -> ([(SA site, bytes)], [(LD site, bytes)], [(at, why) not taken])."""
+    sa, ld, left = [], [], []
+    for m in SA_RX.finditer(ram, 0x4000):
+        p, proof = m.start(), _proved(m)
+        if not proof:
+            continue
+        run, end = proof
+        op = SA_OPEN.fullmatch(ram, p - 5, p) or SA_OPEN.fullmatch(ram, p - 4, p)
+        if not op:
+            left.append((p, 'SA-BYTES body without EX AF,AF\' / INC DE / DEC IX before it'))
+            continue
+        site, d = op.start(), run - p
+        if ram[end] == 0xC9:
+            jp = b'\xC3\xC6\x04'
+        else:                                   # its own code after the block: CALL, its BREAK ending, JP there
+            brk = b'\xD0' if m.group('brk_ret') else b'\xD2' + m.group('brk_jp') if m.group('brk_jp') else b''
+            jp = b'\xCD\xC6\x04' + brk + b'\xC3' + zt.w16(end + d)
+        span = set(range(site + 1, site + len(jp))) | set(range(site + d + 1, site + d + len(jp)))
+        if _outside(ram, span, site, end):
+            left.append((site, 'a jump into the bytes the JP would cover'))
+        else:
+            sa.append((site, jp))
+    for m in LD_RX.finditer(ram, 0x4000):
+        p, proof = m.start(), _proved(m)
+        if not proof:
+            continue
+        run, end = proof
+        if not _ld_opened(ram, p, run):
+            left.append((p, 'LD-BYTES body not reached from INC D / EX AF,AF\' / DEC D'))
+        elif _outside(ram, {p + 1, p + 2, run + 1, run + 2}, p, end):
+            left.append((p, 'a jump into the bytes the JP would cover'))
+        else:
+            ld.append((p, b'\xC3\x62\x05'))
+    return sa, ld, left
+
+
+ROM_LOAD_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\x56\x05', b'\x62\x05')]
+
+
+def copy_patches(ram, left=None):
+    """Every copy taken over when the program saves -> {address: (kind, jump bytes)}: the ROM's opening first (SA_COPY
+    / LD_COPY), then the copies found by their body only (body_sites). A body-only SA-BYTES copy is taken only when the
+    program can read the card back: an LD-BYTES copy taken over or a call to the ROM's LD-BYTES (a save to the card
+    that its own tape loader would look for on the tape is worse than the tape). left: gets (at, why) for the rest."""
+    out = {m.start(): ('SA', b'\xC3\xC6\x04') for m in SA_COPY.finditer(ram, 0x4000)}
+    out.update({m.start(): ('LD', b'\xC3\x62\x05') for m in LD_COPY.finditer(ram, 0x4000)
+                if ram.find(b'\x14\x08\x15', m.start() - 48, m.start()) >= 0})
+    bsa, bld, why = body_sites(ram)
+    sa0 = [a for a, (k, _) in out.items() if k == 'SA']
+    for s_, jp in bld:
+        out.setdefault(s_, ('LD', jp))
+    reads = any(k == 'LD' for k, _ in out.values()) or any(ram.find(c, 0x4000) >= 0 for c in ROM_LOAD_CALLS)
+    for s_, jp in bsa:
+        if any(s_ - 16 <= a <= s_ for a in sa0):
+            continue
+        if reads:
+            out[s_] = ('SA', jp)
+        else:
+            why.append((s_, 'nothing in the program reads the card back (no LD-BYTES copy or ROM LD-BYTES call)'))
+    if left is not None:                       # (one already taken at the ROM's opening is not 'left')
+        left += [(a, w) for a, w in why if not any(a - 16 <= b <= a for b in sa0)]
+    return out
+
+
 def copy_sites(ram):
     """The tape-routine copies in ram (the 64K view; 0x0000-0x3FFF ignored) -> ([SA entries], [LD entries], saves):
     saves = the program saves, by a copy or a ROM call (the condition for taking copies over)."""
-    sa = [m.start() for m in SA_COPY.finditer(ram, 0x4000)]
-    ld = [m.start() for m in LD_COPY.finditer(ram, 0x4000) if ram.find(b'\x14\x08\x15', m.start() - 48,
-                                                                        m.start()) >= 0]
+    cp = copy_patches(ram)
+    sa = sorted(a for a, (k, _) in cp.items() if k == 'SA')
+    ld = sorted(a for a, (k, _) in cp.items() if k == 'LD')
     saves = bool(sa) or any(ram.find(c, 0x4000) >= 0 for c in ROM_SAVE_CALLS)
     return sa, ld, saves
 
@@ -217,18 +389,16 @@ def patch_copies(snap):
     if _skip or (snap.is128 and not snap.port7ffd & 0x10):
         return []
     ram = _ram(snap)
-    sa, ld, saves = copy_sites(ram)
-    if not saves:
+    if not copy_sites(ram)[2]:
         return []
     top = snap.port7ffd & 7 if snap.is128 else 0
     done = []
-    for at, kind in sorted([(a, 'SA') for a in sa] + [(a, 'LD') for a in ld]):
-        jp = b'\xC3\xC6\x04' if kind == 'SA' else b'\xC3\x62\x05'
+    for at, (kind, jp) in sorted(copy_patches(ram).items()):
         bank, off = {0x4000: 5, 0x8000: 2, 0xC000: top}[at & 0xC000], at & 0x3FFF
-        if off > 0x3FFD:
+        if off > 0x4000 - len(jp):
             continue                                  # a jump across two banks: left as it is
         b = bytearray(snap.banks[bank])
-        b[off:off + 3] = jp
+        b[off:off + len(jp)] = jp
         snap.banks[bank] = bytes(b)
         done.append((at, kind))
     return done
@@ -313,14 +483,21 @@ def scan(z80):
                 inside = any(s_ - 16 <= a < s_ + n for a in taken)
                 add('rom tape copy', s_, '%d bytes = ROM %04X-%04X (%s)%s' % (n, r, r + n - 1, what, ', taken over at '
                     'its entry' if inside else ''), inside, n >= 48)
+    cp = copy_patches(ram)
     for at in sa:
-        add('tape routine copy', at, 'SA-BYTES copy (JP 04C6 here: to the card)' if rom1 else
+        jp = cp[at][1]
+        how = 'JP 04C6' if len(jp) == 3 else 'CALL 04C6, its own ending at %04X' % (jp[-2] | jp[-1] << 8)
+        add('tape routine copy', at, 'SA-BYTES copy (%s here: to the card)' % how if rom1 else
             'SA-BYTES copy: not taken over (ROM 0 paged in the snapshot)', rom1, True)
     for at in ld:
         add('tape routine copy', at, 'LD-BYTES copy (JP 0562 here: from the card, else the ROM tape loader)'
             if saves and rom1 else 'LD-BYTES copy: left as it is (%s)' % ('the program does not save' if rom1 else
                                                                          'ROM 0 paged in the snapshot'),
             saves and rom1, saves)
+    left = []
+    copy_patches(ram, left)
+    for at, why in left:
+        add('tape routine copy', at, 'ROM tape routine body: not taken over (%s)' % why, False, True)
     copied = set(sa) | set(ld)
     for m in SAVER_SHAPE.finditer(ram, 0x4000):
         a = m.start()
@@ -1210,18 +1387,23 @@ FOLD = bytes.fromhex('fe61d8fe7bd0d620c9')                 # the module's a-z ->
 
 
 COPY_SA_PUSH, COPY_SA, COPY_LD = 0x9000, 0x9040, 0x9200
+BODY_SA, BODY_LD, BODY_LD_AT = 0x9600, 0x9300, 0x9A00
 
 
 def _copies_snapshot(path):
     """The 48K test snapshot with tape-routine copies of the kinds programs carry (made here, no game data):
     0x9000 a SA-BYTES copy that pushes its own return (0x9100: marks 0xA000 = 0x99, then RET), 0x9040 one that does
     not, 0x9200 a loader in Level 9's form (its own prefix, CALL to the LD-BYTES copy at 0x9220, then marks
-    0xA001 = 0x55). The copies' bodies end in RET at once, so unpatched they return having saved / loaded nothing."""
+    0xA001 = 0x55). The copies' bodies end in RET at once, so unpatched they return having saved / loaded nothing.
+    Copies found by their body only (body_sites), made from the ROM's own bytes: 0x9600 an SA-BYTES copy with an
+    opening of its own and code of its own after the block (marks 0xA002 = 0x77, then RET); 0x9300 a loader with the
+    ROM's prefix that reaches the LD-BYTES body at 0x9A00 through a jump table at 0x9340 (then marks 0xA003 = 0x66).
+    Both bodies keep the ROM's timing loops, so unpatched they wait on the tape."""
     _test_snapshot(path)
     d = bytearray(open(path, 'rb').read())
 
     def put(a, hx):
-        b = bytes.fromhex(hx.replace(' ', ''))
+        b = bytes.fromhex(hx.replace(' ', '')) if isinstance(hx, str) else hx
         d[30 + a - 0x4000:30 + a - 0x4000 + len(b)] = b
 
     sa = '21801f cb7f 2803 21980c 08 13 dd2b f3 c9'
@@ -1231,6 +1413,19 @@ def _copies_snapshot(path):
     put(COPY_LD, '14 08 15 f3 3e0f d3fe cd2092 f5 3e55 3201a0 f1 c9')
     put(0x9220, 'dbfe 1f e620 f602 4f bf c0 cd0094 c9')
     put(0x9400, 'c9')
+    rom = bytes(zt.rom48())
+    for rx, lo, at in ((SA_RX, 0x04D5, BODY_SA + 8), (LD_RX, 0x0562, BODY_LD_AT)):
+        m = rx.match(rom, lo)
+        b = bytearray(rom[lo:m.end('end')])
+        for k in m.groupdict():
+            if k.startswith('jp_'):
+                v = (rom[m.start(k)] | rom[m.start(k) + 1] << 8) - lo + at
+                b[m.start(k) - lo:m.start(k) - lo + 2] = zt.w16(v)
+        put(at, bytes(b))
+    put(BODY_SA, '21980c 08 13 dd2b f3')
+    put(BODY_SA + 8 + 0x053E - 0x04D5, 'f5 3e77 3202a0 f1 c9')
+    put(BODY_LD, '14 08 15 f3 cd4093 f5 3e66 3203a0 f1 c9')
+    put(0x9340, 'c3' + zt.w16(BODY_LD_AT).hex())
     open(path, 'wb').write(bytes(d))
 
 
@@ -1295,6 +1490,49 @@ def tail_rom_check():
     return probs
 
 
+def body_rule_check():
+    """Copies the body rule must not take over (made here from the ROM's bytes) -> [problems]: the checksum started
+    from 0 instead of the flag (the JP into the body one byte early), BIT 7,A for BIT 7,B, an LD-BYTES body with no
+    'INC D / EX AF,AF' / DEC D' before it or before its callers, a jump from outside into the bytes the JP covers.
+    And the unaltered copy must be taken, or the check proves nothing."""
+    rom, probs = bytes(zt.rom48()), []
+
+    def copy(rx, lo, at, opening=b''):
+        m = rx.match(rom, lo)
+        b = bytearray(rom[lo:m.end('end')])
+        for k in m.groupdict():
+            if k.startswith('jp_'):
+                b[m.start(k) - lo:m.start(k) - lo + 2] = zt.w16((rom[m.start(k)] | rom[m.start(k) + 1] << 8) - lo + at)
+        ram = bytearray(0x10000)
+        ram[at - len(opening):at] = opening
+        ram[at:at + len(b)] = b
+        return ram, m
+    op = bytes.fromhex('08 13 dd2b f3')
+    ram, m = copy(SA_RX, 0x04D5, 0x8005, op)
+    if [a for a, _ in body_sites(ram)[0]] != [0x8000]:
+        probs.append(('body rule', 'the ROM SA-BYTES body not taken', body_sites(ram)))
+    k = m.start('jp_L5') - 0x04D5 + 0x8005
+    ram[k] -= 1
+    if body_sites(ram)[0]:
+        probs.append(('body rule', 'checksum from 0 taken over',))
+    ram[k] += 1
+    k = rom.index(b'\xCB\x78', 0x04D5) - 0x04D5 + 0x8005
+    ram[k + 1] = 0x7F
+    if body_sites(ram)[0]:
+        probs.append(('body rule', 'BIT 7,A taken over',))
+    ram[k + 1] = 0x78
+    ram[0x9000:0x9003] = b'\xC3\x01\x80'
+    if body_sites(ram)[0]:
+        probs.append(('body rule', 'a jump into the covered bytes taken over',))
+    ram, m = copy(LD_RX, 0x0562, 0x8030, bytes.fromhex('14 08 15'))
+    if [a for a, _ in body_sites(ram)[1]] != [0x8030]:
+        probs.append(('body rule', 'the ROM LD-BYTES body not taken', body_sites(ram)))
+    ram[0x802D:0x8030] = b'\x00\x00\x00'
+    if body_sites(ram)[1]:
+        probs.append(('body rule', 'LD-BYTES body without INC D / EX AF,AF\' / DEC D taken over',))
+    return probs
+
+
 def copies_check(neg=False):
     """The program's own SA-BYTES / LD-BYTES copies on the model -> [problems]: a save through each SA copy reaches the
     card (and the copy's own return runs), a load through the LD copy reads it back (and its own ending runs); the
@@ -1311,7 +1549,8 @@ def copies_check(neg=False):
         else:
             build(z80, nex, 'SDTEST.TAP')
             got = sorted((f['at'], f['handled']) for f in scan(z80)[1] if f['kind'] == 'tape routine copy')
-            if got != [(COPY_SA_PUSH + 4, True), (COPY_SA, True), (COPY_LD + 0x20, True)]:
+            if got != [(COPY_SA_PUSH + 4, True), (COPY_SA, True), (COPY_LD + 0x20, True), (BODY_SA + 3, True),
+                       (BODY_LD_AT, True)]:
                 probs.append(('scan of the copies', got))
         m = Machine(nex)
         small = bytes(m.peek(0x8100 + a) for a in range(0x20))
@@ -1333,6 +1572,21 @@ def copies_check(neg=False):
             probs.append(('load through the copy', how, bool(R[1] & 1)))
         if m.peek(0xA001) != 0x55:
             probs.append(('the loader\'s own ending did not run',))
+        m.files.pop('SDTEST.TAP', None)
+        data = bytes(m.peek(0x8000 + a) for a in range(0x80))
+        how, R, bad = m.call(BODY_SA, dict(A=0xFF, IX=0x8000, DE=0x80))
+        probs += [('SA body copy',) + tuple(b) for b in bad]
+        if how != 'ret' or m.files.get('SDTEST.TAP') != tap_block(0xFF, data) or m.peek(0xA002) != 0x77:
+            probs.append(('save through the body copy (own ending)', how, len(m.files.get('SDTEST.TAP', b'')),
+                          m.peek(0xA002)))
+        elif (R[8] << 8 | R[9], R[4] << 8 | R[5]) != (0x8080, 0xFFFF):
+            probs.append(('IX, DE after the body copy\'s save', R[8] << 8 | R[9], R[4] << 8 | R[5]))
+        for a in range(0x80):
+            m.poke(0x8000 + a, 0)
+        how, R, bad = m.call(BODY_LD, dict(A=0xFF, F=0x01, IX=0x8000, DE=0x80))
+        probs += [('LD body copy',) + tuple(b) for b in bad]
+        if how != 'ret' or bytes(m.peek(0x8000 + a) for a in range(0x80)) != data or m.peek(0xA003) != 0x66:
+            probs.append(('load through the body copy (jump table)', how, m.peek(0xA003)))
     return probs
 
 
@@ -1534,6 +1788,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
         probs.extend(copies_check())
+        probs.extend(body_rule_check())
         probs.extend(tail_rom_check())
         check128(tmp, probs)
         after = m.ram()

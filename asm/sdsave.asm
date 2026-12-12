@@ -724,6 +724,12 @@ sd_go:  ld (V_OP),a
         jr nz,.ld
         call do_save
         ld (V_FLAG),a           ; H = the result
+        ld hl,(V_IX)            ; IX past the block, DE = FFFF (as SA-BYTES leaves them: code after a copy taken
+        ld de,(V_DE)            ; over by CALL 04C6 sees what the copy would have left)
+        add hl,de
+        ld (V_IX),hl
+        ld hl,0xFFFF
+        ld (V_DE),hl
         jr .out
 .ld:    call do_load
         ld (V_FLAG),a           ; H = the result
