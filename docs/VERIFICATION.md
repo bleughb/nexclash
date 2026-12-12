@@ -287,6 +287,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Cybernoid II: The Revenge (Hewson, 1988, 128K) (cybernoid_ii_the_revenge): `cybernoid_ii_the_revenge.nex` 0568fc862faf8d3e2de309a808833e68, `cybernoid_ii_the_revenge_sprites.nex` e65b634a945ea1abb71defc7175dca99; verified 2026-12-11
 - Switchblade (switchblade): `switchblade.nex` 3a60bfab18a4adb4ba8f70ee805af8da, `switchblade_sprites.nex` d4d1acfaaa35a08c1eeb0411a2ac0fb8; verified 2026-12-11
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
+- Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

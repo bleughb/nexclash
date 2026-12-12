@@ -183,6 +183,7 @@ ENGINES = [
     ('dragontorc', 'is_dragontorc', None),                                # Dragontorc (48K): figures on Layer 2 from the shared plotter
     ('cybernoid_ii_the_revenge', 'is_cybernoid_ii_the_revenge', None),    # Cybernoid II: The Revenge (128K): every figure as sprites
     ('switchblade', 'is_switchblade', None),                              # Switchblade (48K): figures as sprites over the ULA (owner plane)
+    ('uridium_plus', 'is_uridium_plus', None),                            # Uridium Plus (48K, Uridium with moved code): composed figures and shots as sprites
     ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
 ]
 

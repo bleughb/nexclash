@@ -3610,6 +3610,26 @@ def is_switchblade(snap):
         return False
 
 
+# uridium_plus  (is_uridium_plus)
+# ----------------------------------------------------------------------------
+
+def uridium_plus_load_profile():
+    return enginekit.load_profile('uridium_plus')
+
+
+def is_uridium_plus(snap):
+    """48K, and every site of docs/sites/uridium_plus.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('uridium_plus')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
 # match_point  (is_match_point)
 # ----------------------------------------------------------------------------
 
