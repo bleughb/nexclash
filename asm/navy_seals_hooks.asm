@@ -11,8 +11,10 @@
 ; its type's colour, mask holes: black, the rest transparent; the scratch bytes put back as they are read), or, when
 ; every sprite of the entry is in the pattern cache, once over page JK (its bytes never read). Sprites in list order
 ; (the game's depth), committed in one burst at the drawer's end. Pattern cache: 128 4-bit slots, key graphic
-; address, flags, bank, rows and sprite number; a slot shown now or used in this call is never taken; the player's
-; work buffer and entries whose lines do not fall in 16-line bands are converted every time, with no key.
+; address, flags, bank, rows and sprite number; a slot shown now or used in this call is never taken. The player's
+; work buffer is keyed by the frame it was built from (local.player.build: the frame's graphic pointer and bank, the
+; direction, x & 7, kept by h_bld); a buffer copied from itself and entries whose lines do not fall in 16-line bands are
+; converted every time, with no key.
 ; R is kept as the original's (the game reads R): every hook reads R on entry and sets it on exit to the original's
 ; value at that point. Pace: the whole drawer runs at 28 MHz in one pace window; its target is the original's time
 ; from the list (per variant, a fixed part and a part per row; tgt_add), so the game keeps the original's pace.
@@ -42,6 +44,9 @@ TGT_CALL EQU (27+20-OUTSIDE)*128/228+23*TGT_SKIP ; the original's LD HL / LD DE 
 NWIN    EQU 8                   ; cache slots probed for a key
 NSLOT   EQU 128                 ; 4-bit pattern slots
 OUTSIDE EQU 150                 ; T at 3.5 MHz the hooks spend outside the pace window each call
+BLD128  EQU BLD_T*128/228       ; h_bld's time (at the game's 3.5 MHz, 1/128 lines): off the next drawer call's target
+BLD_T   EQU 577                 ; T of s_bld + h_bld + s_bret less the original's LD (nn),SP, measured in the replay
+PST     EQU SITE_LOCAL_PLAYER_STATE
 PAL_PLAYER EQU 0x10             ; palette offset << 4 per figure type
 PAL_BULLET EQU 0x20
 PAL_OTHER  EQU 0x30
@@ -103,6 +108,12 @@ v_age   EQU VARS+77             ; its age
 v_scr   EQU VARS+78             ; the entry's screen address (2)
 v_spc   EQU VARS+80             ; SP while a conversion loop walks LADDR (2)
 v_hy    EQU VARS+82             ; the shadow's first line (y)
+v_pp    EQU VARS+83             ; the player's frame at the last build: graphic pointer (2)
+v_pd    EQU VARS+85             ; its direction
+v_px    EQU VARS+86             ; its x
+v_pb    EQU VARS+87             ; the page at 0xC000 then
+v_bt    EQU VARS+88             ; non-zero: a build since the last drawer call (its time comes off the drawer's target)
+v_kx    EQU VARS+89             ; the key's extra: 0, or for the player 0x80 | (x & 7) << 4 | direction << 3
 HLIB_V_DB   EQU VARS+34
 HLIB_DB_HALF EQU 32
 HLIB_DB_SPR0 EQU 0
@@ -137,6 +148,11 @@ s_508:  nextreg 0x50,0xFF                       ; as the game's EXX / JR draw.st
 s_ret:  nextreg 0x50,0xFF                       ; as the game's LD SP,0x7FFE / RET
         ld sp,STACK_TOP
         ret
+s_bld:  nextreg 0x50,HP                         ; local.player.build: JP s_bld
+        jp h_bld
+s_bret: nextreg 0x50,0xFF                       ; as the game's LD (nn),SP (its own operand: the LD SP,0 at +0x1D)
+        ld (SITE_LOCAL_PLAYER_BUILD+0x1E),sp
+        jp SITE_LOCAL_PLAYER_BUILD+4
 
 ; local.still.entry (PUSH HL / PUSH DE / PUSH BC): sprites off. R: read = site + 5, 8 M1s after LD R,A, the
 ; original's 3 -> load read - 10. The two pushes land where the game's own three pushes then write.
@@ -261,7 +277,14 @@ h_draw: HIN
         HLIB_SPEED_IN_ABC v_spd                 ; the whole drawer at 28 MHz, in one pace window
         call hlib_pace_open
         ld hl,(TGT)                             ; the original's fixed part
-        ld (v_t128),hl
+        ld a,(v_bt)
+        or a
+        jr z,.nb
+        xor a
+        ld (v_bt),a
+        ld de,-BLD128                           ; less the build hook's time since the last call
+        add hl,de
+.nb:    ld (v_t128),hl
         ld a,(SITE_LOCAL_MODE)
         ld (v_mode),a
         or a
@@ -491,6 +514,36 @@ neg_r:  ld c,(2-6)&0xFF                         ; the original's LD SP / RET: 2;
         pop af
         jp s_ret
 
+; ---- local.player.build: LD (nn),SP displaced (every register kept). The frame the buffer is built from -> v_pp ... v_pb
+h_bld:  HIN
+        push bc
+        push hl
+        ld hl,(PST+9)
+        ld (v_pp),hl                            ; the frame's graphic pointer (the builder then sets it to the buffer)
+        ld a,(PST+3)
+        ld (v_pd),a
+        ld a,(PST+1)
+        ld (v_px),a
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x56
+        out (c),a
+        inc b
+        in a,(c)
+        ld (v_pb),a
+        ld a,1
+        ld (v_bt),a
+        pop hl
+        ld a,(v_rs)
+neg_br: ld c,(2-9)&0xFF                         ; the original's LD (nn),SP: 2; 9 M1s after LD R,A
+        call radd
+        ld (v_rv),a
+        pop bc
+        ld a,(v_rv)
+        ld r,a
+        pop af
+        ld sp,(v_sp)
+        jp s_bret
+
 ; ---- tgt_add: the entry (v_ent) -> its original time added to v_t128 (TGT: per variant fixed + per row) ------------------
 tgt_add:
         ld hl,(v_ent)
@@ -587,11 +640,14 @@ neg_pal:
         ld a,PAL_OTHER
 pl_pk:  ld (v_pal),a
         cp PAL_PLAYER
-neg_mut:
-        ld a,1
-        jr z,pl_m
-        xor a
-pl_m:   ld (v_mut),a                            ; the player's work buffer: no key
+        ld a,0
+        jr nz,pl_m
+        ld a,(v_pp+1)
+        cp 0xC0
+        ccf
+        sbc a,a
+        inc a                                   ; 1: a frame not from the paged graphics (the buffer itself): no key
+pl_m:   ld (v_mut),a
         pop hl
         inc hl
         ld a,(hl)                               ; rows
@@ -775,7 +831,15 @@ pl_bands:
         call plan_bl
         ret c
 pl_room:
+        ld a,(v_pal)
+        cp PAL_PLAYER
+        jr nz,pl_r7
         ld a,(v_need)
+        cp 8
+        jr c,pl_r7
+        ld a,1
+        ld (v_mut),a                            ; sprite numbers past 7 do not fit beside the player's extra
+pl_r7:  ld a,(v_need)
         ld b,a
         ld a,(v_nspr)
         add a,b
@@ -956,10 +1020,34 @@ cache:  ld hl,(v_ent)
         ld e,(hl)
         inc hl
         ld d,(hl)
-        ld (v_key),de                           ; the graphic
-        ld a,d
+        xor a
+        ld (v_kx),a
+        ld a,(v_pal)
+        cp PAL_PLAYER
+        jr nz,c_gfx
+        ld a,(v_mut)
+        or a
+        jr nz,c_gfx
+        ld de,(v_pp)                            ; the player: the frame the buffer was built from
+        ld a,(v_pd)
+        or a
+        jr z,.d0
+        ld a,0x08
+.d0:    ld b,a
+        ld a,(v_px)
+neg_kx: and 7
+        rlca
+        rlca
+        rlca
+        rlca
+        or b
+        or 0x80
+        ld (v_kx),a
+        ld a,(v_pb)
+        jr c_bank
+c_gfx:  ld a,d
         cp 0xC0
-        jr c,.lo
+        jr c,c_lo
         push bc
         ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x56
@@ -967,16 +1055,19 @@ cache:  ld hl,(v_ent)
         inc b
         in a,(c)                                ; the page at 0xC000
         pop bc
-        and 0x0E
+c_bank: and 0x0E
         add a,a
         add a,a
         or c
         ld c,a                                  ; | bank << 3
-.lo:    ld a,c
+c_lo:   ld (v_key),de                           ; the graphic
+        ld a,c
         ld (v_key+2),a
         add a,e
         add a,d
         ld hl,v_key+3
+        xor (hl)
+        ld hl,v_kx
         xor (hl)
         and NSLOT-1
         ld (v_h0),a
@@ -1003,9 +1094,8 @@ c_one:  ld a,(v_j)
         ld a,(v_mut)
         or a
         jr nz,co_vic
-        ld a,(v_j)
-        inc a
-        ld e,a                                  ; E = sprite number + 1
+        call c_num
+        ld e,a                                  ; E = sprite number + 1 | the extra
         ld b,NWIN
         ld l,c
 co_pr:  ld h,high CK0
@@ -1075,6 +1165,15 @@ neg_st: ld (hl),a                               ; stamped: this call
         ld hl,ESPK
         add hl,bc
         ld (hl),d
+        ret
+
+; c_num: -> A = sprite number + 1 | v_kx (the key's last byte). F lost
+c_num:  push hl
+        ld a,(v_j)
+        inc a
+        ld hl,v_kx
+        or (hl)
+        pop hl
         ret
 
 ; c_old: L = first slot, B = slots -> A = the oldest slot stamped before the last call; CY: none. A, F, BC, DE, HL lost
@@ -1231,9 +1330,8 @@ cv_key: ld a,(v_j)
         ld (hl),a
         res 7,l
         inc h
-        ld a,e
-        inc a
-        ld (hl),a                               ; the key: sprite number + 1
+        call c_num
+        ld (hl),a                               ; the key: sprite number + 1 | the extra
 cv_nk:  ld hl,v_j
         inc (hl)
         ld a,(v_k0)

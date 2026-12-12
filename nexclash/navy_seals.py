@@ -39,6 +39,7 @@ MAP = T.site('local.maproom.entry')
 LIST = T.site('local.draw.list')
 MODE = T.site('local.mode')
 PLAYER = T.site('local.player.buffer')
+BUILD = T.site('local.player.build')
 NENTRY, ESIZE = 23, 6               # not-address: the list's entries (the drawer's LD B,23) and their size
 MAXR, NSPR, NBAND = 64, 63, 24      # asm MAXR, NSPR, NBAND
 T_LINE, LINES = 228, 311            # not-address: 128K video timing (T a line at 3.5 MHz, lines a frame)
@@ -49,11 +50,13 @@ TYPES = {1: 'player', 2: 'one-byte figure', 3: 'figure'}     # palette offset ->
 COLOURS_RGB = {'player': 0xFC, 'one-byte figure': 0xFF, 'figure': 0xE0}   # asm COL_* (RRRGGGBB)
 # the sites: (name, hook symbol) - each JP into its alt ROM stub
 HOOKS = (('plotter.entry', 's_draw'), ('local.draw.next', 's_next'), ('local.draw.done', 's_done'),
-         ('plotter.exit', 's_exit'), ('local.still.entry', 's_still'), ('local.maproom.entry', 's_map'))
+         ('plotter.exit', 's_exit'), ('local.still.entry', 's_still'), ('local.maproom.entry', 's_map'),
+         ('local.player.build', 's_bld'))
 # a patched instruction's bytes after the JP: the original's next instructions there are sequels (run right after
 # the site, so counted with it); the others are operand bytes no jump may reach
 SEQUELS = {NEXT + 1: NEXT, NEXT + 2: NEXT, DONE + 1: DONE, STILL + 1: STILL, STILL + 2: STILL, MAP + 3: MAP}
-INTERIORS = tuple(sorted({a + k for a in (DRAW, NEXT, DONE, EXIT, STILL, MAP) for k in (1, 2)} | set(SEQUELS)))
+INTERIORS = tuple(sorted({a + k for a in (DRAW, NEXT, DONE, EXIT, STILL, MAP) for k in (1, 2)} | set(SEQUELS) |
+                        {BUILD + k for k in (1, 2, 3)}))
 HALTS = {0x6A54: 'screen clear', 0xBE35: 'map room', 0xCD58: 'text screen', 0x715D: 'still', 0x7326: 'end sequence'}  # not-address: evidence, counted only
 DECISIONS = {'figures': 'every entry of the drawer\'s list as 4-bit sprites from the game\'s own drawing code',
              'depth': 'the list order (the game\'s own sort): later entries on higher sprite numbers',
@@ -604,6 +607,7 @@ def ev_draw(patch, get, R, ns, hp, pages, alt, psite, check_pixels=True):
     ns.clock(sp.registers, (R[25] // T_LINE) % LINES)
     ns.protect, ns.overwritten = ns.shown_patterns(), 0
     debt0 = hp[V_PACE + 4] | hp[V_PACE + 5] << 8
+    built = hp[patch.syms['v_bt']]                 # a player build since the last call: its hook time comes off the target
     try:
         reached = _run(sp, ret, sp=(sp0 + 2) & 0xFFFF)
     except Exception as x:                       # a broken hook running away (a negative control)
@@ -630,7 +634,7 @@ def ev_draw(patch, get, R, ns, hp, pages, alt, psite, check_pixels=True):
     if ns.overwritten:
         fl.append('a shown pattern changed: %d bytes' % ns.overwritten)
     ns.protect = set()
-    tgt = target128(patch.tgt, get)
+    tgt = target128(patch.tgt, get) - (patch.syms['BLD128'] if built else 0)
     cn['T target'] = tgt * T_LINE // 128 // (8 if speed & 3 == 3 else 1 << (speed & 3))   # the game's own speed
     cn['T real'] = int(real - (R[25] // T_LINE) % LINES * T_LINE)
     debt = hp[V_PACE + 4] | hp[V_PACE + 5] << 8
@@ -679,11 +683,12 @@ def ev_draw(patch, get, R, ns, hp, pages, alt, psite, check_pixels=True):
 
 
 def ev_hide(patch, pc, get, R, ns, hp, pages, alt, psite):
-    """local.still.entry / local.maproom.entry: original and patched to the instruction after the displaced ones."""
+    """local.still.entry / local.maproom.entry / local.player.build: original and patched to the instruction after the
+    displaced ones (the build hook keeps the frame's key in the hook page; its sprites setting is not checked)."""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
-    stop = pc + (3 if pc == STILL else 7)         # the map room: after the XOR A that follows the displaced LD BC
+    stop = pc + {STILL: 3, MAP: 7, BUILD: 4}[pc]   # the map room: after the XOR A that follows the displaced LD BC
     o = _Ov(get)
     so = machine(Sim, o, list(R), 'o')
     so.set_tracer(_Ports(ports=[]))
@@ -703,8 +708,10 @@ def ev_hide(patch, pc, get, R, ns, hp, pages, alt, psite):
         if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
             fl.append('memory %04X differs' % a)
             break
-    if ns.nr.get(0x15, 0) & 1:
+    if pc != BUILD and ns.nr.get(0x15, 0) & 1:
         fl.append('sprites left on')
+    if pc == BUILD and ns.nr.get(0x50) != 0xFF:
+        fl.append('slot 0 not given back')
     return fl
 
 
@@ -788,10 +795,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
                         pace.append((cn['T real'], cn['T original'], cn['T target']))
                     for k in fl:
                         h.fail('drawer: %s' % k.split(':')[0], (k[:200],))
-                elif pc in (STILL, MAP):
-                    c['still pictures' if pc == STILL else 'map rooms'] += 1
+                elif pc in (STILL, MAP, BUILD):
+                    c[{STILL: 'still pictures', MAP: 'map rooms', BUILD: 'player builds'}[pc]] += 1
                     for k in ev_hide(patch, pc, h.get, h.R, h.ns, h.hp, h.pages, alt, psite):
-                        h.fail('%s: %s' % ('still' if pc == STILL else 'map room', k.split(':')[0]), (k[:200],))
+                        h.fail('%s: %s' % ({STILL: 'still', MAP: 'map room', BUILD: 'player build'}[pc], k.split(':')[0]), (k[:200],))
             elif pc in SEQUELS or pc in INTERIORS:
                 cnt[pc] += 1
             elif pc in HALTS and h.ns.shown() and h.halted != (pc, h.frame):
@@ -863,14 +870,14 @@ def unit_tests(patch, states, neg=True):
             if fl and c['  example'] < 3:
                 c['  example'] += 1
                 c['  %s: %s' % (name, fl[:2])] += 1
-        for pc in (STILL, MAP):
+        for pc in (STILL, MAP, BUILD):
             R2 = list(R)
             R2[24] = pc
             R2[26] = 1
             ns = NextState()
             ns.nr[0x15] = 1
             fl = ev_hide(patch, pc, mem.__getitem__, R2, ns, bytearray(patch.hpage), new_pages(), alt, psite)
-            k = '%s hook' % ('still' if pc == STILL else 'map room')
+            k = '%s hook' % {STILL: 'still', MAP: 'map room', BUILD: 'player build'}[pc]
             c['%s %s' % (k, 'FAIL!' if fl else 'ok')] += 1
             if fl and c['  example'] < 3:
                 c['  example'] += 1
@@ -903,7 +910,8 @@ def negative_patches(patch):
             ('scratch page not put back', _broken(patch, 'neg_rz', 0, b'\0\0')),
             ('the pass over 0xFF never mapped', _broken(patch, 'neg_conv', -4, b'\0\0\0\0')),
             ('a cached image used for another key', _broken(patch, 'neg_hit', 0, b'\x79')),
-            ('the player\'s buffer kept by key', _broken(patch, 'neg_mut', 1, b'\0')),
+            ('the player\'s key without x & 7', _broken(patch, 'neg_kx', 1, b'\0')),
+            ('build hook R off by one', _broken(patch, 'neg_br', 1, b'\xF8')),
             ('a slot stamped as shown never', _broken(patch, 'neg_st', 0, b'\0')),
             ('no wait for the original\'s time', _broken(patch, 'neg_wait', 0, b'\0\0\0')),
             ('drawer exit R off by one', _broken(patch, 'neg_r', 1, b'\xFB')),

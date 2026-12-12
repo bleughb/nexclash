@@ -19,6 +19,8 @@
   {"name": "local.mode", "addr": "0xB934", "kind": "data", "bytes": "00218091d9", "mask": "00ffffffff", "note": "the door-frame mode byte (non-zero while the play window opens or closes behind a door frame drawn over the figures), then the code after it"},
   {"name": "local.still.entry", "addr": "0x6C4D", "bytes": "e5d5c521ff5a", "mask": "ffffffffffff", "note": "the still-picture routine (map, faces, briefing): PUSH HL / PUSH DE / PUSH BC, then clears the whole screen. Patched: JP h_still (sprites off, the three pushes)"},
   {"name": "local.maproom.entry", "addr": "0xBD77", "bytes": "210840017010", "mask": "ffffffffffff", "note": "the map-room window over the play area (its own loop, frames at a time): LD HL,0x4008 / LD BC,0x1070. Patched: JP h_maproom (sprites off, LD HL)"},
+  {"name": "local.player.build", "addr": "0xB310", "bytes": "ed732eb311ff002100ff", "mask": "ffffffffffffffffffff", "note": "the player's figure builder (called from the sort, 0xB220, before the update's HALT): LD (0xB32E),SP / LD DE,0x00FF / LD HL,0xFF00; fills the buffer, copies 160 bytes from the frame pointer (state +9/+10), sets the pointer to the buffer, shifts by x & 7 (state +1) one way or the other by the direction (state +3 zero or not). Patched: JP h_bld (the frame's key kept)"},
+  {"name": "local.player.state", "kind": "value", "value": "0x9301", "note": "the player's 22-byte object (the builder's IX): +1 x, +3 direction, +9/+10 the frame's graphic pointer (written by 0xA6D6 each update from the table at 0xC000 in the paged bank)"},
   {"name": "local.player.buffer", "kind": "value", "value": "0xB000", "note": "the work buffer the game builds the player's figure in; a list entry with this graphic address is the player"}
  ]
 }
