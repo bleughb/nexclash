@@ -11,7 +11,8 @@
 ;     256 bytes: the swapped area)      8 VERIFY data 2 with one byte changed: must fail
 ;   9 IM 2 on: SAVE 0x8C00 (768 bytes), clear it, LOAD it back
 ;  10 PRINT through stream 3 (CHAN-OPEN 3, RST 16: keywords, pound, block graphics) -> SDTEST.TXT
-;  11 COPY (this screen) -> SDTEST.PBM. Steps 10 / 11 pass by returning: the files are compared on the PC.
+;  11 COPY (this screen, with colour bars in rows 18-20 from 2026-12-12) -> SDTEST.PBM, the BMP, the network printer.
+;     Steps 10 / 11 pass by returning: the files are compared on the PC.
 ; RES (0x8B00): 1 / 0 per step; RES + 15 = 0xA5 when the test has finished.
 
         DEVICE ZXSPECTRUMNEXT
@@ -210,9 +211,10 @@ test:   di
         scf
         call result
 
-        ld a,11                 ; 11 COPY: this screen to SDTEST.PBM
+        ld a,11                 ; 11 COPY: this screen to SDTEST.PBM (and the BMP, and the network printer)
         ld hl,s11
         call begin
+        call bars
         call 0x0EAC
         di
         scf
@@ -379,6 +381,71 @@ attr:   ; A = attribute for row B
         ldir
         ret
 
+bars:   ; rows 18-20 in colour for COPY: a title; the 8 papers twice each, then BRIGHT (ink the paper's opposite);
+        ; the 8 inks on white paper, BRIGHT from column 8, then on black paper, BRIGHT from column 24
+        ld hl,s_bars
+        ld bc,0x1200
+        call print
+        ld c,0
+.b:     push bc
+        ld a,c                  ; row 19: the paper colour (C / 2) and 7 - it as the ink, a digit
+        rra
+        and 7
+        ld d,a
+        add a,'0'
+        ld b,19
+        push de
+        call putc
+        pop de
+        pop bc
+        push bc
+        ld a,d
+        rlca
+        rlca
+        rlca
+        ld e,a
+        ld a,d
+        xor 7
+        or e
+        ld e,a
+        ld a,c
+        and 16                  ; BRIGHT from column 16
+        rlca
+        rlca
+        or e
+        ld hl,0x5A60
+        ld b,0
+        add hl,bc
+        ld (hl),a
+        ld a,c                  ; row 20: the ink colour (C and 7), a digit
+        and 7
+        add a,'0'
+        ld b,20
+        call putc
+        pop bc
+        push bc
+        ld a,c
+        and 8                   ; BRIGHT in columns 8-15 and 24-31
+        rlca
+        rlca
+        rlca
+        ld e,a
+        ld a,c
+        and 7
+        or e
+        bit 4,c
+        jr nz,.k
+        or 0x38                 ; white paper in columns 0-15, black after
+.k:     ld hl,0x5A80
+        ld b,0
+        add hl,bc
+        ld (hl),a
+        pop bc
+        inc c
+        bit 5,c
+        jr z,.b
+        ret
+
 cls:    ld hl,0x4000
         ld bc,0x1800
         call zero
@@ -453,6 +520,7 @@ s8:     db "8 VERIFY CHANGED: FAILS",0
 s9:     db "9 IM 2 SAVE + LOAD",0
 s10:    db "10 PRINT TEXT (STREAM 3)",0
 s11:    db "11 COPY THE SCREEN",0
+s_bars: db "COLOUR: PAPER, BRIGHT; INK",0
 ptext:  db "10", 0xF5, 34, "Hi", 0x60, 0x7F, 34, ";", 13      ; 10 PRINT "Hi(pound)(c)";
         db "SD PRINT TEST", 6, "A", 0x80, 0x83, 0x8F, 0x8A, 0x85, 13
         db "x=", 0xA5, 0xC5, 0xBE, "1", 0xCB, 0xFA, 13          ; x=RND OR PEEK 1 THEN IF
