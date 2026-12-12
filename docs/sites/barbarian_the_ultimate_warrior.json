@@ -1,0 +1,12 @@
+{
+ "game": "Barbarian: The Ultimate Warrior",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {"name": "main.loop", "addr": "0x8A00", "bytes": "fb76f3cd8195cd7f", "mask": "ffffffffffffffff", "note": "top of the per-frame loop: EI / HALT (frame wait) / DI / CALL copier / CALL 0x8A7F"},
+  {"name": "copier.entry", "addr": "0x9581", "bytes": "ed7374b531085c21825e", "mask": "ffffffffffffffffffff", "note": "first instruction of the back-buffer copier (buffer 0x5E00, 32 bytes a row, to the screen by SP-table LDI blocks); the hook commits the figure sprites here, then runs the displaced LD (0x..B574),SP"},
+  {"name": "local.buffer.restore", "addr": "0x9608", "bytes": "2a7bb511f0031911025e", "mask": "ffff00ffffffffffffff", "note": "restores the clean scenery (the page at the scenery pointer + 0x3F0) into the buffer, 94 rows of 28 bytes, once a frame before the figures are drawn"},
+  {"name": "local.actor.draw", "addr": "0x91F5", "bytes": "f5fd7e00b72829fd", "mask": "ffffffffffffffff", "note": "draws one fighter or the third actor (IY = record) as 4 x 3 pieces into the buffer through the plotter"},
+  {"name": "plotter.entry", "addr": "0x8FB5", "bytes": "1a1ccb7fc2e9904f", "mask": "ffffffffffffffff", "note": "the one piece plotter: DE = graphics, HL = buffer address; reached by CALL from 0x91E2 (actor pieces) and by JP from 0x946B and 0x9480 (the object and floor pieces); patched: JP to the hook"}
+ ]
+}
