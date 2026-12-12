@@ -14,7 +14,7 @@
    "name": "local.plotter.setup",
    "addr": "0xedda",
    "bytes": "1a134f1a4713d9ed5b4d9a3a2e9ab7dd7e022802d608cb3fcb3fcb3fdd6e",
-   "mask": "ffffffffffffffff00ff00ffffffffffffffffffffffffffffff00",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
    "note": "plotter: reads the new graphic header and the shift flag"
   },
   {
@@ -35,7 +35,7 @@
    "name": "local.screen.build",
    "addr": "0xd865",
    "bytes": "3e04d3fe3e24cda8ed21036311004001001bedb0c9cd",
-   "mask": "ffffffffffffffffff0000ffffffffffffffffffff",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffff",
    "note": "whole-screen build: copies the background to the screen (LDIR 6912)"
   },
   {

@@ -1,72 +1,62 @@
 # match_point (48K, Sinclair tennis game, 3D court, two players and ball)
 
-Techniques: `patch.pixel-ownership`, `patch.attribute-shadow`, `detect.tracked-unit`
+Techniques: `patch.xor-overlay-keep-ula`, `patch.whole-altrom-image`, `patch.restore-speed`, `detect.gameplay-screen-readers`, `detect.tracked-unit`
 
 ## Next session
-Stage: 1 done except the owner's answer (design question drafted, not sent).
-Inputs: game.z80 (sha256 db87cf03b38f), rec.rzx (5001 frames, none autosaves); survey in top500s01/inputs/T008/out (not re-run).
-Start with: send the stage-1 question (below) with preview.png + game.nex; stage 2 only after the answer.
-Open: one of the 5 CALL sites of plotter 0xEDCE unreached (non-figure by the GATE line, to confirm); R reads, hook page slot and attribute painting unknown; the court painters 0xF14A and 0xF17A not classified.
+Stage: 2 built; the full verify is the stage-3 run (see "As built"). Inputs: match_point.z80 (sha256 db87cf03b38f) and match_point.rzx (33,748 frames, no autosaves, human) staged as match_point/ in the reference folder. Branch add-match_point.
+Start with: "Owed" under "As built" (owner play on hardware, a recording past the one match).
+Not covered by the recording (nothing converted or checked there): title and menus, pause, game over and the end-of-match screens, other court surfaces and crowd colours, any figure other than the six records below (ball boy, serve effects beyond them).
 
 ## Snapshot and start (0b)
-48K, PC 0x0038 (ROM IM 1 handler) but the interrupted return address is 0xEFCD in game RAM, so the game is running (not a loader start); the BASIC program (USR 53998, 25344, 53287) is still in memory and BASIC execution is not established. IM 1, DI, I 0x3F, SP 0xFFD2, border 0. Plain game.nex boots OK in the survey's simulated boot; tail at 0x5B00 (checked safe). loader_snapshot false.
+48K, PC 0x0038 (ROM IM 1 handler) interrupting game code at 0xEFCD, so the game is running (not a loader start); the BASIC loader is still in memory, not run. IM 1, DI, I 0x3F, SP 0xFFD2, border 0. Plain game.nex boots OK; tail at 0x5B00 (printer buffer empty).
 
 ## Suitability and coverage (stage 0)
-Moving figures: yes (survey: pixel memory redrawn through 100% of 100 s; preview shows two players, ball, shadow, line judge moving on a tennis court). GATE: OK (every CALL site to the top plot routines in code that ran was reached; the per-routine table lists 4 of 5 sites for 0xEDCE and 0xFA7B, the unreached ones are not figure-critical by the GATE line, to confirm in stage 2). No desync WARNING. Exit met: yes. Human recording.
+Moving figures: yes (pixel memory redrawn through the recording; two players, ball, shadow, line judges on a 3D court). GATE: all 5 CALL sites of the plotter 0xEDCE reached over the whole recording (the survey's 5,001 frames showed 4). No desync. Human recording.
 
-## Observations (basis; scope: this recording)
-- observed: one masked plotter 0xEDCE writes 93% of pixel bytes (13631 calls, median 1612 T). It takes an IX record (graphic pointer, screen address, size), erases with screen = (screen AND NOT graphic) OR background, where background is the copy at 0x6303-0x7E02 (screen address + 0x2303), then draws OR (writes at 0xEE3D/0xEE7D erase, 0xEEA3/0xEEF9 draw).
-- observed: callers of 0xEDCE: 0xF0A3 (4939 calls, 122 bytes each, x 8-207 y 19-179: the players), 0xF0ED (8468 calls, 47033 bytes: small items such as ball and shadow), 0xD76E (4 calls, 234 bytes, x 8-247 y 83-123: serve/ball effect), plus 0xF01C/0xF0C7/0xF0B2/0xF0A6/0xD69B/0xD6C0 as listed by the survey.
-- observed: the background copy 0x6303-0x7E02 is written only by 0xE9A6 and 0xE9B5 (about 3600 writes in 1500 frames: scene refresh); read by the erase loops (0xEE39, 0xEE79), 0xD877 and 0xF184/0xF194.
-- observed: 0xFA7B stores 8 bytes to a cell (callers 0xFA18, 0xE7CF, 0xFC0A, 0xEFC4: scoreboard text, tiles; 839 calls from 0xFC0A); 0xF14A/0xF17A (about 25000 T per call, 35 calls) and 0xD865 (one 6912-byte copy: screen build) paint the court, stands and scoreboard; 0xED86 fills attribute bytes (960 per 20 calls) for the board colour.
-- observed: pacing frame-wait; 4860 interrupts accepted in 5001 frames; handler reads IY (IY+7, IY+1) and sets bit 5 of IY+1; slots 3-5 never touched by the handler.
-- inferred: the players are 1-bit OR images over coloured court cells (dark green and red regions in the preview), so the pixel clash is the cell colour of the court under each figure; figures paint no attributes (only 2 attribute bytes written by 0xEDCE in 5001 frames).
-- unknown: exec.game_reads_r; mem.hook_page_slot_free beyond the isr slot scan; render.composition.xor (not XOR: erase from background); whether game logic reads figure pixels (card detect.gameplay-screen-readers, to probe in stage 2); the unreached 5th CALL site.
+## Observations (basis; scope: this recording, 33,748 frames, 92,171 plotter calls)
+- observed: ONE masked plotter 0xEDCE draws every figure from an IX record (+0/1 old x/y flag, +2 x, +3 y, +4/5 old graphic, +6/7 old screen address, +10..13 old second part). Variables: 0x9A2E shift flag (x - 8), 0x9A30 second part flag, 0x9A31 erase only, 0x9A4D new graphic, 0x9A4F second graphic. Graphic = rows, width, 1-bit data. Column = (x - 8 if shifted) >> 3; part 2 at column x >> 3 (no shift), row y + rows of part 1. Erase = screen AND NOT old graphic OR background (screen + 0x2303), then OR the new graphic. Callers 0xD6E7, 0xD76B (judges), 0xF0A0 (players), 0xF0EA (ball, shadow), 0xF556.
+- observed: six records: 0x8F76 near player, 0x8F84 far player, 0x8F94 shadow, 0x8FA3 ball, 0x9134 and 0x9143 line judges; about 2.7 plots per frame; players 12-25 rows x 3-4 bytes plus a part 2 of 8-10 rows x 2-3 bytes, judges 16 x 2-3, ball 2 rows, shadow 3 rows.
+- proven (ball and shadow, was a guess): over 29,170 frames with both, the shadow's y is at or below the ball's in 29,164 and x equal in 29,165; the ball's y reaches 0 (in the air), the shadow's only 35-190 (the ground); the ball graphic has 2 rows, the shadow 3. So 0x8FA3 is the ball and 0x8F94 the shadow.
+- observed: one figure's erase can clear another figure's pixels for a frame (sprites stay whole). Nothing else wipes figures except the screen build, CALL 0xD865 at 0xD064, once at frame 11.
+- observed: the game never reads figure pixels for logic: see "Dependency investigation".
 
 ## Patch plan (STANDARD 4-5)
-- Chosen: patch.pixel-ownership (figures are drawn into the same pixel bytes as scenery and erased from a background copy; screen.other_writers_change_figure_bits to probe in stage 2).
-- Chosen: patch.attribute-shadow (court cells carry the colour, figures paint no attributes; render.paints_figure_attributes and gameplay attribute readers to probe in stage 2).
-- Chosen: detect.tracked-unit (classify each 0xEDCE call by what one call draws: player, ball, shadow, line judge).
-- Rejected: patch.xor-shadow and patch.xor-overlay-keep-ula (the plotter is erase-from-background plus OR, not XOR; untested for the small items); patch.scratch-redirect (no back buffer composer: the buffer at 0x6303 is a background copy, the game draws to the screen directly); patch.ink-rectangle-sprites (figures do not colour their cells; untested).
-- DDMA: evaluate per docs/DDMA.md at stage 2 hook costing (blitter preferred, no-blitter option).
+- Chosen: patch.xor-overlay-keep-ula (here AND/OR rather than XOR: every ULA write stays, sprites over the figures' own pixels), patch.whole-altrom-image, patch.restore-speed, detect.tracked-unit (the six records), detect.gameplay-screen-readers.
+- Rejected: patch.pixel-ownership, patch.attribute-shadow, patch.scratch-redirect (the figures are 1-bit images over court cells and the game draws to the screen directly; no scenery has to be told from figure bits when the ULA keeps both).
+- DDMA / blitter (docs/DDMA.md): not used. The pattern is built from 1-bit rows through a 16-entry nibble table (CPU, 28 MHz), 128 bytes a tile; a DMA copy cannot do the 1-bit to 4-bit expansion. Cost measured below.
 
-## Feasibility (3d, summary)
-Pacing: frame-wait, 4860 interrupts in 5001 frames; plotter cost median 1612 T per call (max 25294), two to three figure calls per frame; not yet costed by --at. Measured: plotter location, background buffer writers and readers. Not measured: removal experiment, R, hook memory. Stage 2 must first probe whether the erase and background restore can be replaced by sprite hide while the OR draw feeds a figure record, and whether gameplay reads figure pixels (ball hit and line calls). Difficulty 3: unknown engine with one main plotter and a background copy, several callers, pacing unmeasured.
+## Design (the owner's defaults, 2026-12-10) and colours
+Every moving figure a sprite from every caller; scenery, HUD, score and text on the ULA; depth the game's own rule (sprites over the ULA, as the plotter ORs over the court); sprites off while the screen is built (the one build is hooked; menus and pause are not in the recording). Colours chosen (one a figure type, readable on the green and red court): players bright white, ball bright yellow, shadow white (grey on the court), line judges bright cyan. Tiles: players 4 + 2 each, ball 1, shadow 1, judges 2 each (18 of 128 sprites).
 
-## Design question (stage 1; drafted, not sent)
-1. Every figure a sprite, from every caller of each plotter: both players (0xF0A3), the ball and its shadow and small items (0xF0ED, 0xD76E), the line judge and ball boy if they use 0xEDCE.
-2. Scenery, HUD, score and text stay on the ULA: court, net, stands (0xF14A, 0xF17A), scoreboard text (0xFA7B), board colours (0xED86), call messages (SECOND SERVE, GAME, OUT).
-3. Depth: the game's own rule; exception to ask: the ball passing the net and players near the net.
-4. Colours: the figures have none of their own (they show the court cell ink): ask for one colour, one per player (Albert and Speccy), or a sheet for recolour; the ball and shadow likewise.
-5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up: the call messages are text lines above the scoreboard, windows unknown.
-Always ask: the ball shadow, the serve effects, the line judge figures, solid or see-through players, outlines, and anything the hooks cannot convert.
-Also: recording gaps: only one recording of a tennis match, so serve types, lobs, and the other court surfaces and crowd colours may not be reached; keyboard controls.
-Attach: preview.png, game.nex (plain, hardware test).
+## As built
+Hook at the plotter entry (replaces LD E,(IX+4), resumes after it), alt ROM 0x386E, stateless, 28 MHz inside with the caller's speed kept on the stack. Per call: find the record, then each of its 16 x 16 tiles is shown (pattern from the graphic, attributes) or hidden; an erase-only call hides them. A second hook replaces the CALL of the screen build and hides all 18. Verify: for every plot of the recording the hook runs against the original (registers, memory, ports, speed, IY and I at every hook instruction), and the sprites must equal the pixels the game's OWN plotter stores when run on a copy whose screen and background read 0; at the plotter's return every sprite pixel is lit on the screen; other records' sprites untouched. Unit cases: recorded shapes at edge positions, shift, part 2, erase only, four CPU speeds; the build hook with every slot shown; the asm record table against the python one; 11 negative controls. Result: 2,000-frame rehearsal PASSED (5,605 plots, 249,573 sprite pixels compared, all lit at return, 11 of 11 negatives caught); the full-recording verify is recorded in the PR.
 
-## Stage 2 analysis (2026-12-12, WIP)
-- proven (whole recording, 33748 frames, 92171 plotter calls): all 5 CALL sites of 0xEDCE reached (0xD6E7, 0xD76B, 0xF0A0, 0xF0EA, 0xF556). IX record: +2 x, +3 y, +4/5 old graphic, +6/7 old screen address, +10..13 old second part; variables 0x9A2E (x minus 8), 0x9A30 (second part), 0x9A31 (erase only), 0x9A4D/0x9A4F (graphic pointers); graphic = rows, width, data; the second part sits at y + rows of the first. Records: 0x8F76/0x8F84 players, 0x8FA3 ball, 0x8F94 shadow, 0x9134/0x9143 judges; about 3 plots per frame.
-- proven: one figure's erase (screen AND NOT graphic OR background) can clear another figure's pixels for a frame; nothing else wipes figures except the screen build (CALL 0xD865 from 0xD064, once at frame 11). Records are reset only at start-up.
-- design (overlay, every ULA write kept): hook at the plotter entry; 16x16 4-bit sprite tiles per record part; hide-all at the screen build; colours: players bright white, ball bright yellow, shadow grey, judges bright cyan.
-- not covered: menus, pause, game over, other court surfaces, anything the recording does not reach.
+## Pacing measurement
+The game waits for the frame interrupt (about 4,860 interrupts in 5,001 frames before, none missed in play). The hook adds a measured mean 39,613 T a frame at 28 MHz (about 6,100 T at 3.5 MHz, 9 % of a 69,888 T frame), worst frame 62,897 T (2,000-frame measure); the game's own plot is about 1,600 T. Real-machine pace not measured (owed).
+
+## Dependency investigation
+Readers of the pixel area over the whole recording: over all 33,750 frames the pixel area is READ only by the plotter's erase/draw code (0xEE30-0xEEFF, about 4.4 M reads) and the scene copy of the screen build (0xE9A0-0xE9BF, once); no read feeds a decision. It is WRITTEN by the plotter, the build (0xD870), the HUD and text code (0xEFE0-0xF010, 0xF150-0xF190, 0xF9C0, 0xFA80: score, court lines, text). So the figures are the plotter's and nothing else needs to see sprites; the ULA keeps everything the game writes.
 
 ## Lessons
-- [local: players and ball use one masked plotter with a background copy] the erase is screen AND NOT graphic OR background at screen + 0x2303, not XOR.
+- [local: one plotter, 1-bit graphics, a background copy] the truth for the sprites is the game's own plotter run on a zeroed screen and background: no model of the draw is needed and wrap and clipping come out right.
 - [none: no shared finding beyond the survey list] the loader BASIC is present but the snapshot is in game, so no loader start is needed.
 
 ## Friction
-- reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [none: no attempts lost]
+- reuse: [local: finders_keepers (overlay hook shape) and switchblade (sites table use) read as references; nothing imported]
+- retries: [local: unit cases first forced a second part and a shift on records that never have them (cases, not the hook); the build case set all 128 sprites shown where the game uses 18; fixed in the cases]
 - environment: [none: no environment lesson]
 - hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
-- scratch: [none: no scratch scripts, one scan log only]
+- scratch: [local: probe scripts (call trace, writer census, reader census) kept outside the repo; the zero-screen truth run is in the engine]
 
 ## Technique use
-- patch.pixel-ownership: no help: chosen from the survey, not exercised before stage 2
-- patch.attribute-shadow: no help: chosen from the survey, not exercised before stage 2
-- detect.tracked-unit: no help: chosen from the survey, not exercised before stage 2
+- patch.xor-overlay-keep-ula: helped: every game write kept, sprites over the figure ink only
+- patch.whole-altrom-image: helped: hooks in the alt ROM at 0x386E, nothing in game RAM
+- patch.restore-speed: helped: speed kept on the stack, tested at four incoming clocks
+- detect.tracked-unit: helped: the six IX records and their shapes
+- detect.gameplay-screen-readers: helped: see the dependency investigation
 
 ## Lesson use
-- [none: read the survey list only]
+- [none: no shared lesson read]
 
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 12 tool calls.

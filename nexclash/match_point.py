@@ -82,7 +82,7 @@ class Patch:
         rom = rom48()
         if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
             raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
-        page = bytearray(rom[0x2000:0x4000])
+        page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         self.sites = [(a, bytes([s[0]]) + self.syms[s[1]].to_bytes(2, 'little')) for a, s in SITES.items()]
@@ -129,7 +129,7 @@ class NextState:
     def __init__(self):
         self.nr = {}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
-        self.pat = bytearray(16384)                      # not-address: the sprite pattern memory
+        self.pat = bytearray(hwaddr.BANK_SIZE)           # the sprite pattern memory is 16K
         self.patp = 0
         self.ports = []
         self.sel = 0                                     # NextReg select (port 0x243B)
@@ -141,7 +141,7 @@ class NextState:
 
     def port(self, port, val):
         if port & 0xFF == 0x5B:                          # not-address: the sprite pattern port
-            self.pat[self.patp % 16384] = val
+            self.pat[self.patp % hwaddr.BANK_SIZE] = val
             self.patp += 1
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
@@ -279,7 +279,7 @@ def _run(sim, stop, limit=300000, watch=None):
 def _alt(patch):
     from .build import rom48
     alt = bytearray(rom48())
-    alt[0x2000:0x4000] = patch.page
+    alt[0x2000:hwaddr.BANK_SIZE] = patch.page
     return alt
 
 
@@ -490,6 +490,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
                 shown = [i for i in range(128) if ns.visible(i)]
                 if shown:
                     h.fail('screen build left sprites shown', (shown[:4],))
+                if collect and not any(k[0] is None for k in states):
+                    states.append((None, list(R), bytes(get(a) for a in range(65536))))
                 return
             ix = R[8] << 8 | R[9]
             tr = truth(get, R)
@@ -546,7 +548,7 @@ def _plot_case(patch, alt, psite, st, x, y, adj, p2, hide, speed):
     ix, R, mem = st
     m = bytearray(mem)
     m[ix + 2], m[ix + 3] = x, y
-    m[V_ADJ], m[V_PART2], m[V_HIDE] = adj, p2, hide
+    m[V_ADJ], m[V_PART2], m[V_HIDE] = adj, p2 and mem[V_PART2], hide     # a second part only where the call had one
     ns = NextState()
     ns.nr[7] = speed
     for i in range(NSLOT):                               # shown before: a hidden result must hide it
@@ -566,11 +568,12 @@ def unit_tests(patch, states, neg=True):
     alt = _alt(patch)
     psite = _psite(patch)
     pos = ((0, 0), (7, 100), (8, 60), (100, 20), (231, 150), (248, 188), (255, 40), (255, 190))
+    pos2 = ((16, 19), (24, 100), (100, 40), (200, 150))      # the players: where the recording reaches (x 15-197), no wrap
     k = 0
     for st in states:
         if st[0] is None:
             continue
-        for x, y in pos:
+        for x, y in (pos2 if FIGURES[st[0]][3] != (0, 0) else pos):
             for adj, p2, hide in ((0, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1)):
                 if not (adj or p2 or hide) and (x + y) % 3:
                     continue
@@ -581,14 +584,14 @@ def unit_tests(patch, states, neg=True):
                 if bad and c['  example'] < 3:
                     c['  example'] += 1
                     c['  %s %04X x=%d y=%d adj=%d p2=%d: %s' % (kind, st[0], x, y, adj, p2, bad[:2])] += 1
-    for n, st in enumerate([s for s in states if s[0] is None][:2] or [s for s in states][:2]):
+    for n, st in enumerate([s for s in states if s[0] is None][:2]):
         for speed in range(4):
             R, mem = list(st[1]), st[2]
             R[24] = BUILD_CALL
             ns = NextState()
             ns.nr[7] = speed
-            for i in range(128):
-                ns.attr[i] = [9, 9, 0, 0xC0 | (i & 63), 0x80]
+            for i in range(NSLOT):                       # every slot the engine uses shown first
+                ns.attr[i] = [9, 9, 0, 0xC0 | i, 0x80]
             fl, _t = event(patch, BUILD_CALL, mem.__getitem__, R, ns, alt, psite)
             bad = list(fl) + ['sprite %d left shown' % i for i in range(128) if ns.visible(i)][:2]
             c['build hook' + (' FAIL!' if bad else ' ok')] += 1

@@ -438,4 +438,4 @@ colours:
 setup_end:
 
         SAVEBIN "mp_rom.bin",0x386E,rom_end-0x386E
-        SAVEBIN "mp_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "mp_setup.bin",0xD000,setup_end-0xD000   ; not-address: the loader stub's setup origin

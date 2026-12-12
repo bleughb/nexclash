@@ -4354,6 +4354,30 @@
    ],
    "edition_of": "match_day_2"
   },
+  "fb1384ea5153e2f521197e8df1589915": {
+   "game": "Match Point",
+   "doc": "match_point.md",
+   "nex": {
+    "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
+    "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "match_point",
+     "game": "Match Point",
+     "doc": "match_point.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
+      "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3ed7616a0f06647a0a97e0027291d897": {
    "game": "Metabolis",
    "doc": "metabolis.md",

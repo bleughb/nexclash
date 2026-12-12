@@ -1,0 +1,143 @@
+{
+ "name": "match_point",
+ "order": 408,
+ "game": "Match Point",
+ "doc": "match_point.md",
+ "engine": "match_point",
+ "reference": "match_point",
+ "inputs": {
+  "snapshot": {
+   "name": "match_point.z80",
+   "md5": "fb1384ea5153e2f521197e8df1589915",
+   "path": "match_point/match_point.z80",
+   "note": "the 48K game (Sinclair), a snapshot taken in the game (running, not a loader start)"
+  },
+  "recordings": [
+   {
+    "name": "match_point.rzx",
+    "md5": "3a83b80c1d9754b4f7b1efee6fb3c530",
+    "path": "match_point/match_point.rzx",
+    "role": "human-played: one tennis match, 33,748 frames (serves, rallies, line calls)"
+   }
+  ]
+ },
+ "modules": [
+  "match_point"
+ ],
+ "own_modules": [
+  "match_point"
+ ],
+ "data": [
+  "docs/profiles/match_point.json",
+  "asm/match_point_hooks.asm",
+  "docs/sites/match_point.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "match_point.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto replays the recording with an event at every plot (0xEDCE) and the screen build call (0xD064): the patched hook against the original's code from the same state (registers but R and T, all RAM but dead stack, ports, NextReg 7 restored, IY and I at every hook instruction), and the sprites against the pixels the game's own plotter stores when run on a copy whose screen and background read 0; at each plotter return every sprite pixel is lit on the screen; other records' sprites untouched; unit cases (recorded shapes at edge positions, shift, part 2, erase only, four CPU speeds, the build hook with every slot shown, the asm record table) and 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "match_point.nex",
+   "md5": "7abaa4ed0ce7e9404cb6a8107e32141f"
+  },
+  "sprites": {
+   "file": "match_point_sprites.nex",
+   "md5": "0c3209d80bf309ff264a535629c4fdc5"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Match Point",
+  "engine_col": "match_point (match_point.md)",
+  "build": "match_point_sprites.nex (the players, ball, shadow and line judges as 4-bit sprites over the game's own pixels; court, scoreboard and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording past the first match"
+ },
+ "checks": [
+  "asm2profile:match_point"
+ ],
+ "techniques": [
+  {
+   "application": "match_point.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every game write kept (AND/OR plotter); sprites over the figures' own pixels from the plotter's entry",
+   "phases": []
+  },
+  {
+   "application": "match_point.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E",
+   "phases": []
+  },
+  {
+   "application": "match_point.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside each hook, the caller's NR 7 kept on the stack and put back",
+   "phases": []
+  },
+  {
+   "application": "match_point.tracked-unit",
+   "id": "detect.tracked-unit",
+   "revision": 1,
+   "target": "the six IX records of the one plotter, each call's parts and shapes",
+   "phases": []
+  },
+  {
+   "application": "match_point.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "readers of the pixel area over the whole recording: the plotter's own erase/draw and the scene copy; no logic reads figure pixels",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/match_point.md#pacing-measurement"
+   ],
+   "coverage": "the one recording: 33,748 frames of one match",
+   "result": "frame-wait game, about 2.7 plots a frame; the hooks' time per frame is measured by the verify (about 9 % of a frame at 3.5 MHz equivalent)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/match_point.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording: every read and write of the pixel area by code address",
+   "result": "the game never reads figure pixels for logic; the plotter's erase and draw and the scene copy are the only readers"
+  },
+  "decision": "overlay: the game untouched, sprites from the plotter's entry, one colour a record",
+  "next_experiment": "JNext pace meter on the build: penalty within 2 % in play"
+ },
+ "results": [
+  {
+   "application": "match_point.overlay",
+   "check": "replay IDENTICAL",
+   "scope": "the one recording",
+   "evidence": "games/match_point.md",
+   "status": "pass",
+   "build": "0c3209d8"
+  }
+ ]
+}
