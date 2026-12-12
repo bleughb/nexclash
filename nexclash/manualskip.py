@@ -54,6 +54,13 @@ lenslok_di - Digital Integration's Lenslok (Tomahawk): the caller LD IX / CALL l
   entry whose timed key loop returns Z for the right code. The skip turns the caller's CALL into JP game (the
   address the Lenslok would have written), and the entry's CALL key into XOR A / RET / NOP for a snapshot taken
   inside the Lenslok (after the lens size screen, which still wants ENTER).
+
+lenslok_fb - Firebird's Lenslok (Elite): a subroutine LD IX / LD IY,5C3A / LD A,2 / CALL 1601 / CALL 0D6B / CALL lens /
+  CALL / LD A,(result) / RR A / JR C,its RET (right code) / ... / RST 0 (reset after the last wrong try) / RET, called
+  once by the game's loader; its code entry reads two letters in a timed key loop (ROM LAST_K) and returns NC for
+  the right code. The skip turns the one CALL of the routine into three NOPs, so the game starts with no Lenslok;
+  and the code entry loop's CALL key into XOR A / RET / NOP for a snapshot taken inside the Lenslok (after the lens
+  size screen, which still wants ENTER).
 """
 import re
 
@@ -134,7 +141,22 @@ LD_KEY = 0x22 + 0x0C
 LD_JP = 0x3C
 LD_SET = re.compile(rb'\x21(..)\x23\x23\x23\x22..\x21(..)\x22', re.S)
 
-MENU = 'Skip manual check'      # the option's name (at most 25 characters)
+# Lenslok, Firebird's (Elite): the routine LD IX,table / LD IY,5C3A / LD A,2 / CALL 1601 / CALL 0D6B / CALL lens /
+# CALL / LD A,(result) / RR A / JR C,+2C (to its RET, right code) / ... / RST 0 / RET; its code entry's timed key
+# loop (HALT / LD BC,(t) / DEC BC / LD (t),BC / LD A,B / OR C / JR Z,out / CALL key / JR Z,loop / RES 5,(HL) /
+# LD A,(LAST_K) / PUSH AF / RST 10 / POP AF / store / count / CP 2 / JR Z,compare / JR loop / SCF / RET) and its
+# compare (LD HL,code / LD DE,typed / LD B,2 / either case / AND A / RET (right) / SCF / RET), at most FB_REACH
+# bytes after the routine
+FB_ROUTINE = re.compile(rb'\xDD\x21..\xFD\x21\x3A\x5C\x3E\x02\xCD\x01\x16\xCD\x6B\x0D\xCD..\xCD..\x3A..\xCB\x1F'
+                        rb'\x38\x2C', re.S)
+FB_RET = 0x49                   # the routine's RET (the JR C target), from its start; RST 0 just before it
+FB_LOOP = re.compile(rb'\x76\xED\x4B..\x0B\xED\x43..\x78\xB1\x28\x22\xCD..\x28\xED\xCB\xAE\x3A\x08\x5C\xF5\xD7\xF1'
+                     rb'\x2A..\x77\x23\x22..\x3A..\x3C\x32..\xFE\x02\x28\x04\x18\xD0\x37\xC9\x21..\x11..\x06\x02'
+                     rb'\x1A\x13\xBE\x28\x05\xC6\x20\xBE\x20\x05\x23\x10\xF3\xA7\xC9\x37\xC9', re.S)
+FB_KEY = 0x0E                   # the loop's CALL key, from the HALT
+FB_REACH = 0x800
+
+MENU = 'Skip manual check'     # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
         'RESTORE; Jet Set Willy: the colour-code card; Digital Integration: the security code) always passes')
 
@@ -289,9 +311,36 @@ def lenslok_di(banks):
     return out
 
 
+def lenslok_fb(banks):
+    """Sites of the Firebird Lenslok, two for each: the one CALL of the routine -> three NOPs (the routine is a
+    subroutine that returns by its RET for a right code, with nothing else kept), so the game starts without the
+    Lenslok; and the code entry's key loop CALL key -> XOR A / RET / NOP (NC, the entry's right-code result, as its
+    AND A / RET; nothing of its own on the stack in the loop), for a snapshot taken inside the Lenslok.
+    [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in FB_ROUTINE.finditer(b):
+            r = m.start()
+            if b[r + FB_RET] != 0xC9 or b[r + FB_RET - 1] != 0xC7:
+                continue                                    # not its own RET / RST 0 ending: left alone
+            loops = list(FB_LOOP.finditer(b, m.end(), r + FB_REACH))
+            if len(loops) != 1:
+                continue
+            calls = [c.start() for c in re.finditer(rb'\xCD', b)
+                     if c.start() + 3 <= len(b) and not ((b[c.start() + 1] | b[c.start() + 2] << 8) - r) & 0x3FFF]
+            if len(calls) != 1:
+                continue                                    # no single caller of its own: left alone
+            c = calls[0]
+            out.append((bank, c, bytes(b[c:c + 3]), b'\x00\x00\x00'))
+            at = loops[0].start() + FB_KEY
+            out.append((bank, at, bytes(b[at:at + 3]), b'\xAF\xC9\x00'))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
          ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw), ('lenslok_input', lenslok_input),
-         ('lenslok_di', lenslok_di))
+         ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb))
 
 
 def find(snap):
@@ -353,6 +402,11 @@ def samples():
           0x22B0: _h('C40FE0 C30080'),
           0x25EC: _h('0E02 C5 01BA41 0B 78 B1 20FB C1 CD00EE 380B 10EF'),
           0x26A4: _h('21B1E2 23 23 23 22B1E6 21C05D 2296E6')}
+    fb = {0x213: _h('DD21B6C7 FD213A5C 3E02 CD0116 CD6B0D CD5DC2 CDA8C3 3A81C7 CB1F 382C'),
+          0x25B: _h('C7 C9'),
+          0x632: _h('76 ED4B8BC7 0B ED438BC7 78 B1 2822 CD88C6 28ED CBAE 3A085C F5 D7 F1 2A86C7 77 23 2286C7 3A79C7'
+                    '3C 3279C7 FE02 2804 18D0 37 C9 2199C7 11A1C7 0602 1A 13 BE 2805 C620 BE 2005 23 10F3 A7 C9 37 C9'),
+          0x107C: _h('CD13C2')}
     return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
             'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
                                             (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
@@ -364,7 +418,9 @@ def samples():
             'lenslok_input': ({5: _bank(lk)}, [(5, 0x29EE, _h('CDF869'), _h('0E0300')),
                                                 (5, 0x30A6, _h('CDEE70'), _h('AFC900'))]),
             'lenslok_di': ({0: _bank(ld)}, [(0, 0x227B, _h('CDB6E2'), _h('C3C05D')),
-                                            (0, 0x25F8, _h('CD00EE'), _h('AFC900'))])}
+                                            (0, 0x25F8, _h('CD00EE'), _h('AFC900'))]),
+            'lenslok_fb': ({0: _bank(fb)}, [(0, 0x107C, _h('CD13C2'), _h('000000')),
+                                            (0, 0x640, _h('CD88C6'), _h('AFC900'))])}
 
 
 def selfcheck():

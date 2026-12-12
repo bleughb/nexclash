@@ -655,7 +655,8 @@ Kinds known (2026-12-12):
   - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build
     goes to the Lenslok and the option build to the game's menu; from the lens size screen, the plain build asks
     "ENTER CODE:" and the option build reaches the menu.
-  - The other Lenslok titles on the list use other code (not found by this shape). Of the database's ACE .z80
+  - The other Lenslok titles on the list use other code (not found by this shape; Tomahawk, TT Racer and Elite
+    have the two kinds below). Of the database's ACE .z80
     files, three call something else (cracked) and are left alone, two have no Lenslok, and one holds it but is
     taken after it (its builds look the same with and without the option).
 - **Lenslok, Digital Integration** (`lenslok_di`: Tomahawk). Here the Lenslok writes the game's start address into
@@ -666,6 +667,19 @@ Kinds known (2026-12-12):
     build asks "ENTER CODE" and the option build reaches the options.
   - The Tomahawk Lenslok tapes hold this code only once loaded (it is coded on the tape), so the find works on
     snapshots, not the tape files; the .z80 files on the database are cracked and do not have it.
+  - The same code is in TT Racer (Digital Integration, 2026-12-13), also only once loaded from the tape. Checked in
+    OverSpec (48K snapshots made from the tape): from the title, the plain build goes to the Lenslok and the option
+    build to TT RACER GAME SELECTION; from the lens size screen, the plain build asks "ENTER CODE" (WRONG-CODE for
+    a wrong one) and the option build reaches the game selection. TT Racer's one .z80 on the database is cracked.
+- **Lenslok, Firebird** (`lenslok_fb`: Elite). The loader calls the Lenslok subroutine once; it returns for a right
+  code and resets the machine after the last wrong try. The option turns that one CALL into three NOPs, so the game
+  starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right" (the lens size screen still
+  wants ENTER).
+  - Checked in OverSpec (2026-12-13) on a 48K snapshot made from the Elite [Lenslok] tape at the lens size screen:
+    the plain build asks "ENTER CODE:" and stays there, the option build reaches "Load New Commander (Y/N)?" and
+    "Press Space, Commander". The same snapshot set to the loader's CALL (PC D07C, the routine's return addresses
+    taken off the stack) shows the caller's change: plain goes into the Lenslok, the option build to the game.
+  - The Elite .z80 files on the database are cracked or taken after the Lenslok (not this shape).
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
