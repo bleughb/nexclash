@@ -209,8 +209,13 @@ yet.
 - A card that refuses the write drops the text or picture; the program carries on.
 - **A network printer (Wi-Fi).** If the card has a `PRINTER.CFG` (in the program's folder first, then at the card's
   root), each text line that goes to `<program>.TXT` also goes to that printer as raw TCP. The usual printer port is
-  9100, the JetDirect/AppSocket kind. The file's first line is `HOST` or `HOST PORT` (or `HOST:PORT`): a name or an
-  address, and the port, which is 9100 if none is given. For example: `192.168.1.40`.
+  9100, the JetDirect/AppSocket kind. The setting is the file's first line that is not blank or a comment (`#`, `;`
+  or `/` first), within its first 127 bytes: `HOST` or `HOST PORT` (or `HOST:PORT`), a name or an address, and the
+  port, which is 9100 if none is given. For example: `192.168.1.40`.
+  - **The template.** `sdsave build` leaves a `PRINTER.CFG` beside the `.nex`, unless one is there already (it is
+    never overwritten). Its first line is `192.168.1.xxx 9100 PC8`, then comment lines saying what each part means
+    and the character choices. An address with `xxx` in it means no printer, so the template as written sends
+    nothing; the user replaces `xxx` and copies the file to the card with the `.nex`.
   - It goes through the Next's Wi-Fi chip (the ESP, AT firmware), which NextZXOS must already have joined to the
     network. The UART is set to 115200 for the video timing in use, as jattree/nxc's NET part does it. The commands
     are AT, ATE0, AT+CIPCLOSE, AT+CIPMUX=0, then AT+CIPSTART="TCP","HOST",PORT and AT+CIPSEND for each line.
@@ -235,7 +240,10 @@ yet.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
     - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
-    - a negative control (lengths sent with a leading 0, which the chip refuses).
+    - comment and blank lines before the setting, the template (`xxx`: no printer), a file of comments only, and a
+      name with an `x` in it (still a printer);
+    - negative controls: lengths sent with a leading 0 (the chip refuses them), the pound as UTF-8, `xxx` taken as
+      an address, `#` lines read as the setting.
   - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
     `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
     one connection, byte-identical to its `SDTEST.TXT`.

@@ -1972,8 +1972,9 @@ mod_end:
         ORG 0xC000
 mod2_start:
 ; ---------------------------------------------------------------- PRINT: the network printer (Wi-Fi)
-; PRINTER.CFG (the program's folder, else the card's root), its first line "HOST [PORT]" (or HOST:PORT; 9100 if no
-; port): each text line that goes to NAME.TXT goes as well to that raw TCP printer, through the Next's ESP (AT
+; PRINTER.CFG (the program's folder, else the card's root), its first line that is not blank or a comment (#, ;
+; or /), within the first 127 bytes: "HOST [PORT] [PC8|UTF8|ASCII]" (or HOST:PORT; 9100 if no port; xxx in HOST, as
+; in the template the build writes, means no printer): each text line that goes to NAME.TXT goes as well to that raw TCP printer, through the Next's ESP (AT
 ; firmware, UART at 115200, joined to the network by NextZXOS). The connection stays open from line to line (the
 ; printer ends the job when it has been idle); one the printer closed is made again once. No file, no chip, or no
 ; connection: nothing more is tried in this run, and NAME.TXT is still written. Timing by the raster (NextReg 0x1F
@@ -2039,12 +2040,27 @@ n_open: ld de,FNAME
         ldir
         ld b,0x01
         jp f_open
-n_parse:
+n_parse:                        ; blank lines and lines starting #, ; or / are skipped; xxx in the name: no printer
         ld hl,BOUNCE
 .sp:    ld a,(hl)
-        cp ' '
-        jr nz,.h
+        or a
+        ret z                   ; nothing but comments: no printer
+        cp ' ' + 1
+        jr nc,.cm
         inc hl
+        jr .sp
+.cm:    cp '#'
+        jr z,.skip
+        cp ';'
+        jr z,.skip
+        cp '/'
+        jr nz,.h
+.skip:  ld a,(hl)               ; to the next line
+        or a
+        ret z
+        inc hl
+        cp 10
+        jr nz,.skip
         jr .sp
 .h:     ld de,V_HOST
         ld b,47
@@ -2063,6 +2079,20 @@ n_parse:
         ld a,e
         cp low V_HOST
         ret z                   ; no name: no printer
+        push hl
+        ld hl,V_HOST            ; xxx anywhere (the template's address, not filled in): no printer
+.xx:    ld b,3
+.x1:    ld a,(hl)
+        or a
+        jr z,.xn
+        inc hl
+        or 0x20
+        cp 'x'
+        jr nz,.xx
+        djnz .x1
+        pop hl
+        ret
+.xn:    pop hl
         ld de,V_PORT
         ld b,5
 .ps:    ld a,(hl)

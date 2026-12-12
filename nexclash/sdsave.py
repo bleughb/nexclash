@@ -124,13 +124,44 @@ class SdPatch:
         self.copies = patch_copies(snap)
 
 
-def build(z80, out, name=None, quiet=True, tail=None):
-    """z80tonex.convert with SdPatch, then the automap-off preamble every build gets (z80tonex.main)."""
+# PRINTER.CFG as the build leaves it beside the .nex (never over one already there): the setting first (the module reads
+# 127 bytes), its xxx meaning no printer until it is filled in, then what each part means as comments.
+PRINTER_TEMPLATE = b'\r\n'.join([
+    b'192.168.1.xxx 9100 PC8',
+    b'# PRINTER.CFG: printing to a network printer from NexClash SD builds (LPRINT, LLIST, COPY).',
+    b'# Put the printer\'s address on the first line above, replacing xxx. While xxx is there nothing is sent;',
+    b'# printing still goes to the program\'s .TXT file on the card.',
+    b'# The line is: ADDRESS [PORT] [CHARACTERS]',
+    b'#   ADDRESS     the printer\'s IP address (or its name on the network), e.g. 192.168.1.40',
+    b'#   PORT        raw printing port, 9100 if left out (most network printers); ADDRESS:PORT works too',
+    b'#   CHARACTERS  PC8    pound sign and block graphics in the PC-8 set (HP and most laser printers); the default',
+    b'#               UTF8   UTF-8 as it is, for printers that take UTF-8',
+    b'#               ASCII  plain ASCII only; anything else prints as #',
+    b'# Lines starting with #, ; or / are comments, as are blank lines.',
+    b'# Looked for in the program\'s own folder first, then in the root of the card.',
+    b''])
+
+
+def write_printer_cfg(folder):
+    """The PRINTER.CFG template into folder, unless one is there -> its path, or None if one was there."""
+    p = os.path.join(str(folder), 'PRINTER.CFG')
+    if os.path.exists(p):
+        return None
+    with open(p, 'wb') as f:
+        f.write(PRINTER_TEMPLATE)
+    return p
+
+
+def build(z80, out, name=None, quiet=True, tail=None, printer_cfg=True):
+    """z80tonex.convert with SdPatch, then the automap-off preamble every build gets (z80tonex.main); then the
+    PRINTER.CFG template beside out (printer_cfg, and none there yet)."""
     r = zt.convert(str(z80), str(out), tail, patch=SdPatch(name or tape_name(z80)), quiet=quiet)
     with open(out, 'rb') as f:
         done = zt.automap_off(f.read())
     with open(out, 'wb') as f:
         f.write(done)
+    if printer_cfg:
+        write_printer_cfg(os.path.dirname(os.path.abspath(str(out))))
     return r
 
 
@@ -1146,7 +1177,13 @@ def net_check(nex, patch=None):
         ck(m.files.get('SDTEST.TXT') == b'one\r\ntwo\r\n', 'network print, %s: NAME.TXT' % what)
         ck(len([c for c in esp.log if c.startswith('AT+CIPSTART')]) <= 1, 'network print, %s: tried again' % what,
            esp.log)
-    for files, what in (({}, 'no PRINTER.CFG'), ({'PRINTER.CFG': b'\r\n'}, 'an empty PRINTER.CFG')):
+    m, esp = run({'PRINTER.CFG': b'# the printer\r\n\r\n; and\r\n// comments\r\n10.0.0.7 9102 utf8\r\n# after\r\n'}, b'A\r')
+    ck(esp.conn == ('10.0.0.7', 9102), 'network print: comment and blank lines before the setting', esp.conn)
+    m, esp = run({'PRINTER.CFG': b'xerox.lan\r\n'}, b'A\r')
+    ck(esp.conn == ('xerox.lan', 9100), 'network print: an x in a name is not the template\'s xxx', esp.conn)
+    for files, what in (({}, 'no PRINTER.CFG'), ({'PRINTER.CFG': b'\r\n'}, 'an empty PRINTER.CFG'),
+                        ({'PRINTER.CFG': PRINTER_TEMPLATE}, 'the template (xxx)'),
+                        ({'PRINTER.CFG': b'# only\r\n; comments\r\n'}, 'a PRINTER.CFG of comments')):
         m, esp = run(files, b'one\r')
         ck(not esp.log and not esp.ctl and m.files.get('SDTEST.TXT') == b'one\r\n', 'network print, %s: the chip '
            'was used' % what, esp.log[:3])
@@ -1581,6 +1618,16 @@ def selfcheck(neg=True, quiet=False):
                 probs.append(('negative control site', 'network text not in PC-8'))
             elif not net_check(nex, patch=(pound, bytes.fromhex('fea33ea328'))):
                 probs.append(('negative control passed', 'network text not in PC-8'))
+            xxx = bytes.fromhex('f620fe7820')                    # n_parse: xxx in the address, no printer
+            if module_bytes().count(xxx) != 1:
+                probs.append(('negative control site', 'the template\'s xxx address used'))
+            elif not net_check(nex, patch=(xxx, bytes.fromhex('f620fe7920'))):
+                probs.append(('negative control passed', 'the template\'s xxx address used'))
+            hsh = re.search(rb'\xFE\x23\x28.\xFE\x3B\x28', module_bytes(), re.S)  # n_parse: # starts a comment
+            if not hsh or len(re.findall(rb'\xFE\x23\x28.\xFE\x3B\x28', module_bytes(), re.S)) != 1:
+                probs.append(('negative control site', 'comments in PRINTER.CFG read as the setting'))
+            elif not net_check(nex, patch=(hsh.group(), b'\xFE\x24' + hsh.group()[2:])):
+                probs.append(('negative control passed', 'comments in PRINTER.CFG read as the setting'))
             slot6 = bytes.fromhex('cd005df1ed9256')              # c_call: slot 6 put back after a card call
             if not copies_check(neg=True):
                 probs.append(('negative control passed', 'own tape-routine copies not taken over'))
