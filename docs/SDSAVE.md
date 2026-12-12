@@ -243,32 +243,65 @@ yet.
     half and full blocks.
   - **COPY on the network printer (2026-12-12).** Each COPY also goes to the printer, after the `.PBM` and the BMP
     are written. The owner's rule is that a printer feature must work on every printer or have a switch, so the
-    picture's language is chosen by a `COPY=` word on the setting line, in either case and anywhere after the port:
-    - `COPY=PCL`, the default (no `COPY=` word): PCL 5 raster. HP's printers and most other laser printers
-      (Brother, Kyocera, Lexmark, Ricoh, Xerox, ...) take it. It starts with PJL's universal exit and `ESC E` and
-      ends with `ESC E` (the page comes out) and the universal exit again. 75 dpi, each Spectrum pixel 2 x 2 dots:
-      512 x 384 dots, 6.8 x 5.1 inches, half an inch in from the top left corner of the printable area.
-    - `COPY=PS`: PostScript, for a printer that takes PostScript but not PCL. One `imagemask` of 256 x 192 in
-      hex, 2 points a pixel (7.1 x 5.3 inches), near the top left of the page (A4 or Letter).
+    picture's language and colour are chosen by a `COPY=` word on the setting line, in either case and anywhere
+    after the port:
+    - `COPY=PCL`, the default (no `COPY=` word): PCL 5c raster in colour. HP's colour printers and most other colour
+      lasers take it.
+    - `COPY=PCLMONO`: PCL 5 raster in black and white, for a printer without colour. HP's printers and most other
+      laser printers (Brother, Kyocera, Lexmark, Ricoh, Xerox, ...) take it. A mono printer given `COPY=PCL` may
+      print greys or nothing, which is why this stays.
+    - `COPY=PS`: PostScript in colour, for a printer that takes PostScript but not PCL (PostScript level 1 is
+      enough).
+    - `COPY=PSMONO`: PostScript in black and white.
     - `COPY=OFF`: COPY is not sent. Any other word after `COPY=` is taken as off, so a mistyped type never prints
-      pages of odd characters. Printers that take neither PCL nor PostScript (many inkjets, host-based lasers) need
-      `COPY=OFF`; their text still prints.
-    - **The picture.** Black and white: the screen's pixels as they are, ink black and paper white, whatever the
-      attributes say, as the ZX Printer's own COPY prints them. All 192 lines (the `.PBM`, like the ZX Printer,
-      has the top 176). The colour picture is the BMP on the card.
+      pages of odd characters. The word must be one of the five whole (`COPY=PCLX` is off). Printers that take
+      neither PCL nor PostScript (many inkjets, host-based lasers) need `COPY=OFF`; their text still prints.
+    - A `PRINTER.CFG` written before colour (`COPY=PCL`, `COPY=PS` or none) now gets colour; for a mono printer
+      change the word to `COPY=PCLMONO` or `COPY=PSMONO`.
+    - **The size.** One printer dot a pixel at 75 dpi: 256 x 192 dots, 3.4 x 2.6 inches (8.7 x 6.5 cm), half an inch
+      in from the top left corner of the printable area. PostScript prints the same size (0.96 point a pixel), its
+      top left corner 40 points in and 48 below the top of a Letter page (A4: 98 below). Until 2026-12-12 the
+      picture was twice this size and in black and white only.
+    - **The colours.** As the BMP on the card: ink, paper and BRIGHT from the attributes, FLASH not swapped, the
+      Spectrum's 16 colours at 0xD7 a primary and 0xFF for BRIGHT, black for both blacks. So paper that is plain
+      white (not BRIGHT) prints as a light grey (215 of 255), as it looks on a Spectrum; BRIGHT white is the page's
+      own white.
+    - **PCL.** Both kinds start with PJL's universal exit and `ESC E` and end with `ESC E` (the page comes out) and
+      the universal exit again; 75 dpi, 256 dots a row, the raster at the cursor, each row packed (TIFF PackBits,
+      compression mode 2: a run of 3 or more equal bytes as two bytes, anything else as it is). Colour: Configure
+      Image Data (`ESC*v6W`: RGB, indexed by pixel, 4 bits a pixel), the 16 colours as palette entries
+      (`ESC*v<r>a<g>b<b>c<n>I`), then the same 128 bytes a line as the BMP's (two pixels to a byte, the colour's
+      number: BRIGHT 8, green 4, red 2, blue 1). Black and white: 32 bytes a line, a 1 for ink (black).
+    - **PostScript.** Colour: the 192 pixel lines in hex, then the 768 attributes in hex, then a short program that
+      paints each 8 x 8 cell's paper and then its pixels in its ink (`imagemask`). Black and white: one `imagemask`
+      of the pixels in black.
+    - **The bytes sent.** They go through the ESP's AT+CIPSEND, so they are kept down. Packed PCL depends on the
+      screen: the hardware test's screen is 10,812 bytes in colour and 4,182 in black and white (the old picture
+      was 26,928); a screen of busy detail in every cell, as `copy_net_check`'s top third, comes to about 21K in
+      colour (at most 26,410: 192 rows of 129 bytes, the palette and the commands). PostScript is not packed:
+      14,714 bytes in colour and 12,696 in black and white for any screen.
     - **Its own job.** A text job still open is ended first (AT+CIPCLOSE), the picture goes on a new connection,
       and the connection is closed after it, which ends the job. So text before and after prints on pages of its
       own, and a PostScript picture is never read as part of a text job.
-    - It goes in chunks of up to 1,024 bytes (one AT+CIPSEND each): PCL about 26.9K, PostScript about 12.7K, a few
-      seconds at 115200 baud, with the program held meanwhile. A chunk that is not sent (the printer hung up)
-      drops the rest of the picture; the next text line makes a new connection as usual.
+    - It goes in chunks of up to 1,024 bytes (one AT+CIPSEND each), a few seconds at 115200 baud, with the program
+      held meanwhile. A chunk that is not sent (the printer hung up) drops the rest of the picture; the next text
+      line makes a new connection as usual.
     - No `PRINTER.CFG`, the template's `xxx`, or `COPY=OFF`: the chip is not touched by COPY.
-    - Checked in OverSpec under real NextZXOS (2026-12-12), with `--esp-wifi-local` and a listener on this
-      computer: `SDTEST.nex` sent its text as one job (68 bytes in PC-8), then step 11's COPY as a second job,
-      byte-identical to `SDTEST_expected_copy.pcl` (26,928 bytes). With `COPY=PS` the second job was
-      `SDTEST_expected_copy.ps` (12,687 bytes); with `COPY=OFF` there was no second job.
-    - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest` holds the hardware test built with it, the
-      expected bytes, a picture of the expected page and a README of what the HP should print.
+    - Checked in OverSpec under real NextZXOS (2026-12-12, black and white at twice the size, before colour), with
+      `--esp-wifi-local` and a listener on this computer: `SDTEST.nex` sent its text as one job (68 bytes in PC-8),
+      then step 11's COPY as a second job, byte-identical to the expected PCL (26,928 bytes). With `COPY=PS` the
+      second job was the expected PostScript (12,687 bytes); with `COPY=OFF` there was no second job.
+    - Colour and the half size checked in OverSpec under real NextZXOS (2026-12-12), the same way: `SDTEST.nex`
+      with no `COPY=` word and with `COPY=PCL` sent the text (68 bytes), then a second job byte-identical to
+      `SDTEST_expected_copy.pcl` (10,812 bytes); `COPY=PS` gave `SDTEST_expected_copy.ps` (14,714), `COPY=PCLMONO`
+      `SDTEST_expected_copy_mono.pcl` (4,182), `COPY=PSMONO` `SDTEST_expected_copy_mono.ps` (12,696), `COPY=OFF` no
+      second job; `SDTEST128.nex` with `COPY=PCL` the same as `SDTEST.nex`. The card's PBM and BMP equal the
+      expected ones in every run.
+    - No PCL or PostScript interpreter is installed here, so the pages have not been rendered by one; the PCL is
+      read back by `pcl_decode`, and the PostScript was run through a small interpreter written for the check,
+      which drew the same picture.
+    - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest2` holds the hardware test built with it, the
+      expected bytes for each word, pictures of the expected pages and a README of what the HP should print.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
     - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
@@ -276,13 +309,18 @@ yet.
       name with an `x` in it (still a printer);
     - negative controls: lengths sent with a leading 0 (the chip refuses them), the pound as UTF-8, `xxx` taken as
       an address, `#` lines read as the setting.
-  - COPY checked on the model (`copy_net_check`): for a known screen, the bytes the printer gets equal `copy_print`,
-    a Python encoder written apart from the module, for `COPY=PCL`, the default and `COPY=PS` (with the words in
-    either order and case, and a tab, and the characters word still read); the chunks; the job closed after; text,
-    picture, text as three jobs; `COPY=OFF` and an unknown type send nothing (the text still prints); no
-    `PRINTER.CFG`, the template and no chip leave the chip alone; a printer that hangs up mid-picture. The BMP and
-    PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent in the open text job,
-    pixels not doubled, chunk lengths with a leading 0.
+  - COPY checked on the model (`copy_net_check`): for a known screen in all colours (mixed bytes, runs of every
+    length, runs of two), the bytes the printer gets equal `copy_print`, a Python encoder written apart from the
+    module, for `COPY=PCL`, the default, `COPY=PS`, `COPY=PCLMONO` and `COPY=PSMONO` (with the words in either
+    order and case, and a tab, and the characters word still read). Each PCL picture is also read back by
+    `pcl_decode`, a small PCL reader of its own: the colour one must give the 16 colours and every pixel's colour
+    from the screen and its attributes, the black and white one the pixels. Also: the chunks; the job closed after;
+    text, picture, text as three jobs; `COPY=OFF` and other words (`XYZ`, `PCLX`, `PC`, `MONO`, none) send nothing
+    (the text still prints); no `PRINTER.CFG`, the template and no chip leave the chip alone; a printer that hangs
+    up mid-picture. The BMP and PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent
+    in the open text job, chunk lengths with a leading 0, colour PCL without the attributes (all ink black on white
+    paper), colour PostScript without the attributes, `COPY=PCLMONO` sent in colour, rows not packed, row lengths
+    with a leading 0.
 
   - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
     `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
@@ -353,10 +391,17 @@ python -m nexclash.sdsave hwtest DIR
 
 This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
 `SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm`, `SDTEST_expected.bmp`,
-`SDTEST_expected_copy.pcl`, `SDTEST_expected_copy.ps` and the `PRINTER.CFG` template into DIR. With an address in
-`PRINTER.CFG`, a run prints the text lines of step 10 as one job and step 11's COPY as a picture of the test screen
-(PCL, or PostScript with `COPY=PS`); the model run with a fake printer must send exactly the text and the
-`SDTEST_expected_copy` bytes.
+`SDTEST_expected_copy.pcl` / `.ps` (colour), `SDTEST_expected_copy_mono.pcl` / `.ps`, a picture of each PCL page
+(`SDTEST_expected_copy.png`, `SDTEST_expected_copy_mono.png`, read back from the PCL by `pcl_decode`) and the
+`PRINTER.CFG` template into DIR. With an address in `PRINTER.CFG`, a run prints the text lines of step 10 as one job
+and step 11's COPY as a picture of the test screen (as its `COPY=` word says); the model run with a fake printer must
+send exactly the text and the `SDTEST_expected_copy` bytes for each of the four kinds.
+Since 2026-12-12 step 11 first draws three rows of colour (row 18 a title; row 19 the eight papers, normal then
+BRIGHT; row 20 the eight inks on white paper, then on black, BRIGHT in every other group of eight) so that COPY
+shows colours and BRIGHT. That changes the screen COPY sees, so `SDTEST_expected.pbm` and `SDTEST_expected.bmp`
+changed with it; the steps and `SDTEST.TAP` / `SDTEST.TXT` did not. The earlier hardware passes (2026-12-10 the
+steps, 2026-12-12 the BMP and the printed text) stay valid for those steps; only the new PBM, BMP and picture are
+still to be seen on hardware.
 `SDTEST128.nex` is the same test as a 128K program with bank 3 paged at 0xC000; it must give the same files, so
 delete `SDTEST.TAP`, `SDTEST.TXT`, `SDTEST.PBM` and `SDTES001.BMP` between the two runs (a second run writes
 `SDTES002.BMP`, equal to the first). Steps 10 (print through stream 3) and 11 (COPY) pass by returning; their files are
