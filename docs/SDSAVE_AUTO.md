@@ -36,8 +36,28 @@ The plan for making the SD module (docs/SDSAVE.md) part of the normal `auto` bui
   (applied with the toggle the .nxc gives `NAME_sd_skipmanual.nex` exactly, without it `NAME_sd.nex`).
 - The toggle starts off (every NXC toggle does), which is the owner's "off by default".
 - The main line: the format fixes it and calls it "Colour clash fix" unless `fix_label` is set. An SD-only patch
-  sets it to `Save to SD card` (unless `--fix-label` is given), because that is what the line does: on = the SD
-  build, off = the loader's plain conversion of the player's file (tape saving).
+  sets it to `SD Card Support` (owner, 2026-12-12; unless `--fix-label` is given): on = the SD build, off = the
+  player's own file, which the Next loads as the plain conversion (tape saving). It is on by default: the format
+  starts every main line `[ ON]` and has no other default to set. The packager checks the off side gives the
+  player's file exactly (`nxcout.check_main_off`).
+
+## "Skip manual check" on every build (owner, 2026-12-12)
+
+- Every build whose snapshot has a manual check manualskip finds offers the toggle, off by default: dedicated
+  engines and generic sprite builds as well as SD builds. SD builds keep their own (above).
+- The others get it in `nxcout.package`, after the build is finished and before `make`
+  (`nxcout.add_manual_skip`), so no engine code changes and no base output changes: each build the .nxc carries
+  gets a twin `..._skipmanual.nex`, the finished file with manualskip's bytes written at the sites. The build's
+  own banks are searched again with manualskip.find, and every snapshot site must be there unchanged (engines
+  move and patch code); the engine's own toggle builds must hold them too. Otherwise the toggle is not offered.
+- `nxcout.check_skip_toggle` then checks the .nxc: off = the base build, on = the twin, the difference exactly the
+  sites' changed bytes. For the SD toggle too.
+- Only `nxcout.make` packaging (.z80 targets). Engines with their own `tape_packager`, and builds already at 4
+  toggles, are left as they are. With `--no-nxc` (selftest's rebuilds) nothing is added.
+- Released .nxc files are not re-made: a released game gains the option when it is rebuilt or reworked.
+- Engine games' .nxc: `auto` / `patch` / `new` / `contribute` all end in `nxcout.package`, which calls `make` or
+  the engine's `tape_packager`; some engines also have their own release commands (`python -m nexclash.GAME nxc`,
+  tape targets), which this does not touch.
 
 ## Existing builds stay byte-identical
 

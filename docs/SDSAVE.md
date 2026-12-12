@@ -456,13 +456,32 @@ The same shape is also found in Knight Orc Part 1, Loosed Orc (both snapshots on
 2026-12-12). It is not found in the Part 2 and 3 snapshots, which are not looked into yet. Lancelot and Silicon
 Dreams have it too (the advdb_l9 survey).
 
-In `auto` and its .nxc the option is the menu toggle "Skip manual check" (next section).
+In `auto` and its .nxc the option is the menu toggle "Skip manual check", off by default, on every build whose
+snapshot has a check manualskip finds (owner, 2026-12-12):
+- **SD builds** (generic path, no sprite build): the skip goes in with the module (next section).
+- **Every other build packaged against a .z80** (dedicated engines, generic sprite builds): `nxcout.package` adds
+  it after the build is finished (`nxcout.add_manual_skip`). For each build the .nxc carries (the main one and each
+  colour set) it writes a twin `..._skipmanual.nex`: the finished file with the same bytes written at the same
+  sites. Engines move and patch code, so manualskip.find is run again on the build's own banks first, and every
+  site must be there as the snapshot has it (same kind, bank, offset, original bytes, the routine's shape around
+  it). The engine's own toggles' builds must hold the sites too. If any does not, no toggle is offered and the
+  report says why. The base builds are never touched, so verified builds stay byte-identical with the option off.
+- **Checked by the packager** (`nxcout.check_skip_toggle`, after `make`): the .nxc applied with the option off gives
+  the base build, with it on gives the base build with the sites written, and the two differ in exactly the sites'
+  changed bytes. This runs for the SD path's toggle as well.
+- **Not covered:** tape-set builds and engines with their own packager (`tape_packager`: the targets are tapes),
+  builds that already offer the most toggles a .nxc holds (4), and released .nxc files in the releases folder,
+  which stay as released (the option comes with a new build or a rework).
+- No engine game has a site today (2026-12-12, all 13,521 .z80 files of the de-duplicated database scanned). The
+  17 Jet Set Willy snapshots with the card question are taken at the question, and the `jsw` engine refuses them
+  (it builds from a later state and bypasses the card itself, jsw.START_SITES). Every other snapshot with a site
+  (Level 9, Digital Integration) goes through the SD path.
 
 ## In auto and the NXC
 
 Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from buildcore's generic path).
 
-- **Which builds.** Only `auto`'s generic path, for a program no dedicated engine takes and for which it makes no
+- **Which builds.** SD: only `auto`'s generic path, for a program no dedicated engine takes and for which it makes no
   sprite build (text adventures, utilities, ...). Dedicated engines are not touched. A generic sprite build gets a
   report line only (`SD : ...; not added to the sprite build`): SD with sprites is not built yet.
 - **Detection decides.** No option turns SD on. The scan's sure finds that the module takes over (ROM tape calls,
@@ -480,11 +499,13 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
     ROM image 1 (SA-BYTES, LD-BYTES, PRINT-OUT, COPY, PRINT-A-2) as known: they are proven by the module test,
     not by a replay of the original.
 - **The .nxc.** `nxcout.package` makes `NAME.nxc` from `NAME_sd.nex`:
-  - Its main line is called `Save to SD card` (unless `--fix-label` is given). On: the SD build. Off: the
-    loader's plain conversion of the player's own file, which saves to tape.
+  - Its main line is called `SD Card Support` (unless `--fix-label` is given), and it is on by default: the format
+    starts every menu's main line `[ ON]` (NXC-FORMAT "The menu"), so no key is needed. On: the SD build. Off:
+    the player's own game file exactly (`nxc.original_with_pokes`, checked by the packager and by `nxccheck`),
+    which the Next loads as the plain conversion, saving to tape.
   - "Skip manual check" is a logic toggle (kind 4), off until the player turns it on. Its PRF1 `toggle_1` line is
     manualskip.WHAT. nxcout checks that the .nxc applied without it gives `NAME_sd.nex` and with it
-    `NAME_sd_skipmanual.nex`, byte for byte.
+    `NAME_sd_skipmanual.nex`, byte for byte, and that the two differ only in the sites' bytes.
   - The .TAP name the module writes is the build-time snapshot name made 8.3 (`GNOMERAN.TAP` for the TOSEC
     name), whatever the player calls the file.
 - **Checked (2026-12-12).**
@@ -498,6 +519,11 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
     path check passed for every build. Neither recording ran through a hooked ROM entry, so the known-hooks list
     has not been exercised by a replay yet. Ant Attack (nothing found): no SD build, no .nxc, as before.
   - Not yet run on hardware from the .nxc (through the NXC loader).
+  - 2026-12-12 (branch sd-nxc-all): `nxccheck` on Gnome Ranger Part 1 again: main line `SD Card Support`, off
+    gives the player's file, toggle off/on exact. `sdauto any_build_selfcheck` (in `sdsave check`): the skip on
+    a non-SD build of a planted snapshot, with a negative control (a build whose site is not the original gets
+    no toggle). The same on the real Knight Orc (Loosed Orc) plain conversion, made as a stand-in sprite build
+    outside the repo: the .nxc's two variants differ in the 2 site bytes only.
 
 ## Stages still to come
 
