@@ -2562,6 +2562,7 @@ def selfcheck(neg=True, quiet=False):
     from . import sdauto                        # the builds auto makes from it, and the NXC toggle (docs/SDSAVE_AUTO.md)
     probs.extend(sdauto.selfcheck())
     probs.extend(sdauto.any_build_selfcheck())     # the skip on a build that is not an SD build (nxcout)
+    probs.extend(sdauto.tape_skip_selfcheck())     # the skip where an engine makes the .nxc itself (tape targets)
     if not quiet:
         print('sdsave check: %s' % ('PASSED' if not probs else 'FAILED'))
         for p in probs[:20]:

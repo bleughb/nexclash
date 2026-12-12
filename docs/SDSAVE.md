@@ -683,13 +683,29 @@ snapshot has a check manualskip finds (owner, 2026-12-12):
 - **Checked by the packager** (`nxcout.check_skip_toggle`, after `make`): the .nxc applied with the option off gives
   the base build, with it on gives the base build with the sites written, and the two differ in exactly the sites'
   changed bytes. This runs for the SD path's toggle as well.
-- **Not covered:** tape-set builds and engines with their own packager (`tape_packager`: the targets are tapes),
-  builds that already offer the most toggles a .nxc holds (4), and released .nxc files in the releases folder,
-  which stay as released (the option comes with a new build or a rework).
+- **Engines that make the .nxc themselves** (owner, 2026-12-13): tape packagers (`tape_packager`, tape targets
+  with a start state) and the engines' release commands (such as `python -m nexclash.cauldron_2 nxc`) get it the
+  same way, from the state the build starts from (the tape target's `--start`, else the snapshot):
+  `nxcout.nxc_make` where an engine calls `nxc.make`, `nxcout.run_make` where it runs `nxc.py make`, and
+  `nxcout.make` itself when a `tape_packager` calls it. Each writes the twin of the base build in a temporary
+  folder, adds it as the logic toggle with its PRF1 `toggle_N` line, and checks the written .nxc: off = the base
+  build, on = the twin, only the sites' bytes differ (each colour set too). No site: the call is the engine's own,
+  unchanged (the same bytes for the same nonce and key). `sdauto.tape_skip_selfcheck` (in `sdsave check`) tests all
+  three on a tape made from the planted snapshot, with controls.
+- **Not covered:** tape-set builds with no engine packager (`auto --tape`: no .nxc is made), .nxc files made outside
+  this repository (jattree/nxc's tools, R-Type's; Stormlord's `--tool` run as a separate process), sub-makes whose blocks are merged into
+  another patch (Batman 1.3's colour set: the main make has the toggle) and diagnostics, builds that already offer
+  the most toggles a .nxc holds (4), and released .nxc files in the releases folder, which stay as released (the
+  option comes with a new build or a rework).
 - No engine game has a site today (2026-12-12, all 13,521 .z80 files of the de-duplicated database scanned). The
   17 Jet Set Willy snapshots with the card question are taken at the question, and the `jsw` engine refuses them
   (it builds from a later state and bypasses the card itself, jsw.START_SITES). Every other snapshot with a site
   (Level 9, Digital Integration) goes through the SD path.
+- The `jsw` engine's own bypass as this toggle (off = the card asks) is held for the owner (2026-12-13): it would
+  change the verified and released default build. 8 bytes differ: 0x8791 `C3 4F 87 00` back to `DD CB 21 FE`, and
+  the four code cells 0x5950/53/56/59 `08 10 20 10` back to `87 07 07 07`; the Attic fix (0xE9FD) stays. Seen in
+  OverSpec 2026-12-13 (scratch builds): without the bypass the build waits at "Enter Code at grid location", with
+  it at "Press ENTER to Start". manualskip's jsw_grid does not find the reference snapshot (another shape).
 
 ## In auto and the NXC
 

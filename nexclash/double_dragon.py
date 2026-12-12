@@ -291,7 +291,8 @@ class DragonPatch:
         # nxc.make derives both its bank sources and changed sites from the
         # table. Its standard matcher is allowed to choose short literals.
         # Replace those origins with the exact table and rebuild its SIT1.
-        f, _ = nxc.make(
+        from . import nxcout
+        f, _ = nxcout.nxc_make(
             str(self.tape),
             str(bare),
             fields,

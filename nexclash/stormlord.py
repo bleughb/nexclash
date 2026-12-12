@@ -1163,7 +1163,7 @@ def _nxc_runner(tool):
     if not tool:
         from . import nxc
         nxc.ZX0_DIR = zx0
-        return lambda argv: nxcout._run(nxc, argv)
+        return lambda argv: nxcout.run_make(nxc, argv)
     import subprocess
     import sys
 

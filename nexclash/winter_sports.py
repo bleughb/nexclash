@@ -518,7 +518,7 @@ def package_tape(a, z80, staging, name, spr, rep, say, colours, toggles, checks,
     who, _where = nxcout.patch_by(a)
     if who:
         argv += ['--patch-by', who]
-    nxcout._run(nxc, argv)
+    nxcout.run_make(nxc, argv, say)
     game = open(tapes[0], 'rb').read()
     tool = os.environ.get('NXC_BUILD_SCREEN_TOOL')           # jattree/nxc tools/nxc.py with `build_screen` (PR 9): the loader shows the tape's SCREEN$ from ENTER
     if tool and os.path.exists(tool):

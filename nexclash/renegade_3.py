@@ -324,7 +324,8 @@ def package(start, tap, nex, out, proof=None, notes=None, colours=None):
     if notes:
         info.update(notes)
     summary = {}
-    f, _ = nxc.make(str(tap), str(nex), fields, info, start=str(start), trainer_blocks=trainer_blocks(),
+    from . import nxcout
+    f, _ = nxcout.nxc_make(str(tap), str(nex), fields, info, start=str(start), trainer_blocks=trainer_blocks(),
                     tape_summary=summary, colours={k: str(v) for k, v in (colours or {}).items()} or None,
                     proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
     game = Path(tap).read_bytes()

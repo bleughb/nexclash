@@ -221,6 +221,116 @@ def any_build_selfcheck():
     return probs
 
 
+def _tap_of(z80, path):
+    """A TAP made here holding a 48K snapshot's RAM (a header and one data block), so the snapshot can stand in for a
+    tape target's start state (nxc.make --start): its bytes are all on the tape."""
+    ram = zt.Z80Snapshot(z80)
+    data = ram.banks[5] + ram.banks[2] + ram.banks[0]
+
+    def block(flag, body):
+        b = bytes([flag]) + body
+        x = 0
+        for v in b:
+            x ^= v
+        return len(b + bytes([x])).to_bytes(2, 'little') + b + bytes([x])
+    head = bytes([3]) + b'T         ' + len(data).to_bytes(2, 'little') + (0x4000).to_bytes(2, 'little') + bytes(2)
+    open(path, 'wb').write(block(0, head) + block(0xFF, data))
+
+
+def tape_skip_selfcheck():
+    """"Skip manual check" where an engine makes the .nxc itself (owner, 2026-12-13; nxcout.nxc_make, nxcout.run_make,
+    nxcout.make under a tape_packager), no game data: the planted Level 9 snapshot is a tape target's start state, a
+    TAP made here holds its 48K, and its plain conversion stands in for the engine's build. Each path offers the toggle:
+    off gives the build, on the build with only the site bytes written; the build is not touched. Controls: a start
+    state without a check gives nxc.make's own bytes (the same nonce and key); a build whose site is not the original
+    gets no toggle; a twin with one more byte changed is refused on read-back; nxcout.make without a tape_packager adds
+    nothing (package's make path adds it before, add_manual_skip). -> problems."""
+    import tempfile
+    from . import build as B, nxc, nxcout
+
+    class _A:
+        fix_label = title = publisher = patch_by = target_file = pok = quick = None
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    probs, M = [], manualskip.MENU
+    fixed = dict(nonce=bytes(range(16)), master=bytes(range(nxc.MASTER_SIZE)))
+    target = dict(file='T.tap', title='T')
+    quiet = lambda *x: None
+    with tempfile.TemporaryDirectory() as d:
+        z, z0 = os.path.join(d, 'T.z80'), os.path.join(d, 'U.z80')
+        _manual_snapshot(z)
+        sdsave._test_snapshot(z0)
+        tap, tap0 = os.path.join(d, 'T.tap'), os.path.join(d, 'U.tap')
+        _tap_of(z, tap)
+        _tap_of(z0, tap0)
+        spr, spr0 = os.path.join(d, 'T_sprites.nex'), os.path.join(d, 'U_sprites.nex')
+        B.plain(z, spr, log=quiet)
+        B.plain(z0, spr0, log=quiet)
+        before, game = open(spr, 'rb').read(), open(tap, 'rb').read()
+        sites = manualskip.find(zt.Z80Snapshot(z))
+        want, pos = nxcout.skip_nex(before, sites)
+
+        def both(f, what):
+            if nxc.toggles_of(f) != [(M, True)]:
+                probs.append(('tape skip', what, 'toggles', nxc.toggles_of(f)))
+                return
+            if nxc.apply(f, game=game) != before or nxc.apply(f, game=game, toggles=[M]) != want:
+                probs.append(('tape skip', what, 'off is not the build, or on is not the build with the sites written'))
+            if open(spr, 'rb').read() != before:
+                probs.append(('tape skip', what, 'the build was changed'))
+        lines = []
+        try:                                        # nxc_make: a tape target with its start state
+            f, _ = nxcout.nxc_make(tap, spr, target, {}, say=lines.append, start=z, **fixed)
+            both(f, 'nxc_make')
+        except (ValueError, OSError) as e:
+            probs.append(('tape skip', 'nxc_make', str(e), lines))
+        try:                                        # no check in the start state: nxc.make's own bytes
+            t0 = dict(target, file='U.tap')
+            if nxcout.nxc_make(tap0, spr0, t0, {}, say=lines.append, start=z0, **fixed)[0] != \
+                    nxc.make(tap0, spr0, t0, {}, start=z0, **fixed)[0]:
+                probs.append(('tape skip', 'no site: nxc_make differs from nxc.make'))
+        except (ValueError, OSError) as e:
+            probs.append(('tape skip', 'no site', str(e)))
+        out = os.path.join(d, 'cli.nxc')            # run_make: nxc.py make NEX TAPE --start START
+        try:
+            nxcout.run_make(nxc, ['make', spr, tap, '--start', z, '-o', out, '--file', 'T.tap', '--title', 'T'],
+                            lines.append)
+            both(open(out, 'rb').read(), 'run_make')
+        except (ValueError, OSError, SystemExit) as e:
+            probs.append(('tape skip', 'run_make', str(e)))
+        bad = os.path.join(d, 'T_bad.nex')          # negative control: one more byte changed in the twin
+        w = bytearray(want)
+        w[pos[-1] + 1] ^= 0x01
+        open(bad, 'wb').write(bytes(w))
+        try:
+            f, _ = nxc.make(tap, spr, target, {}, start=z, toggles={M: (bad, True)},
+                            proof={'toggle_1': 'test'}, **fixed)
+            nxcout._check_skip_nxc(f, [tap], spr, {}, sites, quiet)
+            probs.append(('tape skip', 'negative control passed: a twin with one more byte changed'))
+        except ValueError:
+            pass
+        try:                                        # nxcout.make called by a tape_packager, and without one
+            a = _A()
+            a.tape_packager = object()
+            f = open(nxcout.make(a, z, d, 'T', spr, '', lines.append, {}, {}), 'rb').read()
+            if nxc.toggles_of(f) != [(M, True)] or nxc.apply(f, game=open(z, 'rb').read()) != before or \
+                    nxc.apply(f, game=open(z, 'rb').read(), toggles=[M]) != want:
+                probs.append(('tape skip', 'nxcout.make under a tape_packager', nxc.toggles_of(f)))
+            f = open(nxcout.make(_A(), z, d, 'T', spr, '', lines.append, {}, {}), 'rb').read()
+            if nxc.toggles_of(f):
+                probs.append(('tape skip', 'nxcout.make without a tape_packager added a toggle', nxc.toggles_of(f)))
+        except (ValueError, OSError, RuntimeError) as e:
+            probs.append(('tape skip', 'nxcout.make', str(e), lines[-3:]))
+        b2 = bytearray(before)                      # negative control: the build's site is not the original
+        k, b, o, _orig, _new = sites[0]
+        b2[nxcout.nex_offsets(b2)[b] + o] ^= 0xFF
+        open(spr, 'wb').write(bytes(b2))
+        n = len(lines)
+        f, _ = nxcout.nxc_make(tap, spr, target, {}, say=lines.append, start=z, **fixed)
+        if nxc.toggles_of(f) or not any('not offered' in x for x in lines[n:]):
+            probs.append(('tape skip', 'negative control passed: a build without the original site', lines[n:]))
+    return probs
+
+
 def nxc_toggles(f):
     from . import nxc
     return nxc.toggles_of(open(f, 'rb').read())
@@ -306,7 +416,7 @@ def main(argv=None):
             print('  ', p)
         return 1 if probs else 0
     if a[:1] == ['check']:
-        probs = selfcheck() + any_build_selfcheck()
+        probs = selfcheck() + any_build_selfcheck() + tape_skip_selfcheck()
         print('sdauto check: %s' % ('PASSED' if not probs else 'FAILED %s' % probs[:5]))
         return 1 if probs else 0
     print('python -m nexclash.sdauto check                 the generic path\'s SD builds on synthetic snapshots\n'
