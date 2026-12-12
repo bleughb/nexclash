@@ -263,8 +263,12 @@ yet.
       seconds at 115200 baud, with the program held meanwhile. A chunk that is not sent (the printer hung up)
       drops the rest of the picture; the next text line makes a new connection as usual.
     - No `PRINTER.CFG`, the template's `xxx`, or `COPY=OFF`: the chip is not touched by COPY.
-    - Not yet run on hardware or in OverSpec: `C:\1NEXT\sdsave_hwtest\copytest` holds the hardware test built
-      with it and a README of what the HP should print.
+    - Checked in OverSpec under real NextZXOS (2026-12-12), with `--esp-wifi-local` and a listener on this
+      computer: `SDTEST.nex` sent its text as one job (68 bytes in PC-8), then step 11's COPY as a second job,
+      byte-identical to `SDTEST_expected_copy.pcl` (26,928 bytes). With `COPY=PS` the second job was
+      `SDTEST_expected_copy.ps` (12,687 bytes); with `COPY=OFF` there was no second job.
+    - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest` holds the hardware test built with it, the
+      expected bytes, a picture of the expected page and a README of what the HP should print.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
     - the printer hanging up, no chip, no connection, an empty `PRINTER.CFG`;
