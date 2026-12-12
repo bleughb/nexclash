@@ -1810,6 +1810,7 @@ def selfcheck(neg=True, quiet=False):
                 g['profile'], g['module_page'] = real_profile, real_page
     from . import sdauto                        # the builds auto makes from it, and the NXC toggle (docs/SDSAVE_AUTO.md)
     probs.extend(sdauto.selfcheck())
+    probs.extend(sdauto.any_build_selfcheck())     # the skip on a build that is not an SD build (nxcout)
     if not quiet:
         print('sdsave check: %s' % ('PASSED' if not probs else 'FAILED'))
         for p in probs[:20]:

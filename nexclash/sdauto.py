@@ -15,7 +15,7 @@ from . import sdsave, manualskip, z80tonex as zt
 
 SD_SUFFIX = '_sd'
 SKIP_SUFFIX = '_sd_skipmanual'
-FIX_LABEL = 'Save to SD card'           # the main line of an SD-only .nxc (on: the SD build; off: the plain conversion)
+FIX_LABEL = 'SD Card Support'           # the main line of an SD-only .nxc (on: the SD build; off: the plain conversion)
 
 
 def detect(z80):
@@ -174,6 +174,58 @@ def selfcheck():
     return probs
 
 
+def any_build_selfcheck():
+    """"Skip manual check" on a build that is not an SD build (nxcout.add_manual_skip), no game data: the planted
+    Level 9 snapshot's plain conversion stands in for an engine's build (NAME_sprites.nex). The toggle is added with
+    its twin written at the site, the .nxc made from them gives the base build with the option off and the twin with
+    it on (nxcout.check_skip_toggle), and the base build is not touched. Negative control: a base build whose site
+    is not the snapshot's original gets no toggle. -> problems."""
+    import tempfile
+    from . import build as B, nxcout
+
+    class _A:
+        fix_label = title = publisher = patch_by = target_file = pok = quick = None
+    probs = []
+    with tempfile.TemporaryDirectory() as d:
+        z = os.path.join(d, 'T.z80')
+        _manual_snapshot(z)
+        spr = os.path.join(d, 'T_sprites.nex')
+        B.plain(z, spr, log=lambda *x: None)
+        before = open(spr, 'rb').read()
+        sites = manualskip.find(zt.Z80Snapshot(z))
+        m, lines = nxcout.manifest(d, 'T', since=0), []
+        if nxcout.add_manual_skip(z, d, 'T', m, lines.append) != sites or manualskip.MENU not in m['toggles']:
+            return [('sdauto any build', 'no toggle', lines)]
+        t = m['toggles'][manualskip.MENU]
+        skip = os.path.join(d, t['default'])
+        if open(spr, 'rb').read() != before or t['default'] != 'T_sprites' + nxcout.SKIP_SUFFIX + '.nex':
+            probs.append(('sdauto any build', 'the base build changed, or the twin is misnamed', t['default']))
+        try:
+            f = nxcout.make(_A(), z, d, 'T', spr, '', lines.append, {},
+                            {manualskip.MENU: (skip, True, manualskip.WHAT, {})})
+            if nxc_toggles(f) != [(manualskip.MENU, True)]:
+                probs.append(('sdauto any build', 'toggles', nxc_toggles(f)))
+            probs += [('sdauto any build', x) for x in nxcout.check_skip_toggle(
+                f, z, spr, {}, {manualskip.MENU: (skip, {})}, sites, lines.append)]
+        except (ValueError, RuntimeError) as e:
+            probs.append(('sdauto any build', 'make', str(e)))
+        os.remove(skip)
+        bad = bytearray(before)                     # negative control: the build's site is not the original
+        k, b, o, orig, _new = sites[0]
+        bad[nxcout.nex_offsets(bad)[b] + o] ^= 0xFF
+        open(spr, 'wb').write(bytes(bad))
+        m, lines = nxcout.manifest(d, 'T', since=0), []
+        if nxcout.add_manual_skip(z, d, 'T', m, lines.append) or manualskip.MENU in m['toggles'] or \
+                os.path.exists(skip) or not any('not offered' in x for x in lines):
+            probs.append(('sdauto any build', 'negative control passed: a build without the original site', lines))
+    return probs
+
+
+def nxc_toggles(f):
+    from . import nxc
+    return nxc.toggles_of(open(f, 'rb').read())
+
+
 def nxc_check(z80, work=None):
     """End to end on a real snapshot (the user's own file; nothing kept in the repo): copies z80 into a work folder,
     runs `nexclash.py auto --no-record --nex` there, and checks the .nxc it made: it offers the manual-skip toggle
@@ -248,7 +300,7 @@ def main(argv=None):
             print('  ', p)
         return 1 if probs else 0
     if a[:1] == ['check']:
-        probs = selfcheck()
+        probs = selfcheck() + any_build_selfcheck()
         print('sdauto check: %s' % ('PASSED' if not probs else 'FAILED %s' % probs[:5]))
         return 1 if probs else 0
     print('python -m nexclash.sdauto check                 the generic path\'s SD builds on synthetic snapshots\n'
