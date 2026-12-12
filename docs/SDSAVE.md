@@ -242,9 +242,11 @@ How it is placed:
       only the ROM, whatever the lock ("Writes always change the ROM / allRAM mapping", Next manual). So the next
       fetch is ROM 0's `RET` at 0x3C62.
     - That `RET` takes the game's PC from the two bytes below its SP, which the build writes in the `.nex`.
-    - **Owner decision, accepted 2026-12-13:** the build writes the game's PC into those two bytes below SP. It
-      has not yet been tested on hardware. The hardware test builds are BATMAN0, STRIDER0, OBLITER0, DUNDEE0
-      and LOCK0 in `C:\1NEXT\sdsave_copies\own`.
+    - **Owner decision, accepted 2026-12-13:** the build writes the game's PC into those two bytes below SP.
+      **Hardware: passed** on the owner's KS3 (2026-12-13): BATMAN0, STRIDER0, OBLITER0 and DUNDEE0 (in
+      `C:\1NEXT\sdsave_copies\own`) load and start. LOCK0 (synthetic, paging lock set, no picture of its own)
+      showed its uninitialised screen of coloured blocks and stayed there, as in OverSpec and CSpect, where it
+      idles in ROM 0.
     - **This is done only with interrupts on** (`z80tonex.rom0_tail_ok`). An interrupt may come at any
       instruction and would write those same two bytes, so a program running with interrupts on cannot rely on
       them. With interrupts off the build still needs `--tail`. The `EI` comes just before the `NEXTREG`, so the
