@@ -56,7 +56,7 @@ The plan for making the SD module (docs/SDSAVE.md) part of the normal `auto` bui
   toggles, are left as they are. With `--no-nxc` (selftest's rebuilds) nothing is added.
 - Released .nxc files are not re-made: a released game gains the option when it is rebuilt or reworked.
 - Engine games' .nxc: `auto` / `patch` / `new` / `contribute` all end in `nxcout.package`, which calls `make` or
-  the engine's `tape_packager`; some engines also have their own release commands (`python -m nexclash.GAME nxc`,
+  the engine's `tape_packager`; some engines also have their own release commands (such as `python -m nexclash.cauldron_2 nxc`,
   tape targets), which this does not touch.
 
 ## Existing builds stay byte-identical
