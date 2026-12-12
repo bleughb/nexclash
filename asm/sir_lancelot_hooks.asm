@@ -104,15 +104,37 @@ neg_disp:
 show:   push de
         ld bc,0x303B
         out (c),a               ; the id's pattern slot
-        ld c,a                  ; id
-        ld b,16
-.r:     ld e,(hl)
-        call pix4
+        push af                 ; the id
+        ld b,32
+pix4:   ld c,(hl)               ; an image byte: 8 pixels -> 4 pattern bytes, a nibble (4 pixels) a table row of 2
         inc hl
-        ld e,(hl)
-        call pix4
-        inc hl
-        djnz .r
+        ld a,c
+        and 0xF0
+        rrca
+        rrca
+        rrca
+        add a,PIXTAB & 255
+        ld e,a
+        ld d,PIXTAB >> 8
+neg_pix:
+        ld a,(de)
+        out (0x5B),a
+        inc e
+        ld a,(de)
+        out (0x5B),a
+        ld a,c
+        and 15
+        add a,a
+        add a,PIXTAB & 255
+        ld e,a
+        ld a,(de)
+        out (0x5B),a
+        inc e
+        ld a,(de)
+        out (0x5B),a
+        djnz pix4
+        pop af
+        ld c,a
         ld a,(SITE_LOCAL_VAR_COLOUR)
         ld d,a
         and 7
@@ -180,20 +202,9 @@ hide:   nextreg 0x34,a
         pop af
         ret
 
-; E = 8 pixels -> 4 pattern bytes (value 1 = ink)
-pix4:   call pix2
-        call pix2
-        call pix2
-pix2:   xor a
-        sla e
-        jr nc,pix_a
-neg_pix:
-        ld a,0x10
-pix_a:  sla e
-        jr nc,pix_b
-        inc a
-pix_b:  out (0x5B),a
-        ret
+        ALIGN 32
+PIXTAB: db 0x00,0x00, 0x00,0x01, 0x00,0x10, 0x00,0x11, 0x01,0x00, 0x01,0x01, 0x01,0x10, 0x01,0x11
+        db 0x10,0x00, 0x10,0x01, 0x10,0x10, 0x10,0x11, 0x11,0x00, 0x11,0x01, 0x11,0x10, 0x11,0x11
 rom_end:
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------

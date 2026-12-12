@@ -520,7 +520,7 @@ def negative_patches(patch):
     no_site.sites = [s for s in patch.sites if s[0] != COMMIT]
     return [('figure hook leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', b'\0\0\0')),
             ('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x21')),
-            ('ink lost in the pattern upload', _broken(patch, 'neg_pix', b'\x3E\x00')),
+            ('ink lost in the pattern upload', _broken(patch, 'neg_pix', b'\xAF')),
             ('figure hook never shows the sprite', _broken(patch, 'neg_skip', b'\0\0\0')),
             ('lives row figures share a sprite', _broken(patch, 'neg_life', b'\x90\x90')),
             ('room clear leaves the sprites', _broken(patch, 'neg_room', b'\0\0\0')),
