@@ -222,7 +222,9 @@ ROM_SAVE_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\xC2\x04', 
 #   IX = start, DE = length at the EX AF,AF', as at 04C6. JP 04C6 over the EX AF,AF'. A body that goes on to code of
 #   its own after the block instead of the ROM's RET (Ocean's paging back, say) gets 'CALL 04C6', its own BREAK
 #   ending (RET NC / JP NC,n: carry is 'saved' from the module) and a JP to that code instead; the module leaves
-#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF).
+#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF). An ending 'JP NC,0' (BREAK resets the machine) becomes
+#   RET NC: a failed card save must not reset the game (owner, 2026-12-13); it returns to the caller with carry
+#   clear, as the ROM's SA-BYTES does on BREAK.
 # - LD-BYTES: the body (0562 IN A,(FE) ... RET) reached from 'INC D / EX AF,AF' / DEC D' (_ld_opened). JP 0562 over
 #   the IN.
 # Not taken over: a body the rules above do not prove (one that saves backwards, sends no flag or another checksum,
@@ -335,6 +337,8 @@ def body_sites(ram):
             jp = b'\xC3\xC6\x04'
         else:                                   # its own code after the block: CALL, its BREAK ending, JP there
             brk = b'\xD0' if m.group('brk_ret') else b'\xD2' + m.group('brk_jp') if m.group('brk_jp') else b''
+            if brk == b'\xD2\x00\x00':          # BREAK = reset: a failed card save returns NC instead (owner)
+                brk = b'\xD0'
             jp = b'\xCD\xC6\x04' + brk + b'\xC3' + zt.w16(end + d)
         span = set(range(site + 1, site + len(jp))) | set(range(site + d + 1, site + d + len(jp)))
         if _outside(ram, span, site, end):
@@ -1830,7 +1834,8 @@ def body_rule_check():
     """Copies the body rule must not take over (made here from the ROM's bytes) -> [problems]: the checksum started
     from 0 instead of the flag (the JP into the body one byte early), BIT 7,A for BIT 7,B, an LD-BYTES body with no
     'INC D / EX AF,AF' / DEC D' before it or before its callers, a jump from outside into the bytes the JP covers.
-    And the unaltered copy must be taken, or the check proves nothing."""
+    And the unaltered copy must be taken, or the check proves nothing. A copy with its own ending keeps its BREAK exit
+    'JP NC,n', but 'JP NC,0' (a reset) becomes RET NC."""
     rom, probs = bytes(zt.rom48()), []
 
     def copy(rx, lo, at, opening=b''):
@@ -1860,6 +1865,16 @@ def body_rule_check():
     ram[0x9000:0x9003] = b'\xC3\x01\x80'
     if body_sites(ram)[0]:
         probs.append(('body rule', 'a jump into the covered bytes taken over',))
+    ram[0x9000:0x9003] = b'\x00\x00\x00'
+    for jnc, want in ((b'\xD2\x34\x12', b'\xD2\x34\x12'), (b'\xD2\x00\x00', b'\xD0')):
+        r2 = bytearray(ram)                        # its own BREAK ending JP NC,n and its own code after the block
+        k = r2.index(b'\x3E\x7F\xDB\xFE\x1F\xD0', 0x8005) + 5
+        r2[k:] = jnc + r2[k + 1:-2]
+        e = 0x8005 + m.end('end') - 0x04D5 + 2       # where the ROM's RET would be (the copy stops before it)
+        r2[e:e + 3] = b'\xC3\x00\x90'
+        got = body_sites(r2)[0]
+        if got != [(0x8000, b'\xCD\xC6\x04' + want + b'\xC3' + zt.w16(e))]:
+            probs.append(('body rule', 'own ending %s: shim' % jnc.hex(), got))
     ram, m = copy(LD_RX, 0x0562, 0x8030, bytes.fromhex('14 08 15'))
     if [a for a, _ in body_sites(ram)[1]] != [0x8030]:
         probs.append(('body rule', 'the ROM LD-BYTES body not taken', body_sites(ram)))

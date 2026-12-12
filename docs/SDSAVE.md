@@ -116,6 +116,15 @@ so the ROM's opening is not there. These are now found by the body that follows 
   start and DE the length, as at 04C6, so it is `JP 04C6`. A body that goes on to code of its own after the block
   (Ocean's Tai-Pan, Scrabble DeLuxe, Mikro-Gen's Laserwarp, Domark's Empire Strikes Back, and others) gets
   `CALL 04C6`, then its own BREAK ending (`RET NC` or `JP NC,n`, on the module's carry), then `JP` to that code.
+  - **An ending `JP NC,0` (BREAK resets the machine) becomes `RET NC` (owner, 2026-12-13).** A failed card save
+    must not reset the game. It returns to the caller with carry clear, as the ROM's SA-BYTES does on BREAK.
+    The one case in the survey is Witch's Cauldron at 89A3 (both dumps). That copy belongs to a whole-memory saver
+    at 8965 (screen, then 0x604A-0xFFFF, then `JP 0`), and nothing in the game calls it. The game's own save is the
+    copy at FE86, which ends in the ROM's way.
+  - Proof in OverSpec (`C:\1NEXT\sdsave_copies\own\failsave.py`): a folder with the save file's name was made on
+    the card first, so the module could not write the file. Witch's Cauldron was then called at 89A3 and at FE86
+    mid-game. Both returned to the caller with carry clear, and the game ran on. `body_rule_check` builds such an
+    ending: `JP NC,1234` must be kept and `JP NC,0` must become `RET NC`.
 - **The module after a save** now leaves IX past the block and DE = FFFF, as SA-BYTES does, so that code sees
   what the copy would have left. This changes every SD build's module; plain conversions are not touched.
 - **LD-BYTES.** `JP 0562` over the `IN`, when `INC D / EX AF,AF' / DEC D` comes within 48 bytes before the body,
