@@ -89,14 +89,14 @@
    "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/cookie.py": "f91e69495eb18655",
-   "nexclash/detectors.py": "a296623a8afdd1c0",
+   "nexclash/detectors.py": "230a6d6b89379bfb",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "0370c50040a5524b",
+   "nexclash/engines.py": "874bb54ff13987c8",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -117,7 +117,7 @@
    "recipe": "22dd0fd5232f8e4c",
    "proof": "f7e41d1c984a5a31",
    "rom": "sinclair",
-   "dispatch": "aeaa7000c0507b8a"
+   "dispatch": "2fe485cb49fd1bfd"
   },
   "date": "2026-12-12",
   "accepted": "cookie"
