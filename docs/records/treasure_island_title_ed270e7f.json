@@ -70,7 +70,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "4562a29253faf11e",
+   "nexclash/detectors.py": "4ce95befb9133d62",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -79,7 +79,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "aa85d48dd41dfe85",
+   "nexclash/engines.py": "6dc2777ec7492d25",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
@@ -114,9 +114,9 @@
    "recipe": "83fd12f4681e9d36",
    "proof": "9b6ca6f7081187c1",
    "rom": "sinclair",
-   "dispatch": "c83e8564c143c533"
+   "dispatch": "7226027a5dad44d0"
   },
-  "date": "2026-12-11",
+  "date": "2026-12-12",
   "accepted": "tid128"
  }
 }
