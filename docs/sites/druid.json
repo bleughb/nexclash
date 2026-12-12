@@ -1,0 +1,71 @@
+{
+ "game": "Druid (Firebird, 1986)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x82B1",
+   "bytes": "ed530c5b327c5b7bfe00cace82fef8d2ce82",
+   "mask": "ffff0000ff0000ffffffff0000ffffff0000",
+   "note": "figure plotter of the 7 figure slots, called once per slot per update with A = slot, D = y, E = x (unpatched; identifies the routine)"
+  },
+  {
+   "name": "local.figure.draw",
+   "addr": "0x8322",
+   "bytes": "2a785b0615",
+   "mask": "ff0000ffff",
+   "note": "start of the 21-row OR loop after the buffer address (0x5B78) and graphic address (DE) are known: patched JP hook: stages slot (0x5B7C), x (0x5B0C), y (0x5B0D) and the graphic address (DE) for the sprite, runs the replaced LD HL,(0x5B78) / LD B,21 and goes on to 0x8327 (the original OR loop still draws the ULA figure)"
+  },
+  {
+   "name": "local.missile.draw",
+   "addr": "0x8416",
+   "bytes": "7cc618673a355b1e00",
+   "mask": "ffffffffff0000ffff",
+   "note": "missile plotter after its screen address (HL) is known: LD A,H / ADD A,24 / LD H,A: patched JP hook: stages the missile sprite from HL (screen address), C (x) and (0x5B35) (graphic), runs the replaced instructions and goes on to 0x841A (the original OR loop still draws the ULA shot)"
+  },
+  {
+   "name": "local.update.commit",
+   "addr": "0x823C",
+   "bytes": "3a365cfe00c8",
+   "mask": "ff0000ffffff",
+   "note": "end of the per-update draw after both buffer-to-screen copy loops: patched JP hook: writes the staged sprites to the hardware and clears the staging, then runs the replaced LD A,(0x5C36) and goes on to 0x823F"
+  },
+  {
+   "name": "local.update.wait",
+   "addr": "0x81EF",
+   "bytes": "3a785cfe0338f9",
+   "mask": "ff0000ffffffff",
+   "note": "frame wait inside the update: spins until FRAMES (0x5C78) >= 3, then clears it: unpatched; the update runs every 3 interrupts"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x70BF",
+   "bytes": "3e00d3fe320040210040110140",
+   "mask": "ffffffffff0000ff0000ff0000",
+   "note": "clears the whole screen (title, new game, level start): patched JP hook clears the staging and hides all sprites, then runs the replaced instructions"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x717A",
+   "bytes": "3a065b47cb27cb2780473a075b4fcb27",
+   "mask": "ff0000ffffffffffffffff0000ffffff",
+   "note": "room redraw from the clean copy (0x9D00) into buffer and screen: patched JP hook clears the staging and hides all sprites (the original redraw also removes the figures from the ULA); the replaced instructions then run"
+  },
+  {
+   "name": "local.menu.draw",
+   "addr": "0x86F9",
+   "bytes": "210059360011015901ff01edb0",
+   "mask": "ff0000ffffff0000ff0000ffff",
+   "note": "spell / inventory window start (after the mode test at 0x86F3 passes): patched JP hook clears the staging and hides all sprites, then runs the replaced instructions; the window loop at 0x897A waits for a key"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xB000",
+   "kind": "data",
+   "bytes": "001800007e0000ff0000ff8001eb8007",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "figure graphics: 64 bytes each, 21 rows of 3 bytes (24 px wide), index = (D - 0xB0) * 4 + E / 64; idx 0-15 Druid, 16-21 spell shots (first byte of 8 rows), 32-111 monsters, flames, debris"
+  }
+ ]
+}
