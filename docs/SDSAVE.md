@@ -224,6 +224,8 @@ yet.
     - Only the first letter counts, in either case. A printer that only takes PostScript prints none of these.
   - On hardware (2026-12-12), before the PC-8 change: an HP Color LaserJet MFP M278-M281 printed SDTEST's lines,
     with `£`, `©` and the block graphics as PC-8 read UTF-8 (`┬ú`, `Γû…`). That printout is why PC-8 is the default.
+    With PC-8 (6abeaca7) the same printer printed the line as expected: `£`, `c` for `©`, and `▀█▌▐` as PC-8's
+    half and full blocks.
   - COPY is not sent to the printer yet; it still goes to the `.PBM` file.
   - Checked on the model with a fake ESP and printer (`net_check`):
     - the text, the order in which `PRINTER.CFG` is looked for, and the port forms;
@@ -362,7 +364,7 @@ proven until a recording or a scripted run reaches it.
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
 later stages are planned in this order:
 1. A real application on hardware for printing: Tasword (48K) runs on the N-Go; Wi-Fi printing reached an HP
-   network printer (2026-12-12). Still to see on paper: the PC-8 characters.
+   network printer and printed the PC-8 characters correctly (2026-12-12).
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
    Next's automap.
