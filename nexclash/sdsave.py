@@ -1065,6 +1065,28 @@ def bmp_check(nex, patch=None):
     return probs
 
 
+# What a printer given raw text reads (PC-8, code page 437: HP's default, and most printers'), from NAME.TXT's UTF-8:
+# the module's pc8_next (asm/sdsave.asm). The ZX block graphics 0x80-0x8F in PC-8 (shades for the quadrant mixes).
+PC8_BLOCKS = {0x2580: 0xDF, 0x2584: 0xDC, 0x2588: 0xDB, 0x258C: 0xDD, 0x2590: 0xDE, 0x2596: 0xB0, 0x2597: 0xB0,
+              0x2598: 0xB0, 0x259D: 0xB0, 0x259A: 0xB1, 0x259E: 0xB1, 0x2599: 0xB2, 0x259B: 0xB2, 0x259C: 0xB2,
+              0x259F: 0xB2}
+PC8_SYMBOLS = bytes([0x9C, ord('c'), 0x20, 0xB0, 0xB0, 0xDF, 0xB0, 0xDE, 0xB1, 0xB2, 0xB0, 0xB1, 0xDD, 0xB2, 0xDC,
+                     0xB2, 0xB2, 0xDB]) + b'\r\n'   # 0x60, 0x7F, 0x80-0x8F, ENTER as the printer gets them
+
+
+def pc8(text, charset='pc8'):
+    """NAME.TXT's UTF-8 as the module sends it to a network printer (one TBUF, nothing cut). charset: PRINTER.CFG's
+    word after the address: pc8 (the default; code page 437, what most printers read raw text as), utf8 (as it is),
+    ascii (as pc8, then every byte above 0x7F a '#')."""
+    if charset == 'utf8':
+        return bytes(text)
+    out = bytearray()
+    for ch in text.decode('utf-8'):
+        o = ord(ch)
+        out.append(o if o < 0x80 else 0x9C if o == 0xA3 else ord('c') if o == 0xA9 else PC8_BLOCKS.get(o, ord('?')))
+    return bytes(b if b < 0x80 or charset != 'ascii' else ord('#') for b in out)
+
+
 def net_check(nex, patch=None):
     """Printing to a network printer (PRINTER.CFG) through the fake ESP -> [problems]: each line to the printer as to
     NAME.TXT, the folder's file before the root's, a port given, the printer hanging up, no chip, no connection, no
@@ -1094,6 +1116,18 @@ def net_check(nex, patch=None):
     ck(m.files.get('SDTEST.TXT') == want, 'network print: NAME.TXT', m.files.get('SDTEST.TXT', b'')[:20])
     ck([bytes(j) for j in esp.jobs] == [want] and esp.conn == ('192.168.1.50', 9100),
        'network print: the printer got the text (one job, port 9100)', [len(j) for j in esp.jobs], esp.conn)
+    sym = bytes([0x60, 0x7F]) + bytes(range(0x80, 0x90)) + b'\r'
+    m2, esp2 = run({'PRINTER.CFG': b'192.168.1.50\r\n'}, sym)
+    ck([bytes(j) for j in esp2.jobs] == [pc8(m2.files.get('SDTEST.TXT', b''))] and
+       bytes(esp2.jobs[0] if esp2.jobs else b'') == PC8_SYMBOLS,
+       'network print: pound, copyright and block graphics in PC-8', [bytes(j) for j in esp2.jobs][:1])
+    for cfg, cs, conn in ((b'192.168.1.50 9100 UTF8\r\n', 'utf8', ('192.168.1.50', 9100)),
+                          (b'1.2.3.4 ascii\n', 'ascii', ('1.2.3.4', 9100)),
+                          (b'1.2.3.4:631 pc8\n', 'pc8', ('1.2.3.4', 631))):
+        m2, esp2 = run({'PRINTER.CFG': cfg}, sym)
+        txt = m2.files.get('SDTEST.TXT', b'')
+        ck([bytes(j) for j in esp2.jobs] == [pc8(txt, cs)] and esp2.conn == conn and b'\xe2\x96' in txt,
+           'network print: PRINTER.CFG %r' % cfg, [bytes(j) for j in esp2.jobs][:1], esp2.conn)
     ck(esp.log[:4] == ['AT', 'ATE0', 'AT+CIPCLOSE', 'AT+CIPMUX=0'] and esp.log.count('AT') == 1,
        'network print: the chip set up once', esp.log[:6])
     ck((0x153B, 0x10) in esp.ctl, 'network print: the ESP\'s UART not chosen', esp.ctl[:3])
@@ -1542,6 +1576,11 @@ def selfcheck(neg=True, quiet=False):
                 probs.append(('negative control site', 'network lengths with leading zeros'))
             elif not net_check(nex, patch=(NDEC, bytes.fromhex('1e010664'))):
                 probs.append(('negative control passed', 'network lengths with leading zeros'))
+            pound = bytes.fromhex('fea33e9c28')                  # pc8_next: the pound as PC-8 9C, not UTF-8's A3
+            if module_bytes().count(pound) != 1:
+                probs.append(('negative control site', 'network text not in PC-8'))
+            elif not net_check(nex, patch=(pound, bytes.fromhex('fea33ea328'))):
+                probs.append(('negative control passed', 'network text not in PC-8'))
             slot6 = bytes.fromhex('cd005df1ed9256')              # c_call: slot 6 put back after a card call
             if not copies_check(neg=True):
                 probs.append(('negative control passed', 'own tape-routine copies not taken over'))

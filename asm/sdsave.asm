@@ -104,6 +104,7 @@ V_NTAIL EQU 0xF297              ; 18: the last bytes from the ESP
 V_PORT  EQU 0xF2A9              ; 6: the printer's port, as text
 V_HOST  EQU 0xF2AF              ; 48: its name or address (to 0xF2DF)
 V_BT    EQU 0xF2E0              ; 4: COPY's BMP, the byte for each two pixels of one attribute
+V_PCS   EQU 0xF2E4              ; the network printer's characters (PRINTER.CFG): 0 PC-8, 1 UTF-8, 2 ASCII
 PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
 PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
 NPICK   EQU 38
@@ -2082,13 +2083,32 @@ n_parse:
         djnz .pd
 .pe:    xor a
         ld (de),a
+        push hl
         ld a,e
         cp low V_PORT
         jr nz,.ok
         ld hl,s_9100
         ld bc,5
         ldir
-.ok:    ld a,2
+.ok:    pop hl
+.cs:    ld a,(hl)               ; then the characters the printer takes, if named: UTF8, ASCII or PC8 (the default)
+        cp ' '                  ; (by the first letter, either case)
+        jr z,.cn
+        cp 9
+        jr nz,.cw
+.cn:    inc hl
+        jr .cs
+.cw:    or 0x20
+        ld b,1
+        cp 'u'
+        jr z,.cset
+        inc b
+        cp 'a'
+        jr z,.cset
+        ld b,0
+.cset:  ld a,b
+        ld (V_PCS),a
+        ld a,2
         ld (V_NET),a
         ret
 
@@ -2134,11 +2154,21 @@ n_conn:                         ; AT+CIPSTART="TCP","HOST",PORT -> carry: no con
         or a
         ret
 
-n_send:                         ; AT+CIPSEND=n, then TBUF's n bytes -> carry: not sent
-        call u_drain
+n_send:                         ; AT+CIPSEND=n, then TBUF as V_PCS says (n bytes) -> carry: not sent
+        call u_drain                ; (NAME.TXT keeps UTF-8; most printers given raw text read PC-8, code page 437)
+        ld hl,TBUF                  ; n: the PC-8 bytes TBUF makes
+        ld a,(V_TLEN)
+        ld b,a
+        ld c,0
+.n:     call pc8_next
+        inc c
+        inc b
+        djnz .n
+        push bc
         ld hl,s_send
         call u_text
-        ld a,(V_TLEN)
+        pop bc
+        ld a,c
         call n_dec
         ld hl,s_crlf
         call u_text
@@ -2149,13 +2179,85 @@ n_send:                         ; AT+CIPSEND=n, then TBUF's n bytes -> carry: no
         ld hl,TBUF
         ld a,(V_TLEN)
         ld b,a
-.b:     ld a,(hl)
+.b:     call pc8_next
         call u_out
-        inc hl
+        inc b
         djnz .b
         ld hl,w_sent
         ld bc,T_SENT
-        jr n_want
+        jp n_want
+
+pc8_next:                       ; HL = TBUF's next byte, B = bytes left (> 0) -> A = one byte for the printer; HL, B
+        ld a,(V_PCS)            ; past the bytes used. UTF-8 (V_PCS 1): as it is. PC-8: TBUF holds ASCII and the UTF-8
+        dec a                   ; that print_ch writes: C2 A3 (pound), C2 A9 (copyright, none in PC-8: c) and E2 96 xx
+        jr nz,.conv             ; (block graphics); a sequence cut by a full TBUF, and its rest in the next, give '?'.
+        ld a,(hl)               ; ASCII: as PC-8, then every byte above 0x7F a '#'
+        inc hl
+        dec b
+        ret
+.conv:  ld a,(hl)
+        inc hl
+        dec b
+        cp 0x80
+        ret c
+        cp 0xC2
+        jr z,.c2
+        cp 0xE2
+        jr nz,.q
+        ld a,b
+        cp 2
+        jr c,.q
+        ld a,(hl)
+        cp 0x96
+        jr nz,.q
+        inc hl
+        ld a,(hl)
+        inc hl
+        dec b
+        dec b
+        sub 0x80
+        cp 0x20
+        jr nc,.q
+        push hl
+        push de
+        ld e,a
+        ld d,0
+        ld hl,pc8_blocks
+        add hl,de
+        ld a,(hl)
+        pop de
+        pop hl
+        jr .out
+.c2:    ld a,b
+        or a
+        jr z,.q
+        ld a,(hl)
+        inc hl
+        dec b
+        cp 0xA3
+        ld a,0x9C               ; pound
+        jr z,.out
+        ld a,'c'
+        ret
+.q:     ld a,'?'
+        ret
+.out:   cp 0x80
+        ret c
+        push af
+        ld a,(V_PCS)
+        cp 2
+        jr z,.asc
+        pop af
+        ret
+.asc:   pop af
+        ld a,'#'
+        ret
+
+pc8_blocks:                     ; U+2580-259F -> PC-8: halves and full as they are; one quadrant a light shade, two
+        db 0xDF, '?', '?', '?', 0xDC, '?', '?', '?'         ; diagonal ones a medium shade, three a dark shade
+        db 0xDB, '?', '?', '?', 0xDD, '?', '?', '?'
+        db 0xDE, '?', '?', '?', '?', '?', 0xB0, 0xB0
+        db 0xB0, 0xB2, 0xB1, 0xB2, 0xB2, 0xB0, 0xB1, 0xB2
 
 n_cmd:                          ; HL = an AT command with its CR LF -> carry unless OK
         push hl
