@@ -193,7 +193,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "b4c0a22bd34dea6c",
+   "nexclash/detectors.py": "a01757e4c6cffecf",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -203,7 +203,7 @@
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/el_misterio_del_nilo.py": "702a6af2adcb6d0a",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "ddf6191363486275",
+   "nexclash/engines.py": "cd81f8f593188658",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -236,7 +236,7 @@
    "recipe": "68a37bfd82bb11a0",
    "proof": "644e7be798bc270a",
    "rom": "sinclair",
-   "dispatch": "8f8bf2c2768890e0"
+   "dispatch": "215b8d6a48f64027"
   },
   "date": "2026-12-12",
   "accepted": "el_misterio_del_nilo"

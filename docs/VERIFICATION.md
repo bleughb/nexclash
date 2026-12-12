@@ -290,6 +290,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
 - Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
 - El Misterio del Nilo (Zigurat, 48K) (el_misterio_del_nilo): `el_misterio_del_nilo.nex` af6e56ebe75d4c97fab8b7f9b061c796, `el_misterio_del_nilo_sprites.nex` 07363a9d4bed18372b8cf23becc84f5a; verified 2026-12-12
+- H.E.R.O. (h_e_r_o): `h_e_r_o.nex` a3029899c390fc2d329e0ca748db5522, `h_e_r_o_sprites.nex` cc220287f475ee911ca9506f6eaf1851; verified 2026-12-12
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
