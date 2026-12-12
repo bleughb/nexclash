@@ -120,6 +120,15 @@ so the ROM's opening is not there. These are now found by the body that follows 
   start and DE the length, as at 04C6, so it is `JP 04C6`. A body that goes on to code of its own after the block
   (Ocean's Tai-Pan, Scrabble DeLuxe, Mikro-Gen's Laserwarp, Domark's Empire Strikes Back, and others) gets
   `CALL 04C6`, then its own BREAK ending (`RET NC` or `JP NC,n`, on the module's carry), then `JP` to that code.
+  - **An ending `JP NC,0` (BREAK resets the machine) becomes `RET NC` (owner, 2026-12-13).** A failed card save
+    must not reset the game. It returns to the caller with carry clear, as the ROM's SA-BYTES does on BREAK.
+    The one case in the survey is Witch's Cauldron at 89A3 (both dumps). That copy belongs to a whole-memory saver
+    at 8965 (screen, then 0x604A-0xFFFF, then `JP 0`), and nothing in the game calls it. The game's own save is the
+    copy at FE86, which ends in the ROM's way.
+  - Proof in OverSpec (`C:\1NEXT\sdsave_copies\own\failsave.py`): a folder with the save file's name was made on
+    the card first, so the module could not write the file. Witch's Cauldron was then called at 89A3 and at FE86
+    mid-game. Both returned to the caller with carry clear, and the game ran on. `body_rule_check` builds such an
+    ending: `JP NC,1234` must be kept and `JP NC,0` must become `RET NC`.
 - **The module after a save** now leaves IX past the block and DE = FFFF, as SA-BYTES does, so that code sees
   what the copy would have left. This changes every SD build's module; plain conversions are not touched.
 - **LD-BYTES.** `JP 0562` over the `IN`, when `INC D / EX AF,AF' / DEC D` comes within 48 bytes before the body,
@@ -130,13 +139,33 @@ so the ROM's opening is not there. These are now found by the body that follows 
   - an LD body not reached from that opening (Evaristo el Punky, one Carlos Michelis 3 part, Priest & Vampire);
   - **a body-only SA copy in a program with nothing that can read the card back** (no LD-BYTES copy taken over,
     no call to the ROM's LD-BYTES). A save to the card that the program's own tape loader then looks for on the
-    tape would be worse than the tape. Compact Editor (its loader is its own design, flag 0x56) is the real case.
-    The rest are leftover whole-memory savers that nothing calls: Addams Family, Altered Beast, Dominator,
-    Laserwarp, Out of This World, The Untouchables, Future Knight [a].
-- **Survey** (the snapshots in `C:\1NEXT\sdsave_survey\saver2.csv`): 52 more are taken over by this rule. 26 have
-  an SA copy (and their LD copy where they have one), and 26 have an LD copy only (the 3D Game Maker family).
-  18 are left for the reasons above. One of those is Ficheiro Astor, whose SA body has no
-  `EX AF,AF' / INC DE / DEC IX` before it: it jumps into the ROM's body.
+    tape would be worse than the tape. The ones left are leftover whole-memory savers that nothing calls:
+    Laserwarp, The Untouchables, Future Knight [a].
+- **Two speeds (owner, 2026-12-13: Ficheiro Astor).** Before its own copy, a copy may test `DEC B / JP Z` and go
+  on in the ROM's own body at the same instruction:
+  - SA: `EX AF,AF' / DEC B / JP Z,04D1 / INC DE / DEC IX (/ DI)`;
+  - LD: `LD C,A / DEC B / JP Z,056B / CP A`.
+  Either way the block is the ROM's, from the same registers, so the usual jump goes over the `EX AF,AF'` or the
+  `IN`, and both speeds go to the card. A `JP Z` anywhere else is not this. The copy's own speed may also read
+  its data with an edge routine of its own, next to the ROM's for the leader. Each such routine must then be
+  LD-EDGE-1 (or LD-EDGE-2 calling it) apart from the delay and the border colour (`_edge`).
+  - Ficheiro Astor: F9FC (save) and FA77 (load).
+- **A loader that starts on the leader at once (owner, 2026-12-13: Compact Editor).** It has no wait for the
+  first edges and no BREAK test before the leader. A leader edge that comes too soon, or too few of them, start
+  the leader again. Its border colour may be set its own way, and its edge routines may have no delay. The data
+  part is LD-BYTES' own (`LD_RX2`), and its edge routines are always proven. It opens with
+  `LD A,flag / OR A / SCF / EX AF,AF'` (flag not 0: NZ, LOAD).
+  - **Taken only as half of a pair:** an SA copy that is taken over must have `LD A,` the same flag within 12
+    bytes before its site. A loader alone could be a game's level loader, and it stays on the tape.
+  - Compact Editor: save B3FC and load B482, flag 0x56.
+  - The same save/load library, with the same pairing, is in four more snapshots, which are now taken over too:
+    Addams Family x3 (flag 0x88; the two with ROM 0 paged are not patched), Altered Beast, Dominator (flag
+    0x56) and Out of This World (0x88). Soundtracker Song Compiler has the loader alone, so it is left.
+- **Survey** (the snapshots in `C:\1NEXT\sdsave_survey\saver2.csv`): 60 more are taken over by these rules.
+  - 34 have an SA copy taken (8 of them with an LD copy as well).
+  - 26 have an LD copy only (the 3D Game Maker family).
+  - Two of the 60 are the Addams Family dumps with ROM 0 paged, which are not patched.
+  - 11 are left for the reasons above.
 - **Proof:**
   - `copies_check` in the model now also has a body-only SA copy with an opening and an ending of its own (the
     save reaches the card, its ending runs, IX and DE are as SA-BYTES leaves them), and a loader that reaches the
@@ -152,6 +181,15 @@ so the ROM's opening is not there. These are now found by the body that follows 
   - In-game (`ingame.py`), Hunchback the Adventure part 1 saved with its own `SAVE` (one 185-byte block, flag 09,
     and the game's own verify said OK). The player then walked west, and `LOAD` brought them back to where they
     saved. The keys for every build are in that folder's `TESTS.txt`.
+  - Ficheiro Astor (at F9FC and FA77) and Compact Editor (through its own entries B3EC and B470, flag 0x56) saved
+    256 bytes and loaded them back, the same way, in OverSpec. Each card file holds blocks of the right flag
+    with good checksums.
+  - `body_rule_check` covers the two-speed and leader-at-once copies, with controls that must not be taken:
+    - `JP Z,04D2` or `JP Z,056C` instead of 04D1 or 056B;
+    - an own edge routine with `AND 40`;
+    - a leader jump that misses its label;
+    - no opening;
+    - no SA copy with the same flag, or one with another flag.
 
 Parts:
 - `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
@@ -204,6 +242,9 @@ How it is placed:
       only the ROM, whatever the lock ("Writes always change the ROM / allRAM mapping", Next manual). So the next
       fetch is ROM 0's `RET` at 0x3C62.
     - That `RET` takes the game's PC from the two bytes below its SP, which the build writes in the `.nex`.
+    - **Owner decision, accepted 2026-12-13:** the build writes the game's PC into those two bytes below SP. It
+      has not yet been tested on hardware. The hardware test builds are BATMAN0, STRIDER0, OBLITER0, DUNDEE0
+      and LOCK0 in `C:\1NEXT\sdsave_copies\own`.
     - **This is done only with interrupts on** (`z80tonex.rom0_tail_ok`). An interrupt may come at any
       instruction and would write those same two bytes, so a program running with interrupts on cannot rely on
       them. With interrupts off the build still needs `--tail`. The `EI` comes just before the `NEXTREG`, so the
@@ -342,9 +383,11 @@ yet.
       top left corner 40 points in and 48 below the top of a Letter page (A4: 98 below). Until 2026-12-12 the
       picture was twice this size and in black and white only.
     - **The colours.** As the BMP on the card: ink, paper and BRIGHT from the attributes, FLASH not swapped, the
-      Spectrum's 16 colours at 0xD7 a primary and 0xFF for BRIGHT, black for both blacks. So paper that is plain
-      white (not BRIGHT) prints as a light grey (215 of 255), as it looks on a Spectrum; BRIGHT white is the page's
-      own white.
+      Spectrum's 16 colours at 0xD7 a primary and 0xFF for BRIGHT, black for both blacks; but plain white (colour
+      7, not BRIGHT) prints as the page's own white (255, 255, 255), as BRIGHT white does (owner, 2026-12-13: white
+      paper prints white). Only the printer gets this: the BMP keeps 0xD7, as the screen looks, and the black and
+      white kinds are unchanged. Until 2026-12-13 plain white paper printed as a light grey (215 of 255).
+      `print_rgb` is the model's palette; PCL's palette entry 7 and PostScript's `col` carry it.
     - **PCL.** Both kinds start with PJL's universal exit and `ESC E` and end with `ESC E` (the page comes out) and
       the universal exit again; 75 dpi, 256 dots a row, the raster at the cursor, each row packed (TIFF PackBits,
       compression mode 2: a run of 3 or more equal bytes as two bytes, anything else as it is). Colour: Configure
@@ -358,7 +401,8 @@ yet.
       screen: the hardware test's screen is 10,812 bytes in colour and 4,182 in black and white (the old picture
       was 26,928); a screen of busy detail in every cell, as `copy_net_check`'s top third, comes to about 21K in
       colour (at most 26,410: 192 rows of 129 bytes, the palette and the commands). PostScript is not packed:
-      14,714 bytes in colour and 12,696 in black and white for any screen.
+      14,750 bytes in colour (14,714 before white paper printed white) and 12,696 in black and white for any
+      screen.
     - **Its own job.** A text job still open is ended first (AT+CIPCLOSE), the picture goes on a new connection,
       and the connection is closed after it, which ends the job. So text before and after prints on pages of its
       own, and a PostScript picture is never read as part of a text job.
@@ -376,9 +420,12 @@ yet.
       `SDTEST_expected_copy_mono.pcl` (4,182), `COPY=PSMONO` `SDTEST_expected_copy_mono.ps` (12,696), `COPY=OFF` no
       second job; `SDTEST128.nex` with `COPY=PCL` the same as `SDTEST.nex`. The card's PBM and BMP equal the
       expected ones in every run.
-    - No PCL or PostScript interpreter is installed here, so the pages have not been rendered by one; the PCL is
-      read back by `pcl_decode`, and the PostScript was run through a small interpreter written for the check,
-      which drew the same picture.
+    - White paper printed white checked the same way (2026-12-13): see `C:\1NEXT\sdsave_hwtest\copytest2\
+      overspec_logs\RESULTS.txt`; every word's jobs byte-identical to the new expected files, and each COPY job
+      as received rendered by Ghostscript / GhostPCL equal, dot for dot, to the screen as it should print.
+    - Rendered by real interpreters since 2026-12-13 (the render check below): Ghostscript 10.08.1 for PostScript
+      and GhostPCL 10.08.1 for PCL. Before that the PCL was only read back by `pcl_decode`, and the PostScript run
+      through a small interpreter written for the check.
     - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest2` holds the hardware test built with it, the
       expected bytes for each word, pictures of the expected pages and a README of what the HP should print.
   - Checked on the model with a fake ESP and printer (`net_check`):
@@ -398,8 +445,19 @@ yet.
     (the text still prints); no `PRINTER.CFG`, the template and no chip leave the chip alone; a printer that hangs
     up mid-picture. The BMP and PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent
     in the open text job, chunk lengths with a leading 0, colour PCL without the attributes (all ink black on white
-    paper), colour PostScript without the attributes, `COPY=PCLMONO` sent in colour, rows not packed, row lengths
-    with a leading 0.
+    paper), colour PostScript without the attributes, plain white printed grey (the PCL palette entry, the
+    PostScript colour), `COPY=PCLMONO` sent in colour, rows not packed, row lengths with a leading 0.
+  - COPY rendered (`render_check`, 2026-12-13): each kind's job for the same screen goes through a real
+    interpreter, Ghostscript for PostScript and GhostPCL for PCL, at 150 dpi (two dots a pixel), one page each.
+    The picture is looked for within 8 dots of where its language puts it (PostScript: 40 points in, 744 up on A4;
+    PCL: half an inch in from the printable area, which GhostPCL's Letter page puts 0.75 inch in and 1 inch down)
+    and every dot of it must be the colour the screen should print (`print_screen`: `print_rgb`, or ink black and
+    paper white). Negative controls: plain white printed grey in the PCL palette and in the PostScript, and one
+    PCL row changed, must each fail. The tools are not needed to run the check: it looks for `NEXCLASH_GS` and
+    `NEXCLASH_GPCL`, then `gswin64c` / `gs` and `gpcl6win64` / `gpcl6` on the PATH, then `tools\ghostscript`
+    beside the checkout (`bin\gswin64c.exe`, `pcl\ghostpcl-*\gpcl6win64.exe`), and without them it prints
+    `render check: SKIPPED` with what is missing and passes. One job by hand:
+    `python -m nexclash.sdsave render JOB.pcl SCREEN.png [PAGE.png]` (the screen 256 x 192 as it should print).
 
   - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
     `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
@@ -471,8 +529,12 @@ python -m nexclash.sdsave hwtest DIR
 This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
 `SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm`, `SDTEST_expected.bmp`,
 `SDTEST_expected_copy.pcl` / `.ps` (colour), `SDTEST_expected_copy_mono.pcl` / `.ps`, a picture of each PCL page
-(`SDTEST_expected_copy.png`, `SDTEST_expected_copy_mono.png`, read back from the PCL by `pcl_decode`) and the
-`PRINTER.CFG` template into DIR. With an address in `PRINTER.CFG`, a run prints the text lines of step 10 as one job
+(`SDTEST_expected_copy.png`, `SDTEST_expected_copy_mono.png`, read back from the PCL by `pcl_decode`), the screen as
+COPY should print it (`SDTEST_expected_copy_screen.png`, `SDTEST_expected_copy_mono_screen.png`, 256 x 192) and the
+`PRINTER.CFG` template into DIR. With Ghostscript and GhostPCL (the render check above) it also renders each job,
+`SDTEST_expected_copy_pcl_gs.png`, `_ps_gs.png`, `_mono_pcl_gs.png`, `_mono_ps_gs.png` (the whole page at 150 dpi),
+and each must print as the screen, dot for dot.
+With an address in `PRINTER.CFG`, a run prints the text lines of step 10 as one job
 and step 11's COPY as a picture of the test screen (as its `COPY=` word says); the model run with a fake printer must
 send exactly the text and the `SDTEST_expected_copy` bytes for each of the four kinds.
 Since 2026-12-12 step 11 first draws three rows of colour (row 18 a title; row 19 the eight papers, normal then

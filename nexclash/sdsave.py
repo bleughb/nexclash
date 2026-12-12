@@ -6,6 +6,8 @@
                                                             passes (nexclash/manualskip.py)
     python -m nexclash.sdsave check                         the module test (a Next model with a fake esxDOS)
     python -m nexclash.sdsave hwtest DIR                    SDTEST.nex + SDTEST128.nex for the hardware test (model first)
+    python -m nexclash.sdsave render JOB SCREEN.png [PAGE.png]   a COPY job (.pcl / .ps) through GhostPCL / Ghostscript,
+                                                            compared with the 256 x 192 screen it should print
 
 The module (asm/sdsave.asm, assembled into docs/profiles/sdsave.json) runs from its own page; the build's copy of the
 48K ROM jumps to it from SA-BYTES (0x04C6) and LD-BYTES (0x0562). scan() is the detection: it lists every way the
@@ -232,9 +234,15 @@ ROM_SAVE_CALLS = [bytes([op]) + t for op in (0xCD, 0xC3) for t in (b'\xC2\x04', 
 #   IX = start, DE = length at the EX AF,AF', as at 04C6. JP 04C6 over the EX AF,AF'. A body that goes on to code of
 #   its own after the block instead of the ROM's RET (Ocean's paging back, say) gets 'CALL 04C6', its own BREAK
 #   ending (RET NC / JP NC,n: carry is 'saved' from the module) and a JP to that code instead; the module leaves
-#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF).
+#   IX and DE as SA-BYTES does (IX past the block, DE = FFFF). An ending 'JP NC,0' (BREAK resets the machine) becomes
+#   RET NC: a failed card save must not reset the game (owner, 2026-12-13); it returns to the caller with carry
+#   clear, as the ROM's SA-BYTES does on BREAK.
 # - LD-BYTES: the body (0562 IN A,(FE) ... RET) reached from 'INC D / EX AF,AF' / DEC D' (_ld_opened). JP 0562 over
 #   the IN.
+# - Two speeds (Ficheiro Astor, owner 2026-12-13): 'DEC B / JP Z' into the ROM's own body, at the same instruction,
+#   before the copy's (SA: 'EX AF,AF' / DEC B / JP Z,04D1 / INC DE / DEC IX (/ DI)'; LD: 'LD C,A / DEC B /
+#   JP Z,056B / CP A'): either way it is the ROM's block from the same registers, so the same jump goes over the
+#   EX AF,AF' or the IN, and both speeds go to the card. JP Z anywhere else is not this.
 # Not taken over: a body the rules above do not prove (one that saves backwards, sends no flag or another checksum,
 # encodes the bits otherwise: none of these is the ROM's block), or one with a jump or call from outside it into the
 # bytes the jump covers.
@@ -255,7 +263,7 @@ SA_RX = _rx('3E.', '47', '(?P<L1>)10FE', 'D3FE', 'EE.', '06.', '2D', '20(?P<jr_L
             '(?:3E.DBFE(?:\x00*1F)+\x00*(?P<brk_ret>D0)|3E.DBFE(?:\x00*1F)+\x00*D2(?P<brk_jp>..)'
             '|3E.DBFE(?:\x00*1F)+\x00*F8|3E.DBFE|E5E1|)',
             '7A', '3C', 'C2(?P<jp_L2>..)', '(?:06.\x00*10FE)?(?P<end>)')
-LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', 'BF', '(?P<LB>)C0', '(?P<LS>)CD(?P<c_Pa>..)', '30(?P<jr_LBa>.)',
+LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', '(?:05\x00*CA(?P<rom_LB>..)\x00*)?BF', '(?P<LB>)C0', '(?P<LS>)CD(?P<c_Pa>..)', '30(?P<jr_LBa>.)',
             '21..', '(?P<LW>)10FE', '2B', '7C', 'B5', '20(?P<jr_LW>.)', 'CD(?P<c_Qa>..)', '30(?P<jr_LBb>.)',
             '(?P<LL>)06.', 'CD(?P<c_Qb>..)', '30(?P<jr_LBc>.)', '3E.', 'B8', '30(?P<jr_LS>.)', '24',
             '20(?P<jr_LL>.)', '(?P<LY>)06.', 'CD(?P<c_Pb>..)', '30(?P<jr_LBd>.)', '78', 'FE.', '30(?P<jr_LY>.)',
@@ -264,26 +272,70 @@ LD_RX = _rx('DBFE', '1F', 'E620', 'F6.', '4F', 'BF', '(?P<LB>)C0', '(?P<LS>)CD(?
             '4F', '13', '18(?P<jr_LD>.)', '(?P<LV>)DD7E00', 'AD', 'C0', '(?P<LN>)DD23', '(?P<LD>)1B', '08', '06.',
             '(?P<LM>)2E01', '(?P<LE>)CD(?P<c_Qc>..)', 'D0', '3E.', 'B8', 'CB15', '06.', 'D2(?P<jp_LE>..)', '7C',
             'AD', '67', '7A', 'B3', '20(?P<jr_LP>.)', '7C', 'FE01', 'C9(?P<end>)')
+# The same block read by a loader that starts on the leader at once (Compact Editor's flag-0x56 loader, owner
+# 2026-12-13): no wait for the first edges and no BREAK test before the leader; a leader edge too soon or too few
+# start the leader again (jr_LH); the border colour may be set in its own way. The data part is LD-BYTES' own.
+# Its edge routines are always proven (_edge): LD-EDGE-1 and -2 but for the delay and the border.
+LD_RX2 = _rx('DBFE', '1F', 'E620', '4F', '(?P<LH>)2600', '(?P<LL>)06.', 'CD(?P<c_Qa>..)', '30(?P<jr_LHa>.)', '3E.',
+             'B8', '30(?P<jr_LHb>.)', '24', '20(?P<jr_LL>.)', '(?P<LY>)06.', 'CD(?P<c_Pb>..)', '30(?P<jr_LHc>.)', '78',
+             'FE.', '30(?P<jr_LY>.)', 'CD(?P<c_Pc>..)', 'D0', '(?:3E.\x00*32..|79\x00*EE.\x00*4F)?', '2600', '06.',
+             '18(?P<jr_LM>.)', '(?P<LP>)08',
+            '20(?P<jr_LF>.)', '30(?P<jr_LV>.)', 'DD7500', '18(?P<jr_LN>.)', '(?P<LF>)CB11', 'AD', 'C0', '79', '1F',
+            '4F', '13', '18(?P<jr_LD>.)', '(?P<LV>)DD7E00', 'AD', 'C0', '(?P<LN>)DD23', '(?P<LD>)1B', '08', '06.',
+            '(?P<LM>)2E01', '(?P<LE>)CD(?P<c_Qc>..)', 'D0', '3E.', 'B8', 'CB15', '06.', 'D2(?P<jp_LE>..)', '7C',
+            'AD', '67', '7A', 'B3', '20(?P<jr_LP>.)', '7C', 'FE01', 'C9(?P<end>)')
 SA_OPEN = re.compile(rb'\x08\x13\xDD\x2B\xF3?')
+SA_OPEN_B = re.compile(rb'\x08\x05\xCA\xD1\x04\x13\xDD\x2B\xF3?')     # B=1: on in the ROM's own body (04D1)
 
 
-def _proved(m):
-    """A body match whose jumps all land as the ROM's -> (where it runs, its end), or None."""
+def _proved(m, edges=False):
+    """A body match whose jumps all land as the ROM's -> (where it runs, its end), or None. edges: every edge
+    routine it calls must be proven (_edge), not only when it calls two."""
     g, runs, calls = m.groupdict(), set(), {}
     for k, v in g.items():
-        if v is None or not k.startswith(('jr_', 'jp_', 'c_')):
+        if v is None or not k.startswith(('jr_', 'jp_', 'c_', 'rom_')):
             continue
         at = m.start(k)
+        if k.startswith('rom_'):                    # a jump into the ROM's own copy of the same instruction
+            if (v[0] | v[1] << 8) != {'rom_LB': 0x056B}[k]:
+                return None
+            continue
         if k.startswith('jr_'):
             if at + 1 + (v[0] - 256 if v[0] > 127 else v[0]) != m.start(k[3:].rstrip('abcd')):
                 return None
         elif k.startswith('jp_'):
             runs.add((v[0] | v[1] << 8) - m.start(k[3:]))
-        elif calls.setdefault(k[2], v) != v:
-            return None
+        else:
+            calls.setdefault(k[2], set()).add(v[0] | v[1] << 8)
     if len(runs) != 1:
         return None
-    return m.start() + runs.pop(), m.end('end')
+    off = runs.pop()
+    for kind, ts in calls.items():                 # one routine each, or (two speeds) each one proven an edge
+        if (edges or len(ts) > 1) and not all(_edge(m.string, t, kind, off) for t in ts):
+            return None
+    return m.start() + off, m.end('end')
+
+
+# LD-BYTES' LD-EDGE-1 (05E7) and LD-EDGE-2 (05E3, CALL LD-EDGE-1 / RET NC first): a copy may differ in its delay
+# (timing) and the border colour only. Used when a body calls two routines for one of them (Ficheiro Astor's
+# turbo data, ROM's for the leader): each must be the ROM's or such a copy.
+EDGE1_RX = _rx('(?:3E.\x00*3D\x00*20FD\x00*)?A7', '04', 'C8', '3E7F', 'DBFE', '1F', 'D0', 'A9', 'E620', '28F3', '79', '2F',
+               '4F', '(?:E6.\x00*F6.|3E.)', 'D3FE', '37', 'C9')
+
+
+def _edge(ram, t, kind, off):
+    """True when t (where the body runs; off = run - here) is LD-EDGE-1 (kind 'P', as LD_RX names it) or LD-EDGE-2
+    ('Q'): the ROM's, or a copy by EDGE1_RX (LD-EDGE-2: CALL to such a copy / RET NC first)."""
+    if t < 0x4000:
+        return t == {'P': 0x05E7, 'Q': 0x05E3}[kind]
+    a = t - off
+    if not 0x4000 <= a < len(ram) - 4:
+        return False
+    if kind == 'Q':
+        if ram[a] != 0xCD or ram[a + 3] != 0xD0:
+            return False
+        return _edge(ram, ram[a + 1] | ram[a + 2] << 8, 'P', off)
+    return bool(EDGE1_RX.match(ram, a))
 
 
 def _entered(ram, targets):
@@ -304,13 +356,17 @@ def _entered(ram, targets):
     return out
 
 
+LD_OPEN_B = re.compile(rb'\x3E[^\x00]\xB7\x37\x08')     # LD A,flag (not 0) / OR A / SCF / EX AF,AF': NZ, LOAD
+
+
 def _ld_opened(ram, p, run):
     """True when the LD-BYTES body at p (running at run) is reached from the ROM's opening 'INC D / EX AF,AF' /
     DEC D', so F' holds NZ (the first byte is the flag) and the caller's carry (LOAD or VERIFY), as at 0562: that
     opening within 48 bytes before the body, or before every jump or call to it, one jump-table JP followed (the
     3D Game Maker library's loaders are reached so)."""
     def opened(a):
-        return ram.find(b'\x14\x08\x15', max(a - 48, 0x4000), a) >= 0
+        return ram.find(b'\x14\x08\x15', max(a - 48, 0x4000), a) >= 0 or \
+            LD_OPEN_B.search(ram, max(a - 48, 0x4000), a) is not None
     if opened(p):
         return True
     refs = _entered(ram, {p, run})
@@ -328,6 +384,15 @@ def _outside(ram, span, lo, hi):
     return [r for r in _entered(ram, span) if not lo <= r < hi]
 
 
+def _paired(ram, p, sa):
+    """An LD_RX2 loader at p is taken only as one half of a pair (Compact Editor's own save and load, flag 0x56):
+    'LD A,flag / OR A / SCF / EX AF,AF'' within 48 bytes before it, and an SA copy taken (sa) with 'LD A,flag' within
+    12 bytes before its site. A loader alone (a game's own level loader, say) stays on the tape."""
+    o = LD_OPEN_B.search(ram, max(p - 48, 0x4000), p)
+    return o is not None and any(ram[x] == 0x3E and ram[x + 1] == ram[o.start() + 1]
+                                 for site, _ in sa for x in range(site - 12, site))
+
+
 def body_sites(ram):
     """Copies with their own opening (above) -> ([(SA site, bytes)], [(LD site, bytes)], [(at, why) not taken])."""
     sa, ld, left = [], [], []
@@ -336,7 +401,8 @@ def body_sites(ram):
         if not proof:
             continue
         run, end = proof
-        op = SA_OPEN.fullmatch(ram, p - 5, p) or SA_OPEN.fullmatch(ram, p - 4, p)
+        op = SA_OPEN.fullmatch(ram, p - 5, p) or SA_OPEN.fullmatch(ram, p - 4, p) or \
+            SA_OPEN_B.fullmatch(ram, p - 9, p) or SA_OPEN_B.fullmatch(ram, p - 8, p)
         if not op:
             left.append((p, 'SA-BYTES body without EX AF,AF\' / INC DE / DEC IX before it'))
             continue
@@ -345,19 +411,23 @@ def body_sites(ram):
             jp = b'\xC3\xC6\x04'
         else:                                   # its own code after the block: CALL, its BREAK ending, JP there
             brk = b'\xD0' if m.group('brk_ret') else b'\xD2' + m.group('brk_jp') if m.group('brk_jp') else b''
+            if brk == b'\xD2\x00\x00':          # BREAK = reset: a failed card save returns NC instead (owner)
+                brk = b'\xD0'
             jp = b'\xCD\xC6\x04' + brk + b'\xC3' + zt.w16(end + d)
         span = set(range(site + 1, site + len(jp))) | set(range(site + d + 1, site + d + len(jp)))
         if _outside(ram, span, site, end):
             left.append((site, 'a jump into the bytes the JP would cover'))
         else:
             sa.append((site, jp))
-    for m in LD_RX.finditer(ram, 0x4000):
-        p, proof = m.start(), _proved(m)
+    for m in [*LD_RX.finditer(ram, 0x4000), *LD_RX2.finditer(ram, 0x4000)]:
+        p, proof = m.start(), _proved(m, m.re is LD_RX2)
         if not proof:
             continue
         run, end = proof
         if not _ld_opened(ram, p, run):
             left.append((p, 'LD-BYTES body not reached from INC D / EX AF,AF\' / DEC D'))
+        elif m.re is LD_RX2 and not _paired(ram, p, sa):
+            left.append((p, 'loader on the leader at once with no SA copy saving its flag'))
         elif _outside(ram, {p + 1, p + 2, run + 1, run + 2}, p, end):
             left.append((p, 'a jump into the bytes the JP would cover'))
         else:
@@ -1394,7 +1464,8 @@ def net_check(nex, patch=None):
 
 # COPY to the network printer (asm/sdsave.asm net_copy), as a job of its own, all 192 lines, one dot a pixel at 75 dpi
 # (8.7 x 6.5 cm). Kinds (PRINTER.CFG COPY=): pcl (the default) and ps in colour from the attributes (ink / paper /
-# BRIGHT, FLASH not swapped, the BMP's 16 colours); pclmono and psmono in black and white (the pixels as they are).
+# BRIGHT, FLASH not swapped, the BMP's 16 colours but plain white printed as the page's white: print_rgb); pclmono and
+# psmono in black and white (the pixels as they are).
 # Built here independently of the module.
 PCL_HEAD = b'\x1b%-12345X\x1bE\x1b*t75R\x1b*p150x150Y'
 PCL_CID = b'\x1b*v6W\x00\x01\x04\x08\x08\x08'          # RGB, indexed by pixel, 4 bits an index, 8 bits a primary
@@ -1407,7 +1478,7 @@ PS_COL = b'/p 6144 string def /a 768 string def currentfile p readhexstring\n'
 PS_ATTR = b'pop pop currentfile a readhexstring\n'
 PS_DRAW = (b'pop pop\n'
            b'/k 215 255 div def /c 8 string def /v {and 0 ne {L} {0} ifelse} def\n'
-           b'/col {dup 2 v exch dup 4 v exch 1 v setrgbcolor} def\n'
+           b'/col {dup 7 and 7 eq {pop 1 1 1} {dup 2 v exch dup 4 v exch 1 v} ifelse setrgbcolor} def\n'
            b'gsave 40 744 translate 0.96 -0.96 scale\n'
            b'0 1 23 {/y exch def 0 1 31 {/x exch def /t a y 32 mul x add get def\n'
            b'/L t 64 and 0 ne {1} {k} ifelse def\n'
@@ -1429,6 +1500,12 @@ def spectrum_rgb(n):
     """Colour n (BRIGHT 8, green 4, red 2, blue 1) -> (r, g, b): 0xD7 a primary, 0xFF if BRIGHT."""
     lv = 0xFF if n & 8 else 0xD7
     return (lv if n & 2 else 0, lv if n & 4 else 0, lv if n & 1 else 0)
+
+
+def print_rgb(n):
+    """Colour n as COPY prints it in colour (PCL and PS): spectrum_rgb, but plain white (7, BRIGHT 0) as the page's
+    white (0xFF), as BRIGHT white is (owner 2026-12-13: white paper prints white; the BMP keeps the screen's 0xD7)."""
+    return (255, 255, 255) if n == 7 else spectrum_rgb(n)
 
 
 def screen_colours(peek):
@@ -1498,7 +1575,7 @@ def copy_print(peek, kind='pcl'):
         lines, head = rows, PCL_HEAD
     else:
         lines = [bytes(l[x] << 4 | l[x + 1] for x in range(0, 256, 2)) for l in screen_colours(peek)]
-        head = PCL_HEAD + PCL_CID + b''.join(b'\x1b*v%da%db%dc%dI' % (spectrum_rgb(n) + (n,)) for n in range(16))
+        head = PCL_HEAD + PCL_CID + b''.join(b'\x1b*v%da%db%dc%dI' % (print_rgb(n) + (n,)) for n in range(16))
     body = b''.join(b'\x1b*b%dW' % len(p) + p for p in map(packbits, lines))
     return head + PCL_GO + body + PCL_END
 
@@ -1654,7 +1731,7 @@ def copy_net_check(nex, patch=None, quick=None):
         if kind.startswith('pcl') and jobs:                     # read back: the screen's colours, or its pixels
             got = pcl_decode(jobs[0])
             if kind == 'pcl':
-                pal = {n: spectrum_rgb(n) for n in range(16)}
+                pal = {n: print_rgb(n) for n in range(16)}
                 ok = not isinstance(got, str) and got[0] == pal and got[1] == screen_colours(m.peek)
             else:
                 ok = not isinstance(got, str) and got[0] is None and got[1] == [
@@ -1700,6 +1777,147 @@ def copy_net_check(nex, patch=None, quick=None):
 
 
 HANG_UP = 3                                          # copy_net_check: the fake printer hangs up after so many sends
+
+
+# ---------------------------------------------------------------------------------------------------- render check
+# The COPY jobs through real printer-language interpreters: Ghostscript (PostScript) and GhostPCL (PCL), each page at
+# RENDER_DPI (two device dots a screen pixel), the picture found near where its language puts it and compared device
+# dot by device dot with the screen as it should print (print_rgb, or ink black / paper white). The tools are not
+# required: NEXCLASH_GS / NEXCLASH_GPCL, else gswin64c / gs and gpcl6win64 / gpcl6 on the PATH, else tools\ghostscript
+# beside the checkout (bin\gswin64c.exe, pcl\ghostpcl-*\gpcl6win64.exe); absent, the check is skipped with a message.
+RENDER_DPI = 150
+RENDER_AT = {'ps': (40, -744), 'pcl': (54, 72)}        # the picture's top left in points: PS up from the page's
+RENDER_SLACK = 8                                        # bottom (-), PCL down from the top (0.5 inch + margins); dots
+
+
+def print_tools():
+    """-> {'ps': Ghostscript, 'pcl': GhostPCL}: each a path, or None when not found."""
+    import glob
+    import shutil
+    here = os.path.join(os.path.dirname(os.path.realpath(ROOT)), 'tools', 'ghostscript')
+    out = {}
+    for kind, env, names, beside in (
+            ('ps', 'NEXCLASH_GS', ('gswin64c', 'gswin32c', 'gs'), [os.path.join(here, 'bin', 'gswin64c.exe')]),
+            ('pcl', 'NEXCLASH_GPCL', ('gpcl6win64', 'gpcl6win32', 'gpcl6'),
+             sorted(glob.glob(os.path.join(here, 'pcl', 'ghostpcl-*', 'gpcl6win64.exe'))))):
+        found = [os.environ.get(env)] + [shutil.which(n) for n in names] + beside
+        out[kind] = next((f for f in found if f and os.path.isfile(f)), None)
+    return out
+
+
+def render_job(job, tools=None, png=None):
+    """A COPY job (PCL or PostScript, from its first bytes) rendered by its interpreter at RENDER_DPI -> an RGB PIL
+    image of its one page (png: also saved there), or a string saying what went wrong (no tool, no page, two pages)."""
+    import subprocess
+    import tempfile
+    from PIL import Image
+    kind = 'ps' if job[:4] == b'%!PS' else 'pcl'
+    tool = (tools or print_tools())[kind]
+    if not tool:
+        return 'no %s interpreter' % ('Ghostscript' if kind == 'ps' else 'GhostPCL')
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, 'job.' + kind)
+        open(src, 'wb').write(job)
+        args = [tool, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=png16m', '-r%d' % RENDER_DPI,
+                '-sOutputFile=' + os.path.join(tmp, 'page%d.png')]
+        if kind == 'ps':
+            args += ['-sPAPERSIZE=a4', '-dFIXEDMEDIA']
+        r = subprocess.run(args + [src], capture_output=True, timeout=120)
+        pages = sorted(f for f in os.listdir(tmp) if f.startswith('page'))
+        if r.returncode or len(pages) != 1:
+            return '%s: exit %d, %d pages %s' % (os.path.basename(tool), r.returncode, len(pages),
+                                                 (r.stdout + r.stderr)[-200:])
+        im = Image.open(os.path.join(tmp, pages[0])).convert('RGB')
+        im.load()
+    if png:
+        im.save(png)
+    return im
+
+
+def render_compare(im, want, kind):
+    """The rendered page im against want (192 rows of 256 (r, g, b)), the picture looked for within RENDER_SLACK dots
+    of where kind ('ps' or 'pcl') puts it -> None if every device dot of the picture is the colour it should be,
+    else a string: the best place and the screen pixels that differ there."""
+    import numpy as np
+    page = np.asarray(im, dtype=np.uint8)
+    k = RENDER_DPI * 96 // 7200                             # device dots a screen pixel (0.96 point)
+    exp = np.repeat(np.repeat(np.array(want, dtype=np.uint8), k, 0), k, 1)
+    h, w = exp.shape[:2]
+    x0, y0 = RENDER_AT[kind]
+    x0 = x0 * RENDER_DPI / 72.0
+    y0 = y0 * RENDER_DPI / 72.0 + (page.shape[0] if y0 < 0 else 0)
+    best = None
+    for oy in range(int(y0) - RENDER_SLACK, int(y0) + RENDER_SLACK + 1):
+        for ox in range(int(x0) - RENDER_SLACK, int(x0) + RENDER_SLACK + 1):
+            if oy < 0 or ox < 0 or oy + h > page.shape[0] or ox + w > page.shape[1]:
+                continue
+            bad = (page[oy:oy + h, ox:ox + w] != exp).any(axis=2)
+            n = int(bad.sum())
+            if best is None or n < best[0]:
+                best = (n, ox, oy, bad)
+            if n == 0:
+                return None
+    if best is None:
+        return 'the page is too small for the picture'
+    n, ox, oy, bad = best
+    ys, xs = np.nonzero(bad)
+    px = sorted({(int(y) // k, int(x) // k) for y, x in zip(ys[:4000], xs[:4000])})
+    y, x = px[0]
+    return '%d dots differ at best (picture at %d,%d); first screen pixel x %d y %d: %s, not %s' % (
+        n, ox, oy, x, y, tuple(int(c) for c in page[oy + y * k, ox + x * k]), tuple(want[y][x]))
+
+
+def print_screen(peek, kind):
+    """The screen as COPY kind should print it: 192 rows of 256 (r, g, b)."""
+    if kind.endswith('mono'):
+        return [[(0, 0, 0) if r[x >> 3] >> (7 - (x & 7)) & 1 else (255, 255, 255) for x in range(256)]
+                for r in screen_rows(peek)]
+    return [[print_rgb(n) for n in line] for line in screen_colours(peek)]
+
+
+def render_check(peek=None, tools=None, neg=True, quiet=False):
+    """Each COPY= kind's job (copy_print, of copy_screen unless peek) through Ghostscript / GhostPCL, its page compared
+    with print_screen; negative controls (neg): plain white printed grey (the PCL palette entry, the PS colour) and
+    one PCL row a pixel out must fail. -> [problems], or None when an interpreter is absent (the check is skipped)."""
+    tools = tools or print_tools()
+    if not all(tools.values()):
+        if not quiet:
+            print('sdsave render check: SKIPPED, no %s (NEXCLASH_GS / NEXCLASH_GPCL, the PATH, or tools\\ghostscript '
+                  'beside the checkout; docs/SDSAVE.md)' % ' or '.join(
+                      n for k, n in (('ps', 'Ghostscript'), ('pcl', 'GhostPCL')) if not tools[k]))
+        return None
+    peek = peek or (lambda a: copy_screen(a - 0x4000))
+    probs = []
+
+    def one(job, kind, what):
+        im = render_job(job, tools)
+        return im if isinstance(im, str) else render_compare(im, print_screen(peek, kind), kind[:-4]
+                                                             if kind.endswith('mono') else kind)
+    jobs = {kind: copy_print(peek, kind) for kind in COPY_KINDS}
+    for kind, job in jobs.items():
+        bad = one(job, kind, kind)
+        if bad:
+            probs.append(('render: COPY=%s does not print as the screen' % kind.upper(), bad))
+    if neg:
+        grey = b'\x1b*v215a215b215c7I'
+        ps_grey = (jobs['ps'], b'{pop 1 1 1}', b'{pop k k k}')
+        row = jobs['pcl'].index(b'\x1b*b', len(PCL_HEAD))
+        shifted = bytearray(jobs['pcl'])                    # the first row's first packed byte changed
+        shifted[shifted.index(b'W', row) + 2] ^= 0x11
+        for what, kind, job in (
+                ('plain white printed grey (PCL palette)', 'pcl', jobs['pcl'].replace(b'\x1b*v255a255b255c7I', grey)),
+                ('plain white printed grey (PS colour)', 'ps', ps_grey[0].replace(ps_grey[1], ps_grey[2])),
+                ('a PCL row changed', 'pcl', bytes(shifted))):
+            if job == jobs[kind]:
+                probs.append(('render negative control site', what))
+            elif not one(job, kind, what):
+                probs.append(('render negative control passed', what))
+    if not quiet:
+        print('sdsave render check: %s' % ('PASSED' if not probs else 'FAILED'))
+        for p in probs[:10]:
+            print('  ', p)
+    return probs
+
 
 
 NDEC = bytes.fromhex('1e000664')                     # the module's n_dec: ld e,0 (no digit yet) / ld b,100
@@ -1840,7 +2058,10 @@ def body_rule_check():
     """Copies the body rule must not take over (made here from the ROM's bytes) -> [problems]: the checksum started
     from 0 instead of the flag (the JP into the body one byte early), BIT 7,A for BIT 7,B, an LD-BYTES body with no
     'INC D / EX AF,AF' / DEC D' before it or before its callers, a jump from outside into the bytes the JP covers.
-    And the unaltered copy must be taken, or the check proves nothing."""
+    Two speeds (DEC B / JP Z into the ROM's body): only into the same instruction (04D1, 056B), and a data edge
+    routine of its own only when it is LD-EDGE-1 but for timing and border.
+    And the unaltered copy must be taken, or the check proves nothing. A copy with its own ending keeps its BREAK exit
+    'JP NC,n', but 'JP NC,0' (a reset) becomes RET NC."""
     rom, probs = bytes(zt.rom48()), []
 
     def copy(rx, lo, at, opening=b''):
@@ -1870,7 +2091,65 @@ def body_rule_check():
     ram[0x9000:0x9003] = b'\xC3\x01\x80'
     if body_sites(ram)[0]:
         probs.append(('body rule', 'a jump into the covered bytes taken over',))
+    ram[0x9000:0x9003] = b'\x00\x00\x00'
+    for jnc, want in ((b'\xD2\x34\x12', b'\xD2\x34\x12'), (b'\xD2\x00\x00', b'\xD0')):
+        r2 = bytearray(ram)                        # its own BREAK ending JP NC,n and its own code after the block
+        k = r2.index(b'\x3E\x7F\xDB\xFE\x1F\xD0', 0x8005) + 5
+        r2[k:] = jnc + r2[k + 1:-2]
+        e = 0x8005 + m.end('end') - 0x04D5 + 2       # where the ROM's RET would be (the copy stops before it)
+        r2[e:e + 3] = b'\xC3\x00\x90'
+        got = body_sites(r2)[0]
+        if got != [(0x8000, b'\xCD\xC6\x04' + want + b'\xC3' + zt.w16(e))]:
+            probs.append(('body rule', 'own ending %s: shim' % jnc.hex(), got))
+    for z, want in ((0x04D1, [0x8000]), (0x04D2, [])):     # two speeds: B=1 on in the ROM's body at 04D1 only
+        r2, _ = copy(SA_RX, 0x04D5, 0x8009, bytes.fromhex('08 05 ca') + zt.w16(z) + bytes.fromhex('13 dd2b f3'))
+        if [a for a, _ in body_sites(r2)[0]] != want:
+            probs.append(('body rule', 'two speeds SA, JP Z,%04X' % z, body_sites(r2)[0]))
     ram, m = copy(LD_RX, 0x0562, 0x8030, bytes.fromhex('14 08 15'))
+    k = m.start('jp_LE') - 0x0562 + 0x8030
+    two = bytearray(ram)                              # LD C,A / DEC B / JP Z,056B / CP A ...
+    two[k:k + 2] = zt.w16((ram[k] | ram[k + 1] << 8) + 4)
+    two[0x8038:] = b'\x05\xCA\x6B\x05' + two[0x8038:-4]
+    edge = rom.index(bytes.fromhex('3e163d20fd'), 0x05E7)
+    for z, e, want in ((0x056B, None, [0x8030]), (0x056C, None, []), (0x056B, b'\xE6\x20', [0x8030]),
+                       (0x056B, b'\xE6\x40', [])):
+        r2 = bytearray(two)
+        r2[0x803A:0x803C] = zt.w16(z)
+        if e:                                          # the data's LD-EDGE-1 is a copy (another speed) at 0x8200
+            r2[0x8200:0x821E] = rom[edge:edge + 30].replace(b'\xE6\x20', e)
+            c = m.start('c_Pc') - 0x0562 + 0x8030 + 4
+            r2[c:c + 2] = b'\x00\x82'
+        if [a for a, _ in body_sites(r2)[1]] != want:
+            probs.append(('body rule', 'two speeds LD, JP Z,%04X edge %s' % (z, e and e.hex()), body_sites(r2)[1]))
+    lm = LD_RX.match(rom, 0x0562)                     # a loader starting on the leader at once (LD_RX2), at 0x8100
+
+    def quick(open_=True, edge=b'\xE6\x20', lh=0, flag=0x56):
+        r = bytearray(0x10000)
+        if open_:
+            r[0x80F0:0x80F9] = bytes.fromhex('3e56b73708 21 0081 e5')
+        b = bytearray(bytes.fromhex('dbfe1fe6204f 2600 0690cd2082 30f7 3ebfb8 30f2 24 20f1'
+                                    '06c3cd0082 30e8 78fed4 30f4 cd0082 d0 2600 06c0 18'))
+        b[14] = (b[14] + lh) & 255                       # leader JR NC (to LH)
+        tail = bytearray(rom[lm.start('LP'):lm.end('end')])
+        at = 0x8100 + len(b) + 1
+        b.append(lm.start('LM') - lm.start('LP'))
+        k = lm.start('jp_LE') - lm.start('LP')
+        tail[k:k + 2] = zt.w16((rom[lm.start('jp_LE')] | rom[lm.start('jp_LE') + 1] << 8) - lm.start('LP') + at)
+        k = lm.start('c_Qc') - lm.start('LP')
+        tail[k:k + 2] = b'\x20\x82'
+        r[0x8100:0x8100 + len(b) + len(tail)] = b + tail
+        r[0x8200:0x821E] = rom[edge_at:edge_at + 30].replace(b'\xE6\x20', edge)
+        r[0x8220:0x8224] = bytes.fromhex('cd0082d0')
+        if flag is not None:                             # its save half: LD A,flag ... the ROM's SA-BYTES body
+            sr, _ = copy(SA_RX, 0x04D5, 0x9009, bytes.fromhex('3e') + bytes([flag]) + bytes.fromhex('2180c0e5 21980c'
+                                                                                               ' 08 13 dd2b f3'))
+            r[0x8FF0:0xA000] = sr[0x8FF0:0xA000]
+        return [a for a, _ in body_sites(r)[1]]
+    edge_at = rom.index(bytes.fromhex('3e163d20fd'), 0x05E7)
+    for kw, want in ((dict(), [0x8100]), (dict(open_=False), []), (dict(edge=b'\xE6\x40'), []), (dict(lh=-1), []),
+                     (dict(flag=None), []), (dict(flag=0x57), [])):
+        if quick(**kw) != want:
+            probs.append(('body rule', 'loader on the leader at once %s' % kw, quick(**kw)))
     if [a for a, _ in body_sites(ram)[1]] != [0x8030]:
         probs.append(('body rule', 'the ROM LD-BYTES body not taken', body_sites(ram)))
     ram[0x802D:0x8030] = b'\x00\x00\x00'
@@ -2136,6 +2415,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
         probs.extend(copy_net_check(nex))
+        probs.extend(render_check(neg=neg, quiet=quiet) or [])  # None: no Ghostscript / GhostPCL here, skipped
         probs.extend(copies_check())
         probs.extend(body_rule_check())
         probs.extend(tail_rom_check())
@@ -2249,6 +2529,8 @@ def selfcheck(neg=True, quiet=False):
                     ('COPY lengths with leading zeros', 'pcl', 'cb43c8', 'cb4300'),     # n_dec16: a leading 0 sent
                     ('COPY in colour without the attributes', 'pcl', 'c51a13d5', 'c53e38d5'),  # bmp_row: all 0x38
                     ('COPY=PS without the attributes', 'ps', '210058', '210050'),       # cp_ps: the pixels sent again
+                    ('COPY plain white printed grey', 'pcl', '79fe072806', '79fe0f2806'),  # cp_pcl: 7 at 0xD7
+                    ('COPY=PS plain white printed grey', 'ps', b'{pop 1 1 1}'.hex(), b'{pop k k k}'.hex()),  # s_ps_draw
                     ('COPY=PCLMONO in colour', 'pclmono', '70636c6d6f6e6f0002', '70636c6d6f6e6f0000'),  # t_copy
                     ('COPY rows not packed', 'pcl', '78fe033815', '78fe813815'),        # cp_pack: no runs
                     ('COPY row lengths with leading zeros', 'pcl', 'cb432805', 'cb430000')):    # cp_dec
@@ -2405,6 +2687,9 @@ def hwtest(outdir, quiet=False):
         probs.append(('128K', how, 'steps', [m.peek(res + k) for k in range(11)]))
     if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt or m.files.get('SDTES001.BMP') != bmp:
         probs.append(('128K: the files differ from the 48K run\'s',))
+    tools = print_tools()
+    if not all(tools.values()) and not quiet:
+        print('sdsave hwtest: no Ghostscript / GhostPCL, the COPY pages are not rendered (docs/SDSAVE.md)')
     for kind, cfg in (('pcl', b'10.0.0.5\r\n'), ('ps', b'10.0.0.5 COPY=PS\r\n'), ('pclmono', b'10.0.0.5 COPY=PCLMONO\r\n'),
                       ('psmono', b'10.0.0.5 COPY=PSMONO\r\n')):               # with a network printer
         esp, shots = FakeEsp(), []
@@ -2425,6 +2710,15 @@ def hwtest(outdir, quiet=False):
             if kind == 'pcl' and (isinstance(got, str) or got[1] != screen_colours(shots[1].__getitem__)):
                 probs.append(('the expected colour PCL does not read back as the screen',))
             open(os.path.join(outdir, name + '.png'), 'wb').write(copy_page_png(pic))
+        if pic:                                                # the screen as it should print, and the real render
+            scr = print_screen(shots[1].__getitem__, kind)
+            open(os.path.join(outdir, name + '_screen.png'), 'wb').write(png_bytes(256, 192, scr))
+            if all(tools.values()):
+                lang = 'ps' if kind.startswith('ps') else 'pcl'
+                im = render_job(pic, tools, png=os.path.join(outdir, '%s_%s_gs.png' % (name, lang)))
+                bad = im if isinstance(im, str) else render_compare(im, scr, lang)
+                if bad:
+                    probs.append(('render: the expected COPY=%s does not print as the screen' % kind.upper(), bad))
     if not quiet:
         print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))
         for p in probs[:20]:
@@ -2451,6 +2745,18 @@ def main(argv=None):
         return 1 if hwtest(a[1]) else 0
     elif a[:1] == ['check']:
         return 1 if selfcheck() else 0
+    elif a[:1] == ['render'] and len(a) in (3, 4):      # a COPY job file against the screen it should print
+        from PIL import Image
+        job = open(a[1], 'rb').read()
+        im = render_job(job, png=a[3] if len(a) == 4 else None)
+        if isinstance(im, str):
+            print('sdsave render: %s' % im)
+            return 0 if im.startswith('no ') else 1
+        want = Image.open(a[2]).convert('RGB')
+        rows = [[want.getpixel((x, y)) for x in range(256)] for y in range(192)]
+        bad = render_compare(im, rows, 'ps' if job[:4] == b'%!PS' else 'pcl')
+        print('sdsave render: %s %s' % (a[1], bad or 'prints as the screen, dot for dot'))
+        return 1 if bad else 0
     else:
         print(__doc__)
         return 2
