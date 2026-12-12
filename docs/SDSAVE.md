@@ -94,6 +94,58 @@ never changed.
   - On hardware (the owner's N-Go, 2026-12-12), the same `GNOME.nex` saved from the game and `GNOME.TAP` appeared
     on the card.
 
+#### Copies found by their body (2026-12-12)
+
+Many copies have an opening of their own (a different register set-up, a pushed return, the flag from elsewhere),
+so the ROM's opening is not there. These are now found by the body that follows it.
+- **The rule.** The body of SA-BYTES (from 04D5 `LD A,02` on) or LD-BYTES (0562 `IN A,(FE)` to its `RET`) is
+  proven instruction by instruction (`SA_RX`, `LD_RX`). Only what changes the tape's timing, the border and MIC
+  colours, or BREAK may differ:
+  - NOPs between instructions;
+  - `LD A,n / OR A` for `XOR A / INC A`;
+  - another BREAK key, no BREAK test, or `RET M` for `RET NC` (S is 0 there, from the `RL L` that ended the byte);
+  - no closing pause.
+  Every relative jump must land on its own instruction, and every absolute jump must agree on one run address:
+  here, where the copy is moved before use, or the ROM itself. Such a body sends the ROM's block from the
+  registers it starts with, whatever its opening did. These copies do not count:
+  - one whose checksum starts from 0 instead of the flag (Kenny Dalglish Soccer Match jumps one byte early);
+  - one that saves backwards (Great Fire of London);
+  - one with `BIT 7,A` for `BIT 7,B` (Holiday in Sumaria);
+  - one with another byte encoding or no parity (Skool Daze, Back to Skool).
+- **SA-BYTES.** The jump goes over the `EX AF,AF'` before `INC DE / DEC IX (/ DI)`. There A is the flag, IX the
+  start and DE the length, as at 04C6, so it is `JP 04C6`. A body that goes on to code of its own after the block
+  (Ocean's Tai-Pan, Scrabble DeLuxe, Mikro-Gen's Laserwarp, Domark's Empire Strikes Back, and others) gets
+  `CALL 04C6`, then its own BREAK ending (`RET NC` or `JP NC,n`, on the module's carry), then `JP` to that code.
+- **The module after a save** now leaves IX past the block and DE = FFFF, as SA-BYTES does, so that code sees
+  what the copy would have left. This changes every SD build's module; plain conversions are not touched.
+- **LD-BYTES.** `JP 0562` over the `IN`, when `INC D / EX AF,AF' / DEC D` comes within 48 bytes before the body,
+  or before every jump or call to it. One level of jump table is followed: CRL's 3D Game Maker library is reached
+  so, and the games made with it use the same loader.
+- **Not taken over:**
+  - a jump or call from outside the body into the bytes the jump covers;
+  - an LD body not reached from that opening (Evaristo el Punky, one Carlos Michelis 3 part, Priest & Vampire);
+  - **a body-only SA copy in a program with nothing that can read the card back** (no LD-BYTES copy taken over,
+    no call to the ROM's LD-BYTES). A save to the card that the program's own tape loader then looks for on the
+    tape would be worse than the tape. Compact Editor (its loader is its own design, flag 0x56) is the real case.
+    The rest are leftover whole-memory savers that nothing calls: Addams Family, Altered Beast, Dominator,
+    Laserwarp, Out of This World, The Untouchables, Future Knight [a].
+- **Survey** (the snapshots in `C:\1NEXT\sdsave_survey\saver2.csv`): 52 more are taken over by this rule. 26 have
+  an SA copy (and their LD copy where they have one), and 26 have an LD copy only (the 3D Game Maker family).
+  18 are left for the reasons above. One of those is Ficheiro Astor, whose SA body has no
+  `EX AF,AF' / INC DE / DEC IX` before it: it jumps into the ROM's body.
+- **Proof:**
+  - `copies_check` in the model now also has a body-only SA copy with an opening and an ending of its own (the
+    save reaches the card, its ending runs, IX and DE are as SA-BYTES leaves them), and a loader that reaches the
+    LD-BYTES body through a jump table. These copies are made here from the ROM's bytes.
+  - `body_rule_check` makes copies that must not be taken over: the checksum from 0, `BIT 7,A`, a jump into the
+    covered bytes, and an LD body without its opening. The same copies unchanged must be taken.
+  - Under real NextZXOS in OverSpec (`C:\1NEXT\sdsave_copies\own\own1.py`), 13 builds were each stopped mid-game.
+    Each saved 256 bytes from 0xC000 through its own SA copy and loaded them back through its own LD copy (or
+    the ROM's). All 13 returned, gave the bytes back, left IX = C100 and DE = FFFF, and each card file was the
+    block saved. The 13: Hunchback the Adventure 1, NeverEnding Story (48K part 1 and 128K), Bored of the
+    Rings 2, Tai-Pan, Scrabble DeLuxe, Witch's Cauldron, Wriggler, Hollywood Poker, 3D Game Maker, A Day in the
+    Life of Arnold, Empire Strikes Back and Stir Crazy. The in-game runs are in the same folder's `TESTS.txt`.
+
 Parts:
 - `asm/sdsave.asm`: the module. It is assembled into `docs/profiles/sdsave.json` with
   `python tools/asm2profile.py sdsave`.
@@ -133,8 +185,28 @@ How it is placed:
     stays under the PC. The tail takes the $08 value from E, in the same order as before.
   - For 128K builds, image 0 is filled first, so ROM3 is the one selected when the stub jumps.
   - **Only when RAM has no place, and only when the tail ends with ROM3 paged** (`z80tonex.rom3_at_start`: every
-    48K snapshot, and 128K ones with 7FFD bit 4). The 128K editor ROM has no run of free bytes, so a 128K snapshot
-    with ROM 0 paged still needs `--tail`. Builds that already had a place in RAM are unchanged, byte for byte.
+    48K snapshot, and 128K ones with 7FFD bit 4). Builds that already had a place in RAM are unchanged, byte for
+    byte.
+  - **128K with ROM 0 paged (2026-12-12).** The 128K editor ROM has no run of free bytes for the tail. Its longest
+    run of one value is 32 zero bytes at 0x2EEF, and the tail is 55. So the tail cannot sit in image 0, but it does
+    not need to.
+    - The tail runs in image 1 as above, with its paging writes keeping ROM3, and ends at 0x3C62, where ROM 0 has
+      a `RET`. Its last instructions are `LD SP,SP-2 / EI / NEXTREG $8E,0`. NextReg $8E with bit 3 clear changes
+      only the ROM, whatever the lock ("Writes always change the ROM / allRAM mapping", Next manual). So the next
+      fetch is ROM 0's `RET` at 0x3C62.
+    - That `RET` takes the game's PC from the two bytes below its SP, which the build writes in the `.nex`.
+    - **This is done only with interrupts on** (`z80tonex.rom0_tail_ok`). An interrupt may come at any
+      instruction and would write those same two bytes, so a program running with interrupts on cannot rely on
+      them. With interrupts off the build still needs `--tail`. The `EI` comes just before the `NEXTREG`, so the
+      first interrupt comes with ROM 0 already paged.
+    - The boot model (`nextboot`) now follows NextReg $8E. `tail_rom_check` builds ROM-0 snapshots, unlocked and
+      locked, and both boot exactly apart from those two bytes, which must hold the PC. The same snapshot with
+      interrupts off must be refused, and a build without the option must fail.
+    - Of the 90 snapshots in the landscape survey with ROM 0 paged, 68 built before this and 81 build now. The 13
+      new ones all pass `nextboot.check`. The 9 left are all snapshots with interrupts off and SP in the top
+      16K. All 245 snapshots in `C:\1NEXT\sdsave_128\results.csv` now build.
+    - Under real NextZXOS in OverSpec (`own_boot.py`), Batman the Movie [a], Strider [a], Obliterator [a] and
+      Dundee's European Challenge started to their menus. The synthetic locked test reached ROM 0 too.
   - **Proof:**
     - `tail_rom_check` in the model test: synthetic snapshots with SP at 0xFFF0 build with the tail at 0x3C80 and
       boot exactly (48K, and 128K with ROM 1 and bank 1 at 0xC000); 128K with ROM 0 is still refused; a build
@@ -286,8 +358,8 @@ Limits:
 - The +2A/+3 all-RAM mode cannot be built.
 - Some 128K snapshots cannot be built at all, with or without SD saving: their stack is in the paged top 16K, or
   there is no room for the start-up code. Of the 245 128K snapshots on D: that save or load through the ROM, 206
-  build and 39 fail this way. (Counted before the start-up tail could go in the alt ROM, above. SD builds with
-  ROM 1 paged no longer fail this way; those with ROM 0 paged still do.)
+  build and 39 fail this way. (Counted before the start-up tail could go in the alt ROM, above. All 245 now build;
+  only ROM-0 snapshots with interrupts off and SP in the top 16K still fail.)
 - CSpect: Buggy Boy called SAVE by hand with 7FFD 0x1B returned with bank 3 and the shadow screen as they were.
   CSpect writes no file.
 
