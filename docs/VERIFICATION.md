@@ -289,7 +289,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Galaxians clone (48K) (galaxians): `galaxians.nex` 8b1ba94f202af8ef8536f29347d9d27f, `galaxians_sprites.nex` 9e3f2383f62a2d3e29df4417f38c3d47; verified 2026-12-12
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
 - Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
-- IK+ (48K karate fighting) (ik): `ik.nex` e66fe3f837023b53a440e596e065b17f, `ik_sprites.nex` fd3ae4b119434556bddee9489fe75745; verified never
+- IK+ (48K karate fighting) (ik): `ik.nex` e66fe3f837023b53a440e596e065b17f, `ik_sprites.nex` fd3ae4b119434556bddee9489fe75745; verified 2026-12-12
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

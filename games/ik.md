@@ -3,8 +3,9 @@
 Techniques: `patch.scratch-redirect`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.tail-restore`, `optimise.pattern-cache`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 2 build done (engine nexclash/ik.py, hooks asm/ik_hooks.asm, record, quick 2000 frames clean); the ONE full verify + stamp is the next step (`python selftest.py --game ik --verify --stamp`, background, NEXCLASH_REFERENCE=C:/Users/micro/ws-learn/ref2/reference). Then the draft PR. Inputs: game.z80, rec.rzx (21,172 frames, staged as ik/ik.z80 and ik/ik.rzx).
+Stage: 3 done: full verify PASSED and stamped (21,173 frames, 1,747 composer runs and commits, 77 clears (4 with sprites on show), 1,838,212 sprite pixels compared against the game's own composer, 19 of 19 negative controls caught). Pace: about 65K T per commit at 28 MHz (about 1.8 percent of a 464K T figure frame). Draft PR open; the owner plays the build.
 Not covered by the recording: bonus rounds with a third figure, other fighter graphics the picker 0xD8EE/0xD8F6 may select, two-player modes beyond what was played, any scene never reached, pause/menu windows other than the banners seen.
+Inferred, not proven: the glyph drawer (0x73D8) is a transition effect; with sprites it shows behind a fighter where it crosses.
 
 ## Snapshot and start (0b)
 48K, PC 0xD705 in RAM (game code, not a loader snapshot; the BASIC loader already ran). IM 1, DI, I 0x3F, SP 0xFFFB, border 0. PC is the DJNZ ending the title screen's text loop. Plain game.nex boots in simulation; survey warns no proven-safe tail location: 0x7F00-0x7FFF is zero and never touched in all 21,172 frames (candidate).
@@ -42,11 +43,13 @@ Moving figures: yes. Whole-recording survey: GATE OK, every CALL site to the top
 - scratch: [none: probe scripts dropped, results in this file]
 
 ## Technique use
-- patch.scratch-redirect: applied in its simplest form: the figure is already alone in a work area, the composer's two stores become CP (HL) and the sprites read the work areas
-- patch.attribute-shadow: not needed, corrected at stage 2: no reads of figure attributes in the whole recording
+- patch.scratch-redirect: used: the figure is already alone in a work area, so the composer's two stores became CP (HL) and the sprites read the work areas
+- patch.attribute-shadow: corrected: not needed, no reads of figure attributes in the whole recording
 - patch.pace-limiter: no help: hooks only add time (about 1.9 percent of a figure frame), nothing to pace
-- patch.whole-altrom-image, patch.restore-speed, optimise.pattern-cache (pose key = image pointer + mirror flag): helped, as in the other alt ROM engines
-- patch.tail-restore: not used: the tail sits at 0x7F00 (start.tail), proven untouched; the plain build also takes it as --tail
+- patch.whole-altrom-image: helped: hooks and the expansion tables fit in the alt ROM free block and scratch RAM
+- patch.restore-speed: helped: 28 MHz inside each hook, the caller's speed kept
+- optimise.pattern-cache: helped: patterns rebuilt only when a fighter's image pointer or mirror flag changes
+- patch.tail-restore: no help: the tail sits at 0x7F00 (start.tail), proven untouched, and the plain build takes it as the tail too
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: helped: commit sprites after the visible copy (commit hook at the CALL after the second LDIR)
@@ -55,3 +58,5 @@ Moving figures: yes. Whole-recording survey: GATE OK, every CALL site to the top
 - 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 22 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 24 tool calls.
 - 2026-12-12 stage 2 (analyst: drawing model, whole-recording read census (no attribute shadow needed), sites table, hook plan): about 1.2 h, about 62 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-12 stage 2 (builder: asm hooks, engine with own verify, unit cases, 19 negative controls, detector, profile, record; quick 2000 frames clean): about 2.5 h, about 75 tool calls.
+- 2026-12-12 stage 3 (full verify PASSED and stamped, 21,173 frames): about 0.6 h, about 12 tool calls.
