@@ -178,6 +178,12 @@ def tail_of(nex):
                 t = st[i + 8:i + 8 + n]
                 if n > 3 and t[n - 3] == 0xC3:
                     return t[n - 2] | t[n - 1] << 8, ta, n
+                if n > 8 and t[n - 8] == 0x31 and t[n - 5:n - 1] == b'\xFB\xED\x91\x8E':   # ROM 0's RET next
+                    sp = (t[n - 7] | t[n - 6] << 8) + 2                                 # (tail_in_rom0): the
+                    b7 = t[t.find(b'\x01\xFD\x7F\x3E') + 4] & 7                         # PC below the SP
+                    nb = load_nex(nex)[0]
+                    rd = lambda a: nb[{0x4000: 5, 0x8000: 2, 0xC000: b7}[a & 0xC000]][a & 0x3FFF]
+                    return rd(sp - 2) | rd(sp - 1) << 8, ta, n
     raise ValueError('%s: no z80tonex start-up tail found' % nex)
 
 
@@ -727,6 +733,10 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             st['mmu'][reg - 0x50] = val
         elif reg == 0x08 and val & 0x80:
             st['p7ffd'] &= ~0x20
+        elif reg == 0x8E and not val & 0x0C:          # the ROM only (bit 3 = 0: bank unchanged), lock or not
+            st['p7ffd'] = st['p7ffd'] & ~0x10 | (val & 1) << 4
+            st['p1ffd'] = st['p1ffd'] & ~0x04 | (val & 2) << 1
+            st['mmu'][0:2] = [0xFF, 0xFF]
 
     def nn():
         p = R[24]
@@ -941,7 +951,14 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     top = s.port7ffd & 7 if s.is128 else 0             # the bank the snapshot has at 0xC000
     ram = s.banks[5] + s.banks[2] + s.banks[top]
     t0, t1 = tail if tail else (0, 0)
-    diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not t0 <= a < t1]
+    rom0 = s.is128 and not s.port7ffd & 0x10 and not s.port1ffd & 0x04
+    pc2 = set()
+    ta = _tail_addr(nex)
+    if rom0 and ta is not None and ta < 0x4000:          # tail_in_rom0: the PC put below SP for ROM 0's RET
+        if (mem[s.sp - 2] | mem[s.sp - 1] << 8) != s.pc:
+            bad.append(('the PC below SP', mem[s.sp - 2] | mem[s.sp - 1] << 8))
+        pc2 = {s.sp - 2, s.sp - 1}
+    diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not t0 <= a < t1 and a not in pc2]
     if diffs:
         bad.append(('RAM differs', len(diffs), diffs[:6]))
     img = bytearray(sysrom)
@@ -967,6 +984,8 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
         img0[lo0:hi0] = patch.page[lo0 - 0x2000:hi0 - 0x2000]
         if bytes(st['alt'][0]) != bytes(img0):
             bad.append(('alt image 0 differs from the 128K ROM 0 + the build\'s bytes',))
+        if rom0:
+            img = img0                                   # ROM 0 paged: slots 0/1 show image 0
     if getattr(patch, 'altrom', None):
         if st['nr'][0x8C] != 0x80:
             bad.append(('$8C', st['nr'][0x8C]))
@@ -978,7 +997,7 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
         bad.append(('slots 0/1 differ from the expected ROM image', len(d), d[:6]))
     locked = st['p7ffd'] & 0x30 == 0x30
     as_saved = s.is128 and st['p7ffd'] & 0x30 == s.port7ffd & 0x30      # a 128K game pages: unlocked as saved
-    if not (locked or as_saved) or not st['p1ffd'] & 4:                 # (Three Weeks, 2026-11-04)
+    if not (locked or as_saved) or bool(st['p1ffd'] & 4) == rom0 or (rom0 and st['p7ffd'] & 0x10):
         bad.append(('paging', hex(st['p7ffd']), hex(st['p1ffd'])))
     s1 = patch.slot1[0] if getattr(patch, 'slot1', None) and (not getattr(patch, 'altrom', None) or getattr(patch, 'ram_slot1_after_alt', False)) else 0xFF
     if st['mmu'] != [0xFF, s1, 10, 11, 4, 5, 2 * top, 2 * top + 1]:
