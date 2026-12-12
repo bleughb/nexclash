@@ -127,17 +127,23 @@ class SdPatch:
 # PRINTER.CFG as the build leaves it beside the .nex (never over one already there): the setting first (the module reads
 # 127 bytes), its xxx meaning no printer until it is filled in, then what each part means as comments.
 PRINTER_TEMPLATE = b'\r\n'.join([
-    b'192.168.1.xxx 9100 PC8',
+    b'192.168.1.xxx 9100 PC8 COPY=PCL',
     b'# PRINTER.CFG: printing to a network printer from NexClash SD builds (LPRINT, LLIST, COPY).',
     b'# Put the printer\'s address on the first line above, replacing xxx. While xxx is there nothing is sent;',
     b'# printing still goes to the program\'s .TXT file on the card.',
-    b'# The line is: ADDRESS [PORT] [CHARACTERS]',
+    b'# The line is: ADDRESS [PORT] [CHARACTERS] [COPY=TYPE]',
     b'#   ADDRESS     the printer\'s IP address (or its name on the network), e.g. 192.168.1.40',
     b'#   PORT        raw printing port, 9100 if left out (most network printers); ADDRESS:PORT works too',
     b'#   CHARACTERS  PC8    pound sign and block graphics in the PC-8 set (HP and most laser printers); the default',
     b'#               UTF8   UTF-8 as it is, for printers that take UTF-8',
     b'#               ASCII  plain ASCII only; anything else prints as #',
-    b'# Lines starting with #, ; or / are comments, as are blank lines.',
+    b'#   COPY=TYPE   how COPY (a picture of the screen, black and white) is sent; COPY=PCL if left out',
+    b'#               COPY=PCL  PCL raster (HP and most laser printers); the default',
+    b'#               COPY=PS   PostScript, for a printer that takes PostScript but not PCL',
+    b'#               COPY=OFF  not sent to the printer (it still goes to the card as a .BMP)',
+    b'#   If a COPY prints as pages of odd characters, the printer takes neither: use COPY=OFF.',
+    b'# Lines starting with #, ; or / are comments, as are blank lines. The setting must start within the',
+    b'# file\'s first 127 bytes, so keep any comment lines above it short.',
     b'# Looked for in the program\'s own folder first, then in the root of the card.',
     b''])
 
@@ -392,12 +398,14 @@ class FakeEsp:
     """The Next's Wi-Fi chip (ESP, AT firmware, one connection) with a raw TCP printer behind it, at the UART's ports.
     jobs: what each connection brought the printer; log: the commands. echo: on until ATE0 (as the chip starts);
     refuse: no connection is made; hang_up: the printer closes the connection after so many sends (its job ended);
-    absent: no chip at all. CIPSEND takes only a plain number (no leading 0)."""
+    absent: no chip at all. CIPSEND takes only a plain number (no leading 0). on_connect: called at each connection
+    made (hwtest keeps the screen there)."""
 
     def __init__(self, echo=True, refuse=False, hang_up=None, absent=False):
         self.echo, self.refuse, self.hang_up, self.absent = echo, refuse, hang_up, absent
         self.rx, self.cmd, self.need, self.sends = bytearray(), bytearray(), 0, 0
         self.conn, self.jobs, self.log, self.ctl = None, [], [], []
+        self.on_connect = None
 
     def say(self, text):
         self.rx += text.encode()
@@ -442,6 +450,8 @@ class FakeEsp:
             else:
                 self.conn = (host, int(port))
                 self.jobs.append(bytearray())
+                if self.on_connect:
+                    self.on_connect()
                 self.say('CONNECT\r\n\r\nOK\r\n')
         elif c.startswith('AT+CIPSEND='):
             n = c[11:]
@@ -1190,6 +1200,122 @@ def net_check(nex, patch=None):
     return probs
 
 
+# COPY to the network printer (asm/sdsave.asm net_copy): the screen's pixels in black and white (ink black, paper
+# white, attributes not looked at), all 192 lines, as a job of its own. Built here independently of the module.
+PCL_HEAD = b'\x1b%-12345X\x1bE\x1b*t75R\x1b*p150x150Y\x1b*r1A'
+PCL_END = b'\x1b*rB\x1bE\x1b%-12345X'
+PS_HEAD = (b'%!PS\n% ZX Spectrum screen, COPY from a NexClash SD build\n'
+           b'/r 32 string def gsave 40 360 translate 512 384 scale\n'
+           b'256 192 true [256 0 0 -192 0 192] {currentfile r readhexstring pop} imagemask\n')
+PS_END = b'grestore showpage\n'
+COPY_CHUNK = 1024                                     # the module's NBLEN: bytes in one AT+CIPSEND at most
+
+
+def screen_rows(peek):
+    """The screen's 192 pixel lines, top first, 32 bytes each."""
+    return [bytes(peek(0x4000 | (y & 7) << 8 | (y & 0x38) << 2 | (y & 0xC0) << 5 | x) for x in range(32))
+            for y in range(192)]
+
+
+def copy_print(peek, kind='pcl'):
+    """What COPY sends the network printer: kind pcl (PCL 5 raster, 75 dpi, each pixel 2 x 2 dots) or ps
+    (PostScript imagemask, 2 points a pixel)."""
+    rows = screen_rows(peek)
+    if kind == 'ps':
+        return PS_HEAD + b''.join(r.hex().upper().encode() + b'\n' for r in rows) + PS_END
+    def wide(b):
+        return int(''.join(c + c for c in format(b, '08b')), 2).to_bytes(2, 'big')
+    return PCL_HEAD + b''.join((b'\x1b*b64W' + b''.join(wide(b) for b in r)) * 2 for r in rows) + PCL_END
+
+
+def copy_net_check(nex, patch=None, quick=False):
+    """COPY to the network printer through the fake ESP -> [problems]: the picture as copy_print makes it for COPY=PCL
+    (also the default) and COPY=PS, a job of its own between text jobs, in chunks of at most COPY_CHUNK; the words in
+    either order and case, the characters still read; COPY=OFF or an unknown type sends nothing; no printer, the
+    template or no chip leave COPY to the card; a printer that hangs up mid-picture loses only the picture.
+    patch = (old, new) bytes in the module. quick: only the default (PCL) picture, text then picture, and COPY=OFF
+    (for the negative controls)."""
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(what)
+
+    def run(files, steps, **kw):
+        esp = FakeEsp(**kw)
+        m = Machine(nex, files=dict(files), esp=esp)
+        if patch:
+            patch_module(m, *patch)
+        for k in range(0x1B00):
+            m.poke(0x4000 + k, (k * 13 + (k >> 8)) & 255 if k < 0x1800 else (k * 37 + 5) & 255)
+        m.poke(0x5C3B, (m.peek(0x5C3B) | 0x02) & 0xFE)
+        for st in steps:
+            if st == 'COPY':
+                how, R, bad = m.call(0x0EAC, {}, limit=200000000)
+                if how != 'ret' or bad:
+                    probs.append(('network COPY: COPY', how, bad[:2]))
+                    break
+                continue
+            for c in st:
+                how, R, bad = m.call(0x09F4, dict(A=c), limit=6000000)
+                if how != 'ret' or bad:
+                    probs.append(('network COPY, character %02X' % c, how, bad[:2]))
+                    break
+        return m, esp
+
+    sym = bytes([0x60, 0x7F]) + bytes(range(0x80, 0x90)) + b'\r'
+    pcl = ps = None
+    for cfg, kind in ((b'10.0.0.5\r\n', 'pcl'), (b'10.0.0.5 9100 PC8 COPY=PCL\r\n', 'pcl'),
+                      (b'10.0.0.5 copy=ps\n', 'ps'), (b'# a comment\r\n10.0.0.5:9101\tCopy=Ps ascii\r\n', 'ps'))[
+                      :1 if quick else 4]:
+        m, esp = run({'PRINTER.CFG': cfg}, ['COPY'])
+        want = copy_print(m.peek, kind)
+        if kind == 'pcl':
+            pcl = want
+        else:
+            ps = want
+        jobs = [bytes(j) for j in esp.jobs]
+        ck(jobs == [want], 'network COPY: %r sent the %s picture' % (cfg, kind), [len(j) for j in jobs], len(want),
+           next((k for k in range(min(len(want), len(jobs[0]) if jobs else 0)) if jobs[0][k] != want[k]), None))
+        sends = [int(c[11:]) for c in esp.log if c.startswith('AT+CIPSEND=')]
+        ck(sends and max(sends) <= COPY_CHUNK and sum(sends) == len(want), 'network COPY: the chunks', sends[:4])
+        ck(esp.log[-1:] == ['AT+CIPCLOSE'] and esp.conn is None, 'network COPY: the job not ended', esp.log[-2:])
+        ck(m.files.get('SDTES001.BMP') == screen_bmp(m.peek) and len(m.files.get('SDTEST.PBM', b'')) == 13 + 176 * 32,
+           'network COPY: the card files', sorted(m.files))
+    if not quick:
+        m, esp = run({'PRINTER.CFG': b'10.0.0.5:9101 COPY=PS UTF8\r\n'}, [sym, 'COPY', b'after\r'])
+        jobs = [bytes(j) for j in esp.jobs]
+        ck(jobs == [pc8(m.files.get('SDTEST.TXT', b'')[:-7], 'utf8'), ps, b'after\r\n'] and esp.conn == ('10.0.0.5', 9101),
+           'network COPY: text, picture, text as three jobs (COPY=PS before UTF8)', [len(j) for j in jobs], esp.conn)
+    m, esp = run({'PRINTER.CFG': b'10.0.0.5 ascii\r\n'}, [sym, 'COPY'])
+    jobs = [bytes(j) for j in esp.jobs]
+    ck(jobs == [pc8(m.files.get('SDTEST.TXT', b''), 'ascii'), pcl], 'network COPY: text then the PCL picture',
+       [len(j) for j in jobs])
+    for cfg in (b'10.0.0.5 9100 ASCII COPY=OFF\r\n', b'10.0.0.5 copy=off\r\n', b'10.0.0.5 COPY=XYZ PC8\r\n')[
+            :1 if quick else 3]:
+        m, esp = run({'PRINTER.CFG': cfg}, [sym, 'COPY', b'after\r'])
+        cs = 'ascii' if b'ASCII' in cfg else 'pc8'
+        ck([bytes(j) for j in esp.jobs] == [pc8(m.files.get('SDTEST.TXT', b''), cs)] and
+           'SDTES001.BMP' in m.files, 'network COPY: %r sent the picture or lost the text' % cfg,
+           [len(j) for j in esp.jobs])
+        m, esp = run({'PRINTER.CFG': cfg}, ['COPY'])
+        ck(not esp.log and not esp.ctl and 'SDTES001.BMP' in m.files, 'network COPY: %r used the chip' % cfg,
+           esp.log[:3])
+    if quick:
+        return probs
+    for files, what in (({}, 'no PRINTER.CFG'), ({'PRINTER.CFG': PRINTER_TEMPLATE}, 'the template (xxx)')):
+        m, esp = run(files, ['COPY'])
+        ck(not esp.log and not esp.ctl and 'SDTES001.BMP' in m.files, 'network COPY, %s: the chip was used' % what,
+           esp.log[:3])
+    m, esp = run({'PRINTER.CFG': b'10.0.0.5\r\n'}, ['COPY'], absent=True)
+    ck(not esp.jobs and 'SDTES001.BMP' in m.files, 'network COPY, no chip', esp.log[:3])
+    m, esp = run({'PRINTER.CFG': b'10.0.0.5\r\n'}, ['COPY', b'after\r'], hang_up=3)
+    jobs = [bytes(j) for j in esp.jobs]
+    ck(len(jobs) == 2 and jobs[0] == pcl[:3 * COPY_CHUNK] and jobs[1] == b'after\r\n',
+       'network COPY: the printer hung up mid-picture', [len(j) for j in jobs])
+    return probs
+
+
 NDEC = bytes.fromhex('1e000664')                     # the module's n_dec: ld e,0 (no digit yet) / ld b,100
 
 
@@ -1533,6 +1659,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(('print',) + p for p in print_check(nex))
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
+        probs.extend(copy_net_check(nex))
         probs.extend(copies_check())
         probs.extend(tail_rom_check())
         check128(tmp, probs)
@@ -1639,6 +1766,15 @@ def selfcheck(neg=True, quiet=False):
                 probs.append(('negative control site', 'BMP without BRIGHT'))
             elif not bmp_check(nex, patch=(BRIGHT, bytes.fromhex('e6001f1f1f'))):
                 probs.append(('negative control passed', 'BMP without BRIGHT'))
+            for what, old, new in (                     # COPY to the network printer
+                    ('COPY=OFF not honoured', '3ae5f2fe02d0', '3ae5f2fe0200'),     # net_copy: V_PCOPY 2, ret nc
+                    ('COPY in the open text job', 'fe042006', 'fe041806'),         # net_copy: the text job not ended
+                    ('COPY pixels not doubled', '00030c0f30333c3f', '0001020304050607'),   # dbl_tab
+                    ('COPY lengths with leading zeros', 'cb43c8', 'cb4300')):      # n_dec16: a leading 0 sent
+                if module_bytes().count(bytes.fromhex(old)) != 1:
+                    probs.append(('negative control site', what))
+                elif not copy_net_check(nex, patch=(bytes.fromhex(old), bytes.fromhex(new)), quick=True):
+                    probs.append(('negative control passed', what))
             g = globals()                           # 128K: the bank, the screen, the lock each lost in turn
             real_profile, real_page = profile, module_page
             try:
@@ -1719,7 +1855,8 @@ def hwtest_snapshot128(path, p7ffd=0x13):
 def hwtest(outdir, quiet=False):
     """Build SDTEST.nex (the hardware test) into outdir and run it on the Next model first: every step must pass
     there, every disk call in the hardware layout. Writes SDTEST.nex and SDTEST_expected.tap (the file a first run on
-    an empty folder leaves). Control: a card that refuses writes shows step 1 FAIL. -> [problems]"""
+    an empty folder leaves). Control: a card that refuses writes shows step 1 FAIL. With a network printer (fake ESP):
+    the text job, then the COPY as PCL (and as PostScript), written as SDTEST_expected_copy.pcl / .ps. -> [problems]"""
     os.makedirs(outdir, exist_ok=True)
     z80 = os.path.join(outdir, 'SDTEST.z80')
     nex = os.path.join(outdir, 'SDTEST.nex')
@@ -1783,6 +1920,19 @@ def hwtest(outdir, quiet=False):
         probs.append(('128K', how, 'steps', [m.peek(res + k) for k in range(11)]))
     if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt or m.files.get('SDTES001.BMP') != bmp:
         probs.append(('128K: the files differ from the 48K run\'s',))
+    for kind, cfg in (('pcl', b'10.0.0.5\r\n'), ('ps', b'10.0.0.5 COPY=PS\r\n')):   # with a network printer
+        esp, shots = FakeEsp(), []
+        mp = Machine(nex, files={'PRINTER.CFG': cfg}, game_area=False, esp=esp)
+        esp.on_connect = lambda: shots.append({a: mp.peek(a) for a in range(0x4000, 0x5800)})
+        how, R, bad = mp.call(test, {}, limit=400000000)
+        probs += [('printer run',) + tuple(b) for b in bad]
+        if how != 'ret' or [mp.peek(res + k) for k in range(11)] != [1] * 11:
+            probs.append(('printer run', kind, how, 'steps', [mp.peek(res + k) for k in range(11)]))
+        jobs = [bytes(j) for j in esp.jobs]
+        pic = copy_print(shots[1].__getitem__, kind) if len(shots) == 2 else None
+        if jobs != [pc8(txt), pic] or mp.files.get('SDTES001.BMP') != bmp:
+            probs.append(('printer run: the printer did not get the text, then the COPY', kind, [len(j) for j in jobs]))
+        open(os.path.join(outdir, 'SDTEST_expected_copy.' + kind), 'wb').write(pic or b'')
     if not quiet:
         print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))
         for p in probs[:20]:

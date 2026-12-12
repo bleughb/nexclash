@@ -105,6 +105,9 @@ V_PORT  EQU 0xF2A9              ; 6: the printer's port, as text
 V_HOST  EQU 0xF2AF              ; 48: its name or address (to 0xF2DF)
 V_BT    EQU 0xF2E0              ; 4: COPY's BMP, the byte for each two pixels of one attribute
 V_PCS   EQU 0xF2E4              ; the network printer's characters (PRINTER.CFG): 0 PC-8, 1 UTF-8, 2 ASCII
+V_PCOPY EQU 0xF2E5              ; COPY to the network printer (PRINTER.CFG COPY=): 0 PCL, 1 PostScript, 2 off
+V_NB    EQU 0xF2E6              ; 2: bytes in NBUF (COPY's picture on its way to the printer)
+V_NERR  EQU 0xF2E8              ; 1: a part of the picture was not sent (the rest is dropped)
 PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
 PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
 NPICK   EQU 38
@@ -304,6 +307,8 @@ sd_cp:  ld (V_SP),sp
         call ctx_in
         call pbm_copy
         ld hl,bmp_copy          ; and the whole screen in colour to a new NAMEnnn.BMP
+        call far
+        ld hl,net_copy          ; and to the network printer (PRINTER.CFG), if there is one and COPY is not off
         call far
         call ctx_out
         ld hl,(V_HL)
@@ -1973,8 +1978,9 @@ mod_end:
 mod2_start:
 ; ---------------------------------------------------------------- PRINT: the network printer (Wi-Fi)
 ; PRINTER.CFG (the program's folder, else the card's root), its first line that is not blank or a comment (#, ;
-; or /), within the first 127 bytes: "HOST [PORT] [PC8|UTF8|ASCII]" (or HOST:PORT; 9100 if no port; xxx in HOST, as
-; in the template the build writes, means no printer): each text line that goes to NAME.TXT goes as well to that raw TCP printer, through the Next's ESP (AT
+; or /), within the first 127 bytes: "HOST [PORT] [PC8|UTF8|ASCII] [COPY=PCL|PS|OFF]" (or HOST:PORT; 9100 if no port;
+; xxx in HOST, as in the template the build writes, means no printer): each text line that goes to NAME.TXT goes as
+; well to that raw TCP printer, and each COPY as a picture (net_copy, below), through the Next's ESP (AT
 ; firmware, UART at 115200, joined to the network by NextZXOS). The connection stays open from line to line (the
 ; printer ends the job when it has been idle); one the printer closed is made again once. No file, no chip, or no
 ; connection: nothing more is tried in this run, and NAME.TXT is still written. Timing by the raster (NextReg 0x1F
@@ -2121,14 +2127,27 @@ n_parse:                        ; blank lines and lines starting #, ; or / are s
         ld bc,5
         ldir
 .ok:    pop hl
-.cs:    ld a,(hl)               ; then the characters the printer takes, if named: UTF8, ASCII or PC8 (the default)
-        cp ' '                  ; (by the first letter, either case)
-        jr z,.cn
+        xor a                   ; then words: the characters the printer takes (the first word that is not COPY=;
+        ld (V_PCS),a            ; UTF8, ASCII or PC8, the default, by its first letter in either case) and COPY=PCL
+        ld (V_PCOPY),a          ; (the default), COPY=PS or COPY=OFF (anything else after COPY= is off)
+        ld c,a                  ; C = 1: the characters word seen
+.w:     ld a,(hl)
+        cp ' '
+        jr z,.wn
         cp 9
-        jr nz,.cw
-.cn:    inc hl
-        jr .cs
-.cw:    or 0x20
+        jr nz,.wd
+.wn:    inc hl
+        jr .w
+.wd:    cp ' ' + 1              ; CR, LF or the end: the line is done
+        jr c,.done
+        call n_copyw
+        jr z,.copy
+        ld a,c
+        or a
+        jr nz,.skipw            ; a word after the characters: ignored
+        inc c
+        ld a,(hl)
+        or 0x20
         ld b,1
         cp 'u'
         jr z,.cset
@@ -2138,8 +2157,51 @@ n_parse:                        ; blank lines and lines starting #, ; or / are s
         ld b,0
 .cset:  ld a,b
         ld (V_PCS),a
-        ld a,2
+.skipw: ld a,(hl)               ; to the word's end
+        cp ' ' + 1
+        jr c,.w
+        inc hl
+        jr .skipw
+.copy:  ld a,(hl)               ; HL after COPY=: PCL, PS, anything else off
+        or 0x20
+        ld b,2
+        cp 'p'
+        jr nz,.cpset
+        inc hl
+        ld a,(hl)
+        or 0x20
+        ld b,0
+        cp 'c'
+        jr z,.cpset
+        inc b
+        cp 's'
+        jr z,.cpset
+        inc b
+.cpset: ld a,b
+        ld (V_PCOPY),a
+        jr .skipw
+.done:  ld a,2
         ld (V_NET),a
+        ret
+n_copyw:                        ; HL = a word -> Z and HL past it if it starts COPY= (either case); NZ and HL kept if not
+        push bc
+        push hl
+        ld de,s_copyw
+        ld b,5
+.c:     ld a,(hl)
+        or 0x20
+        ex de,hl
+        cp (hl)
+        ex de,hl
+        jr nz,.no
+        inc hl
+        inc de
+        djnz .c
+        pop bc
+        pop bc
+        ret
+.no:    pop hl
+        pop bc
         ret
 
 n_hello:                        ; the chip: AT (twice if need be), echo off, no connection left open, one at a time
@@ -2486,6 +2548,7 @@ u_out:  push bc                 ; A to the ESP (BC, A kept)
         ret
 
 s_pcfg: db "/PRINTER.CFG", 0
+s_copyw: db "copy="
 s_9100: db "9100", 0
 s_at:   db "AT", 13, 10, 0
 s_ate0: db "ATE0", 13, 10, 0
@@ -2499,6 +2562,235 @@ w_ok:   db "OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
 w_conn: db "OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, "ALREADY CONNECTED", 0, 0
 w_prompt: db ">", 0, "ERROR", 13, 10, 0, 0
 w_sent: db "SEND OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
+
+; ---------------------------------------------------------------- COPY: the network printer
+; COPY also goes to the network printer of PRINTER.CFG, as a job of its own (a text job still open is ended first,
+; and the connection is closed after the picture, which ends the picture's job), in black and white: the screen's
+; pixels as they are (ink black, paper white, the attributes not looked at, as the ZX Printer's COPY), all 192
+; lines. COPY=PCL (the default): PCL 5 raster at 75 dpi, each pixel 2 x 2, so 512 x 384 dots, 6.8 x 5.1 inches,
+; half an inch in from the page's top left corner. COPY=PS: PostScript imagemask, 512 x 384 points (7.1 x 5.3
+; inches), 40 points in and 48 below the top of a Letter page. COPY=OFF: nothing. The picture goes in chunks of
+; up to NBLEN bytes (one AT+CIPSEND each). A chunk that fails drops the rest of the picture; the text goes on.
+NBUF    EQU 0xDC00              ; NBLEN: the picture's chunk (page 2, so only while it is mapped)
+NBLEN   EQU 0x0400
+net_copy:
+        di
+        ld a,(V_NET)
+        or a
+        call z,n_cfg
+        di
+        ld a,(V_NET)
+        cp 2
+        ret c                   ; no printer, or given up
+        ld a,(V_PCOPY)
+        cp 2
+        ret nc                  ; COPY=OFF
+        ld a,(V_NET)
+        cp 2
+        jr nz,.up
+        call n_hello
+        jp c,n_off
+        ld a,3
+        ld (V_NET),a
+.up:    cp 4                    ; a text job open: ended first, so the picture is a job of its own
+        jr nz,.conn
+        ld hl,s_close
+        call n_cmd
+.conn:  call n_conn
+        jp c,n_off
+        xor a
+        ld (V_NERR),a
+        ld h,a
+        ld l,a
+        ld (V_NB),hl
+        ld a,(V_PCOPY)
+        or a
+        jr nz,.ps
+        call cp_pcl
+        jr .end
+.ps:    call cp_ps
+.end:   call cp_flush
+        ld hl,s_close           ; the connection closed: the printer ends the picture's job
+        call n_cmd
+        ld a,3
+        ld (V_NET),a
+        ret
+
+cp_pcl:                         ; the screen as PCL raster: each line twice, each pixel two dots wide
+        ld hl,s_pcl_head
+        call cp_text
+        xor a
+.line:  ld (V_Y),a
+        ld d,2
+.twice: push de
+        ld hl,s_pcl_row
+        call cp_text
+        ld a,(V_Y)
+        call scr_at
+        ld b,32
+.byte:  ld a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        call cp_dbl
+        ld a,(hl)
+        call cp_dbl
+        inc hl
+        djnz .byte
+        pop de
+        dec d
+        jr nz,.twice
+        ld a,(V_Y)
+        inc a
+        cp 192
+        jr c,.line
+        ld hl,s_pcl_end
+        jr cp_text
+cp_dbl:                         ; A's low 4 bits, each doubled, as one byte to the printer (HL, BC kept)
+        push hl
+        and 15
+        ld hl,dbl_tab
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        pop hl
+        jr cp_out
+
+cp_ps:                          ; the screen as PostScript: a hex line of 32 bytes for each screen line
+        ld hl,s_ps_head
+        call cp_text
+        xor a
+.line:  ld (V_Y),a
+        call scr_at
+        ld b,32
+.byte:  ld a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        call cp_hex
+        ld a,(hl)
+        call cp_hex
+        inc hl
+        djnz .byte
+        ld a,10
+        call cp_out
+        ld a,(V_Y)
+        inc a
+        cp 192
+        jr c,.line
+        ld hl,s_ps_end
+cp_text:                        ; HL = a text, to its 0, to the printer
+        ld a,(hl)
+        or a
+        ret z
+        call cp_out
+        inc hl
+        jr cp_text
+cp_hex: and 15                  ; A's low 4 bits as a hex digit (0-9, A-F) to the printer
+        add a,'0'
+        cp '9' + 1
+        jr c,cp_out
+        add a,7
+cp_out:                         ; A onto the chunk; a full chunk goes to the printer (BC, DE, HL kept)
+        push hl
+        push de
+        push bc
+        ld hl,(V_NB)
+        ld de,NBUF
+        add hl,de
+        ld (hl),a
+        ld hl,(V_NB)
+        inc hl
+        ld (V_NB),hl
+        ld a,h
+        cp high NBLEN
+        call nc,cp_flush
+        pop bc
+        pop de
+        pop hl
+        ret
+cp_flush:                       ; NBUF (V_NB bytes) to the printer: AT+CIPSEND=n, the bytes, SEND OK -> V_NERR = 1 if not
+        ld hl,(V_NB)
+        ld a,h
+        or l
+        ret z
+        ld a,(V_NERR)
+        or a
+        jr nz,.done             ; a chunk already lost: the rest dropped
+        call u_drain
+        ld hl,s_send
+        call u_text
+        ld hl,(V_NB)
+        call n_dec16
+        ld hl,s_crlf
+        call u_text
+        ld hl,w_prompt
+        ld bc,T_PROMPT
+        call n_want
+        jr c,.bad
+        ld hl,NBUF
+        ld bc,(V_NB)
+.b:     ld a,(hl)
+        call u_out
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.b
+        ld hl,w_sent
+        ld bc,T_SENT
+        call n_want
+        jr nc,.done
+.bad:   ld a,1
+        ld (V_NERR),a
+.done:  ld hl,0
+        ld (V_NB),hl
+        ret
+n_dec16:                        ; HL = 1 ... 65535: its digits to the ESP, no leading 0
+        ld e,0
+        ld bc,-10000
+        call .d
+        ld bc,-1000
+        call .d
+        ld bc,-100
+        call .d
+        ld bc,-10
+        call .d
+        ld a,l
+        add a,'0'
+        jp u_out
+.d:     ld a,'0' - 1
+.l:     inc a
+        add hl,bc
+        jr c,.l
+        sbc hl,bc               ; (carry clear) the last step taken back
+        cp '0'
+        jr nz,.out
+        bit 0,e
+        ret z                   ; a leading 0: none
+.out:   ld e,1
+        jp u_out
+
+dbl_tab:                        ; 4 pixels -> 8 dots
+        db 0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F, 0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
+s_pcl_head:                     ; PJL's universal exit, reset, 75 dpi, the cursor 150 x 150 (300ths of an inch), raster
+        db 27, "%-12345X", 27, "E", 27, "*t75R", 27, "*p150x150Y", 27, "*r1A", 0
+s_pcl_row:
+        db 27, "*b64W", 0
+s_pcl_end:                      ; raster done, reset (the page comes out), universal exit
+        db 27, "*rB", 27, "E", 27, "%-12345X", 0
+s_ps_head:
+        db "%!PS", 10
+        db "% ZX Spectrum screen, COPY from a NexClash SD build", 10
+        db "/r 32 string def gsave 40 360 translate 512 384 scale", 10
+        db "256 192 true [256 0 0 -192 0 192] {currentfile r readhexstring pop} imagemask", 10, 0
+s_ps_end:
+        db "grestore showpage", 10, 0
 
 ; COPY also writes the whole screen in colour to a new NAMEnnn.BMP (the program's name cut to 5, nnn from 001; a
 ; file already there is left alone and the next number taken): 4 bits a pixel, 256 x 192, ink / paper / BRIGHT from
@@ -2665,5 +2957,5 @@ bmp_head:
 bmp_n:  db "000.BMP", 0
 
 mod2_end:
-        ASSERT mod2_end <= 0xE000
+        ASSERT mod2_end <= NBUF
         SAVEBIN "sdsave_module2.bin", mod2_start, mod2_end - mod2_start
