@@ -14,7 +14,7 @@
    "name": "local.figure.draw",
    "addr": "0x8322",
    "bytes": "2a785b0615",
-   "mask": "ff0000ffff",
+   "mask": "ffffffffff",
    "note": "start of the 21-row OR loop after the buffer address (0x5B78) and graphic address (DE) are known: patched JP hook: stages slot (0x5B7C), x (0x5B0C), y (0x5B0D) and the graphic address (DE) for the sprite, runs the replaced LD HL,(0x5B78) / LD B,21 and goes on to 0x8327 (the original OR loop still draws the ULA figure)"
   },
   {
@@ -66,6 +66,54 @@
    "bytes": "001800007e0000ff0000ff8001eb8007",
    "mask": "ffffffffffffffffffffffffffffffff",
    "note": "figure graphics: 64 bytes each, 21 rows of 3 bytes (24 px wide), index = (D - 0xB0) * 4 + E / 64; idx 0-15 Druid, 16-21 spell shots (first byte of 8 rows), 32-111 monsters, flames, debris"
+  },
+  {
+   "name": "local.var.state",
+   "kind": "value",
+   "value": "0x5cb8",
+   "note": "hook state: 8 records of 16 bytes (staged figures 0-6, shot 7), never touched by the game in the recording"
+  },
+  {
+   "name": "local.var.slot",
+   "kind": "value",
+   "value": "0x5b7c",
+   "note": "plot variable: figure slot 0-6 of the plot in progress"
+  },
+  {
+   "name": "local.var.x",
+   "kind": "value",
+   "value": "0x5b0c",
+   "note": "plot variable: x (E) of the plot in progress"
+  },
+  {
+   "name": "local.var.y",
+   "kind": "value",
+   "value": "0x5b0d",
+   "note": "plot variable: y (D) of the plot in progress"
+  },
+  {
+   "name": "local.var.copier_in",
+   "kind": "value",
+   "value": "0x5b06",
+   "note": "game variable read by the room redraw entry (replayed by the hook)"
+  },
+  {
+   "name": "local.var.shot_idx",
+   "kind": "value",
+   "value": "0x5b35",
+   "note": "game variable: graphic index of the spell shot being plotted"
+  },
+  {
+   "name": "local.var.buffer_addr",
+   "kind": "value",
+   "value": "0x5b78",
+   "note": "plot variable: buffer address of the figure top row (replayed by the figure hook)"
+  },
+  {
+   "name": "local.var.idx_table",
+   "kind": "value",
+   "value": "0x5b2e",
+   "note": "game variable: graphic index of each figure slot (7 bytes)"
   }
  ]
 }

@@ -2317,6 +2317,30 @@
     }
    ]
   },
+  "9670a5a8420b6df7aa660207b1167afd": {
+   "game": "Druid",
+   "doc": "druid.md",
+   "nex": {
+    "plain": "c7da92ac6454bf60a85c674877eec1fc",
+    "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "druid",
+     "game": "Druid",
+     "doc": "druid.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7da92ac6454bf60a85c674877eec1fc",
+      "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",

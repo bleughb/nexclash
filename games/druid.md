@@ -1,12 +1,11 @@
 # druid (48K, top-down maze action: the Druid and monsters in a back-buffered maze)
 
-Techniques: `patch.xor-overlay-keep-ula` (the idea, with an OR plotter: the ULA drawing stays, sprites cover it), `patch.pixel-ownership`, `patch.pattern-cache` idea from `optimise.pattern-cache` (92 figure images)
+Techniques: `patch.xor-overlay-keep-ula` (an OR plotter: the ULA drawing stays, sprites cover it), `patch.whole-altrom-image`, `patch.restore-speed`, `detect.tracked-unit`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 2 (analysis decided; build not started). Engine `druid`, sites docs/sites/druid.json (committed, matches the snapshot).
-Inputs: game.z80 (sha256 afb06fbc034f), rec.rzx (144,553 frames, human, no autosaves). Branch add-druid.
-Start with: the builder reads RESUME.md (private, untracked): facts with addresses, hook list, memory, colours, verify shape.
-Open: pattern upload method (DMA or OTIR, evaluate docs/DDMA.md), start-up tail confirmation, palette round with the owner.
+Stage: 3 (built; full verify pending or running, see the stage log). Engine `druid` (nexclash/druid.py), hooks asm/druid_hooks.asm, sites docs/sites/druid.json.
+Inputs: druid.z80, druid.rzx (144,553 frames, human). Branch add-druid, draft PR.
+Open: the colours (a proposal judged by eye), pace on hardware, levels and monsters the recording never reaches.
 
 ## Snapshot and start (0b)
 48K. PC 0x0038 (ROM IM 1 handler) interrupting game code (stack returns to 0x705D): a running game, not a loader snapshot. IM 1, DI, I 0x3F, SP 0x68DD, border 0. Plain tail 0x687D lies in 0x6000-0x68DC, whose first access is a write in all 144,553 frames (dead at start); it ends below 0xC000.
@@ -24,11 +23,13 @@ Moving figures: yes. Gate: 1 unreached CALL (0x92DD, text printer). No desync. T
 - Attributes and pixels: the figure code (0x82B1-0x8460) writes no attribute. No instruction reads a figure's pixels or attributes for logic (see RESUME / Dependency).
 
 ## Patch plan (STANDARD 4-5)
-- Chosen: overlay. The game draws, erases and copies unchanged; hooks stage each figure at its plotter and commit hardware sprites at the end of the update, after the copy loops. Sprites exactly cover the ULA figure. No game byte changes except the JPs to the hooks. Uncovered levels cannot break a collision read because nothing is removed.
-- Rejected: skipping the OR loop (patch.scratch-redirect style): correct for what the recording shows but unproven where it does not reach; gain about 15% of an update.
-- Rejected: patch.preserve-r (R never read), patch.attribute-shadow (no figure attribute writes, no readers).
-- Hooks: figure.draw 0x8322, missile.draw 0x8416, update.commit 0x823C, and hide-all at screen.clear 0x70BF, copier.entry 0x717A, menu 0x86F9.
-- Sprites per figure: 4 of 16 x 16 (24 x 21); 92 images x 4 patterns exceed the 128 4-bit patterns: Druid and shots resident, monsters uploaded on change (pattern cache).
+- Chosen: overlay. The game draws, erases and copies unchanged; hooks stage each figure at its plotter (0x8322, seven slots) and the spell shot (0x8416), and commit hardware sprites at 0x823C after the copy loops. Hide-all at screen.clear 0x70BF, copier.entry 0x717A, menu 0x86F9. The only game changes are the JPs to the hooks (alt ROM image 1).
+- Rejected: skipping the OR loop (unproven where the recording does not reach); patch.preserve-r (R never read); patch.attribute-shadow (no figure attribute reads).
+- Sprites: 4 of 16 x 16 per figure (24 x 21 at x = E - 8, y = D + 43), one sprite for a shot. Patterns are not resident: at the commit a figure's own 4 patterns are rebuilt from the game's 1-bit graphic (nibble table) only when its graphic address changed since the last upload (cache per figure slot). Simpler than a resident library and exact by construction; the cost is the upload on a change.
+- DMA not used: the source is 1-bit data that needs expanding, a DMA copy cannot do that (docs/DDMA.md evaluated).
+- Covered pixels: every figure pixel the plotter ORs is an opaque pixel of the sprite (the verify compares sprite pixels with the plotter's own pixels and that each is lit on the screen). The ULA keeps the game's pixels under the sprite, so the figure shows in the sprite colour, not the cell colour.
+- Wrapped rows: when E < 8 or E >= 241 the plotter wraps part of the figure to the other screen edge. The sprite is clipped at the screen edge, so the player sees the figure cut there and the wrapped sliver on the ULA at the opposite edge in the cell colour (as the original shows it, only uncoloured). Measured in the recording: 502 of 14,712 plots in the first 20,000 frames.
+- Colours (a proposal): Druid bright yellow; hooded figure, beetle, skeleton, snake, bat, eye, slime, demon, flames one colour each; shots one colour per spell; anything else grey. The eye (cyan) and the spell identities are guesses.
 
 ## Not covered (owner: only what the recording shows)
 Levels, rooms and monsters never drawn (idx 107-110, 112+; slot 6; the Golem for real), other spell effects, message windows over the play area other than the spell window (0x92DD, 0x8F40, 0x8F83 unreached), the title / intro pictures (left on the ULA).
@@ -45,7 +46,7 @@ Levels, rooms and monsters never drawn (idx 107-110, 112+; slot 6; the Golem for
 - scratch: [none: scratch outside the repo]
 
 ## Technique use
-- patch.xor-overlay-keep-ula: helped: the overlay idea fits an OR plotter, nothing run yet
+- patch.xor-overlay-keep-ula: helped: the overlay fits an OR plotter; the verify against the plotter's own pixels found a wrong pattern table alignment at once
 - patch.scratch-redirect: no help: skipping the OR loop is unproven on uncovered levels
 
 ## Lesson use
@@ -55,3 +56,4 @@ Levels, rooms and monsters never drawn (idx 107-110, 112+; slot 6; the Golem for
 - 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 12 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 12 tool calls.
 - 2026-12-13 stage 2 (analysis: drawing model, no attribute or pixel reads, overlay design, sites table, hook list (build not started)): about 1.5 h, about 75 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3 (build: hooks, engine with verify, units, 16 negative controls, record): about 3 h, about 100 tool calls, usage not found (--usage TEXT).
