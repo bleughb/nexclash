@@ -3967,6 +3967,30 @@
     }
    ]
   },
+  "34bbbf0df47b6d92aba68443bfaeab4b": {
+   "game": "Krakout",
+   "doc": "krakout.md",
+   "nex": {
+    "plain": "9353fd3c33c734a307feeea69811310a",
+    "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "krakout",
+     "game": "Krakout",
+     "doc": "krakout.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9353fd3c33c734a307feeea69811310a",
+      "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",
