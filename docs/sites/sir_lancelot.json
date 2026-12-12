@@ -1,0 +1,86 @@
+{
+ "game": "sir_lancelot",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.mover.entry",
+   "addr": "0x60D8",
+   "bytes": "cd3661cd8a63cdbb60fdcb007ecc7861",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the mover: erase the figure's old image and draw the new one in one XOR pass (CALL attribute painter / load old and new position / commit the record / CALL plotter). Called for Lancelot, the guards and the lives row. Not patched; the verify reads it"
+  },
+  {
+   "name": "local.mover.commit",
+   "addr": "0x610E",
+   "bytes": "fdcb0ac606101aa6bec01c23",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "after the XOR pass: SET 0,(IY+10) (4 bytes) then the collision test. DE = screen address and HL = image of the new position, IX = the figure record. Patched: JP to the sprite hook (the displaced SET is run by the hook, then JP to the collision test)"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x6089",
+   "bytes": "0610cd9660d9cd9660d910f6",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the two-image 16 row XOR plot: old image through the main registers, new image through the alternates. Not patched"
+  },
+  {
+   "name": "local.plotter.row",
+   "addr": "0x6096",
+   "bytes": "1aae121c231aae121d23147ae607c07b",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "one row of 2 bytes XORed into the screen (LD A,(DE) / XOR (HL) / LD (DE),A ...). The only figure pixel writer; not patched, the ULA keeps every pixel"
+  },
+  {
+   "name": "local.attr.painter",
+   "addr": "0x615D",
+   "bytes": "7efe46c8e63ffe96c83ab15b77c9",
+   "mask": "ffffffffffffffffff000000ffff",
+   "note": "the attribute-cell painter: skips attribute 0x46, else stores the figure colour. Kept as the game has it: the ladder, wall and bright tests read the painted cells"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x606D",
+   "bytes": "21004011014001001875edb0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "room set-up clear: LD HL,0x4000 / LD DE,0x4001 / LD BC,6144 / LD (HL),L / LDIR. Patched: JP to the hook that hides every sprite, then the displaced LD HL,nn runs and the clear goes on"
+  },
+  {
+   "name": "local.lives.call",
+   "addr": "0x6302",
+   "bytes": "cdd860f1dd77",
+   "mask": "ff0000ffffff",
+   "note": "the lives row loop calls the mover for each remaining life: CALL mover / POP AF / LD (IX+2),A. At the mover commit the loop counter B is on the stack, which gives each life its own sprite"
+  },
+  {
+   "name": "local.rec.player",
+   "kind": "value",
+   "value": "0x5B80",
+   "note": "the player's figure record (x, y, frame; new x, y, frame; colour), 7 bytes"
+  },
+  {
+   "name": "local.rec.lives",
+   "kind": "value",
+   "value": "0x5B86",
+   "note": "the lives row's record: one mover call per life, x advancing 16 a life"
+  },
+  {
+   "name": "local.rec.guards",
+   "kind": "value",
+   "value": "0x5B94",
+   "note": "the first guard / creature record; four records of 7 bytes"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0x5BB1",
+   "note": "the attribute colour the painter writes for the figure being moved (IY+1)"
+  },
+  {
+   "name": "local.var.lives",
+   "kind": "value",
+   "value": "0x5BB7",
+   "note": "lives to show (the row draws at most 10)"
+  }
+ ]
+}
