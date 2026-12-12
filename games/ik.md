@@ -1,9 +1,9 @@
 # ik (48K, IK+ karate fighting, two fighters over a scenery backdrop)
 
-Techniques: `patch.scratch-redirect`, `patch.attribute-shadow`, `patch.pace-limiter`
+Techniques: `patch.scratch-redirect`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.tail-restore`, `optimise.pattern-cache`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 2 analysis done (design decided, nothing built; the builder starts from RESUME.md). Inputs: game.z80 (sha256 3fb02934ab24), rec.rzx (21,172 frames, no autosaves), whole-recording survey. Start with: write nexclash/ik.py, asm/ik_hooks.asm, docs/profiles/ik.json from docs/sites/ik.json and RESUME.md; quick runs only.
+Stage: 2 build done (engine nexclash/ik.py, hooks asm/ik_hooks.asm, record, quick 2000 frames clean); the ONE full verify + stamp is the next step (`python selftest.py --game ik --verify --stamp`, background, NEXCLASH_REFERENCE=C:/Users/micro/ws-learn/ref2/reference). Then the draft PR. Inputs: game.z80, rec.rzx (21,172 frames, staged as ik/ik.z80 and ik/ik.rzx).
 Not covered by the recording: bonus rounds with a third figure, other fighter graphics the picker 0xD8EE/0xD8F6 may select, two-player modes beyond what was played, any scene never reached, pause/menu windows other than the banners seen.
 
 ## Snapshot and start (0b)
@@ -42,9 +42,11 @@ Moving figures: yes. Whole-recording survey: GATE OK, every CALL site to the top
 - scratch: [none: probe scripts dropped, results in this file]
 
 ## Technique use
-- patch.scratch-redirect: no help: the figure is already isolated in a work area
-- patch.attribute-shadow: corrected: not needed, no reads of figure attributes in the whole recording
-- patch.pace-limiter: no help: chosen from the survey, not exercised before the build
+- patch.scratch-redirect: applied in its simplest form: the figure is already alone in a work area, the composer's two stores become CP (HL) and the sprites read the work areas
+- patch.attribute-shadow: not needed, corrected at stage 2: no reads of figure attributes in the whole recording
+- patch.pace-limiter: no help: hooks only add time (about 1.9 percent of a figure frame), nothing to pace
+- patch.whole-altrom-image, patch.restore-speed, optimise.pattern-cache (pose key = image pointer + mirror flag): helped, as in the other alt ROM engines
+- patch.tail-restore: not used: the tail sits at 0x7F00 (start.tail), proven untouched; the plain build also takes it as --tail
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: helped: commit sprites after the visible copy (commit hook at the CALL after the second LDIR)

@@ -186,6 +186,7 @@ ENGINES = [
     ('uridium_plus', 'is_uridium_plus', None),                            # Uridium Plus (48K, Uridium with moved code): composed figures and shots as sprites
     ('galaxians', 'is_galaxians', None),                                  # Galaxians clone (48K): every XOR figure a sprite over the ULA
     ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
+    ('ik', 'is_ik', None),                                                # IK+ (48K): the two fighters as sprites over the game's own scenery
 ]
 
 

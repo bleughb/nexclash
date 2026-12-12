@@ -1,3 +1,10 @@
+# BUILDER STATE (2026-12-12, newest first; the analyst hand-off below is unchanged)
+- Two fighters only (composer has flag bits 0/1, two placement CALLs, 3,327 placements = 1,580x2 + 167); work area 12 x 48 bytes = 6 x 3 blocks of 16x16 = 18 sprites a fighter, 36 in all (sprite i = pattern i>>1, half i&1).
+- BUILT: asm/ik_hooks.asm (alt ROM 0x386E, 592 bytes, state + 4 expansion planes in scratch 0x7903.., setup palette offset 0 index 1 black), docs/profiles/ik.json (asm2profile ik), nexclash/ik.py (Patch, verify with game's own composer on a zero buffer as truth, unit_tests, negatives, auto), registry row + is_ik appended, docs/sites/ik.json now 25 sites (added draw callees, work areas, flags, pose vars, end_of_frame, buffers).
+- Tail: converter refuses (SP in top 16K) -> tailplace restore mode at 0x5B00 (boot check OK), not 0x7F00.
+- Quick checks (scratch ag_conv_ik_scratch/q.py N, u.py [neg]): 2000 frames verify clean (171 commits, 186,592 sprite pixels, no failures); hook cost about 70K T at 28 MHz per commit (about 1.9 percent of 464K) mostly pose rebuilds.
+- NEXT: unit tests + negatives pass (u.py neg), record (tools/mkrecord.py), views, stage_close, full verify in background, PR.
+
 # RESUME: IK+ (id T128, slug ik, record name ik) - analyst hand-off to the builder
 
 State after the ANALYST stage: design decided, sites table and notes committed, NOTHING built (no nexclash/ik.py, asm, profile, record).

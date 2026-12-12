@@ -102,6 +102,81 @@
    "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
    "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
    "note": "start of the unused block 0x7903-0x7FFF (1789 bytes, never touched in the recording, zero in the snapshot): hook code and hook state (two placement words, flags), candidate; the builder proves it against the replay"
+  },
+  {
+   "name": "local.fig1.draw",
+   "addr": "0x6227",
+   "bytes": "11015b3ae061e601",
+   "mask": "ffffffffffffffff",
+   "note": "the callee of the fighter 1 placement CALL: returns at once when flag bit 0 of the draw flags is clear, else draws the image at HL. The placement hook ends by jumping here (the displaced call)"
+  },
+  {
+   "name": "local.fig2.draw",
+   "addr": "0x6232",
+   "bytes": "11435d3ae061e602",
+   "mask": "ffffffffffffffff",
+   "note": "the callee of the fighter 2 placement CALL (flag bit 1); the placement hook ends by jumping here"
+  },
+  {
+   "name": "local.work.fighter1",
+   "kind": "value",
+   "value": "0x5b01",
+   "note": "fighter 1 work area: 12 bytes x 48 rows, 1 bit per pixel, valid from the composer to the next frame's clear"
+  },
+  {
+   "name": "local.work.fighter2",
+   "kind": "value",
+   "value": "0x5d43",
+   "note": "fighter 2 work area, the same layout"
+  },
+  {
+   "name": "local.var.draw_flags",
+   "kind": "value",
+   "value": "0x61e0",
+   "note": "composer flags: bit 0 fighter 1 drawn, bit 1 fighter 2 drawn"
+  },
+  {
+   "name": "local.var.image1",
+   "kind": "value",
+   "value": "0x61d0",
+   "note": "fighter 1 image pointer (word); with local.var.flip1 the identity of the pose"
+  },
+  {
+   "name": "local.var.image2",
+   "kind": "value",
+   "value": "0x61d2",
+   "note": "fighter 2 image pointer (word)"
+  },
+  {
+   "name": "local.var.flip1",
+   "kind": "value",
+   "value": "0x61d4",
+   "note": "fighter 1 mirror flag"
+  },
+  {
+   "name": "local.var.flip2",
+   "kind": "value",
+   "value": "0x61d5",
+   "note": "fighter 2 mirror flag"
+  },
+  {
+   "name": "local.end_of_frame",
+   "addr": "0x65d5",
+   "bytes": "21d4613ada61e5f5",
+   "mask": "ffffffffffffffff",
+   "note": "the end-of-frame work the frame routine calls after the visible copy; the commit hook ends by jumping here (the displaced call)"
+  },
+  {
+   "name": "local.buffer.pixels",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the back buffer the composer draws into: screen lines 64-191 (4096 bytes), copied to the screen 0x3800 lower"
+  },
+  {
+   "name": "local.buffer.attrs",
+   "kind": "value",
+   "value": "0x9100",
+   "note": "the attribute buffer (512 bytes) the composer recolours cells in"
   }
  ]
 }

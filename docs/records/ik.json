@@ -1,0 +1,150 @@
+{
+ "name": "ik",
+ "order": 413,
+ "game": "IK+ (48K karate fighting)",
+ "doc": "ik.md",
+ "engine": "ik",
+ "reference": "ik",
+ "inputs": {
+  "snapshot": {
+   "name": "ik.z80",
+   "md5": "0cb0df334d620ece5a5315a26cf75d77",
+   "path": "ik/ik.z80",
+   "note": "the 48K game snapshot supplied for the conversion (title screen text loop)"
+  },
+  "recordings": [
+   {
+    "name": "ik.rzx",
+    "md5": "1ca3218b00896f3c935f7ddd49b725d7",
+    "path": "ik/ik.rzx",
+    "role": "human play, 21,172 frames: bouts, banners, hi-score screen"
+   }
+  ]
+ },
+ "modules": [
+  "ik"
+ ],
+ "own_modules": [
+  "ik"
+ ],
+ "data": [
+  "docs/profiles/ik.json",
+  "asm/ik_hooks.asm",
+  "docs/sites/ik.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ik.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto replays the recording with an event at every composer run (0x61E1), frame commit (0x6377) and screen clear (four sites): the patched composer against the original's (every register but R and T, all RAM but the two buffers and dead stack; the patched composer stores nothing into the buffers) and the figure pixels the game's own composer stores on a copy whose back buffer reads 0 against the sprites at each commit; the commit and clear hooks against the original's code from the same state (ports, NextReg 7 restored); unit cases (both, either, no fighter at the edges of the play area, random/full/empty work areas, pose cache hit and change, mirror flag, four CPU speeds, the placement hooks, the four clear hooks with every sprite shown) and 19 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ik.nex",
+   "md5": "e66fe3f837023b53a440e596e065b17f"
+  },
+  "sprites": {
+   "file": "ik_sprites.nex",
+   "md5": "fd3ae4b119434556bddee9489fe75745"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "IK+",
+  "engine_col": "ik (ik.md)",
+  "build": "ik_sprites.nex (both fighters as 4-bit sprites, 18 each, black as the game paints them; scenery, HUD, text and banners on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; bonus rounds and other modes the recording does not reach"
+ },
+ "checks": [
+  "asm2profile:ik"
+ ],
+ "techniques": [
+  {
+   "application": "ik.overlay",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the figure is already alone in a private work area: the composer's two stores made harmless (CP (HL)), sprites from the work areas at the frame commit",
+   "phases": []
+  },
+  {
+   "application": "ik.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E",
+   "phases": []
+  },
+  {
+   "application": "ik.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside each hook, the caller's NR 7 kept on the stack and put back",
+   "phases": []
+  },
+  {
+   "application": "ik.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the converter finds no tail place (SP in the top 16K): tail at the printer buffer, restored before the game starts",
+   "phases": []
+  },
+  {
+   "application": "ik.pattern-cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "patterns rebuilt only when a fighter's image pointer or mirror flag changes",
+   "phases": []
+  },
+  {
+   "application": "ik.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "readers of the attribute file and the pixel area over the whole recording: none on figure cells; the composer's own buffer stores are the only writers",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ik.md#pacing-measurement"
+   ],
+   "coverage": "the one recording: 21,172 frames, 1,747 frame-routine calls",
+   "result": "CPU-paced game (DI, no interrupt), one frame routine every 7-9 video frames of about 464K T; the hooks' added time is measured by the verify"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ik.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording: every read of the screen attribute file and pixel area by code address",
+   "result": "no read of a figure-recoloured attribute; pixel reads of figure bytes only by a dead load; the buffers are read only by the composer and the visible copy"
+  },
+  "decision": "the composer's two stores become CP (HL); sprites from the private work areas at the frame commit; one colour (black) as the game paints",
+  "next_experiment": "JNext pace meter on the build: pace penalty within 2 % in play"
+ },
+ "results": [
+  {
+   "application": "ik.overlay",
+   "check": "replay IDENTICAL",
+   "scope": "the one recording",
+   "evidence": "games/ik.md",
+   "status": "pass",
+   "build": "fd3ae4b1"
+  }
+ ]
+}

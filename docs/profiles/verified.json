@@ -3624,6 +3624,30 @@
     }
    ]
   },
+  "0cb0df334d620ece5a5315a26cf75d77": {
+   "game": "IK+ (48K karate fighting)",
+   "doc": "ik.md",
+   "nex": {
+    "plain": "e66fe3f837023b53a440e596e065b17f",
+    "sprites": "fd3ae4b119434556bddee9489fe75745"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "ik",
+     "game": "IK+ (48K karate fighting)",
+     "doc": "ik.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e66fe3f837023b53a440e596e065b17f",
+      "sprites": "fd3ae4b119434556bddee9489fe75745"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "54ad66af6678df22a9d4443e3d04aadb": {
    "game": "Ikari Warriors (48K form)",
    "doc": "ikari_warriors.md",
