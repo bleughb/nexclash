@@ -639,6 +639,30 @@
    ],
    "edition_of": "auf_wiedersehen_monty"
   },
+  "7958abbaea66f9e9622803929099d7f6": {
+   "game": "Barbarian: The Ultimate Warrior",
+   "doc": "barbarian_the_ultimate_warrior.md",
+   "nex": {
+    "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+    "sprites": "bec789df7542c322307f9f374da434d5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "barbarian_the_ultimate_warrior",
+     "game": "Barbarian: The Ultimate Warrior",
+     "doc": "barbarian_the_ultimate_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+      "sprites": "bec789df7542c322307f9f374da434d5"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
    "game": "Batman",
    "doc": "batman.md",
@@ -3667,6 +3691,30 @@
       "loading": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
       "enhanced": "f9e1dd30bbd5dfbb3f174928f3e9c025",
       "enhanced_loading": "d0adb0b5d3cd2505f70d40ef4e4e82ff"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "0cb0df334d620ece5a5315a26cf75d77": {
+   "game": "IK+ (48K karate fighting)",
+   "doc": "ik.md",
+   "nex": {
+    "plain": "e66fe3f837023b53a440e596e065b17f",
+    "sprites": "fd3ae4b119434556bddee9489fe75745"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "ik",
+     "game": "IK+ (48K karate fighting)",
+     "doc": "ik.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e66fe3f837023b53a440e596e065b17f",
+      "sprites": "fd3ae4b119434556bddee9489fe75745"
      },
      "grade": "human-played"
     }
