@@ -3233,7 +3233,7 @@
    "doc": "h_e_r_o.md",
    "nex": {
     "plain": "a3029899c390fc2d329e0ca748db5522",
-    "sprites": "ec59997e936e55ee6fdb7ab39344efe9"
+    "sprites": "cc220287f475ee911ca9506f6eaf1851"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3246,7 +3246,7 @@
      "proof": "differential",
      "nex": {
       "plain": "a3029899c390fc2d329e0ca748db5522",
-      "sprites": "ec59997e936e55ee6fdb7ab39344efe9"
+      "sprites": "cc220287f475ee911ca9506f6eaf1851"
      },
      "grade": "human-played"
     }

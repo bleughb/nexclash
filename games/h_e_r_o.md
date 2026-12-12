@@ -1,12 +1,11 @@
 # h_e_r_o (48K, H.E.R.O. cave-rescue helicopter-man game, Activision)
 
-Techniques: `patch.xor-overlay-keep-ula`, `patch.attribute-shadow`
+Techniques: `patch.xor-overlay-keep-ula`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 1 done except the owner's answer (design question drafted, not sent).
-Inputs: game.z80 (sha256 d6c830791961), rec.rzx (5001 frames, no autosaves); survey in top500s01/inputs/T096/out (not re-run).
-Start with: send the stage-1 question (below) with preview.png + game.nex; stage 2 only after the answer.
-Open: 0xD330 has 9 of 22 CALL sites unreached (figure plotter? unknown), 0xD160 one site unreached; R reads (none measured); free hook memory (7B44-A40F untouched in 5001 frames, not proven); whether logic reads figure pixels; pacing structure unmeasured; classification of the 0xD330 figure kinds.
+Stage: 3 done: sprite build verified on the whole recording (84,798 frames), stamped. Draft PR open.
+Start with: owner play of h_e_r_o_sprites.nex; recordings that reach the unreached sites (below); decide the colours.
+Open: see Not covered.
 
 ## Snapshot and start (0b)
 48K, PC 0xA9A9 in RAM (the game, interrupt handler entry), IM 2 with vector 0xA8FF, DI, SP 0x7514, border 0. Not a loader snapshot (BASIC is the original loader, USR 23296 unused now). Plain game.nex boots OK in the simulation, tail at 0x5B00 (printer buffer untouched).
@@ -45,16 +44,26 @@ Attach: preview.png, game.nex (plain, hardware test).
 ## Lessons
 - [local: XOR hero with game-set attribute cells; seen in this game only] The hero is XOR-plotted after the game paints the cells under it; sprite colour must be chosen, since the figure has none of its own.
 
+## Conversion (stage 2-3)
+- Engine: nexclash/h_e_r_o.py, hooks asm/h_e_r_o_hooks.asm (alt ROM image 1, 28 MHz), sites docs/sites/h_e_r_o.json. The 22 CALLs of the XOR plotter 0xD330 and the hero plot CALL (0xD545) go to hooks that show or hide a 2-sprite slot, then jump to the original plotter: ULA writes all kept, sprites cover the XOR figures. Both bitmap clears hide every sprite. Painter stores for figure cells removed (the game's readers only test class: below 8 / bit 7).
+- Slots: 0 hero (cyan), 1-4 creatures (colour from the record's colour byte +9), 5 chaser (white), 6 miner (yellow), 7 blast (bright white). Colours are a design choice, to be confirmed by the owner.
+- Gated hero (0xB298, walk in/out): the hero stays the game's own ULA figure and the sprite is hidden while the ghost flag 0xBF88 is set (found by the full verify: frames 43232-43326).
+- Verify: patched against original at every patched call, per-slot XOR layer against sprite pixels at every frame; laser strips overwriting figure bytes are counted, not failures (the sprite covers them).
+- Attribute readers (20): class tests (CP 8, CP 7, BIT 7) plus ink-only readers C55F, D2EC, D817, D841: they differ from the original only in the low 3 bits of a cell under a figure.
+
+## Not covered
+Sites never reached: 0xC74D, 0xD4E0, 0xB1E6, 0xB23C, 0xCE09/0xCE35/0xCEA3 partly (unit tests only). Laser strips and the chaser's extra OR rows (0xCD7F) stay on the ULA. Pause and message windows not seen. Guessed: the creature colour mapping from the colour byte. No hardware run.
+
 ## Friction
-- reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [none: no attempts lost]
+- reuse: [local: switchblade.py and finders_keepers.py as the template, hooklib, asm2profile, mkrecord, run_logged]
+- retries: [local: one, the blast painter window began mid-instruction, found by reading the bytes]
 - environment: [none: no environment lesson]
-- hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
-- scratch: [none: no scratch scripts]
+- hand-rolled: [local: disassembler and census scripts in scratch, not committed]
+- scratch: [none: scratch kept outside the repo]
 
 ## Technique use
-- patch.xor-overlay-keep-ula: no help: chosen from the survey, not exercised before stage 2
-- patch.attribute-shadow: no help: chosen from the survey, not exercised before stage 2
+- patch.xor-overlay-keep-ula: helped: the hooks run the original plotter after the sprite update, all ULA writes kept
+- detect.gameplay-screen-readers: helped: the verify's reader census and painter class check
 
 ## Lesson use
 - [none: read the survey list only]
@@ -62,3 +71,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 14 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 3 tool calls.
+- 2026-12-12 stage 2 (sites table + detector + registry row): about 0.8 h, about 40 tool calls.
+- 2026-12-12 stage 2 (hooks first build (asm, profile, engine draft builds)): about 0.5 h, about 25 tool calls.
+- 2026-12-12 stage 3 (first verified run (quick 4000 and 10000 frames PASSED)): about 0.7 h, about 35 tool calls.
+- 2026-12-12 stage 3 (full verify 84,798 frames PASSED + stamp; ghost-flag fix after one full FAIL): about 1.5 h, about 40 tool calls, 2 retries (design-change, wrong-hook-site).
