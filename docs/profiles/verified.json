@@ -6762,6 +6762,30 @@
     }
    ]
   },
+  "c170ba9008d1e64d5d267201c199f787": {
+   "game": "Uridium Plus",
+   "doc": "uridium_plus.md",
+   "nex": {
+    "plain": "f32f278aabbb8f372c8a39235472fa04",
+    "sprites": "83d8661268900d117b00e90ba371e97d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "uridium_plus",
+     "game": "Uridium Plus",
+     "doc": "uridium_plus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f32f278aabbb8f372c8a39235472fa04",
+      "sprites": "83d8661268900d117b00e90ba371e97d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2435c5b4870ee326f7ebab0de5efa4c2": {
    "game": "Wanted! Monty Mole",
    "doc": "wanted_monty_mole.md",
