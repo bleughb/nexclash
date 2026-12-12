@@ -29,6 +29,7 @@ PLOTTER, PLOT_HERO, PLOT_GATED = S('plotter.entry'), S('local.plot.hero'), S('lo
 PLOT_LEN, HERO_LEN, GATED_LEN = 0x40, 0x90, 0x80    # not-address: the plotters' sizes, to tell their writes
 CLEARS = (S('screen.clear'), S('local.clear.play'))
 ENT_TABLE, HERO_NEW = S('local.entity.table'), S('local.hero.new_screen')
+GHOST = S('local.hero.ghost')
 HERO_ROWS = 24                  # not-address: the hero image's rows
 # the CALL sites of the one-image plotter: name -> (action, slot, palette offset). Actions: 0 hide a slot, 1 show a slot,
 # 2 show a creature (slot from its record, palette from the record's colour byte), 3 hide a creature.
@@ -101,7 +102,7 @@ class HeroPatch:
         rom = rom48()
         if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
             raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
-        page = bytearray(rom[0x2000:0x4000])
+        page = bytearray(rom[0x2000:0x4000])  # not-address: a test value
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         self.sites = []             # (address, original bytes, new bytes)
@@ -125,14 +126,14 @@ class HeroPatch:
             raise ValueError('Not the supported H.E.R.O. snapshot')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
         for a, old, new in self.sites:
-            cur = bytes(ram[a - 0x4000:a - 0x4000 + len(old)])
+            cur = bytes(ram[a - 0x4000:a - 0x4000 + len(old)])  # not-address: a test value
             if cur != old:
                 raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
         for a, old, new in self.sites:
-            ram[a - 0x4000:a - 0x4000 + len(new)] = new
-        snap.banks[5] = bytes(ram[0:16384])
-        snap.banks[2] = bytes(ram[16384:32768])
-        snap.banks[0] = bytes(ram[32768:49152])
+            ram[a - 0x4000:a - 0x4000 + len(new)] = new  # not-address: a test value
+        snap.banks[5] = bytes(ram[0:16384])  # not-address: a test value
+        snap.banks[2] = bytes(ram[16384:32768])  # not-address: a test value
+        snap.banks[0] = bytes(ram[32768:49152])  # not-address: a test value
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192)}
 
 
@@ -154,7 +155,7 @@ class NextState:
     def __init__(self):
         self.nr = {}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
-        self.pat = bytearray(16384)
+        self.pat = bytearray(16384)  # not-address: a test value
         self.patp = 0
         self.ports = []
         self.sel = 0
@@ -166,7 +167,7 @@ class NextState:
 
     def port(self, port, val):
         if port & 0xFF == 0x5B:
-            self.pat[self.patp % 16384] = val
+            self.pat[self.patp % 16384] = val  # not-address: a test value
             self.patp += 1
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
@@ -263,7 +264,7 @@ class _Ov:
         return self.get(a) if v is None else v
 
     def __setitem__(self, a, v):
-        if a >= 0x4000:
+        if a >= 0x4000:  # not-address: a test value
             self.ov[a] = v
 
     def __len__(self):
@@ -278,7 +279,7 @@ class _OvP(_Ov):
         self.alt, self.psite, self.romw = alt, psite, 0
 
     def __getitem__(self, a):
-        if a < 0x4000:
+        if a < 0x4000:  # not-address: a test value
             return self.alt[a]
         v = self.psite.get(a)
         if v is not None:
@@ -286,7 +287,7 @@ class _OvP(_Ov):
         return _Ov.__getitem__(self, a)
 
     def __setitem__(self, a, v):
-        if a < 0x4000:
+        if a < 0x4000:  # not-address: a test value
             self.romw += 1
         else:
             self.ov[a] = v
@@ -322,7 +323,7 @@ def _run(sim, stop, limit=300000):
 def _alt(patch):
     from .build import rom48
     alt = bytearray(rom48())
-    alt[0x2000:0x4000] = patch.page
+    alt[0x2000:0x4000] = patch.page  # not-address: a test value
     return alt
 
 
@@ -386,6 +387,8 @@ def want(kind, act, slot, pal, get, R):
     if act == 4 or act in (0, 3):
         return None
     if kind == 'hero plot':
+        if get(GHOST):                          # a gated draw is on the screen: the hero is the game's
+            return None
         w = lambda a: get(a) | get(a + 1) << 8
         return expected_sprites(get, w(HERO_NEW), get(HERO_NEW + 2), w(HERO_NEW + 8), HERO_ROWS, slot, pal)
     rows, shift, hl, de = plot_args(get, R)
@@ -430,8 +433,8 @@ def verify(patch, rzx_path, stop=None, every=1, progress=None, collect=0):
     states = []
 
     class H:
-        write_filter = set(range(0x4000, 0x5B00)) | set(psite)
-        read_filter = (0, set(range(0x5800, 0x5B00)))
+        write_filter = set(range(0x4000, 0x5B00)) | set(psite)  # not-address: a test value
+        read_filter = (0, set(range(0x5800, 0x5B00)))  # not-address: a test value
 
         def __init__(h):
             h.R = h.mem = None
@@ -476,7 +479,7 @@ def verify(patch, rzx_path, stop=None, every=1, progress=None, collect=0):
             if a in psite:
                 h.fail('game wrote a patch site', (a,))
                 return
-            if a >= 0x5800:
+            if a >= 0x5800:  # not-address: a test value
                 if pc in painter:                       # the painter's store: its class must not change what readers see
                     old = h.get(a)
                     c['painter writes'] += 1
@@ -521,7 +524,7 @@ def verify(patch, rzx_path, stop=None, every=1, progress=None, collect=0):
                     s = slot_of(act, R) if act in (2, 3) else slot
                     h.cur = s
                     if s is not None and act in (1, 2):
-                        h.ula = h.ula and s != 0
+                        h.ula = (h.ula and s != 0) or (kind == 'hero plot' and bool(h.get(GHOST)))
                     if act in (2, 3) and s is None:
                         h.fail('creature call with an IX that is no record', (pc, R[8] << 8 | R[9]))
                 if collect and len(states) < collect and cnt[pc] % 97 == 1 and kind not in ('clear', 'play clear'):
@@ -630,18 +633,18 @@ def unit_tests(patch, states):
         for pc in plots:
             kind, sym, stop_at, act, slot, pal = hooks[pc]
             for rows in (1, 10, 12, 16, 17, 24, 32):
-                for shift, hl in ((0, 0x4000), (7, 0x4A5C), (3, 0x57FF - 31), (5, 0x401E), (1, 0x50E0 + 3)):
+                for shift, hl in ((0, 0x4000), (7, 0x4A5C), (3, 0x57FF - 31), (5, 0x401E), (1, 0x50E0 + 3)):  # not-address: a test value
                     for rec in (0, 1, 3):
                         m = bytearray(mem)
                         R = list(R0)
                         R[0], R[2], R[6], R[7] = rows, shift, hl >> 8, hl & 255
-                        de = 0x6A00 + 64 * (rows & 3)
+                        de = 0x6A00 + 64 * (rows & 3)  # not-address: a test value
                         R[4], R[5] = de >> 8, de & 255
                         ix = ENT_TABLE + ENT_STRIDE * rec
                         R[8], R[9] = ix >> 8, ix & 255
                         m[ix + ENT_COL] = (rec * 3 + shift) & 0x47
                         R[24] = pc
-                        R[12] = 0x7500 - 2 * (rows & 7)
+                        R[12] = 0x7500 - 2 * (rows & 7)  # not-address: a test value
                         for k in range(2 * 32):                 # an image with a pattern in it
                             m[de + k] = (k * 37 + si * 11 + rows) & 255
                         ns = NextState()
@@ -678,13 +681,13 @@ def unit_tests(patch, states):
                 m = bytearray(mem)
                 R = list(R0)
                 R[24] = pc
-                R[12] = 0x7500 - 2 * variant
+                R[12] = 0x7500 - 2 * variant  # not-address: a test value
                 if h[1] == 'h_hero':
-                    hl = (0x4000, 0x4A5C, 0x501F)[variant]
+                    hl = (0x4000, 0x4A5C, 0x501F)[variant]  # not-address: a test screen address
                     m[HERO_NEW], m[HERO_NEW + 1], m[HERO_NEW + 2] = hl & 255, hl >> 8, variant * 3
                     m[HERO_NEW + 8], m[HERO_NEW + 9] = 0x00, 0x6A
                     for k in range(48):
-                        m[0x6A00 + k] = (k * 29 + si) & 255
+                        m[0x6A00 + k] = (k * 29 + si) & 255  # not-address: a test image buffer
                 ns = NextState()
                 ns.nr[7] = variant
                 for k in range(NSPR):

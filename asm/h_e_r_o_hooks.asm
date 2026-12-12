@@ -184,7 +184,13 @@ entslot:
 
 ; ---- the hero plotter's CALL -------------------------------------------------------------------------------------
 h_hero: HK_IN
-        ld hl,(SITE_LOCAL_HERO_NEW_SCREEN)
+        ld a,(SITE_LOCAL_HERO_GHOST)    ; a gated draw is on the screen: the hero is the game's until its gated erase
+        or a
+        jr z,hh_show
+        ld c,0
+        call hide2
+        jr hh_end
+hh_show: ld hl,(SITE_LOCAL_HERO_NEW_SCREEN)
         ld (ix+W_HL),l
         ld (ix+W_HL+1),h
         ld a,(SITE_LOCAL_HERO_NEW_SCREEN+HERO_NEW_SHIFT)
@@ -196,7 +202,7 @@ h_hero: HK_IN
         ld (ix+W_PAL),HERO_PAL
         ld (ix+W_ROWS),HERO_ROWS
         call show
-        HK_OUT
+hh_end: HK_OUT
         jp SITE_LOCAL_PLOT_HERO
 
 ; ---- the wall-gated plotter's CALLs: the hero is the game's, its sprites go ----------------------------------------

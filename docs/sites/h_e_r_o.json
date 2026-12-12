@@ -236,6 +236,12 @@
    "kind": "value",
    "value": "0xBF97",
    "note": "the hero's new screen address; its shift is at +2 and its image pointer at +8"
+  },
+  {
+   "name": "local.hero.ghost",
+   "kind": "value",
+   "value": "0xBF88",
+   "note": "set to 1 after the gated draw of the hero at B284, cleared by the gated erase at B040: while set the hero on the screen is the game's own partly gated figure"
   }
  ]
 }
