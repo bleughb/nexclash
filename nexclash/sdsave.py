@@ -1672,6 +1672,8 @@ def selfcheck(neg=True, quiet=False):
                         probs.append(('negative control passed', what))
             finally:
                 g['profile'], g['module_page'] = real_profile, real_page
+    from . import sdauto                        # the builds auto makes from it, and the NXC toggle (docs/SDSAVE_AUTO.md)
+    probs.extend(sdauto.selfcheck())
     if not quiet:
         print('sdsave check: %s' % ('PASSED' if not probs else 'FAILED'))
         for p in probs[:20]:

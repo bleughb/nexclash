@@ -7,8 +7,12 @@ everything else is reported.
 ```
 python -m nexclash.sdsave scan GAME.z80              what saves, loads or prints, and whether the module takes it over
 python -m nexclash.sdsave build GAME.z80 OUT.nex     plain conversion with SD save (48K or 128K)
-python -m nexclash.sdsave check                      the module test
+python -m nexclash.sdsave check                      the module test (with sdauto's, below)
+python -m nexclash.sdauto nxccheck GAME.z80          auto + its .nxc on a game with a manual check: both variants
 ```
+
+`nexclash.py auto` makes the SD build by itself for a program no dedicated engine takes (below, "In auto and the
+NXC").
 
 ## What it does now (stage 1: ROM tape)
 
@@ -403,6 +407,53 @@ Kinds known (2026-12-12):
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
 
+The same shape is also found in Knight Orc Part 1, Loosed Orc (both snapshots on D:, bank 1 0x3F43; checked
+2026-12-12). It is not found in the Part 2 and 3 snapshots, which are not looked into yet. Lancelot and Silicon
+Dreams have it too (the advdb_l9 survey).
+
+In `auto` and its .nxc the option is the menu toggle "Skip manual check" (next section).
+
+## In auto and the NXC
+
+Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from buildcore's generic path).
+
+- **Which builds.** Only `auto`'s generic path, for a program no dedicated engine takes and for which it makes no
+  sprite build (text adventures, utilities, ...). Dedicated engines are not touched. A generic sprite build gets a
+  report line only (`SD : ...; not added to the sprite build`): SD with sprites is not built yet.
+- **Detection decides.** No option turns SD on. The scan's sure finds that the module takes over (ROM tape calls,
+  the program's own tape-routine copies, a changed channel P, COPY), or a manual check manualskip finds, make the
+  SD build. Nothing found: `SD : nothing found ...`, and the run is as before.
+- **Outputs.**
+  - `NAME.nex`: the plain conversion, unchanged.
+  - `NAME_sd.nex`: the plain conversion with the SD module, exactly what `sdsave build` makes.
+  - `NAME_sd_skipmanual.nex`: the same with the manual check skipped, only when manualskip finds one. sdauto
+    checks it differs from `NAME_sd.nex` only in the sites' bytes.
+  - `NAME_outputs.json`: default `NAME_sd.nex`, plain `NAME.nex`, and the toggle.
+  - `PRINTER.CFG`: the template, unless one is there.
+  - Each SD build is booted on the model with NEXLOAD's printer buffer (`boot OK`), then goes through
+    `finish_outputs` and the ROM path check as every build does. The check accepts the module's own jumps in alt
+    ROM image 1 (SA-BYTES, LD-BYTES, PRINT-OUT, COPY, PRINT-A-2) as known: they are proven by the module test,
+    not by a replay of the original.
+- **The .nxc.** `nxcout.package` makes `NAME.nxc` from `NAME_sd.nex`:
+  - Its main line is called `Save to SD card` (unless `--fix-label` is given). On: the SD build. Off: the
+    loader's plain conversion of the player's own file, which saves to tape.
+  - "Skip manual check" is a logic toggle (kind 4), off until the player turns it on. Its PRF1 `toggle_1` line is
+    manualskip.WHAT. nxcout checks that the .nxc applied without it gives `NAME_sd.nex` and with it
+    `NAME_sd_skipmanual.nex`, byte for byte.
+  - The .TAP name the module writes is the build-time snapshot name made 8.3 (`GNOMERAN.TAP` for the TOSEC
+    name), whatever the player calls the file.
+- **Checked (2026-12-12).**
+  - `sdauto.selfcheck` (in `sdsave check`), no game data: a snapshot that saves gets the SD default and no toggle;
+    one with a planted Level 9 question routine also gets the toggle; one that saves nothing gets nothing. A
+    negative control (one more byte changed in the skip build) is refused.
+  - `python -m nexclash.sdauto nxccheck` on all five Gnome Ranger 128K snapshots on D: (Parts 1-3, Parts 1-2
+    [a]): each .nxc offers the toggle, gives both builds exactly, the two differ only at the site, and
+    `NAME_sd.nex` equals `sdsave build`.
+  - Full `auto` with its own recording: Gnome Ranger Part 1 (6,655 frames) and Tasword Two (6,529 frames), ROM
+    path check passed for every build. Neither recording ran through a hooked ROM entry, so the known-hooks list
+    has not been exercised by a replay yet. Ant Attack (nothing found): no SD build, no .nxc, as before.
+  - Not yet run on hardware from the .nxc (through the NXC loader).
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
@@ -414,4 +465,4 @@ later stages are planned in this order:
    Next's automap.
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
-verified again.
+verified again: no dedicated engine reaches sdauto (checked with `selftest.py --affected`, docs/SDSAVE_AUTO.md).
