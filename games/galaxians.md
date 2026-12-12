@@ -1,9 +1,9 @@
 # galaxians (48K, Artic Galaxians clone, XOR-drawn aliens, ship and shots)
 
-Techniques: `patch.xor-overlay-keep-ula`, `patch.xor-shadow`, `patch.preserve-r`, `patch.restore-speed`
+Techniques: `patch.xor-overlay-keep-ula`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: 2 built and quick-verified (hooks, engine, record); full verify, pre-PR checks and the PR follow. Inputs: game.z80 (sha256 ed888db6aa88), one human recording of 5001 frames, no autosaves. Start with: the full verify (`python selftest.py --game galaxians --verify --stamp`), then `python -m nexclash.records plan`.
+Stage: 2 built and quick-verified (hooks, engine, record); full verify, pre-PR checks and the PR follow. Inputs: game.z80 (sha256 ed888db6aa88), one human recording of the recording, no autosaves. Start with: the full verify (`python selftest.py --game galaxians --verify --stamp`), then `python -m nexclash.records plan`.
 Open: not covered by the recording (listed below); hardware play of the build.
 
 ## Snapshot and start (0b)
@@ -17,7 +17,7 @@ Moving figures yes: pixel memory redrawn through 96% of the analysed seconds; pr
 - observed: routine 0x5FE1 is a second XOR plotter that first tests AND/CP against the screen byte and branches to 0x6012 on overlap (collision test, reads the screen); 502867 pixel bytes, 26883 calls, T median 1494, called from 0x5D7A and 0x6213 (preview group 9, x 8-207).
 - observed: 0x5EDF and 0x5F07 paint attributes after each 0x5FB8 figure plot (93362 and 16929 attribute bytes): only into cells whose attribute is non-zero (AND A / JR Z skip), writing colour D; so figures paint attribute cells.
 - observed: 0x5D64 is the text/digit printer (3112 bytes, 389 calls) for score and counters; 0x5CE2 builds the whole screen once (block copy). The HUD at x 208-255 is drawn with 0x5FB8 as well.
-- observed: no interrupt accepted in 5001 frames (DI game, no frame sync); game reads R at 0x5F9C and 0x5FAE (random in the dive logic).
+- observed: no interrupt accepted in the recording (DI game, no frame sync); game reads R at 0x5F9C and 0x5FAE (random in the dive logic).
 - inferred: pure XOR composition with in-place draw and erase; sprite figures are aliens, the player ship, shots and bombs; collisions probably read the screen through 0x5FE1.
 - unknown: render.composition.xor beyond the survey's xor yes fact, render.target.back_buffer (survey: direct writers, probably no), render.paints_figure_attributes (probable yes), exec.game_reads_r (two sites seen, to check), mem.hook_page_slot_free (ISR never runs, to probe in stage 2), who reads the figure pixels besides 0x5FE1.
 
@@ -45,7 +45,7 @@ Pacing: no interrupt and no frame sync, so the game speed is set by its own loop
 - DDMA (docs/DDMA.md): the pattern upload is 128 bytes a draw from a converted image, 4 bit per pixel; the blitter cannot convert 1 bit to 4 bit, so the hooks convert by table and the cost is accepted (see pacing).
 
 ## Pacing measurement
-No interrupt is taken and the game has no frame sync (observed over 5001 frames), so the game's speed is set by its own loop: the hooks' time is slowdown. Measured in the simulator over the recording: the hooks cost on average about 5,500 T at 28 MHz per plot or erase (about 700 T at 3.5 MHz), about 10 events a frame, so roughly a tenth of the frame time; the figures move slightly slower than on the original. Hardware not measured.
+No interrupt is taken and the game has no frame sync (observed over the recording), so the game's speed is set by its own loop: the hooks' time is slowdown. Measured in the simulator over the recording: the hooks cost on average about 5,500 T at 28 MHz per plot or erase (about 700 T at 3.5 MHz), about 10 events a frame, so roughly a tenth of the frame time; the figures move slightly slower than on the original. Hardware not measured.
 
 ## Dependency investigation
 The game reads figure pixels back only in the checking plotter 0x5FE1 (an AND/CP against the screen before the XOR); every ULA write is kept, so the screen holds what the original's does. The attribute painters (0x5EDF, 0x5F07) are left as they are. Random numbers come from R (several reads): the hooks restore R exactly (deltas calibrated by the verify). The hooks' RAM is never read or written by the game in the recording (checked at every write).
@@ -77,3 +77,5 @@ The game reads figure pixels back only in the checking plotter 0x5FE1 (an AND/CP
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 9 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 11 tool calls.
+- 2026-12-12 stage 2 (sites table, hooks, engine, record, full verify PASSED): 2 retries (toolkit-gap, verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-12 stage 2 (sites table, hooks, engine, record, full verify PASSED): 2 retries (toolkit-gap, verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
