@@ -1,0 +1,244 @@
+{
+ "name": "who_dares_wins_ii",
+ "order": 419,
+ "game": "Who Dares Wins II",
+ "doc": "who_dares_wins_ii.md",
+ "engine": "who_dares_wins_ii",
+ "reference": "who_dares_wins_ii",
+ "inputs": {
+  "snapshot": {
+   "name": "who_dares_wins_ii.z80",
+   "md5": "267d194b9d36f01b1e19ce05da21e4fe",
+   "path": "who_dares_wins_ii/who_dares_wins_ii.z80",
+   "note": "Who Dares Wins II (Alpha-Omega), the 48K game running"
+  },
+  "recordings": [
+   {
+    "name": "who_dares_wins_ii.rzx",
+    "md5": "30f603c207747e700b1bb583c9a581db",
+    "path": "who_dares_wins_ii/who_dares_wins_ii.rzx",
+    "role": "human play, 32,418 frames, several outposts, no title screen"
+   }
+  ]
+ },
+ "modules": [
+  "who_dares_wins_ii"
+ ],
+ "own_modules": [
+  "who_dares_wins_ii"
+ ],
+ "data": [
+  "docs/profiles/who_dares_wins_ii.json",
+  "asm/who_dares_wins_ii_hooks.asm",
+  "docs/sites/who_dares_wins_ii.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "who_dares_wins_ii.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto replays the recording with an event at every figure plot (0xD54B), dot (0xCA60), erase-only, dead-object and screen-clear site: the patched code against the original's from the same state (IX, SP, I, PC for the plotters which end their caller's routine; all registers but R for the others; all RAM but the screen, attributes, the plotter's scratch operand and dead stack; clock, ports, ROM writes); after every figure hook the group's sprite pixels against the pixels the game's own plotter stores on a zeroed screen; periodically every group against its truth; unit cases for every figure number, ink class, edge position and object; 6 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "who_dares_wins_ii.nex",
+   "md5": "757fe83fd05dc1c7320f2ce1bca8c9cf"
+  },
+  "sprites": {
+   "file": "who_dares_wins_ii_sprites.nex",
+   "md5": "cb18a977235ec59107e84ca70534d036"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Who Dares Wins II",
+  "engine_col": "who_dares_wins_ii (who_dares_wins_ii.md)",
+  "build": "who_dares_wins_ii_sprites.nex (soldiers, vehicles, objects and shots as 4-bit sprites; the pixel OR and the cell ink painting are replaced, so no colour clash; scenery, HUD and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; recordings that reach later outposts, bosses and the title and end screens"
+ },
+ "checks": [
+  "asm2profile:who_dares_wins_ii"
+ ],
+ "techniques": [
+  {
+   "application": "who_dares_wins_ii.replace",
+   "id": "patch.ink-rectangle-sprites",
+   "revision": 2,
+   "target": "the ink-rectangle card's figure as sprites, with the plotter and the ink painting replaced (the game never reads the screen)",
+   "phases": []
+  },
+  {
+   "application": "who_dares_wins_ii.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "screen readers are only the plotters' own read-modify-write: nothing reads figure pixels or cells",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/who_dares_wins_ii.md#pacing"
+   ],
+   "coverage": "the one recording, 32,418 frames",
+   "result": "frame-wait on FRAMES; the hooks replace slower code, the game waits for the frame as before (39 of about 5,590 main iterations in the first 6,000 frames took two frames in the original)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/who_dares_wins_ii.md#dependencies"
+   ],
+   "coverage": "the one recording and the disassembly of the figure paths",
+   "result": "no code reads the screen but the plotters' own read-modify-write (survey readers list); collisions use the map and object table; R is read once (random)"
+  },
+  "decision": "replace the OR plotter and the XOR dot by sprite hooks; hide on erase-only, dead object, map scroll, screen clear and message window",
+  "next_experiment": "owner play on hardware: sprites readable, no flicker, shots and vehicles right"
+ },
+ "results": [
+  {
+   "application": "who_dares_wins_ii.replace",
+   "check": "verify",
+   "scope": "the one recording",
+   "evidence": "every group's sprite pixels equal the pixels the game's plotter stores for the call, on a zeroed screen; see the verify",
+   "status": "pass",
+   "build": "cb18a977"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/who_dares_wins_ii_hooks.asm": "2dc5aae471ec4b4a",
+   "docs/profiles/who_dares_wins_ii.json": "b56e846b369e0bf7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/who_dares_wins_ii.json": "d68d50c157076f59",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "534e777cfc39fbe1",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "aeb74c0adf299bf9",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/who_dares_wins_ii.py": "2784ff155cd547d9",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "2009ea96d27b9e85",
+   "proof": "20bb0e549b6a4d2e",
+   "rom": "sinclair",
+   "dispatch": "cfeb0e547d999b66"
+  },
+  "date": "2026-12-13",
+  "accepted": "who_dares_wins_ii"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/who_dares_wins_ii_hooks.asm": "2dc5aae471ec4b4a",
+   "docs/profiles/who_dares_wins_ii.json": "b56e846b369e0bf7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/who_dares_wins_ii.json": "d68d50c157076f59",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "63aa37adfa2a90ef",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "ec3a3d57955d391c",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/who_dares_wins_ii.py": "2784ff155cd547d9",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "2009ea96d27b9e85",
+   "proof": "20bb0e549b6a4d2e",
+   "rom": "sinclair",
+   "dispatch": "26e5951530c091bb"
+  },
+  "date": "2026-12-13",
+  "accepted": "who_dares_wins_ii"
+ }
+}
