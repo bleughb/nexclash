@@ -340,7 +340,8 @@ def make_package(snapshot, nex, reference, package):
         for k, (data, name) in enumerate(files[:1 + len(SNAPSHOTS)]):
             paths.append(Path(work) / f'{k}.z80')
             paths[-1].write_bytes(data)
-        patchdata, _ = nxc.make(str(paths[0]), str(nex), entry(*files[0]),
+        from . import nxcout
+        patchdata, _ = nxcout.nxc_make(str(paths[0]), str(nex), entry(*files[0]),
                                 dict(fix_label='Colour clash fix', publisher='Atlantis Software, 1989', version=VERSION),
                                 more_dumps=[(str(p), entry(*f)) for p, f in zip(paths[1:], snaps)])
     main = files[0][0]

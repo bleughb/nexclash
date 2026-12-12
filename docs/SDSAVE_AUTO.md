@@ -52,12 +52,14 @@ The plan for making the SD module (docs/SDSAVE.md) part of the normal `auto` bui
   move and patch code); the engine's own toggle builds must hold them too. Otherwise the toggle is not offered.
 - `nxcout.check_skip_toggle` then checks the .nxc: off = the base build, on = the twin, the difference exactly the
   sites' changed bytes. For the SD toggle too.
-- Only `nxcout.make` packaging (.z80 targets). Engines with their own `tape_packager`, and builds already at 4
-  toggles, are left as they are. With `--no-nxc` (selftest's rebuilds) nothing is added.
+- Engines with their own `tape_packager` and the engines' release commands get it too (owner, 2026-12-13):
+  `nxcout.nxc_make` / `nxcout.run_make` wrap their `nxc.make` / `nxc.py make`, and `nxcout.make` adds it when a
+  `tape_packager` calls it; the start state (`--start`) is searched. Builds already at 4 toggles are left as they
+  are. With `--no-nxc` (selftest's rebuilds) nothing is added.
 - Released .nxc files are not re-made: a released game gains the option when it is rebuilt or reworked.
 - Engine games' .nxc: `auto` / `patch` / `new` / `contribute` all end in `nxcout.package`, which calls `make` or
   the engine's `tape_packager`; some engines also have their own release commands (such as `python -m nexclash.cauldron_2 nxc`,
-  tape targets), which this does not touch.
+  tape targets), which offer it through `nxcout.nxc_make` / `run_make` (docs/SDSAVE.md "Skipping a manual check").
 
 ## Existing builds stay byte-identical
 

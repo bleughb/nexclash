@@ -224,7 +224,8 @@ def local_menu(default, enhanced, donor, snapshot):
         if value:
             info[key] = value.decode('utf-8')
     blocks = nxc.blocks(donor)[1]
-    patch, _ = nxc.make(str(snapshot), str(default), target, info, colours={'Enhanced': str(enhanced)},
+    from . import nxcout
+    patch, _ = nxcout.nxc_make(str(snapshot), str(default), target, info, colours={'Enhanced': str(enhanced)},
                         trainer_blocks=[data for tag, data in blocks if tag == b'TRN1'])
     return patch, nxc.apply_menu(patch, game)
 

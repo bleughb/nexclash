@@ -568,7 +568,7 @@ def make_nxc(ref_dir, build_dir, out, patch_by='Jon Attree', say=print):
         argv += ['--proof', '%s=%s' % (k, v)]
     if not checks(ref_dir, build_dir, say):
         raise ValueError('the tape route\'s checks failed')
-    lines = nxcout._run(nxc, argv)
+    lines = nxcout.run_make(nxc, argv, say)
     flags = cheat_flags()
     pok = os.path.join(build_dir, 'bubble_bobble_cheats.pok')
     with open(pok, 'w') as g:                         # the trainers: each sets its flag in the feeder page (bank 4)
