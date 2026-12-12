@@ -1,0 +1,18 @@
+{
+ "game": "ik",
+ "stages": [
+  {
+   "calls": 62,
+   "causes": [],
+   "date": "2026-12-12",
+   "hours": 1.2,
+   "retries": 0,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

@@ -1,0 +1,55 @@
+# ik (48K, IK+ karate fighting, two fighters over a scenery backdrop)
+
+Techniques: `patch.scratch-redirect`, `patch.attribute-shadow`, `patch.pace-limiter`
+
+## Next session
+Stage: 2 analysis done (design decided, nothing built; the builder starts from RESUME.md). Inputs: game.z80 (sha256 3fb02934ab24), rec.rzx (21,172 frames, no autosaves), whole-recording survey. Start with: write nexclash/ik.py, asm/ik_hooks.asm, docs/profiles/ik.json from docs/sites/ik.json and RESUME.md; quick runs only.
+Not covered by the recording: bonus rounds with a third figure, other fighter graphics the picker 0xD8EE/0xD8F6 may select, two-player modes beyond what was played, any scene never reached, pause/menu windows other than the banners seen.
+
+## Snapshot and start (0b)
+48K, PC 0xD705 in RAM (game code, not a loader snapshot; the BASIC loader already ran). IM 1, DI, I 0x3F, SP 0xFFFB, border 0. PC is the DJNZ ending the title screen's text loop. Plain game.nex boots in simulation; survey warns no proven-safe tail location: 0x7F00-0x7FFF is zero and never touched in all 21,172 frames (candidate).
+
+## Suitability and coverage (stage 0)
+Moving figures: yes. Whole-recording survey: GATE OK, every CALL site to the top plot routines reached, no desync. The frame routine 0x6315 has 10 CALL sites, all reached.
+
+## Observations (basis; scope: this recording)
+- observed: one figure path. Frame routine 0x6315 (1,747 calls, 7-9 video frames apart, about 464K T each): clears work areas, copies the scenery template 0x9300/0xA400 to the back buffer 0x8000-0x8FFF (screen lines 64-191) and attribute buffer 0x9100, decompresses both fighter images (0x65AC) into work areas 0x5B01 / 0x5D43 (12 bytes x 48 rows, 1 bit per pixel, no mask, byte-aligned), composes them (0x61E1), then LDIRs the buffers to 0x4800 / 0x5900 (0x636A, 0x6375) and runs 0x65D5. All 10 callers (return addresses 0x6CB6 1091, 0x6E0F 456, 0x72E4 53, 0x7850 67, 0x7473/0x7482/0x748F 23 each, 0x78E7 5, 0x73EE 3, 0x73F1 3) pass through this one composer.
+- observed: composition is OR without mask (0x6246-0x6247), no XOR. Each non-zero image byte also rewrites the cell attribute in the BUFFER 0x9100 to (old AND 0x78) + [0x61D7] (0x6269-0x626D); [0x61D7] is 0 in all 488,978 uses, so a figure cell becomes black ink on the scenery paper (paper 6 under 67,034 of 67,111 cell events). No second figure colour exists.
+- observed: placement. 0x61FE / 0x621C run with HL = top-left byte of the image in the back buffer (screen address + 0x3800): lines 96-136, byte columns 4-20 (all 8-pixel aligned, image 12 bytes wide, so 4+12 <= 32 and 96+48 <= 192 always), 3,327 placements = 1,580 calls with both fighters (flags [0x61E0] = 3) + 167 with fighter 2 only (flags 2). Draw order [0x61D6]: 0 fighter 1 then 2, nonzero 2 then 1. Both are OR-composed with the same ink, so depth cannot show.
+- observed: gameplay reads. Screen attribute reads 0x5900-0x5AFF of cells the figures recoloured: 0 in 21,172 frames (readers: copies 0xD3F6 0xD430 0xD71C 0x6F6D 0x6F83, clear 0x6BA4, HUD recolour 0x76A1 0x770A, all on cells figures never touched at that moment). Reads of figure pixels: 3 of 96 (0x73D2 / 0x73D5 in the glyph drawer below: the loaded value is dead, B is restored by 0x691D). Template capture 0x6F5E (4 calls) saw no figure pixels. The attribute shadow is NOT needed.
+- observed: a moving glyph, inferred a transition effect (0x73D8 / 0x73DC through 0x691D: 16x8 px, 24 calls, lines 128-144, frames 5460-5700 and 16023-16160) draws straight onto the ULA after the buffer copy; it stays on the ULA and shows behind a sprite (visible difference where it crosses a fighter).
+- observed: HUD/text 0x691D (via 0x6BA7, ROM font from 0x3D00) draws straight to the screen; banners (RED WINS THIS ROUND, BONUS ...) are drawn while no composer call runs, so the fighters stay as last drawn. Clears: 0x6B92, 0xD3ED (LDDR fill, 66 calls), 0xD41E (inside 0xD3F9), 0xD70A.
+- observed: no interrupt accepted in 21,172 frames; the game runs DI and is CPU paced (the frame is 7-9 video frames; hook time is slowdown). No ED 5F in game code (0x951E is template data).
+- observed: work areas 0x5B01-0x5F82 overlap the system variables 0x5C00-0x5CB5 (the key reads at 0xDA05 use them), so the images are valid only from the composer until the next frame's clear 0x62E0.
+- unknown: other fighter graphics beyond the poses played; the exact tail location (0x7F00 is only proven untouched); pause/menu windows other than banners.
+
+## Patch plan (STANDARD 4-5)
+- Chosen (changed): no scratch redirect and no attribute shadow are needed. The composer already builds each figure alone in its work area, so the two stores are made harmless (OR store, attribute store become CP (HL), same time) and a commit hook reads the work areas. patch.pace-limiter: hooks only add time; keep them below 2 percent of 464K T.
+- Rejected: patch.attribute-shadow (zero reads of figure-recoloured attributes, measured). patch.scratch-redirect (the plotter is not shared and the image is already isolated). patch.xor-shadow / xor-overlay (composition is OR into a buffer). patch.pixel-ownership (no reads of figure pixels).
+- Colours: both fighters black (palette index of ink 0), as the original; one colour per figure type, so the draw order cannot show.
+- DDMA/DMA: the pattern upload is a 1 bit to 4 bit expansion, not a copy: use OTIR to port 0x5B from the converter at 28 MHz; no blitter needed (builder measures with `cost`).
+
+## Lessons
+- [local: the figure image is already alone in a work area] IK+ composes both fighters from two private 12x48 byte work areas, so the sprite hook reads them at the frame commit and no plotter redirect is needed.
+- [local: a figure attribute write need not mean an attribute reader] The cell recolour goes to a buffer that only the frame copy reads; measure the reads on the screen attribute file before choosing a shadow.
+- [local: a dead read can look like a collision] 0x73D2 reads screen pixels but the value is discarded; check what happens to the byte before calling it gameplay.
+
+## Friction
+- reuse: [none: the standard survey and probes covered it]
+- retries: [none: no attempts lost to a toolkit mistake]
+- environment: [none: skoolkit disassembly through a helper script outside the repo (a script named dis.py shadows the standard module)]
+- hand-rolled: [none: replay probes written ad hoc for the read and placement census]
+- scratch: [none: probe scripts dropped, results in this file]
+
+## Technique use
+- patch.scratch-redirect: no help: the figure is already isolated in a work area
+- patch.attribute-shadow: corrected: not needed, no reads of figure attributes in the whole recording
+- patch.pace-limiter: no help: chosen from the survey, not exercised before the build
+
+## Lesson use
+- lesson.back-buffer-displayed-frame: helped: commit sprites after the visible copy (commit hook at the CALL after the second LDIR)
+
+## Stage log
+- 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 22 tool calls.
+- 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 24 tool calls.
+- 2026-12-12 stage 2 (analyst: drawing model, whole-recording read census (no attribute shadow needed), sites table, hook plan): about 1.2 h, about 62 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
