@@ -338,9 +338,11 @@ yet.
       top left corner 40 points in and 48 below the top of a Letter page (A4: 98 below). Until 2026-12-12 the
       picture was twice this size and in black and white only.
     - **The colours.** As the BMP on the card: ink, paper and BRIGHT from the attributes, FLASH not swapped, the
-      Spectrum's 16 colours at 0xD7 a primary and 0xFF for BRIGHT, black for both blacks. So paper that is plain
-      white (not BRIGHT) prints as a light grey (215 of 255), as it looks on a Spectrum; BRIGHT white is the page's
-      own white.
+      Spectrum's 16 colours at 0xD7 a primary and 0xFF for BRIGHT, black for both blacks; but plain white (colour
+      7, not BRIGHT) prints as the page's own white (255, 255, 255), as BRIGHT white does (owner, 2026-12-13: white
+      paper prints white). Only the printer gets this: the BMP keeps 0xD7, as the screen looks, and the black and
+      white kinds are unchanged. Until 2026-12-13 plain white paper printed as a light grey (215 of 255).
+      `print_rgb` is the model's palette; PCL's palette entry 7 and PostScript's `col` carry it.
     - **PCL.** Both kinds start with PJL's universal exit and `ESC E` and end with `ESC E` (the page comes out) and
       the universal exit again; 75 dpi, 256 dots a row, the raster at the cursor, each row packed (TIFF PackBits,
       compression mode 2: a run of 3 or more equal bytes as two bytes, anything else as it is). Colour: Configure
@@ -354,7 +356,8 @@ yet.
       screen: the hardware test's screen is 10,812 bytes in colour and 4,182 in black and white (the old picture
       was 26,928); a screen of busy detail in every cell, as `copy_net_check`'s top third, comes to about 21K in
       colour (at most 26,410: 192 rows of 129 bytes, the palette and the commands). PostScript is not packed:
-      14,714 bytes in colour and 12,696 in black and white for any screen.
+      14,750 bytes in colour (14,714 before white paper printed white) and 12,696 in black and white for any
+      screen.
     - **Its own job.** A text job still open is ended first (AT+CIPCLOSE), the picture goes on a new connection,
       and the connection is closed after it, which ends the job. So text before and after prints on pages of its
       own, and a PostScript picture is never read as part of a text job.
@@ -372,9 +375,12 @@ yet.
       `SDTEST_expected_copy_mono.pcl` (4,182), `COPY=PSMONO` `SDTEST_expected_copy_mono.ps` (12,696), `COPY=OFF` no
       second job; `SDTEST128.nex` with `COPY=PCL` the same as `SDTEST.nex`. The card's PBM and BMP equal the
       expected ones in every run.
-    - No PCL or PostScript interpreter is installed here, so the pages have not been rendered by one; the PCL is
-      read back by `pcl_decode`, and the PostScript was run through a small interpreter written for the check,
-      which drew the same picture.
+    - White paper printed white checked the same way (2026-12-13): see `C:\1NEXT\sdsave_hwtest\copytest2\
+      overspec_logs\RESULTS.txt`; every word's jobs byte-identical to the new expected files, and each COPY job
+      as received rendered by Ghostscript / GhostPCL equal, dot for dot, to the screen as it should print.
+    - Rendered by real interpreters since 2026-12-13 (the render check below): Ghostscript 10.08.1 for PostScript
+      and GhostPCL 10.08.1 for PCL. Before that the PCL was only read back by `pcl_decode`, and the PostScript run
+      through a small interpreter written for the check.
     - Not yet run on hardware: `C:\1NEXT\sdsave_hwtest\copytest2` holds the hardware test built with it, the
       expected bytes for each word, pictures of the expected pages and a README of what the HP should print.
   - Checked on the model with a fake ESP and printer (`net_check`):
@@ -394,8 +400,19 @@ yet.
     (the text still prints); no `PRINTER.CFG`, the template and no chip leave the chip alone; a printer that hangs
     up mid-picture. The BMP and PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent
     in the open text job, chunk lengths with a leading 0, colour PCL without the attributes (all ink black on white
-    paper), colour PostScript without the attributes, `COPY=PCLMONO` sent in colour, rows not packed, row lengths
-    with a leading 0.
+    paper), colour PostScript without the attributes, plain white printed grey (the PCL palette entry, the
+    PostScript colour), `COPY=PCLMONO` sent in colour, rows not packed, row lengths with a leading 0.
+  - COPY rendered (`render_check`, 2026-12-13): each kind's job for the same screen goes through a real
+    interpreter, Ghostscript for PostScript and GhostPCL for PCL, at 150 dpi (two dots a pixel), one page each.
+    The picture is looked for within 8 dots of where its language puts it (PostScript: 40 points in, 744 up on A4;
+    PCL: half an inch in from the printable area, which GhostPCL's Letter page puts 0.75 inch in and 1 inch down)
+    and every dot of it must be the colour the screen should print (`print_screen`: `print_rgb`, or ink black and
+    paper white). Negative controls: plain white printed grey in the PCL palette and in the PostScript, and one
+    PCL row changed, must each fail. The tools are not needed to run the check: it looks for `NEXCLASH_GS` and
+    `NEXCLASH_GPCL`, then `gswin64c` / `gs` and `gpcl6win64` / `gpcl6` on the PATH, then `tools\ghostscript`
+    beside the checkout (`bin\gswin64c.exe`, `pcl\ghostpcl-*\gpcl6win64.exe`), and without them it prints
+    `render check: SKIPPED` with what is missing and passes. One job by hand:
+    `python -m nexclash.sdsave render JOB.pcl SCREEN.png [PAGE.png]` (the screen 256 x 192 as it should print).
 
   - Checked in OverSpec under real NextZXOS (2026-12-11): OverSpec emulates the ESP, started with
     `--esp-wifi-local`, with a listener on this computer's port 9100. `SDTEST.nex` sent its 78-byte printout over
@@ -467,8 +484,12 @@ python -m nexclash.sdsave hwtest DIR
 This writes `SDTEST.nex` (with its `SDTEST.z80`), `SDTEST128.nex` (with its `SDTEST128.z80`),
 `SDTEST_expected.tap`, `SDTEST_expected.txt`, `SDTEST_expected.pbm`, `SDTEST_expected.bmp`,
 `SDTEST_expected_copy.pcl` / `.ps` (colour), `SDTEST_expected_copy_mono.pcl` / `.ps`, a picture of each PCL page
-(`SDTEST_expected_copy.png`, `SDTEST_expected_copy_mono.png`, read back from the PCL by `pcl_decode`) and the
-`PRINTER.CFG` template into DIR. With an address in `PRINTER.CFG`, a run prints the text lines of step 10 as one job
+(`SDTEST_expected_copy.png`, `SDTEST_expected_copy_mono.png`, read back from the PCL by `pcl_decode`), the screen as
+COPY should print it (`SDTEST_expected_copy_screen.png`, `SDTEST_expected_copy_mono_screen.png`, 256 x 192) and the
+`PRINTER.CFG` template into DIR. With Ghostscript and GhostPCL (the render check above) it also renders each job,
+`SDTEST_expected_copy_pcl_gs.png`, `_ps_gs.png`, `_mono_pcl_gs.png`, `_mono_ps_gs.png` (the whole page at 150 dpi),
+and each must print as the screen, dot for dot.
+With an address in `PRINTER.CFG`, a run prints the text lines of step 10 as one job
 and step 11's COPY as a picture of the test screen (as its `COPY=` word says); the model run with a fake printer must
 send exactly the text and the `SDTEST_expected_copy` bytes for each of the four kinds.
 Since 2026-12-12 step 11 first draws three rows of colour (row 18 a title; row 19 the eight papers, normal then
