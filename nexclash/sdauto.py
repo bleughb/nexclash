@@ -258,6 +258,12 @@ def nxc_check(z80, work=None):
         if probs:
             return probs, lines
         data, game = open(f, 'rb').read(), open(z, 'rb').read()
+        if nxc.fix_label(data) != FIX_LABEL:
+            probs.append('the main line is %r, not %r' % (nxc.fix_label(data), FIX_LABEL))
+        if nxc.original_with_pokes(data, game, []) != game:
+            probs.append('%s off does not give the player\'s own file' % FIX_LABEL)
+        from . import nxcout
+        probs += nxcout.check_skip_toggle(f, z, sd, {}, {manualskip.MENU: (skip, {})}, None, lines.append)
         if nxc.toggles_of(data) != [(manualskip.MENU, True)]:
             probs.append('toggles %s, want [(%r, True)]' % (nxc.toggles_of(data), manualskip.MENU))
         base, with_skip = nxc.apply(data, game=game), nxc.apply(data, game=game, toggles=[manualskip.MENU])
@@ -275,8 +281,8 @@ def nxc_check(z80, work=None):
         plain = open(os.path.join(out, name + '.nex'), 'rb').read()
         if sdsave.module_page(sdsave.tape_name(z))[:64] in plain:
             probs.append('the plain conversion holds the SD module')
-        lines.append('nxc_check: %s: toggles %s; without the option %s (MD5 %s); with it %s (MD5 %s); sites %s' % (
-            os.path.basename(f), nxc.toggles_of(data), os.path.basename(sd), _md5(base), os.path.basename(skip),
+        lines.append('nxc_check: %s: main line %r (starts on; off = the player\'s own file); toggles %s; without the option %s (MD5 %s); with it %s (MD5 %s); sites %s' % (
+            os.path.basename(f), nxc.fix_label(data), nxc.toggles_of(data), os.path.basename(sd), _md5(base), os.path.basename(skip),
             _md5(with_skip), ', '.join('%s bank %d 0x%04X %s->%s' % (k, b, o, x.hex(), y.hex()) for k, b, o, x, y in sites)))
         return probs, lines
     finally:
