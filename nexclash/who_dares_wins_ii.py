@@ -418,6 +418,8 @@ def check_event(patch, pc, get, R, ns, alt, psite, truths):
         for i in group_sprites(g):
             if ns.visible(i) and ns.attr[i][2] >> 4 != pal:
                 fl.append('sprite %d palette offset %d, expected %d' % (i, ns.attr[i][2] >> 4, pal))
+        if kind == 'dot' and 0 <= ix - SLOT0 < NSLOT and want and sum(ns.visible(i) for i in group_sprites(g)) > 1:
+            fl.append('a shot left more than its one sprite shown in the slot\'s group')
         for i in range(128):
             if i not in group_sprites(g) and ns.attr[i] != before[i]:
                 fl.append('a sprite of another group changed (%d)' % i)
