@@ -188,7 +188,7 @@ ENGINES = [
     ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
     ('h_e_r_o', 'is_h_e_r_o', None),                                      # H.E.R.O. (48K): figures as sprites over the XOR plots
     ('el_misterio_del_nilo', 'is_el_misterio_del_nilo', None),            # El Misterio del Nilo (48K): composed figures as sprites
-    ('ik', 'is_ik', None),                                                # IK+ (48K): the two fighters as sprites over the game's own scenery
+    ('international_karate', 'is_international_karate', None),                                                # International Karate (48K): the two fighters as sprites over the game's own scenery
     ('barbarian_the_ultimate_warrior', 'is_barbarian_the_ultimate_warrior', None),                  # Barbarian: The Ultimate Warrior (48K): every figure as sprites (two-plane scratch redirect)
 ]
 
