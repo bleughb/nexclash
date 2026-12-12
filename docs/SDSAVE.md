@@ -122,6 +122,31 @@ How it is placed:
   - DivMMC automap on only for the call.
 - **Interrupts.** The program's interrupt mode is never changed. IM 2 reaches an `EI / RETI` through the cell's
   own table.
+- **The start-up tail in the alt ROM (2026-12-12).** z80tonex normally copies its start-up tail (about 50 bytes
+  that set the paging and the registers, then jump to the game) into the game's RAM: the printer buffer, or just
+  below SP. An SD build keeps the printer buffer for NextZXOS. So a snapshot with SP in the top 16K (Mosaic's
+  Adrian Mole and Erik the Viking, Virgin's Growing Pains, Level 9's Price of Magik, Rainbird's Silicon Dreams)
+  had no place for it.
+  - Such a build now puts the tail at 0x3C80 in alt ROM image 1, just below the register block. Those bytes are
+    0xFF in the 48K ROM, and nothing is written to the game's memory.
+  - The stub ends `LD E,A / NEXTREG $8C,$80 / JP 3C80`. The tail's paging writes select ROM3 again, so image 1
+    stays under the PC. The tail takes the $08 value from E, in the same order as before.
+  - For 128K builds, image 0 is filled first, so ROM3 is the one selected when the stub jumps.
+  - **Only when RAM has no place, and only when the tail ends with ROM3 paged** (`z80tonex.rom3_at_start`: every
+    48K snapshot, and 128K ones with 7FFD bit 4). The 128K editor ROM has no run of free bytes, so a 128K snapshot
+    with ROM 0 paged still needs `--tail`. Builds that already had a place in RAM are unchanged, byte for byte.
+  - **Proof:**
+    - `tail_rom_check` in the model test: synthetic snapshots with SP at 0xFFF0 build with the tail at 0x3C80 and
+      boot exactly (48K, and 128K with ROM 1 and bank 1 at 0xC000); 128K with ROM 0 is still refused; a build
+      without the option must fail.
+    - Selftest `--affected` against the references: every rebuilt game build byte-identical (Target Renegade's
+      v12 engine puts in its own 7-argument altrom_fill, so the new argument is passed only when used).
+    - Model: 143 snapshots from the copies survey that could not be built before now build, and
+      `nextboot.check` passes on every one (registers, all of RAM, the ROM view, paging, MMU, $8C). The boot check
+      now also compares 0xC000 with the snapshot's own paged bank on 128K, not always bank 0.
+    - OverSpec, under real NextZXOS (`C:\1NEXT\ovs_next\copies1.py`): Secret Diary of Adrian Mole Part 1, Erik the
+      Viking and Growing Pains Part 1 each started, then saved and loaded 256 bytes through their own tape-routine
+      copies, and each card file was the block saved.
 
 The test (`check`) builds a synthetic 48K snapshot (no game data) and runs the module on a Next model with a
 fake esxDOS. Every disk call is checked against that layout:
@@ -238,7 +263,8 @@ Limits:
 - The +2A/+3 all-RAM mode cannot be built.
 - Some 128K snapshots cannot be built at all, with or without SD saving: their stack is in the paged top 16K, or
   there is no room for the start-up code. Of the 245 128K snapshots on D: that save or load through the ROM, 206
-  build and 39 fail this way.
+  build and 39 fail this way. (Counted before the start-up tail could go in the alt ROM, above. SD builds with
+  ROM 1 paged no longer fail this way; those with ROM 0 paged still do.)
 - CSpect: Buggy Boy called SAVE by hand with 7FFD 0x1B returned with bank 3 and the shadow screen as they were.
   CSpect writes no file.
 

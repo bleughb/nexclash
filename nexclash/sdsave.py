@@ -24,6 +24,7 @@ MP2 = 91                        # its second page (asm MP2): the rest of bank 45
 MP_BANK = MP // 2
 ALT_HI_PAGE, ALT_LO_PAGE = 24, 26   # alt ROM image sources: banks 12 / 13 (as Inferno's BootstrapPatch)
 REGBLOCK = 0x3CE0               # the start-up register block in the alt ROM: 0xFF in the 48K ROM, below 0x3D00
+TAIL_ROM = 0x3C80               # the start-up tail in the alt ROM when RAM has no place for it (SP in the top 16K)
 OSCOPY_OFF = 0xF800 - 0xE000    # asm OSCOPY in the module page
 SETUP_ORG = zt.STUB_ORG + 0x1000
 SA_SITE, LD_SITE = 0x04C6, 0x0562
@@ -83,7 +84,7 @@ def alt_images():
     low[0x0EAC:0x0EAF] = bytes.fromhex(h['romcp'])
     low[0x15F2:0x15F5] = bytes.fromhex(h['rompa'])
     hi =bytearray(rom[0x2000:])
-    if set(hi[REGBLOCK - 0x2000:REGBLOCK - 0x2000 + 20]) != {0xFF}:
+    if set(hi[TAIL_ROM - 0x2000:REGBLOCK - 0x2000 + 20]) != {0xFF}:
         raise ValueError('register block site is not free in the 48K ROM')
     st, stubs = int(h['syms']['po_stub'], 16) - 0x2000, bytes.fromhex(h['romhi'])
     if set(hi[st:st + len(stubs)]) != {0xFF}:
@@ -106,6 +107,7 @@ class SdPatch:
         low, hi = alt_images()
         self.tape = name
         self.slot1 = (ALT_HI_PAGE, REGBLOCK)
+        self.tail_in_rom = TAIL_ROM
         self.altrom = (0x2000, 0x4000)
         self.altrom_low = (ALT_LO_PAGE, low)
         self.page = hi
@@ -1175,6 +1177,53 @@ class _NoCopies(SdPatch):
 _skip = False                   # True only while _NoCopies builds
 
 
+def tail_rom_check():
+    """Snapshots with SP in the top 16K (made here, no game data): the start-up tail goes to TAIL_ROM in alt ROM image 1
+    and the build boots to the snapshot exactly (nextboot.check: registers, all RAM, the ROM view with the tail, paging,
+    MMU, $8C), for 48K and for 128K with ROM 1 and bank 1 at 0xC000. A 128K snapshot with ROM 0 paged still has no
+    place (image 0 has no free run). Without tail_in_rom the 48K build must fail as before. -> problems."""
+    import tempfile
+    from . import nextboot
+    probs = []
+
+    class _NoTailRom(SdPatch):
+        def __init__(self, name):
+            super().__init__(name)
+            self.tail_in_rom = None
+    with tempfile.TemporaryDirectory() as tmp:
+        for kind, p7 in (('48K', None), ('128K ROM 1', 0x11), ('128K ROM 0', 0x01)):
+            z = os.path.join(tmp, 't.z80')
+            if p7 is None:
+                _test_snapshot(z)
+            else:
+                _test_snapshot128(z, p7)
+            d = bytearray(open(z, 'rb').read())
+            d[8:10] = (0xFFF0).to_bytes(2, 'little')
+            open(z, 'wb').write(bytes(d))
+            nex = os.path.join(tmp, 't.nex')
+            try:
+                r = build(z, nex, 'T.TAP')
+            except ValueError as e:
+                if p7 != 0x01:
+                    probs.append(('tail in ROM', kind, 'build refused: %s' % e))
+                continue
+            if p7 == 0x01:
+                probs.append(('tail in ROM', kind, 'built with ROM 0 paged at 0x%04X' % r[1]))
+                continue
+            if r[1] != TAIL_ROM:
+                probs.append(('tail in ROM', kind, 'tail at 0x%04X' % r[1]))
+            bad = nextboot.check(nex, z, SdPatch('T.TAP'), None, nexload=True)
+            if bad:
+                probs.append(('tail in ROM', kind, bad[:2]))
+            if p7 is None:
+                try:
+                    zt.convert(z, nex, None, patch=_NoTailRom('T.TAP'), quiet=True)
+                    probs.append(('tail in ROM', 'negative control passed', 'built without tail_in_rom'))
+                except ValueError:
+                    pass
+    return probs
+
+
 def copies_check(neg=False):
     """The program's own SA-BYTES / LD-BYTES copies on the model -> [problems]: a save through each SA copy reaches the
     card (and the copy's own return runs), a load through the LD copy reads it back (and its own ending runs); the
@@ -1414,6 +1463,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
         probs.extend(copies_check())
+        probs.extend(tail_rom_check())
         check128(tmp, probs)
         after = m.ram()
         ck(not _same(after, before, skip), 'saving changed memory', _same(after, before, skip))

@@ -204,7 +204,7 @@ def out_port(port, val):            # LD BC,port / LD A,val / OUT (C),A
 # Tail routine (runs from game memory, restores the CPU state)
 # --------------------------------------------------------------------------
 
-def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False):
+def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False, rom=False):
     """Return (tail bytes, offset of the NextReg $08 value byte, offset of restore label,
     register block or None).
 
@@ -214,7 +214,10 @@ def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False):
     page (the stub writes it), and the tail maps the page in after the legacy ROM
     paging writes (which reset slots 0-1 to ROM).
     altrom=True (with slot1): the register block is in the alt ROM (image 1, filled by the
-    stub) and the tail enables it with NEXTREG $8C,$80 instead of mapping a RAM page."""
+    stub) and the tail enables it with NEXTREG $8C,$80 instead of mapping a RAM page.
+    rom=True (tail_in_rom): the tail itself runs from alt ROM image 1 (the stub writes it there and enables the alt
+    ROM before jumping to it), so it takes the $08 value in E (LD A,E / NEXTREG $08,A) and has no byte to patch:
+    the offset returned is None."""
     code = bytearray()
 
     # Paging: select ROM and bank at C000. On the Next this also remaps MMU6/7,
@@ -232,10 +235,14 @@ def build_tail(snap, org, slot1=None, altrom=False, ram_slot1_after_alt=False):
     code += out_port(0x1FFD, v1ffd)
     code += out_port(0x7FFD, v7ffd)
 
-    # Peripheral 3 ($08): value is computed by the stub and patched in here.
-    code += b'\xED\x91\x08'
-    p3_off = len(code)
-    code += b'\x00'
+    # Peripheral 3 ($08): value is computed by the stub and patched in here (in ROM: handed over in E).
+    if rom:
+        code += b'\x7B\xED\x92\x08'           # LD A,E / NEXTREG $08,A
+        p3_off = None
+    else:
+        code += b'\xED\x91\x08'
+        p3_off = len(code)
+        code += b'\x00'
 
     # Display timing, after the paging writes (VHDL 3.01.09: 48K timing does NOT stop
     # 7FFD/1FFD decoding; the 7FFD write above, bit 5, is what locks 48K paging).
@@ -393,7 +400,23 @@ def rom3_fixup_code(addr, sites=ROM3_V210_FIXUPS):
     return code + table
 
 
-def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None):
+def _img0_fill(img0, page, first=False):
+    """altrom_fill's alt image 0: ROM 0 selected, the 128K editor ROM from bank ROM128_0_BANK, then bytes lo0..hi0 of
+    the page. first: before image 1, so write mode is turned on here."""
+    c = out_port(0x1FFD, 0x00) + out_port(0x7FFD, 0x00)          # ROM 0 = alt image 0
+    if first:
+        c += nextreg(0x8C, 0xC0)
+    for k in range(2):
+        c += nextreg(0x55, 2 * ROM128_0_BANK + k)
+        c += b'\x21\x00\xA0\x11' + w16(0x2000 * k) + b'\x01\x00\x20\xED\xB0'
+    c += nextreg(0x55, page)
+    if img0[1] > img0[0]:
+        c += b'\x21' + w16(0xA000 + img0[0] - 0x2000) + b'\x11' + w16(img0[0]) + b'\x01' + w16(img0[1] - img0[0])
+        c += b'\xED\xB0'
+    return c
+
+
+def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None, img1_last=False):
     """Stub code (assembled for address org in the stub page at C000) that fills alt ROM image 1:
     ROM3 (48K BASIC) copied 0x0000-0x3FFF in write mode ($8C bits 7+6), then bytes lo..hi-1 of
     RAM page `page` (the patch image of 0x2000-0x3FFF) written over it, then, with `low`
@@ -408,11 +431,15 @@ def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None):
     lo0..hi0 of the page. $8C is left at 0 (the tail enables reads). The legacy 1FFD/7FFD writes that select ROM3
     remap MMU slots 6/7 (where the stub runs), so the routine runs from an alias of the stub page in
     slot 4, with the patch page in slot 5 as the copy source, restores slots 6/7 and jumps back; no
-    stack use in between."""
+    stack use in between. img1_last (tail_in_rom, with img0): image 0 is filled first, so ROM3 (image 1) is the one
+    selected at the end, where the start-up tail then runs."""
     c = bytearray()
     c += nextreg(0x54, STUB_PAGE_LO) + nextreg(0x55, page)
     c += b'\xC3' + w16(org + len(c) + 3 - 0x4000)               # JP into the slot-4 alias
     c += read_nextreg(0x08) + b'\xF6\x80' + nextreg_a(0x08)     # OR $80: unlock 7FFD paging
+    if img0 is not None and img1_last:
+        c += _img0_fill(img0, page, True)
+        img0 = None
     c += out_port(0x1FFD, 0x04) + out_port(0x7FFD, 0x10)         # ROM3 (alt image 1)
     c += nextreg(0x8C, 0xC0)                                     # alt ROM write mode
     if whole:                                                    # Sinclair's ROM, 8K at a time
@@ -428,14 +455,7 @@ def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None):
     if low is not None:
         c += nextreg(0x55, low) + b'\x21\x00\xA0\x11\x00\x00\x01\x00\x20\xED\xB0'
     if img0 is not None:
-        c += out_port(0x1FFD, 0x00) + out_port(0x7FFD, 0x00)     # ROM 0 = alt image 0 (still write mode)
-        for k in range(2):
-            c += nextreg(0x55, 2 * ROM128_0_BANK + k)
-            c += b'\x21\x00\xA0\x11' + w16(0x2000 * k) + b'\x01\x00\x20\xED\xB0'
-        c += nextreg(0x55, page)
-        if img0[1] > img0[0]:
-            c += b'\x21' + w16(0xA000 + img0[0] - 0x2000) + b'\x11' + w16(img0[0]) + b'\x01' + w16(img0[1] - img0[0])
-            c += b'\xED\xB0'
+        c += _img0_fill(img0, page)
     c += nextreg(0x8C, 0x00)
     c += nextreg(0x56, STUB_PAGE_LO) + nextreg(0x57, STUB_PAGE_HI)
     c += b'\xC3' + w16(org + len(c) + 3)                          # JP back to C000 space
@@ -444,7 +464,10 @@ def altrom_fill(org, page, lo, hi, low=None, whole=False, img0=None):
 
 
 def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=None, regs=None, altrom=None,
-               printer=None, altrom_low=None, altrom_whole=False, altrom0=None):
+               printer=None, altrom_low=None, altrom_whole=False, altrom0=None, tail_rom=False):
+    """tail_rom (tail_in_rom): tail_addr is in alt ROM image 1 (0x2000-0x3FFF, inside the patch page's altrom
+    range): the tail is copied into the page with the register block, before the alt ROM is filled, and the stub
+    ends LD E,A / NEXTREG $8C,$80 / JP tail."""
     code = bytearray()
     code += b'\xF3'                          # DI
     code += b'\x31' + w16(STUB_SP)           # LD SP,$FFFE
@@ -487,9 +510,17 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
         code += b'\x11' + w16(0xE000 + slot1[1] - 0x2000)       # LD DE,page copy
         code += b'\x01' + w16(len(regs))                        # LD BC,len
         code += b'\xED\xB0'                                     # LDIR
+        if tail_rom:
+            trom_src_fix = len(code) + 1
+            code += b'\x21\x00\x00'                            # LD HL,tail (patched)
+            code += b'\x11' + w16(0xE000 + tail_addr - 0x2000)   # LD DE,its place in the page
+            code += b'\x01' + w16(len(tail))                     # LD BC,len
+            code += b'\xED\xB0'                                 # LDIR
         code += nextreg(0x57, STUB_PAGE_HI)
         if altrom is not None:                  # (lo, hi): patch bytes of the page for the alt ROM
-            code += altrom_fill(STUB_ORG + len(code), slot1[0], altrom[0], altrom[1], altrom_low, altrom_whole, altrom0)
+            fill = (STUB_ORG + len(code), slot1[0], altrom[0], altrom[1], altrom_low, altrom_whole, altrom0)
+            # img1_last only when used: engines that put their own altrom_fill in place (renegade_v12's _v210) take 7
+            code += altrom_fill(*fill, img1_last=True) if tail_rom else altrom_fill(*fill)
 
     # Peripheral 3 ($08) value for the tail:
     #   keep bit 5 (AY stereo) and bit 4 (internal speaker) from the current setting,
@@ -515,6 +546,18 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
         code += b'\x01' + w16(len(printer))       # LD BC,256
         code += b'\xED\xB0'                      # LDIR
 
+    if tail_rom:                                 # the tail is already in alt ROM image 1, selected now
+        code += b'\x5F'                          # LD E,A ($08 value)
+        code += nextreg(0x8C, 0x80)              # alt ROM on for reads
+        code += b'\xC3' + w16(tail_addr)         # JP tail
+        code[trom_src_fix:trom_src_fix + 2] = w16(STUB_ORG + len(code))
+        code += tail
+        code[regs_src_fix:regs_src_fix + 2] = w16(STUB_ORG + len(code))
+        code += regs
+        if printer is not None:
+            code[prn_fix:prn_fix + 2] = w16(STUB_ORG + len(code))
+            code += printer
+        return bytes(code)
     # copy tail into place, then patch the $08 value
     src_label_fix = len(code) + 1
     code += b'\x21\x00\x00'                      # LD HL,tail source (patched)
@@ -539,6 +582,15 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
 # --------------------------------------------------------------------------
 # Tail placement
 # --------------------------------------------------------------------------
+
+def rom3_at_start(snap):
+    """True when the tail's own paging writes select ROM3 (alt image 1): every 48K snapshot, and a 128K one with
+    7FFD bit 4 set (and 1FFD bit 2 when the snapshot has a 1FFD). Then a tail in image 1 (tail_in_rom) stays under
+    the PC through them. The 128K editor ROM (image 0) has no run of free bytes for it."""
+    if not snap.is128:
+        return True
+    return bool(snap.port7ffd & 0x10) and (not snap.port1ffd or bool(snap.port1ffd & 0x04))
+
 
 def choose_tail_addr(snap, length, requested, avoid_printer_buffer=False):
     """48K and 128K: the tail must end below 0xC000. The stub copies it while its own bank 10 is at
@@ -698,18 +750,30 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     probe = build_tail(snap, 0x8000, slot1, altrom is not None, getattr(patch, 'ram_slot1_after_alt', False))[0]
     if tail_req is None and patch is not None and getattr(patch, 'tail_addr', None) is not None:
         tail_req = patch.tail_addr
-    tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
+    tail_rom = False
+    try:
+        tail_addr, why = choose_tail_addr(snap, len(probe), tail_req, avoid)
+    except ValueError:
+        trom = getattr(patch, 'tail_in_rom', None) if patch is not None else None
+        if tail_req is not None or trom is None or altrom is None or slot1 is None or not rom3_at_start(snap) \
+                or getattr(patch, 'ram_slot1_after_alt', False):
+            raise
+        tail_addr, tail_rom = trom, True
+        why = 'alt ROM image 1 (no place in RAM: SP=0x%04X); nothing written to the game\'s memory' % snap.sp
     max_tail = getattr(patch, 'max_tail', None) if patch is not None else None
     if max_tail is not None and len(probe) > max_tail:
         raise ValueError('start-up tail is %d bytes but only %d are free' % (len(probe), max_tail))
-    tail, p3_off, restore_off, regs = build_tail(snap, tail_addr, slot1, altrom is not None, getattr(patch, 'ram_slot1_after_alt', False))
+    tail, p3_off, restore_off, regs = build_tail(snap, tail_addr, slot1, altrom is not None,
+                                                 getattr(patch, 'ram_slot1_after_alt', False), tail_rom)
+    if tail_rom and not (altrom[0] <= tail_addr and tail_addr + len(tail) <= min(altrom[1], 0x3D00, slot1[1])):
+        raise ValueError('tail_in_rom 0x%04X: %d bytes do not fit below the register block' % (tail_addr, len(tail)))
     printer = None
     if keep_printer_buffer or getattr(patch, 'keep_printer_buffer', False):
         printer = bytes(snap.banks[5][0x1B00:0x1C00])   # bank 5 is at 0x4000 on 128K too: the same bytes back
     stub = build_stub(snap, tail, tail_addr, p3_off, force50,
                       patch.setup_call if patch is not None else None, slot1, regs, altrom, printer,
                       getattr(patch, 'altrom_low', (None,))[0] if patch is not None and getattr(patch, 'altrom_low', None) else None,
-                      altrom_whole(patch), altrom0(patch))
+                      altrom_whole(patch), altrom0(patch), tail_rom)
     if len(stub) > 0x1000:
         raise ValueError('stub too long')
 
@@ -743,7 +807,8 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
             print('  note: IFF1 and IFF2 differ in the snapshot; both are set to IFF1')
         print('Tail     : %d bytes at 0x%04X-0x%04X - %s' % (
             len(tail), tail_addr, tail_addr + len(tail) - 1, why))
-        print('           these bytes stay in memory; the game must not use them')
+        if not tail_rom:
+            print('           these bytes stay in memory; the game must not use them')
         print('Stub     : %d bytes in bank %d' % (len(stub), STUB_BANK))
         if patch is not None:
             print('Patch    : %s' % getattr(patch, 'name', 'applied'))
