@@ -66,7 +66,7 @@ class Patch:
         rom = rom48()
         if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
             raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
-        page = bytearray(rom[0x2000:0x4000])
+        page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         self.sites = [(a, bytes.fromhex(s[0]), (bytes([s[1]]) + self.syms[s[2]].to_bytes(2, 'little')).ljust(len(s[0]) // 2, b'\0'))
@@ -85,8 +85,8 @@ class Patch:
             ram[a - hwaddr.BANK_SIZE:a - hwaddr.BANK_SIZE + len(new)] = new
         n = hwaddr.BANK_SIZE
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
-        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192)}
-        tailplace.place(self, snap, True)
+        self.tail_addr = tailplace.FALLBACK      # the game reads 0x5BB5 and more before writing: the tail's place is
+        enginekit.restore_tail(self, snap)       # temporary, its bytes are put back before the game starts
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192)}
 
 
@@ -98,7 +98,7 @@ class NextState:
     def __init__(self):
         self.nr = {}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
-        self.pat = bytearray(16384)
+        self.pat = bytearray(hwaddr.BANK_SIZE)
         self.patp = 0
         self.ports = []
         self.sel = 0                    # NextReg select (port 0x243B)
@@ -110,11 +110,11 @@ class NextState:
 
     def port(self, port, val):
         if port & 0xFF == 0x5B:
-            self.pat[self.patp % 16384] = val
+            self.pat[self.patp % hwaddr.BANK_SIZE] = val
             self.patp += 1
-        elif port == 0x303B:
+        elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
-        elif port == 0x243B:
+        elif port == hwaddr.PORT_NEXT_REG_SELECT:
             self.sel = val
         else:
             self.ports.append((port & 0xFF, val))
@@ -250,7 +250,7 @@ def _run(sim, stop, limit=300000):
 def _alt(patch):
     from .build import rom48
     alt = bytearray(rom48())
-    alt[0x2000:0x4000] = patch.page
+    alt[0x2000:hwaddr.BANK_SIZE] = patch.page
     return alt
 
 
@@ -528,19 +528,30 @@ def negative_patches(patch):
             ('figure site not applied', no_site)]
 
 
+class PlainPatch(tailplace.PlainAltrom):
+    """The plain build: no hooks, the same tail restore (the game reads memory below the stack before writing it)."""
+    uses_printer_buffer = True
+
+    def apply(self, snap):
+        self.tail_addr = tailplace.FALLBACK
+        enginekit.restore_tail(self, snap)
+        self.extra_banks = {self.PAGE // 2: self.page + bytes(8192)}
+
+
 def build(z80, out, name, say=print):
     import hashlib
-    from . import z80tonex as zt, nextboot
+    from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    conv = zt.convert(z80, plain, None, True, quiet=True, keep_printer_buffer=True)    # the stack at 0x5BF3
-    bad = nextboot.check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
+    pp = PlainPatch(True)
+    zt.convert(z80, plain, None, True, quiet=True, patch=pp, keep_printer_buffer=True)
+    bad = enginekit.restored_boot_check(plain, z80, pp)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch()
     spr = os.path.join(out, name + '_sprites.nex')
     zt.convert(z80, spr, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
-    bad2 = tailplace.boot_check(spr, z80, patch)
-    say(tailplace.line(patch.tail_place))
+    bad2 = enginekit.restored_boot_check(spr, z80, patch)
+    say('Tail      : %d bytes at 0x%04X put back from the alt ROM before the game starts (tail restore)' % (patch.tail_restore_bytes, patch.tail_addr))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     return not bad and not bad2, patch
 

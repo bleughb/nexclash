@@ -1,0 +1,20 @@
+{
+ "game": "sir_lancelot",
+ "stages": [
+  {
+   "calls": 120,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-12",
+   "hours": 3.0,
+   "retries": 1,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

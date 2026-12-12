@@ -1,0 +1,253 @@
+{
+ "name": "sir_lancelot",
+ "order": 408,
+ "game": "Sir Lancelot",
+ "doc": "sir_lancelot.md",
+ "engine": "sir_lancelot",
+ "reference": "sir_lancelot",
+ "inputs": {
+  "snapshot": {
+   "name": "sir_lancelot.z80",
+   "md5": "1432a6fb752b43ef1f22df8c3d0f17c3",
+   "path": "sir_lancelot/sir_lancelot.z80",
+   "note": "Sir Lancelot (Melbourne House, 1984), the 48K game running"
+  },
+  "recordings": [
+   {
+    "name": "sir_lancelot.rzx",
+    "md5": "2bb0015c83f0c5ea558dc676f429f07d",
+    "path": "sir_lancelot/sir_lancelot.rzx",
+    "role": "human play, 5001 frames, three room types, no menus"
+   }
+  ]
+ },
+ "modules": [
+  "sir_lancelot"
+ ],
+ "own_modules": [
+  "sir_lancelot"
+ ],
+ "data": [
+  "docs/profiles/sir_lancelot.json",
+  "asm/sir_lancelot_hooks.asm",
+  "docs/sites/sir_lancelot.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "sir_lancelot.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto replays the recording with an event at every figure commit (0x610E) and room clear (0x606D): the patched code against the original's from the same state (registers but R, all RAM but dead stack, clock, ports, ROM writes); after every figure hook the sprite's pixels against the pixels the mover's own XOR put on the screen for that figure; periodically every sprite against its figure; unit cases for every figure record, colour, lives count and edge position; 8 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "sir_lancelot.nex",
+   "md5": "2e1c43897bf61696291bc677c43a67d3"
+  },
+  "sprites": {
+   "file": "sir_lancelot_sprites.nex",
+   "md5": "6cd62f2b8b8db047c153e5ebb2146989"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Sir Lancelot",
+  "engine_col": "sir_lancelot (sir_lancelot.md)",
+  "build": "sir_lancelot_sprites.nex (Lancelot, the guards and the lives row as 4-bit sprites over the game's own XOR figures; scenery, HUD and text on the ULA; the attribute painter kept)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording with a death, the title and end screens and a pause"
+ },
+ "checks": [
+  "asm2profile:sir_lancelot"
+ ],
+ "techniques": [
+  {
+   "application": "sir_lancelot.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every game byte and screen write the original's; sprites over the figures' own ink",
+   "phases": []
+  },
+  {
+   "application": "sir_lancelot.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "the game reads figure pixels and painted cells: the ULA writes and the painter stay",
+   "phases": []
+  },
+  {
+   "application": "sir_lancelot.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the converter finds the tail's place below SP with the printer buffer kept",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/sir_lancelot.md#pacing-measurement"
+   ],
+   "coverage": "the one recording, 6,001 frames",
+   "result": "no frame sync, interrupts off; the hooks only add time (about 3 % by the model), no limiter needed"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/sir_lancelot.md#dependency-investigation"
+   ],
+   "coverage": "the one recording and the disassembly of the figure paths",
+   "result": "the game reads figure pixels and painted attribute cells, so every ULA write and the painter stay; R is read once (random value)"
+  },
+  "decision": "overlay: one mover hook per figure and a room-clear hide; the attribute shadow (clash removal) is not built",
+  "next_experiment": "JNext pace meter on the build: penalty within 4 % in play"
+ },
+ "results": [
+  {
+   "application": "sir_lancelot.overlay",
+   "check": "verify",
+   "scope": "the one recording",
+   "evidence": "every figure's sprite pixels equal the pixels its mover call XORed in; see the verify",
+   "status": "pass",
+   "build": "6cd62f2b"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sir_lancelot_hooks.asm": "3686492dd7e4337b",
+   "docs/profiles/sir_lancelot.json": "e0eaf8734d0c85ec",
+   "docs/sites/sir_lancelot.json": "c4bd803bf2a0f264",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "15e6aeff03b6a164",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "75e9c37e48fde071",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sir_lancelot.py": "dd7ed86a6132b622",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "be4951297b3ffd3a",
+   "proof": "6537b8d6ef44b075",
+   "rom": "sinclair",
+   "dispatch": "58ffc73830adebe3"
+  },
+  "date": "2026-12-12",
+  "accepted": "sir_lancelot"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sir_lancelot_hooks.asm": "3686492dd7e4337b",
+   "docs/profiles/sir_lancelot.json": "e0eaf8734d0c85ec",
+   "docs/sites/sir_lancelot.json": "c4bd803bf2a0f264",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "15e6aeff03b6a164",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "75e9c37e48fde071",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sir_lancelot.py": "dd7ed86a6132b622",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "be4951297b3ffd3a",
+   "proof": "6537b8d6ef44b075",
+   "rom": "sinclair",
+   "dispatch": "58ffc73830adebe3"
+  },
+  "date": "2026-12-12",
+  "accepted": "sir_lancelot"
+ }
+}

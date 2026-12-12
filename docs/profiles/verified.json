@@ -5990,6 +5990,30 @@
     }
    ]
   },
+  "1432a6fb752b43ef1f22df8c3d0f17c3": {
+   "game": "Sir Lancelot",
+   "doc": "sir_lancelot.md",
+   "nex": {
+    "plain": "2e1c43897bf61696291bc677c43a67d3",
+    "sprites": "6cd62f2b8b8db047c153e5ebb2146989"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "sir_lancelot",
+     "game": "Sir Lancelot",
+     "doc": "sir_lancelot.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2e1c43897bf61696291bc677c43a67d3",
+      "sprites": "6cd62f2b8b8db047c153e5ebb2146989"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3b89344c6d7e6433bf044bef1880a2f1": {
    "game": "Smash TV",
    "doc": "smash_tv.md",

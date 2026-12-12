@@ -102,7 +102,7 @@ neg_disp:
 ; A = sprite id, HL = the 32 image bytes (16 rows of 2), DE = the screen address of the image's top left. The sprite
 ; shows the image's ink there, in the colour just painted (ink, BRIGHT from the attribute).
 show:   push de
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a               ; the id's pattern slot
         push af                 ; the id
         ld b,32
@@ -208,8 +208,8 @@ PIXTAB: db 0x00,0x00, 0x00,0x01, 0x00,0x10, 0x00,0x11, 0x01,0x00, 0x01,0x01, 0x0
 rom_end:
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------
-        ORG 0xD000
-setup:  ld bc,0x303B            ; the NSPR pattern slots zero
+        ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
+setup:  ld bc,HW_PORT_SPRITE_SLOT            ; the NSPR pattern slots zero
         xor a
         out (c),a
         ld d,NSPR
@@ -250,4 +250,4 @@ colours:
 setup_end:
 
         SAVEBIN "sl_rom.bin",0x386E,rom_end-0x386E
-        SAVEBIN "sl_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "sl_setup.bin",0xD000,setup_end-0xD000   ; not-address: the stub's setup origin

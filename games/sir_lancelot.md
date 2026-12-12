@@ -1,10 +1,10 @@
 # sir_lancelot (48K, Sir Lancelot: platform game with climbing, items, 16x16 XOR figures)
 
-Techniques: `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `detect.pacing-structure`
+Techniques: `patch.xor-overlay-keep-ula`, `detect.gameplay-screen-readers`, `patch.tail-restore`
 
 ## Next session
 Stage: 3 done (engine, hooks, record, verify); PR open as draft until the verify and the checks pass.
-Inputs: game.z80, rec.rzx (5001 frames, 6001 replayed with the lead-in); staged in the reference folder as sir_lancelot.
+Inputs: game.z80, rec.rzx (48,188 frames replayed by the verify); staged in the reference folder as sir_lancelot.
 Start with: `python selftest.py --game sir_lancelot --verify --stamp`; then owner play of the build on hardware.
 Open: attribute-shadow (the clash itself) is NOT done, see Decisions; not covered list below; pace is a model estimate, not a JNext measurement.
 
@@ -50,23 +50,23 @@ Attach: preview.png, game.nex (plain, hardware test).
 - Colours: each figure takes the colour the game's own painter just used (record byte 6 / the player's 7): Lancelot white (7), guards their record colours (2 red, 6 yellow), lives row yellow (6); BRIGHT carried. The game keeps painting the attribute cells (readable against the scenery as in the original).
 - The attribute painter (0x615D) is KEPT. The game reads painted cells back (figure against figure compare in 0x5F93 against colour 0x5BB1, bit tests in 0x6411, the room-clear LDIR), so skipping it changes gameplay; a real clash removal needs patch.attribute-shadow over about 12 reader and 14 writer sites. Not built: the sprites sit exactly on the game's own figures, with the game's own attribute halo.
 - Stateless hooks in alt ROM image 1: at the mover's commit (SET 0,(IY+10) displaced) a sprite per figure (id from the record IX; lives from the loop counter on the stack), at the room clear all sprites hidden. 28 MHz inside, the caller's speed back; stack use 16 bytes below SP (limit 24, measured).
-- Tail: the converter finds a place below SP (0x5BAE), printer buffer kept by the stub (keep_printer_buffer).
+- Tail: the game reads 0x5BB5 and more below the stack before writing them (found by the ROM-path check, frame 249), so the converter's place below SP is wrong; the tail goes to 0x5B00 and is put back from the alt ROM before the game starts (patch.tail-restore, printer buffer kept by the stub).
 - R: the game reads R once (0x5DAE, a random value), the hooks change R, so the game's random numbers differ from the original's; nothing else reads R.
 
-## Not covered (the recording does not show it)
+## Not covered (checked on the first 5,001 frames of the recording; the verify checks mover calls only)
 - Player death / blast sequence (callers 0x5CDC, 0x5D2C of the plotter, SET 7,(IY+0)): figures drawn there stay on the ULA only.
 - Title and end screens (callers 0x66D1, 0x66DA of the plotter: figures at 0x50C4 / 0x50DB), the new-game screen clear (0x661B), the HUD cell printer 0x67B3.
 - Menus, pause and message windows: none seen; sprites are hidden only at the room clear, so a window drawn over the play area without one is NOT handled.
 - Rooms and creature types past the recording; more than three screen clears; hardware (JNext or board) play.
 
 ## Pacing measurement
-No frame sync, interrupts off: the game runs as fast as it can, so only added time matters. The verify counts the hook time: about 6,400 T at 28 MHz per figure hook (13,140 hooks in 6,001 frames), about 3 % of the original's 419 M T at the 28 MHz factor 6.5 (a model estimate, no JNext pace run). The hooks only slow the game; no limiter is needed and none is built. Coverage: the one human recording (6,001 frames).
+No frame sync, interrupts off: the game runs as fast as it can, so only added time matters. The verify counts the hook time: about 6,400 T at 28 MHz per figure hook (13,140 hooks in the first 6,001 frames; 113,094 in the 48,188 of the recording), about 3 % of the original's 419 M T at the 28 MHz factor 6.5 (a model estimate, no JNext pace run). The hooks only slow the game; no limiter is needed and none is built. Coverage: the one human recording (48,188 frames).
 
 ## Dependency investigation
 Screen writers: the plotter (figures and scenery items, XOR), the room clear LDIR, cell printers. The game reads figure pixels (collision test 0x6112) and painted attribute cells (0x5F93, 0x6411, 0x5F54), so every ULA write stays and the painter stays (probe: a virtual attribute plane without painter writes changed 226 cells in 1,500 frames and the compare readers read them). Coverage: the 5,001-frame recording; reads past it inspected only in the disassembly.
 
 ## Lessons
-- [local: XOR figures with a screen-reading collision test and attribute painting] The survey flagged xor yes and the disassembly of 0x6114 showed the collision test reads screen pixels, which rejects the shadow card.
+- [local: XOR figures with a screen-reading collision test and attribute painting] The stage-1 analysis flagged xor yes and the disassembly of 0x6114 showed the collision test reads screen pixels, which rejects the shadow card.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
@@ -76,9 +76,9 @@ Screen writers: the plotter (figures and scenery items, XOR), the room clear LDI
 - scratch: [none: no scratch scripts]
 
 ## Technique use
-- patch.xor-overlay-keep-ula: no help: chosen from the survey, not exercised before stage 2
-- patch.pace-limiter: no help: chosen from the survey, not exercised before stage 2
-- detect.pacing-structure: no help: chosen from the survey, not exercised before stage 2
+- patch.xor-overlay-keep-ula: helped: every ULA write kept, sprites over it, per-figure XOR truth from the plotter's own writes
+- detect.gameplay-screen-readers: helped: showed the game reads figure pixels and painted cells, so the painter stays
+- patch.tail-restore: helped: the converter's place below SP is read before it is written (frame 249); the restore fixed it
 
 ## Lesson use
 - [none: read the survey list only]
@@ -86,3 +86,4 @@ Screen writers: the plotter (figures and scenery items, XOR), the room clear LDI
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 18 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 20 tool calls.
+- 2026-12-12 stage 3 (engine, hooks, record, verify): about 3 h, about 120 tool calls, 1 retry (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
