@@ -13,3 +13,9 @@ Laser strips C89A..C8F9 left on ULA (collision reads pixels) - to list as not co
 Attribute painters D53A/C398/D6EB/D6F5 appear removable (readers test >7 / bit7) but unproven.
 Unwritten: docs/sites/h_e_r_o.json, nexclash/h_e_r_o.py, asm/h_e_r_o_hooks.asm, profile, detector, registry row, record, stage_close logs, verify.
 Cost so far: roughly 100 tool calls, ~3 h wall (shared PC), 0 stages closed.
+
+## 2026-12-12 (resumed agent) status
+Census done (scratch census2.json): gated B328/B32D 27576 calls each (frames 660-84649, walk-in), B284/B040 once; creature IX+9 colours seen 3,4,6,7 (all <8); attr reader PCs (19): b0e6 b2b7 b2c7 b2d6 d5d1 d535 c1d3 c25b c288 c268 d817 d83a d841 c12c c55f c390 c977 c92c c139 d2ec (still to classify as >=8/bit7 tests).
+Written, uncommitted until checked: docs/sites/h_e_r_o.json (39 sites), asm/h_e_r_o_hooks.asm (assembles, profile docs/profiles/h_e_r_o.json), nexclash/h_e_r_o.py (engine+verify draft, never run).
+Design: CALL operands patched to h_plot/h_hero/h_gate (return address -> table), clears hide all, painter stores removed. Gated hero left on ULA.
+TODO: detectors.is_h_e_r_o + engines.py row; fix draft bugs by running --quick; record; stage_close; full verify in background; PR draft.
