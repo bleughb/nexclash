@@ -4,6 +4,8 @@
     python -m nexclash.sdsave build GAME.z80 OUT.nex [--tail ADDR]   plain conversion with SD save (48K / 128K)
     python -m nexclash.sdsave check                         the module test (a Next model with a fake esxDOS)
     python -m nexclash.sdsave hwtest DIR                    SDTEST.nex + SDTEST128.nex for the hardware test (model first)
+    python -m nexclash.sdsave render JOB SCREEN.png [PAGE.png]   a COPY job (.pcl / .ps) through GhostPCL / Ghostscript,
+                                                            compared with the 256 x 192 screen it should print
 
 The module (asm/sdsave.asm, assembled into docs/profiles/sdsave.json) runs from its own page; the build's copy of the
 48K ROM jumps to it from SA-BYTES (0x04C6) and LD-BYTES (0x0562). scan() is the detection: it lists every way the
@@ -1384,7 +1386,8 @@ def net_check(nex, patch=None):
 
 # COPY to the network printer (asm/sdsave.asm net_copy), as a job of its own, all 192 lines, one dot a pixel at 75 dpi
 # (8.7 x 6.5 cm). Kinds (PRINTER.CFG COPY=): pcl (the default) and ps in colour from the attributes (ink / paper /
-# BRIGHT, FLASH not swapped, the BMP's 16 colours); pclmono and psmono in black and white (the pixels as they are).
+# BRIGHT, FLASH not swapped, the BMP's 16 colours but plain white printed as the page's white: print_rgb); pclmono and
+# psmono in black and white (the pixels as they are).
 # Built here independently of the module.
 PCL_HEAD = b'\x1b%-12345X\x1bE\x1b*t75R\x1b*p150x150Y'
 PCL_CID = b'\x1b*v6W\x00\x01\x04\x08\x08\x08'          # RGB, indexed by pixel, 4 bits an index, 8 bits a primary
@@ -1397,7 +1400,7 @@ PS_COL = b'/p 6144 string def /a 768 string def currentfile p readhexstring\n'
 PS_ATTR = b'pop pop currentfile a readhexstring\n'
 PS_DRAW = (b'pop pop\n'
            b'/k 215 255 div def /c 8 string def /v {and 0 ne {L} {0} ifelse} def\n'
-           b'/col {dup 2 v exch dup 4 v exch 1 v setrgbcolor} def\n'
+           b'/col {dup 7 and 7 eq {pop 1 1 1} {dup 2 v exch dup 4 v exch 1 v} ifelse setrgbcolor} def\n'
            b'gsave 40 744 translate 0.96 -0.96 scale\n'
            b'0 1 23 {/y exch def 0 1 31 {/x exch def /t a y 32 mul x add get def\n'
            b'/L t 64 and 0 ne {1} {k} ifelse def\n'
@@ -1419,6 +1422,12 @@ def spectrum_rgb(n):
     """Colour n (BRIGHT 8, green 4, red 2, blue 1) -> (r, g, b): 0xD7 a primary, 0xFF if BRIGHT."""
     lv = 0xFF if n & 8 else 0xD7
     return (lv if n & 2 else 0, lv if n & 4 else 0, lv if n & 1 else 0)
+
+
+def print_rgb(n):
+    """Colour n as COPY prints it in colour (PCL and PS): spectrum_rgb, but plain white (7, BRIGHT 0) as the page's
+    white (0xFF), as BRIGHT white is (owner 2026-12-13: white paper prints white; the BMP keeps the screen's 0xD7)."""
+    return (255, 255, 255) if n == 7 else spectrum_rgb(n)
 
 
 def screen_colours(peek):
@@ -1488,7 +1497,7 @@ def copy_print(peek, kind='pcl'):
         lines, head = rows, PCL_HEAD
     else:
         lines = [bytes(l[x] << 4 | l[x + 1] for x in range(0, 256, 2)) for l in screen_colours(peek)]
-        head = PCL_HEAD + PCL_CID + b''.join(b'\x1b*v%da%db%dc%dI' % (spectrum_rgb(n) + (n,)) for n in range(16))
+        head = PCL_HEAD + PCL_CID + b''.join(b'\x1b*v%da%db%dc%dI' % (print_rgb(n) + (n,)) for n in range(16))
     body = b''.join(b'\x1b*b%dW' % len(p) + p for p in map(packbits, lines))
     return head + PCL_GO + body + PCL_END
 
@@ -1644,7 +1653,7 @@ def copy_net_check(nex, patch=None, quick=None):
         if kind.startswith('pcl') and jobs:                     # read back: the screen's colours, or its pixels
             got = pcl_decode(jobs[0])
             if kind == 'pcl':
-                pal = {n: spectrum_rgb(n) for n in range(16)}
+                pal = {n: print_rgb(n) for n in range(16)}
                 ok = not isinstance(got, str) and got[0] == pal and got[1] == screen_colours(m.peek)
             else:
                 ok = not isinstance(got, str) and got[0] is None and got[1] == [
@@ -1690,6 +1699,147 @@ def copy_net_check(nex, patch=None, quick=None):
 
 
 HANG_UP = 3                                          # copy_net_check: the fake printer hangs up after so many sends
+
+
+# ---------------------------------------------------------------------------------------------------- render check
+# The COPY jobs through real printer-language interpreters: Ghostscript (PostScript) and GhostPCL (PCL), each page at
+# RENDER_DPI (two device dots a screen pixel), the picture found near where its language puts it and compared device
+# dot by device dot with the screen as it should print (print_rgb, or ink black / paper white). The tools are not
+# required: NEXCLASH_GS / NEXCLASH_GPCL, else gswin64c / gs and gpcl6win64 / gpcl6 on the PATH, else tools\ghostscript
+# beside the checkout (bin\gswin64c.exe, pcl\ghostpcl-*\gpcl6win64.exe); absent, the check is skipped with a message.
+RENDER_DPI = 150
+RENDER_AT = {'ps': (40, -744), 'pcl': (54, 72)}        # the picture's top left in points: PS up from the page's
+RENDER_SLACK = 8                                        # bottom (-), PCL down from the top (0.5 inch + margins); dots
+
+
+def print_tools():
+    """-> {'ps': Ghostscript, 'pcl': GhostPCL}: each a path, or None when not found."""
+    import glob
+    import shutil
+    here = os.path.join(os.path.dirname(os.path.realpath(ROOT)), 'tools', 'ghostscript')
+    out = {}
+    for kind, env, names, beside in (
+            ('ps', 'NEXCLASH_GS', ('gswin64c', 'gswin32c', 'gs'), [os.path.join(here, 'bin', 'gswin64c.exe')]),
+            ('pcl', 'NEXCLASH_GPCL', ('gpcl6win64', 'gpcl6win32', 'gpcl6'),
+             sorted(glob.glob(os.path.join(here, 'pcl', 'ghostpcl-*', 'gpcl6win64.exe'))))):
+        found = [os.environ.get(env)] + [shutil.which(n) for n in names] + beside
+        out[kind] = next((f for f in found if f and os.path.isfile(f)), None)
+    return out
+
+
+def render_job(job, tools=None, png=None):
+    """A COPY job (PCL or PostScript, from its first bytes) rendered by its interpreter at RENDER_DPI -> an RGB PIL
+    image of its one page (png: also saved there), or a string saying what went wrong (no tool, no page, two pages)."""
+    import subprocess
+    import tempfile
+    from PIL import Image
+    kind = 'ps' if job[:4] == b'%!PS' else 'pcl'
+    tool = (tools or print_tools())[kind]
+    if not tool:
+        return 'no %s interpreter' % ('Ghostscript' if kind == 'ps' else 'GhostPCL')
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, 'job.' + kind)
+        open(src, 'wb').write(job)
+        args = [tool, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=png16m', '-r%d' % RENDER_DPI,
+                '-sOutputFile=' + os.path.join(tmp, 'page%d.png')]
+        if kind == 'ps':
+            args += ['-sPAPERSIZE=a4', '-dFIXEDMEDIA']
+        r = subprocess.run(args + [src], capture_output=True, timeout=120)
+        pages = sorted(f for f in os.listdir(tmp) if f.startswith('page'))
+        if r.returncode or len(pages) != 1:
+            return '%s: exit %d, %d pages %s' % (os.path.basename(tool), r.returncode, len(pages),
+                                                 (r.stdout + r.stderr)[-200:])
+        im = Image.open(os.path.join(tmp, pages[0])).convert('RGB')
+        im.load()
+    if png:
+        im.save(png)
+    return im
+
+
+def render_compare(im, want, kind):
+    """The rendered page im against want (192 rows of 256 (r, g, b)), the picture looked for within RENDER_SLACK dots
+    of where kind ('ps' or 'pcl') puts it -> None if every device dot of the picture is the colour it should be,
+    else a string: the best place and the screen pixels that differ there."""
+    import numpy as np
+    page = np.asarray(im, dtype=np.uint8)
+    k = RENDER_DPI * 96 // 7200                             # device dots a screen pixel (0.96 point)
+    exp = np.repeat(np.repeat(np.array(want, dtype=np.uint8), k, 0), k, 1)
+    h, w = exp.shape[:2]
+    x0, y0 = RENDER_AT[kind]
+    x0 = x0 * RENDER_DPI / 72.0
+    y0 = y0 * RENDER_DPI / 72.0 + (page.shape[0] if y0 < 0 else 0)
+    best = None
+    for oy in range(int(y0) - RENDER_SLACK, int(y0) + RENDER_SLACK + 1):
+        for ox in range(int(x0) - RENDER_SLACK, int(x0) + RENDER_SLACK + 1):
+            if oy < 0 or ox < 0 or oy + h > page.shape[0] or ox + w > page.shape[1]:
+                continue
+            bad = (page[oy:oy + h, ox:ox + w] != exp).any(axis=2)
+            n = int(bad.sum())
+            if best is None or n < best[0]:
+                best = (n, ox, oy, bad)
+            if n == 0:
+                return None
+    if best is None:
+        return 'the page is too small for the picture'
+    n, ox, oy, bad = best
+    ys, xs = np.nonzero(bad)
+    px = sorted({(int(y) // k, int(x) // k) for y, x in zip(ys[:4000], xs[:4000])})
+    y, x = px[0]
+    return '%d dots differ at best (picture at %d,%d); first screen pixel x %d y %d: %s, not %s' % (
+        n, ox, oy, x, y, tuple(int(c) for c in page[oy + y * k, ox + x * k]), tuple(want[y][x]))
+
+
+def print_screen(peek, kind):
+    """The screen as COPY kind should print it: 192 rows of 256 (r, g, b)."""
+    if kind.endswith('mono'):
+        return [[(0, 0, 0) if r[x >> 3] >> (7 - (x & 7)) & 1 else (255, 255, 255) for x in range(256)]
+                for r in screen_rows(peek)]
+    return [[print_rgb(n) for n in line] for line in screen_colours(peek)]
+
+
+def render_check(peek=None, tools=None, neg=True, quiet=False):
+    """Each COPY= kind's job (copy_print, of copy_screen unless peek) through Ghostscript / GhostPCL, its page compared
+    with print_screen; negative controls (neg): plain white printed grey (the PCL palette entry, the PS colour) and
+    one PCL row a pixel out must fail. -> [problems], or None when an interpreter is absent (the check is skipped)."""
+    tools = tools or print_tools()
+    if not all(tools.values()):
+        if not quiet:
+            print('sdsave render check: SKIPPED, no %s (NEXCLASH_GS / NEXCLASH_GPCL, the PATH, or tools\\ghostscript '
+                  'beside the checkout; docs/SDSAVE.md)' % ' or '.join(
+                      n for k, n in (('ps', 'Ghostscript'), ('pcl', 'GhostPCL')) if not tools[k]))
+        return None
+    peek = peek or (lambda a: copy_screen(a - 0x4000))
+    probs = []
+
+    def one(job, kind, what):
+        im = render_job(job, tools)
+        return im if isinstance(im, str) else render_compare(im, print_screen(peek, kind), kind[:-4]
+                                                             if kind.endswith('mono') else kind)
+    jobs = {kind: copy_print(peek, kind) for kind in COPY_KINDS}
+    for kind, job in jobs.items():
+        bad = one(job, kind, kind)
+        if bad:
+            probs.append(('render: COPY=%s does not print as the screen' % kind.upper(), bad))
+    if neg:
+        grey = b'\x1b*v215a215b215c7I'
+        ps_grey = (jobs['ps'], b'{pop 1 1 1}', b'{pop k k k}')
+        row = jobs['pcl'].index(b'\x1b*b', len(PCL_HEAD))
+        shifted = bytearray(jobs['pcl'])                    # the first row's first packed byte changed
+        shifted[shifted.index(b'W', row) + 2] ^= 0x11
+        for what, kind, job in (
+                ('plain white printed grey (PCL palette)', 'pcl', jobs['pcl'].replace(b'\x1b*v255a255b255c7I', grey)),
+                ('plain white printed grey (PS colour)', 'ps', ps_grey[0].replace(ps_grey[1], ps_grey[2])),
+                ('a PCL row changed', 'pcl', bytes(shifted))):
+            if job == jobs[kind]:
+                probs.append(('render negative control site', what))
+            elif not one(job, kind, what):
+                probs.append(('render negative control passed', what))
+    if not quiet:
+        print('sdsave render check: %s' % ('PASSED' if not probs else 'FAILED'))
+        for p in probs[:10]:
+            print('  ', p)
+    return probs
+
 
 
 NDEC = bytes.fromhex('1e000664')                     # the module's n_dec: ld e,0 (no digit yet) / ld b,100
@@ -2124,6 +2274,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
         probs.extend(copy_net_check(nex))
+        probs.extend(render_check(neg=neg, quiet=quiet) or [])  # None: no Ghostscript / GhostPCL here, skipped
         probs.extend(copies_check())
         probs.extend(body_rule_check())
         probs.extend(tail_rom_check())
@@ -2237,6 +2388,8 @@ def selfcheck(neg=True, quiet=False):
                     ('COPY lengths with leading zeros', 'pcl', 'cb43c8', 'cb4300'),     # n_dec16: a leading 0 sent
                     ('COPY in colour without the attributes', 'pcl', 'c51a13d5', 'c53e38d5'),  # bmp_row: all 0x38
                     ('COPY=PS without the attributes', 'ps', '210058', '210050'),       # cp_ps: the pixels sent again
+                    ('COPY plain white printed grey', 'pcl', '79fe072806', '79fe0f2806'),  # cp_pcl: 7 at 0xD7
+                    ('COPY=PS plain white printed grey', 'ps', b'{pop 1 1 1}'.hex(), b'{pop k k k}'.hex()),  # s_ps_draw
                     ('COPY=PCLMONO in colour', 'pclmono', '70636c6d6f6e6f0002', '70636c6d6f6e6f0000'),  # t_copy
                     ('COPY rows not packed', 'pcl', '78fe033815', '78fe813815'),        # cp_pack: no runs
                     ('COPY row lengths with leading zeros', 'pcl', 'cb432805', 'cb430000')):    # cp_dec
@@ -2390,6 +2543,9 @@ def hwtest(outdir, quiet=False):
         probs.append(('128K', how, 'steps', [m.peek(res + k) for k in range(11)]))
     if m.files.get('SDTEST.TAP') != want or m.files.get('SDTEST.TXT') != txt or m.files.get('SDTES001.BMP') != bmp:
         probs.append(('128K: the files differ from the 48K run\'s',))
+    tools = print_tools()
+    if not all(tools.values()) and not quiet:
+        print('sdsave hwtest: no Ghostscript / GhostPCL, the COPY pages are not rendered (docs/SDSAVE.md)')
     for kind, cfg in (('pcl', b'10.0.0.5\r\n'), ('ps', b'10.0.0.5 COPY=PS\r\n'), ('pclmono', b'10.0.0.5 COPY=PCLMONO\r\n'),
                       ('psmono', b'10.0.0.5 COPY=PSMONO\r\n')):               # with a network printer
         esp, shots = FakeEsp(), []
@@ -2410,6 +2566,15 @@ def hwtest(outdir, quiet=False):
             if kind == 'pcl' and (isinstance(got, str) or got[1] != screen_colours(shots[1].__getitem__)):
                 probs.append(('the expected colour PCL does not read back as the screen',))
             open(os.path.join(outdir, name + '.png'), 'wb').write(copy_page_png(pic))
+        if pic:                                                # the screen as it should print, and the real render
+            scr = print_screen(shots[1].__getitem__, kind)
+            open(os.path.join(outdir, name + '_screen.png'), 'wb').write(png_bytes(256, 192, scr))
+            if all(tools.values()):
+                lang = 'ps' if kind.startswith('ps') else 'pcl'
+                im = render_job(pic, tools, png=os.path.join(outdir, '%s_%s_gs.png' % (name, lang)))
+                bad = im if isinstance(im, str) else render_compare(im, scr, lang)
+                if bad:
+                    probs.append(('render: the expected COPY=%s does not print as the screen' % kind.upper(), bad))
     if not quiet:
         print('sdsave hwtest: %s on the model -> %s' % ('PASSED' if not probs else 'FAILED', nex))
         for p in probs[:20]:
@@ -2428,6 +2593,18 @@ def main(argv=None):
         return 1 if hwtest(a[1]) else 0
     elif a[:1] == ['check']:
         return 1 if selfcheck() else 0
+    elif a[:1] == ['render'] and len(a) in (3, 4):      # a COPY job file against the screen it should print
+        from PIL import Image
+        job = open(a[1], 'rb').read()
+        im = render_job(job, png=a[3] if len(a) == 4 else None)
+        if isinstance(im, str):
+            print('sdsave render: %s' % im)
+            return 0 if im.startswith('no ') else 1
+        want = Image.open(a[2]).convert('RGB')
+        rows = [[want.getpixel((x, y)) for x in range(256)] for y in range(192)]
+        bad = render_compare(im, rows, 'ps' if job[:4] == b'%!PS' else 'pcl')
+        print('sdsave render: %s %s' % (a[1], bad or 'prints as the screen, dot for dot'))
+        return 1 if bad else 0
     else:
         print(__doc__)
         return 2

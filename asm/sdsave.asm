@@ -2592,10 +2592,11 @@ w_sent: db "SEND OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
 ; 0.96 point) a pixel: 256 x 192 at 75 dpi, 3.4 x 2.6 inches (8.7 x 6.5 cm), half an inch in from the top left.
 ; COPY=PCL (the default): PCL 5c raster in colour, 4 bits a pixel indexed by pixel (Configure Image Data), the
 ; palette the BMP's (the Spectrum's 16 colours at 0xD7 and 0xFF, ink / paper / BRIGHT from the attributes, FLASH
-; not swapped), the same 128 bytes a line as the BMP's. COPY=PCLMONO: PCL 5 raster in black and white (the pixels
+; not swapped) but for plain white (7), printed as the page's white (0xFF) as BRIGHT white is, the same 128 bytes a
+; line as the BMP's. COPY=PCLMONO: PCL 5 raster in black and white (the pixels
 ; as they are, ink black, paper white, as the ZX Printer's COPY). Both pack each row (TIFF PackBits, mode 2).
 ; COPY=PS: PostScript in colour: the pixels and the attributes in hex, then a short program that paints each cell's
-; paper and its pixels in ink (PostScript level 1). COPY=PSMONO: one imagemask in black. COPY=OFF: nothing. The
+; paper and its pixels in ink (PostScript level 1), the same colours as COPY=PCL (plain white as the page's white). COPY=PSMONO: one imagemask in black. COPY=OFF: nothing. The
 ; picture goes in chunks of up to NBLEN bytes (one AT+CIPSEND each). A chunk that fails drops the rest; the text
 ; goes on.
 NBUF    EQU 0xDC00              ; NBLEN: the picture's chunk (page 2, so only while it is mapped)
@@ -2655,10 +2656,13 @@ cp_pcl:                         ; PCL raster, 75 dpi, a dot a pixel, rows packed
         ld c,0                  ; C = the index: BRIGHT, green, red, blue
 .pal:   ld hl,s_pcl_v
         call cp_text
-        ld b,0xD7
-        bit 3,c
+        ld b,0xFF               ; the level: 0xFF if BRIGHT, and for plain white (7) too, so white paper prints as
+        ld a,c                  ; the page's white (only the printer's palette: the BMP keeps 0xD7)
+        cp 7
         jr z,.lv
-        ld b,0xFF
+        bit 3,c
+        jr nz,.lv
+        ld b,0xD7
 .lv:    ld a,c                  ; red: bit 1
         rra
         rra
@@ -2995,7 +2999,7 @@ s_ps_attr:
 s_ps_draw:
         db "pop pop", 10
         db "/k 215 255 div def /c 8 string def /v {and 0 ne {L} {0} ifelse} def", 10
-        db "/col {dup 2 v exch dup 4 v exch 1 v setrgbcolor} def", 10
+        db "/col {dup 7 and 7 eq {pop 1 1 1} {dup 2 v exch dup 4 v exch 1 v} ifelse setrgbcolor} def", 10
         db "gsave 40 744 translate 0.96 -0.96 scale", 10
         db "0 1 23 {/y exch def 0 1 31 {/x exch def /t a y 32 mul x add get def", 10
         db "/L t 64 and 0 ne {1} {k} ifelse def", 10
