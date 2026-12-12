@@ -701,8 +701,8 @@ snapshot has a check manualskip finds (owner, 2026-12-12):
   17 Jet Set Willy snapshots with the card question are taken at the question, and the `jsw` engine refuses them
   (it builds from a later state and bypasses the card itself, jsw.START_SITES). Every other snapshot with a site
   (Level 9, Digital Integration) goes through the SD path.
-- The `jsw` engine's own bypass as this toggle (off = the card asks) is held for the owner (2026-12-13): it would
-  change the verified and released default build. 8 bytes differ: 0x8791 `C3 4F 87 00` back to `DD CB 21 FE`, and
+- The `jsw` engine keeps its own bypass always on, with no toggle: owner's decision 2026-12-13. Making it the toggle
+  (off = the card asks) would change the verified and released default build. 8 bytes would differ: 0x8791 `C3 4F 87 00` back to `DD CB 21 FE`, and
   the four code cells 0x5950/53/56/59 `08 10 20 10` back to `87 07 07 07`; the Attic fix (0xE9FD) stays. Seen in
   OverSpec 2026-12-13 (scratch builds): without the bypass the build waits at "Enter Code at grid location", with
   it at "Press ENTER to Start". manualskip's jsw_grid does not find the reference snapshot (another shape).
