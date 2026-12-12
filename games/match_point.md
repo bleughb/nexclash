@@ -61,3 +61,6 @@ Readers of the pixel area over the whole recording: over all 33,750 frames the p
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 12 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 14 tool calls.
+- 2026-12-12 stage 2 (sites table, detector, record analysis, ball/shadow settled by evidence (previous agent plus this one)): about 1 h, about 40 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-12 stage 3 (hooks asm, profile, engine, registry row, unit cases, 11 negatives, 2000-frame rehearsal PASSED): about 2.5 h, about 110 tool calls, 2 retries (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-12 stage 4 (full verify PASSED and stamped, checks list green): about 1 h, about 40 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
