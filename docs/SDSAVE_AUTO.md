@@ -56,4 +56,5 @@ The plan for making the SD module (docs/SDSAVE.md) part of the normal `auto` bui
   toggle's bytes; a snapshot that saves nothing gets no SD build. Negative control: a skip build with a byte
   beyond the sites changed must be refused as a toggle.
 - Gnome Ranger Part 1 (128K, the D: database, read-only; copied to a work folder): `auto` makes `NAME.nxc` whose
-  menu holds "Skip manual check", and `nxc.apply` gives both variants exactly (`tools/probes/sdauto_gnome.py`).
+  menu holds "Skip manual check", and `nxc.apply` gives both variants exactly
+  (`python -m nexclash.sdauto nxccheck GAME.z80`: the user's own file, copied to a temporary folder).
