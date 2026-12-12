@@ -26,6 +26,13 @@ di_security - Digital Integration's SECURITY CODE sheet (ATF, Bobsleigh): a load
   either goes on (JR Z,+4) or retries (JP C,entry+2) or ends (JP (HL)). The skip turns the key loop's CALL into
   JP to the success tail (the instruction after JP (HL)), which seeds and starts the game exactly as a right answer
   does. The loop is patched, not the entry, because snapshots are often taken while the loop is waiting for keys.
+
+di_softlock - Digital Integration's older SECURITY CODE routine (Night Gunner, alone and in a compilation): prints
+  "SECURITY CODE = nnn =", reads digits in a key loop (LD C,3 / LD HL,0 / CALL key / JR NC,-5, then CP 80 (ENTER) /
+  digits 0-9 only), on ENTER compares HL with the answer (AND A / SBC HL,DE / JR Z,+8), else DJNZ to ask again or,
+  after three tries, LD DE,FFFF / JP 11CB (the ROM's NEW). The skip turns the key loop's CALL into JR to the
+  instruction after JP 11CB (the success path a right answer takes) plus a NOP: relative, so no load address is
+  needed. As for di_security, the loop is patched so a snapshot waiting for keys goes on too.
 """
 import re
 
@@ -59,6 +66,14 @@ DI_ENTRY = re.compile(rb'\x0E\x03\x21..\x06\x03\x36\x20\x2B\x10\xFB\x23\x06\x03\
 DI_TAIL = re.compile(rb'\x28\x04\xDA(..)\xE9\xCD', re.S)
 DI_REACH = 0x140
 DI_LOOP = 0x17                  # the key loop's CALL, from the entry
+
+# DI's older routine: LD C,3 / LD HL,0 / CALL key / JR NC,-5 / CALL get / CP 80 / JR Z,check / INC C / DEC C /
+# JR Z,-16 / CP '0' / JR C,-20 / CP '9'+1 / JR NC,-24; at the JR Z target: LD IX,text / CALL print / AND A /
+# SBC HL,DE / JR Z,+8 / DJNZ ask / LD DE,FFFF / JP 11CB, the success path right after it.
+SL_KEYS = re.compile(rb'\x0E\x03\x21\x00\x00\xCD..\x30\xFB\xCD..\xFE\x80\x28(.)\x0C\x0D\x28\xF0\xFE\x30\x38\xEC'
+                     rb'\xFE\x3A\x30\xE8', re.S)
+SL_CHECK = re.compile(rb'\xDD\x21..\xCD..\xA7\xED\x52\x28\x08\x10[\x80-\xFF]\x11\xFF\xFF\xC3\xCB\x11', re.S)
+SL_LOOP = 5                     # the key loop's CALL, from the match
 
 MENU = 'Skip manual check'      # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
@@ -127,7 +142,26 @@ def di_security(banks):
     return out
 
 
-KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security))
+def di_softlock(banks):
+    """Sites of DI's older security-code key loop: [(bank, offset, original CALL, JR success / NOP)]."""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in SL_KEYS.finditer(b):
+            chk = m.start() + 17 + m.group(1)[0]            # the JR Z (ENTER) target
+            c = SL_CHECK.match(b, chk)
+            if not c or c.end() - 6 + b[c.end() - 7] - 256 > m.start():
+                continue                                    # not its own check, or the DJNZ not back to the question
+            at = m.start() + SL_LOOP
+            rel = c.end() - (at + 2)                        # to the success path, after JP 11CB
+            if rel > 0x7F:
+                continue
+            out.append((bank, at, bytes(b[at:at + 3]), bytes([0x18, rel, 0x00])))
+    return out
+
+
+KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
+         ('di_softlock', di_softlock))
 
 
 def find(snap):
@@ -175,11 +209,14 @@ def samples():
            0x7B0: _h('FE07 C24787')}
     di = {0x284C: _h('0E03 219DE9 0603 3620 2B 10FB 23 0603 E5 217EE9 CD9DEA E1 CD10EA 30FB'),
           0x292C: _h('2804 DA4EE8 E9 CD56E9')}
+    sl = {0x1E79: _h('0E03 210000 CD3BF3 30FB CD91F1 FE80 2824 0C 0D 28F0 FE30 38EC FE3A 30E8'),
+          0x1EAE: _h('DD218A61 CD3DF4 A7 ED52 2808 10A8 11FFFF C3CB11 CD9761')}
     return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
             'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
                                             (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
                                             (2, 0x7B2, _h('C24787'), _h('C23C87'))]),
-            'di_security': ({0: _bank(di)}, [(0, 0x2863, _h('CD10EA'), _h('C332E9'))])}
+            'di_security': ({0: _bank(di)}, [(0, 0x2863, _h('CD10EA'), _h('C332E9'))]),
+            'di_softlock': ({5: _bank(sl)}, [(5, 0x1E7E, _h('CD3BF3'), _h('184200'))])}
 
 
 def selfcheck():

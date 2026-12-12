@@ -568,6 +568,12 @@ Kinds known (2026-12-12):
   the game exactly as a right answer does.
   - Checked in OverSpec on both games: the plain build stays on "SECURITY CODE", and the option build reaches the
     game's menu.
+- **Digital Integration's older SECURITY CODE routine** (`di_softlock`: Night Gunner, also inside the 4 Crash
+  Smashes compilation). It asks "SECURITY CODE = nnn =" for a code from the sheet, three tries, then clears the
+  machine with the ROM's NEW. The option turns the key loop's CALL into a relative JR to the instruction after that
+  NEW jump, the path a right answer takes.
+  - Checked in OverSpec on both tapes (48K snapshots made at the prompt, 2026-12-13): the plain build stays on
+    "SECURITY CODE", and the option build reaches "PRESS ANY KEY TO START", then the game selection screen.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
