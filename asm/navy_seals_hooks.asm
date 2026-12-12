@@ -5,30 +5,43 @@
 ; screen address), depth-sorted by the game, walked with SP; each active entry is drawn masked (AND/OR), mirrored
 ; through the game's bit-reverse table, or copied unmasked, 1-3 bytes wide, two lines a loop; 1-byte masked figures
 ; (bullets) also leave a two-line shadow 20 lines lower. Interrupts are off in the whole drawer.
-; The hooks run the game's own drawing code three times on each active entry's own bytes: over 0x00 (the ink), over
-; 0xFF (ink and transparent), and as it is (registers, the self-modified bytes and the last result exactly as the
-; original's). The first two give the entry's 4-bit sprites (ink: its type's colour, mask holes: black, the rest
-; transparent), in list order (the game's depth); at the drawer's end every byte the entries changed is put back, so
-; the screen keeps the scenery only, and the sprites are committed in one burst. R is kept as the original's
-; (the game reads R): every hook reads R on entry and sets it on exit to the original's value at that point.
-; The door-frame mode (local.mode non-zero: frame pillars drawn over the figures) runs the drawer as it is, sprites off.
+; The hooks run the game's own drawing code on each active entry with slot 2 (the screen) mapped to a scratch page,
+; so the screen keeps the scenery and the registers and self-modified bytes end as the original's: over page ZP
+; (pixels 0x00: the ink) and page FP (pixels 0xFF: ink and transparent), which give the entry's 4-bit sprites (ink:
+; its type's colour, mask holes: black, the rest transparent; the scratch bytes put back as they are read), or, when
+; every sprite of the entry is in the pattern cache, once over page JK (its bytes never read). Sprites in list order
+; (the game's depth), committed in one burst at the drawer's end. Pattern cache: 128 4-bit slots, key graphic
+; address, flags, bank, rows and sprite number; a slot shown now or used in this call is never taken; the player's
+; work buffer and entries whose lines do not fall in 16-line bands are converted every time, with no key.
+; R is kept as the original's (the game reads R): every hook reads R on entry and sets it on exit to the original's
+; value at that point. Pace: the whole drawer runs at 28 MHz in one pace window; its target is the original's time
+; from the list (per variant, a fixed part and a part per row; tgt_add), so the game keeps the original's pace.
+; The door-frame mode (local.mode non-zero: frame pillars drawn over the figures) draws as the original, sprites off.
 ; The still pictures and the map room switch the sprites off.
 ;
 ; Memory: alt ROM images 0 and 1 at ROM_ORG: entry and exit stubs only. Page HP (8K) at slot 0 while a hook runs:
-; tables, code, variables, stack. Page BP (8K) at slot 3 (0x6000) while a hook works: the saved bytes, the captures,
-; the attribute table. The game's own code (each pass) runs with slots 0 and 3 as the game has them.
+; tables, code, variables, stack, the cache's keys. Pages ZP, FP, JK at slot 2 during a pass; ZP at slot 2 and FP
+; at slot 3 while an entry's patterns are made. The game's own code runs with slots 0 and 3 as the game has them.
 
         DEVICE ZXSPECTRUMNEXT
 
 HP      EQU 26                  ; hook page (slot 0)
-BP      EQU 27                  ; buffer page (slot 3)
+JK      EQU 27                  ; scratch page, bytes never read (slot 2)
+ZP      EQU 28                  ; scratch page, pixels 0x00 (slot 2)
+FP      EQU 29                  ; scratch page, pixels 0xFF (slot 2, or slot 3 while patterns are made)
+GP2     EQU 10                  ; the game's slot 2 page (bank 5 lower half: the screen)
 GP3     EQU 11                  ; the game's slot 3 page (bank 5 upper half)
 ROM_ORG EQU 0x386E              ; not-address: the 48K ROM's free 0xFF bytes, the stubs' place in the alt ROM
 SPR_ON  EQU 0x01                ; NR 0x15: sprites visible, SLU
 SPR_OFF EQU 0x00
 MAXR    EQU 64                  ; most rows (2 lines each) a sprite entry may have
-NSPR    EQU 64                  ; sprites a frame (one half of the 4-bit pattern memory)
+NSPR    EQU 63                  ; sprites a call: two calls' slots (shown + new) always leave a free one of 128
 NBAND   EQU 24
+TGT_SKIP EQU 34                 ; an entry not drawn: 61 T, 1/128 lines (in TGT_CALL for all 23; drawn ones less it)
+TGT_CALL EQU (27+20-OUTSIDE)*128/228+23*TGT_SKIP ; the original's LD HL / LD DE / LD B and LD SP / RET, 1/128 lines
+NWIN    EQU 8                   ; cache slots probed for a key
+NSLOT   EQU 128                 ; 4-bit pattern slots
+OUTSIDE EQU 150                 ; T at 3.5 MHz the hooks spend outside the pace window each call
 PAL_PLAYER EQU 0x10             ; palette offset << 4 per figure type
 PAL_BULLET EQU 0x20
 PAL_OTHER  EQU 0x30
@@ -39,16 +52,17 @@ SETUP_ORG  EQU 0xD000           ; not-address: the stub bank's setup place (the 
 STACK_TOP  EQU 0x7FFE           ; not-address: the game's stack top, LD SP,0x7FFE at plotter.exit
 
 ; page HP, at 0x0000 while a hook runs
-SPREAD  EQU 0x0000              ; 4 tables of 256: bits 7-2k, 6-2k of the index -> nibbles 1/0
+SPREAD  EQU 0x0000              ; 8 tables of 256 (k = 0-3): at 2k, bits 7-2k, 6-2k of the ink byte -> nibbles 1/0;
+                                ; at 2k+1, the same bits of the byte over 0xFF clear (mask holes) -> nibbles 2/0
 LADDR   EQU 0x1400              ; the entry's line addresses (130 at most)
 BANDS   EQU 0x1600              ; NBAND x 5: first line, lines, x, y, width
 VARS    EQU 0x1700
 STK     EQU 0x1900
-; page BP, at 0x6000 while a hook works
-SAVE    EQU 0x6000              ; not-address: saved line items, 6 bytes each (address, width, 3 bytes)
-SAVE_END EQU 0x7AFF             ; not-address: the end of the saved items in page BP
-CAP     EQU 0x7B00              ; not-address: page BP: per line: 3 bytes over 0x00, 3 bytes over 0xFF
-ATTR    EQU 0x7E10              ; not-address: page BP: NSPR x 5 attribute bytes
+ATTR    EQU 0x1900              ; NSPR x 5 attribute bytes
+CK0     EQU 0x1C00              ; cache keys per slot: +0 graphic low, +0x80 graphic high, +0x100 flags | bank << 3,
+CK3     EQU 0x1D80              ; +0x180 rows, +0x200 sprite number + 1 (0: no key), +0x280 call stamp XOR 0x80
+ESPR    EQU 0x1F00              ; the entry's sprites: pattern slot
+ESPK    EQU 0x1F40              ; the entry's sprites: 1 = store the key after the conversion
 
 v_sp    EQU VARS+0              ; game SP at the hook
 v_rs    EQU VARS+2              ; R at the site
@@ -59,8 +73,9 @@ v_pass  EQU VARS+6              ; 0, 1, 2: the passes; 3: once, as the original
 v_ent   EQU VARS+7              ; the entry (2)
 v_tgt   EQU VARS+9              ; rerun target: 0 draw.body, 1 draw.skip
 v_rtg   EQU VARS+10             ; R the original has at that target
-v_esave EQU VARS+11             ; this entry's first saved item (2)
-v_savep EQU VARS+13             ; saved items' end (2)
+v_t128   EQU VARS+11             ; the original's time of this call so far, 1/128 lines (2)
+v_cur   EQU VARS+13             ; call stamp
+v_mut   EQU VARS+14             ; the entry: no key (work buffer, lines not in 16-line bands)
 v_nspr  EQU VARS+15
 v_pnum  EQU VARS+16
 v_pslot EQU VARS+17
@@ -79,6 +94,15 @@ v_lx    EQU VARS+29
 v_ly    EQU VARS+30
 v_a3    EQU VARS+31
 v_a4    EQU VARS+32
+v_miss  EQU VARS+33             ; the entry has a sprite not in the cache: two passes and its patterns made
+v_key   EQU VARS+70             ; graphic (2), flags | bank << 3, rows
+v_h0    EQU VARS+74             ; the key's first probe slot
+v_j     EQU VARS+75             ; sprite number in the entry
+v_best  EQU VARS+76             ; the probe's oldest slot
+v_age   EQU VARS+77             ; its age
+v_scr   EQU VARS+78             ; the entry's screen address (2)
+v_spc   EQU VARS+80             ; SP while a conversion loop walks LADDR (2)
+v_hy    EQU VARS+82             ; the shadow's first line (y)
 HLIB_V_DB   EQU VARS+34
 HLIB_DB_HALF EQU 32
 HLIB_DB_SPR0 EQU 0
@@ -161,6 +185,11 @@ n = 0
         db ((n >> (7 - 2 * k)) & 1) << 4 | ((n >> (6 - 2 * k)) & 1)
 n = n + 1
         EDUP
+n = 0
+        DUP 256
+        db (((n >> (7 - 2 * k)) & 1) ^ 1) << 5 | (((n >> (6 - 2 * k)) & 1) ^ 1) << 1
+n = n + 1
+        EDUP
 k = k + 1
         EDUP
 
@@ -194,14 +223,45 @@ radd:   push bc
         pop bc
         ret
 
-mapb:   nextreg 0x53,BP
-        ret
-unmapb: nextreg 0x53,GP3
-        ret
+; EMIT4 x, y: x = the byte over 0x00 (ink), y = the byte over 0xFF -> 4 pattern bytes (ink 1, mask hole 2). A, H, L lost.
+        MACRO EMIT4 xr, yr
+        ld h,high SPREAD
+        ld l,xr
+        ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
+        out (0x5B),a
+        inc h
+        ld l,xr
+        ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
+        out (0x5B),a
+        inc h
+        ld l,xr
+        ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
+        out (0x5B),a
+        inc h
+        ld l,xr
+        ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
+        out (0x5B),a
+        ENDM
 
 ; ---- plotter.entry: LD HL,list displaced (A, F, HL, DE, B dead; C kept) --------------------------------------------
 h_draw: HIN
         push bc
+        HLIB_SPEED_IN_ABC v_spd                 ; the whole drawer at 28 MHz, in one pace window
+        call hlib_pace_open
+        ld hl,(TGT)                             ; the original's fixed part
+        ld (v_t128),hl
         ld a,(SITE_LOCAL_MODE)
         ld (v_mode),a
         or a
@@ -209,14 +269,13 @@ h_draw: HIN
 neg_mode:
         nextreg 0x15,SPR_OFF
         jr dr_out
-dr_spr: HLIB_SPEED_IN_ABC v_spd
-        ld hl,SAVE
-        ld (v_savep),hl
-        xor a
+dr_spr: xor a
         ld (v_nspr),a
-        ld (v_pnum),a
-        call hlib_db_back
-        ld (v_pslot),a
+        ld hl,v_cur
+        inc (hl)
+        ld a,(hl)
+        and 0x3F
+        call z,c_age
 dr_out: ld a,(v_rs)
         ld c,(1-7)&0xFF                         ; the original's LD HL: 1 M1; 7 M1s after LD R,A
         call radd
@@ -229,31 +288,68 @@ dr_out: ld a,(v_rs)
         ld sp,(v_sp)
         jp s_42d
 
+; c_age: every 64 calls, a stamp older than 128 calls is brought to 128 (ages never wrap to "shown"). A, F, B-E, HL lost.
+c_age:  ld a,(v_cur)
+        ld c,a
+        ld hl,CK0+0x280
+        ld b,NSLOT
+.l:     ld a,(hl)
+        xor 0x80
+        ld d,a
+        ld a,c
+        sub d
+        and 0x80
+        jr z,.n
+        ld (hl),c                               ; stamp = cur - 128, stored XOR 0x80
+.n:     inc l
+        djnz .l
+        ret
+
 ; ---- local.draw.next: LD SP,HL / POP AF / JP C,skip displaced. Main set: HL entry, B count, DE 6 ---------------------
 h_next: HIN
+        ld a,(hl)
+        and 0x81
+        cp 0x01
+        jr nz,nx_drawn
+        push bc                                 ; carry, not minus: not drawn (its time is in TGT_CALL)
+        ld a,(v_rs)
+        ld c,(3-6)&0xFF                         ; the original's 3 M1s; 6 M1s after LD R,A to draw.skip
+        call radd
+        pop bc
+        ld (v_rv),a
+        pop af
+        ld a,(v_rv)
+        ld r,a
+        ld sp,hl
+        pop af
+        jp s_cb
+nx_drawn:
         push bc
         push de
         push hl
         push ix
         push iy
         ld (v_ent),hl
+        call hlib_pace_tick                     ; once a drawn entry: readings well under a frame apart
+        call tgt_add
         ld a,3
         ld (v_pass),a
         ld a,(v_mode)
         or a
         jr nz,nx_exit                           ; door-frame mode: as the original
-        ld a,(hl)
-        and 0x81
-        cp 0x01
-        jr z,nx_exit                            ; carry, not minus: the entry is not drawn
+        ld hl,(v_ent)
         call plan
         jr c,nx_exit                            ; cannot be sprites: drawn once on the screen, as the original
-        call mapb
-        call l_save
-        xor a
-        call l_fill
-        call unmapb
-        xor a
+        call cache
+        ld a,(v_miss)
+        or a
+        ld a,JK
+        ld b,2
+        jr z,.p
+        ld a,ZP
+        ld b,0
+.p:     nextreg 0x52,a                          ; the pass's scratch page in the screen's place
+        ld a,b
         ld (v_pass),a
 nx_exit:
         ld hl,(v_ent)
@@ -293,25 +389,12 @@ h_done: HIN
         push hl
         push ix
         push iy
-        call mapb
         ld a,(v_pass)
         or a
         jr nz,dn_p1
-        ld hl,CAP
-        call l_cap
-        ld a,0xFF
-        call l_fill
+        nextreg 0x52,FP                         ; the pass over 0xFF next
         ld a,1
-        jr dn_re
-dn_p1:  cp 1
-        jr nz,dn_p2
-        ld hl,CAP+3
-        call l_cap
-neg_back:
-        call l_rest                             ; the entry's bytes as they were, for the real pass
-        ld a,2
-dn_re:  ld (v_pass),a
-        call unmapb
+        ld (v_pass),a
         ld a,(v_rtg)
         ld c,(-8)&0xFF                          ; 8 M1s after LD R,A to the target
         call radd
@@ -335,12 +418,19 @@ dn_r5:  ld r,a
         ld sp,(v_ent)
         pop af
         jp s_505
-dn_p2:
+dn_p1:  cp 1
+        jr nz,dn_j
+        nextreg 0x52,ZP                         ; ZP at slot 2, FP at slot 3: the patterns
+        nextreg 0x53,FP
+neg_conv:
+        call pl_fill
+        call l_conv
+        nextreg 0x53,GP3
+dn_j:   nextreg 0x52,GP2
 neg_spr:
-        call l_sprites
+        call l_attr
         ld a,3
         ld (v_pass),a
-        call unmapb
         pop iy
         pop ix
         pop hl
@@ -361,22 +451,28 @@ dn_final:
 
 ; ---- plotter.exit: LD SP,0x7FFE / RET displaced. Main set active --------------------------------------------------
 h_exit: HIN
-        ld a,(v_mode)
-        or a
-        jr nz,ex_x
         push bc
         push de
         push hl
         push ix
         push iy
-        call mapb
-neg_rall:
-        call l_restall                          ; the screen as it was before the drawer: the scenery
+        ld a,(v_mode)
+        or a
+        jr nz,ex_w
         ld hl,ATTR
         ld a,(v_nspr)
         call hlib_commit
 neg_on: nextreg 0x15,SPR_ON
-        call unmapb
+ex_w:   ld hl,(v_t128)
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l                                    ; the original's time, 1/16 lines
+        ld a,(v_spd)
+neg_wait:
+        call hlib_pace_wait
 neg_spd:
         HLIB_SPEED_OUT_A v_spd
         pop iy
@@ -384,7 +480,7 @@ neg_spd:
         pop hl
         pop de
         pop bc
-ex_x:   push bc
+        push bc
         ld a,(v_rs)
 neg_r:  ld c,(2-6)&0xFF                         ; the original's LD SP / RET: 2; 6 M1s after LD R,A
         call radd
@@ -395,8 +491,71 @@ neg_r:  ld c,(2-6)&0xFF                         ; the original's LD SP / RET: 2;
         pop af
         jp s_ret
 
-; ---- plan: HL = entry -> LADDR, v_nb, v_nh, v_w, v_pal, BANDS; CY = cannot be sprites --------------------------------
-plan:   ld a,(hl)
+; ---- tgt_add: the entry (v_ent) -> its original time added to v_t128 (TGT: per variant fixed + per row) ------------------
+tgt_add:
+        ld hl,(v_ent)
+        ld c,(hl)                               ; flags
+        inc hl
+        ld d,(hl)                               ; rows (0: 256)
+        xor a
+        ld b,a                                  ; 0: not drawn
+        ld a,c
+        and 0x81
+        cp 0x01
+        jr z,.idx
+        ld b,1                                  ; masked 1-3
+        bit 7,c
+        jr z,.k
+        ld b,4                                  ; mirrored 4-6
+        bit 0,c
+        jr z,.k
+        ld b,7                                  ; unmasked 7-9
+.k:     bit 2,c
+        jr z,.w1
+        inc b                                   ; P/V: three bytes
+.w2:    inc b
+        jr .idx
+.w1:    bit 6,c
+        jr z,.w2                                ; not Z: two bytes
+.idx:   ld a,b
+        add a,a
+        add a,b
+        ld l,a
+        ld h,0
+        ld bc,TGT+2
+        add hl,bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)                               ; BC = the variant's fixed part
+        inc hl
+        ld e,(hl)                               ; E = per row
+        ld hl,(v_t128)
+        add hl,bc
+        ld a,d
+        or a
+        jr z,.r256
+        mul d,e
+        add hl,de
+        ld (v_t128),hl
+        ret
+.r256:  ld d,e
+        ld e,0
+        add hl,de
+        ld (v_t128),hl
+        ret
+
+; ---- plan: HL = entry -> LADDR, v_nb, v_nh, v_w, v_pal, v_mut, BANDS; CY = cannot be sprites ------------------------
+plan:   push hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)                               ; the graphic's high byte
+        pop hl
+        and 0xE0
+        cp 0x40
+        scf
+        ret z                                   ; a graphic in slot 2 (the scratch pages' place): as the original
+        ld a,(hl)
         ld c,a                                  ; C = flags (kept to the hatch test)
         ld b,1
         bit 2,c
@@ -427,6 +586,12 @@ pl_w:   ld a,b
 neg_pal:
         ld a,PAL_OTHER
 pl_pk:  ld (v_pal),a
+        cp PAL_PLAYER
+neg_mut:
+        ld a,1
+        jr z,pl_m
+        xor a
+pl_m:   ld (v_mut),a                            ; the player's work buffer: no key
         pop hl
         inc hl
         ld a,(hl)                               ; rows
@@ -445,49 +610,133 @@ pl_pk:  ld (v_pal),a
         ld e,(hl)
         inc hl
         ld d,(hl)                               ; DE = the screen address, as the game's HL
-        ld hl,LADDR
-pl_l:   ld (hl),e                               ; two lines a loop, the first INC H unchecked (as the game)
-        inc hl
-        ld (hl),d
-        inc hl
-        inc d
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        inc d
-        call down_chk
-        djnz pl_l
+        ld (v_scr),de
         xor a
         ld (v_nh),a
         ld a,c
         and 0xC5
         cp 0x40
-        jr nz,pl_nh                               ; the shadow: one-byte masked entries only
-        ld b,2
-pl_h1:  ld a,e
-        add a,32
-        ld e,a
-        jr nc,pl_h2
-        ld a,d
-        add a,8
-        ld d,a
-pl_h2:  djnz pl_h1
-        ld b,4
-pl_h3:  inc d
-        call down_chk
-        djnz pl_h3
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        inc d
-        ld (hl),e
-        inc hl
-        ld (hl),d
+        jr nz,pl_nh                             ; the shadow: one-byte masked entries only
         ld a,2
         ld (v_nh),a
-pl_nh:  ld hl,LADDR
+; An even first line (the drawer's unchecked INC H never at a line 7 of a cell) and lines inside the pixels: the
+; lines run down from it unbroken, so the bands are 16 lines each from the first (and the shadow's 2). Else line by line.
+pl_nh:  ld de,(v_scr)
+        ld a,d
+        sub 0x40
+        cp 0x18
+        jp nc,pl_slow
+        bit 0,d
+        jp nz,pl_slow
+pl_fh:  ld a,e
+        and 31
+        ld c,a
+        ld a,(v_w)
+        add a,c
+        cp 33
+        ccf
+        ret c                                   ; past column 31
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        ld (v_lx),a
+        ld a,d
+        and 0x18
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,e
+        and 0xE0
+        rrca
+        rrca
+        or b
+        ld b,a
+        ld a,d
+        and 7
+        or b                                    ; A = y of the first line
+        ld (v_ly),a
+        ld b,a
+        ld a,(v_nb)
+        add a,b
+        ret c                                   ; past the last pixel line
+        cp 193
+        ccf
+        ret c                                   ; past the last pixel line
+        add a,20
+        ld (v_hy),a                             ; the shadow's first line: 2 cell rows and 4 lines below the end
+        ld a,(v_nh)
+        or a
+        jr z,pl_fz
+        ld a,(v_hy)
+        cp 190
+        jp nc,pl_slow                           ; the shadow past the pixels (or near): line by line
+        and 7
+        cp 7
+        jp z,pl_slow                            ; the shadow's second line broken by the unchecked INC H
+pl_fz:  ld ix,BANDS
+        xor a
+        ld (v_need),a
+        ld c,a                                  ; C = the band's first line
+        ld a,(v_nb)
+        ld e,a                                  ; E = lines left
+        ld a,(v_w)
+        inc a
+        srl a
+        ld d,a                                  ; D = sprites a band
+        ld b,0                                  ; B = bands
+pl_fb:  ld (ix+0),c
+        ld a,e
+        cp 16
+        jr c,.s
+        ld a,16
+.s:     ld (ix+1),a
+        ld a,(v_lx)
+        ld (ix+2),a
+        ld a,(v_ly)
+        add a,c
+        ld (ix+3),a
+        ld a,(v_w)
+        ld (ix+4),a
+        ld a,(v_need)
+        add a,d
+        ld (v_need),a
+        inc b
+        push de
+        ld de,5
+        add ix,de
+        pop de
+        ld a,c
+        add a,16
+        ld c,a
+        ld a,e
+        sub 16
+        ld e,a
+        jr z,pl_fx
+        jr nc,pl_fb
+pl_fx:  ld a,(v_nh)
+        or a
+        jr z,pl_fn
+        ld a,(v_nb)
+        ld (ix+0),a
+        ld (ix+1),2
+        ld a,(v_lx)
+        ld (ix+2),a
+        ld a,(v_hy)
+        ld (ix+3),a
+        ld (ix+4),1
+        inc b
+        ld hl,v_need
+        inc (hl)
+pl_fn:  ld a,b
+        ld (v_nband),a
+        jr pl_room
+pl_slow:
+        ld a,1
+        ld (v_mut),a                            ; lines not in 16-line bands from the first: no key
+        call pl_fill
+        ld hl,LADDR
         ld a,(v_nb)
         ld b,a
         ld a,(v_w)
@@ -532,25 +781,52 @@ pl_room:
         add a,b
         cp NSPR+1
         ccf
-        ret c
-        ld a,(v_nb)
-        ld b,a
-        ld a,(v_nh)
-        add a,b
-        ld l,a
-        ld h,0
-        ld d,h
-        ld e,l
-        add hl,hl
-        add hl,de
-        add hl,hl                               ; 6 bytes a line
-        ld de,(v_savep)
-        add hl,de
-        ld de,SAVE_END+1
-        or a
-        sbc hl,de
-        ccf
         ret
+; pl_fill: the entry's lines (v_scr, v_nb, v_nh) -> LADDR, as the drawer walks them. A, F, BC, DE, HL lost
+pl_fill:
+        ld de,(v_scr)
+        ld a,(v_nb)
+        srl a
+        ld b,a
+        ld hl,LADDR
+pl_l:   ld (hl),e                               ; two lines a loop, the first INC H unchecked (as the game)
+        inc hl
+        ld (hl),d
+        inc hl
+        inc d
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        inc d
+        call down_chk
+        djnz pl_l
+        ld a,(v_nh)
+        or a
+        ret z
+        ld b,2
+pl_h1:  ld a,e
+        add a,32
+        ld e,a
+        jr nc,pl_h2
+        ld a,d
+        add a,8
+        ld d,a
+pl_h2:  djnz pl_h1
+        ld b,4
+pl_h3:  inc d
+        call down_chk
+        djnz pl_h3
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        inc d
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ret
+
 ; plan_chk: HL = lines, B = count, C = width -> CY: a line outside the pixels, or past column 31
 plan_chk:
         ld e,(hl)
@@ -665,255 +941,343 @@ down_chk:
         ld d,a
         ret
 
-; ---- the entry's lines: save (6 bytes an item), fill, capture, put back ------------------------------------------
-l_save: ld hl,(v_savep)
-        ld (v_esave),hl
-        ex de,hl
-        ld hl,LADDR
-        ld a,(v_nb)
-        ld b,a
-        ld a,(v_w)
+; ---- cache: the entry's key -> ESPR / ESPK for its v_need sprites, v_miss --------------------------------------------
+; Key: graphic address, flags & 0xC5 | bank at 0xC000 << 3 (graphics from 0xC000), rows, sprite number + 1. A sprite
+; probes NWIN slots from its own place; a miss takes the oldest of them not stamped in this call or the last (shown),
+; else the oldest of all with no key kept (NSPR leaves one). The player's work buffer and irregular entries: no key.
+cache:  ld hl,(v_ent)
+        ld a,(hl)
+        and 0xC5
         ld c,a
-        call .one
-        ld a,(v_nh)
-        or a
-        jr z,.e
-        ld b,a
-        ld c,1
-        call .one
-.e:     ld (v_savep),de
-        ret
-.one:   ld a,(hl)
-        ld ixl,a
-        ld (de),a
-        inc de
         inc hl
         ld a,(hl)
-        ld ixh,a
-        ld (de),a
-        inc de
+        ld (v_key+3),a                          ; rows
         inc hl
-        ld a,c
-        ld (de),a
-        inc de
-        ld a,(ix+0)
-        ld (de),a
-        inc de
-        ld a,(ix+1)
-        ld (de),a
-        inc de
-        ld a,(ix+2)
-        ld (de),a
-        inc de
-        djnz .one
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_key),de                           ; the graphic
+        ld a,d
+        cp 0xC0
+        jr c,.lo
+        push bc
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,0x56
+        out (c),a
+        inc b
+        in a,(c)                                ; the page at 0xC000
+        pop bc
+        and 0x0E
+        add a,a
+        add a,a
+        or c
+        ld c,a                                  ; | bank << 3
+.lo:    ld a,c
+        ld (v_key+2),a
+        add a,e
+        add a,d
+        ld hl,v_key+3
+        xor (hl)
+        and NSLOT-1
+        ld (v_h0),a
+        xor a
+        ld (v_miss),a
+        ld (v_j),a
+.spr:   call c_one
+        ld hl,v_j
+        inc (hl)
+        ld a,(v_need)
+        cp (hl)
+        jr nz,.spr
         ret
 
-; l_fill: A = the byte for every byte of the entry's lines
-l_fill: ld (v_fill),a
-        ld hl,LADDR
-        ld a,(v_nb)
-        ld b,a
-        ld a,(v_w)
+; c_one: sprite v_j -> ESPR[j] = its slot (stamped this call), ESPK[j] = 1 when its key is stored after the conversion
+c_one:  ld a,(v_j)
+        add a,a
+        add a,a
+        add a,a
+        ld hl,v_h0
+        add a,(hl)
+        and NSLOT-1
+        ld c,a                                  ; C = the window's first slot
+        ld a,(v_mut)
+        or a
+        jr nz,co_vic
+        ld a,(v_j)
+        inc a
+        ld e,a                                  ; E = sprite number + 1
+        ld b,NWIN
+        ld l,c
+co_pr:  ld h,high CK0
+        ld a,(v_key)
+        cp (hl)
+        jr nz,co_no
+        set 7,l
+        ld a,(v_key+1)
+        cp (hl)
+        jr nz,co_no
+        res 7,l
+        inc h
+        ld a,(v_key+2)
+        cp (hl)
+        jr nz,co_no
+        set 7,l
+        ld a,(v_key+3)
+        cp (hl)
+        jr nz,co_no
+        res 7,l
+        inc h
+        ld a,e
+        cp (hl)
+        jr nz,co_no
+neg_hit:
+        ld a,l                                  ; a hit: the slot holds this image
+        ld d,1
+        jr co_set
+co_no:  ld a,l
+        inc a
+        and NSLOT-1
+        ld l,a
+        djnz co_pr
+co_vic: ld l,c
+        ld b,NWIN
+        call c_old
+        ld d,1                                  ; D = keep the key
+        jr nc,co_mis
+        ld l,0
+        ld b,NSLOT
+        call c_old
+        ld d,0
+co_mis: ld l,a
+        ld h,(CK0+0x200)>>8
+        ld (hl),0                               ; no key until the image is made
+        ld a,1
+        ld (v_miss),a
+        ld a,(v_mut)
+        or a
+        jr z,co_k
+        ld d,0
+co_k:   ld a,l
+co_set: ld l,a
+        ld h,(CK0+0x200)>>8
+        set 7,l
+        ld a,(v_cur)
+        xor 0x80
+neg_st: ld (hl),a                               ; stamped: this call
+        res 7,l
+        ld a,(v_j)
         ld c,a
-        call fl_one
-        ld a,(v_nh)
-        or a
-        ret z
-        ld b,a
-        ld c,1
-fl_one: ld a,(hl)
-        ld ixl,a
-        inc hl
-        ld a,(hl)
-        ld ixh,a
-        inc hl
-        ld a,(v_fill)
-neg_fill:
-        ld (ix+0),a
-        bit 1,c
-        jr z,fl_n
-        ld (ix+1),a
-        bit 0,c
-        jr z,fl_n
-        ld (ix+2),a
-fl_n:   djnz fl_one
-        ret
-
-; l_cap: HL = CAP (pass over 0x00) or CAP + 3 (over 0xFF): 3 bytes a line, 6 apart
-l_cap:  ex de,hl
-        ld hl,LADDR
-        ld a,(v_nb)
-        ld b,a
-        call .one
-        ld a,(v_nh)
-        or a
-        ret z
-        ld b,a
-.one:   ld a,(hl)
-        ld ixl,a
-        inc hl
-        ld a,(hl)
-        ld ixh,a
-        inc hl
-        ld a,(ix+0)
-        ld (de),a
-        inc de
-        ld a,(ix+1)
-        ld (de),a
-        inc de
-        ld a,(ix+2)
-        ld (de),a
-        inc de
-        inc de
-        inc de
-        inc de
-        djnz .one
-        ret
-
-; l_rest: this entry's items back (first to last)
-l_rest: ld hl,(v_esave)
-.l:     ld de,(v_savep)
+        ld b,0
         ld a,l
-        cp e
-        jr nz,.go
-        ld a,h
-        cp d
-        ret z
-.go:    call r_item
-        jr .l
-
-; l_restall: every item back, last to first: the screen as it was before the drawer
-l_restall:
-        ld hl,(v_savep)
-.l:     ld de,SAVE
-        or a
-        sbc hl,de
-        ret z
-        add hl,de
-        ld de,-6
-        add hl,de
-        push hl
-        call r_item
-        pop hl
-        jr .l
-
-; r_item: HL = item -> its bytes written back, HL = the next item. A, C, IX lost.
-r_item: ld a,(hl)
-        ld ixl,a
-        inc hl
-        ld a,(hl)
-        ld ixh,a
-        inc hl
-        ld c,(hl)
-        inc hl
-        ld a,(hl)
-        ld (ix+0),a
-        inc hl
-        ld a,(hl)
-        bit 1,c
-        jr z,.a
-        ld (ix+1),a
-.a:     inc hl
-        ld a,(hl)
-        bit 1,c
-        jr z,.b
-        bit 0,c
-        jr z,.b
-        ld (ix+2),a
-.b:     inc hl
+        ld hl,ESPR
+        add hl,bc
+        ld (hl),a
+        ld hl,ESPK
+        add hl,bc
+        ld (hl),d
         ret
 
-; ---- l_sprites: the entry's bands -> patterns in the back half, attributes in ATTR -----------------------------------
-l_sprites:
+; c_old: L = first slot, B = slots -> A = the oldest slot stamped before the last call; CY: none. A, F, BC, DE, HL lost
+c_old:  ld h,(CK0+0x200)>>8
+        ld a,(v_cur)
+        ld c,a
+        ld de,0x01FF                            ; D = the best age (over 1: not this call, not shown), E = its slot
+.l:     set 7,l
+        ld a,(hl)
+        xor 0x80
+        res 7,l
+        neg
+        add a,c                                 ; the slot's age in calls
+        cp d
+        jr c,.n
+        jr z,.n
+        ld d,a
+        ld e,l
+.n:     ld a,l
+        inc a
+        and NSLOT-1
+        ld l,a
+        djnz .l
+        ld a,e
+        cp 0xFF
+        ccf
+        ret
+
+; ---- l_conv: every sprite of the entry -> its pattern, from ZP (slot 2, over 0x00) and FP (slot 3, over 0xFF), the
+; scratch bytes put back as they are read; then the keys
+l_conv: xor a
+        ld (v_j),a
         ld a,(v_nband)
         ld b,a
         ld iy,BANDS
-sp_band:
+cv_band:
         push bc
         ld a,(iy+4)
         ld (v_cw),a
         xor a
         ld (v_k0),a
-sp_col: ld l,(iy+0)
-        ld h,0
-        ld d,h
-        ld e,l
-        add hl,hl
-        add hl,de
-        add hl,hl
-        ld de,CAP
-        add hl,de
-        ld a,(v_k0)
+cv_col: ld a,(v_j)
         ld e,a
         ld d,0
+        ld hl,ESPR
         add hl,de
-        push hl
-        pop ix                                  ; IX = the band's first line, this column's first byte
+        ld a,(hl)
+        rrca                                    ; slot / 2, N6 in bit 7
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
         ld a,(v_k0)
         inc a
         ld hl,v_cw
         cp (hl)
         sbc a,a
         ld (v_k1),a                             ; FF: a second byte in this sprite
-        ld a,(v_pnum)
-        ld e,a
-        srl a
-        ld d,a
-        ld a,(v_pslot)
-        add a,d
-        or 0xC0
-        ld (v_a3),a                             ; visible, 5-byte form, pattern slot
-        ld a,e
-        and 1
-        rrca
-        rrca
-        or 0x80
-        ld (v_a4),a                             ; 4-bit, N6
-        ld a,e
-        rrca
-        and 0x80
-        ld d,a
-        ld a,(v_a3)
-        and 0x3F
-        or d
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld b,(iy+1)
-sp_row: ld d,(ix+0)
-        ld a,(ix+3)
-        or d
-        cpl
-        ld e,a
-        call emit4
+        ld l,(iy+0)
+        ld h,0
+        add hl,hl
+        ld de,LADDR
+        add hl,de
+        ld (v_spc),sp
+        ld sp,hl                                ; SP walks the band's lines (interrupts are off in the drawer)
+        ld a,(iy+1)
+        ld ixl,a
         ld a,(v_k1)
         or a
-        jr z,sp_z4
-        ld d,(ix+1)
-        ld a,(ix+4)
-        or d
-        cpl
-        ld e,a
-        call emit4
-        jr sp_rn
-sp_z4:  xor a
+        jr z,cv_1
+cv2:    pop hl                                  ; two bytes a line: HL = the first in ZP
+        ld d,(hl)
+neg_rz: ld (hl),0
+        set 5,h                                 ; the same byte in FP
+        ld e,(hl)
+        ld (hl),0xFF
+        inc l
+        ld b,(hl)
+        ld (hl),0xFF
+        res 5,h
+        ld c,(hl)
+        ld (hl),0
+        EMIT4 d,e
+        EMIT4 c,b
+        dec ixl
+        jp nz,cv2
+        jr cv_pad
+cv_1:   ld a,(v_k0)
+        or a
+        jr nz,cv1c
+cv1a:   pop hl                                  ; one byte a line, the band's first column
+        ld d,(hl)
+        ld (hl),0
+        set 5,h
+        ld e,(hl)
+        ld (hl),0xFF
+        EMIT4 d,e
+        xor a
         out (0x5B),a
         out (0x5B),a
         out (0x5B),a
         out (0x5B),a
-sp_rn:  ld de,6
-        add ix,de
-        djnz sp_row
+        dec ixl
+        jp nz,cv1a
+        jr cv_pad
+cv1c:   pop hl                                  ; one byte a line, the band's third column
+        inc l
+        inc l
+        ld d,(hl)
+        ld (hl),0
+        set 5,h
+        ld e,(hl)
+        ld (hl),0xFF
+        EMIT4 d,e
+        xor a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        dec ixl
+        jp nz,cv1c
+cv_pad: ld sp,(v_spc)
         ld a,16
         sub (iy+1)
-        jr z,sp_att
+        jr z,cv_key
         add a,a
         add a,a
         add a,a
         ld b,a
         xor a
-sp_zz:  out (0x5B),a
-        djnz sp_zz
-sp_att: ld a,(v_nspr)
+.z:     out (0x5B),a
+        djnz .z
+cv_key: ld a,(v_j)
+        ld e,a
+        ld d,0
+        ld hl,ESPK
+        add hl,de
+        ld a,(hl)
+        or a
+        jr z,cv_nk
+        ld hl,ESPR
+        add hl,de
+        ld l,(hl)
+        ld h,high CK0
+        ld a,(v_key)
+        ld (hl),a
+        set 7,l
+        ld a,(v_key+1)
+        ld (hl),a
+        res 7,l
+        inc h
+        ld a,(v_key+2)
+        ld (hl),a
+        set 7,l
+        ld a,(v_key+3)
+        ld (hl),a
+        res 7,l
+        inc h
+        ld a,e
+        inc a
+        ld (hl),a                               ; the key: sprite number + 1
+cv_nk:  ld hl,v_j
+        inc (hl)
+        ld a,(v_k0)
+        add a,2
+        ld (v_k0),a
+        ld hl,v_cw
+        cp (hl)
+        jp c,cv_col
+        ld de,5
+        add iy,de
+        pop bc
+        dec b
+        jp nz,cv_band
+        ret
+
+; ---- l_attr: the entry's sprites -> ATTR (5 bytes each, list order) --------------------------------------------------
+l_attr: xor a
+        ld (v_j),a
+        ld a,(v_nband)
+        ld b,a
+        ld iy,BANDS
+at_band:
+        push bc
+        ld a,(iy+4)
+        ld (v_cw),a
+        xor a
+        ld (v_k0),a
+at_col: ld a,(v_j)
+        ld e,a
+        ld d,0
+        ld hl,ESPR
+        add hl,de
+        ld a,(hl)
+        ld c,a
+        srl a
+        or 0xC0
+        ld (v_a3),a                             ; visible, 5-byte form, pattern slot
+        ld a,c
+        and 1
+        rrca
+        rrca
+        or 0x80
+        ld (v_a4),a                             ; 4-bit, N6
+        ld a,(v_nspr)
         ld l,a
         ld h,0
         ld d,h
@@ -956,52 +1320,46 @@ neg_y:  add a,32
         ld (de),a
         ld hl,v_nspr
         inc (hl)
-        ld hl,v_pnum
+        ld hl,v_j
         inc (hl)
         ld a,(v_k0)
         add a,2
         ld (v_k0),a
         ld hl,v_cw
         cp (hl)
-        jp c,sp_col
+        jp c,at_col
         ld de,5
         add iy,de
         pop bc
         dec b
-        jp nz,sp_band
+        jp nz,at_band
         ret
 
-; emit4: D = the byte over 0x00 (ink), E = NOT (over 0x00 OR over 0xFF) (mask holes) -> 4 pattern bytes
-emit4:  ld h,high SPREAD
-        ld l,e
-        ld a,(hl)
-        add a,a
-        ld l,d
-neg_ink:
-        or (hl)
-        out (0x5B),a
-        inc h
-        ld l,e
-        ld a,(hl)
-        add a,a
-        ld l,d
-        or (hl)
-        out (0x5B),a
-        inc h
-        ld l,e
-        ld a,(hl)
-        add a,a
-        ld l,d
-        or (hl)
-        out (0x5B),a
-        inc h
-        ld l,e
-        ld a,(hl)
-        add a,a
-        ld l,d
-        or (hl)
-        out (0x5B),a
-        ret
+; ---- TGT: the original's time (1/128 lines at 3.5 MHz, 228 T a line): the call's fixed part less the hooks' time
+; outside the window, then per variant (not drawn; masked 1-3 bytes; mirrored 1-3; unmasked 1-3) the fixed part (word)
+; and the part per row (byte). Fitted to the drawer's own time per entry (games/navy_seals.md "Pace"); the mirrored and
+; unmasked one-byte forms never ran in the recording: from their code.
+TGT:    dw TGT_CALL
+        dw 0
+        db 0
+        dw 73-TGT_SKIP
+        db 147
+        dw 84-TGT_SKIP
+        db 104
+        dw 76-TGT_SKIP
+        db 145
+        dw 56-TGT_SKIP
+        db 107
+        dw 58-TGT_SKIP
+        db 173
+        dw 12-TGT_SKIP
+        db 231
+        dw 3-TGT_SKIP
+        db 56
+        dw 4-TGT_SKIP
+        db 86
+        dw 5-TGT_SKIP
+        db 117
 
         INCLUDE "lib/hlib_pace.asm"
         INCLUDE "lib/hlib_commit.asm"

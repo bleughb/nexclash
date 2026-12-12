@@ -4588,6 +4588,30 @@
     }
    ]
   },
+  "e2dc6d0ab472ea80442991a6d7165db4": {
+   "game": "Navy SEALs (128K)",
+   "doc": "navy_seals.md",
+   "nex": {
+    "plain": "12a19c61cc52822454a82fb2c168f144",
+    "sprites": "f22337d24e6513b0dfbfa6c190cfe961"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "navy_seals",
+     "game": "Navy SEALs (128K)",
+     "doc": "navy_seals.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "12a19c61cc52822454a82fb2c168f144",
+      "sprites": "f22337d24e6513b0dfbfa6c190cfe961"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "f7d376977b93b515feaff1672c212b12": {
    "game": "Nemesis the Warlock",
    "doc": "nemesis_the_warlock.md",

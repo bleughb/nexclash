@@ -1,12 +1,12 @@
 # navy_seals (128K, Ocean 1991 run-and-gun with map, cut-scene and street scenes)
 
-Techniques: `detect.tracked-unit`, `detect.pacing-structure`, `detect.gameplay-screen-readers`
+Techniques: `detect.tracked-unit`, `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.scratch-redirect`, `optimise.pattern-cache`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: 2 stopped early (WIP): the engine converts and verifies exactly, but the hooks do not keep the game's pace (below).
+Stage: 3 (WIP, draft): the rebuilt engine (scratch-page passes, pattern cache, pace limiter) verifies exactly; pace is still short: the first gameplay updates slip a frame, so the JNext run leaves lockstep at update 2 (below).
 Inputs: navy_seals.z80 (md5 e2dc6d0a), navy_seals.rzx (md5 90c16d54, 41,190 frames, one human recording, no autosaves).
-Start with: "Pace" below; the next step is the cheaper hook design there, then the box-wipe hide hook, then the full verify.
-Open: pace (the drawer 3.1x the original's time at 28 MHz); the closing box wipe (0xCD4A) leaves sprites on (16 frames in 3,000); 3-byte figures at the right edge wrap their columns and stay on the ULA.
+Start with: "Pace" below: cut the player's conversion (key its buffer by the frame it was built from), then the JNext pace run in lockstep.
+Open: pace (lockstep breaks at update 2: the original has 1,000-3,000 T to spare in the first gameplay updates); the closing box wipe (0xCD4A) leaves sprites on (16 frames in 3,000); 3-byte figures at the right edge wrap their columns and stay on the ULA.
 
 ## Stage 2 findings (this recording)
 - Start path: the snapshot waits in the loader stub at 0xFC00 (bank 0) for a key, clears the stub and jumps to start.entry 0xDB74 (SP 0x8000, DI). The build runs the stub in the simulator to start.entry and starts there (entry_snapshot); start.tail 0x9000 is the bit-reverse table start.entry builds first.
@@ -17,16 +17,17 @@ Open: pace (the drawer 3.1x the original's time at 28 MHz); the closing box wipe
 - Off screens: still pictures (0x6C4D) and the map room (0xBD77) switch sprites off; the attribute box wipe 0xCD4A (called before a still) does not yet: 16 frames in 3,000 with sprites shown over it.
 
 ## Hooks (asm/navy_seals_hooks.asm)
-Alt ROM stubs at 0x386E (48K ROM 0xFF bytes) map the hook page (26) at slot 0 and jump into it; a buffer page (27) at slot 3 while a hook works. Per drawn entry: the lines it will touch (the game's own walk), saved; filled 0x00, the game's code runs (ink); filled 0xFF, the game's code runs again (ink and transparent); the bytes put back and the game's code runs as it is (registers, self-modified bytes exact); the first two give 4-bit sprites in bands of up to 16 lines, attributes in list order. At the drawer's end every saved byte goes back (the screen keeps the scenery), hlib_commit shows the frame's sprites, and the CPU speed (28 MHz in the drawer) is restored. Every exit sets R to the original's value at that point. Colours (one per figure type, design answer 4): player bright yellow, one-byte figures (bullets, shadows) bright white, other figures bright red; mask holes black.
+Alt ROM stubs at 0x386E (48K ROM 0xFF bytes) map the hook page (26) at slot 0 and jump into it. Per drawn entry the plan gives its lines (arithmetic 16-line bands from an even first line inside the pixels; else the game's own walk, line by line). On a cache miss the game's own code draws the entry twice with slot 2 mapped to scratch pages (28: every byte 0x00, 29: every byte 0xFF; card patch.scratch-redirect), and the two give its 4-bit patterns in bands of up to 16 lines while the scratch bytes are put back; on a hit (card optimise.pattern-cache: 128 pattern slots keyed by graphic address, flags, rows, bank and sprite in the entry; slots shown this frame or the last never reused) only the attributes are written. The player's figure is rebuilt in 0xB000 every update, so it is never kept by key. The real screen is never written (a junk page, 27, at slot 2 takes the last pass). Entries with carry alone (not drawn) take a fast path that only keeps R. At the drawer's end hlib_commit shows the frame's sprites, the pace limiter (card patch.pace-limiter) waits for the original's time for the list (per-variant linear model: fixed + per-row T, fitted from the original's per-entry times), and the CPU speed is restored. Every exit sets R to the original's value at that point. Colours (design answer 4): player bright yellow, one-byte figures (bullets, shadows) bright white, other figures bright red; mask holes black.
 An entry that cannot be sprites (rows 0 or over 64, a line outside the pixels, columns past 31, too many sprites) is drawn as the original on the ULA.
 
-## Verify (quick, frames 0-3,000)
-Differential replay: at every drawer call the original and the patched machine from the same state to the caller: registers with R, all memory (the screen equal to the bytes before the drawer where entries became sprites), slots and speed given back, every sprite pixel against the game's own drawing of each entry over 0x00 and 0xFF composed in list order; the hide sites the same. 590 drawer calls, 3,004 entries as sprites, 78 in door-frame mode, 252 left on the ULA (3-byte figures at column 30), 588,036 sprite pixels, 590 R comparisons, 8 stills, 1 map room: identical (after the map-room compare was moved past the XOR A the displaced LD BC is followed by). The full replay, the unit cases and the negative controls have not been run (stopped on pace).
+## Verify
+Differential replay: at every drawer call the original and the patched machine from the same state to the caller: registers with R, all memory, slots and speed given back, scratch pages back to 0x00/0xFF, every sprite pixel against the game's own drawing of each entry over 0x00 and 0xFF composed in list order, shown patterns never overwritten, and the call's time against the list's target (2 lines' tolerance); the hide sites the same. D' and E' differ after a mirrored last entry (the drawer leaves scratch bytes there): proven dead by the replay when the next EXX executed is the drawer's own (0xB437/0xB511). Frames 0-1,800 after the rework: 212 drawer calls, 565 entries as sprites, 9 on the ULA, 78 in door-frame mode, 86,621 sprite pixels, 10 D'/E' cases proven dead: identical. Full replay (build f22337d2): 41,190 frames, 11,688 drawer calls, 103,039 entries as sprites, 238 in door-frame mode, 3,836 left on the ULA, 29 stills, 15 map rooms, 11,688 R comparisons, 23,715,729 sprite pixels: IDENTICAL; modelled drawer time 100% of the original's (median), 169% at most. Unit cases (each CPU speed, door-frame mode, 65 rows, a wide entry at column 31, both hide sites) passed; 17 of 17 broken builds caught. Two verifier fixes on the way: the ULA byte set of a wide entry wraps in its line (INC L), and the pace target scales with the game's CPU speed.
 
 ## Pace
-The update is CPU bound with interrupts off (median slack before the HALT 45,914 T, 10% under 12,209 T; drawer median 24,286 T, highest 54,584 T; frames 0-14,000). The hooked drawer at 28 MHz takes 309% of the original's time (median; highest 404%): 60% of updates would slip a frame (the game about 25% slower; music in the interrupt slows with it). Cost per entry: about 8,000 T at 3.5 MHz equivalent against the original's 3,600; most of it is the 4-bit pattern conversion (4 output bytes per screen byte) and the save, fill, capture and restore loops.
-Measured slips by drawer time factor: 3.1x: 2,565 of 4,252 updates; 2.0x: 1,077; 1.4x: 438; 1.2x: 206; 1.0x: 0.
-Next design (not built): run the two passes into scratch pages mapped at slot 2 (0x00 and 0xFF pages) so no screen byte is saved, filled or restored and the real pass is not needed (only A of the list's last entry depends on the screen); a pattern cache keyed by graphic address, flags and rows (the figures are byte-aligned, so a frame's patterns do not depend on x), regenerating only the player's buffer; estimate about 1.4x without the cache, below 1.0x with a good hit rate.
+The update is CPU bound with interrupts off (median slack before the HALT 45,914 T, 10% under 12,209 T; drawer median 24,286 T; frames 0-14,000), and the first gameplay updates have far less (1,000-3,000 T at frames 967-1,007).
+Stage 3 build, modelled over frames 0-7,000 (1,937 calls): work 106% of the original's call time (median; 90th percentile 161%, highest 179%), the list's target 99% of the original. Most of the excess is the player: its buffer is rebuilt every update, so it is converted every update (about 1.58x the original's call when it is the only figure).
+JNext (verify.update-locked-pace; plain .nex control, probe 0x954C after the HALT, state 0x9302/0x9303, 600 updates): the original against itself 0.00% in lockstep over 600 updates; the build leaves lockstep at update 2 (its first update takes 3 frames, the original's 2), so the penalty is not measured. Without state addresses (play diverges, so not a valid figure): -2.39% all, quiet third +2.53%, busy third -1.52%, worst window (u21-40) +12.50%, hook time 7.05% (worst second 18.74%), the longest interrupt gap the same as the original's (101.3 ms).
+Next: key the player's buffer by the frame it was built from (the pointer at 0x930A/0x930B before 0xB383 overwrites it, the direction 0x9304, x & 7), so the player converts only on a new frame (hit rate 90% with 16 slots over 12,000 frames); then the JNext run in lockstep.
 
 ## Not covered (the recording does not reach it)
 Pause (0x96BD), later levels and their figure kinds, game over and the end sequence after frame 38,817 beyond the frames replayed, 128K ROM 0 paged at a hook (never seen).
@@ -66,11 +67,14 @@ Attach: preview.png, game.nex (plain, hardware test).
 ## Lessons
 - [local: loader snapshot with game code resident] the PC sits in ROM 1 at 0x02AE with IM 1 while the game's IM 2 handler at 0x5D5D already runs in the recording, so the start path must be found, not run.
 - [local: pace before sprites] measure the update's slack before writing a per-byte conversion: a CPU-bound game with interrupts off gives no room for a hook slower than the original.
+- [local: pace lockstep at the start of play] the original's first gameplay updates end within 1,000-3,000 T of a frame edge, so any hook excess there slips a frame and the JNext run leaves lockstep at once: model per-update slack from the recording before trusting a median.
+- [local: wide entries wrap by INC L] a 3-byte entry at column 30-31 writes the start of its own line, not the next row: the verifier's byte sets must wrap the low byte, as the drawer does.
+- [local: mirrored entries leave D'/E' from the screen] with the passes on scratch pages, D' and E' after a mirrored last entry differ from the original; the replay proves them dead at the drawer's next EXX.
 - [local: stack-walking sprite list] the main drawer reads its sprite list and data by SP and rewrites its own LD DE operands, so a hook needs the SP-based list as input and the self-modified sites listed.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [local: verifier mistake, the map-room compare stopped before the XOR A after the displaced LD BC (A, F dead there); moved one instruction on]
+- retries: [local: verifier mistake, the map-room compare stopped before the XOR A after the displaced LD BC (A, F dead there); moved one instruction on] [local: the first JNext pace runs probed the drawer and kept state addresses before the start of play was understood: lockstep never held; probe moved to 0x954C] [local: three full verifies lost to verifier mistakes: the ULA byte set of a wide entry did not wrap by INC L, the pace target ignored the game's CPU speed, and the unit cases expected a one-byte entry at column 31 (or a door-frame state) to go to the ULA] [tool: the MD5 auto prints is taken before the launcher finishes the file; the record wants the file's MD5 (as mkrecord writes it)]
 - environment: [none: no environment lesson]
 - hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
 - scratch: [local: probes for the start path, the drawer's entries, HALT sites, screen readers and pace (slack per update), kept out of the repo]
@@ -79,6 +83,11 @@ Attach: preview.png, game.nex (plain, hardware test).
 - detect.tracked-unit: helped: one drawer, one list; every entry classified at the call
 - detect.pacing-structure: helped: showed the update is CPU bound (HALT after the work, interrupts off), which decided the stop
 - detect.gameplay-screen-readers: helped: only the drawer and the bike's energy bar read figure pixels
+- patch.scratch-redirect: helped: the game's own drawer draws on scratch pages at slot 2, so no screen byte is saved or put back
+- optimise.pattern-cache: used: 128 slots; the player is rebuilt every update, so its hit rate is the open cost
+- patch.pace-limiter: used: one window per drawer call with a per-variant target
+- patch.preserve-r: used: every exit sets R
+- patch.restore-speed: used: every exit
 
 ## Lesson use
 - [none: read the survey list only]
@@ -89,3 +98,4 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 16 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 8 tool calls.
 - 2026-12-10 stage 2 (engine + quick verify; stopped early on pace): about 6 h, about 260 tool calls, 1 user round, 1 retry (verifier-mistake).
+- 2026-12-12 stage 3 (pace redesign: scratch-page passes, pattern cache, pace limiter; record, full verify): about 6 h, about 240 tool calls, 3 retries (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).

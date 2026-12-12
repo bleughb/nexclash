@@ -3,11 +3,12 @@ sprites. Facts, design, evidence: games/navy_seals.md; hooks: asm/navy_seals_hoo
 
 The game draws all its figures (the player, the enemies, the bullets and their shadows, vehicles) with one drawer
 (plotter.entry): a depth-sorted list of 23 entries walked with SP, each drawn masked, mirrored or unmasked, 1-3 bytes
-wide, interrupts off. The hooks run the game's own drawing code on each drawn entry three times (over 0x00, over
-0xFF, and as it is), make the entry's sprites from the first two, and at the drawer's end put every byte the entries
-changed back, so the screen keeps the scenery and the figures are sprites in the game's depth order. The door-frame
-mode (local.mode) and an entry that cannot be sprites are drawn as the original does. The start is the loader's
-own: the snapshot waits for a key at the loader stub, which jumps to start.entry; the build starts there.
+wide, interrupts off. The hooks run the game's own drawing code on each drawn entry with the screen's slot mapped to
+scratch pages (over 0x00 and over 0xFF, which give the entry's sprites; or once over a page never read when the
+pattern cache holds all of them), so the screen keeps the scenery and the figures are sprites in the game's depth
+order. The whole drawer runs at 28 MHz in one pace window whose target is the original's time from the list. The
+door-frame mode (local.mode) and an entry that cannot be sprites are drawn as the original does. The start is the
+loader's own: the snapshot waits for a key at the loader stub, which jumps to start.entry; the build starts there.
 """
 import collections
 import os
@@ -19,10 +20,11 @@ T = sitetable.load('navy_seals')
 CMP = tuple(hooklib.CMP_R)
 ROM_ORG = 0x386E                    # not-address: the 48K ROM's free 0xFF bytes, where the alt ROM stubs go
 ALT_PAGE = 24                       # the alt ROM image's source page (bank 12)
-HP, BP, GP3 = 26, 27, 11            # hook page (slot 0), buffer page (slot 3), the game's slot 3 page
+HP, JK, ZP, FP = 26, 27, 28, 29     # hook page (slot 0); scratch pages: never read, pixels 0x00, pixels 0xFF
+GP2, GP3 = 10, 11                   # the game's slot 2 (screen) and slot 3 pages
 SLOT = 0x2000                       # not-address: an MMU slot's size (8K)
 RAM = hwaddr.SCREEN                 # the ROM's end, RAM's start
-SLOT3 = 3 * SLOT                    # the buffer page's window (asm SAVE..)
+SLOT2, SLOT3 = 2 * SLOT, 3 * SLOT   # the scratch pages' windows
 BANK2 = 2 * hwaddr.BANK_SIZE        # bank 5 ends, bank 2 starts
 TAIL_ADDR = T.site('start.tail')
 ENTRY = T.site('start.entry')
@@ -38,7 +40,9 @@ LIST = T.site('local.draw.list')
 MODE = T.site('local.mode')
 PLAYER = T.site('local.player.buffer')
 NENTRY, ESIZE = 23, 6               # not-address: the list's entries (the drawer's LD B,23) and their size
-MAXR, NSPR, NBAND, SAVE_BYTES = 64, 64, 24, 0x1B00   # asm MAXR, NSPR, NBAND, SAVE..SAVE_END
+MAXR, NSPR, NBAND = 64, 63, 24      # asm MAXR, NSPR, NBAND
+T_LINE, LINES = 228, 311            # not-address: 128K video timing (T a line at 3.5 MHz, lines a frame)
+V_T128, V_PACE = 0x1700 + 11, 0x1700 + 40   # not-address: asm v_t128, HLIB_V_PACE (page HP)
 PUBLISHER = 'Ocean, 1989'
 TITLE = 'Navy SEALs'
 TYPES = {1: 'player', 2: 'one-byte figure', 3: 'figure'}     # palette offset -> figure type (asm PAL_*)
@@ -57,7 +61,7 @@ DECISIONS = {'figures': 'every entry of the drawer\'s list as 4-bit sprites from
                         'red; mask holes black',
              'scenery': 'ULA: scenery, HUD, score and text unchanged',
              'off': 'door-frame mode, still pictures and the map room: sprites off',
-             'pace': 'the drawer at 28 MHz (the game paces itself on its HALT); no limiter'}
+             'pace': 'ORIGINAL: the drawer at 28 MHz in one pace window, its target the original\'s time from the list'}
 
 
 def load_profile():
@@ -133,7 +137,7 @@ class Plain:
 
 class Patch:
     """The sites, the alt ROM image (stubs at ROM_ORG, then the start-up tail's register block), the hook page (HP:
-    tables, code, variables, stack), the buffer page (BP) and the setup the stub calls."""
+    tables, code, variables, stack), the scratch pages (ZP, FP) and the setup the stub calls."""
     uses_printer_buffer = True
     keep_printer_buffer = True          # NEXLOAD leaves its own bytes in the printer buffer, which the game reads
     hook_page_data = b''
@@ -162,7 +166,9 @@ class Patch:
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.code)] = self.code
         self.page = bytes(page)
         self.hpage = self.hcode + bytes(8192 - len(self.hcode))
-        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), HP // 2: self.hpage + bytes(8192)}
+        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), HP // 2: self.hpage + bytes(8192),
+                            ZP // 2: bytes(8192) + scratch_page(0xFF)}
+        self.tgt = tuple(self.hpage[s['TGT']:s['TGT'] + 32])
         self.sites = []
         for name, sym in HOOKS:
             old = T.expected(name)[:3]
@@ -229,11 +235,39 @@ def boot_check(nex, source, patch):
     return bad
 
 
+def scratch_page(fill):
+    """A scratch page as the build has it: the pixels `fill`, the rest 0."""
+    return bytes([fill]) * (hwaddr.SCREEN_END + 1 - hwaddr.SCREEN) + bytes(SLOT - (hwaddr.SCREEN_END + 1 - hwaddr.SCREEN))
+
+
+def new_pages():
+    return {JK: bytearray(SLOT), ZP: bytearray(scratch_page(0)), FP: bytearray(scratch_page(0xFF))}
+
+
+def variant(flags):
+    """The drawer's dispatch -> TGT index: 0 not drawn; masked 1-3, mirrored 4-6, unmasked 7-9 (1, 2, 3 bytes)."""
+    if flags & 0x81 == 0x01:
+        return 0
+    k = 7 if flags & 0x81 == 0x81 else 4 if flags & 0x80 else 1
+    return k + (2 if flags & 0x04 else 0 if flags & 0x40 else 1)
+
+
+def target128(tgt, get):
+    """The original's time of a drawer call from its list, as tgt_add adds it (1/128 lines, 16 bits)."""
+    t = tgt[0] | tgt[1] << 8
+    for i in range(NENTRY):
+        e = LIST + ESIZE * i
+        k = 2 + 3 * variant(get(e))
+        rows = get(e + 1) or 256
+        t += (tgt[k] | tgt[k + 1] << 8) + rows * tgt[k + 2]
+    return t & 0xFFFF
+
+
 # ---- the Next side: NextReg, sprite attributes and patterns -------------------------------------------------------
 
 class NextState:
     def __init__(self, speed=0):
-        self.nr = {0x07: speed, 0x15: 0x00, 0x50: 0xFF, 0x53: GP3}
+        self.nr = {0x07: speed, 0x15: 0x00, 0x50: 0xFF, 0x52: GP2, 0x53: GP3}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(hwaddr.BANK_SIZE)
         self.patp = 0
@@ -241,8 +275,35 @@ class NextState:
         self.ai = 0
         self.sel = 0
         self.ports = []
+        self.R = None
+        self.real = 0.0
+        self.t_last = 0
+        self.protect = set()
+        self.overwritten = 0
+
+    def clock(self, R, line):
+        """Time from now on follows R's T count at the NR 7 clock (28 MHz: 8x); the video line starts at `line`."""
+        self.R, self.t_last, self.real = R, R[25], float(line * T_LINE)
+
+    def _sync(self):
+        if self.R is not None:
+            s = self.nr.get(7, 0) & 3
+            self.real += (self.R[25] - self.t_last) / (8.0 if s == 3 else float(1 << s))
+            self.t_last = self.R[25]
+
+    def line(self):
+        self._sync()
+        return int(self.real // T_LINE) % LINES
+
+    def nr_read(self, reg):
+        if reg in (0x1E, 0x1F):
+            n = self.line()
+            return n >> 8 if reg == 0x1E else n & 255
+        return self.nr.get(reg, 0)
 
     def nextreg(self, reg, val):
+        if reg == 7:
+            self._sync()
         self.nr[reg] = val
         if reg == 0x34:
             self.slot, self.ai = val & 0x7F, 0
@@ -251,7 +312,10 @@ class NextState:
 
     def port(self, port, val):
         if port & 0xFF == 0x5B:
-            self.pat[self.patp & 0x3FFF] = val
+            a = self.patp & 0x3FFF
+            if a >> 7 in self.protect and self.pat[a] != val:
+                self.overwritten += 1
+            self.pat[a] = val
             self.patp += 1
         elif port & 0xFF == 0x57:
             self.attr[self.slot][self.ai] = val
@@ -265,6 +329,12 @@ class NextState:
             self.sel = val
         else:
             self.ports.append((port & 0xFF, val))
+
+    def shown_patterns(self):
+        """The 128-byte pattern blocks the visible sprites show now."""
+        if not self.nr.get(0x15, 0) & 1:
+            return set()
+        return {(a[3] & 0x3F) * 2 + (1 if a[4] & 0x40 else 0) for a in self.attr if a[3] & 0x80}
 
     def shown(self):
         return sum(1 for a in self.attr if a[3] & 0x80) if self.nr.get(0x15, 0) & 1 else 0
@@ -319,12 +389,12 @@ class _Ov:
 
 
 class _OvP(_Ov):
-    """The patched machine: slot 0 the alt ROM image or HP (NR 0x50), slot 1 the alt ROM image, slot 3 the game's
-    page or BP (NR 0x53), the sites patched."""
+    """The patched machine: slot 0 the alt ROM image or HP (NR 0x50), slot 1 the alt ROM image, slots 2 and 3 the
+    game's pages or scratch pages (NR 0x52, 0x53), the sites patched."""
 
-    def __init__(self, get, alt, psite, ns, hp, bp):
+    def __init__(self, get, alt, psite, ns, hp, pages):
         _Ov.__init__(self, get)
-        self.alt, self.psite, self.ns, self.hp, self.bp = alt, psite, ns, hp, bp
+        self.alt, self.psite, self.ns, self.hp, self.pages = alt, psite, ns, hp, pages
         self.romw = 0
         self.nr = ns.nr
 
@@ -333,8 +403,10 @@ class _OvP(_Ov):
             if a < 0x2000 and self.nr[0x50] == HP:
                 return self.hp[a]
             return self.alt[a]
-        if SLOT3 <= a < BANK2 and self.nr[0x53] == BP:
-            return self.bp[a - SLOT3]
+        if a < BANK2:
+            pg = self.nr[0x52] if a < SLOT3 else self.nr[0x53]
+            if pg != (GP2 if a < SLOT3 else GP3):
+                return self.pages[pg][a & (SLOT - 1)]
         v = self.psite.get(a)
         if v is not None:
             return v
@@ -346,8 +418,8 @@ class _OvP(_Ov):
                 self.hp[a] = v
             else:
                 self.romw += 1
-        elif SLOT3 <= a < BANK2 and self.nr[0x53] == BP:
-            self.bp[a - SLOT3] = v
+        elif a < BANK2 and (self.nr[0x52] if a < SLOT3 else self.nr[0x53]) != (GP2 if a < SLOT3 else GP3):
+            self.pages[self.nr[0x52] if a < SLOT3 else self.nr[0x53]][a & (SLOT - 1)] = v
         else:
             self.ov[a] = v
 
@@ -358,7 +430,7 @@ class _Ports:
 
     def read_port(self, regs, port):
         if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA:
-            return self.ns.nr.get(self.ns.sel, 0)
+            return self.ns.nr_read(self.ns.sel)
         return 0xFF
 
     def write_port(self, regs, port, value, *x):
@@ -444,7 +516,7 @@ def _bands(lines, w):
 def plan(get):
     """The list as the hooks must treat it: [(entry address, flags, rows, graphic, 'skip' | 'sprite' | 'ula',
     width, lines, shadow lines, type)]; mode non-zero: every drawn entry 'ula'."""
-    out, nspr, saved = [], 0, 0
+    out, nspr = [], 0
     mode = get(MODE)
     for i in range(NENTRY):
         e = LIST + ESIZE * i
@@ -455,17 +527,15 @@ def plan(get):
             continue
         w, lines, hatch = entry_lines(flags, rows, scr)
         kind = 'player' if gfx == PLAYER else 'one-byte figure' if w == 1 else 'figure'
-        ok = not mode and 0 < rows <= MAXR
+        ok = not mode and 0 < rows <= MAXR and not SLOT2 <= gfx < SLOT3     # a graphic under the scratch pages: ULA
         ok = ok and all(0x40 <= a >> 8 < 0x58 and (a & 31) + w <= 32 for a in lines)
         ok = ok and all(0x40 <= a >> 8 < 0x58 and (a & 31) + 1 <= 32 for a in hatch)
         if ok:
             bands = _bands(lines, w) + _bands(hatch, 1)
             need = sum((b[4] + 1) // 2 for b in bands)
-            size = (len(lines) + len(hatch)) * 6
-            ok = len(bands) <= NBAND and nspr + need <= NSPR and saved + size <= SAVE_BYTES
+            ok = len(bands) <= NBAND and nspr + need <= NSPR
             if ok:
                 nspr += need
-                saved += size
         out.append((e, flags, rows, gfx, 'sprite' if ok else 'ula', w, lines, hatch, kind))
     return out
 
@@ -502,8 +572,16 @@ def truth(R, get, entries):
     return out
 
 
-def ev_draw(patch, get, R, ns, hp, bp, alt, psite, check_pixels=True):
-    """One drawer call: the original and the patched machine from plotter.entry to the caller. -> (failures, counts)"""
+DE_ALT = {20, 21}                       # not-address: D', E' in the register list
+# the plotter's EXX at an entry (POP HL / POP DE next, DE' written before any read): the body's, and the one just past
+# the exit's LD SP,nn / RET (the unmasked entries' start)
+DE_WRITERS = (BODY, EXIT + 4)
+
+
+def ev_draw(patch, get, R, ns, hp, pages, alt, psite, check_pixels=True):
+    """One drawer call: the original and the patched machine from plotter.entry to the caller; the scratch pages
+    must come back as they were, no pattern a sprite showed may change before the attributes move off it, and the
+    call must last at least the original's time from the list (the pace window), less its debt. -> (failures, counts)"""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
@@ -517,26 +595,48 @@ def ev_draw(patch, get, R, ns, hp, bp, alt, psite, check_pixels=True):
     so.set_tracer(_Ports(ports=ports))
     if not _run(so, ret, sp=(sp0 + 2) & 0xFFFF):
         return ['original never returned'], cn
-    p = _OvP(get, alt, psite, ns, hp, bp)
+    p = _OvP(get, alt, psite, ns, hp, pages)
     sp = machine(Sim, p, list(R), 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(7, 0)
     n0 = len(ns.ports)
+    ns.clock(sp.registers, (R[25] // T_LINE) % LINES)
+    ns.protect, ns.overwritten = ns.shown_patterns(), 0
+    debt0 = hp[V_PACE + 4] | hp[V_PACE + 5] << 8
     try:
         reached = _run(sp, ret, sp=(sp0 + 2) & 0xFFFF)
     except Exception as x:                       # a broken hook running away (a negative control)
         return ['hook crashed: %s' % str(x)[:80]], cn
     if not reached:
         return ['hook never returned'], cn
-    for i in CMP:
-        if so.registers[i] != sp.registers[i]:
-            fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
+    diff = [i for i in CMP if so.registers[i] != sp.registers[i]]
+    if diff and set(diff) <= DE_ALT:
+        cn["DE' to watch"] = 1          # the replay proves it dead: the next EXX must be the drawer's own
+        diff = []
+    for i in diff:
+        fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
     cn['R comparisons'] += 1
     if p.romw:
         fl.append('hook wrote the ROM')
-    if (ns.nr[0x50], ns.nr[0x53]) != (0xFF, GP3):
-        fl.append('slots 0 / 3 not given back (%02X %02X)' % (ns.nr[0x50], ns.nr[0x53]))
+    real = ns.real + (sp.registers[25] - ns.t_last) / (8.0 if ns.nr.get(7, 0) & 3 == 3 else float(1 << (ns.nr.get(7, 0) & 3)))
+    ns.R = None
+    if (ns.nr[0x50], ns.nr[0x52], ns.nr[0x53]) != (0xFF, GP2, GP3):
+        fl.append('slots 0 / 2 / 3 not given back (%02X %02X %02X)' % (ns.nr[0x50], ns.nr[0x52], ns.nr[0x53]))
+    for pg, want_pg in ((ZP, scratch_page(0)), (FP, scratch_page(0xFF))):
+        if bytes(pages[pg]) != want_pg:
+            fl.append('scratch page %d not put back' % pg)
+            pages[pg][:] = want_pg
+    if ns.overwritten:
+        fl.append('a shown pattern changed: %d bytes' % ns.overwritten)
+    ns.protect = set()
+    tgt = target128(patch.tgt, get)
+    cn['T target'] = tgt * T_LINE // 128 // (8 if speed & 3 == 3 else 1 << (speed & 3))   # the game's own speed
+    cn['T real'] = int(real - (R[25] // T_LINE) % LINES * T_LINE)
+    debt = hp[V_PACE + 4] | hp[V_PACE + 5] << 8
+    short = cn['T target'] - cn['T real'] - (debt0 - debt) * T_LINE // 16
+    if short > 2 * T_LINE:
+        fl.append('pace: the call lasted %d T, the original\'s time %d T, debt %d -> %d' % (cn['T real'], cn['T target'], debt0, debt))
     if ns.nr.get(7, 0) != speed:
         fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(7, 0)))
     if ports != ns.ports[n0:]:
@@ -549,7 +649,7 @@ def ev_draw(patch, get, R, ns, hp, bp, alt, psite, check_pixels=True):
         cn['entries as sprites' if how == 'sprite' else 'entries in door-frame mode' if get(MODE) else
            'entries drawn on the ULA (cannot be sprites)'] += 1
         dst = spr if how == 'sprite' else ula
-        dst.update(a + k for a in lines for k in range(w))
+        dst.update(a & 0xFF00 | (a + k) & 0xFF for a in lines for k in range(w))    # not-address: a mask (INC L: a wide entry wraps in its line)
         dst.update(hatch)
     for a in set(o.ov) | set(p.ov):
         vo, vp, pre = o.ov.get(a, get(a)), p.ov.get(a, get(a)), get(a)
@@ -578,7 +678,7 @@ def ev_draw(patch, get, R, ns, hp, bp, alt, psite, check_pixels=True):
     return fl, cn
 
 
-def ev_hide(patch, pc, get, R, ns, hp, bp, alt, psite):
+def ev_hide(patch, pc, get, R, ns, hp, pages, alt, psite):
     """local.still.entry / local.maproom.entry: original and patched to the instruction after the displaced ones."""
     from .simpool import machine
     from .z80n import install
@@ -588,7 +688,7 @@ def ev_hide(patch, pc, get, R, ns, hp, bp, alt, psite):
     so = machine(Sim, o, list(R), 'o')
     so.set_tracer(_Ports(ports=[]))
     _run(so, stop, 100)
-    p = _OvP(get, alt, psite, ns, hp, bp)
+    p = _OvP(get, alt, psite, ns, hp, pages)
     sp = machine(Sim, p, list(R), 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
@@ -623,18 +723,20 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
     states = []
     cnt = collections.Counter()
     ratios = []
+    pace = []
 
     class H:
         def __init__(h):
             h.R = h.mem = None
             h.frame = 0
             h.halted = None
+            h.watch = None
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
             h.ns = NextState()
             h.hp = bytearray(patch.hpage)
-            h.bp = bytearray(8192)
+            h.pages = new_pages()
             c['segments'] += 1
 
         def on_desync(h, *a):
@@ -654,6 +756,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
             return h.mem[a]
 
         def before(h, pc):
+            if h.watch and h.mem[pc] == 0xD9:
+                if pc in DE_WRITERS:
+                    c["drawer: DE' different, proven dead (the next EXX the drawer's)"] += 1
+                else:
+                    h.fail("drawer: DE' different and read (EXX at %04X)" % pc, h.watch)
+                h.watch = None
             if pc in hooks:
                 cnt[pc] += 1
                 if hasattr(h.mem, 'o7ffd') and not h.mem.o7ffd & 0x10:
@@ -667,19 +775,22 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
                         h.fail('drawer entered with interrupts on')
                     if collect and len(states) < collect and c['drawer calls'] % 53 == 1:
                         states.append((list(h.R), bytes(h.mem[a] for a in range(65536))))
-                    fl, cn = ev_draw(patch, h.get, h.R, h.ns, h.hp, h.bp, alt, psite,
+                    fl, cn = ev_draw(patch, h.get, h.R, h.ns, h.hp, h.pages, alt, psite,
                                      check_pixels=c['drawer calls'] % pixels_every == 0)
+                    if cn["DE' to watch"]:
+                        h.watch = (h.frame,)
                     for k in ('entries as sprites', 'entries in door-frame mode', 'entries drawn on the ULA (cannot be sprites)',
                               'screen bytes of a sprite and a ULA entry (not compared)', 'sprite pixels compared', 'R comparisons'):
                         c[k] += cn[k]
                     c['most sprites on show'] = max(c['most sprites on show'], cn['sprites on show'])
                     if cn['T original'] and not h.mem[MODE]:
                         ratios.append(cn['T patched'] / 8.0 / cn['T original'])
+                        pace.append((cn['T real'], cn['T original'], cn['T target']))
                     for k in fl:
                         h.fail('drawer: %s' % k.split(':')[0], (k[:200],))
                 elif pc in (STILL, MAP):
                     c['still pictures' if pc == STILL else 'map rooms'] += 1
-                    for k in ev_hide(patch, pc, h.get, h.R, h.ns, h.hp, h.bp, alt, psite):
+                    for k in ev_hide(patch, pc, h.get, h.R, h.ns, h.hp, h.pages, alt, psite):
                         h.fail('%s: %s' % ('still' if pc == STILL else 'map room', k.split(':')[0]), (k[:200],))
             elif pc in SEQUELS or pc in INTERIORS:
                 cnt[pc] += 1
@@ -696,6 +807,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
         ratios.sort()
         c['pace: drawer time, median % of the original'] = int(100 * ratios[len(ratios) // 2])
         c['pace: drawer time, highest % of the original'] = int(100 * ratios[-1])
+    if pace:
+        c['pace: modelled call time, % of the original (all calls)'] = round(100.0 * sum(a for a, b, t in pace) / sum(b for a, b, t in pace), 2)
+        c['pace: the list\'s target, % of the original (all calls)'] = round(100.0 * sum(t for a, b, t in pace) / sum(b for a, b, t in pace), 2)
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
@@ -721,8 +835,10 @@ def unit_tests(patch, states, neg=True):
         drawn = [i for i in range(NENTRY) if mem[LIST + ESIZE * i] & 0x81 != 0x01]
         cases = [('speed %d' % s, {}) for s in range(4)] + [('door-frame mode', {'mode': 1})]
         if drawn:
-            cases += [('an entry of %d rows' % (MAXR + 1), {'rows': (drawn[0], MAXR + 1)}),
-                      ('an entry at column 31', {'col': drawn[0]})]
+            cases.append(('an entry of %d rows' % (MAXR + 1), {'rows': (drawn[0], MAXR + 1)}))
+            wide = [i for i in drawn if entry_lines(mem[LIST + ESIZE * i], 1, hwaddr.SCREEN)[0] > 1]
+            if wide:                                    # a one-byte entry fits at column 31: only a wide one wraps
+                cases.append(('an entry at column 31', {'col': wide[0]}))
         for name, change in cases:
             m = bytearray(mem)
             if 'mode' in change:
@@ -737,10 +853,11 @@ def unit_tests(patch, states, neg=True):
             ns.nr[0x15] = 1
             for k in range(8):
                 ns.attr[k] = [40, 40, 0x30, 0xC0 | k, 0x80]          # shown before: the hook must replace or hide them
-            fl, cn = ev_draw(patch, m.__getitem__, R, ns, bytearray(patch.hpage), bytearray(8192), alt, psite)
+            fl, cn = ev_draw(patch, m.__getitem__, R, ns, bytearray(patch.hpage), new_pages(), alt, psite)
             if name == 'door-frame mode' and ns.nr.get(0x15, 0) & 1:
                 fl.append('sprites left on in the door-frame mode')
-            if name.startswith('an entry') and not cn['entries drawn on the ULA (cannot be sprites)']:
+            if name.startswith('an entry') and not (cn['entries drawn on the ULA (cannot be sprites)'] or
+                                                    cn['entries in door-frame mode']):
                 fl.append('the entry was not left to the ULA')
             c['drawer: %s %s' % (name, 'FAIL!' if fl else 'ok')] += 1
             if fl and c['  example'] < 3:
@@ -752,7 +869,7 @@ def unit_tests(patch, states, neg=True):
             R2[26] = 1
             ns = NextState()
             ns.nr[0x15] = 1
-            fl = ev_hide(patch, pc, mem.__getitem__, R2, ns, bytearray(patch.hpage), bytearray(8192), alt, psite)
+            fl = ev_hide(patch, pc, mem.__getitem__, R2, ns, bytearray(patch.hpage), new_pages(), alt, psite)
             k = '%s hook' % ('still' if pc == STILL else 'map room')
             c['%s %s' % (k, 'FAIL!' if fl else 'ok')] += 1
             if fl and c['  example'] < 3:
@@ -782,10 +899,13 @@ def negative_patches(patch):
     no_next.sites = [s for s in patch.sites if s[0] != NEXT]
     return [('drawer leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', 3, b'\0\0\0')),
             ('sprites one line low', _broken(patch, 'neg_y', 0, b'\xC6\x21')),
-            ('ink lost in the pattern', _broken(patch, 'neg_ink', 0, b'\0')),
-            ('screen not put back at the drawer\'s end', _broken(patch, 'neg_rall', 0, b'\0\0\0')),
-            ('real pass over the 0xFF fill', _broken(patch, 'neg_back', 0, b'\0\0\0')),
-            ('fill never written', _broken(patch, 'neg_fill', 0, b'\0\0\0')),
+            ('ink lost in the pattern', _broken(patch, 'SPREAD', 0x80, b'\0')),
+            ('scratch page not put back', _broken(patch, 'neg_rz', 0, b'\0\0')),
+            ('the pass over 0xFF never mapped', _broken(patch, 'neg_conv', -4, b'\0\0\0\0')),
+            ('a cached image used for another key', _broken(patch, 'neg_hit', 0, b'\x79')),
+            ('the player\'s buffer kept by key', _broken(patch, 'neg_mut', 1, b'\0')),
+            ('a slot stamped as shown never', _broken(patch, 'neg_st', 0, b'\0')),
+            ('no wait for the original\'s time', _broken(patch, 'neg_wait', 0, b'\0\0\0')),
             ('drawer exit R off by one', _broken(patch, 'neg_r', 1, b'\xFB')),
             ('still hook never sets R', _broken(patch, 'neg_rst', 0, b'\0\0')),
             ('sprites never switched on', _broken(patch, 'neg_on', 3, b'\0')),
@@ -895,7 +1015,7 @@ def main(argv):
     c, ex = verify(Patch(), argv[1], stop=int(argv[2]) if len(argv) > 2 else None,
                    progress=lambda n, c: print('  frame', n, dict(c), flush=True) if n % 1000 == 0 else None)
     for k, v in sorted(c.items()):
-        print('  %-50s %d' % (k, v))
+        print('  %-50s %s' % (k, v))
     for k, v in ex.items():
         print('  %s: %s' % (k, v[:2]))
     return 1 if any(k.endswith('!') for k in c) else 0

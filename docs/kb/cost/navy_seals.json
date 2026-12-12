@@ -15,6 +15,21 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 240,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-12",
+   "hours": 6.0,
+   "retries": 3,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }
