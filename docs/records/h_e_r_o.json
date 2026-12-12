@@ -1,0 +1,244 @@
+{
+ "name": "h_e_r_o",
+ "order": 408,
+ "game": "H.E.R.O.",
+ "doc": "h_e_r_o.md",
+ "engine": "h_e_r_o",
+ "reference": "h_e_r_o",
+ "inputs": {
+  "snapshot": {
+   "name": "h_e_r_o.z80",
+   "md5": "2a562432b458a7fd413a1341c2d4f5ef",
+   "path": "h_e_r_o/h_e_r_o.z80",
+   "note": "the 48K game (Activision), a snapshot taken at the controls menu, not a loader snapshot"
+  },
+  "recordings": [
+   {
+    "name": "h_e_r_o.rzx",
+    "md5": "4e434c1cc418c5341839fce4a1d152fd",
+    "path": "h_e_r_o/h_e_r_o.rzx",
+    "role": "human-played: levels of the cave, 84,798 frames"
+   }
+  ]
+ },
+ "modules": [
+  "h_e_r_o"
+ ],
+ "own_modules": [
+  "h_e_r_o"
+ ],
+ "data": [
+  "docs/profiles/h_e_r_o.json",
+  "asm/h_e_r_o_hooks.asm",
+  "docs/sites/h_e_r_o.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "h_e_r_o.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto replays the recording with an event at every patched figure plot call (22 sites of the XOR plotter, the hero plot, four gated hero calls) and at both screen clears: the patched code against the original's from the same state (registers but R, all RAM but dead stack, clock, ports, speed restore); the sprite attributes and patterns against an independent expectation; per slot the XOR delta layer of the original's ULA writes against the sprite pixels at every frame; every painter store removed is checked to keep the class the attribute readers test; unit cases and 6 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "h_e_r_o.nex",
+   "md5": "a3029899c390fc2d329e0ca748db5522"
+  },
+  "sprites": {
+   "file": "h_e_r_o_sprites.nex",
+   "md5": "cc220287f475ee911ca9506f6eaf1851"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "H.E.R.O.",
+  "engine_col": "h_e_r_o (h_e_r_o.md)",
+  "build": "h_e_r_o_sprites.nex (hero, creatures, miner, chaser and blasts as 4-bit sprites over the game's own screen; cave, HUD and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; recordings that reach the unreached sites"
+ },
+ "checks": [
+  "asm2profile:h_e_r_o"
+ ],
+ "techniques": [
+  {
+   "application": "h_e_r_o.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every game byte and screen write the original's; sprites over the figures' own ink",
+   "phases": []
+  },
+  {
+   "application": "h_e_r_o.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "attribute cells under figures: painter stores removed only where the readers see the same class",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/h_e_r_o.md#feasibility-3d-summary"
+   ],
+   "coverage": "the one recording",
+   "result": "the game is interrupt driven; the hooks run the plots at 28 MHz; the verify's model gives the time added"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/h_e_r_o.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "every plot call of the recording on a side copy; attribute readers of the recording listed",
+   "result": "figure pixels are never read back; attribute cells under figures are read only by class (below 8, bit 7)"
+  },
+  "decision": "overlay: the game untouched but for the plot calls and painter stores, sprites over the XOR figures",
+  "next_experiment": "JNext pace meter on the build: penalty within 2 % in play"
+ },
+ "results": [
+  {
+   "application": "h_e_r_o.overlay",
+   "check": "selftest --game h_e_r_o --verify",
+   "scope": "the one recording",
+   "evidence": "games/h_e_r_o.md",
+   "status": "pass",
+   "build": "cc220287"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/h_e_r_o_hooks.asm": "87574a8523db1bfa",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/h_e_r_o.json": "e660f0653308044a",
+   "docs/sites/h_e_r_o.json": "374c1e757816e8e8",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "0d4402d4334f4ecd",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "b061b22a695a8b5c",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/h_e_r_o.py": "44f0e274f0019e91",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "4f51e062dc266509",
+   "proof": "9131b22f6767d0f0",
+   "rom": "sinclair",
+   "dispatch": "7995a353b1164664"
+  },
+  "date": "2026-12-12",
+  "accepted": "h_e_r_o"
+ },
+ "checked": {
+  "deps": {
+   "asm/h_e_r_o_hooks.asm": "87574a8523db1bfa",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/h_e_r_o.json": "e660f0653308044a",
+   "docs/sites/h_e_r_o.json": "374c1e757816e8e8",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "0d4402d4334f4ecd",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "b061b22a695a8b5c",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/h_e_r_o.py": "44f0e274f0019e91",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "4f51e062dc266509",
+   "proof": "9131b22f6767d0f0",
+   "rom": "sinclair",
+   "dispatch": "7995a353b1164664"
+  },
+  "date": "2026-12-12",
+  "accepted": "h_e_r_o"
+ }
+}

@@ -3252,6 +3252,30 @@
    ],
    "edition_of": "gunrunner"
   },
+  "2a562432b458a7fd413a1341c2d4f5ef": {
+   "game": "H.E.R.O.",
+   "doc": "h_e_r_o.md",
+   "nex": {
+    "plain": "a3029899c390fc2d329e0ca748db5522",
+    "sprites": "cc220287f475ee911ca9506f6eaf1851"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "h_e_r_o",
+     "game": "H.E.R.O.",
+     "doc": "h_e_r_o.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a3029899c390fc2d329e0ca748db5522",
+      "sprites": "cc220287f475ee911ca9506f6eaf1851"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
    "doc": "hard_drivin.md",
