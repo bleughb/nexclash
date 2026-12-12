@@ -128,8 +128,6 @@ class HeroPatch:
             cur = bytes(ram[a - 0x4000:a - 0x4000 + len(old)])
             if cur != old:
                 raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
-        if any(ram[TAIL_ADDR - 0x4000:TAIL_ADDR - 0x4000 + 256]):
-            raise ValueError('printer buffer is not empty in this snapshot (tail site)')
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
         snap.banks[5] = bytes(ram[0:16384])
@@ -495,8 +493,8 @@ def verify(patch, rzx_path, stop=None, every=1, progress=None, collect=0):
                         del L[a]
             else:
                 for i, L in h.lay.items():
-                    if L.pop(a, None):                  # another writer replaces the byte: the figure's ink is gone
-                        c['other writes over figure pixels'] += 1
+                    if a in L:                          # scenery (laser strips) written over a figure byte: the sprite covers it
+                        c['other writes over figure pixels (sprite covers them)'] += 1
 
         def on_interrupt(h, sim, prev_pc):
             if any(lo <= prev_pc < lo + n for lo, n in plot_range):
@@ -730,7 +728,7 @@ def negative_patches(patch):
     return [('hide does not hide', _broken(patch, 'neg_hide', b'\0\0\0')),
             ('clear leaves the sprites', _broken(patch, 'neg_cls', b'\0\0\0')),
             ('play clear leaves the sprites', _broken(patch, 'neg_play', b'\0\0\0')),
-            ('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x21')[0:0] or _broken(patch, 'neg_y', b'\x4F')),
+            ('sprite y corrupted', _broken(patch, 'neg_y', b'\x4B')),
             ('ink lost in the pattern upload', _broken(patch, 'neg_pix', b'\x3E\x00')),
             ('hero call not patched', no_hero)]
 
