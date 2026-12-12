@@ -1365,6 +1365,8 @@ def selfcheck(neg=True, quiet=False):
         build(z80, nex, 'SDTEST.TAP')
         sure = [(f['at'], f['handled']) for f in scan(z80)[1] if f['sure']]
         ck(sure == [(0x8018, True)], 'scan of the test snapshot', sure)
+        from . import manualskip                    # --skip-manual-check: each kind on its own synthetic routine
+        probs.extend(manualskip.selfcheck())
         from . import nextboot as nb                 # the build boots to the game as a plain conversion does
         _, t0, tn = nb.tail_of(nex)
         for p in nb.check(nex, z80, patch=SdPatch('SDTEST.TAP'), nexload=True, tail=(t0, t0 + tn)) + \

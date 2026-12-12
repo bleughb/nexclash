@@ -1,16 +1,31 @@
 """Skip a game's manual check (the printed-material question a game asks before it goes on), found by content.
 
 A build option, off by default: the .nex only, never the .z80. Each kind is recognised by its own code, never by the
-game's name, and every site checks the bytes on both sides of the change before it writes.
+game's name, and every site checks the bytes on both sides of the change before it writes. Kinds (docs/SDSAVE.md
+"Skipping a manual check" lists them with the games proven):
 
-Level 9 question routine (Gnome Ranger's RESTORE troll, reverse engineered 2026-12-12; the same routine is in Knight
-Orc, Lancelot and Silicon Dreams, found by the advdb_l9 survey):
+level9_troll - Level 9 question routine (Gnome Ranger's RESTORE troll, reverse engineered 2026-12-12; the same routine
+is in Knight Orc, Lancelot and Silicon Dreams, found by the advdb_l9 survey):
   RESTORE asks "Really restore?", then calls the troll routine; the game restores only when that routine leaves v32 = 1.
   The routine draws a question 1..99, prints "page P, line L, word W" of The Gnettlefield Journal and compares the
   reply's dictionary class-12 value with the question number (ifeqvt v15 vQ), three tries, then the game ends.
   The skip is one A-code GOTO (20 rel, 2 bytes) at the routine's first instruction to its own success tail
   (v32 = 1 / RETURN): no question, the restore goes on. The routine is found in any bank by its entry and its tail,
   which must name the same question variables; one that crosses a bank boundary is not found (left as it is).
+
+jsw_grid - Jet Set Willy's colour-code card ("Enter Code at grid location"), kept by most JSW-engine games:
+  LD IX,ask / CALL code / JP Z,start / LD IX,again / CALL code / JP Z,start (two tries; then JP 0 or the game's own
+  end). The code routine reads four colour keys and returns Z when they match the card. The skip turns the first
+  CALL into JP start (C3, the same 3 bytes), so the game starts at once; and, for a snapshot taken while the card
+  question waits, the key routine returns Z at once (see jsw_grid). A copy whose first CALL is already gone (a
+  cracked or hacked release) is not this shape and is left alone. Most hacks keep the shape but their loader starts
+  past it (seen in OverSpec 2026-12-12): the skip changes nothing there.
+
+di_security - Digital Integration's SECURITY CODE sheet (ATF, Bobsleigh): a loader-stage routine prints
+  "SECURITY CODE * nnn *", reads three digits in a key loop (POP HL / CALL key / JR NC,loop), checks the answer and
+  either goes on (JR Z,+4) or retries (JP C,entry+2) or ends (JP (HL)). The skip turns the key loop's CALL into
+  JP to the success tail (the instruction after JP (HL)), which seeds and starts the game exactly as a right answer
+  does. The loop is patched, not the entry, because snapshots are often taken while the loop is waiting for keys.
 """
 import re
 
@@ -26,9 +41,28 @@ L9_TAIL = re.compile(rb'\x05\x6E\x10(?:\x01[\x00-\xFF]{2}|\x21[\x00-\xFF])\x09([
                      rb'\x48\x01[\x00-\xFF]\x02', re.S)
 L9_REACH = 0x60
 
+# JSW: DD 21 nn nn (LD IX) / CD nn nn (CALL code) / CA s s (JP Z,start), twice, the same start both times.
+JSW_ASK = re.compile(rb'\xDD\x21..\xCD..\xCA(..)\xDD\x21..\xCD..\xCA\1', re.S)
+# ... and, at most JSW_REACH bytes on, the code routine's key loop over the four grid squares:
+# LD IX,attr / CALL key / INC IX x3 / LD A,IXl / CP end / JR NZ,-15 / JR -21
+JSW_KEYS = re.compile(rb'\xDD\x21..\xCD(..)\xDD\x23\xDD\x23\xDD\x23\xDD\x7D\xFE.\x20\xF1\x18\xEB', re.S)
+JSW_REACH = 0x100
+# the key routine it calls (just after it): wait for keys 1-4 up (LD BC,F7FE / IN A,(C) / AND 0F / CP 0F / JR NZ),
+# then the wait loop from LD B,BF (ENTER?) that ends JP NZ,<that LD B,BF>
+JSW_WAIT = re.compile(rb'\x01\xFE\xF7\xED\x78\xE6\x0F\xFE\x0F\x20\xF5\x06\xBF\xED\x78\xCB\x47\x20', re.S)
+JSW_WAIT_LOOP = 11
+
+# Digital Integration: LD C,3 / LD HL,digits / LD B,3 / LD (HL),' ' / DEC HL / DJNZ / INC HL / LD B,3 /
+# PUSH HL / LD HL,text / CALL print / POP HL / CALL key / JR NC,-5 (the key loop), and within DI_REACH bytes on
+# JR Z,+4 / JP C,entry+2 / JP (HL) with the success tail after it (it starts with a CALL).
+DI_ENTRY = re.compile(rb'\x0E\x03\x21..\x06\x03\x36\x20\x2B\x10\xFB\x23\x06\x03\xE5\x21..\xCD..\xE1\xCD..\x30\xFB', re.S)
+DI_TAIL = re.compile(rb'\x28\x04\xDA(..)\xE9\xCD', re.S)
+DI_REACH = 0x140
+DI_LOOP = 0x17                  # the key loop's CALL, from the entry
+
 MENU = 'Skip manual check'      # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
-        'RESTORE) always passes')
+        'RESTORE; Jet Set Willy: the colour-code card; Digital Integration: the security code) always passes')
 
 
 def level9_troll(banks):
@@ -46,9 +80,59 @@ def level9_troll(banks):
     return out
 
 
+def jsw_grid(banks):
+    """Sites of the Jet Set Willy colour-code question, three for each: the first CALL -> JP start (a fresh start);
+    and, for a snapshot taken while the card question waits, the key routine's entry -> POP HL / XOR A / RET (Z back
+    to the JP Z,start of whichever try called the code routine, as the ENTER path's POP HL / CP / RET does) and its
+    wait loop's JP NZ,wait -> JP NZ,entry. Whole instructions for whole instructions, so a PC in the loop stays on
+    an instruction. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in JSW_ASK.finditer(b):
+            k = JSW_KEYS.search(b, m.end(), m.end() + JSW_REACH)
+            w = k and JSW_WAIT.search(b, k.end(), k.end() + 0x30)
+            if not w:
+                continue                            # no code routine of its own after it: left alone
+            key = k.group(1)[0] | k.group(1)[1] << 8
+            if (key - w.start()) & 0x3FFF:
+                continue                            # CALL key is not this routine
+            wait = key + JSW_WAIT_LOOP
+            back = b.find(b'\xC2' + bytes([wait & 0xFF, wait >> 8]), w.end(), w.end() + 0x80)
+            if back < 0:
+                continue
+            at = m.start() + 4                      # the first CALL
+            out.append((bank, at, bytes(b[at:at + 3]), b'\xC3' + m.group(1)))
+            out.append((bank, w.start(), bytes(b[w.start():w.start() + 3]), b'\xE1\xAF\xC9'))
+            out.append((bank, back, bytes(b[back:back + 3]), b'\xC2' + k.group(1)))
+    return out
+
+
+def di_security(banks):
+    """Sites of the Digital Integration security-code loop: [(bank, offset, original CALL, JP success)]."""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in DI_ENTRY.finditer(b):
+            e = m.start()
+            t = DI_TAIL.search(b, m.end(), e + DI_REACH)
+            if not t:
+                continue
+            base = (t.group(1)[0] | t.group(1)[1] << 8) - (e + 2)   # the address this bank's offset 0 runs at
+            if base & 0x3FFF:
+                continue                            # the retry is not this entry: not the routine
+            ok = base + t.end() - 1                 # the success tail's CALL
+            at = e + DI_LOOP
+            out.append((bank, at, bytes(b[at:at + 3]), bytes([0xC3, ok & 0xFF, ok >> 8])))
+    return out
+
+
+KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security))
+
+
 def find(snap):
     """Every manual check this module can skip in the snapshot: [(kind, bank, offset, original, new)]."""
-    return [('level9_troll',) + s for s in level9_troll(snap.banks)]
+    return [(name,) + s for name, f in KINDS for s in f(snap.banks)]
 
 
 def apply(snap):
@@ -60,3 +144,70 @@ def apply(snap):
         b[off:off + len(new)] = new
         snap.banks[bank] = bytes(b)
     return done
+
+
+# ------------------------------------------------------------------------------------------------- byte-level check
+class _Snap:
+    def __init__(self, banks):
+        self.banks = banks
+
+
+def _bank(parts):
+    """A 16K bank of 0xFF filler with byte strings at offsets {offset: bytes}."""
+    b = bytearray(b'\xFF' * 0x4000)
+    for off, data in parts.items():
+        b[off:off + len(data)] = data
+    return bytes(b)
+
+
+def _h(s):
+    return bytes.fromhex(s.replace(' ', ''))
+
+
+def samples():
+    """Synthetic routines of each kind, written here from the shapes above (no game bytes): {kind: (banks, sites)},
+    sites as find gives them without the kind."""
+    l9 = {0x100: _h('79 40 00 05 21 30 09 41 40 48 00 42 05 68 10 05 6F 10'),
+          0x130: _h('05 6E 10 21 10 09 41 40 48 01 43 02')}
+    jsw = {0x6AC: _h('DD21 8B85 CDC386 CACA87 DD21 AB85 CDC386 CACA87 C30000'),
+           0x727: _h('DD21 5059 CD3C87 DD23 DD23 DD23 DD7D FE5C 20F1 18EB'),
+           0x73C: _h('01FEF7 ED78 E60F FE0F 20F5 06BF ED78 CB47 2036'),
+           0x7B0: _h('FE07 C24787')}
+    di = {0x284C: _h('0E03 219DE9 0603 3620 2B 10FB 23 0603 E5 217EE9 CD9DEA E1 CD10EA 30FB'),
+          0x292C: _h('2804 DA4EE8 E9 CD56E9')}
+    return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
+            'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
+                                            (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
+                                            (2, 0x7B2, _h('C24787'), _h('C23C87'))]),
+            'di_security': ({0: _bank(di)}, [(0, 0x2863, _h('CD10EA'), _h('C332E9'))])}
+
+
+def selfcheck():
+    """Each kind found at its own sites in its synthetic routine and written by apply; nothing found in a bank of
+    another kind, in plain filler, or when one byte of the shape is changed (the routine broken) -> [problems]."""
+    probs = []
+    s = samples()
+    for kind, (banks, sites) in s.items():
+        got = find(_Snap(dict(banks)))
+        if got != [(kind,) + x for x in sites]:
+            probs.append(('manualskip: sites', kind, got))
+            continue
+        snap = _Snap(dict(banks))
+        apply(snap)
+        for bank, off, orig, new in sites:
+            if snap.banks[bank][off:off + len(new)] != new:
+                probs.append(('manualskip: not written', kind, off))
+        for other, (ob, _) in s.items():
+            if other != kind and [x for x in find(_Snap(dict(ob))) if x[0] == kind]:
+                probs.append(('manualskip: found in another kind', kind, other))
+        bank, off = sites[0][0], sites[0][1]
+        broken = bytearray(banks[bank])
+        broken[off] ^= 0x01                         # the first changed byte no longer the instruction it was
+        if [x for x in find(_Snap({bank: bytes(broken)})) if x[0] == kind]:
+            probs.append(('manualskip: found in a broken routine', kind))
+    if find(_Snap({0: _bank({}), 2: _bank({}), 5: bytes(0x4000)})):
+        probs.append(('manualskip: found in filler',))
+    snap = _Snap({0: _bank({})})
+    if apply(snap) or snap.banks[0] != _bank({}):
+        probs.append(('manualskip: apply changed a bank with no check',))
+    return probs
