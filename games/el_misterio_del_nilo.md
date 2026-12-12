@@ -1,12 +1,12 @@
 # el_misterio_del_nilo (48K, Zigurat arcade adventure, explorers walking through Egyptian rooms)
 
-Techniques: `detect.tracked-unit`, `detect.routine-removal`, `patch.whole-altrom-image`, `patch.restore-speed`
+Techniques: `detect.tracked-unit`, `detect.routine-removal`
 
 ## Next session
-Stage: 1 done except the owner's answer (design question drafted, not sent).
-Inputs: game.z80 (sha256 3b92174c3a3b), rec.rzx (5001 frames, no autosaves); survey in top500s01/inputs/T004/out (not re-run).
-Start with: send the stage-1 question (below) with preview.png + game.nex; stage 2 only after the answer.
-Open: sprite composer entry near 0x6840 not pinned (the cost tool saw no entry there); caller of 0x61B9 at 0xBEB0 is reached, a second CALL site is not; R reads and free hook page slot unprobed; no frame sync so hook time changes game speed.
+Stage: 3 done (verified): full replay of the one recording (77,715 frames) IDENTICAL, 6 of 6 negative controls caught.
+Inputs: game.z80 and the recording (77,715 frames; the survey stopped at 5,001), staged under the record name.
+Start with: owner play of el_misterio_del_nilo_sprites.nex (figure colours, speed), then rooms the recording does not reach.
+Open: not covered: rooms, enemies, menus and pause screens the recording does not reach; the hooks add about 5 percent of game time and there is no pace limiter.
 
 ## Snapshot and start (0b)
 48K, PC 0x9378 in RAM (the game, not a loader), IM 1, DI, SP 0x5CEE, border 0. BASIC line 10 CLEAR 65535 only, no USR target. Plain game.nex: boots in the simulated check; warning: no proven-safe tail location, converter default used; the printer buffer 0x5B00-0x5BFF is read before it is written, so the build needs keep_printer_buffer.
@@ -23,13 +23,11 @@ Moving figures: yes (survey: pixels redrawn through 100% of the 100 seconds; pre
 - unknown: R reads (exec.game_reads_r), free hook page slot, whether gameplay reads figure pixels from the buffer (collision), render.composition.xor, number of figure types and their callers; the sprite composer's exact entry.
 
 ## Patch plan (STANDARD 4-5)
-- Chosen: patch.scratch-redirect (render.target.back_buffer is observed as above; plot.call_target_redirectable and mem.hook_page_slot_free to be probed in stage 2, and screen.gameplay_reads_figure_pixels must be shown false).
-- Chosen: patch.pace-limiter (no frame sync, so a hook that is faster or slower changes game speed; hook.faster_than_original to measure).
-- Rejected: patch.ink-rectangle-sprites (the figure code writes no attributes, render.paints_figure_attributes looks false: untested beyond the scan); patch.attribute-shadow (same predicate); patch.xor-overlay-keep-ula and patch.xor-shadow (the composer overwrites with stores, not XOR: untested); patch.pixel-ownership (untested, needed only if scenery writers change figure bits).
-- DDMA: evaluate per docs/DDMA.md at stage 2 hook costing (blitter preferred, no-blitter option).
+- Built: the composer store (0x6896) becomes CP (HL), same timing, so the buffer holds scenery only; each figure record is captured at its call (0x6850) into a hardware sprite (colour per class: small figures yellow, explorers white, other large figures magenta); sprites behind foreground tiles are masked; sprites commit at the copier exit (0x68EE); the room caller clears them. Not scratch-redirect, no pace limiter (about 5 percent slower, measured).
+- Start-up tail at 0x75B8 (zero span, untouched through all 77,715 frames).
 
 ## Feasibility (3d, summary)
-Pacing is unmeasured: the loop is free-running with interrupts off, so added hook time slows the game; stage 2 must first measure T per frame of the composer and copier (cost at the real composer entry) and keep the hooks under it. First probes: the composer entry and callers, whether the logic reads figure pixels back from the buffer, the free page slot. Difficulty 3: unknown engine with one composer and one copier, pacing unmeasured; clash is real (the explorers on coloured rooms).
+Pacing (measured in stage 2: about 5 percent of game time added): the loop is free-running with interrupts off, so added hook time slows the game; stage 2 must first measure T per frame of the composer and copier (cost at the real composer entry) and keep the hooks under it. First probes: the composer entry and callers, whether the logic reads figure pixels back from the buffer, the free page slot. Difficulty 3: unknown engine with one composer and one copier, pacing unmeasured; clash is real (the explorers on coloured rooms).
 
 ## Design question (stage 1; drafted, not sent)
 1. Every figure a sprite, from every caller of each plotter: the explorers (player and companion) and the other moving figures in the rooms, from the sprite composer at 0x6840.
@@ -45,15 +43,17 @@ Attach: preview.png, game.nex (plain, hardware test).
 - [local: findings of this game only] The figures reach the screen only through a 3-byte LDIR copier from a back buffer at 0xF900, and no figure code writes attributes, so the clash is purely cell-colour.
 
 ## Friction
-- reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [none: no attempts lost; one cost query found no entry at 0x6840]
+- reuse: [none: existing survey; the uridium_plus engine read as reference only]
+- retries: [local: first agent ran out of context reading the disassembly; the converter default tail failed rom_paths (tail moved to a scanned zero span); one negative control (composer still draws the figures) needed an explicit site check]
 - environment: [none: no environment lesson]
-- hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
-- scratch: [none: no scratch scripts]
+- hand-rolled: [local: whole-recording scans of the tail span and the figure census; the engine and its own verify, per the new-engine route]
+- scratch: [none: scan and census scripts kept outside the repo]
 
 ## Technique use
-- patch.scratch-redirect: no help: chosen from the survey, not exercised before stage 2
-- patch.pace-limiter: no help: chosen from the survey, not exercised before stage 2
+- detect.tracked-unit: helped: sites located by bytes
+- detect.routine-removal: helped: composer store replaced with identical timing
+- patch.scratch-redirect: no help: replaced by the store removal, not used
+- patch.pace-limiter: no help: not needed, slowdown about 5 percent
 
 ## Lesson use
 - [none: read the survey list only]
@@ -61,3 +61,5 @@ Attach: preview.png, game.nex (plain, hardware test).
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 12 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 8 tool calls.
+- 2026-12-12 stage 2 (engine, hooks, sites, record built by earlier agents (estimate)): about 4 h, about 150 tool calls, 2 retries (toolkit-gap, verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-12 stage 3 (tail scan, quick run, record, full verify (estimate)): about 1.5 h, about 45 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).

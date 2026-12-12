@@ -287,7 +287,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Cybernoid II: The Revenge (Hewson, 1988, 128K) (cybernoid_ii_the_revenge): `cybernoid_ii_the_revenge.nex` 0568fc862faf8d3e2de309a808833e68, `cybernoid_ii_the_revenge_sprites.nex` e65b634a945ea1abb71defc7175dca99; verified 2026-12-11
 - Switchblade (switchblade): `switchblade.nex` 3a60bfab18a4adb4ba8f70ee805af8da, `switchblade_sprites.nex` d4d1acfaaa35a08c1eeb0411a2ac0fb8; verified 2026-12-11
 - Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
-- El Misterio del Nilo (Zigurat, 48K) (el_misterio_del_nilo): `el_misterio_del_nilo.nex` 0d7175778bcf2d1013e3500e12d9590c, `el_misterio_del_nilo_sprites.nex` 3d25c713a2b5ea6063e3d23312b1530d; verified never
+- El Misterio del Nilo (Zigurat, 48K) (el_misterio_del_nilo): `el_misterio_del_nilo.nex` af6e56ebe75d4c97fab8b7f9b061c796, `el_misterio_del_nilo_sprites.nex` 07363a9d4bed18372b8cf23becc84f5a; verified 2026-12-12
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

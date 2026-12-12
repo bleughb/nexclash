@@ -2489,8 +2489,8 @@
    "game": "El Misterio del Nilo (Zigurat, 48K)",
    "doc": "el_misterio_del_nilo.md",
    "nex": {
-    "plain": "0d7175778bcf2d1013e3500e12d9590c",
-    "sprites": "3d25c713a2b5ea6063e3d23312b1530d"
+    "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+    "sprites": "07363a9d4bed18372b8cf23becc84f5a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2502,8 +2502,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "0d7175778bcf2d1013e3500e12d9590c",
-      "sprites": "3d25c713a2b5ea6063e3d23312b1530d"
+      "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+      "sprites": "07363a9d4bed18372b8cf23becc84f5a"
      },
      "grade": "human-played"
     }

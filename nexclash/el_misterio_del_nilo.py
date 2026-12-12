@@ -387,6 +387,8 @@ def event(patch, pc, get, R, nm, state, alt, psite, dsite, c, truth_on=True):
         sm.set_tracer(_NoPorts())
         if not (_run(sa, COMP_END) and _run(sm, COMP_END)):
             return ['composer did not reach its end']
+        if STORE not in psite:
+            fl.append('composer store not patched: the composer still draws the figures')
         x0, y0, w, h = _window(get)
         for i in CMP + [25]:
             if sa.registers[i] != sm.registers[i]:
