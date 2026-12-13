@@ -3,8 +3,8 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.tail-restore`
 
 ## Next session
-Stage: 2 analysis done (design decided, sites table docs/sites/antiquity_jones.json committed); the engine, hooks asm, verifier, registry row, detector and record are not written. Inputs: game.z80 (sha256 bd26d48f40c0, MD5 1876f55c), rec.rzx (29,673 frames, whole recording surveyed, embedded snapshot). Start with: build the hooks into the free RAM hole 0x63C5-0x8453 (no alt ROM), start at 0xFFF4, write the 128K verifier (own M128, as renegade128), then `python selftest.py --game antiquity_jones --verify --quick 2000`.
-Open: the spawn call site 0x8F96 is never reached by the recording (unit test only); pause and menus other than the title are not shown; X >= 240 is not reached.
+Stage: engine built (nexclash/antiquity_jones.py, asm/antiquity_jones_hooks.asm, profile, record, detector, registry row); the full verify runs once and is stamped, PR #536 draft. Next: owner play of antiquity_jones_sprites.nex (JNext or hardware); a recording past the first game (later rooms, pause); on hardware the 128K ROM 1 is the Next's ROM 3 (the 128K ROM 1's IM 1 keypad poll and AY writes are absent; the game never reads the keypad).
+Open: the spawn call site 0x8F96 is never reached by the recording (unit test only); X >= 240 is not reached (the plotter wraps its third column there, sprites do not); the game-over return to BASIC runs the 128K ROM 0, which the Next model does not carry.
 
 ## Identity
 The BASIC loader's REM lines read "Antiquity Jones" and "(c) Paul Jenkinson 2012"; the title screen (frame 29672) shows ANTIQUITY JONES and "(c) Paul Jenkinson 2012", and the HUD row shows the same name. The title agrees with the inputs folder.
@@ -45,27 +45,38 @@ Moving figures: yes. Scope: the one recording (29,673 frames: title, 68 room dra
 - Rejected: patch.whole-altrom-image (the 0x386E-0x3CFE hook area is the 128K ROM 1's live code, and no hook needs ROM); patch.pace-limiter (frame-locked, 62% idle, hooks add about 1.1% of a frame); patch.xor-shadow, patch.attribute-shadow, patch.ink-rectangle-sprites (no reads, no figure attributes); patch.preserve-r (R is not read).
 - DDMA: evaluated per docs/DDMA.md; not used: a plot costs a few sprite attribute writes (about 400 T), the pattern upload is once at start; a blitter has nothing to move.
 
-## Design (decided)
-Hooks wrap the four plot CALL sites; record r = (IX-0x9885)/15 owns hardware sprites 2r and 2r+1 (one live, one spare): draw: show the new sprite in the spare, run the plot, swap; pair: show the new in the spare, run the plot, hide the old, swap; erase: run the plot, hide; spawn (0x8F96): run the plot, show at the current fields. Hide-all hooks at the room draw (0x8C6F, then JP 0x912C) and at the screen clears, so no sprite stands over a wiped screen. Pattern = 54 frames x 4-bit 16x16 (one ink index); colour by type through the sprite palette offset; sprites over the ULA.
+## Design (decided; one change proven by the verify)
+Hooks wrap the plot CALL sites (pair 0x94F9, draw 0x9506, erase 0x94EC, spawn 0x8F96). A figure owns a PAIR of hardware sprites (2q, 2q+1, one live, one spare, parity byte V_PAR[q]); a map V_MAP[record] gives the record's pair. Draw: show the new appearance in the spare, run the plot, hide the live one, flip; pair: the same; erase: run the plot, hide the live one; spawn: show the current appearance, run the plot, flip. Sprite X = (X AND 0xFE) + 32, Y + 32, pattern number = the game's own frame number (54 patterns, ink index 1, the 32 shift-0 bytes), palette offset = the figure type.
+CHANGE (found by the verify, 84 of 6,031 pair plots in the first 3,000 frames): the game depth-sorts the 12 records by swapping whole 15-byte records (routine 0x9453 from the bubble sort 0x9419), so a figure moves between records with its current fields and a sprite slot tied to the record index covers the wrong place. The sort swap is hooked (JP at 0x9453, displaced PUSH IX / POP HL): it swaps the two map entries, so the pair follows the figure. 0 failures after.
+Hide-all hooks: the room draw call 0x8C6F (then JP 0x912C), the start clear call 0x8C48 (then JP 0xF105) and the one exit of the machine code to the BASIC program (0x8CF5, game over). Start of the NEX: PC 0xFFF4 (the snapshot's PC 0xFFFF is a JR onto it). Patterns ride in the loader stub bank's upper page and the stub's setup (0xD000) uploads them with the palette (entry 1 of each 16-block) and enables sprites.
 
-## Colours (proposal; owner default: one colour per figure type, sprites off in menus and pause)
+## Clash (a), game over (b), menus (c), colours (d)
+(a) The game's figure drawing writes pixels only, never an attribute (verified at every plot: 0 attribute writes), so scenery cells keep their own colours: the clash is the figure's ink taking the cell's ink colour. The ULA stays byte for byte the game's; at every plot every pixel the game's own plotter changes (old and new figure, XOR holes where a figure crosses scenery ink included) is under an opaque sprite pixel, and the sprite pixels in the figure's colour equal the pixels the plotter itself sets on a screen that reads 0. Clash removed, not "clash not removed". What is NOT removed: the game's own XOR artefacts are covered, not erased (a figure overlapping scenery ink shows the sprite's colour, as the card intends); X >= 240 would wrap the plotter's third column into the next pixel row, the sprite does not (not reached, max X 232).
+(b) The game-over screen clear is not game code: at frame 29,496 the machine code RETURNS to the BASIC program (its one exit 0x8CF1: LD HL,0x2758 / EXX / LD BC,36769 / RET) and BASIC's CLS runs through the 0x5B00 ROM trampoline. The hide-all hook sits on that exit, so sprites are hidden before BASIC runs.
+(c) The machine code has no pause or menu: the only keys it reads are the title's IM 2 handler (0x86F9), the ENTER row inside the main loop (0x8CC6) and a key-row routine (0x93CC); the title and BASIC screens are outside the machine code (sprites hidden at start and at the exit). Not reachable, not covered.
+(d) One colour per figure type (RGB332, palette entry 1 of block `type`): 0 bright yellow (the player, images 0-5), 1 bright red (image 7), 2 bright magenta (images 8, 9), 3 white (image 10), 4 orange (image 12), 5 bright green (image 13), 6 pink (images 1, 14), 7 pale green-white (images 6, 11).
+
+## Colours (chosen; owner default: one colour per figure type, sprites off in menus and pause)
 Scenery is blue and cyan on dark blue, so no blue or cyan. Type 0 (images 0-5, the only type kept through room changes: the player, inferred) bright yellow; 1 bright red; 2 bright magenta; 3 white; 4 orange; 5 bright green; 6 pink; 7 white-green. The builder lists the final colours in the PR.
 
 ## Lessons
 - [local: 128K ROM 1 owns the usual hook area] A 128K game that keeps ROM 1 selected runs the 128K ROM 1's 0x386E-0x3CFE code from its IM 1 handler, so the alt-ROM hook area is not free there; hooks in a proven-untouched RAM hole avoid it.
 - [local: snapshot at an interrupt entry] PC 0xFFFF with a relative jump that reads ROM byte 0 lands on 0xFFF4: start there.
+- [local: records are swapped by a depth sort] Sprite slots keyed by a record index break when the game swaps whole records: hook the swap and keep a record-to-pair map; the differential check that every pixel a plot changes is under a sprite found it in the first 3,000 frames.
+- [local: game over is a return to BASIC] The screen clear at game over is BASIC's CLS through the ROM trampoline; the hide goes on the machine code's one exit.
+- [local: a 128K recording starts in BASIC] The rom_paths check cannot model the 128K ROM 0 of the BASIC loader: the engine names UNPACKED_PC (the game's first IM 2 entry) so the observation starts there; a plain build's tail goes in the proven-empty RAM hole, not the ROM trampoline's buffer.
 - [local: wrap call sites] One plot routine erases from the pass and draws from the spawn: hook the call sites, not the routine, so each hook knows which it is.
 
 ## Friction
 - reuse: [none: the survey and the sites tools were enough; three small probe scripts on simrun hooks]
-- retries: [none: no attempts lost]
+- retries: [local: 1 - the per-record sprite slots failed the first verify (the game depth-sorts whole records); fixed with a record-to-pair map and a swap hook]
 - environment: [local: a scratch script named dis.py shadows the stdlib dis module and breaks the skoolkit import; name scratch scripts otherwise]
 - hand-rolled: [none: disassembly with the shared disasm helper]
 - scratch: [none: probe scripts stay outside the repo]
 
 ## Technique use
-- patch.xor-overlay-keep-ula: helped: fixed the sprite-over-unchanged-ULA design and the attribute / pixel read check
-- patch.tail-restore: no help: not exercised in the analysis
+- patch.xor-overlay-keep-ula: helped: fixed the sprite-over-unchanged-ULA design; the every-changed-pixel-under-a-sprite check found the record-swap flaw
+- patch.tail-restore: helped: the tail goes in the RAM hole at 0x7C00 for both builds (the printer buffer is the ROM trampoline's)
 
 ## Lesson use
 - lesson.recorder-128k-not-in-toolkit: used: the verifier and boot check are per engine

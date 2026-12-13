@@ -88,6 +88,13 @@
    "note": "end of a record: copies new type/image/frame/Y/X (+5..+9) over +0..+4 and steps IX by 30; after it the CURRENT fields describe what the ULA shows for this record"
   },
   {
+   "name": "local.record.swap",
+   "addr": "0x9453",
+   "bytes": "dde5e1545d010f0009060f4e1a77791213",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "depth sort: swaps the whole 15-byte records at IX and IX+15 (LD C,(HL) / LD A,(DE) / LD (HL),A / LD A,C / LD (DE),A, 15 times). The figure moves between records with its current fields, so the sprite pair must move with it. Patched: PUSH IX / POP HL -> JP to the hook that swaps the two map entries, then the displaced instructions and a jump to +3"
+  },
+  {
    "name": "figure.table",
    "kind": "data",
    "addr": "0x9885",
@@ -108,6 +115,27 @@
    "bytes": "cd2c91cd808edd218598",
    "mask": "ff0000ff0000ffff0000",
    "note": "CALL room draw (0x912C, its only caller): clears three flag bytes before it. Patched: CALL to the hide-all hook which then jumps to the room draw"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0x912C",
+   "bytes": "3adf8b32fc8b2a088c22a78f",
+   "mask": "ff0000ff0000ff0000ff0000",
+   "note": "the room draw routine (600 tiles, 9-10 frames; its only caller is local.room.draw_call): the hide-all hook jumps here"
+  },
+  {
+   "name": "local.start.clear_call",
+   "addr": "0x8C48",
+   "bytes": "cd05f1cdf98c",
+   "mask": "ff0000ff0000",
+   "note": "game start: CALL screen.clear (0xF105) / CALL 0x8CF9. Patched: CALL to the hide-all hook which then jumps to screen.clear (the start screen is a clear)"
+  },
+  {
+   "name": "local.exit.return_to_basic",
+   "addr": "0x8CF1",
+   "bytes": "215827d901a18fc9",
+   "mask": "ffffffffffffffff",
+   "note": "the machine code's one exit to the BASIC program (game over, lives 0): LD HL,0x2758 / EXX / LD BC,36769 / RET. Patched at +4 (LD BC,nn -> JP to the hide-all hook, which loads BC and jumps to the RET): the BASIC CLS the title follows (frame 29,496) runs through the 0x5B00 ROM trampoline, not through any game code"
   },
   {
    "name": "screen.clear",

@@ -1,0 +1,117 @@
+{
+ "name": "antiquity_jones",
+ "order": 428,
+ "game": "Antiquity Jones",
+ "doc": "antiquity_jones.md",
+ "engine": "antiquity_jones",
+ "reference": "antiquity_jones",
+ "inputs": {
+  "snapshot": {
+   "name": "antiquity_jones.z80",
+   "md5": "1876f55c485e38990c6091d3c1a4a347",
+   "path": "antiquity_jones/antiquity_jones.z80",
+   "note": "the 128K game (ROM 1 paging, AY), a snapshot taken in the title loop at an interrupt entry (PC 0xFFFF; the build starts at 0xFFF4)"
+  },
+  "recordings": [
+   {
+    "name": "antiquity_jones.rzx",
+    "md5": "4e4aabd757e07182956d8125477cc6b5",
+    "path": "antiquity_jones/antiquity_jones.rzx",
+    "role": "human-played: one game of 68 rooms from the title to the game-over screen, 29,673 frames"
+   }
+  ]
+ },
+ "modules": [
+  "antiquity_jones"
+ ],
+ "own_modules": [
+  "antiquity_jones"
+ ],
+ "data": [
+  "docs/profiles/antiquity_jones.json",
+  "asm/antiquity_jones_hooks.asm",
+  "docs/sites/antiquity_jones.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "antiquity_jones.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: the replay with every plot call site (pair, draw, erase), the depth-sort swap, the room draw, the start clear and the exit to BASIC: original and hook from the same state (registers, memory, ULA byte for byte), every pixel the game's own plotter changes under an opaque sprite in the figure's colour, the sprites equal to the plotter's own pixels run on a screen that reads 0, sprites against the figure table at every frame wait; unit cases for every frame, shift and edge X/Y, the spawn call site, twelve live records, parity, the hide-all sites and the swap; nine broken builds counted against the recording and the unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "antiquity_jones.nex",
+   "md5": "f102d7a429397aaf330991c52a2fb101"
+  },
+  "sprites": {
+   "file": "antiquity_jones_sprites.nex",
+   "md5": "31ff7fe173fb9ae7222c8c63d8c76ad6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Antiquity Jones",
+  "engine_col": "antiquity_jones (antiquity_jones.md)",
+  "build": "antiquity_jones_sprites.nex (every figure as 16 x 16 4-bit sprites over the game's own pixels; rooms, items, HUD and text on the ULA; 128K)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording past the first game (later rooms, pause)"
+ },
+ "checks": [
+  "asm2profile:antiquity_jones"
+ ],
+ "techniques": [
+  {
+   "application": "antiquity_jones.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the XOR plotter untouched; two sprites a figure record shown at the call sites' entry, the old one hidden at exit",
+   "phases": []
+  },
+  {
+   "application": "antiquity_jones.tracked-unit",
+   "id": "detect.tracked-unit",
+   "revision": 1,
+   "target": "the 12 figure records and their depth-sort swaps (the sprite pair follows the figure)",
+   "phases": []
+  },
+  {
+   "application": "antiquity_jones.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "readers of the pixel and attribute areas over the whole recording: the plotters, the ROM CLS/PRINT/PLOT, the item drawer; no logic reads figure pixels",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/antiquity_jones.md#hook-time"
+   ],
+   "coverage": "the one recording: 29,672 frames",
+   "result": "frame-wait game (62 % idle); the hooks add about 3 % of a frame, absorbed by the wait"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/antiquity_jones.md#screen-readers"
+   ],
+   "coverage": "the whole recording: every read of the pixel and attribute areas by code address",
+   "result": "no logic reads figure pixels; plots write no attributes"
+  },
+  "decision": "overlay: the ULA untouched, hooks in the RAM hole (no alt ROM: ROM 1 is live 128K code), a sprite pair a figure that follows the depth sort",
+  "next_experiment": "JNext/hardware play of the build"
+ }
+}
