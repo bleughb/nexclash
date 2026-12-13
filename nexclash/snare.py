@@ -363,7 +363,7 @@ def find_look(Sim, mem, R, i):
         return out
     target = image(mem)
     base = bytearray(mem)
-    base[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes(6144)
+    base[hwaddr.SCREEN:hwaddr.SCREEN + hwaddr.SCREEN_SIZE] = bytes(hwaddr.SCREEN_SIZE)
     for fr in range(4):
         for an in range(8):
             w = draw_on(Sim, mem, R, i, f0[:5] + [fr, an], base)
@@ -458,12 +458,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
         bad = 0
         first = None
         for a in _diff(mem[s0:SCREEN_END], ps[s0:SCREEN_END]):
-            if a < 6144:
+            if a < hwaddr.SCREEN_SIZE:
                 y = (a >> 8 & 7) | (a >> 5 & 7) << 3 | (a >> 11 & 3) << 6
                 x = (a & 31) * 8
                 h = 1
             else:
-                y = (a - 6144) // 32 * 8
+                y = (a - hwaddr.SCREEN_SIZE) // 32 * 8
                 x = (a & 31) * 8
                 h = 8
             if not any(bx - 8 < x + 8 and x < bx + 24 and by - 8 < y + h and y < by + 24 for bx, by in boxes):
@@ -695,7 +695,7 @@ def boot_check(nex, z80, patch=None):
         got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11), 'SP': R[12]}
         exp = {'BC': s.bc, 'DE': s.de, 'HL': s.hl, 'AF': s.a * 256 + s.f, 'IX': s.ix, 'IY': s.iy, 'SP': s.sp}
         bad += [(nexload, 'register', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-        diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not TAIL_ADDR <= a < tail_end]
+        diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN] and not TAIL_ADDR <= a < tail_end]
         if diffs:
             bad.append((nexload, 'RAM differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
     return bad

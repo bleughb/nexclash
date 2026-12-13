@@ -6163,7 +6163,7 @@
    "doc": "snare.md",
    "nex": {
     "plain": "746d0da5b800491ec2d6b19f396eb2e9",
-    "sprites": "052d779afd6fb360a5ab1badb22eabb6"
+    "sprites": "081baed2a7592d46cd8460a6750d014b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6176,7 +6176,7 @@
      "proof": "differential",
      "nex": {
       "plain": "746d0da5b800491ec2d6b19f396eb2e9",
-      "sprites": "052d779afd6fb360a5ab1badb22eabb6"
+      "sprites": "081baed2a7592d46cd8460a6750d014b"
      },
      "grade": "human-played"
     }

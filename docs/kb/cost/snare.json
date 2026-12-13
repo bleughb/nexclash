@@ -13,6 +13,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 150,
+   "causes": [
+    "design-change",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": 7.0,
+   "retries": 6,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }
