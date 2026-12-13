@@ -1,0 +1,56 @@
+{
+ "game": "Karnov (Electric Dreams, 1988)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x9F48",
+   "bytes": "21000022469ffdcb0a462813fdcb0abe",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "figure plotter, one call per entity (IY = entity record, 0x13 bytes, 48 records from 0x611D downward); patched: JP to hook that stages the sprite and returns without drawing into the back buffer"
+  },
+  {
+   "name": "local.entity.loop.plot",
+   "addr": "0x9EDA",
+   "bytes": "0630fd7e0a2fe6c02005c5cd489fc111edff",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "second loop of the per-frame entity pass (CALL 0x9F48 per record, flag bits 7,6 of IY+0A select)"
+  },
+  {
+   "name": "local.entity.erase",
+   "addr": "0xA215",
+   "bytes": "fdcb0a6ec8fdcb0aae3a516147fd4e05",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "entity erase / dirty-cell recompose (BIT 5,(IY+0A)); left unpatched, tile composer redraws scenery under the entity"
+  },
+  {
+   "name": "local.sprite.frame.lookup",
+   "addr": "0x998C",
+   "bytes": "fd7e0c87fd6e0b5d26005429292929b7ed525f19115cbe19",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "frame pointer: table 0xBE5C indexed by type (IY+0B)*15 + frame (IY+0C)*2"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x86D0",
+   "bytes": "0182870922f7862b2b2b01f986d17ef5",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "back buffer 0x6400 to screen copier (self-modifying: patches a JP at its caller); commit point candidate"
+  },
+  {
+   "name": "local.tile.composer",
+   "addr": "0xA29D",
+   "bytes": "7ed96f26777e02260f2929290c7e122c",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "tile-cell composer: map byte -> pattern page 0x77 -> back buffer"
+  },
+  {
+   "name": "local.frame.wait",
+   "addr": "0x8637",
+   "bytes": "fd360100fb76f322795ced53",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "HALT pacing point (2716 halts in 10287 frames, gaps 3-6 frames)"
+  }
+ ]
+}
