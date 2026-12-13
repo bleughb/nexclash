@@ -58,14 +58,33 @@ Attach: preview.png, game.nex (plain build FAILED in the survey, needs the tail-
 - [local: hook space and tail are specific to this snapshot] worked: 0x7B89-0x7CFF (375 B) and 0x7700-0x77FF are untouched in the whole recording and are the tail / hook candidates.
 - [local: this game's call-site stack layout] failed: the stage-0 design said SP points into the entity record at the plot call; at 0xD2CE the game restores its own stack before the call, so the record address is not in SP. Found by reading the loop code 0xD2A5-0xD2FF before writing the hook. Cost: one wrong design line, caught before any code.
 - [local: this game's text routines] failed: the stage-0 notes named 0xD8D0 as the message-window hide point; it is a character printer. The window and clear-screen work is done by 0xD8E5 (string) and 0xD885 (clear), called from 18 sites; their entries hold loop labels, so a 3-byte JP at the entry is impossible and each CALL site needs patching.
-- [kb lesson.static-pattern-table-limit] failed: the plan of one static 16x16 pattern per figure tile does not fit: 354 non-empty tiles over all 322 recorded plot keys, 287 unique, against 128 hardware patterns (mirror dedupe does not help). Warning sign: the census was not run before choosing a static table.
+- [kb lesson.sprite-vs-pattern-limit] failed: the plan of one static 16x16 pattern per figure tile does not fit: 354 non-empty tiles over 150 images, 287 unique, against 128 hardware patterns (mirror dedupe does not help). Warning sign: the census was not run before choosing a static table. Disposition: the builder's tag lesson.static-pattern-table-limit does not exist; the real lesson is cited, and the fix is the shared pair cache (optimise.pattern-cache).
+- [kb lesson.sprite-vs-pattern-limit] worked: measuring the working set before writing any cache: per commit at most 11 plots, 23 sprite tiles, 17 distinct tiles, 12 pairs; a 64-pair LRU that never evicts the current or previous commit's slots misses 387 times in 68,676 frames (at most 4 per commit, 0 failures). So the shared hlib_pcache fits with no new design.
+- [local: the truth harness is only as good as its own comparison] failed: the first verify run reported 800 missing silhouette pixels on a plain image; the fault was my own truth code (bit test inverted for the 0xFF-buffer run), not the hooks. Found by running the plotter on the snapshot and on the live state and comparing the two sets; one lost full-pipeline run of about 3 minutes.
+- [local: three images change while the game runs] failed: the static tile tables assumed image bytes fixed since the snapshot; hashing the image bytes at every plot call found 3 of 150 images (0xACA3, 0xB571, 0xBA3E; 382 of 43,755 plots) whose bytes change (generated or unpacked). They are left to the game's own plotter and listed as not covered. Warning sign: no check of image bytes over the recording before building tables.
+- [local: hash image bytes at the plot call over the recording] worked: a 30-line before(pc) hook hashing C*B*2+C*8 bytes at the image pointer per plot found the dynamic images in one 5-minute replay; reusable for any game that builds tile tables from the snapshot.
+- [local: the plotter's dirty map is plotter output] process: the plotter also writes a dirty-cell map (0x5B00-0x6190) and self-modified operands in its own code (0xD4E0-0xD670); the event comparison excludes them for a noted plot because the figure never reaches the buffer; the writer/reader scan of the buffer was run to confirm no other code reads them.
+- [local: replay time over two minutes] process: every full replay of 68,676 frames is minutes long; probes and the verify run in the background with a log and an until-loop wait.
 - [local: truth-by-simulation method for sprite images] worked: running the original plotter in the simulator on an all-zero and an all-0xFF buffer gives each key's exact ink and silhouette pixels; all 322 keys equal the canonical flag-0 shift-0 image translated by 4*x and mirrored about its cell box, so sprite X-mirror and a pixel offset replace per-key patterns.
+
+## Design changes
+- Plotter-SP design line corrected: the stage-0 design said SP points into the entity record at the plot call; at 0xD2CE the game restores its own stack before the call, so the hook runs on the game's own stack and needs no stack switch.
+- The hide sites are the 13 CALL sites of 0xD885 and 0xD8E5 in 0xCExx-0xCFxx; the 5 sites of the same routines at 0xFCB4-0xFCD6 belong to the tape prompt (0xFC89) and are left unpatched, as the brief says; sprites are already hidden by the earlier window and no update runs before the prompt.
+- The sprite colour is the record's attribute ink (bright when attr bit 6); attr 0 or black ink (the monsters group) becomes bright cyan so it shows on black paper. This is a colour choice for the PR.
+- The static pattern table was replaced by the shared pair cache (see the lessons); three self-changing images were dropped from the tables.
+- ROM area 0x0000-0x3FFF: the scan over the whole recording found it never read or written, so the hook page maps over slot 1 and slot 0 is mapped to data pages only during uploads.
+
+## Not covered
+- Phase 2 onwards (level-overlay multiload): not attempted. The tape prompt (0xFC89) and the between-level screens are left alone.
+- Images not seen in the recording (later levels, bosses) run the game's own plotter on the ULA; so do three images whose bytes change (0xACA3, 0xB571, 0xBA3E) and any figure beyond 16 per frame or 28 tiles.
+- Pace is modelled from the simulator's T counts of the hooks versus the plots they replace, not measured on hardware.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [none: one redirect mistake with run_logged, no stage retry; see the run-logged failed bullet]
+- retries: [local: one wrong truth check and one test-state mistake, each fixed within the stage] the full pipeline was run three times in quick mode before the first full verify; causes: my own test code
 - environment: [none: no environment lesson]
 - hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
+- hand-rolled note: tile derivation by the game's own plotter is engine code (derive in the module); the image-byte hash probe and the cache simulation stay in private scratch
 - scratch: [local: probes stay private, covered by existing tools] census and trace probes kept only in the private scratch folder; both are small rzx.trace / rzx.scan loops already covered by tools/probes/attr_census.py and rzx_census.py
 
 ## Technique use
