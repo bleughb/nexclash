@@ -1,0 +1,27 @@
+{
+ "id": "lesson.shared-code-with-converted-game-prove-by-bytes",
+ "kind": "method",
+ "claim": "SUCCESS: Routines shared at the same addresses with a converted game: start from its design and traps, but prove by hook-window bytes, keep a separate engine and record, and make each detector reject the other snapshot.",
+ "limit": "Success: reuse the sibling's design and traps once bytes prove it (saves a fresh analysis). Does not apply on a similarity score alone; the match is a lead.",
+ "evidence": [
+  {
+   "game": "games/cybernoid_ii_the_revenge.md",
+   "text": "The survey matched five routines of Cybernoid II to Cybernoid at 1.00, the same code as the converted first game; its notes still list their own routines and a separate engine.",
+   "quote": "the same code as Cybernoid (I), already converted",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "shared code",
+  "same addresses",
+  "engine reuse",
+  "hook window",
+  "detector",
+  "separate engine",
+  "fingerprint"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

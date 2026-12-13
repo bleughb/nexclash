@@ -1146,7 +1146,7 @@ def make_nxc(ref_dir, build_dir, out, proof=None, info=None, patch_by=None, vers
         argv += ['--patch-by', patch_by]
     for k, v in (proof or {}).items():
         argv += ['--proof', '%s=%s' % (k, v)]
-    lines = nxcout._run(nxc, argv)
+    lines = nxcout.run_make(nxc, argv)
     f = open(tmp, 'rb').read()
     os.remove(tmp)
     f = nxc.set_field(f, game, 'build_screen', str(SCREEN_OFFSET))

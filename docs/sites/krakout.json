@@ -1,0 +1,93 @@
+{
+ "game": "Krakout (Gremlin Graphics, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.frame.routine",
+   "addr": "0xB9C8",
+   "bytes": "cdd2b9cda4bbcd38bbc9",
+   "mask": "ffffffffffffffffffff",
+   "note": "the in-game frame routine: CALL figure loop / CALL copier / CALL restore / RET; called once a loop pass from the main loop. Patched: the third CALL (restore, +6) goes to the commit hook, which shows the frame's sprites"
+  },
+  {
+   "name": "local.figure.loop",
+   "addr": "0xB9D2",
+   "bytes": "dd21688f3a678f47c5dde5ddcb0846280edd7e01",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "the figure loop: LD IX,table / LD A,(count) / LD B,A / per record: PUSH BC / PUSH IX / BIT 0,(IX+8) / JR Z / LD A,(IX+1) / CP 0xAF / JR NC ... CALL the composer for every active record whose y is in 0x18-0xAE"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xB9FC",
+   "bytes": "cd11bbb7c274ba",
+   "mask": "ffffffffffffff",
+   "note": "the composer: CALL the address helper / OR A / JP NZ shifted. ORs a 16 x 16 figure (two bytes a row, graphic at IX+6/7) into the back buffer and flags the cells. Patched: CALL the figure hook, which notes the figure and then jumps to the address helper"
+  },
+  {
+   "name": "local.figure.address",
+   "addr": "0xBB11",
+   "bytes": "dd7e000f0f0fe61f4fdd6e01",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the composer's address helper: IX record to back buffer address in BC (x byte, y byte) and A = x and 7; the hook jumps here to do the displaced CALL"
+  },
+  {
+   "name": "local.composer.shifted",
+   "addr": "0xBA74",
+   "bytes": "87328abac5ed",
+   "mask": "ffffffffffff",
+   "note": "the shifted composer (x and 7 not 0): ADD A,A / LD (shift operand),A / PUSH BC; three bytes a row. Unpatched; the same figure pixels as the aligned one at x + shift"
+  },
+  {
+   "name": "local.restore.entry",
+   "addr": "0xBB38",
+   "bytes": "215ffbaf23b6ca3cbb3cc8e5",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the tile restore: walks the dirty-cell flags and redraws each cell of the back buffer from the tile graphics. Called by the frame routine after the copier; the commit hook runs it"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xBBA4",
+   "bytes": "215ffbaf23b6caa8bb3cc835e5247ce6",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the copier: for each dirty cell copies 8 rows from the back buffer to the screen and counts the flag down; the commit hook runs after it"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x9829",
+   "bytes": "2100401101400100183600edb0c92100",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the full-screen picture copy (6144 bytes) used by the title, menu and level set-up screens. Patched: JP to the hide hook (all sprites off), which then does the displaced LD HL,screen / LD DE,screen+1 and goes on"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x8F68",
+   "note": "the object table: nine bytes a record (x, y, kind, 3 unused, graphic address low, high, flags); bit 0 of the flags = active"
+  },
+  {
+   "name": "figure.count",
+   "kind": "value",
+   "value": "0x8F67",
+   "note": "the number of records in the table (9 in the recording)"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "0x09",
+   "note": "bytes in a record"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x5C00",
+   "note": "the figure graphics: 16 x 16 images of 32 bytes (two bytes a row, the second byte the left eight pixels), 0x5C00 up; read only"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "the back buffer: the screen's layout at +0xA000; the composer ORs figures into it, the copier moves dirty cells to the screen"
+  }
+ ]
+}

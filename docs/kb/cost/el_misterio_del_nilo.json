@@ -1,0 +1,34 @@
+{
+ "game": "el_misterio_del_nilo",
+ "stages": [
+  {
+   "calls": 150,
+   "causes": [
+    "toolkit-gap",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-12",
+   "hours": 4.0,
+   "retries": 2,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 45,
+   "causes": [],
+   "date": "2026-12-12",
+   "hours": 1.5,
+   "retries": 0,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

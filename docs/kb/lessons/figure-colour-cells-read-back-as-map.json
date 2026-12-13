@@ -1,0 +1,39 @@
+{
+ "id": "lesson.figure-colour-cells-read-back-as-map",
+ "kind": "pitfall",
+ "claim": "FAILURE: A game may read back the cells (or pixels) its own figure drawing writes, as a collision or object map, so removing the paint changes logic: measure reads of figure-painted cells before design.",
+ "limit": "Failure: designing as if the figure paint were dead. Warning sign: the survey's reader list shows reads in the attribute area. Cost: late redesign. Card patch.xor-overlay-keep-ula (attribute readers).",
+ "evidence": [
+  {
+   "game": "games/sir_lancelot.md",
+   "text": "Held: the compare readers (0x5F93, 0x6411, 0x5F54) read the cells the painter 0x615D writes; a virtual attribute plane without the painter's writes differed in 226 cells within 1,500 frames, so only the overlay with the painter kept was built and the clash stays.",
+   "quote": "changed 226 cells in 1,500 frames",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/the_sacred_armour_of_antiriad.md",
+   "text": "Held: gameplay readers hit the cells the painter 0xBCC0 fills with the figure colour (0xC624 5,452 of 15,131 reads, 0xC61A 4,172 of 4,578, 0xC31A 2,260 of 6,856), so the paint cannot be dropped without a hidden copy of the colour map.",
+   "quote": "GAMEPLAY READS THE PAINTED CELLS",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "Counter-case: the whole recording shows the figure plotter writes pixels only and no instruction reads the attribute area for logic, so the paint can stay off.",
+   "quote": "attribute area read only by the ROM CLS",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "attribute",
+  "colour cell",
+  "collision map",
+  "readback",
+  "figure painter",
+  "reads",
+  "removed paint"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

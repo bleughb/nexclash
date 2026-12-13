@@ -373,7 +373,7 @@ def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, nee
     info = dict(version='1.0', publisher='Vortex, 1986', build='Alien Highway 1.0',
                 fix_label='Hardware sprites', build_screen='1989',
                 trainers_played='Timer and damage checked in play. Both trainers start off.')
-    packed, *_ = nxc.make(str(tape), str(spr), dict(file=TAPE, title='Alien Highway'), info,
+    packed, *_ = nxcout.nxc_make(str(tape), str(spr), dict(file=TAPE, title='Alien Highway'), info, say=say,
                           start=str(src), proof=proof)
     packed = nxc.import_pok(packed, str(tape), pok.read_text(), only=['Infinite Time', 'Infinite Energy'])
     game, default = tape.read_bytes(), Path(spr).read_bytes()

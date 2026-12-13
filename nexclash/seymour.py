@@ -1356,7 +1356,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
             argv += ['--proof', 'toggle_%d=%s' % (n, CHEATS[o][4] + '; checked in play on the original')]
     for k, v in (proof or {}).items():
         argv += ['--proof', '%s=%s' % (k, v)]
-    lines = nxcout._run(nxc, argv)
+    lines = nxcout.run_make(nxc, argv)
     f = nxc.set_field(open(out, 'rb').read(), game, 'build_screen', 'nex')
     open(out, 'wb').write(f)
     if nxc.apply(f, game=game) != open(base, 'rb').read():

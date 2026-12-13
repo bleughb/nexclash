@@ -211,7 +211,7 @@ def tape_bytes(start, tape, default, enhanced, proof=None):
     from . import nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
     summary = {}
-    patch, stats = nxc.make(tape, default, {'file': tape.name, 'title': TITLE},
+    patch, stats = nxcout.nxc_make(tape, default, {'file': tape.name, 'title': TITLE},
                      {'publisher': 'Ocean, 1991', 'version': PATCH_VERSION, 'patch_by': 'Jon Attree',
                       'colours_by': 'Jon Attree', 'build': 'simpsons_sprites',
                       'build_screen': str(nxc.tape_blocks(raw, nxc.KIND_TAP)[5][0] + 1),
@@ -602,7 +602,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
         info['patch_by'] = patch_by
     summary = {}
     rom = dict(nxc.blocks(pub)[1])[b'ROM1'][0]
-    f, _ = nxc.make(str(tap), str(nb['base']), dict(file=TAPE_NAME, title=TITLE), info, rom=rom, proof=proof,
+    f, _ = nxcout.nxc_make(str(tap), str(nb['base']), dict(file=TAPE_NAME, title=TITLE), info, rom=rom, proof=proof,
                     colours={'Enhanced': str(nb['enhanced'])}, trainer_blocks=trainers, start=str(ts),
                     tape_banks=list(TAPE_BANKS), residual_max=10240, tape_summary=summary)
     for k, v in inf.items():                             # INF1 fields make does not take, in the published order
