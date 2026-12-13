@@ -252,8 +252,9 @@ def event(patch, hp, get, regs, ns, Sim, ret):
     wp, h = e[2], e[3]
     rect = {buf + r * 32 + c for r in range(h) for c in range(wp)}
     bad = []
+    patched = {a + k for a, _o, n in patch.new_sites(lambda ad, n: mem0[ad:ad + n]) for k in range(len(n))}
     for ad in range(0x4000, 0x10000):
-        if sp - STACK_SKIP <= ad < sp:
+        if sp - STACK_SKIP <= ad < sp or ad in patched:
             continue
         if ad in rect:
             if sp_.memory[ad] != mem0[ad]:
@@ -288,7 +289,8 @@ def event(patch, hp, get, regs, ns, Sim, ret):
     info['pix_diff'] = diff
     info['tiles'] = len(lst)
     if diff:
-        fl.append(('picture', diff, len(want) * 8))
+        fl.append(('picture', diff, len(want) * 8, 'x&7=%d w=%d h=%d' % (mem0[V_POS] & 7, mem0[V_WIDTH] & 127, mem0[V_ROWS]),
+                   sorted(k for k in want if img[k] != want[k])[:6]))
     return fl, info
 
 
