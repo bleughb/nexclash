@@ -36,7 +36,8 @@
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
   "asm/lib/hlib_pace.asm",
-  "asm/lib/hlib_pcache.asm"
+  "asm/lib/hlib_pcache.asm",
+  "asm/lib/hlib_dma.asm"
  ],
  "rebuild": {
   "args": [
@@ -79,6 +80,13 @@
   "asm2profile:freddy_hardest"
  ],
  "techniques": [
+  {
+   "application": "freddy_hardest.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "frame structure of the un-synced game loop: no frame wait, plots measured by T",
+   "phases": []
+  },
   {
    "application": "freddy_hardest.figures",
    "id": "patch.scratch-redirect",
