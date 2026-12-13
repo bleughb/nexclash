@@ -222,8 +222,9 @@ How it is placed:
     moved whole; the disk hooks use `peek` / `poke`, so they stay in page 90.
   - Why bank 44 is free: an SD build is a plain conversion (`sdsave.SdPatch`, the only user of the module). Its
     banks are the snapshot's (0-7), the stub's (10, `z80tonex.STUB_BANK`), the alt ROM images (12 / 13,
-    `ALT_HI_PAGE` / `ALT_LO_PAGE`), the module (45), the 128K editor ROM source (46, `ROM128_0_BANK`, 128K only)
-    and the 48K ROM source (47, `ROM48_BANK`). Nothing else in `z80tonex.convert` / `write_nex` adds a bank, and
+    `ALT_HI_PAGE` / `ALT_LO_PAGE`), the module (45) and the 128K editor ROM source (46, `ROM128_0_BANK`, 128K
+    only); bank 47 (`ROM48_BANK`) is taken only by builds that fill the alt ROM whole, which SD builds do not
+    (SDTEST.nex lists banks 0, 2, 5, 10, 12, 13, 44, 45; a 128K build adds 1, 3, 4, 6, 7, 46). Nothing else in `z80tonex.convert` / `write_nex` adds a bank, and
     `extra_banks` from the patch is the only other source. Bank 44 is inside a 768K Next, as 45-47 are. Builds
     without the SD option never take the module or the print page and are byte for byte as before.
   - Room left (2026-12-13, with +D / PAW +3 / TR-DOS / +3DOS and COPY=ESCP all in): page 90 3886 of 4608 bytes
