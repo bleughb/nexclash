@@ -30,7 +30,7 @@ Hardware round to do: the swarm level (frames 41300-41900), the skull dissolve (
 
 ## Screen and attribute readers (measured, whole recording)
 - Readers of the 0x4000-0x5AFF area by PC: 0xCC83 / 0xCC8C (the plotter's own edge read, disappears with the hook); 0xF6E7 / 0xF751 (screen fade out / in, attribute and pixel); 0xF985 (3584 reads), 0xFAF2, 0xFB0A, 0xFC21, 0xFC39, 0xFC85 (the skull dissolve effect 0xF8DB: 14 events, type 4 records, reads a 16x16 screen image at the old cell, 80K reads each in the effect rows); the ISR flash at 0xC548.
-- None feeds game logic: collisions and occupancy use the cell map 0xAE24 and the records. Attribute shadow is NOT needed for logic. The F8DB dissolve reads figure pixels: with sprites the ULA cell is blank, so the effect would show nothing; cosmetic, 14 events, the sprite stays correct (builder option in RESUME.md).
+- None feeds game logic: collisions and occupancy use the cell map 0xAE24 and the records. Attribute shadow is NOT needed for logic. The F8DB dissolve reads figure pixels: with sprites the ULA cell is blank, so the effect would show nothing; cosmetic, 14 events, the sprite stays correct.
 - Type 9 handler 0xC1B0 cycles four attribute cells per pass (the colour-cycling balls); with sprites one colour per type.
 
 ## How the design removes the visible clash
