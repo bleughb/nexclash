@@ -3760,3 +3760,15 @@ def is_who_dares_wins_ii(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# thunderbirds  (is_thunderbirds)
+# ----------------------------------------------------------------------------
+
+def is_thunderbirds(snap):
+    """128K, and every site of docs/sites/thunderbirds.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        return sitetable.load('thunderbirds').accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
