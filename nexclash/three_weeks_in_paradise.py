@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hwaddr, sitetable
+from . import enginekit, hwaddr, runchecks, sitetable
 
 T = sitetable.load('three_weeks_in_paradise')
 S = T.site
@@ -1268,19 +1268,29 @@ def start_negatives(rzxs, patch=None, submit=_Later):
     return out
 
 
-def negatives(rzxs, say, patch=None, started=None):
-    """negative_patches on the recordings that reach each case (NEG_PLAN); -> (detected, total). started: the jobs
-    start_negatives queued (default: run here, one by one); reported in NEG order whatever order they finish in."""
+def negatives(rzxs, say, patch=None, started=None, unit=None):
+    """negative_patches on the recordings that reach each case (NEG_PLAN); -> (detected, total, outcomes). started: the
+    jobs start_negatives queued (default: run here, one by one); reported in NEG order whatever order they finish in.
+    unit {name: bool}: a case no recording reaches is counted caught when its unit case detects the fault."""
     det = tot = 0
+    outcomes = {}
     for name, job in (started if started is not None else start_negatives(rzxs, patch)):
         if job is None:
-            say('Negative  : %-38s not run (no recording reaches it)' % name)
+            if (unit or {}).get(name):
+                det += 1
+                tot += 1
+                outcomes[name] = True
+                say('Negative  : %-38s no recording reaches it; its unit case DETECTED it' % name)
+            else:
+                outcomes[name] = None
+                say('Negative  : %-38s not run (no recording reaches it, no unit case caught it)' % name)
             continue
         tot += 1
         res = job.result()
         det += res.startswith('DETECTED')
+        outcomes[name] = res.startswith('DETECTED')
         say('Negative  : %-38s %s' % (name, res))
-    return det, tot
+    return det, tot, outcomes
 
 
 def auto(a, z80, name, out, say):
@@ -1319,6 +1329,7 @@ def auto(a, z80, name, out, say):
 
 def _auto_tail(ok, patch, rzxs, stop, states, started, say):
     """auto after the replays: unit tests on the states, the negatives' results, the result line."""
+    unit_hit = {}
     if states:
         u, f = unit_tests(patch, states[:2])
         uf = {k: v for k, v in u.items() if k.endswith('!')}
@@ -1329,11 +1340,13 @@ def _auto_tail(ok, patch, rzxs, stop, states, started, say):
         for n in ('plots survive the restore', 'the effect not shown'):
             nu, _ = unit_tests(neg[n], states[:1])
             hit = any(k.endswith('!') for k in nu)
+            unit_hit[n] = hit
             ok = ok and hit
             say('Unit neg. : %-38s %s' % (n, 'DETECTED %s' % [k for k in nu if k.endswith('!')] if hit else 'NOT DETECTED'))
     if rzxs and not stop:
-        det, tot = negatives(rzxs, say, patch, started)
-        ok = ok and det == tot
-        say('Negatives : %d of %d DETECTED' % (det, tot))
+        det, tot, outcomes = negatives(rzxs, say, patch, started, unit_hit)
+        controls = runchecks.negatives(runchecks.RUN, outcomes, name='three_weeks_in_paradise negative controls')
+        ok = ok and det == tot == len(outcomes) and controls['status'] == 'pass'
+        say('Negatives : %d of %d DETECTED (%d controls, %s)' % (det, tot, len(outcomes), controls['status']))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
