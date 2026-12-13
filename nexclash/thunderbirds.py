@@ -57,6 +57,9 @@ def _bank_of(snap, a):
     return snap.port7ffd & 7, a - 3 * BANK
 
 
+KEYPAD_END = 0x3D00                             # the 128K ROM 1's keypad code runs from 0x386E to here (the charset follows)
+
+
 class Patch:
     name = 'Thunderbirds: the figures as hardware sprites'
     uses_printer_buffer = False
@@ -81,13 +84,15 @@ class Patch:
         if set(rom[lo:hi]) != {0xFF}:
             raise ValueError('the veneers would overwrite ROM code')
         self.slot1 = (ROM_PAGE, self.syms['regblock'])
-        self.altrom = self.altrom0 = (lo, hi)
+        self.altrom = self.altrom0 = (lo, KEYPAD_END)
         self.ram = bytearray(8192)
         code = bytes.fromhex(self.prof['page'])
         self.ram[:len(code)] = code
         ven = bytes.fromhex(self.prof['ven'])
         self.ram[lo - 0x2000:hi - 0x2000] = ven
         self.page = bytearray(rom[0x2000:BANK])
+        from skoolkit import ROM128, read_bin_file       # the recording's ROM 1: the game reads its keypad code as data
+        self.page[lo - 0x2000:KEYPAD_END - 0x2000] = bytes(read_bin_file(ROM128[1], 16384))[lo:KEYPAD_END]
         self.page[lo - 0x2000:hi - 0x2000] = ven
         self.extra_banks = {CODE_PAGE // 2: bytes(self.ram) + bytes(self.page)}
         for name, (sym, n) in SITES.items():
@@ -458,7 +463,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                     fail('ink above the buffer', {'pc': hex(pc), 'hl': hex(hl)})
                 else:
                     ix = regs[8] << 8 | regs[9]
-                    p['stores'].append((hl, ink, ix, figure_colour(m, ix) if (ix - FIGURES) % 4 == 0 else 1))
+                    p['stores'].append((hl, ink, (m[ix] >> 3 & 31) if (ix - FIGURES) % 4 == 0 else 0,
+                                        figure_colour(m, ix) if (ix - FIGURES) % 4 == 0 else 1))
             c['stores'] += 1
             c['stores of ' + hex(pc)] += 1
             n = c['stores in whole passes']
@@ -531,15 +537,21 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                 fail('the screen is not the buffer after the copy', {'frame': start + frame[0]})
             if mem[ATTR0:ATTR1] != p['attr']:
                 fail('a colour cell was written during the pass', {'frame': start + frame[0]})
-            exp, over = {}, 0
-            for hl, ink, ix, col in p['stores']:         # a figure drawn later is in front
+            exp, over, wrap = {}, 0, {}
+            for hl, ink, col0, col in p['stores']:       # a figure drawn later is in front
+                # a byte whose column is left of the figure's first column is the plot's own wrap past the right edge:
+                # the game puts it at the left edge of the next row, outside the figure's 4-byte-wide box
+                into = wrap if (hl & 31) < col0 else exp
                 for xy in ink_pixels(hl, ink):
                     if xy in exp:
                         over += 1
-                    exp[xy] = col
-            hidden = [xy for xy in exp if not (buf[(xy[1] - WIN_Y) * 32 + xy[0] // 8] >> (7 - xy[0] % 8)) & 1]
+                    exp.pop(xy, None)
+                    wrap.pop(xy, None)
+                    into[xy] = col
+            hidden = [xy for d_ in (exp, wrap) for xy in d_ if not (buf[(xy[1] - WIN_Y) * 32 + xy[0] // 8] >> (7 - xy[0] % 8)) & 1]
             for xy in hidden:                            # cleared by a figure drawn after it
-                del exp[xy]
+                exp.pop(xy, None)
+                wrap.pop(xy, None)
             c['figure pixels cleared by a later figure'] += len(hidden)
             new = set()
             for r in range(WIN_ROWS):
@@ -548,9 +560,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                     for k in range(8):
                         if d >> (7 - k) & 1:
                             new.add((cx * 8 + k, WIN_Y + r))
-            if new - set(exp):
-                fail('figure pixel not drawn by a noted store', {'frame': start + frame[0], 'n': len(new - set(exp)),
-                                                                    'sample': sorted(new - set(exp))[:4]})
+            if new - set(exp) - set(wrap):
+                fail('figure pixel not drawn by a noted store', {'frame': start + frame[0], 'n': len(new - set(exp) - set(wrap)),
+                                                                    'sample': sorted(new - set(exp) - set(wrap))[:4]})
+            c['figure pixels wrapped past the right edge (the screen only: left at the cell colour)'] += len(wrap)
             c['figure pixels'] += len(exp)
             c['pixels overlapped by two figures'] += over
         keep(pc, regs, mem, p['main'])
@@ -571,6 +584,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
             if got_c != want_c or problems:
                 d = set(got_c.items()) ^ set(want_c.items())
                 fail('sprite layer differs', {'frame': start + frame[0], 'pixels': len(d), 'sample': sorted(d)[:4],
+                                              'only in the sprites': sorted(set(got_c) - set(want_c))[:6],
+                                              'only in the log': sorted(set(want_c) - set(got_c))[:6],
+                                              'colour differs': sorted(xy for xy in got_c if xy in want_c and got_c[xy] != want_c[xy])[:6],
                                               'problems': problems[:3]})
             c['sprite pixels compared'] += len(want_c)
             c['most sprites on show'] = max(c['most sprites on show'], sum(1 for a in st.attrs if a[3] & 0x80))
@@ -713,6 +729,8 @@ def _expect(recs, entries, buf):
     """The layer the original's own stores imply: {(x, y): colour}. A later figure wins; ink the final buffer no longer holds is gone."""
     out = {}
     for slot, row, col, ink in entries:
+        if col < (recs[slot][0] >> 3 & 31):             # the plot's wrap past the right edge: not in the figure's box
+            continue
         ident, kind = recs[slot][2] & 0x7F, recs[slot][3]
         colour = 17 if kind == 0 and ident >= OBJ_ID and ident != 0x7F else 1
         for xy in ink_pixels(BUFFER + row * 32 + col, ink & buf[(row, col)]):
@@ -753,6 +771,7 @@ def _synthetic_cases():
     cases['ink a later figure cleared'] = ({0: ch}, [(0, 45, 9, 0xFF)], {(45, 9): 0x0F})
     cases['an object drawn over a character'] = ({0: ch, 4: ob}, [(0, 45, 9, 0xFF), (4, 45, 9, 0xFF)], full((45, 9)))
     cases['a character drawn over an object'] = ({0: ob, 1: ch}, [(0, 45, 9, 0xFF), (1, 45, 9, 0xFF)], full((45, 9)))
+    cases['a figure wrapped past the right edge'] = ({0: (248, 64, 5, 0)}, [(0, 50, 31, 0xFF), (0, 51, 0, 0xF0)], full((50, 31), (51, 0)))
     recs, entries, buf = {}, [], {}
     for k in range(6):
         recs[k] = (32 * k, 64, 50 if k >= 4 else 5, 0)
