@@ -65,7 +65,7 @@ A hook wrapping a routine meets the original at its CALLER return (Cauldron 0x63
 skip nested sites until then (`span`) or they apply twice.
 New games (order >= 440): `visiblecheck.report(checks, method, checked, figure, original)` - screen colour cells; no report, no verified stamp.
 Return shortcut (Nemesis): push a trampoline, run the original; verify the full patched path
-for the first N calls, then the trampoline from the RET state.
+for the first N calls, then the trampoline from the original RET state.
 `simpool.machine` keeps one simulator per slot: name concurrent ones apart.
 
 ## Record (docs/records/<record>.json)
