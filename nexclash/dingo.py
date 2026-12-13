@@ -860,7 +860,14 @@ def auto(a, z80, name, out, say):
         missed = []
         for nm, q in negs:
             nc = verify(q, r, stop=min(quick or 3000, 3000))[0]
-            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False)):
+            qs = []                                   # the captured states carry the good hooks: put this variant's changed bytes in
+            for R_, mem_, ns_ in states:
+                ns_ = ns_.copy()
+                for j, (g, b) in enumerate(zip(patch.hooks, q.hooks)):
+                    if g != b:
+                        ns_.scratch[j] = b
+                qs.append((R_, mem_, ns_))
+            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, qs, neg=False)):
                 missed.append(nm)
         runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
         if missed:
