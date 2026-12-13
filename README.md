@@ -1,8 +1,8 @@
 # nexclash - BASIC USE FOR AI Tools (tested with OPUS 5.5 and GPT-6 Astra)
 
 ## Maintainers: put the below two line prompt into an AI Agent chat and hit enter
-(Contributors cannot clone the private bleughb/specnext: run `python nexclash.py new MyGame.z80`
-and use the prompt in the SESSION.md it writes - "Your game is not supported yet" below.)
+(No reference files (bleughb/specnext, currently public)? Run `python nexclash.py new MyGame.z80`
+and use the prompt in its SESSION.md - "Your game is not supported yet" below.)
 Recommended OPUS 5.5 on MEDIUM
 Tried with Sonnet 5.5 on MEDIUM and it actually uses MORE tokens / overly verbose and less accurate.
 Haven't yet tried with lower models on other AI's

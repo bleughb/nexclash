@@ -12,6 +12,11 @@
    "game": "games/castle_master.md",
    "text": "A helper named dis.py shadows the stdlib dis (3 times).",
    "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "A scratch dis.py broke the disassembler import for five agents in the 2026-12-13 batch; name scratch scripts unlike any standard-library module.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

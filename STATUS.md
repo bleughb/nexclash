@@ -286,9 +286,11 @@ Platform on hardware: alt ROM ($8C) PASS 2026-09-27; plain 48K and 128K conversi
 Toolkit backlog: BRIEFING C2 (the one list). Target games: docs/TARGETS.md (docs/targets.csv). Release and maintainer state:
 0. Release: v0.1.7 includes the workflow and contribution fixes; release notes: docs/releases/v0.1.7.md.
    Release procedure: docs/MAINTAIN.md; the notes state the validation scope for this maintenance release.
-1. Stamps are stale on main (2026-10-20): `python -m nexclash.records plan` wants a re-verification
-   of every engine. Clear it once with `selftest.py --affected --verify --stamp`; from then on each
-   game's own PR stamps it (PLAYBOOK 6).
+1. Stamps (2026-12-13): `python -m nexclash.records plan` says 8 reverify, 254 rebuild, 1 skip, 8 none. The 8
+   reverify are canaries (chuckie_egg, darkman, dizzy6, fantasy_world_dizzy, gauntlet_tape, gunfright,
+   midnight_resistance, road_runner): shared files changed since their verification (buildcore, nextboot, z80tonex; darkman,
+   gauntlet_tape, road_runner also manualskip, nxcout). All 254 rebuilds changed buildcore.py (41 also sdsave.py): rebuild-only, no replay.
+   Each game's own PR stamps it (PLAYBOOK 6); never `--affected --verify`.
 2. Rainbow Islands is excluded from every automatic check (Dean 2026-10-13: too slow, being
    reworked). Going forward it is `rainbow_z80n` (2026-10-22, verified; works on hardware):
    `selftest.py --game rainbow_z80n --verify`. Only the latest build is live (user 2026-12-01): the
