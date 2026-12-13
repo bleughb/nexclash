@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "thunderbirds_sprites.nex",
-   "md5": "c7e3823012f45e86b366b0c701ef6871"
+   "md5": "e20dcd9755589548125bbce665a16e00"
   }
  },
  "repro": [],
@@ -117,7 +117,7 @@
    "scope": "one human recording of Mission 1; unit cases; 11 negatives; no hardware, no second recording",
    "evidence": "games/thunderbirds.md \"Results\"",
    "status": "pass",
-   "build": "c7e38230"
+   "build": "e20dcd97"
   }
  ]
 }

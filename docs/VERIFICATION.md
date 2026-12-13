@@ -295,7 +295,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
 - Krakout (krakout): `krakout.nex` 9353fd3c33c734a307feeea69811310a, `krakout_sprites.nex` 81e70438353d96fb6b3ab34ad9de6096; verified 2026-12-13
 - Who Dares Wins II (who_dares_wins_ii): `who_dares_wins_ii.nex` 757fe83fd05dc1c7320f2ce1bca8c9cf, `who_dares_wins_ii_sprites.nex` cb18a977235ec59107e84ca70534d036; verified 2026-12-13
-- Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` c7e3823012f45e86b366b0c701ef6871; verified never
+- Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` e20dcd9755589548125bbce665a16e00; verified never
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
