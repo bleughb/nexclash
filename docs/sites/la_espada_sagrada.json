@@ -3,12 +3,195 @@
  "machine": "48K",
  "edition_of": null,
  "sites": [
-  {"name": "plotter.call", "addr": "0xD2D2", "bytes": "cd95d4e1c13a", "mask": "ffffffffffff", "note": "CALL plotter in the entity-list loop: the only caller; SP points into the record here"},
-  {"name": "plotter.entry", "addr": "0xD495", "bytes": "d979b7c4c3d678d9", "mask": "ffffffffffffffff", "note": "first instruction of the one figure plotter (EXX / LD A,C / OR A / CALL NZ attr painter)"},
-  {"name": "plotter.attr.paint", "addr": "0xD6C3", "bytes": "7908c5d9c5d5e579", "mask": "ffffffffffffffff", "note": "writes the figure attribute into the attribute buffer 0x7310"},
-  {"name": "plotter.dirty.mark", "addr": "0xD683", "bytes": "c5d5e57acb3acb3a", "mask": "ffffffffffffffff", "note": "sets dirty-cell flags for the cells a figure covers"},
-  {"name": "copier.entry", "addr": "0xD3A2", "bytes": "11005b0e1c2181d4", "mask": "ffffffffffffffff", "note": "copies dirty cells from the back buffer 0x6190 and attributes 0x7310 to the screen; commit point candidate at its end"},
-  {"name": "isr.entry", "addr": "0xFDFD", "bytes": "c3a982fdfdfdfdfd", "mask": "ffffffffffffffff", "note": "IM 2 handler entry (vector table at 0xFE00, I = 0xFE)"},
-  {"name": "frame.wait.call", "addr": "0xCF96", "bytes": "cd52d2", "mask": "ffffff", "note": "main loop CALL of the update routine 0xD252"}
+  {
+   "name": "start.entry",
+   "addr": "0xD371",
+   "bytes": "c02310f3afc9fefd",
+   "mask": "ffffffffffffffff",
+   "note": "snapshot PC: the game is already running (not a loader); the start-up stub resumes here"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0xFDFD",
+   "bytes": "c3a982fdfdfdfdfd",
+   "mask": "ffffffffffffffff",
+   "note": "IM 2 handler entry (vector table at 0xFE00, I = 0xFE): JP to the interrupt body 0xD1F8"
+  },
+  {
+   "name": "local.isr.body",
+   "addr": "0xD1F8",
+   "bytes": "f3f5c5d5e5d908f5c5d5e5cd",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the interrupt body: DI, push all registers, every 4th tick after an update (flag 0xD241) it runs the copier and the HUD, then EI RETI"
+  },
+  {
+   "name": "local.plotter.call",
+   "addr": "0xD2D2",
+   "bytes": "cd95d4e1c13a",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter in the entity-list loop (the only caller; SP is the game's own stack; DE=y:x, BC=rows:width, HL=image, BC'=flag:attr): patched to CALL h_plot"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xD495",
+   "bytes": "d979b7c4c3d678d9",
+   "mask": "ffffffffffffffff",
+   "note": "first instruction of the one figure plotter (EXX / LD A,C / OR A / CALL NZ attr painter); the hook falls back to it with the registers of the call"
+  },
+  {
+   "name": "local.plotter.attr_paint",
+   "addr": "0xD6C3",
+   "bytes": "7908c5d9c5d5e579",
+   "mask": "ffffffffffffffff",
+   "note": "writes the figure attribute into the attribute buffer 0x7310 (skipped for a figure drawn as a sprite)"
+  },
+  {
+   "name": "local.plotter.dirty_mark",
+   "addr": "0xD683",
+   "bytes": "c5d5e57acb3acb3a",
+   "mask": "ffffffffffffffff",
+   "note": "sets dirty-cell flags for the cells a figure covers (skipped for a figure drawn as a sprite)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xD3A2",
+   "bytes": "11005b0e1c2181d4",
+   "mask": "ffffffffffffffff",
+   "note": "copies dirty cells from the back buffer 0x6190 and attributes 0x7310 to the screen, called from the interrupt body"
+  },
+  {
+   "name": "local.commit.call",
+   "addr": "0xD231",
+   "bytes": "cdb2d7e1d1c1f1d9",
+   "mask": "ffffffffffffffff",
+   "note": "CALL HUD routine at the end of the interrupt work, after the copier: patched to CALL h_commit, which writes the sprites of the finished update and then runs the HUD"
+  },
+  {
+   "name": "local.hud.entry",
+   "addr": "0xD7B2",
+   "bytes": "2112b07e23469028",
+   "mask": "ffffffffffffffff",
+   "note": "the HUD routine h_commit continues into"
+  },
+  {
+   "name": "local.main.update_call",
+   "addr": "0xCF96",
+   "bytes": "cd52d2",
+   "mask": "ffffff",
+   "note": "main loop CALL of the update routine 0xD252 (documented; not patched)"
+  },
+  {
+   "name": "local.window.clear",
+   "addr": "0xD885",
+   "bytes": "0e082102400614c5",
+   "mask": "ffffffffffffffff",
+   "note": "clear-screen effect routine: the hide hook continues into it"
+  },
+  {
+   "name": "local.window.text",
+   "addr": "0xD8E5",
+   "bytes": "4623c55e235623cd",
+   "mask": "ffffffffffffffff",
+   "note": "string print routine: the hide hook continues into it"
+  },
+  {
+   "name": "local.window.clear.call1",
+   "addr": "0xCE8F",
+   "bytes": "cd85d821e79d",
+   "mask": "ffffffffffff",
+   "note": "CALL clear-screen effect: patched to CALL h_clear (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.clear.call2",
+   "addr": "0xCEB7",
+   "bytes": "cd85d8cd3fcf",
+   "mask": "ffffffffffff",
+   "note": "CALL clear-screen effect: patched to CALL h_clear (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.clear.call3",
+   "addr": "0xCEC2",
+   "bytes": "cd85d821e79d",
+   "mask": "ffffffffffff",
+   "note": "CALL clear-screen effect: patched to CALL h_clear (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.clear.call4",
+   "addr": "0xCEF0",
+   "bytes": "cd85d821f19d",
+   "mask": "ffffffffffff",
+   "note": "CALL clear-screen effect: patched to CALL h_clear (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.clear.call5",
+   "addr": "0xCF07",
+   "bytes": "cd85d821e79d",
+   "mask": "ffffffffffff",
+   "note": "CALL clear-screen effect: patched to CALL h_clear (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call1",
+   "addr": "0xCE95",
+   "bytes": "cde5d821e8cd",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call2",
+   "addr": "0xCE9B",
+   "bytes": "cde5d8af32e7",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call3",
+   "addr": "0xCEC8",
+   "bytes": "cde5d83a0db0",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call4",
+   "addr": "0xCED4",
+   "bytes": "cde5d8cd2dcf",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call5",
+   "addr": "0xCEE7",
+   "bytes": "cde5d8cd2dcf",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call6",
+   "addr": "0xCEF6",
+   "bytes": "cde5d8cd2dcf",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call7",
+   "addr": "0xCF0D",
+   "bytes": "cde5d82162ce",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "local.window.text.call8",
+   "addr": "0xCF13",
+   "bytes": "cde5d83e7fdb",
+   "mask": "ffffffffffff",
+   "note": "CALL string print: patched to CALL h_text (hide every sprite, then the original routine)"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x7B89",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "zero bytes never touched in the recording (0x7B89-0x7CFF, 375 bytes): the place for the start-up tail"
+  }
  ]
 }
