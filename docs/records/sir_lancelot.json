@@ -60,14 +60,14 @@
   },
   "sprites": {
    "file": "sir_lancelot_sprites.nex",
-   "md5": "6cd62f2b8b8db047c153e5ebb2146989"
+   "md5": "6e47f36e1c07055166fd5afd4ef7908b"
   }
  },
  "repro": [],
  "status": {
   "title": "Sir Lancelot",
   "engine_col": "sir_lancelot (sir_lancelot.md)",
-  "build": "sir_lancelot_sprites.nex (Lancelot, the guards and the lives row as 4-bit sprites over the game's own XOR figures; scenery, HUD and text on the ULA; the attribute painter kept)",
+  "build": "sir_lancelot_sprites.nex (Lancelot, the guards and the lives row as 4-bit sprites over the game's own XOR figures; scenery, HUD and text on the ULA; the figure colours go to a hidden colour map, the visible one holds the scenery)",
   "software": "replay of 1 recording (see the verify)",
   "hardware": "none",
   "next": "owner play of the build; a recording with a death, the title and end screens and a pause"
@@ -88,6 +88,13 @@
    "id": "detect.gameplay-screen-readers",
    "revision": 2,
    "target": "the game reads figure pixels and painted cells: the ULA writes and the painter stay",
+   "phases": []
+  },
+  {
+   "application": "sir_lancelot.colourmap",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "the hidden map is the visible one at 0x8000 more; all readers and the painter take their cell from one hooked address routine; seven scenery writers store to both maps",
    "phases": []
   },
   {
@@ -113,7 +120,7 @@
    "coverage": "the one recording and the disassembly of the figure paths",
    "result": "the game reads figure pixels and painted attribute cells, so every ULA write and the painter stay; R is read once (random value)"
   },
-  "decision": "overlay: one mover hook per figure and a room-clear hide; the attribute shadow (clash removal) is not built",
+  "decision": "overlay: one mover hook per figure and a room-clear hide; the attribute shadow removes the clash (round 2): a hooked cell address routine, seven dual-store writers, one copy at start-up",
   "next_experiment": "JNext pace meter on the build: penalty within 4 % in play"
  },
  "results": [
@@ -123,7 +130,15 @@
    "scope": "the one recording",
    "evidence": "every figure's sprite pixels equal the pixels its mover call XORed in; see the verify",
    "status": "pass",
-   "build": "6cd62f2b"
+   "build": "6e47f36e"
+  },
+  {
+   "application": "sir_lancelot.colourmap",
+   "check": "verify",
+   "scope": "the one recording",
+   "evidence": "the hidden map equals the original's at every logic read; the visible map is the scenery-only map every frame and holds no figure colour under a figure; see the verify",
+   "status": "pass",
+   "build": "6e47f36e"
   }
  ],
  "verified": {
