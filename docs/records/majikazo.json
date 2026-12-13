@@ -1,0 +1,238 @@
+{
+ "name": "majikazo",
+ "order": 418,
+ "game": "Majikazo",
+ "doc": "majikazo.md",
+ "engine": "majikazo",
+ "reference": "majikazo",
+ "inputs": {
+  "snapshot": {
+   "name": "majikazo.z80",
+   "md5": "9352359fc4bdc49cc4cb4bd582627cba",
+   "path": "majikazo/majikazo.z80",
+   "note": "the 48K game, a snapshot taken in play"
+  },
+  "recordings": [
+   {
+    "name": "majikazo.rzx",
+    "md5": "43a22b5bea9f07e12eecf2b629a43712",
+    "path": "majikazo/majikazo.rzx",
+    "role": "human-played: 150,708 frames of the maze rounds"
+   }
+  ]
+ },
+ "modules": [
+  "majikazo"
+ ],
+ "own_modules": [
+  "majikazo"
+ ],
+ "data": [
+  "docs/profiles/majikazo.json",
+  "asm/majikazo_hooks.asm",
+  "docs/sites/majikazo.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "majikazo.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 120,
+  "note": "auto replays the recording with an event at the pass start, every figure plot (wrapper, partial plotter, queue flush), the commit and the interrupt: the patched hook against the original's code from the same state (registers but R and T, all RAM but the pixel area, the saved-SP operands and dead stack, ports), each noted sprite's pixels against the pixels the game's own plotter stores on a copy whose screen reads 0, the sprite colour against the game's ink, the committed sprites against the list; unit cases (every image at the edges, fall-backs, 17th figure, commit and interrupt hook from many list states, the start-up routine, the page tables) and 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "majikazo.nex",
+   "md5": "a93d8daee95fff11ca5bb209fcd9e289"
+  },
+  "sprites": {
+   "file": "majikazo_sprites.nex",
+   "md5": "6ed402a2c3ec76a024a89938ab03c7e8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Majikazo",
+  "engine_col": "majikazo (majikazo.md)",
+  "build": "majikazo_sprites.nex (every figure of the maze rounds as a 4-bit sprite, coloured by the game's ink; floor, walls and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; the floating-bus frame wait measured on hardware"
+ },
+ "checks": [
+  "asm2profile:majikazo"
+ ],
+ "techniques": [
+  {
+   "application": "majikazo.figures",
+   "id": "patch.ink-rectangle-sprites",
+   "revision": 2,
+   "target": "every draw-phase figure one 16x16 sprite, the game's ink the palette offset; the ink paint skipped",
+   "phases": []
+  },
+  {
+   "application": "majikazo.no-readers",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "not needed: the probe found no reader of the figures' pixels or the attributes; plots outside the draw phase stay on the screen",
+   "phases": []
+  },
+  {
+   "application": "majikazo.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "exception: the skipped plots change R, which the game's random numbers read; the verify replays the original game",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/majikazo.md"
+   ],
+   "coverage": "the one recording: 150,708 frames",
+   "result": "frame-locked by a floating-bus wait; the hooks are faster than the draws they replace (measured by the verify)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/majikazo.md"
+   ],
+   "coverage": "the whole recording: reads of the pixel area and attributes by code address",
+   "result": "no code reads the figures' pixels or attributes for logic"
+  },
+  "decision": "sprites over a clean screen: the figure plots noted, the ink paint skipped, the sprites shown at the end of the pass",
+  "next_experiment": "a hardware or JNext check of the floating-bus wait with the build"
+ },
+ "results": [],
+ "verified": {
+  "deps": {
+   "asm/majikazo_hooks.asm": "5b7bc902defd2d31",
+   "docs/profiles/majikazo.json": "bf9d0cdebe021af4",
+   "docs/sites/majikazo.json": "aaea66dd91b4d9ad",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "d268bc2f273ffb65",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "22f7196a0d7c0035",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/majikazo.py": "7bdc185d20d9f509",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b702164fba4e6301",
+   "proof": "d0316ded259d5b88",
+   "rom": "sinclair",
+   "dispatch": "874e5b5f8026f8ca"
+  },
+  "date": "2026-12-13",
+  "accepted": "majikazo"
+ },
+ "checked": {
+  "deps": {
+   "asm/majikazo_hooks.asm": "5b7bc902defd2d31",
+   "docs/profiles/majikazo.json": "bf9d0cdebe021af4",
+   "docs/sites/majikazo.json": "aaea66dd91b4d9ad",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "d268bc2f273ffb65",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "22f7196a0d7c0035",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/majikazo.py": "7bdc185d20d9f509",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b702164fba4e6301",
+   "proof": "d0316ded259d5b88",
+   "rom": "sinclair",
+   "dispatch": "874e5b5f8026f8ca"
+  },
+  "date": "2026-12-13",
+  "accepted": "majikazo"
+ }
+}
