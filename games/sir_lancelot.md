@@ -16,11 +16,11 @@ Open: the not-covered list below; the pace is a model estimate, not a measured r
 Moving figures yes: pixel memory redrawn through 93% of the 100 seconds analysed (preview: Lancelot, guards, flying creatures, ladders, items collected). Human recording. GATE: CHECK with 2 unreached CALL sites: 0x67B3 (calls 0x65FE, an 8-byte cell store used for the item and HUD row, y 136-159: a text/HUD printer, note only) and 0x661B (calls 0x606D, the screen clear at a new game: not a figure plotter). No desync WARNING. Exit met: yes (only non-figure sites unreached, no desync).
 
 ## Observations (basis; scope: this recording)
-- observed: the one plotter 0x6096 writes 93% of the pixel bytes: XOR of a 2-byte row of the figure data into the screen (LD A,(DE); XOR (HL); LD (DE),A, next byte, then next pixel row with the Spectrum line-step logic). Entries 0x6081 (one 16-row sprite XOR, CALL sites 0x6083) and 0x6089 (two sprites, EXX, sites 0x608B, 0x608F) are 16 rows by 2 bytes; sprite data read from 0x6940-0x697F, 0x69C0-0x6AFF, 0x6B80-0x6BBF (read-only, no writer in the first 1500 frames). Median 88 T per row call.
+- observed: the one plotter 0x6096 writes 93% of the pixel bytes: XOR of a 2-byte row of the figure data into the screen (LD A,(DE); XOR (HL); LD (DE),A, next byte, then next pixel row with the Spectrum line-step logic). Entries 0x6081 (one 16-row sprite XOR, CALL sites 0x6083) and 0x6089 (two sprites, EXX, sites 0x608B, 0x608F) are 16 rows by 2 bytes; sprite data read from 0x6940-0x697F, 0x69C0-0x6AFF, 0x6B80-0x6BBF (read-only, no writer in the first 1500 frames).
 - observed: 0x6114 compares screen bytes with sprite bytes (AND (HL); CP (HL); RET NZ) 16 rows: a pixel-overlap test of the screen against a sprite, so gameplay reads figure pixels.
 - observed: 0x615D paints attribute cells under a figure (4 cells, 6 when the lower bits of IX+4 are set) with colour from 0x5BB1, skipping attributes 0x46 and ones whose low six bits are 0x96; it reads each attribute before writing. Callers 0x6143-0x6159 and 0x612A/0x6136.
 - observed: 0x65FE stores 8 bytes (copy, not XOR) with 0x6611 setting the cell attribute: 10865 calls in y 136-159 (HUD rows), 0x6607 is a XOR 8-byte store (0x65B3). 0x606D clears screen and sets attributes.
-- observed: interrupts off, no interrupt accepted in 5001 frames; nothing syncs the game to the frame; the beeper makes sound through ROM 0x03D6.
+- observed: interrupts off, none accepted; nothing syncs the game to the frame.
 - inferred: the figures are XOR-drawn and erased in place, with the player and guards through 0x6083/0x608B; background tiles are drawn once per room by 0x65FE/0x6607.
 - unknown: render.paints_figure_attributes, gameplay reads figure attributes, game reads R, hook page slot free, back buffer (none seen), second-plotter callers past the recording.
 
@@ -86,10 +86,10 @@ Pixels (no change): readers 6096 609B (plotter read-modify-write), 6114 611A (co
 - Not reached by the recording: death flash (unit tested only), later rooms, other creature types. R-derived randomness differs; pace is a model estimate.
 
 ## Round 2 build result
-- Colours (one per figure type, the game's own colours, no change by the conversion): Lancelot white (7), guards red (2) and yellow (6) by the record's colour, lives row yellow (6); the visible map no longer carries them (the figure's cells show the scenery colour; the figure's own colour is in the 4-bit sprite).
+- Colours (one per figure type, the game's own colours, no change by the conversion): Lancelot white (7), guards red (2) and yellow (6) by the record's colour, lives row yellow (6); the visible map no longer carries them.
 - Proof 1 (game logic unchanged): shadow == original map at every logic read (578,322 colour reads by the logic and the painter, no mismatch) and at every frame after the first clear (47,855 frames compared; 243 title frames and 90 frames ending inside a hook not compared); the hooks' registers, flags, memory and stack equal the original's at each of 363,191 + 149,704 + 49,072 + 2,217 + 54 + 25 + 768 hook events; game state stays in lockstep because the oracle replays the original's own frames (the patched game is not replayed whole, see Lessons).
 - Proof 2 (clash removed): visible cells under a figure holding a figure colour: 0 of 445,469 (the original showed a figure colour in 359,752); visible map == scenery-only map in 48,098 of the frames compared; the scenery-only map is built independently from the original's writes by PC (every write except the painter's store at 0x6169; 446,153 painter stores). The count of visible cells differing from scenery-only in the converted run is 0.
-- Proof 3 (unreached writers): static scan found eight writers (seven in the recording, 0x5CC9/0x5CCB death flash not); the flash is unit tested for every cell (767 cases); the title effect (0x67E7, 0x67F5, 0x67F9) writes the visible map only and is listed above.
+- Proof 3 (unreached writers): static scan found eight writers (seven in the recording; the death flash at 0x5CC9/0x5CCB not, unit tested for every cell, 767 cases); the title effect writes the visible map only (see Not covered).
 - Proof 4: selftest --verify --stamp over 48,188 frames, 28 of 28 negative controls caught.
 
 ## Pacing measurement
@@ -120,10 +120,10 @@ Round 2 build: the builder rebase became a hook, not an operand byte (A and the 
 
 ## Friction
 - reuse: [local: round 2 did not start from tools/probes/cell_writers.py] the first census was hand-written, then found to repeat it except read counting by PC; check tools/probes first next time
-- retries: [local: one retry of cause verifier-mistake in stage 3] an earlier full verify run was stopped and started again after literal fixes; the first verify also found the start-up tail read before write (below SP), fixed by the tail restore
+- retries: [local: round 2: one retry of cause design-change (builder rebase became a hook) and one of verifier-mistake (unit cases outside the map); stage 3: one verifier-mistake] an earlier full verify run was stopped and started again after literal fixes; the first verify also found the start-up tail read before write (below SP), fixed by the tail restore
 - environment: [none: no environment lesson]
 - hand-rolled: [none: disassembly with sna2skool only]
-- scratch: [local: round 2 wrote two throwaway census scripts (access by PC, touched map) in the scratch folder] not kept as probes: tools/probes/cell_writers.py and rzx_census.py already cover the writer and PC questions; the read-by-PC and touched-map parts are about 25 lines each and are described in the Lessons
+- scratch: [local: round 2 wrote throwaway census scripts (access by PC, touched map) and verify drivers in the scratch folder] not kept as probes: tools/probes/cell_writers.py and rzx_census.py already cover the writer and PC questions; the read-by-PC and touched-map parts are about 25 lines each and are described in the Lessons
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped: every ULA write kept, sprites over it, per-figure XOR truth from the plotter's own writes
@@ -137,5 +137,5 @@ Round 2 build: the builder rebase became a hook, not an operand byte (A and the 
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 18 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 20 tool calls.
-- 2026-12-13 round 2 (attribute shadow, builder): about 6 h, about 150 tool calls, 2 retries (design-change of the builder rebase; verifier-mistake: unit cases outside the map), usage not found (--usage TEXT).
 - 2026-12-12 stage 3 (engine, hooks, record, verify): about 3 h, about 120 tool calls, 1 retry (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage round 2 (attribute shadow built: hidden colour map, cell-address hook, 7 dual-store hooks, oracle with 28 negatives; full verify 48,188 frames passed and stamped): about 6 h, about 150 tool calls, 2 retries (design-change, verifier-mistake), survey skipped: kb entry updated with kb add on the original survey folder (outcome converted).

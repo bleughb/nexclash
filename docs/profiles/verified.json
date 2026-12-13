@@ -6259,7 +6259,7 @@
    "doc": "sir_lancelot.md",
    "nex": {
     "plain": "2e1c43897bf61696291bc677c43a67d3",
-    "sprites": "6cd62f2b8b8db047c153e5ebb2146989"
+    "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6272,7 +6272,7 @@
      "proof": "differential",
      "nex": {
       "plain": "2e1c43897bf61696291bc677c43a67d3",
-      "sprites": "6cd62f2b8b8db047c153e5ebb2146989"
+      "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
      },
      "grade": "human-played"
     }
