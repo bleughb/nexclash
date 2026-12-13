@@ -75,10 +75,10 @@
   },
   {
    "name": "screen.clear",
-   "addr": "0x7602",
-   "bytes": "af21004011014001",
-   "mask": "ffffffffffffffff",
-   "note": "clears the whole ULA (title, attract, game over): hide every sprite here. Patched: JP to a hook (4 bytes: XOR A / LD HL,0x4000 replayed there), resume at +4"
+   "addr": "0x7603",
+   "bytes": "21004011014001",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0x4000 of the screen clear (entered from 0x7602 after its XOR A, and directly at 0x7603 with the caller's A): clears the whole ULA (title, attract, game over), hide every sprite here. Patched: JP to a hook (3 bytes: LD HL replayed there, A and flags kept), resume at +3"
   },
   {
    "name": "main.loop",
@@ -148,16 +148,31 @@
    "note": "colour byte of the figure being plotted: 0x44 / 0x45 / 0x46 paint attributes, 0x07 and 0x00 do not"
   },
   {
-   "name": "scratch.area",
-   "kind": "value",
-   "value": "0x70AD",
-   "note": "hook code: 0x70AD-0x73CC (800 bytes), the title scroller text the recording never reads or writes (the title code that would print it did not run: a risk)"
-  },
-  {
    "name": "local.scratch.data",
    "kind": "value",
    "value": "0xFC84",
    "note": "hook tables: 0xFC84-0xFEFF (637 bytes), data the whole recording never reads, writes or executes"
+  },
+  {
+   "name": "local.death.copier.call",
+   "addr": "0x79F9",
+   "bytes": "cde4753eff0eff",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0x75E4 (copier) in the death sequence 0x79EF (the frozen frame before the border flash). Not in the recording (Willy's lethal routines return at RET NZ). Patched like the main loop's call: the commit hook, the figures stay as the frozen frame shows them"
+  },
+  {
+   "name": "local.over.copier.call",
+   "addr": "0x7A5D",
+   "bytes": "cde475c1c52614",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0x75E4 (copier) in the game-over caption loop (49 passes, after the buffer was cleared). Not in the recording. Patched: a hook that hides every sprite, then jumps on to the copier (the sprites would otherwise stay over the caption)"
+  },
+  {
+   "name": "local.willy.cell.call",
+   "addr": "0x795E",
+   "bytes": "cd8e7dcd5eff",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x7D8E: Willy's cell routine (the colour paint 0x7D1F, the tile restore, then his inline plot 0x7DD6) and its return 0x7961. Not patched: the verifier runs the original and the patched code from here to the return to compare the attribute cells written"
   },
   {
    "name": "local.main.copier.call",

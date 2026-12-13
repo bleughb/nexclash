@@ -13,11 +13,11 @@
 ;   room load, clear      every flag 0, every sprite hidden at once
 ; Pattern cache: 128 4-bit patterns keyed by the image address (images are immutable), 16-slot probe window from a hash,
 ; the slot's stamp = the commit that last used it (a slot used by this commit is never evicted).
-; Hook code lives in scratch.area, the tables in local.scratch.data (bytes the whole recording never touches).
+; Hook code lives in the alt ROM (the title text stays), the tables in local.scratch.data (bytes the whole recording never touches).
 
         DEVICE ZXSPECTRUMNEXT
 
-CODE      EQU SITE_SCRATCH_AREA
+CODE      EQU 0x2100                            ; not-address: the hooks' origin in the alt ROM page (Sinclair's 0x2000-0x3FFF)
 DAT       EQU SITE_LOCAL_SCRATCH_DATA
 KLO       EQU DAT + 0x7C                        ; 128 key low bytes (256-aligned)
 KHI       EQU KLO + 0x80                        ; 128 key high bytes
@@ -60,6 +60,7 @@ e_gdraw:
         HK_IN
         call slot_entry
         ld a,(SITE_LOCAL_VAR_COLOUR)
+        and 0x7F                                ; not-address: bit 7 is the flash bit, not part of the colour
         sub 0x44                                ; not-address: the colour bytes 0x44 0x45 0x46 paint green, cyan, yellow
         cp 3
         jr c,.k
@@ -103,6 +104,15 @@ e_wdraw:
         ld a,(SITE_LOCAL_VAR_COLUMN)            ; the replaced instruction
         jp SITE_LOCAL_WILLY_PLOT + 3
 
+; ---- game over: CALL in place of CALL copier (0x7A5D, the caption and the animated figure): every sprite goes first ----------
+e_over:
+        HK_IN
+        call hide_all
+        ld a,R_OVER
+        call hlib_r_set
+        HK_OUT
+        jp SITE_COPIER_ENTRY
+
 ; HL = the entry of record IY. The off-grid record is slot 8. DE kept.
 slot_entry:
         push de
@@ -115,7 +125,7 @@ slot_entry:
         ld a,l
         sub SITE_FIGURE_TABLE & 255
         ld d,a
-        ld e,16                                 ; not-address: (offset x 16) >> 8 = offset / 17 for the 17-byte records
+        ld e,16                               ; not-address: (offset x 16) >> 8 = offset / 17 for the 17-byte records
         mul d,e
         ld a,d
 .s:     ld l,a
@@ -156,7 +166,7 @@ set_entry:
         ld (hl),a
         inc l
         ld a,b
-        swapnib                                 ; palette block in bits 7:4
+        swapnib                                ; palette block in bits 7:4
         or c
         ld (hl),a
         inc l
@@ -251,7 +261,7 @@ lookup:
         ld l,c
         ld a,(V_GEN)
         cp (hl)
-        jr z,.nx                                ; used by this commit: not for eviction
+        jr z,.nx                             ; used by this commit: not for eviction
         ld a,(V_CAND)
         inc a
         jr nz,.nx
@@ -327,16 +337,15 @@ e_room:
         ld de,SITE_BUFFER_BASE                  ; the replaced instruction
         jp SITE_LOCAL_ROOM_LDIR + 3
 
-; ---- screen clear: JP in place of XOR A / LD HL,screen -------------------------------------------------------------------
+; ---- screen clear: JP in place of LD HL,screen -------------------------------------------------------------------
 e_clear:
         HK_IN
         call hide_all
         ld a,R_CLEAR
         call hlib_r_set
         HK_OUT
-        xor a                                   ; the replaced instructions
-        ld hl,HW_SCREEN
-        jp SITE_SCREEN_CLEAR + 4
+        ld hl,HW_SCREEN                         ; the replaced instruction (A is the caller's: 0x7603 is also an entry)
+        jp SITE_SCREEN_CLEAR + 3
 
 hide_all:
         push ix
@@ -367,6 +376,7 @@ R_WDRAW   EQU 122                               ; not-address
 R_COPIER  EQU 122                               ; not-address
 R_ROOM    EQU 122                               ; not-address
 R_CLEAR   EQU 122                               ; not-address
+R_OVER    EQU 123                               ; not-address
 
 ; ---- the tables: zero at the start ------------------------------------------------------------------------------------------
         ORG KLO
