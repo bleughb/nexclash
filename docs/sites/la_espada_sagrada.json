@@ -76,8 +76,8 @@
   {
    "name": "local.main.update_call",
    "addr": "0xCF96",
-   "bytes": "cd52d2",
-   "mask": "ffffff",
+   "bytes": "cd52d23a",
+   "mask": "ffffffff",
    "note": "main loop CALL of the update routine 0xD252 (documented; not patched)"
   },
   {

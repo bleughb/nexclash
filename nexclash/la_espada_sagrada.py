@@ -52,31 +52,31 @@ COLOUR_NOTE = ("the sprite colour is the figure's own attribute ink (hero 70 = b
 # the figure images the recording draws, but three whose bytes change while it runs (0xACA3, 0xB571, 0xBA3E: 382 of 43,755 plots; they
 # run the game's own plotter): (graphics pointer, width in cells, rows). Other images run the game's plotter.
 IMAGES = (
-    (0x9E34, 3, 32), (0x9EF4, 3, 32), (0x9FB4, 3, 32), (0xA07A, 2, 16), (0xA0BA, 2, 16), (0xA0FA, 2, 16),
-    (0xA18B, 2, 16), (0xA1CB, 2, 16), (0xA20B, 2, 16), (0xA24B, 2, 16), (0xA28B, 1, 8), (0xA28B, 1, 9),
-    (0xA28B, 1, 10), (0xA28B, 1, 11), (0xA28B, 1, 12), (0xA28B, 1, 13), (0xA28B, 1, 14), (0xA28B, 1, 15),
-    (0xA28B, 1, 16), (0xA28B, 1, 17), (0xA28B, 1, 18), (0xA28B, 1, 19), (0xA28B, 1, 20), (0xA28B, 1, 21),
-    (0xA28B, 1, 22), (0xA28B, 1, 23), (0xA28B, 1, 24), (0xA28B, 1, 25), (0xA28B, 1, 26), (0xA28B, 1, 27),
-    (0xA28B, 1, 28), (0xA28B, 1, 29), (0xA28B, 1, 30), (0xA28B, 1, 31), (0xA2E1, 3, 24), (0xA371, 3, 24),
-    (0xA40B, 2, 16), (0xA44B, 2, 16), (0xA497, 4, 16), (0xA517, 4, 16), (0xA597, 4, 16), (0xA61F, 3, 16),
-    (0xA67F, 3, 16), (0xA6DF, 3, 16), (0xA74D, 3, 24), (0xA7DD, 3, 24), (0xA86D, 3, 24), (0xA8FD, 3, 24),
-    (0xA9A3, 4, 24), (0xAA63, 4, 24), (0xAB23, 4, 24), (0xABE3, 4, 24), (0xB031, 3, 5),
-    (0xB031, 3, 9), (0xB031, 3, 13), (0xB031, 3, 17), (0xB031, 3, 21), (0xB031, 3, 25), (0xB031, 3, 29),
-    (0xB031, 3, 32), (0xB0F1, 3, 32), (0xB1B1, 3, 32), (0xB271, 3, 32), (0xB331, 3, 32), (0xB3F1, 3, 32),
-    (0xB4B1, 3, 32), (0xB674, 3, 32), (0xB734, 3, 32), (0xB7F4, 3, 32), (0xB8BE, 3, 32),
-    (0xB97E, 3, 32), (0xBB0E, 3, 32), (0xBBCE, 3, 32), (0xBC98, 3, 32), (0xBD58, 3, 32),
-    (0xBE18, 3, 32), (0xBED8, 3, 32), (0xBF9E, 3, 32), (0xC05E, 3, 32), (0xC124, 3, 32), (0xC1E4, 3, 32),
-    (0xC2B0, 2, 16), (0xC2F0, 2, 16), (0xC33E, 2, 16), (0xC37E, 2, 16), (0xC47E, 2, 16), (0xC4BE, 2, 16),
-    (0xC53E, 2, 16), (0xC5BE, 2, 16), (0xC5FE, 2, 16), (0xC63E, 2, 16), (0xC67E, 2, 16), (0xC868, 1, 48),
-    (0xC86C, 1, 46), (0xC870, 1, 44), (0xC874, 1, 42), (0xC878, 1, 40), (0xC87C, 1, 38), (0xC880, 1, 36),
-    (0xC884, 1, 34), (0xC888, 1, 32), (0xC88C, 1, 30), (0xC890, 1, 28), (0xC894, 1, 26), (0xC898, 1, 24),
-    (0xC89C, 1, 22), (0xC8A0, 1, 20), (0xC8A4, 1, 18), (0xC8A8, 1, 16), (0xC8AC, 1, 14), (0xC8B0, 1, 12),
-    (0xC8B4, 1, 10), (0xC8B8, 1, 8), (0xC8EC, 1, 46), (0xC8F0, 1, 44), (0xC8F4, 1, 42), (0xC8F8, 1, 40),
-    (0xC8FC, 1, 38), (0xC900, 1, 36), (0xC904, 1, 34), (0xC908, 1, 32), (0xC90C, 1, 30), (0xC910, 1, 28),
-    (0xC914, 1, 26), (0xC918, 1, 24), (0xC91C, 1, 22), (0xC920, 1, 20), (0xC924, 1, 18), (0xC928, 1, 16),
-    (0xC92C, 1, 14), (0xC930, 1, 12), (0xC934, 1, 10), (0xC938, 1, 8), (0xC948, 2, 16), (0xC988, 2, 16),
-    (0xC9D2, 3, 10), (0xC9D8, 3, 10), (0xC9DE, 3, 10), (0xCAD4, 3, 16), (0xCB34, 3, 16), (0xCB94, 3, 16),
-    (0xCBFE, 3, 16), (0xCC5E, 3, 16), (0xCCBE, 3, 16), (0xCD26, 2, 16), (0xCD66, 2, 16), (0xCDA6, 2, 16),
+    (0x9E34, 3, 32), (0x9EF4, 3, 32), (0x9FB4, 3, 32), (0xA07A, 2, 16), (0xA0BA, 2, 16), (0xA0FA, 2, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA18B, 2, 16), (0xA1CB, 2, 16), (0xA20B, 2, 16), (0xA24B, 2, 16), (0xA28B, 1, 8), (0xA28B, 1, 9),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA28B, 1, 10), (0xA28B, 1, 11), (0xA28B, 1, 12), (0xA28B, 1, 13), (0xA28B, 1, 14), (0xA28B, 1, 15),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA28B, 1, 16), (0xA28B, 1, 17), (0xA28B, 1, 18), (0xA28B, 1, 19), (0xA28B, 1, 20), (0xA28B, 1, 21),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA28B, 1, 22), (0xA28B, 1, 23), (0xA28B, 1, 24), (0xA28B, 1, 25), (0xA28B, 1, 26), (0xA28B, 1, 27),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA28B, 1, 28), (0xA28B, 1, 29), (0xA28B, 1, 30), (0xA28B, 1, 31), (0xA2E1, 3, 24), (0xA371, 3, 24),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA40B, 2, 16), (0xA44B, 2, 16), (0xA497, 4, 16), (0xA517, 4, 16), (0xA597, 4, 16), (0xA61F, 3, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA67F, 3, 16), (0xA6DF, 3, 16), (0xA74D, 3, 24), (0xA7DD, 3, 24), (0xA86D, 3, 24), (0xA8FD, 3, 24),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xA9A3, 4, 24), (0xAA63, 4, 24), (0xAB23, 4, 24), (0xABE3, 4, 24), (0xB031, 3, 5),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xB031, 3, 9), (0xB031, 3, 13), (0xB031, 3, 17), (0xB031, 3, 21), (0xB031, 3, 25), (0xB031, 3, 29),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xB031, 3, 32), (0xB0F1, 3, 32), (0xB1B1, 3, 32), (0xB271, 3, 32), (0xB331, 3, 32), (0xB3F1, 3, 32),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xB4B1, 3, 32), (0xB674, 3, 32), (0xB734, 3, 32), (0xB7F4, 3, 32), (0xB8BE, 3, 32),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xB97E, 3, 32), (0xBB0E, 3, 32), (0xBBCE, 3, 32), (0xBC98, 3, 32), (0xBD58, 3, 32),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xBE18, 3, 32), (0xBED8, 3, 32), (0xBF9E, 3, 32), (0xC05E, 3, 32), (0xC124, 3, 32), (0xC1E4, 3, 32),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC2B0, 2, 16), (0xC2F0, 2, 16), (0xC33E, 2, 16), (0xC37E, 2, 16), (0xC47E, 2, 16), (0xC4BE, 2, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC53E, 2, 16), (0xC5BE, 2, 16), (0xC5FE, 2, 16), (0xC63E, 2, 16), (0xC67E, 2, 16), (0xC868, 1, 48),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC86C, 1, 46), (0xC870, 1, 44), (0xC874, 1, 42), (0xC878, 1, 40), (0xC87C, 1, 38), (0xC880, 1, 36),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC884, 1, 34), (0xC888, 1, 32), (0xC88C, 1, 30), (0xC890, 1, 28), (0xC894, 1, 26), (0xC898, 1, 24),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC89C, 1, 22), (0xC8A0, 1, 20), (0xC8A4, 1, 18), (0xC8A8, 1, 16), (0xC8AC, 1, 14), (0xC8B0, 1, 12),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC8B4, 1, 10), (0xC8B8, 1, 8), (0xC8EC, 1, 46), (0xC8F0, 1, 44), (0xC8F4, 1, 42), (0xC8F8, 1, 40),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC8FC, 1, 38), (0xC900, 1, 36), (0xC904, 1, 34), (0xC908, 1, 32), (0xC90C, 1, 30), (0xC910, 1, 28),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC914, 1, 26), (0xC918, 1, 24), (0xC91C, 1, 22), (0xC920, 1, 20), (0xC924, 1, 18), (0xC928, 1, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC92C, 1, 14), (0xC930, 1, 12), (0xC934, 1, 10), (0xC938, 1, 8), (0xC948, 2, 16), (0xC988, 2, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xC9D2, 3, 10), (0xC9D8, 3, 10), (0xC9DE, 3, 10), (0xCAD4, 3, 16), (0xCB34, 3, 16), (0xCB94, 3, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
+    (0xCBFE, 3, 16), (0xCC5E, 3, 16), (0xCCBE, 3, 16), (0xCD26, 2, 16), (0xCD66, 2, 16), (0xCDA6, 2, 16),  # not-address: figure image pointer, cells, rows the plotter is called with
 )
 INTERIORS = {}
 CALL_SITES = {PLOT: ('h_plot', 'plot'), COMMIT: ('h_commit', 'commit')}
@@ -117,11 +117,11 @@ def _plot_run(mem, ptr, cells, rows, flag, e, d, fill, attr=7):
     R[:] = [0] * len(R)
     R[4], R[5], R[2], R[3], R[6], R[7] = d, e, rows, cells, ptr >> 8, ptr & 255
     R[18], R[19] = flag, attr
-    R[12] = 0xFE00
-    m[0xFE00], m[0xFE01] = 0xF0, 0xFF
+    R[12] = 0xFE00  # not-address: the probe stack in the simulator
+    m[0xFE00], m[0xFE01] = 0xF0, 0xFF  # not-address: the probe stack in the simulator
     R[24] = PLOTTER
     ops, n = sim.opcodes, 0
-    while R[24] != 0xFFF0:
+    while R[24] != 0xFFF0:  # not-address: the probe return address in the simulator
         ops[m[R[24]]]()
         n += 1
         if n > 400000:
@@ -578,7 +578,7 @@ def event(patch, pc, get, R, ns, rom, psite, memo, model, st):
     def watch(Rg):
         if (Rg[10], Rg[11]) != iy or Rg[14] != ir:
             bad.append('IY or I changed inside the hook')
-        if PAGE_BASE <= Rg[24] < hwaddr.SCREEN and DEAD < (sp0 - Rg[12]) & 0xFFFF < 0x8000:
+        if PAGE_BASE <= Rg[24] < hwaddr.SCREEN and DEAD < (sp0 - Rg[12]) & 0xFFFF < 0x8000:  # not-address: a size limit, not a place
             bad.append('hook used more than %d bytes of stack' % DEAD)
     ops, mem, Rg = sp.opcodes, sp.memory, sp.registers
     n = 0
@@ -628,7 +628,7 @@ def event(patch, pc, get, R, ns, rom, psite, memo, model, st):
     del ns.ports[n0:]
     top = sp.registers[12]
     for a in set(o.ov) | set(p.ov):
-        if noted is not None and (0x5B00 <= a < 0x7B00 or 0xD481 <= a < 0xD700 or 0xD495 <= a < 0xD800):
+        if noted is not None and (0x5B00 <= a < 0x7B00 or 0xD481 <= a < 0xD700 or 0xD495 <= a < 0xD800):  # not-address: plotter output areas of the game (dirty map, buffers, plotter scratch and operands) measured by a scan
             continue                                    # the plot's pixels, attribute paint, scratch, dirty marks, self-modified operands
         vo, vp = o.ov.get(a, get(a)), p.ov.get(a, get(a))
         if 0 < (top - a) & 0xFFFF <= DEAD:
@@ -653,14 +653,14 @@ def run_setup(patch):
     base = bytearray(65536)
     base[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
     mem = _Ov(base.__getitem__)
-    mem.ov[0xDF00], mem.ov[0xDF01] = 0xF0, 0xDF
+    mem.ov[0xDF00], mem.ov[0xDF01] = 0xF0, 0xDF  # not-address: the probe stack in the simulator
     sim = Sim(mem, {})
     install(sim, ns.nextreg)
     sim.set_tracer(_Ports(ns=ns))
     R = sim.registers
-    R[24], R[12] = SETUP_ORG, 0xDF00
+    R[24], R[12] = SETUP_ORG, 0xDF00  # not-address: the probe stack in the simulator
     fl = []
-    if not _run(sim, lambda Rg: Rg[24] == 0xDFF0, 100000):
+    if not _run(sim, lambda Rg: Rg[24] == 0xDFF0, 100000):  # not-address: the probe return address in the simulator
         fl.append('setup routine did not return')
     return ns, fl
 
@@ -837,7 +837,7 @@ def _case(patch, rom, psite, memo, model, st, pc, mod=None, page=None):
     R[24] = pc
     ns = ns0.copy()
     pg = bytearray(patch.page)                           # the hooks and tables of the patch under test, the state's variables
-    pg[:0x300] = ns.page[:0x300]
+    pg[:0x300] = ns.page[:0x300]  # not-address: the size of the page variable area
     ns.page = pg
     if mod:
         mod(m, R)

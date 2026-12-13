@@ -481,7 +481,7 @@ code_end:
         SAVEBIN "le_page.bin", code_start, code_end - code_start
 
 ; ---- the stub's set-up (stub_extra at 0xD000, CALLed once before the game starts) ----
-        ORG 0xD000
+        ORG 0xD000  ; not-address: the setup routine origin, in the loader stub
 setup_start:
 ; palette offset n (ink n & 7, bright n & 8): index 1 = its colour, index 2 = black (the figure's silhouette); sprites
 ; clipped to the play window (x 16..239, y 0..159), all hidden, visible layer on.
