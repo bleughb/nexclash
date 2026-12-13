@@ -1286,6 +1286,9 @@ def tools_check(src, ci=False):
     bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
+        sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
+        bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
     gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
     bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]

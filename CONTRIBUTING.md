@@ -2,6 +2,7 @@
 
 1. `python nexclash.py new MyGame.z80` and follow `MyGame_session/SESSION.md` (record an RZX, run an
    AI assistant session with the prompt there).
+   Per-stage briefs for the assistant: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
    Only a tape (.tap / .tzx)? `python -m nexclash.tape2snap TAPE -o MyGame.z80` first: it writes a labelled snapshot and
    its sidecar (first-round input only: exit 0 means RUNNING with no tape left, 3 a WARNING; read the sidecar).
    `python -m nexclash.tapeclass TAPE [--machine 48|128]` reads the tape's blocks only (no emulation) and prints JSON plus one line:

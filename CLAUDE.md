@@ -12,8 +12,7 @@ on their machine; maintainers' reference files live in bleughb/specnext (current
    No moving figures (its WARNING; look at the game) -> stop: not suitable.
    Notes: start from tools/templates/game_notes.md; `stage_close.py --dry-run GAME` checks the format.
 1. Design: ONE question - the design defaults + this game's exceptions, preview, plain .nex (3c); unknown engine: feasibility first (3d).
-2. Build: engine files only; quick runs ONLY (`--quick 2000`; then the evidence record and
-   `selftest.py --game <record> --verify --quick 2000`), never the full replay.
+2. Build: engine files only, quick runs ONLY, never the full replay (docs/stages/README.md: B1, B2).
 3. Prove + deliver: the ONE full verification, `selftest.py --game <record> --verify --stamp`
    (6a); sprite build + colour sheets (docs/COLOURS.md) + hardware checklist to the user.
 NOT done until it prints `stamped: <game> (verified)` - hours of work (PLAYBOOK intro): never stop
