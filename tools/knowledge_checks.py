@@ -172,6 +172,15 @@ class KnowledgeChecks(unittest.TestCase):
                         self.assertIn('# Knowledge page: example', out.getvalue())
                         self.assertEqual(git('branch', '--show-current'), 'contrib-example')
 
+    def test_doccheck_knows_launcher_flags_only_when_declared(self):
+        D = load('tools/doccheck.py')
+        src = open(Path(__file__).resolve().parents[1]/'nexclash.py', encoding='utf-8').read()
+        self.assertIn('--knowledge-only', D.launcher_flags(src)['contribute'])
+        self.assertEqual(D.launcher_flags('x = 1\n'), {})
+        self.assertNotIn('--made-up', D.launcher_flags(src)['contribute'])
+        self.assertIn('--knowledge-only', D.cli_flags()['contribute'])
+        self.assertNotIn('--made-up', D.cli_flags()['contribute'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

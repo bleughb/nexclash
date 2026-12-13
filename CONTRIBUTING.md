@@ -22,7 +22,7 @@
    run those, which rebuild and re-verify every game a change reaches, before merging.
    **Knowledge:** every zip starts with `KNOWLEDGE.md`, one page made from your own files (what was converted and
    not covered, each lesson tagged failed / worked / process, retries and cost). `contribute` refuses a game whose
-   `games/MyGame.md` has no "## Lessons" bullet (nothing new: `- [none: why] failed: -`); it does not judge the text.
+   `games/<game>.md` has no "## Lessons" bullet (nothing new: `- [none: why] failed: -`); it does not judge the text.
    A game you stopped, got blocked on, or found has no clash is still worth sending: add the Lessons and one line
    `Stopped: <why>` to the notes and run `python nexclash.py contribute MyGame --knowledge-only` (text files only, no
    engine needed; game data is refused).

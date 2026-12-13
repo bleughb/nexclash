@@ -54,6 +54,8 @@ except ImportError:
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
          'inspect', 'scan', 'isr', 'cost', 'preview')
+# Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
+LAUNCHER_FLAGS = {'contribute': ('--knowledge-only',)}
 DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
 
 
@@ -66,7 +68,7 @@ def main():
     for cmd in ORDER:
         (devcli if cmd in DEV else buildcore).add_parser(sub, cmd)
     a, rest = ap.parse_known_args()
-    if rest == ['--knowledge-only'] and a.cmd == 'contribute':     # parsed here, not in buildcore.py (a change there makes every game due)
+    if a.cmd == 'contribute' and rest == list(LAUNCHER_FLAGS['contribute']):     # parsed here, not in buildcore.py (a change there makes every game due)
         a.knowledge_only = True
     elif rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
