@@ -663,7 +663,7 @@ def negative_patches(patch):
         for _ in range(skip):
             i = code.index(pattern, i + 1)
         return patched_rom(patch, ROM_ORG + i, new)
-    st1 = b'\x21' + STATICS[0].to_bytes(2, 'little')
+    st1 = b'\x21' + STATICS[1].to_bytes(2, 'little')
     out.append(('static caller not skipped', find('e_plot', st1, st1[:1] + bytes([st1[1] ^ 1]) + st1[2:])))
     out.append(('wrong x (31 for 32)', find('e_plot', b'\x11\x20\x00', b'\x11\x1F\x00')))
     out.append(('wrong y (31 for 32)', find('e_plot', b'\xC6\x20', b'\xC6\x1F')))
