@@ -1,27 +1,27 @@
 {
- "game": "Jet Set Willy II (planned sites table: no engine registered yet; the builder renames this file to jet_set_willy_2.json)",
+ "game": "Jet Set Willy II (48K)",
  "machine": "48K",
  "edition_of": null,
  "sites": [
   {
    "name": "local.guardian.draw.call",
    "addr": "0x7CAF",
-   "bytes": "cdbd7c",
-   "mask": "ffffff",
+   "bytes": "cdbd7cc1111100",
+   "mask": "ffffffffffffff",
    "note": "CALL 0x7CBD that draws a guardian or arrow at its new place (IY = record 0x7001+17*i, DE = image, IXl>>1 = y, (0x5286) = column, (0x528D) = colour byte). Patched: CALL to the hook, which records the sprite in the shadow table and jumps on to 0x7CBD (return address 0x7CB2 kept)"
   },
   {
    "name": "local.guardian.erase.call",
    "addr": "0x7C94",
-   "bytes": "ccbd7c",
-   "mask": "ffffff",
+   "bytes": "ccbd7cd1dde1",
+   "mask": "ffffffffffff",
    "note": "CC BD 7C = CALL Z,0x7CBD that erases the old image (return 0x7C97); skipped on a record's first plot. Patched: CALL Z to a hook that hides the record's sprite and jumps on to 0x7CBD"
   },
   {
    "name": "local.willy.erase.call",
    "addr": "0x794D",
-   "bytes": "cdbd7c",
-   "mask": "ffffff",
+   "bytes": "cdbd7c3a8752",
+   "mask": "ffffffffffff",
    "note": "CALL 0x7CBD that erases Willy's old image (return 0x7950, colour byte 7, no paint). Patched like the guardian erase: hides Willy's sprite"
   },
   {
@@ -55,8 +55,8 @@
   {
    "name": "local.attr.writer.willy",
    "addr": "0x7D1F",
-   "bytes": "12d1c9",
-   "mask": "ffffff",
+   "bytes": "12d1c93d",
+   "mask": "ffffffff",
    "note": "12 D1 C9 = LD (DE),A (Willy's 0x47 on an empty cell) / POP DE / RET. Patched: the store to NOP"
   },
   {
@@ -65,13 +65,6 @@
    "bytes": "dd21005e0680c5dd6e00dd23",
    "mask": "ffffffffffffffffffffffff",
    "note": "copier: LD IX,0x5E00 / LD B,0x80 / loop: 128 rows x 32 bytes from the buffer 0x6000 to the screen (LDIR). Not patched"
-  },
-  {
-   "name": "copier.exit",
-   "addr": "0x75FF",
-   "bytes": "10e9c9",
-   "mask": "ffffff",
-   "note": "10 E9 C9 = DJNZ 0x75EA / RET at the end of the copier (B was popped just before). Patched: JP to the commit hook that replays the DJNZ, writes the sprite registers from the shadow table, then RETs: sprites appear after the pixels they cover"
   },
   {
    "name": "local.room.ldir",
@@ -83,9 +76,9 @@
   {
    "name": "screen.clear",
    "addr": "0x7602",
-   "bytes": "af21004011014001001b77ed",
-   "mask": "ffffffffffffffffffffffff",
-   "note": "clears the whole ULA (title, attract, game over): hide every sprite here"
+   "bytes": "af21004011014001",
+   "mask": "ffffffffffffffff",
+   "note": "clears the whole ULA (title, attract, game over): hide every sprite here. Patched: JP to a hook (4 bytes: XOR A / LD HL,0x4000 replayed there), resume at +4"
   },
   {
    "name": "main.loop",
@@ -153,6 +146,37 @@
    "kind": "value",
    "value": "0x528D",
    "note": "colour byte of the figure being plotted: 0x44 / 0x45 / 0x46 paint attributes, 0x07 and 0x00 do not"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x70AD",
+   "note": "hook code: 0x70AD-0x73CC (800 bytes), the title scroller text the recording never reads or writes (the title code that would print it did not run: a risk)"
+  },
+  {
+   "name": "local.scratch.data",
+   "kind": "value",
+   "value": "0xFC84",
+   "note": "hook tables: 0xFC84-0xFEFF (637 bytes), data the whole recording never reads, writes or executes"
+  },
+  {
+   "name": "local.main.copier.call",
+   "addr": "0x755C",
+   "bytes": "cde475cdc580",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x75E4 (copier) in the main loop. Patched: CALL to the commit hook, which calls the copier, then writes the sprite registers from the shadow table (sprites appear after the pixels they cover) and returns"
+  },
+  {
+   "name": "local.figure.extra",
+   "kind": "value",
+   "value": "0x706C",
+   "note": "the one guardian record address off the 17-byte grid (809 draws): slot 8"
+  },
+  {
+   "name": "local.gfx.blank",
+   "kind": "value",
+   "value": "0x5780",
+   "note": "the blank 16x16 image: a record drawn with it shows nothing (sprite hidden)"
   }
  ]
 }
