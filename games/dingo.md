@@ -3,8 +3,17 @@
 Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit`, `patch.xor-overlay-keep-ula`, `detect.pacing-structure`
 
 ## Next session
-Stage: 2 analysis and design done, no build. VERDICT: continue (HARD, difficulty 3): not the attribute-shadow class; the clash is the figures' own colour-cell paint, which nothing reads. Inputs: game.z80 (sha256 8dae39e61295, 39,892 bytes), rec.rzx (sha256 40ab820e62fb, 46,627 frames, human). Start with: the hook table in "## Design" (entry hooks on the five XOR plotters, NOP-equivalent over the 36 attribute stores, sprite commit before the HALT at 0x93D0), then a verify that compares the ULA bitmap and all game RAM against the original every update and the sprite state against a model of the figure state.
-Findings not yet lessons: none; every one is in "## Lessons".
+Stage: 3 build done, verified (see the Stage log). Built: engine, hooks (asm/dingo_hooks.asm), sites table docs/sites/dingo.json, record, detector. Start with: a hardware look at the sprite colours and the walk-in, then the pause and menu screens (hide point not found, see "## Design changes
+- Commit point: analyst design 0x93CD (`CALL 0x9460` before the HALT) became 0x9402 (the loop's end test), with the hide at the loop exit 0x9409. Why: 0x93CD is the per-level init, executed a handful of times. Earlier warning sign: the stage-2 analysis read the listing without counting executions at that address.
+- Patterns: build-time conversion from the snapshot became lazy conversion from live RAM at the first show of a variant (monster and Ted images are zero in the snapshot).
+- Hide rule: "old equals new, so hide" for every figure became monsters in state IX+7 = 2 only; Ted with the dummy new place (160,0) is hidden; Dingo is shown at the end of the walk-in.
+- Sites table: docs/sites/dingo.json.planned became docs/sites/dingo.json with the engine registered; value site `local.loop.exit.target` renamed `local.leave.target`.
+
+## Not covered").
+Findings not yet lessons: none; every one is in "## Visible-colour check
+Method: the verify runs each paint routine (monster 0xA552, Dingo 0xC0FA, Ted 0xC3EA) on the same live state in the original and in the patched build and compares every attribute cell written; it also checks each shown sprite's palette block against its figure type (monsters block 0, Dingo 1, Ted 2). Count over the whole recording: the original paint stores wrote 889,332 attribute cells in 168,852 paint-routine runs, the patched code wrote none.
+
+## Lessons".
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (ROM IM 1 handler, resume IM 1 stack return to RAM 0x8FD7), IM 1, DI, I 0x3F, SP 0x5E7B, border 0, BASIC leftover `CLEAR 25000` with USR 32768 (RAMTOP 0x61A8). The plain conversion's tail is at 0x5B00 (survey, short run); the hook areas below come from the whole-recording survey.
@@ -34,16 +43,19 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - Verdict: NOT the attribute-shadow class. The paint is cosmetic and can be removed.
 
 ## Design
-- Technique `patch.xor-overlay-keep-ula`: the five plotters keep writing the ULA bitmap exactly (nothing else reads it either, the game uses coordinates), the attribute stores of the 36 paint sites are made inert, and each figure is a hardware sprite exactly over its ink in front. The picture is scenery plus sprites, the cells keep the scenery colours (the clash goes away), the XOR holes the figure leaves over lit scenery are covered by the sprite.
-- Hook sites (docs/sites/dingo.json.planned: rename to dingo.json when the engine is registered): plotter entries 0xC13B (monsters, IX = record), 0xC065 (Dingo), 0xC318 (Ted), 0x9D6C and 0x9DEA (Dingo's walk-in): the hook reads the figure state at entry (all of it is in IX or the fixed variables), records the sprite target in a shadow table and returns to the plotter by replaying the replaced bytes. Commit point: the call at 0x93CD (`CALL 0x9460` before the HALT at 0x93D0) writes the shadow table to the Next sprite attributes once per update; a record or Ted that was not plotted in the update is hidden at the commit (record dead 0x5E88+21n+0 = 0, Ted absent 0x7F77 = 0xFF). Hide points: level start, death, walk-in end.
-- Sprites: slot = record index 0 to 3 for monsters, 4 Dingo, 5 Ted; 6 at most, against 128 in total and 105 per line. Patterns: the 16x16 unshifted image of each graphic selector (shift 0 of the pre-shifted data, first two bytes of each three-byte row): Dingo 16 images (direction byte 0xEF4F 0-3 x frame byte 0xEF50 0-3, all 16 seen), Ted 8 images (byte 0x7F7A 0-7, all seen), monsters selected by record byte +6 (0 or 1 in every plot; the exact image index also depends on +5 and +7, builder to derive from 0xC13E-0xC17E), so a few dozen patterns in all; the pattern cache keeps them in the 128 pattern slots (`optimise.pattern-cache`), a graphic is uploaded once.
-- Colours (proposals, one per figure type): monsters 0x43 bright magenta as the original paint, Dingo and Ted bright white as the original paint (one of the two could be changed to tell them apart: Ted bright cyan is the proposal).
-- The attribute stores: replace each `LD (HL),A` (0x77) of the 36 sites by `CP (HL)` (0xBE), same 7 T and same access, so timing and every register but F are unchanged (the flags are rewritten by the next instruction in every one of the three paint routines: to be proven by the verify, not assumed).
-- Start-up tail and hook memory: see "## Memory".
-- Pace estimate: the hooks add about 300 T per plot (five to seven plots) plus the commit (about 1,500 T for six sprites): about 3,500 T = 1 ms; the original loses 0.9 % of updates to a whole frame at that much added work. Whether hook time is repaid (`patch.pace-limiter`) is for the builder to measure; the frame-wait HALT at 0x93D0 absorbs it when the slack is there.
+- Technique `patch.xor-overlay-keep-ula`: the plotters keep XORing the ULA pixels exactly (nothing else reads them, the game uses coordinates), the 36 attribute stores of the three paint routines are made inert, and each figure is a hardware sprite over its ink. The picture is scenery plus sprites; the cells keep the scenery colours.
+- Hook sites (docs/sites/dingo.json): plotter entries 0xC13B (monsters, IX = record), 0xC065 (Dingo), 0xC318 (Ted), 0x9D6C and 0x9DEA (Dingo's walk-in draw and erase). Each hook reads the new position and picture, writes one shadow-table entry (6 bytes per sprite) and returns to the plotter. Commit point 0x9402 (the loop's end test `LD A,(0xF0CC); CP 255; JR NZ,0x93D0`), once per update, writes the shadow table to the sprite attributes (nextreg 0x34 to 0x39); loop exit 0x9409 (`CALL 0x8CF5`) hides all six sprites. Walk-in, which has its own HALT at 0x9853, commits at its plot hooks.
+- Hide rules: a monster plotted with its old place equal to the new one and state IX+7 = 2 is covered by a dropped object, so it is hidden; Ted with the dummy new place (160,0) is leaving, so he is hidden; everything else plotted is shown. A figure not plotted in an update keeps its last shadow entry.
+- Sprites: slot 0 to 3 monsters, 4 Dingo, 5 Ted; 6 in use at most (the verify saw 6). Patterns: 4-bit 16x16, 128 bytes. Dingo's 16 images are static in RAM (0xE34E), but the monster and Ted shifted images (0x6000-0x77FF) are zero in the snapshot and are built by the game at run time, so the hook converts a pattern lazily from live RAM the first time a variant is shown (8 monster variants, 16 Dingo, 8 Ted). An odd shift aliases the even one in Dingo's data, so his sprite x is x AND 0xFE except in the walk-in.
+- Colours: monsters bright magenta (0xE3, palette block 0), Dingo bright white (0xFF, block 1), Ted bright cyan (0x1F, block 2). The game painted monsters 0x43 and Dingo and Ted 0x47.
+- The attribute stores: each `LD (HL),A` (0x77) of the 36 becomes `CP (HL)` (0xBE), same 7 T. Proven by the verify: the code after each paint routine overwrites the flags before use, and only a dead stack slot differs.
+- R: the game reads R at 0x91CE for its random numbers; every hook is set to leave R as the original would (`patch.preserve-r`), and the verify compares R at every hook return.
+- Hook memory: 0xA8FE.. (region never touched by the game, 0x400 allowed) holds the hooks, the shadow table and the pattern tags; setup stub at 0xD000. No alt ROM, so the tail is the converter's (0x5B00, printer buffer).
+- Pace: hook time over the whole recording is measured by the verify (patched minus original instruction time at 28 MHz); per-site figures are in the verify output and the Stage log. Not repaid by any speed-up: the original's frame-wait HALT absorbs it.
+- Blitter / DDMA: not used: the only bulk transfer is the one-off 128-byte pattern upload per new variant (32 in a whole play), a few hundred bytes of OUTs spread over the first minutes; a DMA set-up costs more than it saves at that volume.
 
 ## Memory (whole recording, 46,628 frames; survey scan)
-- Never touched: 0xA8FE-0xAD1D (1,056 bytes), 0xA097-0xA2CF (569), 0x9E5A-0xA07D (548), 0xBDFE-0xBFFF (514), 0x8881-0x8A74 (500), 0x81FE-0x83EB (494). Hook code (five entry hooks, the commit, the pattern conversion: estimated 600 to 900 bytes) goes in 0xA8FE-0xAD1D, the sprite shadow table and the pattern cache tags in 0x9E5A-0xA07D or 0x8881 (to be sized by the builder; the proposal, not a proof of fit).
+- Never touched: 0xA8FE-0xAD1D (1,056 bytes), 0xA097-0xA2CF (569), 0x9E5A-0xA07D (548), 0xBDFE-0xBFFF (514), 0x8881-0x8A74 (500), 0x81FE-0x83EB (494). Hook code (entry hooks, the commit, the pattern conversion: 854 bytes built) goes in 0xA8FE-0xAD1D (the snapshot's bytes there are not zero but never change or run), the sprite shadow table and the pattern cache tags in 0x9E5A-0xA07D or 0x8881 (to be sized by the builder; the proposal, not a proof of fit).
 - Start-up tail: 0x5B00 (printer buffer 0x5B00-0x5BFF not touched in the recording, above the lowest SP 0x5E5D); the plain conversion's tail was checked there by the short survey. The ROM interrupt handler (IM 1, 0x0038) runs 138 distinct instructions, reads IY (sysvars 0x5C3A), keeps 16 bytes below the interrupted SP; slots 1, 3 and 7 are never touched.
 - No instruction wrote to any hook site over the whole recording (`scan --writers` on 0x9D5B-0x9EFF, 0xA552-0xA598, 0xC065-0xC1F4, 0xC318-0xC420, 0x93BC-0x9410: 0 writers each), so no self-modifying site; the plotters' own graphics (0xE34E, 0x6C00) are read only.
 - Screen writers other than the figure plotters (not touched by the design): tile and text writers 0x8C3B.., 0x8ED8, 0x8FFD, 0x90C7, 0x9553, 0x960D, 0x9907 (291,392 pixel bytes, 9,106 calls, one of its eight callers 0x9538 unreached), 0x9944, 0x9B2E..., and the attribute writers 0xAE92 and 0xB07C (HUD, lives and level text, 11,156 and 378 stores; not classified further).
@@ -53,9 +65,14 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - Beam racing: the original plots for most of the frame; the sprite commit is once per update, so a sprite and the ULA figure can differ for part of a frame. Unmeasured on hardware.
 - Sprite colour with the ULA hole: where a figure crosses lit scenery the ULA shows a hole in the scenery colour under the sprite; the sprite covers the ink only, the box outside the ink shows scenery. Hardware look unchecked.
 - Reads of R: the game reads R for its random numbers (0x91CE); R must be preserved (`patch.preserve-r`) and is a documented exception for the original-vs-hook compare only if the hooks change R.
+- Pause and menu screens: no recording of them was found; only the loop exit 0x9409 hides the sprites (proven). If a pause path keeps the loop running with the figures drawn, the sprites show over it: not covered.
+- Bullets and effects: this game has none beyond the six figures; objects are tiles drawn by the scenery writers and stay in the ULA.
+- Spawn ghost left to the ULA as the original does; figures damaged by the game's own put-image writers show whole (sprite over damage), 149,891 checks.
+- Stack headroom: the lowest SP seen is 0x5E5D; the hooks push a few registers on it; not checked against a deeper path.
+- No hardware test; sprite look over lit scenery unchecked.
 
 ## Open
-- Reconsider when another analysis-only branch needs a sites table: `selftest --rules` fails a docs/sites table whose game is not registered in engines.py, so the analyst's table is kept as docs/sites/dingo.json.planned (the builder renames it).
+- Reconsider when the pause and menu screens are reached by a recording: whether the sprites must be hidden there (only the loop exit 0x9409 is proven to hide them).
 - Reconsider the batch finding (the whole-recording survey missing for T120) and a shared undo-the-stores differential probe when the coordinator or a second game asks.
 
 ## Lessons
@@ -68,22 +85,40 @@ Findings not yet lessons: none; every one is in "## Lessons".
 
 - [deferred Open: reconsider when another analysis-only branch needs a sites table] failed: the analyst brief asks for docs/sites/<slug>.json, but with no engine registered the first push turned the draft PR's doccheck job red ("dingo is not an engine of nexclash/engines.py", from `selftest --rules`); renamed to dingo.json.planned (one extra push). Warning sign: sitetable rules list every docs/sites/*.json against the engine registry; run `selftest --rules` before the first push.
 
+- [card patch.xor-overlay-keep-ula §Did not work when] failed: the analyst design put the commit at 0x93CD (`CALL 0x9460` before the HALT); the build showed that is the per-level init, run once, so the sprites were never committed per update. The commit moved to 0x9402 (the loop's end test) and the hide to the exit at 0x9409. Cost one rebuild and re-prove. Warning sign: a "call before the HALT" read from a listing without checking how often the replay executes it; count executions over the recording (34,947 at 0x9402, a handful at 0x93CD). Applies when the main loop has several calls ahead of its wait.
+- [card patch.xor-overlay-keep-ula §Did not work when] failed: the design built sprite patterns at build time from the snapshot; Dingo's images are static but the monsters' and Ted's shifted images (0x6000-0x77FF) are zero in the snapshot because the game builds them after load. Fixed by converting lazily from live RAM at the first show of a variant. Warning sign: a graphics area that is all zero in the start snapshot; check it before planning a build-time pattern table.
+- [card patch.xor-overlay-keep-ula §Did not work when] failed: the first truth model for the verify treated a plot whose old place equals its new place as "the XOR cancels, so hide": the second XOR of the same image leaves the figure drawn when old and new images differ, and stationary Dingo and Ted were hidden. Narrowed to monsters in state IX+7 = 2 (covered by a dropped object); Dingo, Ted and every other monster stay shown. Applies to any XOR plotter that erases and draws in one pass; fix by comparing against a layer model rather than guessing from positions.
+- [local: Dingo's walk-in and Ted's leaving cases only matter here] failed: the first full run of the quick driver showed 22 mismatches in 46,627 frames: 19 at level starts (Dingo's walk-in plot is followed by the update's commit with no plot in between, so the shadow flag was cleared) and 3 at Ted leaving (new place the dummy (160,0), sprite left at the ghost). Fixed by setting Dingo shown at the end of the walk-in hook and hiding Ted with a branch-free test (R stays fixed). Found only by running the whole recording once; a 3,000 frame run was clean.
+- [local: the exit hook's tail differs from the other hooks, so one R constant did not fit it] worked: every hook sets R to the original's value; the unit and replay compare caught the first build's +6 on every hook (and +1 on the exit hook) before any full run; the verify message names the delta to add. Applies whenever the game reads R (here for its random numbers at 0x91CE).
+- [local: replaying both paint routines on identical state gave a whole-recording proof for this game's three routines] worked: replacing the 36 paint stores by `CP (HL)` at the same 7 T. The verify ran the original and the patched paint routines on the same state 168,852 times over the whole recording: the original wrote 889,332 attribute cells, the patched code none, and only a dead stack slot below SP differed (exempted by a window, static check of the flags). Does not cover code that reads the flags straight after a paint routine (none here).
+- [local: spawn ghost is the game's own artefact] worked: a monster's first plot XORs its image at the dummy old place (160,0) in the original too, leaving ink there; the verify excludes that 16x16 box while a ghost is present instead of trying to hide it (14.3 million ghost pixels counted, all left to the ULA as the original shows them).
+- [local: the game overwrites its own figure ink with put-image routines] worked: other writers (0x9CE0, 0x8FED, 0x9911, 0x9CFC, 0xAEC8, 0xC255) overwrite part of a figure's ULA ink; the sprite shows the whole figure. The verify tolerates a difference only inside bytes written by those writers within the figure's 3x16 footprint (149,891 checks), and clears the set on an exact match.
+- [local: this game's two HALTs at 0x93D0 and 0x9853 absorb the added hook time] worked: the frame-wait HALT at 0x93D0 and the walk-in's own HALT at 0x9853 absorb the hook time; no pace change was needed (per-site hook T in the verify output). A conversion with a HALT-paced loop and measured slack needs no limiter.
+- [local: the commit unit test here runs the speed helper at all four CPU speeds] worked: the shared speed helper restores the CPU speed around the hooks; the unit test runs the commit at all four speeds.
+- [local: R_* constants all equal on this game] process: the hooks all ran six ahead of the original, so one constant fits every hook; the exit hook needed +1 more because it ends with a different tail. A single reading of the unit message ("add N to the hook's delta") is enough; no need to count by hand.
+- [local: sjasmplus rejects a name beginning with a digit after dots] failed: the site name `local.loop.exit.target` became `0x9409_TARGET` in the asm and the assembler stopped; renamed to `local.leave.target`. Warning sign: a site name whose last part is a hex literal; keep value sites named by what they are.
+
 ## Friction
-- reuse: [none: no earlier game here has three XOR plotters with their own paint helpers; the undo-the-stores differential was written new in the scratch folder]
-- retries: [kb lesson.figure-colour-cells-read-back-as-map: one extra whole-recording run (15 minutes) because the first undo set missed Ted's paint routine (cause: verifier-mistake); one red CI job from the sites table (see the failed bullet)]
-- environment: [none: no git or harness workaround needed in this stage]
-- hand-rolled: [none: the undo-the-stores differential and the figure census have no shared command; written as scratch scripts, see scratch]
-- scratch: [deferred Open: reconsider when a second game needs an undo-the-stores differential] attrdiv.py, figcensus.py, figvar.py and readsprobe.py stay in the scratch folder: a probe needs a registered smoke test on a reference game
+- reuse: [none: the shadow-table commit and the lazy pattern conversion are specific to this game's three plotters; the shared speed and R helpers were reused unchanged]
+- retries: [local: the causes are named here, verifier-mistake and design-change, with the counts]  verifier-mistake: first truth model wrong (old equals new), IX clobbered by the walk-in hook and exit R off by one, each found by the unit or replay compare; design-change: commit point 0x93CD was the per-level init, moved to 0x9402; wrong-hook-site: none other] about 4 attempts
+- environment: [none: no git or harness workaround needed]
+- hand-rolled: [none: the verify, the units and the ten negatives are in nexclash/dingo.py; the scratch scripts below were probes only]
+- scratch: [local: probe scripts that answered one question each (frame-by-frame plot trace, per-site execution counts over the whole recording) and have no use on another game's recording] reprove.py (re-proved plotter entries, paint stores, commit point and free memory over all 46,627 frames: 34,947 commits, 130,278 monster / 34,948 Dingo / 3,626 Ted / 8,975 walk-in plots, 889,332 paint stores), qv.py (the verify driver to a frame count), dbg1.py to dbg5.py (state traces around the mismatches), ed1.py to ed12.py (patch scripts)
 
 ## Technique use
-- detect.gameplay-screen-readers: helped: one whole-recording scan gave the only reader (0x906D) and the call-site check showed its value unused
-- patch.xor-overlay-keep-ula: used: the design above; not yet built
-- detect.tracked-unit: helped: record table 0x5E88 stride 21 gives position and graphic of each monster
+- detect.gameplay-screen-readers: helped: one scan gave the only reader (0x906D) and its value is unused, so the paint could go
+- patch.xor-overlay-keep-ula: helped: used as designed (rev 3): ULA kept, sprites over the figures, paint stores made inert; the first commit point was wrong (see the failed bullets)
+- patch.preserve-r: helped: R compared at every hook return
+- patch.restore-speed: helped: the commit unit test runs at all four speeds
+- detect.pacing-structure: helped: the frame-wait HALT absorbs the hook time
+- detect.tracked-unit: helped: record table 0x5E88 stride 21 and the fixed Dingo and Ted variables give every position and picture
 
 ## Lesson use
-- lesson.nop-stores-keep-timing: helped: the paint stores become CP (HL), same 7 T, as the design says
+- lesson.nop-stores-keep-timing: helped: the paint stores became CP (HL), same 7 T
+- lesson.stage-sprites-commit-once: helped: one commit per update at 0x9402, shadow table written by the hooks
+- lesson.visible-colour-per-figure-type: helped: one palette block per type (monsters, Dingo, Ted), checked in the verify per figure
 - lesson.figure-colour-cells-read-back-as-map: helped: measured before design, as it says
-- lesson.count-moving-figures-not-plotter-records: helped: see the worked bullet
+- lesson.count-moving-figures-not-plotter-records: helped: six figures at most, as the sprite slots
 
 ## Stage log
 - 2026-12-13 stage 2 (analysis and design, no build) (whole-recording attribute-reader scan and undo-the-stores differential, figure census, pacing, sites, design): about 1.4 h, about 110 tool calls, 1 retry (verifier-mistake).
