@@ -1,7 +1,7 @@
 {
  "id": "lesson.128k-snapshot-may-be-48k-game",
  "kind": "method",
- "claim": "A 128K snapshot may hold a 48K game: count 7FFD writes, AY use and ROM reads before choosing the build path.",
+ "claim": "SUCCESS (triage): a snapshot labelled 128K may hold a 48K game; decide by counting 7FFD writes, AY writes and ROM fetches over the recording. Generic verify refuses 128K: the engine brings its own verify.",
  "evidence": [
   {
    "game": "games/everyones_a_wally.md",
@@ -13,6 +13,12 @@
    "game": "games/kinetik.md",
    "text": "Kinetik: 48K game in a 128K snapshot, no paging over all 34505 frames.",
    "quote": "a 48K game in a 128K snapshot, so the engine brings its own verify",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "Decided by measurement over the whole recording: 436 pairs of 7FFD writes (ROM 0/1 only, bank 0 at C000), AY writes 198,758 data writes, 128K ROM 1 code run: 128K by ROM paging and AY, never RAM banks.",
+   "quote": "7FFD writes after the start: 436 pairs",
    "shown_on": "simulator"
   }
  ],
@@ -31,5 +37,5 @@
   "classify"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.8"
 }

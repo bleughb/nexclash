@@ -20,7 +20,7 @@ Moving figures: yes. Gate: 1 unreached CALL (0x92DD, text printer). No desync. T
 - Callers: 0x82B1 only from 0x81E1 (every slot every update). Graphics are never written in the recording (0xB000-0xCCFF).
 - Images drawn: slot 0 Druid idx 0-15 (40,549 plots), slots 2-5 monsters idx 32-106 (about 17-18.5k each; types by eights: 32 hooded, 40 beetle, 48 skeleton, 56 snake, 64 bat, 72 eye, 80 slime, 88 demon, 96-106 flames), slot 1 idx 111 (25 plots, a Golem-like piece), slot 6 never. Spell shots idx 16-21 (2,353 draws). Static pictures by 0x9315 (idx 111, 118-120) only in the last 400 frames (title), not figures.
 - Windows: the spell / inventory window (draws over the play area, clears attributes at 0x86F9, waits for a key at 0x897A: about 100 stays of 100-930 frames) and the screen clears (0x70BF: new game, title).
-- Attributes and pixels: the figure code (0x82B1-0x8460) writes no attribute. No instruction reads a figure's pixels or attributes for logic (see RESUME / Dependency).
+- Attributes and pixels: the figure code (0x82B1-0x8460) writes no attribute. No instruction reads a figure's pixels or attributes for logic (checked over the whole recording).
 
 ## Patch plan (STANDARD 4-5)
 - Chosen: overlay. The game draws, erases and copies unchanged; hooks stage each figure at its plotter (0x8322, seven slots) and the spell shot (0x8416), and commit hardware sprites at 0x823C after the copy loops. Hide-all at screen.clear 0x70BF, copier.entry 0x717A, menu 0x86F9. The only game changes are the JPs to the hooks (alt ROM image 1).
@@ -38,6 +38,7 @@ Levels, rooms and monsters never drawn (idx 107-110, 112+; slot 6; the Golem for
 ## Lessons
 - [kb lesson.writer-ranking-finds-copier: confirmed here, the figure plotter was found by scanning the buffer] A plotter that ORs into the back buffer is absent from the survey table: scan the buffer range with --writers.
 - [local: one game's layout] The hook point can be the OR loop's start (state complete there), not the routine entry.
+- [kb lesson.count-moving-figures-not-plotter-records: druid cites its per-figure pattern cache (rebuilt only when the graphic address changes)] Size sprites by moving figures, not plotter calls.
 
 ## Friction
 - reuse: [none: survey reused]

@@ -1,0 +1,27 @@
+{
+ "id": "lesson.sprite-slot-follows-figure-not-record-index",
+ "kind": "pitfall",
+ "claim": "FAILURE: A sprite slot tied to a record's index is wrong when the game swaps whole records (depth sort): map record identity to slot, hook the swap, and run the pixel-cover check over a long recording.",
+ "limit": "Failure: slot = record index. Cost: one verify round; 84 of 6,031 pair plots wrong. Warning: a sort over the records. Success that fixed it: record-to-pair map plus swap hook. Card patch.xor-overlay-keep-ula.",
+ "evidence": [
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "84 of 6,031 pair plots in the first 3,000 frames failed the cover check: the game swaps whole 15-byte records in its depth sort, so a figure changes record; the swap hook moves the map entries, 0 failures after.",
+   "quote": "the game depth-sorts the 12 records by swapping whole 15-byte records",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "depth sort",
+  "record swap",
+  "sprite slot",
+  "record index",
+  "map",
+  "swap hook",
+  "cover check"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}
