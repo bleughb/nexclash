@@ -20,6 +20,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nexclash.userflow import ALLOWED, GAME_DATA, MAX_FILE, MAX_NXC  # noqa: E402
 
 
@@ -67,8 +68,8 @@ def validate(archive):
     files, extras, seen, reports, patches = {}, {}, set(), set(), set()
     for info in infos:
         name = info.filename
-        if name == 'CONTRIBUTION.json' or info.is_dir():
-            continue
+        if name in ('CONTRIBUTION.json', 'KNOWLEDGE.md', 'journal.jsonl') or info.is_dir():
+            continue        # the knowledge page and the reserved run journal: checked by merge_knowledge, not imported
         if stat.S_ISLNK(info.external_attr >> 16):
             raise ValueError('refused archive symlink: ' + name)
         if name.startswith('files/'):
@@ -172,6 +173,8 @@ def main():
         raise ValueError('checkout has local changes; commit/stash them or use a clean worktree')
     with zipfile.ZipFile(archive_path) as archive:
         meta, branch, files = validate(archive)
+        import merge_knowledge        # the same check and page as `merge_knowledge.py BUNDLE`; refuses a bundle with no lessons
+        merge_knowledge.check_full(archive, meta, ROOT)
     previous = git('branch', '--show-current') or git('rev-parse', 'HEAD')
     git('checkout', '-b', branch)
     try:

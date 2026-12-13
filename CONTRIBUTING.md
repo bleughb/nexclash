@@ -20,6 +20,12 @@
    single canary, `python selftest.py --canary` (Chuckie Egg, if you have its reference files);
    selftest.py refuses `--affected`, `--full` and release runs for you (exit 3). The maintainers
    run those, which rebuild and re-verify every game a change reaches, before merging.
+   **Knowledge:** every zip starts with `KNOWLEDGE.md`, one page made from your own files (what was converted and
+   not covered, each lesson tagged failed / worked / process, retries and cost). `contribute` refuses a game whose
+   `games/MyGame.md` has no "## Lessons" bullet (nothing new: `- [none: why] failed: -`); it does not judge the text.
+   A game you stopped, got blocked on, or found has no clash is still worth sending: add the Lessons and one line
+   `Stopped: <why>` to the notes and run `python nexclash.py contribute MyGame --knowledge-only` (text files only, no
+   engine needed; game data is refused).
 3. Upload `nexclash_contribution_MyGame.zip`:
    - **No GitHub account:** https://www.dropbox.com/request/7zanmicpbn5oafod24qs - anyone can
      upload there, no sign-in (uploads are visible only to the maintainers). Add your name/handle
@@ -27,6 +33,10 @@
    - **GitHub users:** open a pull request with the same files instead.
 
 ## What happens next (maintainers)
+`python tools/merge_knowledge.py BUNDLE.zip` shows the page, the form problems and, for each new lesson, the closest existing
+lessons ("extend <id>?"); `--apply` writes only the knowledge files (never over a newer maintainer file), runs `doccheck` and
+`records views --check`, and leaves the commit to the maintainer. `merge_contribution.py` prints the same page and refuses a
+bundle without lessons.
 `python tools/merge_contribution.py nexclash_contribution_MyGame.zip` puts the files on a new
 branch after checking a clean checkout, archive hashes and original-file hashes (the report and
 the patch and recipe go to contrib_reports/, outside git). Conflicts with newer files are refused before writes;
