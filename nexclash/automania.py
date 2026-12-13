@@ -44,10 +44,19 @@ for _a, _n in SITES_HOOK.items():
         INTERIORS[_a + _k] = _a
 PCS = set(SITES_HOOK) | set(INTERIORS) | {CELL}
 
-# One colour per figure type (RRRGGGBB), chosen by the builder and listed in the pull request. A type is a group of graphics
-# the game's own callers draw together (games/automania.md "Colours"); graphics no recording plot reaches get type 0.
-COLOURS = {}            # type -> RRRGGGBB, filled below
-TYPE_OF = {}            # graphic number -> type, filled below
+# One colour per figure type (RRRGGGBB), chosen by the finisher and listed in the pull request. A type is a group of graphics
+# the game's own callers draw together (games/automania.md "Colours"): the figure types are told apart by the graphic range
+# each caller family uses in the recording. The ink of every figure is the cell colour in the original; here it is a sprite colour.
+COLOURS = {0: 0x1F,     # pickups and objects (graphics 0-66, 230-240; callers 0xB512 pair, 0xB693, 0xB762): cyan
+           1: 0xFC,     # Wally, the player (163-168, callers 0xBCE4 / 0xBCEB): yellow, as his own paint 0x46 is
+           2: 0xE0,     # walking and flying enemies (67-162, 244-255; callers 0xBC2E/0xBC39/0xBBF4/0xBBFF): red
+           3: 0xE3,     # robots and room figures (170-229; callers 0xB6FE, 0xF3FC pair, 0xB74C, 0xB679, 0xF3B7 pair): magenta
+           4: 0xFF,     # hazards (241-243; callers 0xB61E pair, 0xB5C6 pair, 0xF6A1): white
+           5: 0x1C}     # the one graphic 169 (callers 0xD225, 0xD241): green
+TYPE_OF = {}            # graphic number -> type
+for _g in range(256):   # not-address: every graphic number
+    TYPE_OF[_g] = (1 if 163 <= _g <= 168 else 5 if _g == 169 else 3 if 170 <= _g <= 229 else 4 if 241 <= _g <= 243
+                   else 2 if 67 <= _g <= 162 or _g >= 244 else 0)
 
 
 def load_profile():
@@ -78,7 +87,7 @@ def tcol():
     return bytes(COLOURS_PAL.get(TYPE_OF.get(g, 0), 0) << 4 for g in range(256))    # not-address: one byte per graphic
 
 
-COLOURS_PAL = {0: 0, 1: 2, 2: 3, 3: 4, 4: 5}        # type -> palette offset (0-15)
+COLOURS_PAL = {t: t for t in COLOURS}               # type -> palette offset (0-15); the hooks' setup writes COLOURS in this order
 
 
 # ---- the patch --------------------------------------------------------------------------------------------------------
@@ -731,6 +740,11 @@ def auto(a, z80, name, out, say):
     bad2 = boot_check(spr, z80, patch)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     ok = not bad and not bad2
+    tail = patch.stub_extra[-16:]
+    want_pal = bytes(COLOURS.get(i, 0xFC) for i in range(16))      # offsets above the last type are never used
+    if tail != want_pal:
+        say('Palette   : the hooks\' setup palette %s is not COLOURS %s' % (tail.hex(), want_pal.hex()))
+        ok = False
     flat = flat_of(zt.Z80Snapshot(z80))
     u = unit_tests(patch, flat)
     uf = {k: v for k, v in u.items() if k.endswith('!')}
