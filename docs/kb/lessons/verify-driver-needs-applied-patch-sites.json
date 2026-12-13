@@ -1,0 +1,27 @@
+{
+ "id": "lesson.verify-driver-needs-applied-patch-sites",
+ "kind": "pitfall",
+ "claim": "A Patch built directly has no patched sites until convert applies it, so a verify driven from it runs the unpatched game; build the site list at construction or apply the patch before driving a verify.",
+ "evidence": [
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "A verify driven straight from Patch() failed on the first pictures; the module now builds the site list at construction.",
+   "quote": "Patch.sites is empty until convert applies the patch",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "next_check": "A verify entry point could fail when the patch has no sites.",
+ "words": [
+  "Patch",
+  "sites",
+  "apply",
+  "convert",
+  "verify",
+  "driver",
+  "unpatched"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

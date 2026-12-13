@@ -1,0 +1,27 @@
+{
+ "id": "lesson.snapshot-trace-128k-paged-memory",
+ "kind": "pitfall",
+ "claim": "rzx.trace(rom=...) and slicing the simulator memory fail on a 128K snapshot (paged memory has no slice support): probes must read bytes by index, and the rom= option cannot be used.",
+ "limit": "Seen on one 128K snapshot of a 48K game; other paged machines untested.",
+ "evidence": [
+  {
+   "game": "games/automania.md",
+   "text": "rzx.trace(rom=...) raised TypeError on the 128K snapshot; every probe read memory with index loops.",
+   "quote": "rzx.trace(rom=...) raised TypeError on this 128K snapshot",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "trace",
+  "rom",
+  "128K",
+  "slice",
+  "paged",
+  "memory",
+  "probe"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

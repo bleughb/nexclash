@@ -1,0 +1,30 @@
+{
+ "id": "lesson.kempston-mouse-ports-and-delta",
+ "kind": "fact",
+ "claim": "The Next's Kempston mouse is read at the full 16-bit ports FBDF (X), FFDF (Y) and FADF (buttons, wheel in the high nibble); X and Y are free-running 8-bit counters, so movement is the wrapped difference between two reads.",
+ "limit": "Read from one public demo, not run here: button bit order, wheel direction, Y direction and NextReg 0x0A bits 1:0 (DPI) need a board test. Discard the first reads; a fast move aliases in 8 bits. No licence on the demo: ideas only.",
+ "evidence": [
+  {
+   "game": "reference",
+   "source": "https://github.com/seedy1812/Next-Mouse (2026-09; no licence)",
+   "text": "Reads X and Y once a frame after HALT (not in the interrupt handler), subtracts the previous read as 8 bits and sign-extends it into a 16-bit position (Y inverted); buttons XOR 7; wheel = bits 7:4 modulo 16; sets NextReg 0x0A bits 1:0 to 3; the pointer is hardware sprite 127.",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "next_check": "A board test that reads the three ports while moving, clicking and scrolling; then a patch whose input hook latches the mouse once a frame and returns the bits the game's own key or joystick read expects.",
+ "words": [
+  "mouse",
+  "kempston",
+  "FADF",
+  "FBDF",
+  "FFDF",
+  "pointer",
+  "input",
+  "wheel",
+  "DPI"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

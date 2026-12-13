@@ -1,0 +1,2092 @@
+; Three Weeks in Paradise (Mikro-Gen 1985, 48K release) - every figure of the five plotters becomes
+; hardware sprites (4-bit) with a fixed colour; scenery, panel and text stay on the ULA.
+; Facts: games/three_weeks_in_paradise.md. Places: docs/sites/three_weeks_in_paradise.json (SITE_*, HW_*).
+; A differences-only port of the 128K release's hooks (asm/three_weeks_hooks.asm): same method, no bank paging,
+; no colour store, no go-behind scenery.
+;
+; Render order: attributes := clean copy, figures plotted into the back buffer with save-under to a list, the blit
+; (pixels by line table, attributes painted copy -> screen), the save-under list restored. The game runs with DI,
+; never in ROM.
+; Method: the game's own code runs unchanged. The plotters only log; the blit first restores the save-under list
+; without changing it (the game's restore then writes the same bytes again), and takes the attributes from the clean
+; copy. So nothing differs from the original but the screen.
+;
+; Page H = Next page 26 at slot 0 while a hook runs (ROM otherwise): variables, code, cache, hook stack.
+; Stubs in the alt ROM's free area 0x386E-.
+
+        DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_speed.asm"    ; macros only
+
+HPG     EQU 26
+GP3     EQU 11                  ; the game's page at slot 3
+MAXLOG  EQU 24
+NSM     EQU 14                  ; small cache entries (four patterns each: 0-55)
+NLG     EQU 12                  ; large entries (six patterns each: 56-127)
+ESZ     EQU 12
+CBLACK  EQU 8                   ; palette: 0 transparent, 1-7 inks, 8 black, 9-15 bright inks
+
+; game places, from the sites table
+ROOM    EQU SITE_LOCAL_VAR_ROOM
+ROOMAT  EQU SITE_LOCAL_TABLE_ROOM_INK
+WX      EQU SITE_LOCAL_VAR_WALLY_X
+WY      EQU SITE_LOCAL_VAR_WALLY_X + 1
+WFR     EQU SITE_LOCAL_VAR_WALLY_FRAME
+BX      EQU SITE_LOCAL_VAR_BIG_X
+BY      EQU SITE_LOCAL_VAR_BIG_X + 1
+SX      EQU SITE_LOCAL_VAR_SMALL_X
+SY      EQU SITE_LOCAL_VAR_SMALL_X + 1
+SY2     EQU SITE_LOCAL_VAR_SMALL_X + 2
+BASE    EQU SITE_LOCAL_GFX_BASE
+WCOL    EQU SITE_LOCAL_VAR_WALLY_PAINT  ; 0 = Wally's own colour on (key 3)
+UCNT    EQU SITE_LOCAL_VAR_SAVE_COUNT   ; save-under count
+UPTR    EQU SITE_LOCAL_VAR_SAVE_PTR     ; save-under list pointer
+ITEMRET EQU SITE_LOCAL_ITEM_RETURN      ; the masked 16x16 plotter's return address when an item is plotted
+ITEMT   EQU SITE_LOCAL_TABLE_ITEM_PAINT ; item paint table, 4 bytes per frame
+WALLY   EQU SITE_LOCAL_GFX_WALLY
+FILLMIN EQU MINOUT
+OWHITE  EQU 15
+MINOUT  EQU 24                  ; opaque pixels: fewer, no outline
+
+; ---- page H ----
+V_N     EQU 0x0000              ; plots logged
+V_PREV  EQU 0x0001              ; sprites shown
+V_SP    EQU 0x0002              ; (2)
+V_FX    EQU 0x0004              ; non-zero: the attribute effect ran, the blit shows 0xF900
+V_STAMP EQU 0x0006
+V_RS    EQU 0x0007              ; round robin, small
+V_RL    EQU 0x0008              ; round robin, large
+V_DROP  EQU 0x0009              ; figures dropped (diagnostic)
+V_NS    EQU 0x000A              ; sprites this commit
+V_HL    EQU 0x000B              ; (2)
+V_LP    EQU 0x000D              ; (2) log pointer
+V_LI    EQU 0x000F
+V_TCNT  EQU 0x0010
+V_ROWS  EQU 0x0011
+V_P     EQU 0x0012              ; pattern
+V_X     EQU 0x0013
+V_Y     EQU 0x0014
+V_KEY   EQU 0x0015              ; 9 bytes: K, gfx (2), sum (2), inks (4)
+V_K     EQU V_KEY
+V_G     EQU V_KEY+1
+V_SUM   EQU V_KEY+3
+V_INK   EQU V_KEY+5
+V_S     EQU 0x001E              ; bytes per row of the frame
+V_CL    EQU 0x001F              ; columns of the frame (2, 3)
+V_TOP   EQU 0x0020              ; (2) row pointer of the current tile
+V_R     EQU 0x0022              ; row counter of the tile
+V_C     EQU 0x0023              ; column in tile
+V_RI    EQU 0x0025              ; rows done in the tile
+V_PN    EQU 0x0026              ; 4 bytes: painted nibbles of the byte
+V_CLR   EQU 0x002A              ; painted transparent mask of the byte
+V_BM    EQU 0x002B              ; mask byte
+V_BG    EQU 0x002C              ; graphics byte
+V_BI    EQU 0x002D              ; ink nibble of the byte
+V_PIX   EQU 0x002E              ; pixel counter
+V_ACC   EQU 0x002F              ; pattern byte being built
+V_BA    EQU 0x0030              ; (2) address of the graphics byte
+V_E     EQU 0x0032              ; (2) cache entry
+V_BF    EQU 0x0144              ; fill byte
+V_X1    EQU 0x0146              ; box column
+V_PI    EQU 0x0147              ; pixel in the graphics byte
+V_IP    EQU 0x0148              ; (2) image pointer
+V_TP    EQU 0x014A              ; pattern
+V_TY    EQU 0x014B
+V_PK    EQU 0x014C              ; the left pixel of the pattern byte being made
+V_FR    EQU 0x0034
+V_KND   EQU 0x0035
+V_FRONT EQU 0x0036              ; 1 while the room's front routine (table 59034) prints over the figures
+V_FCP   EQU 0x0037              ; (2) front cell list pointer
+MEMO    EQU 0x1B80              ; h_ink's memo: 32 x 4 (gfx, ink, line)
+ITF     EQU 0x1B00              ; MAXLOG: 1 if the plot is an item (a collectable): items go first, under every figure
+V_PASS  EQU 0x0150              ; commit pass: 0 items, 1 the rest
+HLIB_V_PACE EQU 0x0170          ; (26) the shared pace limiter's state (lib/hlib_pace.asm, HLIB_PACE_LEAN): +0 the last line
+                                ; read, +2 lines since the blit's start, +4 the debt (1/16 lines), +10 the blit opened the window
+V_SPD   EQU 0x01A0              ; the caller's CPU speed (hooks other than the blit window)
+V_SPDW  EQU 0x01A1              ; the caller's CPU speed at e_bl (the blit window, e_bl .. e_at)
+HLIB_PACE_NL EQU 311            ; 128K timing: the frame length is never learned from a poll (was: V_NL, learned at a wrap)
+V_LLN   EQU HLIB_V_PACE         ; the names the hooks below use
+V_EL    EQU HLIB_V_PACE + 2
+V_DEBT  EQU HLIB_V_PACE + 4
+V_PADON EQU HLIB_V_PACE + 10
+TGT16   EQU 8592 - 17           ; (- 17: e_bl's latch and e_at's exit at the caller's clock, 2026-11-07) x 16: the original blit, 0xA8ED to its RET, 538.6 lines (JNext, 128K timing, mean of 768), less the fixed
+                                ; 3.5 MHz hook time outside it (0xA1E9, 0xA204, 0xB7D7: about 1.5 lines) and the window's lead-in
+DPLOT   EQU 20                  ; a plot's 3.5 MHz part (page, stack, the speed latch, the exit's pops and JP: about 300 T), not measured, 1/16 lines
+DTILE   EQU 5 + 18              ; a tile print's (+ 18: the speed latch and the exit at the caller's clock, 2026-11-07)
+V_NB    EQU 0x0151              ; parts of one figure abutting this plot: 1 right, 2 left, 4 below, 8 above (no outline there)
+V_FI    EQU 0x0039              ; (2)
+V_BRO   EQU 0x003B
+V_LN    EQU 0x003C              ; palette line of the figure, shifted to bits 4-7
+V_BO    EQU 0x003E              ; outline byte
+V_OC    EQU 0x003F              ; outline colour, 0 = none
+V_OCFG  EQU 0x0152              ; written by Python: 0 the outline as the game's (white, black on a white figure), 1 always black, 2 none
+INK     EQU 0x0130              ; 16 RGB332 Spectrum colours, written by Python
+BPG     EQU 27                  ; the build's page, the other half of bank 13, at slot 2 during a build only: the ULA reads page 10 whatever slot 2 holds
+VIS     EQU 0x4000              ; not-address: build page offset at slot 2; 34 x 4 bytes, box coordinates: the figure's opaque pixels
+OUTL    EQU 0x4100              ; not-address: build page offset at slot 2; its outline
+FILLT   EQU 0x4200              ; not-address: build page offset at slot 2; clear pixels closed in by opaque ones: black
+IMG     EQU 0x4300              ; not-address: build page offset at slot 2; 48 rows x 16 bytes: the box as 4-bit pixels
+PAL     EQU 0x1C00              ; 16 x 16 RGB332: sprite palette lines, loaded at set-up
+INKT    EQU 0x1D00              ; figure colours: the first is Wally's; lo (2), hi (2), ink nibble (0 = none), palette line << 4; lo = 0 ends
+LOG     EQU 0x0040              ; MAXLOG x 10: K, gfx (2), x, y, inks (4), palette line << 4 + 1 if Wally
+SHD     EQU 0x1400              ; 32 x 16 x 2: what Layer 2 shows per front cell (0 = nothing)
+FCL     EQU 0x1800              ; not-address: hook page offset; front cells this game frame: col, row; 256 at most
+L2PG    EQU 68                  ; Layer 2: banks 34-36
+FCEND   EQU FCL+512
+CACHE   EQU 0x1000              ; (NSM + NLG) x 12: K (0xFF = free), gfx (2), sum (2), inks (4), stamp, pattern, 0
+HSTK    EQU 0x1F00
+
+; ---- stubs: alt ROM, free area of the 48K ROM ----
+        ORG 0x386E
+
+        MACRO PLOTSTUB kind, back
+        nextreg 0x50,HPG
+        ld (V_SP),sp
+        ld sp,HSTK
+        call spd_in                 ; the caller's speed latched (lib/hlib_speed.asm), then 28 MHz
+        push af
+        push bc
+        push de
+        push hl
+        ld b,kind
+        call x_plot
+        call spd_out                    ; the caller's speed back (never a fixed 3.5 MHz)
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(V_SP)
+        nextreg 0x50,0xFF
+        push iy
+        exx
+        jp back
+        ENDM
+
+e_or16: PLOTSTUB 0, SITE_LOCAL_PLOT_OR16 + 3
+e_m24:  PLOTSTUB 1, SITE_LOCAL_PLOT_M24 + 3
+e_wal:  PLOTSTUB 2, SITE_LOCAL_PLOT_WALLY + 3
+e_or24: PLOTSTUB 3, SITE_LOCAL_PLOT_OR24 + 3
+e_m16:  PLOTSTUB 4, SITE_LOCAL_PLOT_M16 + 3
+
+; the save-under restore: the save-under list is about to be consumed: plots not shown yet never will be
+e_und:  nextreg 0x50,HPG
+        ld (V_HL),hl
+        ld hl,V_N
+        ld (hl),0
+        ld hl,FCL
+        ld (V_FCP),hl
+        ld hl,(V_HL)
+        nextreg 0x50,0xFF
+        ld a,(UCNT)
+        jp SITE_LOCAL_SAVE_RESTORE + 3
+
+; the blit (copier.entry). The registers it reads are none; it sets all it uses
+; The pace: from here to the end of the attributes (e_at) the machine stays at 28 MHz, the game's own blit included,
+; and e_at waits until the original's blit time has passed (less the hook time spent since the last blit): the game
+; updates at the original's rate. Game memory and registers are as before; only time differs.
+e_bl:   nextreg 0x50,HPG
+        ld (V_SP),sp
+        ld sp,HSTK
+        call spd_inw                 ; the caller's speed latched (lib/hlib_speed.asm), then 28 MHz
+        call x_line
+        ld (V_LLN),hl
+        ld hl,0
+        ld (V_EL),hl
+        ld a,1
+        ld (V_PADON),a
+        call h_rest
+        call h_com
+        ld sp,(V_SP)
+        nextreg 0x50,0xFF
+        ld (SITE_LOCAL_BLIT_SP),sp
+        jp SITE_COPIER_ENTRY + 4
+
+; the blit's attributes (attr.writer): the clean copy, or the effect's painted copy. Ends as the original's LDI chain does.
+; The copy runs at 28 MHz (it replaces the game's 512 LDIs, which took about 2.3 ms at 3.5 MHz)
+e_at:   nextreg 0x50,HPG
+        ld (V_SP),sp
+        ld sp,HSTK
+        push af
+        ld a,(V_FX)
+        or a
+        ld hl,SITE_LOCAL_ATTR_CLEAN
+        jr z,.c
+        ld h,SITE_LOCAL_ATTR_PAINTED >> 8
+.c:     xor a
+        ld (V_FX),a
+        pop af
+        ld de,HW_ATTR
+        ld bc,512
+        ldir
+        push af
+        push bc
+        push de
+        call x_pad
+        call spd_outw                   ; e_bl's latched speed back (the window ran at 28 MHz)
+        pop de
+        pop bc
+        pop af
+        ld sp,(V_SP)
+        nextreg 0x50,0xFF
+        ld hl,SITE_LOCAL_SAVE_LIST
+        ret
+
+; The pace (card patch.pace-limiter): the shared limiter, lib/hlib_pace.asm (HLIB_PACE_LEAN), in the alt ROM span;
+; page H mapped at every call. x_line = hlib_line.
+        DEFINE HLIB_PACE_LEAN
+        INCLUDE "lib/hlib_pace.asm"
+x_line  EQU hlib_line
+
+; V_EL += the lines since the last reading. Callers are under a frame apart (a build ticks once a row). Keeps DE
+x_tick: push de
+        call hlib_pace_tick
+        pop de
+        ret
+
+; a plot: its hook time measured by the video line (short hooks: 0 or 1 line, right on average) into V_DEBT
+x_plot: push af
+        push bc
+        call hlib_debt_open
+        pop bc
+        pop af
+        call h_plot
+        ld a,DPLOT
+        jp hlib_debt_close
+
+; V_DEBT += 16 x V_EL, after a last tick
+x_eld:  call x_tick
+        ld hl,(V_EL)
+        call hlib_pace_wait.x16
+        jp hlib_debt_add
+
+; wait until the window e_bl opened has lasted TGT16 - V_DEBT sixteenths of a line (at 28 MHz: speed 0, the target is
+; the original's); what is left over (a long build, a room change) carries in V_DEBT, at most 0xBFFF
+x_pad:  ld hl,TGT16
+        ld a,(V_SPDW)                   ; the target at the caller's clock
+        jp hlib_pace_wait
+
+; 0xA89C: the room wipe shows the buffer: without figures; the old room's sprites go
+e_wp:   nextreg 0x50,HPG
+        ld (V_SP),sp
+        ld sp,HSTK
+        call spd_in                 ; the caller's speed latched (lib/hlib_speed.asm), then 28 MHz
+        push af
+        push bc
+        push de
+        push hl
+        call x_line             ; the room change's hook time, counted by x_tick (a build can take frames)
+        ld (V_LLN),hl
+        ld hl,0
+        ld (V_EL),hl
+        call h_rest
+        xor a
+        ld (V_NS),a
+        call h_hide
+        call h_l2clr
+        call x_eld              ; repaid by the next blits' windows
+        call spd_out                    ; the caller's speed back (never a fixed 3.5 MHz)
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(V_SP)
+        nextreg 0x50,0xFF
+        ld a,(ROOM)
+        jp SITE_LOCAL_ROOM_WIPE + 3
+
+; 0xA9B8: JP 0xB7D7 after the wipe: the new room's figures
+e_aw:   nextreg 0x50,HPG
+        ld (V_SP),sp
+        ld sp,HSTK
+        call spd_in                 ; the caller's speed latched (lib/hlib_speed.asm), then 28 MHz
+        push af
+        push bc
+        push de
+        push hl
+        call x_line             ; the room change's hook time, counted by x_tick (a build can take frames)
+        ld (V_LLN),hl
+        ld hl,0
+        ld (V_EL),hl
+        call h_com
+        call x_eld              ; repaid by the next blits' windows
+        call spd_out                    ; the caller's speed back (never a fixed 3.5 MHz)
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(V_SP)
+        nextreg 0x50,0xFF
+        jp SITE_LOCAL_SAVE_RESTORE
+
+; 0x6F09: clear screen (menu, messages): no sprites. Interrupts may be on: page H is not used
+e_cls:  nextreg 0x69,0
+        xor a
+.h:     nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128
+        jr nz,.h
+        xor a
+        out (254),a
+        jp SITE_SCREEN_CLEAR + 3
+
+; 0xA3F1: room 21 dark, the effect that repaints the attribute buffer: the next blit shows it
+e_fx:   nextreg 0x50,HPG
+        ld hl,V_FX
+        ld (hl),1
+        nextreg 0x50,0xFF
+        ld hl,SITE_LOCAL_ATTR_PAINTED
+        jp SITE_LOCAL_ROOM21_EFFECT + 3
+; 0xA1E9 / 0xA204: around the room's front routine: tiles printed now cover the figures
+e_fon:  nextreg 0x50,HPG
+        ld (V_HL),hl
+        ld hl,V_FRONT
+        ld (hl),1
+        ld hl,(V_HL)
+        nextreg 0x50,0xFF
+        ld hl,SITE_LOCAL_TILE_PRINT
+        jp SITE_LOCAL_FRONT_ON + 3
+e_fof:  nextreg 0x50,HPG
+        ld (V_HL),hl
+        ld hl,V_FRONT
+        ld (hl),0
+        ld hl,(V_HL)
+        nextreg 0x50,0xFF
+        ld hl,SITE_LOCAL_TILE_VECTOR_OFF
+        jp SITE_LOCAL_FRONT_OFF + 3
+
+; 0xB78E: the tile printer into the buffer: d = row, e = column; in the front routine, note the cell
+e_tile: nextreg 0x50,HPG
+        ld (V_SP),sp
+        ld sp,HSTK
+        call spd_in                 ; the caller's speed latched (lib/hlib_speed.asm), then 28 MHz
+        push af
+        push hl
+        ld hl,(V_DEBT)
+        ld a,l
+        add a,DTILE
+        ld l,a
+        jr nc,$+3
+        inc h
+        ld (V_DEBT),hl
+        ld a,(V_FRONT)
+        or a
+        jr z,.x
+        ld hl,(V_FCP)
+        ld a,h
+        cp FCEND >> 8
+        jr nc,.x
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (V_FCP),hl
+.x:     call spd_out                ; the caller's speed back (never a fixed 3.5 MHz)
+        pop hl
+        pop af
+        ld sp,(V_SP)
+        nextreg 0x50,0xFF
+        push af
+        push hl
+        push bc
+        jp SITE_LOCAL_TILE_PRINT + 3
+rom_end:
+
+; ---- page H code ----
+        ORG 0x0200
+h_start:
+
+; b = kind, a = frame
+h_plot: ld c,a
+        ld (V_FR),a
+        ld a,b
+        ld (V_KND),a
+        ld a,(V_N)
+        cp MAXLOG
+        jr c,.ok
+        ld hl,V_DROP
+        inc (hl)
+        ret
+.ok:    ld l,a
+        ld h,0
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld de,LOG
+        add hl,de
+        ex de,hl                ; de = entry
+        ld a,b
+        or a
+        jp z,.or16
+        dec a
+        jp z,.m24
+        dec a
+        jp z,.wal
+        dec a
+        jp z,.or24
+; masked 16 x 16: frame * 64
+        ld h,c
+        ld l,0
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,1
+        jr .s16
+; OR 16 x 16: frame * 32. y is a word in this plotter
+.or16:  ld a,(SY2)
+        or a
+        ret nz                  ; never on the screen
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        xor a
+.s16:   ld bc,(BASE)
+        add hl,bc
+        ld c,a                  ; K
+        ld a,(SX)
+        ld b,a
+        ld a,(SY)
+        ld (V_Y),a
+        ld a,b
+        ld (V_X),a
+        jr .put
+; masked 24 x 32, frame from the caller: frame * 192
+.m24:   call .x192
+        ld bc,(BASE)
+        add hl,bc
+        ld c,3
+        jr .bpos
+; OR 24 x 32: frame * 96
+.or24:  call .x192
+        srl h
+        rr l
+        ld bc,(BASE)
+        add hl,bc
+        ld c,2
+.bpos:  ld a,(BX)
+        ld (V_X),a
+        ld a,(BY)
+        ld (V_Y),a
+        jr .put
+; Wally
+.wal:   ld a,(WFR)
+        ld c,a
+        call .x192
+        ld bc,WALLY
+        add hl,bc
+        ld c,3
+        ld a,(WX)
+        ld (V_X),a
+        ld a,(WY)
+        ld (V_Y),a
+.put:   ex de,hl                ; hl = entry, de = gfx, c = K
+        ld (V_E),de
+        ld (hl),c
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld a,(V_X)
+        ld (hl),a
+        inc hl
+        ld a,(V_Y)
+        ld (hl),a
+        inc hl
+        ex de,hl                ; de -> inks
+        ld hl,(V_E)             ; gfx, kept below
+        call h_ink              ; a = the figure's ink nibble, V_LN
+        ld c,a
+        ld b,4
+.i:     ld a,c
+        ld (de),a
+        inc de
+        djnz .i
+        ld a,(V_KND)
+        cp 2
+        ld a,(V_LN)
+        jr nz,.nw
+        inc a
+.nw:    ld (de),a               ; entry +9
+        dec de
+        dec de
+        dec de
+        dec de
+        ld hl,V_N
+        inc (hl)
+        ld a,(hl)
+        dec a
+        ld l,a
+        ld h,ITF >> 8
+        ld (hl),0               ; not an item (set below if it is)
+        ld a,(V_KND)
+        cp 2
+        jr z,.w
+        cp 4
+        ret nz
+        ; an item (0xE3FD called from 0xE4EE): the game's paint table, 4 cells; 255 = the room's colour
+        ld hl,(V_SP)
+        ld a,(hl)
+        cp ITEMRET & 255
+        ret nz
+        inc hl
+        ld a,(hl)
+        cp ITEMRET >> 8
+        ret nz
+        ld a,(V_FR)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld bc,ITEMT
+        add hl,bc
+        ld b,4
+.t:     ld a,(hl)
+        inc hl
+        cp 255
+        jr z,.ts
+        call h_nib
+        ld (de),a
+.ts:    inc de
+        djnz .t
+        ld a,(V_N)
+        dec a
+        ld l,a
+        ld h,ITF >> 8
+        ld (hl),1
+        ret
+; Wally: his table colour; key 3 takes it away: the room's ink. (WCOL2, the door of the hut, the game stops painting him: he stays his colour)
+.w:     ld a,(WCOL)
+        or a
+        ret z
+        call h_room
+        ld b,4
+.wl:    ld (de),a
+        inc de
+        djnz .wl
+        ret
+
+; hl := c * 192 (c * 128 + c * 64)
+.x192:  ld h,c
+        ld l,0
+        srl h
+        rr l
+        ld b,h
+        ld a,l
+        srl h
+        rr l
+        add a,l
+        ld l,a
+        ld a,b
+        adc a,h
+        ld h,a
+        ret
+
+; hl = graphics address -> a = the figure's fixed ink (INKT), or the room's; V_LN its palette line
+h_ink:  push de
+        ld a,(V_KND)
+        cp 2
+        jr nz,.fi
+        ld a,(INKT+5)           ; Wally: the table's first entry
+        ld (V_LN),a
+        ld a,(INKT+4)
+        pop de
+        ret
+.fi:    ex de,hl                ; de = graphics
+; memo, 32 entries by (gfx >> 5) & 31: gfx (2), ink, line. INKT does not change while the game runs; gfx 0 never matches
+        ld a,e
+        and 0xE0
+        ld l,a
+        ld a,d
+        and 3
+        or l
+        rlca
+        rlca
+        rlca
+        add a,a
+        add a,a
+        add a,MEMO & 255
+        ld l,a
+        ld h,MEMO >> 8
+        ld a,(hl)
+        cp e
+        jr nz,.miss
+        inc hl
+        ld a,(hl)
+        cp d
+        jr nz,.miss1
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld c,(hl)
+        jr .got
+.miss1: dec hl
+.miss:  push hl
+        call .scan
+        pop hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (hl),c
+.got:   ld a,c
+        ld (V_LN),a
+        ld a,b
+        pop de
+        or a
+        ret nz
+        jr h_room
+; the table: b = ink nibble (0 = none), c = palette line << 4; both 0 when no entry holds gfx
+.scan:  ld hl,INKT+6
+.l:     ld a,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,a
+        or c
+        jr z,.nf
+        ld a,e                  ; g - lo
+        sub b
+        ld a,d
+        sbc a,c
+        jr c,.nx
+        ld a,e                  ; g - hi
+        cp (hl)
+        inc hl
+        ld a,d
+        sbc a,(hl)
+        inc hl
+        jr nc,.nx2
+        ld b,(hl)               ; in range
+        inc hl
+        ld c,(hl)
+        ret
+.nx:    inc hl
+        inc hl
+.nx2:   inc hl
+        inc hl
+        jr .l
+.nf:    ld bc,0
+        ret
+h_room: push hl
+        push de
+        ld a,(ROOM)
+        ld e,a
+        ld d,0
+        ld hl,ROOMAT
+        add hl,de
+        ld a,(hl)
+        pop de
+        pop hl
+; attribute -> ink nibble
+h_nib:  ld c,a
+        and 7
+        jr nz,.n
+        ld a,CBLACK
+        ret
+.n:     bit 6,c
+        ret z
+        add a,8
+        ret
+
+; ---- the save-under list written back, the list left as it is ----
+h_rest: ld a,(UCNT)
+        or a
+        ret z
+        push ix
+        ld b,a
+        ld hl,(UPTR)
+        dec hl
+.l:     ld a,(hl)
+        dec hl
+        ld d,(hl)
+        dec hl
+        ld e,(hl)
+        dec hl
+        push bc
+        ex de,hl                ; hl = buffer, de = saved bytes
+        or a
+        jr z,.nar
+        ld ixh,32               ; the rows, as 0xB7D7 walks them: 4 bytes a row
+        ld bc,-36
+.w:     DUP 4
+        ld a,(de)
+        ld (hl),a
+        dec de
+        inc hl
+        EDUP
+        add hl,bc
+        dec ixh
+        jr nz,.w
+        jr .e
+.nar:   ld ixh,16               ; 3 bytes a row
+        ld bc,-35
+.n:     DUP 3
+        ld a,(de)
+        ld (hl),a
+        dec de
+        inc hl
+        EDUP
+        add hl,bc
+        dec ixh
+        jr nz,.n
+.e:     ex de,hl
+        pop bc
+        djnz .l
+        pop ix
+        ret
+
+; ---- Layer 2 over the sprites: the cells of the room's front routine ----
+h_front:
+        nextreg 0x69,0x80
+        ld hl,FCL
+        ld (V_FI),hl
+.l:     ld hl,(V_FI)
+        ld de,(V_FCP)
+        or a
+        sbc hl,de
+        jp nc,.end
+        add hl,de
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld (V_FI),hl
+        ld a,b
+        cp 16
+        jr nc,.l
+        ld a,c
+        cp 32
+        jr nc,.l
+        ; hash: 8 pixel lines, the attribute
+        ld a,b
+        add a,SITE_BUFFER_BASE >> 8
+        ld e,c
+        ld d,a                  ; buffer of the cell (row * 256 + column)
+        ld hl,0
+        DUP 8                   ; the same hash as h_find's, 8 pixel lines 32 bytes apart
+        add hl,hl
+        ld a,(de)
+        adc a,l
+        ld l,a
+        jr nc,$+3
+        inc h
+        ld a,e
+        add a,32
+        ld e,a
+        EDUP
+        ex de,hl
+        push bc
+        call .att               ; a = attribute
+        pop bc
+        add a,e
+        ld e,a
+        jr nc,.h2
+        inc d
+.h2:    set 0,e                 ; never 0
+        ; shadow
+        push de
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld e,c
+        ld d,0
+        add hl,de
+        add hl,hl
+        ld de,SHD
+        add hl,de
+        pop de
+        ld a,(hl)
+        cp e
+        jr nz,.w
+        inc hl
+        ld a,(hl)
+        cp d
+        jp z,.l
+        dec hl
+.w:     ld (hl),e
+        inc hl
+        ld (hl),d
+        call h_cell
+        jp .l
+.end:   ld hl,FCL
+        ld (V_FCP),hl
+        ret
+.att:   ld l,b                  ; attribute of the cell, clean copy
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld b,0
+        add hl,bc
+        ld bc,SITE_LOCAL_ATTR_CLEAN
+        add hl,bc
+        ld a,(hl)
+        ret
+
+; b = row, c = column: the cell's pixels to Layer 2
+h_cell: push bc
+        ld a,b
+        rrca
+        rrca
+        and 0x3F
+        add a,L2PG
+        nextreg 0x54,a
+        ld a,b
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        add a,0x80
+        ld d,a                  ; Layer 2 line
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        ld e,a                  ; x
+        push de
+        call h_front.att
+        pop de
+        pop bc
+        push bc
+        push de
+        ld e,a
+        and 7
+        bit 6,e
+        jr z,.nb
+        add a,8
+.nb:    ld hl,INK
+        ld d,0
+        push de
+        ld e,a
+        add hl,de
+        pop de
+        ld a,(hl)
+        or a
+        jr nz,$+4
+        ld a,0xE3               ; black: transparent, the figures show through
+        ld (V_ACC),a            ; ink
+        ld a,e
+        rrca
+        rrca
+        rrca
+        and 7
+        bit 6,e
+        jr z,.nb2
+        add a,8
+.nb2:   ld hl,INK
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        or a
+        jr nz,$+4
+        ld a,0xE3               ; black paper: transparent
+        ld (V_BI),a             ; paper
+        pop de
+        pop bc
+        ld a,b
+        add a,SITE_BUFFER_BASE >> 8
+        ld h,a
+        ld l,c                  ; buffer
+        ld a,8
+        ld (V_BRO),a
+.ln:    ld a,(hl)
+        ld c,a
+        ld b,8
+        push de
+.px:    sla c
+        ld a,(V_BI)
+        jr nc,.pp
+        ld a,(V_ACC)
+.pp:    ld (de),a
+        inc e
+        djnz .px
+        pop de
+        inc d
+        ld a,l
+        add a,32
+        ld l,a
+        ld a,(V_BRO)
+        dec a
+        ld (V_BRO),a
+        jr nz,.ln
+        nextreg 0x54,4
+        ret
+
+; nothing on Layer 2: every cell that shows something back to transparent
+h_l2clr:
+        nextreg 0x69,0
+        ld hl,SHD
+        ld bc,0                 ; b = row, c = column
+.l:     ld a,(hl)
+        ld (hl),0
+        inc hl
+        or (hl)
+        ld (hl),0
+        inc hl
+        jr z,.n
+        push hl
+        push bc
+        ld a,b
+        rrca
+        rrca
+        and 0x3F
+        add a,L2PG
+        nextreg 0x54,a
+        ld a,b
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        add a,0x80
+        ld h,a
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld bc,0x08E3            ; 8 lines; c = transparent
+.r:     DUP 7
+        ld (hl),c
+        inc l
+        EDUP
+        ld (hl),c
+        ld a,l
+        sub 7
+        ld l,a
+        inc h
+        djnz .r
+        nextreg 0x54,4
+        pop bc
+        pop hl
+.n:     inc c
+        ld a,c
+        cp 32
+        jr nz,.l
+        ld c,0
+        inc b
+        ld a,b
+        cp 16
+        jr nz,.l
+        ret
+
+; ---- commit: sprites from the log, in plot order ----
+h_com:  ld hl,V_STAMP
+        inc (hl)
+        xor a
+        ld (V_NS),a
+        ld (V_PASS),a
+.pass:  xor a
+        ld (V_LI),a
+        ld hl,LOG
+        ld (V_LP),hl
+.next:  ld a,(V_N)
+        ld b,a
+        ld a,(V_LI)
+        cp b
+        jr nc,.pend
+        ld l,a                  ; items in pass 0, the rest in pass 1: collectables never cover a figure
+        ld h,ITF >> 8
+        ld a,(V_PASS)
+        xor (hl)
+        jr z,.skip
+        ld hl,(V_LP)
+        ld de,V_KEY
+        ld a,(hl)
+        ld (de),a               ; K
+        inc hl
+        inc de
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(hl)
+        ld (de),a               ; gfx
+        inc hl
+        ld a,(hl)
+        ld (V_X),a
+        inc hl
+        ld a,(hl)
+        ld (V_Y),a
+        inc hl
+        ld de,V_INK
+        ld bc,4
+        ldir
+        ld a,(hl)
+        ld c,a
+        and 0xF0
+        ld (V_LN),a
+        ld a,(V_Y)
+        cp 128
+        jr nc,.skip             ; off the buffer: nothing shown
+        call h_nb
+        call h_find
+        jr nc,.skip
+        call h_emit
+.skip:  call x_tick
+        ld hl,(V_LP)
+        ld de,10
+        add hl,de
+        ld (V_LP),hl
+        ld hl,V_LI
+        inc (hl)
+        jr .next
+.pend:  ld a,(V_PASS)
+        or a
+        jr nz,.done
+        inc a
+        ld (V_PASS),a
+        jp .pass
+.done:
+        xor a
+        ld (V_N),a
+        call h_front
+; hide what the last commit showed beyond this one
+h_hide: ld a,(V_NS)
+        ld b,a
+        ld a,(V_PREV)
+        ld c,a
+        ld a,b
+        ld (V_PREV),a
+.h:     ld a,b
+        cp c
+        ret nc
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc b
+        jr .h
+
+; sprites of the current figure: V_P pattern(s), V_X, V_Y
+h_emit: ld a,(V_K)              ; 2 x 2 tiles, or 2 x 3: the box starts a pixel left of and above the graphic
+        and 2
+        ld a,2
+        jr z,.n
+        ld a,3
+.n:     ld (V_TCNT),a
+        ld a,(V_P)
+        ld b,a
+        ld a,(V_Y)
+        ld e,a
+.r:     ld a,(V_X)
+        ld d,a
+        ld c,0
+        call h_spr
+        inc b
+        ld a,d
+        add a,16
+        ld d,a
+        rl c
+        call h_spr
+        inc b
+        ld a,e
+        add a,16
+        ld e,a
+        ld hl,V_TCNT
+        dec (hl)
+        jr nz,.r
+        ret
+
+; b = pattern, d = x low, c = x high (0, 1), e = y
+h_spr:  ld a,(V_NS)
+        cp 128
+        jr c,.ok
+        ld hl,V_DROP
+        inc (hl)
+        ret
+.ok:    nextreg 0x34,a
+        inc a
+        ld (V_NS),a
+        ld a,d
+        add a,31
+        nextreg 0x35,a
+        ld a,c
+        adc a,0
+        and 1
+        ld hl,V_LN
+        or (hl)
+        nextreg 0x37,a
+        ld a,e
+        add a,31
+        nextreg 0x36,a
+        ld a,b
+        srl a
+        or 0xC0
+        nextreg 0x38,a
+        ld a,b
+        and 1
+        rrca
+        rrca
+        or 0x80
+        nextreg 0x39,a
+        ret
+
+; key = K, gfx, sum, inks. Out: V_P, carry = found or built; no carry = no free entry
+h_find: ld a,(V_K)
+        add a,.cnt & 255
+        ld l,a
+        ld a,.cnt >> 8
+        adc a,0
+        ld h,a
+        ld b,(hl)               ; frame length / 8
+        ld de,(V_G)
+        ld hl,0
+; rotate left, then add: order and bit position count (a turned frame can have the same byte sum).
+; The same sum as before (DE rotated left a bit, the byte added to the low half, its carry to the high), 8 bytes a pass:
+; ADD HL,HL puts bit 15 in carry, ADC A,L brings it in at bit 0 with the byte (bit 0 is clear, so no carry from it)
+.s:     DUP 8
+        add hl,hl
+        ld a,(de)
+        adc a,l
+        ld l,a
+        jr nc,$+3
+        inc h
+        inc de
+        EDUP
+        djnz .s
+        ex de,hl
+        ld a,(V_NB)             ; a part of a two-part figure has its own pattern (outline cut where they meet)
+        rrca
+        rrca
+        rrca
+        xor d
+        ld d,a
+        ld (V_SUM),de
+        ld a,(V_K)
+        and 2
+        ld hl,CACHE
+        ld b,NSM
+        jr z,.f
+        ld hl,CACHE+NSM*ESZ
+        ld b,NLG
+.f:     push hl
+        push bc
+        ld de,V_KEY
+        ld b,9
+.cmp:   ld a,(de)
+        cp (hl)
+        jr nz,.no
+        inc de
+        inc hl
+        djnz .cmp
+        ; found
+        ld a,(V_STAMP)
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        ld (V_P),a
+        pop bc
+        pop hl
+        scf
+        ret
+.no:    pop bc
+        pop hl
+        ld de,ESZ
+        add hl,de
+        djnz .f
+; a miss: the next entry not on show this commit
+        ld a,(V_K)
+        and 2
+        jr nz,.el
+        ld hl,CACHE
+        ld de,V_RS
+        ld c,NSM
+        jr .ev
+.el:    ld hl,CACHE+NSM*ESZ
+        ld de,V_RL
+        ld c,NLG
+.ev:    ld (V_E),hl
+        ld b,c                  ; tries
+.try:   ld a,(de)
+        inc a
+        cp c
+        jr c,.tr1
+        xor a
+.tr1:   ld (de),a
+        push de
+        push bc
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de               ; * 12
+        ld de,(V_E)
+        add hl,de
+        pop bc
+        pop de
+        push hl
+        push de
+        ld de,9
+        add hl,de
+        ld a,(V_STAMP)
+        cp (hl)
+        pop de
+        pop hl
+        jr nz,.got
+        djnz .try
+        ld hl,V_DROP
+        inc (hl)
+        or a
+        ret
+.got:   ex de,hl                ; de = entry
+        ld hl,V_KEY
+        ld bc,9
+        ldir                    ; key
+        ex de,hl
+        ld a,(V_STAMP)
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        ld (V_P),a
+        call h_build
+        scf
+        ret
+.cnt:   DB 4, 8, 12, 24
+
+; ---- patterns of the current figure from the game's bytes ----
+h_build:
+        nextreg 0x52,BPG
+        call x_tick
+        ld a,(V_K)
+        ld c,2                  ; columns
+        ld b,2                  ; bytes per row
+        cp 0
+        jr z,.g
+        ld b,4
+        cp 1
+        jr z,.g
+        ld c,3
+        ld b,3
+        cp 2
+        jr z,.g
+        ld b,6
+.g:     ld a,c
+        ld (V_CL),a
+        ld a,b
+        ld (V_S),a
+        ld hl,(V_G)
+        ld (V_TOP),hl
+        call h_outl
+        call x_tick
+        call h_img
+        call x_tick
+        call h_upl
+        nextreg 0x52,10
+        ret
+
+; VIS, OUTL, FILLT of the current figure in box coordinates, a margin of one pixel on all four sides;
+; V_OC: white, black on a white figure, none on a small one
+h_outl: ld hl,VIS
+        ld de,VIS+1
+        ld bc,0x5FF
+        ld (hl),0
+        ldir
+        ld a,(V_K)
+        and 2
+        ld a,16
+        jr z,.r0
+        ld a,32
+.r0:    ld (V_RI),a             ; rows to read
+        add a,2
+        ld (V_ROWS),a
+        ld hl,(V_G)
+        ld (V_BA),hl
+        ld hl,VIS+4
+        ld (V_FI),hl
+        xor a
+        ld (V_BRO),a            ; opaque pixels, saturates at 255
+.row:   ld a,(V_CL)
+        ld b,a
+        ld hl,(V_BA)
+        ld de,(V_FI)
+        xor a
+        ld (V_ACC),a            ; the byte before
+.col:   ld a,(V_K)
+        rra
+        jr c,.m
+        ld a,(hl)
+        jr .st
+.m:     push de
+        push hl
+        ld a,(V_CL)
+        ld e,a
+        ld d,0
+        add hl,de               ; the graphics byte
+        ld c,(hl)
+        pop hl
+        pop de
+        ld a,(hl)
+        cpl
+        or c
+.st:    ld c,a                  ; opaque, one pixel right: the bit from the byte before comes in
+        ld a,(V_ACC)
+        rra
+        ld a,c
+        rra
+        ld (de),a
+        ld a,c
+        ld (V_ACC),a
+.cn:    ld a,c
+        or a
+        jr z,.cd
+        dec a
+        and c
+        ld c,a
+        ld a,(V_BRO)
+        inc a
+        jr z,.cn
+        ld (V_BRO),a
+        jr .cn
+.cd:    inc hl
+        inc de
+        djnz .col
+        ld a,(V_ACC)            ; the last byte's last pixel
+        rra
+        ld a,0
+        rra
+        ld (de),a
+        ld hl,(V_BA)
+        ld a,(V_S)
+        ld e,a
+        ld d,0
+        add hl,de
+        ld (V_BA),hl
+        ld hl,(V_FI)
+        ld de,4
+        add hl,de
+        ld (V_FI),hl
+        ld hl,V_RI
+        dec (hl)
+        jr nz,.row
+; the colour
+        xor a
+        ld (V_OC),a
+        ld a,(V_BRO)
+        cp MINOUT
+        ret c
+        call h_fill
+        ld a,(V_INK)
+        and 7
+        cp 7
+        ld a,OWHITE
+        jr nz,.oc
+        ld a,CBLACK
+.oc:    ld (V_OC),a
+        ld a,(V_OCFG)
+        or a
+        jr z,.od
+        dec a
+        ld a,CBLACK
+        jr z,.o2
+        xor a
+.o2:    ld (V_OC),a
+.od:
+; the ring: a clear pixel 4-next to an opaque one
+        ld hl,VIS
+        ld de,OUTL
+        ld a,(V_ROWS)
+        ld (V_RI),a
+.rr:    xor a
+        ld (V_ACC),a            ; bit 0 of the column to the left, as bit 7
+        ld a,4
+        ld (V_PIX),a
+.cc:    ld b,(hl)
+        ld a,b
+        srl a
+        ld c,a
+        ld a,(V_ACC)
+        or c
+        ld c,a
+        ld a,b
+        add a,a
+        or c
+        ld c,a
+        ld a,(V_PIX)
+        cp 1
+        jr z,.nn
+        inc hl
+        ld a,(hl)
+        dec hl
+        rlca
+        and 1
+        or c
+        ld c,a
+.nn:    ld a,(V_ROWS)
+        push hl
+        ld hl,V_RI
+        cp (hl)
+        pop hl
+        jr z,.nu                ; first row
+        push de
+        ld de,-4
+        add hl,de
+        ld a,(hl)
+        or c
+        ld c,a
+        ld de,4
+        add hl,de
+        pop de
+.nu:    ld a,(V_RI)
+        cp 1
+        jr z,.nd                ; last row
+        push de
+        ld de,4
+        add hl,de
+        ld a,(hl)
+        or c
+        ld c,a
+        ld de,-4
+        add hl,de
+        pop de
+.nd:    ld a,b
+        cpl
+        and c
+        ld (de),a
+        ld a,b
+        rrca
+        and 0x80
+        ld (V_ACC),a
+        inc hl
+        inc de
+        ld a,(V_PIX)
+        dec a
+        ld (V_PIX),a
+        jr nz,.cc
+        ld a,(V_RI)
+        dec a
+        ld (V_RI),a
+        jp nz,.rr
+; a two-part figure (a bat is two 16 x 16 halves, frames one after the other, side by side): no outline where they meet
+h_nbcut:
+        ld a,(V_NB)
+        or a
+        ret z
+        ld b,a
+        ld hl,OUTL
+        bit 0,b                 ; a part to the right: no ring in the column right of the graphic
+        jr z,.n1
+        push hl
+        ld c,18
+.r1:    inc hl
+        inc hl
+        res 6,(hl)
+        inc hl
+        inc hl
+        dec c
+        jr nz,.r1
+        pop hl
+.n1:    bit 1,b                 ; to the left
+        jr z,.n2
+        push hl
+        ld c,18
+.r2:    res 7,(hl)
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        dec c
+        jr nz,.r2
+        pop hl
+.n2:    bit 2,b                 ; below
+        jr z,.n3
+        push hl
+        ld de,17*4
+        add hl,de
+        xor a
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        pop hl
+.n3:    bit 3,b                 ; above
+        ret z
+        xor a
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        ret
+
+; parts of one figure: 16 x 16 plots of the same kind, frames one after the other, abutting exactly -> V_NB
+h_nb:   xor a
+        ld (V_NB),a
+        ld a,(V_K)
+        cp 2
+        ret nc
+        ld hl,LOG
+        ld a,(V_N)
+        or a
+        ret z
+        ld b,a
+.l:     push bc
+        push hl
+        ld a,(V_K)
+        cp (hl)
+        jr nz,.n
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; this entry's graphics
+        inc hl
+        push hl
+        ld hl,(V_G)
+        ex de,hl
+        or a
+        sbc hl,de               ; its graphics - ours
+        ld a,(V_K)
+        or a
+        ld c,32
+        jr z,.k0
+        ld c,64
+.k0:    ld a,h
+        or a
+        jr nz,.neg
+        ld a,l
+        cp c
+        jr nz,.nx
+        jr .ok
+.neg:   inc a
+        jr nz,.nx
+        ld a,l
+        neg
+        cp c
+        jr nz,.nx
+.ok:    pop hl
+        ld a,(V_X)
+        ld e,a
+        ld a,(hl)
+        sub e
+        ld d,a                  ; dx
+        inc hl
+        ld a,(V_Y)
+        ld e,a
+        ld a,(hl)
+        sub e                   ; dy
+        or a
+        jr nz,.vt
+        ld a,d
+        cp 16
+        ld c,1
+        jr z,.set
+        cp 240
+        ld c,2
+        jr z,.set
+        jr .n
+.vt:    ld e,a
+        ld a,d
+        or a
+        jr nz,.n
+        ld a,e
+        cp 16
+        ld c,4
+        jr z,.set
+        cp 240
+        ld c,8
+        jr nz,.n
+.set:   ld hl,V_NB
+        ld a,(hl)
+        or c
+        ld (hl),a
+        jr .n
+.nx:    pop hl
+.n:     pop hl
+        ld de,10
+        add hl,de
+        pop bc
+        djnz .l
+        ret
+
+; FILLT: clear pixels with an opaque one on all four sides, in line; VIS then counts them as opaque
+h_fill: push ix
+        push iy
+        ld hl,VIS               ; above: the OR of the rows before
+        ld de,FILLT
+        ld bc,0                 ; c, b, and the two on the stack: running columns
+        push bc
+        push bc
+        pop ix
+        pop iy
+        ld a,(V_ROWS)
+.a:     push af
+        ld a,c
+        ld (de),a
+        or (hl)
+        ld c,a
+        inc hl
+        inc de
+        ld a,b
+        ld (de),a
+        or (hl)
+        ld b,a
+        inc hl
+        inc de
+        ld a,ixl
+        ld (de),a
+        or (hl)
+        ld ixl,a
+        inc hl
+        inc de
+        ld a,iyl
+        ld (de),a
+        or (hl)
+        ld iyl,a
+        inc hl
+        inc de
+        pop af
+        dec a
+        jr nz,.a
+        ld a,(V_ROWS)           ; below: AND with the OR of the rows after, from the last row back
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        dec hl                  ; last byte of the last row, as an offset
+        ld de,VIS
+        add hl,de
+        ex de,hl                ; de -> VIS
+        ld hl,FILLT-VIS
+        add hl,de               ; hl -> FILLT
+        ld bc,0
+        ld ix,0
+        ld iy,0
+        ld a,(V_ROWS)
+.b:     push af
+        ld a,iyl
+        and (hl)
+        ld (hl),a
+        ld a,(de)
+        or iyl
+        ld iyl,a
+        dec hl
+        dec de
+        ld a,ixl
+        and (hl)
+        ld (hl),a
+        ld a,(de)
+        or ixl
+        ld ixl,a
+        dec hl
+        dec de
+        ld a,b
+        and (hl)
+        ld (hl),a
+        ld a,(de)
+        or b
+        ld b,a
+        dec hl
+        dec de
+        ld a,c
+        and (hl)
+        ld (hl),a
+        ld a,(de)
+        or c
+        ld c,a
+        dec hl
+        dec de
+        pop af
+        dec a
+        jr nz,.b
+; along each row: an opaque pixel to the left, and to the right
+        ld de,VIS
+        ld hl,FILLT
+        ld a,(V_ROWS)
+.r:     push af
+        ld c,0                  ; 0xFF once an opaque pixel has been seen
+        ld b,4
+.l:     ld a,(de)
+        call .sr                ; a: the pixels at or right of an opaque pixel in the byte
+        or c
+        and (hl)
+        ld (hl),a
+        ld a,(de)
+        or a
+        jr z,.l1
+        ld c,0xFF
+.l1:    inc de
+        inc hl
+        djnz .l
+        dec de
+        dec hl
+        ld c,0
+        ld b,4
+.m:     ld a,(de)
+        call .sl
+        or c
+        and (hl)
+        ld (hl),a
+        ld a,(de)
+        cpl
+        and (hl)                ; not the opaque pixels themselves
+        ld (hl),a
+        ld a,(de)
+        or a
+        jr z,.m1
+        ld c,0xFF
+.m1:    dec de
+        dec hl
+        djnz .m
+        inc de
+        inc de
+        inc de
+        inc de
+        inc de
+        ld bc,5
+        add hl,bc
+        pop af
+        dec a
+        jr nz,.r
+; VIS |= FILLT
+        ld de,VIS
+        ld hl,FILLT
+        ld b,136
+.o:     ld a,(de)
+        or (hl)
+        ld (de),a
+        inc de
+        inc hl
+        djnz .o
+        pop iy
+        pop ix
+        ret
+.sr:    push bc
+        ld b,a
+        srl a
+        or b
+        ld b,a
+        srl a
+        srl a
+        or b
+        ld b,a
+        swapnib
+        and 0x0F
+        or b
+        pop bc
+        ret
+.sl:    push bc
+        ld b,a
+        add a,a
+        or b
+        ld b,a
+        add a,a
+        add a,a
+        or b
+        ld b,a
+        swapnib
+        and 0xF0
+        or b
+        pop bc
+        ret
+
+; IMG: every pixel of the box. Box column x, box row r show graphic pixel x - 1, r - 1
+h_img:  ld hl,IMG
+        ld (V_IP),hl
+        xor a
+        ld (V_R),a
+.row:   ld a,(V_R)
+        dec a
+        ld (V_RI),a             ; the graphic's row, 255 above it
+        call .blank
+        xor a
+        ld (V_X1),a
+        ld (V_C),a
+        ld (V_PI),a
+.px:    ld a,(V_X1)
+        ld b,a
+        and 7
+        jr nz,.nt
+        ld a,(V_R)              ; a byte of the tables
+        add a,a
+        add a,a
+        ld c,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and 3
+        add a,c
+        ld l,a
+        ld h,OUTL >> 8
+        ld a,(hl)
+        ld (V_BO),a
+        inc h
+        ld a,(hl)
+        ld (V_BF),a
+.nt:    ld a,(V_X1)
+        dec a
+        and 7
+        call z,.load            ; x = 1, 9, 17, 25: the next graphics byte
+        ld a,(V_PI)
+        ld c,a
+        srl a
+        add a,V_PN
+        ld l,a
+        ld h,0
+        ld a,(hl)
+        bit 0,c
+        jr nz,.lo
+        swapnib
+.lo:    and 15
+        call h_px
+        ld c,a
+        ld a,(V_X1)
+        rra
+        jr c,.odd
+        ld a,c
+        swapnib
+        ld (V_PK),a
+        jr .nx
+.odd:   ld a,(V_PK)
+        or c
+        ld hl,(V_IP)
+        ld (hl),a
+        inc hl
+        ld (V_IP),hl
+.nx:    ld hl,V_PI
+        inc (hl)
+        ld hl,V_X1
+        inc (hl)
+        ld a,(hl)
+        cp 32
+        jr nz,.px
+        ld a,(V_RI)
+        cp 255
+        jr z,.nr
+        ld hl,(V_TOP)           ; the next row of the frame
+        ld a,(V_S)
+        ld e,a
+        ld d,0
+        add hl,de
+        ld (V_TOP),hl
+.nr:    call x_tick             ; the pace window counts lines through a build
+        ld hl,V_R
+        inc (hl)
+        ld a,(V_ROWS)
+        cp (hl)
+        jp nz,.row
+        ret
+.blank: xor a
+        ld (V_BG),a
+        ld (V_BI),a
+        ld hl,V_PN
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a               ; V_CLR
+        dec a
+        ld (V_BM),a
+        ret
+; the next graphics byte of this row, or nothing: above, below, or right of the graphic
+.load:  xor a
+        ld (V_PI),a
+        call .blank
+        ld a,(V_ROWS)
+        sub 2
+        ld b,a
+        ld a,(V_RI)
+        cp b
+        ret nc
+        ld a,(V_CL)
+        ld b,a
+        ld a,(V_C)
+        cp b
+        ret nc
+        ld e,a
+        ld d,0
+        ld hl,(V_TOP)
+        add hl,de
+        ld a,(V_K)
+        rra
+        jr nc,.gb
+        ld a,(hl)
+        ld (V_BM),a
+        ld a,(V_CL)
+        ld e,a
+        add hl,de
+.gb:    ld a,(hl)
+        ld (V_BG),a
+        ld (V_BA),hl
+; ink of the cell: items have four, one per quadrant of the 16 x 16
+        ld a,(V_K)
+        and 2
+        ld hl,V_INK
+        jr nz,.i
+        ld a,(V_RI)
+        cp 8
+        ld a,0
+        jr c,.q
+        ld a,2
+.q:     ld e,a
+        ld a,(V_C)
+        add a,e
+        ld e,a
+        ld d,0
+        add hl,de
+.i:     ld a,(hl)
+        ld (V_BI),a
+        ld hl,V_C
+        inc (hl)
+        ret
+
+; IMG to pattern memory: 2 x 2 tiles, or 2 x 3
+h_upl:  ld a,(V_K)
+        and 2
+        ld a,2
+        jr z,.n
+        ld a,3
+.n:     ld (V_TY),a
+        ld a,(V_P)
+        ld (V_TP),a
+        ld h,IMG >> 8
+.ty:    ld l,0
+        call .tile
+        ld l,8
+        call .tile
+        inc h
+        ld a,(V_TY)
+        dec a
+        ld (V_TY),a
+        jr nz,.ty
+        ret
+.tile:  push hl
+        ld a,(V_TP)
+        ld c,a
+        inc a
+        ld (V_TP),a
+        ld a,c
+        srl a
+        bit 0,c
+        jr z,.s
+        or 0x80
+.s:     ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld e,16
+.t:     ld bc,0x085B
+        otir
+        ld a,l
+        add a,8
+        ld l,a
+        dec e
+        jr nz,.t
+        pop hl
+        ret
+
+; a = painted nibble of the next pixel (bit 7 of V_BG, V_BM, V_CLR) -> a = the pixel's nibble; shifts them
+h_px:   push hl
+        ld c,a
+        ld a,(V_BG)
+        ld d,a
+        add a,a
+        ld (V_BG),a
+        ld a,(V_BM)
+        ld e,a
+        add a,a
+        ld (V_BM),a
+        ld a,(V_CLR)
+        ld b,a
+        add a,a
+        ld (V_CLR),a
+        ld a,(V_BO)
+        ld h,a
+        add a,a
+        ld (V_BO),a
+        ld a,(V_BF)
+        ld l,a
+        add a,a
+        ld (V_BF),a
+        ld a,c
+        or a
+        jr nz,.xit              ; painted
+        bit 7,b
+        jr nz,.xit              ; painted transparent (a = 0)
+        bit 7,d
+        jr z,.pp
+        ld a,(V_BI)
+        jr .xit
+.pp:    bit 7,e
+        jr nz,.oo
+        ld a,CBLACK
+        jr .xit
+.oo:    bit 7,l                 ; clear: the fill, the outline, if any
+        ld a,CBLACK
+        jr nz,.xit
+        bit 7,h
+        ld a,0
+        jr z,.xit
+        ld a,(V_OC)
+.xit:   pop hl
+        ret
+
+; spd_in / spd_inw: the caller's CPU speed latched (lib/hlib_speed.asm HLIB_SPEED_IN), then 28 MHz; on the hook
+; stack, every register kept. spd_out / spd_outw: that speed back; every register kept.
+spd_in: HLIB_SPEED_IN V_SPD
+        ret
+spd_inw:HLIB_SPEED_IN V_SPDW
+        ret
+spd_out:HLIB_SPEED_OUT V_SPD
+        ret
+spd_outw:
+        HLIB_SPEED_OUT V_SPDW
+        ret
+h_end:
+
+; ---- set-up: stub bank at 0xD000 ----
+SETUP   EQU 0xD000              ; not-address: the loader stub bank, where the set-up routine runs
+        ORG SETUP
+setup:  nextreg 0x50,HPG
+        nextreg 0x43,0x20           ; sprite palette 0, auto-increment
+        nextreg 0x40,0
+        ld hl,PAL
+        ld b,0
+.p:     ld a,(hl)
+        nextreg 0x41,a
+        inc hl
+        djnz .p
+        nextreg 0x50,0xFF
+        nextreg 0x4B,0              ; index 0 transparent
+        xor a
+.h:     nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128
+        jr nz,.h
+        nextreg 0x1C,2              ; clip window = the play area
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,0
+        nextreg 0x19,127
+        nextreg 0x12,34             ; Layer 2 banks 34-36 (all transparent)
+        nextreg 0x69,0
+        nextreg 0x15,0x05           ; sprites on, L over S over U, higher number on top
+        ret
+        SAVEBIN "twp_rom.bin",0x386E,rom_end-0x386E
+        SAVEBIN "twp_hook.bin",0x0200,h_end-0x0200
+        SAVEBIN "twp_setup.bin",SETUP,$-SETUP

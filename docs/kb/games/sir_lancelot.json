@@ -46,7 +46,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "held: the game reads back the colour cells its figure painter writes; attribute shadow awaits an owner decision (engine on draft PR 522, not merged)",
+ "outcome": "converted: sprites over the game's XOR figures plus an attribute shadow (hidden colour map); the visible map holds scenery colours only, verified over the whole 48,188-frame recording; draft PR 522, not merged",
  "routines": [
   {
    "routine": 24726,

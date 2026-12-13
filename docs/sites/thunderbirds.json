@@ -1,0 +1,157 @@
+{
+ "game": "thunderbirds",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.write",
+   "addr": "0xB034",
+   "bytes": "772ccbe47ba65f7e",
+   "mask": "ffffffffffffffff",
+   "note": "shifted figure byte store of the masked plotter: LD (HL),A / INC L / SET 4,H. HL = buffer byte, D = ink already ANDed with the depth map. Patched: JP to the hook (the three instructions replayed, back to the next one)"
+  },
+  {
+   "name": "local.plot.store_right",
+   "addr": "0xB042",
+   "bytes": "77eb1d7bc6205fd0",
+   "mask": "ffffffffffffffff",
+   "note": "second store of the shifted path: LD (HL),A / EX DE,HL / DEC E. HL = buffer byte, E = ink with the depth map. Patched: JP to the hook (replayed)"
+  },
+  {
+   "name": "local.plot.store_noshift",
+   "addr": "0xB062",
+   "bytes": "77ebc345b0060611",
+   "mask": "ffffffffffffffff",
+   "note": "the store of the unshifted path (x multiple of 8): LD (HL),A / EX DE,HL / JP the row advance. E = ink with the depth map. Patched: JP to the hook (replayed, then JP to the row advance)"
+  },
+  {
+   "name": "local.pass.entry",
+   "addr": "0xAEFE",
+   "bytes": "cd67b0cd0bafcd91fdcd97b0c9",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the figure pass: CALL save-under / CALL draw all / CALL copy / CALL restore / RET. Callers: the main loop, the equipment screen. Patched: JP to the hook (CALL save-under replayed)"
+  },
+  {
+   "name": "local.pass.exit",
+   "addr": "0xAF07",
+   "bytes": "cd97b0c90606dd21",
+   "mask": "ffffffffffffffff",
+   "note": "inside the pass, just after the window copy: CALL restore / RET. Patched: JP to the hook (publish the sprites, CALL restore replayed, back to the RET)"
+  },
+  {
+   "name": "local.pass.caller_main",
+   "addr": "0xD9C8",
+   "bytes": "cdfeaecd7fadcd0fa2cdb0a2",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the main loop's call of the figure pass: the return address 3 bytes on tells a play pass from an equipment-screen pass (read only, not patched)",
+   "bank": 0
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xFD91",
+   "bytes": "2100e01160480660",
+   "mask": "ffffffffffffffff",
+   "note": "the window copier: 3072 bytes from the back buffer to screen row 88, 32 LDI per row. Other callers (room change, first frame) show the scenery only: read only unless the build hides sprites there",
+   "bank": 0
+  },
+  {
+   "name": "local.room.build",
+   "addr": "0xEC00",
+   "bytes": "fd210b5bcdf8db3efffd7728",
+   "mask": "ffffffffffffffffffffffff",
+   "bank": 0,
+   "note": "the room scenery build (clears or redraws the back buffer and the colour shadow, then a copy). Patched: JP to the hook (LD IY,nn replayed): hide sprites"
+  },
+  {
+   "name": "local.irq.hud_call",
+   "addr": "0x931F",
+   "bytes": "cd53aed1f1c1e1fbc9",
+   "mask": "ffffffffffffffffff",
+   "note": "the handler's HUD call after the bank 6 music call and the page restore: CALL hud / POP DE AF BC HL / EI / RET. Candidate present point (sprite commit once a frame); the snapshot's PC is one byte into the handler (0x9304), so never patch the handler's first byte"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x9303",
+   "bytes": "e5c5f5d53adc92b7",
+   "mask": "ffffffffffffffff",
+   "note": "the interrupt service routine (vector 0xFCFF -> 0xFDFD: JP here): PUSH HL BC AF DE / LD A,(music flag). The snapshot was taken at 0x9304 (inside it, one byte in). Read only"
+  },
+  {
+   "name": "local.music.page",
+   "addr": "0x930D",
+   "bytes": "01fd7f3e16ed79afcd0c",
+   "mask": "ffffffffffffffffffff",
+   "note": "the handler pages bank 6 (AY music) into 0xC000 with OUT 0x7FFD,0x16 and back with 0x10 every frame while the music flag is set; ROM bit 4 stays set both ways. A hook must not live at 0xC000 or above"
+  },
+  {
+   "name": "figure.table",
+   "addr": "0xB10D",
+   "kind": "data",
+   "bytes": "000000004100000146007f0046007f0146407f0046407f01",
+   "mask": "00000000000000000000ffff0000ffff0000ffff0000ffff",
+   "note": "six records of four bytes: x, y, graphic number (bit 7 = flip, 127 = none), type (0 = 24x24 body, else 16x16 head or item). The snapshot's slots 2-5 hold none (127); slots 0 and 1 vary. Read by the hooks for slot and type"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "the window back buffer: 32 bytes x 96 rows, linear (row r = screen y 88 + r); bank 0 above 0xC000, so valid while bank 0 is mapped (the handler maps bank 6 over it only inside itself)"
+  },
+  {
+   "name": "mask.table",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the depth map: same layout 0x1000 above the buffer; a set bit lets a figure draw there, a clear bit leaves the scenery in front (the game's own depth rule). Figures take it into their ink before every store"
+  },
+  {
+   "name": "local.save_under",
+   "kind": "value",
+   "value": "0x5C91",
+   "note": "the save-under area: 4 bytes x 24 rows x 6 slots, also the window colour shadow in the room build"
+  },
+  {
+   "name": "local.flip_table",
+   "kind": "value",
+   "value": "0xFE00",
+   "note": "256-byte bit-reverse table the plotter uses to mirror a graphic"
+  },
+  {
+   "name": "local.outline_table",
+   "kind": "value",
+   "value": "0xFF00",
+   "note": "256-byte table: pixel byte to its mask byte (the figure's outline)"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0xB125",
+   "note": "24x24 body graphics: 72 bytes each, 3 byte columns of 24 rows, ids 0-49"
+  },
+  {
+   "name": "local.gfx_small",
+   "kind": "value",
+   "value": "0xBF35",
+   "note": "16x16 head and item graphics: 32 bytes each, 2 byte columns of 16 rows, ids 0-39"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x8A32",
+   "note": "1605 bytes never read, written or run in the 54,814 recorded frames (0x8A32-0x9076): candidate start-up tail place, below 0xC000"
+  },
+  {
+   "name": "local.pass.save_under",
+   "addr": "0xB067",
+   "bytes": "060611915cdd210db1c5cdc9b07db42816",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the figure pass's save-under routine (the six figure boxes' background to the save area): the hook replays the pass's first CALL to it"
+  },
+  {
+   "name": "local.pass.restore",
+   "addr": "0xB097",
+   "bytes": "060611915cdd210db1c5cdc9b07db42818",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the figure pass's restore routine (the saved background back into the buffer): the hook replays the pass's CALL to it after publishing"
+  }
+ ]
+}

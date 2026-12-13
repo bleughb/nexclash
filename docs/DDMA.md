@@ -46,6 +46,8 @@ observation, not a guaranteed rate or a per-hook cost. Do not substitute it into
    cannot model DDMA, mark verification incomplete and add a model or independent oracle first;
    do not claim replay proves the new DMA path. The opt-in shared backend and synthetic Rainbow rectangle prototype are described in
    [DDMA_IMPLEMENTATION.md](DDMA_IMPLEMENTATION.md); pinned game builds remain unchanged.
+7. Prior art for a composed window (fill, transparent 2D copies, then one copy to hidden Layer 2 or a sprite
+   pattern; back-buffer and isometric engines): lesson blitter-window-compose-prior-art. A lead to measure, not a result.
 
 ## Addressing and setup traps
 

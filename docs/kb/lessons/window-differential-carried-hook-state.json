@@ -1,0 +1,26 @@
+{
+ "id": "lesson.window-differential-carried-hook-state",
+ "kind": "method",
+ "claim": "When a hook runs on every plot, verify in windows counted from each level start plus rare events, carrying the hook's own memory from event to event; a verify line with zero events must fail.",
+ "evidence": [
+  {
+   "game": "games/snare.md",
+   "text": "Snare: windows of 400 frames every 4,000 from each loop start; windows fixed at frame % 4000 reached no plot in a 4,500-frame run.",
+   "quote": "windows count from the loop start now",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "verify",
+  "window",
+  "carried state",
+  "hook",
+  "differential",
+  "zero events"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "limit": "State a window starts without is rebuilt as none; the unwindowed part of the recording only runs through the original."
+}

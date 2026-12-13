@@ -8,6 +8,12 @@
    "text": "Pattern-cache attempt: no help, since the protected union of patterns exceeds the limit.",
    "quote": "optimise.pattern-cache: no help: protected union exceeds128",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/snare.md",
+   "text": "Snare: classifying records as static, animating or moving turned 133 live figures against 128 slots into 88 movers; the rest stays on the screen.",
+   "quote": "turned \"133 live figures against 128 slots\" into 88 for the movers",
+   "shown_on": "simulator"
   }
  ],
  "level": "inferred",
