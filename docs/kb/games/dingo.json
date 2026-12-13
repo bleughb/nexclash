@@ -48,7 +48,7 @@
   "tail": "skipped (--no-plain)",
   "boot": "not run (--no-plain)"
  },
- "outcome": "analysed",
+ "outcome": "converted",
  "routines": [
   {
    "routine": 49467,
