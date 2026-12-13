@@ -449,6 +449,8 @@ def cmd_contribute(a):
     artifacts = {}
     reports = {}
     try:
+        from nexclash import reference_pack as RP
+        journal, jstats = RP.journal_member(getattr(a, 'journal', None), a.name)
         for r in a.report or []:
             path = Path(r)
             if path.stat().st_size > MAX_FILE or path.name.lower().endswith(GAME_DATA):
@@ -465,11 +467,13 @@ def cmd_contribute(a):
     except (OSError, ValueError) as exc:
         print('Cannot package contribution: ' + str(exc))
         return 1
-    page = KP.build(a.name, keep, read, learned, a.note or '', sorted(artifacts), knowledge_only)
+    page = KP.build(a.name, keep, read, learned, a.note or '', sorted(artifacts), knowledge_only, jstats)
     meta['knowledge_only'] = bool(knowledge_only)
     meta['knowledge_md5'] = hashlib.md5(page.encode('utf-8')).hexdigest()
     with zipfile.ZipFile(zname, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr(KP.PAGE, page)
+        if journal:
+            z.writestr(KP.JOURNAL, journal)
         for f in keep:
             z.write(os.path.join(ROOT, f), 'files/' + f)
         for filename, data in reports.items():
@@ -495,4 +499,4 @@ def cmd_contribute(a):
     print('Upload it: %s' % (c.get('upload_url') or 'see CONTRIBUTING.md'))
     if c.get('pull_requests'):
         print('(GitHub users can open a pull request instead: %s)' % c['pull_requests'])
-    return 0
+    return RP.write_pack(a.name, zname, ROOT) if getattr(a, 'reference', False) and not knowledge_only else 0

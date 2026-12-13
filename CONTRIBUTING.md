@@ -32,6 +32,20 @@
      to the file name if you want credit.
    - **GitHub users:** open a pull request with the same files instead.
 
+## What you send / what happens next
+- **Zip 1** (`contribute MyGame`): your toolkit files, `KNOWLEDGE.md` and, when you have one, the run journal
+  (`--journal FILE`, or the `journal.jsonl` beside your runner's `RUN.json`; scrubbed again, counted on the page). No game data.
+- **Zip 2** (`contribute MyGame --reference`): the game files your record names (snapshot, recordings, tapes, assets) with a
+  manifest of their MD5s, written beside zip 1 as `..._reference.zip`. It holds game files: **never attach it to a public
+  pull request or issue**; send it to the maintainer privately.
+- **A stopped game**: the knowledge-only zip above. No zip 2.
+- **Then**: the maintainer imports zip 2 into the reference repo and re-verifies every contributed game against those
+  files before it is listed as verified. A game with no reference files cannot be listed.
+- Your pull request should change only your own game's files (`python tools/runner.py ownfiles --slug MyGame --base origin/main`
+  lists the rest); a shared-file change is not refused, it needs a maintainer decision.
+- Two pull requests that both add a game conflict in the generated views (STATUS.md and the others). Never hand-merge a
+  view: take either side, run `python -m nexclash.records views`, commit.
+
 ## What happens next (maintainers)
 `python tools/merge_knowledge.py BUNDLE.zip` shows the page, the form problems and, for each new lesson, the closest existing
 lessons ("extend <id>?"); `--apply` writes only the knowledge files (never over a newer maintainer file), runs `doccheck` and

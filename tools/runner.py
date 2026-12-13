@@ -6,6 +6,7 @@
     python tools/runner.py [-d FOLDER] check     RUNS the exit test itself: one line PASS / FAIL / RUNNING / PARKED
     python tools/runner.py [-d FOLDER] unpark --reason TEXT
     python tools/runner.py [-d FOLDER] status    one line per RUN.json found under FOLDER
+    python tools/runner.py ownfiles --slug NAME [--base REF]   exit 1 and the list when the branch changes files that are not the game's
     python tools/runner.py --selfcheck           planted tests, no game data
 
 FOLDER (default: the current folder) holds RUN.json and journal.jsonl. It must not be a tracked part of this repo: a
@@ -38,7 +39,7 @@ PAGES = 'docs/stages'
 # --- own files of a game (B1 scan): the one table. {s} = slug. Anything else changed on the branch fails B1. ---
 OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', 'docs/sites/{s}.json',
              'docs/sites/{s}.json.planned', 'games/{s}.md', 'docs/records/{s}.json', 'docs/kb/*/{s}.json',
-             'tools/probes/*')
+             'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
 
@@ -69,10 +70,28 @@ def _git(*args):
     return subprocess.run(['git', '-C', ROOT] + list(args), capture_output=True, text=True)
 
 
-def branch_diff():
-    """-> (base, rows, added) of this branch against its merge base with origin/main; (None, ...) if none."""
+def bundle_foreign(slug, files, root):
+    """A full contribution bundle: files {path: bytes} against the checkout's own copies -> the foreign_files list.
+    A file the checkout already holds counts only the lines that differ (the two registry files may only grow)."""
+    import difflib
+    rows, added = [], {}
+    for path, data in sorted(files.items()):
+        new = data.decode('utf-8', 'replace').splitlines()
+        p = os.path.join(root, *path.split('/'))
+        old = open(p, encoding='utf-8', errors='replace').read().splitlines() if os.path.isfile(p) else []
+        if new == old:
+            continue
+        diff = list(difflib.ndiff(old, new))
+        add = [l[2:] for l in diff if l.startswith('+ ')]
+        rows.append((path, len(add), sum(l.startswith('- ') for l in diff)))
+        added[path] = add
+    return foreign_files(slug, rows, added)
+
+
+def branch_diff(base=None):
+    """-> (base, rows, added) of this branch against its merge base with origin/main (or with BASE); (None, ...) if none."""
     base = None
-    for ref in ('origin/main', 'main'):
+    for ref in (base,) if base else ('origin/main', 'main'):
         r = _git('merge-base', 'HEAD', ref)
         if r.returncode == 0 and r.stdout.strip():
             base = r.stdout.strip()
@@ -510,6 +529,22 @@ def cmd_unpark(a, stages):
     return 0
 
 
+def cmd_ownfiles(a, stages=None):
+    """The own-files check for CI or a reviewer: exit 0 when the branch holds only this game's files, 1 with the list."""
+    if not SLUG.match(a.slug):
+        print('ownfiles: slug must be lower-case letters, digits, underscore')
+        return 2
+    base, rows, added = branch_diff(a.base)
+    if base is None:
+        print('ownfiles: no merge base with %s' % (a.base or 'origin/main'))
+        return 2
+    bad = foreign_files(a.slug, rows, added)
+    for line in bad:
+        print('needs a maintainer decision: ' + line)
+    print('ownfiles %s: %s' % (a.slug, '%d shared file(s)' % len(bad) if bad else 'only its own files'))
+    return 1 if bad else 0
+
+
 def cmd_status(a, stages):
     n = 0
     top = os.path.abspath(a.dir)
@@ -560,6 +595,14 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    want(not foreign_files('zed', [('nexclash/zed_art.py', 5, 0), ('tools/zed_checks.py', 5, 0)], {}), 'sibling module or own check refused')
+    with tempfile.TemporaryDirectory() as t:                 # a full bundle against a checkout: the shared-file edit is listed
+        os.makedirs(os.path.join(t, 'nexclash'))
+        with open(os.path.join(t, 'nexclash', 'shared.py'), 'w') as f:
+            f.write('a\nb\n')
+        want(bundle_foreign('zed', {'nexclash/shared.py': b'a\nB\n', 'nexclash/zed_art.py': b'x\n'}, t) ==
+             ['nexclash/shared.py: not a file of this game'], 'bundle: shared edit not listed alone')
+        want(not bundle_foreign('zed', {'nexclash/shared.py': b'a\nb\n', 'nexclash/zed.py': b'x\n'}, t), 'bundle: unchanged file listed')
     # a fake stage driven through the real runner commands (its exit command passes or fails on demand)
     tmp = tempfile.mkdtemp(prefix='runner_selfcheck_')
     ctl = os.path.join(tmp, 'ctl')
@@ -696,6 +739,9 @@ def main(argv=None, stages=None):
     p = sub.add_parser('unpark', parents=[common])
     p.add_argument('--reason', required=True)
     sub.add_parser('status', parents=[common])
+    p = sub.add_parser('ownfiles')
+    p.add_argument('--slug', required=True)
+    p.add_argument('--base', help='git ref to diff against (default: the merge base with origin/main)')
     top = argparse.ArgumentParser(add_help=False)
     top.add_argument('-d', '--dir', default=None)
     pre, rest = top.parse_known_args(argv)
@@ -710,6 +756,8 @@ def main(argv=None, stages=None):
     if not a.cmd:
         ap.print_help()
         return 2
+    if a.cmd == 'ownfiles':
+        return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status}[a.cmd](a, stages)
 
