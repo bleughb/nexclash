@@ -38,12 +38,6 @@
    "text": "Two negatives passed unseen on 2000 frames because the first cavern change is near frame 4000.",
    "quote": "Choose each negative's replay length from when its hook first runs",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/automania.md",
-   "text": "A negative that broke the static caller first plotted at frame 3209 ran in the first 2,500 frames: 0 failures, the full verify's checks failed; a first-hit probe chose the caller plotted at frame 705.",
-   "quote": "which the real recording first plots at frame 3209",
-   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
