@@ -77,7 +77,7 @@ def tcol():
     return bytes(COLOURS_PAL.get(TYPE_OF.get(g, 0), 0) << 4 for g in range(256))    # not-address: one byte per graphic
 
 
-COLOURS_PAL = {}        # type -> palette offset (0-15)
+COLOURS_PAL = {0: 0, 1: 2, 2: 3, 3: 4, 4: 5}        # type -> palette offset (0-15)
 
 
 # ---- the patch --------------------------------------------------------------------------------------------------------
@@ -370,7 +370,8 @@ def hook_event(patch, kind, get, R, ns, alt, Sim):
         f.append(('hook stack too deep', sp0 - low[0]))
     if ns.nr[7] != 0:
         f.append(('speed not restored', ns.nr[7]))
-    md = [a for a in set(o.ov) | set(p.ov) if not 0 < (sp0 - a) & 0xFFFF <= MAX_SPRITE_CLEARANCE and o[a] != p[a]]
+    spf = ro[12]
+    md = [a for a in set(o.ov) | set(p.ov) if not sp0 - MAX_SPRITE_CLEARANCE <= a < max(sp0, spf) and o[a] != p[a]]
     if md:
         f.append(('memory differs', len(md), sorted(md)[:4]))
     return f
@@ -589,6 +590,13 @@ def unit_tests(patch, flat, neg=None):
     for ret in STATICS:
         for _ in range(2):
             note(unit_plot(patch, mem, 5, 120, 80, ret, ns, model, alt, Sim, c), 'static caller %04X' % ret)
+    # keys that share a graphic, or a graphic and x: found by the whole key, erased in any order
+    mem = bytearray(base)
+    ns, model = Ns(patch), Model()
+    keys = [(9, 10, 20), (9, 10, 21), (9, 11, 20), (8, 10, 20), (9, 10, 20 + 40), (9, 200, 20), (200, 10, 20), (9, 11, 21)]
+    for k in keys + [keys[3], keys[0], keys[7], keys[1], keys[2], keys[5], keys[4], keys[6]]:
+        note(unit_plot(patch, mem, k[0], k[1], k[2], UNIT_RET, ns, model, alt, Sim, c), 'shared key parts %r' % (k,))
+    note([] if not model.live else ['sprites left after the erases'], 'shared key parts')
     # the table: NLIVE distinct figures fit, one more is not placed (counted), the clear empties it
     mem = bytearray(base)
     ns, model = Ns(patch), Model()

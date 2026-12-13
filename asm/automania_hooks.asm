@@ -86,9 +86,9 @@ e_plot: di
         ld a,(hl)                               ; the used flag
         or a
         jp nz,.found
-.n1:    inc hl
+.n3:    inc hl                                  ; a mismatch at byte k leaves HL k+1 into the entry: 3, 2 or 1 steps to the next one
 .n2:    inc hl
-.n3:    inc hl
+.n1:    inc hl
         djnz .s
 ; not in the table: a DRAW
         ld hl,LIVE + 3
