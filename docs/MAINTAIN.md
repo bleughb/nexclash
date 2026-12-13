@@ -22,9 +22,9 @@ contribution, a release, lesson consolidation. Contributors never need it.
   "checks / doccheck" a required status check on main (Settings -> Branches).
 - Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6) -
   rebuilds what the change reached, replays the canaries. Maintainers only.
-- Before merging a game that adds an engine row, detector or sites table: `selftest.py --dispatch-check` (~25 s,
-  reference folder): engine and `via` must be the stamps', no snapshot taken by two rows outside DISPATCH_OVERLAPS.
-  Green = no dispatch rebuild of other games; `--adopt-dispatch` restamps `via`.
+- `selftest.py --affected` and `--full` run `--dispatch-check` (~25 s) first when the reference folder is present, and
+  end failed, nothing stamped, on a problem: engine and `via` must be the stamps', no snapshot taken by two rows
+  outside DISPATCH_OVERLAPS. `--adopt-dispatch` restamps `via`.
 
 ## Checks only maintainers run
 - Canaries: the records marked "canary": 1 / 2 (stage 1 = Chuckie Egg rebuilt, MD5s, ~1 s; stage 2 =

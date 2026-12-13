@@ -125,13 +125,20 @@ def game_rules(rel, t, cs, cost=None, kb=None, check_kb=False, verified=True):
     return bad, warn
 
 
+def rules_apply(rec):
+    """True when the learning rules cover this record: order >= LEARN_RULES_FROM, or no `order` at all (a contributor
+    leaves it out; a record without one is a new game, never an exempt one)."""
+    o = rec.get('order')
+    return o is None or o >= LEARN_RULES_FROM
+
+
 def new_game_records():
     """-> [(name, record)] of records added after the cut-off (editions of a base game excluded)."""
     out = []
     for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))):
         r = json.load(open(p, encoding='utf-8'))
         n = os.path.basename(p)[:-5]
-        if (r.get('order') or 0) >= LEARN_RULES_FROM and not EDITION.search(n):
+        if rules_apply(r) and not EDITION.search(n):
             out.append((n, r))
     return out
 
