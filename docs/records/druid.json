@@ -1,0 +1,256 @@
+{
+ "name": "druid",
+ "order": 416,
+ "game": "Druid",
+ "doc": "druid.md",
+ "engine": "druid",
+ "reference": "druid",
+ "inputs": {
+  "snapshot": {
+   "name": "druid.z80",
+   "md5": "9670a5a8420b6df7aa660207b1167afd",
+   "path": "druid/druid.z80",
+   "note": "the 48K game (Firebird, 1986), a snapshot taken in the game (running, not a loader start)"
+  },
+  "recordings": [
+   {
+    "name": "druid.rzx",
+    "md5": "4866e65cd7b419f9481f5e75ffd85046",
+    "path": "druid/druid.rzx",
+    "role": "human-played: the first levels, spells, monsters, the spell window; 144,552 frames"
+   }
+  ]
+ },
+ "modules": [
+  "druid"
+ ],
+ "own_modules": [
+  "druid"
+ ],
+ "data": [
+  "docs/profiles/druid.json",
+  "asm/druid_hooks.asm",
+  "docs/sites/druid.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "druid.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 120,
+  "note": "auto replays the recording with an event at every figure plot (0x8322), shot plot (0x8416), update commit (0x823C) and hide site (0x70BF, 0x717A, 0x86F9): the patched hook against the original instructions from the same state (registers but R and T, all RAM but the hook state and dead stack, ports, NextReg 7 restored, IY and I at every hook instruction), the staged records against the game variables, and at every commit the sprites against the pixels the game's own plotters store when run on a copy whose back buffer reads 0 (every sprite pixel lit on the screen, every other sprite hidden); unit cases (every slot, edge positions, hidden plots, cache hits and misses, shots, 7 figures and a shot at once, hide hooks with sprites shown at four CPU speeds, the asm tables) and 16 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "druid.nex",
+   "md5": "c7da92ac6454bf60a85c674877eec1fc"
+  },
+  "sprites": {
+   "file": "druid_sprites.nex",
+   "md5": "c30dbe391fad5f3e0372738839a9f0ba"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Druid",
+  "engine_col": "druid (druid.md)",
+  "build": "druid_sprites.nex (the Druid, monsters and spell shots as 4-bit sprites over the game's own ULA drawing; scenery, HUD and windows on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; levels and monsters the recording does not reach"
+ },
+ "checks": [
+  "asm2profile:druid"
+ ],
+ "techniques": [
+  {
+   "application": "druid.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every game write kept (OR plotter into the back buffer, copies to the screen); sprites over the figures' own pixels, committed after the copy loops",
+   "phases": []
+  },
+  {
+   "application": "druid.alt-rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "Sinclair 48K ROM as alt ROM image 1, hooks at 0x386E",
+   "phases": []
+  },
+  {
+   "application": "druid.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the commit hook, the caller's NR 7 kept on the stack and put back",
+   "phases": []
+  },
+  {
+   "application": "druid.tracked-unit",
+   "id": "detect.tracked-unit",
+   "revision": 1,
+   "target": "the seven figure slots of the one plotter and the shot plotter, staged per update",
+   "phases": []
+  },
+  {
+   "application": "druid.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "readers of the screen, back buffer and attributes over the whole recording: the plotters' own OR, the copy loops and clear fills; no logic reads figure pixels",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/druid.md"
+   ],
+   "coverage": "the one recording: 144,552 frames",
+   "result": "the game updates every 3 frames and waits in between (about 43 % of frames idle); the hooks' cost per update is measured by the verify"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/druid.md"
+   ],
+   "coverage": "the whole recording: every read and write of the screen, buffer and attributes by code address",
+   "result": "no logic reads figure pixels or attributes; the plotters' own OR, the copy loops and clear fills are the only readers"
+  },
+  "decision": "overlay: the game untouched, sprites staged at the plotters and shown after the copy loops, one colour a figure type",
+  "next_experiment": "JNext pace meter on the build; owner play of the colours"
+ },
+ "results": [],
+ "verified": {
+  "deps": {
+   "asm/druid_hooks.asm": "299233a96eda67c3",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/druid.json": "357674ec1d904979",
+   "docs/sites/druid.json": "94d5c72fcd3b7934",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "28305cf3c3b74c9b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/druid.py": "9a8034e28c5021b7",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "cda0785692ec4f3e",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "abab3a2f1cb7e1ee",
+   "proof": "a3d6ec054a4c2258",
+   "rom": "sinclair",
+   "dispatch": "90b0e6872b106f0a"
+  },
+  "date": "2026-12-13",
+  "accepted": "druid"
+ },
+ "checked": {
+  "deps": {
+   "asm/druid_hooks.asm": "299233a96eda67c3",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/druid.json": "357674ec1d904979",
+   "docs/sites/druid.json": "94d5c72fcd3b7934",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "28305cf3c3b74c9b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/druid.py": "9a8034e28c5021b7",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "cda0785692ec4f3e",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "abab3a2f1cb7e1ee",
+   "proof": "a3d6ec054a4c2258",
+   "rom": "sinclair",
+   "dispatch": "90b0e6872b106f0a"
+  },
+  "date": "2026-12-13",
+  "accepted": "druid"
+ }
+}

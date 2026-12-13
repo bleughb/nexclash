@@ -192,6 +192,7 @@ ENGINES = [
     ('barbarian_the_ultimate_warrior', 'is_barbarian_the_ultimate_warrior', None),                  # Barbarian: The Ultimate Warrior (48K): every figure as sprites (two-plane scratch redirect)
     ('krakout', 'is_krakout', None),                                      # Krakout (48K): the figure records as sprites over the ULA
     ('who_dares_wins_ii', 'is_who_dares_wins_ii', None),                  # Who Dares Wins II (48K): OR plotter and XOR dot replaced by sprites, no clash
+    ('druid', 'is_druid', None),                                          # Druid (48K): figures and shots as sprites over the ULA plots
 ]
 
 
