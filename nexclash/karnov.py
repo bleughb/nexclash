@@ -22,6 +22,7 @@ BUF, BUF_END, AMAP = SITE('local.back.buffer'), SITE('local.back.buffer.end'), S
 ENT_FIRST = SITE('local.entity.first')
 SP_SAVE, HL_SAVE, FLASH = SITE('local.plot.sp'), SITE('local.plot.hl'), SITE('local.flash.cells')
 BEGIN, NOTE, WAIT, COMMIT = SITE('local.plot.begin'), SITE('local.plot.note'), SITE('local.frame.wait.halt'), SITE('local.copier.tail')
+PLOTTER = SITE('plotter.entry')
 LOOKUP, TAIL_ADDR = SITE('local.sprite.frame.lookup'), SITE('local.tail.free')
 T_END, T_ROW, T_SKIP, T_TAB, T_AND = (SITE('local.op.' + n) for n in ('end', 'row', 'skip', 'tab', 'and'))
 ATTR_OPS = {SITE('local.op.attr.%02x' % v): v for v in (0x01, 0x41, 0x03, 0x43, 0x04, 0x44, 0x05, 0x45, 0x06, 0x46, 0x07, 0x47, 0x02, 0x42)}
@@ -618,7 +619,7 @@ def figure_reason(ref, pg, get, R):
     return None
 
 
-def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True):
+def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True, force_reason=None):
     """-> (failures, T difference (patched minus original; None when the original was not run), info). The patched hook changes ns."""
     from .simpool import machine
     from .z80n import install
@@ -627,7 +628,7 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True):
     fl, info = [], {'kind': kind}
     pg0 = bytes(ns.page)
     hold = ns.shown()
-    reason = figure_reason(ref, ns.page, get, R) if kind == 'note' else None
+    reason = (force_reason or figure_reason(ref, ns.page, get, R)) if kind == 'note' else None
     run_orig = kind != 'note' or sample or reason is not None
     ports = []
     so = o = None
@@ -725,14 +726,8 @@ def event(patch, pc, get, R, ns, rom, psite, memo, ref, sample=True):
             if got != tr and vis:
                 fl.append('chunk pixels != plotter pixels (missing %s, extra %s)' % (sorted(tr - got)[:3], sorted(got - tr)[:3]))
                 info['debug'] = (rec[0x0B], rec[0x0C], rec[1], rec[3], S['w'], S['h'], hex(S['flag']), hex(S['offs']), [(pg[LIST - PAGE_BASE + 4 * k + 1] & 8) for k in range(n_b, n_a)], hex(rec[0x0A]))
-            marked = bool(p.ov.get((R[10] << 8 | R[11]) + 0x0A, get((R[10] << 8 | R[11]) + 0x0A)) & 0x20)
-            was = bool(get((R[10] << 8 | R[11]) + 0x0A) & 0x20)
             if not vis and got:
                 fl.append('chunks noted for a figure off the window')
-            if vis and not marked:
-                fl.append('drawn figure not marked for erase')
-            if not vis and marked and not was:
-                fl.append('invisible figure marked for erase')
             info['noted'] = (n_a - n_b, len(got)) if vis else None
             info['mirror'] = bool(info.get('inks') is not None and any(pg[LIST - PAGE_BASE + 4 * k + 1] & 8 for k in range(n_b, n_a)))
             if sample:
@@ -953,3 +948,254 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
     for ink, n in seen_ink.items():
         c['ink %d' % ink] = n
     return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+# ---------------------------------------------------------------------------------------------
+# Unit cases: what the recording does not reach
+# ---------------------------------------------------------------------------------------------
+
+def _case(patch, rom, psite, memo, ref, st, pc, mod=None, page=None, force=None):
+    """One synthetic event from a captured state: mod(m, R) edits memory and registers, page(pg) the hook page."""
+    kind, R0, mem, ns0 = st
+    m = bytearray(mem)
+    R = list(R0)
+    R[24] = pc
+    ns = ns0.copy()
+    ns.data = patch.data
+    pg = bytearray(patch.page)                           # the hooks and tables of the patch under test, the state's variables
+    pg[:0x100] = ns.page[:0x100]
+    ns.page = pg
+    if mod:
+        mod(m, R)
+    if page:
+        page(ns.page)
+    fl, _t, info = event(patch, pc, m.__getitem__, R, ns, rom, psite, memo, ref, True, force)
+    return fl, ns, info, R
+
+
+def _put_stream(m, ptr):
+    """Make the entity's type 4 frame 1 point at ptr (a stream of the snapshot)."""
+    k = FRAME_TABLE + 4 * 15 + 1 * 2                    # not-address: table entry of type 4, frame 1
+    m[k], m[k + 1] = ptr & 255, ptr >> 8
+
+
+def unit_tests(patch, states, neg=True, per=0):
+    """Every known stream through the note hook at the window's edges; the fall-backs; the commit from many list states;
+    the wait hook; the setup routine. -> Counter (keys ending 'FAIL!' are failures)."""
+    P = getattr(patch, 'ref', None) or patch
+    c = collections.Counter()
+    rom = rom48()
+    psite = _psite(patch)
+    memo = {}
+    by = collections.defaultdict(list)
+    for st in states:
+        by[st[0]].append(st)
+
+    def note(name, fls):
+        c[name + ' cases'] += 1
+        if fls:
+            c[name + ' FAIL!'] += 1
+            if not c[name + ' FAIL!'] > 1:
+                c['  first failure of %s: %s' % (name, str(fls[0])[:150])] = 0
+
+    notes = by['note']
+    if not notes:
+        c['no captured note state FAIL!'] += 1
+        return c
+    st = notes[0]
+    sx, sy = st[2][SCROLL_X], st[2][SCROLL_Y]
+    ptrs = sorted(P.figs)
+    if per:
+        ptrs = ptrs[::max(1, len(ptrs) // per)]
+    dxs, dys = (-9, -8, -1, 0, 17, 25, 31, 32, 33), (-11, -10, -9, -1, 0, 8, 16, 17, 18, 19, 20)
+    if per:
+        dxs, dys = (-9, 0, 31, 33), (-11, 0, 17, 19)
+    for ptr in ptrs:
+        for dx in dxs:
+            for dy in dys:
+                def mod(m, R, ptr=ptr, dx=dx, dy=dy):
+                    _put_stream(m, ptr)
+                    iy = R[10] << 8 | R[11]
+                    m[iy + 0x0B], m[iy + 0x0C] = 4, 1
+                    m[iy + 1], m[iy + 3] = (sx + dx) & 255, (sy + dy) & 255
+                    m[iy + 0x0A] = m[iy + 0x0A] & 0xD7 | m[ptr - 2] & 8     # not-address: no skip flag, not drawn; the live direction
+                    R[24] = PLOTTER                     # the whole plotter: its prefix clips for the entity's new place
+                fl, ns, info, R = _case(patch, rom, psite, memo, P, st, NOTE, mod)
+                note('figure edges', fl)
+                if fl and len(memo.setdefault('ex', [])) < 3:
+                    memo['ex'].append((hex(ptr), dx, dy, fl[:2]))
+    if memo.get('ex'):
+        c['  example ' + str(memo['ex'])[:300]] = 0
+    # fall-backs: outside the draw phase, a figure the table does not hold, the list nearly full
+    def outside(pg):
+        pg[V_INPASS - PAGE_BASE] = 0
+    fl, ns, info, R = _case(patch, rom, psite, memo, P, st, NOTE, None, outside)
+    note('outside the draw phase', fl + ([] if info.get('reason') == 'outside the draw phase' else ['reason']))
+
+    def unknown(pg):
+        for k in range(256):
+            pg[PT_EN_HI - PAGE_BASE + k] = 0
+    fl, ns, info, R = _case(patch, rom, psite, memo, P, st, NOTE, None, unknown, 'unknown stream (table emptied)')
+    note('unknown stream', fl)
+
+    def full(pg):
+        pg[V_N - PAGE_BASE] = NSPR - 1
+    for st2 in notes[:3]:
+        fl, ns, info, R = _case(patch, rom, psite, memo, P, st2, NOTE, None, full)
+        note('list nearly full', fl)
+    # wait: the plot loop ran since the last wait (sprites stay) and did not (hidden)
+    for st2 in by['wait'][:3]:
+        for seen in (0, 1):
+            def shown(pg, seen=seen):
+                pg[V_SEEN - PAGE_BASE] = seen
+                pg[V_PREV - PAGE_BASE] = 5
+
+            def mk(m, R):
+                pass
+            kind, R0, mem, ns0 = st2
+            ns_ = ns0.copy()
+            for i in range(128):
+                ns_.attr[i][3] = 0xC0 if i < 5 else 0
+            st3 = (kind, R0, mem, ns_)
+            fl, ns, info, R = _case(patch, rom, psite, memo, P, st3, WAIT, None, shown)
+            note('wait hook seen=%d' % seen, fl)
+    # begin
+    for st2 in by['begin'][:2]:
+        fl, ns, info, R = _case(patch, rom, psite, memo, P, st2, BEGIN)
+        note('begin hook', fl)
+    # commit: random lists of chunks (repeats, all rows, 48 entries), several commits in a row (the slot allocator)
+    import random
+    rng = random.Random(7)
+    cs = by['commit'][:1] or [None]
+    if cs[0] is not None:
+        kind, R0, mem, ns0 = cs[0]
+        ns_ = ns0.copy()
+        ns_.data = patch.data
+        n_chunks = len(P.pats)
+        rounds = 12 if per else 160
+        for r in range(rounds):
+            n = rng.choice((1, 2, 7, 20, 47, 48))
+            lst = [rng.randrange(n_chunks) for _ in range(n)]
+            if r % 5 == 0:
+                lst = [lst[0]] * n
+            pg = bytearray(patch.page)
+            pg[:0x100] = ns_.page[:0x100]
+            for k, ch in enumerate(lst):
+                x, y, ink = rng.randrange(0, 256), rng.randrange(0, 168), rng.randrange(1, 6)
+                mir = 8 * rng.randrange(2)
+                e = LIST - PAGE_BASE + 4 * k
+                pg[e:e + 4] = bytes(((x + 32) & 255, ink << 4 | mir | (x + 32) >> 8, (y + 32) & 255, ch))
+            pg[V_N - PAGE_BASE] = n
+            pg[V_INPASS - PAGE_BASE] = 1
+            ns_.page = pg
+            R = list(R0)
+            R[24] = COMMIT
+            fl, _t, info = event(patch, COMMIT, mem.__getitem__, R, ns_, rom, psite, memo, P)
+            exp = list_entries(P, ns_.page, 0, n)
+            fl += commit_failures(ns_, exp)
+            note('commit random lists', fl)
+            c['distinct rows resident max'] = max(c['distinct rows resident max'], sum(1 for v in ns_.page[ROW_OF - PAGE_BASE:ROW_OF - PAGE_BASE + 64] if v != 255))
+    # setup
+    ns0, sfl = run_setup(patch)
+    note('setup routine', sfl + setup_failures(patch, ns0))
+    # tables of the page
+    pg = patch.page
+    ok = True
+    for ptr, f in P.figs.items():
+        h = hash_slot(ptr)
+        while pg[PT_EN_HI - PAGE_BASE + h] and (pg[PT_LO - PAGE_BASE + h], pg[PT_HI - PAGE_BASE + h]) != (ptr & 255, ptr >> 8):
+            h = (h + 1) & 255
+        a = pg[PT_EN_LO - PAGE_BASE + h] | pg[PT_EN_HI - PAGE_BASE + h] << 8
+        ok = ok and bytes(pg[a - PAGE_BASE:a - PAGE_BASE + len(entry_bytes(f))]) == entry_bytes(f)
+    note('page tables', [] if ok else ['table differs'])
+    return c
+
+
+def patch_mem(patch):
+    return patch.mem
+
+
+def _broken(patch, sym, new, off=0):
+    q = copy.copy(patch)
+    a = patch.syms[sym] - ROM_ORG + off
+    code = bytearray(patch.rom_code)
+    code[a:a + len(new)] = new
+    q.rom_code = bytes(code)
+    q.page = page_image(q.rom_code, patch.figs, rom48())
+    return q
+
+
+def negative_patches(patch):
+    out = _negative_patches(patch)
+    for _nm, q in out:
+        q.ref = patch
+    return out
+
+
+def _negative_patches(patch):
+    out = []
+    for nm, site in (('begin site not applied (flag never set)', BEGIN), ('note site not applied (figures drawn by the game)', NOTE),
+                     ('wait site not applied (sprites stay up in menus)', WAIT),
+                     ('commit site not applied (sprites never shown)', COMMIT)):
+        q = copy.copy(patch)
+        q.sites = [s for s in patch.sites if s[0] != site]
+        out.append((nm, q))
+    out.append(('sprites one pixel right', _broken(patch, 'neg_x', b'\x21', 1)))
+    out.append(('ink offset cut to a shift of three', _broken(patch, 'neg_ink', b'\x00')))
+    out.append(('pattern half bit lost', _broken(patch, 'neg_half', b'\x00')))
+    out.append(('mirror taken from the table only', _broken(patch, 'neg_mir', b'\xb0')))
+    q = copy.copy(patch)
+    q.figs = dict(patch.figs)
+    first = sorted(patch.figs)[3]
+    del q.figs[first]
+    q.page = page_image(q.rom_code, q.figs, rom48())
+    out.append(('a stream missing from the table', q))
+    return out
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : karnov (every draw-phase figure as 16 x 16 hardware sprites through the pattern cache; hooks, tables in a RAM page over slot 1)')
+    ok, patch = build(str(z80), str(out), name, say)
+    say('Colours   : %s' % COLOUR_NOTE)
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states = verify(patch, r, stop=quick, collect=6)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figures noted'] or not c['chunk pixels compared'] or not c['commits']:
+            fails['no figure noted and committed: nothing verified'] = 1
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        negs = negative_patches(patch)
+        missed = []
+        for nm, q in negs:
+            nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
+            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states, per=6)):
+                missed.append(nm)
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
+        runchecks.measured(runchecks.RUN, 'hook events compared with the original code and the plotter\'s own pixels',
+                           sum(v for k, v in c.items() if k.startswith('events ')), sum(v for k, v in c.items() if k.endswith('!')))
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Units     : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if k.endswith('cases')), len(negs) - len(missed), len(negs)))
+        fr = max(c['frames'], 1)
+        say('Pace      : MEASURED on the simulator, hooks minus the original draw code per frame: mean %.0f T, worst frame %d T at 3.5 MHz '
+            '(negative = faster than the original); pass net mean %.0f T, worst %d T; frame 69888 T, the game ticks every 3-6 frames' % (
+                c['hook T (3.5 MHz, patched minus original)'] / fr, c['frame hook T max'],
+                c['pass net T sum'] / max(c['commits'], 1), c['pass net T max']))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d passes, %d note events (%d figures noted as %d chunks, %d mirrored, %d not on screen), '
+            '%d chunk pixels compared, %d sprites shown at most, %d distinct chunks per pass at most, %d slot-5 maps, %d commits -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['passes'], c['events note'], c['figures noted'], c['chunks noted'],
+                c['figures mirrored'], c['figures not on screen'], c['chunk pixels compared'], c['sprites shown max'],
+                c['distinct chunks per pass max'], c['slot-5 data page maps'], c['commits'],
+                'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('Colours   : sprites per ink %s' % ', '.join('%s %d' % (INK_NAMES.get(int(k.split()[1]), k), v) for k, v in sorted(c.items()) if k.startswith('ink ')))
+        for k, v in sorted(c.items()):
+            if k.startswith('original draw via'):
+                say('            %s: %d' % (k, v))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:240]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

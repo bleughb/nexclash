@@ -1,0 +1,122 @@
+{
+ "name": "karnov",
+ "order": 431,
+ "game": "Karnov",
+ "doc": "karnov.md",
+ "engine": "karnov",
+ "reference": "karnov",
+ "inputs": {
+  "snapshot": {
+   "name": "karnov.z80",
+   "md5": "4417d345e7135a0ec71abebb3d7f6f11",
+   "path": "karnov/karnov.z80",
+   "note": "the 48K game, a snapshot taken in play (forest stage)"
+  },
+  "recordings": [
+   {
+    "name": "karnov.rzx",
+    "md5": "4d5191dcd2896d95c683aed728a121ef",
+    "path": "karnov/karnov.rzx",
+    "role": "human-played: 10,287 frames of the first stretch (forest, house, castle wall)"
+   }
+  ]
+ },
+ "modules": [
+  "karnov"
+ ],
+ "own_modules": [
+  "karnov"
+ ],
+ "data": [
+  "docs/profiles/karnov.json",
+  "asm/karnov_hooks.asm",
+  "docs/sites/karnov.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pcache.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "karnov.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto replays the recording with an event at the start of the plot loop, every figure plot (the note hook inside the plotter), the frame wait and the commit: the patched hook against the original's code from the same state (registers but R and T, all RAM but the back buffer, attribute map and the plotter's scratch words, ports), each noted figure's chunk pixels against the pixels the game's own plotter stores on a copy whose buffer and attribute map read 0, the committed sprites (pattern through the content cache, colour, place) against the list; unit cases (every figure stream at the window's edges, fall-backs, the commit from random lists, the wait hook, setup, page tables) and negative controls."
+ },
+ "outputs": {
+  "plain": {
+   "file": "karnov.nex",
+   "md5": "128f56172942bc89c3eae18349d7fe0f"
+  },
+  "sprites": {
+   "file": "karnov_sprites.nex",
+   "md5": "cfcaabcb452a29dfcbf5e7dfd2063ce7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Karnov",
+  "engine_col": "karnov (karnov.md)",
+  "build": "karnov_sprites.nex (every figure of the plot loop as 16 x 16 4-bit sprites, one colour per figure type; scenery, HUD and text from the game's own buffer copy)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; the first stretch only: later levels, bosses, death and menus not covered"
+ },
+ "checks": [
+  "asm2profile:karnov"
+ ],
+ "techniques": [
+  {
+   "application": "karnov.figures",
+   "id": "patch.ink-rectangle-sprites",
+   "revision": 2,
+   "target": "every plot-loop figure as 16 x 16 chunk sprites (the compiled stream decoded at build), one colour per figure type; the buffer plot skipped",
+   "phases": []
+  },
+  {
+   "application": "karnov.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "255 distinct chunks over 69 streams, at most 22 distinct per pass: rows of two chunks through the shared content cache, the source page mapped over MMU slot 5 inside the commit only",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/karnov.md"
+   ],
+   "coverage": "the one recording: 10,287 frames",
+   "result": "frame-wait with a game tick every 3-6 frames; the hooks plus commit cost is measured by the verify"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/karnov.md"
+   ],
+   "coverage": "the whole recording: reads of the buffer and attribute map by code address",
+   "result": "only the copier and the whole-buffer scroll copies read figure pixels; the attribute map is read by the hit-flash routine only (dropped)"
+  },
+  "decision": "sprites over the game's own buffer copy: figure plots noted as 16 x 16 chunks, the stream plot skipped, patterns through the content cache, sprites shown after the copier",
+  "next_experiment": "an owner play of the build; the hit flash and the colour-clash cutout are dropped on purpose"
+ },
+ "results": [
+  {
+   "application": "karnov.figures",
+   "check": "verify replay of the recording against the original code and the plotter's own pixels",
+   "scope": "this recording: the first stretch (forest, house, castle wall); not later levels, bosses past those met, death, menus",
+   "evidence": "games/karnov.md",
+   "status": "pass",
+   "build": "cfcaabcb"
+  }
+ ]
+}

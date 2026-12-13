@@ -4089,6 +4089,30 @@
     }
    ]
   },
+  "4417d345e7135a0ec71abebb3d7f6f11": {
+   "game": "Karnov",
+   "doc": "karnov.md",
+   "nex": {
+    "plain": "128f56172942bc89c3eae18349d7fe0f",
+    "sprites": "cfcaabcb452a29dfcbf5e7dfd2063ce7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "karnov",
+     "game": "Karnov",
+     "doc": "karnov.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "128f56172942bc89c3eae18349d7fe0f",
+      "sprites": "cfcaabcb452a29dfcbf5e7dfd2063ce7"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2d4973a614506a1770a4f54f561d75a2": {
    "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
    "doc": "kinetik.md",
