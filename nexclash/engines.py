@@ -202,6 +202,8 @@ ENGINES = [
     ('sir_lancelot', 'is_sir_lancelot', None),                            # Sir Lancelot (48K): moving figures as sprites over the XOR plots
     ('three_weeks_in_paradise', 'is_three_weeks_in_paradise', None),      # Three Weeks in Paradise (48K): figures as sprites over the back buffer's blit
     ('la_espada_sagrada', 'is_la_espada_sagrada', None),                  # La Espada Sagrada (48K): every figure of the entity loop a sprite, tile pairs cached
+    ('automania', 'is_automania', None),                                  # Automania (48K game on a 128K snapshot): every XOR figure a sprite over the ULA
+    ('dingo', 'is_dingo', None),                                           # Dingo (48K): the monsters, Dingo and Ted as sprites over the game's own XOR plots
 ]
 
 

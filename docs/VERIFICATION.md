@@ -305,6 +305,8 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 6e47f36e1c07055166fd5afd4ef7908b; verified 2026-12-13
 - Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13
 - La Espada Sagrada (la_espada_sagrada): `game.nex` 26f7e8393307efc0784118bd081489f3, `game_sprites.nex` dd52fbef535cae2a15158132ddda2cc3; verified 2026-12-13
+- Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
+- Dingo (dingo): ; verified 2026-12-13
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

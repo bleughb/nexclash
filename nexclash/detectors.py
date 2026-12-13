@@ -3914,3 +3914,34 @@ def is_la_espada_sagrada(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# automania  (is_automania)
+# ----------------------------------------------------------------------------
+
+def is_automania(snap):
+    """128K snapshot, and every site of docs/sites/automania.json holds the unpatched game's bytes. A SkoolKit snapshot
+    says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('automania')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# dingo  (is_dingo)
+# ----------------------------------------------------------------------------
+
+def is_dingo(snap):
+    """48K, and every site of docs/sites/dingo.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('dingo')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
