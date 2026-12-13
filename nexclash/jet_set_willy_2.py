@@ -13,7 +13,7 @@ import copy
 import hashlib
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable
+from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
 from .detectors import is_jet_set_willy_2      # noqa: F401  (the registry's detector)
 
 T = sitetable.load('jet_set_willy_2')
@@ -892,7 +892,8 @@ def auto(a, z80, name, out, say):
         missed = [nm for nm, v in outcome.items() if not v]
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
-        runchecks.measured(runchecks.RUN, 'visible colour cells hold no figure colour', n_foot, n_patched)
+        visiblecheck.report(runchecks.RUN, 'every sampled plot run from call to return on the original and the patched code from the same state; '
+                            'screen colour cells holding the figure ink counted', n_foot, n_patched, n_orig)
         runchecks.measured(runchecks.RUN, 'hook events compared with the original code',
                            sum(c[k] for k in ('gdraw', 'gerase', 'werase', 'wdraw', 'copier', 'room', 'clear')),
                            sum(v for k, v in c.items() if k.endswith('!')))
