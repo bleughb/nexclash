@@ -172,6 +172,62 @@
    "note": "whole colour map fill LD (HL),A / LDIR; patched (3 bytes): shadow pass, then the original"
   },
   {
+   "name": "local.fig.draw_mask",
+   "addr": "0xB53E",
+   "bytes": "cdfdbc",
+   "mask": "ffffff",
+   "note": "figure draw: CALL masked plotter (graphic g at DE, W bytes B, H rows C, screen HL); patched (3 bytes): CALL the sprite hook, which JPs to the plotter"
+  },
+  {
+   "name": "local.fig.draw_or",
+   "addr": "0xB543",
+   "bytes": "cd2cbd",
+   "mask": "ffffff",
+   "note": "figure draw: CALL OR plotter; patched (3 bytes) like the masked one"
+  },
+  {
+   "name": "local.fig.draw_xor",
+   "addr": "0xB5E3",
+   "bytes": "c41abe",
+   "mask": "ffffff",
+   "note": "figure draw: CALL NZ xor plotter (mode byte 255 skips); patched (3 bytes): CALL NZ the sprite hook"
+  },
+  {
+   "name": "local.fig.erase",
+   "addr": "0xBD85",
+   "bytes": "f5c5d5e5",
+   "mask": "ffffffff",
+   "note": "figure erase (XOR with the saved delta, record IX): PUSH AF/BC/DE/HL; patched (3 bytes): the hook frees the record's sprites, then the displaced pushes"
+  },
+  {
+   "name": "local.fig.killall",
+   "addr": "0xBD51",
+   "bytes": "f5c5e5dd",
+   "mask": "ffffffff",
+   "note": "kill every record (loop of 14, IX+36 = 0): PUSH AF/BC/HL/IX; patched (3 bytes): all sprites off"
+  },
+  {
+   "name": "local.routine.masked",
+   "addr": "0xBCFD",
+   "bytes": "c51ad96f",
+   "mask": "ffffffff",
+   "note": "the masked plotter entry (PUSH BC / LD A,(DE)); the hook ends with a JP here"
+  },
+  {
+   "name": "local.routine.or",
+   "addr": "0xBD2C",
+   "bytes": "c51a4eb1",
+   "mask": "ffffffff",
+   "note": "the OR plotter entry; the hook ends with a JP here"
+  },
+  {
+   "name": "local.routine.xor",
+   "addr": "0xBE1A",
+   "bytes": "c54d1aae",
+   "mask": "ffffffff",
+   "note": "the XOR plotter entry; the hook ends with a JP here"
+  },
+  {
    "name": "local.attr.table",
    "addr": "0xDFC2",
    "bytes": "5e2356122310f9dde1",
@@ -201,6 +257,18 @@
    "kind": "value",
    "value": "0xFAB7",
    "note": "the table the C31A reader loads into BC"
+  },
+  {
+   "name": "local.cosmetic.dissolve",
+   "kind": "value",
+   "value": "0xE001",
+   "note": "the death dissolve reads memory as noise into screen pixels (visual only, not hooked)"
+  },
+  {
+   "name": "local.cosmetic.copy",
+   "kind": "value",
+   "value": "0xD452",
+   "note": "the scanner copy reads memory as noise (visual only, not hooked)"
   },
   {
    "name": "local.cell.hud3",

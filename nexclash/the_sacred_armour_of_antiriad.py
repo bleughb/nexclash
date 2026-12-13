@@ -6,7 +6,8 @@ Stage B1: the attribute shadow (patch.attribute-shadow, paged form). The game's 
 figure painter writes and no CPU memory is free, so the original colour map (the shadow, S) lives at offset 0x1800 of
 a Next page that a hook maps at slot 2 only for the instructions that must see it: the readers read S, the painter
 and its restore run whole on S, the scenery writers store to both maps, the colour convert and the colour animation
-run on S and then on the visible map (M). The visible map keeps scenery colours only. Sprites: not yet (stage B2).
+run on S and then on the visible map (M). The visible map keeps scenery colours only. Sprites (B1, second half): every figure draw also builds its 16 x 16 tiles as hardware sprites (4-bit patterns, graphic g
+exactly, one colour per draw kind), per record (IX) groups; the erase and the room copy switch them off.
 
 verify(): replays the original; at every hook site it runs the original and the patched code (paged memory model)
 from the same state to the resume point and compares registers, memory outside the colour map, S against the
@@ -29,7 +30,7 @@ SH_BANK = SH_PAGE // 2
 ATTR, ATTR_N = hwaddr.ATTR, hwaddr.ATTR_SIZE
 SH_OFF = ATTR - 0x4000          # not-address: the map's offset inside an 8K page of slot 2
 RSP, RPC = 12, 24
-DEAD = 24                       # not-address: stack bytes below SP a hook may leave different (its pushes and calls)
+DEAD = 64                       # not-address: stack bytes below SP a hook may leave different (its pushes and calls)
 
 # site name: (patch offset, patch length, hook symbol, resume: 'ret' (the return address on the stack at entry) or
 #             offsets from the site's address, kind)
@@ -57,7 +58,17 @@ HOOKS = {
     'local.attr.fill': (0, 3, 'e_fill', (3,), 'writer'),
     'local.attr.plane': (0, 3, 'e_plane', (3,), 'writer'),
     'local.attr.table': (3, 4, 'e_tab', (0, 7), 'writer'),
+    'local.fig.draw_mask': (0, 3, 'e_dm', (3,), 'figure'),
+    'local.fig.draw_or': (0, 3, 'e_do', (3,), 'figure'),
+    'local.fig.draw_xor': (0, 3, 'e_dx', (3,), 'figure'),
+    'local.fig.erase': (0, 3, 'e_er', (4,), 'figure'),
+    'local.fig.killall': (0, 3, 'e_ka', (3,), 'figure'),
 }
+CALLOP = {'local.fig.draw_mask': 0xCD, 'local.fig.draw_or': 0xCD, 'local.fig.draw_xor': 0xC4}   # CALL / CALL NZ sites: the JP form is the default
+SPR_PAGE_OFF = 0x100            # not-address: the sprite code's offset in the shadow page (seen at 0x8100 through slot 4)
+TABLE_OFF = 0x800               # not-address: the byte -> four pattern bytes table's offset in that page
+OWN_N = 128                     # not-address: sprites (4-bit patterns) the owner table covers
+V_OVF, V_TILES = 0xD4, 0xD6     # not-address: the sprite code's counters, offsets in the shadow page
 HK = {}
 for _n, (_o, _len, _sym, _res, _kind) in HOOKS.items():
     _a = S(_n) + _o
@@ -68,21 +79,31 @@ INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h['n']))
 PAINT_SPAN = (S('local.attr.paint'), S('local.attr.paint') + 0x3A)          # not-address: painter + restore length
 CPIR_SPAN = (S('local.attr.cpir'), S('local.attr.cpir') + 10)               # not-address: the convert's length
 ANIM_SPAN = (S('local.attr.anim'), S('local.attr.anim') + 0x3A)             # not-address: animation + its SET 6 call
-COSMETIC = (0xE001, 0xD452)     # not-address: TODO move to the sites table (death dissolve, scanner copy: noise reads)
+COSMETIC = (T.site('local.cosmetic.dissolve'), T.site('local.cosmetic.copy'))   # death dissolve, scanner copy: noise reads
 
 
 def load_profile():
     return enginekit.load_profile(NAME)
 
 
-def _shadow_bank(snap):
+def _shadow_bank_of(patch):
+    """The shadow page as the build holds it at start (the colour map region is filled per event)."""
+    return patch.extra_banks[SH_BANK][:0x2000]
+
+
+def _shadow_bank(snap, spr=b''):
     page = bytearray(hwaddr.BANK_SIZE)
+    page[0:OWN_N] = b'\xff' * OWN_N                       # every sprite free
+    page[SPR_PAGE_OFF:SPR_PAGE_OFF + len(spr)] = spr
+    for b in range(256):                                    # a source byte as eight 1-bit pixels: four bytes of two 4-bit pixels
+        for k in range(4):
+            page[TABLE_OFF + 4 * b + k] = (b >> (7 - 2 * k) & 1) << 4 | (b >> (6 - 2 * k) & 1)
     page[SH_OFF:SH_OFF + ATTR_N] = snap.banks[5][SH_OFF:SH_OFF + ATTR_N]
     return bytes(page)
 
 
 class Patch:
-    name = 'Sacred Armour of Antiriad: colour map shadowed in a Next page (altrom hooks), sprites not yet'
+    name = 'Sacred Armour of Antiriad: colour map shadowed in a Next page, figures as hardware sprites (altrom hooks)'
     uses_printer_buffer = True
     keep_printer_buffer = True
     hook_page_data = b''
@@ -95,6 +116,7 @@ class Patch:
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = rom_code or bytes.fromhex(h['rom'])
         self.stub_extra = bytes.fromhex(h['setup'])
+        self.spr = bytes.fromhex(h['spr'])
         self.tail_addr = None
         self.regblock = ROM_ORG + len(self.rom_code)
         if self.regblock + 20 > 0x3D00:
@@ -107,7 +129,7 @@ class Patch:
         page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
-        self.sites = [(a, h['orig'], (b'\xC3' + self.syms[h['sym']].to_bytes(2, 'little')).ljust(h['n'], b'\0'))
+        self.sites = [(a, h['orig'], (bytes([CALLOP.get(h['name'], 0xC3)]) + self.syms[h['sym']].to_bytes(2, 'little')).ljust(h['n'], b'\0'))
                       for a, h in HK.items() if h['name'] not in drop]
         self.extra_banks = {}
 
@@ -123,7 +145,7 @@ class Patch:
             ram[a - hwaddr.BANK_SIZE:a - hwaddr.BANK_SIZE + len(new)] = new
         n = hwaddr.BANK_SIZE
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
-        shadow = _shadow_bank(snap)
+        shadow = _shadow_bank(snap, self.spr)
         self.tail_addr = tailplace.FALLBACK      # card patch.tail-restore: no free memory, the tail's bytes go back
         enginekit.restore_tail(self, snap)       # before the game starts
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), SH_BANK: shadow[0x0000:0x2000] + bytes(8192)}
@@ -159,10 +181,15 @@ class _Paged:
         self.cur = {2: ULA_PAGE, 4: LO_PAGE}
         self.bad = []
 
+    hw = None
+
     def nextreg(self, reg, val):
         slot = reg - hwaddr.NR_MMU0
         if slot not in (2, 4):
-            self.bad.append('nextreg 0x%02X' % reg)
+            if self.hw is not None:
+                self.hw.nextreg(reg, val)
+            else:
+                self.bad.append('nextreg 0x%02X' % reg)
             return
         lo = slot * 0x2000
         self.pages[self.cur[slot]] = self.mem[lo:lo + 0x2000]
@@ -171,6 +198,105 @@ class _Paged:
             self.pages[val] = [0] * 0x2000
         self.mem[lo:lo + 0x2000] = self.pages.pop(val)
         self.cur[slot] = val
+
+
+class HW:
+    """The Next's sprite side as the hooks drive it: NextRegs 0x34-0x39 (attributes), 0x40/0x41 (palette), the clip window,
+    the pattern port 0x5B behind port 0x303B (4-bit patterns: slot * 256 + half * 128). Also the port tracer."""
+    def __init__(self):
+        self.nr = {}
+        self.attr = [[0] * 5 for _ in range(128)]
+        self.pat = bytearray(hwaddr.BANK_SIZE * 2)
+        self.patp = 0
+        self.pal = {}
+        self.clip = [0, 255, 0, 191]
+        self.clip_i = 0
+        self.ports = collections.Counter()
+
+    def nextreg(self, reg, val):
+        self.nr[reg] = val
+        if 0x35 <= reg <= 0x39:
+            self.attr[self.nr.get(0x34, 0) & 0x7F][reg - 0x35] = val
+        elif reg == 0x41:
+            self.pal[self.nr.get(0x40, 0)] = val
+        elif reg == 0x1C and val & 2:
+            self.clip_i = 0
+        elif reg == 0x19:
+            self.clip[self.clip_i & 3] = val
+            self.clip_i += 1
+
+    def read_port(self, regs, port):
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if port & 0xFF == 0x5B:
+            self.pat[self.patp % len(self.pat)] = value
+            self.patp += 1
+        elif port == hwaddr.PORT_SPRITE_SLOT:
+            self.patp = (value & 0x3F) * 256 + (128 if value & 0x80 else 0)
+        else:
+            self.ports[port] += 1
+
+    def pixels(self, i):
+        """Ink pixels (screen coordinates, inside the clip window) of sprite i, or None when it is not a visible 4-bit sprite."""
+        a0, a1, a2, a3, a4 = self.attr[i]
+        if not a3 & 0x80:
+            return set()
+        if not (a3 & 0x40 and a4 & 0x80):
+            return None
+        x = a0 + (a2 & 1) * 256 - 32
+        y = a1 + (a4 & 1) * 256 - 32
+        base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)
+        x1, x2, y1, y2 = self.clip
+        out = set()
+        for j in range(16):
+            for k in range(8):
+                b = self.pat[base + j * 8 + k]
+                for n, v in ((0, b >> 4), (1, b & 15)):
+                    c = 2 * k + n
+                    xx = x + c
+                    if v and x1 <= xx <= x2 and y1 <= y + j <= y2:
+                        out.add((xx, y + j))
+        return out
+
+    def shown(self):
+        out, bad = set(), 0
+        for i in range(128):
+            q = self.pixels(i)
+            if q is None:
+                bad += 1
+            else:
+                out |= q
+        return out, bad
+
+
+def figure_pixels(mem, hl, de, b, c):
+    """The figure's own pixels: graphic g (b bytes a row, c rows at de, the low byte wraps) at screen address hl, inside the clip window."""
+    y = (hl >> 8 & 0x18) << 3 | (hl & 0xE0) >> 2 | (hl >> 8 & 7)
+    x0 = (hl & 31) * 8
+    out = set()
+    for r in range(c):
+        for j in range(b):
+            v = mem[(de & 0xFF00) | ((de + r * b + j) & 0xFF)]
+            for k in range(8):
+                if v >> (7 - k) & 1 and x0 + 8 * j + k <= 255 and y + r <= 191:
+                    out.add((x0 + 8 * j + k, y + r))
+    return out
+
+
+def run_setup(patch, mem, regs, hw):
+    """The start-up code the loader stub runs once (palette, sprites off, clip, enable)."""
+    from skoolkit.simulator import Simulator
+    from . import simpool, z80n
+    m = list(mem)
+    m[0xD000:0xD000 + len(patch.stub_extra)] = patch.stub_extra
+    m[0xFF00:0xFF02] = [0xF0, 0xFF]
+    r = list(regs)
+    r[RPC], r[RSP] = 0xD000, 0xFF00
+    sim = simpool.machine(Simulator, m, r, slot='sa_s', copy=True)
+    z80n.install(sim, hw.nextreg)
+    sim.set_tracer(hw)
+    return _run(sim, {0xFFF0}, 20000)
 
 
 def _run(sim, stops, limit=400000):
@@ -184,9 +310,9 @@ def _run(sim, stops, limit=400000):
     return True
 
 
-def event(patch, addr, mem, regs, m_attr, alt):
-    """One hook call from the original's state (mem, regs) with the visible map model m_attr.
-    -> (failures list, new visible map)."""
+def event(patch, addr, mem, regs, m_attr, alt, hwst):
+    """One hook call from the original's state (mem, regs) with the visible map model m_attr and the Next's sprite state
+    hwst = {'hw': HW, 'page': the shadow page's bytes}. -> (failures list, new visible map)."""
     from skoolkit.simulator import Simulator
     from . import simpool, z80n
     h = HK[addr]
@@ -203,10 +329,12 @@ def event(patch, addr, mem, regs, m_attr, alt):
     for a, _old, new in patch.sites:
         pm[a:a + len(new)] = new
     p = simpool.machine(Simulator, pm, list(regs), slot='sa_p', copy=True)
-    shadow = [0] * 0x2000
+    shadow = list(hwst['page'])
     shadow[SH_OFF:SH_OFF + ATTR_N] = mem[ATTR:ATTR + ATTR_N]
     pg = _Paged(p.memory, shadow, m_attr)
+    pg.hw = hwst['hw']
     z80n.install(p, pg.nextreg)
+    p.set_tracer(pg.hw)
     stops_p = stops | {0x10000}
     if not _run(p, stops_p):
         return ['patched did not reach the resume point!'], m_attr
@@ -215,6 +343,7 @@ def event(patch, addr, mem, regs, m_attr, alt):
         fails.append('page map not restored!')
         return fails, m_attr
     sh = pg.pages[SH_PAGE]
+    hwst['page'] = list(sh)
     om, pmm = o.memory, p.memory
     for i in hooklib.CMP_R:
         if i == 15:
@@ -234,6 +363,31 @@ def event(patch, addr, mem, regs, m_attr, alt):
     return fails, pmm[ATTR:ATTR + ATTR_N]
 
 
+def figure_check(h, mem, regs, hwst, exp, c):
+    """After a figure hook (or a room copy): the sprites on show are exactly the live figures' own pixels."""
+    name = h['name']
+    ix = regs[8] << 8 | regs[9]
+    if name in ('local.fig.draw_mask', 'local.fig.draw_or', 'local.fig.draw_xor'):
+        if name == 'local.fig.draw_xor' and regs[1] & 0x40:
+            return []                               # CALL NZ not taken: no draw
+        exp[ix] = figure_pixels(mem, regs[6] << 8 | regs[7], regs[4] << 8 | regs[5], regs[2], regs[3])
+        c['sprite plots'] += 1
+    elif name == 'local.fig.erase':
+        exp.pop(ix, None)
+    else:                                           # killall, room copy
+        exp.clear()
+    want = set().union(*exp.values()) if exp else set()
+    got, bad = hwst['hw'].shown()
+    c['figures live (sum)'] += len(exp)
+    c['sprite pixels (sum)'] += len(got)
+    fails = []
+    if bad:
+        fails.append('sprite not a visible 4-bit pattern!')
+    if got != want:
+        fails.append('sprite pixels differ from the figures own pixels (%d missing, %d extra)!' % (len(want - got), len(got - want)))
+    return fails
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     from . import simrun
     c = collections.Counter()
@@ -241,6 +395,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     alt = list(_alt(patch))
     sites = {a for a, _o, _n in patch.sites}
     st = {'m': None, 'frame': 0, 'mem': None, 'regs': None, 'last': None, 'in': None}
+    hwst = {'hw': HW(), 'page': None}
+    exp = {}
     allowed = set()
     for a, h in HK.items():
         if h['resume'] != 'ret':
@@ -264,8 +420,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 raw = mem.m if hasattr(mem, 'm') else mem
                 if st['m'] is None:
                     st['m'] = list(raw[ATTR:ATTR + ATTR_N])
+                    hwst['page'] = list(_shadow_bank_of(patch))
+                    if not run_setup(patch, raw, sim.registers, hwst['hw']):
+                        c['setup did not return!'] += 1
                 c['hook ' + HK[a]['name']] += 1
-                f, st['m'] = event(patch, a, list(raw), list(sim.registers), st['m'], alt)
+                regs0 = list(sim.registers)
+                mem0 = list(raw)
+                f, st['m'] = event(patch, a, mem0, regs0, st['m'], alt, hwst)
+                if HK[a]['kind'] == 'figure' or HK[a]['name'] == 'local.attr.roomcopy':
+                    f += figure_check(HK[a], mem0, regs0, hwst, exp, c)
                 for k in f:
                     c[HK[a]['name'] + ': ' + k] += 1
                     if len(ex[k]) < 5:
@@ -315,7 +478,7 @@ def build(z80, out, name, say=print):
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : the_sacred_armour_of_antiriad (colour map shadowed in a Next page; sprites: stage B2)')
+    say('Engine    : the_sacred_armour_of_antiriad (colour map shadowed in a Next page; figures as hardware sprites)')
     ok, patch = build(z80, out, name, say)
     for r in list(a.rzx or []):
         c, ex = verify(patch, r, stop=getattr(a, 'quick', None))
@@ -324,7 +487,7 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s  %d frames, %s -> %s' % (os.path.basename(str(r)), c['frames'], ', '.join(
             '%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith('hook ')), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in sorted(c.items()):
-            if k.startswith('read of'):
+            if k.startswith('read of') or k.startswith('sprite') or k.startswith('figures'):
                 say('            %s: %d' % (k, v))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
