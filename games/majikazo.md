@@ -58,20 +58,28 @@ Wrapper callers A9E7 and B618 and the other plotter variants never ran (unit cas
 hardware: the floating-bus wait (IN A,(0xFF)) on the Next is unmeasured and the whole game depends on it.
 
 ## Lessons
-- [local: replay with each whole draw CALL skipped] answers "does the game read what its figures draw" in minutes where reader PCs alone needed interpretation.
-- [local: three plotter families are really one wrapper plus one queue flush] hooking the shared sink covers every caller; read callers by return address, not by the plotter alone.
+- [kb lesson.probes-routine-skip-and-pacing: Majikazo] worked: replaying with each whole draw CALL skipped (0x86A8, 0x86AB, 0x86A5, 0x86B1) and comparing game RAM outside the screen answered "does the game read what its figures draw" in minutes (2,952 updates; only the routines' own saved-SP operands differ), where listing reader PCs alone needed interpretation. Applies when the draw routines are called from one loop; not when a figure routine's registers or flags are consumed.
+- [kb lesson.caller-return-address-identifies-figure: Majikazo] worked: three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the shared sink covers every caller, and the return address at the wrapper told player, object and BA7D figures apart (180,056 plots). Read callers by return address, not by the plotter alone.
+- [kb lesson.check-patch-sites-for-self-modification: Majikazo] failed: the planned commit site, the three NOPs at 0x86B4, is rewritten by the game itself (it writes CALL 0x8D5D there for a one-shot redraw), so a hook placed there would be overwritten. The commit hook moved to the CALL of the queue reset (0x86B7). Logged as cause wrong-hook-site (one of the 2 stage 3 retries). Check every planned site for writes during play before building.
+- [local: first full run failed on partial-figure plots below the play area] failed: the first full replay failed on the partial player path (0xAA60 / 0xAA6D), which skipped the x and y bounds the other hooks apply: 224 events had y over 176. The fix was the bounds check in the partial hook; the second full run passed. Logged cause: verifier-mistake. Only the full recording reached it. Warning sign: a second hook entry for the same figure family needs the first entry's refusal rules too.
+- [card patch.preserve-r §Did not work when] failed: R is read as data by the game's RNG (0x8F1E, LD A,R) and the skipped plots change R, so exact R preservation was not applied: a documented exception (the verify replays the original game, so the recording is unaffected, but a play on a Next differs from the original random sequence).
+- [local: skip probe also showed the draw routines' registers are unused] process: the same skip probe showed callers ignore the registers the draw routines return, so the hooks may drop them; A' F' (plotter scratch) is not compared in the partial and flush events, a stated gap.
+
+## Design changes
+- The commit hook moved from the three NOPs at 0x86B4 to the CALL at 0x86B7 (queue reset 0xB0F3; the hook tail-jumps to it) because the game rewrites 0x86B4 itself for a one-shot redraw. The stage 2 hook list had planned 0x86B4; the game's own write there was the sign it was wrong.
+- The partial player hook gained the same x and y bounds as the wrapper hook after the first full run (see the failed lesson above).
 
 ## Friction
 - reuse: [none: survey and shared probes reused as they are]
-- retries: [none: no attempts lost]
+- retries: [local: the commit site and the partial path are this game's own] 2 in stage 3: wrong-hook-site (commit moved behind the game's self-modified NOPs) and verifier-mistake (partial-figure bounds, found by the first full run); see the failed lessons
 - environment: [none: no environment lesson]
 - hand-rolled: [local: scratch probes for screen reads by PC, figure census and pass timing, not worth keeping]
 - scratch: [none: scratch kept outside the repo]
 
 ## Technique use
 - patch.ink-rectangle-sprites: helped: the ink-over-rectangle model matched the figures; colour comes from the owner default instead of a clip window
-- patch.pixel-ownership: no help: not needed, nothing reads figure pixels
-- patch.preserve-r: no help: R feeds the RNG and the skipped plots change it; kept as a documented exception, not applied
+- patch.pixel-ownership: used: only its probe; the skip probe showed nothing reads figure pixels, so no ownership handling was needed
+- patch.preserve-r: no help: R feeds the RNG and the skipped plots change it; kept as a documented exception, not applied (see the card lesson above)
 
 ## Lesson use
 - [none: survey list only]

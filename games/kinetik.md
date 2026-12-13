@@ -56,7 +56,7 @@ Toolkit: survey, scan, replay trace and `z80tonex.convert` (128K path, tail belo
 No pixel is read by game logic: the only pixel reads are the plotters' own XOR read-modify-write. Attribute reads exist (wall and enemy collision, the beams: `attr logic` 280253, `attr open` 122612 reads, compare with 71 = bright white on black) but they read scenery cells: no figure routine writes an attribute (0xD7F6 wrote 2 attribute bytes in 94052 calls, the third byte of a plot at x 240 on line 191, XOR 0). Attribute writers: room copy, HUD panel, 0xD001 fill, 0xF98C flash (XOR over the play area). So no attribute shadow, and the overlay (ULA unchanged) is exact for every read. Not a blocker.
 
 ## Design (stage 2)
-patch.xor-overlay-keep-ula: the plotters keep writing the ULA, a sprite per pool record covers each figure (slot = record index, pattern = type, x = C, y = 191-B, one colour per type), hidden by the erase entry, the pool clear and the room copy. Beam pixels: sprites by FIFO entry if the budget allows (see RESUME). patch.pace-limiter: the debt is repaid at the tick delay operand. Sites: docs/sites/kinetik.json.
+patch.xor-overlay-keep-ula: the plotters keep writing the ULA, a sprite per pool record covers each figure (slot = record index, pattern = type, x = C, y = 191-B, one colour per type), hidden by the erase entry, the pool clear and the room copy. Beam pixels: sprites by FIFO entry if the budget allows. patch.pace-limiter: the debt is repaid at the tick delay operand. Sites: docs/sites/kinetik.json.
 
 ## Verification (stage 3, measured)
 Replay of all 34505 frames on the original, hook code run from the same state at every site: 94052 plots (173 erase), 80 pool clears, 81 room copies, 4808722 figure bytes and 7192390 sprite pixels compared, most sprites 10, identical. Clash (a): every figure pixel is covered by an opaque sprite pixel of its type's colour and no plot writes an attribute byte (0 failures); ink at x >= 256 (not coverable): 0. Unit cases: 3485 (72 patterns, erase, both hides). Eight broken builds are caught in the unit cases and in the real recording.
@@ -88,7 +88,7 @@ The start menu (START GAME, sound, keyboard / Sinclair / Kempston / cursor, cred
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped: confirmed by the measured reads (no pixel logic read, no figure attribute write); sprite plan follows its contract
-- patch.xor-shadow: no help: fallback only, not exercised before stage 2
+- patch.xor-shadow: used: considered as the fallback only and not applied; the overlay kept the ULA exact
 - patch.pace-limiter: helped: the debt-repay idea fits the counted tick delay; not built yet
 
 ## Lesson use
